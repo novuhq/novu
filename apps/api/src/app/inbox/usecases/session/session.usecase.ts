@@ -101,7 +101,12 @@ const MAX_NOTIFICATIONS_COUNT = 100;
 
 type SessionAuth =
   | { method: SubscriberSessionAuthMethodEnum.HMAC | SubscriberSessionAuthMethodEnum.NONE }
-  | { method: SubscriberSessionAuthMethodEnum.TOKEN; expiresAt: number; scope: SubscriberTokenScopeEnum[] };
+  | {
+      method: SubscriberSessionAuthMethodEnum.TOKEN;
+      issuedAt: number;
+      expiresAt: number;
+      scope: SubscriberTokenScopeEnum[];
+    };
 
 interface SessionIdentity {
   environment: EnvironmentEntity;
@@ -375,7 +380,12 @@ export class Session {
       inAppIntegration: await this.selectInAppIntegration(environment),
       subscriber: { ...grant.profile, subscriberId: grant.subscriberId },
       context: grant.context,
-      auth: { method: SubscriberSessionAuthMethodEnum.TOKEN, expiresAt: grant.expiresAt, scope: grant.scope },
+      auth: {
+        method: SubscriberSessionAuthMethodEnum.TOKEN,
+        issuedAt: grant.issuedAt,
+        expiresAt: grant.expiresAt,
+        scope: grant.scope,
+      },
     };
   }
 
@@ -540,10 +550,14 @@ export class Session {
       return [];
     }
 
-    // The customer signed a token's context, so its data replaces what an earlier unsigned session saved.
     const contexts =
       auth.method === SubscriberSessionAuthMethodEnum.TOKEN
-        ? await this.contextRepository.upsertContextsFromPayload(environmentId, organizationId, context)
+        ? await this.contextRepository.upsertContextsFromPayload(
+            environmentId,
+            organizationId,
+            context,
+            new Date(auth.issuedAt * 1000)
+          )
         : await this.contextRepository.findOrCreateContextsFromPayload(environmentId, organizationId, context);
 
     return contexts.map((context) => context.key);
