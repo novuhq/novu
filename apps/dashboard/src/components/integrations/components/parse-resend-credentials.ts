@@ -8,7 +8,7 @@ type ParsedResendCredentials = Partial<Record<ResendCredentialField, string>>;
 const API_KEY_PATTERN = /\bre_[A-Za-z0-9_-]{8,}/;
 const EMAIL_PATTERN = /[^\s<>"']+@[^\s<>"']+\.[^\s<>"']+/;
 /** `KEY=value`, with an optional `export` in front, as in a .env file or a shell profile. */
-const ASSIGNMENT_PATTERN = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*[=:]\s*(.*)$/;
+export const ASSIGNMENT_PATTERN = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*[=:]\s*(.*)$/;
 
 /** The index of the quote that closes the one at the start, skipping quotes escaped with a backslash. */
 function findClosingQuote(value: string, quote: string): number {
@@ -20,13 +20,18 @@ function findClosingQuote(value: string, quote: string): number {
   return -1;
 }
 
-function unquote(value: string): string {
+/** `keepQuotedSpaces` leaves a quoted value as written, for a password whose spaces are part of it. */
+export function unquote(value: string, keepQuotedSpaces = false): string {
   const trimmed = value.trim();
   const quote = trimmed[0];
   if (quote === '"' || quote === "'" || quote === '`') {
     // The value ends at its closing quote: a `#` inside the quotes is part of it, anything after is a comment.
     const closingIndex = findClosingQuote(trimmed, quote);
-    if (closingIndex > 0) return trimmed.slice(1, closingIndex).split(`\\${quote}`).join(quote).trim();
+    if (closingIndex > 0) {
+      const quoted = trimmed.slice(1, closingIndex).split(`\\${quote}`).join(quote);
+
+      return keepQuotedSpaces ? quoted : quoted.trim();
+    }
   }
 
   // An unquoted value ends where an inline comment starts.
@@ -34,7 +39,7 @@ function unquote(value: string): string {
 }
 
 /** Splits `Acme <hello@acme.com>` into its name and address; a bare address has no name. */
-function parseSender(value: string): { from?: string; senderName?: string } {
+export function parseSender(value: string): { from?: string; senderName?: string } {
   const from = value.match(EMAIL_PATTERN)?.[0];
   if (!from) return {};
 
