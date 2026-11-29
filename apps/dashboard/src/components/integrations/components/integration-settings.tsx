@@ -145,6 +145,11 @@ const PUSH_DEVICE_TOKENS_DOCS: Partial<Record<string, { url: string; tokenName: 
     tokenName: 'APNs',
     appName: 'iOS app',
   },
+  [PushProviderIdEnum.EXPO]: {
+    url: 'https://docs.novu.co/platform/integrations/push/expo-push',
+    tokenName: 'Expo push',
+    appName: 'app',
+  },
 };
 const TEAMS_CONNECT_DOCS_URL = 'https://docs.novu.co/platform/integrations/chat/ms-teams-connect';
 const SLACK_CONNECT_DOCS_URL = 'https://docs.novu.co/platform/integrations/chat/slack';
@@ -155,6 +160,7 @@ const TELEGRAM_CONNECT_DOCS_URL =
 function getSetupDuration(providerId: string, mode: ProviderSetupMode) {
   if (providerId === ChatProviderIdEnum.Telegram) return '~1 min';
   if (providerId === PushProviderIdEnum.APNS) return '~3 min';
+  if (providerId === PushProviderIdEnum.EXPO) return '~1 min';
   if (providerId === EmailProviderIdEnum.SES) return '~4 min';
   if (providerId === EmailProviderIdEnum.CustomSMTP) return '~2 min';
   if (isGuidedSetupProvider(providerId)) return '~2 min';

@@ -140,6 +140,7 @@ const GUIDED_SETUP_PROVIDERS = [
   SmsProviderIdEnum.Twilio,
   PushProviderIdEnum.FCM,
   PushProviderIdEnum.APNS,
+  PushProviderIdEnum.EXPO,
 ] as const;
 export type GuidedSetupProviderId = (typeof GUIDED_SETUP_PROVIDERS)[number];
 
