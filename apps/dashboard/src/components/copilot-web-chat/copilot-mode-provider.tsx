@@ -71,7 +71,7 @@ function useVisitCopilotMode(workflowSlug: string | undefined, workflowKey: stri
   const currentVisit = visitMode?.workflowKey === workflowKey ? visitMode : undefined;
 
   if (!isPendingCopilotMode(resolvedMode)) {
-    const nextVisit = advanceVisitCopilotMode(currentVisit, resolvedMode, liveMode);
+    const nextVisit = advanceVisitCopilotMode(currentVisit, resolvedMode, liveMode, !!error);
 
     if (nextVisit !== currentVisit) {
       setVisitMode({ ...nextVisit, workflowKey });
@@ -88,19 +88,27 @@ function useVisitCopilotMode(workflowSlug: string | undefined, workflowKey: stri
   };
 }
 
-/** Tells the user the Copilot changed under them when finishing a review moved the visit to the new one. */
-function useAnnounceLegacyMigration(workflowKey: string, isLegacyMigrationPending: boolean) {
+/**
+ * Tells the user the Copilot changed under them when finishing a review moved the visit to the new one. Turning the
+ * web-chat or AI flags off also ends the pending migration, but leaves the visit off web chat, so it says nothing then.
+ */
+function useAnnounceLegacyMigration(
+  workflowKey: string,
+  isLegacyMigrationPending: boolean,
+  mode: EditorCopilotMode | null
+) {
   const previous = useRef({ workflowKey, isLegacyMigrationPending });
+  const hasSwitchedToWebChat = isWebChatMode(mode);
 
   useEffect(() => {
     const { workflowKey: previousKey, isLegacyMigrationPending: wasPending } = previous.current;
 
-    if (previousKey === workflowKey && wasPending && !isLegacyMigrationPending) {
+    if (previousKey === workflowKey && wasPending && !isLegacyMigrationPending && hasSwitchedToWebChat) {
       showSuccessToast('Your changes are resolved. Continue in the new Novu Copilot.');
     }
 
     previous.current = { workflowKey, isLegacyMigrationPending };
-  }, [workflowKey, isLegacyMigrationPending]);
+  }, [workflowKey, isLegacyMigrationPending, hasSwitchedToWebChat]);
 }
 
 function CopilotPendingPrompt() {
@@ -118,7 +126,7 @@ export function CopilotModeProvider({ workflowSlug, children }: { workflowSlug?:
   const { currentEnvironment } = useEnvironment();
   const workflowKey = getIdFromSlug({ slug: workflowSlug ?? '', divider: WORKFLOW_DIVIDER });
   const { mode, isLegacyMigrationPending } = useVisitCopilotMode(workflowSlug, workflowKey);
-  useAnnounceLegacyMigration(workflowKey, isLegacyMigrationPending);
+  useAnnounceLegacyMigration(workflowKey, isLegacyMigrationPending, mode);
   const surface = getCopilotSurface(mode);
   const conversationScope =
     currentUser?._id && currentEnvironment?._id && workflowSlug

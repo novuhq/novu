@@ -111,7 +111,8 @@ export function NovuCopilotPanel({ hideHeader }: { hideHeader?: boolean }) {
               isActionPending={isActionPending}
               onKeepAll={handleKeepAll}
               onDiscard={handleDiscard}
-              onTryAgain={handleTryAgain}
+              // Try again asks the legacy Copilot for a new answer, which the migration banner is there to prevent.
+              onTryAgain={isMigrationBannerVisible ? undefined : handleTryAgain}
               onRevertMessage={handleRevertMessage}
               onSuggestionClick={handleSuggestionClick}
               lastUserMessageId={lastUserMessageId}

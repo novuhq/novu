@@ -142,7 +142,8 @@ export const ChatBody = ({
   lastUserMessageId?: string;
   onKeepAll: () => void;
   onDiscard: (messageId: string) => void;
-  onTryAgain: (messageId: string) => void;
+  /** Hides every Try again control when not set. */
+  onTryAgain?: (messageId: string) => void;
   onRevertMessage: (messageId: string) => void;
   onSuggestionClick: (suggestion: string) => void;
 }) => {

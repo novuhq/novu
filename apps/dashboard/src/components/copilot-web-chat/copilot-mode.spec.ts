@@ -67,7 +67,7 @@ describe('advanceVisitCopilotMode', () => {
   it.each(['web-chat-sidebar', 'web-chat-popover'] as const)(
     'starts a first visit on %s without awaiting a review when nothing is held',
     (liveMode) => {
-      expect(advanceVisitCopilotMode(undefined, liveMode, liveMode)).toEqual({
+      expect(advanceVisitCopilotMode(undefined, liveMode, liveMode, false)).toEqual({
         mode: liveMode,
         isAwaitingLegacyReview: false,
       });
@@ -77,7 +77,7 @@ describe('advanceVisitCopilotMode', () => {
   it.each(['web-chat-sidebar', 'web-chat-popover'] as const)(
     'marks a legacy visit as awaiting its review when the flags ask for %s',
     (liveMode) => {
-      expect(advanceVisitCopilotMode(undefined, 'legacy', liveMode)).toEqual({
+      expect(advanceVisitCopilotMode(undefined, 'legacy', liveMode, false)).toEqual({
         mode: 'legacy',
         isAwaitingLegacyReview: true,
       });
@@ -85,7 +85,7 @@ describe('advanceVisitCopilotMode', () => {
   );
 
   it('does not mark a legacy visit as awaiting a review when the flags ask for legacy', () => {
-    expect(advanceVisitCopilotMode(undefined, 'legacy', 'legacy')).toEqual({
+    expect(advanceVisitCopilotMode(undefined, 'legacy', 'legacy', false)).toEqual({
       mode: 'legacy',
       isAwaitingLegacyReview: false,
     });
@@ -94,7 +94,9 @@ describe('advanceVisitCopilotMode', () => {
   it.each(['web-chat-sidebar', 'web-chat-popover'] as const)(
     'moves a visit awaiting its review to %s once the review is done',
     (liveMode) => {
-      expect(advanceVisitCopilotMode({ mode: 'legacy', isAwaitingLegacyReview: true }, liveMode, liveMode)).toEqual({
+      expect(
+        advanceVisitCopilotMode({ mode: 'legacy', isAwaitingLegacyReview: true }, liveMode, liveMode, false)
+      ).toEqual({
         mode: liveMode,
         isAwaitingLegacyReview: false,
       });
@@ -104,19 +106,32 @@ describe('advanceVisitCopilotMode', () => {
   it('keeps a visit on the legacy sidebar while its review is still open', () => {
     const awaiting = { mode: 'legacy', isAwaitingLegacyReview: true } as const;
 
-    expect(advanceVisitCopilotMode(awaiting, 'legacy', 'web-chat-sidebar')).toBe(awaiting);
+    expect(advanceVisitCopilotMode(awaiting, 'legacy', 'web-chat-sidebar', false)).toBe(awaiting);
+  });
+
+  it('keeps a visit on the legacy sidebar when the latest-chat refresh fails, since it cannot confirm the review is done', () => {
+    const awaiting = { mode: 'legacy', isAwaitingLegacyReview: true } as const;
+
+    expect(advanceVisitCopilotMode(awaiting, 'web-chat-sidebar', 'web-chat-sidebar', true)).toBe(awaiting);
+  });
+
+  it('starts a first visit on the live mode when the latest-chat lookup fails', () => {
+    expect(advanceVisitCopilotMode(undefined, 'web-chat-sidebar', 'web-chat-sidebar', true)).toEqual({
+      mode: 'web-chat-sidebar',
+      isAwaitingLegacyReview: false,
+    });
   });
 
   it('never moves a flag-driven legacy visit mid-visit, so a running generation is not stopped', () => {
     const legacyVisit = { mode: 'legacy', isAwaitingLegacyReview: false } as const;
 
-    expect(advanceVisitCopilotMode(legacyVisit, 'web-chat-sidebar', 'web-chat-sidebar')).toBe(legacyVisit);
+    expect(advanceVisitCopilotMode(legacyVisit, 'web-chat-sidebar', 'web-chat-sidebar', false)).toBe(legacyVisit);
   });
 
   it('keeps a web-chat visit on its mode when the flags change mid-visit', () => {
     const webChatVisit = { mode: 'web-chat-sidebar', isAwaitingLegacyReview: false } as const;
 
-    expect(advanceVisitCopilotMode(webChatVisit, 'web-chat-popover', 'web-chat-popover')).toBe(webChatVisit);
+    expect(advanceVisitCopilotMode(webChatVisit, 'web-chat-popover', 'web-chat-popover', false)).toBe(webChatVisit);
   });
 });
 

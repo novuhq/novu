@@ -74,17 +74,20 @@ export type VisitCopilotMode = { mode: CopilotMode; isAwaitingLegacyReview: bool
  * Fixes a visit's mode on the first resolved one. A visit held on the legacy sidebar for unreviewed changes moves on to
  * the live web-chat mode once they are kept or discarded, so the user does not have to reload to leave the old view.
  * A legacy visit that is legacy because the flags say so never moves mid-visit: that would stop its running generation.
+ * A failed latest-chat refresh resolves to the live mode too, but it does not prove the review is done, so a held visit
+ * stays held until a refresh succeeds.
  */
 export function advanceVisitCopilotMode(
   current: VisitCopilotMode | undefined,
   resolvedMode: CopilotMode,
-  liveMode: CopilotMode
+  liveMode: CopilotMode,
+  isLegacyChatError: boolean
 ): VisitCopilotMode {
   if (!current) {
     return { mode: resolvedMode, isAwaitingLegacyReview: resolvedMode === 'legacy' && isWebChatMode(liveMode) };
   }
 
-  if (current.isAwaitingLegacyReview && resolvedMode !== 'legacy') {
+  if (current.isAwaitingLegacyReview && resolvedMode !== 'legacy' && !isLegacyChatError) {
     return { mode: resolvedMode, isAwaitingLegacyReview: false };
   }
 
