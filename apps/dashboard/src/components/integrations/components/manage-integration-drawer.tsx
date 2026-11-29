@@ -13,6 +13,7 @@ import {
   RiBarChartBoxLine,
   RiClipboardLine,
   RiDeleteBin2Line,
+  RiFileCopyLine,
   RiFlashlightLine,
   RiInformationLine,
   RiMoreFill,
@@ -43,12 +44,6 @@ import { StatusDot } from './status-dot';
 import { CHANNEL_LABELS, getIntegrationTimestamp } from './utils/helpers';
 import { CARD_SHADOW, MENU_CLASS, MENU_ITEM_CLASS, POPOVER_SHADOW } from './utils/store-styles';
 
-const TONE_TEXT: Record<IntegrationVerification['tone'], string> = {
-  success: 'text-success-base',
-  error: 'text-error-base',
-  warning: 'text-warning-base',
-  neutral: 'text-text-soft',
-};
 /** The API returns the stored timestamps, but the shared type doesn't declare them. */
 /** "Oct 3 2026 11:20:05 UTC" */
 function formatUtc(value?: string) {
@@ -61,18 +56,15 @@ function formatUtc(value?: string) {
   return `${month} ${date.getUTCDate()} ${date.getUTCFullYear()} ${time} UTC`;
 }
 
-/** "Duplicate to…": the other environments, live ones under their own heading, and what gets copied. */
-function DuplicateSubmenu({
-  targets,
-  note,
-  isDuplicating,
-  onDuplicate,
-}: {
+type DuplicateMenuProps = {
   targets: DuplicateTarget[];
   note: string;
   isDuplicating: boolean;
   onDuplicate: (environment: IEnvironment) => void;
-}) {
+};
+
+/** The environments to copy into, live ones under their own heading, and what gets copied. */
+function DuplicateTargetItems({ targets, note, isDuplicating, onDuplicate }: DuplicateMenuProps) {
   const development = targets.filter((target) => target.environment.type !== EnvironmentTypeEnum.PROD);
   const live = targets.filter((target) => target.environment.type === EnvironmentTypeEnum.PROD);
 
@@ -92,10 +84,7 @@ function DuplicateSubmenu({
   );
 
   return (
-    <DropdownMenuSubContent
-      sideOffset={6}
-      className={cn('bg-bg-white flex w-64 flex-col gap-0.5 rounded-xl border-0 p-1.5', POPOVER_SHADOW)}
-    >
+    <>
       {development.map(renderRow)}
       {live.length > 0 && (
         <>
@@ -106,7 +95,56 @@ function DuplicateSubmenu({
         </>
       )}
       <p className="text-label-xs text-text-soft px-2 pb-1 pt-1.5">{note}</p>
+    </>
+  );
+}
+
+const DUPLICATE_MENU_CLASS = cn('bg-bg-white flex w-64 flex-col gap-0.5 rounded-xl border-0 p-1.5', POPOVER_SHADOW);
+
+/** "Duplicate to…" in the ⋯ menu: every other environment, with the ones that have it greyed out. */
+function DuplicateSubmenu(props: DuplicateMenuProps) {
+  return (
+    <DropdownMenuSubContent sideOffset={6} className={DUPLICATE_MENU_CLASS}>
+      <DuplicateTargetItems {...props} />
     </DropdownMenuSubContent>
+  );
+}
+
+/** "Copy to…" beside the environment's name: only the environments it isn't set up in yet. */
+function CopyToMenu({ targets, ...props }: DuplicateMenuProps) {
+  const copyable = targets.filter((target) => !target.existing);
+  const button = (
+    <Button
+      type="button"
+      variant="secondary"
+      mode="outline"
+      size="2xs"
+      leadingIcon={RiFileCopyLine}
+      disabled={copyable.length === 0 || props.isDuplicating}
+      className="text-text-strong h-7 shrink-0 rounded-md px-2 text-[13px] leading-[1.1]"
+    >
+      {props.isDuplicating ? 'Copying…' : 'Copy to…'}
+    </Button>
+  );
+
+  if (copyable.length === 0) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span>{button}</span>
+        </TooltipTrigger>
+        <TooltipContent>It's set up in every environment.</TooltipContent>
+      </Tooltip>
+    );
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className={DUPLICATE_MENU_CLASS}>
+        <DuplicateTargetItems targets={copyable} {...props} />
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -219,18 +257,33 @@ export function ManageIntegrationHeader({
 }
 
 /** Environment name on the left and the last "Verify integration" result on the right. */
+/** The open environment's name, with "Copy to…" for the environments it can be copied into (env title). */
 export function EnvironmentTitle({
   environment,
-  verification,
+  duplicateTargets,
+  duplicateNote,
+  isDuplicating,
+  onDuplicate,
 }: {
   environment?: IEnvironment;
-  verification: IntegrationVerification;
+  /** Empty where it can't be copied, which hides "Copy to…". */
+  duplicateTargets: DuplicateTarget[];
+  duplicateNote: string;
+  isDuplicating: boolean;
+  onDuplicate: (environment: IEnvironment) => void;
 }) {
   return (
     <div className="flex items-center gap-2">
       <EnvironmentBranchIcon environment={environment} size="sm" />
-      <h3 className="text-label-md text-text-strong flex-1 truncate">{environment?.name ?? 'Environment'}</h3>
-      <span className={cn('text-label-xs shrink-0', TONE_TEXT[verification.tone])}>{verification.label}</span>
+      <h3 className="text-label-sm text-text-strong flex-1 truncate">{environment?.name ?? 'Environment'}</h3>
+      {duplicateTargets.length > 0 && (
+        <CopyToMenu
+          targets={duplicateTargets}
+          note={duplicateNote}
+          isDuplicating={isDuplicating}
+          onDuplicate={onDuplicate}
+        />
+      )}
     </div>
   );
 }

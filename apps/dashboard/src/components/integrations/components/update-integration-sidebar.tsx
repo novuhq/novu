@@ -377,7 +377,13 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
             isAdding={isDuplicating}
           />
           <div className="scrollbar-custom flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-            <EnvironmentTitle environment={environment} verification={verification} />
+            <EnvironmentTitle
+              environment={environment}
+              duplicateTargets={duplicateTargets}
+              duplicateNote={duplicateNote}
+              isDuplicating={isDuplicating}
+              onDuplicate={handleDuplicate}
+            />
             <VerificationBanner verification={verification} />
             <IntegrationSettings
               // Switching environments shows another integration, so the form starts again from its values.
