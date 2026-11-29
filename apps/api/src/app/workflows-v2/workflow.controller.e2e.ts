@@ -260,7 +260,10 @@ describe('Workflow Controller E2E API Testing #novu-v2', () => {
         isLimitReached: false,
       });
 
-      const lastWorkflow = await createWorkflow(apiClient, buildWorkflow({ name: `free-tier-usage-last-${Date.now()}` }));
+      const lastWorkflow = await createWorkflow(
+        apiClient,
+        buildWorkflow({ name: `free-tier-usage-last-${Date.now()}` })
+      );
 
       const { body: atLimit } = await session.testAgent.get('/v2/workflows/usage/limit').expect(200);
       expect(atLimit.data).to.include({ used: FREE_TIER_MAX_WORKFLOWS, isLimitReached: true });

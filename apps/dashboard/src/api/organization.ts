@@ -55,6 +55,6 @@ export async function updateCopilotSettings({
 
 // Writes onboarding metadata (e.g. productUseCases) onto the external (Clerk) organization
 // and the internal Mongo organization. Org context is resolved server-side from the session.
-export async function updateExternalOrganization(data: UpdateExternalOrganizationDto): Promise<unknown> {
-  return post('/clerk/organization', { body: data });
+export async function updateExternalOrganization(data: UpdateExternalOrganizationDto): Promise<void> {
+  await post('/clerk/organization', { body: data });
 }

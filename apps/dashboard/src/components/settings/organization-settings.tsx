@@ -90,6 +90,7 @@ export function OrganizationSettings({ clerkAppearance }: { clerkAppearance: Cle
   // Keep Clerk's embedded navbar hidden and drive its hash routes from Novu's own sub-tabs.
   const [activeTab, setActiveTab] = useState<OrganizationProfileTab>(getOrganizationProfileTabFromHash);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload once per organization; depending on the object would rerun after every reload.
   useEffect(() => {
     if (EE_AUTH_PROVIDER !== 'clerk' || !organization) {
       return;

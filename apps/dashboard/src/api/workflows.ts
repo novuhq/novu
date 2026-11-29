@@ -115,6 +115,7 @@ export const getWorkflowTestData = async ({
   return data;
 };
 
+// biome-ignore lint/plugin: Existing trigger payload typing is outside this change.
 export async function triggerWorkflow({
   environment,
   name,
@@ -141,7 +142,10 @@ export async function triggerWorkflow({
     body: {
       name,
       to,
-      payload: { ...(payload ?? {}), __source: (payload as any)?.__source ?? 'dashboard' },
+      payload: {
+        ...(payload ?? {}),
+        __source: (payload as { __source?: unknown } | null | undefined)?.__source ?? 'dashboard',
+      },
       context: context ?? undefined,
       ...(overrides && Object.keys(overrides).length > 0 ? { overrides } : {}),
       ...(bridgeUrl ? { bridgeUrl } : {}),
