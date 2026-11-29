@@ -198,6 +198,7 @@ export function CopilotTurnView({
         <CopilotAssistantMessage
           key={reply.id}
           message={reply}
+          canChoose={turn.details?.asksAllowed === true}
           onResume={onResume ? () => onResume(reply.id) : undefined}
         />
       ))}

@@ -134,6 +134,8 @@ import { SetIntegrationAsPrimaryCommand } from './usecases/set-integration-as-pr
 import { SetIntegrationAsPrimary } from './usecases/set-integration-as-primary/set-integration-as-primary.usecase';
 import { SlackQuickSetupCommand } from './usecases/slack-quick-setup/slack-quick-setup.command';
 import { SlackQuickSetup } from './usecases/slack-quick-setup/slack-quick-setup.usecase';
+import { SlackTestMessageCommand } from './usecases/slack-test-message/slack-test-message.command';
+import { SlackTestMessage } from './usecases/slack-test-message/slack-test-message.usecase';
 import { TestIntegrationConnectionCommand } from './usecases/test-integration-connection/test-integration-connection.command';
 import { TestIntegrationConnection } from './usecases/test-integration-connection/test-integration-connection.usecase';
 import { UpdateIntegrationCommand } from './usecases/update-integration/update-integration.command';
@@ -177,6 +179,7 @@ export class IntegrationsController {
     private azureSetupOauthCallbackUsecase: AzureSetupOauthCallback,
     private msTeamsHealthCheckUsecase: MsTeamsHealthCheck,
     private testIntegrationConnectionUsecase: TestIntegrationConnection,
+    private slackTestMessageUsecase: SlackTestMessage,
     private listMailgunDomainsUsecase: ListMailgunDomains,
     private whatsAppValidateTokenUsecase: WhatsAppValidateToken,
     private whatsAppEmbeddedSignupUsecase: WhatsAppEmbeddedSignup,
@@ -1252,6 +1255,26 @@ export class IntegrationsController {
         appName: body.appName,
         subscriberId: body.subscriberId,
         connectionIdentifier: body.connectionIdentifier,
+      })
+    );
+  }
+
+  @Post('/:integrationId/slack-test-message')
+  @ApiExcludeEndpoint()
+  @RequireAuthentication()
+  @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
+  async slackTestMessage(
+    @UserSession() user: UserSessionData,
+    @Param('integrationId') integrationId: string
+  ): Promise<{ sent: true }> {
+    return this.slackTestMessageUsecase.execute(
+      SlackTestMessageCommand.create({
+        environmentId: user.environmentId,
+        organizationId: user.organizationId,
+        userId: user._id,
+        integrationId,
+        // The dashboard connects Slack as the signed-in user, so only their own Slack gets the message.
+        subscriberId: user._id,
       })
     );
   }

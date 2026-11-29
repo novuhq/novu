@@ -3,7 +3,6 @@ import {
   ChannelTypeEnum,
   CheckIntegrationResponseEnum,
   ICheckIntegrationResponse,
-  IEmailEventBody,
   IEmailOptions,
   IEmailProvider,
   ISendMessageSuccessResponse,
@@ -13,6 +12,44 @@ import {
 import type { Message, MessageAttachment, SMTPClient } from 'emailjs';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
 import { IEmailJsConfig } from './emailjs.config';
+
+/**
+ * emailjs opens `attachment.path` with `fs.open` and pipes `attachment.stream`.
+ * `attachment` is merged with tenant-controlled `_passthrough.body`, so a caller
+ * could otherwise make the worker read a local file (e.g. `/etc/passwd`) and
+ * email it out. Novu only ever builds in-memory `data` attachments, so drop
+ * `path` / `stream` everywhere, including nested `related` / `alternative`.
+ */
+function stripLocalAttachmentSources(value: unknown): MessageAttachment[] | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+
+  const list = Array.isArray(value) ? value : [value];
+
+  return list.filter(isPlainRecord).map((attachment) => sanitizeAttachment(attachment, 0));
+}
+
+function sanitizeAttachment(attachment: Record<string, unknown>, depth: number): MessageAttachment {
+  const { path: _path, stream: _stream, related, alternative, ...rest } = attachment;
+  const sanitized: Record<string, unknown> = { ...rest };
+
+  if (depth < 5 && Array.isArray(related)) {
+    sanitized.related = related.filter(isPlainRecord).map((item) => sanitizeAttachment(item, depth + 1));
+  }
+
+  if (typeof alternative === 'boolean') {
+    sanitized.alternative = alternative;
+  } else if (depth < 5 && isPlainRecord(alternative)) {
+    sanitized.alternative = sanitizeAttachment(alternative, depth + 1);
+  }
+
+  return sanitized as MessageAttachment;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 export class EmailJsProvider extends BaseProvider implements IEmailProvider {
   protected casing: CasingEnum = CasingEnum.KEBAB_CASE;
@@ -45,17 +82,15 @@ export class EmailJsProvider extends BaseProvider implements IEmailProvider {
     }
 
     const { Message: EmailJsMessage } = await import('emailjs');
-    const sent = await this.client?.sendAsync(
-      new EmailJsMessage(this.transform(bridgeProviderData, headers).body as Message['header'])
-    );
+    const merged = this.transform(bridgeProviderData, headers).body as Message['header'] & { attachment?: unknown };
+    merged.attachment = stripLocalAttachmentSources(merged.attachment);
+    const sent = await this.client?.sendAsync(new EmailJsMessage(merged));
 
     return {
-      id: sent.header['message-id']!,
+      id: sent.header['message-id'] ?? '',
       date: sent.header.date,
     };
   }
-  getMessageId?: (body: any | any[]) => string[];
-  parseEventBody?: (body: any | any[], identifier: string) => IEmailEventBody | undefined;
 
   private async ensureClientInitialized() {
     if (!this.client) {

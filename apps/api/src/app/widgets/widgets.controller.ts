@@ -140,6 +140,7 @@ export class WidgetsController {
       organizationId: subscriberSession._organizationId,
       subscriberId: subscriberSession.subscriberId,
       environmentId: subscriberSession._environmentId,
+      contextKeys: subscriberSession.contextKeys,
       page: query.page,
       feedId: feedsQuery,
       query: { seen: query.seen, read: query.read },
@@ -166,6 +167,7 @@ export class WidgetsController {
         organizationId: subscriberSession._organizationId,
         subscriberId: subscriberSession.subscriberId,
         environmentId: subscriberSession._environmentId,
+        contextKeys: subscriberSession.contextKeys,
         feedId: feedsQuery,
         seen: parsedSeen,
         limit,
@@ -189,6 +191,7 @@ export class WidgetsController {
         organizationId: subscriberSession._organizationId,
         subscriberId: subscriberSession.subscriberId,
         environmentId: subscriberSession._environmentId,
+        contextKeys: subscriberSession.contextKeys,
         feedId: feedsQuery,
         read: parsedRead,
         limit,
@@ -213,6 +216,7 @@ export class WidgetsController {
       organizationId: subscriberSession._organizationId,
       subscriberId: subscriberSession.subscriberId,
       environmentId: subscriberSession._environmentId,
+      contextKeys: subscriberSession.contextKeys,
       feedId: feedsQuery,
       seen: query.seen,
       read: query.read,
@@ -247,6 +251,7 @@ export class WidgetsController {
         organizationId: subscriberSession._organizationId,
         subscriberId: subscriberSession.subscriberId,
         environmentId: subscriberSession._environmentId,
+        contextKeys: subscriberSession.contextKeys,
         messageIds,
         mark: body.mark,
       })
@@ -270,6 +275,7 @@ export class WidgetsController {
         organizationId: subscriberSession._organizationId,
         subscriberId: subscriberSession.subscriberId,
         environmentId: subscriberSession._environmentId,
+        contextKeys: subscriberSession.contextKeys,
         messageIds,
         markAs: body.markAs,
         __source: 'notification_center',
@@ -294,6 +300,7 @@ export class WidgetsController {
       organizationId: subscriberSession._organizationId,
       subscriberId: subscriberSession.subscriberId,
       environmentId: subscriberSession._environmentId,
+      contextKeys: subscriberSession.contextKeys,
       messageId,
     });
 
@@ -315,6 +322,7 @@ export class WidgetsController {
       organizationId: subscriberSession._organizationId,
       subscriberId: subscriberSession.subscriberId,
       environmentId: subscriberSession._environmentId,
+      contextKeys: subscriberSession.contextKeys,
       feedId: query.feedId,
     });
 
@@ -336,6 +344,7 @@ export class WidgetsController {
         organizationId: subscriberSession._organizationId,
         subscriberId: subscriberSession.subscriberId,
         environmentId: subscriberSession._environmentId,
+        contextKeys: subscriberSession.contextKeys,
         messageIds: body.messageIds,
       })
     );
@@ -357,6 +366,7 @@ export class WidgetsController {
         organizationId: subscriberSession._organizationId,
         subscriberId: subscriberSession.subscriberId,
         environmentId: subscriberSession._environmentId,
+        contextKeys: subscriberSession.contextKeys,
         markAs: MessagesStatusEnum.READ,
         feedIdentifiers: feedIds,
       })
@@ -379,6 +389,7 @@ export class WidgetsController {
         organizationId: subscriberSession._organizationId,
         subscriberId: subscriberSession.subscriberId,
         environmentId: subscriberSession._environmentId,
+        contextKeys: subscriberSession.contextKeys,
         markAs: MessagesStatusEnum.SEEN,
         feedIdentifiers: feedIds,
       })
@@ -398,6 +409,7 @@ export class WidgetsController {
         organizationId: subscriberSession._organizationId,
         subscriberId: subscriberSession.subscriberId,
         environmentId: subscriberSession._environmentId,
+        contextKeys: subscriberSession.contextKeys,
         messageId,
         type,
         payload: body.payload,
