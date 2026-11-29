@@ -93,7 +93,8 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
   useRegisterCopilotPageView(CopilotPageEnum.ACTIVITY, {
     viewing: buildRequestsViewing(
       searchParams,
-      selectedLogId ? { id: selectedLogId, method: selectedLog?.method, path: selectedLog?.path } : undefined
+      selectedLogId ? { id: selectedLogId, method: selectedLog?.method, path: selectedLog?.path } : undefined,
+      filters.dateRange
     ),
   });
 

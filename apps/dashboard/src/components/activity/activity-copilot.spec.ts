@@ -62,4 +62,16 @@ describe('buildRequestsViewing', () => {
       filters: { status: ['400', '500'], urlPattern: '/v1/events', dateRange: '7d' },
     });
   });
+
+  it('reports the period the table shows when the URL names one the plan does not allow', () => {
+    expect(buildRequestsViewing(new URLSearchParams('dateRange=90d'), undefined, '7d')).toEqual({
+      filters: { dateRange: '7d' },
+    });
+  });
+
+  it('leaves the period out when the URL does not name one, like the other defaults', () => {
+    expect(buildRequestsViewing(new URLSearchParams('status=400'), undefined, '7d')).toEqual({
+      filters: { status: '400' },
+    });
+  });
 });
