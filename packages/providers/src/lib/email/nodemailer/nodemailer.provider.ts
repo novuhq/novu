@@ -7,6 +7,7 @@ import {
   IEmailOptions,
   IEmailProvider,
   ISendMessageSuccessResponse,
+  IVerifyCredentialsResponse,
 } from '@novu/stateless';
 import nodemailer, { SendMailOptions, Transporter } from 'nodemailer';
 import DKIM from 'nodemailer/lib/dkim';
@@ -14,6 +15,8 @@ import SMTPTransport from 'nodemailer/lib/smtp-transport';
 import { ConnectionOptions } from 'tls';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
 import { WithPassthrough } from '../../../utils/types';
+import { verifyCredentialsWith } from '../../../utils/verify-credentials';
+import { classifySmtpVerification } from '../../../utils/verify-smtp-credentials';
 
 interface INodemailerConfig {
   from: string;
@@ -132,6 +135,14 @@ export class NodemailerProvider extends BaseProvider implements IEmailProvider {
       id: info?.messageId,
       date: new Date().toISOString(),
     };
+  }
+
+  /** Connects and logs in to the SMTP server without sending an email. */
+  async verifyCredentials(): Promise<IVerifyCredentialsResponse> {
+    return verifyCredentialsWith(
+      () => this.withPinnedTransport((transport) => transport.verify()),
+      classifySmtpVerification
+    );
   }
 
   async checkIntegration(options: IEmailOptions): Promise<ICheckIntegrationResponse> {

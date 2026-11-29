@@ -8,10 +8,12 @@ import {
   IEmailOptions,
   IEmailProvider,
   ISendMessageSuccessResponse,
+  IVerifyCredentialsResponse,
 } from '@novu/stateless';
 import { Client, type SendEmailV3_1 } from 'node-mailjet';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
 import { WithPassthrough } from '../../../utils/types';
+import { verifyCredentialsWith } from '../../../utils/verify-credentials';
 
 const MAILJET_API_VERSION = 'v3.1';
 
@@ -62,6 +64,11 @@ export class MailjetEmailProvider extends BaseProvider implements IEmailProvider
       id: clientResponse.headers['x-mj-request-guid'],
       date: new Date().toISOString(),
     };
+  }
+
+  /** Reads the account's user: a read-only call that never sends an email. */
+  async verifyCredentials(): Promise<IVerifyCredentialsResponse> {
+    return verifyCredentialsWith(() => this.mailjetClient.get('user', { version: 'v3' }).request());
   }
 
   async checkIntegration(options: IEmailOptions): Promise<ICheckIntegrationResponse> {
@@ -130,6 +137,7 @@ export class MailjetEmailProvider extends BaseProvider implements IEmailProvider
     };
   }
 
+  // biome-ignore lint/suspicious/noExplicitAny: pre-existing; mirrors the untyped provider webhook body contract
   getMessageId(body: any | any[]): string[] {
     if (Array.isArray(body)) {
       return body.map((item) => item.MessageID);
@@ -138,6 +146,7 @@ export class MailjetEmailProvider extends BaseProvider implements IEmailProvider
     return [body.MessageID];
   }
 
+  // biome-ignore lint/suspicious/noExplicitAny: pre-existing; mirrors the untyped provider webhook body contract
   parseEventBody(body: any | any[], identifier: string): IEmailEventBody | undefined {
     if (Array.isArray(body)) {
       body = body.find((item) => item.MessageID === identifier);
