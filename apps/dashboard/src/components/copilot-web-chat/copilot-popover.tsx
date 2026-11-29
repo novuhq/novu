@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { type RefObject, useRef } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 import {
   RiAddLine,
   RiCloseLine,
@@ -231,6 +231,32 @@ function CopilotPopover({
   );
 }
 
+/**
+ * The launcher hands the focus back when the popover closes. While a page hides it, nothing would, so the focus goes
+ * back to what held it when the popover opened (e.g. a field in the setup drawer).
+ */
+function useRestoreFocusWhileLauncherHidden(isOpen: boolean, isLauncherHidden: boolean) {
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(isOpen);
+
+  useEffect(() => {
+    const focused = document.activeElement;
+    const popover = document.getElementById(COPILOT_POPOVER_ID);
+
+    if (!wasOpenRef.current && isOpen) {
+      returnFocusRef.current = focused instanceof HTMLElement && !popover?.contains(focused) ? focused : null;
+    }
+
+    if (wasOpenRef.current && !isOpen && isLauncherHidden) {
+      const isFocusLeaving = !focused || focused === document.body || !!popover?.contains(focused);
+      if (isFocusLeaving && returnFocusRef.current?.isConnected) returnFocusRef.current.focus();
+      returnFocusRef.current = null;
+    }
+
+    wasOpenRef.current = isOpen;
+  }, [isOpen, isLauncherHidden]);
+}
+
 /** Shows the launcher/popover only once a page registered its context: the canvas or step editor, or a Copilot page. */
 export function CopilotPopoverMount() {
   const { pageContext, isOpen, isAvailable } = useCopilotWebChat();
@@ -242,6 +268,7 @@ export function CopilotPopoverMount() {
   const isOverSheet = !!pageView?.overSheet;
   // Once open, the launcher is the panel's minimize button, so it only hides while the panel is closed.
   const isLauncherHidden = !!pageView?.hideLauncher && !isOpen;
+  useRestoreFocusWhileLauncherHidden(isOpen, !!pageView?.hideLauncher);
   const sheetLift = isOverSheet ? COPILOT_SHEET_LIFT_PX : 0;
   const topLimit = useCopilotTopLimit();
   const frame = resolveCopilotPanelFrame({ layout, viewport, sheetLift, topLimit });
