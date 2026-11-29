@@ -238,7 +238,10 @@ export function CopilotPopoverMount() {
   const layout = useCopilotPanelLayout();
   const viewport = useCopilotViewport();
   // Above a sheet (z-50) and its overlay, with the launcher, as the design shows it.
-  const isOverSheet = !!useCopilotPageView()?.overSheet;
+  const pageView = useCopilotPageView();
+  const isOverSheet = !!pageView?.overSheet;
+  // Once open, the launcher is the panel's minimize button, so it only hides while the panel is closed.
+  const isLauncherHidden = !!pageView?.hideLauncher && !isOpen;
   const sheetLift = isOverSheet ? COPILOT_SHEET_LIFT_PX : 0;
   const topLimit = useCopilotTopLimit();
   const frame = resolveCopilotPanelFrame({ layout, viewport, sheetLift, topLimit });
@@ -261,7 +264,7 @@ export function CopilotPopoverMount() {
   return (
     <>
       {/* The panel grows out of the launcher only while it sits above it; moved elsewhere, the launcher steps aside. */}
-      <CopilotLauncher isHiddenWhileOpen={drag.isDragging || !!layout.offset} />
+      {!isLauncherHidden && <CopilotLauncher isHiddenWhileOpen={drag.isDragging || !!layout.offset} />}
       <CopilotPopover
         panelRef={panelRef}
         layout={layout}

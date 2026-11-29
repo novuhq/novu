@@ -51,11 +51,15 @@ function isTrackingOn(data: IntegrationFormData) {
   return Boolean(value) && value !== 'false';
 }
 
-/** Tells the Copilot which provider's connect form is open: a filter, since no integration exists yet. */
+/**
+ * Tells the Copilot which provider's connect form is open: a filter, since no integration exists yet. The setup
+ * drawer has its own footer actions, so the Ask Copilot pill stays out of the way while it is open.
+ */
 function useCopilotProviderView(isOpened: boolean, providerId: string | undefined) {
   useRegisterCopilotPageView(CopilotPageEnum.INTEGRATIONS, {
     viewing: isOpened && providerId ? { filters: { provider: providerId } } : undefined,
     overSheet: isOpened,
+    hideLauncher: isOpened,
   });
 }
 
