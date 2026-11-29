@@ -644,3 +644,15 @@ export function getCopilotLinkKind(href: string | undefined, origin: string): Co
 export function isModifiedClick(event: Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>) {
   return event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 }
+
+/** The in-app path of a dashboard link, for the router; `undefined` for a link out of the dashboard. */
+export function toDashboardPath(url: string, origin: string): string | undefined {
+  try {
+    const parsed = new URL(url, origin);
+    if (parsed.origin !== origin) return undefined;
+
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return undefined;
+  }
+}
