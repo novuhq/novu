@@ -64,6 +64,7 @@ const DETAILS = {
   thoughtMs: 6_200,
   thoughts: ['Check each step.'],
   followUps: [{ text: 'Connect push provider', url: 'https://dashboard.novu.co/integrations' }, { text: 'Test it' }],
+  asksAllowed: true,
 };
 
 const LIST_CARD = {
@@ -116,7 +117,21 @@ describe('readCopilotAnswerDetails', () => {
         thoughts: ['  Plan  ', 3, ''],
         followUps: [{ text: ' A ' }, { text: '' }, 'B', { text: 'C', url: 7 }, { text: 'D' }, { text: 'E' }],
       })
-    ).toEqual({ thoughtMs: 0, thoughts: ['Plan'], followUps: [{ text: 'A' }, { text: 'C' }, { text: 'D' }] });
+    ).toEqual({
+      thoughtMs: 0,
+      thoughts: ['Plan'],
+      followUps: [{ text: 'A' }, { text: 'C' }, { text: 'D' }],
+      asksAllowed: false,
+    });
+  });
+
+  it("allows the reply's asks only when the details say so", () => {
+    const details = { thoughtMs: 0, thoughts: [], followUps: [] };
+
+    expect(readCopilotAnswerDetails({ ...details, asksAllowed: true })?.asksAllowed).toBe(true);
+    expect(readCopilotAnswerDetails({ ...details, asksAllowed: false })?.asksAllowed).toBe(false);
+    expect(readCopilotAnswerDetails({ ...details, asksAllowed: 'yes' })?.asksAllowed).toBe(false);
+    expect(readCopilotAnswerDetails(details)?.asksAllowed).toBe(false);
   });
 
   it('is undefined for data that is not answer details', () => {
@@ -229,6 +244,20 @@ describe('getCopilotAnswerText and hasCopilotReviewCard', () => {
     expect(hasCopilotReviewCard(turn)).toBe(true);
     expect(hasCopilotReviewCard(groupCopilotTurns([userMessage('u1', 'Hi'), assistantMessage('a1', 'Hi')])[0])).toBe(
       false
+    );
+  });
+
+  it('keeps the options of a question as a list', () => {
+    const turn = groupCopilotTurns([
+      userMessage('u1', 'Can we reach Jane on SMS?'),
+      assistantMessage(
+        'a1',
+        'Which Jane?\n```choices\nJane Doe · jane@acme.com · user_123\nJane Doe · jane.doe@acme.io · user_456\n```'
+      ),
+    ])[0];
+
+    expect(getCopilotAnswerText(turn)).toBe(
+      'Which Jane?\n\n- Jane Doe · jane@acme.com · user_123\n- Jane Doe · jane.doe@acme.io · user_456'
     );
   });
 
