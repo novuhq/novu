@@ -1562,6 +1562,9 @@ describe('Web Chat - /web-chat/conversations #novu-v2', () => {
     ]);
     expect(liveTitles[0].conversationIdentifier).to.equal(identifier);
     expect(liveTitles[0].agentId).to.equal(ctx.agentIdentifier);
+    // Each rename's sequence is minted by its save, so the client's sequence gate keeps the newest saved title.
+    expect(liveTitles[0].sequence).to.be.greaterThan(0);
+    expect(liveTitles[0].sequence).to.be.lessThan(liveTitles[1].sequence);
 
     const historyRes = await getEvents(identifier);
     expect(historyRes.status).to.equal(200);

@@ -617,6 +617,14 @@ export class AgentConversationService {
     return this.ledger.mint(params);
   }
 
+  /** Saves a changed title with its live event's sequence as `eventSequence`; `null` when the title is unchanged. */
+  async updateTitleAndMintEventSequence(
+    params: { environmentId: string; organizationId: string; conversationId: string },
+    title: string
+  ): Promise<ConversationEntity | null> {
+    return this.ledger.updateTitleAndMint(params, title);
+  }
+
   private async ensureParticipant(conversation: ConversationEntity, params: CreateOrGetConversationParams) {
     const alreadyPresent = conversation.participants.some(
       (p) => p.id === params.participantId && p.type === params.participantType

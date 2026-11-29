@@ -742,21 +742,56 @@ export class ConversationRepository extends BaseRepositoryV2<
       _organizationId: organizationId,
     };
 
-    if (minimum > 0) {
-      await this.update(
-        {
-          ...filter,
-          $or: [{ eventSequence: { $lt: minimum } }, { eventSequence: { $exists: false } }],
-        },
-        { $set: { eventSequence: minimum } }
-      );
-    }
+    await this.raiseEventSequenceTo(filter, minimum);
 
     const updated = await this.findOneAndUpdate(filter, { $inc: { eventSequence: count } }, { new: true });
     const lastSequence = updated?.eventSequence ?? count;
     const firstSequence = lastSequence - count + 1;
 
     return Array.from({ length: count }, (_, index) => firstSequence + index);
+  }
+
+  /**
+   * Saves a changed title and allocates the sequence for its live event in the same write, so overlapping renames
+   * are numbered in the order they were saved. Returns `null` when the conversation already had this title.
+   */
+  async updateTitleWithEventSequence(
+    environmentId: string,
+    organizationId: string,
+    conversationId: string,
+    title: string,
+    minimum = 0
+  ): Promise<ConversationEntity | null> {
+    const filter = {
+      _id: conversationId,
+      _environmentId: environmentId,
+      _organizationId: organizationId,
+    };
+
+    await this.raiseEventSequenceTo(filter, minimum);
+
+    return this.findOneAndUpdate(
+      { ...filter, title: { $ne: title } },
+      { $set: { title }, $inc: { eventSequence: 1 } },
+      { new: true }
+    );
+  }
+
+  private async raiseEventSequenceTo(
+    filter: { _id: string; _environmentId: string; _organizationId: string },
+    minimum: number
+  ): Promise<void> {
+    if (minimum <= 0) {
+      return;
+    }
+
+    await this.update(
+      {
+        ...filter,
+        $or: [{ eventSequence: { $lt: minimum } }, { eventSequence: { $exists: false } }],
+      },
+      { $set: { eventSequence: minimum } }
+    );
   }
 
   async incrementTokenUsage(

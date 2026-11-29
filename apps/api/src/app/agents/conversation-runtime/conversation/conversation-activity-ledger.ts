@@ -9,6 +9,7 @@ import {
   ConversationActivitySignalData,
   ConversationActivityToolData,
   ConversationActivityTypeEnum,
+  ConversationEntity,
   ConversationRepository,
   resolveCurrentMessage as foldCurrentMessage,
   isDuplicateKeyError,
@@ -111,6 +112,13 @@ export class ConversationActivityLedger {
 
   async mint(params: { environmentId: string; organizationId: string; conversationId: string }): Promise<number> {
     return this.eventSequenceService.mint(params);
+  }
+
+  async updateTitleAndMint(
+    params: { environmentId: string; organizationId: string; conversationId: string },
+    title: string
+  ): Promise<ConversationEntity | null> {
+    return this.eventSequenceService.updateTitleAndMint(params, title);
   }
 
   /**

@@ -632,22 +632,28 @@ export class AgentEventSink {
       return;
     }
 
-    const isChanged = await this.conversationRepository.updateTitle(
-      context.environmentId,
-      context.organizationId,
-      context.conversationId,
-      title
-    );
-    if (!isChanged || !context.platform || !usesProtocolEventApprovals(context.platform)) {
+    if (!context.platform || !usesProtocolEventApprovals(context.platform)) {
+      await this.conversationRepository.updateTitle(
+        context.environmentId,
+        context.organizationId,
+        context.conversationId,
+        title
+      );
+
       return;
     }
 
-    const conversation = await this.conversationService.getConversation(
-      context.conversationId,
-      context.environmentId,
-      context.organizationId
+    // The live sequence is minted by the same write, so overlapping renames reach open clients in the order they
+    // were saved: the client drops an envelope at or behind its last sequence.
+    const conversation = await this.conversationService.updateTitleAndMintEventSequence(
+      {
+        environmentId: context.environmentId,
+        organizationId: context.organizationId,
+        conversationId: context.conversationId,
+      },
+      title
     );
-    if (!conversation) {
+    if (!conversation?.eventSequence) {
       return;
     }
 
@@ -659,6 +665,7 @@ export class AgentEventSink {
       event: { type: 'title', title },
       runId: envelope.runId,
       turnId: envelope.turnId,
+      sequence: conversation.eventSequence,
     });
   }
 
