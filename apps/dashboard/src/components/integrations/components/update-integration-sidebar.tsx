@@ -371,6 +371,10 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
             verificationById={verificationById}
             isSwitchDisabled={isWriting}
             onSelect={handleSelectEnvironment}
+            // The + copies it like "Duplicate to…", so it shows only where duplicating is allowed.
+            onAddToEnvironment={handleDuplicate}
+            canAddToEnvironment={duplicateTargets.length > 0}
+            isAdding={isDuplicating}
           />
           <div className="scrollbar-custom flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
             <EnvironmentTitle environment={environment} verification={verification} />
