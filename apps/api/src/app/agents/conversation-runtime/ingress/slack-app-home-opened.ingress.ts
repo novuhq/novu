@@ -101,10 +101,13 @@ export class SlackAppHomeOpenedIngress {
     const client = this.createClient(installation.token);
     const history = await client.conversations.history({ channel, limit: 1 });
     if ((history.messages?.length ?? 0) > 0) {
+      this.logger.info({ agentId: config.agentId, channel }, 'Slack welcome skipped: the conversation has messages');
+
       return;
     }
 
     await client.chat.postMessage({ channel, text, mrkdwn: true });
+    this.logger.info({ agentId: config.agentId, channel }, 'Slack welcome message sent');
   }
 
   protected createClient(token: string): Pick<WebClient, 'conversations' | 'chat'> {

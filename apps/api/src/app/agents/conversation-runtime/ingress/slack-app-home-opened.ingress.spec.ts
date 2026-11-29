@@ -34,7 +34,7 @@ describe('SlackAppHomeOpenedIngress', () => {
     history = sinon.stub().resolves({ messages: [] });
     postMessage = sinon.stub().resolves({ ok: true });
 
-    const logger = { setContext: sinon.stub(), warn: sinon.stub() };
+    const logger = { setContext: sinon.stub(), warn: sinon.stub(), info: sinon.stub() };
     ingress = new SlackAppHomeOpenedIngress(logger as never, { resolveSlackInstallation } as never);
     sinon.stub(ingress as never, 'createClient').returns({
       conversations: { history },

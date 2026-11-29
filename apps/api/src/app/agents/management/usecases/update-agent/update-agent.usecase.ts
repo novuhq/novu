@@ -97,6 +97,8 @@ export class UpdateAgent {
 
     const { $set, $unset } = this.buildUpdateOps(command, existing);
     const update = Object.keys($unset).length > 0 ? { $set, $unset } : { $set };
+    // An update can be unset-only, e.g. clearing `behavior.welcomeMessage` back to its default.
+    const hasChanges = Object.keys($set).length > 0 || Object.keys($unset).length > 0;
 
     const newName = command.name;
     const agentQuery = {
@@ -107,7 +109,7 @@ export class UpdateAgent {
 
     if (newName !== undefined && newName !== existing.name) {
       await this.agentRepository.withTransaction(async (session) => {
-        if (Object.keys($set).length > 0) {
+        if (hasChanges) {
           await this.agentRepository.update(agentQuery, update, session ? { session } : {});
         }
 
@@ -117,7 +119,7 @@ export class UpdateAgent {
           session
         );
       });
-    } else if (Object.keys($set).length > 0) {
+    } else if (hasChanges) {
       await this.agentRepository.updateOne(agentQuery, update);
     }
 
