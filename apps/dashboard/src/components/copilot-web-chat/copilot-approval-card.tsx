@@ -1,7 +1,5 @@
 import type { AgentApprovalPart } from '@novu/js';
-import { useState } from 'react';
 import { Button } from '@/components/primitives/button';
-import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useFetchIntegrations } from '@/hooks/use-fetch-integrations';
 import { describeCopilotChange, getApprovalIntegrationId } from './copilot-approval';
@@ -12,17 +10,17 @@ import { useCopilotWebChat } from './copilot-web-chat-context';
  * Copilot nothing was changed. Once decided, the card shrinks to a one-line record.
  */
 export function CopilotApprovalBlock({ part }: { part: AgentApprovalPart }) {
-  const { chat } = useCopilotWebChat();
-  const { currentEnvironment } = useEnvironment();
+  const { respondToApproval, pendingApprovalId } = useCopilotWebChat();
+  const { environments } = useEnvironment();
   const { integrations } = useFetchIntegrations();
-  const [isResponding, setIsResponding] = useState(false);
 
   const integrationId = getApprovalIntegrationId(part);
   const integration = integrationId ? integrations?.find((candidate) => candidate._id === integrationId) : undefined;
-  const change = describeCopilotChange(part, {
-    name: integration?.name,
-    environmentName: integration ? currentEnvironment?.name : undefined,
-  });
+  // The list holds the integrations of every environment, so the name comes from the integration's own environment.
+  const environment = integration
+    ? environments?.find((candidate) => candidate._id === integration._environmentId)
+    : undefined;
+  const change = describeCopilotChange(part, { name: integration?.name, environmentName: environment?.name });
 
   if (part.state !== 'pending') {
     return (
@@ -32,16 +30,7 @@ export function CopilotApprovalBlock({ part }: { part: AgentApprovalPart }) {
     );
   }
 
-  const respond = async (decision: 'approved' | 'denied') => {
-    if (!chat || isResponding) return;
-
-    setIsResponding(true);
-    const { error } = await chat.respondToAction({ approvalId: part.approvalId, decision });
-    if (!error) return;
-
-    setIsResponding(false);
-    showErrorToast("Couldn't reach the Copilot. Try again.");
-  };
+  const isResponding = pendingApprovalId === part.approvalId;
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-stroke-soft bg-bg-weak p-3">
@@ -54,7 +43,7 @@ export function CopilotApprovalBlock({ part }: { part: AgentApprovalPart }) {
           variant="secondary"
           mode="outline"
           disabled={isResponding}
-          onClick={() => respond('denied')}
+          onClick={() => void respondToApproval(part.approvalId, 'denied')}
         >
           Reject
         </Button>
@@ -64,7 +53,7 @@ export function CopilotApprovalBlock({ part }: { part: AgentApprovalPart }) {
           variant="primary"
           mode="filled"
           disabled={isResponding}
-          onClick={() => respond('approved')}
+          onClick={() => void respondToApproval(part.approvalId, 'approved')}
         >
           Approve
         </Button>

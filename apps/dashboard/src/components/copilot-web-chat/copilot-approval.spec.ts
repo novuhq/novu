@@ -33,6 +33,15 @@ describe('describeCopilotChange', () => {
     ).toBe('Update "SendGrid" in Development: rename it to "Mail", turn it off');
   });
 
+  it('does not call the integration by its new name once a rename has run', () => {
+    expect(
+      describeCopilotChange(
+        { toolName: 'update_integration', input: { name: 'Mail' } },
+        { name: 'Mail', environmentName: 'Development' }
+      )
+    ).toBe('Update this integration: rename it to "Mail"');
+  });
+
   it('matches a tool name the MCP server namespaced', () => {
     expect(describeCopilotChange({ toolName: 'novu__set_primary_integration' }, INTEGRATION)).toBe(
       'Make "SendGrid" in Development the primary integration of its channel'

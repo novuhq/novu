@@ -43,7 +43,8 @@ export function describeCopilotChange(
     case 'set_primary_integration':
       return `Make ${subject} the primary integration of its channel`;
     case 'update_integration':
-      return describeUpdate(input, subject);
+      // After an approved rename the integration carries its new name, which is not the name the change started from.
+      return describeUpdate(input, integration?.name === input.name ? describeSubject() : subject);
     default:
       return `Run ${normalizeToolName(toolName).replace(/_/g, ' ')}`;
   }
