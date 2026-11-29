@@ -183,7 +183,7 @@ export function CopilotTurnView({
       {turn.prompt && <CopilotUserMessage message={turn.prompt} />}
       {turn.details && !hasThinkingParts && <ThoughtFor details={turn.details} />}
       {turn.replies.map((reply) => (
-        <CopilotAssistantMessage key={reply.id} message={reply} />
+        <CopilotAssistantMessage key={reply.id} message={reply} canChoose={turn.details?.asksAllowed === true} />
       ))}
       {turn.resultCards.map((card, index) => (
         <CopilotResultCardView key={`${card.type}:${index}`} card={card} />

@@ -64,6 +64,7 @@ const DETAILS = {
   thoughtMs: 6_200,
   thoughts: ['Check each step.'],
   followUps: [{ text: 'Connect push provider', url: 'https://dashboard.novu.co/integrations' }, { text: 'Test it' }],
+  asksAllowed: true,
 };
 
 const LIST_CARD = {
@@ -116,7 +117,21 @@ describe('readCopilotAnswerDetails', () => {
         thoughts: ['  Plan  ', 3, ''],
         followUps: [{ text: ' A ' }, { text: '' }, 'B', { text: 'C', url: 7 }, { text: 'D' }, { text: 'E' }],
       })
-    ).toEqual({ thoughtMs: 0, thoughts: ['Plan'], followUps: [{ text: 'A' }, { text: 'C' }, { text: 'D' }] });
+    ).toEqual({
+      thoughtMs: 0,
+      thoughts: ['Plan'],
+      followUps: [{ text: 'A' }, { text: 'C' }, { text: 'D' }],
+      asksAllowed: false,
+    });
+  });
+
+  it("allows the reply's asks only when the details say so", () => {
+    const details = { thoughtMs: 0, thoughts: [], followUps: [] };
+
+    expect(readCopilotAnswerDetails({ ...details, asksAllowed: true })?.asksAllowed).toBe(true);
+    expect(readCopilotAnswerDetails({ ...details, asksAllowed: false })?.asksAllowed).toBe(false);
+    expect(readCopilotAnswerDetails({ ...details, asksAllowed: 'yes' })?.asksAllowed).toBe(false);
+    expect(readCopilotAnswerDetails(details)?.asksAllowed).toBe(false);
   });
 
   it('is undefined for data that is not answer details', () => {

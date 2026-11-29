@@ -193,18 +193,23 @@ function ToolGroup({ block }: { block: Extract<AssistantBlock, { kind: 'tools' }
   );
 }
 
-/** The options the Copilot asked the user to pick from: a click sends the option as the user's reply. */
+/**
+ * The options the Copilot asked the user to pick from: a click sends the option as the user's reply. Only clickable
+ * once the turn's answer details say the turn read nothing from outside the organization (`canChoose`).
+ */
 function ChoicesBlock({
   block,
   messageId,
+  canChoose,
 }: {
   block: Extract<AssistantBlock, { kind: 'choices' }>;
   messageId: string;
+  canChoose: boolean;
 }) {
   const { chat, sendMessage, isBusy } = useCopilotWebChat();
   const reply = getReplyAfter(chat?.messages ?? [], messageId);
   // Once the user has replied, typed or picked, the options stay as a record of what was asked.
-  const isLocked = block.streaming || isBusy || reply !== undefined;
+  const isLocked = !canChoose || block.streaming || isBusy || reply !== undefined;
 
   return (
     <fieldset
@@ -243,7 +248,7 @@ function ChoicesBlock({
   );
 }
 
-export function CopilotAssistantMessage({ message }: { message: AgentMessage }) {
+export function CopilotAssistantMessage({ message, canChoose }: { message: AgentMessage; canChoose: boolean }) {
   const blocks = buildAssistantBlocks(message);
 
   // A stopped reply with nothing to show still says it was stopped.
@@ -267,7 +272,9 @@ export function CopilotAssistantMessage({ message }: { message: AgentMessage }) 
           );
         }
 
-        if (block.kind === 'choices') return <ChoicesBlock key={block.key} block={block} messageId={message.id} />;
+        if (block.kind === 'choices') {
+          return <ChoicesBlock key={block.key} block={block} messageId={message.id} canChoose={canChoose} />;
+        }
 
         if (block.kind === 'thinking') return <ThinkingBlock key={block.key} block={block} />;
 

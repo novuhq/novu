@@ -37,6 +37,12 @@ export type CopilotAnswerDetails = {
   thoughts: string[];
   /** At most `COPILOT_FOLLOW_UPS_LIMIT`, the likeliest first. */
   followUps: CopilotFollowUp[];
+  /**
+   * False once the turn read text from outside the organization, such as an agent conversation. A picked choice is sent
+   * as the user's own message, which the next turn's write gate trusts, so the reply's choices are clickable only when
+   * this is true.
+   */
+  asksAllowed: boolean;
 };
 
 export const COPILOT_FOLLOW_UPS_LIMIT = 3;

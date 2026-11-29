@@ -54,7 +54,8 @@ export function readCopilotAnswerDetails(data: unknown): CopilotAnswerDetails | 
     ? data.followUps.flatMap((followUp) => readFollowUp(followUp) ?? []).slice(0, COPILOT_FOLLOW_UPS_LIMIT)
     : [];
 
-  return { thoughtMs: Math.max(0, data.thoughtMs), thoughts, followUps };
+  // Only an explicit `true` makes the reply's choices clickable, so details without it show them as text.
+  return { thoughtMs: Math.max(0, data.thoughtMs), thoughts, followUps, asksAllowed: data.asksAllowed === true };
 }
 
 function readAction(value: unknown): CopilotResultAction | undefined {
