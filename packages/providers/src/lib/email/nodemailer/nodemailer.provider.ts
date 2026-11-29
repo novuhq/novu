@@ -66,6 +66,16 @@ export class NodemailerProvider extends BaseProvider implements IEmailProvider {
       secure: this.config.secure,
       connectionTimeout: 10000,
       socketTimeout: 10000,
+      /**
+       * Prevent nodemailer from reading local files (`attachments[].path`,
+       * `html.path`, ...) or fetching URLs (`attachments[].href`, ...) when those
+       * fields are supplied through trigger `overrides._passthrough`. Without these
+       * flags a caller with an environment API key could exfiltrate worker-local
+       * files or perform SSRF via the outbound email. Attachments Novu builds use
+       * in-memory `content`, so this does not affect legitimate sends.
+       */
+      disableFileAccess: true,
+      disableUrlAccess: true,
       auth: authEnabled
         ? {
             user: this.config.user,

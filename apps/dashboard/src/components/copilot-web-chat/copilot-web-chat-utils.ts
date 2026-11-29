@@ -138,7 +138,7 @@ export function writeStoredConversationId(scope: string | undefined, conversatio
   }
 }
 
-/** The raised white surface of the empty state's icon tile and of the suggestions list. */
+/** The raised white surface of the Copilot's cards: the hero's icon tile, the suggestions list and the settings card. */
 export const COPILOT_RAISED_SURFACE_SHADOW =
   'shadow-[0_0_0_1px_rgba(14,18,27,0.04),0_1px_2px_0_rgba(14,18,27,0.06),0_0_2px_0_rgba(14,18,27,0.08)]';
 
@@ -525,5 +525,17 @@ export function isDashboardLink(url: string, origin: string): boolean {
     return new URL(url, origin).origin === origin;
   } catch {
     return false;
+  }
+}
+
+/** The in-app path of a dashboard link, for the router; `undefined` for a link out of the dashboard. */
+export function toDashboardPath(url: string, origin: string): string | undefined {
+  try {
+    const parsed = new URL(url, origin);
+    if (parsed.origin !== origin) return undefined;
+
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return undefined;
   }
 }

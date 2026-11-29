@@ -55,11 +55,23 @@ describe('buildRequestsViewing', () => {
 
   it('keeps only the request filters set in the URL', () => {
     const searchParams = new URLSearchParams(
-      'selectedLogId=req_1&status=400&status=500&urlPattern=/v1/events&limit=50'
+      'selectedLogId=req_1&status=400&status=500&urlPattern=/v1/events&dateRange=7d&limit=50'
     );
 
     expect(buildRequestsViewing(searchParams)).toEqual({
-      filters: { status: ['400', '500'], urlPattern: '/v1/events' },
+      filters: { status: ['400', '500'], urlPattern: '/v1/events', dateRange: '7d' },
+    });
+  });
+
+  it('reports the period the table shows when the URL names one the plan does not allow', () => {
+    expect(buildRequestsViewing(new URLSearchParams('dateRange=90d'), undefined, '7d')).toEqual({
+      filters: { dateRange: '7d' },
+    });
+  });
+
+  it('leaves the period out when the URL does not name one, like the other defaults', () => {
+    expect(buildRequestsViewing(new URLSearchParams('status=400'), undefined, '7d')).toEqual({
+      filters: { status: '400' },
     });
   });
 });

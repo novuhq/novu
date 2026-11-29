@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useFetchSubscription } from '@/hooks/use-fetch-subscription';
 import { getPersistedPageSize, usePersistedPageSize } from '@/hooks/use-persisted-page-size';
-import { getMaxAvailableLogsDateRange } from '@/utils/logs-filters.utils';
+import { getMaxAvailableLogsDateRange, resolveLogsDateRange } from '@/utils/logs-filters.utils';
 
 const LOGS_TABLE_ID = 'logs-table';
 
@@ -11,7 +11,7 @@ export interface LogsFilters {
   status: string[];
   transactionId: string;
   urlPattern: string;
-  createdGte: string; // Timestamp string for creation time filter, defaults to calculated timestamp based on max available range
+  dateRange: string; // Period such as '7d'; the URL's when the plan allows it, otherwise the longest one it allows
   source: string; // Request origin filter ('http' | 'inbound_email'); empty means all sources
 }
 
@@ -114,10 +114,10 @@ export function useLogsUrlState({ isSourceFilterEnabled = true }: UseLogsUrlStat
       status: searchParams.getAll('status'),
       transactionId: searchParams.get('transactionId') || '',
       urlPattern: searchParams.get('urlPattern') || '',
-      createdGte: searchParams.get('createdGte') || maxAvailableLogsDateRange, // Default to max available for user's tier
+      dateRange: resolveLogsDateRange({ dateRange: searchParams.get('dateRange'), organization, subscription }),
       source: searchParams.get('source') || '',
     }),
-    [searchParams, maxAvailableLogsDateRange]
+    [searchParams, organization, subscription]
   );
 
   const handleFiltersChange = useCallback(
@@ -127,7 +127,8 @@ export function useLogsUrlState({ isSourceFilterEnabled = true }: UseLogsUrlStat
         prev.delete('status');
         prev.delete('transactionId');
         prev.delete('urlPattern');
-        prev.delete('createdGte');
+        prev.delete('dateRange');
+        prev.delete('createdGte'); // Links from before the period replaced the timestamp
         prev.delete('source');
 
         // Set new filter params
@@ -141,8 +142,8 @@ export function useLogsUrlState({ isSourceFilterEnabled = true }: UseLogsUrlStat
           prev.set('transactionId', newFilters.transactionId);
         }
 
-        if (newFilters.createdGte) {
-          prev.set('createdGte', newFilters.createdGte);
+        if (newFilters.dateRange) {
+          prev.set('dateRange', newFilters.dateRange);
         }
 
         if (newFilters.urlPattern.trim()) {
@@ -167,7 +168,8 @@ export function useLogsUrlState({ isSourceFilterEnabled = true }: UseLogsUrlStat
       prev.delete('status');
       prev.delete('transactionId');
       prev.delete('urlPattern');
-      prev.delete('createdGte'); // Remove from URL so it uses default date range
+      prev.delete('dateRange'); // Remove from URL so it uses default date range
+      prev.delete('createdGte');
       prev.delete('source');
       prev.delete('page');
       return prev;
@@ -190,7 +192,7 @@ export function useLogsUrlState({ isSourceFilterEnabled = true }: UseLogsUrlStat
     return (
       filters.status.length > 0 ||
       filters.transactionId.trim() !== '' ||
-      filters.createdGte !== maxAvailableLogsDateRange ||
+      filters.dateRange !== maxAvailableLogsDateRange ||
       filters.urlPattern.trim() !== '' ||
       (isSourceFilterEnabled && filters.source.trim() !== '')
     );

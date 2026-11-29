@@ -14,10 +14,15 @@ export class UpdateMessageActions {
   ) {}
 
   async execute(command: UpdateMessageActionsCommand): Promise<MessageEntity> {
-    const foundMessage = await this.messageRepository.findOne({
-      _environmentId: command.environmentId,
-      _id: command.messageId,
-    });
+    const foundMessage = await this.messageRepository.findOne(
+      this.messageRepository.withContextKeysFilter(
+        {
+          _environmentId: command.environmentId,
+          _id: command.messageId,
+        },
+        command.contextKeys
+      )
+    );
     if (!foundMessage) {
       throw new NotFoundException(`Message ${command.messageId} not found`);
     }
@@ -46,11 +51,14 @@ export class UpdateMessageActions {
     }
 
     const modificationResponse = await this.messageRepository.update(
-      {
-        _environmentId: command.environmentId,
-        _subscriberId: subscriber._id,
-        _id: command.messageId,
-      },
+      this.messageRepository.withContextKeysFilter(
+        {
+          _environmentId: command.environmentId,
+          _subscriberId: subscriber._id,
+          _id: command.messageId,
+        },
+        command.contextKeys
+      ),
       {
         $set: updatePayload,
       }
@@ -69,10 +77,16 @@ export class UpdateMessageActions {
       _environment: command.environmentId,
     });
 
-    const updatedMessage = (await this.messageRepository.findOne({
-      _environmentId: command.environmentId,
-      _id: command.messageId,
-    })) as MessageEntity;
+    const updatedMessage = (await this.messageRepository.findOne(
+      this.messageRepository.withContextKeysFilter(
+        {
+          _environmentId: command.environmentId,
+          _subscriberId: subscriber._id,
+          _id: command.messageId,
+        },
+        command.contextKeys
+      )
+    )) as MessageEntity;
 
     updatedMessage.cta = sanitizeMessageCta(updatedMessage.cta);
 

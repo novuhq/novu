@@ -56,6 +56,7 @@ export class MarkAllMessagesAs {
       markAs: command.markAs,
       feedIdentifiers: command.feedIdentifiers,
       channel: ChannelTypeEnum.IN_APP,
+      contextKeys: command.contextKeys,
     });
 
     if (command.markAs !== MessagesStatusEnum.UNSEEN) {
