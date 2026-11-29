@@ -1,9 +1,14 @@
 import { SlackConnectButton } from '@novu/react';
+import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
+import { sendSlackTestMessage } from '@/api/integrations';
 import { SetupButton } from '@/components/agents/setup-guide-primitives';
 import { ConnectSubscriberProvider, useConnectSubscriber } from '@/components/connect/connect-subscriber-provider';
 import { CursorPromptActions } from '@/components/onboarding/connect-agent/prebuilt-prompt-banner';
 import { CodeBlock } from '@/components/primitives/code-block';
+import { InlineToast } from '@/components/primitives/inline-toast';
 import { showErrorToast, showSuccessToast } from '@/components/primitives/sonner-helpers';
+import { useEnvironment } from '@/context/environment/hooks';
 
 const SLACK_REACT_PACKAGE = '@novu/react';
 const ADD_TO_SLACK_LABEL = 'Add to Slack ↗';
@@ -96,12 +101,101 @@ function SlackInstallTestConnect({
       connectLabel={ADD_TO_SLACK_LABEL}
       connectedLabel="Added to your Slack"
       onConnectSuccess={() => {
-        showSuccessToast('The Slack app is in your workspace.');
+        showSuccessToast('The Slack app is in your workspace. Now send yourself a test message.');
         onInstalled();
       }}
       onConnectError={() => showErrorToast("Couldn't add the app to Slack. Try again.")}
       appearance={{ elements: { channelConnectButton: 'nt-h-8 nt-px-3 nt-rounded-lg' } }}
     />
+  );
+}
+
+type SlackTestStepContentProps = {
+  /** The integration "Create app" made, with its identifier and environment. Unset until then. */
+  integrationId?: string;
+  integrationIdentifier?: string;
+  environmentId?: string;
+  isInCurrentEnvironment: boolean;
+  isSkipped: boolean;
+  onSkippedChange: (isSkipped: boolean) => void;
+  onSent: () => void;
+};
+
+/**
+ * The test step: add the app to a workspace, then DM yourself a test message from it. It can be skipped, since the
+ * message comes from the app and anyone else in that workspace could see the app there.
+ */
+export function SlackTestStepContent({
+  integrationId,
+  integrationIdentifier,
+  environmentId,
+  isInCurrentEnvironment,
+  isSkipped,
+  onSkippedChange,
+  onSent,
+}: SlackTestStepContentProps) {
+  const { environments } = useEnvironment();
+  const [isInstalled, setIsInstalled] = useState(false);
+  const [isSent, setIsSent] = useState(false);
+  const environment = environments?.find((env) => env._id === environmentId);
+
+  const { mutate: sendTestMessage, isPending: isSending } = useMutation({
+    mutationFn: () => {
+      if (!integrationId || !environment) throw new Error('Create the Slack app first.');
+
+      return sendSlackTestMessage(integrationId, environment);
+    },
+    onSuccess: () => {
+      setIsSent(true);
+      onSent();
+      showSuccessToast('Test message sent. Check your Slack DMs from the app.');
+    },
+    onError: (error: unknown) =>
+      showErrorToast(error instanceof Error ? error.message : "Couldn't send the test message. Try again."),
+  });
+
+  if (isSkipped) {
+    return (
+      <p className="text-paragraph-xs text-text-soft">
+        Skipped.{' '}
+        <button
+          type="button"
+          className="text-text-sub hover:text-text-strong underline"
+          onClick={() => onSkippedChange(false)}
+        >
+          Test it now
+        </button>
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <InlineToast
+        variant="warning"
+        title="Use a test workspace."
+        description="Pick one without real users, like a personal or sandbox workspace. The app will show up there, and its test message could look like a real notification."
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <SlackInstallTestButton
+          integrationIdentifier={integrationIdentifier}
+          isInCurrentEnvironment={isInCurrentEnvironment}
+          onInstalled={() => setIsInstalled(true)}
+        />
+        <SetupButton onClick={() => sendTestMessage()} disabled={!isInstalled || isSending}>
+          {isSending ? 'Sending…' : isSent ? 'Send again' : 'Send test message'}
+        </SetupButton>
+      </div>
+      {!isSent && (
+        <button
+          type="button"
+          className="text-label-xs text-text-soft hover:text-text-sub self-start"
+          onClick={() => onSkippedChange(true)}
+        >
+          Skip this step
+        </button>
+      )}
+    </div>
   );
 }
 

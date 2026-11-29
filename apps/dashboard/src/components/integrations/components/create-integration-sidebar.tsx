@@ -458,6 +458,7 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
                   usesSetupLayout && provider.id === ChatProviderIdEnum.Slack
                     ? {
                         appId: quickSetupResult?.appId,
+                        integrationId: quickSetupResult?.integrationId,
                         integrationIdentifier: quickSetupResult?.integrationIdentifier,
                         environmentId: quickSetupResult?.environmentId,
                         isCreating: isCreatingSlackApp,

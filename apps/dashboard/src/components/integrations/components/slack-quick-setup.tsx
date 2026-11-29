@@ -3,7 +3,7 @@ import { SetupButton, SetupStep, SetupStepperRail } from '@/components/agents/se
 import { Input } from '@/components/primitives/input';
 import { SecretInput } from '@/components/primitives/secret-input';
 import { useAuth } from '@/context/auth/hooks';
-import { SlackConnectButtonCode, SlackConnectPromptActions, SlackInstallTestButton } from './slack-connect-steps';
+import { SlackConnectButtonCode, SlackConnectPromptActions, SlackTestStepContent } from './slack-connect-steps';
 import { SLACK_APP_NAME_MAX_LENGTH, SLACK_APPS_URL } from './utils/slack-app';
 
 type SlackQuickSetupProps = {
@@ -13,8 +13,10 @@ type SlackQuickSetupProps = {
   /** False while the form can't create the integration yet, e.g. its name is empty. */
   canCreate: boolean;
   onCreateApp: (configToken: string, appName: string) => void;
-  /** The identifier of the integration "Create app" made, which the test install connects to. */
+  /** The integration "Create app" made: the test install connects to it and the test message comes from it. */
+  createdIntegrationId?: string;
   createdIntegrationIdentifier?: string;
+  createdEnvironmentId?: string;
   /** False when the integration lives in another environment than the dashboard's. */
   isInCurrentEnvironment: boolean;
   /** The identifier the integration is saved with, for the Connect button snippet. */
@@ -25,15 +27,17 @@ type SlackQuickSetupProps = {
 
 /**
  * Quick setup for Slack: paste an App Configuration Token and Novu creates the Slack app and saves its
- * credentials. The user then adds the app to their own workspace to test it, turns on public distribution,
- * and puts the Slack Connect button in their app.
+ * credentials. The user then turns on public distribution, adds the app to a test workspace and sends
+ * themselves a test message (or skips that), and puts the Slack Connect button in their app.
  */
 export function SlackQuickSetup({
   appId,
   isCreating,
   canCreate,
   onCreateApp,
+  createdIntegrationId,
   createdIntegrationIdentifier,
+  createdEnvironmentId,
   isInCurrentEnvironment,
   integrationIdentifier,
   applicationIdentifier,
@@ -43,7 +47,8 @@ export function SlackQuickSetup({
   const { currentOrganization } = useAuth();
   const [configToken, setConfigToken] = useState('');
   // The organization's name is a better start than the integration's "Slack", which Slack won't take.
-  const [isInstalled, setIsInstalled] = useState(false);
+  const [isTestSent, setIsTestSent] = useState(false);
+  const [isTestSkipped, setIsTestSkipped] = useState(false);
   const [appName, setAppName] = useState(() => (currentOrganization?.name ?? '').slice(0, SLACK_APP_NAME_MAX_LENGTH));
   const isCreated = !!appId;
   const trimmedToken = configToken.trim();
@@ -122,20 +127,6 @@ export function SlackQuickSetup({
       />
       <SetupStep
         index={2}
-        status={isInstalled ? 'completed' : 'current'}
-        dimmed={!isCreated}
-        title="Test it in your workspace"
-        description="Add the app to your own Slack workspace with the same button your users will click."
-        extraContent={
-          <SlackInstallTestButton
-            integrationIdentifier={isCreated ? createdIntegrationIdentifier : undefined}
-            isInCurrentEnvironment={isInCurrentEnvironment}
-            onInstalled={() => setIsInstalled(true)}
-          />
-        }
-      />
-      <SetupStep
-        index={3}
         status="current"
         dimmed={!isCreated}
         title="Enable Slack Public Distribution"
@@ -144,6 +135,26 @@ export function SlackQuickSetup({
           <SetupButton href={appId ? `${SLACK_APPS_URL}/${appId}/distribute` : SLACK_APPS_URL} disabled={!isCreated}>
             Enable Slack App
           </SetupButton>
+        }
+      />
+      <SetupStep
+        index={3}
+        status={isTestSent || isTestSkipped ? 'completed' : 'current'}
+        dimmed={!isCreated}
+        title="Send a test message"
+        description="Add the app to your Slack workspace with the same button your users will click, then send yourself a test DM."
+        extraContent={
+          isCreated ? (
+            <SlackTestStepContent
+              integrationId={createdIntegrationId}
+              integrationIdentifier={createdIntegrationIdentifier}
+              environmentId={createdEnvironmentId}
+              isInCurrentEnvironment={isInCurrentEnvironment}
+              isSkipped={isTestSkipped}
+              onSkippedChange={setIsTestSkipped}
+              onSent={() => setIsTestSent(true)}
+            />
+          ) : null
         }
       />
       <SetupStep

@@ -99,7 +99,8 @@ type IntegrationConfigurationProps = {
   slackQuickSetup?: {
     /** The Slack app Novu created, once "Create app" has run. */
     appId?: string;
-    /** The identifier and environment of the integration "Create app" made. */
+    /** The integration "Create app" made, with its identifier and environment. */
+    integrationId?: string;
     integrationIdentifier?: string;
     environmentId?: string;
     isCreating: boolean;
@@ -850,7 +851,9 @@ export function IntegrationSettings({
                   onCreateApp={(configToken, appName) =>
                     slackQuickSetup.onCreateApp(form.getValues(), configToken, appName)
                   }
+                  createdIntegrationId={slackQuickSetup.integrationId}
                   createdIntegrationIdentifier={slackQuickSetup.integrationIdentifier}
+                  createdEnvironmentId={slackQuickSetup.environmentId}
                   isInCurrentEnvironment={
                     !slackQuickSetup.environmentId || slackQuickSetup.environmentId === currentEnvironment?._id
                   }
