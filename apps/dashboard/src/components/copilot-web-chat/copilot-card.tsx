@@ -4,6 +4,7 @@ import { RiCheckLine } from 'react-icons/ri';
 import { Button, type ButtonProps, buttonVariants } from '@/components/primitives/button';
 import { cn } from '@/utils/ui';
 import { toSafeExternalUrl } from '@/utils/url';
+import { CopilotExternalLink } from './copilot-external-link';
 import { getCardButtonLabel } from './copilot-review-labels';
 import { useCopilotWebChat } from './copilot-web-chat-context';
 import {
@@ -104,18 +105,26 @@ function CardActions({ actions, context }: { actions: CardActionChild[]; context
 
           const isDashboardLink = getCopilotLinkKind(href, window.location.origin) === 'dashboard';
           const { root } = buttonVariants({ size: '2xs', ...BUTTON_APPEARANCE[action.style ?? 'default'] });
+          const className = root({ class: 'gap-1' });
+
+          // Another site asks first, as a link in the reply does.
+          if (!isDashboardLink) {
+            return (
+              <CopilotExternalLink key={action.id ?? index} href={href} title={action.tooltip} className={className}>
+                {action.label}
+              </CopilotExternalLink>
+            );
+          }
 
           // An anchor with the button's look: `Button asChild` renders nothing around a plain anchor here.
           return (
             <a
               key={action.id ?? index}
               href={href}
-              target={isDashboardLink ? undefined : '_blank'}
-              rel={isDashboardLink ? undefined : 'noreferrer'}
               title={action.tooltip}
-              className={root({ class: 'gap-1' })}
+              className={className}
               onClick={(event) => {
-                if (!isDashboardLink || isModifiedClick(event)) return;
+                if (isModifiedClick(event)) return;
 
                 event.preventDefault();
                 context.onDashboardLinkClick(href);

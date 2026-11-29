@@ -1,8 +1,8 @@
-import { type ComponentProps, useState } from 'react';
+import type { ComponentProps } from 'react';
 import { RiArrowRightSLine } from 'react-icons/ri';
 import { MessageResponse } from '@/components/ai-elements/message';
-import { ConfirmationModal } from '@/components/confirmation-modal';
-import { openInNewTab, toSafeExternalUrl } from '@/utils/url';
+import { toSafeExternalUrl } from '@/utils/url';
+import { CopilotExternalLink } from './copilot-external-link';
 import { getCopilotLinkKind, isModifiedClick } from './copilot-web-chat-utils';
 import { useCopilotLinkNavigate } from './use-copilot-link-navigate';
 
@@ -12,7 +12,6 @@ const LINK_CLASS_NAME = 'wrap-anywhere font-medium text-primary underline';
 
 function CopilotMarkdownLink({ href, children }: MarkdownElementProps<'a'>) {
   const navigateInPlace = useCopilotLinkNavigate();
-  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const kind = getCopilotLinkKind(href, window.location.origin);
   const externalHref = kind === 'external' ? toSafeExternalUrl(href) : undefined;
 
@@ -36,36 +35,9 @@ function CopilotMarkdownLink({ href, children }: MarkdownElementProps<'a'>) {
   if (!externalHref) return <span>{children}</span>;
 
   return (
-    <>
-      <a
-        href={externalHref}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={LINK_CLASS_NAME}
-        onClick={(event) => {
-          event.preventDefault();
-          setIsConfirmOpen(true);
-        }}
-      >
-        {children}
-      </a>
-      <ConfirmationModal
-        open={isConfirmOpen}
-        onOpenChange={setIsConfirmOpen}
-        onConfirm={() => {
-          openInNewTab(externalHref);
-          setIsConfirmOpen(false);
-        }}
-        title="Open external link?"
-        description={
-          <>
-            You're about to visit an external website:{' '}
-            <span className="break-all font-mono text-xs text-text-strong">{externalHref}</span>
-          </>
-        }
-        confirmButtonText="Open link"
-      />
-    </>
+    <CopilotExternalLink href={externalHref} className={LINK_CLASS_NAME}>
+      {children}
+    </CopilotExternalLink>
   );
 }
 
