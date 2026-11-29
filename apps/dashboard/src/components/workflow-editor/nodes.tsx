@@ -1,11 +1,13 @@
 import { Slug } from '@novu/shared';
 import { Node as FlowNode, Handle, NodeProps, Position } from '@xyflow/react';
 import { FileCode2 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { ComponentProps, ComponentType, KeyboardEventHandler, useCallback, useState } from 'react';
 import { RiInsertRowTop, RiPlayCircleLine } from 'react-icons/ri';
 import { RQBJsonLogic } from 'react-querybuilder';
 import { Link } from 'react-router-dom';
-import { useCopilotStepIssueCount } from '@/components/copilot-web-chat/copilot-web-chat-context';
+import { CopilotChangeBadge } from '@/components/copilot-web-chat/copilot-change-row';
+import { useCopilotStepChange, useCopilotStepIssueCount } from '@/components/copilot-web-chat/copilot-web-chat-context';
 import { BroomSparkle } from '@/components/icons/broom-sparkle';
 import { useConditionsCount } from '@/hooks/use-conditions-count';
 import { STEP_TYPE_TO_COLOR } from '@/utils/color';
@@ -148,6 +150,7 @@ const StepNode = (props: StepNodeProps) => {
     selectedNodeId,
     selectNode,
   } = useCanvasContext();
+  const copilotChange = useCopilotStepChange(data.stepId);
   const isAnyNodeDragging = draggedNodeId !== null;
   const isAnimating = id ? animatingNodeIds.has(id) : false;
   const areActionsVisible = !isAnyNodeDragging && isHovered && !showStepPreview && !!type;
@@ -218,6 +221,17 @@ const StepNode = (props: StepNodeProps) => {
         </Node>
       </AnimationStepWrapper>
       {copilotIssueCount > 0 && <CopilotIssueBadge count={copilotIssueCount} />}
+      {copilotChange && (
+        <motion.div
+          key={copilotChange}
+          initial={{ opacity: 0, x: -4 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.2 }}
+          className="pointer-events-none absolute left-full top-3 ml-2"
+        >
+          <CopilotChangeBadge kind={copilotChange} />
+        </motion.div>
+      )}
       {hasConditions && (
         <ConditionBadge
           isReadOnly={!areConditionsClickable}

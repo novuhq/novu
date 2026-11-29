@@ -5,15 +5,16 @@ import { Button, type ButtonProps, buttonVariants } from '@/components/primitive
 import { cn } from '@/utils/ui';
 import { toSafeExternalUrl } from '@/utils/url';
 import { CopilotExternalLink } from './copilot-external-link';
-import { getCardButtonLabel } from './copilot-review-labels';
+import { CopilotReviewBlock } from './copilot-review-block';
 import { useCopilotWebChat } from './copilot-web-chat-context';
 import {
   type CopilotIssueRow,
   getCopilotLinkKind,
-  getReviewCardSourceMessageId,
+  getReviewCardState,
   getSentUserTexts,
   isCopilotReviewActionId,
   isModifiedClick,
+  listEnabledReviewButtons,
   readCopilotIssueRows,
 } from './copilot-web-chat-utils';
 import { useCopilotLinkNavigate } from './use-copilot-link-navigate';
@@ -36,8 +37,6 @@ const TEXT_STYLES: Record<CardTextStyle, string> = {
 };
 
 type CardContext = {
-  /** Review buttons stay locked while the agent works on, or has not yet answered, a click. */
-  isReviewLocked: boolean;
   /** Asks and fixes send a message, which waits until the agent is done. */
   isBusy: boolean;
   /** What the user sent after this card, so a Fix whose request went out shows as asked. */
@@ -48,7 +47,7 @@ type CardContext = {
   onDashboardLinkClick: (url: string) => void;
 };
 
-/** Drops the Keep / Revert / Try again buttons, and the containers left empty without them. */
+/** Drops the Keep / Revert / Try again buttons, which `CopilotReviewBlock` draws, and the containers left empty. */
 function withoutReviewButtons(children: AgentCardChild[]): AgentCardChild[] {
   return children.flatMap((child): AgentCardChild[] => {
     if (child.type === 'button') return isCopilotReviewActionId(child.id) ? [] : [child];
@@ -73,7 +72,6 @@ function withoutReviewButtons(children: AgentCardChild[]): AgentCardChild[] {
 
 function isButtonDisabled(button: CardButtonChild, context: CardContext): boolean {
   if (button.disabled) return true;
-  if (isCopilotReviewActionId(button.id)) return context.isReviewLocked;
   if (isCopilotPromptActionId(button.id)) return context.isBusy || !button.value;
 
   return false;
@@ -94,7 +92,7 @@ function CardActions({ actions, context }: { actions: CardActionChild[]; context
               disabled={isButtonDisabled(action, context)}
               onClick={() => context.onButtonClick(action)}
             >
-              {getCardButtonLabel(action)}
+              {action.label}
             </Button>
           );
         }
@@ -215,19 +213,21 @@ function getTextsSentAfter(messages: readonly AgentMessage[], sourceMessageId: s
 }
 
 /**
- * A card the agent posted. Text-only cards (the Keep / Revert / Try again resolution notes) read as plain text;
- * the review buttons only show on the newest review card of the thread and lock while their click is being answered.
- * Ask and Fix buttons send their text as the user's message, and a dashboard link button opens the page with this chat.
+ * A card the agent posted. Text-only cards (the Keep / Revert / Try again resolution notes) read as plain text; the
+ * review buttons are drawn by `CopilotReviewBlock` for where the review stands, and not at all once a click on them
+ * was answered. Ask and Fix buttons send their text as the user's message, and a dashboard link button opens the page
+ * with this chat.
  */
 export function CopilotCardBlock({ card, sourceMessageId }: { card: AgentCardElement; sourceMessageId: string }) {
-  const { chat, sendCardAction, sendMessage, pendingReviewMessageId, isBusy, open } = useCopilotWebChat();
+  const { chat, sendCardAction, sendMessage, isBusy, open } = useCopilotWebChat();
   const navigateInPlace = useCopilotLinkNavigate();
   const messages = chat?.messages ?? [];
-  const isOpenReviewCard = getReviewCardSourceMessageId(messages) === sourceMessageId;
-  const children = isOpenReviewCard ? card.children : withoutReviewButtons(card.children);
+  const reviewState = getReviewCardState(messages, sourceMessageId);
+  const review = reviewState && reviewState !== 'answered' ? reviewState : undefined;
+  const children = withoutReviewButtons(card.children);
   const hasHeader = !!card.title || !!card.subtitle;
 
-  if (children.length === 0 && !hasHeader) return null;
+  if (children.length === 0 && !hasHeader && !review) return null;
 
   const onAsk = (text: string) => {
     void sendMessage(text);
@@ -235,7 +235,6 @@ export function CopilotCardBlock({ card, sourceMessageId }: { card: AgentCardEle
     open();
   };
   const context: CardContext = {
-    isReviewLocked: isBusy || pendingReviewMessageId === sourceMessageId,
     isBusy,
     sentTexts: getTextsSentAfter(messages, sourceMessageId),
     onAsk,
@@ -247,7 +246,6 @@ export function CopilotCardBlock({ card, sourceMessageId }: { card: AgentCardEle
       }
 
       void sendCardAction({ actionId: button.id, sourceMessageId, value: button.value });
-      // The clicked button locks, so hand the focus back to the composer.
       open();
     },
     onDashboardLinkClick: navigateInPlace,
@@ -257,7 +255,14 @@ export function CopilotCardBlock({ card, sourceMessageId }: { card: AgentCardEle
     <div className={cn('flex flex-col gap-2', hasHeader && 'rounded-lg border border-stroke-soft bg-bg-weak p-3')}>
       {card.title && <p className="text-xs font-medium leading-4 text-text-strong">{card.title}</p>}
       {card.subtitle && <p className="text-xs leading-4 text-text-soft">{card.subtitle}</p>}
-      <CardChildren items={children} context={context} />
+      {children.length > 0 && <CardChildren items={children} context={context} />}
+      {review && (
+        <CopilotReviewBlock
+          state={review}
+          buttons={listEnabledReviewButtons(card.children)}
+          sourceMessageId={sourceMessageId}
+        />
+      )}
     </div>
   );
 }

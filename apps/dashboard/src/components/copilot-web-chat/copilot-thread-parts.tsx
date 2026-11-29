@@ -7,9 +7,11 @@ import {
   RiCheckLine,
   RiCloseCircleFill,
   RiLoader4Line,
+  RiPlayLine,
   RiRefreshLine,
 } from 'react-icons/ri';
 import { Shimmer } from '@/components/ai-elements/shimmer';
+import { LinkButton } from '@/components/primitives/button-link';
 import { cn } from '@/utils/ui';
 import { CopilotApprovalBlock } from './copilot-approval-card';
 import { CopilotCardBlock } from './copilot-card';
@@ -187,6 +189,29 @@ function ToolGroup({ block }: { block: Extract<AssistantBlock, { kind: 'tools' }
   );
 }
 
+function StoppedNote({ onResume }: { onResume?: () => void }) {
+  return (
+    <div className="flex items-center gap-1.5 text-xs leading-4 text-text-soft">
+      <span>Stopped</span>
+      {onResume && (
+        <>
+          <span aria-hidden="true">·</span>
+          <LinkButton
+            type="button"
+            variant="black"
+            size="sm"
+            className="text-label-xs"
+            trailingIcon={RiPlayLine}
+            onClick={onResume}
+          >
+            Resume
+          </LinkButton>
+        </>
+      )}
+    </div>
+  );
+}
+
 /**
  * The options the Copilot asked the user to pick from: a click sends the option as the user's reply. Only clickable
  * once the turn's answer details say the turn read nothing from outside the organization (`canChoose`).
@@ -242,7 +267,16 @@ function ChoicesBlock({
   );
 }
 
-export function CopilotAssistantMessage({ message, canChoose }: { message: AgentMessage; canChoose: boolean }) {
+/** `onResume` offers to pick a stopped reply back up; only the thread's last turn gets it. */
+export function CopilotAssistantMessage({
+  message,
+  canChoose,
+  onResume,
+}: {
+  message: AgentMessage;
+  canChoose: boolean;
+  onResume?: () => void;
+}) {
   const blocks = buildAssistantBlocks(message);
 
   // A stopped reply with nothing to show still says it was stopped.
@@ -280,7 +314,7 @@ export function CopilotAssistantMessage({ message, canChoose }: { message: Agent
 
         return <ToolGroup key={block.key} block={block} />;
       })}
-      {message.stopped && <span className="text-xs leading-4 text-text-soft">Stopped</span>}
+      {message.stopped && <StoppedNote onResume={onResume} />}
     </div>
   );
 }
