@@ -74,6 +74,13 @@ export class ListWebChatConversationEvents {
       limit: command.limit,
     });
 
+    // Read after the events: a rename that landed before any event on this page is then in the response, so the
+    // client's lastSequence never moves past a rename it has not seen.
+    const titled = await this.conversationRepository.findOne(
+      { _id: conversation._id, _environmentId: command.environmentId, _organizationId: command.organizationId },
+      ['title']
+    );
+
     // Repo returns newest-first; mapper flips to chronological for the client.
     const events = mapNewestFirstEventActivities(page.data, mapContext);
     const oldestInPage = page.data[page.data.length - 1];
@@ -81,7 +88,7 @@ export class ListWebChatConversationEvents {
     return {
       events,
       olderCursor: page.hasMore && oldestInPage ? oldestInPage._id : null,
-      conversation: { title: conversation.title },
+      conversation: { title: titled?.title ?? conversation.title },
     };
   }
 }
