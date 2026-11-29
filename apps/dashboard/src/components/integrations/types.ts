@@ -39,8 +39,9 @@ export type QuickSetupResult = {
   azureSetupAttempt?: number;
   /** Microsoft Teams: the client ID an earlier Azure setup saved, which the next one replaces. */
   staleAppId?: string;
-  /** WhatsApp: what Embedded Signup saves the credentials onto, and the number once it has. */
+  /** The identifier the integration was created with: WhatsApp's Embedded Signup saves onto it, Slack's test install connects to it. */
   integrationIdentifier?: string;
+  /** WhatsApp: the number once Embedded Signup has connected it. */
   isWhatsAppConnected?: boolean;
   connectedPhone?: string;
 };

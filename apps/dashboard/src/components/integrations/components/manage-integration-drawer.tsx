@@ -7,11 +7,13 @@ import {
 } from '@novu/shared';
 import type { ReactNode } from 'react';
 import {
-  RiArrowRightSLine,
+  RiAddLine,
   RiArrowRightUpLine,
+  RiArrowRightWideFill,
   RiBarChartBoxLine,
   RiClipboardLine,
   RiDeleteBin2Line,
+  RiFileCopyLine,
   RiFlashlightLine,
   RiInformationLine,
   RiMoreFill,
@@ -42,12 +44,6 @@ import { StatusDot } from './status-dot';
 import { CHANNEL_LABELS, getIntegrationTimestamp } from './utils/helpers';
 import { CARD_SHADOW, MENU_CLASS, MENU_ITEM_CLASS, POPOVER_SHADOW } from './utils/store-styles';
 
-const TONE_TEXT: Record<IntegrationVerification['tone'], string> = {
-  success: 'text-success-base',
-  error: 'text-error-base',
-  warning: 'text-warning-base',
-  neutral: 'text-text-soft',
-};
 /** The API returns the stored timestamps, but the shared type doesn't declare them. */
 /** "Oct 3 2026 11:20:05 UTC" */
 function formatUtc(value?: string) {
@@ -60,18 +56,15 @@ function formatUtc(value?: string) {
   return `${month} ${date.getUTCDate()} ${date.getUTCFullYear()} ${time} UTC`;
 }
 
-/** "Duplicate to…": the other environments, live ones under their own heading, and what gets copied. */
-function DuplicateSubmenu({
-  targets,
-  note,
-  isDuplicating,
-  onDuplicate,
-}: {
+type DuplicateMenuProps = {
   targets: DuplicateTarget[];
   note: string;
   isDuplicating: boolean;
   onDuplicate: (environment: IEnvironment) => void;
-}) {
+};
+
+/** The environments to copy into, live ones under their own heading, and what gets copied. */
+function DuplicateTargetItems({ targets, note, isDuplicating, onDuplicate }: DuplicateMenuProps) {
   const development = targets.filter((target) => target.environment.type !== EnvironmentTypeEnum.PROD);
   const live = targets.filter((target) => target.environment.type === EnvironmentTypeEnum.PROD);
 
@@ -91,10 +84,7 @@ function DuplicateSubmenu({
   );
 
   return (
-    <DropdownMenuSubContent
-      sideOffset={6}
-      className={cn('bg-bg-white flex w-64 flex-col gap-0.5 rounded-xl border-0 p-1.5', POPOVER_SHADOW)}
-    >
+    <>
       {development.map(renderRow)}
       {live.length > 0 && (
         <>
@@ -105,7 +95,56 @@ function DuplicateSubmenu({
         </>
       )}
       <p className="text-label-xs text-text-soft px-2 pb-1 pt-1.5">{note}</p>
+    </>
+  );
+}
+
+const DUPLICATE_MENU_CLASS = cn('bg-bg-white flex w-64 flex-col gap-0.5 rounded-xl border-0 p-1.5', POPOVER_SHADOW);
+
+/** "Duplicate to…" in the ⋯ menu: every other environment, with the ones that have it greyed out. */
+function DuplicateSubmenu(props: DuplicateMenuProps) {
+  return (
+    <DropdownMenuSubContent sideOffset={6} className={DUPLICATE_MENU_CLASS}>
+      <DuplicateTargetItems {...props} />
     </DropdownMenuSubContent>
+  );
+}
+
+/** "Copy to…" beside the environment's name: only the environments it isn't set up in yet. */
+function CopyToMenu({ targets, ...props }: DuplicateMenuProps) {
+  const copyable = targets.filter((target) => !target.existing);
+  const button = (
+    <Button
+      type="button"
+      variant="secondary"
+      mode="outline"
+      size="2xs"
+      leadingIcon={RiFileCopyLine}
+      disabled={copyable.length === 0 || props.isDuplicating}
+      className="text-text-strong h-7 shrink-0 rounded-md px-2 text-[13px] leading-[1.1]"
+    >
+      {props.isDuplicating ? 'Copying…' : 'Copy to…'}
+    </Button>
+  );
+
+  if (copyable.length === 0) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span>{button}</span>
+        </TooltipTrigger>
+        <TooltipContent>It's set up in every environment.</TooltipContent>
+      </Tooltip>
+    );
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className={DUPLICATE_MENU_CLASS}>
+        <DuplicateTargetItems targets={copyable} {...props} />
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -218,18 +257,33 @@ export function ManageIntegrationHeader({
 }
 
 /** Environment name on the left and the last "Verify integration" result on the right. */
+/** The open environment's name, with "Copy to…" for the environments it can be copied into (env title). */
 export function EnvironmentTitle({
   environment,
-  verification,
+  duplicateTargets,
+  duplicateNote,
+  isDuplicating,
+  onDuplicate,
 }: {
   environment?: IEnvironment;
-  verification: IntegrationVerification;
+  /** Empty where it can't be copied, which hides "Copy to…". */
+  duplicateTargets: DuplicateTarget[];
+  duplicateNote: string;
+  isDuplicating: boolean;
+  onDuplicate: (environment: IEnvironment) => void;
 }) {
   return (
     <div className="flex items-center gap-2">
       <EnvironmentBranchIcon environment={environment} size="sm" />
-      <h3 className="text-label-md text-text-strong flex-1 truncate">{environment?.name ?? 'Environment'}</h3>
-      <span className={cn('text-label-xs shrink-0', TONE_TEXT[verification.tone])}>{verification.label}</span>
+      <h3 className="text-label-sm text-text-strong flex-1 truncate">{environment?.name ?? 'Environment'}</h3>
+      {duplicateTargets.length > 0 && (
+        <CopyToMenu
+          targets={duplicateTargets}
+          note={duplicateNote}
+          isDuplicating={isDuplicating}
+          onDuplicate={onDuplicate}
+        />
+      )}
     </div>
   );
 }
@@ -286,7 +340,44 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
   );
 }
 
-/** The left-hand panel: details of the integration, and the same integration in the other environments. */
+/**
+ * The dashed outline of an environment without the integration. CSS draws a 1px dashed border as 3px dots, so an SVG
+ * draws the design's longer dashes instead, following the row's 8px corners.
+ */
+function DashedOutline() {
+  return (
+    <svg aria-hidden className="text-stroke-soft pointer-events-none absolute inset-0 size-full overflow-visible">
+      {/* Full size with the stroke on the edge; overflow-visible keeps its outer half. */}
+      <rect width="100%" height="100%" rx="8" fill="none" stroke="currentColor" strokeDasharray="6 4" />
+    </svg>
+  );
+}
+
+/** A small uppercase divider over a group of environments, with a hint on hover. */
+function EnvironmentGroupLabel({ label, hint }: { label: string; hint: string }) {
+  return (
+    <div className="flex w-full items-center gap-1 py-1">
+      <span className="bg-stroke-soft h-px w-3 shrink-0" />
+      <span className="text-paragraph-2xs text-text-soft flex shrink-0 items-center gap-0.5 uppercase">
+        {label}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="flex">
+              <RiInformationLine className="size-3.5" />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>{hint}</TooltipContent>
+        </Tooltip>
+      </span>
+      <span className="bg-stroke-soft h-px flex-1" />
+    </div>
+  );
+}
+
+/**
+ * The left-hand panel: details of the integration, and every environment. Where the integration is set up, its row
+ * opens it; elsewhere the row is greyed out, with a + that copies the integration there when copying is allowed.
+ */
 export function IntegrationDetailsPanel({
   integration,
   provider,
@@ -296,6 +387,9 @@ export function IntegrationDetailsPanel({
   verificationById,
   isSwitchDisabled,
   onSelect,
+  onAddToEnvironment,
+  canAddToEnvironment,
+  isAdding,
 }: {
   integration: IIntegration;
   provider: IProviderConfig;
@@ -307,14 +401,63 @@ export function IntegrationDetailsPanel({
   /** While a save or delete runs, the rows can't switch to another integration. */
   isSwitchDisabled?: boolean;
   onSelect: (integration: IIntegration) => void;
+  /** Copies the integration into an environment that doesn't have it. */
+  onAddToEnvironment?: (environment: IEnvironment) => void;
+  /** False where it can't be copied: read-only members, Inbox and Novu's demo providers. */
+  canAddToEnvironment?: boolean;
+  /** A copy is being made, so no other one can start. */
+  isAdding?: boolean;
 }) {
-  const environmentOf = (item: IIntegration) => environments.find((env) => env._id === item._environmentId);
-  const isLive = (item: IIntegration) => environmentOf(item)?.type === EnvironmentTypeEnum.PROD;
-  const development = matches.filter((item) => !isLive(item));
-  const live = matches.filter(isLive);
+  const isLive = (environment: IEnvironment) => environment.type === EnvironmentTypeEnum.PROD;
+  const isSetUp = (environment: IEnvironment) => matches.some((match) => match._environmentId === environment._id);
+  // In each group, the environments that have the integration come first and the missing ones sit under them.
+  const setUpFirst = (list: IEnvironment[]) => [...list.filter(isSetUp), ...list.filter((env) => !isSetUp(env))];
+  const development = setUpFirst(environments.filter((environment) => !isLive(environment)));
+  const live = setUpFirst(environments.filter(isLive));
 
-  const renderRow = (item: IIntegration) => {
-    const environment = environmentOf(item);
+  const currentBadge = (environment: IEnvironment) =>
+    environment._id === currentEnvironmentId && (
+      <span className="bg-feature-lighter text-feature-base text-label-xs shrink-0 rounded px-1.5 py-0.5 uppercase">
+        Current
+      </span>
+    );
+
+  // A dashed row: the integration isn't set up in this environment. The + copies it there (env/list-item, Setup=Missing).
+  const renderMissingRow = (environment: IEnvironment) => (
+    <div key={environment._id} className="relative flex h-10 w-full items-center gap-1.5 rounded-lg px-3 py-2.5">
+      <DashedOutline />
+      <span className="flex shrink-0 opacity-50">
+        <EnvironmentBranchIcon environment={environment} size="sm" />
+      </span>
+      <span className="text-label-sm text-text-strong truncate opacity-50">{environment.name}</span>
+      {currentBadge(environment)}
+      <span className="flex-1" />
+      {canAddToEnvironment && onAddToEnvironment && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              disabled={isAdding || isSwitchDisabled}
+              aria-label={`Add ${integration.name} to ${environment.name}`}
+              onClick={() => onAddToEnvironment(environment)}
+              className="text-text-sub hover:text-text-strong flex size-4 shrink-0 items-center justify-center rounded-lg p-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RiAddLine className="size-full" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>Add to {environment.name}</TooltipContent>
+        </Tooltip>
+      )}
+    </div>
+  );
+
+  const renderEnvironment = (environment: IEnvironment) => {
+    const item = matches.find((match) => match._environmentId === environment._id);
+
+    return item ? renderRow(item, environment) : renderMissingRow(environment);
+  };
+
+  const renderRow = (item: IIntegration, environment: IEnvironment) => {
     const isSelected = item._id === integration._id;
     const verification = verificationById.get(item._id);
 
@@ -326,20 +469,18 @@ export function IntegrationDetailsPanel({
         disabled={isSwitchDisabled && !isSelected}
         onClick={() => onSelect(item)}
         className={cn(
-          'flex w-full items-center gap-2 rounded-[10px] px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-          isSelected ? cn('bg-bg-white', CARD_SHADOW) : 'hover:bg-bg-white/60'
+          'flex h-10 w-full items-center gap-1.5 rounded-lg px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+          // The open one is a raised card; the others are outlined, like env/list-item.
+          isSelected ? cn('bg-bg-white', CARD_SHADOW) : 'border-stroke-weak hover:bg-bg-white/60 border'
         )}
       >
         <EnvironmentBranchIcon environment={environment} size="sm" />
-        <span className="text-label-sm text-text-strong truncate">{environment?.name ?? 'Environment'}</span>
-        {environment?._id === currentEnvironmentId && (
-          <span className="text-code-xs font-code text-text-soft bg-bg-soft shrink-0 rounded px-1.5 py-0.5 uppercase">
-            Current
-          </span>
-        )}
-        <span className="ml-auto flex shrink-0 items-center gap-2">
-          {verification && <StatusDot tone={verification.tone} />}
-          <RiArrowRightSLine className="text-text-soft size-4" />
+        <span className="text-label-sm text-text-strong truncate">{environment.name}</span>
+        {currentBadge(environment)}
+        <span className="flex-1" />
+        {verification && <StatusDot tone={verification.tone} />}
+        <span className="flex size-4 shrink-0 items-center justify-center p-0.5">
+          <RiArrowRightWideFill className="text-text-soft size-full" />
         </span>
       </button>
     );
@@ -382,26 +523,13 @@ export function IntegrationDetailsPanel({
         </DetailRow>
       </div>
 
-      <div className="flex flex-col gap-2 px-4 py-4">
-        <span className="text-code-xs font-code text-text-sub uppercase tracking-[-0.24px]">Environments</span>
-        {development.map(renderRow)}
+      <span className="text-code-xs font-code text-text-sub px-4 pt-4 uppercase tracking-[-0.24px]">Environments</span>
+      <div className="flex flex-col gap-2 p-4">
+        {development.map(renderEnvironment)}
         {live.length > 0 && (
           <>
-            <div className="flex items-center gap-2 pt-1">
-              <span className="text-text-soft flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide">
-                Live environments
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span>
-                      <RiInformationLine className="size-3" />
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>Environments your users get notifications from.</TooltipContent>
-                </Tooltip>
-              </span>
-              <span className="bg-stroke-soft h-px flex-1" />
-            </div>
-            {live.map(renderRow)}
+            <EnvironmentGroupLabel label="Live environments" hint="Environments your users get notifications from." />
+            {live.map(renderEnvironment)}
           </>
         )}
       </div>
