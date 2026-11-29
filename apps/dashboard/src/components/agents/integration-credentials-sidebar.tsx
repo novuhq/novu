@@ -1,6 +1,7 @@
 import { providers as novuProviders } from '@novu/shared';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useReportAgentSheetOpen } from '@/components/agents/agents-copilot-overlays';
 import { IntegrationSettings } from '@/components/integrations/components/integration-settings';
 import { IntegrationSheet } from '@/components/integrations/components/integration-sheet';
 import { handleIntegrationError } from '@/components/integrations/components/utils/handle-integration-error';
@@ -39,6 +40,7 @@ export function IntegrationCredentialsSidebar({
   testSubscriberId?: string | null;
   submitLabel?: string;
 }) {
+  useReportAgentSheetOpen(isOpen);
   const { integrations } = useFetchIntegrations();
   const { mutateAsync: updateIntegration, isPending: isUpdating } = useUpdateIntegration();
   const [searchParams, setSearchParams] = useSearchParams();
