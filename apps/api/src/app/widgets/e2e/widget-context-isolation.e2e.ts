@@ -15,7 +15,7 @@ import { initNovuClassSdk } from '../../shared/helpers/e2e/sdk/e2e-sdk.helper';
 describe('Legacy widget context isolation #novu-v0', () => {
   const messageRepository = new MessageRepository();
   const baseUrl = () => `http://127.0.0.1:${process.env.PORT}/v1/widgets`;
-  const tenantContext: ContextPayload = { tenant: 'acme' };
+  const tenantContext: Record<string, string> = { tenant: 'acme' };
 
   let session: UserSession;
   let template: NotificationTemplateEntity;
@@ -213,7 +213,7 @@ describe('Legacy widget context isolation #novu-v0', () => {
     return body.data.token as string;
   }
 
-  function trigger(context?: ContextPayload) {
+  function trigger(context?: Record<string, string>) {
     return novuClient.trigger({
       workflowId: template.triggers[0].identifier,
       to: subscriberId,
