@@ -1,4 +1,4 @@
-import { CheckIntegrationResponseEnum, ICheckIntegrationResponse } from '@novu/stateless';
+import { CheckIntegrationResponseEnum, ICheckIntegrationResponse, VerifyCredentialsStatusEnum } from '@novu/stateless';
 import nodemailer from 'nodemailer';
 import { afterEach, expect, test, vi } from 'vitest';
 import { Outlook365Provider } from './outlook365.provider';
@@ -7,9 +7,12 @@ const sendMailMock = vi.fn().mockResolvedValue({
   messageId: 'message-id',
 });
 
+const verifyMock = vi.fn().mockResolvedValue(true);
+
 vi.spyOn(nodemailer, 'createTransport').mockImplementation(() => {
   return {
     sendMail: sendMailMock,
+    verify: verifyMock,
   } as any;
 });
 
@@ -329,4 +332,54 @@ test('exhausts connect retries then throws the original error', async () => {
   await vi.runAllTimersAsync();
   await assertion;
   expect(sendMailMock).toHaveBeenCalledTimes(3);
+});
+
+test('verifies credentials by logging in, without sending an email', async () => {
+  const provider = new Outlook365Provider(mockConfig);
+
+  expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.VALID);
+  expect(verifyMock).toHaveBeenCalled();
+  expect(sendMailMock).not.toHaveBeenCalled();
+});
+
+test('retries verification while Office 365 is still opening the session', async () => {
+  verifyMock.mockClear();
+  verifyMock
+    .mockRejectedValueOnce(Object.assign(new Error('Greeting never received'), { code: 'ETIMEDOUT' }))
+    .mockResolvedValueOnce(true);
+  const provider = new Outlook365Provider(mockConfig);
+
+  expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.VALID);
+  expect(verifyMock).toHaveBeenCalledTimes(2);
+});
+
+test('reports a refused Office 365 login as invalid', async () => {
+  verifyMock.mockRejectedValueOnce(
+    Object.assign(new Error('535 5.7.3 Authentication unsuccessful'), { code: 'EAUTH', responseCode: 535 })
+  );
+  const provider = new Outlook365Provider(mockConfig);
+
+  expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.INVALID);
+});
+
+test('reports Office 365 as unreachable when the session stays temporarily unavailable', async () => {
+  vi.useFakeTimers();
+  verifyMock.mockReset();
+  verifyMock.mockRejectedValue(
+    Object.assign(new Error('421 4.3.2 Service not active'), {
+      code: 'EAUTH',
+      response: '421 4.3.2 Service not active',
+      responseCode: 421,
+      command: 'AUTH LOGIN',
+    })
+  );
+  const provider = new Outlook365Provider(mockConfig);
+
+  const pending = provider.verifyCredentials();
+  await vi.runAllTimersAsync();
+
+  expect((await pending).status).toBe(VerifyCredentialsStatusEnum.UNREACHABLE);
+  expect(verifyMock).toHaveBeenCalledTimes(3);
+  verifyMock.mockReset();
+  verifyMock.mockResolvedValue(true);
 });

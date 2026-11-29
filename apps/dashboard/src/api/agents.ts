@@ -87,6 +87,11 @@ export type AgentBehavior = {
    * Shared-room reply policy. Absent on GET is treated as `auto_reply`.
    */
   replyPolicy?: AgentReplyPolicy;
+  /**
+   * First message sent when someone opens the agent (Slack Messages tab). Absent means a default built from
+   * the agent name; `null` is off. On update, `""` goes back to the default.
+   */
+  welcomeMessage?: string | null;
 };
 
 export type ManagedRuntimeResponse = {
@@ -768,7 +773,13 @@ export type WhatsAppValidateTokenResponse = {
 
 export async function validateWhatsAppToken(
   environment: IEnvironment,
-  body: { accessToken: string; phoneNumberIdentification?: string; businessAccountId?: string },
+  body: {
+    accessToken: string;
+    /** The saved integration the token belongs to; lets the API use the stored token for a masked one. */
+    integrationId?: string;
+    phoneNumberIdentification?: string;
+    businessAccountId?: string;
+  },
   signal?: AbortSignal
 ): Promise<WhatsAppValidateTokenResponse> {
   const response = await post<{ data: WhatsAppValidateTokenResponse }>('/integrations/whatsapp/validate-token', {

@@ -9,11 +9,14 @@ import {
   IEmailOptions,
   IEmailProvider,
   ISendMessageSuccessResponse,
+  IVerifyCredentialsResponse,
+  VerifyCredentialsStatusEnum,
 } from '@novu/stateless';
 import type { Attachment, EmailSendRequest, WebhookDeliveryEvent, WebhookEventType } from 'anypost';
 import { Anypost, verifyWebhookSignature } from 'anypost';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
 import { WithPassthrough } from '../../../utils/types';
+import { verifyCredentialsWith } from '../../../utils/verify-credentials';
 
 const ANYPOST_EMAIL_EVENTS: WebhookEventType[] = [
   'email.sent',
@@ -108,6 +111,18 @@ export class AnypostEmailProvider extends BaseProvider implements IEmailProvider
     };
   }
 
+  /**
+   * `whoami` checks the API key without sending an email. Anypost names a rejected key `authentication_error`;
+   * every other answer is read from its HTTP status.
+   */
+  async verifyCredentials(): Promise<IVerifyCredentialsResponse> {
+    return verifyCredentialsWith(
+      () => this.anypost.whoami(),
+      (_httpStatus, error) =>
+        (error as { type?: string })?.type === 'authentication_error' ? VerifyCredentialsStatusEnum.INVALID : undefined
+    );
+  }
+
   async checkIntegration(_options: IEmailOptions): Promise<ICheckIntegrationResponse> {
     try {
       // `whoami` validates the API key without sending a probe email.
@@ -178,6 +193,7 @@ export class AnypostEmailProvider extends BaseProvider implements IEmailProvider
     headers = {},
     body: _body,
   }: {
+    // biome-ignore lint/suspicious/noExplicitAny: pre-existing; mirrors the untyped provider webhook body contract
     rawBody: any;
     headers?: Record<string, string>;
     body?: Record<string, unknown>;
