@@ -1,4 +1,4 @@
-import type { UseWebChatResult } from '@novu/react';
+import type { ListConversationsArgs, ListConversationsResult, UseWebChatResult } from '@novu/react';
 import { createContext, useContext, useEffect, useRef } from 'react';
 import type { CopilotCardAction, CopilotPageContext } from './copilot-web-chat-utils';
 
@@ -6,6 +6,9 @@ export type CopilotOpenOptions = { prefill?: string };
 
 /** Where the workflow editor shows the conversation: inside its sidebar, or in the floating popover. */
 export type CopilotSurface = 'sidebar' | 'popover';
+
+/** The user's answer to a change the Copilot wants to make outside the workflow editor. */
+export type CopilotApprovalDecision = 'approved' | 'denied';
 
 export type CopilotWebChatContextValue = {
   /** False on self-hosted or while the tenant context is unavailable. */
@@ -31,7 +34,20 @@ export type CopilotWebChatContextValue = {
   sendCardAction: (action: CopilotCardAction) => Promise<void>;
   /** The `sourceMessageId` of the review card whose click the agent has not answered yet. */
   pendingReviewMessageId?: string;
+  /** Answers a change waiting for approval. Either answer starts a run, so the composer waits for it. */
+  respondToApproval: (approvalId: string, decision: CopilotApprovalDecision) => Promise<void>;
+  /** The `approvalId` of the change whose answer the agent has not finished acting on yet. */
+  pendingApprovalId?: string;
+  /** Also leaves the chat history. */
   startNewConversation: () => void;
+  /** Switches to an earlier chat from the history and leaves the history. */
+  resumeConversation: (conversationId: string) => void;
+  /** One page of the subscriber's web-chat conversations, of every agent; rejects when the list fails to load. */
+  listConversations: (args: ListConversationsArgs) => Promise<ListConversationsResult>;
+  /** True while the chat history shows in place of the conversation. */
+  isHistoryOpen: boolean;
+  openHistory: () => void;
+  closeHistory: () => void;
   /** Unsent composer text, kept here so minimizing the popover does not discard it. */
   draft: string;
   setDraft: (value: string) => void;
@@ -59,7 +75,13 @@ export const CopilotWebChatContext = createContext<CopilotWebChatContextValue>({
   retry: async () => {},
   stop: async () => {},
   sendCardAction: async () => {},
+  respondToApproval: async () => {},
   startNewConversation: noop,
+  resumeConversation: noop,
+  listConversations: async () => ({ conversations: [], next: null, previous: null }),
+  isHistoryOpen: false,
+  openHistory: noop,
+  closeHistory: noop,
   draft: '',
   setDraft: noop,
   isRevealPending: false,
@@ -105,6 +127,7 @@ export function useRegisterCopilotContext({
   workflowLabel,
   stepLabel,
   suggestions,
+  readOnly,
   onRefetch,
   enabled = true,
 }: CopilotPageContext & { onRefetch?: () => void; enabled?: boolean }) {
@@ -115,8 +138,8 @@ export function useRegisterCopilotContext({
   useEffect(() => {
     if (!enabled) return;
 
-    return registerPageContext({ workflowId, stepId, workflowLabel, stepLabel, suggestions }, () =>
+    return registerPageContext({ workflowId, stepId, workflowLabel, stepLabel, suggestions, readOnly }, () =>
       onRefetchRef.current?.()
     );
-  }, [enabled, registerPageContext, workflowId, stepId, workflowLabel, stepLabel, suggestions]);
+  }, [enabled, registerPageContext, workflowId, stepId, workflowLabel, stepLabel, suggestions, readOnly]);
 }

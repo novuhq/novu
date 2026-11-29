@@ -2,8 +2,12 @@ import { CopilotPageEnum, CopilotViewingResourceEnum } from '@novu/shared';
 import {
   RiBarChart2Line,
   RiBarChartBoxLine,
+  RiBarChartGroupedLine,
   RiGroup2Line,
+  RiLineChartLine,
   RiPlugLine,
+  RiRouteFill,
+  RiRouteLine,
   RiStore3Line,
   RiUser3Line,
 } from 'react-icons/ri';
@@ -40,11 +44,36 @@ describe('matchCopilotPage', () => {
     }
   );
 
+  it.each(['/env/dev-env/analytics', '/env/dev-env/analytics/'])('matches %s to Usage', (pathname) => {
+    expect(matchCopilotPage(pathname)).toBe(CopilotPageEnum.USAGE);
+  });
+
+  it('matches the workflows list to Workflows', () => {
+    expect(matchCopilotPage('/env/dev-env/workflows')).toBe(CopilotPageEnum.WORKFLOWS);
+  });
+
   it.each([
-    '/env/dev-env/workflows',
+    '/env/dev-env/agents',
+    '/env/dev-env/agents/support-bot',
+    '/env/dev-env/agents/support-bot/overview',
+    '/env/dev-env/agents/support-bot/integrations',
+    '/env/dev-env/agents/support-bot/integrations/slack-1',
+  ])('matches %s to Agents', (pathname) => {
+    expect(matchCopilotPage(pathname)).toBe(CopilotPageEnum.AGENTS);
+  });
+
+  it.each(['/onboarding/agents/setup', '/agents/slack/connect/token-1'])('matches no page at %s', (pathname) => {
+    expect(matchCopilotPage(pathname)).toBeUndefined();
+  });
+
+  it.each([
     '/env/dev-env/topics',
     '/env/dev-env/activity/unknown-tab',
+    '/env/dev-env/workflows/welcome_wf_123',
     '/env/dev-env/workflows/welcome_wf_123/activity',
+    '/env/dev-env/workflows/create',
+    '/env/dev-env/workflows/templates',
+    '/env/dev-env/analytics/unknown-tab',
   ])('matches no page at %s', (pathname) => {
     expect(matchCopilotPage(pathname)).toBeUndefined();
   });
@@ -96,6 +125,18 @@ describe('getCopilotPanelCopy', () => {
 
     expect(copy.chip).toEqual({ label: 'Integrations', icon: RiStore3Line });
     expect(copy.suggestions.map(({ icon }) => icon)).toEqual([RiPlugLine, RiPlugLine, RiPlugLine]);
+  });
+
+  it('names Usage in the chip with its navigation icon, with suggestions the usage tool can answer', () => {
+    const copy = getCopilotPanelCopy({ page: CopilotPageEnum.USAGE });
+
+    expect(copy.chip).toEqual({ label: 'Usage', icon: RiLineChartLine });
+    expect(copy.emptyState.title).toBe('Ask about usage');
+    expect(copy.suggestions).toEqual([
+      { label: 'How did email do in this period?', icon: RiBarChartGroupedLine },
+      { label: 'Which workflows ran the most in this period?', icon: RiBarChartGroupedLine },
+      { label: 'How many active subscribers did we have in this period?', icon: RiBarChartGroupedLine },
+    ]);
   });
 
   it('names the open resource in the chip, still led by the page icon', () => {
@@ -161,6 +202,29 @@ describe('getCopilotPanelCopy', () => {
       placeholder: 'Ask anything about this page…',
       suggestions,
       chip: { label: 'welcome / email' },
+    });
+  });
+
+  it('tells a read-only workflow editor that the Copilot only explains the workflow', () => {
+    expect(getCopilotPanelCopy({ workflowId: 'wf_1', workflowLabel: 'welcome', readOnly: true })).toMatchObject({
+      emptyState: {
+        title: 'Novu Copilot',
+        body: "Explains what this workflow sends, to whom and when. It can't change the workflow here.",
+      },
+      placeholder: 'Ask about this workflow…',
+      chip: { label: 'welcome' },
+    });
+  });
+
+  it('names Workflows in the chip on the workflows list', () => {
+    expect(getCopilotPanelCopy({ page: CopilotPageEnum.WORKFLOWS })).toMatchObject({
+      emptyState: { title: 'Ask about workflows' },
+      chip: { label: 'Workflows', icon: RiRouteFill },
+      suggestions: [
+        { label: 'Which workflows need action?', icon: RiRouteLine },
+        { label: 'Which workflows send SMS?', icon: RiRouteLine },
+        { label: 'Which workflows are inactive?', icon: RiRouteLine },
+      ],
     });
   });
 

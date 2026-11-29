@@ -1,4 +1,11 @@
-import type { AgentCardChild, AgentCardElement, AgentCardPart, AgentMessage, AgentToolPart } from '@novu/js';
+import type {
+  AgentApprovalPart,
+  AgentCardChild,
+  AgentCardElement,
+  AgentCardPart,
+  AgentMessage,
+  AgentToolPart,
+} from '@novu/js';
 import {
   AiWorkflowToolsEnum,
   type CopilotPageEnum,
@@ -31,7 +38,7 @@ const WORKFLOW_WRITE_TOOL_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 /** Tool names may arrive namespaced by the MCP server (`server__tool`), so match on the last segment. */
-function normalizeToolName(toolName: string): string {
+export function normalizeToolName(toolName: string): string {
   const parts = toolName.split(/__|\./);
 
   return parts[parts.length - 1] ?? toolName;
@@ -64,6 +71,11 @@ export type CopilotPageContext = {
   question?: string;
   /** The workflow editor's new-chat suggestions for the open workflow or step. Not sent to the agent. */
   suggestions?: CopilotSuggestion[];
+  /**
+   * The workflow editor shows the workflow read-only (outside Development, a code workflow, or no Workflow write), so
+   * the Copilot only discusses it. Not sent to the agent, which decides that itself.
+   */
+  readOnly?: boolean;
 };
 
 export type CopilotSuggestion = { label: string; icon?: IconType | FC<SVGProps<SVGSVGElement>> };
@@ -125,6 +137,10 @@ export function writeStoredConversationId(scope: string | undefined, conversatio
     // Storage can be unavailable (private mode, blocked site data); resuming is best-effort.
   }
 }
+
+/** The raised white surface of the empty state's icon tile and of the suggestions list. */
+export const COPILOT_RAISED_SURFACE_SHADOW =
+  'shadow-[0_0_0_1px_rgba(14,18,27,0.04),0_1px_2px_0_rgba(14,18,27,0.06),0_0_2px_0_rgba(14,18,27,0.08)]';
 
 /** DOM id of the popover, so the launcher can tell when the focus sits in it while it animates out. */
 export const COPILOT_POPOVER_ID = 'copilot-popover';
@@ -243,7 +259,8 @@ export type AssistantBlock =
   | { kind: 'text'; key: string; text: string; streaming: boolean }
   | { kind: 'thinking'; key: string; text: string; streaming: boolean }
   | { kind: 'tools'; key: string; rows: ToolRow[] }
-  | { kind: 'card'; key: string; card: AgentCardElement; sourceMessageId: string };
+  | { kind: 'card'; key: string; card: AgentCardElement; sourceMessageId: string }
+  | { kind: 'approval'; key: string; part: AgentApprovalPart };
 
 /**
  * Groups consecutive tool parts into one block and drops parts this UI does not render, including the "Powered by
@@ -269,6 +286,8 @@ export function buildAssistantBlocks(message: AgentMessage): AssistantBlock[] {
       else blocks.push({ kind: 'tools', key, rows: [row] });
     } else if (part.type === 'card') {
       blocks.push({ kind: 'card', key, card: part.card, sourceMessageId: part.sourceMessageId });
+    } else if (part.type === 'approval') {
+      blocks.push({ kind: 'approval', key, part });
     }
   });
 
