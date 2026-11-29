@@ -172,7 +172,8 @@ For the EU region, swap the URL for `https://eu.mcp.novu.co/`.
 | `get_agent` | Retrieve a single agent by identifier |
 | `update_agent` | Update an agent's name, status, bridge URL, or behavior |
 | `get_conversations` | List agent conversations with optional filters (agent, subscriber, status, provider) |
-| `get_conversation_activities` | Inspect a conversation timeline (compact debug digest; `verbose` for raw JSON) |
+| `get_conversation_activities` | Inspect a conversation timeline (compact debug digest; `verbose` for each activity's fields as JSON) |
+| `get_agent_readiness` | Check whether an agent can reply on each of its channels and why not, and its bridge, without credentials |
 | `get_environments` | List all environments with their details and API keys |
 | `get_notifications` | Fetch events with filtering by channel, template, subscriber, date, and more |
 | `get_notification` | Get a specific notification with detailed execution logs |
@@ -188,7 +189,7 @@ For the EU region, swap the URL for `https://eu.mcp.novu.co/`.
 | `get_subscriber_preferences` | Get a subscriber's preferences across all channels and workflows |
 | `update_subscriber_preferences` | Update some of a subscriber's channel preferences, globally or per workflow |
 | `get_workflows` | List all workflows with their basic information |
-| `get_workflow` | Get a workflow's full definition, steps, and payload schema |
+| `get_workflow` | Get a workflow's full definition, steps, and payload schema, with the secrets of HTTP request steps hidden |
 | `create_workflow` | Create a workflow with steps, payload schema, preferences, and optional agent assignment |
 | `update_workflow` | Replace a workflow's definition (full update) |
 | `get_step_schema` | Get one step type's full `controlValues` JSON Schema and a valid example (read-only, no API call) |
@@ -214,6 +215,8 @@ For the EU region, swap the URL for `https://eu.mcp.novu.co/`.
 | `delete_integration` | Delete an integration |
 
 `add_workflow_step`, `insert_workflow_step`, `update_workflow_step_content`, `update_workflow_step_conditions` and `update_workflow_metadata` take an optional `addPayloadProperties` list that declares payload properties in the same save, as `update_workflow_payload_schema`'s `addProperties` does. Payload property names are relative to the trigger payload (`orderId` for `{{payload.orderId}}`); one leading `payload.` is ignored, so `payload.orderId` names the same property.
+
+`get_workflow` and every workflow write tool show the header, body and URL values of an HTTP request step that can hold a credential as `••••••••`. A write that sends the placeholder back unchanged, in the same header, body field or URL of the same step, keeps the stored value. A placeholder with no stored value at that place is refused, with a message that says what to send.
 
 The tools that write steps advertise `controlValues` as a free-form object with a short per-step-type guide, which keeps `tools/list` small enough for clients that cap schema sizes. Every call is still validated against the full per-type schema, and `get_step_schema` returns that schema (including every Maily email-body node) on demand.
 
@@ -359,7 +362,8 @@ the `ToolAccessors` type and the `WORKFLOW_TOOL_NAMES` and `ACTIVITY_TOOL_NAMES`
 constants, so a Node service can register the workflow and activity tools on its
 own `McpServer`. Pass `getAuthorization()` in the accessors to send
 a custom `Authorization` header; it is called before every request. Write tools
-return `structuredContent.workflow`; failures return `isError` with
+return `structuredContent.workflow`, with the secrets of HTTP request steps
+hidden as above; failures return `isError` with
 `structuredContent.error.status`. Code under `src/tools` and `src/utils` must not
 import Worker-only modules (Biome enforces this).
 

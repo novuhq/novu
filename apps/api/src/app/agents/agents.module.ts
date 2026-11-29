@@ -62,6 +62,7 @@ import { InboundConnectionContextResolver } from './conversation-runtime/ingress
 import { AgentInboundHandler } from './conversation-runtime/ingress/inbound-turn.handler';
 import { PlanLimitGateService } from './conversation-runtime/ingress/plan-limit-gate.service';
 import { ReplyApprovalInterceptor } from './conversation-runtime/ingress/reply-approval-interceptor.service';
+import { SlackAppHomeOpenedIngress } from './conversation-runtime/ingress/slack-app-home-opened.ingress';
 import { SlackAppUninstallIngress } from './conversation-runtime/ingress/slack-app-uninstall.ingress';
 import { WorkflowOriginService } from './conversation-runtime/ingress/workflow-origin.service';
 import { ConfirmLinkedAuthCards } from './conversation-runtime/link/confirm-linked-auth-cards.usecase';
@@ -243,6 +244,7 @@ import { WebChatSessionVerifier } from './web-chat/web-chat-session.verifier';
     ChatInstanceRegistry,
     InboundDispatcher,
     SlackAppUninstallIngress,
+    SlackAppHomeOpenedIngress,
     InboundConnectionContextResolver,
     FileMaterializer,
     AgentEmailSender,
