@@ -88,8 +88,8 @@ export function buildWorkflowRunsViewing(
 
 /**
  * What the requests tab shows: the request open in its side panel and the active filters. The URL can name a period the
- * plan doesn't allow, which the table then replaces with the longest allowed one, so a `dateRange` in the URL is
- * reported as the period the table shows (`shownDateRange`).
+ * plan doesn't allow, which the table then replaces with the longest allowed one, and older links name it as a
+ * `createdGte`, so a period in the URL is reported as the one the table shows (`shownDateRange`).
  */
 export function buildRequestsViewing(
   searchParams: URLSearchParams,
@@ -104,7 +104,7 @@ export function buildRequestsViewing(
 
   const shownParams = new URLSearchParams(searchParams);
 
-  if (shownDateRange && shownParams.has('dateRange')) {
+  if (shownDateRange && (shownParams.has('dateRange') || shownParams.has('createdGte'))) {
     shownParams.set('dateRange', shownDateRange);
   }
 

@@ -79,15 +79,34 @@ export function getMaxAvailableLogsDateRange({ subscription, organization }: Pla
 }
 
 /**
+ * Links from before the URL kept a period carry the start as `createdGte` (epoch milliseconds), and the MCP server
+ * still builds them for an arbitrary `createdAfter`. The shortest period that reaches back that far shows everything
+ * the link meant, and a bit more when the start is closer than the shortest period.
+ */
+function getLogsDateRangeOptionForCreatedGte(createdGte: string | null | undefined, now: Date) {
+  const start = createdGte ? Number(createdGte) : Number.NaN;
+
+  if (!Number.isFinite(start)) {
+    return undefined;
+  }
+
+  const elapsedMs = now.getTime() - start;
+
+  return LOGS_DATE_RANGE_OPTIONS.find((option) => option.ms >= elapsedMs) ?? LOGS_DATE_RANGE_OPTIONS.at(-1);
+}
+
+/**
  * The period the Logs page shows: the URL's when the plan allows it, otherwise the longest one the plan allows. A link
  * saved on a bigger plan, or before a downgrade, then never asks the API for more than the plan keeps.
  */
 export function resolveLogsDateRange({
   dateRange,
+  createdGte,
   subscription,
   organization,
-}: PlanContext & { dateRange?: string | null }) {
-  const requested = getLogsDateRangeOption(dateRange);
+  now = new Date(),
+}: PlanContext & { dateRange?: string | null; createdGte?: string | null; now?: Date }) {
+  const requested = getLogsDateRangeOption(dateRange) ?? getLogsDateRangeOptionForCreatedGte(createdGte, now);
   const maxAvailable = getMaxAvailableLogsDateRange({ subscription, organization });
 
   if (!requested) {

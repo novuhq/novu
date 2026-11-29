@@ -60,6 +60,43 @@ describe('resolveLogsDateRange', () => {
 
     expect(resolveLogsDateRange({ dateRange: '90d', subscription: null, organization })).toBe('90d');
   });
+
+  describe('a link with the start as createdGte', () => {
+    const hourMs = 60 * 60 * 1000;
+    const startedAgo = (ms: number) => String(now.getTime() - ms);
+
+    it('shows the shortest period that reaches back to the start', () => {
+      const resolve = (createdGte: string) =>
+        resolveLogsDateRange({ createdGte, subscription: businessSubscription, organization, now });
+
+      expect(resolve(startedAgo(hourMs))).toBe('24h');
+      expect(resolve(startedAgo(3 * dayMs))).toBe('7d');
+      expect(resolve(startedAgo(45 * dayMs))).toBe('60d');
+      expect(resolve(startedAgo(400 * dayMs))).toBe('90d');
+      expect(resolve(String(now.getTime() + hourMs))).toBe('24h');
+    });
+
+    it('stays inside what the plan allows', () => {
+      expect(
+        resolveLogsDateRange({ createdGte: startedAgo(45 * dayMs), subscription: proSubscription, organization, now })
+      ).toBe('7d');
+    });
+
+    it('ignores a createdGte that is not a number, and yields to a dateRange', () => {
+      expect(
+        resolveLogsDateRange({ createdGte: 'yesterday', subscription: businessSubscription, organization, now })
+      ).toBe('90d');
+      expect(
+        resolveLogsDateRange({
+          dateRange: '24h',
+          createdGte: startedAgo(45 * dayMs),
+          subscription: businessSubscription,
+          organization,
+          now,
+        })
+      ).toBe('24h');
+    });
+  });
 });
 
 describe('getRequestLogsCreatedGte', () => {

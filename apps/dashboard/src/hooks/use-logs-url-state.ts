@@ -114,7 +114,12 @@ export function useLogsUrlState({ isSourceFilterEnabled = true }: UseLogsUrlStat
       status: searchParams.getAll('status'),
       transactionId: searchParams.get('transactionId') || '',
       urlPattern: searchParams.get('urlPattern') || '',
-      dateRange: resolveLogsDateRange({ dateRange: searchParams.get('dateRange'), organization, subscription }),
+      dateRange: resolveLogsDateRange({
+        dateRange: searchParams.get('dateRange'),
+        createdGte: searchParams.get('createdGte'), // Links from before the period was kept in the URL
+        organization,
+        subscription,
+      }),
       source: searchParams.get('source') || '',
     }),
     [searchParams, organization, subscription]

@@ -69,6 +69,12 @@ describe('buildRequestsViewing', () => {
     });
   });
 
+  it('reports the period the table shows for an older link that names the start as createdGte', () => {
+    expect(buildRequestsViewing(new URLSearchParams('createdGte=1795875987971'), undefined, '24h')).toEqual({
+      filters: { dateRange: '24h' },
+    });
+  });
+
   it('leaves the period out when the URL does not name one, like the other defaults', () => {
     expect(buildRequestsViewing(new URLSearchParams('status=400'), undefined, '7d')).toEqual({
       filters: { status: '400' },
