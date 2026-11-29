@@ -95,7 +95,7 @@ describe('stored conversation origin', () => {
 });
 
 describe('toHistoryItems', () => {
-  const noStorage = { readOrigin: () => undefined, readTitle: () => undefined };
+  const noStorage = { readOrigin: () => undefined };
 
   it("keeps only the agent's chats, once each, in the list's order", () => {
     const items = toHistoryItems(
@@ -122,14 +122,14 @@ describe('toHistoryItems', () => {
     expect(entry.origin).toEqual(onActivity);
   });
 
-  it('falls back to the stored title, then to "Untitled chat", when the server title is blank', () => {
+  it('falls back to "Untitled chat" when the server title is blank', () => {
     const items = toHistoryItems(
       [conversation('a', { title: '  ' }), conversation('b', { title: '' })],
       'novu-copilot',
-      { ...noStorage, readTitle: (id) => (id === 'a' ? 'Add an SMS step' : undefined) }
+      noStorage
     );
 
-    expect(items.map((entry) => entry.title)).toEqual(['Add an SMS step', 'Untitled chat']);
+    expect(items.map((entry) => entry.title)).toEqual(['Untitled chat', 'Untitled chat']);
   });
 });
 
