@@ -314,15 +314,17 @@ function requestDashboardPath(id: string | undefined, transactionId: string | un
 		: undefined;
 }
 
-/** The workflow editor, as a path under `/env/<environment>`; it opens a workflow by its trigger identifier. */
-function workflowDashboardPath(identifier: string | undefined): string | undefined {
-	return identifier ? `/workflows/${encodeURIComponent(identifier)}` : undefined;
+/**
+ * The workflow editor, as a path under `/env/<environment>`. It opens the workflow by its database id, as the Activity
+ * panel does: an identifier such as `create` or `templates` would open another page.
+ */
+function workflowDashboardPath(workflowId: string | undefined): string | undefined {
+	return workflowId ? `/workflows/${encodeURIComponent(workflowId)}` : undefined;
 }
 
 function runFields(run: JsonRecord) {
 	const id = asString(run.id);
 	const subscriberId = asString(run.subscriberId);
-	const workflowIdentifier = asString(run.triggerIdentifier);
 
 	return {
 		createdAt: asString(run.createdAt),
@@ -334,8 +336,8 @@ function runFields(run: JsonRecord) {
 		subscriberDashboardPath: subscriberId ? subscriberDashboardPath(subscriberId) : undefined,
 		subscriberId,
 		transactionId: asString(run.transactionId),
-		workflowDashboardPath: workflowDashboardPath(workflowIdentifier),
-		workflowIdentifier,
+		workflowDashboardPath: workflowDashboardPath(asString(run.workflowId)),
+		workflowIdentifier: asString(run.triggerIdentifier),
 		workflowName: asString(run.workflowName),
 	};
 }
