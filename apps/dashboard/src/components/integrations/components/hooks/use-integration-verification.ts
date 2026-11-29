@@ -47,9 +47,9 @@ function toVerification(
     case IntegrationConnectionStatusEnum.INCONCLUSIVE:
       return { tone: 'neutral', label: 'Verification inconclusive' };
     default:
-      // Not verified yet, the provider can't be verified, or the check couldn't run: the integration is on,
-      // which is all we know, so it isn't shown as delivering.
-      return { tone: 'neutral', label: 'Active' };
+      // Not verified yet, the provider can't be verified, or the check couldn't run: the integration is on, so it
+      // shows as active, in green like its card. A failed check is what turns it red or amber.
+      return { tone: 'success', label: 'Active' };
   }
 }
 

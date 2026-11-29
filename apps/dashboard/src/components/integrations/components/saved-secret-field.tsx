@@ -4,11 +4,11 @@ import { cn } from '@/utils/ui';
 
 /**
  * Matched to the inputs the field sits next to, so a saved secret lines up with the rest of the form.
- * Replace is a step shorter than the field, as in the design.
+ * Replace is the same height as the field.
  */
 const SIZES = {
-  md: { field: 'h-10 gap-2 rounded-10 px-3', value: 'text-label-sm', button: 'h-9 rounded-lg px-2.5 text-label-xs' },
-  '2xs': { field: 'h-7 gap-1.5 rounded-lg px-2', value: 'text-label-xs', button: 'h-6 rounded-md px-2 text-label-xs' },
+  md: { field: 'h-10 gap-2 rounded-10 px-3', value: 'text-label-sm', button: 'h-10 rounded-10 px-3 text-label-sm' },
+  '2xs': { field: 'h-7 gap-1.5 rounded-lg px-2', value: 'text-label-xs', button: 'h-7 rounded-lg px-2 text-label-xs' },
 } as const;
 
 /**
