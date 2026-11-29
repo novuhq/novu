@@ -261,7 +261,8 @@ describe("get_agent_readiness", () => {
 		expect(localOff.value?.channels?.[0]?.verdict).toBe("unconfirmed");
 	});
 
-	it("gives a Human relay no bridge and no plan limits, as the inbound path skips them", async () => {
+	// Pausing a relay stops its replies (`HandleAgentReply`) without turning it inactive, and the agent response has no pause state.
+	it("gives a Human relay no bridge and no plan limits, as the inbound path skips them, and never calls it ready", async () => {
 		const { value } = await readiness({
 			[AGENT_PATH]: rawAgent({
 				exceedsPlanLimit: true,
@@ -280,7 +281,13 @@ describe("get_agent_readiness", () => {
 
 		expect(value?.bridge).toBeUndefined();
 		expect(value?.blockedBy).toBeUndefined();
-		expect(value?.channels?.[0]?.verdict).toBe("ready");
+		expect(value?.channels?.[0]).toMatchObject({
+			reasons: [
+				"a paused Human relay doesn't reply, and the tool can't see whether this one is paused",
+			],
+			status: "Connected",
+			verdict: "unconfirmed",
+		});
 	});
 
 	it("blocks a channel past the plan's channel limit and a turned-off email inbox, not other inactive integrations", async () => {

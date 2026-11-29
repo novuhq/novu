@@ -43,6 +43,10 @@ export const AGENT_READINESS_NOT_CHECKED = [
 	"the plan's limit on new conversations",
 ];
 
+/** Pausing a Human relay stops its replies without turning it inactive, and the agent response has no pause state. */
+const RELAY_PAUSE_CAVEAT =
+	"a paused Human relay doesn't reply, and the tool can't see whether this one is paused";
+
 /** Why a bridge agent's channels can't be confirmed, by bridge status. */
 const BRIDGE_CAVEATS: Partial<Record<AgentBridgeReadiness["status"], string>> = {
 	"no bridge URL":
@@ -166,6 +170,7 @@ function toChannel(
 		blockers.push("the email inbox is turned off");
 	}
 	if (bridgeCaveat) caveats.push(bridgeCaveat);
+	if (humanRelay) caveats.push(RELAY_PAUSE_CAVEAT);
 	if (!connected) caveats.push("no message has arrived on it yet");
 
 	const blocked = agentBlocked || blockers.length > 0;
