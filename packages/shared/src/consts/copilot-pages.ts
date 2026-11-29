@@ -6,6 +6,7 @@ export enum CopilotPageEnum {
   ACTIVITY = 'activity',
   SUBSCRIBERS = 'subscribers',
   INTEGRATIONS = 'integrations',
+  USAGE = 'usage',
   WORKFLOWS = 'workflows',
 }
 

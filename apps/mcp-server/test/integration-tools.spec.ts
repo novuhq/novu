@@ -168,6 +168,22 @@ describe("integration tools", () => {
 		expect(text).not.toContain("SG.planted");
 	});
 
+	it("set_primary_integration keeps an id that holds path characters inside its own route", async () => {
+		const { requests } = fakeIntegrationsApi();
+		const client = await connectAllTools(tokenAccessors("api-key"));
+
+		await callTool(client, "set_primary_integration", {
+			integrationId: "../../v2/workflows/welcome/step/notify/preview?",
+		});
+
+		expect(requests).toEqual([
+			{
+				method: "POST",
+				path: "/v1/integrations/..%2F..%2Fv2%2Fworkflows%2Fwelcome%2Fstep%2Fnotify%2Fpreview%3F/set-primary",
+			},
+		]);
+	});
+
 	it("delete_integration confirms without echoing the remaining integrations", async () => {
 		const { requests } = fakeIntegrationsApi();
 		const client = await connectAllTools(tokenAccessors("api-key"));

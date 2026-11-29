@@ -45,11 +45,11 @@ const URL_IN_TEXT = /\bhttps?:\/\/[^\s"'<>]+/gi;
 const CONTEXT_SUFFIX = /\s*\| Context: [\s\S]*$/;
 /**
  * A path segment that reads like an id or secret, such as the last parts of a chat webhook URL or a bot token
- * (`bot<id>:<token>`), as `workflow-secrets.ts` hides them in a step's URL: 6+ characters mixing letters and digits,
- * or 16+ letters and digits mixing upper and lower case.
+ * (`bot<id>:<token>`): 6+ characters mixing letters and digits, or 16+ mixing upper and lower case without the dot of
+ * a file name. A base64url token holds `-` and `_`, and now and then no digit.
  */
 const SECRET_LIKE_SEGMENT =
-	/^(?:(?=[^/]*\d)(?=[^/]*[A-Za-z])[^/]{6,}|(?=[^/]*[a-z])(?=[^/]*[A-Z])[A-Za-z\d]{16,})$/;
+	/^(?:(?=[^/]*\d)(?=[^/]*[A-Za-z])[^/]{6,}|(?=[^/]*[a-z])(?=[^/]*[A-Z])[^/.~]{16,})$/;
 
 const ATTENTION_STATUSES = new Set(["Failed", "Warning"]);
 
@@ -73,6 +73,23 @@ function asArray(value: unknown): unknown[] {
 	return Array.isArray(value) ? value : [];
 }
 
+/**
+ * Whether a URL path segment reads like an id or secret (`SECRET_LIKE_SEGMENT`), percent-encoded or not:
+ * `%41%42%43%31%32%33` spells `ABC123`. The one rule for a step's URL (`workflow-secrets.ts`), the URLs Activity's
+ * error text quotes and an agent's bridge URL, so a URL hides the same segments wherever it is read.
+ */
+export function isSecretLikeSegment(segment: string): boolean {
+	return SECRET_LIKE_SEGMENT.test(segment) || SECRET_LIKE_SEGMENT.test(percentDecoded(segment));
+}
+
+function percentDecoded(text: string): string {
+	try {
+		return decodeURIComponent(text);
+	} catch {
+		return text;
+	}
+}
+
 function truncate(value: string, cap: number): string {
 	return value.length <= cap ? value : `${value.slice(0, cap)}…`;
 }
@@ -86,7 +103,7 @@ function redactUrl(text: string): string {
 		const url = new URL(text);
 		const path = url.pathname
 			.split("/")
-			.map((segment) => (SECRET_LIKE_SEGMENT.test(segment) ? "[redacted]" : segment))
+			.map((segment) => (isSecretLikeSegment(segment) ? "[redacted]" : segment))
 			.join("/");
 
 		return `${url.protocol}//${url.host}${path}${url.search ? "?[redacted]" : ""}`;
@@ -95,7 +112,8 @@ function redactUrl(text: string): string {
 	}
 }
 
-function scrub(value: string): string {
+/** Error text with URL secrets, credential values and long tokens redacted, capped at 200 characters. */
+export function scrub(value: string): string {
 	return truncate(
 		value
 			.replace(CONTEXT_SUFFIX, "")

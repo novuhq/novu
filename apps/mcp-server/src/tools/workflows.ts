@@ -19,8 +19,7 @@ import {
 	type WorkflowStep,
 } from "../utils/workflow-schemas";
 import {
-	hasHiddenSecret,
-	redactWorkflowListSecrets,
+	holdsHiddenSecret,
 	redactWorkflowSecrets,
 	restoreWorkflowSecrets,
 } from "../utils/workflow-secrets";
@@ -35,7 +34,6 @@ const AGENT_ASSIGNMENT_GUIDE = [
 export function registerWorkflowTools(server: McpServer, accessors: ToolAccessors) {
 	// Get all workflows - simple GET endpoint, with a dashboard link on the list and on each workflow; a listed HTTP
 	// request step's issue text can quote a secret
-
 	ToolFactory.createQueryGetTool(
 		server,
 		accessors,
@@ -46,7 +44,7 @@ export function registerWorkflowTools(server: McpServer, accessors: ToolAccessor
 		{
 			buildEndpoint: () => "/v2/workflows",
 			formatSuccess: (data) =>
-				`Successfully fetched workflows:\n\n${JSON.stringify(withWorkflowListLinks(redactWorkflowListSecrets(data)), null, 2)}`,
+				`Successfully fetched workflows:\n\n${JSON.stringify(withWorkflowListLinks(redactWorkflowSecrets(data)), null, 2)}`,
 		},
 	);
 
@@ -82,8 +80,7 @@ export function registerWorkflowTools(server: McpServer, accessors: ToolAccessor
 			const steps = input.steps ?? [];
 			// A new workflow has no stored values for a copied placeholder to stand for.
 			const secrets = restoreWorkflowSecrets(steps);
-			if (!secrets.ok)
-				return ToolFactory.errorResult({ message: secrets.error, status: 400 });
+			if (!secrets.ok) return secretsRefusal(secrets.error);
 
 			const stepValidationError = WorkflowValidationUtils.validateWorkflowSteps(steps, {
 				payloadSchema: resolvedPayloadSchema,
@@ -277,14 +274,14 @@ function resolvePayloadSchema(input: PayloadInputs): Record<string, unknown> | u
 
 /**
  * `steps` with the stored values back in place of the placeholders get_workflow showed for an HTTP request step's
- * secrets, or the error to return. Reads the stored workflow only when a placeholder was sent.
+ * secrets, or the error to return. Reads the stored workflow only when such a step sent a placeholder.
  */
 async function withStoredSecrets(
 	context: ToolContext,
 	workflowId: string,
 	steps: WorkflowStep[],
 ): Promise<WorkflowStep[] | ApiResponse> {
-	if (!hasHiddenSecret(steps)) return steps;
+	if (!steps.some(holdsHiddenSecret)) return steps;
 
 	const fetched = await ToolFactory.callApi(context, {
 		endpoint: `/v2/workflows/${encodeURIComponent(workflowId)}`,
@@ -294,9 +291,12 @@ async function withStoredSecrets(
 
 	const secrets = restoreWorkflowSecrets(steps, (fetched.data as WorkflowResponse).steps);
 
-	return secrets.ok
-		? secrets.value
-		: ToolFactory.errorResult({ message: secrets.error, status: 400 });
+	return secrets.ok ? secrets.value : secretsRefusal(secrets.error);
+}
+
+/** A refused restore as the step tools return theirs: a 400 that says what to send. */
+function secretsRefusal(message: string): ApiResponse {
+	return ToolFactory.errorResult({ message: `Error: ${message}`, status: 400 });
 }
 
 /** Request body for one step: email bodies are sent as strings. */
