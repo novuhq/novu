@@ -25,6 +25,8 @@ type IntegrationStoreTab = (typeof INTEGRATION_STORE_TABS)[number]['value'];
 // Tool integrations live in the Tools tab; the Channels tab has every other channel.
 const TOOL_CHANNELS = [ChannelTypeEnum.TOOL] as const;
 const DELIVERY_CHANNELS = Object.values(ChannelTypeEnum).filter((channel) => channel !== ChannelTypeEnum.TOOL);
+// The tabs sit 26px in (the row's px-3 plus the list's px-3.5); the content starts there too, under the tabs.
+const TAB_CONTENT_CLASS_NAME = 'mt-0! px-6.5 py-2.5';
 const TABS_WITH_CONTENT: readonly IntegrationStoreTab[] = ['channels', 'data-sources', 'tools'];
 
 export function IntegrationsListPage() {
@@ -83,7 +85,7 @@ export function IntegrationsListPage() {
               </PermissionButton>
             </div>
           </div>
-          <TabsContent value="channels" className="mt-0! p-2.5">
+          <TabsContent value="channels" className={TAB_CONTENT_CLASS_NAME}>
             <IntegrationsList
               onItemClick={onItemClick}
               searchQuery={searchQuery}
@@ -91,18 +93,18 @@ export function IntegrationsListPage() {
               showZeroState
             />
           </TabsContent>
-          <TabsContent value="data-sources" className="mt-0! p-2.5">
+          <TabsContent value="data-sources" className={TAB_CONTENT_CLASS_NAME}>
             <DataSourcesEmptyState />
           </TabsContent>
           {isToolChannelEnabled && (
-            <TabsContent value="tools" className="mt-0! p-2.5">
+            <TabsContent value="tools" className={TAB_CONTENT_CLASS_NAME}>
               <IntegrationsList onItemClick={onItemClick} searchQuery={searchQuery} channels={TOOL_CHANNELS} />
             </TabsContent>
           )}
           {INTEGRATION_STORE_TABS.filter(
             (tab) => !TABS_WITH_CONTENT.includes(tab.value) || (tab.value === 'tools' && !isToolChannelEnabled)
           ).map((tab) => (
-            <TabsContent key={tab.value} value={tab.value} className="mt-0! p-2.5">
+            <TabsContent key={tab.value} value={tab.value} className={TAB_CONTENT_CLASS_NAME}>
               <div className="text-text-soft text-paragraph-sm flex min-h-[200px] items-center justify-center">
                 {tab.label} are coming soon.
               </div>
