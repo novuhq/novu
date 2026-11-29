@@ -263,7 +263,7 @@ export function useMsTeamsStoreSetup({
 
     const attempt = setupAttemptRef.current;
     const isCurrent = () => attempt === setupAttemptRef.current;
-    // Once the integration exists, it stays in its environment, whatever the pills say.
+    // Once the integration exists, it stays in the environment it was created in.
     const environmentId = quickSetupResult?.environmentId ?? data.environmentId;
     const targetEnvironment = environments?.find((env) => env._id === environmentId);
 
@@ -319,8 +319,6 @@ export function useMsTeamsStoreSetup({
     })();
   }
 
-  const isEnvironmentLocked = isStarting || !!quickSetupResult;
-
   /** What IntegrationSettings needs to show Quick setup; undefined where only Manual is on offer. */
   const quickSetup = isActive
     ? {
@@ -329,7 +327,6 @@ export function useMsTeamsStoreSetup({
         isStarting,
         isStarted,
         isStalled,
-        isEnvironmentLocked,
         onSetUpAzure: (data: IntegrationFormData) =>
           openForIntegration(data, {
             credentials: {},
@@ -347,7 +344,6 @@ export function useMsTeamsStoreSetup({
   const manualSetup = isMsTeams
     ? {
         isDeploying: isStarting,
-        isEnvironmentLocked,
         onDeployBot: (data: IntegrationFormData) =>
           openForIntegration(data, {
             credentials: cleanCredentials(data.credentials),
