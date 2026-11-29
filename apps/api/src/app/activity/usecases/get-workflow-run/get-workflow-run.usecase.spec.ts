@@ -67,13 +67,13 @@ describe('GetWorkflowRun', () => {
     {
       activityRetentionService = { assertWithinRetention: stub().resolves() },
       stepRunRepository = { find: stub().resolves({ data: stepRuns }) },
+      logger = { setContext: stub(), debug: stub(), warn: stub(), error: stub() },
     } = {}
   ) {
     const workflowRunRepository = { findOne: stub().resolves({ data: workflowRun }) };
     const traceLogRepository = { find: stub().resolves({ data: traces }) };
     const jobRepository = { find: stub().resolves([]) };
     const notificationRepository = { findOne: stub().resolves({ overrides: { email: { from: 'a@b.c' } } }) };
-    const logger = { setContext: stub(), debug: stub(), warn: stub(), error: stub() };
 
     return new GetWorkflowRun(
       workflowRunRepository as never,
@@ -168,12 +168,14 @@ describe('GetWorkflowRun', () => {
     });
   });
 
-  it('returns the 402 for a run older than the window without reading its steps', async () => {
+  it('returns the 402 for a run older than the window without reading its steps or logging an error', async () => {
     const retentionError = new HttpException('older than your plan', HttpStatus.PAYMENT_REQUIRED);
     const stepRunRepository = { find: stub().resolves({ data: [stepRunRow()] }) };
+    const logger = { setContext: stub(), debug: stub(), warn: stub(), error: stub() };
     const usecase = buildUsecase(workflowRunRow(), [], [], {
       activityRetentionService: { assertWithinRetention: stub().rejects(retentionError) },
       stepRunRepository,
+      logger,
     });
 
     try {
@@ -184,5 +186,6 @@ describe('GetWorkflowRun', () => {
     }
 
     expect(stepRunRepository.find.called).to.equal(false);
+    expect(logger.error.called).to.equal(false);
   });
 });

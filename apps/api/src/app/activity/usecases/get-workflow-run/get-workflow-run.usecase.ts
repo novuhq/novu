@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import {
   PinoLogger,
   QueryBuilder,
@@ -138,6 +138,11 @@ export class GetWorkflowRun {
 
       return workflowRunDto;
     } catch (error) {
+      // A missing run or one past the plan's retention window is the caller's answer, not a failure.
+      if (error instanceof HttpException && error.getStatus() < HttpStatus.INTERNAL_SERVER_ERROR) {
+        throw error;
+      }
+
       this.logger.error(
         {
           error: error.message,
