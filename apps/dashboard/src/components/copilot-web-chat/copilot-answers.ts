@@ -54,7 +54,8 @@ export function readCopilotAnswerDetails(data: unknown): CopilotAnswerDetails | 
     ? data.followUps.flatMap((followUp) => readFollowUp(followUp) ?? []).slice(0, COPILOT_FOLLOW_UPS_LIMIT)
     : [];
 
-  return { thoughtMs: Math.max(0, data.thoughtMs), thoughts, followUps };
+  // Only an explicit `true` makes the reply's choices clickable, so details without it show them as text.
+  return { thoughtMs: Math.max(0, data.thoughtMs), thoughts, followUps, asksAllowed: data.asksAllowed === true };
 }
 
 function readAction(value: unknown): CopilotResultAction | undefined {
@@ -202,7 +203,14 @@ export function groupCopilotTurns(messages: readonly AgentMessage[]): CopilotTur
 /** The answer's text as the thread shows it, paragraphs apart, for Copy. */
 export function getCopilotAnswerText(turn: CopilotTurn): string {
   return turn.replies
-    .flatMap((reply) => buildAssistantBlocks(reply).flatMap((block) => (block.kind === 'text' ? [block.text] : [])))
+    .flatMap((reply) =>
+      buildAssistantBlocks(reply).flatMap((block) => {
+        if (block.kind === 'text') return [block.text];
+
+        // The options a question offered, as a list, so a copied "Which one?" keeps them.
+        return block.kind === 'choices' ? [block.choices.map((choice) => `- ${choice}`).join('\n')] : [];
+      })
+    )
     .join('\n\n')
     .trim();
 }
