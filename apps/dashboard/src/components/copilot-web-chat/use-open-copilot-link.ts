@@ -1,20 +1,22 @@
 import { useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { toDashboardPath } from './copilot-web-chat-utils';
+import { useCopilotLinkNavigate } from './use-copilot-link-navigate';
 
-/** Opens a dashboard link from a Copilot answer in the app. Returns false, opening nothing, for any other link. */
+/**
+ * Opens a dashboard link from a Copilot answer in the app, and has the Copilot on that page continue this chat. Returns
+ * false, opening nothing, for any other link.
+ */
 export function useOpenCopilotLink(): (url: string) => boolean {
-  const navigate = useNavigate();
+  const navigateInPlace = useCopilotLinkNavigate();
 
   return useCallback(
     (url: string) => {
-      const path = toDashboardPath(url, window.location.origin);
-      if (!path) return false;
+      if (!toDashboardPath(url, window.location.origin)) return false;
 
-      void navigate(path);
+      navigateInPlace(url);
 
       return true;
     },
-    [navigate]
+    [navigateInPlace]
   );
 }
