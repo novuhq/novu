@@ -1,5 +1,5 @@
 import { CredentialsKeyEnum, type IConfigCredential } from '@novu/shared';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { type Control, type UseFormSetValue, useWatch } from 'react-hook-form';
 import { RiInformationFill } from 'react-icons/ri';
 import { type ListMailgunDomainsResult, listMailgunDomains, type MailgunDomain } from '@/api/integrations';
@@ -41,32 +41,38 @@ function describeDomain(domain: MailgunDomain) {
   return notes.length > 0 ? `${domain.name} · ${notes.join(' · ')}` : domain.name;
 }
 
-/** Looks up the domains of the API key in the form, once it stops changing. */
+type Answer = { key: string } & ListMailgunDomainsResult;
+
+/**
+ * Looks up the domains of the API key in the form, once it stops changing. An answer counts only for the key it
+ * was asked with: as soon as the key in the form differs, the lookup reads as loading again.
+ */
 function useMailgunDomains(apiKey: string | undefined, isEnabled: boolean): Lookup {
   const { currentEnvironment } = useEnvironment();
-  const [lookup, setLookup] = useState<Lookup>({ state: 'idle' });
-  const settledKey = useDebouncedValue(apiKey?.trim() ?? '', LOOKUP_DELAY_MS);
+  const [answer, setAnswer] = useState<Answer>();
+  const liveKey = apiKey?.trim() ?? '';
+  const settledKey = useDebouncedValue(liveKey, LOOKUP_DELAY_MS);
 
   useEffect(() => {
-    if (!isEnabled || !currentEnvironment || settledKey.length < MIN_API_KEY_LENGTH) {
-      setLookup({ state: 'idle' });
-
-      return;
-    }
+    if (!isEnabled || !currentEnvironment || settledKey.length < MIN_API_KEY_LENGTH) return;
 
     const controller = new AbortController();
-    setLookup({ state: 'loading' });
     listMailgunDomains(settledKey, currentEnvironment, controller.signal)
-      .then((result) => setLookup({ state: 'done', ...result }))
+      .then((result) => setAnswer({ key: settledKey, ...result }))
       .catch(() => {
         // A newer key replaced this one; its own lookup reports.
-        if (!controller.signal.aborted) setLookup({ state: 'done', status: 'unreachable', domains: [] });
+        if (!controller.signal.aborted) setAnswer({ key: settledKey, status: 'unreachable', domains: [] });
       });
 
     return () => controller.abort();
   }, [settledKey, isEnabled, currentEnvironment]);
 
-  return lookup;
+  return useMemo<Lookup>(() => {
+    if (!isEnabled || liveKey.length < MIN_API_KEY_LENGTH) return { state: 'idle' };
+    if (answer?.key !== liveKey) return { state: 'loading' };
+
+    return { state: 'done', status: answer.status, domains: answer.domains };
+  }, [answer, liveKey, isEnabled]);
 }
 
 function getLookupNote(lookup: Lookup, hasTypedDomain: boolean): string | undefined {
@@ -111,6 +117,8 @@ export function MailgunDomainFields({
   const [typesDomain, setTypesDomain] = useState(false);
   const [showsUser, setShowsUser] = useState(false);
   const lookup = useMailgunDomains(apiKey, !isReadOnly);
+  /** The domain Novu picked on its own, which belongs to the key it was picked for. */
+  const autoPickedRef = useRef<string | undefined>(undefined);
 
   const domains = lookup.state === 'done' ? lookup.domains : [];
   const hasList = domains.length > 0;
@@ -130,13 +138,35 @@ export function MailgunDomainFields({
     setRegion(picked.region);
   };
 
-  // An account with one domain of its own has nothing to choose.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when a lookup answers, not when the domain changes
   useEffect(() => {
-    if (domain || typesDomain) return;
+    if (lookup.state !== 'done') return;
 
+    let current = domain?.trim() ?? '';
+    const isListed = (name: string) => domains.some((candidate) => candidate.name === name);
+    // A domain Novu picked for an earlier key isn't this key's to send from.
+    if (current && current === autoPickedRef.current && !isListed(current)) {
+      setValue(DOMAIN_FIELD, '', { shouldDirty: true, shouldValidate: true });
+      setRegion('us');
+      current = '';
+    }
+    autoPickedRef.current = undefined;
+
+    // A domain typed while the lookup ran takes its region from the list, which then replaces the region choice.
+    const typed = domains.find((candidate) => candidate.name === current);
+    if (typed) {
+      setRegion(typed.region);
+
+      return;
+    }
+    if (current || typesDomain) return;
+
+    // An account with one domain of its own has nothing to choose.
     const own = domains.filter((candidate) => !candidate.isSandbox && candidate.state === 'active');
-    if (own.length === 1) selectDomain(own[0].name);
+    if (own.length === 1) {
+      autoPickedRef.current = own[0].name;
+      selectDomain(own[0].name);
+    }
   }, [lookup]);
 
   const note = getLookupNote(lookup, !!domain?.trim());

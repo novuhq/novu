@@ -34,6 +34,17 @@ import {
   usesProviderSetupLayout,
 } from './utils/helpers';
 
+const SIGNING_KEY = 'inboundWebhookSigningKey';
+
+type DeliveryWebhookOutcome = 'added' | 'unsigned' | 'failed';
+
+/** What is left for the user to do in the provider when Novu couldn't finish delivery tracking itself. */
+function getTrackingWarning(outcome: DeliveryWebhookOutcome, providerName: string) {
+  return outcome === 'unsigned'
+    ? `Novu added the webhooks but couldn’t read the signing key. Add it on the integration so ${providerName}’s events are verified.`
+    : `Copy the webhook URL from the integration and add it in ${providerName} to track delivery.`;
+}
+
 function isTrackingOn(data: IntegrationFormData) {
   const value = data.configurations?.[ACTIVITY_TRACKING_ENABLER];
 
@@ -326,18 +337,15 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
       }
 
       if (usesSetupLayout && tracksDeliveryAfterCreate(provider.id) && isTrackingAvailable && isTrackingOn(data)) {
-        const isWebhookAdded = await addDeliveryWebhook(integration.data._id, data.environmentId);
+        const webhook = await addDeliveryWebhook(integration.data._id, data.environmentId);
         setIsSheetOpen(false);
 
-        if (isWebhookAdded) {
+        if (webhook === 'added') {
           showSuccessToast(`${provider.displayName} connected. Delivery tracking is on.`);
           navigate(ROUTES.INTEGRATIONS);
         } else {
           // Novu couldn't add the webhook: the integration's drawer shows the URL to add in the provider.
-          showWarningToast(
-            `Copy the webhook URL from the integration and add it in ${provider.displayName} to track delivery.`,
-            `${provider.displayName} connected`
-          );
+          showWarningToast(getTrackingWarning(webhook, provider.displayName), `${provider.displayName} connected`);
           navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId: integration.data._id }));
         }
 
@@ -354,19 +362,26 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
     }
   }
 
-  /** Has Novu add the delivery webhook in the provider with the saved API key. False when it couldn't. */
-  async function addDeliveryWebhook(integrationId: string, environmentId: string) {
+  /**
+   * Has Novu add the delivery webhook in the provider with the saved API key. "failed" when it couldn't;
+   * "unsigned" when the webhook is there but the key that verifies its events isn't saved (Mailgun, whose setup
+   * leaves the signing key to Novu to read).
+   */
+  async function addDeliveryWebhook(integrationId: string, environmentId: string): Promise<DeliveryWebhookOutcome> {
     const environment = environments?.find((env) => env._id === environmentId);
     // SES tracking is wired by hand in AWS (a configuration set and an SNS topic), so there is nothing to add.
-    if (!environment || provider?.id === EmailProviderIdEnum.SES) return false;
+    if (!environment || provider?.id === EmailProviderIdEnum.SES) return 'failed';
 
     setIsAddingWebhook(true);
     try {
       const result = await autoConfigureIntegration(integrationId, environment);
+      if (!result.success) return 'failed';
 
-      return result.success;
+      const hasSigningKey = !!result.integration?.configurations?.[SIGNING_KEY];
+
+      return provider?.id === EmailProviderIdEnum.Mailgun && !hasSigningKey ? 'unsigned' : 'added';
     } catch {
-      return false;
+      return 'failed';
     } finally {
       setIsAddingWebhook(false);
       refreshIntegrations();
