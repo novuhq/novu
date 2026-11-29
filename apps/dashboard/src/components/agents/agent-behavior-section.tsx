@@ -249,10 +249,7 @@ const WELCOME_MESSAGE_MAX_LENGTH = 2000;
 
 /** Mirrors the API default so the placeholder shows what users get when the field is empty. */
 function buildDefaultWelcomeMessage(agent: AgentResponse): string {
-  const description = agent.description?.trim();
-  const body = description ? ` ${/[.!?]$/.test(description) ? description : `${description}.`}` : '';
-
-  return `Hi, I'm ${agent.name.trim() || 'your assistant'}.${body} Send me a message to get started.`;
+  return `Hi, I'm ${agent.name.trim() || 'your assistant'}! How can I help you today?`;
 }
 
 const WELCOME_MESSAGE_TOOLTIP =

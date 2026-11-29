@@ -16,12 +16,11 @@ export function normalizeWelcomeMessage(value: string | null): string | null | u
 
 /**
  * Text sent the first time someone opens the agent. `undefined` (never set) falls back to a default built
- * from the agent's name and description, so existing agents greet users without any setup; `null` is off.
+ * from the agent's name, so existing agents greet users without any setup; `null` is off.
  */
 export function resolveWelcomeMessageText(params: {
   welcomeMessage?: string | null;
   agentName: string;
-  agentDescription?: string;
 }): string | null {
   if (params.welcomeMessage === null) {
     return null;
@@ -32,17 +31,9 @@ export function resolveWelcomeMessageText(params: {
     return custom;
   }
 
-  return buildDefaultWelcomeMessage(params.agentName, params.agentDescription);
+  return buildDefaultWelcomeMessage(params.agentName);
 }
 
-export function buildDefaultWelcomeMessage(agentName: string, agentDescription?: string): string {
-  const intro = `Hi, I'm ${agentName.trim() || 'your assistant'}.`;
-  const description = agentDescription?.trim();
-  const body = description ? ` ${withTrailingPeriod(description)}` : '';
-
-  return `${intro}${body} Send me a message to get started.`;
-}
-
-function withTrailingPeriod(text: string): string {
-  return /[.!?]$/.test(text) ? text : `${text}.`;
+export function buildDefaultWelcomeMessage(agentName: string): string {
+  return `Hi, I'm ${agentName.trim() || 'your assistant'}! How can I help you today?`;
 }

@@ -22,20 +22,12 @@ describe('agent welcome message', () => {
   });
 
   describe('buildDefaultWelcomeMessage', () => {
-    it('uses the name and description', () => {
-      expect(buildDefaultWelcomeMessage('Ops Bot', 'I help with on-call questions')).to.equal(
-        "Hi, I'm Ops Bot. I help with on-call questions. Send me a message to get started."
-      );
+    it('greets with the agent name', () => {
+      expect(buildDefaultWelcomeMessage('Ops Bot')).to.equal("Hi, I'm Ops Bot! How can I help you today?");
     });
 
-    it('does not double the description punctuation', () => {
-      expect(buildDefaultWelcomeMessage('Ops Bot', 'I help with on-call!')).to.equal(
-        "Hi, I'm Ops Bot. I help with on-call! Send me a message to get started."
-      );
-    });
-
-    it('works without a description', () => {
-      expect(buildDefaultWelcomeMessage('Ops Bot')).to.equal("Hi, I'm Ops Bot. Send me a message to get started.");
+    it('falls back when the name is blank', () => {
+      expect(buildDefaultWelcomeMessage('  ')).to.equal("Hi, I'm your assistant! How can I help you today?");
     });
   });
 
@@ -46,7 +38,7 @@ describe('agent welcome message', () => {
 
     it('falls back to the default when never set', () => {
       expect(resolveWelcomeMessageText({ agentName: 'Ops Bot' })).to.equal(
-        "Hi, I'm Ops Bot. Send me a message to get started."
+        "Hi, I'm Ops Bot! How can I help you today?"
       );
     });
 

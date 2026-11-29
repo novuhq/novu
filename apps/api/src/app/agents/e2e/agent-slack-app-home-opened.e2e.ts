@@ -122,8 +122,7 @@ describe('Agent Slack app_home_opened welcome - emulate.dev #novu-v2', () => {
       return current.length > 0 ? current : null;
     });
     expect(messages).to.have.length(1);
-    expect(messages[0].text).to.contain(`Hi, I'm ${agent?.name}.`);
-    expect(messages[0].text).to.contain('Send me a message to get started.');
+    expect(messages[0].text).to.equal(`Hi, I'm ${agent?.name}! How can I help you today?`);
 
     // Opening the tab again: the DM is no longer empty, so nothing else is posted.
     clearRecordedCalls();

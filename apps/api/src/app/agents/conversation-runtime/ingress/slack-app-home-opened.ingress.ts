@@ -80,7 +80,6 @@ export class SlackAppHomeOpenedIngress {
     const text = resolveWelcomeMessageText({
       welcomeMessage: config.welcomeMessage,
       agentName: config.agentName,
-      agentDescription: config.agentDescription,
     });
     if (!text) {
       return;

@@ -14,7 +14,6 @@ function buildConfig(overrides: Partial<ResolvedAgentConfig> = {}): ResolvedAgen
   return {
     agentId: 'agent-1',
     agentName: 'Ops Bot',
-    agentDescription: 'I help with on-call questions',
     environmentId: 'env-1',
     organizationId: 'org-1',
     integrationIdentifier: 'slack-1',
@@ -54,7 +53,7 @@ describe('SlackAppHomeOpenedIngress', () => {
     expect(history.calledOnceWithExactly({ channel: 'D1', limit: 1 })).to.equal(true);
     expect(postMessage.firstCall.args[0]).to.deep.equal({
       channel: 'D1',
-      text: "Hi, I'm Ops Bot. I help with on-call questions. Send me a message to get started.",
+      text: "Hi, I'm Ops Bot! How can I help you today?",
       mrkdwn: true,
     });
   });

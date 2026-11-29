@@ -83,7 +83,7 @@ export class AgentBehaviorDto {
       'Message sent the first time someone opens the agent on a channel that reports it ' +
       '(today: the Slack Messages tab, which Slack Marketplace review requires to respond). ' +
       'Markdown. Omit to keep the current value. Unset (or set to an empty string to go back to it) sends a ' +
-      'default built from the agent name and description. Set to null to turn it off.',
+      'default built from the agent name. Set to null to turn it off.',
   })
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
