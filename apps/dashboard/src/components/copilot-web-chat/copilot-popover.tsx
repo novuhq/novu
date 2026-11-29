@@ -26,7 +26,7 @@ import {
   useCopilotViewport,
 } from './copilot-panel-store';
 import { getCopilotPopoverTitle } from './copilot-popover-title';
-import { COPILOT_SURFACE_PROPS } from './copilot-surface';
+import { COPILOT_SURFACE_PROPS, isInCopilotSurface } from './copilot-surface';
 import { CopilotThreadPanel } from './copilot-thread-panel';
 import { useCopilotWebChat } from './copilot-web-chat-context';
 import { COPILOT_POPOVER_ID, COPILOT_SHEET_LIFT_PX } from './copilot-web-chat-utils';
@@ -247,7 +247,7 @@ function CopilotPopover({
 
 /**
  * The launcher hands the focus back when the popover closes. While a page hides it, nothing would, so the focus goes
- * back to the last thing focused outside the popover (e.g. a field in the setup drawer). It is tracked as the focus
+ * back to the last thing focused outside the Copilot (e.g. a field in the setup drawer). It is tracked as the focus
  * moves rather than read when the popover opens, since the composer can take the focus before that.
  */
 function useRestoreFocusWhileLauncherHidden(isOpen: boolean, isLauncherHidden: boolean) {
@@ -259,7 +259,8 @@ function useRestoreFocusWhileLauncherHidden(isOpen: boolean, isLauncherHidden: b
 
     const remember = (element: Element | EventTarget | null) => {
       if (!(element instanceof HTMLElement) || element === document.body) return;
-      if (document.getElementById(COPILOT_POPOVER_ID)?.contains(element)) return;
+      // The launcher shows as the minimize button while the popover is open; neither is a place to return to.
+      if (isInCopilotSurface(element)) return;
       returnFocusRef.current = element;
     };
     const trackFocus = (event: FocusEvent) => remember(event.target);
