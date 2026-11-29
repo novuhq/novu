@@ -107,6 +107,16 @@ function resolveExclusiveKeyGroups(providerId: string): readonly (readonly strin
 }
 
 /**
+ * Novu's demo email/SMS providers send with Novu-owned credentials (our SendGrid / Twilio accounts).
+ * Tenant overrides and `_passthrough` would let a caller rewrite the provider request
+ * (`personalizations`, `to`/`cc`/`bcc`, `from`, `statusCallback`, …) and bypass the shared-provider
+ * recipient restriction, turning our accounts into an open relay. Never forward overrides to them.
+ */
+export function isNovuSharedProvider(providerId: string | undefined): boolean {
+  return providerId === EmailProviderIdEnum.Novu || providerId === SmsProviderIdEnum.Novu;
+}
+
+/**
  * Resolves one provider's overrides from lowest to highest precedence: what the bridge or the
  * dashboard persisted for the provider, then for the sending integration, then the workflow-global
  * trigger override, then the step-scoped one.
@@ -124,6 +134,10 @@ export function combineProviderOverrides(
   providerId: string,
   integrationIdentifier?: string
 ): Record<string, unknown> {
+  if (isNovuSharedProvider(providerId)) {
+    return {};
+  }
+
   const [providerLayer, integrationLayer, workflowLayer, stepLayer] = resolveOverrideLayers(
     bridgeData,
     overrides,
@@ -214,6 +228,10 @@ export function mergeTriggerProviderOverrides(
   providerId: string | undefined,
   stepId: string | undefined
 ): Record<string, unknown> {
+  if (isNovuSharedProvider(providerId)) {
+    return {};
+  }
+
   const legacyOverrides = overrides as Record<string, Record<string, unknown> | undefined> | undefined;
 
   return {
