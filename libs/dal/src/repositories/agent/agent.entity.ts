@@ -27,6 +27,12 @@ export interface AgentBehavior {
    * Shared-room reply policy. Absent on legacy rows is treated as `auto_reply`.
    */
   replyPolicy?: AgentReplyPolicyEnum;
+  /**
+   * First message sent when someone opens the agent for the first time on a channel that reports it
+   * (Slack Messages tab today). Missing means a default built from the agent's name and description;
+   * `null` turns it off.
+   */
+  welcomeMessage?: string | null;
 }
 
 export interface ManagedRuntimeConfig {
