@@ -202,7 +202,14 @@ export function groupCopilotTurns(messages: readonly AgentMessage[]): CopilotTur
 /** The answer's text as the thread shows it, paragraphs apart, for Copy. */
 export function getCopilotAnswerText(turn: CopilotTurn): string {
   return turn.replies
-    .flatMap((reply) => buildAssistantBlocks(reply).flatMap((block) => (block.kind === 'text' ? [block.text] : [])))
+    .flatMap((reply) =>
+      buildAssistantBlocks(reply).flatMap((block) => {
+        if (block.kind === 'text') return [block.text];
+
+        // The options a question offered, as a list, so a copied "Which one?" keeps them.
+        return block.kind === 'choices' ? [block.choices.map((choice) => `- ${choice}`).join('\n')] : [];
+      })
+    )
     .join('\n\n')
     .trim();
 }

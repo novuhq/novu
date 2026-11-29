@@ -232,6 +232,20 @@ describe('getCopilotAnswerText and hasCopilotReviewCard', () => {
     );
   });
 
+  it('keeps the options of a question as a list', () => {
+    const turn = groupCopilotTurns([
+      userMessage('u1', 'Can we reach Jane on SMS?'),
+      assistantMessage(
+        'a1',
+        'Which Jane?\n```choices\nJane Doe · jane@acme.com · user_123\nJane Doe · jane.doe@acme.io · user_456\n```'
+      ),
+    ])[0];
+
+    expect(getCopilotAnswerText(turn)).toBe(
+      'Which Jane?\n\n- Jane Doe · jane@acme.com · user_123\n- Jane Doe · jane.doe@acme.io · user_456'
+    );
+  });
+
   it('finds review buttons inside a section, as the card renderer draws them', () => {
     const nested = cardMessage('c1', [
       {
