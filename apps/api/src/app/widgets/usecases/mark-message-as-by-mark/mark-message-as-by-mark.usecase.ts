@@ -63,6 +63,7 @@ export class MarkMessageAsByMark {
       subscriberId: subscriber._id,
       messageIds: command.messageIds,
       markAs: command.markAs,
+      contextKeys: command.contextKeys,
     });
 
     await this.updateServices(command, subscriber, updatedMessages, command.markAs);
