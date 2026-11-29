@@ -25,7 +25,7 @@ export const AssistantMessage = ({
   isActionPending?: boolean;
   onKeepAll: () => void;
   onDiscard: (messageId: string) => void;
-  onTryAgain: (messageId: string) => void;
+  onTryAgain?: (messageId: string) => void;
 }) => {
   const isAssistantMessageWithKnownParts = useMemo(() => hasKnownMessageParts(message), [message]);
   const hasDynamicToolParts = useMemo(
