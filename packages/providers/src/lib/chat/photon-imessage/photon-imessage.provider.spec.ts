@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { safeOutboundRequest } from '@novu/shared/utils/safe-outbound-http';
 import { ENDPOINT_TYPES, IChatOptions } from '@novu/stateless';
 import axios from 'axios';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -7,6 +8,10 @@ import {
   PhotonImessageChatProvider,
   setPhotonSpectrumImportForTests,
 } from './photon-imessage.provider';
+
+vi.mock('@novu/shared/utils/safe-outbound-http', () => ({
+  safeOutboundRequest: vi.fn(),
+}));
 
 const mockProviderConfig = {
   projectId: 'project-id',
@@ -73,8 +78,8 @@ const spectrumSpy = ({
       return {
         Spectrum: spectrumFactory,
         markdown: (source: string) => ({ kind: 'markdown', source }),
-        attachment: (input: string) => ({ kind: 'attachment', input }),
-        voice: (input: string) => ({ kind: 'voice', input }),
+        attachment: (input: unknown) => ({ kind: 'attachment', input }),
+        voice: (input: unknown) => ({ kind: 'voice', input }),
         reply: (content: unknown, target: unknown) => ({ kind: 'reply', content, target }),
       };
     }
@@ -90,6 +95,7 @@ const spectrumSpy = ({
 beforeEach(() => {
   clearPhotonImessageCaches();
   vi.restoreAllMocks();
+  vi.mocked(safeOutboundRequest).mockReset();
 });
 
 afterEach(() => {
@@ -249,9 +255,17 @@ test('should wrap the message in an expressive effect from provider overrides', 
   });
 });
 
-test('should send attachments and voice notes from provider overrides', async () => {
+test('should download attachments and voice notes through the safe client and send them as buffers', async () => {
   usersApiSpy();
   const spectrum = spectrumSpy();
+  const photo = Buffer.from('photo-bytes');
+  const note = Buffer.from('note-bytes');
+  vi.mocked(safeOutboundRequest).mockImplementation(async ({ url }) => ({
+    statusCode: 200,
+    statusMessage: 'OK',
+    headers: { 'content-type': String(url).endsWith('.jpg') ? 'image/jpeg' : 'audio/mp4; codecs=aac' },
+    body: String(url).endsWith('.jpg') ? photo : note,
+  }));
 
   const provider = new PhotonImessageChatProvider(mockProviderConfig);
   await provider.sendMessage(buildOptions(), {
@@ -259,11 +273,34 @@ test('should send attachments and voice notes from provider overrides', async ()
     voice: 'https://example.com/note.m4a',
   });
 
+  expect(safeOutboundRequest).toHaveBeenCalledWith(
+    expect.objectContaining({ url: new URL('https://example.com/photo.jpg') })
+  );
+  expect(safeOutboundRequest).toHaveBeenCalledWith(
+    expect.objectContaining({ url: new URL('https://example.com/note.m4a') })
+  );
   expect(spectrum.send).toHaveBeenCalledWith(
     { kind: 'markdown', source: 'Simple text message' },
-    { kind: 'attachment', input: 'https://example.com/photo.jpg' },
-    { kind: 'voice', input: 'https://example.com/note.m4a' }
+    { kind: 'attachment', input: photo },
+    { kind: 'voice', input: note }
   );
+});
+
+test.each([
+  ['/etc/passwd'],
+  ['/var/run/secrets/kubernetes.io/serviceaccount/ca.crt'],
+  ['file:///etc/hosts'],
+  ['../../.env.json'],
+])('should never pass a local path %s to spectrum (it would read the worker file system)', async (input) => {
+  usersApiSpy();
+  const spectrum = spectrumSpy();
+
+  const provider = new PhotonImessageChatProvider(mockProviderConfig);
+
+  await expect(provider.sendMessage(buildOptions(), { attachments: [input] })).rejects.toThrow();
+  await expect(provider.sendMessage(buildOptions(), { voice: input })).rejects.toThrow();
+  expect(spectrum.send).not.toHaveBeenCalled();
+  expect(safeOutboundRequest).not.toHaveBeenCalled();
 });
 
 test('should reply-thread to the previous message when replyToLast is set', async () => {
