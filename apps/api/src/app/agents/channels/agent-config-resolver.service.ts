@@ -107,6 +107,10 @@ export interface ResolvedAgentConfig {
   subscriberAccess: AgentSubscriberAccessEnum;
   accessRule?: AgentAccessRule;
   replyPolicy: AgentReplyPolicyEnum;
+  /** Agent description; used to build the default welcome message. */
+  agentDescription?: string;
+  /** `agent.behavior.welcomeMessage`: undefined means the default text, null means off. */
+  welcomeMessage?: string | null;
   bridgeUrl?: string;
   devBridgeUrl?: string;
   devBridgeActive?: boolean;
@@ -382,6 +386,8 @@ export class AgentConfigResolver {
       subscriberAccess: agent.behavior?.subscriberAccess ?? AgentSubscriberAccessEnum.OPEN,
       accessRule: agent.behavior?.accessRule,
       replyPolicy: agent.behavior?.replyPolicy ?? AgentReplyPolicyEnum.AUTO_REPLY,
+      agentDescription: agent.description,
+      welcomeMessage: agent.behavior?.welcomeMessage,
       bridgeUrl: agent.bridgeUrl,
       devBridgeUrl: agent.devBridgeUrl,
       devBridgeActive: agent.devBridgeActive,

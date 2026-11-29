@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { AgentReplyPolicyEnum, AgentSubscriberAccessEnum } from '@novu/shared';
-import { IsBoolean, IsEnum, IsObject, IsOptional, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEnum, IsObject, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
+import { AGENT_WELCOME_MESSAGE_MAX_LENGTH } from '../util/agent-welcome-message';
 import { IsWellKnownEmoji } from '../validators/is-well-known-emoji.validator';
 
 export class AgentBehaviorDto {
@@ -73,4 +74,20 @@ export class AgentBehaviorDto {
   @IsOptional()
   @IsEnum(AgentReplyPolicyEnum)
   replyPolicy?: AgentReplyPolicyEnum;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: AGENT_WELCOME_MESSAGE_MAX_LENGTH,
+    description:
+      'Message sent the first time someone opens the agent on a channel that reports it ' +
+      '(today: the Slack Messages tab, which Slack Marketplace review requires to respond). ' +
+      'Markdown. Omit to keep the current value. Unset (or set to an empty string to go back to it) sends a ' +
+      'default built from the agent name and description. Set to null to turn it off.',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(AGENT_WELCOME_MESSAGE_MAX_LENGTH)
+  welcomeMessage?: string | null;
 }

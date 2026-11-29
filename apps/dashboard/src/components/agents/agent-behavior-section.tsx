@@ -1,6 +1,6 @@
-import { AgentReplyPolicyEnum } from '@novu/shared';
+import { AgentReplyPolicyEnum, ChatProviderIdEnum } from '@novu/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RiCloseCircleLine, RiExpandUpDownLine } from 'react-icons/ri';
 import {
   type AgentBehavior,
@@ -9,15 +9,19 @@ import {
   type AgentResponse,
   getAgentDetailQueryKey,
   getAgentEmojiQueryKey,
+  getAgentIntegrationsQueryKey,
   listAgentEmoji,
+  listAgentIntegrations,
   updateAgent,
 } from '@/api/agents';
 import { SUBSCRIBER_ACCESS_SETTING_LABEL, SUBSCRIBER_ACCESS_TOOLTIP } from '@/components/agents/subscriber-access-copy';
+import { Button } from '@/components/primitives/button';
 import { HelpTooltipIndicator } from '@/components/primitives/help-tooltip-indicator';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/primitives/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/primitives/select';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { Switch } from '@/components/primitives/switch';
+import { Textarea } from '@/components/primitives/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { requireEnvironment, useEnvironment } from '@/context/environment/hooks';
 
@@ -240,6 +244,80 @@ function ResolvedEmojiPicker({ currentEmoji, emojiList, unicodeMap, disabled, on
   );
 }
 
+/** Matches the API limit on `behavior.welcomeMessage`. */
+const WELCOME_MESSAGE_MAX_LENGTH = 2000;
+
+/** Mirrors the API default so the placeholder shows what users get when the field is empty. */
+function buildDefaultWelcomeMessage(agent: AgentResponse): string {
+  const description = agent.description?.trim();
+  const body = description ? ` ${/[.!?]$/.test(description) ? description : `${description}.`}` : '';
+
+  return `Hi, I'm ${agent.name.trim() || 'your assistant'}.${body} Send me a message to get started.`;
+}
+
+const WELCOME_MESSAGE_TOOLTIP =
+  'Sent the first time someone opens the agent in Slack (its Messages tab). Slack requires apps to respond when users open them. Leave the text empty to use the default.';
+
+type WelcomeMessageRowProps = {
+  agent: AgentResponse;
+  disabled: boolean;
+  readOnly: boolean;
+  onSave: (welcomeMessage: string | null) => void;
+};
+
+function WelcomeMessageRow({ agent, disabled, readOnly, onSave }: WelcomeMessageRowProps) {
+  const saved = agent.behavior?.welcomeMessage;
+  const enabled = saved !== null;
+  const [draft, setDraft] = useState(saved ?? '');
+
+  useEffect(() => {
+    setDraft(saved ?? '');
+  }, [saved]);
+
+  const isDirty = draft.trim() !== (saved ?? '');
+
+  return (
+    <div className="flex flex-col gap-1.5 py-1">
+      <ToggleRow label="Welcome message" tooltip={WELCOME_MESSAGE_TOOLTIP}>
+        <BehaviorSwitch
+          checked={enabled}
+          disabled={disabled}
+          readOnly={readOnly}
+          onCheckedChange={(checked) => onSave(checked ? '' : null)}
+        />
+      </ToggleRow>
+      {enabled && (
+        <div className="flex flex-col gap-1.5">
+          <Textarea
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder={buildDefaultWelcomeMessage(agent)}
+            maxLength={WELCOME_MESSAGE_MAX_LENGTH}
+            disabled={disabled || readOnly}
+            className="min-h-16"
+          />
+          {isDirty && !readOnly && (
+            <div className="flex justify-end gap-1.5">
+              <Button
+                variant="secondary"
+                mode="ghost"
+                size="2xs"
+                disabled={disabled}
+                onClick={() => setDraft(saved ?? '')}
+              >
+                Cancel
+              </Button>
+              <Button variant="secondary" mode="outline" size="2xs" disabled={disabled} onClick={() => onSave(draft)}>
+                Save
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 type AgentBehaviorSectionProps = {
   agent: AgentResponse;
 };
@@ -255,6 +333,21 @@ export function AgentBehaviorSection({ agent }: AgentBehaviorSectionProps) {
   const subscriberAccessOpen = agent.behavior?.subscriberAccess === 'open';
   const hasAccessRule = agent.behavior?.subscriberAccess === 'rule';
   const replyPolicy = agent.behavior?.replyPolicy ?? AgentReplyPolicyEnum.AUTO_REPLY;
+
+  // Only channels that tell us someone opened the agent send a welcome message; Slack is the only one today.
+  const { data: integrations } = useQuery({
+    queryKey: getAgentIntegrationsQueryKey(currentEnvironment?._id, agent.identifier),
+    queryFn: () =>
+      listAgentIntegrations({
+        environment: requireEnvironment(currentEnvironment, 'No environment selected'),
+        agentIdentifier: agent.identifier,
+        limit: 100,
+      }),
+    enabled: Boolean(currentEnvironment && agent.identifier),
+  });
+  const hasWelcomeChannel = (integrations?.data ?? []).some(
+    (link) => link.integration.providerId === ChatProviderIdEnum.Slack
+  );
 
   const { mutate, isPending } = useMutation({
     mutationFn: (body: Partial<AgentBehavior>) =>
@@ -336,6 +429,15 @@ export function AgentBehaviorSection({ agent }: AgentBehaviorSectionProps) {
               onCheckedChange={(checked) => mutate({ subscriberAccess: checked ? 'open' : 'restricted' })}
             />
           </ToggleRow>
+
+          {hasWelcomeChannel && (
+            <WelcomeMessageRow
+              agent={agent}
+              disabled={isPending}
+              readOnly={readOnly}
+              onSave={(welcomeMessage) => mutate({ welcomeMessage })}
+            />
+          )}
         </div>
       </div>
     </div>

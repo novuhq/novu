@@ -87,6 +87,11 @@ export type AgentBehavior = {
    * Shared-room reply policy. Absent on GET is treated as `auto_reply`.
    */
   replyPolicy?: AgentReplyPolicy;
+  /**
+   * First message sent when someone opens the agent (Slack Messages tab). Absent means a default built from
+   * the agent name and description; `null` is off. On update, `""` goes back to the default.
+   */
+  welcomeMessage?: string | null;
 };
 
 export type ManagedRuntimeResponse = {

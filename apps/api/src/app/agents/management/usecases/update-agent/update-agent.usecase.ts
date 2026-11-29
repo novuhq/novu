@@ -12,6 +12,7 @@ import { SyncAgentEmailSenderName } from '../../../email/sync-agent-email-sender
 import type { AgentResponseDto, AgentRuntimeConfigResponseDto } from '../../../shared/dtos';
 import { toAgentResponse } from '../../../shared/mappers/agent-response.mapper';
 import { getAgentAccessRuleIssues } from '../../../shared/util/agent-access-rule';
+import { normalizeWelcomeMessage } from '../../../shared/util/agent-welcome-message';
 import { GetAgentRuntimeConfigCommand } from '../get-agent-runtime-config/get-agent-runtime-config.command';
 import { GetAgentRuntimeConfig } from '../get-agent-runtime-config/get-agent-runtime-config.usecase';
 import { UpdateAgentCommand } from './update-agent.command';
@@ -35,7 +36,8 @@ export class UpdateAgent {
       command.behavior?.reactionOnResolved !== undefined ||
       command.behavior?.subscriberAccess !== undefined ||
       command.behavior?.accessRule !== undefined ||
-      command.behavior?.replyPolicy !== undefined;
+      command.behavior?.replyPolicy !== undefined ||
+      command.behavior?.welcomeMessage !== undefined;
 
     const hasGeneralFields =
       command.name !== undefined ||
@@ -162,6 +164,38 @@ export class UpdateAgent {
     }
   }
 
+  private applyBehaviorUpdate(
+    behavior: UpdateAgentCommand['behavior'],
+    $set: Record<string, unknown>,
+    $unset: Record<string, 1>
+  ): void {
+    if (!behavior) {
+      return;
+    }
+
+    const directFields = [
+      'acknowledgeOnReceived',
+      'reactionOnResolved',
+      'subscriberAccess',
+      'accessRule',
+      'replyPolicy',
+    ] as const;
+    for (const field of directFields) {
+      if (behavior[field] !== undefined) {
+        $set[`behavior.${field}`] = behavior[field];
+      }
+    }
+
+    if (behavior.welcomeMessage !== undefined) {
+      const welcomeMessage = normalizeWelcomeMessage(behavior.welcomeMessage);
+      if (welcomeMessage === undefined) {
+        $unset['behavior.welcomeMessage'] = 1;
+      } else {
+        $set['behavior.welcomeMessage'] = welcomeMessage;
+      }
+    }
+  }
+
   private buildUpdateOps(
     command: UpdateAgentCommand,
     existing: AgentEntity
@@ -181,25 +215,7 @@ export class UpdateAgent {
       $set.active = command.active;
     }
 
-    const behavior = command.behavior;
-
-    if (behavior) {
-      if (behavior.acknowledgeOnReceived !== undefined) {
-        $set['behavior.acknowledgeOnReceived'] = behavior.acknowledgeOnReceived;
-      }
-      if (behavior.reactionOnResolved !== undefined) {
-        $set['behavior.reactionOnResolved'] = behavior.reactionOnResolved;
-      }
-      if (behavior.subscriberAccess !== undefined) {
-        $set['behavior.subscriberAccess'] = behavior.subscriberAccess;
-      }
-      if (behavior.accessRule !== undefined) {
-        $set['behavior.accessRule'] = behavior.accessRule;
-      }
-      if (behavior.replyPolicy !== undefined) {
-        $set['behavior.replyPolicy'] = behavior.replyPolicy;
-      }
-    }
+    this.applyBehaviorUpdate(command.behavior, $set, $unset);
 
     const effectiveAccess = command.behavior?.subscriberAccess ?? existing.behavior?.subscriberAccess;
     if (
