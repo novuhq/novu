@@ -345,7 +345,7 @@ export function getReviewCardSourceMessageId(messages: readonly AgentMessage[]):
 }
 
 /** One issue of a workflow review: a row with the step it is on and a Fix button that sends `fix`. */
-export type CopilotIssueRow = { stepId?: string; stepName?: string; title: string; fix: string };
+export type CopilotIssueRow = { workflowId: string; stepId?: string; stepName?: string; title: string; fix: string };
 
 /** The issues a review card lists, one per section that holds a Fix button; none for any other card. */
 export function readCopilotIssueRows(card: AgentCardElement): CopilotIssueRow[] {
@@ -356,13 +356,14 @@ export function readCopilotIssueRows(card: AgentCardElement): CopilotIssueRow[] 
       (button): button is CardButtonChild =>
         button.type === 'button' && parseCopilotFixActionId(button.id) !== undefined && !!button.value
     );
+    const issue = fixButton && parseCopilotFixActionId(fixButton.id);
     const title = child.children.find((item) => item.type === 'text');
-    if (!fixButton?.value || title?.type !== 'text') return [];
+    if (!issue || !fixButton?.value || title?.type !== 'text') return [];
 
     const fields = child.children.flatMap((item) => (item.type === 'fields' ? item.children : []));
     const stepName = fields.find((field) => field.label === 'Step')?.value;
 
-    return [{ ...parseCopilotFixActionId(fixButton.id), stepName, title: title.content, fix: fixButton.value }];
+    return [{ ...issue, stepName, title: title.content, fix: fixButton.value }];
   });
 }
 
@@ -377,12 +378,7 @@ export function getOpenCopilotIssues(messages: readonly AgentMessage[]): Copilot
     );
     if (rows.length === 0) continue;
 
-    const sentSince = new Set(
-      messages
-        .slice(messageIndex + 1)
-        .filter((message) => message.role === 'user')
-        .map(getUserMessageText)
-    );
+    const sentSince = getSentUserTexts(messages.slice(messageIndex + 1));
 
     return rows.filter((row) => !sentSince.has(row.fix));
   }
@@ -390,11 +386,17 @@ export function getOpenCopilotIssues(messages: readonly AgentMessage[]): Copilot
   return [];
 }
 
-/** How many open issues each step has, as `[stepId, count]` pairs in step order of first mention. */
-export function countCopilotIssuesByStep(rows: readonly CopilotIssueRow[]): Array<[string, number]> {
+/**
+ * How many open issues each step of the workflow has, as `[stepId, count]` pairs in step order of first mention. A
+ * chat a link carried over from another workflow keeps that workflow's review, whose stepIds can repeat here.
+ */
+export function countCopilotIssuesByStep(
+  rows: readonly CopilotIssueRow[],
+  workflowId: string | undefined
+): Array<[string, number]> {
   const counts = new Map<string, number>();
-  for (const { stepId } of rows) {
-    if (stepId) counts.set(stepId, (counts.get(stepId) ?? 0) + 1);
+  for (const row of rows) {
+    if (row.stepId && row.workflowId === workflowId) counts.set(row.stepId, (counts.get(row.stepId) ?? 0) + 1);
   }
 
   return [...counts];
@@ -602,6 +604,13 @@ export function getUserMessageText(message: AgentMessage): string {
     .map((part) => (part.type === 'text' ? part.text : ''))
     .join('')
     .trim();
+}
+
+/** The texts of the user messages that weren't lost: a send that failed stays in the thread, offering Retry. */
+export function getSentUserTexts(messages: readonly AgentMessage[]): Set<string> {
+  return new Set(
+    messages.filter((message) => message.role === 'user' && message.status !== 'failed').map(getUserMessageText)
+  );
 }
 
 export type CopilotLinkKind = 'dashboard' | 'external' | 'text';

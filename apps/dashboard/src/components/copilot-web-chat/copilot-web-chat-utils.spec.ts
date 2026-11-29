@@ -346,6 +346,8 @@ describe('buildAssistantBlocks (answer tools)', () => {
   });
 });
 
+const WORKFLOW_ID = 'wf_reviewed';
+
 function issueSection(title: string, fix: string, step?: { stepId: string; name: string }): AgentCardChild {
   return {
     type: 'section',
@@ -356,7 +358,9 @@ function issueSection(title: string, fix: string, step?: { stepId: string; name:
       { type: 'text', content: title },
       {
         type: 'actions',
-        children: [{ type: 'button', id: buildCopilotFixActionId(step?.stepId), label: 'Fix', value: fix }],
+        children: [
+          { type: 'button', id: buildCopilotFixActionId(WORKFLOW_ID, step?.stepId), label: 'Fix', value: fix },
+        ],
       },
     ],
   };
@@ -379,8 +383,14 @@ describe('readCopilotIssueRows', () => {
     };
 
     expect(readCopilotIssueRows(card)).toEqual([
-      { stepId: 'email-step', stepName: 'Email Step', title: 'Placeholder subject', fix: 'Write a real subject' },
-      { stepName: undefined, title: 'No description', fix: 'Add a description' },
+      {
+        workflowId: WORKFLOW_ID,
+        stepId: 'email-step',
+        stepName: 'Email Step',
+        title: 'Placeholder subject',
+        fix: 'Write a real subject',
+      },
+      { workflowId: WORKFLOW_ID, stepName: undefined, title: 'No description', fix: 'Add a description' },
     ]);
   });
 });
@@ -395,10 +405,17 @@ describe('getOpenCopilotIssues', () => {
   it('counts the open issues of the newest review by step', () => {
     const issues = getOpenCopilotIssues([userMessage('msg_1', 'Audit this workflow'), review]);
 
-    expect(countCopilotIssuesByStep(issues)).toEqual([
+    expect(countCopilotIssuesByStep(issues, WORKFLOW_ID)).toEqual([
       ['email-step', 2],
       ['in-app', 1],
     ]);
+  });
+
+  it("counts no issues on another workflow's steps, though their stepIds match", () => {
+    const issues = getOpenCopilotIssues([userMessage('msg_1', 'Audit this workflow'), review]);
+
+    expect(countCopilotIssuesByStep(issues, 'wf_other')).toEqual([]);
+    expect(countCopilotIssuesByStep(issues, undefined)).toEqual([]);
   });
 
   it('closes an issue once its fix was sent, as a Fix click sends it', () => {
@@ -409,6 +426,12 @@ describe('getOpenCopilotIssues', () => {
     ]);
 
     expect(issues.map((issue) => issue.title)).toEqual(['Hardcoded URL', 'No condition']);
+  });
+
+  it('keeps an issue open when sending its fix failed', () => {
+    const failed: AgentMessage = { ...userMessage('msg_2', 'Write a real subject'), status: 'failed' };
+
+    expect(getOpenCopilotIssues([review, failed])).toHaveLength(3);
   });
 
   it('reads the newest review only, and nothing without one', () => {

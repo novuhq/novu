@@ -213,9 +213,10 @@ export function CopilotWebChatProvider({
   );
   // Recomputed on every streamed message, but only a change in the counts hands the canvas a new map.
   const messages = connected?.chat?.messages;
+  const workflowId = pageContext?.workflowId;
   const stepIssuesKey = useMemo(
-    () => JSON.stringify(countCopilotIssuesByStep(getOpenCopilotIssues(messages ?? []))),
-    [messages]
+    () => JSON.stringify(countCopilotIssuesByStep(getOpenCopilotIssues(messages ?? []), workflowId)),
+    [messages, workflowId]
   );
   const stepIssues = useMemo(() => new Map<string, number>(JSON.parse(stepIssuesKey)), [stepIssuesKey]);
 

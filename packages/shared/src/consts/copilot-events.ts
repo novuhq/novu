@@ -34,19 +34,29 @@ export enum CopilotAnswerToolEnum {
 export const COPILOT_ASK_ACTION_ID = 'copilot.ask';
 const COPILOT_FIX_ACTION_ID = 'copilot.fix';
 
-/** The id of an issue's Fix button: `copilot.fix`, or `copilot.fix:<stepId>` for an issue on a step. */
-export function buildCopilotFixActionId(stepId?: string): string {
-  return stepId ? `${COPILOT_FIX_ACTION_ID}:${stepId}` : COPILOT_FIX_ACTION_ID;
+/**
+ * The id of an issue's Fix button: `copilot.fix:<workflowId>`, or `copilot.fix:<workflowId>:<stepId>` for an issue on
+ * a step. The workflow keeps a review's step badges off other workflows, whose stepIds can be the same.
+ */
+export function buildCopilotFixActionId(workflowId: string, stepId?: string): string {
+  const id = `${COPILOT_FIX_ACTION_ID}:${workflowId}`;
+
+  return stepId ? `${id}:${stepId}` : id;
 }
 
-/** The step a Fix button's issue is on (`stepId` undefined for the workflow itself), or undefined for any other id. */
-export function parseCopilotFixActionId(actionId: string): { stepId?: string } | undefined {
-  if (actionId === COPILOT_FIX_ACTION_ID) return {};
+/**
+ * The workflow and step a Fix button's issue is on (`stepId` undefined for the workflow itself), or undefined for any
+ * other id.
+ */
+export function parseCopilotFixActionId(actionId: string): { workflowId: string; stepId?: string } | undefined {
   if (!actionId.startsWith(`${COPILOT_FIX_ACTION_ID}:`)) return undefined;
 
-  const stepId = actionId.slice(COPILOT_FIX_ACTION_ID.length + 1);
+  const [workflowId, ...stepIdParts] = actionId.slice(COPILOT_FIX_ACTION_ID.length + 1).split(':');
+  if (!workflowId) return undefined;
 
-  return stepId ? { stepId } : {};
+  const stepId = stepIdParts.join(':');
+
+  return stepId ? { workflowId, stepId } : { workflowId };
 }
 
 /** Whether a card button is an ask or a fix, whose `value` the dashboard sends as the user's message. */

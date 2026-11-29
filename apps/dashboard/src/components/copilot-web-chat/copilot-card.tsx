@@ -10,7 +10,7 @@ import {
   type CopilotIssueRow,
   getCopilotLinkKind,
   getReviewCardSourceMessageId,
-  getUserMessageText,
+  getSentUserTexts,
   isCopilotReviewActionId,
   isModifiedClick,
   readCopilotIssueRows,
@@ -195,19 +195,14 @@ function CardChildren({ items, context }: { items: AgentCardChild[]; context: Ca
   });
 }
 
-/** The texts of the user messages sent after the message that holds the card. */
+/** The texts of the user messages sent after the message that holds the card, leaving out failed sends. */
 function getTextsSentAfter(messages: readonly AgentMessage[], sourceMessageId: string): Set<string> {
   const cardIndex = messages.findIndex((message) =>
     message.parts.some((part) => part.type === 'card' && part.sourceMessageId === sourceMessageId)
   );
   if (cardIndex === -1) return new Set();
 
-  return new Set(
-    messages
-      .slice(cardIndex + 1)
-      .filter((message) => message.role === 'user')
-      .map(getUserMessageText)
-  );
+  return getSentUserTexts(messages.slice(cardIndex + 1));
 }
 
 /**
