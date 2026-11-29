@@ -192,6 +192,17 @@ export function CopilotWebChatProvider({
     () => ({ isOpen, open, close, toggle, hasSidebar, pageContext, onRefetchRef }),
     [isOpen, open, close, toggle, hasSidebar, pageContext, onRefetchRef]
   );
+  // The bridge owns the hotkeys and a blocked Copilot never mounts it, so the panel that says why gets them here: Escape
+  // closes it like the connected one.
+  const hasPageContext = !!pageContext?.workflowId || !!pageContext?.page;
+  useCopilotHotkey({
+    surface: surface ?? 'popover',
+    isEnabled: !!surface && !!blockedReason && hasPageContext && (surface === 'popover' || hasSidebar),
+    isOpen,
+    open,
+    toggle,
+    close,
+  });
 
   const isBusy = !!connected?.isBusy;
   const startConnectedConversation = connected?.startNewConversation;
