@@ -5,6 +5,7 @@ import { SetupButton, SetupStep, SetupStepperRail } from '@/components/agents/se
 import { CodeBlock } from '@/components/primitives/code-block';
 import { getAgentApiBaseUrl } from '@/config';
 import { useAuth } from '@/context/auth/hooks';
+import { SlackConnectButtonCode, SlackConnectPromptActions } from './slack-connect-steps';
 import { SLACK_APP_NAME_MAX_LENGTH, SLACK_APPS_URL } from './utils/slack-app';
 
 const SLACK_NOTIFICATIONS_DEFAULT_DESCRIPTION = 'Notifications sent with Novu';
@@ -63,13 +64,22 @@ type SlackManualSetupProps = {
   appId?: string;
   /** The Slack app credential fields. */
   credentialFields: ReactNode;
+  /** The identifier the integration is saved with, for the Connect button snippet. */
+  integrationIdentifier?: string;
+  /** The Novu application identifier of the integration's environment, for the Connect button snippet. */
+  applicationIdentifier?: string;
 };
 
 /**
- * Manual setup for Slack: create the app from a pre-filled manifest, paste its credentials, then turn on
- * public distribution in Slack.
+ * Manual setup for Slack: create the app from a pre-filled manifest, paste its credentials, turn on
+ * public distribution in Slack, then put the Slack Connect button in the app.
  */
-export function SlackManualSetup({ appId, credentialFields }: SlackManualSetupProps) {
+export function SlackManualSetup({
+  appId,
+  credentialFields,
+  integrationIdentifier,
+  applicationIdentifier,
+}: SlackManualSetupProps) {
   const { currentOrganization } = useAuth();
   const [showManifest, setShowManifest] = useState(false);
   const manifestYaml = useMemo(
@@ -134,6 +144,24 @@ export function SlackManualSetup({ appId, credentialFields }: SlackManualSetupPr
           <SetupButton href={trimmedAppId ? `${SLACK_APPS_URL}/${trimmedAppId}/distribute` : SLACK_APPS_URL}>
             Enable Slack App
           </SetupButton>
+        }
+      />
+      <SetupStep
+        index={4}
+        status="current"
+        title="Add the Slack Connect button to your app"
+        description="Your users connect their Slack workspace with it, then Novu can send them Slack notifications."
+        extraContent={
+          <SlackConnectPromptActions
+            integrationIdentifier={integrationIdentifier}
+            applicationIdentifier={applicationIdentifier}
+          />
+        }
+        fullWidthContent={
+          <SlackConnectButtonCode
+            integrationIdentifier={integrationIdentifier}
+            applicationIdentifier={applicationIdentifier}
+          />
         }
       />
     </SetupStepperRail>

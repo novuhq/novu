@@ -2,7 +2,7 @@ import { ChatProviderIdEnum, CopilotPageEnum, EmailProviderIdEnum } from '@novu/
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { autoConfigureIntegration, slackQuickSetup, updateIntegration } from '@/api/integrations';
+import { autoConfigureIntegration, getIntegrations, slackQuickSetup, updateIntegration } from '@/api/integrations';
 import { useRegisterCopilotPageView } from '@/components/copilot-web-chat';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useCreateIntegration } from '@/hooks/use-create-integration';
@@ -147,6 +147,7 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
 
       // Reuse the integration from an earlier attempt, so a retry doesn't create a second one.
       let integrationId = quickSetupResult?.integrationId;
+      let integrationIdentifier = quickSetupResult?.integrationIdentifier;
       if (!integrationId) {
         const created = await createIntegration({
           providerId: provider.id,
@@ -162,12 +163,13 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
           rules: data.rules ?? null,
         });
         integrationId = created.data._id;
-        if (isCurrent()) setQuickSetupResult({ integrationId, environmentId: environment._id });
+        integrationIdentifier = created.data.identifier;
+        if (isCurrent()) setQuickSetupResult({ integrationId, environmentId: environment._id, integrationIdentifier });
       }
 
       const { appId } = await slackQuickSetup(integrationId, { configToken, appName }, environment);
 
-      return { attempt, result: { integrationId, environmentId: environment._id, appId } };
+      return { attempt, result: { integrationId, environmentId: environment._id, integrationIdentifier, appId } };
     },
     onSuccess: ({ attempt, result }) => {
       refreshIntegrations();
@@ -207,7 +209,16 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
       const environment = environments?.find((env) => env._id === quickSetupResult?.environmentId);
       if (!environment) throw new Error('The integration has no environment.');
 
-      const credentials = cleanCredentials(data.credentials);
+      const typedCredentials = cleanCredentials(data.credentials);
+      const hasTypedCredentials = Object.keys(typedCredentials ?? {}).length > 0;
+      /*
+       * Quick setup saved credentials this form never loaded, and saving credentials replaces them all. So the typed
+       * ones go on top of the saved ones; the API sends secrets back as masks and swaps each mask for the stored secret.
+       */
+      const savedCredentials = hasTypedCredentials
+        ? (await getIntegrations({ environment })).find((item) => item._id === integrationId)?.credentials
+        : undefined;
+      const credentials = { ...savedCredentials, ...typedCredentials };
 
       return updateIntegration(
         integrationId,
@@ -217,7 +228,7 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
           active: data.active,
           configurations: data.configurations,
           rules: data.rules ?? null,
-          ...(Object.keys(credentials ?? {}).length > 0 && { credentials, check: false }),
+          ...(hasTypedCredentials && { credentials, check: false }),
         },
         environment
       );
@@ -447,6 +458,8 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
                   usesSetupLayout && provider.id === ChatProviderIdEnum.Slack
                     ? {
                         appId: quickSetupResult?.appId,
+                        integrationIdentifier: quickSetupResult?.integrationIdentifier,
+                        environmentId: quickSetupResult?.environmentId,
                         isCreating: isCreatingSlackApp,
                         onCreateApp: (data, configToken, appName) => createSlackApp({ data, configToken, appName }),
                       }

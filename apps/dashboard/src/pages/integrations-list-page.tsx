@@ -2,6 +2,7 @@ import { ChannelTypeEnum, FeatureFlagsKeysEnum, PermissionsEnum } from '@novu/sh
 import { useCallback, useState } from 'react';
 import { RiAddLine } from 'react-icons/ri';
 import { Outlet, useNavigate } from 'react-router-dom';
+import { PageMeta } from '@/components/page-meta';
 import { PermissionButton } from '@/components/primitives/permission-button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/primitives/tabs';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
@@ -46,67 +47,70 @@ export function IntegrationsListPage() {
   }, [navigate, activeTab]);
 
   return (
-    <DashboardLayout
-      headerStartItems={
-        <h1 className="text-foreground-950 flex items-center gap-1">
-          <span>Integration Store</span>
-        </h1>
-      }
-    >
-      <Tabs
-        value={activeTab}
-        onValueChange={(value) => setActiveTab(value as IntegrationStoreTab)}
-        className="-mx-2 -mt-2"
+    <>
+      <PageMeta title="Integration Store" />
+      <DashboardLayout
+        headerStartItems={
+          <h1 className="text-foreground-950 flex items-center gap-1">
+            <span>Integration Store</span>
+          </h1>
+        }
       >
-        <div className="border-stroke-soft flex items-center gap-3 border-b px-3">
-          <TabsList variant="regular" className="w-auto gap-6 border-0! px-3.5!">
-            {INTEGRATION_STORE_TABS.map((tab) => (
-              <TabsTrigger key={tab.value} value={tab.value} variant="regular" size="lg" className="px-0! py-3!">
-                {tab.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          <div className="ml-auto flex items-center gap-2">
-            <IntegrationSearchInput value={searchQuery} onChange={setSearchQuery} />
-            <PermissionButton
-              permission={PermissionsEnum.INTEGRATION_WRITE}
-              size="xs"
-              variant="primary"
-              mode="gradient"
-              leadingIcon={RiAddLine}
-              onClick={onAddIntegrationClickCallback}
-            >
-              Add provider
-            </PermissionButton>
-          </div>
-        </div>
-        <TabsContent value="channels" className="mt-0! p-2.5">
-          <IntegrationsList
-            onItemClick={onItemClick}
-            searchQuery={searchQuery}
-            channels={DELIVERY_CHANNELS}
-            showZeroState
-          />
-        </TabsContent>
-        <TabsContent value="data-sources" className="mt-0! p-2.5">
-          <DataSourcesEmptyState />
-        </TabsContent>
-        {isToolChannelEnabled && (
-          <TabsContent value="tools" className="mt-0! p-2.5">
-            <IntegrationsList onItemClick={onItemClick} searchQuery={searchQuery} channels={TOOL_CHANNELS} />
-          </TabsContent>
-        )}
-        {INTEGRATION_STORE_TABS.filter(
-          (tab) => !TABS_WITH_CONTENT.includes(tab.value) || (tab.value === 'tools' && !isToolChannelEnabled)
-        ).map((tab) => (
-          <TabsContent key={tab.value} value={tab.value} className="mt-0! p-2.5">
-            <div className="text-text-soft text-paragraph-sm flex min-h-[200px] items-center justify-center">
-              {tab.label} are coming soon.
+        <Tabs
+          value={activeTab}
+          onValueChange={(value) => setActiveTab(value as IntegrationStoreTab)}
+          className="-mx-2 -mt-2"
+        >
+          <div className="border-stroke-soft flex items-center gap-3 border-b px-3">
+            <TabsList variant="regular" className="w-auto gap-6 border-0! px-3.5!">
+              {INTEGRATION_STORE_TABS.map((tab) => (
+                <TabsTrigger key={tab.value} value={tab.value} variant="regular" size="lg" className="px-0! py-3!">
+                  {tab.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <div className="ml-auto flex items-center gap-2">
+              <IntegrationSearchInput value={searchQuery} onChange={setSearchQuery} />
+              <PermissionButton
+                permission={PermissionsEnum.INTEGRATION_WRITE}
+                size="xs"
+                variant="primary"
+                mode="gradient"
+                leadingIcon={RiAddLine}
+                onClick={onAddIntegrationClickCallback}
+              >
+                Add provider
+              </PermissionButton>
             </div>
+          </div>
+          <TabsContent value="channels" className="mt-0! p-2.5">
+            <IntegrationsList
+              onItemClick={onItemClick}
+              searchQuery={searchQuery}
+              channels={DELIVERY_CHANNELS}
+              showZeroState
+            />
           </TabsContent>
-        ))}
-      </Tabs>
-      <Outlet />
-    </DashboardLayout>
+          <TabsContent value="data-sources" className="mt-0! p-2.5">
+            <DataSourcesEmptyState />
+          </TabsContent>
+          {isToolChannelEnabled && (
+            <TabsContent value="tools" className="mt-0! p-2.5">
+              <IntegrationsList onItemClick={onItemClick} searchQuery={searchQuery} channels={TOOL_CHANNELS} />
+            </TabsContent>
+          )}
+          {INTEGRATION_STORE_TABS.filter(
+            (tab) => !TABS_WITH_CONTENT.includes(tab.value) || (tab.value === 'tools' && !isToolChannelEnabled)
+          ).map((tab) => (
+            <TabsContent key={tab.value} value={tab.value} className="mt-0! p-2.5">
+              <div className="text-text-soft text-paragraph-sm flex min-h-[200px] items-center justify-center">
+                {tab.label} are coming soon.
+              </div>
+            </TabsContent>
+          ))}
+        </Tabs>
+        <Outlet />
+      </DashboardLayout>
+    </>
   );
 }
