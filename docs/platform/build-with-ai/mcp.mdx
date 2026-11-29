@@ -346,7 +346,7 @@ Your AI assistant discovers these tools automatically when it connects, and call
 | Preferences | `get_subscriber_preferences` | Get a subscriber's channel preferences |
 | Preferences | `update_subscriber_preferences` | Update a subscriber's channel preferences |
 | Workflows | `create_workflow` | Create a workflow, including its steps |
-| Workflows | `get_workflow` | Get a workflow's full definition |
+| Workflows | `get_workflow` | Get a workflow's full definition, with the secrets of HTTP request steps hidden |
 | Workflows | `get_workflows` | List all workflows |
 | Workflows | `update_workflow` | Replace a workflow's full definition |
 | Workflows | `get_step_schema` | Get the full schema and a valid example for one step type |
@@ -384,7 +384,7 @@ Your AI assistant discovers these tools automatically when it connects, and call
 | Feedback | `submit_feedback` | Report a missing, broken, or confusing tool to the Novu team. Your assistant may send a report without asking you first; it describes the task and what went wrong, and recognized credentials are removed before it is stored |
 
 <Note>
-  Every tool except `whoami`, `get_step_schema`, `get_integration_setup_link` and `submit_feedback` accepts an optional `environmentId` parameter - see [Environments](#environments). Use `update_workflow` to replace a workflow's full definition, or the `*_workflow_step`, `update_workflow_payload_schema`, and `update_workflow_metadata` tools to make focused edits without resending the whole workflow. Agent tools use the agent's identifier (slug), not the Mongo `_id`. Conversation tools on this MCP server require Novu Cloud. Self-hosted Enterprise can still use Conversations in the dashboard and API, but not through `mcp.novu.co`.
+  Every tool except `whoami`, `get_step_schema`, `get_integration_setup_link` and `submit_feedback` accepts an optional `environmentId` parameter - see [Environments](#environments). Use `update_workflow` to replace a workflow's full definition, or the `*_workflow_step`, `update_workflow_payload_schema`, and `update_workflow_metadata` tools to make focused edits without resending the whole workflow. The workflow tools show the header, body and URL values of an HTTP request step that can hold a credential as `••••••••`. Send that placeholder back unchanged, in the same header, body field or URL, to keep the stored value. Agent tools use the agent's identifier (slug), not the Mongo `_id`. Conversation tools on this MCP server require Novu Cloud. Self-hosted Enterprise can still use Conversations in the dashboard and API, but not through `mcp.novu.co`.
 </Note>
 
 ## Use multiple MCP servers
