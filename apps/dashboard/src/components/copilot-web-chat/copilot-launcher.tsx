@@ -76,7 +76,7 @@ function getLauncherLabel(state: LauncherState, blockedReason: CopilotBlockedRea
   return state === 'off' ? 'Copilot is off' : 'Ask Copilot';
 }
 
-export function CopilotLauncher() {
+export function CopilotLauncher({ isHiddenWhileOpen }: { isHiddenWhileOpen: boolean }) {
   const { isAvailable, blockedReason, isOpen, open, close, hasUnseenAnswer, hasRunError, isBusy } = useCopilotWebChat();
   // Over a sheet it stays visible above it, as the design shows, rising clear of the sheet's footer so its buttons stay usable.
   const isOverSheet = !!useCopilotPageView()?.overSheet;
@@ -107,7 +107,7 @@ export function CopilotLauncher() {
 
   return (
     // Closed, it is named by its visible text, so the status (Working…, Answer ready, Couldn’t finish) is read out with it.
-    // One button for both states, so opening folds the label away and leaves a chevron-down close circle.
+    // One button for both states, so opening folds the label away and leaves a chevron-down minimize circle.
     <motion.button
       ref={buttonRef}
       type="button"
@@ -117,14 +117,16 @@ export function CopilotLauncher() {
       transition={shouldReduceMotion ? { duration: 0 } : COPILOT_SHEET_LIFT_TRANSITION}
       disabled={isDisabled}
       onClick={isOpen ? close : () => open()}
-      aria-label={isOpen ? 'Close Copilot' : undefined}
-      title={isOpen ? 'Close Copilot' : undefined}
+      aria-label={isOpen ? 'Minimize Copilot' : undefined}
+      title={isOpen ? 'Minimize Copilot' : undefined}
       aria-haspopup="dialog"
       aria-expanded={isOpen}
       aria-keyshortcuts={isOpen || isOff ? undefined : 'Meta+J Control+J'}
       className={cn(
         'fixed right-4 flex h-[38px] items-center rounded-full border border-stroke-soft py-2 pr-2.5 transition-[padding,background-color] duration-150 ease-out motion-reduce:transition-colors',
         isOverSheet && !isModalDialogOpen ? 'z-[51]' : 'z-40',
+        // Kept mounted, so closing the panel can still hand the focus back to it.
+        isOpen && isHiddenWhileOpen && 'invisible',
         isOpen ? 'pl-2.5' : 'pl-3',
         isOff && 'bg-bg-weak',
         isDisabled && 'cursor-not-allowed',
