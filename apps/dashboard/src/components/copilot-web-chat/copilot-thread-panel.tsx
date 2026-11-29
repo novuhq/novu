@@ -6,8 +6,8 @@ import { TelemetryEvent } from '@/utils/telemetry';
 import { cn } from '@/utils/ui';
 import { CopilotBlockedComposer, CopilotBlockedState } from './copilot-blocked-state';
 import { CopilotEmptyHero } from './copilot-empty-hero';
+import { CopilotHistoryPanel } from './copilot-history-panel';
 import { type CopilotPanelCopy, getCopilotPanelCopy } from './copilot-pages';
-import { COPILOT_RAISED_SURFACE_SHADOW } from './copilot-surface';
 import {
   CopilotAssistantMessage,
   CopilotErrorNotice,
@@ -15,7 +15,13 @@ import {
   CopilotUserMessage,
 } from './copilot-thread-parts';
 import { useCopilotWebChat } from './copilot-web-chat-context';
-import { getCopilotTypingLabel, getFailedSend, hasPendingReplyGap, orderStoppedTurns } from './copilot-web-chat-utils';
+import {
+  COPILOT_RAISED_SURFACE_SHADOW,
+  getCopilotTypingLabel,
+  getFailedSend,
+  hasPendingReplyGap,
+  orderStoppedTurns,
+} from './copilot-web-chat-utils';
 
 function EmptyState({
   copy,
@@ -344,11 +350,11 @@ function ThreadBody({
 }
 
 /**
- * The conversation, its empty state and the composer, shared by the popover and the sidebar. On a Copilot page the
- * page's copy and suggestions replace the workflow editor's.
+ * The conversation, its empty state and the composer, shared by the popover and the sidebar, or the chat history in
+ * their place. On a Copilot page the page's copy and suggestions replace the workflow editor's.
  */
 export function CopilotThreadPanel() {
-  const { chat, pageContext, blockedReason } = useCopilotWebChat();
+  const { chat, pageContext, blockedReason, isHistoryOpen } = useCopilotWebChat();
   const hasMessages = (chat?.messages.length ?? 0) > 0;
   const copy = getCopilotPanelCopy(pageContext);
 
@@ -360,6 +366,8 @@ export function CopilotThreadPanel() {
       </>
     );
   }
+
+  if (isHistoryOpen) return <CopilotHistoryPanel />;
 
   return (
     <>

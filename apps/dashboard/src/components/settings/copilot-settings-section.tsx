@@ -1,5 +1,5 @@
 import { type IOrganizationCopilotSettings, PermissionsEnum } from '@novu/shared';
-import { COPILOT_RAISED_SURFACE_SHADOW } from '@/components/copilot-web-chat/copilot-surface';
+import { COPILOT_RAISED_SURFACE_SHADOW } from '@/components/copilot-web-chat/copilot-web-chat-utils';
 import { Switch } from '@/components/primitives/switch';
 import { IS_CLOUD } from '@/config';
 import { useAuth } from '@/context/auth/hooks';

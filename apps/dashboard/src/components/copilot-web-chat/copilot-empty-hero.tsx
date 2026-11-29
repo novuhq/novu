@@ -1,6 +1,6 @@
 import { BroomSparkle } from '@/components/icons/broom-sparkle';
 import { cn } from '@/utils/ui';
-import { COPILOT_RAISED_SURFACE_SHADOW } from './copilot-surface';
+import { COPILOT_RAISED_SURFACE_SHADOW } from './copilot-web-chat-utils';
 
 /** A faint 24px grid and glow behind the icon tile, fading out from the middle. */
 function EmptyHeroBackdrop() {
