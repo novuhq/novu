@@ -8,12 +8,11 @@ import { resolveCopilotEscape, useCopilotHotkey } from './use-copilot-hotkey';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const outside = { isInPanel: false, hasNestedOverlay: false, isInOtherDialog: false, isDocked: false };
+const outside = { isInPanel: false, hasNestedOverlay: false, isInOtherDialog: false };
 
 describe('resolveCopilotEscape', () => {
-  it('closes the Copilot when Escape is pressed in it, docked or floating', () => {
+  it('closes the Copilot when Escape is pressed in it', () => {
     expect(resolveCopilotEscape({ ...outside, isInPanel: true })).toBe('close');
-    expect(resolveCopilotEscape({ ...outside, isInPanel: true, isDocked: true })).toBe('close');
   });
 
   it('leaves Escape to an overlay a reply opened inside the panel, such as the external link check', () => {
@@ -25,11 +24,7 @@ describe('resolveCopilotEscape', () => {
     expect(resolveCopilotEscape({ ...outside, isInOtherDialog: true })).toBe('ignore');
   });
 
-  it('never closes a docked Copilot from the page: it is part of the page, not a layer over it', () => {
-    expect(resolveCopilotEscape({ ...outside, isDocked: true })).toBe('ignore');
-  });
-
-  it('closes the floating Copilot from the page unless a layer under it takes the Escape first', () => {
+  it('closes the Copilot from the page unless a layer under it takes the Escape first', () => {
     expect(resolveCopilotEscape(outside)).toBe('close-unless-handled');
   });
 });
@@ -51,10 +46,9 @@ describe('useCopilotHotkey Escape', () => {
   let pageButton: HTMLButtonElement;
   const documentListeners: Array<{ listener: (event: KeyboardEvent) => void; capture: boolean }> = [];
 
-  function renderPanel(placement: 'anchored' | 'docked') {
+  function renderPanel() {
     const panel = document.createElement('div');
     panel.id = COPILOT_POPOVER_ID;
-    panel.dataset.copilotPlacement = placement;
     composer = document.createElement('textarea');
     panel.append(composer);
     pageButton = document.createElement('button');
@@ -96,7 +90,7 @@ describe('useCopilotHotkey Escape', () => {
   });
 
   it('leaves Escape to the link check inside the panel, then closes on the next Escape', () => {
-    const overlay = openLinkCheck(renderPanel('anchored'));
+    const overlay = openLinkCheck(renderPanel());
 
     pressEscape(composer);
     expect(overlay.isConnected).toBe(false);
@@ -107,7 +101,7 @@ describe('useCopilotHotkey Escape', () => {
   });
 
   it('closes on Escape in the panel without letting a sheet under it see the key', () => {
-    renderPanel('anchored');
+    renderPanel();
     const sheetEscape = vi.fn();
     listenOnDocument(sheetEscape, true);
 
@@ -117,7 +111,7 @@ describe('useCopilotHotkey Escape', () => {
   });
 
   it('stays open when a layer under the floating panel takes the Escape, and closes when none does', () => {
-    renderPanel('anchored');
+    renderPanel();
     // A Radix layer marks the Escape it dismisses on.
     const radixLayer = (event: KeyboardEvent) => event.preventDefault();
     listenOnDocument(radixLayer, true);
@@ -127,16 +121,6 @@ describe('useCopilotHotkey Escape', () => {
 
     document.removeEventListener('keydown', radixLayer, true);
     pressEscape(pageButton);
-    expect(close).toHaveBeenCalledTimes(1);
-  });
-
-  it('never closes a docked panel from the page, only from inside it', () => {
-    renderPanel('docked');
-
-    pressEscape(pageButton);
-    expect(close).not.toHaveBeenCalled();
-
-    pressEscape(composer);
     expect(close).toHaveBeenCalledTimes(1);
   });
 });

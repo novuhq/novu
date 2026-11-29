@@ -1,17 +1,9 @@
 import { type MotionValue, useMotionValue } from 'motion/react';
 import { type PointerEvent, type RefObject, useEffect, useRef, useState } from 'react';
-import {
-  COPILOT_FLOATING_GAP,
-  type CopilotPanelLayout,
-  clampCopilotFloatingPosition,
-  getCopilotFloatingHeight,
-  isInCopilotDockZone,
-} from './copilot-panel-layout';
-import { setCopilotPanelLayout } from './copilot-panel-store';
+import { type CopilotPanelSize, clampCopilotPanelPosition } from './copilot-panel-layout';
 
 // A press that moves less than this is a click on the header, not a drag.
 const DRAG_THRESHOLD_PX = 4;
-const IDLE = { isDragging: false, isOverDockZone: false };
 
 type Gesture = {
   pointerId: number;
@@ -20,8 +12,8 @@ type Gesture = {
   /** Where the pointer holds the panel, from its top-left corner, so the panel does not jump to the pointer. */
   grabX: number;
   grabY: number;
+  size: CopilotPanelSize;
   isDragging: boolean;
-  isOverDockZone: boolean;
 };
 
 export type CopilotPanelDragHandleProps = {
@@ -31,10 +23,10 @@ export type CopilotPanelDragHandleProps = {
   onPointerCancel: (event: PointerEvent<HTMLElement>) => void;
 };
 
+export type CopilotPanelDrop = { left: number; top: number; size: CopilotPanelSize };
+
 export type CopilotPanelDrag = {
   isDragging: boolean;
-  /** The pointer is over the right edge, where dropping docks the panel. */
-  isOverDockZone: boolean;
   /** The dragged panel's top-left corner; only meaningful while `isDragging`. */
   left: MotionValue<number>;
   top: MotionValue<number>;
@@ -42,26 +34,21 @@ export type CopilotPanelDrag = {
 };
 
 /**
- * Drags the panel by its header: a docked panel floats as soon as it moves, a floating one follows the pointer under
- * the top bar, and dropping it on the right edge docks it again. The pointer only moves motion values, so the thread
- * does not re-render while the panel moves.
+ * Drags the panel by its header, anywhere under the top bar. The pointer only moves motion values, so the thread does
+ * not re-render while the panel moves; `onDrop` gets where it was let go.
  */
 export function useCopilotPanelDrag({
   panelRef,
-  layout,
-  canDock,
-  topLimit,
   isShown,
+  onDrop,
 }: {
   panelRef: RefObject<HTMLElement | null>;
-  layout: CopilotPanelLayout;
-  canDock: boolean;
-  topLimit: number;
   /** A panel closed mid-drag (Escape, Cmd+J) takes its header away before the pointer is released. */
   isShown: boolean;
+  onDrop: (drop: CopilotPanelDrop) => void;
 }): CopilotPanelDrag {
   const gestureRef = useRef<Gesture | undefined>(undefined);
-  const [state, setState] = useState(IDLE);
+  const [isDragging, setIsDragging] = useState(false);
   const left = useMotionValue(0);
   const top = useMotionValue(0);
 
@@ -69,10 +56,11 @@ export function useCopilotPanelDrag({
     if (isShown) return;
 
     gestureRef.current = undefined;
-    setState(IDLE);
+    setIsDragging(false);
   }, [isShown]);
 
-  const finish = (event: PointerEvent<HTMLElement>, canDrop: boolean) => {
+  // A cancelled drag (the window lost the pointer) also leaves the panel where it was last seen.
+  const finish = (event: PointerEvent<HTMLElement>) => {
     const gesture = gestureRef.current;
     if (!gesture || gesture.pointerId !== event.pointerId) return;
 
@@ -81,17 +69,12 @@ export function useCopilotPanelDrag({
       event.currentTarget.releasePointerCapture(event.pointerId);
     if (!gesture.isDragging) return;
 
-    // Docking keeps the last floating position, so undocking puts the panel back where it was.
-    setCopilotPanelLayout(
-      canDrop && gesture.isOverDockZone
-        ? { ...layout, mode: 'docked' }
-        : { mode: 'floating', position: { left: left.get(), top: top.get() } }
-    );
-    setState(IDLE);
+    onDrop({ left: left.get(), top: top.get(), size: gesture.size });
+    setIsDragging(false);
   };
 
   return {
-    ...state,
+    isDragging,
     left,
     top,
     handleProps: {
@@ -108,8 +91,8 @@ export function useCopilotPanelDrag({
           startY: event.clientY,
           grabX: event.clientX - rect.left,
           grabY: event.clientY - rect.top,
+          size: { width: rect.width, height: rect.height },
           isDragging: false,
-          isOverDockZone: false,
         };
         event.currentTarget.setPointerCapture(event.pointerId);
       },
@@ -117,36 +100,27 @@ export function useCopilotPanelDrag({
         const gesture = gestureRef.current;
         if (!gesture || gesture.pointerId !== event.pointerId) return;
 
-        const wasDragging = gesture.isDragging;
         if (
-          !wasDragging &&
+          !gesture.isDragging &&
           Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) < DRAG_THRESHOLD_PX
         ) {
           return;
         }
 
-        const viewport = { width: window.innerWidth, height: window.innerHeight };
-        const height = getCopilotFloatingHeight({
-          viewportHeight: viewport.height,
-          topLimit,
-          bottomGap: COPILOT_FLOATING_GAP,
-        });
-        const position = clampCopilotFloatingPosition(
+        const position = clampCopilotPanelPosition(
           { left: event.clientX - gesture.grabX, top: event.clientY - gesture.grabY },
-          { viewport, height, topLimit }
+          { viewport: { width: window.innerWidth, height: window.innerHeight }, size: gesture.size }
         );
         left.set(position.left);
         top.set(position.top);
 
-        const isOverDockZone = canDock && isInCopilotDockZone(event.clientX, viewport.width);
-        if (wasDragging && isOverDockZone === gesture.isOverDockZone) return;
+        if (gesture.isDragging) return;
 
         gesture.isDragging = true;
-        gesture.isOverDockZone = isOverDockZone;
-        setState({ isDragging: true, isOverDockZone });
+        setIsDragging(true);
       },
-      onPointerUp: (event) => finish(event, true),
-      onPointerCancel: (event) => finish(event, false),
+      onPointerUp: finish,
+      onPointerCancel: finish,
     },
   };
 }

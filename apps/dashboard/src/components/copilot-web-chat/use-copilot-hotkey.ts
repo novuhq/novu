@@ -37,9 +37,8 @@ const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"]';
 
 /**
  * What an Escape means for the Copilot, decided before any layer handles it. `close`: it was pressed in the Copilot,
- * the top layer there. `ignore`: it belongs to another layer, an overlay inside the panel or a dialog the focus is in,
- * or the panel is docked, which is part of the page rather than a layer over it. `close-unless-handled`: the floating
- * panel closes unless a layer under it (a menu, a sheet) takes the Escape first.
+ * the top layer there. `ignore`: it belongs to another layer, an overlay inside the panel or a dialog the focus is in.
+ * `close-unless-handled`: the panel closes unless a layer under it (a menu, a sheet) takes the Escape first.
  */
 export type CopilotEscapeAction = 'close' | 'ignore' | 'close-unless-handled';
 
@@ -47,16 +46,14 @@ export function resolveCopilotEscape({
   isInPanel,
   hasNestedOverlay,
   isInOtherDialog,
-  isDocked,
 }: {
   isInPanel: boolean;
   hasNestedOverlay: boolean;
   isInOtherDialog: boolean;
-  isDocked: boolean;
 }): CopilotEscapeAction {
   if (hasNestedOverlay) return 'ignore';
   if (isInPanel) return 'close';
-  if (isInOtherDialog || isDocked) return 'ignore';
+  if (isInOtherDialog) return 'ignore';
 
   return 'close-unless-handled';
 }
@@ -70,7 +67,6 @@ function readEscapeAction(event: KeyboardEvent): CopilotEscapeAction {
     isInPanel,
     hasNestedOverlay: !!panel?.querySelector(NESTED_OVERLAY_SELECTOR),
     isInOtherDialog: !isInPanel && !!target?.closest(DIALOG_SELECTOR),
-    isDocked: panel?.dataset.copilotPlacement === 'docked',
   });
 }
 

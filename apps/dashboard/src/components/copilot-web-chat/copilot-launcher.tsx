@@ -99,7 +99,7 @@ export function CopilotLauncher({ isHiddenWhileOpen }: { isHiddenWhileOpen: bool
 
   return (
     // Closed, it is named by its visible text, so the status (Working…, Answer ready, Couldn’t finish) is read out with it.
-    // One button for both states, so opening folds the label away and leaves a chevron-down close circle.
+    // One button for both states, so opening folds the label away and leaves a chevron-down minimize circle.
     <motion.button
       ref={buttonRef}
       type="button"
@@ -109,8 +109,8 @@ export function CopilotLauncher({ isHiddenWhileOpen }: { isHiddenWhileOpen: bool
       transition={shouldReduceMotion ? { duration: 0 } : COPILOT_SHEET_LIFT_TRANSITION}
       disabled={isOff}
       onClick={isOpen ? close : () => open()}
-      aria-label={isOpen ? 'Close Copilot' : undefined}
-      title={isOpen ? 'Close Copilot' : undefined}
+      aria-label={isOpen ? 'Minimize Copilot' : undefined}
+      title={isOpen ? 'Minimize Copilot' : undefined}
       aria-haspopup="dialog"
       aria-expanded={isOpen}
       aria-keyshortcuts={isOpen || isOff ? undefined : 'Meta+J Control+J'}
