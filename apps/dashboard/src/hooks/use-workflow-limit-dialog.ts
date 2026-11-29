@@ -14,7 +14,7 @@ import { buildRoute, ROUTES } from '@/utils/routes';
  */
 function useWorkflowLimitReached(): WorkflowLimitError | null {
   const { currentEnvironment } = useEnvironment();
-  const { data, isFetchedAfterMount } = useQuery({
+  const { data, isFetchedAfterMount, isError } = useQuery({
     queryKey: [QueryKeys.fetchWorkflowLimitUsage, currentEnvironment?._id],
     queryFn: ({ signal }) =>
       getWorkflowLimitUsage({
@@ -27,7 +27,8 @@ function useWorkflowLimitReached(): WorkflowLimitError | null {
     meta: { showError: false },
   });
 
-  if (!isFetchedAfterMount || !data?.isLimitReached) {
+  // A failed refetch keeps the previous read's data, which may predate a workflow deleted since.
+  if (!isFetchedAfterMount || isError || !data?.isLimitReached) {
     return null;
   }
 

@@ -42,8 +42,10 @@ export function useUpdateCopilotSettings() {
   const { currentEnvironment } = useEnvironment();
   const queryClient = useQueryClient();
   const queryKey = useCopilotSettingsQueryKey();
+  const mutationKey = [...queryKey, 'update'];
 
   return useMutation<CopilotSettings, Error, IOrganizationCopilotSettings, { previous?: CopilotSettings }>({
+    mutationKey,
     mutationFn: async (changes) => {
       const environment = requireEnvironment(currentEnvironment, 'No current environment selected');
       const { data } = await updateCopilotSettings({ data: changes, environment });
@@ -57,12 +59,16 @@ export function useUpdateCopilotSettings() {
 
       return { previous };
     },
-    onSuccess: (settings) => {
-      queryClient.setQueryData(queryKey, settings);
-    },
     onError: (error, _changes, context) => {
       queryClient.setQueryData(queryKey, context?.previous);
       showErrorToast(error.message || 'There was an error updating the Copilot settings.', 'Failed to update settings');
+    },
+    // Each save replies with only what it saw, so overlapping saves can settle out of order. Read the settings again
+    // once the last one settles instead of trusting any single reply.
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey }) === 1) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
     },
   });
 }

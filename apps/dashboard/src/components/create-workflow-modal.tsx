@@ -176,7 +176,7 @@ export function CreateWorkflowModal({ mode, workflowId }: { mode: 'create' | 'du
   const { currentEnvironment } = useEnvironment();
   const track = useTelemetry();
   const isCopilotWebChatEnabled = useCopilotWebChatActive();
-  const { blockedReason: copilotBlockedReason } = useCopilotBlockedReason();
+  const { blockedReason: copilotBlockedReason, isLoading: isLoadingCopilotBlockedReason } = useCopilotBlockedReason();
   const [open, setOpen] = useState(true);
   const [tab, setTab] = useState<CreateWorkflowTab>(IS_AI_FEATURES_ENABLED ? 'guided' : 'manual');
 
@@ -260,8 +260,10 @@ export function CreateWorkflowModal({ mode, workflowId }: { mode: 'create' | 'du
   };
 
   const isDuplicateMode = mode === 'duplicate';
-  // Guided generation is the Copilot, so it goes away with it when an admin turns the Copilot off.
-  const showTabs = IS_AI_FEATURES_ENABLED && !isDuplicateMode && !copilotBlockedReason;
+  // Guided generation is the Copilot, so it goes away with it when an admin turns the Copilot off. Neither form shows
+  // until that is known, so nothing typed into one is lost when the other replaces it.
+  const isWaitingForCopilot = IS_AI_FEATURES_ENABLED && !isDuplicateMode && isLoadingCopilotBlockedReason;
+  const showTabs = IS_AI_FEATURES_ENABLED && !isDuplicateMode && !copilotBlockedReason && !isWaitingForCopilot;
   const showGuidedContent = showTabs && tab === 'guided';
   const showManualContent = !showGuidedContent;
 
@@ -322,7 +324,7 @@ export function CreateWorkflowModal({ mode, workflowId }: { mode: 'create' | 'du
             )}
 
             {showManualContent &&
-              (isLoadingTemplate ? (
+              (isLoadingTemplate || isWaitingForCopilot ? (
                 <ManualModeContentSkeleton />
               ) : (
                 <ManualModeContent onSubmit={submitWorkflow} template={template} />
@@ -353,7 +355,7 @@ export function CreateWorkflowModal({ mode, workflowId }: { mode: 'create' | 'du
                 trailingIcon={RiArrowRightSLine}
                 type="submit"
                 form="create-workflow"
-                disabled={isLoading || isLoadingTemplate}
+                disabled={isLoading || isLoadingTemplate || isWaitingForCopilot}
                 isLoading={isLoading}
               >
                 {title}
