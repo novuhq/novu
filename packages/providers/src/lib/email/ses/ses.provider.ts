@@ -63,6 +63,9 @@ export class SESEmailProvider extends BaseProvider implements IEmailProvider {
   ) {
     const transporter = nodemailer.createTransport({
       SES: { sesClient: this.sesClient, SendEmailCommand },
+      // Block local file reads / URL fetches from passthrough-supplied mail fields. See NodemailerProvider.
+      disableFileAccess: true,
+      disableUrlAccess: true,
     });
 
     const mailOptions = this.transform(bridgeProviderData, {
