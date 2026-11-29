@@ -694,4 +694,8 @@ describe('getCopilotLinkKind', () => {
     expect(getCopilotLinkKind('http://[invalid', origin)).toBe('text');
     expect(getCopilotLinkKind(undefined, origin)).toBe('text');
   });
+
+  it('keeps a fragment-only link as plain text, which would otherwise resolve to the dashboard root', () => {
+    expect(getCopilotLinkKind('#details', origin)).toBe('text');
+  });
 });

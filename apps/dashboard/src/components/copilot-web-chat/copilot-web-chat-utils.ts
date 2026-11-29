@@ -622,10 +622,11 @@ export type CopilotLinkKind = 'dashboard' | 'external' | 'text';
 
 /**
  * How the Copilot shows a link in its reply: a dashboard page opens in place and keeps the chat, another site asks
- * first, and anything else stays plain text, such as an email address the markdown turned into a mail link.
+ * first, and anything else stays plain text, such as an email address the markdown turned into a mail link or a
+ * `#fragment`, which resolves against the origin and would leave the page.
  */
 export function getCopilotLinkKind(href: string | undefined, origin: string): CopilotLinkKind {
-  if (!href) return 'text';
+  if (!href || href.startsWith('#')) return 'text';
 
   let url: URL;
   try {
