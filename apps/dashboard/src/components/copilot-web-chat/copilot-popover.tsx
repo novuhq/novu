@@ -25,7 +25,7 @@ import {
   useCopilotTopLimit,
   useCopilotViewport,
 } from './copilot-panel-store';
-import { useCopilotPopoverTitle } from './copilot-popover-title';
+import { getCopilotPopoverTitle } from './copilot-popover-title';
 import { COPILOT_SURFACE_PROPS } from './copilot-surface';
 import { CopilotThreadPanel } from './copilot-thread-panel';
 import { useCopilotWebChat } from './copilot-web-chat-context';
@@ -134,8 +134,7 @@ function CopilotPopover({
 }) {
   const { isAvailable, isOpen, close, chat, startNewConversation, isBusy, isHistoryOpen, openHistory, closeHistory } =
     useCopilotWebChat();
-  const conversationTitle = useCopilotPopoverTitle(chat);
-  const title = isHistoryOpen ? 'Chats' : conversationTitle;
+  const title = isHistoryOpen ? 'Chats' : getCopilotPopoverTitle(chat);
   // Back under a modal dialog opened over the sheet, which dims and blocks everything else.
   const isModalDialogOpen = useModalDialogOpen();
   const shouldReduceMotion = useReducedMotion();

@@ -56,7 +56,7 @@ export function useWhatsAppStoreSignup({
   ): Promise<WhatsAppEmbeddedSignupResult> {
     const attempt = setupAttemptRef.current;
     const isCurrent = () => attempt === setupAttemptRef.current;
-    // Once the integration exists, it stays in its environment, whatever the pills say.
+    // Once the integration exists, it stays in the environment it was created in.
     const environmentId = quickSetupResult?.environmentId ?? data.environmentId;
     const environment = environments?.find((env) => env._id === environmentId);
     if (!provider || !environment) throw new Error('Pick an environment first.');
@@ -117,7 +117,6 @@ export function useWhatsAppStoreSignup({
           isConnected: !!quickSetupResult?.isWhatsAppConnected,
           isConnecting,
           connectedPhone: quickSetupResult?.connectedPhone,
-          isEnvironmentLocked: isConnecting || !!quickSetupResult,
           completeSignup,
         }
       : undefined;

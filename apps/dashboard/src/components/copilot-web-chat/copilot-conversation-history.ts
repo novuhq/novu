@@ -1,6 +1,5 @@
 import type { WebChatConversation } from '@novu/react';
 import { type CopilotPageEnum, parseCopilotPages } from '@novu/shared';
-import { readStoredCopilotTitle } from './copilot-popover-title';
 import type { CopilotPageContext } from './copilot-web-chat-utils';
 
 /** Where a chat was started. Kept in this browser: the conversation list does not say which page a chat belongs to. */
@@ -86,10 +85,8 @@ export function toHistoryItems(
   agentId: string,
   {
     readOrigin = readStoredConversationOrigin,
-    readTitle = readStoredCopilotTitle,
   }: {
     readOrigin?: (conversationId: string) => CopilotConversationOrigin | undefined;
-    readTitle?: (conversationId: string) => string | undefined;
   } = {}
 ): CopilotHistoryItem[] {
   const seen = new Set<string>();
@@ -101,7 +98,7 @@ export function toHistoryItems(
     seen.add(conversation.identifier);
     items.push({
       identifier: conversation.identifier,
-      title: conversation.title.trim() || readTitle(conversation.identifier) || UNTITLED_CHAT,
+      title: conversation.title.trim() || UNTITLED_CHAT,
       lastActivityAt: conversation.lastActivityAt,
       origin: readOrigin(conversation.identifier),
     });

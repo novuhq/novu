@@ -29,6 +29,7 @@ import { InlineToast } from '../../primitives/inline-toast';
 import { EnvironmentDropdown } from '../../side-navigation/environment-dropdown';
 import { IntegrationFormData } from '../types';
 import { CredentialSection } from './credential-section';
+import { CustomSmtpSetup } from './custom-smtp-setup';
 import { GuidedCredentialsSetup } from './guided-credentials-setup';
 import { useIsActivityTrackingAvailable } from './hooks/use-is-activity-tracking-available';
 import { IntegrationConditionsDrawer } from './integration-conditions-drawer';
@@ -38,11 +39,11 @@ import { MsTeamsQuickSetup } from './msteams-quick-setup';
 import { ProviderDeprecationNotice } from './provider-deprecation';
 import {
   AdvancedSettings,
-  EnvironmentPills,
   type ProviderSetupMode,
   SettingsSection,
   SetupCard,
   SetupDocsLink,
+  SetupEnvironment,
   SetupTip,
 } from './provider-setup-layout';
 import { SlackCredentialsPaste } from './slack-credentials-paste';
@@ -62,6 +63,7 @@ import {
   usesProviderSetupLayout,
 } from './utils/helpers';
 import { mergeSavedValues } from './utils/merge-saved-values';
+import { CUSTOM_SMTP_DEFAULT_CREDENTIALS } from './utils/smtp-encryption';
 import { WhatsAppCredentialsPaste } from './whatsapp-credentials-paste';
 import { WhatsAppCredentialsValidator } from './whatsapp-credentials-validator';
 import { WhatsAppManualSetup } from './whatsapp-manual-setup';
@@ -98,8 +100,6 @@ type IntegrationConfigurationProps = {
     /** The Slack app Novu created, once "Create app" has run. */
     appId?: string;
     isCreating: boolean;
-    /** True once creation has started: the integration belongs to that environment from then on. */
-    isEnvironmentLocked: boolean;
     onCreateApp: (data: IntegrationFormData, configToken: string, appName: string) => void;
   };
   /** Microsoft Teams' Quick setup: Novu creates the Azure resources. Leave out where it isn't available. */
@@ -111,15 +111,11 @@ type IntegrationConfigurationProps = {
     isStarted: boolean;
     /** True when the sign-in tab is gone and nothing was saved. */
     isStalled: boolean;
-    /** True once the setup has started: the integration belongs to that environment from then on. */
-    isEnvironmentLocked: boolean;
     onSetUpAzure: (data: IntegrationFormData) => void;
   };
   /** Microsoft Teams' Manual setup: "Deploy to Azure" saves the typed credentials on a new integration first. */
   msTeamsManualSetup?: {
     isDeploying: boolean;
-    /** True once the integration exists: it belongs to that environment from then on. */
-    isEnvironmentLocked: boolean;
     onDeployBot: (data: IntegrationFormData) => void;
   };
   /** WhatsApp's Quick setup: Meta's Embedded Signup. Leave out where it isn't available; only Manual shows then. */
@@ -129,8 +125,6 @@ type IntegrationConfigurationProps = {
     /** True while a signup is being saved; a second one can't start until it ends. */
     isConnecting: boolean;
     connectedPhone?: string;
-    /** True once the signup has started: the integration belongs to that environment from then on. */
-    isEnvironmentLocked: boolean;
     completeSignup: (
       data: IntegrationFormData,
       completion: EmbeddedSignupCompletion
@@ -151,6 +145,11 @@ const PUSH_DEVICE_TOKENS_DOCS: Partial<Record<string, { url: string; tokenName: 
     tokenName: 'APNs',
     appName: 'iOS app',
   },
+  [PushProviderIdEnum.EXPO]: {
+    url: 'https://docs.novu.co/platform/integrations/push/expo-push',
+    tokenName: 'Expo push',
+    appName: 'app',
+  },
 };
 const TEAMS_CONNECT_DOCS_URL = 'https://docs.novu.co/platform/integrations/chat/ms-teams-connect';
 const SLACK_CONNECT_DOCS_URL = 'https://docs.novu.co/platform/integrations/chat/slack';
@@ -161,7 +160,9 @@ const TELEGRAM_CONNECT_DOCS_URL =
 function getSetupDuration(providerId: string, mode: ProviderSetupMode) {
   if (providerId === ChatProviderIdEnum.Telegram) return '~1 min';
   if (providerId === PushProviderIdEnum.APNS) return '~3 min';
+  if (providerId === PushProviderIdEnum.EXPO) return '~1 min';
   if (providerId === EmailProviderIdEnum.SES) return '~4 min';
+  if (providerId === EmailProviderIdEnum.CustomSMTP) return '~2 min';
   if (isGuidedSetupProvider(providerId)) return '~2 min';
   if (providerId === ChatProviderIdEnum.MsTeams) return mode === 'quick' ? '~4 min' : '~15 min';
   if (mode === 'quick') return '~2 min';
@@ -210,6 +211,16 @@ function isDirtyValue(value: unknown): boolean {
   if (value && typeof value === 'object') return Object.values(value).some(isDirtyValue);
 
   return false;
+}
+
+/** What a provider's setup starts with, where it has a usual answer. */
+function getSetupDefaultCredentials(providerId?: string): Record<string, string> {
+  // APNs' setup starts on Production, as most device tokens come from TestFlight and App Store builds. A
+  // string, as the form types it; the API turns it into the boolean the integration stores.
+  if (providerId === PushProviderIdEnum.APNS) return { [CredentialsKeyEnum.Secure]: 'true' };
+  if (providerId === EmailProviderIdEnum.CustomSMTP) return CUSTOM_SMTP_DEFAULT_CREDENTIALS;
+
+  return {};
 }
 
 /** The edited fields by the labels the form shows: "Name", or a credential's "API Key". */
@@ -293,10 +304,11 @@ export function IntegrationSettings({
           identifier: generateSlug(provider?.displayName ?? ''),
           active: true,
           primary: true,
-          // APNs' setup starts on Production, as most device tokens come from TestFlight and App Store builds. A
-          // string, as the form types it; the API turns it into the boolean the integration stores.
+          // Only the setup layout reads these; agent onboarding shows the plain form, which starts empty.
           credentials:
-            setupLayout && provider?.id === PushProviderIdEnum.APNS ? { [CredentialsKeyEnum.Secure]: 'true' } : {},
+            setupLayout && !(agentOnboarding || searchParams.get('agent_onboarding') === 'true')
+              ? getSetupDefaultCredentials(provider?.id)
+              : {},
           // The email setup guides turn on activity tracking where it is available.
           // A string, as the form types it; the integration schema stores it as a boolean.
           configurations:
@@ -611,6 +623,7 @@ export function IntegrationSettings({
     const isTelegram = provider.id === ChatProviderIdEnum.Telegram;
     const isWhatsApp = provider.id === ChatProviderIdEnum.WhatsAppBusiness;
     const isMsTeams = provider.id === ChatProviderIdEnum.MsTeams;
+    const isCustomSmtp = provider.id === EmailProviderIdEnum.CustomSMTP;
     const guidedSetupProviderId = isGuidedSetupProvider(provider.id) ? provider.id : undefined;
     const pushDeviceTokens = guidedSetupProviderId ? PUSH_DEVICE_TOKENS_DOCS[provider.id] : undefined;
 
@@ -649,19 +662,7 @@ export function IntegrationSettings({
           className="flex flex-col gap-5 p-5"
         >
           <ProviderDeprecationNotice provider={provider} replaceOnNavigate />
-          <EnvironmentPills
-            environments={environments ?? []}
-            selectedId={environmentId}
-            onSelect={(id) => setValue('environmentId', id, { shouldDirty: true })}
-            // The integration is created with the app, so its environment is settled from then on.
-            disabled={
-              isReadOnly ||
-              !!slackQuickSetup?.isEnvironmentLocked ||
-              !!whatsAppQuickSetup?.isEnvironmentLocked ||
-              !!msTeamsQuickSetup?.isEnvironmentLocked ||
-              !!msTeamsManualSetup?.isEnvironmentLocked
-            }
-          />
+          <SetupEnvironment environment={environments?.find((environment) => environment._id === environmentId)} />
           <SetupCard
             title={`Set up ${isMsTeams ? 'Microsoft Teams' : provider.displayName}`}
             duration={getSetupDuration(provider.id, setupMode)}
@@ -689,7 +690,7 @@ export function IntegrationSettings({
                     </a>
                     .
                   </SetupTip>
-                ) : guidedSetupProviderId ? (
+                ) : guidedSetupProviderId || isCustomSmtp ? (
                   <SetupTip>
                     Novu emails each subscriber’s <code className="font-code">email</code>. Set it when you create or
                     identify subscribers.{' '}
@@ -751,6 +752,16 @@ export function IntegrationSettings({
                   isTrackingAvailable={isTrackingAvailable}
                   isTrackingEnabled={Boolean(trackingEnabled) && trackingEnabled !== 'false'}
                   setupMode={setupMode}
+                  isReadOnly={isReadOnly}
+                />
+              </Protect>
+            )}
+            {isCustomSmtp && (
+              <Protect permission={PermissionsEnum.INTEGRATION_WRITE}>
+                <CustomSmtpSetup
+                  credentials={providerCredentials}
+                  control={control}
+                  setValue={setValue}
                   isReadOnly={isReadOnly}
                 />
               </Protect>

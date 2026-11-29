@@ -276,6 +276,24 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       [CredentialsKeyEnum.Secure]: { displayName: 'Environment' },
     },
   },
+  [PushProviderIdEnum.EXPO]: {
+    sourceStep: {
+      title: 'Create an access token for Novu',
+      description: (keyName) =>
+        `In your Expo account’s access tokens, create a token named “${keyName}”. A separate token can be revoked without touching your builds.`,
+      buttonLabel: 'Open Expo access tokens',
+      url: 'https://expo.dev/settings/access-tokens',
+    },
+    credentialsTitle: 'Paste the access token',
+    credentialsDescription:
+      'Novu sends it with every push. To have Expo refuse pushes sent without a token, turn on enhanced push security on the same page.',
+    tracking: {
+      description:
+        'Every push carries __nvMessageId. After you connect, send delivered and opened events from your app with the Environment ID and Integration ID shown on the integration, and they show in the Activity Feed.',
+      switchLabel: 'Push Activity Tracking',
+      switchDescription: 'Receive push events to track delivery and opens.',
+    },
+  },
 };
 
 function formatList(items: string[]): string {
