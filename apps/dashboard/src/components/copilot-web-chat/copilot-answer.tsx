@@ -7,16 +7,11 @@ import {
   RiCheckLine,
   RiFileCopyLine,
   RiRefreshLine,
-  RiThumbDownFill,
-  RiThumbDownLine,
-  RiThumbUpFill,
-  RiThumbUpLine,
 } from 'react-icons/ri';
 import { MessageResponse } from '@/components/ai-elements/message';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { TelemetryEvent } from '@/utils/telemetry';
-import { cn } from '@/utils/ui';
 import {
   type CopilotTurn,
   formatCopilotThoughtFor,
@@ -29,11 +24,6 @@ import { CopilotAssistantMessage, CopilotUserMessage } from './copilot-thread-pa
 import { useCopilotWebChat } from './copilot-web-chat-context';
 import { getUserMessageText } from './copilot-web-chat-utils';
 import { useCopilotFollowUp } from './use-copilot-follow-up';
-
-type Feedback = 'up' | 'down';
-
-/** Kept for the session, so an answer reopened in the popover still shows the rating it got. */
-const feedbackByAnswer = new Map<string, Feedback>();
 
 function ThoughtFor({ details }: { details: CopilotAnswerDetails }) {
   const [open, setOpen] = useState(false);
@@ -65,29 +55,15 @@ function ThoughtFor({ details }: { details: CopilotAnswerDetails }) {
   );
 }
 
-function ActionButton({
-  label,
-  isPressed,
-  onClick,
-  children,
-}: {
-  label: string;
-  isPressed?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
+function ActionButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <button
           type="button"
           aria-label={label}
-          aria-pressed={isPressed}
           onClick={onClick}
-          className={cn(
-            'flex items-center justify-center rounded-md p-1 text-text-soft outline-none transition-colors hover:bg-bg-weak hover:text-text-sub focus-visible:ring-1 focus-visible:ring-stroke-strong',
-            isPressed && 'text-text-strong'
-          )}
+          className="flex items-center justify-center rounded-md p-1 text-text-soft outline-none transition-colors hover:bg-bg-weak hover:text-text-sub focus-visible:ring-1 focus-visible:ring-stroke-strong"
         >
           {children}
         </button>
@@ -104,23 +80,11 @@ function AnswerActions({ turn, onRetry }: { turn: CopilotTurn; onRetry?: () => v
   const { chat, surface, pageContext } = useCopilotWebChat();
   const track = useTelemetry();
   const answerId = getCopilotAnswerId(turn);
-  const [feedback, setFeedback] = useState(() => feedbackByAnswer.get(answerId));
   const [isCopied, setIsCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const telemetry = { conversationId: chat?.conversationId, messageId: answerId, surface, page: pageContext?.page };
 
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
-
-  const rate = (rating: Feedback) => {
-    const next = feedback === rating ? undefined : rating;
-    setFeedback(next);
-    if (next) {
-      feedbackByAnswer.set(answerId, next);
-      track(TelemetryEvent.COPILOT_ANSWER_FEEDBACK, { ...telemetry, rating: next });
-    } else {
-      feedbackByAnswer.delete(answerId);
-    }
-  };
 
   const copy = async () => {
     try {
@@ -137,16 +101,6 @@ function AnswerActions({ turn, onRetry }: { turn: CopilotTurn; onRetry?: () => v
 
   return (
     <div className="-ml-1 flex items-center gap-0.5">
-      <ActionButton label="Good answer" isPressed={feedback === 'up'} onClick={() => rate('up')}>
-        {feedback === 'up' ? <RiThumbUpFill className="size-[15px]" /> : <RiThumbUpLine className="size-[15px]" />}
-      </ActionButton>
-      <ActionButton label="Bad answer" isPressed={feedback === 'down'} onClick={() => rate('down')}>
-        {feedback === 'down' ? (
-          <RiThumbDownFill className="size-[15px]" />
-        ) : (
-          <RiThumbDownLine className="size-[15px]" />
-        )}
-      </ActionButton>
       <ActionButton label={isCopied ? 'Copied' : 'Copy'} onClick={() => void copy()}>
         {isCopied ? (
           <RiCheckLine className="size-[15px] text-success-base" />
@@ -202,7 +156,7 @@ function CopilotFollowUps({
 
 /**
  * One turn of the thread: the user's message, then the answer with how long the Copilot thought, its result cards,
- * the copy / rate / retry row and, under the newest answer, its follow-ups. Rendered as siblings, so the thread's gap
+ * the copy / retry row and, under the newest answer, its follow-ups. Rendered as siblings, so the thread's gap
  * spaces them.
  */
 export function CopilotTurnView({
