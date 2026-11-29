@@ -22,7 +22,7 @@ import { CopilotWebChatProvider } from './copilot-web-chat-provider';
 import { useCopilotPageEnabled } from './use-copilot-pages';
 import { useCopilotPendingPrompt } from './use-copilot-pending-prompt';
 
-type VisitMode = { workflowKey: string; mode: CopilotMode };
+type VisitMode = { visitKey: string; mode: CopilotMode };
 
 const NO_LEGACY_CHAT = { isPending: false, isError: false, hasPendingChanges: false };
 
@@ -30,6 +30,9 @@ const NO_LEGACY_CHAT = { isPending: false, isError: false, hasPendingChanges: fa
  * Fixes the Copilot mode once per workflow visit: LaunchDarkly pushes flag changes into the page live, and swapping
  * the Copilot mid-chat would unmount the legacy chat and stop its running generation. A flag change applies when the
  * user opens another workflow or reloads.
+ *
+ * A visit is one workflow in one environment. A workflow ID in the URL survives switching environments, and a
+ * read-only Production visit fixes its mode without a legacy chat, so Development must decide again with its own.
  */
 function useVisitCopilotMode(workflowSlug: string | undefined, workflowKey: string): EditorCopilotMode | null {
   // Ready only covers the initial anonymous context; organization-targeted flags need the identified one.
@@ -68,16 +71,17 @@ function useVisitCopilotMode(workflowSlug: string | undefined, workflowKey: stri
         },
   });
   const [visitMode, setVisitMode] = useState<VisitMode>();
+  const visitKey = `${currentEnvironment?._id}:${workflowKey}`;
 
-  if (!isPendingCopilotMode(resolvedMode) && visitMode?.workflowKey !== workflowKey) {
-    setVisitMode({ workflowKey, mode: resolvedMode });
+  if (!isPendingCopilotMode(resolvedMode) && visitMode?.visitKey !== visitKey) {
+    setVisitMode({ visitKey, mode: resolvedMode });
   }
 
   if (!hasCopilot) {
     return null;
   }
 
-  const mode = visitMode?.workflowKey === workflowKey ? visitMode.mode : resolvedMode;
+  const mode = visitMode?.visitKey === visitKey ? visitMode.mode : resolvedMode;
 
   // The legacy Copilot edits, so a read-only visit never shows it: one fixed on legacy before its flags flipped to web
   // chat shows no Copilot until the user opens another workflow or reloads.
