@@ -137,6 +137,7 @@ const GUIDED_SETUP_PROVIDERS = [
   EmailProviderIdEnum.Resend,
   EmailProviderIdEnum.SendGrid,
   EmailProviderIdEnum.SES,
+  EmailProviderIdEnum.Mailgun,
   SmsProviderIdEnum.Twilio,
   PushProviderIdEnum.FCM,
   PushProviderIdEnum.APNS,
@@ -153,7 +154,11 @@ export function isGuidedSetupProvider(providerId?: string): providerId is Guided
  * Push tracking needs work in the user's app, so it starts off and nothing runs after create.
  */
 export function hasGuidedActivityTracking(providerId?: string) {
-  return providerId === EmailProviderIdEnum.Resend || providerId === EmailProviderIdEnum.SendGrid;
+  return (
+    providerId === EmailProviderIdEnum.Resend ||
+    providerId === EmailProviderIdEnum.SendGrid ||
+    providerId === EmailProviderIdEnum.Mailgun
+  );
 }
 
 /**

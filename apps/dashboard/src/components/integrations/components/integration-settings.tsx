@@ -219,6 +219,8 @@ function getSetupDefaultCredentials(providerId?: string): Record<string, string>
   // string, as the form types it; the API turns it into the boolean the integration stores.
   if (providerId === PushProviderIdEnum.APNS) return { [CredentialsKeyEnum.Secure]: 'true' };
   if (providerId === EmailProviderIdEnum.CustomSMTP) return CUSTOM_SMTP_DEFAULT_CREDENTIALS;
+  // Mailgun's API user is "api" for every account, so the setup doesn't ask for it.
+  if (providerId === EmailProviderIdEnum.Mailgun) return { [CredentialsKeyEnum.User]: 'api' };
 
   return {};
 }
