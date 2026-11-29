@@ -28,7 +28,7 @@ const REQUESTS_FILTER_PARAMS: Record<string, FilterParamFormat> = {
   status: 'value',
   transactionId: 'value',
   urlPattern: 'value',
-  createdGte: 'value',
+  dateRange: 'value',
   source: 'value',
 };
 
@@ -86,10 +86,15 @@ export function buildWorkflowRunsViewing(
   return toViewing(resource, readViewingFilters(searchParams, WORKFLOW_RUNS_FILTER_PARAMS));
 }
 
-/** What the requests tab shows: the request open in its side panel and the active filters. */
+/**
+ * What the requests tab shows: the request open in its side panel and the active filters. The URL can name a period the
+ * plan doesn't allow, which the table then replaces with the longest allowed one, so a `dateRange` in the URL is
+ * reported as the period the table shows (`shownDateRange`).
+ */
 export function buildRequestsViewing(
   searchParams: URLSearchParams,
-  request?: { id: string; method?: string; path?: string }
+  request?: { id: string; method?: string; path?: string },
+  shownDateRange?: string
 ): CopilotViewing | undefined {
   const resource = request && {
     type: CopilotViewingResourceEnum.REQUEST,
@@ -97,5 +102,11 @@ export function buildRequestsViewing(
     label: request.method && request.path ? `${request.method} ${request.path}` : `Request ${request.id.slice(0, 8)}`,
   };
 
-  return toViewing(resource, readViewingFilters(searchParams, REQUESTS_FILTER_PARAMS));
+  const shownParams = new URLSearchParams(searchParams);
+
+  if (shownDateRange && shownParams.has('dateRange')) {
+    shownParams.set('dateRange', shownDateRange);
+  }
+
+  return toViewing(resource, readViewingFilters(shownParams, REQUESTS_FILTER_PARAMS));
 }
