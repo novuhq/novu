@@ -91,4 +91,54 @@ describe('ConversationEventSequenceService', () => {
       ).to.equal(true);
     });
   });
+
+  describe('updateTitleAndMint', () => {
+    const request = { environmentId: 'env-1', organizationId: 'org-1', conversationId: 'conv-1' };
+
+    it('saves the title and mints its sequence in one repository write', async () => {
+      const updated = { _id: 'conv-1', title: 'Onboarding flow', eventSequence: 8 };
+      const conversationRepository = {
+        findOne: sinon.stub().resolves({ _id: 'conv-1', eventSequence: 7 }),
+        updateTitleWithEventSequence: sinon.stub().resolves(updated),
+      };
+      const service = makeService(conversationRepository);
+
+      const result = await service.updateTitleAndMint(request, 'Onboarding flow');
+
+      expect(result).to.equal(updated);
+      expect(
+        (conversationRepository.updateTitleWithEventSequence as sinon.SinonStub).calledOnceWithExactly(
+          'env-1',
+          'org-1',
+          'conv-1',
+          'Onboarding flow',
+          0
+        )
+      ).to.equal(true);
+    });
+
+    it('starts above existing history rows on a conversation that predates sequencing', async () => {
+      const conversationRepository = {
+        findOne: sinon.stub().resolves({ _id: 'conv-1' }),
+        updateTitleWithEventSequence: sinon.stub().resolves(null),
+      };
+      const activityRepository = {
+        countActivities: sinon.stub().resolves(5),
+      };
+      const service = makeService(conversationRepository, activityRepository);
+
+      const result = await service.updateTitleAndMint(request, 'Onboarding flow');
+
+      expect(result).to.equal(null);
+      expect(
+        (conversationRepository.updateTitleWithEventSequence as sinon.SinonStub).calledOnceWithExactly(
+          'env-1',
+          'org-1',
+          'conv-1',
+          'Onboarding flow',
+          5
+        )
+      ).to.equal(true);
+    });
+  });
 });
