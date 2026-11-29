@@ -26,7 +26,11 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { fetchWorkflowSuggestions, WorkflowSuggestionResponse } from '@/api/ai';
-import { type CopilotPromptLocationState, useCopilotWebChatActive } from '@/components/copilot-web-chat';
+import {
+  type CopilotPromptLocationState,
+  useCopilotBlockedReason,
+  useCopilotWebChatActive,
+} from '@/components/copilot-web-chat';
 import { Sparkling } from '@/components/icons/sparkling';
 import { Button } from '@/components/primitives/button';
 import { CompactButton } from '@/components/primitives/button-compact';
@@ -60,6 +64,7 @@ import { useFetchWorkflow } from '@/hooks/use-fetch-workflow';
 import { useFormProtection } from '@/hooks/use-form-protection';
 import { useOnboardingWorkflowSuggestions } from '@/hooks/use-onboarding-workflow-suggestions';
 import { useTelemetry } from '@/hooks/use-telemetry';
+import { useWorkflowLimitDialog } from '@/hooks/use-workflow-limit-dialog';
 import { QueryKeys } from '@/utils/query-keys';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { TelemetryEvent } from '@/utils/telemetry';
@@ -171,6 +176,7 @@ export function CreateWorkflowModal({ mode, workflowId }: { mode: 'create' | 'du
   const { currentEnvironment } = useEnvironment();
   const track = useTelemetry();
   const isCopilotWebChatEnabled = useCopilotWebChatActive();
+  const { blockedReason: copilotBlockedReason, isLoading: isLoadingCopilotBlockedReason } = useCopilotBlockedReason();
   const [open, setOpen] = useState(true);
   const [tab, setTab] = useState<CreateWorkflowTab>(IS_AI_FEATURES_ENABLED ? 'guided' : 'manual');
 
@@ -202,8 +208,13 @@ export function CreateWorkflowModal({ mode, workflowId }: { mode: 'create' | 'du
 
   const duplicateWorkflow = useDuplicateWorkflow({ workflowSlug: workflowId || '' });
   const createWorkflowHook = useCreateWorkflow();
-  const { submit: submitWorkflow, isLoading: isSubmitting } =
-    mode === 'duplicate' ? duplicateWorkflow : createWorkflowHook;
+  const {
+    submit: submitWorkflow,
+    isLoading: isSubmitting,
+    workflowLimitError: submitLimitError,
+    clearWorkflowLimitError,
+  } = mode === 'duplicate' ? duplicateWorkflow : createWorkflowHook;
+  const limitDialog = useWorkflowLimitDialog({ submitLimitError, clearSubmitLimitError: clearWorkflowLimitError });
 
   const isLoading = isSubmitting || isGenerating || isCreatingChat;
   const isLoadingTemplate = mode === 'duplicate' && isLoadingWorkflow;
@@ -249,9 +260,12 @@ export function CreateWorkflowModal({ mode, workflowId }: { mode: 'create' | 'du
   };
 
   const isDuplicateMode = mode === 'duplicate';
-  const showTabs = IS_AI_FEATURES_ENABLED && !isDuplicateMode;
-  const showGuidedContent = IS_AI_FEATURES_ENABLED && !isDuplicateMode && tab === 'guided';
-  const showManualContent = isDuplicateMode || tab === 'manual';
+  // Guided generation is the Copilot, so it goes away with it when an admin turns the Copilot off. Neither form shows
+  // until that is known, so nothing typed into one is lost when the other replaces it.
+  const isWaitingForCopilot = IS_AI_FEATURES_ENABLED && !isDuplicateMode && isLoadingCopilotBlockedReason;
+  const showTabs = IS_AI_FEATURES_ENABLED && !isDuplicateMode && !copilotBlockedReason && !isWaitingForCopilot;
+  const showGuidedContent = showTabs && tab === 'guided';
+  const showManualContent = !showGuidedContent;
 
   const title = isDuplicateMode ? 'Duplicate workflow' : 'Create workflow';
 
@@ -310,7 +324,7 @@ export function CreateWorkflowModal({ mode, workflowId }: { mode: 'create' | 'du
             )}
 
             {showManualContent &&
-              (isLoadingTemplate ? (
+              (isLoadingTemplate || isWaitingForCopilot ? (
                 <ManualModeContentSkeleton />
               ) : (
                 <ManualModeContent onSubmit={submitWorkflow} template={template} />
@@ -341,7 +355,7 @@ export function CreateWorkflowModal({ mode, workflowId }: { mode: 'create' | 'du
                 trailingIcon={RiArrowRightSLine}
                 type="submit"
                 form="create-workflow"
-                disabled={isLoading || isLoadingTemplate}
+                disabled={isLoading || isLoadingTemplate || isWaitingForCopilot}
                 isLoading={isLoading}
               >
                 {title}
@@ -350,10 +364,7 @@ export function CreateWorkflowModal({ mode, workflowId }: { mode: 'create' | 'du
           </div>
         </DialogContent>
       </Dialog>
-      <WorkflowLimitUpgradeDialog
-        error={createWorkflowHook.workflowLimitError}
-        onClose={createWorkflowHook.clearWorkflowLimitError}
-      />
+      <WorkflowLimitUpgradeDialog error={limitDialog.error} onClose={limitDialog.onClose} />
       {ProtectionAlert}
     </>
   );

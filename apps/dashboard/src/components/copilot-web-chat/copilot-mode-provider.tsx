@@ -21,6 +21,7 @@ import {
 import { CopilotModeContext, LegacyCopilotMigrationContext, useLiveCopilotMode } from './copilot-mode-context';
 import { CopilotPopoverMount } from './copilot-popover';
 import { CopilotWebChatProvider } from './copilot-web-chat-provider';
+import { useCopilotBlockedReason } from './use-copilot-blocked-reason';
 import { useCopilotPageEnabled } from './use-copilot-pages';
 import { useCopilotPendingPrompt } from './use-copilot-pending-prompt';
 
@@ -52,22 +53,27 @@ function useVisitCopilotMode(workflowSlug: string | undefined, visitKey: string)
   const liveMode = useLiveCopilotMode();
   const isAiWorkflowGenerationEnabled =
     useFeatureFlag(FeatureFlagsKeysEnum.IS_AI_WORKFLOW_GENERATION_ENABLED) && IS_AI_FEATURES_ENABLED;
+  const { blockedReason, isLoading: isBlockedReasonLoading } = useCopilotBlockedReason();
   const { currentEnvironment } = useEnvironment();
   const { workflow } = useFetchWorkflow({ workflowSlug });
   const isWorkflowsPageEnabled = useCopilotPageEnabled(CopilotPageEnum.WORKFLOWS);
-  // Read live, so turning AI workflow generation off still removes the Copilot mid-visit.
+  // Read live, so turning AI workflow generation off still removes the Copilot mid-visit. Self-hosted shows it only to
+  // say it runs on Novu Cloud, which needs none of the AI flags.
   const { hasCopilot, isReadOnly: isReadOnlyCopilot } = getEditorCopilotAccess({
     environmentType: currentEnvironment?.type,
     workflow,
-    isAiWorkflowGenerationEnabled,
+    isAiWorkflowGenerationEnabled: isAiWorkflowGenerationEnabled || blockedReason === 'cloud-only',
     isWorkflowsPageEnabled,
     liveMode,
   });
   const { latestChat, isPending, isFetching, error } = useFetchLatestAiChat({
     resourceType: AiResourceTypeEnum.WORKFLOW,
     // The latest-chat endpoint answers 404 (an error toast) while AI workflow generation is off. The legacy chat only
-    // ever edited workflows in Development, so a read-only visit has none to review.
-    resourceId: workflow && hasCopilot && !isReadOnlyCopilot && isWebChatMode(liveMode) ? workflow._id : undefined,
+    // ever edited workflows in Development, so a read-only visit has none to review, and a blocked one shows neither.
+    resourceId:
+      workflow && hasCopilot && !isReadOnlyCopilot && !blockedReason && isWebChatMode(liveMode)
+        ? workflow._id
+        : undefined,
   });
   // A cached chat from an earlier visit can be stale while its refresh runs; the visit's mode waits for it.
   const legacyChat = isReadOnlyCopilot
@@ -78,7 +84,7 @@ function useVisitCopilotMode(workflowSlug: string | undefined, visitKey: string)
         hasPendingChanges: !!latestChat?.hasPendingChanges,
       };
   const resolvedMode = resolveCopilotMode({
-    isFlagsReady: isLaunchDarklyReady && isLaunchDarklyIdentified,
+    isFlagsReady: isLaunchDarklyReady && isLaunchDarklyIdentified && !isBlockedReasonLoading,
     liveMode,
     legacyChat,
   });
@@ -96,6 +102,11 @@ function useVisitCopilotMode(workflowSlug: string | undefined, visitKey: string)
 
   if (!hasCopilot) {
     return NO_COPILOT;
+  }
+
+  // The popover says why the Copilot is off, whichever Copilot the flags pick.
+  if (blockedReason) {
+    return { mode: 'web-chat-popover', isLegacyMigrationPending: false };
   }
 
   const mode = currentVisit?.mode ?? resolvedMode;
@@ -150,6 +161,7 @@ export function CopilotModeProvider({ workflowSlug, children }: { workflowSlug?:
   const visitKey = `${currentEnvironment?._id}:${workflowKey}`;
   const { mode, isLegacyMigrationPending } = useVisitCopilotMode(workflowSlug, visitKey);
   useAnnounceLegacyMigration(visitKey, isLegacyMigrationPending, mode);
+  const { blockedReason } = useCopilotBlockedReason();
   const surface = getCopilotSurface(mode);
   const conversationScope =
     currentUser?._id && currentEnvironment?._id && workflowSlug
@@ -161,7 +173,7 @@ export function CopilotModeProvider({ workflowSlug, children }: { workflowSlug?:
       <LegacyCopilotMigrationContext.Provider value={isLegacyMigrationPending}>
         <CopilotWebChatProvider surface={surface} conversationScope={conversationScope}>
           {children}
-          {surface && <CopilotPendingPrompt />}
+          {surface && !blockedReason && <CopilotPendingPrompt />}
           {surface === 'popover' && <CopilotPopoverMount />}
         </CopilotWebChatProvider>
       </LegacyCopilotMigrationContext.Provider>

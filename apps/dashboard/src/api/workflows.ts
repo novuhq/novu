@@ -4,6 +4,7 @@ import type {
   IEnvironment,
   ListWorkflowResponse,
   PatchWorkflowDto,
+  ResourceLimitSource,
   SyncWorkflowDto,
   UpdateWorkflowDto,
   WorkflowResponseDto,
@@ -80,6 +81,26 @@ export const getWorkflows = async ({
   return data;
 };
 
+export type WorkflowLimitUsage = {
+  used: number;
+  limit: number;
+  limitSource: ResourceLimitSource;
+  /** Whether creating or duplicating a workflow would be rejected. */
+  isLimitReached: boolean;
+};
+
+export const getWorkflowLimitUsage = async ({
+  environment,
+  signal,
+}: {
+  environment: IEnvironment;
+  signal?: AbortSignal;
+}): Promise<WorkflowLimitUsage> => {
+  const { data } = await getV2<{ data: WorkflowLimitUsage }>('/workflows/usage/limit', { environment, signal });
+
+  return data;
+};
+
 export const getWorkflowTestData = async ({
   environment,
   workflowSlug,
@@ -94,6 +115,7 @@ export const getWorkflowTestData = async ({
   return data;
 };
 
+// biome-ignore lint/plugin: Existing trigger payload typing is outside this change.
 export async function triggerWorkflow({
   environment,
   name,
@@ -120,7 +142,10 @@ export async function triggerWorkflow({
     body: {
       name,
       to,
-      payload: { ...(payload ?? {}), __source: (payload as any)?.__source ?? 'dashboard' },
+      payload: {
+        ...(payload ?? {}),
+        __source: (payload as { __source?: unknown } | null | undefined)?.__source ?? 'dashboard',
+      },
       context: context ?? undefined,
       ...(overrides && Object.keys(overrides).length > 0 ? { overrides } : {}),
       ...(bridgeUrl ? { bridgeUrl } : {}),
