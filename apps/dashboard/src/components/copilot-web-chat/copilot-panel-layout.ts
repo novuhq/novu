@@ -21,9 +21,8 @@ const MAX_WIDTH = 600;
 const MAX_HEIGHT_RATIO = 0.8;
 /** Gap a panel keeps from the viewport's edges and from the top bar. */
 const GAP = 8;
-/** The dashboard's top bar (`HeaderNavigation`). */
+/** The dashboard's top bar (`HeaderNavigation`), for a page where it can't be measured. */
 const TOP_BAR_HEIGHT = 48;
-const TOP_LIMIT = TOP_BAR_HEIGHT + GAP;
 /** Above the launcher: 12px over its 38px pill at bottom-4. */
 const ANCHORED_RIGHT = 16;
 const ANCHORED_BOTTOM = 66;
@@ -61,16 +60,28 @@ export function parseCopilotPanelLayout(raw: string | null | undefined): Copilot
   }
 }
 
+/**
+ * The highest the panel's top edge goes: under the top bar's bottom edge, which banners above it (API key rotation,
+ * usage notices) push down.
+ */
+export function getCopilotTopLimit(topBarBottom: number | undefined): number {
+  return (topBarBottom ?? TOP_BAR_HEIGHT) + GAP;
+}
+
 /** Where the panel sits above the launcher, which rises over a sheet's footer. */
 function getAnchoredOffset(sheetLift: number): CopilotPanelOffset {
   return { right: ANCHORED_RIGHT, bottom: ANCHORED_BOTTOM + sheetLift };
 }
 
 /** The largest the panel can be with its bottom-right corner here: Linear's limits, under the top bar. */
-export function getCopilotPanelMaxSize(viewport: CopilotViewport, corner: CopilotPanelOffset): CopilotPanelSize {
+export function getCopilotPanelMaxSize(
+  viewport: CopilotViewport,
+  corner: CopilotPanelOffset,
+  topLimit: number
+): CopilotPanelSize {
   return {
     width: Math.max(0, Math.min(MAX_WIDTH, viewport.width - corner.right - GAP)),
-    height: Math.max(0, Math.min(viewport.height * MAX_HEIGHT_RATIO, viewport.height - corner.bottom - TOP_LIMIT)),
+    height: Math.max(0, Math.min(viewport.height * MAX_HEIGHT_RATIO, viewport.height - corner.bottom - topLimit)),
   };
 }
 
@@ -89,20 +100,22 @@ export function resolveCopilotPanelFrame({
   layout,
   viewport,
   sheetLift,
+  topLimit,
 }: {
   layout: CopilotPanelLayout;
   viewport: CopilotViewport;
   sheetLift: number;
+  topLimit: number;
 }): CopilotPanelFrame {
   const corner = layout.offset ? { right: GAP, bottom: GAP } : getAnchoredOffset(sheetLift);
-  const max = getCopilotPanelMaxSize(viewport, corner);
+  const max = getCopilotPanelMaxSize(viewport, corner, topLimit);
   const { width, height } = layout.isExpanded ? max : clampSize(layout.size, max);
 
   if (!layout.offset) return { ...corner, width, height };
 
   return {
     right: clamp(layout.offset.right, GAP, viewport.width - width - GAP),
-    bottom: clamp(layout.offset.bottom, GAP, viewport.height - height - TOP_LIMIT),
+    bottom: clamp(layout.offset.bottom, GAP, viewport.height - height - topLimit),
     width,
     height,
   };
@@ -134,11 +147,11 @@ export function resizeCopilotPanel({
 /** Keeps a dragged panel inside the viewport and under the top bar; `left`/`top` are its top-left corner. */
 export function clampCopilotPanelPosition(
   { left, top }: { left: number; top: number },
-  { viewport, size }: { viewport: CopilotViewport; size: CopilotPanelSize }
+  { viewport, size, topLimit }: { viewport: CopilotViewport; size: CopilotPanelSize; topLimit: number }
 ): { left: number; top: number } {
   return {
     left: clamp(left, GAP, viewport.width - size.width - GAP),
-    top: clamp(top, TOP_LIMIT, viewport.height - size.height - GAP),
+    top: clamp(top, topLimit, viewport.height - size.height - GAP),
   };
 }
 

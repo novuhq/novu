@@ -4,6 +4,7 @@ import {
   clampCopilotPanelPosition,
   getCopilotDroppedOffset,
   getCopilotPanelMaxSize,
+  getCopilotTopLimit,
   parseCopilotPanelLayout,
   resizeCopilotPanel,
   resolveCopilotPanelFrame,
@@ -12,6 +13,17 @@ import {
 const wide = { width: 1440, height: 900 };
 const short = { width: 1024, height: 700 };
 const defaultLayout = { size: COPILOT_PANEL_DEFAULT_SIZE };
+// Under the 48px top bar, with an 8px gap.
+const topLimit = getCopilotTopLimit(48);
+// A banner above the top bar (API key rotation, usage notice) pushes its bottom edge down to 88px.
+const belowBanner = getCopilotTopLimit(88);
+
+describe('getCopilotTopLimit', () => {
+  it('keeps the gap under the measured top bar, or under a 48px one on a page without it', () => {
+    expect(getCopilotTopLimit(88)).toBe(96);
+    expect(getCopilotTopLimit(undefined)).toBe(56);
+  });
+});
 
 describe('parseCopilotPanelLayout', () => {
   it('uses the default size above the launcher when nothing usable is stored', () => {
@@ -37,7 +49,7 @@ describe('parseCopilotPanelLayout', () => {
 
 describe('resolveCopilotPanelFrame', () => {
   it('sits above the launcher at 400×600 by default', () => {
-    expect(resolveCopilotPanelFrame({ layout: defaultLayout, viewport: wide, sheetLift: 0 })).toEqual({
+    expect(resolveCopilotPanelFrame({ layout: defaultLayout, viewport: wide, sheetLift: 0, topLimit })).toEqual({
       right: 16,
       bottom: 66,
       width: 400,
@@ -46,25 +58,38 @@ describe('resolveCopilotPanelFrame', () => {
   });
 
   it('rises with the launcher over a sheet', () => {
-    expect(resolveCopilotPanelFrame({ layout: defaultLayout, viewport: wide, sheetLift: 57 }).bottom).toBe(123);
+    expect(resolveCopilotPanelFrame({ layout: defaultLayout, viewport: wide, sheetLift: 57, topLimit }).bottom).toBe(
+      123
+    );
   });
 
   it('shrinks to stay under the top bar and within 80% of a short window', () => {
     // 80% of 700 is 560; under the top bar there would be 700 - 66 - 56 = 578.
-    expect(resolveCopilotPanelFrame({ layout: defaultLayout, viewport: short, sheetLift: 0 }).height).toBe(560);
+    expect(resolveCopilotPanelFrame({ layout: defaultLayout, viewport: short, sheetLift: 0, topLimit }).height).toBe(
+      560
+    );
     // Over a sheet the launcher is higher: 700 - 123 - 56 = 521.
-    expect(resolveCopilotPanelFrame({ layout: defaultLayout, viewport: short, sheetLift: 57 }).height).toBe(521);
+    expect(resolveCopilotPanelFrame({ layout: defaultLayout, viewport: short, sheetLift: 57, topLimit }).height).toBe(
+      521
+    );
+  });
+
+  it('stays under a top bar that a banner pushed down', () => {
+    // 700 - 66 - 96 = 538.
+    expect(
+      resolveCopilotPanelFrame({ layout: defaultLayout, viewport: short, sheetLift: 0, topLimit: belowBanner }).height
+    ).toBe(538);
   });
 
   it('keeps a stored size within Linear’s limits', () => {
     const tiny = { size: { width: 100, height: 100 } };
     const huge = { size: { width: 2000, height: 2000 } };
 
-    expect(resolveCopilotPanelFrame({ layout: tiny, viewport: wide, sheetLift: 0 })).toMatchObject({
+    expect(resolveCopilotPanelFrame({ layout: tiny, viewport: wide, sheetLift: 0, topLimit })).toMatchObject({
       width: 360,
       height: 360,
     });
-    expect(resolveCopilotPanelFrame({ layout: huge, viewport: wide, sheetLift: 0 })).toMatchObject({
+    expect(resolveCopilotPanelFrame({ layout: huge, viewport: wide, sheetLift: 0, topLimit })).toMatchObject({
       width: 600,
       height: 720,
     });
@@ -72,14 +97,19 @@ describe('resolveCopilotPanelFrame', () => {
 
   it('expands to the largest size, whatever size was stored', () => {
     expect(
-      resolveCopilotPanelFrame({ layout: { ...defaultLayout, isExpanded: true }, viewport: wide, sheetLift: 0 })
+      resolveCopilotPanelFrame({
+        layout: { ...defaultLayout, isExpanded: true },
+        viewport: wide,
+        sheetLift: 0,
+        topLimit,
+      })
     ).toEqual({ right: 16, bottom: 66, width: 600, height: 720 });
   });
 
   it('keeps a moved panel where it was put, ignoring the sheet lift', () => {
     const moved = { ...defaultLayout, offset: { right: 500, bottom: 100 } };
 
-    expect(resolveCopilotPanelFrame({ layout: moved, viewport: wide, sheetLift: 57 })).toEqual({
+    expect(resolveCopilotPanelFrame({ layout: moved, viewport: wide, sheetLift: 57, topLimit })).toEqual({
       right: 500,
       bottom: 100,
       width: 400,
@@ -91,7 +121,7 @@ describe('resolveCopilotPanelFrame', () => {
     const moved = { ...defaultLayout, offset: { right: 900, bottom: 200 } };
 
     // 1024 - 400 - 8 = 616 from the right; 700 - 560 - 56 = 84 from the bottom, at 80% of the height.
-    expect(resolveCopilotPanelFrame({ layout: moved, viewport: short, sheetLift: 0 })).toEqual({
+    expect(resolveCopilotPanelFrame({ layout: moved, viewport: short, sheetLift: 0, topLimit })).toEqual({
       right: 616,
       bottom: 84,
       width: 400,
@@ -102,7 +132,7 @@ describe('resolveCopilotPanelFrame', () => {
 
 describe('resizeCopilotPanel', () => {
   const size = { width: 400, height: 600 };
-  const max = getCopilotPanelMaxSize(wide, { right: 16, bottom: 66 });
+  const max = getCopilotPanelMaxSize(wide, { right: 16, bottom: 66 }, topLimit);
 
   it('grows up and to the left from the top-left corner', () => {
     expect(resizeCopilotPanel({ size, edge: 'top-left', dx: -80, dy: -50, max })).toEqual({ width: 480, height: 650 });
@@ -120,7 +150,7 @@ describe('resizeCopilotPanel', () => {
       height: 720,
     });
 
-    const lowMax = getCopilotPanelMaxSize(short, { right: 16, bottom: 200 });
+    const lowMax = getCopilotPanelMaxSize(short, { right: 16, bottom: 200 }, topLimit);
     // 700 - 200 - 56 = 444 above a corner 200px from the bottom.
     expect(resizeCopilotPanel({ size, edge: 'top', dx: 0, dy: -300, max: lowMax }).height).toBe(444);
   });
@@ -130,10 +160,22 @@ describe('clampCopilotPanelPosition', () => {
   it('keeps a dragged panel inside the window and under the top bar', () => {
     const size = { width: 400, height: 600 };
 
-    expect(clampCopilotPanelPosition({ left: -50, top: 0 }, { viewport: wide, size })).toEqual({ left: 8, top: 56 });
-    expect(clampCopilotPanelPosition({ left: 5000, top: 5000 }, { viewport: wide, size })).toEqual({
+    expect(clampCopilotPanelPosition({ left: -50, top: 0 }, { viewport: wide, size, topLimit })).toEqual({
+      left: 8,
+      top: 56,
+    });
+    expect(clampCopilotPanelPosition({ left: 5000, top: 5000 }, { viewport: wide, size, topLimit })).toEqual({
       left: 1032,
       top: 292,
+    });
+  });
+
+  it('stops under a top bar that a banner pushed down', () => {
+    const size = { width: 400, height: 600 };
+
+    expect(clampCopilotPanelPosition({ left: 300, top: 60 }, { viewport: wide, size, topLimit: belowBanner })).toEqual({
+      left: 300,
+      top: 96,
     });
   });
 });

@@ -1,6 +1,7 @@
 import { type MotionValue, useMotionValue } from 'motion/react';
 import { type PointerEvent, type RefObject, useEffect, useRef, useState } from 'react';
 import { type CopilotPanelSize, clampCopilotPanelPosition } from './copilot-panel-layout';
+import { readCopilotTopLimit } from './copilot-panel-store';
 
 // A press that moves less than this is a click on the header, not a drag.
 const DRAG_THRESHOLD_PX = 4;
@@ -13,6 +14,7 @@ type Gesture = {
   grabX: number;
   grabY: number;
   size: CopilotPanelSize;
+  topLimit: number;
   isDragging: boolean;
 };
 
@@ -92,6 +94,7 @@ export function useCopilotPanelDrag({
           grabX: event.clientX - rect.left,
           grabY: event.clientY - rect.top,
           size: { width: rect.width, height: rect.height },
+          topLimit: readCopilotTopLimit(),
           isDragging: false,
         };
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -109,7 +112,11 @@ export function useCopilotPanelDrag({
 
         const position = clampCopilotPanelPosition(
           { left: event.clientX - gesture.grabX, top: event.clientY - gesture.grabY },
-          { viewport: { width: window.innerWidth, height: window.innerHeight }, size: gesture.size }
+          {
+            viewport: { width: window.innerWidth, height: window.innerHeight },
+            size: gesture.size,
+            topLimit: gesture.topLimit,
+          }
         );
         left.set(position.left);
         top.set(position.top);

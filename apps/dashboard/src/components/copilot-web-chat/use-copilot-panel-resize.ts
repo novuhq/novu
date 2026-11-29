@@ -7,6 +7,7 @@ import {
   getCopilotPanelMaxSize,
   resizeCopilotPanel,
 } from './copilot-panel-layout';
+import { readCopilotTopLimit } from './copilot-panel-store';
 
 export const COPILOT_RESIZE_CURSOR: Record<CopilotResizeEdge, string> = {
   top: 'row-resize',
@@ -103,7 +104,7 @@ export function useCopilotPanelResize({
           startX: event.clientX,
           startY: event.clientY,
           size: { width: frame.width, height: frame.height },
-          max: getCopilotPanelMaxSize(viewport, frame),
+          max: getCopilotPanelMaxSize(viewport, frame, readCopilotTopLimit()),
         };
         width.set(frame.width);
         height.set(frame.height);

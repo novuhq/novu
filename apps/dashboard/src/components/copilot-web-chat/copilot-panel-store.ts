@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from 'react';
-import { type CopilotPanelLayout, type CopilotViewport, parseCopilotPanelLayout } from './copilot-panel-layout';
+import {
+  type CopilotPanelLayout,
+  type CopilotViewport,
+  getCopilotTopLimit,
+  parseCopilotPanelLayout,
+} from './copilot-panel-layout';
+import { readCopilotTopBarBottom } from './copilot-surface';
 
 const STORAGE_KEY = 'novu-copilot-panel-layout';
 
@@ -58,4 +64,13 @@ function subscribeToViewport(listener: () => void) {
 
 export function useCopilotViewport(): CopilotViewport {
   return useSyncExternalStore(subscribeToViewport, getViewport);
+}
+
+/** Read on every render and when a drag or resize starts: a banner above the top bar moves it without a resize event. */
+export function readCopilotTopLimit(): number {
+  return getCopilotTopLimit(readCopilotTopBarBottom());
+}
+
+export function useCopilotTopLimit(): number {
+  return useSyncExternalStore(subscribeToViewport, readCopilotTopLimit);
 }

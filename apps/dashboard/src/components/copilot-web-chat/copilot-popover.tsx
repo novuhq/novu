@@ -19,7 +19,12 @@ import {
   getCopilotDroppedOffset,
   resolveCopilotPanelFrame,
 } from './copilot-panel-layout';
-import { setCopilotPanelLayout, useCopilotPanelLayout, useCopilotViewport } from './copilot-panel-store';
+import {
+  setCopilotPanelLayout,
+  useCopilotPanelLayout,
+  useCopilotTopLimit,
+  useCopilotViewport,
+} from './copilot-panel-store';
 import { useCopilotPopoverTitle } from './copilot-popover-title';
 import { COPILOT_SURFACE_PROPS } from './copilot-surface';
 import { CopilotThreadPanel } from './copilot-thread-panel';
@@ -136,9 +141,10 @@ function CopilotPopover({
   const isMoving = drag.isDragging || resize.isResizing;
 
   // As in Linear: minimizing keeps the conversation for the launcher to bring back, closing leaves it in the history and
-  // the next open starts a new chat. A running conversation is only minimized; the run can't be left halfway.
+  // the next open starts a new chat. A busy conversation is only minimized; the run can't be left halfway, nor a sent
+  // message or review click whose run hasn't started yet.
   const closeConversation = () => {
-    startsNewChatOnExitRef.current = !chat?.isRunning;
+    startsNewChatOnExitRef.current = !isBusy;
     close();
   };
 
@@ -233,7 +239,8 @@ export function CopilotPopoverMount() {
   // Above a sheet (z-50) and its overlay, with the launcher, as the design shows it.
   const isOverSheet = !!useCopilotPageView()?.overSheet;
   const sheetLift = isOverSheet ? COPILOT_SHEET_LIFT_PX : 0;
-  const frame = resolveCopilotPanelFrame({ layout, viewport, sheetLift });
+  const topLimit = useCopilotTopLimit();
+  const frame = resolveCopilotPanelFrame({ layout, viewport, sheetLift, topLimit });
   const isShown = isOpen && isAvailable;
   const drag = useCopilotPanelDrag({
     panelRef,
