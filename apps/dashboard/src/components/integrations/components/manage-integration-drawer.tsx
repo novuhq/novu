@@ -287,6 +287,19 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
   );
 }
 
+/**
+ * The dashed outline of an environment without the integration. CSS draws a 1px dashed border as 3px dots, so an SVG
+ * draws the design's longer dashes instead, following the row's 8px corners.
+ */
+function DashedOutline() {
+  return (
+    <svg aria-hidden className="text-stroke-soft pointer-events-none absolute inset-0 size-full overflow-visible">
+      {/* Full size with the stroke on the edge; overflow-visible keeps its outer half. */}
+      <rect width="100%" height="100%" rx="8" fill="none" stroke="currentColor" strokeDasharray="6 4" />
+    </svg>
+  );
+}
+
 /** A small uppercase divider over a group of environments, with a hint on hover. */
 function EnvironmentGroupLabel({ label, hint }: { label: string; hint: string }) {
   return (
@@ -358,10 +371,8 @@ export function IntegrationDetailsPanel({
 
   // A dashed row: the integration isn't set up in this environment. The + copies it there (env/list-item, Setup=Missing).
   const renderMissingRow = (environment: IEnvironment) => (
-    <div
-      key={environment._id}
-      className="border-stroke-soft flex h-10 w-full items-center gap-1.5 rounded-lg border border-dashed px-3 py-2.5"
-    >
+    <div key={environment._id} className="relative flex h-10 w-full items-center gap-1.5 rounded-lg px-3 py-2.5">
+      <DashedOutline />
       <span className="flex shrink-0 opacity-50">
         <EnvironmentBranchIcon environment={environment} size="sm" />
       </span>
