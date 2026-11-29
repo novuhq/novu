@@ -7,6 +7,9 @@ export type CopilotOpenOptions = { prefill?: string };
 /** Where the workflow editor shows the conversation: inside its sidebar, or in the floating popover. */
 export type CopilotSurface = 'sidebar' | 'popover';
 
+/** The user's answer to a change the Copilot wants to make outside the workflow editor. */
+export type CopilotApprovalDecision = 'approved' | 'denied';
+
 export type CopilotWebChatContextValue = {
   /** False on self-hosted or while the tenant context is unavailable. */
   isAvailable: boolean;
@@ -31,6 +34,10 @@ export type CopilotWebChatContextValue = {
   sendCardAction: (action: CopilotCardAction) => Promise<void>;
   /** The `sourceMessageId` of the review card whose click the agent has not answered yet. */
   pendingReviewMessageId?: string;
+  /** Answers a change waiting for approval. Either answer starts a run, so the composer waits for it. */
+  respondToApproval: (approvalId: string, decision: CopilotApprovalDecision) => Promise<void>;
+  /** The `approvalId` of the change whose answer the agent has not finished acting on yet. */
+  pendingApprovalId?: string;
   /** Also leaves the chat history. */
   startNewConversation: () => void;
   /** Switches to an earlier chat from the history and leaves the history. */
@@ -68,6 +75,7 @@ export const CopilotWebChatContext = createContext<CopilotWebChatContextValue>({
   retry: async () => {},
   stop: async () => {},
   sendCardAction: async () => {},
+  respondToApproval: async () => {},
   startNewConversation: noop,
   resumeConversation: noop,
   listConversations: async () => ({ conversations: [], next: null, previous: null }),
