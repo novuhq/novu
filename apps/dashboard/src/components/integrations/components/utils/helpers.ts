@@ -140,6 +140,7 @@ const GUIDED_SETUP_PROVIDERS = [
   SmsProviderIdEnum.Twilio,
   PushProviderIdEnum.FCM,
   PushProviderIdEnum.APNS,
+  PushProviderIdEnum.EXPO,
 ] as const;
 export type GuidedSetupProviderId = (typeof GUIDED_SETUP_PROVIDERS)[number];
 
@@ -170,6 +171,7 @@ export function usesProviderSetupLayout(providerId?: string) {
     providerId === ChatProviderIdEnum.Telegram ||
     providerId === ChatProviderIdEnum.MsTeams ||
     providerId === ChatProviderIdEnum.WhatsAppBusiness ||
+    providerId === EmailProviderIdEnum.CustomSMTP ||
     isGuidedSetupProvider(providerId)
   );
 }

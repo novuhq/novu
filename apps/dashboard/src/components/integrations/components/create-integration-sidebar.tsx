@@ -15,6 +15,7 @@ import { Button } from '../../primitives/button';
 import { UnsavedChangesAlertDialog } from '../../unsaved-changes-alert-dialog';
 import { IntegrationFormData, type QuickSetupResult } from '../types';
 import { AddProviderPicker } from './add-provider-picker';
+import { useCustomSmtpCreated } from './hooks/use-custom-smtp-created';
 import { useIntegrationList } from './hooks/use-integration-list';
 import { useIntegrationPrimaryModal } from './hooks/use-integration-primary-modal';
 import { useIsActivityTrackingAvailable } from './hooks/use-is-activity-tracking-available';
@@ -94,6 +95,7 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
   const { environments } = useEnvironment();
   const usesSetupLayout = step === 'configure' && usesProviderSetupLayout(provider?.id);
   const isTrackingAvailable = useIsActivityTrackingAvailable();
+  const customSmtpCreated = useCustomSmtpCreated(provider?.id, usesSetupLayout);
 
   /**
    * The integration "Create app" made, with the environment it lives in. "Connect provider" then saves the
@@ -127,7 +129,7 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
     }) => {
       const attempt = setupAttemptRef.current;
       const isCurrent = () => attempt === setupAttemptRef.current;
-      // Once the integration exists, it stays in its environment, whatever the pills say.
+      // Once the integration exists, it stays in the environment it was created in.
       const environmentId = quickSetupResult?.environmentId ?? data.environmentId;
       const environment = environments?.find((env) => env._id === environmentId);
       if (!provider || !environment) throw new Error('Pick an environment first.');
@@ -342,7 +344,8 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
         return;
       }
 
-      showSuccessToast('Integration created successfully');
+      showSuccessToast(customSmtpCreated.createdMessage);
+      void customSmtpCreated.reportLogin(integration.data);
 
       setIsSheetOpen(false);
       navigate(ROUTES.INTEGRATIONS);
@@ -430,8 +433,6 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
                     ? {
                         appId: quickSetupResult?.appId,
                         isCreating: isCreatingSlackApp,
-                        // The integration belongs to an environment from the moment creation starts.
-                        isEnvironmentLocked: isCreatingSlackApp || !!quickSetupResult,
                         onCreateApp: (data, configToken, appName) => createSlackApp({ data, configToken, appName }),
                       }
                     : undefined

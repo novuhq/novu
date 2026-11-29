@@ -132,6 +132,8 @@ type ConnectedState = Pick<
   | 'stop'
   | 'sendCardAction'
   | 'pendingReviewMessageId'
+  | 'respondToApproval'
+  | 'pendingApprovalId'
   | 'startNewConversation'
   | 'resumeConversation'
   | 'listConversations'
@@ -227,6 +229,8 @@ export function CopilotWebChatProvider({
       stop: connected?.stop ?? (async () => {}),
       sendCardAction: connected?.sendCardAction ?? (async () => {}),
       pendingReviewMessageId: connected?.pendingReviewMessageId,
+      respondToApproval: connected?.respondToApproval ?? (async () => {}),
+      pendingApprovalId: connected?.pendingApprovalId,
       startNewConversation,
       resumeConversation,
       listConversations:
@@ -308,6 +312,7 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
   const [runError, setRunError] = useState(false);
   const [awaitingReply, setAwaitingReply] = useState(false);
   const [pendingReviewMessageId, setPendingReviewMessageId] = useState<string>();
+  const [pendingApprovalId, setPendingApprovalId] = useState<string>();
   const [isStopPending, setIsStopPending] = useState(false);
   // A Try again click records its card; the agent's ready event names the prompt to resend in `readyPrompt`, which is sent once the run settles.
   const tryAgainCardRef = useRef<string | undefined>(undefined);
@@ -342,6 +347,7 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
         tryAgainCardRef.current = undefined;
         // A failed revert answers in plain text, so the review card is still the latest card and can be clicked again.
         setPendingReviewMessageId(undefined);
+        setPendingApprovalId(undefined);
         track(TelemetryEvent.COPILOT_GENERATION_COMPLETED, {
           outcome: event.outcome,
           agentId: NOVU_COPILOT_AGENT_ID,
@@ -356,6 +362,7 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
         readyPromptLookupRef.current++;
         setReadyPrompt(undefined);
         setPendingReviewMessageId(undefined);
+        setPendingApprovalId(undefined);
         track(TelemetryEvent.COPILOT_GENERATION_ERROR, {
           code: event.code,
           agentId: NOVU_COPILOT_AGENT_ID,
@@ -532,12 +539,14 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
       surface,
       page: pageContextRef.current?.page,
     });
-    // Nothing is owed after a stop: drop the send → run-start bridge, a queued Try again resend and the locked review card.
+    // Nothing is owed after a stop: drop the send → run-start bridge, a queued Try again resend and the locked review or
+    // approval card.
     setAwaitingReply(false);
     tryAgainCardRef.current = undefined;
     readyPromptLookupRef.current++;
     setReadyPrompt(undefined);
     setPendingReviewMessageId(undefined);
+    setPendingApprovalId(undefined);
 
     // Cancel only finds the turn a review click starts once the click is accepted; an earlier Stop would answer idle.
     // Bound to this chat, so a New chat meanwhile can't redirect the cancel; the composer stays locked so no new send is hit.
@@ -574,8 +583,29 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
     showErrorToast("Couldn't reach the Copilot. Try again.");
   }, []);
 
-  // Nothing is owed to the next chat: the last send and its origin, a queued Try again resend, the locked review card or
-  // a run error.
+  const respondToApproval = useCallback<CopilotWebChatContextValue['respondToApproval']>(
+    async (approvalId, decision) => {
+      // Approve runs the change and Reject makes the agent answer, so the composer waits like for a sent message, and a
+      // Stop waits for this request like for a review click.
+      setPendingApprovalId(approvalId);
+      setAwaitingReply(true);
+
+      const request = chatRef.current.respondToAction({ approvalId, decision });
+      pendingActionRef.current = request;
+      const { error } = await request;
+      if (pendingActionRef.current === request) pendingActionRef.current = undefined;
+      if (!error) return;
+
+      // The answer never reached the agent, so the card stays the user's way to give it again.
+      setAwaitingReply(false);
+      setPendingApprovalId(undefined);
+      showErrorToast("Couldn't reach the Copilot. Try again.");
+    },
+    []
+  );
+
+  // Nothing is owed to the next chat: the last send and its origin, a queued Try again resend, the locked review or
+  // approval card, or a run error.
   const resetConversationState = useCallback(() => {
     lastSentRef.current = null;
     newChatOriginRef.current = undefined;
@@ -583,6 +613,7 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
     readyPromptLookupRef.current++;
     setReadyPrompt(undefined);
     setPendingReviewMessageId(undefined);
+    setPendingApprovalId(undefined);
     setRunError(false);
     setAwaitingReply(false);
   }, []);
@@ -627,7 +658,7 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
     !hasRunError &&
     (isStopPending ||
       chat.isRunning ||
-      (awaitingReply && (!!pendingReviewMessageId || hasPendingReplyGap(chat.messages))));
+      (awaitingReply && (!!pendingReviewMessageId || !!pendingApprovalId || hasPendingReplyGap(chat.messages))));
   isBusyRef.current = isBusy;
 
   // The ready event arrives while the run that reverted the turn is still open, and a send is refused until it settles.
@@ -652,6 +683,8 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
       stop,
       sendCardAction,
       pendingReviewMessageId,
+      respondToApproval,
+      pendingApprovalId,
       startNewConversation,
       resumeConversation,
       listConversations,
@@ -667,6 +700,8 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
     stop,
     sendCardAction,
     pendingReviewMessageId,
+    respondToApproval,
+    pendingApprovalId,
     startNewConversation,
     resumeConversation,
     listConversations,

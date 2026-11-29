@@ -1,7 +1,7 @@
 import type { IEnvironment } from '@novu/shared';
 import * as RadioGroupPrimitive from '@radix-ui/react-radio-group';
 import type { ReactNode } from 'react';
-import { RiAddLine, RiArrowDownSLine, RiArrowRightSLine, RiShareBoxLine } from 'react-icons/ri';
+import { RiArrowDownSLine, RiArrowRightSLine, RiShareBoxLine } from 'react-icons/ri';
 import { Button } from '@/components/primitives/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/primitives/collapsible';
 import { EnvironmentBranchIcon } from '@/components/primitives/environment-branch-icon';
@@ -9,54 +9,29 @@ import { cn } from '@/utils/ui';
 import { CARD_SHADOW } from './utils/store-styles';
 
 /**
- * Building blocks of the provider setup layout in the "Connect {provider}" sheet: environment pills, the
+ * Building blocks of the provider setup layout in the "Connect {provider}" sheet: the environment, the
  * setup card with Quick setup / Manual, Advanced settings and the footer. Providers listed in
  * `usesProviderSetupLayout` use them.
  */
 
 export type ProviderSetupMode = 'quick' | 'manual';
 
-/** Picks the environment the integration is created in. */
-export function EnvironmentPills({
-  environments,
-  selectedId,
-  onSelect,
-  disabled,
-}: {
-  environments: IEnvironment[];
-  selectedId?: string;
-  onSelect: (environmentId: string) => void;
-  disabled?: boolean;
-}) {
+/** The environment the integration is created in: the one the dashboard is on, or the one a setup link names. */
+export function SetupEnvironment({ environment }: { environment?: IEnvironment }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="text-label-xs text-text-strong flex-1">Environment</span>
-      {environments.map((environment) => {
-        const isSelected = environment._id === selectedId;
-
-        return (
-          <button
-            key={environment._id}
-            type="button"
-            aria-pressed={isSelected}
-            disabled={disabled}
-            onClick={() => onSelect(environment._id)}
-            className={cn(
-              'text-label-xs flex h-7 shrink-0 items-center gap-1.5 rounded-lg pl-1.5 pr-2.5 transition-colors disabled:cursor-not-allowed',
-              isSelected
-                ? cn('bg-bg-white text-text-strong', CARD_SHADOW)
-                : 'border-stroke-soft text-text-sub hover:text-text-strong border border-dashed disabled:opacity-60'
-            )}
-          >
-            {isSelected ? (
-              <EnvironmentBranchIcon environment={environment} size="xs" />
-            ) : (
-              <RiAddLine className="size-3.5" />
-            )}
-            {environment.name}
-          </button>
-        );
-      })}
+      <span className="text-label-xs text-text-strong min-w-0 flex-1">Environment</span>
+      {environment && (
+        <span
+          className={cn(
+            'bg-bg-white text-label-xs text-text-strong flex h-7 shrink-0 items-center gap-1.5 overflow-hidden rounded-lg pl-1.5 pr-2.5',
+            CARD_SHADOW
+          )}
+        >
+          <EnvironmentBranchIcon environment={environment} size="xs" className="rounded-[3px] [&>svg]:size-2.5" />
+          {environment.name}
+        </span>
+      )}
     </div>
   );
 }
@@ -118,6 +93,7 @@ export function SetupSegmentedControl<T extends string>({
   options,
   disabled,
   id,
+  className,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
 }: {
@@ -126,6 +102,8 @@ export function SetupSegmentedControl<T extends string>({
   options: { value: T; label: string }[];
   disabled?: boolean;
   id?: string;
+  /** For a width other than the default, which fits two or three short labels. */
+  className?: string;
   'aria-label'?: string;
   'aria-labelledby'?: string;
 }) {
@@ -142,7 +120,7 @@ export function SetupSegmentedControl<T extends string>({
       orientation="horizontal"
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
-      className="inline-flex w-[188px] gap-px rounded-[7px] bg-[#f4f4f5] p-px"
+      className={cn('inline-flex w-[188px] gap-px rounded-[7px] bg-[#f4f4f5] p-px', className)}
     >
       {options.map((option) => (
         <RadioGroupPrimitive.Item
