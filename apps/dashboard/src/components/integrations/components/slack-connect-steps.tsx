@@ -47,8 +47,17 @@ const HMAC_SNIPPET_COMMENT = `
 // This environment requires HMAC: compute subscriberHash on your server (HMAC-SHA256 of the subscriber id,
 // keyed with your Novu secret key) and pass it in. Never put the secret key in browser code.`;
 
-function escapeJsxAttribute(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+/**
+ * A JSX attribute for a value from the integration. JSX strings take no escapes, so anything beyond plain identifier
+ * characters goes in as a JSON string expression instead.
+ */
+function jsxAttribute(name: string, value: string): string {
+  return /^[\w.:-]+$/.test(value) ? `${name}="${value}"` : `${name}={${JSON.stringify(value)}}`;
+}
+
+/** Text for inside a JS template literal: backslashes, backticks and `${` would otherwise change it. */
+function templateLiteralText(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
 }
 
 function buildSlackConnectSnippet({
@@ -57,8 +66,8 @@ function buildSlackConnectSnippet({
   requiresHmac,
 }: SnippetOptions): string {
   const providerProps = [
-    `applicationIdentifier="${escapeJsxAttribute(applicationIdentifier)}"`,
-    'subscriberId="YOUR_SUBSCRIBER_ID"',
+    jsxAttribute('applicationIdentifier', applicationIdentifier),
+    'subscriberId={subscriberId}',
     ...(requiresHmac ? ['subscriberHash={subscriberHash}'] : []),
     ...getServerProps(),
   ]
@@ -69,10 +78,16 @@ function buildSlackConnectSnippet({
   return `import { NovuProvider, SlackConnectButton } from '${SLACK_REACT_PACKAGE}';
 
 // Render it for the signed-in user: each user connects their own Slack workspace.${hmacComment}
+// connectionIdentifier keeps one connection per Slack integration, so another Slack app's button never reuses it.
+const subscriberId = 'YOUR_SUBSCRIBER_ID';
+
 <NovuProvider
 ${providerProps}
 >
-  <SlackConnectButton integrationIdentifier="${escapeJsxAttribute(integrationIdentifier)}" />
+  <SlackConnectButton
+    ${jsxAttribute('integrationIdentifier', integrationIdentifier)}
+    connectionIdentifier={\`chconn-slack-${templateLiteralText(integrationIdentifier)}-\${subscriberId}\`}
+  />
 </NovuProvider>;`;
 }
 
@@ -100,7 +115,8 @@ Requirements:
 - Install @novu/react with my project's package manager.
 - Render <SlackConnectButton /> inside a <NovuProvider> configured for the signed-in user.
 - Use applicationIdentifier="${applicationIdentifier}" and integrationIdentifier="${integrationIdentifier}". Read applicationIdentifier from an environment variable rather than hardcoding it.
-- Pass the signed-in user's id as subscriberId, from my app's existing auth; don't hardcode it.${serverRequirement}${hmacRequirement}
+- Pass the signed-in user's id as subscriberId, from my app's existing auth; don't hardcode it.
+- Pass connectionIdentifier as \`chconn-slack-${templateLiteralText(integrationIdentifier)}-\${subscriberId}\`, so each Slack integration keeps its own connection per user.${serverRequirement}${hmacRequirement}
 - Follow my app's framework, routing, styling and TypeScript conventions, and put the button somewhere sensible, such as notification settings.
 
 Reference: https://docs.novu.co/platform/integrations/chat/slack`;
