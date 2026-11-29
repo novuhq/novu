@@ -99,6 +99,10 @@ type IntegrationConfigurationProps = {
   slackQuickSetup?: {
     /** The Slack app Novu created, once "Create app" has run. */
     appId?: string;
+    /** The integration "Create app" made, with its identifier and environment. */
+    integrationId?: string;
+    integrationIdentifier?: string;
+    environmentId?: string;
     isCreating: boolean;
     onCreateApp: (data: IntegrationFormData, configToken: string, appName: string) => void;
   };
@@ -152,7 +156,6 @@ const PUSH_DEVICE_TOKENS_DOCS: Partial<Record<string, { url: string; tokenName: 
   },
 };
 const TEAMS_CONNECT_DOCS_URL = 'https://docs.novu.co/platform/integrations/chat/ms-teams-connect';
-const SLACK_CONNECT_DOCS_URL = 'https://docs.novu.co/platform/integrations/chat/slack';
 /** The TelegramConnectButton section of the Telegram integration docs: how subscribers link their chat. */
 const TELEGRAM_CONNECT_DOCS_URL =
   'https://docs.novu.co/platform/integrations/chat/telegram#from-your-app-with-@novu/react';
@@ -396,6 +399,8 @@ export function IntegrationSettings({
 
   const name = useWatch({ control, name: 'name' });
   const environmentId = useWatch({ control, name: 'environmentId' });
+  const identifier = useWatch({ control, name: 'identifier' });
+  const selectedEnvironmentIdentifier = environments?.find((env) => env._id === environmentId)?.identifier;
   const authMethod = useWatch({ control, name: `credentials.${CredentialsKeyEnum.AuthMethod}` });
   const slackAppId = useWatch({ control, name: `credentials.${CredentialsKeyEnum.ApplicationId}` });
   const typedClientId = useWatch({ control, name: `credentials.${CredentialsKeyEnum.ClientId}` });
@@ -728,16 +733,8 @@ export function IntegrationSettings({
                     </a>
                     .
                   </SetupTip>
-                ) : (
-                  <SetupTip>
-                    Add <code className="font-code">&lt;SlackConnectButton /&gt;</code> to your app so subscribers can
-                    connect their Slack workspace.{' '}
-                    <a href={SLACK_CONNECT_DOCS_URL} target="_blank" rel="noopener noreferrer" className="underline">
-                      Read docs
-                    </a>
-                    .
-                  </SetupTip>
-                )}
+                ) : // Slack's setup steps end with adding the Connect button, so it needs no tip.
+                null}
                 {provider.docReference && <SetupDocsLink href={provider.docReference} />}
               </>
             }
@@ -854,11 +851,21 @@ export function IntegrationSettings({
                   onCreateApp={(configToken, appName) =>
                     slackQuickSetup.onCreateApp(form.getValues(), configToken, appName)
                   }
+                  createdIntegrationId={slackQuickSetup.integrationId}
+                  createdIntegrationIdentifier={slackQuickSetup.integrationIdentifier}
+                  createdEnvironmentId={slackQuickSetup.environmentId}
+                  isInCurrentEnvironment={
+                    !slackQuickSetup.environmentId || slackQuickSetup.environmentId === currentEnvironment?._id
+                  }
+                  integrationIdentifier={identifier}
+                  applicationIdentifier={selectedEnvironmentIdentifier}
                 />
               ) : (
                 <Protect permission={PermissionsEnum.INTEGRATION_WRITE}>
                   <SlackManualSetup
                     appId={slackAppId}
+                    integrationIdentifier={identifier}
+                    applicationIdentifier={selectedEnvironmentIdentifier}
                     credentialFields={
                       <div className="flex flex-col gap-3">
                         {providerCredentials
