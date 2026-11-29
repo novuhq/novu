@@ -5,6 +5,8 @@
  * outcome leave this module.
  */
 
+import { subscriberDashboardPath } from "./subscriber-reachability";
+
 type JsonRecord = Record<string, unknown>;
 
 const PROVIDER_RESPONSE_CAP = 500;
@@ -312,8 +314,17 @@ function requestDashboardPath(id: string | undefined, transactionId: string | un
 		: undefined;
 }
 
+/**
+ * The workflow editor, as a path under `/env/<environment>`. It opens the workflow by its database id, as the Activity
+ * panel does: an identifier such as `create` or `templates` would open another page.
+ */
+function workflowDashboardPath(workflowId: string | undefined): string | undefined {
+	return workflowId ? `/workflows/${encodeURIComponent(workflowId)}` : undefined;
+}
+
 function runFields(run: JsonRecord) {
 	const id = asString(run.id);
+	const subscriberId = asString(run.subscriberId);
 
 	return {
 		createdAt: asString(run.createdAt),
@@ -322,8 +333,10 @@ function runFields(run: JsonRecord) {
 		deliveryLifecycleStatus: asString(run.deliveryLifecycleStatus),
 		id,
 		status: asString(run.status),
-		subscriberId: asString(run.subscriberId),
+		subscriberDashboardPath: subscriberId ? subscriberDashboardPath(subscriberId) : undefined,
+		subscriberId,
 		transactionId: asString(run.transactionId),
+		workflowDashboardPath: workflowDashboardPath(asString(run.workflowId)),
 		workflowIdentifier: asString(run.triggerIdentifier),
 		workflowName: asString(run.workflowName),
 	};

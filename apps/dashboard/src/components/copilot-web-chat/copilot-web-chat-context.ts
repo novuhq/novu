@@ -127,6 +127,18 @@ export function useCopilotWebChat(): CopilotWebChatContextValue {
 }
 
 /**
+ * The open issues of the thread's newest workflow review, counted by step. Kept apart from the chat context so the
+ * canvas nodes that show them only re-render when the counts change.
+ */
+export const CopilotStepIssuesContext = createContext<ReadonlyMap<string, number>>(new Map());
+
+export function useCopilotStepIssueCount(stepId: string | undefined): number {
+  const counts = useContext(CopilotStepIssuesContext);
+
+  return stepId ? (counts.get(stepId) ?? 0) : 0;
+}
+
+/**
  * What the Copilot did to each step the canvas marks, by step id (`getCanvasChanges`). Kept apart from the chat
  * context and only replaced when the marks change, so canvas nodes do not re-render on every streamed message.
  */

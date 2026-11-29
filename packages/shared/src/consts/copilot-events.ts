@@ -58,6 +58,52 @@ export type CopilotStepEventData = {
 };
 
 /**
+ * Tools the Copilot calls on web chat to put buttons under its reply rather than to act: the turn posts what they
+ * recorded as a card, so the dashboard draws that card and not the calls.
+ */
+export enum CopilotAnswerToolEnum {
+  SHOW_NEXT_STEPS = 'show_next_steps',
+  REPORT_WORKFLOW_ISSUES = 'report_workflow_issues',
+}
+
+/**
+ * Card buttons the Copilot posts on web chat that never reach its `onAction`: the dashboard sends the button's `value`
+ * as the user's next message. An ask is a next step of an answer, a fix the fix of one issue a workflow review found.
+ */
+export const COPILOT_ASK_ACTION_ID = 'copilot.ask';
+const COPILOT_FIX_ACTION_ID = 'copilot.fix';
+
+/**
+ * The id of an issue's Fix button: `copilot.fix:<workflowId>`, or `copilot.fix:<workflowId>:<stepId>` for an issue on
+ * a step. The workflow keeps a review's step badges off other workflows, whose stepIds can be the same.
+ */
+export function buildCopilotFixActionId(workflowId: string, stepId?: string): string {
+  const id = `${COPILOT_FIX_ACTION_ID}:${workflowId}`;
+
+  return stepId ? `${id}:${stepId}` : id;
+}
+
+/**
+ * The workflow and step a Fix button's issue is on (`stepId` undefined for the workflow itself), or undefined for any
+ * other id.
+ */
+export function parseCopilotFixActionId(actionId: string): { workflowId: string; stepId?: string } | undefined {
+  if (!actionId.startsWith(`${COPILOT_FIX_ACTION_ID}:`)) return undefined;
+
+  const [workflowId, ...stepIdParts] = actionId.slice(COPILOT_FIX_ACTION_ID.length + 1).split(':');
+  if (!workflowId) return undefined;
+
+  const stepId = stepIdParts.join(':');
+
+  return stepId ? { workflowId, stepId } : { workflowId };
+}
+
+/** Whether a card button is an ask or a fix, whose `value` the dashboard sends as the user's message. */
+export function isCopilotPromptActionId(actionId: string): boolean {
+  return actionId === COPILOT_ASK_ACTION_ID || parseCopilotFixActionId(actionId) !== undefined;
+}
+
+/**
  * Custom agent event the Copilot emits on web chat once it finished an answer: how long it worked before answering,
  * the plan it shared on the way, and what the user may want to do next. Its data is a `CopilotAnswerDetails`.
  */

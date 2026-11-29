@@ -7,7 +7,7 @@ import {
   type CopilotWorkflowStepChange,
 } from '@novu/shared';
 import { type ComponentProps, memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useCopilotConnectContext } from '@/components/connect/copilot-connect-context';
 import { CopilotConnectProvider } from '@/components/connect/copilot-connect-provider';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
@@ -22,11 +22,13 @@ import {
   writeStoredConversationOrigin,
 } from './copilot-conversation-history';
 import { registerCopilotEntry } from './copilot-entry-store';
+import { type CopilotHandoff, clearCopilotHandoff, readCopilotHandoff } from './copilot-handoff';
 import { getCanvasChanges } from './copilot-steps';
 import {
   CopilotCanvasChangesContext,
   CopilotRegisterContext,
   CopilotSidebarControlContext,
+  CopilotStepIssuesContext,
   type CopilotSurface,
   CopilotWebChatContext,
   type CopilotWebChatContextValue,
@@ -35,7 +37,9 @@ import {
   buildCopilotMetadata,
   type CopilotCardAction,
   type CopilotPageContext,
+  countCopilotIssuesByStep,
   getFailedSend,
+  getOpenCopilotIssues,
   getUserMessageText,
   hasPendingReplyGap,
   isCopilotReviewActionId,
@@ -175,6 +179,12 @@ export function CopilotWebChatProvider({
   // A blocked Copilot never connects, so it opens no web-chat session for an organization that turned it off.
   const { blockedReason, isLoading: isBlockedReasonLoading } = useCopilotBlockedReason();
   const canConnect = !!surface && !blockedReason && !isBlockedReasonLoading;
+  // A link into another environment renders once with the old one before `EnvironmentProvider` catches up. A bridge
+  // under that stale scope would take the chat handoff the link left for the new one, so none renders until then.
+  const { environmentSlug } = useParams<{ environmentSlug?: string }>();
+  const { currentEnvironment } = useEnvironment();
+  const isEnvironmentSettling =
+    !!environmentSlug && environmentSlug !== currentEnvironment?.slug && environmentSlug !== currentEnvironment?._id;
   const {
     isOpen,
     open,
@@ -229,10 +239,18 @@ export function CopilotWebChatProvider({
     () => ({ isGenerating: isBusy, isRevealPending, registerSidebar }),
     [isBusy, isRevealPending, registerSidebar]
   );
+  // Recomputed on every streamed message, but only a change in the counts hands the canvas a new map.
+  const messages = connected?.chat?.messages;
+  const workflowId = pageContext?.workflowId;
+  const stepIssuesKey = useMemo(
+    () => JSON.stringify(countCopilotIssuesByStep(getOpenCopilotIssues(messages ?? []), workflowId)),
+    [messages, workflowId]
+  );
+  const stepIssues = useMemo(() => new Map<string, number>(JSON.parse(stepIssuesKey)), [stepIssuesKey]);
   const canvasChanges = useStableCanvasChanges(
-    getCanvasChanges(connected?.chat?.messages ?? [], {
+    getCanvasChanges(messages ?? [], {
       isAnswering: isBusy && !connected?.pendingReviewMessageId,
-      workflowId: pageContext?.workflowId,
+      workflowId,
     })
   );
 
@@ -296,23 +314,27 @@ export function CopilotWebChatProvider({
   return (
     <CopilotRegisterContext.Provider value={registerPageContext}>
       <CopilotSidebarControlContext.Provider value={sidebarControl}>
-        <CopilotCanvasChangesContext.Provider value={canvasChanges}>
-          <CopilotWebChatContext.Provider value={value}>
-            {children}
-            {canConnect && (
-              <CopilotConnectProvider>
-                <CopilotWebChatBridge
-                  key={conversationScope}
-                  shell={bridgeShell}
-                  surface={surface}
-                  conversationScope={conversationScope}
-                  onConnected={setConnected}
-                  onMountedChange={setIsBridgeMounted}
-                />
-              </CopilotConnectProvider>
-            )}
-          </CopilotWebChatContext.Provider>
-        </CopilotCanvasChangesContext.Provider>
+        <CopilotStepIssuesContext.Provider value={stepIssues}>
+          <CopilotCanvasChangesContext.Provider value={canvasChanges}>
+            <CopilotWebChatContext.Provider value={value}>
+              {children}
+              {canConnect && (
+                <CopilotConnectProvider>
+                  {!isEnvironmentSettling && (
+                    <CopilotWebChatBridge
+                      key={conversationScope}
+                      shell={bridgeShell}
+                      surface={surface}
+                      conversationScope={conversationScope}
+                      onConnected={setConnected}
+                      onMountedChange={setIsBridgeMounted}
+                    />
+                  )}
+                </CopilotConnectProvider>
+              )}
+            </CopilotWebChatContext.Provider>
+          </CopilotCanvasChangesContext.Provider>
+        </CopilotStepIssuesContext.Provider>
       </CopilotSidebarControlContext.Provider>
     </CopilotRegisterContext.Provider>
   );
@@ -355,6 +377,7 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
   const readyPromptLookupRef = useRef(0);
   const [readyPrompt, setReadyPrompt] = useState<string>();
   const navigate = useNavigate();
+  const location = useLocation();
   const isOpenRef = useRef(isOpen);
   isOpenRef.current = isOpen;
   const pageContextRef = useRef(pageContext);
@@ -444,7 +467,13 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
   );
 
   const onEvent = useCopilotRefetch(onRefetchRef, handleRunEvent, handleWorkflowDeleted);
-  const [resumeConversationId, setResumeConversationId] = useState(() => readStoredConversationId(conversationScope));
+  // A Copilot link or an "Ask Copilot" row action that navigated here hands over its chat and composer text.
+  const arrivalRef = useRef<CopilotHandoff | undefined>(undefined);
+  const [resumeConversationId, setResumeConversationId] = useState(() => {
+    arrivalRef.current = readCopilotHandoff();
+
+    return arrivalRef.current?.conversationId ?? readStoredConversationId(conversationScope);
+  });
   const novu = useNovu();
   const chat = useWebChat({ agentId: NOVU_COPILOT_AGENT_ID, conversationId: resumeConversationId, onEvent });
   const chatRef = useRef(chat);
@@ -457,6 +486,24 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
   useEffect(() => {
     if (chat.conversationId) writeStoredConversationId(conversationScope, chat.conversationId);
   }, [conversationScope, chat.conversationId]);
+
+  useEffect(() => {
+    const arrival = arrivalRef.current;
+    if (!arrival) return;
+
+    arrivalRef.current = undefined;
+    clearCopilotHandoff(arrival);
+    open({ prefill: arrival.prefill });
+  }, [open]);
+
+  // A link to another page of this thread keeps this Copilot mounted, so no other one takes the handoff it left.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on every navigation, which `location.key` names
+  useEffect(() => {
+    const pending = readCopilotHandoff();
+    if (pending?.conversationId && pending.conversationId === chatRef.current.conversationId) {
+      clearCopilotHandoff(pending);
+    }
+  }, [location.key]);
 
   // Taken at a new chat's first send: the id only comes back with the response, and the user may have moved page by then.
   const newChatOriginRef = useRef<CopilotConversationOrigin | undefined>(undefined);

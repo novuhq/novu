@@ -7,7 +7,8 @@ import { RiInsertRowTop, RiPlayCircleLine } from 'react-icons/ri';
 import { RQBJsonLogic } from 'react-querybuilder';
 import { Link } from 'react-router-dom';
 import { CopilotChangeBadge } from '@/components/copilot-web-chat/copilot-change-row';
-import { useCopilotStepChange } from '@/components/copilot-web-chat/copilot-web-chat-context';
+import { useCopilotStepChange, useCopilotStepIssueCount } from '@/components/copilot-web-chat/copilot-web-chat-context';
+import { BroomSparkle } from '@/components/icons/broom-sparkle';
 import { useConditionsCount } from '@/hooks/use-conditions-count';
 import { STEP_TYPE_TO_COLOR } from '@/utils/color';
 import { StepTypeEnum } from '@/utils/enums';
@@ -112,11 +113,27 @@ type StepNodeProps = ComponentProps<typeof Node> & {
   type?: StepTypeEnum;
 };
 
+/** The issues the Copilot's newest review found on a step and the user hasn't asked it to fix yet. */
+const CopilotIssueBadge = ({ count }: { count: number }) => {
+  const label = `${count} ${count === 1 ? 'issue' : 'issues'}`;
+
+  return (
+    <span
+      title={`The Copilot found ${label} on this step`}
+      className="absolute right-6 top-1 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-full bg-bg-white px-1.5 text-[10px] font-medium leading-4 text-feature-base ring-1 ring-inset ring-feature-base/30"
+    >
+      <BroomSparkle className="size-3" />
+      {label}
+    </span>
+  );
+};
+
 const StepNode = (props: StepNodeProps) => {
   const [isRemoving, setIsRemoving] = useState(false);
   const { id, className, data, type, ...rest } = props;
   const [isHovered, setIsHovered] = useState(false);
   const conditionsCount = useConditionsCount(data.controlValues?.skip as RQBJsonLogic);
+  const copilotIssueCount = useCopilotStepIssueCount(data.stepId);
   const {
     isReadOnly,
     areConditionsClickable,
@@ -203,6 +220,7 @@ const StepNode = (props: StepNodeProps) => {
           {rest.children}
         </Node>
       </AnimationStepWrapper>
+      {copilotIssueCount > 0 && <CopilotIssueBadge count={copilotIssueCount} />}
       {copilotChange && (
         <motion.div
           key={copilotChange}

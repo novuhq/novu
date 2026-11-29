@@ -23,7 +23,7 @@ import { useTelemetry } from '@/hooks/use-telemetry';
 import { TelemetryEvent } from '@/utils/telemetry';
 import { cn } from '@/utils/ui';
 import { useCopilotWebChat } from './copilot-web-chat-context';
-import { isDashboardLink } from './copilot-web-chat-utils';
+import { getCopilotLinkKind } from './copilot-web-chat-utils';
 import { useOpenCopilotLink } from './use-open-copilot-link';
 
 const TONE_STYLES: Record<CopilotResultTone, string> = {
@@ -72,7 +72,7 @@ function useResultActions(cardType: CopilotResultCard['type']): ResultActions {
       track(TelemetryEvent.COPILOT_RESULT_ACTION_CLICKED, { cardType, opens: 'copilot', surface, page });
       void sendMessage(text);
     },
-    linkOf: (url) => (url && isDashboardLink(url, window.location.origin) ? url : undefined),
+    linkOf: (url) => (getCopilotLinkKind(url, window.location.origin) === 'dashboard' ? url : undefined),
     open: (event, url) => {
       // A modified click opens the link the browser's way, such as in a new tab.
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
