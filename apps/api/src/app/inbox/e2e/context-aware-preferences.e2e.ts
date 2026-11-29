@@ -95,7 +95,8 @@ describe('Context-aware inbox preferences - /inbox/preferences #novu-v2', () => 
     expect(workflowPreferenceB.channels.sms).to.equal(false);
 
     const storedB = await findWorkflowPreference(session, workflow._id, CONTEXT_B_KEYS);
-    expect(storedB?.preferences?.channels?.email).to.equal(undefined);
+    // The override is unset; Mongoose hydrates the missing sub-document as `{}`
+    expect(storedB?.preferences?.channels?.email?.enabled).to.equal(undefined);
     expect(storedB?.preferences?.channels?.sms?.enabled).to.equal(false);
 
     // The other context keeps its own override
