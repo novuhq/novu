@@ -61,7 +61,7 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
     status: filters.status,
     transactionId: filters.transactionId || undefined,
     urlPattern: filters.urlPattern || undefined,
-    createdGte: filters.createdGte ? Number(filters.createdGte) : undefined,
+    dateRange: filters.dateRange,
     // When inbound logs are disabled, only HTTP rows are requested so the
     // existing experience is unchanged. When enabled, an empty source means
     // "all sources" and a chosen value narrows the list.

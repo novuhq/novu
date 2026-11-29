@@ -28,7 +28,7 @@ const REQUESTS_FILTER_PARAMS: Record<string, FilterParamFormat> = {
   status: 'value',
   transactionId: 'value',
   urlPattern: 'value',
-  createdGte: 'value',
+  dateRange: 'value',
   source: 'value',
 };
 

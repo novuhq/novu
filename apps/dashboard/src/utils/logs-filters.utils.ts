@@ -1,16 +1,27 @@
 import { ApiServiceLevelEnum, FeatureNameEnum, type GetSubscriptionDto, getFeatureForTierAsNumber } from '@novu/shared';
-import { subMilliseconds } from 'date-fns';
 import { IS_SELF_HOSTED } from '../config';
 
 type OrganizationLike = { createdAt: Date };
 
+type PlanContext = Partial<{
+  subscription: GetSubscriptionDto | null;
+  organization: OrganizationLike | null;
+}>;
+
+/** The URL keeps the period, not a timestamp, so a tab left open or a saved link always means "the last N days". */
 const LOGS_DATE_RANGE_OPTIONS = [
-  { value: '24', label: 'Last 24 Hours', ms: 24 * 60 * 60 * 1000 },
-  { value: '168', label: '7 Days', ms: 7 * 24 * 60 * 60 * 1000 }, // 7 * 24
-  { value: '720', label: '30 Days', ms: 30 * 24 * 60 * 60 * 1000 }, // 30 * 24
-  { value: '1440', label: '60 Days', ms: 60 * 24 * 60 * 60 * 1000 }, // 60 * 24
-  { value: '2160', label: '90 Days', ms: 90 * 24 * 60 * 60 * 1000 }, // 90 * 24
+  { value: '24h', label: 'Last 24 Hours', ms: 24 * 60 * 60 * 1000 },
+  { value: '7d', label: '7 Days', ms: 7 * 24 * 60 * 60 * 1000 },
+  { value: '30d', label: '30 Days', ms: 30 * 24 * 60 * 60 * 1000 },
+  { value: '60d', label: '60 Days', ms: 60 * 24 * 60 * 60 * 1000 },
+  { value: '90d', label: '90 Days', ms: 90 * 24 * 60 * 60 * 1000 },
 ];
+
+const DEFAULT_LOGS_DATE_RANGE = LOGS_DATE_RANGE_OPTIONS[0];
+
+function getLogsDateRangeOption(dateRange?: string | null) {
+  return LOGS_DATE_RANGE_OPTIONS.find((option) => option.value === dateRange);
+}
 
 function getLogsRetentionMs({
   organization,
@@ -42,27 +53,19 @@ export function buildLogsDateFilters({
   apiServiceLevel?: ApiServiceLevelEnum;
 }) {
   const maxRetentionMs = getLogsRetentionMs({ organization, apiServiceLevel });
-  const now = new Date();
 
   return LOGS_DATE_RANGE_OPTIONS.map((option) => {
     return {
       disabled: option.ms > maxRetentionMs,
       label: option.label,
-      value: subMilliseconds(now, option.ms).getTime().toString(),
+      value: option.value,
     };
   });
 }
 
-export function getMaxAvailableLogsDateRange({
-  subscription,
-  organization,
-}: Partial<{
-  subscription: GetSubscriptionDto | null;
-  organization: OrganizationLike | null;
-}>) {
+export function getMaxAvailableLogsDateRange({ subscription, organization }: PlanContext): string {
   if (!organization || !subscription) {
-    const defaultMs = 24 * 60 * 60 * 1000; // 24 hours
-    return subMilliseconds(new Date(), defaultMs).getTime().toString();
+    return DEFAULT_LOGS_DATE_RANGE.value;
   }
 
   const lastAvailableLogsFilter = buildLogsDateFilters({
@@ -72,35 +75,59 @@ export function getMaxAvailableLogsDateRange({
     .filter((option) => !option.disabled)
     .at(-1);
 
-  return (
-    lastAvailableLogsFilter?.value ??
-    subMilliseconds(new Date(), 24 * 60 * 60 * 1000)
-      .getTime()
-      .toString()
-  );
+  return lastAvailableLogsFilter?.value ?? DEFAULT_LOGS_DATE_RANGE.value;
 }
 
 /**
- * The API rejects a createdGte older than the plan's retention window, and searches the whole window when it is left
- * out. A createdGte at or before the window start is left out, so a page left open or a saved link keeps working.
+ * The period the Logs page shows: the URL's when the plan allows it, otherwise the longest one the plan allows. A link
+ * saved on a bigger plan, or before a downgrade, then never asks the API for more than the plan keeps.
  */
-export function toRequestLogsCreatedGte({
-  createdGte,
+export function resolveLogsDateRange({
+  dateRange,
+  subscription,
+  organization,
+}: PlanContext & { dateRange?: string | null }) {
+  const requested = getLogsDateRangeOption(dateRange);
+  const maxAvailable = getMaxAvailableLogsDateRange({ subscription, organization });
+
+  if (!requested) {
+    return maxAvailable;
+  }
+
+  if (IS_SELF_HOSTED) {
+    return requested.value;
+  }
+
+  if (!organization || !subscription) {
+    return maxAvailable;
+  }
+
+  const retentionMs = getLogsRetentionMs({ organization, apiServiceLevel: subscription.apiServiceLevel });
+
+  return requested.ms > retentionMs ? maxAvailable : requested.value;
+}
+
+/**
+ * The API's createdGte for a period, worked out when the request goes out. A period as long as the plan's window is
+ * left out: the API then searches its whole window on its own clock, so a browser clock running behind can't push the
+ * start past the window and get a 402.
+ */
+export function getRequestLogsCreatedGte({
+  dateRange,
   subscription,
   organization,
   now = new Date(),
-}: {
-  createdGte?: number;
-  subscription?: GetSubscriptionDto | null;
-  organization?: OrganizationLike | null;
-  now?: Date;
-}): number | undefined {
-  if (createdGte === undefined || IS_SELF_HOSTED || !organization || !subscription) {
-    return createdGte;
+}: PlanContext & { dateRange: string; now?: Date }): number | undefined {
+  const periodMs = (getLogsDateRangeOption(dateRange) ?? DEFAULT_LOGS_DATE_RANGE).ms;
+
+  if (
+    !IS_SELF_HOSTED &&
+    organization &&
+    subscription &&
+    periodMs >= getLogsRetentionMs({ organization, apiServiceLevel: subscription.apiServiceLevel })
+  ) {
+    return undefined;
   }
 
-  const retentionStart =
-    now.getTime() - getLogsRetentionMs({ organization, apiServiceLevel: subscription.apiServiceLevel });
-
-  return createdGte <= retentionStart ? undefined : createdGte;
+  return now.getTime() - periodMs;
 }

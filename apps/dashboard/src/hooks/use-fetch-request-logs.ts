@@ -3,12 +3,13 @@ import { type UseQueryOptions, useQuery } from '@tanstack/react-query';
 import { type GetRequestLogsParams, type GetRequestLogsResponse, getRequestLogs } from '@/api/logs';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useFetchSubscription } from '@/hooks/use-fetch-subscription';
-import { toRequestLogsCreatedGte } from '@/utils/logs-filters.utils';
+import { getRequestLogsCreatedGte } from '@/utils/logs-filters.utils';
 import { QueryKeys } from '@/utils/query-keys';
 
-interface UseFetchRequestLogsParams extends Omit<GetRequestLogsParams, 'environment'> {
+interface UseFetchRequestLogsParams extends Omit<GetRequestLogsParams, 'environment' | 'createdGte'> {
   enabled?: boolean;
   status?: string[];
+  dateRange?: string;
 }
 
 export function useFetchRequestLogs(
@@ -18,7 +19,7 @@ export function useFetchRequestLogs(
   const { currentEnvironment } = useEnvironment();
   const { organization } = useOrganization();
   const { subscription, isLoading: isLoadingSubscription } = useFetchSubscription();
-  const { enabled = true, status, ...queryParams } = params;
+  const { enabled = true, status, dateRange, ...queryParams } = params;
 
   // Convert status array to statusCode parameter for API
   const apiParams = {
@@ -27,7 +28,13 @@ export function useFetchRequestLogs(
   };
 
   return useQuery<GetRequestLogsResponse>({
-    queryKey: [QueryKeys.fetchRequestLogs, currentEnvironment?._id, apiParams, subscription?.apiServiceLevel],
+    queryKey: [
+      QueryKeys.fetchRequestLogs,
+      currentEnvironment?._id,
+      apiParams,
+      dateRange,
+      subscription?.apiServiceLevel,
+    ],
     queryFn: () => {
       if (!currentEnvironment) {
         return Promise.reject(new Error('An environment is required'));
@@ -36,10 +43,10 @@ export function useFetchRequestLogs(
       return getRequestLogs({
         environment: currentEnvironment,
         ...apiParams,
-        createdGte: toRequestLogsCreatedGte({ createdGte: apiParams.createdGte, subscription, organization }),
+        createdGte: dateRange ? getRequestLogsCreatedGte({ dateRange, subscription, organization }) : undefined,
       });
     },
-    // Until the plan is known, a createdGte past its retention window would be sent as is and get a 402.
+    // The default period, and the longest one a link may ask for, come from the plan.
     enabled: !!currentEnvironment && enabled && !isLoadingSubscription,
     refetchOnWindowFocus: false,
     ...options,

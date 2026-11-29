@@ -55,11 +55,11 @@ describe('buildRequestsViewing', () => {
 
   it('keeps only the request filters set in the URL', () => {
     const searchParams = new URLSearchParams(
-      'selectedLogId=req_1&status=400&status=500&urlPattern=/v1/events&limit=50'
+      'selectedLogId=req_1&status=400&status=500&urlPattern=/v1/events&dateRange=7d&limit=50'
     );
 
     expect(buildRequestsViewing(searchParams)).toEqual({
-      filters: { status: ['400', '500'], urlPattern: '/v1/events' },
+      filters: { status: ['400', '500'], urlPattern: '/v1/events', dateRange: '7d' },
     });
   });
 });
