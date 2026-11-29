@@ -8,6 +8,7 @@ export enum CopilotPageEnum {
   INTEGRATIONS = 'integrations',
   AGENTS = 'agents',
   USAGE = 'usage',
+  WORKFLOWS = 'workflows',
 }
 
 const COPILOT_PAGES = new Set<string>(Object.values(CopilotPageEnum));
