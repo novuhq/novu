@@ -26,7 +26,7 @@ import {
   useCopilotViewport,
 } from './copilot-panel-store';
 import { getCopilotPopoverTitle } from './copilot-popover-title';
-import { COPILOT_SURFACE_PROPS } from './copilot-surface';
+import { COPILOT_SURFACE_PROPS, isInCopilotSurface } from './copilot-surface';
 import { CopilotThreadPanel } from './copilot-thread-panel';
 import { useCopilotWebChat } from './copilot-web-chat-context';
 import { COPILOT_POPOVER_ID, COPILOT_SHEET_LIFT_PX } from './copilot-web-chat-utils';
@@ -247,24 +247,36 @@ function CopilotPopover({
 
 /**
  * The launcher hands the focus back when the popover closes. While a page hides it, nothing would, so the focus goes
- * back to what held it when the popover opened (e.g. a field in the setup drawer).
+ * back to the last thing focused outside the Copilot (e.g. a field in the setup drawer). It is tracked as the focus
+ * moves rather than read when the popover opens, since the composer can take the focus before that.
  */
 function useRestoreFocusWhileLauncherHidden(isOpen: boolean, isLauncherHidden: boolean) {
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const wasOpenRef = useRef(isOpen);
 
   useEffect(() => {
-    const focused = document.activeElement;
-    const popover = document.getElementById(COPILOT_POPOVER_ID);
+    if (!isLauncherHidden) return;
 
-    if (!wasOpenRef.current && isOpen) {
-      returnFocusRef.current = focused instanceof HTMLElement && !popover?.contains(focused) ? focused : null;
-    }
+    const remember = (element: Element | EventTarget | null) => {
+      if (!(element instanceof HTMLElement) || element === document.body) return;
+      // The launcher shows as the minimize button while the popover is open; neither is a place to return to.
+      if (isInCopilotSurface(element)) return;
+      returnFocusRef.current = element;
+    };
+    const trackFocus = (event: FocusEvent) => remember(event.target);
 
+    remember(document.activeElement);
+    document.addEventListener('focusin', trackFocus);
+
+    return () => document.removeEventListener('focusin', trackFocus);
+  }, [isLauncherHidden]);
+
+  useEffect(() => {
     if (wasOpenRef.current && !isOpen && isLauncherHidden) {
-      const isFocusLeaving = !focused || focused === document.body || !!popover?.contains(focused);
+      const focused = document.activeElement;
+      const isFocusLeaving =
+        !focused || focused === document.body || !!document.getElementById(COPILOT_POPOVER_ID)?.contains(focused);
       if (isFocusLeaving && returnFocusRef.current?.isConnected) returnFocusRef.current.focus();
-      returnFocusRef.current = null;
     }
 
     wasOpenRef.current = isOpen;
