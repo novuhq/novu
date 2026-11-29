@@ -13,8 +13,9 @@ export type ParsedSmtpCredentials = {
 
 /** `smtp://user:pass@host:587` or `smtps://…`, as Nodemailer, NextAuth and most frameworks take it. */
 const URL_PATTERN = /\b(smtps?):\/\/([^\s"'`<>]+)/i;
-/** `smtp.acme.com:587`, standing on its own. */
-const HOST_AND_PORT_PATTERN = /^([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}):(\d{1,5})$/i;
+/** `smtp.acme.com:587` or `203.0.113.10:587`, standing on its own. */
+const HOST_AND_PORT_PATTERN =
+  /^((?:[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,})|(?:\d{1,3}(?:\.\d{1,3}){3})):(\d{1,5})$/i;
 /** Variables that are about mail; a pasted .env file also holds the database's host and password. */
 const MAIL_VARIABLE_PATTERN = /SMTP|MAIL/;
 const TRUE_PATTERN = /^(?:true|1|yes|on)$/i;
@@ -54,9 +55,14 @@ function parseUrl(scheme: string, rest: string): ParsedSmtpCredentials {
   return parsed;
 }
 
-/** `MAIL_ENCRYPTION=tls`, `EMAIL_USE_SSL=True`, `SMTP_SECURE=true` and the like. */
-function parseEncryption(name: string, value: string): SmtpEncryption | undefined {
-  if (FALSE_PATTERN.test(value)) return undefined;
+/**
+ * `MAIL_ENCRYPTION=tls`, `EMAIL_USE_SSL=True`, `SMTP_SECURE=true` and the like. "off" for a mode that is turned
+ * off (`EMAIL_USE_TLS=False`), which says something only once every such variable has been read.
+ */
+function parseEncryption(name: string, value: string): SmtpEncryption | 'off' | undefined {
+  const isIgnore = /IGNORE/.test(name);
+  // SMTP_IGNORE_TLS=false turns nothing on or off.
+  if (FALSE_PATTERN.test(value)) return isIgnore ? undefined : 'off';
 
   if (!TRUE_PATTERN.test(value)) {
     // A named mode. Frameworks say "tls" for STARTTLS and "ssl" for TLS from the start.
@@ -66,6 +72,7 @@ function parseEncryption(name: string, value: string): SmtpEncryption | undefine
     return undefined;
   }
 
+  if (isIgnore) return 'none';
   if (/STARTTLS/.test(name)) return 'starttls';
   if (/SSL|SECURE/.test(name)) return 'ssl';
   if (/TLS/.test(name)) return 'starttls';
@@ -97,16 +104,18 @@ function readSender(parsed: ParsedSmtpCredentials, name: string, value: string) 
   }
 }
 
-function readVariable(parsed: ParsedSmtpCredentials, kind: VariableKind, name: string, value: string) {
+function readVariable(
+  parsed: ParsedSmtpCredentials,
+  kind: Exclude<VariableKind, 'encryption'>,
+  name: string,
+  value: string
+) {
   switch (kind) {
     case 'sender':
       readSender(parsed, name, value);
       break;
     case 'port':
       if (/^\d{1,5}$/.test(value)) parsed.port ??= value;
-      break;
-    case 'encryption':
-      parsed.encryption ??= parseEncryption(name, value);
       break;
     default:
       parsed[kind] ??= value;
@@ -115,18 +124,33 @@ function readVariable(parsed: ParsedSmtpCredentials, kind: VariableKind, name: s
 
 function parseAssignments(lines: string[]): ParsedSmtpCredentials {
   const parsed: ParsedSmtpCredentials = {};
+  let isEncryptionOff = false;
 
   for (const line of lines) {
     const assignment = line.match(ASSIGNMENT_PATTERN);
     if (!assignment) continue;
 
     const name = assignment[1].toUpperCase();
-    const value = unquote(assignment[2]);
-    if (!value || !MAIL_VARIABLE_PATTERN.test(name)) continue;
+    const kind = MAIL_VARIABLE_PATTERN.test(name)
+      ? VARIABLE_KINDS.find(([pattern]) => pattern.test(name))?.[1]
+      : undefined;
+    // A quoted password is taken as written: its spaces can be part of it.
+    const value = unquote(assignment[2], kind === 'password');
+    if (!value || !kind) continue;
 
-    const kind = VARIABLE_KINDS.find(([pattern]) => pattern.test(name))?.[1];
-    if (kind) readVariable(parsed, kind, name, value);
+    if (kind !== 'encryption') {
+      readVariable(parsed, kind, name, value);
+      continue;
+    }
+
+    const mode = parseEncryption(name, value);
+    if (mode === 'off') isEncryptionOff = true;
+    else parsed.encryption ??= mode;
   }
+
+  // Every mode named is turned off (SMTP_SECURE=false, EMAIL_USE_TLS=False): TLS only if the server offers it,
+  // which also connects to a server without it. The port isn't asked.
+  if (!parsed.encryption && isEncryptionOff) parsed.encryption = 'auto';
 
   return parsed;
 }

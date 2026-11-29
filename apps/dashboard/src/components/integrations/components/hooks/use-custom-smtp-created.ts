@@ -2,6 +2,8 @@ import { EmailProviderIdEnum, type IIntegration, IntegrationConnectionStatusEnum
 import { showSuccessToast, showWarningToast } from '@/components/primitives/sonner-helpers';
 import { useVerifyIntegration } from './use-integration-verification';
 
+const UNCONFIRMED_MESSAGE = 'The integration is saved. Open it and run Verify integration to check again.';
+
 /**
  * What the connect sheet says and does once an integration is created. For Custom SMTP set up in the store it logs
  * in to the server Novu was just given, without sending an email, and says so when it can't: a wrong port or
@@ -28,9 +30,12 @@ export function useCustomSmtpCreated(providerId: string | undefined, usesSetupLa
           `${result.message} Open the integration to check the host, port, encryption and password.`,
           'Novu couldn’t log in to your SMTP server'
         );
+      } else if (result.status === IntegrationConnectionStatusEnum.INCONCLUSIVE) {
+        showWarningToast(UNCONFIRMED_MESSAGE, 'Novu couldn’t confirm the SMTP login');
       }
     } catch {
-      // The check itself failed to run; the integration is saved, and "Verify integration" can run it again.
+      // The check itself failed to run; the integration is saved either way.
+      showWarningToast(UNCONFIRMED_MESSAGE, 'Novu couldn’t check the SMTP login');
     }
   };
 

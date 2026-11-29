@@ -151,13 +151,17 @@ export function CustomSmtpSetup({ credentials, control, setValue, isReadOnly }: 
     for (const [key, value] of Object.entries(SMTP_ENCRYPTION_FLAGS[next])) setCredential(key, value);
   };
 
-  const pickEncryption = (next: SmtpEncryption) => {
-    hasPickedEncryptionRef.current = true;
-    applyEncryption(next);
-    // The port follows, unless the server listens on one of its own.
+  /** The port follows the encryption, unless the server listens on one of its own. */
+  const followEncryptionWithPort = (next: SmtpEncryption) => {
     const typedPort = typeof port === 'string' ? port.trim() : '';
     if (!typedPort || STANDARD_PORTS.includes(typedPort))
       setCredential(CredentialsKeyEnum.Port, SMTP_ENCRYPTION_PORTS[next]);
+  };
+
+  const pickEncryption = (next: SmtpEncryption) => {
+    hasPickedEncryptionRef.current = true;
+    applyEncryption(next);
+    followEncryptionWithPort(next);
   };
 
   // Until the user picks the encryption it follows the port: 465 is the one that takes TLS from the start, the
@@ -199,6 +203,8 @@ export function CustomSmtpSetup({ credentials, control, setValue, isReadOnly }: 
     if (parsed.encryption) {
       hasPickedEncryptionRef.current = true;
       applyEncryption(parsed.encryption);
+      // smtps://host names no port: it is the mode's own, not the 587 the form started with.
+      if (parsed.port === undefined) followEncryptionWithPort(parsed.encryption);
       found.push('Encryption');
     }
     setFoundFields(found);

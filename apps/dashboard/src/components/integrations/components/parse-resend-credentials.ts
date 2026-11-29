@@ -20,13 +20,18 @@ function findClosingQuote(value: string, quote: string): number {
   return -1;
 }
 
-export function unquote(value: string): string {
+/** `keepQuotedSpaces` leaves a quoted value as written, for a password whose spaces are part of it. */
+export function unquote(value: string, keepQuotedSpaces = false): string {
   const trimmed = value.trim();
   const quote = trimmed[0];
   if (quote === '"' || quote === "'" || quote === '`') {
     // The value ends at its closing quote: a `#` inside the quotes is part of it, anything after is a comment.
     const closingIndex = findClosingQuote(trimmed, quote);
-    if (closingIndex > 0) return trimmed.slice(1, closingIndex).split(`\\${quote}`).join(quote).trim();
+    if (closingIndex > 0) {
+      const quoted = trimmed.slice(1, closingIndex).split(`\\${quote}`).join(quote);
+
+      return keepQuotedSpaces ? quoted : quoted.trim();
+    }
   }
 
   // An unquoted value ends where an inline comment starts.

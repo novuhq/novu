@@ -116,6 +116,34 @@ describe('parseSmtpCredentials', () => {
     });
   });
 
+  it('splits an IP address and port', () => {
+    expect(parseSmtpCredentials('203.0.113.10:2525')).toEqual({ host: '203.0.113.10', port: '2525' });
+  });
+
+  it('reads turned-off encryption as TLS only if offered, whatever the port', () => {
+    const django = ['EMAIL_HOST=smtp.acme.com', 'EMAIL_PORT=25', 'EMAIL_USE_TLS=False', 'EMAIL_USE_SSL=False'];
+    expect(parseSmtpCredentials(django.join('\n'))?.encryption).toBe('auto');
+    expect(parseSmtpCredentials('SMTP_HOST=smtp.acme.com\nSMTP_PORT=587\nSMTP_SECURE=false')?.encryption).toBe('auto');
+    // One mode on wins over another that is off, in either order.
+    expect(parseSmtpCredentials('EMAIL_HOST=smtp.acme.com\nEMAIL_USE_SSL=False\nEMAIL_USE_TLS=True')?.encryption).toBe(
+      'starttls'
+    );
+  });
+
+  it('reads SMTP_IGNORE_TLS as no encryption, and only when it is on', () => {
+    expect(parseSmtpCredentials('SMTP_HOST=smtp.acme.com\nSMTP_IGNORE_TLS=true')?.encryption).toBe('none');
+    expect(parseSmtpCredentials('SMTP_HOST=smtp.acme.com\nSMTP_PORT=587\nSMTP_IGNORE_TLS=false')?.encryption).toBe(
+      'starttls'
+    );
+  });
+
+  it('keeps the spaces of a quoted password', () => {
+    expect(parseSmtpCredentials('SMTP_HOST=smtp.acme.com\nSMTP_PASSWORD=" hunter 2 "')).toMatchObject({
+      host: 'smtp.acme.com',
+      password: ' hunter 2 ',
+    });
+  });
+
   it('skips commented-out lines and variables that are not about mail', () => {
     const text = [
       'DATABASE_HOST=db.acme.com',
