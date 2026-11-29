@@ -132,8 +132,18 @@ function CopilotPopover({
   resize: CopilotPanelResize;
   isOverSheet: boolean;
 }) {
-  const { isAvailable, isOpen, close, chat, startNewConversation, isBusy, isHistoryOpen, openHistory, closeHistory } =
-    useCopilotWebChat();
+  const {
+    isAvailable,
+    blockedReason,
+    isOpen,
+    close,
+    chat,
+    startNewConversation,
+    isBusy,
+    isHistoryOpen,
+    openHistory,
+    closeHistory,
+  } = useCopilotWebChat();
   const title = isHistoryOpen ? 'Chats' : getCopilotPopoverTitle(chat);
   // Back under a modal dialog opened over the sheet, which dims and blocks everything else.
   const isModalDialogOpen = useModalDialogOpen();
@@ -158,7 +168,7 @@ function CopilotPopover({
         startNewConversation();
       }}
     >
-      {isOpen && isAvailable && (
+      {isOpen && (isAvailable || !!blockedReason) && (
         <motion.div
           ref={panelRef}
           id={COPILOT_POPOVER_ID}
@@ -194,7 +204,11 @@ function CopilotPopover({
               >
                 <RiHistoryLine className="size-3.5" />
               </HeaderButton>
-              <HeaderButton label="New chat" disabled={!!chat?.isRunning} onClick={startNewConversation}>
+              <HeaderButton
+                label="New chat"
+                disabled={!isAvailable || !!chat?.isRunning}
+                onClick={startNewConversation}
+              >
                 <RiAddLine className="size-3.5" />
               </HeaderButton>
               <HeaderButton label="Minimize" onClick={close}>
@@ -233,7 +247,7 @@ function CopilotPopover({
 
 /** Shows the launcher/popover only once a page registered its context: the canvas or step editor, or a Copilot page. */
 export function CopilotPopoverMount() {
-  const { pageContext, isOpen, isAvailable } = useCopilotWebChat();
+  const { pageContext, isOpen, isAvailable, blockedReason } = useCopilotWebChat();
   const panelRef = useRef<HTMLDivElement>(null);
   const layout = useCopilotPanelLayout();
   const viewport = useCopilotViewport();
@@ -242,7 +256,7 @@ export function CopilotPopoverMount() {
   const sheetLift = isOverSheet ? COPILOT_SHEET_LIFT_PX : 0;
   const topLimit = useCopilotTopLimit();
   const frame = resolveCopilotPanelFrame({ layout, viewport, sheetLift, topLimit });
-  const isShown = isOpen && isAvailable;
+  const isShown = isOpen && (isAvailable || !!blockedReason);
   const drag = useCopilotPanelDrag({
     panelRef,
     isShown,

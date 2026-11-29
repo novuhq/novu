@@ -152,7 +152,10 @@ export function writeStoredConversationId(scope: string | undefined, conversatio
   }
 }
 
-/** The raised white surface of the empty state's icon tile and suggestions, and of the Suggested card's rows. */
+/**
+ * The raised white surface of the Copilot's cards: the hero's icon tile, the suggestions list, the settings card and the
+ * Suggested card's rows.
+ */
 export const COPILOT_RAISED_SURFACE_SHADOW =
   'shadow-[0_0_0_1px_rgba(14,18,27,0.04),0_1px_2px_0_rgba(14,18,27,0.06),0_0_2px_0_rgba(14,18,27,0.08)]';
 

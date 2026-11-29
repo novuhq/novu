@@ -8,6 +8,7 @@ import { TelemetryEvent } from '@/utils/telemetry';
 import { cn } from '@/utils/ui';
 import { CopilotTurnView } from './copilot-answer';
 import { type CopilotTurn, getSettledCopilotFollowUps, groupCopilotTurns } from './copilot-answers';
+import { CopilotBlockedComposer, CopilotBlockedState } from './copilot-blocked-state';
 import { CopilotEmptyHero } from './copilot-empty-hero';
 import { CopilotHistoryPanel } from './copilot-history-panel';
 import { type CopilotPanelCopy, getCopilotPanelCopy } from './copilot-pages';
@@ -430,13 +431,22 @@ function ThreadBody({
  * their place. On a Copilot page the page's copy and suggestions replace the workflow editor's.
  */
 export function CopilotThreadPanel() {
-  const { chat, pageContext, isBusy, hasRunError, isHistoryOpen } = useCopilotWebChat();
+  const { chat, pageContext, blockedReason, isBusy, hasRunError, isHistoryOpen } = useCopilotWebChat();
   const messages = chat?.messages;
   const hasMessages = (messages?.length ?? 0) > 0;
   const copy = getCopilotPanelCopy(pageContext);
   const turns = useMemo(() => groupCopilotTurns(orderStoppedTurns(messages ?? [])), [messages]);
   const followUps = getSettledCopilotFollowUps(turns, { isBusy, hasRunError });
   const ghostIndex = followUps.findIndex((followUp) => !followUp.url);
+
+  if (blockedReason) {
+    return (
+      <>
+        <CopilotBlockedState reason={blockedReason} />
+        <CopilotBlockedComposer reason={blockedReason} />
+      </>
+    );
+  }
 
   if (isHistoryOpen) return <CopilotHistoryPanel />;
 
