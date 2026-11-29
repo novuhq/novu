@@ -137,6 +137,19 @@ describe('tool-approval', () => {
       await expect(wrapToolCallOf(middleware)(request, handler)).resolves.toBe(output);
       expect(handler).toHaveBeenCalledWith(request);
     });
+
+    it('awaits an async check, so a call that will fail runs without a card', async () => {
+      const middleware = createApprovalMiddleware(async (call) => (call.args as { amount: number }).amount > 100);
+      const output = new ToolMessage({ content: 'refused', tool_call_id: 'tc_3' });
+      const handler = vi.fn().mockResolvedValue(output);
+
+      const small = { toolCall: { id: 'tc_3', name: 'issueRefund', args: { amount: 5 } } };
+      await expect(wrapToolCallOf(middleware)(small, handler)).resolves.toBe(output);
+      await expect(
+        wrapToolCallOf(middleware)({ toolCall: { id: 'tc_4', name: 'issueRefund', args: { amount: 500 } } }, handler)
+      ).rejects.toBeInstanceOf(NovuToolApprovalRequired);
+      expect(handler).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('executeApprovedTools', () => {
@@ -157,6 +170,38 @@ describe('tool-approval', () => {
         output: { ok: true, input: { amount: 300 } },
         preview: 'Tool "issueRefund" result',
       });
+    });
+
+    // Thrown, the error failed the turn with a generic message and the next turn ran the approved call again.
+    it('records an approved tool that throws as a failed result, so the model can say why', async () => {
+      const ctx = fakeRuntimeCtx(approvedCycleHistory());
+      const tool = fakeTool('issueRefund', () => {
+        throw new Error('Refunds over $200 need a manager.');
+      });
+
+      const results = await executeApprovedTools([tool], ctx);
+
+      expect(results.get('tc_1')).toEqual({
+        toolCallId: 'tc_1',
+        toolName: 'issueRefund',
+        output: 'Error: Refunds over $200 need a manager.',
+      });
+      expect(ctx.emitToolResult).toHaveBeenCalledWith({
+        toolCallId: 'tc_1',
+        toolName: 'issueRefund',
+        output: 'Error: Refunds over $200 need a manager.',
+        preview: 'Tool "issueRefund" failed',
+      });
+    });
+
+    it('lets the error through when the user stopped the turn', async () => {
+      const ctx = Object.assign(fakeRuntimeCtx(approvedCycleHistory()), { signal: AbortSignal.abort() });
+      const tool = fakeTool('issueRefund', () => {
+        throw new Error('aborted');
+      });
+
+      await expect(executeApprovedTools([tool], ctx)).rejects.toThrow('aborted');
+      expect(ctx.emitToolResult).not.toHaveBeenCalled();
     });
 
     it('returns empty when nothing is awaiting execution', async () => {

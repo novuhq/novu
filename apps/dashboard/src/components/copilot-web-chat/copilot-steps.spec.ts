@@ -15,6 +15,7 @@ import {
   getCanvasChanges,
   getCardTurnSteps,
   getCardTurnWorkflowId,
+  getReviewTurnSteps,
   getThoughtSeconds,
   readCopilotStepEvent,
 } from './copilot-steps';
@@ -306,9 +307,9 @@ describe('getCanvasChanges', () => {
     expect(getCanvasChanges(firstTurn, open)).toEqual([DIGEST_ADDED]);
   });
 
-  it('marks none once the review was answered or a newer message applied it', () => {
+  it('marks none once the review was answered, and keeps marking it after the user sent another message', () => {
     expect(getCanvasChanges([...firstTurn, noteCard('note_1')], open)).toEqual([]);
-    expect(getCanvasChanges([...firstTurn, userMessage('msg_2')], open)).toEqual([]);
+    expect(getCanvasChanges([...firstTurn, userMessage('msg_2')], open)).toEqual([DIGEST_ADDED]);
   });
 
   it('marks none for the review of another workflow, or off the workflow editor', () => {
@@ -316,14 +317,55 @@ describe('getCanvasChanges', () => {
     expect(getCanvasChanges(firstTurn, { isAnswering: false, workflowId: undefined })).toEqual([]);
   });
 
-  it('marks what the turn being answered changed so far, instead of the review it applied', () => {
+  it('marks the open review plus what the turn being answered changed so far, which adds to it', () => {
     const answering = [
       ...firstTurn,
       userMessage('msg_2'),
       assistantMessage('run_2', [stepPart({ id: 'b', label: 'Edited', change: EMAIL_EDITED })]),
     ];
 
-    expect(getCanvasChanges(answering, { isAnswering: true, workflowId: 'wf_1' })).toEqual([EMAIL_EDITED]);
+    expect(getCanvasChanges(answering, { isAnswering: true, workflowId: 'wf_1' })).toEqual([
+      DIGEST_ADDED,
+      EMAIL_EDITED,
+    ]);
+  });
+
+  // A turn that saves into an open review and ends without its own card: Discard reverts its changes too.
+  it('counts a later turn that ended without a card, such as a stopped one', () => {
+    const stopped = [
+      ...firstTurn,
+      userMessage('msg_2'),
+      { ...assistantMessage('run_2', [stepPart({ id: 'b', label: 'Edited', change: EMAIL_EDITED })]), stopped: true },
+    ];
+
+    expect(getCanvasChanges(stopped, open)).toEqual([DIGEST_ADDED, EMAIL_EDITED]);
+    expect(getReviewTurnSteps(stopped, 'card_1').map((step) => step.id)).toEqual(['a', 'b']);
+  });
+
+  it('counts an earlier turn whose card never came, and nothing before the last answered review', () => {
+    const earlier = [
+      userMessage('msg_0'),
+      assistantMessage('run_0', [stepPart({ id: 'kept', label: 'Edited', change: EMAIL_EDITED })]),
+      reviewCard('card_0'),
+      noteCard('note_0'),
+      userMessage('msg_1'),
+      assistantMessage('run_1', [stepPart({ id: 'orphan', label: 'Edited', change: EMAIL_EDITED })]),
+      ...firstTurn,
+    ];
+
+    expect(getReviewTurnSteps(earlier, 'card_1').map((step) => step.id)).toEqual(['orphan', 'a']);
+  });
+
+  it('marks every turn of a review that spans turns', () => {
+    const twoTurns = [
+      ...firstTurn,
+      userMessage('msg_2'),
+      assistantMessage('run_2', [stepPart({ id: 'b', label: 'Edited', change: EMAIL_EDITED })]),
+      reviewCard('card_2'),
+    ];
+
+    expect(getCanvasChanges(twoTurns, open)).toEqual([DIGEST_ADDED, EMAIL_EDITED]);
+    expect(getReviewTurnSteps(twoTurns, 'card_2').map((step) => step.id)).toEqual(['a', 'b']);
   });
 
   it('marks nothing of an answering turn that changes another workflow', () => {

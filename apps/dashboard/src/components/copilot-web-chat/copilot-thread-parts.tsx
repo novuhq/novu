@@ -22,6 +22,7 @@ import {
   buildAssistantBlocks,
   getReplyAfter,
   getUserMessageText,
+  isResumePrompt,
   summarizeToolGroup,
   type ToolChange,
   type ToolRow,
@@ -36,6 +37,10 @@ const CHANGE_STYLES: Record<ToolChange, string> = {
 
 export function CopilotUserMessage({ message }: { message: AgentMessage }) {
   const text = getUserMessageText(message);
+
+  if (isResumePrompt(text)) {
+    return <div className="text-right text-xs leading-4 text-text-soft">Resumed</div>;
+  }
 
   return (
     <div className="flex flex-col items-end">

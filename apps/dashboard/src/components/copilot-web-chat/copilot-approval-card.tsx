@@ -23,9 +23,10 @@ export function CopilotApprovalBlock({ part }: { part: AgentApprovalPart }) {
   const change = describeCopilotChange(part, { name: integration?.name, environmentName: environment?.name });
 
   if (part.state !== 'pending') {
+    // "Not approved", not "Rejected": a request the user left unanswered by sending a new message expires as denied.
     return (
       <p className="text-xs leading-4 text-text-soft">
-        {part.state === 'approved' ? 'Approved' : 'Rejected'}: {change}.
+        {part.state === 'approved' ? 'Approved' : 'Not approved'}: {change}.
       </p>
     );
   }

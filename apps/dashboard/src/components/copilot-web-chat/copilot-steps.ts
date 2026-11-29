@@ -7,7 +7,7 @@ import {
   type CopilotWorkflowStepChange,
   type StepTypeEnum,
 } from '@novu/shared';
-import { getOpenReviewActions } from './copilot-web-chat-utils';
+import { getOpenReviewActions, getReviewSpan } from './copilot-web-chat-utils';
 
 const CHANGE_KINDS: ReadonlySet<string> = new Set(Object.values(CopilotWorkflowChangeEnum));
 
@@ -172,6 +172,18 @@ export function getCardTurnSteps(messages: readonly AgentMessage[], sourceMessag
   return collectTurnSteps(getCardTurnReplies(messages, sourceMessageId));
 }
 
+/** The messages of every turn a review card covers (see `getReviewSpan`). */
+function getReviewTurnReplies(messages: readonly AgentMessage[], sourceMessageId: string): AgentMessage[] {
+  const span = getReviewSpan(messages, sourceMessageId);
+
+  return span ? messages.slice(span.start, span.end) : [];
+}
+
+/** The steps of every turn a review card covers. */
+export function getReviewTurnSteps(messages: readonly AgentMessage[], sourceMessageId: string): CopilotStepEventData[] {
+  return collectTurnSteps(getReviewTurnReplies(messages, sourceMessageId));
+}
+
 function readWorkflowId(data: unknown): string | undefined {
   const workflowId = (data as { workflowId?: unknown } | null)?.workflowId;
 
@@ -201,6 +213,11 @@ export function getCardTurnWorkflowId(messages: readonly AgentMessage[], sourceM
   return getRepliesWorkflowId(getCardTurnReplies(messages, sourceMessageId));
 }
 
+/** The workflow a review changed, across every turn it covers. */
+export function getReviewWorkflowId(messages: readonly AgentMessage[], sourceMessageId: string): string | undefined {
+  return getRepliesWorkflowId(getReviewTurnReplies(messages, sourceMessageId));
+}
+
 /** The review card the canvas reviews: the thread's open one, also while a click on it waits for the agent. */
 export function getOpenReviewSourceMessageId(messages: readonly AgentMessage[]): string | undefined {
   const { keep, revert } = getOpenReviewActions(messages);
@@ -209,9 +226,9 @@ export function getOpenReviewSourceMessageId(messages: readonly AgentMessage[]):
 }
 
 /**
- * The steps the canvas of `workflowId` marks: what the turn the Copilot is answering changed so far, else what the open
- * review card holds, as long as that is this workflow's. Once the review is answered, or another message applied it,
- * the canvas marks none.
+ * The steps the canvas of `workflowId` marks: what the open review of this workflow holds, which runs to the end of
+ * the thread and so includes what the turn the Copilot is answering changed so far; else that turn's changes alone.
+ * Once the review is answered the canvas marks none.
  */
 export function getCanvasChanges(
   messages: readonly AgentMessage[],
@@ -219,16 +236,14 @@ export function getCanvasChanges(
 ): CopilotWorkflowStepChange[] {
   if (!workflowId) return [];
 
-  if (isAnswering) {
-    const replies = messages.slice(findRepliesStart(messages, messages.length));
-    const changedWorkflowId = getRepliesWorkflowId(replies);
-    if (changedWorkflowId && changedWorkflowId !== workflowId) return [];
-
-    return collectChangeRows(collectTurnSteps(replies));
-  }
+  const replies = isAnswering ? messages.slice(findRepliesStart(messages, messages.length)) : [];
+  const answeringWorkflowId = getRepliesWorkflowId(replies);
+  if (answeringWorkflowId && answeringWorkflowId !== workflowId) return [];
 
   const sourceMessageId = getOpenReviewSourceMessageId(messages);
-  if (!sourceMessageId || getCardTurnWorkflowId(messages, sourceMessageId) !== workflowId) return [];
+  if (sourceMessageId && getReviewWorkflowId(messages, sourceMessageId) === workflowId) {
+    return collectChangeRows(getReviewTurnSteps(messages, sourceMessageId));
+  }
 
-  return collectChangeRows(getCardTurnSteps(messages, sourceMessageId));
+  return collectChangeRows(collectTurnSteps(replies));
 }

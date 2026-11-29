@@ -12,15 +12,18 @@ import {
   buildAssistantBlocks,
   buildCopilotMetadata,
   buildResumePrompt,
+  canTryAgainReview,
   countCopilotIssuesByStep,
   getCopilotContextLabel,
   getCopilotLinkKind,
   getCopilotTypingLabel,
+  getFirstReviewCardMessageId,
   getOpenCopilotIssues,
   getOpenReviewActions,
   getReplyAfter,
   getReviewCardState,
   getTryAgainPrompt,
+  isResumePrompt,
   loadStoppedPrompt,
   loadTryAgainPrompt,
   orderStoppedTurns,
@@ -68,19 +71,21 @@ function cardMessageWith(id: string, children: AgentCardChild[]): AgentMessage {
 
 function reviewButton(
   actionId: CopilotReviewActionEnum,
-  disabled?: boolean
+  disabled?: boolean,
+  snapshotId = 'snapshot_1'
 ): Extract<AgentCardChild, { type: 'button' }> {
-  return { type: 'button', id: actionId, label: actionId, value: 'snapshot_1', disabled };
+  return { type: 'button', id: actionId, label: actionId, value: snapshotId, disabled };
 }
 
-function reviewCardMessage(id: string): AgentMessage {
+/** A review card; a later turn that added to the review posts one with the same snapshot. */
+function reviewCardMessage(id: string, snapshotId = 'snapshot_1'): AgentMessage {
   return cardMessageWith(id, [
     {
       type: 'actions',
       children: [
-        reviewButton(CopilotReviewActionEnum.KEEP),
-        reviewButton(CopilotReviewActionEnum.REVERT),
-        reviewButton(CopilotReviewActionEnum.TRY_AGAIN),
+        reviewButton(CopilotReviewActionEnum.KEEP, false, snapshotId),
+        reviewButton(CopilotReviewActionEnum.REVERT, false, snapshotId),
+        reviewButton(CopilotReviewActionEnum.TRY_AGAIN, false, snapshotId),
       ],
     },
   ]);
@@ -145,7 +150,7 @@ describe('getOpenReviewActions (click state)', () => {
     expect(getOpenReviewActions([...messages, noteCardMessage('card_note')])).toEqual({});
   });
 
-  it("leaves the review to the user's next message, not to a later card of next steps", () => {
+  it("keeps the review open past a later card of next steps and the user's next message", () => {
     const nextSteps = cardMessageWith('card_next_steps', [
       {
         type: 'actions',
@@ -158,8 +163,8 @@ describe('getOpenReviewActions (click state)', () => {
 
     expect(getOpenReviewActions([...messages, nextSteps]).keep).toEqual(reviewAction('card_review', KEEP));
     expect(getReviewCardState([...messages, nextSteps], 'card_review')).toBe('open');
-    // A later turn's answer with next steps leaves the changes applied, with their Revert, not answered.
-    expect(getReviewCardState([...messages, userMessage('msg_2', 'Why?'), nextSteps], 'card_review')).toBe('applied');
+    // NV-9677: sending a message never decides the review.
+    expect(getReviewCardState([...messages, userMessage('msg_2', 'Why?'), nextSteps], 'card_review')).toBe('open');
   });
 
   it('offers a card again after the agent only answered in plain text', () => {
@@ -182,14 +187,54 @@ describe('getOpenReviewActions (click state)', () => {
 });
 
 describe('getOpenReviewActions (a newer message)', () => {
-  it('offers nothing once the user sent another message, which applied the changes', () => {
+  // NV-9677: a new message kept the changes without asking, and left only a Revert until the next turn.
+  it('keeps offering Keep all and Discard after the user sent another message', () => {
     expect(
       getOpenReviewActions([
         userMessage('msg_1', 'Add SMS'),
         reviewCardMessage('card_review'),
         userMessage('msg_2', 'Hi'),
       ])
-    ).toEqual({});
+    ).toEqual({ keep: reviewAction('card_review', KEEP), revert: reviewAction('card_review', REVERT) });
+  });
+
+  it("moves to a later turn's card of the same review", () => {
+    expect(
+      getOpenReviewActions([
+        userMessage('msg_1', 'Add SMS'),
+        reviewCardMessage('card_review'),
+        userMessage('msg_2', 'Shorter'),
+        reviewCardMessage('card_review_2'),
+      ]).keep
+    ).toEqual(reviewAction('card_review_2', KEEP));
+  });
+});
+
+describe('getFirstReviewCardMessageId and canTryAgainReview', () => {
+  const twoTurns = [
+    userMessage('msg_1', 'Add SMS'),
+    reviewCardMessage('card_review'),
+    userMessage('msg_2', 'Shorter'),
+    reviewCardMessage('card_review_2'),
+  ];
+
+  it('finds the first card of a review that spans turns', () => {
+    expect(getFirstReviewCardMessageId(twoTurns, 'card_review_2')).toBe('card_review');
+    expect(getFirstReviewCardMessageId(twoTurns, 'card_review')).toBe('card_review');
+    expect(
+      getFirstReviewCardMessageId(
+        [...twoTurns.slice(0, 3), reviewCardMessage('card_other', 'snapshot_2')],
+        'card_other'
+      )
+    ).toBe('card_other');
+  });
+
+  // Try again reverts the review and resends its first turn's message.
+  it("offers Try again only on a one-turn review that answers the user's last message", () => {
+    expect(canTryAgainReview(twoTurns.slice(0, 2), 'card_review')).toBe(true);
+    expect(canTryAgainReview(twoTurns.slice(0, 3), 'card_review')).toBe(false);
+    expect(canTryAgainReview(twoTurns, 'card_review_2')).toBe(false);
+    expect(canTryAgainReview(twoTurns, 'card_missing')).toBe(false);
   });
 });
 
@@ -203,8 +248,8 @@ describe('getReviewCardState', () => {
     );
   });
 
-  it('is applied once the user sent another message', () => {
-    expect(getReviewCardState([...turn, userMessage('msg_2', 'Make it shorter')], 'card_review')).toBe('applied');
+  it('stays open after the user sent another message', () => {
+    expect(getReviewCardState([...turn, userMessage('msg_2', 'Make it shorter')], 'card_review')).toBe('open');
   });
 
   it('stays open after a send the server never accepted', () => {
@@ -213,10 +258,16 @@ describe('getReviewCardState', () => {
     expect(getReviewCardState([...turn, failedSend], 'card_review')).toBe('open');
   });
 
-  it('is replaced by a newer turn’s review card, and answered by a note', () => {
+  it("is merged into a later turn's card of the same review, replaced by another review's, and answered by a note", () => {
     expect(
       getReviewCardState(
         [...turn, userMessage('msg_2', 'Make it shorter'), reviewCardMessage('card_review_2')],
+        'card_review'
+      )
+    ).toBe('merged');
+    expect(
+      getReviewCardState(
+        [...turn, userMessage('msg_2', 'Change the other one'), reviewCardMessage('card_other', 'snapshot_2')],
         'card_review'
       )
     ).toBe('replaced');
@@ -287,6 +338,14 @@ describe('buildResumePrompt', () => {
       'Continue where you left off: Add a digest step'
     );
     expect(buildResumePrompt(undefined)).toBe('Continue where you left off.');
+  });
+
+  // NV-9677: the thread showed it as a bubble, as if the user had asked again.
+  it('is told apart from what the user typed, so the thread shows it as a marker', () => {
+    expect(isResumePrompt(buildResumePrompt('Add a digest step'))).toBe(true);
+    expect(isResumePrompt(buildResumePrompt(undefined))).toBe(true);
+    expect(isResumePrompt('Add a digest step')).toBe(false);
+    expect(isResumePrompt('Continue where you left off yesterday with the email')).toBe(false);
   });
 });
 

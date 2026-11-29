@@ -2,14 +2,7 @@ import type { AgentCardChild } from '@novu/js';
 import { CopilotReviewActionEnum, type CopilotWorkflowStepChange } from '@novu/shared';
 import { Fragment } from 'react';
 import type { IconType } from 'react-icons';
-import {
-  RiArrowGoBackLine,
-  RiArrowRightSLine,
-  RiCheckLine,
-  RiCloseLine,
-  RiRefreshLine,
-  RiRouteFill,
-} from 'react-icons/ri';
+import { RiArrowRightSLine, RiCheckLine, RiCloseLine, RiRefreshLine, RiRouteFill } from 'react-icons/ri';
 import { useMatch, useNavigate, useParams } from 'react-router-dom';
 import { LinkButton } from '@/components/primitives/button-link';
 import { useWorkflowEditorRoutes } from '@/components/workflow-editor/use-workflow-editor-routes';
@@ -18,9 +11,13 @@ import { buildRoute } from '@/utils/routes';
 import { cn } from '@/utils/ui';
 import { CopilotChangeRow } from './copilot-change-row';
 import { getCardButtonLabel } from './copilot-review-labels';
-import { collectChangeRows, getCardTurnSteps, getCardTurnWorkflowId } from './copilot-steps';
+import { collectChangeRows, getReviewTurnSteps, getReviewWorkflowId } from './copilot-steps';
 import { useCopilotWebChat } from './copilot-web-chat-context';
-import { COPILOT_RAISED_SURFACE_SHADOW, type CopilotReviewCardState } from './copilot-web-chat-utils';
+import {
+  COPILOT_RAISED_SURFACE_SHADOW,
+  type CopilotReviewCardState,
+  canTryAgainReview,
+} from './copilot-web-chat-utils';
 
 type CardButtonChild = Extract<AgentCardChild, { type: 'button' }>;
 
@@ -151,44 +148,16 @@ function ReviewLinks({
   );
 }
 
-/** What a newer message left of the review: the changes stay, and Revert is offered while their snapshot is. */
-function AppliedRow({
-  revert,
-  disabled,
-  onClick,
-}: {
-  revert?: CardButtonChild;
-  disabled: boolean;
-  onClick: (button: CardButtonChild) => void;
-}) {
-  return (
-    <div className="flex items-center gap-1.5">
-      <span className="text-label-xs text-text-soft">Changes applied</span>
-      {revert && (
-        <>
-          <Separator />
-          <LinkButton
-            type="button"
-            variant="gray"
-            size="sm"
-            className="text-label-xs"
-            trailingIcon={RiArrowGoBackLine}
-            title={revert.tooltip}
-            disabled={disabled}
-            onClick={() => onClick(revert)}
-          >
-            Revert
-          </LinkButton>
-        </>
-      )}
-    </div>
-  );
+/** What a later turn's change to another workflow left of the review: it retired the snapshot and kept the changes. */
+function AppliedRow() {
+  return <span className="text-label-xs text-text-soft">Changes applied</span>;
 }
 
 /**
  * The Keep / Revert / Try again card of a turn that changed the workflow, as the design reads it: while it is open,
- * the turn's changes as a Suggested card and quiet Keep all · Discard · Try again links; once another message applied
- * them, `Changes applied · Revert`, or only `Changes applied` once a newer turn's change retired its snapshot.
+ * the review's changes as a Suggested card and quiet Keep all · Discard · Try again links, its changes counting every
+ * turn that added to it. Nothing once a later turn's card carries the review on, and `Changes applied` once a later
+ * change to another workflow kept them.
  */
 export function CopilotReviewBlock({
   state,
@@ -210,28 +179,26 @@ export function CopilotReviewBlock({
 
   switch (state) {
     case 'open': {
-      const changes = collectChangeRows(getCardTurnSteps(messages, sourceMessageId));
+      const changes = collectChangeRows(getReviewTurnSteps(messages, sourceMessageId));
+      // Try again resends the review's first message, so only while that is the user's last one.
+      const links = canTryAgainReview(messages, sourceMessageId)
+        ? buttons
+        : buttons.filter((button) => button.id !== CopilotReviewActionEnum.TRY_AGAIN);
       const isOpenWorkflow =
-        !!pageContext?.workflowId && getCardTurnWorkflowId(messages, sourceMessageId) === pageContext.workflowId;
+        !!pageContext?.workflowId && getReviewWorkflowId(messages, sourceMessageId) === pageContext.workflowId;
 
       return (
         <div className="flex flex-col gap-4">
           <p className="text-label-xs text-text-soft">Suggestions are ready. You can discard them if needed.</p>
           {changes.length > 0 && <SuggestedChanges changes={changes} isOpenWorkflow={isOpenWorkflow} />}
-          <ReviewLinks buttons={buttons} disabled={disabled} onClick={onClick} />
+          <ReviewLinks buttons={links} disabled={disabled} onClick={onClick} />
         </div>
       );
     }
-    case 'applied':
-      return (
-        <AppliedRow
-          revert={buttons.find((button) => button.id === CopilotReviewActionEnum.REVERT)}
-          disabled={disabled}
-          onClick={onClick}
-        />
-      );
+    case 'merged':
+      return null;
     case 'replaced':
-      return <AppliedRow disabled onClick={onClick} />;
+      return <AppliedRow />;
     default: {
       const unhandled: never = state;
 

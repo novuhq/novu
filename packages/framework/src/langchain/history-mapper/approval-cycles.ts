@@ -32,6 +32,17 @@ const TYPE_TOOL_APPROVAL_DECISION = 'tool_approval_decision';
 const TYPE_TOOL_RESULT = 'tool_result';
 
 const EXECUTION_DENIED = JSON.stringify({ type: 'execution-denied' });
+/**
+ * A denial the platform recorded, not the user: the API expires a pending approval when the user sends a new message
+ * instead of answering it, and a human-in-the-loop request that times out closes the same way. Told only "denied", the
+ * model said the user had rejected the change.
+ */
+const EXECUTION_EXPIRED = JSON.stringify({
+  type: 'execution-denied',
+  reason: "The approval request closed without the user approving it, so the call didn't run.",
+});
+/** The history role of an entry the platform wrote itself (the activity's sender type). */
+const SYSTEM_ROLE = 'system';
 
 // ─── Payload extractors ───────────────────────────────────────────────────────
 
@@ -78,9 +89,24 @@ function toolResultOf(entry: AgentHistoryEntry): ToolResultPayload | undefined {
 /** Snapshot of all approval cycles in the ledger, built before mapping any entry. */
 export interface ApprovalIndex {
   deniedApprovalIds: Set<string>;
+  /** The denied approvals the platform expired, not the user (see `EXECUTION_EXPIRED`). */
+  expiredApprovalIds: Set<string>;
   /** toolCallId → result payload (ledger `tool_result` rows, plus any `freshResults`). */
   toolResults: Map<string, ToolResultPayload>;
   approvalIdToToolCallId: Map<string, string>;
+}
+
+/** Records a denied decision, and whether the platform expired it rather than the user denying it. */
+function recordDenial(entry: AgentHistoryEntry, denied: Set<string>, expired: Set<string>): void {
+  const decision = decisionOf(entry);
+  if (!decision || decision.approved) {
+    return;
+  }
+
+  denied.add(decision.approvalId);
+  if (entry.role === SYSTEM_ROLE) {
+    expired.add(decision.approvalId);
+  }
 }
 
 export function buildApprovalIndex(
@@ -88,6 +114,7 @@ export function buildApprovalIndex(
   freshResults?: Map<string, ToolResultPayload>
 ): ApprovalIndex {
   const deniedApprovalIds = new Set<string>();
+  const expiredApprovalIds = new Set<string>();
   const toolResults = new Map<string, ToolResultPayload>();
   const approvalIdToToolCallId = new Map<string, string>();
 
@@ -98,10 +125,7 @@ export function buildApprovalIndex(
         approvalIdToToolCallId.set(approval.approvalId, approval.toolCallId);
       }
     } else if (entry.type === TYPE_TOOL_APPROVAL_DECISION) {
-      const decision = decisionOf(entry);
-      if (decision && !decision.approved) {
-        deniedApprovalIds.add(decision.approvalId);
-      }
+      recordDenial(entry, deniedApprovalIds, expiredApprovalIds);
     } else if (entry.type === TYPE_TOOL_RESULT) {
       const result = toolResultOf(entry);
       if (result) {
@@ -116,7 +140,7 @@ export function buildApprovalIndex(
     }
   }
 
-  return { deniedApprovalIds, toolResults, approvalIdToToolCallId };
+  return { deniedApprovalIds, expiredApprovalIds, toolResults, approvalIdToToolCallId };
 }
 
 // ─── Cycle classification ─────────────────────────────────────────────────────
@@ -156,9 +180,9 @@ function executedToolResult(result: ToolResultPayload): ToolMessage {
   });
 }
 
-function executionDeniedResult(approval: ToolApprovalRequestPayload): ToolMessage {
+function executionDeniedResult(approval: ToolApprovalRequestPayload, isExpired: boolean): ToolMessage {
   return new ToolMessage({
-    content: EXECUTION_DENIED,
+    content: isExpired ? EXECUTION_EXPIRED : EXECUTION_DENIED,
     tool_call_id: approval.toolCallId,
     name: approval.name,
     status: 'error',
@@ -177,7 +201,10 @@ export function mapApprovalRequest(entry: AgentHistoryEntry, index: ApprovalInde
 
   switch (state) {
     case 'denied':
-      return [assistantToolCall(approval), executionDeniedResult(approval)];
+      return [
+        assistantToolCall(approval),
+        executionDeniedResult(approval, index.expiredApprovalIds.has(approval.approvalId)),
+      ];
     case 'resolved': {
       const result = index.toolResults.get(approval.toolCallId);
       if (!result) {
