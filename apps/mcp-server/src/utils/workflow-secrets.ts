@@ -341,7 +341,7 @@ function inStoredOrder(controlValues: JsonObject, saved: JsonObject | undefined)
  * value (the rendered template is JSON, where that quote is escaped), and skips blanks before a filter name that `\s`
  * doesn't know. Any other spelling counts as left open.
  */
-const CLOSED_OUTPUT_PATTERN = /\{\{(?:'[^'{]*'|[\t\n\r !#-&(-z|~])*\}\}/g;
+const CLOSED_OUTPUT_PATTERN = /\{\{(?:'[^'{]*'|[\t\n\r !#-&(-/0-9:-@A-Z[-`a-z|~])*\}\}/g;
 
 /**
  * Whether a control value's Liquid can write unescaped text into the rendered JSON of a step's control values: a tag,
@@ -515,6 +515,11 @@ function redactUrl(url: unknown): unknown {
 	if (!match) return HIDDEN_SECRET;
 
 	const [, scheme = "", authority = "", path = "", query, fragment] = match;
+	// A Liquid expression left in the authority holds quoted text or is never closed, so where the rendered user info
+	// and host end is unknown, as in `{{ payload.url | default: 'https://user:password@host' }}`. Such a URL is hidden
+	// whole, as the host check compares it whole.
+	if (/\{[{%]/.test(authority)) return HIDDEN_SECRET;
+
 	const redacted = [
 		scheme,
 		redactAuthority(authority),

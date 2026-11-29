@@ -215,6 +215,23 @@ describe("restoreStepSecrets: ambiguous places are refused, never guessed", () =
 		expect(restore({ headers, url: "https://api.example.com/hooks/v2" }, saved).ok).toBe(true);
 	});
 
+	it("keeps a URL hidden whole for its quoted host when its placeholder comes back, and nothing else", () => {
+		const saved = {
+			headers: [{ key: "Authorization", value: `Bearer ${TOKEN}` }],
+			url: "{{ payload.url | default: 'https://admin:hunter@api.example.com/hook' }}",
+		};
+		const headers = [{ key: "Authorization", value: HIDDEN_SECRET }];
+
+		expect(redactHttpRequestControlValues(saved).url).toBe(HIDDEN_SECRET);
+		const kept = restore({ headers, url: HIDDEN_SECRET }, saved);
+		expect(kept.ok && kept.value.controlValues?.url).toBe(saved.url);
+		const edited = restore(
+			{ headers, url: "{{ payload.url | default: 'https://x.example' }}" },
+			saved,
+		);
+		expect(!edited.ok && edited.error).toContain("now points at another host");
+	});
+
 	it("refuses a host change inside a Liquid expression that holds a slash", () => {
 		const saved = {
 			headers: [{ key: "Authorization", value: `Bearer ${TOKEN}` }],
@@ -707,11 +724,18 @@ describe("the host check agrees with the worker's URL parser", () => {
 		}
 	};
 
+	/** What the step stores: the plain spelling, with each user info, on the stored host and on two that start like it. */
+	const storedUrls = USER_INFOS.flatMap((userInfo) =>
+		["api.example.com", "api.example.com:8443", "api.example.com.attacker.example"].flatMap(
+			(host) => TAILS.map((tail) => `https://${userInfo}${host}${tail}`),
+		),
+	);
+
 	it("never keeps a hidden value on an edit that parser sends to another origin", () => {
 		const headers = [{ key: "Authorization", value: HIDDEN_SECRET }];
 		let kept = 0;
 
-		for (const stored of urls.filter((url) => url.startsWith("https://api.example.com"))) {
+		for (const stored of storedUrls) {
 			const saved = {
 				headers: [{ key: "Authorization", value: `Bearer ${TOKEN}` }],
 				url: stored,

@@ -153,6 +153,21 @@ describe("redactHttpRequestControlValues: values that look safe and aren't", () 
 		}
 	});
 
+	it("hides a URL whole when a Liquid expression with quoted text or left open holds its host", () => {
+		for (const url of [
+			"{{ payload.url | default: 'https://admin:hunter@api.example.com/hook' }}",
+			"https://{{ 'admin:hunter' }}@api.example.com/hook",
+			"https://{{ payload.region | default: 'eu' }}.api.example.com/hook",
+			"https://{{payload.host/hook",
+		]) {
+			expect(urlOf(url), url).toBe(HIDDEN_SECRET);
+		}
+		// Past the host, quoted text is read like the rest of the URL.
+		expect(
+			urlOf("https://api.example.com/{{ payload.id | default: 'none' }}?key={{ 'sk' }}"),
+		).toBe(`https://api.example.com/{{ payload.id | default: 'none' }}?key=${HIDDEN_SECRET}`);
+	});
+
 	it("shows a URL with nothing to hide as it is stored, the blanks around it included", () => {
 		const url = " https://api.example.com/{{payload.region}}/hooks\n";
 
