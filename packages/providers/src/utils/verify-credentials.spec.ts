@@ -1,6 +1,12 @@
-import { VerifyCredentialsStatusEnum } from '@novu/stateless';
-import { describe, expect, test } from 'vitest';
-import { classifyHttpStatus, getErrorHttpStatus, verifyCredentialsWith } from './verify-credentials';
+import { CheckIntegrationResponseEnum, VerifyCredentialsStatusEnum } from '@novu/stateless';
+import { describe, expect, test, vi } from 'vitest';
+import {
+  CHECK_INTEGRATION_EMAIL,
+  classifyHttpStatus,
+  getErrorHttpStatus,
+  verifyCredentialsWith,
+  verifyCredentialsWithTestEmail,
+} from './verify-credentials';
 
 describe('getErrorHttpStatus', () => {
   test.each([
@@ -64,5 +70,37 @@ describe('verifyCredentialsWith', () => {
     });
 
     expect(result.message).not.toContain('SECRET');
+  });
+});
+
+describe('verifyCredentialsWithTestEmail', () => {
+  test('reports valid when the test email is accepted, and sends the standard test email', async () => {
+    const check = vi
+      .fn()
+      .mockResolvedValue({ success: true, message: 'ok', code: CheckIntegrationResponseEnum.SUCCESS });
+
+    const result = await verifyCredentialsWithTestEmail(check);
+
+    expect(result.status).toBe(VerifyCredentialsStatusEnum.VALID);
+    expect(check).toHaveBeenCalledWith(CHECK_INTEGRATION_EMAIL);
+  });
+
+  test('reports a failed check as inconclusive, even with BAD_CREDENTIALS, and drops its message', async () => {
+    const result = await verifyCredentialsWithTestEmail(
+      vi.fn().mockResolvedValue({
+        success: false,
+        message: 'POST https://api.example.com?token=SECRET failed',
+        code: CheckIntegrationResponseEnum.BAD_CREDENTIALS,
+      })
+    );
+
+    expect(result.status).toBe(VerifyCredentialsStatusEnum.INCONCLUSIVE);
+    expect(result.message).not.toContain('SECRET');
+  });
+
+  test('reports unreachable when the check throws', async () => {
+    const result = await verifyCredentialsWithTestEmail(vi.fn().mockRejectedValue(new Error('ETIMEDOUT')));
+
+    expect(result.status).toBe(VerifyCredentialsStatusEnum.UNREACHABLE);
   });
 });

@@ -6,11 +6,13 @@ import {
   IEmailOptions,
   IEmailProvider,
   ISendMessageSuccessResponse,
+  IVerifyCredentialsResponse,
 } from '@novu/stateless';
 
 import { Attachment, EmailParams, MailerSend, Recipient, Sender } from 'mailersend';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
 import { WithPassthrough } from '../../../utils/types';
+import { verifyCredentialsWith } from '../../../utils/verify-credentials';
 
 export class MailersendEmailProvider extends BaseProvider implements IEmailProvider {
   readonly id = EmailProviderIdEnum.MailerSend;
@@ -105,6 +107,11 @@ export class MailersendEmailProvider extends BaseProvider implements IEmailProvi
       id: response.headers['x-message-id'],
       date: new Date().toISOString(),
     };
+  }
+
+  /** Reads the account's API quota: a read-only call that never sends an email. */
+  async verifyCredentials(): Promise<IVerifyCredentialsResponse> {
+    return verifyCredentialsWith(() => this.mailerSend.others.getApiQuota());
   }
 
   async checkIntegration(options: IEmailOptions): Promise<ICheckIntegrationResponse> {

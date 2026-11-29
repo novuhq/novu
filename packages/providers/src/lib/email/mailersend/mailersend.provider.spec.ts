@@ -1,4 +1,4 @@
-import { CheckIntegrationResponseEnum } from '@novu/stateless';
+import { CheckIntegrationResponseEnum, VerifyCredentialsStatusEnum } from '@novu/stateless';
 import { expect, test, vi } from 'vitest';
 import { MailersendEmailProvider } from './mailersend.provider';
 
@@ -32,4 +32,28 @@ test('checkIntegration should still throw when the request never got an answer',
   vi.spyOn(provider['mailerSend'].email, 'send').mockRejectedValueOnce(new Error('socket hang up'));
 
   await expect(provider.checkIntegration(mail)).rejects.toThrow('socket hang up');
+});
+
+test('verifies credentials by reading the API quota, without sending an email', async () => {
+  const provider = new MailersendEmailProvider({ apiKey: 'API_KEY', from: 'test@test.com', senderName: 'Test' });
+  const getApiQuota = vi.spyOn(provider['mailerSend'].others, 'getApiQuota').mockResolvedValue({
+    statusCode: 200,
+    headers: {},
+    body: {},
+  });
+  const send = vi.spyOn(provider['mailerSend'].email, 'send');
+
+  expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.VALID);
+  expect(getApiQuota).toHaveBeenCalledTimes(1);
+  expect(send).not.toHaveBeenCalled();
+});
+
+test('reports a token MailerSend rejects as invalid', async () => {
+  const provider = new MailersendEmailProvider({ apiKey: 'API_KEY', from: 'test@test.com', senderName: 'Test' });
+  vi.spyOn(provider['mailerSend'].others, 'getApiQuota').mockRejectedValue({
+    statusCode: 401,
+    body: { message: 'Unauthenticated.' },
+  });
+
+  expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.INVALID);
 });

@@ -1,4 +1,9 @@
-import { IVerifyCredentialsResponse, VerifyCredentialsStatusEnum } from '@novu/stateless';
+import {
+  ICheckIntegrationResponse,
+  IEmailOptions,
+  IVerifyCredentialsResponse,
+  VerifyCredentialsStatusEnum,
+} from '@novu/stateless';
 
 /** Credential checks are interactive (a user clicked "Verify integration"), so they get a short cap. */
 export const VERIFY_CREDENTIALS_TIMEOUT_MS = 10_000;
@@ -80,5 +85,33 @@ export async function verifyCredentialsWith(
     const httpStatus = getErrorHttpStatus(error);
 
     return verifyCredentialsResponse(classify?.(httpStatus, error) ?? classifyHttpStatus(httpStatus));
+  }
+}
+
+/** The test email an email provider's `checkIntegration` sends. */
+export const CHECK_INTEGRATION_EMAIL: IEmailOptions = {
+  html: '<div>checking integration</div>',
+  subject: 'Checking Integration',
+  to: ['no-reply@novu.co'],
+};
+
+/**
+ * For an email provider with no read-only call to check its credentials: runs its `checkIntegration`, which
+ * sends {@link CHECK_INTEGRATION_EMAIL}.
+ * - A failure is inconclusive, never invalid: these checks also fail for request errors (bad sender, unverified
+ *   domain), so a failure doesn't prove the key was rejected.
+ * - The check's message is dropped: it carries raw provider errors, which must not reach the user.
+ */
+export async function verifyCredentialsWithTestEmail(
+  checkIntegration: (options: IEmailOptions) => Promise<ICheckIntegrationResponse>
+): Promise<IVerifyCredentialsResponse> {
+  try {
+    const result = await checkIntegration(CHECK_INTEGRATION_EMAIL);
+
+    return verifyCredentialsResponse(
+      result?.success ? VerifyCredentialsStatusEnum.VALID : VerifyCredentialsStatusEnum.INCONCLUSIVE
+    );
+  } catch {
+    return verifyCredentialsResponse(VerifyCredentialsStatusEnum.UNREACHABLE);
   }
 }
