@@ -37,6 +37,10 @@ const LAST_MESSAGE_CACHE_LIMIT = 10_000;
 // memory, so keep per-file downloads well below that.
 const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
 const MEDIA_FETCH_TIMEOUT_MS = 15_000;
+// Per-send budget across all attachments + voice, so one trigger can't make the worker buffer
+// (or wait on) an unbounded number of tenant-chosen downloads.
+const MAX_MEDIA_ITEMS = 10;
+const MAX_TOTAL_MEDIA_BYTES = 50 * 1024 * 1024;
 
 const safeDecode = (value: string): string => {
   try {
@@ -310,18 +314,28 @@ export class PhotonImessageChatProvider extends BaseProvider implements IChatPro
    */
   private async composeMediaContents(builders: SpectrumBuilders, overrides: IPhotonSendOverrides): Promise<unknown[]> {
     const contents: unknown[] = [];
-    const attachments =
+    const rawAttachments =
       typeof overrides.attachments === 'string' ? [overrides.attachments] : (overrides.attachments ?? []);
+    const attachmentUrls = (Array.isArray(rawAttachments) ? rawAttachments : []).filter(
+      (url): url is string => typeof url === 'string' && url.length > 0
+    );
+    const voiceUrl = typeof overrides.voice === 'string' && overrides.voice.length > 0 ? overrides.voice : undefined;
+    const itemCount = attachmentUrls.length + (voiceUrl ? 1 : 0);
 
-    for (const attachmentUrl of attachments) {
-      if (typeof attachmentUrl === 'string' && attachmentUrl.length > 0) {
-        const media = await this.downloadMedia(attachmentUrl, 'attachment');
-        contents.push(builders.attachment(media.data, { name: media.name, mimeType: media.mimeType }));
-      }
+    if (itemCount > MAX_MEDIA_ITEMS) {
+      throw new Error(`Photon iMessage supports at most ${MAX_MEDIA_ITEMS} attachments and voice notes per message`);
     }
 
-    if (typeof overrides.voice === 'string' && overrides.voice.length > 0) {
-      const media = await this.downloadMedia(overrides.voice, 'voice');
+    let remainingBytes = MAX_TOTAL_MEDIA_BYTES;
+
+    for (const attachmentUrl of attachmentUrls) {
+      const media = await this.downloadMedia(attachmentUrl, 'attachment', remainingBytes);
+      remainingBytes -= media.data.byteLength;
+      contents.push(builders.attachment(media.data, { name: media.name, mimeType: media.mimeType }));
+    }
+
+    if (voiceUrl) {
+      const media = await this.downloadMedia(voiceUrl, 'voice', remainingBytes);
       contents.push(builders.voice(media.data, { name: media.name, mimeType: media.mimeType }));
     }
 
@@ -330,7 +344,8 @@ export class PhotonImessageChatProvider extends BaseProvider implements IChatPro
 
   private async downloadMedia(
     rawUrl: string,
-    kind: 'attachment' | 'voice'
+    kind: 'attachment' | 'voice',
+    remainingBytes: number
   ): Promise<{ data: Buffer; name?: string; mimeType?: string }> {
     const url = parseHttpUrl(rawUrl);
     if (!url) {
@@ -341,7 +356,7 @@ export class PhotonImessageChatProvider extends BaseProvider implements IChatPro
       url,
       method: 'GET',
       timeoutMs: MEDIA_FETCH_TIMEOUT_MS,
-      maxResponseBytes: MAX_MEDIA_BYTES,
+      maxResponseBytes: Math.max(0, Math.min(MAX_MEDIA_BYTES, remainingBytes)),
     });
 
     if (response.statusCode < 200 || response.statusCode >= 300) {

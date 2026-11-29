@@ -303,6 +303,40 @@ test.each([
   expect(safeOutboundRequest).not.toHaveBeenCalled();
 });
 
+test('rejects more than 10 attachments and voice notes before downloading anything', async () => {
+  usersApiSpy();
+  const spectrum = spectrumSpy();
+
+  const provider = new PhotonImessageChatProvider(mockProviderConfig);
+  const attachments = Array.from({ length: 10 }, (_, i) => `https://example.com/${i}.jpg`);
+
+  await expect(
+    provider.sendMessage(buildOptions(), { attachments, voice: 'https://example.com/note.m4a' })
+  ).rejects.toThrow(/at most 10/);
+  expect(safeOutboundRequest).not.toHaveBeenCalled();
+  expect(spectrum.send).not.toHaveBeenCalled();
+});
+
+test('shrinks the per-download byte cap to what is left of the 50 MB per-send budget', async () => {
+  usersApiSpy();
+  spectrumSpy();
+  const twentyMb = Buffer.alloc(20 * 1024 * 1024);
+  vi.mocked(safeOutboundRequest).mockResolvedValue({
+    statusCode: 200,
+    statusMessage: 'OK',
+    headers: { 'content-type': 'image/jpeg' },
+    body: twentyMb,
+  });
+
+  const provider = new PhotonImessageChatProvider(mockProviderConfig);
+  await provider.sendMessage(buildOptions(), {
+    attachments: ['https://example.com/a.jpg', 'https://example.com/b.jpg', 'https://example.com/c.jpg'],
+  });
+
+  const caps = vi.mocked(safeOutboundRequest).mock.calls.map(([options]) => options.maxResponseBytes);
+  expect(caps).toEqual([25 * 1024 * 1024, 25 * 1024 * 1024, 10 * 1024 * 1024]);
+});
+
 test('should reply-thread to the previous message when replyToLast is set', async () => {
   usersApiSpy();
   const spectrum = spectrumSpy();
