@@ -329,6 +329,7 @@ function Thread() {
               {turn.prompt && <CopilotUserMessage message={turn.prompt} />}
               <CopilotTurnSteps
                 steps={collectTurnSteps(turn.replies)}
+                isWorking={isLastTurn && isAnswering}
                 activeLabel={isLastTurn ? activeLabel : undefined}
               />
               {turn.replies.map((message) => (

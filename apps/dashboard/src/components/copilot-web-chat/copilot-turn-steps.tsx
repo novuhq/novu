@@ -116,20 +116,25 @@ function Checklist({ items }: { items: ChecklistItem[] }) {
 }
 
 /**
- * What a turn did, from the `copilot.step` events of its replies: open while the Copilot works, with the step it is
- * on (`activeLabel`) last, then folded into "Thought for Xs" once the turn is done.
+ * What a turn did, from the `copilot.step` events of its replies: open while the Copilot works on the turn (`isWorking`),
+ * with the step it is on (`activeLabel`) last while there is one, then folded into "Thought for Xs" once the turn is
+ * done. The reply streaming in does not fold it: the turn can still call tools after it.
  */
 export function CopilotTurnSteps({
   steps,
+  isWorking,
   activeLabel,
 }: {
   steps: readonly CopilotStepEventData[];
+  isWorking: boolean;
   activeLabel?: string;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const items = buildItems(steps, activeLabel);
 
-  if (activeLabel !== undefined) {
+  if (isWorking) {
+    if (items.length === 0) return null;
+
     return (
       <output aria-label="Copilot progress" className="flex flex-col">
         <Checklist items={items} />
