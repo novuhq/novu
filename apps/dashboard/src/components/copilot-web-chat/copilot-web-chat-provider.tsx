@@ -7,7 +7,7 @@ import {
   type CopilotWorkflowStepChange,
 } from '@novu/shared';
 import { type ComponentProps, memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useCopilotConnectContext } from '@/components/connect/copilot-connect-context';
 import { CopilotConnectProvider } from '@/components/connect/copilot-connect-provider';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
@@ -179,6 +179,12 @@ export function CopilotWebChatProvider({
   // A blocked Copilot never connects, so it opens no web-chat session for an organization that turned it off.
   const { blockedReason, isLoading: isBlockedReasonLoading } = useCopilotBlockedReason();
   const canConnect = !!surface && !blockedReason && !isBlockedReasonLoading;
+  // A link into another environment renders once with the old one before `EnvironmentProvider` catches up. A bridge
+  // under that stale scope would take the chat handoff the link left for the new one, so none renders until then.
+  const { environmentSlug } = useParams<{ environmentSlug?: string }>();
+  const { currentEnvironment } = useEnvironment();
+  const isEnvironmentSettling =
+    !!environmentSlug && environmentSlug !== currentEnvironment?.slug && environmentSlug !== currentEnvironment?._id;
   const {
     isOpen,
     open,
@@ -314,14 +320,16 @@ export function CopilotWebChatProvider({
               {children}
               {canConnect && (
                 <CopilotConnectProvider>
-                  <CopilotWebChatBridge
-                    key={conversationScope}
-                    shell={bridgeShell}
-                    surface={surface}
-                    conversationScope={conversationScope}
-                    onConnected={setConnected}
-                    onMountedChange={setIsBridgeMounted}
-                  />
+                  {!isEnvironmentSettling && (
+                    <CopilotWebChatBridge
+                      key={conversationScope}
+                      shell={bridgeShell}
+                      surface={surface}
+                      conversationScope={conversationScope}
+                      onConnected={setConnected}
+                      onMountedChange={setIsBridgeMounted}
+                    />
+                  )}
                 </CopilotConnectProvider>
               )}
             </CopilotWebChatContext.Provider>
