@@ -8,6 +8,7 @@ import { WhatsAppFirstMessageStatus } from '../../human-relay/whatsapp-first-mes
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import { sendWebResponse, toWebRequest } from '../../shared/util/express-to-web-request';
 import { ChatInstanceRegistry, InboundCallbacks, platformAdapterKey } from './chat-instance.registry';
+import { isSlackAppHomeMessagesOpenedBody, SlackAppHomeOpenedIngress } from './slack-app-home-opened.ingress';
 import { isSlackAppUninstalledBody, SlackAppUninstallIngress } from './slack-app-uninstall.ingress';
 
 /**
@@ -36,7 +37,8 @@ export class InboundDispatcher {
     private readonly registry: ChatInstanceRegistry,
     private readonly agentConfigResolver: AgentConfigResolver,
     private readonly whatsAppFirstMessageStatus: WhatsAppFirstMessageStatus,
-    private readonly slackAppUninstall: SlackAppUninstallIngress
+    private readonly slackAppUninstall: SlackAppUninstallIngress,
+    private readonly slackAppHomeOpened: SlackAppHomeOpenedIngress
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -65,6 +67,19 @@ export class InboundDispatcher {
       source: options.source,
     });
     const { platform } = config;
+
+    // The Chat SDK drops Messages-tab opens unless `agentView` is on, so the welcome message is sent here.
+    if (
+      options.source === 'webhook_message' &&
+      platform === AgentPlatformEnum.SLACK &&
+      isSlackAppHomeMessagesOpenedBody(req.body)
+    ) {
+      await this.slackAppHomeOpened.handle(config, req);
+      res.status(200).json({});
+
+      return;
+    }
+
     const instanceKey = `${agentId}:${integrationIdentifier}`;
 
     const chat = await this.registry.getOrCreate(instanceKey, agentId, platform, config);
