@@ -162,11 +162,11 @@ export function ActivityFeedContent({
   const isActivityCopilotShown = useActiveCopilotPage() === CopilotPageEnum.ACTIVITY;
   const handleAskCopilot =
     isActivityCopilotShown && openCopilot && runQuestion ? () => openCopilot({ prefill: runQuestion }) : undefined;
-  // Opening the run attaches it, as the side panel registers it with the Copilot.
+  // Opening the run attaches it, as the side panel registers it with the Copilot. Selecting the open run would close it.
   const handleAskCopilotAboutRun =
     isActivityCopilotShown && openCopilot
       ? (run: Pick<IActivity, '_id' | 'jobs'>) => {
-          handleActivitySelect(run._id);
+          if (run._id !== activityItemId) handleActivitySelect(run._id);
           openCopilot({ prefill: getWorkflowRunQuestion(getActivityStatus(run.jobs) === JobStatusEnum.FAILED) });
         }
       : undefined;
