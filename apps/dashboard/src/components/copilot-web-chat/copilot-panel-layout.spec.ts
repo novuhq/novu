@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   COPILOT_PANEL_DEFAULT_SIZE,
   clampCopilotPanelPosition,
+  getCopilotDroppedLayout,
   getCopilotDroppedOffset,
   getCopilotPanelMaxSize,
   getCopilotTopLimit,
@@ -197,6 +198,43 @@ describe('getCopilotDroppedOffset', () => {
     expect(getCopilotDroppedOffset({ left: 1010, top: 220, size, viewport: wide, sheetLift: 57 })).toEqual({
       right: 30,
       bottom: 80,
+    });
+  });
+});
+
+describe('getCopilotDroppedLayout', () => {
+  it('keeps a panel shrunk to fit above the launcher where it was dropped, at the size it showed', () => {
+    // Over a sheet on a short window the panel above the launcher shrinks to 700 - 123 - 56 = 521px tall.
+    const frame = resolveCopilotPanelFrame({ layout: defaultLayout, viewport: short, sheetLift: 57, topLimit });
+    expect(frame).toEqual({ right: 16, bottom: 123, width: 400, height: 521 });
+
+    const dropped = getCopilotDroppedLayout({
+      layout: defaultLayout,
+      frame,
+      left: 200,
+      top: 80,
+      viewport: short,
+      sheetLift: 57,
+    });
+
+    expect(dropped).toEqual({ size: { width: 400, height: 521 }, offset: { right: 424, bottom: 99 } });
+    // Its top edge stays at 700 - 99 - 521 = 80 instead of growing to 560px and jumping up under the top bar.
+    expect(resolveCopilotPanelFrame({ layout: dropped, viewport: short, sheetLift: 57, topLimit })).toEqual({
+      right: 424,
+      bottom: 99,
+      width: 400,
+      height: 521,
+    });
+  });
+
+  it('keeps an expanded panel expanded, with the size it collapses back to', () => {
+    const layout = { size: COPILOT_PANEL_DEFAULT_SIZE, isExpanded: true };
+    const frame = resolveCopilotPanelFrame({ layout, viewport: short, sheetLift: 57, topLimit });
+
+    expect(getCopilotDroppedLayout({ layout, frame, left: 200, top: 80, viewport: short, sheetLift: 57 })).toEqual({
+      size: COPILOT_PANEL_DEFAULT_SIZE,
+      isExpanded: true,
+      offset: { right: 224, bottom: 99 },
     });
   });
 });

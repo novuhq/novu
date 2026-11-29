@@ -180,3 +180,29 @@ export function getCopilotDroppedOffset({
 
   return isHome ? undefined : offset;
 }
+
+/**
+ * The layout once a dragged panel is let go at `left`/`top`. It keeps the size it showed while dragged: a panel shrunk
+ * to fit above the launcher would otherwise grow once it has room, and its top edge would jump. An expanded panel stays
+ * expanded and keeps the size it collapses back to.
+ */
+export function getCopilotDroppedLayout({
+  layout,
+  frame,
+  left,
+  top,
+  viewport,
+  sheetLift,
+}: {
+  layout: CopilotPanelLayout;
+  frame: CopilotPanelFrame;
+  left: number;
+  top: number;
+  viewport: CopilotViewport;
+  sheetLift: number;
+}): CopilotPanelLayout {
+  const shown = { width: frame.width, height: frame.height };
+  const offset = getCopilotDroppedOffset({ left, top, size: shown, viewport, sheetLift });
+
+  return { ...layout, ...(!layout.isExpanded && { size: shown }), offset };
+}

@@ -16,7 +16,7 @@ import {
   type CopilotPanelFrame,
   type CopilotPanelLayout,
   type CopilotResizeEdge,
-  getCopilotDroppedOffset,
+  getCopilotDroppedLayout,
   resolveCopilotPanelFrame,
 } from './copilot-panel-layout';
 import {
@@ -246,8 +246,8 @@ export function CopilotPopoverMount() {
   const drag = useCopilotPanelDrag({
     panelRef,
     isShown,
-    onDrop: ({ left, top, size }) =>
-      setCopilotPanelLayout({ ...layout, offset: getCopilotDroppedOffset({ left, top, size, viewport, sheetLift }) }),
+    onDrop: ({ left, top }) =>
+      setCopilotPanelLayout(getCopilotDroppedLayout({ layout, frame, left, top, viewport, sheetLift })),
   });
   // Resizing sets a size of its own, so an expanded panel stops being expanded.
   const resize = useCopilotPanelResize({

@@ -25,7 +25,7 @@ export type CopilotPanelDragHandleProps = {
   onPointerCancel: (event: PointerEvent<HTMLElement>) => void;
 };
 
-export type CopilotPanelDrop = { left: number; top: number; size: CopilotPanelSize };
+export type CopilotPanelDrop = { left: number; top: number };
 
 export type CopilotPanelDrag = {
   isDragging: boolean;
@@ -75,7 +75,7 @@ export function useCopilotPanelDrag({
       event.currentTarget.releasePointerCapture(event.pointerId);
     if (!gesture.isDragging) return;
 
-    onDrop({ left: left.get(), top: top.get(), size: gesture.size });
+    onDrop({ left: left.get(), top: top.get() });
     setIsDragging(false);
   };
 
