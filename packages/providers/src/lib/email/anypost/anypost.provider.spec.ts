@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { IEmailOptions } from '@novu/stateless';
+import { IEmailOptions, VerifyCredentialsStatusEnum } from '@novu/stateless';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { AnypostEmailProvider } from './anypost.provider';
 
@@ -539,4 +539,24 @@ test('autoConfigureInboundWebhook falls back to "Unknown error" for a message-le
 
 beforeEach(() => {
   vi.restoreAllMocks();
+});
+
+test('verifies credentials with whoami', async () => {
+  const provider = new AnypostEmailProvider(mockConfig);
+  const whoami = vi.spyOn((provider as any).anypost, 'whoami').mockResolvedValue({});
+
+  expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.VALID);
+  expect(whoami).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ['authentication_error', 401, VerifyCredentialsStatusEnum.INVALID],
+  ['permission_error', 403, VerifyCredentialsStatusEnum.INCONCLUSIVE],
+  ['rate_limit_exceeded', 429, VerifyCredentialsStatusEnum.UNREACHABLE],
+  ['connection_error', null, VerifyCredentialsStatusEnum.UNREACHABLE],
+])('reports an Anypost %s as %s', async (type, status, expected) => {
+  const provider = new AnypostEmailProvider(mockConfig);
+  vi.spyOn((provider as any).anypost, 'whoami').mockRejectedValue(Object.assign(new Error(type), { type, status }));
+
+  expect((await provider.verifyCredentials()).status).toBe(expected);
 });

@@ -70,7 +70,7 @@ export class WorkflowValidationUtils {
 		step: Extract<WorkflowStep, { type: "http_request" }>,
 	): ApiResponse | null {
 		const { method, body } = step.controlValues;
-		const hasBody = Array.isArray(body) ? body.length > 0 : Boolean(body?.trim());
+		const hasBody = holdsBody(body);
 		const bodyMethods = new Set(["POST", "PUT", "PATCH"]);
 
 		if (hasBody && !bodyMethods.has(method)) {
@@ -176,6 +176,17 @@ function schemaHasPath(schema: Record<string, unknown>, path: string[]): boolean
 	}
 
 	return true;
+}
+
+/**
+ * Whether an HTTP request step's body holds anything. A body restored from storage can be in a shape the API stores
+ * and the step schema doesn't take, such as an object.
+ */
+function holdsBody(body: unknown): boolean {
+	if (typeof body === "string") return body.trim() !== "";
+	if (Array.isArray(body)) return body.length > 0;
+
+	return Boolean(body);
 }
 
 function errorResponse(text: string): ApiResponse {

@@ -1,3 +1,4 @@
+import { CHECK_INTEGRATION_EMAIL } from '@novu/providers';
 import { EmailProviderIdEnum } from '@novu/shared';
 import { IEmailEventBody, IEmailOptions, IEmailProvider } from '@novu/stateless';
 import { PlatformException } from '../../../utils/exceptions';
@@ -31,6 +32,7 @@ export abstract class BaseEmailHandler extends BaseHandler<IEmailProvider> imple
     return !!(this.provider.getMessageId && this.provider.parseEventBody);
   }
 
+  // biome-ignore lint/suspicious/noExplicitAny: pre-existing; mirrors the untyped provider webhook body contract
   public getMessageId(body: any): string[] {
     if (!this.provider.getMessageId) {
       return [];
@@ -44,7 +46,9 @@ export abstract class BaseEmailHandler extends BaseHandler<IEmailProvider> imple
     headers,
     rawBody,
   }: {
+    // biome-ignore lint/suspicious/noExplicitAny: pre-existing; mirrors the untyped provider webhook body contract
     rawBody: any;
+    // biome-ignore lint/suspicious/noExplicitAny: pre-existing; mirrors the untyped provider webhook body contract
     body: any;
     headers: Record<string, string>;
   }): Promise<{
@@ -59,6 +63,7 @@ export abstract class BaseEmailHandler extends BaseHandler<IEmailProvider> imple
     return this.provider.verifySignature({ body, headers, rawBody });
   }
 
+  // biome-ignore lint/suspicious/noExplicitAny: pre-existing; mirrors the untyped provider webhook body contract
   public parseEventBody(body: any, identifier: string, eventIndex?: number): IEmailEventBody | undefined {
     if (!this.provider.parseEventBody) {
       return undefined;
@@ -68,13 +73,7 @@ export abstract class BaseEmailHandler extends BaseHandler<IEmailProvider> imple
   }
 
   async check() {
-    const mailData: IEmailOptions = {
-      html: '<div>checking integration</div>',
-      subject: 'Checking Integration',
-      to: ['no-reply@novu.co'],
-    };
-
-    const { message, success, code } = await this.provider.checkIntegration(mailData);
+    const { message, success, code } = await this.provider.checkIntegration(CHECK_INTEGRATION_EMAIL);
 
     if (!success) {
       throw new PlatformException(
