@@ -20,7 +20,6 @@ import {
 } from './copilot-conversation-history';
 import { CopilotEmptyHero } from './copilot-empty-hero';
 import { COPILOT_PAGE_CONFIGS } from './copilot-pages';
-import { readStoredCopilotTitle, writeStoredCopilotTitle } from './copilot-popover-title';
 import { CopilotThinkingIndicator } from './copilot-thread-parts';
 import { useCopilotWebChat } from './copilot-web-chat-context';
 
@@ -250,11 +249,7 @@ export function CopilotHistoryPanel() {
     searchRef.current?.focus();
   };
 
-  const onSelect = (item: CopilotHistoryItem) => {
-    // The header shows the stored title until the chat's first prompt is loaded, which takes every older page.
-    if (!readStoredCopilotTitle(item.identifier)) writeStoredCopilotTitle(item.identifier, item.title);
-    resumeConversation(item.identifier);
-  };
+  const onSelect = (item: CopilotHistoryItem) => resumeConversation(item.identifier);
 
   const renderRow = (item: CopilotHistoryItem) => {
     const isCurrent = item.identifier === currentConversationId;
