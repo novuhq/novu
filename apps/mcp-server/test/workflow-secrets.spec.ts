@@ -1,60 +1,19 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import { HIDDEN_SECRET, redactStepSecrets, restoreStepSecrets } from "../src/tools/index";
+import { scrub } from "../src/utils/activity-format";
+import { redactUrl as redactBridgeUrl } from "../src/utils/agent-results";
 import {
-	HIDDEN_SECRET,
 	redactHttpRequestControlValues,
-	redactStepSecrets,
 	redactWorkflowSecrets,
-	restoreStepSecrets,
-} from "../src/tools/index";
-import { restoreWorkflowSecrets } from "../src/utils/workflow-secrets";
-import { fakeWorkflowsApi, stubApi } from "./fake-api";
+} from "../src/utils/workflow-secrets";
+import {
+	httpControlValues,
+	httpStep,
+	SLACK_SECRET,
+	TOKEN,
+	workflowWithHttpStep,
+} from "./fixtures/http-request-step";
 import { workflowResponseFixture } from "./fixtures/workflow-response";
-import { callTool, connectAllTools, textOf, tokenAccessors } from "./support";
-
-const TOKEN = "sk_live_51NvQx8Lk2Jd9PzQ4";
-const SLACK_SECRET = "A1b2C3d4E5f6G7h8I9j0K1l2";
-
-function httpControlValues() {
-	return {
-		body: JSON.stringify({
-			apiKey: TOKEN,
-			count: 3,
-			nested: { orderId: "{{payload.orderId}}", password: "hunter2" },
-		}),
-		headers: [
-			{ key: "Content-Type", value: "application/json" },
-			{ key: "Authorization", value: `Bearer ${TOKEN}` },
-			{ key: "X-Signature", value: "Bearer {{env.SIGNING_KEY}}" },
-			{ key: "X-Api-Key", value: "plain-key-123" },
-		],
-		method: "POST",
-		timeout: 5000,
-		url: `https://ops:${TOKEN}@hooks.slack.com/services/T0001/B0001/${SLACK_SECRET}?channel=alerts&token={{env.SLACK_TOKEN}}#frag`,
-	};
-}
-
-function httpStep(controlValues: Record<string, unknown> = httpControlValues()) {
-	return {
-		_id: "6650f0c2a1b2c3d4e5f60804",
-		controls: { dataSchema: {}, uiSchema: {}, values: controlValues },
-		controlValues,
-		issues: {},
-		name: "Notify Ops",
-		origin: "novu-cloud",
-		slug: "notify-ops_st_6650f0c2a1b2c3d4e5f60804",
-		stepId: "notify-ops",
-		type: "http_request",
-		variables: { properties: {}, type: "object" },
-		workflowDatabaseId: "6650f0c2a1b2c3d4e5f60718",
-		workflowId: "welcome",
-	};
-}
-
-function workflowWithHttpStep() {
-	const workflow = workflowResponseFixture();
-
-	return { ...workflow, steps: [...workflow.steps, httpStep()] };
-}
 
 describe("redactHttpRequestControlValues", () => {
 	const redacted = redactHttpRequestControlValues(httpControlValues());
@@ -100,6 +59,13 @@ describe("redactHttpRequestControlValues", () => {
 		expect(redactHttpRequestControlValues({ body: "{{payload | json}}" }).body).toBe(
 			"{{payload | json}}",
 		);
+	});
+
+	it("shows a JSON body with nothing to hide as it is stored, formatting and long integers included", () => {
+		const body =
+			'{\n  "orderId": "{{payload.orderId}}",\n  "channelId": 1234567890123456789\n}';
+
+		expect(redactHttpRequestControlValues({ body }).body).toBe(body);
 	});
 
 	it("hides key-value body values that aren't templates", () => {
@@ -149,9 +115,12 @@ describe("redactHttpRequestControlValues: values that look safe and aren't", () 
 		expect(JSON.stringify(headers)).not.toContain("sk_live");
 	});
 
-	it("hides a long mixed-case path segment without digits", () => {
+	it("hides a long mixed-case path segment without digits, a base64url one included", () => {
 		expect(urlOf("https://hooks.example.com/services/AbCdEfGhIjKlMnOpQrStUvWxYzAbCdEf")).toBe(
 			`https://hooks.example.com/services/${HIDDEN_SECRET}`,
+		);
+		expect(urlOf("https://hooks.example.com/hook/AbCdEfGh-IjKlMnOp_QrSt")).toBe(
+			`https://hooks.example.com/hook/${HIDDEN_SECRET}`,
 		);
 	});
 
@@ -161,6 +130,70 @@ describe("redactHttpRequestControlValues: values that look safe and aren't", () 
 			`https://example.com/a;token=${HIDDEN_SECRET};v=${HIDDEN_SECRET}`,
 		);
 	});
+
+	it("hides the user info of a URL in a spelling the worker's URL parser still sends", () => {
+		// No `//` and a host right after the scheme: the user info sits where the pattern doesn't look.
+		for (const url of [
+			"https:///admin:hunter@internal.example.com/hook",
+			"https:/admin:hunter@internal.example.com/hook",
+			"ht\ttps:///admin:hunter@internal.example.com/hook",
+		]) {
+			expect(urlOf(url), url).toBe(HIDDEN_SECRET);
+		}
+		expect(urlOf("{{payload.scheme}}://admin:hunter@internal.example.com/hook")).toBe(
+			HIDDEN_SECRET,
+		);
+		// That parser drops the blanks and control characters around a URL; other blanks keep it from sending at all.
+		for (const code of [0x20, 0x01, 0xa0, 0xfeff]) {
+			const blank = String.fromCharCode(code);
+
+			expect(urlOf(`${blank}https://admin:hunter@internal.example.com/hook`)).toBe(
+				`https://${HIDDEN_SECRET}@internal.example.com/hook`,
+			);
+		}
+	});
+
+	it("shows a URL with nothing to hide as it is stored, the blanks around it included", () => {
+		const url = " https://api.example.com/{{payload.region}}/hooks\n";
+
+		expect(urlOf(url)).toBe(url);
+	});
+
+	it("shows user info made only of templates, and hides a token in a bare query value past a slash", () => {
+		const templated = "https://{{env.USER}}:{{env.PASSWORD}}@api.example.com/v1/items";
+
+		expect(urlOf(templated)).toBe(templated);
+		expect(urlOf("https://api.example.com/hook?sk_live_abc123/x")).toBe(
+			`https://api.example.com/hook?${HIDDEN_SECRET}`,
+		);
+	});
+
+	// These two compare with `===`: a failed `toBe` would print both 100,000-character strings.
+	it("reads a long run of unclosed {{ once, not once for each", () => {
+		const url = `https://api.example.com/${"{{".repeat(100_000)}`;
+
+		expect(urlOf(url) === url).toBe(true);
+		expect(
+			restoreStepSecrets(
+				{
+					controlValues: { headers: [{ key: "X-Key", value: HIDDEN_SECRET }], url },
+					type: "http_request",
+				},
+				{
+					controlValues: { headers: [{ key: "X-Key", value: TOKEN }], url },
+					type: "http_request",
+				},
+			).ok,
+		).toBe(true);
+	}, 2000);
+
+	it("reads a long URL once when a line separator ends its fragment", () => {
+		const run = "a".repeat(100_000);
+
+		const shown = urlOf(`${run}#b${String.fromCharCode(0x2028)}`);
+
+		expect(shown === `${run}#${HIDDEN_SECRET}`).toBe(true);
+	}, 2000);
 
 	it("hides a short id that mixes letters and digits, such as a catch hook's", () => {
 		expect(urlOf("https://hooks.zapier.com/hooks/catch/123456/abc1d2e/")).toBe(
@@ -181,331 +214,21 @@ describe("redactHttpRequestControlValues: values that look safe and aren't", () 
 	});
 });
 
-describe("restoreStepSecrets: ambiguous places are refused, never guessed", () => {
-	const restore = (
-		controlValues: Record<string, unknown>,
-		saved: Record<string, unknown>,
-		_id?: string,
-	) =>
-		restoreStepSecrets(
-			{ _id, controlValues, stepId: "notify-ops", type: "http_request" },
-			{ controlValues: saved, stepId: "notify-ops", type: "http_request" },
-		);
-
-	it("refuses an array item placeholder once the array changed length", () => {
-		const saved = { body: JSON.stringify({ keys: ["secret-A", "secret-B"] }) };
-
-		expect(restore({ body: JSON.stringify({ keys: [HIDDEN_SECRET] }) }, saved).ok).toBe(false);
-		expect(
-			restore({ body: JSON.stringify({ keys: [HIDDEN_SECRET, HIDDEN_SECRET] }) }, saved),
-		).toMatchObject({ ok: true });
-	});
-
-	it("restores a header from its exact-case name first, and refuses a name two headers share", () => {
-		const saved = {
-			headers: [
-				{ key: "x-token", value: "secret-lower" },
-				{ key: "X-Token", value: "secret-upper" },
-			],
-		};
-
-		const exact = restore({ headers: [{ key: "X-Token", value: HIDDEN_SECRET }] }, saved);
-		expect(exact.ok && exact.value.controlValues?.headers).toEqual([
-			{ key: "X-Token", value: "secret-upper" },
-		]);
-		expect(restore({ headers: [{ key: "X-TOKEN", value: HIDDEN_SECRET }] }, saved).ok).toBe(
-			false,
-		);
-	});
-
-	it("catches a placeholder spelled with escapes in a JSON body, and a cut-short one", () => {
-		const saved = { body: JSON.stringify({ apiKey: TOKEN }) };
-		const escaped = `{"apiKey":"${"\\u2022".repeat(8)}"}`;
-
-		const result = restore({ body: escaped }, saved);
-		expect(result.ok && JSON.parse(result.value.controlValues?.body as string)).toEqual({
-			apiKey: TOKEN,
-		});
-		expect(restore({ body: JSON.stringify({ apiKey: "•••••••" }) }, saved).ok).toBe(false);
-	});
-
-	it("restores a nested JSON value the Copilot sends back as a pair's JSON text", () => {
-		const saved = {
-			body: JSON.stringify({ auth: { key: TOKEN }, orderId: "{{payload.orderId}}" }),
-		};
-
-		const result = restore(
-			{
-				body: [
-					{ key: "auth", value: `{ "key": "${HIDDEN_SECRET}" }` },
-					{ key: "orderId", value: "{{payload.orderId}}" },
-				],
-			},
-			saved,
-		);
-
-		// Back as the stored JSON body, with the nested object as an object, not its JSON text.
-		expect(result.ok && JSON.parse(result.value.controlValues?.body as string)).toEqual({
-			auth: { key: TOKEN },
-			orderId: "{{payload.orderId}}",
-		});
-	});
-
-	it("refuses to keep hidden header or body values on a URL moved to another host", () => {
-		const saved = {
-			headers: [{ key: "Authorization", value: `Bearer ${TOKEN}` }],
-			url: "https://api.example.com/hooks",
-		};
-		const headers = [{ key: "Authorization", value: HIDDEN_SECRET }];
-
-		const moved = restore({ headers, url: "https://attacker.example/collect" }, saved);
-		expect(!moved.ok && moved.error).toContain("now points at another host");
-		expect(restore({ headers, url: "https://api.example.com/hooks/v2" }, saved).ok).toBe(true);
-	});
-
-	it("refuses a host change inside a Liquid expression that holds a slash", () => {
-		const saved = {
-			headers: [{ key: "Authorization", value: `Bearer ${TOKEN}` }],
-			url: "https://{{ payload.host | remove: '/' | default: 'api.example.com' }}/hook",
-		};
-
-		const result = restore(
-			{
-				headers: [{ key: "Authorization", value: HIDDEN_SECRET }],
-				url: "https://{{ payload.host | remove: '/' | default: 'attacker.example' }}/hook",
-			},
-			saved,
-		);
-
-		expect(!result.ok && result.error).toContain("now points at another host");
-	});
-
-	it("refuses a case change inside a Liquid expression, which reads another variable", () => {
-		const saved = {
-			headers: [{ key: "Authorization", value: `Bearer ${TOKEN}` }],
-			url: "https://{{payload.host}}.example.com/hook",
-		};
-		const headers = [{ key: "Authorization", value: HIDDEN_SECRET }];
-
-		const renamed = restore(
-			{ headers, url: "https://{{payload.Host}}.example.com/hook" },
-			saved,
-		);
-		expect(!renamed.ok && renamed.error).toContain("now points at another host");
-		expect(
-			restore({ headers, url: "https://{{payload.host}}.EXAMPLE.com/hook" }, saved).ok,
-		).toBe(true);
-	});
-
-	it("refuses a host change hidden in the user info or behind a backslash", () => {
-		const saved = {
-			headers: [{ key: "Authorization", value: `Bearer ${TOKEN}` }],
-			url: "https://api.stripe.com/v1/charges",
-		};
-		const headers = [{ key: "Authorization", value: HIDDEN_SECRET }];
-
-		for (const url of [
-			"https://{{payload.host}}@api.stripe.com/v1/charges",
-			"https://evil.example\\@api.stripe.com/v1/charges",
-		]) {
-			const result = restore({ headers, url }, saved);
-			expect(!result.ok && result.error).toContain("now points at another host");
-		}
-	});
-
-	it("reads a URL whose host the worker finds elsewhere as a whole, so any change to it is another host", () => {
-		const headers = [{ key: "Authorization", value: HIDDEN_SECRET }];
-
-		for (const [stored, edited] of [
-			["https:///api.example.com/hook", "https:///attacker.example/collect"],
-			["https:/api.example.com/hook", "https:/attacker.example/collect"],
-			["https://\t/api.example.com/hook", "https://\t/attacker.example/collect"],
-			["ht\ttps://api.example.com/hook", "ht\ttps://attacker.example/collect"],
-			[
-				"{{payload.scheme}}://api.example.com/hook",
-				"{{payload.scheme}}://attacker.example/collect",
-			],
-		]) {
-			const saved = {
-				headers: [{ key: "Authorization", value: `Bearer ${TOKEN}` }],
-				url: stored,
-			};
-
-			const moved = restore({ headers, url: edited }, saved);
-			expect(!moved.ok && moved.error, edited).toContain("now points at another host");
-			expect(restore({ headers, url: stored }, saved).ok, stored).toBe(true);
-		}
-	});
-
-	it("refuses to keep hidden values when stored tags change order or go", () => {
-		const first = { key: "X-First", value: "{% assign destination = payload.firstHost %}" };
-		const second = { key: "X-Second", value: "{% assign destination = payload.secondHost %}" };
-		const saved = {
-			headers: [{ key: "Authorization", value: `Bearer ${TOKEN}` }, first, second],
-			url: "https://{{destination}}/hook",
-		};
-		const authorization = { key: "Authorization", value: HIDDEN_SECRET };
-
-		for (const headers of [
-			[authorization, second, first],
-			[authorization, first],
-		]) {
-			const result = restore({ headers, url: saved.url }, saved);
-			expect(!result.ok && result.error).toContain("can rewrite the request");
-		}
-		expect(restore({ headers: [authorization, first, second], url: saved.url }, saved).ok).toBe(
-			true,
-		);
-	});
-
-	it("refuses to keep hidden values next to a raw filter the step didn't have", () => {
-		const saved = {
-			headers: [
-				{ key: "Authorization", value: `Bearer ${TOKEN}` },
-				{ key: "X-Trace", value: "{{ payload.trace | raw }}" },
-			],
-			url: "https://api.example.com/hooks",
-		};
-		const kept = [
-			{ key: "Authorization", value: HIDDEN_SECRET },
-			{ key: "X-Trace", value: "{{ payload.trace | raw }}" },
-		];
-
-		expect(restore({ headers: kept, url: saved.url }, saved).ok).toBe(true);
-		const injected = restore(
-			{
-				headers: [
-					...kept,
-					{ key: "X-Inject", value: "{{ payload.x | url_decode | raw }}" },
-				],
-				url: saved.url,
-			},
-			saved,
-		);
-		expect(!injected.ok && injected.error).toContain("can rewrite the request");
-	});
-
+describe("a URL hides the same path segments wherever it is read", () => {
 	it.each([
-		["an echo tag in a new header", { key: "X-Inject", value: "{% echo payload.x %}" }],
-		["a cycle tag in a new header", { key: "X-Inject", value: "{% cycle payload.x, 'b' %}" }],
-		[
-			"a liquid echo in a new header",
-			{ key: "X-Inject", value: "{% liquid echo payload.x %}" },
-		],
-		["an unclosed output that spans fields", { key: "X-Inject", value: "{{ payload.x" }],
-	])(
-		"refuses to keep hidden values next to %s, which can rewrite the rendered request",
-		(_, header) => {
-			const saved = {
-				headers: [{ key: "Authorization", value: `Bearer ${TOKEN}` }],
-				url: "https://api.example.com/hooks",
-			};
+		["a short id that mixes letters and digits", "abc1d2e"],
+		["a percent-encoded token", "%41%42%43%31%32%33"],
+		["a long mixed-case token with a symbol in it", "AbCdEfGhIjKlMnOp:QrSt"],
+	])("%s, in a step, in Activity's error text and in an agent's bridge URL", (_, segment) => {
+		const url = `https://hooks.example.com/hooks/${segment}/send`;
 
-			const result = restore(
-				{
-					headers: [{ key: "Authorization", value: HIDDEN_SECRET }, header],
-					url: saved.url,
-				},
-				saved,
-			);
-
-			expect(!result.ok && result.error).toContain("can rewrite the request");
-		},
-	);
-
-	it("refuses a tag spanning the URL path and a response schema key", () => {
-		const saved = {
-			headers: [{ key: "Authorization", value: `Bearer ${TOKEN}` }],
-			url: "https://api.example.com/hooks",
-		};
-
-		const result = restore(
-			{
-				headers: [{ key: "Authorization", value: HIDDEN_SECRET }],
-				responseBodySchema: { properties: { "{% endcomment %}": { type: "string" } } },
-				url: "https://api.example.com/hooks{% comment %}",
-			},
-			saved,
+		expect(redactHttpRequestControlValues({ url }).url).toBe(
+			`https://hooks.example.com/hooks/${HIDDEN_SECRET}/send`,
 		);
-
-		expect(result.ok).toBe(false);
-	});
-
-	it("keeps hidden values next to new {{ variable }} output and a new path on the same host", () => {
-		const saved = {
-			body: JSON.stringify({ orderId: "{{payload.orderId}}" }),
-			headers: [{ key: "Authorization", value: `Bearer ${TOKEN}` }],
-			url: "https://api.example.com/hooks",
-		};
-
-		const result = restore(
-			{
-				body: JSON.stringify({
-					orderId: "{{payload.orderId}}",
-					total: "{{ payload.total | round }}",
-				}),
-				headers: [{ key: "Authorization", value: HIDDEN_SECRET }],
-				url: "https://api.example.com/hooks/v2/{{payload.region}}",
-			},
-			saved,
+		expect(scrub(`The endpoint at "${url}" returned a non-object response`)).toContain(
+			"/hooks/[redacted]/send",
 		);
-
-		expect(result.ok && result.value.controlValues?.headers).toEqual(saved.headers);
-	});
-
-	it("tells a new step it can't copy hidden values, rather than blaming a host", () => {
-		const result = restoreStepSecrets(
-			{
-				controlValues: {
-					headers: [{ key: "X-Api-Key", value: HIDDEN_SECRET }],
-					url: "https://a.example",
-				},
-				name: "Copy",
-				type: "http_request",
-			},
-			undefined,
-		);
-
-		expect(!result.ok && result.error).toContain("A new step can't copy hidden values");
-		expect(!result.ok && result.error).not.toContain("another host");
-	});
-
-	it("refuses a placeholder spelled with escapes in a body that isn't valid JSON", () => {
-		const saved = { body: `{"n": {{payload.n}}, "key": "${TOKEN}"}` };
-		const escaped = `{"n": {{payload.n}}, "key": "${"\\u2022".repeat(8)}"}`;
-
-		expect(restore({ body: escaped }, saved).ok).toBe(false);
-	});
-
-	it("matches the stored step by _id before stepId", () => {
-		const result = restoreWorkflowSecrets(
-			[
-				{
-					_id: "id-a",
-					controlValues: { headers: [{ key: "X-Api-Key", value: HIDDEN_SECRET }] },
-					stepId: "step-b",
-					type: "http_request",
-				},
-			],
-			[
-				{
-					_id: "id-b",
-					controlValues: { headers: [{ key: "X-Api-Key", value: "key-b" }] },
-					stepId: "step-b",
-					type: "http_request",
-				},
-				{
-					_id: "id-a",
-					controlValues: { headers: [{ key: "X-Api-Key", value: "key-a" }] },
-					stepId: "step-a",
-					type: "http_request",
-				},
-			],
-		);
-
-		expect(result.ok && result.value[0].controlValues?.headers).toEqual([
-			{ key: "X-Api-Key", value: "key-a" },
-		]);
+		expect(redactBridgeUrl(url)).toBe("https://hooks.example.com/hooks/[redacted]/send");
 	});
 });
 
@@ -551,6 +274,37 @@ describe("redactWorkflowSecrets", () => {
 		expect(redacted.issues.controls.timeout).toEqual(step.issues.controls.timeout);
 	});
 
+	it("keeps the text of a schema issue, which names the control and never quotes its value", () => {
+		const issues = {
+			controls: {
+				"headers.0": [
+					{
+						issueType: "UNSUPPORTED_PROPERTY",
+						message: '"name" is not a supported property',
+						variableName: "headers.0",
+					},
+				],
+				"headers.0.key": [
+					{
+						issueType: "MISSING_VALUE",
+						message: "Key is required",
+						variableName: "headers.0.key",
+					},
+				],
+				url: [
+					{
+						issueType: "INVALID_URL",
+						message:
+							"Invalid URL. Must be a valid absolute URL (https://...) or {{variable}}",
+						variableName: "url",
+					},
+				],
+			},
+		};
+
+		expect(redactStepSecrets({ ...httpStep(), issues }).issues).toEqual(issues);
+	});
+
 	it("hides one step's secrets, in its control values and controls metadata", () => {
 		const text = JSON.stringify(redactStepSecrets(httpStep()));
 
@@ -564,305 +318,5 @@ describe("redactWorkflowSecrets", () => {
 		const workflow = workflowResponseFixture();
 
 		expect(redactWorkflowSecrets(workflow)).toEqual(workflow);
-	});
-});
-
-describe("restoreStepSecrets", () => {
-	const saved = httpStep();
-	const shown = redactHttpRequestControlValues(httpControlValues());
-
-	it("puts the stored values back when the shown values are sent back unchanged", () => {
-		const result = restoreStepSecrets({ ...saved, controlValues: shown }, saved);
-
-		expect(result).toEqual({
-			ok: true,
-			value: { ...saved, controlValues: httpControlValues() },
-		});
-	});
-
-	it("restores a header by name in any case, next to an edited one", () => {
-		const result = restoreStepSecrets(
-			{
-				controlValues: {
-					...shown,
-					headers: [
-						{ key: "authorization", value: HIDDEN_SECRET },
-						{ key: "X-Trace", value: "{{payload.traceId}}" },
-					],
-				},
-				stepId: "notify-ops",
-				type: "http_request",
-			},
-			saved,
-		);
-
-		expect(result.ok && result.value.controlValues?.headers).toEqual([
-			{ key: "authorization", value: `Bearer ${TOKEN}` },
-			{ key: "X-Trace", value: "{{payload.traceId}}" },
-		]);
-	});
-
-	it("restores JSON body values by path when the body was edited", () => {
-		const body = JSON.stringify({
-			apiKey: HIDDEN_SECRET,
-			count: 4,
-			nested: { orderId: "{{payload.orderId}}", password: HIDDEN_SECRET },
-		});
-		const result = restoreStepSecrets(
-			{ controlValues: { ...shown, body }, stepId: "notify-ops", type: "http_request" },
-			saved,
-		);
-
-		expect(result.ok && JSON.parse(result.value.controlValues?.body as string)).toEqual({
-			apiKey: TOKEN,
-			count: 4,
-			nested: { orderId: "{{payload.orderId}}", password: "hunter2" },
-		});
-	});
-
-	it("restores key-value body values sent back for a stored JSON body", () => {
-		const result = restoreStepSecrets(
-			{
-				controlValues: {
-					...shown,
-					body: [
-						{ key: "apiKey", value: HIDDEN_SECRET },
-						{ key: "orderId", value: "{{payload.orderId}}" },
-					],
-				},
-				stepId: "notify-ops",
-				type: "http_request",
-			},
-			saved,
-		);
-
-		expect(result.ok && JSON.parse(String(result.value.controlValues?.body))).toEqual({
-			apiKey: TOKEN,
-			orderId: "{{payload.orderId}}",
-		});
-	});
-
-	it("refuses a placeholder with no stored value at that place", () => {
-		const result = restoreStepSecrets(
-			{
-				controlValues: { ...shown, headers: [{ key: "X-New", value: HIDDEN_SECRET }] },
-				stepId: "notify-ops",
-				type: "http_request",
-			},
-			saved,
-		);
-
-		expect(result.ok).toBe(false);
-		expect(!result.ok && result.error).toContain(
-			'The headers of HTTP request step "notify-ops"',
-		);
-	});
-
-	it("refuses an edited URL that still holds a placeholder", () => {
-		const result = restoreStepSecrets(
-			{
-				controlValues: { ...shown, url: `${shown.url}&extra=1` },
-				stepId: "notify-ops",
-				type: "http_request",
-			},
-			saved,
-		);
-
-		expect(!result.ok && result.error).toContain("The url of");
-	});
-
-	it("refuses placeholders in a new step, so they are never copied", () => {
-		expect(restoreStepSecrets({ ...httpStep(shown), _id: undefined }, undefined).ok).toBe(
-			false,
-		);
-	});
-
-	it("matches steps by _id, then stepId", () => {
-		const result = restoreWorkflowSecrets(
-			[
-				{
-					controlValues: shown,
-					name: "Notify Ops",
-					stepId: "notify-ops",
-					type: "http_request",
-				},
-			],
-			[saved],
-		);
-
-		expect(result.ok && result.value[0].controlValues).toEqual(httpControlValues());
-	});
-});
-
-describe("workflow tools keep HTTP request step secrets from the caller", () => {
-	afterEach(() => {
-		vi.unstubAllGlobals();
-	});
-
-	async function client() {
-		return connectAllTools(tokenAccessors("api-key"));
-	}
-
-	it("get_workflow hides them", async () => {
-		fakeWorkflowsApi(workflowWithHttpStep());
-
-		const text = textOf(
-			await callTool(await client(), "get_workflow", { workflowId: "welcome" }),
-		);
-
-		expect(text).toContain("Successfully fetched workflow welcome:");
-		expect(text).not.toContain(TOKEN);
-		expect(text).not.toContain(SLACK_SECRET);
-		expect(text).toContain(HIDDEN_SECRET);
-	});
-
-	it("get_workflows hides a listed HTTP request step's issue text", async () => {
-		stubApi({
-			"/v2/workflows": {
-				totalCount: 1,
-				workflows: [
-					{
-						name: "Welcome",
-						slug: "welcome_wf_1",
-						steps: [
-							{
-								issues: {
-									controls: {
-										"headers.0.value": [
-											{
-												issueType: "ILLEGAL_VARIABLE_IN_CONTROL_VALUE",
-												message: `output "{{ '${TOKEN}' | ap..." not closed`,
-											},
-										],
-									},
-								},
-								slug: "notify_st_1",
-								type: "http_request",
-							},
-						],
-						workflowId: "welcome",
-					},
-				],
-			},
-		});
-
-		const text = textOf(await callTool(await client(), "get_workflows", {}));
-
-		expect(text).toContain("Successfully fetched workflows:");
-		expect(text).not.toContain(TOKEN);
-		expect(text).toContain("headers.0.value");
-	});
-
-	it("update_workflow saves the stored values for the placeholders get_workflow showed", async () => {
-		const api = fakeWorkflowsApi(workflowWithHttpStep());
-		const { _id, controlValues, name, type } = redactWorkflowSecrets(api.workflow).steps.at(-1);
-
-		const result = await callTool(await client(), "update_workflow", {
-			name: "Welcome",
-			origin: "novu-cloud",
-			steps: [{ _id, controlValues, name, type }],
-			workflowId: "welcome",
-		});
-
-		expect(result.isError).toBeFalsy();
-		expect(api.requests.map((r) => r.method)).toEqual(["GET", "PUT"]);
-		const put = api.puts[0].body!;
-		expect(put.steps[0].controlValues).toEqual(httpControlValues());
-		expect(JSON.stringify(put)).not.toContain(HIDDEN_SECRET);
-		// The saved workflow comes back hidden too, in the text and in structuredContent.
-		expect(JSON.stringify(result)).not.toContain(TOKEN);
-		expect(JSON.stringify(result)).toContain(HIDDEN_SECRET);
-	});
-
-	it("a write to another step hides the HTTP request step's secrets in the saved workflow it returns", async () => {
-		fakeWorkflowsApi(workflowWithHttpStep());
-
-		const result = await callTool(await client(), "add_workflow_step", {
-			step: { controlValues: { body: "Shipped" }, name: "SMS", type: "sms" },
-			workflowId: "welcome",
-		});
-
-		expect(result.isError).toBeFalsy();
-		expect(JSON.stringify(result)).not.toContain(TOKEN);
-		expect(JSON.stringify(result)).not.toContain(SLACK_SECRET);
-	});
-
-	it("update_workflow reads the stored workflow only when a placeholder was sent", async () => {
-		const api = fakeWorkflowsApi();
-
-		await callTool(await client(), "update_workflow", {
-			name: "Welcome",
-			origin: "novu-cloud",
-			steps: [{ controlValues: { body: "Hi" }, name: "SMS", type: "sms" }],
-			workflowId: "welcome",
-		});
-
-		expect(api.requests.map((r) => r.method)).toEqual(["PUT"]);
-	});
-
-	it("update_workflow_step_content saves the stored values for the placeholders", async () => {
-		const api = fakeWorkflowsApi(workflowWithHttpStep());
-		const shown = redactHttpRequestControlValues(httpControlValues());
-
-		const result = await callTool(await client(), "update_workflow_step_content", {
-			content: { controlValues: { ...shown, timeout: 8000 }, type: "http_request" },
-			stepId: "notify-ops",
-			workflowId: "welcome",
-		});
-
-		expect(result.isError).toBeFalsy();
-		expect(api.puts[0].body!.steps.at(-1).controlValues).toEqual({
-			...httpControlValues(),
-			timeout: 8000,
-		});
-	});
-
-	it("update_workflow_step_content refuses a placeholder with no stored value", async () => {
-		const api = fakeWorkflowsApi(workflowWithHttpStep());
-		const shown = redactHttpRequestControlValues(httpControlValues());
-
-		const result = await callTool(await client(), "update_workflow_step_content", {
-			content: {
-				controlValues: { ...shown, headers: [{ key: "X-Other", value: HIDDEN_SECRET }] },
-				type: "http_request",
-			},
-			stepId: "notify-ops",
-			workflowId: "welcome",
-		});
-
-		expect(result.isError).toBe(true);
-		expect(result.structuredContent).toMatchObject({ error: { status: 400 } });
-		expect(api.puts).toHaveLength(0);
-	});
-
-	it.each([
-		["add_workflow_step", {}],
-		["insert_workflow_step", { afterStepId: "in-app-step" }],
-	])("%s refuses a step that copies placeholders", async (tool, extra) => {
-		const api = fakeWorkflowsApi(workflowWithHttpStep());
-		const shown = redactHttpRequestControlValues(httpControlValues());
-
-		const result = await callTool(await client(), tool, {
-			...extra,
-			step: { controlValues: shown, name: "Copy", type: "http_request" },
-			workflowId: "welcome",
-		});
-
-		expect(result.isError).toBe(true);
-		expect(textOf(result)).toContain(HIDDEN_SECRET);
-		expect(api.puts).toHaveLength(0);
-	});
-
-	it("create_workflow refuses a workflow that copies placeholders", async () => {
-		const api = fakeWorkflowsApi();
-		const shown = redactHttpRequestControlValues(httpControlValues());
-
-		const result = await callTool(await client(), "create_workflow", {
-			name: "Copy",
-			steps: [{ controlValues: shown, name: "Notify", type: "http_request" }],
-		});
-
-		expect(result.isError).toBe(true);
-		expect(api.requests).toHaveLength(0);
 	});
 });

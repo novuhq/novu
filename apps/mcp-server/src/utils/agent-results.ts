@@ -5,7 +5,7 @@
  * system prompt comes back only when `get_agent` is asked for it.
  */
 
-import { asRecord, asString, SECRET_LIKE_SEGMENT } from "./activity-format";
+import { asRecord, asString, isSecretLikeSegment } from "./activity-format";
 
 type Json = Record<string, unknown>;
 
@@ -119,7 +119,7 @@ export function redactUrl(value: unknown): string | undefined {
 			? ""
 			: pathname
 					.split("/")
-					.map((segment) => (SECRET_LIKE_SEGMENT.test(segment) ? REDACTED_MARK : segment))
+					.map((segment) => (isSecretLikeSegment(segment) ? REDACTED_MARK : segment))
 					.join("/");
 	const userInfo = url.username || url.password ? `${REDACTED_MARK}@` : "";
 	const hidden = [
