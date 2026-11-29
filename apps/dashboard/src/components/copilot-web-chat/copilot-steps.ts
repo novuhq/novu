@@ -1,6 +1,7 @@
 import type { AgentMessage } from '@novu/js';
 import {
   COPILOT_STEP_EVENT,
+  COPILOT_WORKFLOW_UPDATED_EVENT,
   type CopilotStepEventData,
   CopilotWorkflowChangeEnum,
   type CopilotWorkflowStepChange,
@@ -141,11 +142,12 @@ function hasText(message: AgentMessage): boolean {
 }
 
 /**
- * The steps of the turn a card ends: what the agent listed since the user message before the card. A card only lands
- * after a newer message when it is a stopped turn's, which the agent posts once the stop settled; so a card that the
- * newer turn has not replied (or stopped) before goes to the stopped turn ahead of it, when that one has no card yet.
+ * The replies of the turn a card ends, the card's message included: what the agent sent since the user message before
+ * the card. A card only lands after a newer message when it is a stopped turn's, which the agent posts once the stop
+ * settled; so a card that the newer turn has not replied (or stopped) before goes to the stopped turn ahead of it, when
+ * that one has no card yet.
  */
-export function getCardTurnSteps(messages: readonly AgentMessage[], sourceMessageId: string): CopilotStepEventData[] {
+function getCardTurnReplies(messages: readonly AgentMessage[], sourceMessageId: string): AgentMessage[] {
   const cardIndex = messages.findIndex((message) =>
     message.parts.some((part) => part.type === 'card' && part.sourceMessageId === sourceMessageId)
   );
@@ -159,10 +161,44 @@ export function getCardTurnSteps(messages: readonly AgentMessage[], sourceMessag
     const isLateStoppedCard =
       earlierTurn.some((message) => message.stopped) && !earlierTurn.some((message) => hasCard(message));
 
-    if (isLateStoppedCard) return collectTurnSteps(earlierTurn);
+    if (isLateStoppedCard) return [...earlierTurn, messages[cardIndex]];
   }
 
-  return collectTurnSteps(messages.slice(start, cardIndex + 1));
+  return messages.slice(start, cardIndex + 1);
+}
+
+/** The steps of the turn a card ends. */
+export function getCardTurnSteps(messages: readonly AgentMessage[], sourceMessageId: string): CopilotStepEventData[] {
+  return collectTurnSteps(getCardTurnReplies(messages, sourceMessageId));
+}
+
+function readWorkflowId(data: unknown): string | undefined {
+  const workflowId = (data as { workflowId?: unknown } | null)?.workflowId;
+
+  return typeof workflowId === 'string' && workflowId ? workflowId : undefined;
+}
+
+/** The workflow (`_id`) the replies changed, from the `copilot.workflow-updated` event each change sends; the last wins. */
+function getRepliesWorkflowId(replies: readonly AgentMessage[]): string | undefined {
+  let workflowId: string | undefined;
+
+  for (const message of replies) {
+    for (const part of message.parts) {
+      if (part.type === 'data' && part.name === COPILOT_WORKFLOW_UPDATED_EVENT) {
+        workflowId = readWorkflowId(part.data) ?? workflowId;
+      }
+    }
+  }
+
+  return workflowId;
+}
+
+/**
+ * The workflow the turn a review card ends changed. A chat resumed from the history can be another workflow's than the
+ * one open; `undefined` when the turn's events are not loaded.
+ */
+export function getCardTurnWorkflowId(messages: readonly AgentMessage[], sourceMessageId: string): string | undefined {
+  return getRepliesWorkflowId(getCardTurnReplies(messages, sourceMessageId));
 }
 
 /** The review card the canvas reviews: the thread's open one, also while a click on it waits for the agent. */
@@ -173,21 +209,26 @@ export function getOpenReviewSourceMessageId(messages: readonly AgentMessage[]):
 }
 
 /**
- * The steps the canvas marks: what the turn the Copilot is answering changed so far, else what the open review card
- * holds. Once the review is answered, or another message applied it, the canvas marks none.
+ * The steps the canvas of `workflowId` marks: what the turn the Copilot is answering changed so far, else what the open
+ * review card holds, as long as that is this workflow's. Once the review is answered, or another message applied it,
+ * the canvas marks none.
  */
 export function getCanvasChanges(
   messages: readonly AgentMessage[],
-  { isAnswering }: { isAnswering: boolean }
+  { isAnswering, workflowId }: { isAnswering: boolean; workflowId: string | undefined }
 ): CopilotWorkflowStepChange[] {
-  if (isAnswering) {
-    let start = messages.length;
-    while (start > 0 && messages[start - 1].role !== 'user') start--;
+  if (!workflowId) return [];
 
-    return collectChangeRows(collectTurnSteps(messages.slice(start)));
+  if (isAnswering) {
+    const replies = messages.slice(findRepliesStart(messages, messages.length));
+    const changedWorkflowId = getRepliesWorkflowId(replies);
+    if (changedWorkflowId && changedWorkflowId !== workflowId) return [];
+
+    return collectChangeRows(collectTurnSteps(replies));
   }
 
   const sourceMessageId = getOpenReviewSourceMessageId(messages);
+  if (!sourceMessageId || getCardTurnWorkflowId(messages, sourceMessageId) !== workflowId) return [];
 
-  return sourceMessageId ? collectChangeRows(getCardTurnSteps(messages, sourceMessageId)) : [];
+  return collectChangeRows(getCardTurnSteps(messages, sourceMessageId));
 }

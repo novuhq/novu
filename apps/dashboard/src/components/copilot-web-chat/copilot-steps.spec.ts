@@ -14,6 +14,7 @@ import {
   collectTurnSteps,
   getCanvasChanges,
   getCardTurnSteps,
+  getCardTurnWorkflowId,
   getThoughtSeconds,
   readCopilotStepEvent,
 } from './copilot-steps';
@@ -263,20 +264,56 @@ describe('getCardTurnSteps', () => {
   });
 });
 
+function workflowUpdatedPart(workflowId: string): AgentMessagePart {
+  return { type: 'data', name: COPILOT_WORKFLOW_UPDATED_EVENT, data: { workflowId } };
+}
+
+describe('getCardTurnWorkflowId', () => {
+  it('reads the workflow the turn changed, the last one when it changed several', () => {
+    const messages = [
+      userMessage('msg_1'),
+      assistantMessage('run_1', [workflowUpdatedPart('wf_1'), workflowUpdatedPart('wf_2')]),
+      reviewCard('card_1'),
+    ];
+
+    expect(getCardTurnWorkflowId(messages, 'card_1')).toBe('wf_2');
+    expect(getCardTurnWorkflowId([userMessage('msg_1'), reviewCard('card_1')], 'card_1')).toBeUndefined();
+  });
+
+  it('reads it from the card of a stopped turn, which carries the refresh the stop sends', () => {
+    const stoppedReply = { ...assistantMessage('run_1', []), stopped: true };
+    const lateCard = reviewCard('card_late');
+    lateCard.parts.push(workflowUpdatedPart('wf_1'));
+
+    expect(
+      getCardTurnWorkflowId([userMessage('msg_1'), stoppedReply, userMessage('msg_2'), lateCard], 'card_late')
+    ).toBe('wf_1');
+  });
+});
+
 describe('getCanvasChanges', () => {
   const firstTurn = [
     userMessage('msg_1'),
-    assistantMessage('run_1', [stepPart({ id: 'a', label: 'Added', change: DIGEST_ADDED })]),
+    assistantMessage('run_1', [
+      workflowUpdatedPart('wf_1'),
+      stepPart({ id: 'a', label: 'Added', change: DIGEST_ADDED }),
+    ]),
     reviewCard('card_1'),
   ];
+  const open = { isAnswering: false, workflowId: 'wf_1' };
 
   it('marks the steps of the open review', () => {
-    expect(getCanvasChanges(firstTurn, { isAnswering: false })).toEqual([DIGEST_ADDED]);
+    expect(getCanvasChanges(firstTurn, open)).toEqual([DIGEST_ADDED]);
   });
 
   it('marks none once the review was answered or a newer message applied it', () => {
-    expect(getCanvasChanges([...firstTurn, noteCard('note_1')], { isAnswering: false })).toEqual([]);
-    expect(getCanvasChanges([...firstTurn, userMessage('msg_2')], { isAnswering: false })).toEqual([]);
+    expect(getCanvasChanges([...firstTurn, noteCard('note_1')], open)).toEqual([]);
+    expect(getCanvasChanges([...firstTurn, userMessage('msg_2')], open)).toEqual([]);
+  });
+
+  it('marks none for the review of another workflow, or off the workflow editor', () => {
+    expect(getCanvasChanges(firstTurn, { isAnswering: false, workflowId: 'wf_other' })).toEqual([]);
+    expect(getCanvasChanges(firstTurn, { isAnswering: false, workflowId: undefined })).toEqual([]);
   });
 
   it('marks what the turn being answered changed so far, instead of the review it applied', () => {
@@ -286,6 +323,18 @@ describe('getCanvasChanges', () => {
       assistantMessage('run_2', [stepPart({ id: 'b', label: 'Edited', change: EMAIL_EDITED })]),
     ];
 
-    expect(getCanvasChanges(answering, { isAnswering: true })).toEqual([EMAIL_EDITED]);
+    expect(getCanvasChanges(answering, { isAnswering: true, workflowId: 'wf_1' })).toEqual([EMAIL_EDITED]);
+  });
+
+  it('marks nothing of an answering turn that changes another workflow', () => {
+    const answering = [
+      userMessage('msg_1'),
+      assistantMessage('run_1', [
+        workflowUpdatedPart('wf_other'),
+        stepPart({ id: 'b', label: 'Edited', change: EMAIL_EDITED }),
+      ]),
+    ];
+
+    expect(getCanvasChanges(answering, { isAnswering: true, workflowId: 'wf_1' })).toEqual([]);
   });
 });

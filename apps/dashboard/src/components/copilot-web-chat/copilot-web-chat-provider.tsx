@@ -217,6 +217,7 @@ export function CopilotWebChatProvider({
   const canvasChanges = useStableCanvasChanges(
     getCanvasChanges(connected?.chat?.messages ?? [], {
       isAnswering: isBusy && !connected?.pendingReviewMessageId,
+      workflowId: pageContext?.workflowId,
     })
   );
 

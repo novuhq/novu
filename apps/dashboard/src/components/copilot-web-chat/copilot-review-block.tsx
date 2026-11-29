@@ -18,7 +18,7 @@ import { buildRoute } from '@/utils/routes';
 import { cn } from '@/utils/ui';
 import { CopilotChangeRow } from './copilot-change-row';
 import { getCardButtonLabel } from './copilot-review-labels';
-import { collectChangeRows, getCardTurnSteps } from './copilot-steps';
+import { collectChangeRows, getCardTurnSteps, getCardTurnWorkflowId } from './copilot-steps';
 import { useCopilotWebChat } from './copilot-web-chat-context';
 import { COPILOT_RAISED_SURFACE_SHADOW, type CopilotReviewCardState } from './copilot-web-chat-utils';
 
@@ -63,10 +63,21 @@ function useReviewOnCanvas(): (() => void) | undefined {
   };
 }
 
-function SuggestedChanges({ changes }: { changes: CopilotWorkflowStepChange[] }) {
+/**
+ * `isOpenWorkflow`: the reviewed turn changed the workflow open on the page. A chat resumed from the history can be
+ * another workflow's, whose name the page does not know and whose changes this canvas does not show.
+ */
+function SuggestedChanges({
+  changes,
+  isOpenWorkflow,
+}: {
+  changes: CopilotWorkflowStepChange[];
+  isOpenWorkflow: boolean;
+}) {
   const { pageContext } = useCopilotWebChat();
-  const reviewOnCanvas = useReviewOnCanvas();
-  const workflowLabel = pageContext?.workflowId ? pageContext.workflowLabel : undefined;
+  const onReviewOnCanvas = useReviewOnCanvas();
+  const reviewOnCanvas = isOpenWorkflow ? onReviewOnCanvas : undefined;
+  const workflowLabel = isOpenWorkflow ? pageContext?.workflowLabel : undefined;
 
   return (
     <section
@@ -188,7 +199,7 @@ export function CopilotReviewBlock({
   buttons: CardButtonChild[];
   sourceMessageId: string;
 }) {
-  const { chat, sendCardAction, pendingReviewMessageId, isBusy, open } = useCopilotWebChat();
+  const { chat, sendCardAction, pendingReviewMessageId, isBusy, open, pageContext } = useCopilotWebChat();
   const messages = chat?.messages ?? [];
   const disabled = isBusy || pendingReviewMessageId === sourceMessageId;
   const onClick = (button: CardButtonChild) => {
@@ -200,11 +211,13 @@ export function CopilotReviewBlock({
   switch (state) {
     case 'open': {
       const changes = collectChangeRows(getCardTurnSteps(messages, sourceMessageId));
+      const isOpenWorkflow =
+        !!pageContext?.workflowId && getCardTurnWorkflowId(messages, sourceMessageId) === pageContext.workflowId;
 
       return (
         <div className="flex flex-col gap-4">
           <p className="text-label-xs text-text-soft">Suggestions are ready. You can discard them if needed.</p>
-          {changes.length > 0 && <SuggestedChanges changes={changes} />}
+          {changes.length > 0 && <SuggestedChanges changes={changes} isOpenWorkflow={isOpenWorkflow} />}
           <ReviewLinks buttons={buttons} disabled={disabled} onClick={onClick} />
         </div>
       );
