@@ -20,7 +20,7 @@ import { CopilotChangeRow } from './copilot-change-row';
 import { getCardButtonLabel } from './copilot-review-labels';
 import { collectChangeRows, getCardTurnSteps } from './copilot-steps';
 import { useCopilotWebChat } from './copilot-web-chat-context';
-import { type CopilotReviewCardState, RAISED_SURFACE_SHADOW } from './copilot-web-chat-utils';
+import { COPILOT_RAISED_SURFACE_SHADOW, type CopilotReviewCardState } from './copilot-web-chat-utils';
 
 type CardButtonChild = Extract<AgentCardChild, { type: 'button' }>;
 
@@ -82,7 +82,7 @@ function SuggestedChanges({ changes }: { changes: CopilotWorkflowStepChange[] })
           {`${changes.length} ${changes.length === 1 ? 'change' : 'changes'}`}
         </p>
       </div>
-      <div className={cn('flex flex-col overflow-hidden rounded-md bg-bg-white', RAISED_SURFACE_SHADOW)}>
+      <div className={cn('flex flex-col overflow-hidden rounded-md bg-bg-white', COPILOT_RAISED_SURFACE_SHADOW)}>
         {changes.map((change) => (
           <CopilotChangeRow key={change.stepId} change={change} variant="card" />
         ))}

@@ -5,7 +5,7 @@
  * system prompt comes back only when `get_agent` is asked for it.
  */
 
-import { asRecord, asString, SECRET_LIKE_SEGMENT } from "./activity-format";
+import { asRecord, asString, isSecretLikeSegment } from "./activity-format";
 
 type Json = Record<string, unknown>;
 
@@ -58,6 +58,8 @@ export type AgentChannelSummary = {
 
 export type AgentList = {
 	data: AgentSummary[];
+	/** The agents list, where agents are created, as a path under `/env/<environment>`. */
+	dashboardPath: string;
 	next: string | null;
 	previous: string | null;
 	totalCount?: number;
@@ -119,7 +121,7 @@ export function redactUrl(value: unknown): string | undefined {
 			? ""
 			: pathname
 					.split("/")
-					.map((segment) => (SECRET_LIKE_SEGMENT.test(segment) ? REDACTED_MARK : segment))
+					.map((segment) => (isSecretLikeSegment(segment) ? REDACTED_MARK : segment))
 					.join("/");
 	const userInfo = url.username || url.password ? `${REDACTED_MARK}@` : "";
 	const hidden = [
@@ -132,9 +134,11 @@ export function redactUrl(value: unknown): string | undefined {
 	return hasScheme ? `${url.protocol}//${origin}` : origin;
 }
 
+const AGENTS_DASHBOARD_PATH = "/agents";
+
 /** The dashboard's agent page, as a path under `/env/<environment>`. */
 export function agentDashboardPath(identifier: string): string {
-	return `/agents/${encodeURIComponent(identifier)}`;
+	return `${AGENTS_DASHBOARD_PATH}/${encodeURIComponent(identifier)}`;
 }
 
 function toNames(value: unknown): string[] | undefined {
@@ -259,6 +263,7 @@ export function toAgentList(payload: unknown): AgentList {
 	const planUsage = asRecord(root?.planUsage);
 
 	return compact({
+		dashboardPath: AGENTS_DASHBOARD_PATH,
 		data: rows.flatMap((row) => toAgentSummary(row) ?? []),
 		next: asString(root?.next) ?? null,
 		planUsage: planUsage
