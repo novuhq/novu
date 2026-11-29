@@ -8,10 +8,12 @@ import {
   IEmailOptions,
   IEmailProvider,
   ISendMessageSuccessResponse,
+  IVerifyCredentialsResponse,
 } from '@novu/stateless';
 import { Errors, Message, Models, ServerClient, TemplatedMessage } from 'postmark';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
 import { WithPassthrough } from '../../../utils/types';
+import { verifyCredentialsWith } from '../../../utils/verify-credentials';
 
 export class PostmarkEmailProvider extends BaseProvider implements IEmailProvider {
   id = EmailProviderIdEnum.Postmark;
@@ -47,6 +49,11 @@ export class PostmarkEmailProvider extends BaseProvider implements IEmailProvide
       id: response.MessageID,
       date: response.SubmittedAt,
     };
+  }
+
+  /** Reads the server the token belongs to: a read-only call that never sends an email. */
+  async verifyCredentials(): Promise<IVerifyCredentialsResponse> {
+    return verifyCredentialsWith(() => this.client.getServer());
   }
 
   async checkIntegration(options: IEmailOptions): Promise<ICheckIntegrationResponse> {
