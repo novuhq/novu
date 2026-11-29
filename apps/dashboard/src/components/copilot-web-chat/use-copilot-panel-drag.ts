@@ -29,9 +29,11 @@ export type CopilotPanelDrop = { left: number; top: number; size: CopilotPanelSi
 
 export type CopilotPanelDrag = {
   isDragging: boolean;
-  /** The dragged panel's top-left corner; only meaningful while `isDragging`. */
+  /** The dragged panel's edges; only meaningful while `isDragging`. */
   left: MotionValue<number>;
   top: MotionValue<number>;
+  right: MotionValue<number>;
+  bottom: MotionValue<number>;
   handleProps: CopilotPanelDragHandleProps;
 };
 
@@ -53,6 +55,8 @@ export function useCopilotPanelDrag({
   const [isDragging, setIsDragging] = useState(false);
   const left = useMotionValue(0);
   const top = useMotionValue(0);
+  const right = useMotionValue(0);
+  const bottom = useMotionValue(0);
 
   useEffect(() => {
     if (isShown) return;
@@ -79,6 +83,8 @@ export function useCopilotPanelDrag({
     isDragging,
     left,
     top,
+    right,
+    bottom,
     handleProps: {
       onPointerDown: (event) => {
         if (event.button !== 0 || !event.isPrimary) return;
@@ -110,16 +116,17 @@ export function useCopilotPanelDrag({
           return;
         }
 
+        const viewport = { width: window.innerWidth, height: window.innerHeight };
         const position = clampCopilotPanelPosition(
           { left: event.clientX - gesture.grabX, top: event.clientY - gesture.grabY },
-          {
-            viewport: { width: window.innerWidth, height: window.innerHeight },
-            size: gesture.size,
-            topLimit: gesture.topLimit,
-          }
+          { viewport, size: gesture.size, topLimit: gesture.topLimit }
         );
         left.set(position.left);
         top.set(position.top);
+        // The right and bottom edges follow too: the panel is placed by them once it is let go, and their transition
+        // would otherwise slide it back from where the drag began.
+        right.set(viewport.width - position.left - gesture.size.width);
+        bottom.set(viewport.height - position.top - gesture.size.height);
 
         if (gesture.isDragging) return;
 

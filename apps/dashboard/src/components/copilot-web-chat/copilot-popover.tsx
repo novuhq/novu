@@ -68,7 +68,9 @@ function getPanelStyle({
   resize: CopilotPanelResize;
 }): PanelStyle {
   if (drag.isDragging) {
-    return { top: drag.top, left: drag.left, right: 'auto', bottom: 'auto', width: frame.width, height: frame.height };
+    const { top, left, right, bottom } = drag;
+
+    return { top, left, right, bottom, width: frame.width, height: frame.height };
   }
 
   const size = resize.isResizing ? { width: resize.width, height: resize.height } : frame;
