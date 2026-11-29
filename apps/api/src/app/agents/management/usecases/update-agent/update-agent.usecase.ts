@@ -7,11 +7,12 @@ import {
   resolvePublicAddresses,
   SsrfBlockedError,
 } from '@novu/shared/utils/ssrf-url-validation';
+import { assertSubscriberTokensEnabled } from '../../../../shared/utils/assert-subscriber-tokens-enabled';
 import { SyncAgentEmailSenderName } from '../../../email/sync-agent-email-sender-name.service';
-import { assertSubscriberTokensEnabled } from '../../../shared/assert-subscriber-tokens-enabled';
 import type { AgentResponseDto, AgentRuntimeConfigResponseDto } from '../../../shared/dtos';
 import { toAgentResponse } from '../../../shared/mappers/agent-response.mapper';
 import { getAgentAccessRuleIssues } from '../../../shared/util/agent-access-rule';
+import { normalizeWelcomeMessage } from '../../../shared/util/agent-welcome-message';
 import { GetAgentRuntimeConfigCommand } from '../get-agent-runtime-config/get-agent-runtime-config.command';
 import { GetAgentRuntimeConfig } from '../get-agent-runtime-config/get-agent-runtime-config.usecase';
 import { UpdateAgentCommand } from './update-agent.command';
@@ -35,7 +36,8 @@ export class UpdateAgent {
       command.behavior?.reactionOnResolved !== undefined ||
       command.behavior?.subscriberAccess !== undefined ||
       command.behavior?.accessRule !== undefined ||
-      command.behavior?.replyPolicy !== undefined;
+      command.behavior?.replyPolicy !== undefined ||
+      command.behavior?.welcomeMessage !== undefined;
 
     const hasGeneralFields =
       command.name !== undefined ||
@@ -95,6 +97,8 @@ export class UpdateAgent {
 
     const { $set, $unset } = this.buildUpdateOps(command, existing);
     const update = Object.keys($unset).length > 0 ? { $set, $unset } : { $set };
+    // An update can be unset-only, e.g. clearing `behavior.welcomeMessage` back to its default.
+    const hasChanges = Object.keys($set).length > 0 || Object.keys($unset).length > 0;
 
     const newName = command.name;
     const agentQuery = {
@@ -105,7 +109,7 @@ export class UpdateAgent {
 
     if (newName !== undefined && newName !== existing.name) {
       await this.agentRepository.withTransaction(async (session) => {
-        if (Object.keys($set).length > 0) {
+        if (hasChanges) {
           await this.agentRepository.update(agentQuery, update, session ? { session } : {});
         }
 
@@ -115,7 +119,7 @@ export class UpdateAgent {
           session
         );
       });
-    } else if (Object.keys($set).length > 0) {
+    } else if (hasChanges) {
       await this.agentRepository.updateOne(agentQuery, update);
     }
 
@@ -162,6 +166,38 @@ export class UpdateAgent {
     }
   }
 
+  private applyBehaviorUpdate(
+    behavior: UpdateAgentCommand['behavior'],
+    $set: Record<string, unknown>,
+    $unset: Record<string, 1>
+  ): void {
+    if (!behavior) {
+      return;
+    }
+
+    const directFields = [
+      'acknowledgeOnReceived',
+      'reactionOnResolved',
+      'subscriberAccess',
+      'accessRule',
+      'replyPolicy',
+    ] as const;
+    for (const field of directFields) {
+      if (behavior[field] !== undefined) {
+        $set[`behavior.${field}`] = behavior[field];
+      }
+    }
+
+    if (behavior.welcomeMessage !== undefined) {
+      const welcomeMessage = normalizeWelcomeMessage(behavior.welcomeMessage);
+      if (welcomeMessage === undefined) {
+        $unset['behavior.welcomeMessage'] = 1;
+      } else {
+        $set['behavior.welcomeMessage'] = welcomeMessage;
+      }
+    }
+  }
+
   private buildUpdateOps(
     command: UpdateAgentCommand,
     existing: AgentEntity
@@ -181,25 +217,7 @@ export class UpdateAgent {
       $set.active = command.active;
     }
 
-    const behavior = command.behavior;
-
-    if (behavior) {
-      if (behavior.acknowledgeOnReceived !== undefined) {
-        $set['behavior.acknowledgeOnReceived'] = behavior.acknowledgeOnReceived;
-      }
-      if (behavior.reactionOnResolved !== undefined) {
-        $set['behavior.reactionOnResolved'] = behavior.reactionOnResolved;
-      }
-      if (behavior.subscriberAccess !== undefined) {
-        $set['behavior.subscriberAccess'] = behavior.subscriberAccess;
-      }
-      if (behavior.accessRule !== undefined) {
-        $set['behavior.accessRule'] = behavior.accessRule;
-      }
-      if (behavior.replyPolicy !== undefined) {
-        $set['behavior.replyPolicy'] = behavior.replyPolicy;
-      }
-    }
+    this.applyBehaviorUpdate(command.behavior, $set, $unset);
 
     const effectiveAccess = command.behavior?.subscriberAccess ?? existing.behavior?.subscriberAccess;
     if (

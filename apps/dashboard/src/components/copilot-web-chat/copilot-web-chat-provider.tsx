@@ -1,5 +1,5 @@
 import type { AgentEventEnvelope } from '@novu/js';
-import { useWebChat } from '@novu/react';
+import { type ListConversationsArgs, useNovu, useWebChat } from '@novu/react';
 import { COPILOT_TRY_AGAIN_READY_EVENT, CopilotReviewActionEnum } from '@novu/shared';
 import { type ComponentProps, memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -11,6 +11,11 @@ import { useEnvironment } from '@/context/environment/hooks';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { TelemetryEvent } from '@/utils/telemetry';
+import {
+  type CopilotConversationOrigin,
+  getConversationOrigin,
+  writeStoredConversationOrigin,
+} from './copilot-conversation-history';
 import { registerCopilotEntry } from './copilot-entry-store';
 import { type CopilotHandoff, clearCopilotHandoff, readCopilotHandoff } from './copilot-handoff';
 import {
@@ -52,6 +57,9 @@ type ShellState = {
   pageContext?: CopilotPageContext;
   registerPageContext: ComponentProps<typeof CopilotRegisterContext.Provider>['value'];
   onRefetchRef: React.MutableRefObject<(() => void) | undefined>;
+  isHistoryOpen: boolean;
+  openHistory: () => void;
+  closeHistory: () => void;
 };
 
 function useShellState(surface: CopilotSurface | null): ShellState {
@@ -60,17 +68,22 @@ function useShellState(surface: CopilotSurface | null): ShellState {
   const [isRevealPending, setIsRevealPending] = useState(false);
   const [sidebarCount, setSidebarCount] = useState(0);
   const [pageContext, setPageContext] = useState<CopilotPageContext>();
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const onRefetchRef = useRef<(() => void) | undefined>(undefined);
 
   const open = useCallback<ShellState['open']>(
     (options) => {
       if (options?.prefill) setDraft(options.prefill);
+      // A reveal focuses the composer, which the history replaces; left open, it would steal the focus on the way back.
+      setIsHistoryOpen(false);
       setIsRevealPending(true);
       if (surface === 'popover') setIsOpen(true);
     },
     [surface]
   );
   const close = useCallback(() => setIsOpen(false), []);
+  const openHistory = useCallback(() => setIsHistoryOpen(true), []);
+  const closeHistory = useCallback(() => setIsHistoryOpen(false), []);
   const toggle = useCallback(() => (isOpen ? close() : open()), [isOpen, open, close]);
   const completeReveal = useCallback(() => setIsRevealPending(false), []);
   const registerSidebar = useCallback(() => {
@@ -103,6 +116,9 @@ function useShellState(surface: CopilotSurface | null): ShellState {
     pageContext,
     registerPageContext,
     onRefetchRef,
+    isHistoryOpen,
+    openHistory,
+    closeHistory,
   };
 }
 
@@ -119,7 +135,11 @@ type ConnectedState = Pick<
   | 'stop'
   | 'sendCardAction'
   | 'pendingReviewMessageId'
+  | 'respondToApproval'
+  | 'pendingApprovalId'
   | 'startNewConversation'
+  | 'resumeConversation'
+  | 'listConversations'
   | 'hasUnseenAnswer'
   | 'hasRunError'
   | 'isBusy'
@@ -162,6 +182,9 @@ export function CopilotWebChatProvider({
     pageContext,
     registerPageContext,
     onRefetchRef,
+    isHistoryOpen,
+    openHistory,
+    closeHistory,
   } = shell;
   // Memoized so the bridge (wrapped in `memo`) is not re-rendered by the parent's own state updates;
   // `useWebChat` returns a new object every render, which would otherwise loop through `onConnected`.
@@ -171,6 +194,19 @@ export function CopilotWebChatProvider({
   );
 
   const isBusy = !!connected?.isBusy;
+  const startConnectedConversation = connected?.startNewConversation;
+  const resumeConnectedConversation = connected?.resumeConversation;
+  const startNewConversation = useCallback(() => {
+    closeHistory();
+    startConnectedConversation?.();
+  }, [closeHistory, startConnectedConversation]);
+  const resumeConversation = useCallback(
+    (conversationId: string) => {
+      closeHistory();
+      resumeConnectedConversation?.(conversationId);
+    },
+    [closeHistory, resumeConnectedConversation]
+  );
   const sidebarControl = useMemo(
     () => ({ isGenerating: isBusy, isRevealPending, registerSidebar }),
     [isBusy, isRevealPending, registerSidebar]
@@ -199,7 +235,15 @@ export function CopilotWebChatProvider({
       stop: connected?.stop ?? (async () => {}),
       sendCardAction: connected?.sendCardAction ?? (async () => {}),
       pendingReviewMessageId: connected?.pendingReviewMessageId,
-      startNewConversation: connected?.startNewConversation ?? (() => {}),
+      respondToApproval: connected?.respondToApproval ?? (async () => {}),
+      pendingApprovalId: connected?.pendingApprovalId,
+      startNewConversation,
+      resumeConversation,
+      listConversations:
+        connected?.listConversations ?? (async () => ({ conversations: [], next: null, previous: null })),
+      isHistoryOpen,
+      openHistory,
+      closeHistory,
       draft,
       setDraft,
       isRevealPending,
@@ -217,6 +261,11 @@ export function CopilotWebChatProvider({
       close,
       toggle,
       pageContext,
+      startNewConversation,
+      resumeConversation,
+      isHistoryOpen,
+      openHistory,
+      closeHistory,
       draft,
       setDraft,
       isRevealPending,
@@ -270,6 +319,7 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
   const [runError, setRunError] = useState(false);
   const [awaitingReply, setAwaitingReply] = useState(false);
   const [pendingReviewMessageId, setPendingReviewMessageId] = useState<string>();
+  const [pendingApprovalId, setPendingApprovalId] = useState<string>();
   const [isStopPending, setIsStopPending] = useState(false);
   // A Try again click records its card; the agent's ready event names the prompt to resend in `readyPrompt`, which is sent once the run settles.
   const tryAgainCardRef = useRef<string | undefined>(undefined);
@@ -305,6 +355,7 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
         tryAgainCardRef.current = undefined;
         // A failed revert answers in plain text, so the review card is still the latest card and can be clicked again.
         setPendingReviewMessageId(undefined);
+        setPendingApprovalId(undefined);
         track(TelemetryEvent.COPILOT_GENERATION_COMPLETED, {
           outcome: event.outcome,
           agentId: NOVU_COPILOT_AGENT_ID,
@@ -319,6 +370,7 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
         readyPromptLookupRef.current++;
         setReadyPrompt(undefined);
         setPendingReviewMessageId(undefined);
+        setPendingApprovalId(undefined);
         track(TelemetryEvent.COPILOT_GENERATION_ERROR, {
           code: event.code,
           agentId: NOVU_COPILOT_AGENT_ID,
@@ -368,6 +420,7 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
 
     return arrivalRef.current?.conversationId ?? readStoredConversationId(conversationScope);
   });
+  const novu = useNovu();
   const chat = useWebChat({ agentId: NOVU_COPILOT_AGENT_ID, conversationId: resumeConversationId, onEvent });
   const chatRef = useRef(chat);
   chatRef.current = chat;
@@ -398,6 +451,28 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
     }
   }, [location.key]);
 
+  // Taken at a new chat's first send: the id only comes back with the response, and the user may have moved page by then.
+  const newChatOriginRef = useRef<CopilotConversationOrigin | undefined>(undefined);
+
+  useEffect(() => {
+    const origin = newChatOriginRef.current;
+    if (!chat.conversationId || resumeConversationIdRef.current || !origin) return;
+
+    newChatOriginRef.current = undefined;
+    writeStoredConversationOrigin(chat.conversationId, origin);
+  }, [chat.conversationId]);
+
+  const listConversations = useCallback(
+    async (args: ListConversationsArgs) => {
+      await novu.loadWebChat();
+      const { data, error } = await novu.webChat.listConversations(args);
+      if (error || !data) throw error ?? new Error('Failed to list conversations');
+
+      return data;
+    },
+    [novu]
+  );
+
   // A stored conversation that fails to load stays selected: the error notice offers Retry (reload history), and
   // New chat drops it. Abandoning it here would let a transient error replace the saved thread.
   const isResumeBroken = !!resumeConversationId && !!chat.error && !chat.isLoading && chat.messages.length === 0;
@@ -423,6 +498,9 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
         page,
       });
       if (isNewChat) track(TelemetryEvent.COPILOT_CHAT_CREATED, { agentId: NOVU_COPILOT_AGENT_ID, surface, page });
+      if (isNewChat && !chatRef.current.conversationId) {
+        newChatOriginRef.current = getConversationOrigin(pageContextRef.current);
+      }
 
       setRunError(false);
       const metadata = buildCopilotMetadata(pageContextRef.current, environmentIdRef.current);
@@ -493,12 +571,14 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
       surface,
       page: pageContextRef.current?.page,
     });
-    // Nothing is owed after a stop: drop the send → run-start bridge, a queued Try again resend and the locked review card.
+    // Nothing is owed after a stop: drop the send → run-start bridge, a queued Try again resend and the locked review or
+    // approval card.
     setAwaitingReply(false);
     tryAgainCardRef.current = undefined;
     readyPromptLookupRef.current++;
     setReadyPrompt(undefined);
     setPendingReviewMessageId(undefined);
+    setPendingApprovalId(undefined);
 
     // Cancel only finds the turn a review click starts once the click is accepted; an earlier Stop would answer idle.
     // Bound to this chat, so a New chat meanwhile can't redirect the cancel; the composer stays locked so no new send is hit.
@@ -535,20 +615,66 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
     showErrorToast("Couldn't reach the Copilot. Try again.");
   }, []);
 
-  const startNewConversation = useCallback(() => {
+  const respondToApproval = useCallback<CopilotWebChatContextValue['respondToApproval']>(
+    async (approvalId, decision) => {
+      // Approve runs the change and Reject makes the agent answer, so the composer waits like for a sent message, and a
+      // Stop waits for this request like for a review click.
+      setPendingApprovalId(approvalId);
+      setAwaitingReply(true);
+
+      const request = chatRef.current.respondToAction({ approvalId, decision });
+      pendingActionRef.current = request;
+      const { error } = await request;
+      if (pendingActionRef.current === request) pendingActionRef.current = undefined;
+      if (!error) return;
+
+      // The answer never reached the agent, so the card stays the user's way to give it again.
+      setAwaitingReply(false);
+      setPendingApprovalId(undefined);
+      showErrorToast("Couldn't reach the Copilot. Try again.");
+    },
+    []
+  );
+
+  // Nothing is owed to the next chat: the last send and its origin, a queued Try again resend, the locked review or
+  // approval card, or a run error.
+  const resetConversationState = useCallback(() => {
     lastSentRef.current = null;
+    newChatOriginRef.current = undefined;
     tryAgainCardRef.current = undefined;
     readyPromptLookupRef.current++;
     setReadyPrompt(undefined);
     setPendingReviewMessageId(undefined);
+    setPendingApprovalId(undefined);
     setRunError(false);
     setAwaitingReply(false);
+  }, []);
+
+  const startNewConversation = useCallback(() => {
+    resetConversationState();
     writeStoredConversationId(conversationScope, undefined);
 
     // `startNewConversation` is a no-op on a resumed conversation; dropping the id switches the hook to a new chat.
     if (resumeConversationIdRef.current) setResumeConversationId(undefined);
     else chatRef.current.startNewConversation();
-  }, [conversationScope]);
+  }, [conversationScope, resetConversationState]);
+
+  const resumeConversation = useCallback(
+    (conversationId: string) => {
+      if (conversationId === chatRef.current.conversationId) return;
+
+      resetConversationState();
+      // Stored for this scope, so a reload here comes back to the chat picked last.
+      writeStoredConversationId(conversationScope, conversationId);
+      setResumeConversationId(conversationId);
+      track(TelemetryEvent.COPILOT_CHAT_RESUMED, {
+        agentId: NOVU_COPILOT_AGENT_ID,
+        surface,
+        page: pageContextRef.current?.page,
+      });
+    },
+    [conversationScope, resetConversationState, track, surface]
+  );
 
   const isAvailable = !!connectContext;
   // A reveal nothing can show yet would wait for the next sidebar and steal the focus then (e.g. ⌘J on the Activity tab).
@@ -564,7 +690,7 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
     !hasRunError &&
     (isStopPending ||
       chat.isRunning ||
-      (awaitingReply && (!!pendingReviewMessageId || hasPendingReplyGap(chat.messages))));
+      (awaitingReply && (!!pendingReviewMessageId || !!pendingApprovalId || hasPendingReplyGap(chat.messages))));
   isBusyRef.current = isBusy;
 
   // The ready event arrives while the run that reverted the turn is still open, and a send is refused until it settles.
@@ -589,7 +715,11 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
       stop,
       sendCardAction,
       pendingReviewMessageId,
+      respondToApproval,
+      pendingApprovalId,
       startNewConversation,
+      resumeConversation,
+      listConversations,
       hasUnseenAnswer: unseenAnswer,
       hasRunError,
       isBusy,
@@ -602,7 +732,11 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
     stop,
     sendCardAction,
     pendingReviewMessageId,
+    respondToApproval,
+    pendingApprovalId,
     startNewConversation,
+    resumeConversation,
+    listConversations,
     unseenAnswer,
     hasRunError,
     isBusy,

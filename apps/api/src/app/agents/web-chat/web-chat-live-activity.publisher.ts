@@ -48,6 +48,8 @@ export type WebChatEphemeralEmitParams = {
   event: AgentEvent;
   runId?: string;
   turnId?: string;
+  /** Minted together with the write the event reports; one is minted here otherwise. */
+  sequence?: number;
 };
 
 /**
@@ -94,11 +96,13 @@ export class WebChatLiveActivityPublisher {
    * Mints a conversation-global sequence and stamps the public agent identifier.
    */
   async emitEphemeralEvent(params: WebChatEphemeralEmitParams): Promise<void> {
-    const sequence = await this.conversationService.mintEventSequence({
-      environmentId: params.environmentId,
-      organizationId: params.organizationId,
-      conversationId: params.conversation._id,
-    });
+    const sequence =
+      params.sequence ??
+      (await this.conversationService.mintEventSequence({
+        environmentId: params.environmentId,
+        organizationId: params.organizationId,
+        conversationId: params.conversation._id,
+      }));
 
     const envelope = this.eventFactory.createEphemeralEnvelope({
       conversationId: params.conversation._id,
