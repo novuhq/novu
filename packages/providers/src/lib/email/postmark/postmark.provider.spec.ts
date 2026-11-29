@@ -1,3 +1,5 @@
+import { VerifyCredentialsStatusEnum } from '@novu/stateless';
+import { Errors } from 'postmark';
 import { expect, test, vi } from 'vitest';
 import { PostmarkEmailProvider } from './postmark.provider';
 
@@ -236,4 +238,23 @@ test('should check provider integration correctly', async () => {
   const response = await provider.checkIntegration(mockNovuMessage);
   expect(spy).toHaveBeenCalled();
   expect(response.success).toBe(true);
+});
+
+test('verifies credentials by reading the server, without sending an email', async () => {
+  const provider = new PostmarkEmailProvider(mockConfig);
+  const getServer = vi.spyOn((provider as any).client, 'getServer').mockResolvedValue({ ID: 1 });
+  const sendEmail = vi.spyOn((provider as any).client, 'sendEmail');
+
+  expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.VALID);
+  expect(getServer).toHaveBeenCalledTimes(1);
+  expect(sendEmail).not.toHaveBeenCalled();
+});
+
+test('reports an unknown server token as invalid', async () => {
+  const provider = new PostmarkEmailProvider(mockConfig);
+  vi.spyOn((provider as any).client, 'getServer').mockRejectedValue(
+    new Errors.InvalidAPIKeyError('Request does not contain a valid Server token.', 10, 401)
+  );
+
+  expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.INVALID);
 });
