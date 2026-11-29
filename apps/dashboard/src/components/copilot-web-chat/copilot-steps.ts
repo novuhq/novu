@@ -8,9 +8,6 @@ import {
 } from '@novu/shared';
 import { getOpenReviewActions } from './copilot-web-chat-utils';
 
-/** A user message and the assistant messages that answer it, up to the next user message. */
-export type CopilotTurn = { key: string; prompt?: AgentMessage; replies: AgentMessage[] };
-
 const CHANGE_KINDS: ReadonlySet<string> = new Set(Object.values(CopilotWorkflowChangeEnum));
 
 function isNonEmptyString(value: unknown): value is string {
@@ -193,22 +190,4 @@ export function getCanvasChanges(
   const sourceMessageId = getOpenReviewSourceMessageId(messages);
 
   return sourceMessageId ? collectChangeRows(getCardTurnSteps(messages, sourceMessageId)) : [];
-}
-
-/** Splits the thread into turns; assistant messages before the first user message form a turn without a prompt. */
-export function groupCopilotTurns(messages: readonly AgentMessage[]): CopilotTurn[] {
-  const turns: CopilotTurn[] = [];
-
-  for (const message of messages) {
-    if (message.role === 'user') {
-      turns.push({ key: message.id, prompt: message, replies: [] });
-      continue;
-    }
-
-    const current = turns[turns.length - 1];
-    if (current) current.replies.push(message);
-    else turns.push({ key: message.id, replies: [message] });
-  }
-
-  return turns;
 }

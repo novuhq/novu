@@ -15,7 +15,6 @@ import {
   getCanvasChanges,
   getCardTurnSteps,
   getThoughtSeconds,
-  groupCopilotTurns,
   readCopilotStepEvent,
 } from './copilot-steps';
 
@@ -206,24 +205,6 @@ describe('getThoughtSeconds', () => {
       ])
     ).toBe(6);
     expect(getThoughtSeconds([{ id: 'a', label: 'a', elapsedMs: 120 }])).toBe(1);
-  });
-});
-
-describe('groupCopilotTurns', () => {
-  it('starts a turn at each user message', () => {
-    const turns = groupCopilotTurns([
-      assistantMessage('greeting', []),
-      userMessage('msg_1'),
-      assistantMessage('run_1', []),
-      assistantMessage('msg_reply', []),
-      userMessage('msg_2'),
-    ]);
-
-    expect(turns.map((turn) => [turn.key, turn.prompt?.id, turn.replies.map((reply) => reply.id)])).toEqual([
-      ['greeting', undefined, ['greeting']],
-      ['msg_1', 'msg_1', ['run_1', 'msg_reply']],
-      ['msg_2', 'msg_2', []],
-    ]);
   });
 });
 
