@@ -170,6 +170,7 @@ export function usesProviderSetupLayout(providerId?: string) {
     providerId === ChatProviderIdEnum.Telegram ||
     providerId === ChatProviderIdEnum.MsTeams ||
     providerId === ChatProviderIdEnum.WhatsAppBusiness ||
+    providerId === EmailProviderIdEnum.CustomSMTP ||
     isGuidedSetupProvider(providerId)
   );
 }

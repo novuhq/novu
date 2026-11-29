@@ -8,7 +8,7 @@ type ParsedResendCredentials = Partial<Record<ResendCredentialField, string>>;
 const API_KEY_PATTERN = /\bre_[A-Za-z0-9_-]{8,}/;
 const EMAIL_PATTERN = /[^\s<>"']+@[^\s<>"']+\.[^\s<>"']+/;
 /** `KEY=value`, with an optional `export` in front, as in a .env file or a shell profile. */
-const ASSIGNMENT_PATTERN = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*[=:]\s*(.*)$/;
+export const ASSIGNMENT_PATTERN = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*[=:]\s*(.*)$/;
 
 /** The index of the quote that closes the one at the start, skipping quotes escaped with a backslash. */
 function findClosingQuote(value: string, quote: string): number {
@@ -20,7 +20,7 @@ function findClosingQuote(value: string, quote: string): number {
   return -1;
 }
 
-function unquote(value: string): string {
+export function unquote(value: string): string {
   const trimmed = value.trim();
   const quote = trimmed[0];
   if (quote === '"' || quote === "'" || quote === '`') {
@@ -34,7 +34,7 @@ function unquote(value: string): string {
 }
 
 /** Splits `Acme <hello@acme.com>` into its name and address; a bare address has no name. */
-function parseSender(value: string): { from?: string; senderName?: string } {
+export function parseSender(value: string): { from?: string; senderName?: string } {
   const from = value.match(EMAIL_PATTERN)?.[0];
   if (!from) return {};
 
