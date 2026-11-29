@@ -361,3 +361,25 @@ test('reports a refused Office 365 login as invalid', async () => {
 
   expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.INVALID);
 });
+
+test('reports Office 365 as unreachable when the session stays temporarily unavailable', async () => {
+  vi.useFakeTimers();
+  verifyMock.mockReset();
+  verifyMock.mockRejectedValue(
+    Object.assign(new Error('421 4.3.2 Service not active'), {
+      code: 'EAUTH',
+      response: '421 4.3.2 Service not active',
+      responseCode: 421,
+      command: 'AUTH LOGIN',
+    })
+  );
+  const provider = new Outlook365Provider(mockConfig);
+
+  const pending = provider.verifyCredentials();
+  await vi.runAllTimersAsync();
+
+  expect((await pending).status).toBe(VerifyCredentialsStatusEnum.UNREACHABLE);
+  expect(verifyMock).toHaveBeenCalledTimes(3);
+  verifyMock.mockReset();
+  verifyMock.mockResolvedValue(true);
+});
