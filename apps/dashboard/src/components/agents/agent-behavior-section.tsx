@@ -429,6 +429,7 @@ export function AgentBehaviorSection({ agent }: AgentBehaviorSectionProps) {
 
           {hasWelcomeChannel && (
             <WelcomeMessageRow
+              key={agent._id}
               agent={agent}
               disabled={isPending}
               readOnly={readOnly}
