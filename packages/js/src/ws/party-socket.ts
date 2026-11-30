@@ -16,6 +16,7 @@ import { Result, Session, WebSocketEvent } from '../types';
 import { NovuError } from '../utils/errors';
 import type { BaseSocketInterface, SocketSession } from './base-socket';
 import { mapToNotification, subscriberIdOfToken } from './map-to-notification';
+import { type CancelHandover, scheduleSessionHandover } from './session-handover';
 
 export const PRODUCTION_SOCKET_URL = 'wss://socket.novu.co';
 
@@ -41,6 +42,8 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
   /** Set once 'socket.disconnect.resolved' went out for the current outage, cleared on 'open' */
   #disconnectEmitted = false;
   #session?: SocketSession;
+  #handshakeToken: string | undefined;
+  #cancelHandover: CancelHandover = () => {};
 
   constructor({
     socketUrl,
@@ -165,6 +168,7 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
 
   #clearCurrentSocket(): void {
     this.#clearHibernationHeartbeat();
+    this.#cancelHandover();
     this.#partySocket = undefined;
   }
 
@@ -206,6 +210,7 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
       await this.#session.refresh().catch(() => undefined);
     }
 
+    this.#handshakeToken = this.#token;
     const url = new URL(this.#socketUrl);
     url.searchParams.set('token', this.#token);
 
@@ -232,13 +237,24 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
     const socket = this.#partySocket;
     this.#lastRetryCount = socket.retryCount;
     this.#hasGivenUp = false;
-    this.#disconnectEmitted = false;
 
     socket.addEventListener('open', () => {
+      const reconnected = this.#disconnectEmitted;
       this.#lastRetryCount = socket.retryCount;
       this.#disconnectEmitted = false;
       this.#startHibernationHeartbeat();
+      this.#cancelHandover();
+      this.#cancelHandover = scheduleSessionHandover({
+        session: this.#session,
+        handshakeToken: this.#handshakeToken,
+        currentToken: () => this.#token,
+        // partysocket resets its retry counter here, so the new connection opens without a back-off delay.
+        reconnect: () => socket.reconnect(),
+      });
       this.#emitter.emit('socket.connect.resolved', { args });
+      if (reconnected) {
+        this.#emitter.emit('socket.reconnect.resolved', { args });
+      }
     });
 
     socket.addEventListener('error', (error) => {
@@ -256,6 +272,7 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
        * kept reconnecting in the background, never to be closed.
        */
       this.#clearHibernationHeartbeat();
+      this.#cancelHandover();
       this.#trackGiveUp(socket);
 
       if (!this.#disconnectEmitted) {

@@ -13,7 +13,8 @@ const fakeSocketIo = vi.hoisted(() => {
       connectedWith,
       on: (event: string, handler: Handler) => handlers.set(event, handler),
       connect: () => {},
-      disconnect: () => {},
+      // Like socket.io, a disconnect from the client reports itself.
+      disconnect: () => handlers.get('disconnect')?.('io client disconnect'),
       io: {
         opts: {} as { query?: Record<string, string> },
         on: (event: string, handler: Handler) => managerHandlers.set(event, handler),
@@ -22,7 +23,7 @@ const fakeSocketIo = vi.hoisted(() => {
     };
   };
 
-  return { create, current: undefined as ReturnType<typeof create> | undefined };
+  return { create, current: undefined as ReturnType<typeof create> | undefined, created: 0 };
 });
 
 vi.mock('socket.io-client', () => ({
@@ -30,8 +31,15 @@ vi.mock('socket.io-client', () => ({
   default: vi.fn((_url: string, options: { query: Record<string, string> }) => {
     const socket = fakeSocketIo.create();
     socket.io.opts.query = options.query;
-    socket.connect = () => socket.connectedWith.push(socket.io.opts.query?.token);
+    // Like socket.io, a socket connects on creation and on connect(), and reports it once the server accepted.
+    const accept = () => setTimeout(() => socket.handlers.get('connect')?.(), 0);
+    socket.connect = () => {
+      socket.connectedWith.push(socket.io.opts.query?.token);
+      accept();
+    };
+    accept();
     fakeSocketIo.current = socket;
+    fakeSocketIo.created += 1;
 
     return socket;
   }),
@@ -738,6 +746,67 @@ describe('the realtime socket with a token source', () => {
 
       expect(backend.state.tokenRequests).toHaveLength(1);
       expect(transport.liveToken()).toBe(backend.state.sessionTokens[0]);
+
+      await novu.socket.disconnect();
+    }
+  );
+});
+
+describe('handing the socket over to a renewed session before it expires', () => {
+  const liveEvent = {
+    PartySocket: () =>
+      FakeWebSocket.instances
+        .find((ws) => ws.readyState === FakeWebSocket.OPEN)
+        ?.dispatchEvent(
+          new MessageEvent('message', {
+            data: JSON.stringify({ event: 'unseen_count_changed', data: { unseenCount: 4 } }),
+          })
+        ),
+    'socket.io': () => fakeSocketIo.current?.handlers.get('unseen_count_changed')?.({ unseenCount: 4 }),
+  };
+  const openConnectionTokens = {
+    PartySocket: () => FakeWebSocket.instances.filter((ws) => ws.readyState === FakeWebSocket.OPEN).map(tokenOfUrl),
+    'socket.io': () => (fakeSocketIo.created === 1 ? [fakeSocketIo.current?.io.opts.query?.token] : []),
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    fakeSocketIo.created = 0;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each(
+    transports.flatMap((transport) => [
+      { ...transport, clock: 'on time', clockAheadMs: 0 },
+      { ...transport, clock: '5 minutes behind', clockAheadMs: -5 * MINUTE_MS },
+    ])
+  )(
+    'moves $transport to a new session a minute before expiry and keeps delivering events, with the browser clock $clock',
+    async (transport) => {
+      const backend = createFakeBackend();
+      backend.state.clientClockAheadMs = transport.clockAheadMs;
+      const elapse = async (ms: number) => {
+        backend.advanceTime(ms);
+        await vi.advanceTimersByTimeAsync(ms);
+      };
+      const novu = createNovu(transport.options);
+      const unseenCounts: number[] = [];
+      novu.on('notifications.unseen_count_changed', ({ result }) => unseenCounts.push(result));
+      await elapse(100);
+      const firstSession = backend.state.sessionTokens[0];
+      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([firstSession]);
+
+      await elapse(9 * MINUTE_MS);
+
+      expect(backend.state.sessionTokens).toHaveLength(2);
+      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([
+        backend.state.sessionTokens[1],
+      ]);
+      liveEvent[transport.transport as keyof typeof liveEvent]();
+      expect(unseenCounts).toEqual([4]);
 
       await novu.socket.disconnect();
     }

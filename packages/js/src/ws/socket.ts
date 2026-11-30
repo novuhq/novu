@@ -15,6 +15,7 @@ import { Result, Session, WebSocketEvent } from '../types';
 import { NovuError } from '../utils/errors';
 import type { BaseSocketInterface, SocketSession } from './base-socket';
 import { mapToNotification, type SocketMessage, subscriberIdOfToken } from './map-to-notification';
+import { type CancelHandover, scheduleSessionHandover } from './session-handover';
 
 const PRODUCTION_SOCKET_URL = 'https://ws.novu.co';
 const NOTIFICATION_RECEIVED: NotificationReceivedEvent = 'notifications.notification_received';
@@ -33,6 +34,7 @@ export class Socket extends BaseModule implements BaseSocketInterface {
   /** The token sent with the latest connection attempt. */
   #handshakeToken: string | undefined;
   #tokenRetryTimeout: ReturnType<typeof setTimeout> | undefined;
+  #cancelHandover: CancelHandover = () => {};
 
   constructor({
     socketUrl,
@@ -164,21 +166,41 @@ export class Socket extends BaseModule implements BaseSocketInterface {
       }
     });
 
+    let hadOutage = false;
+
     this.#socketIo.on('connect', () => {
       clearTimeout(this.#tokenRetryTimeout);
       this.#tokenRetryTimeout = undefined;
+      this.#cancelHandover();
+      this.#cancelHandover = scheduleSessionHandover({
+        session: this.#session,
+        handshakeToken: this.#handshakeToken,
+        currentToken: () => this.#token,
+        reconnect: () => {
+          socket.disconnect();
+          this.#useCurrentToken(socket);
+          socket.connect();
+        },
+      });
       this.#emitter.emit('socket.connect.resolved', { args });
+      if (hadOutage) {
+        hadOutage = false;
+        this.#emitter.emit('socket.reconnect.resolved', { args });
+      }
     });
 
     this.#socketIo.on('connect_error', (error) => {
+      hadOutage = true;
       this.#emitter.emit('socket.connect.resolved', { args, error });
     });
 
     this.#socketIo.on('disconnect', (reason) => {
+      hadOutage = true;
       if (this.#socketIo !== undefined && socket !== this.#socketIo) {
         return;
       }
 
+      this.#cancelHandover();
       this.#emitter.emit('socket.disconnect.resolved', { args });
 
       if (reason === 'io server disconnect') {
@@ -206,6 +228,7 @@ export class Socket extends BaseModule implements BaseSocketInterface {
     try {
       clearTimeout(this.#tokenRetryTimeout);
       this.#tokenRetryTimeout = undefined;
+      this.#cancelHandover();
       this.#socketIo?.disconnect();
       this.#socketIo = undefined;
 
