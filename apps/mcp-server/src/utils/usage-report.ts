@@ -31,11 +31,18 @@ export const USAGE_PERIOD_KEYS = [
 	"90d",
 ] as const satisfies readonly UsagePeriod[];
 
+/** The period read when the caller names none, as the page's default: the largest up to 30 days the plan keeps. */
+export const DEFAULT_USAGE_PERIOD = "30d" satisfies UsagePeriod;
+
 /**
- * The periods tried, in order, when the caller names none: the largest up to 30 days that the plan's retention
- * allows, as the page picks its default (Free keeps 24 hours, Pro 7 days).
+ * `period` and every shorter period, longest first: the periods tried in order until one is inside the plan's
+ * retention (Free keeps 24 hours, Pro 7 days).
  */
-export const DEFAULT_USAGE_PERIODS = ["30d", "7d", "24h"] as const satisfies readonly UsagePeriod[];
+export function periodsFrom(period: UsagePeriod): UsagePeriod[] {
+	return USAGE_PERIOD_KEYS.filter(
+		(key) => USAGE_PERIODS[key].days <= USAGE_PERIODS[period].days,
+	).reverse();
+}
 
 /** The most workflows one call filters by: the Copilot drops a page filter with more values than this. */
 export const MAX_USAGE_WORKFLOWS = 10;

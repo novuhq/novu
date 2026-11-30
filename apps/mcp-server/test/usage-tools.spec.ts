@@ -351,14 +351,44 @@ describe("get_usage", () => {
 		]);
 	});
 
-	it("doesn't step down from a period the user asked for", async () => {
+	it("steps down from a period the user asked for to one the plan keeps, and names both", async () => {
+		const DAYS_90 = new Date(NOW.getTime() - 90 * DAY_MS).toISOString();
+		const DAYS_30 = new Date(NOW.getTime() - 30 * DAY_MS).toISOString();
 		const api = fakeApi(
-			charts({ message: "Requested date range exceeds your plan's retention period." }, 402),
+			(url) =>
+				isCharts(url) && [DAYS_90, DAYS_30].includes(url.searchParams.get("createdAtGte")!)
+					? {
+							body: {
+								message:
+									"Requested date range exceeds your plan's retention period.",
+							},
+							status: 402,
+						}
+					: undefined,
+			charts({ data: chartsData() }),
 		);
 
-		const result = await callTool(await client(), "get_usage", { period: "30d" });
+		const result = output(await callTool(await client(), "get_usage", { period: "90d" }));
 
-		expect(result.isError).toBe(true);
+		expect(result.period.key).toBe("7d");
+		expect(result.dashboardPath).toBe("/analytics?period=7d");
+		expect(result.notes[0]).toBe(
+			"Last 90 days is outside the plan's activity retention period, so this is the last 7 days.",
+		);
+		expect(api.urls.map((url) => url.searchParams.get("createdAtGte"))).toEqual([
+			DAYS_90,
+			DAYS_30,
+			new Date(NOW.getTime() - 7 * DAY_MS).toISOString(),
+		]);
+	});
+
+	it("reads a period the user asked for in one call when the plan keeps it", async () => {
+		const api = fakeApi(charts({ data: chartsData() }));
+
+		const result = output(await callTool(await client(), "get_usage", { period: "7d" }));
+
+		expect(result.period.key).toBe("7d");
+		expect(result.notes ?? []).not.toContainEqual(expect.stringContaining("retention"));
 		expect(api.urls).toHaveLength(1);
 	});
 
@@ -375,8 +405,8 @@ describe("get_usage", () => {
 		expect(api.urls[0].searchParams.has("workflowIds[]")).toBe(false);
 	});
 
-	it("names the plan's retention when the period is outside it", async () => {
-		fakeApi(
+	it("names the plan's retention when even the shortest period is outside it", async () => {
+		const api = fakeApi(
 			charts(
 				{
 					message: "Requested date range exceeds your plan's retention period.",
@@ -393,9 +423,9 @@ describe("get_usage", () => {
 			error: expect.objectContaining({ status: 402 }),
 		});
 		expect(textOf(result)).toContain(
-			"Last 90 days is outside your plan's activity retention period.",
+			"Last 24 hours is outside your plan's activity retention period, and no shorter period is.",
 		);
-		expect(textOf(result)).toContain("Ask for a shorter period.");
+		expect(api.urls).toHaveLength(4);
 	});
 
 	it("fails with the status when the charts can't be read, never with empty numbers", async () => {

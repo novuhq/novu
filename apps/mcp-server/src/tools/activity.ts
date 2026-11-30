@@ -18,6 +18,7 @@ import {
 import { NovuApiUtils } from "../utils/api";
 import type { ToolAccessors } from "../utils/tool-accessors";
 import {
+	type ApiCallResult,
 	apiMessage,
 	type FailedApiCall,
 	type ToolContext,
@@ -132,15 +133,27 @@ function activityError(operation: string, result: FailedApiCall, message?: strin
 	});
 }
 
-/** A 402 on a list says how to stay inside the plan's retention window. */
+/**
+ * A 402 on a list says how to stay inside the plan's retention window. A createdAfter before the window is already
+ * searched from its start, so a 402 here means nothing in the range is kept.
+ */
 function activityListError(operation: string, result: FailedApiCall): ApiResponse {
 	if (result.status !== 402) return activityError(operation, result);
 
 	return activityError(
 		operation,
 		result,
-		`Error: The requested date range is outside your plan's activity retention period. ${apiMessage(result)} Send a later createdAfter, or omit createdAfter and createdBefore to search the whole retention window.`,
+		`Error: The requested date range is outside your plan's activity retention period. ${apiMessage(result)} Omit the date filters to search the whole retention window.`,
 	);
+}
+
+function isOutsideRetention(result: ApiCallResult): result is FailedApiCall {
+	return !result.ok && result.status === 402;
+}
+
+/** A list with a createdAfter before the plan's retention window is listed again from the window's start. */
+function startBeforeRetentionNote(createdAfter: string, result: FailedApiCall): string {
+	return `createdAfter ${createdAfter} is before your plan's activity retention window, so this searched the whole window instead. ${apiMessage(result)}`;
 }
 
 function json(value: unknown): ApiResponse {
@@ -210,36 +223,46 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 				: undefined;
 			if (workflow && "error" in workflow) return workflow.error;
 
-			const query = NovuApiUtils.buildQueryParams({
-				channels: input.channels,
-				contextKeys: input.contextKeys,
-				createdGte: input.createdAfter,
-				createdLte: input.createdBefore,
-				cursor: input.cursor,
-				limit: input.limit ?? DEFAULT_RUNS_LIMIT,
-				severity: input.severity,
-				statuses: input.statuses,
-				subscriberIds: input.subscriberId,
-				subscriptionId: input.subscriptionId,
-				topicKey: input.topicKey,
-				transactionIds: input.transactionId,
-				workflowIds: workflow?.id,
-			});
-			const result = await ToolFactory.callApi(context, {
-				endpoint: `/v1/activity/workflow-runs?${query}`,
-				method: "GET",
-				unwrapData: false,
-			});
+			const listRuns = (createdAfter: string | undefined) => {
+				const query = NovuApiUtils.buildQueryParams({
+					channels: input.channels,
+					contextKeys: input.contextKeys,
+					createdGte: createdAfter,
+					createdLte: input.createdBefore,
+					cursor: input.cursor,
+					limit: input.limit ?? DEFAULT_RUNS_LIMIT,
+					severity: input.severity,
+					statuses: input.statuses,
+					subscriberIds: input.subscriberId,
+					subscriptionId: input.subscriptionId,
+					topicKey: input.topicKey,
+					transactionIds: input.transactionId,
+					workflowIds: workflow?.id,
+				});
+
+				return ToolFactory.callApi(context, {
+					endpoint: `/v1/activity/workflow-runs?${query}`,
+					method: "GET",
+					unwrapData: false,
+				});
+			};
+			let result = await listRuns(input.createdAfter);
+			let retentionNote: string | undefined;
+			if (input.createdAfter && isOutsideRetention(result)) {
+				retentionNote = startBeforeRetentionNote(input.createdAfter, result);
+				result = await listRuns(undefined);
+			}
 			if (!result.ok) return activityListError("list workflow runs", result);
 
+			const searched = retentionNote ? { ...input, createdAfter: undefined } : input;
 			const runs = listRows(result.data).map(toRunSummary);
 
 			return json({
-				dashboardPath: workflowRunsDashboardPath({ ...input, workflowId: workflow?.id }),
+				dashboardPath: workflowRunsDashboardPath({ ...searched, workflowId: workflow?.id }),
 				filters: {
 					channels: input.channels,
 					contextKeys: input.contextKeys,
-					createdAfter: input.createdAfter,
+					createdAfter: searched.createdAfter,
 					createdBefore: input.createdBefore,
 					severity: input.severity,
 					statuses: input.statuses,
@@ -251,7 +274,10 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 					workflowIdentifier: workflow?.identifier,
 				},
 				next: asString(asRecord(result.data)?.next) ?? null,
-				note: runs.length === 0 ? emptyRunsNote(input) : undefined,
+				note:
+					[retentionNote, runs.length === 0 ? emptyRunsNote(searched) : undefined]
+						.filter(Boolean)
+						.join(" ") || undefined,
 				runs,
 			});
 		},
@@ -294,14 +320,15 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 			const limit = input.limit ?? DEFAULT_REQUESTS_LIMIT;
 			const matchBody = Boolean(input.workflowId || input.subscriberId);
 			const pageSize = matchBody ? REQUESTS_PAGE_SIZE : limit;
-			const createdGte = input.createdAfter ? Date.parse(input.createdAfter) : undefined;
+			let createdGte = input.createdAfter ? Date.parse(input.createdAfter) : undefined;
+			let retentionNote: string | undefined;
 			const matches: Record<string, unknown>[] = [];
 			let scanned = 0;
 			let unchecked = 0;
 			let total: number | undefined;
 			let exhausted = false;
 
-			for (let page = 0; matches.length < limit && scanned < REQUESTS_SCAN_CAP; page++) {
+			const listPage = (page: number) => {
 				const query = NovuApiUtils.buildQueryParams({
 					createdGte,
 					limit: pageSize,
@@ -312,11 +339,21 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 					transactionId: input.transactionId,
 					urlPattern: input.urlPattern,
 				});
-				const result = await ToolFactory.callApi(context, {
+
+				return ToolFactory.callApi(context, {
 					endpoint: `/v1/activity/requests?${query}`,
 					method: "GET",
 					unwrapData: false,
 				});
+			};
+
+			for (let page = 0; matches.length < limit && scanned < REQUESTS_SCAN_CAP; page++) {
+				let result = await listPage(page);
+				if (input.createdAfter && createdGte !== undefined && isOutsideRetention(result)) {
+					retentionNote = startBeforeRetentionNote(input.createdAfter, result);
+					createdGte = undefined;
+					result = await listPage(page);
+				}
 				if (!result.ok) return activityListError("list trigger requests", result);
 
 				const rows = listRows(result.data);
@@ -345,11 +382,12 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 				scanned >= REQUESTS_SCAN_CAP &&
 				(total === undefined || total > scanned);
 			const requests = matches.map(toTriggerRequestSummary);
+			const searched = retentionNote ? { ...input, createdAfter: undefined } : input;
 
 			return json({
-				dashboardPath: triggerRequestsDashboardPath(input),
+				dashboardPath: triggerRequestsDashboardPath(searched),
 				filters: {
-					createdAfter: input.createdAfter,
+					createdAfter: searched.createdAfter,
 					statusCodes: input.statusCodes,
 					subscriberId: input.subscriberId,
 					transactionId: input.transactionId,
@@ -358,6 +396,7 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 				},
 				note:
 					[
+						retentionNote,
 						requests.length > 0
 							? undefined
 							: scanLimitReached
