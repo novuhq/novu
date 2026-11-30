@@ -208,7 +208,13 @@ export function useSubscriptions(_: UseSubscriptionsProps): UseSubscriptionsResu
 }
 
 export type * from '@novu/js';
-export { PreferenceLevel, pendingActionKey, SeverityLevelEnum, WorkflowCriticalityEnum } from '@novu/js';
+export {
+  PreferenceLevel,
+  pendingActionKey,
+  SeverityLevelEnum,
+  SubscriptionNotAllowedError,
+  WorkflowCriticalityEnum,
+} from '@novu/js';
 
 export type {
   AllLocalization,
