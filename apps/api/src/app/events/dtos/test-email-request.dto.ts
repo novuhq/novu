@@ -8,7 +8,7 @@ export class TestSendEmailRequestDto {
   contentType: MessageTemplateContentType;
 
   @IsDefined()
-  payload: any;
+  payload: Record<string, unknown>;
 
   @IsDefined()
   @IsString()
@@ -42,5 +42,5 @@ export class TestSendEmailRequestDto {
   workflowId?: string | null;
 
   @IsOptional()
-  controls: any;
+  controls: Record<string, unknown>;
 }

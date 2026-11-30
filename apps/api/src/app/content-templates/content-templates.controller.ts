@@ -42,7 +42,7 @@ export class ContentTemplatesController {
     @UserSession() user: UserSessionData,
     @Body('content', ParseEmailContentPipe) content: string | IEmailBlock[],
     @Body('contentType', new ParseEnumPipe(EMAIL_CONTENT_TYPES)) contentType: MessageTemplateContentType,
-    @Body('payload') payload: any,
+    @Body('payload') payload: Record<string, unknown>,
     @Body('subject') subject: string,
     @Body('layoutId') layoutId: string,
     @Body('locale') locale?: string
@@ -69,7 +69,7 @@ export class ContentTemplatesController {
   public async previewInApp(
     @UserSession() user: UserSessionData,
     @Body('content') content: string,
-    @Body('payload') payload: any,
+    @Body('payload') payload: Record<string, unknown>,
     @Body('cta') cta: IMessageCTA,
     @Body('locale') locale?: string
   ) {
@@ -93,7 +93,7 @@ export class ContentTemplatesController {
   public async previewSms(
     @UserSession() user: UserSessionData,
     @Body('content') content: string,
-    @Body('payload') payload: any,
+    @Body('payload') payload: Record<string, unknown>,
     @Body('locale') locale?: string
   ) {
     const i18nInstance = await this.initiateTranslations(user.environmentId, user.organizationId, locale);
@@ -115,7 +115,7 @@ export class ContentTemplatesController {
   public async previewChat(
     @UserSession() user: UserSessionData,
     @Body('content') content: string,
-    @Body('payload') payload: any,
+    @Body('payload') payload: Record<string, unknown>,
     @Body('locale') locale?: string
   ) {
     const i18nInstance = await this.initiateTranslations(user.environmentId, user.organizationId, locale);
@@ -138,7 +138,7 @@ export class ContentTemplatesController {
     @UserSession() user: UserSessionData,
     @Body('content') content: string,
     @Body('title') title: string,
-    @Body('payload') payload: any,
+    @Body('payload') payload: Record<string, unknown>,
     @Body('locale') locale?: string
   ) {
     const i18nInstance = await this.initiateTranslations(user.environmentId, user.organizationId, locale);
