@@ -8,7 +8,7 @@ function normalizeUrl(url: string): string {
  * Self-hosted instances list their own API_ROOT_URL first (Swagger UI selects the first server by default)
  * so "Try it out" targets the instance serving the page. Novu Cloud and SDK spec generation keep the defaults.
  */
-export function getSwaggerServerUrls(env: NodeJS.ProcessEnv = process.env): string[] {
+export function getSwaggerServerUrls(env: Record<string, string | undefined> = process.env): string[] {
   const isSelfHosted = env.IS_SELF_HOSTED === 'true';
   const isSdkSpecGeneration = env.LOCAL_SWAGGER_GENERATION === 'true';
   const apiRootUrl = env.API_ROOT_URL ? normalizeUrl(env.API_ROOT_URL) : '';
