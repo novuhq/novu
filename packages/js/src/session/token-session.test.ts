@@ -811,6 +811,31 @@ describe('handing the socket over to a renewed session before it expires', () =>
       await novu.socket.disconnect();
     }
   );
+  it.each(transports)(
+    'moves $transport to a new session before a 30 second session expires, without the server closing it',
+    async (transport) => {
+      const backend = createFakeBackend();
+      backend.state.loginTokenLifetimeMs = 30_000;
+      const elapse = async (ms: number) => {
+        backend.advanceTime(ms);
+        await vi.advanceTimersByTimeAsync(ms);
+      };
+      const novu = createNovu(transport.options);
+      novu.on('notifications.unseen_count_changed', () => {});
+      await elapse(100);
+      const firstSession = backend.state.sessionTokens[0];
+      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([firstSession]);
+
+      await elapse(expOf(firstSession) - Date.now() - 1000);
+
+      expect(backend.state.sessionTokens).toHaveLength(2);
+      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([
+        backend.state.sessionTokens[1],
+      ]);
+
+      await novu.socket.disconnect();
+    }
+  );
 });
 
 describe('several tabs waking up after the session expired', () => {

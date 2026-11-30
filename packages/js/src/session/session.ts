@@ -12,8 +12,9 @@ import type { InitializeSessionArgs } from './types';
 type TokenSessionClaims = {
   subscriberId: string | undefined;
   /**
-   * Browser time at which the session token is renewed before it is sent: `exp` on the server's clock (from `iat`),
-   * minus the skew, or minus nothing for a lifetime under the skew. `undefined` when the token looked expired on
+   * Browser time at which the session token is renewed, before a request is sent with it and before the socket
+   * moves off it: `exp` on the server's clock (from `iat`), minus the skew, or minus half the lifetime left on arrival
+   * when that is shorter, so a 30 s token renews 15 s early. `undefined` when the token looked expired on
    * arrival (a clock the offset could not correct): it is never renewed early, only after the server rejects it.
    */
   renewAt: number | undefined;
@@ -385,12 +386,10 @@ export class Session {
     const expiresAt = getJwtExpiresAt(token) ?? Number.POSITIVE_INFINITY;
     const clockOffsetMs = typeof issuedAt === 'number' ? issuedAt * 1000 - Date.now() : 0;
     const serverNow = Date.now() + clockOffsetMs;
-    let renewAt: number | undefined;
-    if (serverNow < expiresAt - EXPIRY_SKEW_MS) {
-      renewAt = expiresAt - EXPIRY_SKEW_MS - clockOffsetMs;
-    } else if (serverNow < expiresAt) {
-      renewAt = expiresAt - clockOffsetMs;
-    }
+    const renewAt =
+      serverNow < expiresAt
+        ? expiresAt - Math.min(EXPIRY_SKEW_MS, (expiresAt - serverNow) / 2) - clockOffsetMs
+        : undefined;
 
     return {
       subscriberId: typeof payload?.subscriberId === 'string' ? payload.subscriberId : undefined,
