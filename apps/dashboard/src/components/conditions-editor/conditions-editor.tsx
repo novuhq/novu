@@ -87,6 +87,7 @@ function InternalConditionsEditor({
   disabled,
   valueInput,
   allowDynamicValues,
+  isOperatorAllowed,
 }: {
   fields: EnhancedField[];
   variables: LiquidVariable[];
@@ -98,6 +99,7 @@ function InternalConditionsEditor({
   disabled?: boolean;
   valueInput?: ConditionsValueInput;
   allowDynamicValues: boolean;
+  isOperatorAllowed?: (operator: string) => boolean;
 }) {
   const fieldDataMap = useMemo(() => {
     if (!enhancedVariables) return new Map();
@@ -107,21 +109,12 @@ function InternalConditionsEditor({
 
   const getOperators = useCallback(
     (fieldName: string) => {
-      if (!enhancedVariables) {
-        // Fallback to default string operators for variables not found in schema
-        return getOperatorsForFieldType('string');
-      }
+      // Variables not found in the schema fall back to string operators
+      const operators = getOperatorsForFieldType(fieldDataMap.get(fieldName)?.dataType ?? 'string');
 
-      const fieldData = fieldDataMap.get(fieldName);
-
-      if (!fieldData) {
-        // Fallback to default string operators for variables not found in schema
-        return getOperatorsForFieldType('string');
-      }
-
-      return getOperatorsForFieldType(fieldData.dataType);
+      return isOperatorAllowed ? operators.filter(({ name }) => isOperatorAllowed(name)) : operators;
     },
-    [fieldDataMap, enhancedVariables]
+    [fieldDataMap, isOperatorAllowed]
   );
 
   const getValueEditorType = useCallback((fieldName: string, operator: string) => {
@@ -246,6 +239,7 @@ export function ConditionsEditor({
   disabled,
   valueInput,
   allowDynamicValues = true,
+  isOperatorAllowed,
 }: {
   query: RuleGroupType;
   onQueryChange: (query: RuleGroupType) => void;
@@ -258,6 +252,8 @@ export function ConditionsEditor({
   valueInput?: ConditionsValueInput;
   /** Off where values are compared as literal text, so help text shows no `{{payload.x}}` examples. */
   allowDynamicValues?: boolean;
+  /** Hides operators the caller cannot persist. */
+  isOperatorAllowed?: (operator: string) => boolean;
 }) {
   const configuredMaxConditionsPerGroup = useNumericFeatureFlag(
     FeatureFlagsKeysEnum.MAX_STEP_CONDITIONS_PER_GROUP_NUMBER,
@@ -297,6 +293,7 @@ export function ConditionsEditor({
         disabled={disabled}
         valueInput={valueInput}
         allowDynamicValues={allowDynamicValues}
+        isOperatorAllowed={isOperatorAllowed}
       />
     </ConditionsEditorProvider>
   );

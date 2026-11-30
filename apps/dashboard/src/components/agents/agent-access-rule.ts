@@ -36,7 +36,8 @@ const OPERATOR_ISSUE = 'Access rules do not support this operator';
 const DYNAMIC_VALUE_ISSUE = 'Dynamic values are not supported here';
 const DYNAMIC_VALUE = /\{\{.*\}\}/;
 const PLATFORM_VALUE_ISSUE = `Use one of: ${AGENT_PLATFORMS.join(', ')}`;
-const OPERATORS_COMPARING_WHOLE_VALUES = new Set(['=', '!=', 'in', 'notIn']);
+const PLATFORM_SINGLE_VALUE_OPERATORS = new Set(['=', '!=']);
+const PLATFORM_LIST_OPERATORS = new Set(['in', 'notIn']);
 
 export function getAccessRuleFieldIssue(field: string): string | null {
   return isAccessRuleField(field) ? null : FIELD_ISSUE;
@@ -58,15 +59,30 @@ export function getAccessRuleConditionIssue(rule: RuleType): string | null {
   return emitsOnlyAllowedOperators(logic) ? null : OPERATOR_ISSUE;
 }
 
+/** Whether a condition with this editor operator can be saved, judged by the JSON Logic it emits. */
+export function isAccessRuleOperator(operator: string): boolean {
+  return emitsOnlyAllowedOperators(customRuleProcessor({ field: 'subscriber.email', operator, value: '' }, {}));
+}
+
 function isUnknownPlatform({ field, operator, value }: RuleType): boolean {
-  if (field !== ACCESS_RULE_CHANNEL_PLATFORM_FIELD || !OPERATORS_COMPARING_WHOLE_VALUES.has(operator)) {
+  if (field !== ACCESS_RULE_CHANNEL_PLATFORM_FIELD) {
     return false;
   }
 
-  return String(value)
-    .split(',')
-    .map((platform) => platform.trim())
-    .some((platform) => platform !== '' && !(AGENT_PLATFORMS as readonly string[]).includes(platform));
+  const isPlatform = (platform: string) => (AGENT_PLATFORMS as readonly string[]).includes(platform);
+
+  if (PLATFORM_SINGLE_VALUE_OPERATORS.has(operator)) {
+    return !isPlatform(String(value).trim());
+  }
+
+  if (PLATFORM_LIST_OPERATORS.has(operator)) {
+    return String(value)
+      .split(',')
+      .map((platform) => platform.trim())
+      .some((platform) => platform !== '' && !isPlatform(platform));
+  }
+
+  return false;
 }
 
 function emitsOnlyAllowedOperators(node: unknown): boolean {

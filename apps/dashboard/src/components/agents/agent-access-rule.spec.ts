@@ -4,6 +4,7 @@ import {
   ACCESS_RULE_VARIABLES,
   type AccessRuleDraft,
   accessRuleFormSchema,
+  isAccessRuleOperator,
   parseAccessRule,
   toAccessRule,
 } from '@/components/agents/agent-access-rule';
@@ -182,9 +183,24 @@ describe('validating the access rule form', () => {
     { operator: '=', value: 'slak', valid: false },
     { operator: 'notIn', value: 'slack, sms', valid: false },
     { operator: '=', value: 'web_chat', valid: true },
+    { operator: '=', value: 'slack, teams', valid: false },
+    { operator: '!=', value: 'slack,teams', valid: false },
     { operator: 'in', value: 'slack, teams', valid: true },
     { operator: 'contains', value: 'sla', valid: true },
   ])('channel.platform $operator "$value" is valid: $valid', ({ operator, value, valid }) => {
     expect(valueIssues(value, { field: 'channel.platform', operator })).toHaveLength(valid ? 0 : 1);
   });
+});
+
+describe('operators the access rule editor offers', () => {
+  it.each(['some', 'all', 'none'])('hides %s, which access rules cannot save', (operator) => {
+    expect(isAccessRuleOperator(operator)).toBe(false);
+  });
+
+  it.each(['=', 'notIn', 'endsWith', 'between', 'containsAny', 'isEmpty', 'null'])(
+    'offers %s, which access rules save',
+    (operator) => {
+      expect(isAccessRuleOperator(operator)).toBe(true);
+    }
+  );
 });

@@ -12,6 +12,7 @@ import {
   type AccessRulePolarity,
   accessRuleFormSchema,
   getAccessRuleFieldIssue,
+  isAccessRuleOperator,
   parseAccessRule,
   toAccessRule,
 } from '@/components/agents/agent-access-rule';
@@ -83,6 +84,13 @@ export function AgentAccessRuleSheet({ agent, open, onOpenChange, readOnly }: Ag
     },
   });
 
+  // Closing while a save runs would let a later mode change finish first and be overwritten by this save.
+  const close = (nextOpen: boolean) => {
+    if (!nextOpen && isPending) return;
+
+    onOpenChange(nextOpen);
+  };
+
   const save = form.handleSubmit((draft) => {
     const accessRule = toAccessRule(draft as AccessRuleDraft, variables);
 
@@ -90,7 +98,7 @@ export function AgentAccessRuleSheet({ agent, open, onOpenChange, readOnly }: Ag
   });
 
   return (
-    <NonModalSheet open={open} onOpenChange={onOpenChange} className="w-full sm:max-w-[600px]">
+    <NonModalSheet open={open} onOpenChange={close} className="w-full sm:max-w-[600px]">
       <header className="flex h-12 w-full shrink-0 items-center gap-2.5 border-b py-4 pl-3 pr-12">
         <RiShieldUserLine className="size-4" />
         <SheetTitle className="text-sm font-medium">{SUBSCRIBER_ACCESS_MODE_SETTING_LABEL}</SheetTitle>
@@ -143,6 +151,7 @@ export function AgentAccessRuleSheet({ agent, open, onOpenChange, readOnly }: Ag
                         saveForm={() => undefined}
                         disabled={!isEditable}
                         allowDynamicValues={false}
+                        isOperatorAllowed={isAccessRuleOperator}
                       />
                     )}
                   />
@@ -160,7 +169,7 @@ export function AgentAccessRuleSheet({ agent, open, onOpenChange, readOnly }: Ag
             {emptyRuleError ?? error?.message}
           </p>
         )}
-        <Button type="button" variant="secondary" mode="outline" onClick={() => onOpenChange(false)}>
+        <Button type="button" variant="secondary" mode="outline" onClick={() => close(false)} disabled={isPending}>
           {isEditable ? 'Cancel' : 'Close'}
         </Button>
         {isEditable && (
