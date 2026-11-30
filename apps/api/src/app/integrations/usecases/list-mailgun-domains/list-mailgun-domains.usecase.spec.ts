@@ -120,7 +120,7 @@ describe('ListMailgunDomains limit', () => {
     expect(error.getStatus()).to.equal(429);
     expect(get.called).to.equal(false);
     expect(cache.setIfNotExist.firstCall.args[0]).to.match(/^mailgun-domains-lookup:69f84d848bed9b0a73216d99:\d+$/);
-    expect(cache.setIfNotExist.firstCall.args[2]).to.deep.equal({ ttl: 60 });
+    expect(cache.setIfNotExist.firstCall.args[2]).to.deep.equal({ ttl: 60, jitter: false });
   });
 
   it('lets lookups through when the cache is off', async () => {

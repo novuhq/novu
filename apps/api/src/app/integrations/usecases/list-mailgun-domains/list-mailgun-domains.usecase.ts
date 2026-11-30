@@ -85,7 +85,8 @@ export class ListMailgunDomains {
   private async assertWithinLimit(organizationId: string): Promise<void> {
     const window = Math.floor(Date.now() / (LOOKUP_WINDOW_SECONDS * 1000));
     const key = `mailgun-domains-lookup:${organizationId}:${window}`;
-    const started = await this.cacheService.setIfNotExist(key, '1', { ttl: LOOKUP_WINDOW_SECONDS });
+    // No jitter: a key that expired early would hand the same minute a second allowance.
+    const started = await this.cacheService.setIfNotExist(key, '1', { ttl: LOOKUP_WINDOW_SECONDS, jitter: false });
     if (started) return;
     if (started === undefined) return;
 
