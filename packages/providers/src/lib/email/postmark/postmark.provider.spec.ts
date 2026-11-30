@@ -323,6 +323,40 @@ test('reports a failure when Postmark refuses to add the webhook', async () => {
   expect(result.configurations).toBeUndefined();
 });
 
+test('reports Postmark’s own message when it refuses to add the webhook', async () => {
+  const provider = new PostmarkEmailProvider(mockConfig);
+  vi.spyOn((provider as any).client, 'getWebhooks').mockResolvedValue({ Webhooks: [] });
+  vi.spyOn((provider as any).http, 'post').mockRejectedValue(
+    Object.assign(new Error('Request failed with status code 422'), {
+      response: { status: 422, data: { ErrorCode: 1350, Message: "The request must contain a valid 'Url' field." } },
+    })
+  );
+
+  const result = await provider.autoConfigureInboundWebhook({ webhookUrl: 'http://localhost:3000/hook' });
+
+  expect(result).toEqual({
+    success: false,
+    message: "Error configuring Postmark webhook: The request must contain a valid 'Url' field.",
+  });
+});
+
+test('keeps the secret Novu’s webhook already carries, so overlapping runs save the same one', async () => {
+  const provider = new PostmarkEmailProvider(mockConfig);
+  vi.spyOn((provider as any).client, 'getWebhooks').mockResolvedValue({
+    Webhooks: [{ ID: 7, Url: WEBHOOK_URL, HttpHeaders: [{ Name: 'X-Novu-Webhook-Secret', Value: 'kept-secret' }] }],
+  });
+  const put = vi.spyOn((provider as any).http, 'put').mockResolvedValue({ data: { ID: 7 } });
+
+  const first = await provider.autoConfigureInboundWebhook({ webhookUrl: WEBHOOK_URL });
+  const second = await provider.autoConfigureInboundWebhook({ webhookUrl: WEBHOOK_URL });
+
+  expect(first.configurations?.inboundWebhookSigningKey).toBe('kept-secret');
+  expect(second.configurations?.inboundWebhookSigningKey).toBe('kept-secret');
+  expect(put.mock.calls[0][1]).toEqual(
+    expect.objectContaining({ HttpHeaders: [{ Name: 'X-Novu-Webhook-Secret', Value: 'kept-secret' }] })
+  );
+});
+
 test('accepts webhook events when no secret is stored', async () => {
   const provider = new PostmarkEmailProvider(mockConfig);
 

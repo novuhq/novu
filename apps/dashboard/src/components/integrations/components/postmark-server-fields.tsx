@@ -90,14 +90,19 @@ export function PostmarkServerFields({ control, setValue, fromCredential, isRead
   // An address that isn't in the list was typed, so it stays in the text field.
   const showsList = hasList && !typesAddress && (!from || !!selected);
 
-  const selectSender = (email: string) => {
+  const isNameOurs = () => {
+    const current = senderName?.trim() ?? '';
+
+    return !current || current === autoFilledRef.current.senderName;
+  };
+
+  /** `replacesName` says whether the name field may take the sender's name: by default, unless the user typed one. */
+  const selectSender = (email: string, replacesName = isNameOurs()) => {
     const picked = senders.find((sender) => sender.email === email);
     if (!picked) return;
 
     setValue(FROM_FIELD, picked.email, { shouldDirty: true, shouldTouch: true, shouldValidate: true });
-    // The name follows the pick, unless the user typed their own.
-    const current = senderName?.trim() ?? '';
-    if (picked.name && (!current || current === autoFilledRef.current.senderName)) {
+    if (picked.name && replacesName) {
       setValue(SENDER_NAME_FIELD, picked.name, { shouldDirty: true, shouldValidate: true });
       autoFilledRef.current.senderName = picked.name;
     }
@@ -107,7 +112,9 @@ export function PostmarkServerFields({ control, setValue, fromCredential, isRead
   useEffect(() => {
     if (lookup.state !== 'done') return;
 
-    const current = from?.trim().toLowerCase() ?? '';
+    let current = from?.trim().toLowerCase() ?? '';
+    // Read before the reset below, which forgets which name Novu filled.
+    const replacesName = isNameOurs();
     const isListed = (email: string) => senders.some((sender) => sender.email === email);
     // A sender Novu picked for an earlier token isn't this server's to send from.
     if (current && current === autoFilledRef.current.from && !isListed(current)) {
@@ -116,15 +123,14 @@ export function PostmarkServerFields({ control, setValue, fromCredential, isRead
         setValue(SENDER_NAME_FIELD, '', { shouldDirty: true, shouldValidate: true });
       }
       autoFilledRef.current = {};
-
-      return;
+      current = '';
     }
     if (current || typesAddress) return;
 
-    // A server that sends from one address has nothing to choose.
+    // A server that sends from one address has nothing to choose, so its sender replaces the earlier token's.
     if (senders.length === 1) {
       autoFilledRef.current.from = senders[0].email;
-      selectSender(senders[0].email);
+      selectSender(senders[0].email, replacesName);
     }
   }, [lookup]);
 
@@ -309,12 +315,20 @@ export function PostmarkWebhookSecret({
   }, [isReadOnly, secret, setValue]);
 
   return (
+    <WebhookSecretHeader
+      value={secret ?? ''}
+      description="On the webhook in Postmark, add a custom header with this name and value. Novu turns away events without it. It’s shown again with the webhook URL after you connect."
+    />
+  );
+}
+
+/** The header Novu's webhook must carry, by name and value, with copy buttons. */
+export function WebhookSecretHeader({ value, description }: { value: string; description: string }) {
+  return (
     <div className="flex flex-col gap-2">
-      <p className="text-paragraph-xs text-text-sub">
-        On the webhook in Postmark, add a custom header with this name and value. Novu turns away events without it.
-      </p>
+      <p className="text-paragraph-xs text-text-sub">{description}</p>
       <ReadOnlyValue label="Header name" value={POSTMARK_WEBHOOK_SECRET_HEADER} />
-      <ReadOnlyValue label="Header value" value={secret ?? ''} />
+      <ReadOnlyValue label="Header value" value={value} />
     </div>
   );
 }

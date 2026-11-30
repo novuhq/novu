@@ -32,6 +32,12 @@ export type IntegrationFormData = {
 
 export type IntegrationStep = 'select' | 'configure';
 
+/**
+ * Navigation state from a Manual setup to the new integration: the webhook secret the browser generated, which the
+ * API only returns masked from then on, so the drawer can show it next to the webhook URL once.
+ */
+export type NewWebhookSecretState = { newWebhookSecret?: { integrationId: string; value: string } };
+
 /** The integration a Quick setup made on the server, with the environment it lives in. */
 export type QuickSetupResult = {
   integrationId: string;
