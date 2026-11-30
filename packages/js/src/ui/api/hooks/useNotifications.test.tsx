@@ -255,6 +255,56 @@ describe('the Inbox after the socket was down', () => {
     dispose();
     await novu.socket.disconnect();
   });
+  it('marks a notification read in the list it kept after the reload after the reconnect failed', async () => {
+    const novu = new Novu({
+      applicationIdentifier: 'app',
+      getToken: async () => 'login:alice',
+      socketOptions: { minReconnectionDelay: 10, maxReconnectionDelay: 20 },
+    });
+    let shown: () => Array<{ id: string; isRead: boolean }> = () => [];
+    const Inbox = () => {
+      const inbox = createInboxStore({
+        novu: () => novu,
+        tabs: () => [],
+        preferencesFilter: () => undefined,
+        preferenceGroups: () => undefined,
+        preferencesSort: () => undefined,
+        routerPush: () => undefined,
+        applicationIdentifier: () => 'app',
+      });
+      const counts = createCountsStore({ novu: () => novu, inbox });
+      onCleanup(counts.activate());
+      const { data } = useNotificationsInfiniteScroll({ options: () => ({ limit: 10 }) });
+      shown = () => data().map(({ id, isRead }) => ({ id, isRead: Boolean(isRead) }));
+
+      return null;
+    };
+    const mountPoint = document.createElement('div');
+    document.body.appendChild(mountPoint);
+    const dispose = render(
+      () => (
+        <NovuProvider novu={() => novu}>
+          <Inbox />
+        </NovuProvider>
+      ),
+      mountPoint
+    );
+    await novu.socket.connect();
+    await wait();
+    expect(shown()).toEqual([{ id: 'alice_notification', isRead: false }]);
+
+    listsFail = true;
+    FakeWebSocket.instances[0].drop();
+    await wait();
+    expect(shown()).toEqual([{ id: 'alice_notification', isRead: false }]);
+
+    await novu.notifications.read({ notificationId: 'alice_notification' });
+    await wait();
+
+    expect(shown()).toEqual([{ id: 'alice_notification', isRead: true }]);
+    dispose();
+    await novu.socket.disconnect();
+  });
   it('does not bring back a list requested before the reconnect when a notification is read afterwards', async () => {
     const novu = new Novu({
       applicationIdentifier: 'app',

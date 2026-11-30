@@ -101,6 +101,18 @@ const holdListsOf = (subscriberId: string) => {
   };
 };
 const failingLists = new Set<string>();
+let heldNextPages: Promise<void> | undefined;
+const holdNextPages = () => {
+  let release = () => {};
+  heldNextPages = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  return () => {
+    heldNextPages = undefined;
+    release();
+  };
+};
 
 const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
@@ -161,10 +173,21 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     if (caller && failingLists.has(caller)) {
       return { ok: false, status: 500, json: async () => ({ statusCode: 500, message: 'Internal Server Error' }) };
     }
-    const onlyUnread = new URL(url).searchParams.get('read') === 'false';
+    const params = new URL(url).searchParams;
+    const after = params.get('after');
+    if (after) {
+      await heldNextPages;
+    }
+    const onlyUnread = params.get('read') === 'false';
     const notifications = caller ? inboxOf(caller).filter((notification) => !onlyUnread || !notification.read) : [];
+    const start = after ? notifications.findIndex(({ id }) => id === after) + 1 : 0;
+    const end = start + Number(params.get('limit') ?? 10);
 
-    return json({ data: notifications.map(({ id }) => ({ id })), hasMore: false, filter: {} });
+    return json({
+      data: notifications.slice(start, end).map(({ id }) => ({ id })),
+      hasMore: end < notifications.length,
+      filter: {},
+    });
   }
   if (url.endsWith('/topics/news/subscriptions') && init?.method === 'POST') {
     // With context preferences off, the server stores the identifier without the context.
@@ -188,6 +211,7 @@ beforeEach(() => {
   signedOut.clear();
   heldLists.clear();
   failingLists.clear();
+  heldNextPages = undefined;
   serverInbox.clear();
   vi.stubGlobal('WebSocket', FakeWebSocket);
   vi.stubGlobal('fetch', fakeFetch);
@@ -519,6 +543,53 @@ describe('hooks after the socket was down', () => {
     await flush();
 
     expect(state.notifications).toEqual(['alice_unread']);
+  });
+
+  it('keeps the earlier pages of a list when another list changes its filter while the next page loads', async () => {
+    let first: { notifications?: string[]; fetchMore: () => Promise<void> } = { fetchMore: async () => {} };
+    const FirstList = () => {
+      const { notifications, fetchMore } = useNotifications({ limit: 1 });
+      first = { notifications: notifications?.map((notification) => notification.id), fetchMore };
+
+      return null;
+    };
+    const SecondList = ({ read }: { read: boolean }) => {
+      useNotifications({ read });
+
+      return null;
+    };
+    const App = ({ read }: { read: boolean }) => (
+      <NovuProvider applicationIdentifier="app" getToken={async () => 'login:alice'}>
+        <FirstList />
+        <SecondList read={read} />
+      </NovuProvider>
+    );
+    serverInbox.set('alice', [
+      { id: 'alice_1', read: false },
+      { id: 'alice_2', read: false },
+      { id: 'alice_3', read: false },
+    ]);
+    const { rerender, unmount } = render(<App read={false} />);
+    await flush();
+    await act(() => first.fetchMore());
+    await flush();
+    expect(first.notifications).toEqual(['alice_1', 'alice_2']);
+
+    const releaseNextPage = holdNextPages();
+    let thirdPage: Promise<void> = Promise.resolve();
+    await act(async () => {
+      thirdPage = first.fetchMore();
+    });
+    await flush();
+    rerender(<App read={true} />);
+    await flush();
+    await act(async () => {
+      releaseNextPage();
+    });
+    await flush();
+
+    expect(first.notifications).toEqual(['alice_1', 'alice_2', 'alice_3']);
+    unmount();
   });
 
   it('clears a list error once the reconnect refetch loaded the list', async () => {
