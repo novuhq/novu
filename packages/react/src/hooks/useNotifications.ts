@@ -1,4 +1,5 @@
 import { checkNotificationMatchesFilter, isSameFilter, Notification, NotificationFilter, NovuError } from '@novu/js';
+import { invalidateNotifications } from '@novu/js/internal';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDataRef } from './internal/useDataRef';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
@@ -233,7 +234,7 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
   useSocketReconnect(
     novu,
     () => {
-      novu.notifications.clearCache({ filter: filterRef.current });
+      invalidateNotifications(novu, filterRef.current);
       void fetchNotifications({ mode: 'reloadInBackground' });
     },
     realtime

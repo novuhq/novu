@@ -143,8 +143,12 @@ export class NotificationsCache {
    * The key is the stringified notifications filter, the values are the paginated notifications.
    */
   #cache: Cache<ListNotificationsResponse>;
-  /** Bumped by every clear, so a list request that started before one does not write its response. */
-  #epoch = 0;
+  /**
+   * Per filter key, a token that is replaced whenever the filter's pages are dropped, replaced or invalidated, so a
+   * list request can tell whether its response is still current. `stale` pages stay readable and synced, but the next
+   * list call fetches them again.
+   */
+  #versions = new Map<string, { stale?: boolean }>();
 
   constructor({ emitter, inboxService }: { emitter: NovuEventEmitter; inboxService: InboxService }) {
     this.#emitter = emitter;
@@ -327,8 +331,14 @@ export class NotificationsCache {
     return this.#cache.get(getCacheKey(args)) !== undefined;
   }
 
-  get epoch(): number {
-    return this.#epoch;
+  /** @internal */
+  version(args: ListNotificationsArgs): { stale?: boolean } {
+    const key = getFilterKey(args);
+    if (!this.#versions.has(key)) {
+      this.#versions.set(key, {});
+    }
+
+    return this.#versions.get(key) as { stale?: boolean };
   }
 
   set(args: ListNotificationsArgs, data: ListNotificationsResponse): void {
@@ -412,10 +422,22 @@ export class NotificationsCache {
     return Array.from(uniqueNotifications.values());
   }
 
+  /**
+   * @internal
+   * Marks the pages of `filter`, or of every cached filter, as stale. A filter that is already stale keeps its
+   * version, so a reload that started after the first invalidation still stores its response.
+   */
+  invalidate(filter?: NotificationFilter): void {
+    (filter ? [filter] : this.#cache.keys().map(getFilter)).forEach((stale) => {
+      if (!this.version(stale).stale) {
+        this.#versions.set(getFilterKey(stale), { stale: true });
+      }
+    });
+  }
+
   clear(filter: NotificationFilter): void {
-    this.#epoch += 1;
-    const keys = this.#cache.keys();
-    keys.forEach((key) => {
+    this.#versions.set(getFilterKey(filter), {});
+    this.#cache.keys().forEach((key) => {
       if (isSameFilter(getFilter(key), filter)) {
         this.#cache.remove(key);
       }
@@ -423,7 +445,7 @@ export class NotificationsCache {
   }
 
   clearAll(): void {
-    this.#epoch += 1;
+    this.#versions.clear();
     this.#cache.clear();
   }
 }

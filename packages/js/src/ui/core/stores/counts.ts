@@ -232,7 +232,7 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
 
       const discardWhatWasMissed = () => {
         setNewNotificationCounts(new Map());
-        novu().notifications.clearCache();
+        novu().notifications.cache.invalidate();
         void refreshCounts();
       };
       createSocketReconnectEffect(novu, discardWhatWasMissed);
