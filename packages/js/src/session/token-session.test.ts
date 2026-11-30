@@ -135,6 +135,7 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
     invalidLoginTokens: new Set<string>(),
     topicGrants: [] as string[],
     grantStatus: 200,
+    grantDelayMs: 0,
     subscribeError: undefined as string | undefined,
     subscribeBodies: [] as Array<Record<string, unknown>>,
   };
@@ -170,6 +171,7 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
       state.tokenRequests.push(init);
       const { topicKey } = JSON.parse(init.body as string) as { topicKey?: string };
       if (topicKey) {
+        await wait(state.grantDelayMs);
         return state.grantStatus === 200
           ? json(200, { token: mintTopicGrant(topicKey) })
           : json(state.grantStatus, { message: 'not your topic' });
@@ -920,6 +922,24 @@ describe('subscribing to a topic with a token source', () => {
       expect(backend.state.subscribeBodies).toHaveLength(1);
     }
   );
+
+  it('does not subscribe in another context that a renewal signed in while the grant was fetched', async () => {
+    const backend = createFakeBackend({ contextKeys: ['tenant:org_1'] });
+    const novu = createNovu();
+    await novu.notifications.list();
+    backend.state.grantDelayMs = 100;
+
+    const subscribing = novu.subscriptions.create({ topicKey: 'ticket:1' });
+    await wait(10);
+    backend.state.contextKeys = ['tenant:org_2'];
+    backend.advanceTime(10 * MINUTE_MS);
+    await novu.notifications.count({});
+    expect(novu.contextKey).toBe('tenant:org_2');
+    const { error } = await subscribing;
+
+    expect(error?.originalError?.message).toMatch(/no longer current/);
+    expect(backend.state.subscribeBodies).toEqual([]);
+  });
 
   it('fails without subscribing when getToken answers a topic request with a login token', async () => {
     const backend = createFakeBackend();

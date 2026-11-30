@@ -135,6 +135,7 @@ export const createSubscription = async ({
   try {
     emitter.emit('subscription.create.pending', { args });
 
+    const sessionToken = apiService.sessionToken;
     const topicGrant = await getTopicGrant(args.topicKey);
     const response = await apiService.createSubscription({
       identifier: args.identifier ?? '',
@@ -143,6 +144,7 @@ export const createSubscription = async ({
       topicName: args.topicName,
       preferences: args.preferences,
       topicGrant,
+      sessionToken,
     });
 
     const subscription = new TopicSubscription(
