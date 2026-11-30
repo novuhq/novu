@@ -20,8 +20,7 @@ export function useDashboardInboxIdentity(environment: IEnvironment | undefined)
   const { currentUser } = useAuth();
   const isFlagSettled = useLaunchDarklyIdentified();
   const isTokenMode = useFeatureFlag(FeatureFlagsKeysEnum.IS_SUBSCRIBER_TOKENS_ENABLED, false);
-  const isHashMode = isFlagSettled && !isTokenMode;
-  const { subscriberHash, isSettled: isHashSettled } = useDashboardInboxHashes(environment, { enabled: isHashMode });
+  const { subscriberHash, isSettled: isHashSettled } = useDashboardInboxHashes(environment, { enabled: !isTokenMode });
 
   const userId = currentUser?._id;
   const firstName = currentUser?.firstName ?? '';
