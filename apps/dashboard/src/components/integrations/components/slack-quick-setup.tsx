@@ -3,6 +3,7 @@ import { SetupButton, SetupStep, SetupStepperRail } from '@/components/agents/se
 import { Input } from '@/components/primitives/input';
 import { SecretInput } from '@/components/primitives/secret-input';
 import { useAuth } from '@/context/auth/hooks';
+import { SlackConnectButtonCode, SlackConnectPromptActions, SlackTestStepContent } from './slack-connect-steps';
 import { SLACK_APP_NAME_MAX_LENGTH, SLACK_APPS_URL } from './utils/slack-app';
 
 type SlackQuickSetupProps = {
@@ -12,18 +13,42 @@ type SlackQuickSetupProps = {
   /** False while the form can't create the integration yet, e.g. its name is empty. */
   canCreate: boolean;
   onCreateApp: (configToken: string, appName: string) => void;
+  /** The integration "Create app" made: the test install connects to it and the test message comes from it. */
+  createdIntegrationId?: string;
+  createdIntegrationIdentifier?: string;
+  createdEnvironmentId?: string;
+  /** False when the integration lives in another environment than the dashboard's. */
+  isInCurrentEnvironment: boolean;
+  /** The identifier the integration is saved with, for the Connect button snippet. */
+  integrationIdentifier?: string;
+  /** The Novu application identifier of the integration's environment, for the Connect button snippet. */
+  applicationIdentifier?: string;
 };
 
 /**
  * Quick setup for Slack: paste an App Configuration Token and Novu creates the Slack app and saves its
- * credentials, then the user turns on public distribution in Slack.
+ * credentials. The user then turns on public distribution, adds the app to a test workspace and sends
+ * themselves a test message (or skips that), and puts the Slack Connect button in their app.
  */
-export function SlackQuickSetup({ appId, isCreating, canCreate, onCreateApp }: SlackQuickSetupProps) {
+export function SlackQuickSetup({
+  appId,
+  isCreating,
+  canCreate,
+  onCreateApp,
+  createdIntegrationId,
+  createdIntegrationIdentifier,
+  createdEnvironmentId,
+  isInCurrentEnvironment,
+  integrationIdentifier,
+  applicationIdentifier,
+}: SlackQuickSetupProps) {
   const fieldId = useId();
   const appNameFieldId = useId();
   const { currentOrganization } = useAuth();
   const [configToken, setConfigToken] = useState('');
   // The organization's name is a better start than the integration's "Slack", which Slack won't take.
+  const [isTestSent, setIsTestSent] = useState(false);
+  const [isTestSkipped, setIsTestSkipped] = useState(false);
   const [appName, setAppName] = useState(() => (currentOrganization?.name ?? '').slice(0, SLACK_APP_NAME_MAX_LENGTH));
   const isCreated = !!appId;
   const trimmedToken = configToken.trim();
@@ -110,6 +135,49 @@ export function SlackQuickSetup({ appId, isCreating, canCreate, onCreateApp }: S
           <SetupButton href={appId ? `${SLACK_APPS_URL}/${appId}/distribute` : SLACK_APPS_URL} disabled={!isCreated}>
             Enable Slack App
           </SetupButton>
+        }
+      />
+      <SetupStep
+        index={3}
+        status={isTestSent || isTestSkipped ? 'completed' : 'current'}
+        dimmed={!isCreated}
+        title="Send a test message"
+        description="Add the app to your Slack workspace with the same button your users will click, then send yourself a test DM."
+        extraContent={
+          isCreated ? (
+            <SlackTestStepContent
+              integrationId={createdIntegrationId}
+              integrationIdentifier={createdIntegrationIdentifier}
+              environmentId={createdEnvironmentId}
+              isInCurrentEnvironment={isInCurrentEnvironment}
+              isSkipped={isTestSkipped}
+              onSkippedChange={setIsTestSkipped}
+              onSent={() => setIsTestSent(true)}
+            />
+          ) : null
+        }
+      />
+      <SetupStep
+        index={4}
+        status="current"
+        dimmed={!isCreated}
+        title="Add the Slack Connect button to your app"
+        description="Your users connect their Slack workspace with it, then Novu can send them Slack notifications."
+        extraContent={
+          isCreated ? (
+            <SlackConnectPromptActions
+              integrationIdentifier={integrationIdentifier}
+              applicationIdentifier={applicationIdentifier}
+            />
+          ) : null
+        }
+        fullWidthContent={
+          isCreated ? (
+            <SlackConnectButtonCode
+              integrationIdentifier={integrationIdentifier}
+              applicationIdentifier={applicationIdentifier}
+            />
+          ) : null
         }
       />
     </SetupStepperRail>

@@ -17,6 +17,7 @@ import type { IntegrationFormData } from '../types';
 import { ApnsEnvironmentField, ApnsKeyPaste, ApnsKeyUpload } from './apns-key-fields';
 import { AwsAccessKeyUpload, AwsRegionField } from './aws-access-key-fields';
 import { CredentialSection } from './credential-section';
+import { MailgunDomainFields } from './mailgun-domain-fields';
 import { isLikelyAwsCredentialsBlock, parseAwsCredentials } from './parse-aws-credentials';
 import { isLikelyResendCredentialsBlock, parseResendCredentials } from './parse-resend-credentials';
 import { type ProviderSetupMode, SetupSegmentedControl } from './provider-setup-layout';
@@ -60,7 +61,11 @@ type CredentialsGuide = {
     switchDescription: string;
     /** Credentials only tracking needs: Quick setup shows them here once the switch is on, not in step 2. */
     quickSetupFields?: CredentialsKeyEnum[];
+    /** Novu reads the webhook signing key from the provider itself, so the step doesn't ask for it. */
+    fetchesSigningKey?: boolean;
   };
+  /** Credentials another field of the guide sets or shows, so they have no field of their own. */
+  managedFields?: CredentialsKeyEnum[];
   /** The credential fields in the order the guide shows them; the rest follow. */
   fieldOrder?: CredentialsKeyEnum[];
   /** Placeholders and descriptions that fit this guide better than the generic ones. */
@@ -158,6 +163,33 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       [CredentialsKeyEnum.IpPoolName]: { placeholder: 'transactional' },
     },
     segmentedFields: [CredentialsKeyEnum.Region],
+  },
+  [EmailProviderIdEnum.Mailgun]: {
+    sourceStep: {
+      title: 'Create an API key for Novu',
+      description: (keyName) =>
+        `In Mailgun, open API Security and create an API key named “${keyName}”. An account key lets Novu list your domains and set up delivery tracking; a domain’s sending key can only send.`,
+      buttonLabel: 'Open Mailgun API keys',
+      url: 'https://app.mailgun.com/settings/api_security',
+    },
+    credentialsDescription:
+      'Paste the key and pick the domain to send from. The From address should be on that domain.',
+    tracking: {
+      description:
+        'After you connect, Novu adds the delivery webhooks in Mailgun with your API key and reads the signing key. Delivered, opened, clicked and bounced then show in the Activity Feed. If the key can’t, you get a URL to paste.',
+      switchLabel: 'Email Activity Tracking',
+      switchDescription: 'Novu sets up the provider’s delivery webhooks for you.',
+      fetchesSigningKey: true,
+    },
+    fieldOrder: [
+      CredentialsKeyEnum.ApiKey,
+      CredentialsKeyEnum.Domain,
+      CredentialsKeyEnum.From,
+      CredentialsKeyEnum.SenderName,
+    ],
+    fieldOverrides: SENDER_OVERRIDES,
+    // The domain field sets the base URL from the domain's region and holds the API user.
+    managedFields: [CredentialsKeyEnum.BaseUrl, CredentialsKeyEnum.User],
   },
   [EmailProviderIdEnum.SES]: {
     sourceStep: {
@@ -388,10 +420,12 @@ export function GuidedCredentialsSetup({
   const signingKeyConfig = trackingGroup?.configurations.find((config) => config.key === SIGNING_KEY);
   const { fileUpload } = guide;
   const isQuickSetup = !!fileUpload && (setupMode === 'quick' || !!fileUpload.isOnlyMode);
-  const shownCredentials = orderCredentials(credentials, guide.fieldOrder).map((credential) => ({
-    ...credential,
-    ...guide.fieldOverrides?.[credential.key],
-  }));
+  const shownCredentials = orderCredentials(credentials, guide.fieldOrder)
+    .filter((credential) => !guide.managedFields?.includes(credential.key as CredentialsKeyEnum))
+    .map((credential) => ({
+      ...credential,
+      ...guide.fieldOverrides?.[credential.key],
+    }));
 
   // Quick setup moves the credentials only tracking needs into the tracking step; without that step they stay put.
   const trackingFields =
@@ -402,6 +436,19 @@ export function GuidedCredentialsSetup({
       : [];
 
   const renderField = (credential: IConfigCredential) => {
+    if (providerId === EmailProviderIdEnum.Mailgun && credential.key === CredentialsKeyEnum.Domain) {
+      return (
+        <MailgunDomainFields
+          key={credential.key}
+          control={control}
+          setValue={setValue}
+          domainCredential={credential}
+          userCredential={credentials.find((candidate) => candidate.key === CredentialsKeyEnum.User)}
+          isReadOnly={isReadOnly}
+        />
+      );
+    }
+
     if (isQuickSetup && fileUpload.kind === 'awsAccessKey' && credential.key === CredentialsKeyEnum.Region) {
       return (
         <AwsRegionField key={credential.key} control={control} label={credential.displayName} isReadOnly={isReadOnly} />
@@ -533,7 +580,7 @@ export function GuidedCredentialsSetup({
                     isReadOnly={isReadOnly}
                   />
                 ))}
-              {isTrackingEnabled && signingKeyConfig && (
+              {isTrackingEnabled && signingKeyConfig && !guide.tracking.fetchesSigningKey && (
                 <CredentialSection
                   name="configurations"
                   credential={{

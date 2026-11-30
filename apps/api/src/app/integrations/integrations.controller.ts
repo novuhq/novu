@@ -82,6 +82,7 @@ import { IssueIntegrationMobileLinkRequestDto } from './dtos/issue-integration-m
 import { IssueIntegrationStoreTelegramMobileLinkResponseDto } from './dtos/issue-integration-store-telegram-mobile-link-response.dto';
 import { LinkChannelEndpointRequestDto } from './dtos/link-channel-endpoint-request.dto';
 import { LinkChannelEndpointResponseDto } from './dtos/link-channel-endpoint-response.dto';
+import { ListMailgunDomainsRequestDto, ListMailgunDomainsResponseDto } from './dtos/list-mailgun-domains.dto';
 import { SlackQuickSetupRequestDto, SlackQuickSetupResponseDto } from './dtos/slack-quick-setup.dto';
 import { TestIntegrationConnectionResponseDto } from './dtos/test-integration-connection-response.dto';
 import { UpdateIntegrationRequestDto } from './dtos/update-integration.dto';
@@ -120,6 +121,8 @@ import { GetWebhookSupportStatusCommand } from './usecases/get-webhook-support-s
 import { GetWebhookSupportStatus } from './usecases/get-webhook-support-status/get-webhook-support-status.usecase';
 import { IssueIntegrationStoreTelegramMobileLinkCommand } from './usecases/issue-integration-store-telegram-mobile-link/issue-integration-store-telegram-mobile-link.command';
 import { IssueIntegrationStoreTelegramMobileLink } from './usecases/issue-integration-store-telegram-mobile-link/issue-integration-store-telegram-mobile-link.usecase';
+import { ListMailgunDomainsCommand } from './usecases/list-mailgun-domains/list-mailgun-domains.command';
+import { ListMailgunDomains } from './usecases/list-mailgun-domains/list-mailgun-domains.usecase';
 import { MsTeamsHealthCheckCommand } from './usecases/msteams-health-check/msteams-health-check.command';
 import {
   MsTeamsHealthCheck,
@@ -131,6 +134,8 @@ import { SetIntegrationAsPrimaryCommand } from './usecases/set-integration-as-pr
 import { SetIntegrationAsPrimary } from './usecases/set-integration-as-primary/set-integration-as-primary.usecase';
 import { SlackQuickSetupCommand } from './usecases/slack-quick-setup/slack-quick-setup.command';
 import { SlackQuickSetup } from './usecases/slack-quick-setup/slack-quick-setup.usecase';
+import { SlackTestMessageCommand } from './usecases/slack-test-message/slack-test-message.command';
+import { SlackTestMessage } from './usecases/slack-test-message/slack-test-message.usecase';
 import { TestIntegrationConnectionCommand } from './usecases/test-integration-connection/test-integration-connection.command';
 import { TestIntegrationConnection } from './usecases/test-integration-connection/test-integration-connection.usecase';
 import { UpdateIntegrationCommand } from './usecases/update-integration/update-integration.command';
@@ -174,6 +179,8 @@ export class IntegrationsController {
     private azureSetupOauthCallbackUsecase: AzureSetupOauthCallback,
     private msTeamsHealthCheckUsecase: MsTeamsHealthCheck,
     private testIntegrationConnectionUsecase: TestIntegrationConnection,
+    private slackTestMessageUsecase: SlackTestMessage,
+    private listMailgunDomainsUsecase: ListMailgunDomains,
     private whatsAppValidateTokenUsecase: WhatsAppValidateToken,
     private whatsAppEmbeddedSignupUsecase: WhatsAppEmbeddedSignup,
     private whatsAppEmbeddedSignupAvailabilityUsecase: WhatsAppEmbeddedSignupAvailability,
@@ -905,6 +912,28 @@ export class IntegrationsController {
     return this.chatOauthCallbackUsecase.resolveHumanRelayErrorRedirect(state);
   }
 
+  /**
+   * For the Mailgun connect form: lists the sending domains an API key can see, and the region of each, so the
+   * form can offer them. The key comes from the form, before any integration exists, and is not stored.
+   */
+  @Post('/mailgun/domains')
+  @HttpCode(HttpStatus.OK)
+  @ApiExcludeEndpoint()
+  @RequireAuthentication()
+  @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
+  async listMailgunDomains(
+    @UserSession() user: UserSessionData,
+    @Body() body: ListMailgunDomainsRequestDto
+  ): Promise<ListMailgunDomainsResponseDto> {
+    return this.listMailgunDomainsUsecase.execute(
+      ListMailgunDomainsCommand.create({
+        environmentId: user.environmentId,
+        organizationId: user.organizationId,
+        apiKey: body.apiKey,
+      })
+    );
+  }
+
   @Post('/whatsapp/validate-token')
   @ApiResponse(WhatsAppValidateTokenResponseDto, 200)
   @ApiOperation({
@@ -1226,6 +1255,26 @@ export class IntegrationsController {
         appName: body.appName,
         subscriberId: body.subscriberId,
         connectionIdentifier: body.connectionIdentifier,
+      })
+    );
+  }
+
+  @Post('/:integrationId/slack-test-message')
+  @ApiExcludeEndpoint()
+  @RequireAuthentication()
+  @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
+  async slackTestMessage(
+    @UserSession() user: UserSessionData,
+    @Param('integrationId') integrationId: string
+  ): Promise<{ sent: true }> {
+    return this.slackTestMessageUsecase.execute(
+      SlackTestMessageCommand.create({
+        environmentId: user.environmentId,
+        organizationId: user.organizationId,
+        userId: user._id,
+        integrationId,
+        // The dashboard connects Slack as the signed-in user, so only their own Slack gets the message.
+        subscriberId: user._id,
       })
     );
   }

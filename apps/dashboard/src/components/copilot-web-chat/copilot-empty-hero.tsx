@@ -15,7 +15,7 @@ function EmptyHeroBackdrop() {
   );
 }
 
-/** The Copilot's empty-state hero: the icon tile over the grid, a title and one line. */
+/** The Copilot's icon tile over a soft grid and glow, with a title and one line, as the empty and blocked panels open. */
 export function CopilotEmptyHero({ title, body }: { title: string; body: string }) {
   return (
     <div className="relative flex flex-col items-center gap-3 px-4 pb-5 pt-10 text-center">

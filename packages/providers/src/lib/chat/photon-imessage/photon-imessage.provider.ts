@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { ChatProviderIdEnum, ENDPOINT_TYPES } from '@novu/shared';
+import { safeOutboundRequest } from '@novu/shared/utils/safe-outbound-http';
 import {
   CardElement,
   ChannelTypeEnum,
@@ -31,6 +32,33 @@ const SPECTRUM_APP_IDLE_TTL_MS = 10 * 60 * 1000;
 // miss degrades to a plain send.
 const LAST_MESSAGE_TTL_MS = 24 * 60 * 60 * 1000;
 const LAST_MESSAGE_CACHE_LIMIT = 10_000;
+
+// iMessage caps attachments at 100 MB, but anything we buffer lives in worker
+// memory, so keep per-file downloads well below that.
+const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
+const MEDIA_FETCH_TIMEOUT_MS = 15_000;
+// Per-send budget across all attachments + voice, so one trigger can't make the worker buffer
+// (or wait on) an unbounded number of tenant-chosen downloads.
+const MAX_MEDIA_ITEMS = 10;
+const MAX_TOTAL_MEDIA_BYTES = 50 * 1024 * 1024;
+
+const safeDecode = (value: string): string => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+};
+
+const parseHttpUrl = (raw: string): URL | null => {
+  try {
+    const parsed = new URL(raw.trim());
+
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed : null;
+  } catch {
+    return null;
+  }
+};
 
 /** Provider overrides accepted on the chat step (`providers['photon-imessage']`). */
 interface IPhotonSendOverrides {
@@ -67,8 +95,8 @@ interface SpectrumImessage {
 
 interface SpectrumBuilders {
   markdown(source: string): unknown;
-  attachment(input: string, options?: Record<string, unknown>): unknown;
-  voice(input: string, options?: Record<string, unknown>): unknown;
+  attachment(input: Buffer, options?: Record<string, unknown>): unknown;
+  voice(input: Buffer, options?: Record<string, unknown>): unknown;
   reply(content: unknown, target: unknown): unknown;
   effect(content: unknown, effectValue: string): unknown;
   /** Friendly effect name → `com.apple.…` id (from `imessage.effect.message`). */
@@ -209,7 +237,7 @@ export class PhotonImessageChatProvider extends BaseProvider implements IChatPro
     let sentMessage: { id: string } | undefined;
     try {
       const handle = await this.getSpectrumHandle();
-      const contents = this.composeContents(handle.builders, text, overrides, phoneNumber);
+      const contents = await this.composeContents(handle.builders, text, overrides, phoneNumber);
 
       const user = await handle.im.user(phoneNumber);
       const space = await handle.im.space.create(user);
@@ -237,12 +265,12 @@ export class PhotonImessageChatProvider extends BaseProvider implements IChatPro
    * optionally wrapped in an expressive effect and/or reply-threaded to the
    * previous message, followed by attachments and a voice note.
    */
-  private composeContents(
+  private async composeContents(
     builders: SpectrumBuilders,
     text: string,
     overrides: IPhotonSendOverrides,
     phoneNumber: string
-  ): unknown[] {
+  ): Promise<unknown[]> {
     const contents: unknown[] = [];
 
     // Markdown by default: iMessage renders it as native styled text and
@@ -267,7 +295,7 @@ export class PhotonImessageChatProvider extends BaseProvider implements IChatPro
       contents.push(primary);
     }
 
-    contents.push(...this.composeMediaContents(builders, overrides));
+    contents.push(...(await this.composeMediaContents(builders, overrides)));
 
     if (contents.length === 0) {
       throw new Error('Photon iMessage send requires non-empty text, an attachment, or a voice note');
@@ -276,22 +304,72 @@ export class PhotonImessageChatProvider extends BaseProvider implements IChatPro
     return contents;
   }
 
-  private composeMediaContents(builders: SpectrumBuilders, overrides: IPhotonSendOverrides): unknown[] {
+  /**
+   * Attachment / voice inputs are tenant-controlled (step overrides and
+   * `_passthrough`). spectrum-ts treats a plain string as a LOCAL FILE PATH and
+   * only fetches `URL` objects (without SSRF protection), so we never hand it a
+   * string: we accept http(s) URLs only, download them through the SSRF-safe
+   * client (DNS-pinned, private ranges and redirects re-validated) and pass the
+   * bytes as a Buffer.
+   */
+  private async composeMediaContents(builders: SpectrumBuilders, overrides: IPhotonSendOverrides): Promise<unknown[]> {
     const contents: unknown[] = [];
-    const attachments =
+    const rawAttachments =
       typeof overrides.attachments === 'string' ? [overrides.attachments] : (overrides.attachments ?? []);
+    const attachmentUrls = (Array.isArray(rawAttachments) ? rawAttachments : []).filter(
+      (url): url is string => typeof url === 'string' && url.length > 0
+    );
+    const voiceUrl = typeof overrides.voice === 'string' && overrides.voice.length > 0 ? overrides.voice : undefined;
+    const itemCount = attachmentUrls.length + (voiceUrl ? 1 : 0);
 
-    for (const attachmentUrl of attachments) {
-      if (typeof attachmentUrl === 'string' && attachmentUrl.length > 0) {
-        contents.push(builders.attachment(attachmentUrl));
-      }
+    if (itemCount > MAX_MEDIA_ITEMS) {
+      throw new Error(`Photon iMessage supports at most ${MAX_MEDIA_ITEMS} attachments and voice notes per message`);
     }
 
-    if (typeof overrides.voice === 'string' && overrides.voice.length > 0) {
-      contents.push(builders.voice(overrides.voice));
+    let remainingBytes = MAX_TOTAL_MEDIA_BYTES;
+
+    for (const attachmentUrl of attachmentUrls) {
+      const media = await this.downloadMedia(attachmentUrl, 'attachment', remainingBytes);
+      remainingBytes -= media.data.byteLength;
+      contents.push(builders.attachment(media.data, { name: media.name, mimeType: media.mimeType }));
+    }
+
+    if (voiceUrl) {
+      const media = await this.downloadMedia(voiceUrl, 'voice', remainingBytes);
+      contents.push(builders.voice(media.data, { name: media.name, mimeType: media.mimeType }));
     }
 
     return contents;
+  }
+
+  private async downloadMedia(
+    rawUrl: string,
+    kind: 'attachment' | 'voice',
+    remainingBytes: number
+  ): Promise<{ data: Buffer; name?: string; mimeType?: string }> {
+    const url = parseHttpUrl(rawUrl);
+    if (!url) {
+      throw new Error(`Photon iMessage ${kind} must be an absolute http(s) URL`);
+    }
+
+    const response = await safeOutboundRequest({
+      url,
+      method: 'GET',
+      timeoutMs: MEDIA_FETCH_TIMEOUT_MS,
+      maxResponseBytes: Math.max(0, Math.min(MAX_MEDIA_BYTES, remainingBytes)),
+    });
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw new Error(`Photon iMessage ${kind} download failed with status ${response.statusCode}`);
+    }
+
+    const pathName = url.pathname;
+    const name = safeDecode(pathName.slice(pathName.lastIndexOf('/') + 1)) || undefined;
+    const contentType = response.headers['content-type']?.split(';')[0]?.trim().toLowerCase();
+    // Let spectrum infer the MIME type from the file name when the server sends a generic one.
+    const mimeType = contentType && contentType !== 'application/octet-stream' ? contentType : undefined;
+
+    return { data: response.body, name, mimeType };
   }
 
   private resolveSentMessage(result: unknown): { id: string } | undefined {

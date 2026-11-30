@@ -203,6 +203,11 @@ export type WhatsAppEmbeddedSignupResult = {
   };
 };
 
+/** DMs the signed-in user a test message from the Slack integration they added to their workspace. */
+export async function sendSlackTestMessage(integrationId: string, environment: IEnvironment): Promise<void> {
+  await post(`/integrations/${integrationId}/slack-test-message`, { environment });
+}
+
 export async function completeWhatsAppEmbeddedSignup(
   params: WhatsAppEmbeddedSignupParams,
   environment: IEnvironment
@@ -481,4 +486,33 @@ function extractErrorCode(data: unknown): SubmitIntegrationStoreTelegramMobileCr
   }
 
   return 'unknown';
+}
+
+export type MailgunDomain = {
+  name: string;
+  /** Mailgun's verification state, e.g. "active" or "unverified". */
+  state: string;
+  isSandbox: boolean;
+  region: 'us' | 'eu';
+};
+
+export type ListMailgunDomainsResult = {
+  /** "unauthorized": Mailgun refused the key, or it is a domain's sending key, which can't list domains. */
+  status: 'ok' | 'unauthorized' | 'unreachable';
+  domains: MailgunDomain[];
+};
+
+/** The sending domains a Mailgun API key can see, for the connect form. The key is not stored. */
+export async function listMailgunDomains(
+  apiKey: string,
+  environment: IEnvironment,
+  signal?: AbortSignal
+): Promise<ListMailgunDomainsResult> {
+  const { data } = await post<{ data: ListMailgunDomainsResult }>('/integrations/mailgun/domains', {
+    environment,
+    body: { apiKey },
+    signal,
+  });
+
+  return data;
 }

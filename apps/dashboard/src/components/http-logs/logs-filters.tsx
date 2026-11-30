@@ -106,7 +106,7 @@ export function RequestsFilters({
       status: values,
       transactionId: form.getValues('transactionId'),
       urlPattern: form.getValues('urlPattern'),
-      createdGte: form.getValues('createdGte'),
+      dateRange: form.getValues('dateRange'),
       source: form.getValues('source'),
     });
   };
@@ -117,19 +117,19 @@ export function RequestsFilters({
       status: form.getValues('status'),
       transactionId: value,
       urlPattern: form.getValues('urlPattern'),
-      createdGte: form.getValues('createdGte'),
+      dateRange: form.getValues('dateRange'),
       source: form.getValues('source'),
     });
   };
 
-  const handleCreatedChange = (values: string[]) => {
-    const selectedCreatedGte = values[0]; // Single selection
-    form.setValue('createdGte', selectedCreatedGte);
+  const handleDateRangeChange = (values: string[]) => {
+    const selectedDateRange = values[0]; // Single selection
+    form.setValue('dateRange', selectedDateRange);
     onFiltersChange({
       status: form.getValues('status'),
       transactionId: form.getValues('transactionId'),
       urlPattern: form.getValues('urlPattern'),
-      createdGte: selectedCreatedGte,
+      dateRange: selectedDateRange,
       source: form.getValues('source'),
     });
   };
@@ -141,7 +141,7 @@ export function RequestsFilters({
       status: form.getValues('status'),
       transactionId: form.getValues('transactionId'),
       urlPattern: selectedUrlPattern || '',
-      createdGte: form.getValues('createdGte'),
+      dateRange: form.getValues('dateRange'),
       source: form.getValues('source'),
     });
   };
@@ -153,7 +153,7 @@ export function RequestsFilters({
       status: form.getValues('status'),
       transactionId: form.getValues('transactionId'),
       urlPattern: form.getValues('urlPattern'),
-      createdGte: form.getValues('createdGte'),
+      dateRange: form.getValues('dateRange'),
       source: selectedSource,
     });
   };
@@ -168,8 +168,8 @@ export function RequestsFilters({
         hideTitle
         title="Time period"
         options={maxLogsRetentionOptions}
-        selected={filters.createdGte ? [filters.createdGte] : []}
-        onSelect={handleCreatedChange}
+        selected={filters.dateRange ? [filters.dateRange] : []}
+        onSelect={handleDateRangeChange}
         icon={CalendarIcon}
       />
       <FacetedFormFilter

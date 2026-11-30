@@ -54,7 +54,12 @@ import inlineCss from 'inline-css';
 
 import { PlatformException } from '../../../shared/utils';
 import { isEmailAttachment } from './attachment-channels';
-import { combineProviderOverrides, mergeTriggerProviderOverrides, SendMessageBase } from './send-message.base';
+import {
+  combineProviderOverrides,
+  isNovuSharedProvider,
+  mergeTriggerProviderOverrides,
+  SendMessageBase,
+} from './send-message.base';
 import { SendMessageChannelCommand } from './send-message-channel.command';
 import { SendMessageResult, SendMessageStatus } from './send-message-type.usecase';
 
@@ -414,8 +419,19 @@ export class SendMessageEmail extends SendMessageBase {
       overrides || {}
     );
 
-    if (command.overrides?.email?.replyTo) {
+    const isNovuSharedEmail = isNovuSharedProvider(integration.providerId);
+
+    if (command.overrides?.email?.replyTo && !isNovuSharedEmail) {
       mailData.replyTo = command.overrides?.email?.replyTo as string;
+    }
+
+    if (isNovuSharedEmail) {
+      /*
+       * Novu's demo provider sends through Novu's own SendGrid account. Pin the sender address to the
+       * credentials' `from` (no-reply@novu.co) so step/bridge/agent output can't spoof an @novu.co (or
+       * any other) sender on our authenticated domain.
+       */
+      mailData.from = integration.credentials.from || 'no-reply@novu.co';
     }
 
     if (integration.providerId === EmailProviderIdEnum.EmailWebhook) {

@@ -32,10 +32,12 @@ import { GetIntegrationStoreTelegramMobileLinkStatus } from './get-integration-s
 import { GetIntegrations } from './get-integrations/get-integrations.usecase';
 import { GetWebhookSupportStatus } from './get-webhook-support-status/get-webhook-support-status.usecase';
 import { IssueIntegrationStoreTelegramMobileLink } from './issue-integration-store-telegram-mobile-link/issue-integration-store-telegram-mobile-link.usecase';
+import { ListMailgunDomains } from './list-mailgun-domains/list-mailgun-domains.usecase';
 import { MsTeamsHealthCheck } from './msteams-health-check/msteams-health-check.usecase';
 import { RemoveIntegration } from './remove-integration/remove-integration.usecase';
 import { SetIntegrationAsPrimary } from './set-integration-as-primary/set-integration-as-primary.usecase';
 import { SlackQuickSetup } from './slack-quick-setup/slack-quick-setup.usecase';
+import { SlackTestMessage } from './slack-test-message/slack-test-message.usecase';
 import { TestIntegrationConnection } from './test-integration-connection/test-integration-connection.usecase';
 import { UpdateIntegration } from './update-integration/update-integration.usecase';
 import { CompleteWhatsAppSignupLink } from './whatsapp/complete-whatsapp-signup-link.usecase';
@@ -80,7 +82,9 @@ export const USE_CASES = [
   ChatOauthCallback,
   MsTeamsHealthCheck,
   TestIntegrationConnection,
+  ListMailgunDomains,
   SlackQuickSetup,
+  SlackTestMessage,
   WhatsAppValidateToken,
   WhatsAppEmbeddedSignup,
   WhatsAppEmbeddedSignupAvailability,

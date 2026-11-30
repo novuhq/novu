@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { type RefObject, useRef } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 import {
   RiAddLine,
   RiCloseLine,
@@ -26,7 +26,7 @@ import {
   useCopilotViewport,
 } from './copilot-panel-store';
 import { getCopilotPopoverTitle } from './copilot-popover-title';
-import { COPILOT_SURFACE_PROPS } from './copilot-surface';
+import { COPILOT_SURFACE_PROPS, isInCopilotSurface } from './copilot-surface';
 import { CopilotThreadPanel } from './copilot-thread-panel';
 import { useCopilotWebChat } from './copilot-web-chat-context';
 import { COPILOT_POPOVER_ID, COPILOT_SHEET_LIFT_PX } from './copilot-web-chat-utils';
@@ -132,8 +132,18 @@ function CopilotPopover({
   resize: CopilotPanelResize;
   isOverSheet: boolean;
 }) {
-  const { isAvailable, isOpen, close, chat, startNewConversation, isBusy, isHistoryOpen, openHistory, closeHistory } =
-    useCopilotWebChat();
+  const {
+    isAvailable,
+    blockedReason,
+    isOpen,
+    close,
+    chat,
+    startNewConversation,
+    isBusy,
+    isHistoryOpen,
+    openHistory,
+    closeHistory,
+  } = useCopilotWebChat();
   const title = isHistoryOpen ? 'Chats' : getCopilotPopoverTitle(chat);
   // Back under a modal dialog opened over the sheet, which dims and blocks everything else.
   const isModalDialogOpen = useModalDialogOpen();
@@ -158,7 +168,7 @@ function CopilotPopover({
         startNewConversation();
       }}
     >
-      {isOpen && isAvailable && (
+      {isOpen && (isAvailable || !!blockedReason) && (
         <motion.div
           ref={panelRef}
           id={COPILOT_POPOVER_ID}
@@ -194,7 +204,11 @@ function CopilotPopover({
               >
                 <RiHistoryLine className="size-3.5" />
               </HeaderButton>
-              <HeaderButton label="New chat" disabled={!!chat?.isRunning} onClick={startNewConversation}>
+              <HeaderButton
+                label="New chat"
+                disabled={!isAvailable || !!chat?.isRunning}
+                onClick={startNewConversation}
+              >
                 <RiAddLine className="size-3.5" />
               </HeaderButton>
               <HeaderButton label="Minimize" onClick={close}>
@@ -231,18 +245,60 @@ function CopilotPopover({
   );
 }
 
+/**
+ * The launcher hands the focus back when the popover closes. While a page hides it, nothing would, so the focus goes
+ * back to the last thing focused outside the Copilot (e.g. a field in the setup drawer). It is tracked as the focus
+ * moves rather than read when the popover opens, since the composer can take the focus before that.
+ */
+function useRestoreFocusWhileLauncherHidden(isOpen: boolean, isLauncherHidden: boolean) {
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(isOpen);
+
+  useEffect(() => {
+    if (!isLauncherHidden) return;
+
+    const remember = (element: Element | EventTarget | null) => {
+      if (!(element instanceof HTMLElement) || element === document.body) return;
+      // The launcher shows as the minimize button while the popover is open; neither is a place to return to.
+      if (isInCopilotSurface(element)) return;
+      returnFocusRef.current = element;
+    };
+    const trackFocus = (event: FocusEvent) => remember(event.target);
+
+    remember(document.activeElement);
+    document.addEventListener('focusin', trackFocus);
+
+    return () => document.removeEventListener('focusin', trackFocus);
+  }, [isLauncherHidden]);
+
+  useEffect(() => {
+    if (wasOpenRef.current && !isOpen && isLauncherHidden) {
+      const focused = document.activeElement;
+      const isFocusLeaving =
+        !focused || focused === document.body || !!document.getElementById(COPILOT_POPOVER_ID)?.contains(focused);
+      if (isFocusLeaving && returnFocusRef.current?.isConnected) returnFocusRef.current.focus();
+    }
+
+    wasOpenRef.current = isOpen;
+  }, [isOpen, isLauncherHidden]);
+}
+
 /** Shows the launcher/popover only once a page registered its context: the canvas or step editor, or a Copilot page. */
 export function CopilotPopoverMount() {
-  const { pageContext, isOpen, isAvailable } = useCopilotWebChat();
+  const { pageContext, isOpen, isAvailable, blockedReason } = useCopilotWebChat();
   const panelRef = useRef<HTMLDivElement>(null);
   const layout = useCopilotPanelLayout();
   const viewport = useCopilotViewport();
   // Above a sheet (z-50) and its overlay, with the launcher, as the design shows it.
-  const isOverSheet = !!useCopilotPageView()?.overSheet;
+  const pageView = useCopilotPageView();
+  const isOverSheet = !!pageView?.overSheet;
+  // Once open, the launcher is the panel's minimize button, so it only hides while the panel is closed.
+  const isLauncherHidden = !!pageView?.hideLauncher && !isOpen;
+  useRestoreFocusWhileLauncherHidden(isOpen, !!pageView?.hideLauncher);
   const sheetLift = isOverSheet ? COPILOT_SHEET_LIFT_PX : 0;
   const topLimit = useCopilotTopLimit();
   const frame = resolveCopilotPanelFrame({ layout, viewport, sheetLift, topLimit });
-  const isShown = isOpen && isAvailable;
+  const isShown = isOpen && (isAvailable || !!blockedReason);
   const drag = useCopilotPanelDrag({
     panelRef,
     isShown,
@@ -261,7 +317,7 @@ export function CopilotPopoverMount() {
   return (
     <>
       {/* The panel grows out of the launcher only while it sits above it; moved elsewhere, the launcher steps aside. */}
-      <CopilotLauncher isHiddenWhileOpen={drag.isDragging || !!layout.offset} />
+      {!isLauncherHidden && <CopilotLauncher isHiddenWhileOpen={drag.isDragging || !!layout.offset} />}
       <CopilotPopover
         panelRef={panelRef}
         layout={layout}
