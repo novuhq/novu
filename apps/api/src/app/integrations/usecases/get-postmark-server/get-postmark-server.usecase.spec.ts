@@ -126,6 +126,8 @@ describe('GetPostmarkServer limit', () => {
     expect(error.getStatus()).to.equal(429);
     expect(get.called).to.equal(false);
     expect(cache.setIfNotExist.firstCall.args[0]).to.match(/^postmark-server-lookup:69f84d848bed9b0a73216d99:\d+$/);
+    // A jittered TTL could end the counter before its minute does.
+    expect(cache.setIfNotExist.firstCall.args[2]).to.deep.equal({ ttl: 60, jitter: false });
   });
 
   it('lets lookups through when the cache is off', async () => {

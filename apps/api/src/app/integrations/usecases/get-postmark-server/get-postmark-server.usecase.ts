@@ -101,7 +101,8 @@ export class GetPostmarkServer {
   private async assertWithinLimit(organizationId: string): Promise<void> {
     const window = Math.floor(Date.now() / (LOOKUP_WINDOW_SECONDS * 1000));
     const key = `postmark-server-lookup:${organizationId}:${window}`;
-    const started = await this.cacheService.setIfNotExist(key, '1', { ttl: LOOKUP_WINDOW_SECONDS });
+    // No jitter: CacheService varies TTLs by default, and a counter gone before its minute ends would allow 30 more.
+    const started = await this.cacheService.setIfNotExist(key, '1', { ttl: LOOKUP_WINDOW_SECONDS, jitter: false });
     if (started) return;
     if (started === undefined) return;
 
