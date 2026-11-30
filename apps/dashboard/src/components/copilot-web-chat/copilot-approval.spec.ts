@@ -65,7 +65,7 @@ describe('describeCopilotChange', () => {
         toolName: 'update_subscriber',
         input: { subscriberId: 'user_123', email: '', data: { plan: 'pro' } },
       })
-    ).toBe('Update subscriber "user_123": set email (cleared), custom data');
+    ).toBe('Update subscriber "user_123": set email "", custom data (replacing all of it)');
     expect(
       describeCopilotChange(
         {

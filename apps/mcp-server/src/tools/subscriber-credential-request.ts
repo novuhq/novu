@@ -83,7 +83,6 @@ export function registerSubscriberCredentialRequestTool(
 		},
 		name: REQUEST_SUBSCRIBER_CREDENTIAL_TOOL_NAME,
 		schema: requestCredentialSchema,
-		title: "Request a subscriber credential",
 	});
 }
 

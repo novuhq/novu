@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   getCredentialIntegrations,
   isCredentialRequest,
+  isCredentialSaved,
   isValidCredentialValue,
+  markCredentialSaved,
   pickInitialIntegration,
   readCredentialRequest,
 } from './copilot-credential';
@@ -121,6 +123,17 @@ describe('pickInitialIntegration', () => {
 
   it('picks none for a provider the environment lacks, so the user chooses instead of saving to another provider', () => {
     expect(pickInitialIntegration([fcm, expo], PushProviderIdEnum.APNS)).toBeUndefined();
+  });
+});
+
+describe('markCredentialSaved', () => {
+  it('remembers a saved approval, so the card that mounts again only approves', () => {
+    expect(isCredentialSaved('approval_saved')).toBe(false);
+
+    markCredentialSaved('approval_saved');
+
+    expect(isCredentialSaved('approval_saved')).toBe(true);
+    expect(isCredentialSaved('approval_other')).toBe(false);
   });
 });
 

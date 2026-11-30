@@ -50,16 +50,18 @@ function describeSubscriber(input: Record<string, unknown>, environmentName?: st
   return environmentName ? `${subscriber} in ${environmentName}` : subscriber;
 }
 
-/** Each field the change sets, with its value; an empty string clears it. Custom data is named, not shown. */
+/**
+ * Each field the change sets, with its value as sent, empty included. Custom data is named, not shown: the API
+ * replaces the whole object.
+ */
 function describeSubscriberFields(input: Record<string, unknown>): string[] {
-  const fields = Object.entries(SUBSCRIBER_FIELDS).flatMap(([key, label]) => {
-    const value = input[key];
-    if (value === '') return [`${label} (cleared)`];
+  const fields = Object.entries(SUBSCRIBER_FIELDS).flatMap(([key, label]) =>
+    typeof input[key] === 'string' ? [`${label} "${input[key]}"`] : []
+  );
 
-    return isNonEmptyString(value) ? [`${label} "${value}"`] : [];
-  });
-
-  return typeof input.data === 'object' && input.data !== null ? [...fields, 'custom data'] : fields;
+  return typeof input.data === 'object' && input.data !== null
+    ? [...fields, 'custom data (replacing all of it)']
+    : fields;
 }
 
 function describePreferences(input: Record<string, unknown>, subject: string): string {

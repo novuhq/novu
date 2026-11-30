@@ -15,7 +15,9 @@ import {
   type CopilotCredentialRequest,
   getCredentialCopy,
   getCredentialIntegrations,
+  isCredentialSaved,
   isValidCredentialValue,
+  markCredentialSaved,
   pickInitialIntegration,
   readCredentialRequest,
 } from './copilot-credential';
@@ -49,13 +51,14 @@ export function CopilotCredentialCard({ part }: { part: AgentApprovalPart }) {
   const unavailable = describeUnavailable({
     request,
     isPending,
-    isError,
+    // A failed refetch keeps the integrations it had, and the form can still use them.
+    isError: isError && !integrations,
     hasOptions: options.length > 0,
     environmentName: currentEnvironment?.name,
   });
   if (!request || unavailable) {
     return (
-      <CredentialCardFrame title={change} approvalId={part.approvalId}>
+      <CredentialCardFrame title={change} approvalId={part.approvalId} canSkip={!isCredentialSaved(part.approvalId)}>
         <p className="text-xs leading-4 text-text-soft">{unavailable}</p>
       </CredentialCardFrame>
     );
@@ -106,11 +109,8 @@ function CredentialForm({
   const [value, setValue] = useState('');
   const [visible, setVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  /*
-   * Set once the value is stored. From then on the card only approves, and Skip is gone: denying would tell the
-   * Copilot nothing changed while the value is saved.
-   */
-  const [saved, setSaved] = useState(false);
+  // Once the value is stored, the card only approves (`isCredentialSaved`).
+  const [saved, setSaved] = useState(() => isCredentialSaved(approvalId));
   const [error, setError] = useState<string>();
 
   const integration =
@@ -143,6 +143,7 @@ function CredentialForm({
       } finally {
         setIsSaving(false);
       }
+      markCredentialSaved(approvalId);
       setSaved(true);
       setValue('');
     }

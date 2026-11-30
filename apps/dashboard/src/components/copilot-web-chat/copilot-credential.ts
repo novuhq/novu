@@ -13,6 +13,20 @@ export type CopilotCredentialRequest = {
   providerId?: string;
 };
 
+/**
+ * Approvals whose value the dashboard already saved. A card mounts again when the popover reopens, and it must then
+ * only approve: denying would tell the Copilot nothing changed, and saving again would add a second token or webhook.
+ */
+const savedApprovalIds = new Set<string>();
+
+export function markCredentialSaved(approvalId: string): void {
+  savedApprovalIds.add(approvalId);
+}
+
+export function isCredentialSaved(approvalId: string): boolean {
+  return savedApprovalIds.has(approvalId);
+}
+
 /** Whether an approval is the Copilot asking for a credential, which the dashboard saves before approving. */
 export function isCredentialRequest(toolName: string): boolean {
   return normalizeToolName(toolName) === 'request_subscriber_credential';
