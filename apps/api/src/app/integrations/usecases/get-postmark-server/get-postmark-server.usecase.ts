@@ -1,5 +1,5 @@
-import { Injectable } from '@nestjs/common';
-import { InstrumentUsecase, PinoLogger } from '@novu/application-generic';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { CacheService, InstrumentUsecase, PinoLogger } from '@novu/application-generic';
 import axios from 'axios';
 import { GetPostmarkServerCommand } from './get-postmark-server.command';
 
@@ -9,6 +9,13 @@ const REQUEST_TIMEOUT_MS = 10_000;
 const RECENT_MESSAGES = 100;
 /** Postmark's code for a token that isn't a server token: a wrong one, or an account token. */
 const INVALID_TOKEN_ERROR_CODE = 10;
+/**
+ * Lookups one organization may make per window. The form asks once per pasted token, so this is far above real use
+ * and only stops a script from sending Postmark unbounded requests from Novu's servers. Dashboard routes skip the
+ * API rate limiter, so the route keeps its own.
+ */
+const LOOKUPS_PER_WINDOW = 30;
+const LOOKUP_WINDOW_SECONDS = 60;
 
 export type GetPostmarkServerStatus = 'ok' | 'unauthorized' | 'unreachable';
 
@@ -57,12 +64,17 @@ type OutboundMessagesResponse = { Messages?: { From?: unknown }[] };
  */
 @Injectable()
 export class GetPostmarkServer {
-  constructor(private logger: PinoLogger) {
+  constructor(
+    private logger: PinoLogger,
+    private cacheService: CacheService
+  ) {
     this.logger.setContext(this.constructor.name);
   }
 
   @InstrumentUsecase()
   async execute(command: GetPostmarkServerCommand): Promise<GetPostmarkServerResult> {
+    await this.assertWithinLimit(command.organizationId);
+
     const headers = { Accept: 'application/json', 'X-Postmark-Server-Token': command.apiKey.trim() };
 
     let server: PostmarkServer;
@@ -83,6 +95,23 @@ export class GetPostmarkServer {
     const senders = await this.listRecentSenders(headers);
 
     return { status: 'ok', server, senders };
+  }
+
+  /** A fixed window per organization. Without a cache it lets the lookup through, as the rest of CacheService does. */
+  private async assertWithinLimit(organizationId: string): Promise<void> {
+    const window = Math.floor(Date.now() / (LOOKUP_WINDOW_SECONDS * 1000));
+    const key = `postmark-server-lookup:${organizationId}:${window}`;
+    const started = await this.cacheService.setIfNotExist(key, '1', { ttl: LOOKUP_WINDOW_SECONDS });
+    if (started) return;
+    if (started === undefined) return;
+
+    const count = await this.cacheService.incrIfExistsAtomic(key);
+    if (count !== null && count > LOOKUPS_PER_WINDOW) {
+      throw new HttpException(
+        'Too many Postmark lookups. Wait a minute and paste the token again.',
+        HttpStatus.TOO_MANY_REQUESTS
+      );
+    }
   }
 
   private async listRecentSenders(headers: Record<string, string>): Promise<PostmarkSender[]> {

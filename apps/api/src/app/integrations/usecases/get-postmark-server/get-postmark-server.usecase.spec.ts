@@ -18,6 +18,7 @@ function httpError(status: number, data?: unknown) {
 describe('GetPostmarkServer', () => {
   let get: sinon.SinonStub;
   let logger: { setContext: sinon.SinonStub; warn: sinon.SinonStub };
+  let cache: { setIfNotExist: sinon.SinonStub; incrIfExistsAtomic: sinon.SinonStub };
   let usecase: GetPostmarkServer;
 
   const execute = (apiKey = TOKEN) =>
@@ -32,7 +33,9 @@ describe('GetPostmarkServer', () => {
   beforeEach(() => {
     get = sinon.stub(axios, 'get');
     logger = { setContext: sinon.stub(), warn: sinon.stub() };
-    usecase = new GetPostmarkServer(logger as any);
+    // The first lookup in each test opens a fresh window.
+    cache = { setIfNotExist: sinon.stub().resolves('OK'), incrIfExistsAtomic: sinon.stub().resolves(2) };
+    usecase = new GetPostmarkServer(logger as any, cache as any);
   });
 
   afterEach(() => {
@@ -99,6 +102,38 @@ describe('GetPostmarkServer', () => {
 
     expect(await execute()).to.deep.equal({ status: 'unreachable', senders: [] });
     expect(JSON.stringify(logger.warn.args)).to.not.contain(TOKEN);
+  });
+});
+
+describe('GetPostmarkServer limit', () => {
+  afterEach(() => sinon.restore());
+
+  const run = (cache: object) =>
+    new GetPostmarkServer({ setContext: sinon.stub(), warn: sinon.stub() } as any, cache as any).execute(
+      GetPostmarkServerCommand.create({
+        environmentId: '69f84d848bed9b0a73216d98',
+        organizationId: '69f84d848bed9b0a73216d99',
+        apiKey: TOKEN,
+      })
+    );
+
+  it('refuses a lookup past the per-organization limit, without calling Postmark', async () => {
+    const get = sinon.stub(axios, 'get');
+    const cache = { setIfNotExist: sinon.stub().resolves(null), incrIfExistsAtomic: sinon.stub().resolves(31) };
+
+    const error = await run(cache).catch((caught) => caught);
+
+    expect(error.getStatus()).to.equal(429);
+    expect(get.called).to.equal(false);
+    expect(cache.setIfNotExist.firstCall.args[0]).to.match(/^postmark-server-lookup:69f84d848bed9b0a73216d99:\d+$/);
+  });
+
+  it('lets lookups through when the cache is off', async () => {
+    sinon.stub(axios, 'get').resolves({ data: { Name: 'Acme', DeliveryType: 'Live', Messages: [] } });
+    const cache = { setIfNotExist: sinon.stub().resolves(undefined), incrIfExistsAtomic: sinon.stub() };
+
+    expect((await run(cache)).status).to.equal('ok');
+    expect(cache.incrIfExistsAtomic.called).to.equal(false);
   });
 });
 
