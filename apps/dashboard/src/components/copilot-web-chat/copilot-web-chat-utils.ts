@@ -574,24 +574,6 @@ export function getReviewCardState(
 }
 
 /**
- * The first card of the review a card belongs to: the earliest one whose buttons act on the same snapshot. A turn that
- * changes the workflow while its review is open adds to it, so a review can span several turns' cards.
- */
-export function getFirstReviewCardMessageId(messages: readonly AgentMessage[], sourceMessageId: string): string {
-  const index = findCardIndex(messages, sourceMessageId);
-  const card = index >= 0 ? findCardPart(messages[index], sourceMessageId) : undefined;
-  const snapshotId = card ? getReviewSnapshotId(card) : undefined;
-  if (!snapshotId) return sourceMessageId;
-
-  for (const message of messages.slice(0, index)) {
-    const earlier = findCardPart(message);
-    if (earlier && getReviewSnapshotId(earlier) === snapshotId) return earlier.sourceMessageId;
-  }
-
-  return sourceMessageId;
-}
-
-/**
  * The messages a review card covers, as `[start, end)` indexes into the thread: from the review before it, once
  * answered or replaced, to the next review card, which is the end of the thread while this one is open. A turn that
  * changes the workflow while a review is open saves into it, also one that ends without a card (a Stop, an approval,
@@ -626,12 +608,13 @@ export function getReviewSpan(
 }
 
 /**
- * Whether the review card can still offer Try again, which reverts the review and resends the message of its first
- * turn: only while that is the last message the user sent, and the review covers that one turn.
+ * Whether the review card can still offer Try again, which reverts the review and resends the message its turn
+ * answered: only while that is the last message the user sent. The Copilot leaves Try again off a card that covers
+ * several turns, and an earlier card of the review renders nothing.
  */
 export function canTryAgainReview(messages: readonly AgentMessage[], sourceMessageId: string): boolean {
   const index = findCardIndex(messages, sourceMessageId);
-  if (index < 0 || getFirstReviewCardMessageId(messages, sourceMessageId) !== sourceMessageId) return false;
+  if (index < 0) return false;
 
   return !messages.slice(index + 1).some((later) => later.role === 'user' && later.status !== 'failed');
 }
@@ -866,10 +849,6 @@ export function orderStoppedTurns(messages: readonly AgentMessage[]): AgentMessa
 const RESUME_PREFIX = 'Continue where you left off';
 
 /**
- * The message Resume sends after a stopped turn. The Copilot's input guard reads a message without the thread, so it
- * carries the stopped request: "Continue" alone could be turned away as off topic.
- */
-/**
  * Whether a user message is the one Resume sent. The thread shows it as a short "Resumed" marker: as a bubble it read
  * as the user asking again, with the stopped request repeated.
  */
@@ -877,6 +856,10 @@ export function isResumePrompt(text: string): boolean {
   return text === `${RESUME_PREFIX}.` || text.startsWith(`${RESUME_PREFIX}: `);
 }
 
+/**
+ * The message Resume sends after a stopped turn. The Copilot's input guard reads a message without the thread, so it
+ * carries the stopped request: "Continue" alone could be turned away as off topic.
+ */
 export function buildResumePrompt(stoppedPrompt: string | undefined): string {
   const prompt = stoppedPrompt?.trim();
   if (!prompt) return `${RESUME_PREFIX}.`;

@@ -182,7 +182,9 @@ function collectTurnData(replies: readonly AgentMessage[]): Pick<CopilotTurn, 'd
 }
 
 /** Splits the thread into turns: each user message with the assistant messages after it, up to the next one. */
-export function groupCopilotTurns(messages: readonly AgentMessage[]): CopilotTurn[] {
+export function splitCopilotTurns(
+  messages: readonly AgentMessage[]
+): Array<{ prompt?: AgentMessage; replies: AgentMessage[] }> {
   const groups: Array<{ prompt?: AgentMessage; replies: AgentMessage[] }> = [];
 
   for (const message of messages) {
@@ -193,7 +195,12 @@ export function groupCopilotTurns(messages: readonly AgentMessage[]): CopilotTur
     else groups.push({ replies: [message] });
   }
 
-  return groups.map((group) => ({
+  return groups;
+}
+
+/** The thread's turns (see `splitCopilotTurns`), each with the answer details and result cards its replies carry. */
+export function groupCopilotTurns(messages: readonly AgentMessage[]): CopilotTurn[] {
+  return splitCopilotTurns(messages).map((group) => ({
     key: group.prompt?.id ?? group.replies[0]?.id ?? '',
     ...group,
     ...collectTurnData(group.replies),

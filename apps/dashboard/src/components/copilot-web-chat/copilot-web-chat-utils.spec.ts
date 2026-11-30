@@ -17,7 +17,6 @@ import {
   getCopilotContextLabel,
   getCopilotLinkKind,
   getCopilotTypingLabel,
-  getFirstReviewCardMessageId,
   getOpenCopilotIssues,
   getOpenReviewActions,
   getReplyAfter,
@@ -210,31 +209,14 @@ describe('getOpenReviewActions (a newer message)', () => {
   });
 });
 
-describe('getFirstReviewCardMessageId and canTryAgainReview', () => {
-  const twoTurns = [
-    userMessage('msg_1', 'Add SMS'),
-    reviewCardMessage('card_review'),
-    userMessage('msg_2', 'Shorter'),
-    reviewCardMessage('card_review_2'),
-  ];
+describe('canTryAgainReview', () => {
+  // Try again reverts the review and resends the message its turn answered.
+  it("offers Try again only while the card answers the user's last message", () => {
+    const turn = [userMessage('msg_1', 'Add SMS'), reviewCardMessage('card_review')];
 
-  it('finds the first card of a review that spans turns', () => {
-    expect(getFirstReviewCardMessageId(twoTurns, 'card_review_2')).toBe('card_review');
-    expect(getFirstReviewCardMessageId(twoTurns, 'card_review')).toBe('card_review');
-    expect(
-      getFirstReviewCardMessageId(
-        [...twoTurns.slice(0, 3), reviewCardMessage('card_other', 'snapshot_2')],
-        'card_other'
-      )
-    ).toBe('card_other');
-  });
-
-  // Try again reverts the review and resends its first turn's message.
-  it("offers Try again only on a one-turn review that answers the user's last message", () => {
-    expect(canTryAgainReview(twoTurns.slice(0, 2), 'card_review')).toBe(true);
-    expect(canTryAgainReview(twoTurns.slice(0, 3), 'card_review')).toBe(false);
-    expect(canTryAgainReview(twoTurns, 'card_review_2')).toBe(false);
-    expect(canTryAgainReview(twoTurns, 'card_missing')).toBe(false);
+    expect(canTryAgainReview(turn, 'card_review')).toBe(true);
+    expect(canTryAgainReview([...turn, userMessage('msg_2', 'Shorter')], 'card_review')).toBe(false);
+    expect(canTryAgainReview(turn, 'card_missing')).toBe(false);
   });
 });
 

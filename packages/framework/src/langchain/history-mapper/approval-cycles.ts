@@ -1,6 +1,7 @@
 import { AIMessage, type BaseMessage, ToolMessage } from '@langchain/core/messages';
 import type { AgentHistoryEntry } from '../../resources/agent/agent.types';
 import type { ToolApprovalRequestPayload } from '../../resources/agent/tool-approval/action-id';
+import { createApprovalDecisions, recordApprovalDecision } from '../../resources/agent/tool-approval/denial-reason';
 import { isAbortedRunFinish } from './run-lifecycle';
 
 /**
@@ -32,17 +33,6 @@ const TYPE_TOOL_APPROVAL_DECISION = 'tool_approval_decision';
 const TYPE_TOOL_RESULT = 'tool_result';
 
 const EXECUTION_DENIED = JSON.stringify({ type: 'execution-denied' });
-/**
- * A denial the platform recorded, not the user: the API expires a pending approval when the user sends a new message
- * instead of answering it, and a human-in-the-loop request that times out closes the same way. Told only "denied", the
- * model said the user had rejected the change.
- */
-const EXECUTION_EXPIRED = JSON.stringify({
-  type: 'execution-denied',
-  reason: "The approval request closed without the user approving it, so the call didn't run.",
-});
-/** The history role of an entry the platform wrote itself (the activity's sender type). */
-const SYSTEM_ROLE = 'system';
 
 // ─── Payload extractors ───────────────────────────────────────────────────────
 
@@ -89,32 +79,18 @@ function toolResultOf(entry: AgentHistoryEntry): ToolResultPayload | undefined {
 /** Snapshot of all approval cycles in the ledger, built before mapping any entry. */
 export interface ApprovalIndex {
   deniedApprovalIds: Set<string>;
-  /** The denied approvals the platform expired, not the user (see `EXECUTION_EXPIRED`). */
-  expiredApprovalIds: Set<string>;
+  /** approvalId → the reason of a denial the platform recorded, not the user (see `recordApprovalDecision`). */
+  platformDenialReasons: Map<string, string>;
   /** toolCallId → result payload (ledger `tool_result` rows, plus any `freshResults`). */
   toolResults: Map<string, ToolResultPayload>;
   approvalIdToToolCallId: Map<string, string>;
-}
-
-/** Records a denied decision, and whether the platform expired it rather than the user denying it. */
-function recordDenial(entry: AgentHistoryEntry, denied: Set<string>, expired: Set<string>): void {
-  const decision = decisionOf(entry);
-  if (!decision || decision.approved) {
-    return;
-  }
-
-  denied.add(decision.approvalId);
-  if (entry.role === SYSTEM_ROLE) {
-    expired.add(decision.approvalId);
-  }
 }
 
 export function buildApprovalIndex(
   history: AgentHistoryEntry[],
   freshResults?: Map<string, ToolResultPayload>
 ): ApprovalIndex {
-  const deniedApprovalIds = new Set<string>();
-  const expiredApprovalIds = new Set<string>();
+  const decisions = createApprovalDecisions();
   const toolResults = new Map<string, ToolResultPayload>();
   const approvalIdToToolCallId = new Map<string, string>();
 
@@ -125,7 +101,10 @@ export function buildApprovalIndex(
         approvalIdToToolCallId.set(approval.approvalId, approval.toolCallId);
       }
     } else if (entry.type === TYPE_TOOL_APPROVAL_DECISION) {
-      recordDenial(entry, deniedApprovalIds, expiredApprovalIds);
+      const decision = decisionOf(entry);
+      if (decision) {
+        recordApprovalDecision(decisions, decision, entry.role);
+      }
     } else if (entry.type === TYPE_TOOL_RESULT) {
       const result = toolResultOf(entry);
       if (result) {
@@ -140,7 +119,9 @@ export function buildApprovalIndex(
     }
   }
 
-  return { deniedApprovalIds, expiredApprovalIds, toolResults, approvalIdToToolCallId };
+  const { deniedApprovalIds, platformDenialReasons } = decisions;
+
+  return { deniedApprovalIds, platformDenialReasons, toolResults, approvalIdToToolCallId };
 }
 
 // ─── Cycle classification ─────────────────────────────────────────────────────
@@ -180,9 +161,9 @@ function executedToolResult(result: ToolResultPayload): ToolMessage {
   });
 }
 
-function executionDeniedResult(approval: ToolApprovalRequestPayload, isExpired: boolean): ToolMessage {
+function executionDeniedResult(approval: ToolApprovalRequestPayload, reason: string | undefined): ToolMessage {
   return new ToolMessage({
-    content: isExpired ? EXECUTION_EXPIRED : EXECUTION_DENIED,
+    content: reason ? JSON.stringify({ type: 'execution-denied', reason }) : EXECUTION_DENIED,
     tool_call_id: approval.toolCallId,
     name: approval.name,
     status: 'error',
@@ -203,7 +184,7 @@ export function mapApprovalRequest(entry: AgentHistoryEntry, index: ApprovalInde
     case 'denied':
       return [
         assistantToolCall(approval),
-        executionDeniedResult(approval, index.expiredApprovalIds.has(approval.approvalId)),
+        executionDeniedResult(approval, index.platformDenialReasons.get(approval.approvalId)),
       ];
     case 'resolved': {
       const result = index.toolResults.get(approval.toolCallId);
@@ -238,10 +219,12 @@ export interface ApprovedToolCall {
  * The adapter runs these on resume, records the outcome, and continues the graph.
  *
  * An approval whose run the user stopped is closed: the tool may already have run (its result is dropped with the
- * stopped turn), so running it again on a later turn could repeat a write.
+ * stopped turn), so running it again on a later turn could repeat a write. So is one the platform denied afterwards:
+ * it closes an approved call that never finished once the user sends another message.
  */
 export function findApprovedUnexecuted(history: AgentHistoryEntry[]): ApprovedToolCall[] {
-  const approvedApprovalIds = new Set<string>();
+  const decisions = createApprovalDecisions();
+  const { approvedApprovalIds, deniedApprovalIds } = decisions;
   const stoppedApprovalIds = new Set<string>();
   const executedToolCallIds = new Set<string>();
   const requests: Array<{ approvalId: string; toolCallId: string; toolName: string; input?: Record<string, unknown> }> =
@@ -260,8 +243,8 @@ export function findApprovedUnexecuted(history: AgentHistoryEntry[]): ApprovedTo
       }
     } else if (entry.type === TYPE_TOOL_APPROVAL_DECISION) {
       const decision = decisionOf(entry);
-      if (decision?.approved) {
-        approvedApprovalIds.add(decision.approvalId);
+      if (decision) {
+        recordApprovalDecision(decisions, decision, entry.role);
       }
     } else if (entry.type === TYPE_TOOL_RESULT) {
       const result = toolResultOf(entry);
@@ -277,6 +260,7 @@ export function findApprovedUnexecuted(history: AgentHistoryEntry[]): ApprovedTo
     .filter(
       (request) =>
         approvedApprovalIds.has(request.approvalId) &&
+        !deniedApprovalIds.has(request.approvalId) &&
         !stoppedApprovalIds.has(request.approvalId) &&
         !executedToolCallIds.has(request.toolCallId)
     )

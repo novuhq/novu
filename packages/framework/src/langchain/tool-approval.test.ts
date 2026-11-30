@@ -204,6 +204,25 @@ describe('tool-approval', () => {
       expect(ctx.emitToolResult).not.toHaveBeenCalled();
     });
 
+    // A resume that crashed leaves the approval without a result; the platform denies it on the user's next message.
+    it('runs nothing for an approval the platform denied afterwards, so a write that may have run is not repeated', async () => {
+      const ctx = fakeRuntimeCtx([
+        ...approvedCycleHistory(),
+        {
+          role: 'system',
+          type: 'tool_approval_decision',
+          content: 'Denied issueRefund',
+          toolData: { approvalId: 'tc_1', approved: false },
+          createdAt: '3',
+        },
+      ]);
+
+      const results = await executeApprovedTools([fakeTool('issueRefund', () => 'x')], ctx);
+
+      expect(results.size).toBe(0);
+      expect(ctx.emitToolResult).not.toHaveBeenCalled();
+    });
+
     it('returns empty when nothing is awaiting execution', async () => {
       const ctx = fakeRuntimeCtx([]);
 

@@ -56,7 +56,7 @@ interface SheetContentProps
     VariantProps<typeof sheetVariants> {}
 
 const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
-  ({ side = 'right', className, children, onInteractOutside, onOpenAutoFocus, ...props }, ref) => (
+  ({ side = 'right', className, children, onInteractOutside, ...props }, ref) => (
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Content
@@ -68,11 +68,6 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
         onInteractOutside={(event) => {
           onInteractOutside?.(event);
           if (isInCopilotSurface(event.target)) event.preventDefault();
-        }}
-        // Ask Copilot on a row opens the sheet and the Copilot together: the sheet leaves the focus in the composer.
-        onOpenAutoFocus={(event) => {
-          onOpenAutoFocus?.(event);
-          if (isInCopilotSurface(document.activeElement)) event.preventDefault();
         }}
       >
         <SheetPrimitive.Close className="absolute right-3.5 top-3.5" asChild>

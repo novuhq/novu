@@ -7,6 +7,7 @@ import {
   type CopilotWorkflowStepChange,
   type StepTypeEnum,
 } from '@novu/shared';
+import { splitCopilotTurns } from './copilot-answers';
 import { getOpenReviewActions, getReviewSpan } from './copilot-web-chat-utils';
 
 const CHANGE_KINDS: ReadonlySet<string> = new Set(Object.values(CopilotWorkflowChangeEnum));
@@ -167,16 +168,25 @@ function getCardTurnReplies(messages: readonly AgentMessage[], sourceMessageId: 
   return messages.slice(start, cardIndex + 1);
 }
 
-/** The steps of the turn a card ends. */
-export function getCardTurnSteps(messages: readonly AgentMessage[], sourceMessageId: string): CopilotStepEventData[] {
-  return collectTurnSteps(getCardTurnReplies(messages, sourceMessageId));
-}
-
-/** The messages of every turn a review card covers (see `getReviewSpan`). */
+/**
+ * The messages of every turn a review card covers (see `getReviewSpan`), except a turn that changed another workflow:
+ * its changes are not this review's, so the card and the canvas would list them as this workflow's. A turn changes one
+ * workflow at most, since the Copilot creates one only when none is open. When the card's own turn has no workflow
+ * events loaded (a resumed chat), every turn stays, as before a review spanned turns.
+ */
 function getReviewTurnReplies(messages: readonly AgentMessage[], sourceMessageId: string): AgentMessage[] {
   const span = getReviewSpan(messages, sourceMessageId);
+  if (!span) return [];
 
-  return span ? messages.slice(span.start, span.end) : [];
+  const workflowId = getRepliesWorkflowId(getCardTurnReplies(messages, sourceMessageId));
+
+  return splitCopilotTurns(messages.slice(span.start, span.end))
+    .filter((turn) => {
+      const changed = getRepliesWorkflowId(turn.replies);
+
+      return !changed || !workflowId || changed === workflowId;
+    })
+    .flatMap((turn) => (turn.prompt ? [turn.prompt, ...turn.replies] : turn.replies));
 }
 
 /** The steps of every turn a review card covers. */
@@ -206,14 +216,9 @@ function getRepliesWorkflowId(replies: readonly AgentMessage[]): string | undefi
 }
 
 /**
- * The workflow the turn a review card ends changed. A chat resumed from the history can be another workflow's than the
- * one open; `undefined` when the turn's events are not loaded.
+ * The workflow a review changed, across every turn it covers. A chat resumed from the history can be another workflow's
+ * than the one open; `undefined` when the turn's events are not loaded.
  */
-export function getCardTurnWorkflowId(messages: readonly AgentMessage[], sourceMessageId: string): string | undefined {
-  return getRepliesWorkflowId(getCardTurnReplies(messages, sourceMessageId));
-}
-
-/** The workflow a review changed, across every turn it covers. */
 export function getReviewWorkflowId(messages: readonly AgentMessage[], sourceMessageId: string): string | undefined {
   return getRepliesWorkflowId(getReviewTurnReplies(messages, sourceMessageId));
 }
