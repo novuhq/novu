@@ -69,7 +69,8 @@ export const COPILOT_PAGE_CONFIGS: Partial<Record<CopilotPageEnum, CopilotPageCo
     suggestions: [
       'Is push set up in Production?',
       'Which email provider is primary in each environment?',
-      'Turn on activity tracking for my email provider',
+      // A question, not a write: the write version asked to approve tracking for Novu Email, which has none.
+      'Which of my providers support activity tracking?',
     ],
     suggestionIcon: RiPlugLine,
   },

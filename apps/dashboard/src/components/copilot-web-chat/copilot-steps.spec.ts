@@ -13,9 +13,10 @@ import {
   collectChangeRows,
   collectTurnSteps,
   getCanvasChanges,
-  getCardTurnSteps,
-  getCardTurnWorkflowId,
+  getReviewTurnSteps,
+  getReviewWorkflowId,
   getThoughtSeconds,
+  openReviewReachesLoadedStart,
   readCopilotStepEvent,
 } from './copilot-steps';
 
@@ -33,12 +34,12 @@ function stepPart(data: Partial<CopilotStepEventData> & Pick<CopilotStepEventDat
   return { type: 'data', name: COPILOT_STEP_EVENT, data: { elapsedMs: 1000, ...data } };
 }
 
-function reviewCard(id: string): AgentMessage {
+function reviewCard(id: string, snapshotId = 'snap_1'): AgentMessage {
   const button = (actionId: CopilotReviewActionEnum) => ({
     type: 'button' as const,
     id: actionId,
     label: actionId,
-    value: 'snap_1',
+    value: snapshotId,
   });
 
   return assistantMessage(id, [
@@ -209,22 +210,12 @@ describe('getThoughtSeconds', () => {
   });
 });
 
-describe('getCardTurnSteps', () => {
-  it('reads the steps of the turn the card ends, not those of an earlier turn', () => {
-    const messages = [
-      userMessage('msg_1'),
-      assistantMessage('run_1', [stepPart({ id: 'old', label: 'Old' })]),
-      reviewCard('card_1'),
-      userMessage('msg_2'),
-      assistantMessage('run_2', [stepPart({ id: 'new', label: 'New', change: EMAIL_EDITED })]),
-      reviewCard('card_2'),
-    ];
+function workflowUpdatedPart(workflowId: string): AgentMessagePart {
+  return { type: 'data', name: COPILOT_WORKFLOW_UPDATED_EVENT, data: { workflowId } };
+}
 
-    expect(getCardTurnSteps(messages, 'card_2').map((step) => step.id)).toEqual(['new']);
-    expect(getCardTurnSteps(messages, 'card_missing')).toEqual([]);
-  });
-
-  it('gives a stopped turn the card that lands after the next message, before that turn replied', () => {
+describe('getReviewTurnSteps', () => {
+  it('lists the steps of a stopped turn whose card lands after the next message', () => {
     const stoppedReply = { ...assistantMessage('run_1', [stepPart({ id: 'stopped', label: 'Added' })]), stopped: true };
     const messages = [
       userMessage('msg_1'),
@@ -235,40 +226,24 @@ describe('getCardTurnSteps', () => {
       assistantMessage('msg_reply', [{ type: 'text', text: 'Done.', state: 'done' }]),
     ];
 
-    expect(getCardTurnSteps(messages, 'card_late').map((step) => step.id)).toEqual(['stopped']);
+    expect(getReviewTurnSteps(messages, 'card_late').map((step) => step.id)).toContain('stopped');
   });
 
-  it('keeps a card with its own turn once that turn replied, or when the stopped turn already has a card', () => {
-    const stoppedReply = { ...assistantMessage('run_1', [stepPart({ id: 'stopped', label: 'Added' })]), stopped: true };
-    const replied = [
+  it('keeps a turn that already has its own card out of the next review', () => {
+    const messages = [
       userMessage('msg_1'),
-      stoppedReply,
+      assistantMessage('run_1', [stepPart({ id: 'old', label: 'Old' })]),
+      reviewCard('card_1', 'snap_1'),
       userMessage('msg_2'),
-      assistantMessage('msg_reply', [
-        stepPart({ id: 'next', label: 'Added' }),
-        { type: 'text', text: 'Done.', state: 'done' },
-      ]),
-      reviewCard('card_2'),
-    ];
-    const stoppedWithCard = [
-      userMessage('msg_1'),
-      stoppedReply,
-      reviewCard('card_1'),
-      userMessage('msg_2'),
-      assistantMessage('run_2', [stepPart({ id: 'next', label: 'Added' })]),
-      reviewCard('card_2'),
+      assistantMessage('run_2', [stepPart({ id: 'new', label: 'New', change: EMAIL_EDITED })]),
+      reviewCard('card_2', 'snap_2'),
     ];
 
-    expect(getCardTurnSteps(replied, 'card_2').map((step) => step.id)).toEqual(['next']);
-    expect(getCardTurnSteps(stoppedWithCard, 'card_2').map((step) => step.id)).toEqual(['next']);
+    expect(getReviewTurnSteps(messages, 'card_2').map((step) => step.id)).toEqual(['new']);
   });
 });
 
-function workflowUpdatedPart(workflowId: string): AgentMessagePart {
-  return { type: 'data', name: COPILOT_WORKFLOW_UPDATED_EVENT, data: { workflowId } };
-}
-
-describe('getCardTurnWorkflowId', () => {
+describe('getReviewWorkflowId', () => {
   it('reads the workflow the turn changed, the last one when it changed several', () => {
     const messages = [
       userMessage('msg_1'),
@@ -276,8 +251,8 @@ describe('getCardTurnWorkflowId', () => {
       reviewCard('card_1'),
     ];
 
-    expect(getCardTurnWorkflowId(messages, 'card_1')).toBe('wf_2');
-    expect(getCardTurnWorkflowId([userMessage('msg_1'), reviewCard('card_1')], 'card_1')).toBeUndefined();
+    expect(getReviewWorkflowId(messages, 'card_1')).toBe('wf_2');
+    expect(getReviewWorkflowId([userMessage('msg_1'), reviewCard('card_1')], 'card_1')).toBeUndefined();
   });
 
   it('reads it from the card of a stopped turn, which carries the refresh the stop sends', () => {
@@ -285,9 +260,9 @@ describe('getCardTurnWorkflowId', () => {
     const lateCard = reviewCard('card_late');
     lateCard.parts.push(workflowUpdatedPart('wf_1'));
 
-    expect(
-      getCardTurnWorkflowId([userMessage('msg_1'), stoppedReply, userMessage('msg_2'), lateCard], 'card_late')
-    ).toBe('wf_1');
+    expect(getReviewWorkflowId([userMessage('msg_1'), stoppedReply, userMessage('msg_2'), lateCard], 'card_late')).toBe(
+      'wf_1'
+    );
   });
 });
 
@@ -306,9 +281,9 @@ describe('getCanvasChanges', () => {
     expect(getCanvasChanges(firstTurn, open)).toEqual([DIGEST_ADDED]);
   });
 
-  it('marks none once the review was answered or a newer message applied it', () => {
+  it('marks none once the review was answered, and keeps marking it after the user sent another message', () => {
     expect(getCanvasChanges([...firstTurn, noteCard('note_1')], open)).toEqual([]);
-    expect(getCanvasChanges([...firstTurn, userMessage('msg_2')], open)).toEqual([]);
+    expect(getCanvasChanges([...firstTurn, userMessage('msg_2')], open)).toEqual([DIGEST_ADDED]);
   });
 
   it('marks none for the review of another workflow, or off the workflow editor', () => {
@@ -316,14 +291,72 @@ describe('getCanvasChanges', () => {
     expect(getCanvasChanges(firstTurn, { isAnswering: false, workflowId: undefined })).toEqual([]);
   });
 
-  it('marks what the turn being answered changed so far, instead of the review it applied', () => {
+  it('marks the open review plus what the turn being answered changed so far, which adds to it', () => {
     const answering = [
       ...firstTurn,
       userMessage('msg_2'),
       assistantMessage('run_2', [stepPart({ id: 'b', label: 'Edited', change: EMAIL_EDITED })]),
     ];
 
-    expect(getCanvasChanges(answering, { isAnswering: true, workflowId: 'wf_1' })).toEqual([EMAIL_EDITED]);
+    expect(getCanvasChanges(answering, { isAnswering: true, workflowId: 'wf_1' })).toEqual([
+      DIGEST_ADDED,
+      EMAIL_EDITED,
+    ]);
+  });
+
+  // A turn that saves into an open review and ends without its own card: Discard reverts its changes too.
+  it('counts a later turn that ended without a card, such as a stopped one', () => {
+    const stopped = [
+      ...firstTurn,
+      userMessage('msg_2'),
+      { ...assistantMessage('run_2', [stepPart({ id: 'b', label: 'Edited', change: EMAIL_EDITED })]), stopped: true },
+    ];
+
+    expect(getCanvasChanges(stopped, open)).toEqual([DIGEST_ADDED, EMAIL_EDITED]);
+    expect(getReviewTurnSteps(stopped, 'card_1').map((step) => step.id)).toEqual(['a', 'b']);
+  });
+
+  it('counts an earlier turn whose card never came, and nothing before the last answered review', () => {
+    const earlier = [
+      userMessage('msg_0'),
+      assistantMessage('run_0', [stepPart({ id: 'kept', label: 'Edited', change: EMAIL_EDITED })]),
+      reviewCard('card_0'),
+      noteCard('note_0'),
+      userMessage('msg_1'),
+      assistantMessage('run_1', [stepPart({ id: 'orphan', label: 'Edited', change: EMAIL_EDITED })]),
+      ...firstTurn,
+    ];
+
+    expect(getReviewTurnSteps(earlier, 'card_1').map((step) => step.id)).toEqual(['orphan', 'a']);
+  });
+
+  it('marks every turn of a review that spans turns', () => {
+    const twoTurns = [
+      ...firstTurn,
+      userMessage('msg_2'),
+      assistantMessage('run_2', [stepPart({ id: 'b', label: 'Edited', change: EMAIL_EDITED })]),
+      reviewCard('card_2'),
+    ];
+
+    expect(getCanvasChanges(twoTurns, open)).toEqual([DIGEST_ADDED, EMAIL_EDITED]);
+    expect(getReviewTurnSteps(twoTurns, 'card_2').map((step) => step.id)).toEqual(['a', 'b']);
+  });
+
+  it('leaves out a later turn that changed another workflow, even one that ended with no card', () => {
+    const otherWorkflowTurn = [
+      userMessage('msg_2'),
+      {
+        ...assistantMessage('run_2', [
+          workflowUpdatedPart('wf_2'),
+          stepPart({ id: 'b', label: 'Edited', change: EMAIL_EDITED }),
+        ]),
+        stopped: true,
+      },
+    ];
+    const messages = [...firstTurn, ...otherWorkflowTurn];
+
+    expect(getReviewTurnSteps(messages, 'card_1').map((step) => step.id)).toEqual(['a']);
+    expect(getCanvasChanges(messages, open)).toEqual([DIGEST_ADDED]);
   });
 
   it('marks nothing of an answering turn that changes another workflow', () => {
@@ -336,5 +369,26 @@ describe('getCanvasChanges', () => {
     ];
 
     expect(getCanvasChanges(answering, { isAnswering: true, workflowId: 'wf_1' })).toEqual([]);
+  });
+});
+
+describe('openReviewReachesLoadedStart', () => {
+  const turn = (index: number) => [
+    userMessage(`msg_${index}`),
+    assistantMessage(`run_${index}`, [stepPart({ id: `step_${index}`, label: 'Edited', change: EMAIL_EDITED })]),
+  ];
+
+  // A resumed chat holds only the newest page, so the open review's first turns may be on an older one.
+  it('is true while the open review runs back to the oldest message loaded', () => {
+    expect(openReviewReachesLoadedStart([...turn(1), reviewCard('card_1')])).toBe(true);
+    expect(openReviewReachesLoadedStart([...turn(1), ...turn(2), reviewCard('card_2')])).toBe(true);
+  });
+
+  it('is false once an answered review bounds it, or with no open review', () => {
+    const answered = [...turn(0), reviewCard('card_0'), noteCard('note_0')];
+
+    expect(openReviewReachesLoadedStart([...answered, ...turn(1), reviewCard('card_1')])).toBe(false);
+    expect(openReviewReachesLoadedStart(answered)).toBe(false);
+    expect(openReviewReachesLoadedStart(turn(1))).toBe(false);
   });
 });

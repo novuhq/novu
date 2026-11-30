@@ -1,6 +1,6 @@
 import { CopilotPageEnum, ISubscriberResponseDto, PermissionsEnum } from '@novu/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { ComponentProps, useState } from 'react';
+import { ComponentProps, useRef, useState } from 'react';
 import { RiDeleteBin2Line, RiFileCopyLine, RiMore2Fill, RiPulseFill } from 'react-icons/ri';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ExternalToast } from 'sonner';
@@ -87,6 +87,19 @@ export const SubscriberRow = ({ subscriber, subscribersCount, firstTwoSubscriber
     environmentSlug: currentEnvironment?.slug ?? '',
     subscriberId: encodeURIComponent(subscriber.subscriberId),
   })}${location.search}`;
+
+  // Ask Copilot opens the drawer once the menu has closed, as the ⌘K palette does. Opened from the click, the menu then
+  // handed the focus back to its trigger, outside the drawer, which closed as for a click outside it.
+  const isAskingCopilotRef = useRef(false);
+  const handleMenuCloseAutoFocus = (event: Event) => {
+    if (!isAskingCopilotRef.current || !openCopilot) return;
+
+    isAskingCopilotRef.current = false;
+    event.preventDefault();
+    // The drawer attaches the subscriber to the Copilot, as it registers them with it.
+    void navigate(subscriberLink);
+    openCopilot({ prefill: SUBSCRIBER_REACHABILITY_QUESTION });
+  };
 
   const { deleteSubscriber, isPending: isDeleteSubscriberPending } = useDeleteSubscriber({
     onSuccess: () => {
@@ -211,15 +224,13 @@ export const SubscriberRow = ({ subscriber, subscribersCount, firstTwoSubscriber
             <DropdownMenuTrigger asChild>
               <CompactButton icon={RiMore2Fill} variant="ghost" className="z-10 h-8 w-8 p-0" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-56" onClick={stopPropagation}>
+            <DropdownMenuContent className="w-56" onClick={stopPropagation} onCloseAutoFocus={handleMenuCloseAutoFocus}>
               <DropdownMenuGroup>
                 {openCopilot && (
                   <DropdownMenuItem
                     className="cursor-pointer"
                     onClick={() => {
-                      // The drawer attaches the subscriber to the Copilot, as it registers them with it.
-                      void navigate(subscriberLink);
-                      openCopilot({ prefill: SUBSCRIBER_REACHABILITY_QUESTION });
+                      isAskingCopilotRef.current = true;
                     }}
                   >
                     <BroomSparkle />

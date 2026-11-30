@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { CopilotCanvasToastBar } from './copilot-canvas-toast-bar';
-import { collectChangeRows, getCardTurnSteps, getCardTurnWorkflowId } from './copilot-steps';
+import { collectChangeRows, getReviewTurnSteps, getReviewWorkflowId } from './copilot-steps';
 import { useCopilotWebChat } from './copilot-web-chat-context';
 import { getOpenReviewActions } from './copilot-web-chat-utils';
 
@@ -14,9 +14,9 @@ export function CopilotWebChatCanvasToast() {
     const { keep, revert } = getOpenReviewActions(thread);
     const sourceMessageId = keep?.sourceMessageId ?? revert?.sourceMessageId;
     // A chat resumed from the history can hold another workflow's review, which this canvas does not show.
-    if (!sourceMessageId || getCardTurnWorkflowId(thread, sourceMessageId) !== workflowId) return {};
+    if (!sourceMessageId || getReviewWorkflowId(thread, sourceMessageId) !== workflowId) return {};
 
-    return { keep, revert, changeCount: collectChangeRows(getCardTurnSteps(thread, sourceMessageId)).length };
+    return { keep, revert, changeCount: collectChangeRows(getReviewTurnSteps(thread, sourceMessageId)).length };
   }, [messages, workflowId]);
   // A review click is answered with a note, not an edit: the bar keeps the review, its buttons locked, until it lands.
   const isEditing = isBusy && !pendingReviewMessageId;
