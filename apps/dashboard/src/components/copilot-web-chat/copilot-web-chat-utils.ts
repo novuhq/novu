@@ -535,41 +535,131 @@ function hasReviewButtons(card: AgentCardPart): boolean {
   return listEnabledReviewButtons(card.card.children).length > 0;
 }
 
+/** The snapshot a review card's buttons act on: a later turn that adds to the review posts a card with the same one. */
+function getReviewSnapshotId(card: AgentCardPart): string | undefined {
+  return listEnabledReviewButtons(card.card.children)[0]?.value;
+}
+
+function findCardIndex(messages: readonly AgentMessage[], sourceMessageId: string): number {
+  return messages.findIndex((message) => !!findCardPart(message, sourceMessageId));
+}
+
+/** Where the replies to the user message before `index` start: right after it, or at 0 when there is none. */
+export function findRepliesStart(messages: readonly AgentMessage[], index: number): number {
+  let start = index;
+  while (start > 0 && messages[start - 1].role !== 'user') start--;
+
+  return start;
+}
+
+function hasCard(message: AgentMessage): boolean {
+  return message.parts.some((part) => part.type === 'card');
+}
+
+function hasText(message: AgentMessage): boolean {
+  return message.parts.some((part) => part.type === 'text' && part.text.trim().length > 0);
+}
+
 /**
- * Where a review card stands, like Cursor's review: `open` offers Keep all · Discard · Try again; `applied` once the
- * user sent another message instead, which keeps the changes and leaves them a Revert; `replaced` once a newer turn's
- * card follows, whose first change retired this card's snapshot; `answered` once a click was answered (a buttonless
- * note card follows). A plain-text reply (a revert that failed) leaves the card open, and so does a later card of next
- * steps or issues, which takes no part in the review. `undefined` for other cards.
+ * Whether the card at `cardIndex` is a stopped turn's that landed after the user's next message. Only such a card lands
+ * after a newer message, since the agent posts it once the stop settled; so it is one the newer turn has not replied
+ * (or stopped) before, when the stopped turn ahead of that message has no card yet.
  */
-export type CopilotReviewCardState = 'open' | 'applied' | 'replaced' | 'answered';
+export function isLateStoppedCard(messages: readonly AgentMessage[], cardIndex: number): boolean {
+  const start = findRepliesStart(messages, cardIndex);
+  const promptIndex = start - 1;
+  if (promptIndex <= 0 || messages.slice(start, cardIndex).some((message) => message.stopped || hasText(message))) {
+    return false;
+  }
+
+  const earlierTurn = messages.slice(findRepliesStart(messages, promptIndex), promptIndex);
+
+  return earlierTurn.some((message) => message.stopped) && !earlierTurn.some(hasCard);
+}
+
+/**
+ * Where a review card stands, like Cursor's review: `open` offers Keep all · Discard · Try again; `merged` once a
+ * later turn changed the workflow again and added to this review, whose card below carries it on; `replaced` once a
+ * later turn changed another workflow, which retired this card's snapshot and so kept its changes; `answered` once a
+ * click was answered (a buttonless note card follows). Sending a message never decides a review: it stays open. So
+ * does it after a plain-text reply (a revert that failed) or a later card of next steps or issues, which takes no part
+ * in the review. `undefined` for other cards.
+ */
+export type CopilotReviewCardState = 'open' | 'merged' | 'replaced' | 'answered';
 
 export function getReviewCardState(
   messages: readonly AgentMessage[],
   sourceMessageId: string
 ): CopilotReviewCardState | undefined {
-  const index = messages.findIndex((message) => !!findCardPart(message, sourceMessageId));
+  const index = findCardIndex(messages, sourceMessageId);
   const card = index >= 0 ? findCardPart(messages[index], sourceMessageId) : undefined;
   if (!card || !hasReviewButtons(card)) return undefined;
 
-  let hasLaterPrompt = false;
   for (const later of messages.slice(index + 1)) {
     const laterCard = findCardPart(later);
-    if (laterCard && isReviewCard(laterCard.card)) return hasReviewButtons(laterCard) ? 'replaced' : 'answered';
-    // A send the server never accepted reached no agent, so it applied nothing.
-    if (later.role === 'user' && later.status !== 'failed') hasLaterPrompt = true;
+    if (!laterCard || !isReviewCard(laterCard.card)) continue;
+    if (!hasReviewButtons(laterCard)) return 'answered';
+
+    return getReviewSnapshotId(laterCard) === getReviewSnapshotId(card) ? 'merged' : 'replaced';
   }
 
-  return hasLaterPrompt ? 'applied' : 'open';
+  return 'open';
+}
+
+/**
+ * The messages a review card covers, as `[start, end)` indexes into the thread: from the review before it, once
+ * answered or replaced, to the next review card, which is the end of the thread while this one is open. A turn that
+ * changes the workflow while a review is open saves into it, also one that ends without a card (a Stop, an approval,
+ * an error), so its changes count; and so do those of an earlier turn whose card never came, whose snapshot the review
+ * took over. `undefined` for a card that is not in the thread.
+ */
+export function getReviewSpan(
+  messages: readonly AgentMessage[],
+  sourceMessageId: string
+): { start: number; end: number } | undefined {
+  const index = findCardIndex(messages, sourceMessageId);
+  const card = index >= 0 ? findCardPart(messages[index], sourceMessageId) : undefined;
+  if (!card) return undefined;
+
+  const snapshotId = getReviewSnapshotId(card);
+  const isOtherReview = (message: AgentMessage) => {
+    const other = findCardPart(message);
+
+    return !!other && isReviewCard(other.card) && getReviewSnapshotId(other) !== snapshotId;
+  };
+  const isLaterReviewCard = (message: AgentMessage) => {
+    const later = findCardPart(message);
+
+    return !!later && isReviewCard(later.card);
+  };
+
+  let start = index;
+  while (start > 0 && !isOtherReview(messages[start - 1])) start--;
+  const next = messages.findIndex((message, laterIndex) => laterIndex > index && isLaterReviewCard(message));
+
+  return { start, end: next < 0 ? messages.length : next };
+}
+
+/**
+ * Whether the review card can still offer Try again, which reverts the review and resends the message its turn
+ * answered: only while that is the last message the user sent. A stopped turn's card that landed after the user's next
+ * message never can, since it would resend the stopped one. The Copilot leaves Try again off a card that covers several
+ * turns, and an earlier card of the review renders nothing.
+ */
+export function canTryAgainReview(messages: readonly AgentMessage[], sourceMessageId: string): boolean {
+  const index = findCardIndex(messages, sourceMessageId);
+  if (index < 0 || isLateStoppedCard(messages, index)) return false;
+
+  return !messages.slice(index + 1).some((later) => later.role === 'user' && later.status !== 'failed');
 }
 
 export type OpenReviewActions = { keep?: CopilotCardAction; revert?: CopilotCardAction };
 
 /**
  * The clicks `CopilotCardBlock` sends for the Keep / Revert buttons the user can click now, each with its button's
- * own `value`. Only an `open` card offers them (answering a click, or a stopped run's follow-up, posts a newer
- * buttonless card that supersedes it, and a newer message applies its changes), and not while a click on it is still
- * waiting for the agent. Mirrors when the card renders those buttons enabled, minus its `isBusy` lock.
+ * own `value`. Only an `open` card offers them (answering a click posts a newer buttonless card that supersedes it,
+ * and a later turn's card carries a review on), and not while a click on it is still waiting for the agent. Mirrors
+ * when the card renders those buttons enabled, minus its `isBusy` lock.
  */
 export function getOpenReviewActions(
   messages: readonly AgentMessage[],
@@ -791,6 +881,14 @@ export function orderStoppedTurns(messages: readonly AgentMessage[]): AgentMessa
 }
 
 const RESUME_PREFIX = 'Continue where you left off';
+
+/**
+ * Whether a user message is the one Resume sent. The thread shows it as a short "Resumed" marker: as a bubble it read
+ * as the user asking again, with the stopped request repeated.
+ */
+export function isResumePrompt(text: string): boolean {
+  return text === `${RESUME_PREFIX}.` || text.startsWith(`${RESUME_PREFIX}: `);
+}
 
 /**
  * The message Resume sends after a stopped turn. The Copilot's input guard reads a message without the thread, so it

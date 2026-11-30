@@ -1047,7 +1047,11 @@ export class OutboundGateway {
     );
 
     if (!token) {
-      throw new BadRequestException('Slack integration missing bot token');
+      throw new BadRequestException(
+        resolvedWorkspaceId
+          ? `No Slack bot token for workspace ${resolvedWorkspaceId}. Install the app to that workspace through Novu, or register its bot token as a channel connection.`
+          : 'Slack integration missing bot token'
+      );
     }
 
     return token;

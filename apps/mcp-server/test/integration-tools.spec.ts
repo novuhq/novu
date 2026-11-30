@@ -146,6 +146,35 @@ describe("integration tools", () => {
 			]);
 		});
 
+		it("says which integrations Novu records delivery events for", async () => {
+			fakeIntegrationsApi(undefined, [
+				...integrationsFixture(),
+				{
+					_environmentId: DEVELOPMENT_ID,
+					_id: "e".repeat(24),
+					channel: "email",
+					name: "Novu Email",
+					providerId: "novu-email",
+				},
+			]);
+			const client = await connectAllTools(tokenAccessors("api-key"));
+
+			const text = textOf(await callTool(client, "get_integrations"));
+
+			const list = JSON.parse(text.slice(text.indexOf("[")));
+			expect(
+				list.map((integration: Json) => [
+					integration.name,
+					integration.activityTrackingSupported,
+				]),
+			).toEqual([
+				["SendGrid", true],
+				["FCM", true],
+				["Novu Inbox", false],
+				["Novu Email", false],
+			]);
+		});
+
 		it("returns the API error with its status", async () => {
 			vi.stubGlobal(
 				"fetch",

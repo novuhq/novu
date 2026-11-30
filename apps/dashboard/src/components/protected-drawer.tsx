@@ -1,4 +1,5 @@
 import { forwardRef, useRef } from 'react';
+import { isInCopilotSurface } from '@/components/copilot-web-chat/copilot-surface';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/primitives/sheet';
 import { VisuallyHidden } from '@/components/primitives/visually-hidden';
 import { useCombinedRefs } from '@/hooks/use-combined-refs';
@@ -30,7 +31,13 @@ export const ProtectedDrawer = forwardRef<HTMLDivElement, ProtectedDrawerProps>(
               'pointer-events-none opacity-0': !open,
             })}
           />
-          <SheetContent ref={combinedRef}>
+          {/* Ask Copilot on a subscriber row opens this drawer: the focus stays in the Copilot composer. */}
+          <SheetContent
+            ref={combinedRef}
+            onOpenAutoFocus={(event) => {
+              if (isInCopilotSurface(document.activeElement)) event.preventDefault();
+            }}
+          >
             <VisuallyHidden>
               <SheetTitle />
               <SheetDescription />

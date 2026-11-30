@@ -64,9 +64,10 @@ function approvalRequest(params: {
   });
 }
 
-function approvalDecision(params: { approvalId: string; approved: boolean }): AgentHistoryEntry {
+/** A decision the user made, unless `role` is `'system'`: one the platform recorded (an expired request). */
+function approvalDecision(params: { approvalId: string; approved: boolean; role?: string }): AgentHistoryEntry {
   return entry({
-    role: 'system',
+    role: params.role ?? 'subscriber',
     type: 'tool_approval_decision',
     content: params.approved ? 'Approved' : 'Denied',
     toolData: { approvalId: params.approvalId, approved: params.approved },
@@ -438,6 +439,42 @@ describe('toLangChainMessages', () => {
         aiToolCall('toolu_1', 'issueRefund', { amount: 50 }),
         executionDenied('toolu_1', 'issueRefund'),
       ]);
+    });
+
+    it('expired: the user sent a new message instead → execution-denied that says the user never approved it', () => {
+      const result = toLangChainMessages([
+        userMessage('turn on tracking'),
+        approvalRequest({ approvalId: 'a_1', toolCallId: 'toolu_1', toolName: 'setTracking', input: {} }),
+        approvalDecision({ approvalId: 'a_1', approved: false, role: 'system' }),
+        userMessage('which providers support it?'),
+      ]);
+
+      expect(shapes(result)[2]).toEqual({
+        ...executionDenied('toolu_1', 'setTracking'),
+        content: JSON.stringify({
+          type: 'execution-denied',
+          reason: "The approval request closed without the user approving it, so the call didn't run.",
+        }),
+      });
+    });
+
+    it('interrupted: approved, then cut off before its result → execution-denied that says it may have run', () => {
+      const result = toLangChainMessages([
+        userMessage('turn on tracking'),
+        approvalRequest({ approvalId: 'a_1', toolCallId: 'toolu_1', toolName: 'setTracking', input: {} }),
+        approvalDecision({ approvalId: 'a_1', approved: true }),
+        approvalDecision({ approvalId: 'a_1', approved: false, role: 'system' }),
+        userMessage('did it turn on?'),
+      ]);
+
+      expect(shapes(result)[2]).toEqual({
+        ...executionDenied('toolu_1', 'setTracking'),
+        content: JSON.stringify({
+          type: 'execution-denied',
+          reason:
+            'The user approved this call, but it was cut off before its result was recorded, so it may have run. Check before saying what it changed.',
+        }),
+      });
     });
 
     it('resolved + interleaved onToolApproval reply: call+result stay adjacent', () => {
