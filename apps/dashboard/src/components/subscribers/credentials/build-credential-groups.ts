@@ -120,7 +120,7 @@ const GROUP_ORDER: ChannelTypeEnum[] = [
   ChannelTypeEnum.CHAT,
 ];
 
-function getProviderDisplayName(providerId: string): string {
+export function getProviderDisplayName(providerId: string): string {
   return providers.find((provider) => provider.id === providerId)?.displayName ?? providerId;
 }
 
@@ -131,7 +131,7 @@ const PHONE_BASED_CHAT_PROVIDERS = new Set<string>([
   ChatProviderIdEnum.PhotonImessage,
 ]);
 
-function isPhoneBasedChatProvider(providerId: string): boolean {
+export function isPhoneBasedChatProvider(providerId: string): boolean {
   return PHONE_BASED_CHAT_PROVIDERS.has(providerId);
 }
 
