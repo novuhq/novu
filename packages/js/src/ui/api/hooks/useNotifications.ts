@@ -3,7 +3,7 @@ import { ListNotificationsArgs, ListNotificationsResponse } from '../../../notif
 import type { NotificationFilter } from '../../../types';
 import { isSameFilter } from '../../../utils/notification-utils';
 import { useNovu } from '../../context';
-import { createIdentitySwitchEffect } from '../../core/stores/events';
+import { createIdentitySwitchEffect, createSocketReconnectEffect } from '../../core/stores/events';
 import { createInfiniteScroll } from '../../helpers';
 
 type UseNotificationsInfiniteScrollProps = {
@@ -14,7 +14,7 @@ export const useNotificationsInfiniteScroll = (props: UseNotificationsInfiniteSc
   const novuAccessor = useNovu();
   let filter = { ...props.options() };
 
-  const [data, { initialLoading, setEl, end, mutate, reset }] = createInfiniteScroll(
+  const [data, { initialLoading, setEl, end, mutate, reset, reloadFirstPage }] = createInfiniteScroll(
     async (after) => {
       const { data } = await novuAccessor().notifications.list({ ...(props.options() || {}), after });
 
@@ -52,6 +52,11 @@ export const useNotificationsInfiniteScroll = (props: UseNotificationsInfiniteSc
   });
 
   createIdentitySwitchEffect(novuAccessor, () => void reset());
+
+  createSocketReconnectEffect(novuAccessor, () => {
+    novuAccessor().notifications.clearCache({ filter });
+    void reloadFirstPage();
+  });
 
   const refetch = async ({ filter }: { filter?: NotificationFilter }) => {
     novuAccessor().notifications.clearCache({ filter });
