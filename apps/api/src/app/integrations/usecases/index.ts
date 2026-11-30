@@ -30,6 +30,7 @@ import { GetMsTeamsArmTemplate } from './generate-msteams-arm-template/get-mstea
 import { GetInAppActivated } from './get-in-app-activated/get-in-app-activated.usecase';
 import { GetIntegrationStoreTelegramMobileLinkStatus } from './get-integration-store-telegram-mobile-link-status/get-integration-store-telegram-mobile-link-status.usecase';
 import { GetIntegrations } from './get-integrations/get-integrations.usecase';
+import { GetPostmarkServer } from './get-postmark-server/get-postmark-server.usecase';
 import { GetWebhookSupportStatus } from './get-webhook-support-status/get-webhook-support-status.usecase';
 import { IssueIntegrationStoreTelegramMobileLink } from './issue-integration-store-telegram-mobile-link/issue-integration-store-telegram-mobile-link.usecase';
 import { ListMailgunDomains } from './list-mailgun-domains/list-mailgun-domains.usecase';
@@ -83,6 +84,7 @@ export const USE_CASES = [
   MsTeamsHealthCheck,
   TestIntegrationConnection,
   ListMailgunDomains,
+  GetPostmarkServer,
   SlackQuickSetup,
   SlackTestMessage,
   WhatsAppValidateToken,

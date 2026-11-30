@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { EmailProviderIdEnum } from '@novu/shared';
 import {
   ChannelTypeEnum,
@@ -12,6 +13,7 @@ import {
 } from '@novu/stateless';
 import { Errors, Message, Models, ServerClient, TemplatedMessage } from 'postmark';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
+import { createProviderHttpClient } from '../../../utils/http';
 import { WithPassthrough } from '../../../utils/types';
 import { verifyCredentialsWith } from '../../../utils/verify-credentials';
 
@@ -20,11 +22,15 @@ export class PostmarkEmailProvider extends BaseProvider implements IEmailProvide
   protected casing = CasingEnum.PASCAL_CASE;
   channelType = ChannelTypeEnum.EMAIL as ChannelTypeEnum.EMAIL;
   private client: ServerClient;
+  /** For the webhook calls the SDK can't make: it has no way to pass Postmark's `verify` query parameter. */
+  private http = createProviderHttpClient();
 
   constructor(
     private config: {
       apiKey: string;
       from: string;
+      /** The secret Novu asked Postmark to send in a header with every webhook event. */
+      webhookSecret?: string;
     }
   ) {
     super();
@@ -54,6 +60,99 @@ export class PostmarkEmailProvider extends BaseProvider implements IEmailProvide
   /** Reads the server the token belongs to: a read-only call that never sends an email. */
   async verifyCredentials(): Promise<IVerifyCredentialsResponse> {
     return verifyCredentialsWith(() => this.client.getServer());
+  }
+
+  /**
+   * Adds Novu's delivery webhook to the server the token belongs to. Postmark doesn't sign its webhooks, so the
+   * webhook carries a random secret in a header that verifySignature checks. Run again, it updates Novu's webhook
+   * with a new secret instead of adding a second one.
+   */
+  async autoConfigureInboundWebhook(configurations: { webhookUrl: string }): Promise<{
+    success: boolean;
+    message?: string;
+    configurations?: {
+      inboundWebhookEnabled: boolean;
+      inboundWebhookSigningKey: string;
+    };
+  }> {
+    const secret = randomBytes(32).toString('base64url');
+    const request = {
+      Url: configurations.webhookUrl,
+      HttpHeaders: [{ Name: POSTMARK_WEBHOOK_SECRET_HEADER, Value: secret }],
+      Triggers: POSTMARK_WEBHOOK_TRIGGERS,
+    };
+
+    try {
+      const { Webhooks: webhooks } = await this.client.getWebhooks({ messageStream: POSTMARK_TRANSACTIONAL_STREAM });
+      const existing = webhooks.find((webhook) => webhook.Url === configurations.webhookUrl);
+
+      /*
+       * verify=false skips Postmark's test calls to the URL. They would reach Novu before the secret is saved, and a
+       * failed one makes Postmark save nothing. Postmark reads it only from the query string, not the body.
+       */
+      const options = {
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-Postmark-Server-Token': this.config.apiKey,
+        },
+        params: { verify: false },
+      };
+      if (existing) {
+        await this.http.put(`${POSTMARK_API_URL}/webhooks/${existing.ID}`, request, options);
+      } else {
+        await this.http.post(
+          `${POSTMARK_API_URL}/webhooks`,
+          { ...request, MessageStream: POSTMARK_TRANSACTIONAL_STREAM },
+          options
+        );
+      }
+
+      return {
+        success: true,
+        message: 'Postmark webhook configured successfully with a secret header Novu verifies',
+        configurations: {
+          inboundWebhookEnabled: true,
+          inboundWebhookSigningKey: secret,
+        },
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: `Error configuring Postmark webhook: ${getPostmarkErrorMessage(error)}`,
+      };
+    }
+  }
+
+  /**
+   * Checks the secret header Novu's webhook carries. Without a stored secret the webhook was added by hand, without
+   * one, so there is nothing to check; once one is stored, every event must carry it.
+   */
+  async verifySignature({
+    headers = {},
+  }: {
+    rawBody: unknown;
+    headers?: Record<string, string>;
+    body?: Record<string, unknown>;
+  }): Promise<{ success: boolean; message?: string }> {
+    const expected = this.config.webhookSecret;
+    if (!expected) {
+      return { success: true, message: 'Postmark webhook secret is not configured' };
+    }
+
+    const headerName = Object.keys(headers).find((name) => name.toLowerCase() === POSTMARK_WEBHOOK_SECRET_HEADER_LOWER);
+    const received = headerName ? headers[headerName] : undefined;
+    if (typeof received !== 'string' || !received) {
+      return { success: false, message: `${POSTMARK_WEBHOOK_SECRET_HEADER} header is missing` };
+    }
+
+    const receivedBuffer = Buffer.from(received);
+    const expectedBuffer = Buffer.from(expected);
+    const isMatch = receivedBuffer.length === expectedBuffer.length && timingSafeEqual(receivedBuffer, expectedBuffer);
+
+    return isMatch
+      ? { success: true, message: 'Postmark webhook secret matches' }
+      : { success: false, message: `${POSTMARK_WEBHOOK_SECRET_HEADER} header does not match` };
   }
 
   async checkIntegration(options: IEmailOptions): Promise<ICheckIntegrationResponse> {
@@ -163,6 +262,31 @@ export class PostmarkEmailProvider extends BaseProvider implements IEmailProvide
     }
   }
 }
+
+const POSTMARK_API_URL = 'https://api.postmarkapp.com';
+
+/** Postmark's own message where it gave one, since an HTTP error's message only has the status. */
+function getPostmarkErrorMessage(error: unknown): string {
+  const apiMessage = (error as { response?: { data?: { Message?: unknown } } } | undefined)?.response?.data?.Message;
+  if (typeof apiMessage === 'string' && apiMessage) return apiMessage;
+
+  return error instanceof Error ? error.message : 'Unknown error';
+}
+
+/** The header Novu's webhook sends its secret in. */
+export const POSTMARK_WEBHOOK_SECRET_HEADER = 'X-Novu-Webhook-Secret';
+const POSTMARK_WEBHOOK_SECRET_HEADER_LOWER = POSTMARK_WEBHOOK_SECRET_HEADER.toLowerCase();
+/** The stream Novu sends through: Postmark's default transactional stream. */
+const POSTMARK_TRANSACTIONAL_STREAM = 'outbound';
+/** Every event parseEventBody reads; every open, not only the first, as other providers report them. */
+const POSTMARK_WEBHOOK_TRIGGERS: Models.WebhookRequestTriggers = {
+  Open: { Enabled: true, PostFirstOpenOnly: false },
+  Click: { Enabled: true },
+  Delivery: { Enabled: true },
+  Bounce: { Enabled: true, IncludeContent: false },
+  SpamComplaint: { Enabled: true, IncludeContent: false },
+  SubscriptionChange: { Enabled: true },
+};
 
 /**
  * A Postmark-hosted template is selected with `TemplateId` or `TemplateAlias`

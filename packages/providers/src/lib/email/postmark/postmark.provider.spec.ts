@@ -258,3 +258,85 @@ test('reports an unknown server token as invalid', async () => {
 
   expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.INVALID);
 });
+
+const WEBHOOK_URL = 'https://api.novu.co/v2/inbound-webhooks/delivery-providers/env/integration';
+
+test('adds a delivery webhook with a secret header and returns the secret as the signing key', async () => {
+  const provider = new PostmarkEmailProvider(mockConfig);
+  const client = (provider as any).client;
+  vi.spyOn(client, 'getWebhooks').mockResolvedValue({ Webhooks: [] });
+  const post = vi.spyOn((provider as any).http, 'post').mockResolvedValue({ data: { ID: 1 } });
+
+  const result = await provider.autoConfigureInboundWebhook({ webhookUrl: WEBHOOK_URL });
+
+  expect(result.success).toBe(true);
+  const secret = result.configurations?.inboundWebhookSigningKey;
+  expect(secret).toMatch(/^[\w-]{40,}$/);
+  expect(post.mock.calls[0][0]).toBe('https://api.postmarkapp.com/webhooks');
+  // Postmark reads verify only from the query string.
+  expect(post.mock.calls[0][2]).toEqual(
+    expect.objectContaining({
+      params: { verify: false },
+      headers: expect.objectContaining({ 'X-Postmark-Server-Token': mockConfig.apiKey }),
+    })
+  );
+  expect(post.mock.calls[0][1]).toEqual(
+    expect.objectContaining({
+      Url: WEBHOOK_URL,
+      MessageStream: 'outbound',
+      HttpHeaders: [{ Name: 'X-Novu-Webhook-Secret', Value: secret }],
+      Triggers: expect.objectContaining({
+        Delivery: { Enabled: true },
+        Open: { Enabled: true, PostFirstOpenOnly: false },
+      }),
+    })
+  );
+});
+
+test('updates Novu’s existing webhook instead of adding a second one', async () => {
+  const provider = new PostmarkEmailProvider(mockConfig);
+  const client = (provider as any).client;
+  vi.spyOn(client, 'getWebhooks').mockResolvedValue({ Webhooks: [{ ID: 7, Url: WEBHOOK_URL }] });
+  const post = vi.spyOn((provider as any).http, 'post');
+  const put = vi.spyOn((provider as any).http, 'put').mockResolvedValue({ data: { ID: 7 } });
+
+  const result = await provider.autoConfigureInboundWebhook({ webhookUrl: WEBHOOK_URL });
+
+  expect(result.success).toBe(true);
+  expect(post).not.toHaveBeenCalled();
+  expect(put).toHaveBeenCalledWith(
+    'https://api.postmarkapp.com/webhooks/7',
+    expect.objectContaining({ Url: WEBHOOK_URL }),
+    expect.objectContaining({ params: { verify: false } })
+  );
+});
+
+test('reports a failure when Postmark refuses to add the webhook', async () => {
+  const provider = new PostmarkEmailProvider(mockConfig);
+  vi.spyOn((provider as any).client, 'getWebhooks').mockRejectedValue(
+    new Error('Request does not contain a valid Server token')
+  );
+
+  const result = await provider.autoConfigureInboundWebhook({ webhookUrl: WEBHOOK_URL });
+
+  expect(result.success).toBe(false);
+  expect(result.configurations).toBeUndefined();
+});
+
+test('accepts webhook events when no secret is stored', async () => {
+  const provider = new PostmarkEmailProvider(mockConfig);
+
+  expect((await provider.verifySignature({ rawBody: '{}', headers: {} })).success).toBe(true);
+});
+
+test('checks the secret header once a secret is stored', async () => {
+  const provider = new PostmarkEmailProvider({ ...mockConfig, webhookSecret: 's3cret-value' });
+
+  expect(
+    (await provider.verifySignature({ rawBody: '{}', headers: { 'x-novu-webhook-secret': 's3cret-value' } })).success
+  ).toBe(true);
+  expect(
+    (await provider.verifySignature({ rawBody: '{}', headers: { 'x-novu-webhook-secret': 'wrong' } })).success
+  ).toBe(false);
+  expect((await provider.verifySignature({ rawBody: '{}', headers: {} })).success).toBe(false);
+});
