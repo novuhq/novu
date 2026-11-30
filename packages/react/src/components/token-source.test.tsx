@@ -2,6 +2,7 @@ import { act, render } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NovuProvider, useNovu } from '../hooks/NovuProvider';
+import { SubscriptionNotAllowedError } from '../index';
 import { Inbox } from './Inbox';
 
 class FakeWebSocket extends EventTarget {
@@ -162,6 +163,38 @@ describe('NovuProvider with a token source', () => {
 
     expect(instances.size).toBe(1);
     expect(sessionBodies.map((body) => body.subscriberToken)).toEqual(['login-for-first', 'login-for-second']);
+  });
+
+  it('passes the topic of a subscribe to getToken and refuses the subscribe when it throws', async () => {
+    const requests: unknown[] = [];
+    let novu: ReturnType<typeof useNovu> | undefined;
+    const Probe = () => {
+      novu = useNovu();
+
+      return null;
+    };
+    render(
+      <NovuProvider
+        applicationIdentifier="app"
+        getToken={async (request) => {
+          requests.push(request);
+          if (request.topicKey) throw new Error('not your ticket');
+
+          return 'login';
+        }}
+      >
+        <Probe />
+      </NovuProvider>
+    );
+    await flush();
+
+    let result: Awaited<ReturnType<NonNullable<typeof novu>['subscriptions']['create']>> | undefined;
+    await act(async () => {
+      result = await novu?.subscriptions.create({ topicKey: 'ticket:1' });
+    });
+
+    expect(requests).toEqual([{}, { topicKey: 'ticket:1' }]);
+    expect(result?.error).toBeInstanceOf(SubscriptionNotAllowedError);
   });
 
   it('uses the initial token only for the first Novu instance, not one made for a new token endpoint', async () => {
