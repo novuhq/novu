@@ -65,8 +65,9 @@ export class PostmarkEmailProvider extends BaseProvider implements IEmailProvide
   /**
    * Adds Novu's delivery webhook to the server the token belongs to. Postmark doesn't sign its webhooks, so the
    * webhook carries a random secret in a header that verifySignature checks. Run again, it updates Novu's webhook
-   * instead of adding a second one, and keeps the secret that webhook already carries: runs that overlap then all
-   * save the secret Postmark sends, whichever order their saves land in.
+   * instead of adding a second one. It keeps the secret that webhook already carries, or else the one Novu saved, so
+   * runs that overlap all save the same secret whichever order their saves land in. A new one is made only for a
+   * first setup.
    */
   async autoConfigureInboundWebhook(configurations: { webhookUrl: string }): Promise<{
     success: boolean;
@@ -82,7 +83,7 @@ export class PostmarkEmailProvider extends BaseProvider implements IEmailProvide
       const existingSecret = existing?.HttpHeaders?.find(
         (header) => header.Name.toLowerCase() === POSTMARK_WEBHOOK_SECRET_HEADER_LOWER && header.Value
       )?.Value;
-      const secret = existingSecret ?? randomBytes(32).toString('base64url');
+      const secret = existingSecret ?? this.config.webhookSecret ?? randomBytes(32).toString('base64url');
       const request = {
         Url: configurations.webhookUrl,
         HttpHeaders: [{ Name: POSTMARK_WEBHOOK_SECRET_HEADER, Value: secret }],

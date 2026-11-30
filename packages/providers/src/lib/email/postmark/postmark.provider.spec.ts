@@ -357,6 +357,19 @@ test('keeps the secret Novu’s webhook already carries, so overlapping runs sav
   );
 });
 
+test('re-adds a deleted webhook with the secret Novu already saved', async () => {
+  const provider = new PostmarkEmailProvider({ ...mockConfig, webhookSecret: 'saved-secret' });
+  vi.spyOn((provider as any).client, 'getWebhooks').mockResolvedValue({ Webhooks: [] });
+  const post = vi.spyOn((provider as any).http, 'post').mockResolvedValue({ data: { ID: 8 } });
+
+  const result = await provider.autoConfigureInboundWebhook({ webhookUrl: WEBHOOK_URL });
+
+  expect(result.configurations?.inboundWebhookSigningKey).toBe('saved-secret');
+  expect(post.mock.calls[0][1]).toEqual(
+    expect.objectContaining({ HttpHeaders: [{ Name: 'X-Novu-Webhook-Secret', Value: 'saved-secret' }] })
+  );
+});
+
 test('accepts webhook events when no secret is stored', async () => {
   const provider = new PostmarkEmailProvider(mockConfig);
 
