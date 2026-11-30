@@ -64,8 +64,7 @@ function IsWithinTopicGrantLifetime() {
 }
 
 export class CreateSubscriberTokenRequestDto {
-  @ApiContextPayload()
-  @ApiPropertyOptional({
+  @ApiContextPayload({
     description: `Context the session is scoped to and its agents trust. At most 5 contexts and ${CONTEXT_MAX_BYTES} bytes as JSON. ${CONTEXT_SIZE_REASON}.`,
   })
   @IsOptional()

@@ -214,7 +214,13 @@ export class Session {
 
     const [token, organization] = await Promise.all([
       auth.method === SubscriberSessionAuthMethodEnum.TOKEN
-        ? signTokenSession(subscriberEntity, contextKeys, context, auth.expiresAt, auth.scope)
+        ? signTokenSession({
+            subscriber: subscriberEntity,
+            contextKeys,
+            context,
+            expiresAt: auth.expiresAt,
+            scope: auth.scope,
+          })
         : this.authService.getSubscriberWidgetToken(subscriberEntity, contextKeys),
       this.organizationRepository.findById(environment._organizationId),
     ]);

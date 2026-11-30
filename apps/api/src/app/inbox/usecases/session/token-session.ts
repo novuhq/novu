@@ -68,13 +68,19 @@ function isValidScope(scope: unknown): boolean {
   return scope === undefined || (Array.isArray(scope) && scope.every((value) => SCOPES.has(value)));
 }
 
-export function signTokenSession(
-  subscriber: SubscriberEntity,
-  contextKeys: string[],
-  context: ContextPayload | undefined,
-  expiresAt: number,
-  scope: SubscriberTokenScopeEnum[]
-): string {
+export function signTokenSession({
+  subscriber,
+  contextKeys,
+  context,
+  expiresAt,
+  scope,
+}: {
+  subscriber: SubscriberEntity;
+  contextKeys: string[];
+  context: ContextPayload | undefined;
+  expiresAt: number;
+  scope: SubscriberTokenScopeEnum[];
+}): string {
   return jwt.sign(
     {
       _id: subscriber._id,
@@ -93,4 +99,9 @@ export function signTokenSession(
     `${process.env.JWT_SECRET}`,
     { algorithm: 'HS256', issuer: 'novu_api', audience: 'widget_user' }
   );
+}
+
+/** The context a token session's subscriber token signed (`{}` when it signed none), or `null` for any other session. */
+export function readSignedContext(payload: { authMethod?: string; context?: ContextPayload }): ContextPayload | null {
+  return payload.authMethod === SubscriberSessionAuthMethodEnum.TOKEN ? (payload.context ?? {}) : null;
 }
