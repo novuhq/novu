@@ -204,10 +204,11 @@ describe('Web Chat - Stop a running turn #novu-v2', () => {
     expect(executeSpy.getCalls().filter((call) => call.args[0].event === AgentEventEnum.ON_ABORT)).to.have.length(1);
   });
 
-  it('sends onAbort the tenant a subscriber token signed, without in-app HMAC', async () => {
+  it("sends onAbort the tenant a subscriber token signed and its record's bridge URL, without in-app HMAC", async () => {
     process.env.IS_SUBSCRIBER_TOKENS_ENABLED = 'true';
     try {
       const tenantId = `stop-acme-${Date.now()}`;
+      const tenantBridgeUrl = 'https://example.com/api/novu';
       const minted = await ctx.session.testAgent
         .post(`/v2/subscribers/${ctx.session.subscriberId}/tokens`)
         .set('Authorization', `ApiKey ${ctx.session.apiKey}`)
@@ -219,6 +220,10 @@ describe('Web Chat - Stop a running turn #novu-v2', () => {
       });
       expect(session.status, JSON.stringify(session.body)).to.equal(201);
       const token = session.body.data.token as string;
+      const routed = await ctx.session.testAgent
+        .patch(`/v2/contexts/tenant/${tenantId}`)
+        .send({ data: { plan: 'free' }, bridgeUrl: tenantBridgeUrl });
+      expect(routed.status, JSON.stringify(routed.body)).to.equal(200);
 
       const { identifier, conversation } = await startConversation(token);
       await pollFor(async () => {
@@ -233,7 +238,8 @@ describe('Web Chat - Stop a running turn #novu-v2', () => {
       const onAbort = await pollFor(async () =>
         executeSpy.getCalls().find((call) => call.args[0].event === AgentEventEnum.ON_ABORT)
       );
-      expect(onAbort.args[0].context).to.deep.include({ tenant: { id: tenantId, data: { plan: 'pro' } } });
+      expect(onAbort.args[0].context).to.deep.equal({ tenant: { id: tenantId, data: { plan: 'pro' } } });
+      expect(onAbort.args[0].bridgeUrlOverride).to.equal(tenantBridgeUrl);
     } finally {
       delete process.env.IS_SUBSCRIBER_TOKENS_ENABLED;
     }
