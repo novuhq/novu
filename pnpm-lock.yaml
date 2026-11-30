@@ -2319,8 +2319,8 @@ importers:
         specifier: ^1.7.19
         version: 1.7.19(f7251bf1c7f4738e6ec577b3a559a332)
       '@clerk/backend':
-        specifier: ^3.4.11
-        version: 3.4.11(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+        specifier: ^3.21.1
+        version: 3.21.1(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@clerk/express':
         specifier: ^2.1.19
         version: 2.1.19(express@4.21.2)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
@@ -3442,8 +3442,8 @@ importers:
   libs/testing:
     dependencies:
       '@clerk/backend':
-        specifier: ^3.4.11
-        version: 3.4.11(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+        specifier: ^3.21.1
+        version: 3.21.1(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@clerk/shared':
         specifier: ^4.12.2
         version: 4.12.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
@@ -7344,10 +7344,6 @@ packages:
 
   '@clerk/backend@3.21.1':
     resolution: {integrity: sha512-ltt+63usCarUUdkvoI2sAOcFse0CavFjq/a1cwfnm6NTGk03542sN0DFA9JpkBCQG5MgORsrapW0w9ev+DI3rg==}
-    engines: {node: '>=20.9.0'}
-
-  '@clerk/backend@3.4.11':
-    resolution: {integrity: sha512-WT+4FrcMMofxe+irQYUkawoRWaHHXT9/wiRYhRbSb30cOPjN95ViydqPhAyp8ZWAHInHg4mILynQQRJH14SKZQ==}
     engines: {node: '>=20.9.0'}
 
   '@clerk/express@2.1.19':
@@ -34524,15 +34520,6 @@ snapshots:
   '@clerk/backend@3.21.1(react-dom@19.2.3(react@19.2.3))(react@19.2.3)':
     dependencies:
       '@clerk/shared': 4.37.1(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
-      standardwebhooks: 1.0.0
-      tslib: 2.8.1
-    transitivePeerDependencies:
-      - react
-      - react-dom
-
-  '@clerk/backend@3.4.11(react-dom@19.2.3(react@19.2.3))(react@19.2.3)':
-    dependencies:
-      '@clerk/shared': 4.23.0(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       standardwebhooks: 1.0.0
       tslib: 2.8.1
     transitivePeerDependencies:
