@@ -102,10 +102,18 @@ describe('Dashboard Inbox token - /environments/me/dashboard-inbox-token (POST) 
     expect((jwt.decode(res.body.data.token) as JwtPayload).subscriberId).to.equal(session.user._id);
   });
 
-  it('should refuse a timezone that is not an IANA zone', async () => {
-    const res = await requestToken({ timezone: 'Mars/Olympus' });
+  it('should open the Inbox and keep the saved timezone when the browser reports a zone the server does not know', async () => {
+    const known = await openInbox({ timezone: 'Europe/Berlin' });
+    expect(known.status, JSON.stringify(known.body)).to.equal(201);
 
-    expect(res.status).to.equal(422);
+    const unknown = await openInbox({ timezone: 'Etc/Unknown' });
+
+    expect(unknown.status, JSON.stringify(unknown.body)).to.equal(201);
+    const stored = await subscriberRepository.findOne({
+      _environmentId: session.environment._id,
+      subscriberId: session.user._id,
+    });
+    expect(stored?.timezone).to.equal('Europe/Berlin');
   });
 
   it('should return 404 when subscriber tokens are disabled', async () => {
