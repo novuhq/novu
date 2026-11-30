@@ -1,5 +1,5 @@
-import { Injectable } from '@nestjs/common';
-import { InstrumentUsecase, PinoLogger } from '@novu/application-generic';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { CacheService, InstrumentUsecase, PinoLogger } from '@novu/application-generic';
 import axios from 'axios';
 import { ListMailgunDomainsCommand } from './list-mailgun-domains.command';
 
@@ -37,6 +37,13 @@ type MailgunDomainItem = { name?: unknown; state?: unknown; type?: unknown; is_d
 const REQUEST_TIMEOUT_MS = 10_000;
 /** Mailgun's own cap for one page; an account with more picks from the first thousand or types the name. */
 const PAGE_SIZE = 1000;
+/**
+ * Lookups one organization may make per window. The form asks once per pasted key, so this is far above real use
+ * and only stops a script from sending Mailgun unbounded requests from Novu's servers. Dashboard routes skip the
+ * API rate limiter, so the route keeps its own.
+ */
+const LOOKUPS_PER_WINDOW = 30;
+const LOOKUP_WINDOW_SECONDS = 60;
 
 /**
  * Lists the sending domains a Mailgun API key can see, with the region each lives in, so the connect form can
@@ -45,12 +52,17 @@ const PAGE_SIZE = 1000;
  */
 @Injectable()
 export class ListMailgunDomains {
-  constructor(private logger: PinoLogger) {
+  constructor(
+    private logger: PinoLogger,
+    private cacheService: CacheService
+  ) {
     this.logger.setContext(this.constructor.name);
   }
 
   @InstrumentUsecase()
   async execute(command: ListMailgunDomainsCommand): Promise<ListMailgunDomainsResult> {
+    await this.assertWithinLimit(command.organizationId);
+
     const apiKey = command.apiKey.trim();
     const outcomes = await Promise.all([this.listRegion('us', apiKey), this.listRegion('eu', apiKey)]);
     const answered = outcomes.filter((outcome) => outcome.status === 'ok');
@@ -67,6 +79,23 @@ export class ListMailgunDomains {
       .sort((a, b) => Number(b.state === 'active') - Number(a.state === 'active') || a.name.localeCompare(b.name));
 
     return { status: 'ok', domains };
+  }
+
+  /** A fixed window per organization. Without a cache it lets the lookup through, as the rest of CacheService does. */
+  private async assertWithinLimit(organizationId: string): Promise<void> {
+    const window = Math.floor(Date.now() / (LOOKUP_WINDOW_SECONDS * 1000));
+    const key = `mailgun-domains-lookup:${organizationId}:${window}`;
+    const started = await this.cacheService.setIfNotExist(key, '1', { ttl: LOOKUP_WINDOW_SECONDS });
+    if (started) return;
+    if (started === undefined) return;
+
+    const count = await this.cacheService.incrIfExistsAtomic(key);
+    if (count !== null && count > LOOKUPS_PER_WINDOW) {
+      throw new HttpException(
+        'Too many Mailgun lookups. Wait a minute and paste the key again.',
+        HttpStatus.TOO_MANY_REQUESTS
+      );
+    }
   }
 
   private async listRegion(region: MailgunRegion, apiKey: string): Promise<RegionOutcome> {

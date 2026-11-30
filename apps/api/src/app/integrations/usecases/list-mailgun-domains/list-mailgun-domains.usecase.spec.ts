@@ -18,6 +18,7 @@ function httpError(status: number) {
 describe('ListMailgunDomains', () => {
   let get: sinon.SinonStub;
   let logger: { setContext: sinon.SinonStub; warn: sinon.SinonStub };
+  let cache: { setIfNotExist: sinon.SinonStub; incrIfExistsAtomic: sinon.SinonStub };
   let usecase: ListMailgunDomains;
 
   const execute = (apiKey = API_KEY) =>
@@ -32,7 +33,9 @@ describe('ListMailgunDomains', () => {
   beforeEach(() => {
     get = sinon.stub(axios, 'get');
     logger = { setContext: sinon.stub(), warn: sinon.stub() };
-    usecase = new ListMailgunDomains(logger as any);
+    // The first lookup in each test opens a fresh window.
+    cache = { setIfNotExist: sinon.stub().resolves('OK'), incrIfExistsAtomic: sinon.stub().resolves(2) };
+    usecase = new ListMailgunDomains(logger as any, cache as any);
   });
 
   afterEach(() => {
@@ -86,5 +89,45 @@ describe('ListMailgunDomains', () => {
 
     expect(await execute()).to.deep.equal({ status: 'unreachable', domains: [] });
     expect(JSON.stringify(logger.warn.args)).to.not.contain(API_KEY);
+  });
+});
+
+describe('ListMailgunDomains limit', () => {
+  afterEach(() => sinon.restore());
+
+  const run = (cache: object) =>
+    new ListMailgunDomains({ setContext: sinon.stub(), warn: sinon.stub() } as any, cache as any).execute(
+      ListMailgunDomainsCommand.create({
+        environmentId: '69f84d848bed9b0a73216d98',
+        organizationId: '69f84d848bed9b0a73216d99',
+        apiKey: API_KEY,
+      })
+    );
+
+  it('lets lookups through up to the per-organization limit', async () => {
+    sinon.stub(axios, 'get').resolves({ data: { items: [] } });
+    const cache = { setIfNotExist: sinon.stub().resolves(null), incrIfExistsAtomic: sinon.stub().resolves(30) };
+
+    expect((await run(cache)).status).to.equal('ok');
+  });
+
+  it('refuses a lookup past the per-organization limit, without calling Mailgun', async () => {
+    const get = sinon.stub(axios, 'get');
+    const cache = { setIfNotExist: sinon.stub().resolves(null), incrIfExistsAtomic: sinon.stub().resolves(31) };
+
+    const error = await run(cache).catch((caught) => caught);
+
+    expect(error.getStatus()).to.equal(429);
+    expect(get.called).to.equal(false);
+    expect(cache.setIfNotExist.firstCall.args[0]).to.match(/^mailgun-domains-lookup:69f84d848bed9b0a73216d99:\d+$/);
+    expect(cache.setIfNotExist.firstCall.args[2]).to.deep.equal({ ttl: 60 });
+  });
+
+  it('lets lookups through when the cache is off', async () => {
+    sinon.stub(axios, 'get').resolves({ data: { items: [] } });
+    const cache = { setIfNotExist: sinon.stub().resolves(undefined), incrIfExistsAtomic: sinon.stub() };
+
+    expect((await run(cache)).status).to.equal('ok');
+    expect(cache.incrIfExistsAtomic.called).to.equal(false);
   });
 });
