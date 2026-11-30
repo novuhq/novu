@@ -342,7 +342,7 @@ describe("get_usage", () => {
 		expect(result.period.key).toBe("24h");
 		expect(result.dashboardPath).toBe("/analytics?period=24h");
 		expect(result.notes[0]).toBe(
-			"No period was asked for, and longer ones are outside the plan's activity retention period, so this is the last 24 hours.",
+			"Last 30 days is outside the plan's activity retention period, so this is the last 24 hours.",
 		);
 		expect(api.urls.map((url) => url.searchParams.get("createdAtGte"))).toEqual([
 			DAYS_30,

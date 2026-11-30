@@ -147,13 +147,21 @@ function activityListError(operation: string, result: FailedApiCall): ApiRespons
 	);
 }
 
-function isOutsideRetention(result: ApiCallResult): result is FailedApiCall {
-	return !result.ok && result.status === 402;
-}
+/**
+ * Lists from `createdAfter`, or, when that is before the plan's retention window, again from the window's start (the
+ * API's default) with a note saying so. `createdAfter` in the answer is the start it searched from.
+ */
+async function listInsideRetention(
+	createdAfter: string | undefined,
+	list: (createdAfter: string | undefined) => Promise<ApiCallResult>,
+): Promise<{ createdAfter?: string; note?: string; result: ApiCallResult }> {
+	const result = await list(createdAfter);
+	if (!createdAfter || result.ok || result.status !== 402) return { createdAfter, result };
 
-/** A list with a createdAfter before the plan's retention window is listed again from the window's start. */
-function startBeforeRetentionNote(createdAfter: string, result: FailedApiCall): string {
-	return `createdAfter ${createdAfter} is before your plan's activity retention window, so this searched the whole window instead. ${apiMessage(result)}`;
+	return {
+		note: `createdAfter ${createdAfter} is before your plan's activity retention window, so this searched from the start of the window instead. ${apiMessage(result)}`,
+		result: await list(undefined),
+	};
 }
 
 function json(value: unknown): ApiResponse {
@@ -246,15 +254,13 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 					unwrapData: false,
 				});
 			};
-			let result = await listRuns(input.createdAfter);
-			let retentionNote: string | undefined;
-			if (input.createdAfter && isOutsideRetention(result)) {
-				retentionNote = startBeforeRetentionNote(input.createdAfter, result);
-				result = await listRuns(undefined);
-			}
+			const { createdAfter, note, result } = await listInsideRetention(
+				input.createdAfter,
+				listRuns,
+			);
 			if (!result.ok) return activityListError("list workflow runs", result);
 
-			const searched = retentionNote ? { ...input, createdAfter: undefined } : input;
+			const searched = { ...input, createdAfter };
 			const runs = listRows(result.data).map(toRunSummary);
 
 			return json({
@@ -275,7 +281,7 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 				},
 				next: asString(asRecord(result.data)?.next) ?? null,
 				note:
-					[retentionNote, runs.length === 0 ? emptyRunsNote(searched) : undefined]
+					[note, runs.length === 0 ? emptyRunsNote(searched) : undefined]
 						.filter(Boolean)
 						.join(" ") || undefined,
 				runs,
@@ -320,7 +326,7 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 			const limit = input.limit ?? DEFAULT_REQUESTS_LIMIT;
 			const matchBody = Boolean(input.workflowId || input.subscriberId);
 			const pageSize = matchBody ? REQUESTS_PAGE_SIZE : limit;
-			let createdGte = input.createdAfter ? Date.parse(input.createdAfter) : undefined;
+			let createdAfter = input.createdAfter;
 			let retentionNote: string | undefined;
 			const matches: Record<string, unknown>[] = [];
 			let scanned = 0;
@@ -328,9 +334,9 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 			let total: number | undefined;
 			let exhausted = false;
 
-			const listPage = (page: number) => {
+			const listPage = (page: number, after: string | undefined) => {
 				const query = NovuApiUtils.buildQueryParams({
-					createdGte,
+					createdGte: after ? Date.parse(after) : undefined,
 					limit: pageSize,
 					page,
 					// Request logs come from the trigger routes and inbound mail; `http` keeps the trigger routes.
@@ -348,12 +354,13 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 			};
 
 			for (let page = 0; matches.length < limit && scanned < REQUESTS_SCAN_CAP; page++) {
-				let result = await listPage(page);
-				if (input.createdAfter && createdGte !== undefined && isOutsideRetention(result)) {
-					retentionNote = startBeforeRetentionNote(input.createdAfter, result);
-					createdGte = undefined;
-					result = await listPage(page);
-				}
+				// Once a page falls back to the window's start, later pages search from there too.
+				const listed = await listInsideRetention(createdAfter, (after) =>
+					listPage(page, after),
+				);
+				createdAfter = listed.createdAfter;
+				retentionNote ??= listed.note;
+				const { result } = listed;
 				if (!result.ok) return activityListError("list trigger requests", result);
 
 				const rows = listRows(result.data);
@@ -382,7 +389,7 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 				scanned >= REQUESTS_SCAN_CAP &&
 				(total === undefined || total > scanned);
 			const requests = matches.map(toTriggerRequestSummary);
-			const searched = retentionNote ? { ...input, createdAfter: undefined } : input;
+			const searched = { ...input, createdAfter };
 
 			return json({
 				dashboardPath: triggerRequestsDashboardPath(searched),

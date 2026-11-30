@@ -41,7 +41,7 @@ export const DEFAULT_USAGE_PERIOD = "30d" satisfies UsagePeriod;
 export function periodsFrom(period: UsagePeriod): UsagePeriod[] {
 	return USAGE_PERIOD_KEYS.filter(
 		(key) => USAGE_PERIODS[key].days <= USAGE_PERIODS[period].days,
-	).reverse();
+	).sort((a, b) => USAGE_PERIODS[b].days - USAGE_PERIODS[a].days);
 }
 
 /** The most workflows one call filters by: the Copilot drops a page filter with more values than this. */
@@ -202,7 +202,7 @@ export interface UsageReportInput {
 	workflows: readonly ResolvedWorkflow[];
 	/** The charts response's `data`, keyed by report type. */
 	charts: unknown;
-	/** Why the period isn't the default one, when the caller named none. */
+	/** Why the period is shorter than the one asked for, or than the default when none was. */
 	periodNote?: string;
 }
 

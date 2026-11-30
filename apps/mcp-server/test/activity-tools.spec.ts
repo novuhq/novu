@@ -288,7 +288,7 @@ describe("get_workflow_runs", () => {
 		expect(api.urls).toHaveLength(1);
 	});
 
-	it("searches the whole retention window when createdAfter is before it, and says so", async () => {
+	it("searches from the start of the retention window when createdAfter is before it, and says so", async () => {
 		const api = fakeApi(
 			(url) =>
 				url.pathname === "/v1/activity/workflow-runs" && url.searchParams.has("createdGte")
@@ -309,7 +309,7 @@ describe("get_workflow_runs", () => {
 		expect(result.filters.createdAfter).toBeUndefined();
 		expect(result.filters.createdBefore).toBe("2026-11-30");
 		expect(result.note).toBe(
-			`createdAfter 2025-01-01 is before your plan's activity retention window, so this searched the whole window instead. ${RANGE_EXCEEDS_RETENTION}`,
+			`createdAfter 2025-01-01 is before your plan's activity retention window, so this searched from the start of the window instead. ${RANGE_EXCEEDS_RETENTION}`,
 		);
 		expect(api.urls).toHaveLength(2);
 		expect(api.urls[1].searchParams.has("createdGte")).toBe(false);
@@ -330,7 +330,7 @@ describe("get_workflow_runs", () => {
 			await callTool(await client(), "get_workflow_runs", { createdAfter: "2025-01-01" }),
 		);
 
-		expect(result.note).toContain("so this searched the whole window instead");
+		expect(result.note).toContain("so this searched from the start of the window instead");
 		expect(result.note).toContain(
 			"No workflow runs matched these filters within your plan's activity retention window.",
 		);
@@ -962,7 +962,7 @@ describe("get_trigger_requests", () => {
 		expect(result.structuredContent?.error).toMatchObject({ status: 403 });
 	});
 
-	it("searches the whole retention window when createdAfter is before it, and says so", async () => {
+	it("searches from the start of the retention window when createdAfter is before it, and says so", async () => {
 		const api = fakeApi(
 			(url) =>
 				url.pathname === "/v1/activity/requests" && url.searchParams.has("createdGte")
@@ -982,7 +982,7 @@ describe("get_trigger_requests", () => {
 		expect(result.filters.createdAfter).toBeUndefined();
 		expect(result.dashboardPath).not.toContain("createdGte");
 		expect(result.note).toBe(
-			`createdAfter 2025-01-01 is before your plan's activity retention window, so this searched the whole window instead. ${RANGE_EXCEEDS_RETENTION}`,
+			`createdAfter 2025-01-01 is before your plan's activity retention window, so this searched from the start of the window instead. ${RANGE_EXCEEDS_RETENTION}`,
 		);
 		expect(api.urls).toHaveLength(2);
 		expect(api.urls[0].searchParams.get("createdGte")).toBe(String(Date.parse("2025-01-01")));
@@ -992,6 +992,7 @@ describe("get_trigger_requests", () => {
 	});
 
 	it("explains a refused list even after searching from the start of the retention window", async () => {
+		// The API never refuses a list without createdGte today; this pins one retry, never a loop, if it starts to.
 		const api = fakeApi(
 			path(
 				"/v1/activity/requests",

@@ -94,17 +94,14 @@ export function registerUsageTools(server: McpServer, accessors: ToolAccessors) 
 				if (!result.ok && result.status === 402 && index < periods.length - 1) continue;
 				if (!result.ok) return usageError(period, result);
 
-				const shown = USAGE_PERIODS[period].label.toLowerCase();
 				const report = toUsageReport({
 					charts: result.data,
 					now,
 					period,
 					periodNote:
-						index === 0
-							? undefined
-							: input.period
-								? `${USAGE_PERIODS[input.period].label} is outside the plan's activity retention period, so this is the ${shown}.`
-								: `No period was asked for, and longer ones are outside the plan's activity retention period, so this is the ${shown}.`,
+						index > 0
+							? `${USAGE_PERIODS[periods[0]].label} is outside the plan's activity retention period, so this is the ${USAGE_PERIODS[period].label.toLowerCase()}.`
+							: undefined,
 					workflows: [...workflows.values()],
 				});
 
