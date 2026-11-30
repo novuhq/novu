@@ -12,7 +12,8 @@ describe('HealthController', () => {
   function makeController() {
     const healthCheckService = {
       check: sinon.stub().callsFake(async (checks: HealthIndicatorFunction[]) => {
-        const results = await Promise.all(checks.map((check) => check()));
+        // Terminus 12 also accepts a HealthCheckAttempt object here; the controller only passes functions.
+        const results = await Promise.all(checks.map((check) => (typeof check === 'function' ? check() : check)));
 
         return Object.assign({}, ...results);
       }),
