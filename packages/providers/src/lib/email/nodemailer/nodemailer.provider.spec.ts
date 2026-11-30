@@ -75,6 +75,8 @@ describe.skip('NodemailerProvider', () => {
         dkim: undefined,
         ignoreTls: undefined,
         requireTls: undefined,
+        disableFileAccess: true,
+        disableUrlAccess: true,
       });
     });
   });
@@ -131,6 +133,8 @@ describe.skip('NodemailerProvider', () => {
         },
         dkim: undefined,
         tls: undefined,
+        disableFileAccess: true,
+        disableUrlAccess: true,
       });
     });
   });
@@ -232,6 +236,27 @@ describe('NodemailerProvider header forwarding', () => {
 
   beforeEach(() => {
     sendMailMock.mockClear();
+  });
+
+  test('disables local file and URL access on the transport so passthrough paths cannot be read', async () => {
+    const provider = new NodemailerProvider(mockConfig);
+
+    // Attacker-style payload: an attachment pointing at a local file / URL supplied via _passthrough.
+    await provider.sendMessage(mockNovuMessage, {
+      _passthrough: {
+        body: {
+          attachments: [{ filename: 'leak.txt', path: '/etc/passwd' }],
+        },
+      },
+    });
+
+    // nodemailer only reads `path`/`href` when these flags are absent; both must be true.
+    expect(nodemailer.createTransport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        disableFileAccess: true,
+        disableUrlAccess: true,
+      })
+    );
   });
 
   test('should forward custom headers to sendMail', async () => {

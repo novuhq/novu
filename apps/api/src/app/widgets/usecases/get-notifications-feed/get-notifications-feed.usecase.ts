@@ -57,7 +57,8 @@ export class GetNotificationsFeed {
       {
         limit: command.limit,
         skip: command.page * command.limit,
-      }
+      },
+      command.contextKeys
     );
 
     if (feed.length) {
@@ -88,7 +89,8 @@ export class GetNotificationsFeed {
           read: command.query.read,
           payload,
         },
-        { limit: command.limit + 1, skip }
+        { limit: command.limit + 1, skip },
+        command.contextKeys
       );
     }
 

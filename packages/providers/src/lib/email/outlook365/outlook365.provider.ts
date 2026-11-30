@@ -115,6 +115,9 @@ export class Outlook365Provider extends BaseProvider implements IEmailProvider {
       tls: {
         ciphers: 'SSLv3',
       },
+      // Block local file reads / URL fetches from passthrough-supplied mail fields. See NodemailerProvider.
+      disableFileAccess: true,
+      disableUrlAccess: true,
     });
   }
 

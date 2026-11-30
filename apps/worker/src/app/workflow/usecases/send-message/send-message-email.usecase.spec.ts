@@ -486,6 +486,30 @@ describe('SendMessageEmail - agent sender / reply-to precedence', () => {
     sinon.restore();
   });
 
+  it('pins the sender and ignores trigger reply-to for the Novu demo email provider', async () => {
+    const { usecase } = buildUsecase({ senderEmail: 'agent@inbox.com' });
+    (usecase as never as { getIntegration: sinon.SinonStub }).getIntegration.resolves({
+      integration: {
+        _id: 'integration_novu',
+        providerId: EmailProviderIdEnum.Novu,
+        credentials: { from: 'no-reply@novu.co', senderName: 'Novu' },
+      },
+    });
+    const sendStub = sinon.stub().resolves({ id: 'msg_1' });
+    const getHandler = sinon.stub(MailFactory.prototype, 'getHandler').returns({ send: sendStub } as never);
+
+    await usecase.execute(
+      buildCommand(
+        { from: { email: 'ceo@novu.co', name: 'Novu CEO' } },
+        { overrides: { email: { replyTo: 'attacker@evil.test' } } }
+      )
+    );
+
+    expect(sendStub.firstCall.args[0].from).to.equal('no-reply@novu.co');
+    expect(getHandler.firstCall.args[1]).to.equal('no-reply@novu.co');
+    expect(sendStub.firstCall.args[0].replyTo).to.not.equal('attacker@evil.test');
+  });
+
   it('uses agent sender defaults when step from is unset', async () => {
     const { usecase, resolveAgentInboundAddresses } = buildUsecase({
       senderName: 'Support Agent',
