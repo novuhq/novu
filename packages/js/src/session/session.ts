@@ -25,7 +25,7 @@ type TokenSessionClaims = {
  * instead of each calling the customer's token endpoint again; 10 s matches socket.io's longest reconnect delay, so a
  * dead endpoint sees about one call per tab every 10 s, and a user who signs in again gets a working Inbox within 10 s.
  */
-const RENEWAL_COOLDOWN_MS = 10_000;
+export const RENEWAL_COOLDOWN_MS = 10_000;
 
 export class Session {
   #emitter: NovuEventEmitter;

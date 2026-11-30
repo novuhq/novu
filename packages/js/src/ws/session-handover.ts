@@ -1,3 +1,4 @@
+import { RENEWAL_COOLDOWN_MS } from '../session/session';
 import type { SocketSession } from './base-socket';
 
 /** The longest delay `setTimeout` keeps; a longer one fires at once. */
@@ -39,8 +40,13 @@ export function scheduleSessionHandover({
     if (session.isExpired(token)) {
       await session.refresh().catch(() => undefined);
     }
-    if (!cancelled && currentToken() !== handshakeToken) {
+    if (cancelled) {
+      return;
+    }
+    if (currentToken() !== handshakeToken) {
       reconnect();
+    } else {
+      timer = setTimeout(() => void handOver(), RENEWAL_COOLDOWN_MS);
     }
   };
 

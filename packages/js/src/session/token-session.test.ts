@@ -836,6 +836,35 @@ describe('handing the socket over to a renewed session before it expires', () =>
       await novu.socket.disconnect();
     }
   );
+  it.each(transports)(
+    'moves $transport to a new session before expiry when the token endpoint failed once at the handover',
+    async (transport) => {
+      const backend = createFakeBackend();
+      const elapse = async (ms: number) => {
+        backend.advanceTime(ms);
+        await vi.advanceTimersByTimeAsync(ms);
+      };
+      const novu = createNovu(transport.options);
+      novu.on('notifications.unseen_count_changed', () => {});
+      await elapse(100);
+      const firstSession = backend.state.sessionTokens[0];
+
+      backend.state.tokenEndpointStatus = 503;
+      await elapse(9 * MINUTE_MS);
+      expect(backend.state.tokenRequests).toHaveLength(2);
+      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([firstSession]);
+
+      backend.state.tokenEndpointStatus = 200;
+      await elapse(expOf(firstSession) - Date.now() - 1000);
+
+      expect(backend.state.sessionTokens).toHaveLength(2);
+      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([
+        backend.state.sessionTokens[1],
+      ]);
+
+      await novu.socket.disconnect();
+    }
+  );
 });
 
 describe('several tabs waking up after the session expired', () => {
