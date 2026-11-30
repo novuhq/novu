@@ -7,6 +7,7 @@ import { useCreateSubscription } from './useCreateSubscription';
 import { useNotifications } from './useNotifications';
 import { usePreferences } from './usePreferences';
 import { useSubscription } from './useSubscription';
+import { useWebChat } from './useWebChat';
 
 class FakeWebSocket extends EventTarget {
   static CONNECTING = 0;
@@ -75,6 +76,8 @@ const subscriberOf = (token: string) => JSON.parse(atob(token.split('.')[1])).su
 
 const requests: Array<{ url: string; subscriberId?: string }> = [];
 const signedOut = new Set<string>();
+/** A notifications list request of this subscriber waits for the test to release it. */
+const heldLists = new Map<string, () => void>();
 
 const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
@@ -104,7 +107,36 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
   if (url.includes('/inbox/preferences')) {
     return json({ data: [{ level: 'global', enabled: true, channels: { email: caller === 'bob' } }] });
   }
-  if (url.includes('/inbox/notifications')) {
+  if (url.includes('/web-chat/conversations/') && url.includes('/events')) {
+    return json({
+      data: {
+        events: [
+          {
+            version: 1,
+            sequence: 1,
+            timestamp: '2026-11-30T12:00:00.000Z',
+            conversationId: 'conv_1',
+            agentId: 'agent_1',
+            runId: 'run_1',
+            turnId: 'turn_1',
+            event: {
+              type: 'message',
+              role: 'assistant',
+              messageId: `m_${caller}`,
+              content: { markdown: `${caller} private` },
+            },
+          },
+        ],
+        olderCursor: null,
+      },
+    });
+  }
+  if (url.includes('/inbox/notifications') && !url.includes('/count')) {
+    const held = caller ? heldLists.get(caller) : undefined;
+    if (held) {
+      await new Promise<void>((resolve) => heldLists.set(caller as string, resolve));
+    }
+
     return json({ data: [{ id: `${caller}_notification` }], hasMore: false, filter: {} });
   }
   if (url.endsWith('/topics/news/subscriptions') && init?.method === 'POST') {
@@ -127,6 +159,7 @@ beforeEach(() => {
   FakeWebSocket.instances = [];
   requests.length = 0;
   signedOut.clear();
+  heldLists.clear();
   vi.stubGlobal('WebSocket', FakeWebSocket);
   vi.stubGlobal('fetch', fakeFetch);
   Object.defineProperty(navigator, 'locks', { value: createLockManager(), configurable: true });
@@ -249,6 +282,69 @@ describe('hooks under a token source', () => {
     expect(state?.isLoading).toBe(false);
     expect(state?.error).toBeDefined();
     expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops the chat of the user before when a renewal signs in someone else', async () => {
+    let user = 'alice';
+    let state: { novu?: ReturnType<typeof useNovu>; texts?: string[] } = {};
+    const Probe = () => {
+      const novu = useNovu();
+      const { messages } = useWebChat({ agentId: 'agent_1', conversationId: 'conv_1' });
+      state = { novu, texts: messages.map((message) => JSON.stringify(message)) };
+
+      return null;
+    };
+    render(
+      <NovuProvider applicationIdentifier="app" getToken={async () => `login:${user}`}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush(200);
+    expect(state.texts?.some((text) => text.includes('alice private'))).toBe(true);
+
+    user = 'bob';
+    signedOut.add('alice');
+    await act(async () => {
+      await state.novu?.notifications.count({ filters: [{ read: false }] });
+    });
+    await flush(200);
+
+    expect(state.novu?.subscriberId).toBe('bob');
+    expect(state.texts?.some((text) => text.includes('alice private'))).toBe(false);
+  });
+
+  it('does not show an error from a list the user before started, once someone else signed in', async () => {
+    let user = 'alice';
+    let state: { novu?: ReturnType<typeof useNovu>; notifications?: string[]; error?: unknown } = {};
+    const Probe = () => {
+      const novu = useNovu();
+      const { notifications, error } = useNotifications();
+      state = { novu, notifications: notifications?.map((notification) => notification.id), error };
+
+      return null;
+    };
+    heldLists.set('alice', () => {});
+    render(
+      <NovuProvider applicationIdentifier="app" getToken={async () => `login:${user}`}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush();
+
+    user = 'bob';
+    signedOut.add('alice');
+    await act(async () => {
+      await state.novu?.notifications.count({ filters: [{ read: false }] });
+    });
+    await flush();
+    await act(async () => {
+      heldLists.get('alice')?.();
+    });
+    await flush();
+
+    expect(state.novu?.subscriberId).toBe('bob');
+    expect(state.notifications).toEqual(['bob_notification']);
+    expect(state.error).toBeUndefined();
   });
 
   it('shows the data of the user a renewal signed in, not of the one before', async () => {

@@ -22,6 +22,7 @@ import { NovuError } from '@novu/js';
 import { getIdentityKey } from '@novu/js/internal';
 import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useDataRef } from './internal/useDataRef';
+import { useIdentitySwitch } from './internal/useIdentitySwitch';
 import { useNovu } from './NovuProvider';
 
 type UseWebChatCallbacks = {
@@ -362,9 +363,12 @@ export const useWebChat = (props: UseWebChatProps): UseWebChatResult => {
   const createdConversationRef = useRef<{ key: string; identity: string; conversationId: string } | null>(null);
   const [managedRuntime, setManagedRuntime] = useState<ManagedRuntimeEntry | null>(null);
   const [createEpoch, setCreateEpoch] = useState(0);
+  // Another subscriber signed in on the same client: its runtime must not show the previous one's conversation.
+  const [identityEpoch, setIdentityEpoch] = useState(0);
+  useIdentitySwitch(novu, () => setIdentityEpoch((epoch) => epoch + 1));
   const managedRuntimeKey = sharedRuntime
     ? null
-    : getManagedRuntimeKey(agentId, agentHash, conversationIdProp, createEpoch);
+    : `${getManagedRuntimeKey(agentId, agentHash, conversationIdProp, createEpoch)}\0${identityEpoch}`;
 
   useEffect(() => {
     if (sharedRuntime) {
