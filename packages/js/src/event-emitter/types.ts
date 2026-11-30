@@ -88,7 +88,7 @@ type NotificationsReadAllEvents = BaseEvents<
 >;
 type NotificationsSeenAllEvents = BaseEvents<
   'notifications.seen_all',
-  { notificationIds: string[] } | { tags?: TagsFilter; data?: Record<string, unknown> } | {},
+  { notificationIds: string[] } | { tags?: TagsFilter; data?: Record<string, unknown> } | Record<string, never>,
   Notification[]
 >;
 type NotificationsArchivedAllEvents = BaseEvents<
