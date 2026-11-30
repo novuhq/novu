@@ -7,7 +7,8 @@ import {
   type CopilotWorkflowStepChange,
   type StepTypeEnum,
 } from '@novu/shared';
-import { getOpenReviewActions } from './copilot-web-chat-utils';
+import { splitCopilotTurns } from './copilot-answers';
+import { findRepliesStart, getOpenReviewActions, getReviewSpan, isLateStoppedCard } from './copilot-web-chat-utils';
 
 const CHANGE_KINDS: ReadonlySet<string> = new Set(Object.values(CopilotWorkflowChangeEnum));
 
@@ -125,27 +126,9 @@ export function getThoughtSeconds(steps: readonly CopilotStepEventData[]): numbe
   return Math.max(1, Math.round(elapsedMs / 1000));
 }
 
-/** Where the replies to the user message before `index` start: right after it, or at 0 when there is none. */
-function findRepliesStart(messages: readonly AgentMessage[], index: number): number {
-  let start = index;
-  while (start > 0 && messages[start - 1].role !== 'user') start--;
-
-  return start;
-}
-
-function hasCard(message: AgentMessage): boolean {
-  return message.parts.some((part) => part.type === 'card');
-}
-
-function hasText(message: AgentMessage): boolean {
-  return message.parts.some((part) => part.type === 'text' && part.text.trim().length > 0);
-}
-
 /**
  * The replies of the turn a card ends, the card's message included: what the agent sent since the user message before
- * the card. A card only lands after a newer message when it is a stopped turn's, which the agent posts once the stop
- * settled; so a card that the newer turn has not replied (or stopped) before goes to the stopped turn ahead of it, when
- * that one has no card yet.
+ * the card, or for a stopped turn's card that landed after the user's next message, that stopped turn's.
  */
 function getCardTurnReplies(messages: readonly AgentMessage[], sourceMessageId: string): AgentMessage[] {
   const cardIndex = messages.findIndex((message) =>
@@ -154,22 +137,39 @@ function getCardTurnReplies(messages: readonly AgentMessage[], sourceMessageId: 
   if (cardIndex < 0) return [];
 
   const start = findRepliesStart(messages, cardIndex);
-  const repliesBefore = messages.slice(start, cardIndex);
-  const promptIndex = start - 1;
-  if (promptIndex > 0 && !repliesBefore.some((message) => message.stopped || hasText(message))) {
-    const earlierTurn = messages.slice(findRepliesStart(messages, promptIndex), promptIndex);
-    const isLateStoppedCard =
-      earlierTurn.some((message) => message.stopped) && !earlierTurn.some((message) => hasCard(message));
+  if (isLateStoppedCard(messages, cardIndex)) {
+    const promptIndex = start - 1;
 
-    if (isLateStoppedCard) return [...earlierTurn, messages[cardIndex]];
+    return [...messages.slice(findRepliesStart(messages, promptIndex), promptIndex), messages[cardIndex]];
   }
 
   return messages.slice(start, cardIndex + 1);
 }
 
-/** The steps of the turn a card ends. */
-export function getCardTurnSteps(messages: readonly AgentMessage[], sourceMessageId: string): CopilotStepEventData[] {
-  return collectTurnSteps(getCardTurnReplies(messages, sourceMessageId));
+/**
+ * The messages of every turn a review card covers (see `getReviewSpan`), except a turn that changed another workflow:
+ * its changes are not this review's, so the card and the canvas would list them as this workflow's. A turn changes one
+ * workflow at most, since the Copilot creates one only when none is open. When the card's own turn has no workflow
+ * events loaded (a resumed chat), every turn stays, as before a review spanned turns.
+ */
+function getReviewTurnReplies(messages: readonly AgentMessage[], sourceMessageId: string): AgentMessage[] {
+  const span = getReviewSpan(messages, sourceMessageId);
+  if (!span) return [];
+
+  const workflowId = getRepliesWorkflowId(getCardTurnReplies(messages, sourceMessageId));
+
+  return splitCopilotTurns(messages.slice(span.start, span.end))
+    .filter((turn) => {
+      const changed = getRepliesWorkflowId(turn.replies);
+
+      return !changed || !workflowId || changed === workflowId;
+    })
+    .flatMap((turn) => (turn.prompt ? [turn.prompt, ...turn.replies] : turn.replies));
+}
+
+/** The steps of every turn a review card covers. */
+export function getReviewTurnSteps(messages: readonly AgentMessage[], sourceMessageId: string): CopilotStepEventData[] {
+  return collectTurnSteps(getReviewTurnReplies(messages, sourceMessageId));
 }
 
 function readWorkflowId(data: unknown): string | undefined {
@@ -194,11 +194,11 @@ function getRepliesWorkflowId(replies: readonly AgentMessage[]): string | undefi
 }
 
 /**
- * The workflow the turn a review card ends changed. A chat resumed from the history can be another workflow's than the
- * one open; `undefined` when the turn's events are not loaded.
+ * The workflow a review changed, across every turn it covers. A chat resumed from the history can be another workflow's
+ * than the one open; `undefined` when the turn's events are not loaded.
  */
-export function getCardTurnWorkflowId(messages: readonly AgentMessage[], sourceMessageId: string): string | undefined {
-  return getRepliesWorkflowId(getCardTurnReplies(messages, sourceMessageId));
+export function getReviewWorkflowId(messages: readonly AgentMessage[], sourceMessageId: string): string | undefined {
+  return getRepliesWorkflowId(getReviewTurnReplies(messages, sourceMessageId));
 }
 
 /** The review card the canvas reviews: the thread's open one, also while a click on it waits for the agent. */
@@ -208,10 +208,17 @@ export function getOpenReviewSourceMessageId(messages: readonly AgentMessage[]):
   return keep?.sourceMessageId ?? revert?.sourceMessageId;
 }
 
+/** Whether the open review runs back to the oldest message loaded, so its first turn may be on an older page. */
+export function openReviewReachesLoadedStart(messages: readonly AgentMessage[]): boolean {
+  const sourceMessageId = getOpenReviewSourceMessageId(messages);
+
+  return !!sourceMessageId && getReviewSpan(messages, sourceMessageId)?.start === 0;
+}
+
 /**
- * The steps the canvas of `workflowId` marks: what the turn the Copilot is answering changed so far, else what the open
- * review card holds, as long as that is this workflow's. Once the review is answered, or another message applied it,
- * the canvas marks none.
+ * The steps the canvas of `workflowId` marks: what the open review of this workflow holds, which runs to the end of
+ * the thread and so includes what the turn the Copilot is answering changed so far; else that turn's changes alone.
+ * Once the review is answered the canvas marks none.
  */
 export function getCanvasChanges(
   messages: readonly AgentMessage[],
@@ -219,16 +226,14 @@ export function getCanvasChanges(
 ): CopilotWorkflowStepChange[] {
   if (!workflowId) return [];
 
-  if (isAnswering) {
-    const replies = messages.slice(findRepliesStart(messages, messages.length));
-    const changedWorkflowId = getRepliesWorkflowId(replies);
-    if (changedWorkflowId && changedWorkflowId !== workflowId) return [];
-
-    return collectChangeRows(collectTurnSteps(replies));
-  }
+  const replies = isAnswering ? messages.slice(findRepliesStart(messages, messages.length)) : [];
+  const answeringWorkflowId = getRepliesWorkflowId(replies);
+  if (answeringWorkflowId && answeringWorkflowId !== workflowId) return [];
 
   const sourceMessageId = getOpenReviewSourceMessageId(messages);
-  if (!sourceMessageId || getCardTurnWorkflowId(messages, sourceMessageId) !== workflowId) return [];
+  if (sourceMessageId && getReviewWorkflowId(messages, sourceMessageId) === workflowId) {
+    return collectChangeRows(getReviewTurnSteps(messages, sourceMessageId));
+  }
 
-  return collectChangeRows(getCardTurnSteps(messages, sourceMessageId));
+  return collectChangeRows(collectTurnSteps(replies));
 }

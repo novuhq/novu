@@ -14,7 +14,7 @@ export { registerActivityTools } from "./activity";
 export { registerAgentReadinessTool } from "./agent-readiness";
 export { registerAgentTools } from "./agents";
 export { registerConversationTools } from "./conversations";
-export { registerIntegrationTools } from "./integrations";
+export { registerIntegrationTools, supportsActivityTracking } from "./integrations";
 export { registerSubscriberReachabilityTool } from "./subscriber-reachability";
 export {
 	ACTIVITY_TOOL_NAMES,

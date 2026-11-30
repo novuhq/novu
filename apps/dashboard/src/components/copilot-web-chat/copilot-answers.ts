@@ -12,7 +12,7 @@ import {
   type CopilotResultListItem,
   type CopilotResultTone,
 } from '@novu/shared';
-import { buildAssistantBlocks, isCopilotReviewActionId } from './copilot-web-chat-utils';
+import { buildAssistantBlocks, getReviewCardState, isCopilotReviewActionId } from './copilot-web-chat-utils';
 
 /** A user message and the assistant messages that answer it; the thread's first turn may have no prompt. */
 export type CopilotTurn = {
@@ -182,7 +182,9 @@ function collectTurnData(replies: readonly AgentMessage[]): Pick<CopilotTurn, 'd
 }
 
 /** Splits the thread into turns: each user message with the assistant messages after it, up to the next one. */
-export function groupCopilotTurns(messages: readonly AgentMessage[]): CopilotTurn[] {
+export function splitCopilotTurns(
+  messages: readonly AgentMessage[]
+): Array<{ prompt?: AgentMessage; replies: AgentMessage[] }> {
   const groups: Array<{ prompt?: AgentMessage; replies: AgentMessage[] }> = [];
 
   for (const message of messages) {
@@ -193,7 +195,12 @@ export function groupCopilotTurns(messages: readonly AgentMessage[]): CopilotTur
     else groups.push({ replies: [message] });
   }
 
-  return groups.map((group) => ({
+  return groups;
+}
+
+/** The thread's turns (see `splitCopilotTurns`), each with the answer details and result cards its replies carry. */
+export function groupCopilotTurns(messages: readonly AgentMessage[]): CopilotTurn[] {
+  return splitCopilotTurns(messages).map((group) => ({
     key: group.prompt?.id ?? group.replies[0]?.id ?? '',
     ...group,
     ...collectTurnData(group.replies),
@@ -245,6 +252,13 @@ export function getCopilotAnswerId(turn: CopilotTurn): string {
 /** Whether the turn changed the workflow: its Keep / Revert / Try again card then offers a retry of its own. */
 export function hasCopilotReviewCard(turn: CopilotTurn): boolean {
   return turn.replies.some(isReviewCard);
+}
+
+/** Whether the turn's review card still offers Keep all · Discard · Try again, whose row is then the turn's actions. */
+export function hasOpenCopilotReview(turn: CopilotTurn, messages: readonly AgentMessage[]): boolean {
+  return turn.replies.some((reply) =>
+    reply.parts.some((part) => part.type === 'card' && getReviewCardState(messages, part.sourceMessageId) === 'open')
+  );
 }
 
 /**

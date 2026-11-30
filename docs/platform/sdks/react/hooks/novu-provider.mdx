@@ -10,7 +10,7 @@ Usually, it's placed somewhere in the root of your application, which makes the 
 
 | Property | Type | Description |
 | --- | --- | --- |
-| `subscriberId` | `string` | The unique identifier of the subscriber |
+| `subscriber` | `string \| object` | The subscriber ID, or a subscriber object with `subscriberId` and optional profile fields such as `firstName`, `email`, `locale`, and `data`. Replaces the deprecated `subscriberId` prop. |
 | `applicationIdentifier` | `string` | Your application identifier from Novu |
 | `subscriberHash` | `string` | HMAC encryption hash for the subscriber |
 | `context` | `object` | Defines contextual attributes (for example, tenant, app, team) for filtering and personalizing notifications. |

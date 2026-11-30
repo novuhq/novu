@@ -1,5 +1,5 @@
 import type { AgentEventEnvelope } from '@novu/js';
-import { type ListConversationsArgs, useNovu, useWebChat } from '@novu/react';
+import { type ListConversationsArgs, type UseWebChatResult, useNovu, useWebChat } from '@novu/react';
 import {
   COPILOT_TRY_AGAIN_READY_EVENT,
   CopilotReviewActionEnum,
@@ -23,7 +23,7 @@ import {
 } from './copilot-conversation-history';
 import { registerCopilotEntry } from './copilot-entry-store';
 import { type CopilotHandoff, clearCopilotHandoff, readCopilotHandoff } from './copilot-handoff';
-import { getCanvasChanges } from './copilot-steps';
+import { getCanvasChanges, openReviewReachesLoadedStart } from './copilot-steps';
 import {
   CopilotCanvasChangesContext,
   CopilotRegisterContext,
@@ -348,6 +348,26 @@ function useStableCanvasChanges(changes: CopilotWorkflowStepChange[]): ReadonlyM
   return useMemo(() => new Map(changes.map((change) => [change.stepId, change.kind])), [key]);
 }
 
+const MAX_REVIEW_HISTORY_PAGES = 20;
+
+/**
+ * An open review covers every turn since the last answered one, and a resumed chat holds only the newest page of
+ * history: older pages load until the review's first turn shows, or its card and the canvas would count only the
+ * changes of the turns loaded. A page that failed stops it until Load earlier messages loads one.
+ */
+function useOpenReviewHistory({ conversationId, isLoading, messages, pagination }: UseWebChatResult) {
+  const loadedRef = useRef<{ conversationId?: string; pages: number }>({ pages: 0 });
+
+  useEffect(() => {
+    if (loadedRef.current.conversationId !== conversationId) loadedRef.current = { conversationId, pages: 0 };
+    if (isLoading || !pagination.hasMore || pagination.status !== 'idle') return;
+    if (loadedRef.current.pages >= MAX_REVIEW_HISTORY_PAGES || !openReviewReachesLoadedStart(messages)) return;
+
+    loadedRef.current.pages++;
+    void pagination.fetchMore();
+  }, [conversationId, isLoading, messages, pagination]);
+}
+
 const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
   shell,
   surface,
@@ -478,6 +498,7 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
   const chat = useWebChat({ agentId: NOVU_COPILOT_AGENT_ID, conversationId: resumeConversationId, onEvent });
   const chatRef = useRef(chat);
   chatRef.current = chat;
+  useOpenReviewHistory(chat);
   const isBusyRef = useRef(false);
   const pendingActionRef = useRef<Promise<unknown> | undefined>(undefined);
   const resumeConversationIdRef = useRef(resumeConversationId);

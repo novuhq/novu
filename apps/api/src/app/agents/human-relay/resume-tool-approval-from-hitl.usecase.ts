@@ -15,6 +15,7 @@ import {
   parseToolApprovalRequestId,
 } from '@novu/shared';
 import { AgentConversationService } from '../conversation-runtime/conversation/agent-conversation.service';
+import type { PersistToolApprovalDecisionParams } from '../conversation-runtime/conversation/agent-conversation.types';
 import { OutboundGateway } from '../conversation-runtime/egress/outbound.gateway';
 import { ConfirmToolApprovalCommand } from '../managed-runtime/tool-approval/confirm-tool-approval.command';
 import { ConfirmToolApproval } from '../managed-runtime/tool-approval/confirm-tool-approval.usecase';
@@ -23,6 +24,29 @@ import { captureAgentException, captureAgentWarning } from '../shared/errors/cap
 import type { ToolTrustTarget } from '../shared/tool-approval/action-id';
 import { editDeliveredHumanCards } from './edit-delivered-card';
 import { buildResolvedContent } from './human-card.builder';
+
+/**
+ * Who decided a HITL tool approval: the subscriber who answered, a person on a platform (Slack, Telegram) with a display
+ * name or without one, or the platform itself for a request nobody answered before it expired. The history reads a
+ * SYSTEM denial as expired, not as the user's own.
+ */
+function deciderOf(
+  interaction: HumanInteractionEntity
+): Pick<PersistToolApprovalDecisionParams, 'actorType' | 'actorName'> {
+  const { response } = interaction;
+  if (response?.respondedBySubscriberId) {
+    return {
+      actorType: ConversationActivitySenderTypeEnum.SUBSCRIBER,
+      actorName: response.respondedBy ?? response.respondedBySubscriberId,
+    };
+  }
+
+  if (response && interaction.status !== HumanInteractionStatusEnum.EXPIRED) {
+    return { actorType: ConversationActivitySenderTypeEnum.PLATFORM_USER, actorName: response.respondedBy };
+  }
+
+  return { actorType: ConversationActivitySenderTypeEnum.SYSTEM, actorName: 'System' };
+}
 
 @Injectable()
 export class ResumeToolApprovalFromHitl {
@@ -88,11 +112,8 @@ export class ResumeToolApprovalFromHitl {
         approvalId,
         approved,
         toolName,
-        actorType: interaction.response?.respondedBySubscriberId
-          ? ConversationActivitySenderTypeEnum.SUBSCRIBER
-          : ConversationActivitySenderTypeEnum.SYSTEM,
+        ...deciderOf(interaction),
         actorId: interaction.response?.respondedBySubscriberId ?? agent.identifier,
-        actorName: interaction.response?.respondedBy ?? interaction.response?.respondedBySubscriberId ?? 'System',
         optionId: interaction.response?.optionId,
         environmentId: interaction._environmentId,
         organizationId: interaction._organizationId,
