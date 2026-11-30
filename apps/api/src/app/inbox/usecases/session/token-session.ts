@@ -71,6 +71,7 @@ function isValidScope(scope: unknown): boolean {
 export function signTokenSession(
   subscriber: SubscriberEntity,
   contextKeys: string[],
+  context: ContextPayload | undefined,
   expiresAt: number,
   scope: SubscriberTokenScopeEnum[]
 ): string {
@@ -86,6 +87,7 @@ export function signTokenSession(
       contextKeys,
       authMethod: SubscriberSessionAuthMethodEnum.TOKEN,
       scope,
+      ...(context && { context }),
       exp: expiresAt,
     },
     `${process.env.JWT_SECRET}`,

@@ -1,3 +1,5 @@
+import type { ContextPayload } from '../../types/context';
+
 export enum SubscriberSessionAuthMethodEnum {
   HMAC = 'hmac',
   NONE = 'none',
@@ -16,6 +18,8 @@ export interface ISubscriberJwtDto {
   aud: 'widget_user';
   authMethod?: SubscriberSessionAuthMethodEnum.TOKEN;
   scope?: string[];
+  /** The context the subscriber token signed, exactly as signed. Set only on token sessions whose token signed one. */
+  context?: ContextPayload;
 }
 
 export interface ISessionDto {
