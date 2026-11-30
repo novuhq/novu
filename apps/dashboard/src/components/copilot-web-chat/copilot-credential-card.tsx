@@ -40,11 +40,24 @@ export function CopilotCredentialCard({ part }: { part: AgentApprovalPart }) {
   const change = describeCopilotChange(part, undefined, currentEnvironment?.name);
 
   if (part.state !== 'pending') {
-    // "Not saved", not "Skipped": a request the user left unanswered by sending a new message expires as denied.
     return (
       <p className="text-xs leading-4 text-text-soft">
-        {part.state === 'approved' ? 'Saved' : 'Not saved'}: {change}.
+        {describeDecision(part)}: {change}.
       </p>
+    );
+  }
+
+  // A card that mounts again after its value was saved only approves; it needs no form or integrations.
+  if (isCredentialSaved(part.approvalId)) {
+    return (
+      <CredentialCardFrame
+        title={change}
+        approvalId={part.approvalId}
+        canSkip={false}
+        action={<ContinueButton approvalId={part.approvalId} />}
+      >
+        <p className="text-xs leading-4 text-text-soft">Saved. Continue so the Copilot can check it.</p>
+      </CredentialCardFrame>
     );
   }
 
@@ -58,13 +71,41 @@ export function CopilotCredentialCard({ part }: { part: AgentApprovalPart }) {
   });
   if (!request || unavailable) {
     return (
-      <CredentialCardFrame title={change} approvalId={part.approvalId} canSkip={!isCredentialSaved(part.approvalId)}>
+      <CredentialCardFrame title={change} approvalId={part.approvalId}>
         <p className="text-xs leading-4 text-text-soft">{unavailable}</p>
       </CredentialCardFrame>
     );
   }
 
   return <CredentialForm approvalId={part.approvalId} title={change} request={request} options={options} />;
+}
+
+/**
+ * The record a decided card leaves. "Not saved", not "Skipped": a request left unanswered by a new message expires as
+ * denied. A value saved before that still counts as saved, though the Copilot was told nothing changed.
+ */
+function describeDecision(part: AgentApprovalPart): string {
+  if (part.state === 'approved') return 'Saved';
+
+  return isCredentialSaved(part.approvalId) ? "Saved, but the Copilot wasn't told" : 'Not saved';
+}
+
+/** Approves a request whose value is already saved. */
+function ContinueButton({ approvalId }: { approvalId: string }) {
+  const { respondToApproval, pendingApprovalId } = useCopilotWebChat();
+
+  return (
+    <Button
+      type="button"
+      size="2xs"
+      variant="primary"
+      mode="filled"
+      disabled={pendingApprovalId === approvalId}
+      onClick={() => void respondToApproval(approvalId, 'approved')}
+    >
+      Continue
+    </Button>
+  );
 }
 
 /** Why the form can't show, or nothing when it can. */
@@ -196,7 +237,10 @@ function CredentialForm({
         id={inputId}
         size="xs"
         type={visible ? 'text' : 'password'}
-        autoComplete="off"
+        // "off" doesn't stop browsers offering a saved password in a password field; these do.
+        autoComplete="new-password"
+        data-1p-ignore
+        data-lpignore="true"
         spellCheck={false}
         placeholder={copy.placeholder}
         value={value}
@@ -232,7 +276,7 @@ function describeFormHint({
   if (error) return error;
   if (saved) return 'Saved. Continue so the Copilot can check it.';
   if (!hasIntegration && providerId) {
-    return `This environment has no active ${getProviderDisplayName(providerId)} integration. Pick the one to save it to.`;
+    return `This form can't save to a ${getProviderDisplayName(providerId)} integration here. Pick another, or add it on the subscriber's page.`;
   }
 
   return 'The dashboard saves it. It never goes through the chat.';
