@@ -22,6 +22,9 @@ import { SubscriberTokenScopeEnum, TOKEN_KINDS } from '../../shared/services/nov
 const LOGIN_MAX_SECONDS = TOKEN_KINDS.subscriberLogin.maxLifetimeSeconds;
 const TOPIC_GRANT_MAX_SECONDS = TOKEN_KINDS.subscriberTopicGrant.maxLifetimeSeconds;
 const LOGIN_FIELDS = ['scope', 'subscriber', 'context'] as const;
+const CONTEXT_MAX_BYTES = 2048;
+const CONTEXT_SIZE_REASON =
+  'The Inbox session token carries the signed context, and it travels in the socket URL, which proxies limit to about 8 KB';
 
 function IsNotCombinedWithLoginFields() {
   return ValidateBy({
@@ -33,6 +36,17 @@ function IsNotCombinedWithLoginFields() {
         return LOGIN_FIELDS.every((field) => request[field] === undefined);
       },
       defaultMessage: () => `topic cannot be combined with ${LOGIN_FIELDS.join(', ')}`,
+    },
+  });
+}
+
+function IsWithinContextSize() {
+  return ValidateBy({
+    name: 'isWithinContextSize',
+    validator: {
+      validate: (value) => value === undefined || Buffer.byteLength(JSON.stringify(value), 'utf8') <= CONTEXT_MAX_BYTES,
+      defaultMessage: (args) =>
+        `context is ${Buffer.byteLength(JSON.stringify(args?.value), 'utf8')} bytes as JSON, over the ${CONTEXT_MAX_BYTES}-byte limit. ${CONTEXT_SIZE_REASON}.`,
     },
   });
 }
@@ -51,8 +65,12 @@ function IsWithinTopicGrantLifetime() {
 
 export class CreateSubscriberTokenRequestDto {
   @ApiContextPayload()
+  @ApiPropertyOptional({
+    description: `Context the session is scoped to and its agents trust. At most 5 contexts and ${CONTEXT_MAX_BYTES} bytes as JSON. ${CONTEXT_SIZE_REASON}.`,
+  })
   @IsOptional()
   @IsValidContextPayload({ maxCount: 5 })
+  @IsWithinContextSize()
   context?: ContextPayload;
 
   @ApiPropertyOptional({

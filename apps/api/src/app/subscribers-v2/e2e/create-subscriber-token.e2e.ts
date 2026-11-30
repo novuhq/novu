@@ -151,6 +151,20 @@ describe('Create subscriber token - /v2/subscribers/:subscriberId/tokens (POST) 
     expect(stored).to.equal(null);
   });
 
+  it('should reject a context over 2048 bytes as JSON, naming the limit and why, and accept one at the limit', async () => {
+    const contextOf = (noteLength: number) => ({ tenant: { id: 'acme', data: { note: 'x'.repeat(noteLength) } } });
+    const overhead = Buffer.byteLength(JSON.stringify(contextOf(0)), 'utf8');
+
+    const atLimit = await mint('sub-ctx-size', { context: contextOf(2048 - overhead) });
+    const overLimit = await mint('sub-ctx-size', { context: contextOf(2049 - overhead) });
+
+    expect(atLimit.status, JSON.stringify(atLimit.body)).to.equal(201);
+    expect(overLimit.status).to.equal(422);
+    const message = overLimit.body.errors.general.messages.join(' ');
+    expect(message).to.include('2049 bytes as JSON, over the 2048-byte limit');
+    expect(message).to.include('socket URL');
+  });
+
   const invalidBodies: Array<[string, string, Record<string, unknown>]> = [
     ['a lifetime above one hour', 'expiresIn', { expiresIn: 3601 }],
     ['a zero lifetime', 'expiresIn', { expiresIn: 0 }],
