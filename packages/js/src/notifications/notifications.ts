@@ -305,7 +305,7 @@ export class Notifications extends BaseModule {
     args:
       | { notificationIds: string[] }
       | { tags?: NotificationFilter['tags']; data?: Record<string, unknown> }
-      | {} = {}
+      | Record<string, never> = {}
   ): Result<void> {
     return this.callWithSession(async () => {
       if ('notificationIds' in args) {
@@ -390,7 +390,7 @@ export class Notifications extends BaseModule {
     this.cache.clearAll();
   }
 
-  async triggerHelloWorldEvent(): Promise<any> {
+  async triggerHelloWorldEvent(): Promise<unknown> {
     return this._inboxService.triggerHelloWorldEvent();
   }
 }

@@ -221,39 +221,44 @@ export class NotificationsCache {
     return true;
   };
 
+  #notificationsOfEvent(
+    { data, args }: { data?: unknown; args?: NotificationEventArgs },
+    remove: boolean
+  ): Notification[] {
+    if (data !== undefined && data !== null) {
+      if (
+        Array.isArray(data) &&
+        data.every((item): item is Notification | InboxNotification => typeof item === 'object' && 'id' in item)
+      ) {
+        return this.#normalizeNotifications(data);
+      } else if (typeof data === 'object' && 'id' in data) {
+        return [this.#toNotificationInstance(data as Notification | InboxNotification)];
+      }
+    } else if (remove && args) {
+      if ('notification' in args && args.notification) {
+        return [this.#toNotificationInstance(args.notification)];
+      } else if ('notificationId' in args && args.notificationId) {
+        const foundNotifications: Notification[] = [];
+        this.#cache.keys().forEach((key) => {
+          const cachedResponse = this.#cache.get(key);
+          if (cachedResponse) {
+            const found = cachedResponse.notifications.find((n) => n.id === args.notificationId);
+            if (found) {
+              foundNotifications.push(found);
+            }
+          }
+        });
+        return foundNotifications;
+      }
+    }
+
+    return [];
+  }
+
   private handleNotificationEvent =
     ({ remove }: { remove: boolean } = { remove: false }) =>
     (event: { data?: unknown; args?: NotificationEventArgs }): void => {
-      const { data, args } = event;
-
-      let notifications: Notification[] = [];
-
-      if (data !== undefined && data !== null) {
-        if (
-          Array.isArray(data) &&
-          data.every((item): item is Notification | InboxNotification => typeof item === 'object' && 'id' in item)
-        ) {
-          notifications = this.#normalizeNotifications(data);
-        } else if (typeof data === 'object' && 'id' in data) {
-          notifications = [this.#toNotificationInstance(data as Notification | InboxNotification)];
-        }
-      } else if (remove && args) {
-        if ('notification' in args && args.notification) {
-          notifications = [this.#toNotificationInstance(args.notification)];
-        } else if ('notificationId' in args && args.notificationId) {
-          const foundNotifications: Notification[] = [];
-          this.#cache.keys().forEach((key) => {
-            const cachedResponse = this.#cache.get(key);
-            if (cachedResponse) {
-              const found = cachedResponse.notifications.find((n) => n.id === args.notificationId);
-              if (found) {
-                foundNotifications.push(found);
-              }
-            }
-          });
-          notifications = foundNotifications;
-        }
-      }
+      const notifications = this.#notificationsOfEvent(event, remove);
 
       if (notifications.length === 0) {
         return;
