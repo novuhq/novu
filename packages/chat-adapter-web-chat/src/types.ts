@@ -1,10 +1,13 @@
+/** A context payload as the customer signed it: each type maps to an id, or to an id with data. */
+export type WebChatSignedContext = Partial<Record<string, string | { id: string; data?: Record<string, unknown> }>>;
+
 export type WebChatSession = {
   subscriberId: string;
   environmentId: string;
   organizationId: string;
   contextKeys?: string[];
-  /** The session was signed in with a subscriber token, so its `contextKeys` are signed by the customer. */
-  contextVerified?: boolean;
+  /** Set exactly for subscriber token sessions: the context the token signed, `{}` when it signed none. */
+  signedContext: WebChatSignedContext | null;
 };
 
 export type WebChatDeliverMessageParams = {
@@ -121,7 +124,7 @@ export type WebChatRawMessage = {
   subscriberId: string;
   createdAt: string;
   contextKeys?: string[];
-  contextVerified?: boolean;
+  signedContext?: WebChatSignedContext | null;
   /** Sanitized client per-message metadata (scalar values only). */
   metadata?: Record<string, string | number | boolean | null>;
 };

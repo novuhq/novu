@@ -36,6 +36,7 @@ const SESSION: WebChatSession = {
   subscriberId: 'sub_1',
   environmentId: 'env_1',
   organizationId: 'org_1',
+  signedContext: null,
 };
 
 function createConfig(overrides: Partial<WebChatAdapterConfig> = {}): WebChatAdapterConfig {
@@ -496,47 +497,43 @@ describe('NovuWebChatAdapterImpl', () => {
     expect(Object.prototype.hasOwnProperty.call(raw.metadata ?? {}, '__proto__')).toBe(false);
   });
 
-  describe('contextVerified', () => {
+  describe('signedContext', () => {
+    const SIGNED = { tenant: { id: 'acme', data: { plan: 'pro' } } };
+    const FORGED = { tenant: { id: 'acme', data: { plan: 'enterprise' } } };
     const ACTION_BODY = {
       agentId: 'a',
       actionId: 'tool-approval:approve:tc1',
       conversationIdentifier: 'conv_abcdefghijkl',
-      contextVerified: true,
     };
 
-    it('stamps the session value on the message raw', async () => {
-      const verified = await createAdapter(
-        createConfig({ verifySession: async () => ({ ...SESSION, contextVerified: true }) })
+    it("stamps the session's signed context on the message raw, never the client's", async () => {
+      const token = await createAdapter(
+        createConfig({ verifySession: async () => ({ ...SESSION, signedContext: SIGNED }) })
       );
-      const unverified = await createAdapter();
+      const unsigned = await createAdapter();
 
-      await verified.adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'hi' }));
-      await unverified.adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'hi', contextVerified: true }));
+      await token.adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'hi', signedContext: FORGED }));
+      await unsigned.adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'hi', signedContext: FORGED }));
 
-      expect(verified.processMessage.mock.calls[0][2].raw.contextVerified).toBe(true);
-      expect(unverified.processMessage.mock.calls[0][2].raw.contextVerified).toBe(false);
+      expect(token.processMessage.mock.calls[0][2].raw.signedContext).toEqual(SIGNED);
+      expect(unsigned.processMessage.mock.calls[0][2].raw.signedContext).toBe(null);
     });
 
-    it('ignores a client-sent contextVerified on the action raw', async () => {
-      const { adapter, processAction } = await createAdapter(createConfig({ authorizeResume: async () => true }));
-
-      const response = await adapter.handleWebhook(jsonRequest(ACTION_BODY));
-
-      expect(response.status).toBe(200);
-      expect(processAction.mock.calls[0]?.[0].raw.contextVerified).toBe(false);
-    });
-
-    it('stamps a verified session on the action raw', async () => {
-      const { adapter, processAction } = await createAdapter(
+    it("stamps the session's signed context on the action raw over the client's", async () => {
+      const token = await createAdapter(
         createConfig({
           authorizeResume: async () => true,
-          verifySession: async () => ({ ...SESSION, contextVerified: true }),
+          verifySession: async () => ({ ...SESSION, signedContext: SIGNED }),
         })
       );
+      const unsigned = await createAdapter(createConfig({ authorizeResume: async () => true }));
 
-      await adapter.handleWebhook(jsonRequest({ ...ACTION_BODY, contextVerified: false }));
+      await token.adapter.handleWebhook(jsonRequest({ ...ACTION_BODY, signedContext: FORGED }));
+      const response = await unsigned.adapter.handleWebhook(jsonRequest({ ...ACTION_BODY, signedContext: FORGED }));
 
-      expect(processAction.mock.calls[0]?.[0].raw.contextVerified).toBe(true);
+      expect(response.status).toBe(200);
+      expect(token.processAction.mock.calls[0]?.[0].raw.signedContext).toEqual(SIGNED);
+      expect(unsigned.processAction.mock.calls[0]?.[0].raw.signedContext).toBe(null);
     });
   });
 

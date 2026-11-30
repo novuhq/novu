@@ -41,6 +41,7 @@ export class JwtSubscriberStrategy extends PassportStrategy(Strategy, 'subscribe
         payload.authMethod === SubscriberSessionAuthMethodEnum.TOKEN
           ? (payload.scope as SubscriberTokenScopeEnum[] | undefined)
           : undefined,
+      signedContext: payload.authMethod === SubscriberSessionAuthMethodEnum.TOKEN ? (payload.context ?? {}) : null,
     };
   }
 }

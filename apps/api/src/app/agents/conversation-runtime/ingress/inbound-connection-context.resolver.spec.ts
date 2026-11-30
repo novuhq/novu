@@ -202,33 +202,59 @@ describe('InboundConnectionContextResolver', () => {
       };
     }
 
-    it('trusts a verified session context without in-app HMAC or an integration lookup', async () => {
+    it('builds a token session context from what the token signed, ignoring the stored data, without in-app HMAC', async () => {
       const { resolver, integrationRepository } = build(
-        [makeContext('tenant', 'acme', 'https://acme.example.com/api/novu', { plan: 'pro' })],
+        [
+          makeContext('tenant', 'acme', 'https://acme.example.com/api/novu', { plan: 'pro' }),
+          makeContext('region', 'eu', undefined, { residency: 'strict' }),
+        ],
         [false]
       );
 
       const result = await resolver.resolve(makeConfig(AgentPlatformEnum.WEB_CHAT), {
-        contextKeys: ['tenant:acme'],
-        contextVerified: true,
+        contextKeys: ['region:eu', 'tenant:acme'],
+        signedContext: { tenant: { id: 'acme', data: { plan: 'free' } }, region: 'eu' },
       });
 
       expect(result).to.deep.equal({
-        context: { tenant: { id: 'acme', data: { plan: 'pro' } } },
+        context: { tenant: { id: 'acme', data: { plan: 'free' } }, region: 'eu' },
         bridgeUrl: 'https://acme.example.com/api/novu',
       });
       expect(integrationRepository.find.called).to.equal(false);
     });
 
-    it('ignores an unverified session context without in-app HMAC', async () => {
-      const { resolver } = build([makeContext('tenant', 'acme')], [false]);
-      const config = makeConfig(AgentPlatformEnum.WEB_CHAT);
+    it('gives an id-only signed entry no data, even when its record has data and in-app HMAC is on', async () => {
+      const { resolver } = build([makeContext('tenant', 'acme', undefined, { plan: 'pro' })], [true]);
 
-      for (const contextVerified of [false, 'true', undefined]) {
-        expect((await resolver.resolve(config, { contextKeys: ['tenant:acme'], contextVerified })).context).to.equal(
-          null
-        );
-      }
+      const result = await resolver.resolve(makeConfig(AgentPlatformEnum.WEB_CHAT), {
+        contextKeys: ['tenant:acme'],
+        signedContext: { tenant: { id: 'acme' } },
+      });
+
+      expect(result).to.deep.equal({ context: { tenant: 'acme' }, bridgeUrl: undefined });
+    });
+
+    it('resolves no context for a token session whose token signed none, whatever its contextKeys say', async () => {
+      const { resolver } = build([makeContext('tenant', 'acme', undefined, { plan: 'pro' })], [true]);
+
+      const result = await resolver.resolve(makeConfig(AgentPlatformEnum.WEB_CHAT), {
+        contextKeys: ['tenant:acme'],
+        signedContext: {},
+      });
+
+      expect(result).to.deep.equal({ context: null });
+    });
+
+    it('sets lookupFailed when the bridge URL lookup of a token session throws', async () => {
+      const { resolver, contextRepository } = build([], [false]);
+      contextRepository.findByKeys.rejects(new Error('mongo down'));
+
+      const result = await resolver.resolve(makeConfig(AgentPlatformEnum.WEB_CHAT), {
+        contextKeys: ['tenant:acme'],
+        signedContext: { tenant: 'acme' },
+      });
+
+      expect(result).to.deep.equal({ context: null, lookupFailed: true });
     });
 
     it('ignores session contextKeys when the in-app integration does not enforce HMAC', async () => {

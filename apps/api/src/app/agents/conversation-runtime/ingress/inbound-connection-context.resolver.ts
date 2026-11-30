@@ -9,7 +9,7 @@ import {
   IntegrationRepository,
 } from '@novu/dal';
 import type { AgentContextPayload, AgentContextValue } from '@novu/framework';
-import { ChannelTypeEnum, InAppProviderIdEnum } from '@novu/shared';
+import { ChannelTypeEnum, type ContextPayload, createContextKey, InAppProviderIdEnum } from '@novu/shared';
 import { ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import { captureAgentWarning } from '../../shared/errors/capture-agent-sentry';
@@ -22,6 +22,21 @@ function toContextValue(context: ContextEntity): AgentContextValue {
   }
 
   return context.id;
+}
+
+/** The agent context a token session signed: an entry with data keeps it, an id-only entry gives the plain id. */
+function toSignedAgentContext(signedContext: ContextPayload): AgentContextPayload {
+  const context: AgentContextPayload = {};
+
+  for (const [type, value] of Object.entries(signedContext)) {
+    if (typeof value === 'string') {
+      context[type] = value;
+    } else if (value) {
+      context[type] = value.data === undefined ? value.id : { id: value.id, data: value.data };
+    }
+  }
+
+  return context;
 }
 
 /**
@@ -106,27 +121,33 @@ export class InboundConnectionContextResolver {
   }
 
   /**
-   * Web chat has no connection or endpoint: the subscriber's session token carries the tenant as
-   * `contextKeys`, which the adapter stamps on every inbound raw payload (messages and actions).
+   * Web chat has no connection or endpoint. The adapter stamps the session's tenant on every inbound
+   * raw payload (messages and actions): its `contextKeys`, and `signedContext`, which is non-null
+   * exactly for a session started with a subscriber token.
    *
-   * The keys are trusted as the agent's tenant (and bridge URL) only when they were signed:
-   *  - `contextVerified` (the adapter stamps it from the session): the session came from a
-   *    customer-signed subscriber token, whose context the customer signed.
-   *  - otherwise, session init verified the context hash only when every in-app integration of the
-   *    environment enforces HMAC. Without it any caller can mint a session naming any context.
+   *  - Token session: the context is what the customer signed, read from `signedContext` only. The
+   *    stored context records are not read for it, because unsigned sessions, triggers and the API
+   *    also write them. An id-only entry gives the id without data. The bridge URL still comes from
+   *    the records of the signed keys, since only the API key can set it.
+   *  - Any other session: session init verified the context hash only when every in-app integration
+   *    of the environment enforces HMAC, so the keys and their stored data are trusted only then.
    */
   private async resolveBySessionContextKeys(
     config: ResolvedAgentConfig,
     rawEvent: unknown
   ): Promise<ResolvedInboundContext> {
-    const raw = rawEvent as { contextKeys?: unknown; contextVerified?: unknown } | null | undefined;
+    const raw = rawEvent as { contextKeys?: unknown; signedContext?: ContextPayload | null } | null | undefined;
+    if (raw?.signedContext) {
+      return this.resolveSignedSessionContext(config, raw.signedContext);
+    }
+
     const contextKeys = raw?.contextKeys;
     if (!Array.isArray(contextKeys) || contextKeys.length === 0) {
       return EMPTY_RESOLVED_CONTEXT;
     }
 
     try {
-      if (raw?.contextVerified !== true && !(await this.isSessionContextSigned(config))) {
+      if (!(await this.isSessionContextSigned(config))) {
         this.logger.warn(
           { integrationIdentifier: config.integrationIdentifier, environmentId: config.environmentId },
           'Ignoring web chat session context: the in-app integration does not enforce HMAC'
@@ -139,6 +160,35 @@ export class InboundConnectionContextResolver {
         config,
         contextKeys.filter((key): key is string => typeof key === 'string')
       );
+    } catch (err) {
+      this.logResolveFailure(err, config, { scope: 'session' });
+
+      return FAILED_RESOLVED_CONTEXT;
+    }
+  }
+
+  private async resolveSignedSessionContext(
+    config: ResolvedAgentConfig,
+    signedContext: ContextPayload
+  ): Promise<ResolvedInboundContext> {
+    const context = toSignedAgentContext(signedContext);
+    const keys = Object.entries(context).map(([type, value]) =>
+      createContextKey(type, typeof value === 'string' ? value : value.id)
+    );
+    if (keys.length === 0) {
+      return EMPTY_RESOLVED_CONTEXT;
+    }
+
+    try {
+      const records = await this.contextRepository.findByKeys(config.environmentId, config.organizationId, keys);
+
+      return {
+        context,
+        bridgeUrl: this.selectBridgeUrlOverride(
+          config,
+          [...records].sort((a, b) => a.key.localeCompare(b.key))
+        ),
+      };
     } catch (err) {
       this.logResolveFailure(err, config, { scope: 'session' });
 

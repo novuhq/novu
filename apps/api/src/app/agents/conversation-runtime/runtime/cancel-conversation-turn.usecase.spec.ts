@@ -106,7 +106,7 @@ describe('CancelConversationTurn', () => {
       organizationId: ORG_ID,
       conversationId: CONVERSATION_ID,
       contextKeys: ['tenant:org-x'],
-      contextVerified: true,
+      signedContext: { tenant: { id: 'org-x', data: { plan: 'pro' } } },
     });
 
   it('marks the active turn aborted and finishes its open run as aborted under the run finish identifier', async () => {
@@ -152,7 +152,7 @@ describe('CancelConversationTurn', () => {
     expect(conversationService.persistRunLifecycle.firstCall.args[0].runId).to.equal(`stopped_${TURN.turnId}`);
   });
 
-  it('stops typing and sends onAbort with the stopped turn and the session context, keeping its signed trust', async () => {
+  it('stops typing and sends onAbort with the stopped turn and the session context, keeping its signed context', async () => {
     const { usecase, bridgeExecutor, outboundGateway, connectionContextResolver } = setup();
 
     await usecase.execute(command());
@@ -162,7 +162,7 @@ describe('CancelConversationTurn', () => {
     ).to.equal(true);
     expect(connectionContextResolver.resolve.firstCall.args[1]).to.deep.equal({
       contextKeys: ['tenant:org-x'],
-      contextVerified: true,
+      signedContext: { tenant: { id: 'org-x', data: { plan: 'pro' } } },
     });
     const params = bridgeExecutor.execute.firstCall.args[0];
     expect(params.event).to.equal(AgentEventEnum.ON_ABORT);

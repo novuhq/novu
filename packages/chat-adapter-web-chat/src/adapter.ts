@@ -283,7 +283,7 @@ export class NovuWebChatAdapterImpl implements Adapter<WebChatThreadId, WebChatR
       subscriberId: session.subscriberId,
       createdAt: new Date().toISOString(),
       contextKeys: session.contextKeys ?? [],
-      contextVerified: session.contextVerified === true,
+      signedContext: session.signedContext,
       ...(metadata ? { metadata } : {}),
     });
 
@@ -353,7 +353,7 @@ export class NovuWebChatAdapterImpl implements Adapter<WebChatThreadId, WebChatR
             ...body,
             metadata: sanitizeMessageMetadata(body.metadata),
             contextKeys: session.contextKeys ?? [],
-            contextVerified: session.contextVerified === true,
+            signedContext: session.signedContext,
           },
         },
         options

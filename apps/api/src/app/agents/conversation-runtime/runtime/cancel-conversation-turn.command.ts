@@ -1,4 +1,5 @@
-import { IsArray, IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import type { ContextPayload } from '@novu/shared';
+import { IsArray, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { EnvironmentCommand } from '../../../shared/commands/project.command';
 
 export class CancelConversationTurnCommand extends EnvironmentCommand {
@@ -13,7 +14,7 @@ export class CancelConversationTurnCommand extends EnvironmentCommand {
   @IsString({ each: true })
   contextKeys?: string[];
 
-  /** The session's context was signed (a subscriber token session), so it resolves without in-app HMAC. */
-  @IsBoolean()
-  contextVerified: boolean;
+  /** The context a subscriber token signed; `null` for a session not started with a token. */
+  @IsOptional()
+  signedContext: ContextPayload | null;
 }

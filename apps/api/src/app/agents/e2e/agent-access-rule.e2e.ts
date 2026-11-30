@@ -482,7 +482,7 @@ describe('Agent access rule #novu-v2', () => {
         expect(bridgeCalls[0].subscriber?.subscriberId).to.equal(ctx.session.subscriberId);
       });
 
-      it('ignores contextVerified sent by the client of an unsigned session', async () => {
+      it('ignores a signedContext sent by the client of an unsigned session', async () => {
         await linkWebChat();
         await setRule(PAID_PLAN_RULE);
         const res = await ctx.session.testAgent.post('/v1/inbox/session').send({
@@ -493,7 +493,8 @@ describe('Agent access rule #novu-v2', () => {
         expect(res.status).to.equal(201);
         const token = res.body.data.token as string;
 
-        const message = await post(token, { text: 'Let me in', contextVerified: true });
+        const forged = { tenant: { id: 'forged', data: { plan: 'enterprise' } } };
+        const message = await post(token, { text: 'Let me in', signedContext: forged });
         expect(message.status, JSON.stringify(message.body)).to.equal(201);
         const identifier = message.body.data.identifier as string;
         await waitForRefusal(identifier);
@@ -501,7 +502,7 @@ describe('Agent access rule #novu-v2', () => {
         const click = await post(token, {
           actionId: 'tool-approval:approve:forged',
           conversationIdentifier: identifier,
-          contextVerified: true,
+          signedContext: forged,
         });
         expect(click.status, JSON.stringify(click.body)).to.equal(200);
         await pollFor(async () => (await refusalCount(identifier)) === 2);
