@@ -97,6 +97,7 @@ const resolvePreference = (
 
 export const SubscriptionPreferences = (props: {
   loading?: boolean;
+  notAllowed?: boolean;
   subscription?: TopicSubscription | null;
   preferences: Array<UIPreference> | undefined;
   renderPreferences?: SubscriptionPreferencesRenderer;
@@ -214,6 +215,7 @@ export const SubscriptionPreferences = (props: {
               <SubscriptionPreferencesFallback
                 subscription={props.subscription ?? undefined}
                 loading={props.loading}
+                notAllowed={props.notAllowed}
                 onSubscribeClick={props.onSubscribeClick}
               />
             }

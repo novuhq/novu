@@ -17,7 +17,7 @@ export type SubscriptionPreferencesWrapperProps = {
 export const SubscriptionPreferencesWrapper = (props: SubscriptionPreferencesWrapperProps) => {
   const workflowIds = extractWorkflowIds(props.preferences ?? []);
   const tags = extractTags(props.preferences ?? []);
-  const { subscription, loading, create, remove } = useSubscription({
+  const { subscription, loading, notAllowed, create, remove } = useSubscription({
     topicKey: props.topicKey,
     identifier: props.identifier,
     workflowIds,
@@ -65,6 +65,7 @@ export const SubscriptionPreferencesWrapper = (props: SubscriptionPreferencesWra
       preferences={props.preferences}
       subscription={subscription()}
       loading={loading()}
+      notAllowed={notAllowed()}
       onSubscribeClick={onSubscribeClick}
     />
   );

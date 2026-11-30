@@ -11,6 +11,7 @@ import { SubscriptionPreferencesListSkeleton } from './SubscriptionPreferencesLi
 export const SubscriptionPreferencesFallback = (props: {
   subscription?: TopicSubscription;
   loading?: boolean;
+  notAllowed?: boolean;
   onSubscribeClick: () => void;
 }) => {
   const style = useStyle();
@@ -83,6 +84,7 @@ export const SubscriptionPreferencesFallback = (props: {
         <SubscriptionButton
           subscription={props.subscription}
           loading={props.loading}
+          notAllowed={props.notAllowed}
           onClick={props.onSubscribeClick}
         />
       </div>

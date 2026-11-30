@@ -6,6 +6,7 @@ import { useStyle } from '../../helpers/useStyle';
 import { BellCross } from '../../icons/BellCross';
 import { BellPlus } from '../../icons/BellPlus';
 import { Loader } from '../../icons/Loader';
+import { Lock } from '../../icons/Lock';
 import { AllIconKey, SubscriptionAppearanceCallback } from '../../types';
 import { Button, Motion } from '../primitives';
 import { IconRendererWrapper } from '../shared/IconRendererWrapper';
@@ -15,11 +16,13 @@ type IconComponentType = (props?: SolidJSX.HTMLAttributes<SVGSVGElement>) => JSX
 const iconKeyToComponentMap: { [key in AllIconKey]?: IconComponentType } = {
   bellCross: BellCross,
   bellPlus: BellPlus,
+  lock: Lock,
 };
 
 type SubscriptionButtonProps = {
   subscription?: TopicSubscription | null;
   loading?: boolean;
+  notAllowed?: boolean;
   onClick: () => void;
 };
 
@@ -27,8 +30,18 @@ export const SubscriptionButton = (props: SubscriptionButtonProps) => {
   const style = useStyle();
   const { t } = useLocalization();
 
-  const subscription = createMemo(() => props.subscription ?? undefined);
-  const iconKey = createMemo(() => (props.subscription ? 'bellCross' : 'bellPlus'));
+  const notAllowed = createMemo(() => !props.subscription && Boolean(props.notAllowed));
+  const context = createMemo(() => ({ subscription: props.subscription ?? undefined, notAllowed: notAllowed() }));
+  const iconKey = createMemo(() => {
+    if (props.subscription) return 'bellCross';
+
+    return notAllowed() ? 'lock' : 'bellPlus';
+  });
+  const labelKey = createMemo(() => {
+    if (props.subscription) return 'subscription.unsubscribe';
+
+    return notAllowed() ? 'subscription.notAllowed' : 'subscription.subscribe';
+  });
   const IconComponent = createMemo(() => iconKeyToComponentMap[iconKey()]);
 
   return (
@@ -36,10 +49,9 @@ export const SubscriptionButton = (props: SubscriptionButtonProps) => {
       class={style({
         key: 'subscriptionButton__button',
         className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width]',
-        context: { subscription: subscription() } satisfies Parameters<
-          SubscriptionAppearanceCallback['subscriptionButton__button']
-        >[0],
+        context: context() satisfies Parameters<SubscriptionAppearanceCallback['subscriptionButton__button']>[0],
       })}
+      context={context()}
       variant="secondary"
       onClick={props.onClick}
       disabled={props.loading}
@@ -48,9 +60,7 @@ export const SubscriptionButton = (props: SubscriptionButtonProps) => {
         class={style({
           key: 'subscriptionButtonContainer',
           className: 'nt-relative nt-overflow-hidden nt-inline-flex nt-items-center nt-justify-center nt-gap-1',
-          context: { subscription: subscription() } satisfies Parameters<
-            SubscriptionAppearanceCallback['subscriptionButtonContainer']
-          >[0],
+          context: context() satisfies Parameters<SubscriptionAppearanceCallback['subscriptionButtonContainer']>[0],
         })}
       >
         <Motion.span
@@ -65,18 +75,14 @@ export const SubscriptionButton = (props: SubscriptionButtonProps) => {
               key: 'subscriptionButtonIcon',
               className: 'nt-text-foreground-alpha-600 nt-size-3.5',
               iconKey: iconKey(),
-              context: { subscription: subscription() } satisfies Parameters<
-                SubscriptionAppearanceCallback['subscriptionButtonIcon']
-              >[0],
+              context: context() satisfies Parameters<SubscriptionAppearanceCallback['subscriptionButtonIcon']>[0],
             })}
             fallback={IconComponent()?.({
               class: style({
                 key: 'subscriptionButtonIcon',
                 className: 'nt-text-foreground-alpha-600 nt-size-3.5',
                 iconKey: iconKey(),
-                context: { subscription: subscription() } satisfies Parameters<
-                  SubscriptionAppearanceCallback['subscriptionButtonIcon']
-                >[0],
+                context: context() satisfies Parameters<SubscriptionAppearanceCallback['subscriptionButtonIcon']>[0],
               }),
             })}
           />
@@ -93,9 +99,7 @@ export const SubscriptionButton = (props: SubscriptionButtonProps) => {
               key: 'subscriptionButtonIcon',
               className: 'nt-text-foreground-alpha-600 nt-size-3.5 nt-animate-spin',
               iconKey: iconKey(),
-              context: { subscription: subscription() } satisfies Parameters<
-                SubscriptionAppearanceCallback['subscriptionButtonIcon']
-              >[0],
+              context: context() satisfies Parameters<SubscriptionAppearanceCallback['subscriptionButtonIcon']>[0],
             })}
             fallback={
               <Loader
@@ -103,9 +107,7 @@ export const SubscriptionButton = (props: SubscriptionButtonProps) => {
                   key: 'subscriptionButtonIcon',
                   className: 'nt-text-foreground-alpha-600 nt-size-3.5 nt-animate-spin',
                   iconKey: iconKey(),
-                  context: { subscription: subscription() } satisfies Parameters<
-                    SubscriptionAppearanceCallback['subscriptionButtonIcon']
-                  >[0],
+                  context: context() satisfies Parameters<SubscriptionAppearanceCallback['subscriptionButtonIcon']>[0],
                 })}
               />
             }
@@ -115,13 +117,11 @@ export const SubscriptionButton = (props: SubscriptionButtonProps) => {
           class={style({
             key: 'subscriptionButtonLabel',
             className: '[line-height:16px]',
-            context: { subscription: subscription() } satisfies Parameters<
-              SubscriptionAppearanceCallback['subscriptionButtonLabel']
-            >[0],
+            context: context() satisfies Parameters<SubscriptionAppearanceCallback['subscriptionButtonLabel']>[0],
           })}
-          data-localization={props.subscription ? 'subscription.unsubscribe' : 'subscription.subscribe'}
+          data-localization={labelKey()}
         >
-          {props.subscription ? t('subscription.unsubscribe') : t('subscription.subscribe')}
+          {t(labelKey())}
         </span>
       </span>
     </Button>

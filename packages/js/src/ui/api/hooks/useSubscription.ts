@@ -5,6 +5,7 @@ import {
   GetSubscriptionArgs,
   TopicSubscription,
 } from '../../../subscriptions';
+import { SubscriptionNotAllowedError } from '../../../utils/errors';
 import { useNovu } from '../../context';
 import { buildSubscriptionIdentifier } from '../../internal';
 
@@ -17,6 +18,7 @@ export const useSubscription = (options: GetSubscriptionArgs) => {
   };
 
   const [loading, setLoading] = createSignal(true);
+  const [notAllowed, setNotAllowed] = createSignal(false);
   const [subscription, { mutate, refetch }] = createResource(
     options || {},
     async ({ topicKey, identifier, workflowIds, tags }) => {
@@ -38,8 +40,10 @@ export const useSubscription = (options: GetSubscriptionArgs) => {
 
   const create = async (args: CreateSubscriptionArgs) => {
     setLoading(true);
+    setNotAllowed(false);
     const response = await novuAccessor().subscriptions.create(args);
 
+    setNotAllowed(response.error instanceof SubscriptionNotAllowedError);
     if (response.data) {
       mutate(response.data);
     }
@@ -56,6 +60,7 @@ export const useSubscription = (options: GetSubscriptionArgs) => {
         : await novuAccessor().subscriptions.delete({ topicKey: args.topicKey, identifier: args.identifier });
 
     mutate(null);
+    setNotAllowed(false);
     setLoading(false);
 
     return response;
@@ -68,6 +73,7 @@ export const useSubscription = (options: GetSubscriptionArgs) => {
       }
 
       mutate(data);
+      setNotAllowed(false);
       setLoading(false);
     };
 
@@ -128,5 +134,5 @@ export const useSubscription = (options: GetSubscriptionArgs) => {
     setLoading(subscription.loading);
   });
 
-  return { subscription, loading, mutate, refetch, create, remove };
+  return { subscription, loading, notAllowed, mutate, refetch, create, remove };
 };

@@ -77,7 +77,7 @@ export const Subscription = (props: SubscriptionProps) => {
 
   const workflowIds = extractWorkflowIds(props.preferences ?? []);
   const tags = extractTags(props.preferences ?? []);
-  const { subscription, loading, create, remove } = useSubscription({
+  const { subscription, loading, notAllowed, create, remove } = useSubscription({
     topicKey: props.topicKey,
     identifier: props.identifier,
     workflowIds,
@@ -112,12 +112,18 @@ export const Subscription = (props: SubscriptionProps) => {
         >[0],
       })}
     >
-      <SubscriptionButton subscription={subscription()} loading={loading()} onClick={onSubscribeClick} />
+      <SubscriptionButton
+        subscription={subscription()}
+        loading={loading()}
+        notAllowed={notAllowed()}
+        onClick={onSubscribeClick}
+      />
       <SubscriptionCog
         isOpen={isOpen()}
         onOpenChange={setIsOpened}
         subscription={subscription()}
         loading={loading()}
+        notAllowed={notAllowed()}
         placement={props.placement ?? 'bottom-end'}
         placementOffset={props.placementOffset}
         preferences={props.preferences}
