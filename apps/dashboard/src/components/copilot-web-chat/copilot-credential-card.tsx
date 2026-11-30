@@ -28,7 +28,7 @@ import { useCopilotWebChat } from './copilot-web-chat-context';
  */
 export function CopilotCredentialCard({ part }: { part: AgentApprovalPart }) {
   const { currentEnvironment } = useEnvironment();
-  const { integrations } = useFetchIntegrations();
+  const { integrations, isPending, isError } = useFetchIntegrations();
   const request = readCredentialRequest(part.input);
   const channel = request?.channel;
   const options = useMemo(
@@ -46,21 +46,46 @@ export function CopilotCredentialCard({ part }: { part: AgentApprovalPart }) {
     );
   }
 
-  if (!request || options.length === 0) {
-    const kind = channel === ChannelTypeEnum.CHAT ? 'chat' : 'push';
-
+  const unavailable = describeUnavailable({
+    request,
+    isPending,
+    isError,
+    hasOptions: options.length > 0,
+    environmentName: currentEnvironment?.name,
+  });
+  if (!request || unavailable) {
     return (
       <CredentialCardFrame title={change} approvalId={part.approvalId}>
-        <p className="text-xs leading-4 text-text-soft">
-          {request
-            ? `${currentEnvironment?.name ?? 'This environment'} has no active ${kind} integration that takes one. Connect one in Integrations first.`
-            : "This request doesn't name a subscriber and a channel."}
-        </p>
+        <p className="text-xs leading-4 text-text-soft">{unavailable}</p>
       </CredentialCardFrame>
     );
   }
 
   return <CredentialForm approvalId={part.approvalId} title={change} request={request} options={options} />;
+}
+
+/** Why the form can't show, or nothing when it can. */
+function describeUnavailable({
+  request,
+  isPending,
+  isError,
+  hasOptions,
+  environmentName = 'This environment',
+}: {
+  request?: CopilotCredentialRequest;
+  isPending: boolean;
+  isError: boolean;
+  hasOptions: boolean;
+  environmentName?: string;
+}): string | undefined {
+  if (!request) return "This request doesn't name a subscriber and a channel.";
+  if (isPending) return 'Loading integrations…';
+  if (isError) return "Couldn't load the integrations. Reopen the Copilot to try again.";
+  if (hasOptions) return undefined;
+
+  return request.channel === ChannelTypeEnum.PUSH
+    ? `${environmentName} has no active push integration. Connect one in Integrations first.`
+    : `${environmentName} has no active chat integration that takes a webhook URL alone. Add the webhook on the subscriber's page.`;
 }
 
 function CredentialForm({
@@ -81,7 +106,10 @@ function CredentialForm({
   const [value, setValue] = useState('');
   const [visible, setVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  // Set once the value is stored, so a retry after a failed approval doesn't add the token twice.
+  /*
+   * Set once the value is stored. From then on the card only approves, and Skip is gone: denying would tell the
+   * Copilot nothing changed while the value is saved.
+   */
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -92,27 +120,35 @@ function CredentialForm({
   const isResponding = isSaving || pendingApprovalId === approvalId;
 
   const save = async () => {
-    if (!integration) return;
-    if (!saved && !isValidCredentialValue(request.channel, value)) {
-      setError(copy.invalid);
+    if (!saved) {
+      if (!integration) {
+        setError('Pick the integration to save it to.');
 
-      return;
-    }
-
-    setIsSaving(true);
-    setError(undefined);
-    try {
-      if (!saved) {
-        await saveCredential(request, integration, value.trim());
-        setSaved(true);
-        setValue('');
+        return;
       }
-      await respondToApproval(approvalId, 'approved');
-    } catch {
-      setError(saved ? "Saved, but the Copilot didn't get the answer. Try again." : "Couldn't save it. Try again.");
-    } finally {
-      setIsSaving(false);
+      if (!isValidCredentialValue(request.channel, value)) {
+        setError(copy.invalid);
+
+        return;
+      }
+
+      setIsSaving(true);
+      setError(undefined);
+      try {
+        await saveCredential(request, integration, value.trim());
+      } catch {
+        setError("Couldn't save it. Try again.");
+
+        return;
+      } finally {
+        setIsSaving(false);
+      }
+      setSaved(true);
+      setValue('');
     }
+
+    // Reports its own failure and leaves the card pending, so Continue can send it again.
+    await respondToApproval(approvalId, 'approved');
   };
 
   return (
@@ -121,6 +157,7 @@ function CredentialForm({
       providerName={providerName}
       approvalId={approvalId}
       busy={isSaving}
+      canSkip={!saved}
       action={
         <Button
           type="button"
@@ -130,11 +167,11 @@ function CredentialForm({
           disabled={isResponding}
           onClick={() => void save()}
         >
-          {copy.save}
+          {saved ? 'Continue' : copy.save}
         </Button>
       }
     >
-      {options.length > 1 && (
+      {(options.length > 1 || !integration) && (
         <div className="flex flex-wrap gap-1">
           {options.map((option) => (
             <Button
@@ -174,10 +211,30 @@ function CredentialForm({
         }
       />
       <p className="text-xs leading-4 text-text-soft">
-        {error ?? 'The dashboard saves it. It never goes through the chat.'}
+        {describeFormHint({ error, saved, hasIntegration: !!integration, providerId: request.providerId })}
       </p>
     </CredentialCardFrame>
   );
+}
+
+function describeFormHint({
+  error,
+  saved,
+  hasIntegration,
+  providerId,
+}: {
+  error?: string;
+  saved: boolean;
+  hasIntegration: boolean;
+  providerId?: string;
+}): string {
+  if (error) return error;
+  if (saved) return 'Saved. Continue so the Copilot can check it.';
+  if (!hasIntegration && providerId) {
+    return `This environment has no active ${getProviderDisplayName(providerId)} integration. Pick the one to save it to.`;
+  }
+
+  return 'The dashboard saves it. It never goes through the chat.';
 }
 
 /** The card around the form: what will change, the provider, and Skip beside the form's own action. */
@@ -186,6 +243,7 @@ function CredentialCardFrame({
   providerName,
   approvalId,
   busy = false,
+  canSkip = true,
   action,
   children,
 }: {
@@ -193,6 +251,7 @@ function CredentialCardFrame({
   providerName?: string;
   approvalId: string;
   busy?: boolean;
+  canSkip?: boolean;
   action?: ReactNode;
   children: ReactNode;
 }) {
@@ -207,16 +266,18 @@ function CredentialCardFrame({
       </div>
       {children}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button
-          type="button"
-          size="2xs"
-          variant="secondary"
-          mode="ghost"
-          disabled={isResponding}
-          onClick={() => void respondToApproval(approvalId, 'denied')}
-        >
-          Skip
-        </Button>
+        {canSkip && (
+          <Button
+            type="button"
+            size="2xs"
+            variant="secondary"
+            mode="ghost"
+            disabled={isResponding}
+            onClick={() => void respondToApproval(approvalId, 'denied')}
+          >
+            Skip
+          </Button>
+        )}
         {action}
       </div>
     </div>

@@ -159,6 +159,20 @@ describe("request_subscriber_credential", () => {
 		});
 	});
 
+	it("says the chat count stops at the first page when the subscriber has more endpoints", async () => {
+		stubApi({
+			"/v1/channel-endpoints": respond(200, { data: [], next: "cursor-2" }),
+			"/v2/subscribers/sub_8f21": subscriberWithCredentials,
+		});
+
+		const result = await callTool(await credentialClient(), "request_subscriber_credential", {
+			channel: "chat",
+			subscriberId: "sub_8f21",
+		});
+
+		expect(JSON.parse(textOf(result)).note).toBe("Counted the first 100 chat endpoints only.");
+	});
+
 	it("says it couldn't check, with the status, when the subscriber can't be read", async () => {
 		stubApi({ "/v2/subscribers/sub_8f21": respond(404, { message: "Subscriber not found" }) });
 

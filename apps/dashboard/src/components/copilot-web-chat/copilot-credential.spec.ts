@@ -90,10 +90,16 @@ describe('getCredentialIntegrations', () => {
     expect(getCredentialIntegrations(all, ENV_ID, ChannelTypeEnum.PUSH)).toEqual([fcm, expo]);
   });
 
-  it('offers only the chat integrations that take a webhook, not those that need a chat id or a phone number', () => {
-    expect(getCredentialIntegrations([discord, telegram, whatsapp, fcm], ENV_ID, ChannelTypeEnum.CHAT)).toEqual([
-      discord,
-    ]);
+  it('offers only the chat integrations a webhook URL alone reaches, not those that need a chat id, a channel or a phone number', () => {
+    const rocketChat = integration({
+      identifier: 'rocket',
+      providerId: ChatProviderIdEnum.RocketChat,
+      channel: ChannelTypeEnum.CHAT,
+    });
+
+    expect(
+      getCredentialIntegrations([discord, telegram, whatsapp, rocketChat, fcm], ENV_ID, ChannelTypeEnum.CHAT)
+    ).toEqual([discord]);
   });
 });
 
@@ -107,9 +113,14 @@ describe('pickInitialIntegration', () => {
     expect(pickInitialIntegration([fcm, expo], PushProviderIdEnum.EXPO)).toBe(expo);
   });
 
-  it('falls back to the first integration for a provider the environment lacks', () => {
-    expect(pickInitialIntegration([fcm, expo], PushProviderIdEnum.APNS)).toBe(fcm);
+  it('starts on the primary or first integration when the Copilot named no provider', () => {
+    expect(pickInitialIntegration([fcm, fcmPrimary])).toBe(fcmPrimary);
+    expect(pickInitialIntegration([expo, fcm])).toBe(expo);
     expect(pickInitialIntegration([])).toBeUndefined();
+  });
+
+  it('picks none for a provider the environment lacks, so the user chooses instead of saving to another provider', () => {
+    expect(pickInitialIntegration([fcm, expo], PushProviderIdEnum.APNS)).toBeUndefined();
   });
 });
 

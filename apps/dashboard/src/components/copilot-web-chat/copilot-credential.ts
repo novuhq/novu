@@ -46,17 +46,25 @@ export function getCredentialIntegrations(
   );
 }
 
+/**
+ * Whether the card can save this provider's webhook: a URL alone. Mattermost and Rocket.Chat also need a channel,
+ * which the Credentials tab asks for, so they're left to it.
+ */
 function takesChatWebhook(providerId: string): boolean {
   return (
     !isPhoneBasedChatProvider(providerId) &&
-    getAddableEndpointTypes(providerId, false).some((option) => option.type === ENDPOINT_TYPES.WEBHOOK)
+    getAddableEndpointTypes(providerId, false).some(
+      (option) => option.type === ENDPOINT_TYPES.WEBHOOK && Object.keys(option.skeleton).join() === 'url'
+    )
   );
 }
 
-/** The integration the form starts on: one of the provider the Copilot named, the primary one first. */
+/**
+ * The integration the form starts on: the primary one of the provider the Copilot named, else the primary or first
+ * one. None when the environment lacks the named provider, so a token is never saved to another provider unasked.
+ */
 export function pickInitialIntegration(options: IIntegration[], providerId?: string): IIntegration | undefined {
-  const ofProvider = options.filter((integration) => integration.providerId === providerId);
-  const candidates = ofProvider.length > 0 ? ofProvider : options;
+  const candidates = providerId ? options.filter((integration) => integration.providerId === providerId) : options;
 
   return candidates.find((integration) => integration.primary) ?? candidates[0];
 }
@@ -74,7 +82,7 @@ export function getCredentialCopy(channel: CredentialChannel, providerName?: str
         label: 'Webhook URL',
         placeholder: 'https://…',
         save: 'Save webhook',
-        invalid: 'Enter a webhook URL that starts with https://.',
+        invalid: 'Enter the full webhook URL, such as https://…',
       };
 }
 

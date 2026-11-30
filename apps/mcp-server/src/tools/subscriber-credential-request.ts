@@ -60,16 +60,20 @@ export function registerSubscriberCredentialRequestTool(
 			if (!subscriber.ok) return couldNotCheck(input.subscriberId, subscriber);
 			if (endpoints && !endpoints.ok) return couldNotCheck(input.subscriberId, endpoints);
 
-			const endpointsPage = asRecord(endpoints?.data)?.data;
+			const endpointsPage = asRecord(endpoints?.data);
 			const result = {
 				channel: input.channel,
 				credentials: toCredentialPresence(
 					input.channel,
 					subscriber.data,
-					Array.isArray(endpointsPage) ? endpointsPage : [],
+					Array.isArray(endpointsPage?.data) ? endpointsPage.data : [],
 				),
 				dashboardPath: subscriberDashboardPath(input.subscriberId),
 				subscriberId: input.subscriberId,
+				// A next page means more endpoints exist than were counted.
+				...(endpointsPage?.next
+					? { note: `Counted the first ${ENDPOINTS_READ_LIMIT} chat endpoints only.` }
+					: {}),
 			};
 
 			return {

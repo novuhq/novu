@@ -61,6 +61,12 @@ describe('describeCopilotChange', () => {
       )
     ).toBe('Update subscriber "user_123" in Production: set first name "Jane"');
     expect(
+      describeCopilotChange({
+        toolName: 'update_subscriber',
+        input: { subscriberId: 'user_123', email: '', data: { plan: 'pro' } },
+      })
+    ).toBe('Update subscriber "user_123": set email (cleared), custom data');
+    expect(
       describeCopilotChange(
         {
           toolName: 'create_subscriber',
@@ -88,7 +94,7 @@ describe('describeCopilotChange', () => {
         undefined,
         'Production'
       )
-    ).toBe('Turn off SMS, turn on in-app for subscriber "user_123" in Production, for all workflows');
+    ).toBe('Turn off SMS, turn on in-app for subscriber "user_123" in Production, in their global preferences');
     expect(
       describeCopilotChange({
         toolName: 'update_subscriber_preferences',

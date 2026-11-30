@@ -50,10 +50,16 @@ function describeSubscriber(input: Record<string, unknown>, environmentName?: st
   return environmentName ? `${subscriber} in ${environmentName}` : subscriber;
 }
 
+/** Each field the change sets, with its value; an empty string clears it. Custom data is named, not shown. */
 function describeSubscriberFields(input: Record<string, unknown>): string[] {
-  return Object.entries(SUBSCRIBER_FIELDS).flatMap(([key, label]) =>
-    isNonEmptyString(input[key]) ? [`${label} "${input[key]}"`] : []
-  );
+  const fields = Object.entries(SUBSCRIBER_FIELDS).flatMap(([key, label]) => {
+    const value = input[key];
+    if (value === '') return [`${label} (cleared)`];
+
+    return isNonEmptyString(value) ? [`${label} "${value}"`] : [];
+  });
+
+  return typeof input.data === 'object' && input.data !== null ? [...fields, 'custom data'] : fields;
 }
 
 function describePreferences(input: Record<string, unknown>, subject: string): string {
@@ -61,7 +67,9 @@ function describePreferences(input: Record<string, unknown>, subject: string): s
   const changes = Object.entries(channels).flatMap(([channel, enabled]) =>
     typeof enabled === 'boolean' ? [`turn ${enabled ? 'on' : 'off'} ${PREFERENCE_CHANNELS[channel] ?? channel}`] : []
   );
-  const scope = isNonEmptyString(input.workflowId) ? `for workflow "${input.workflowId}"` : 'for all workflows';
+  const scope = isNonEmptyString(input.workflowId)
+    ? `for workflow "${input.workflowId}"`
+    : 'in their global preferences';
   const what = changes.length > 0 ? changes.join(', ') : 'change preferences';
 
   return `${what.charAt(0).toUpperCase()}${what.slice(1)} for ${subject}, ${scope}`;
