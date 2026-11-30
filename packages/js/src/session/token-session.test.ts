@@ -39,7 +39,7 @@ vi.mock('socket.io-client', () => ({
 
 import { Novu } from '../novu';
 import type { NovuOptions } from '../types';
-import { NovuError } from '../utils/errors';
+import { NovuError, SubscriptionNotAllowedError } from '../utils/errors';
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -57,8 +57,8 @@ const claimsOf = (token: string) => {
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0))));
 };
 
-const createJwt = (claims: Record<string, unknown>, expiresAtMs: number) =>
-  `${toBase64Url({ alg: 'HS256', typ: 'JWT' })}.${toBase64Url({ ...claims, exp: Math.floor(expiresAtMs / 1000) })}.sig`;
+const createJwt = (claims: Record<string, unknown>, expiresAtMs: number, typ = 'JWT') =>
+  `${toBase64Url({ alg: 'HS256', typ })}.${toBase64Url({ ...claims, exp: Math.floor(expiresAtMs / 1000) })}.sig`;
 
 const expOf = (token: string) => JSON.parse(atob(token.split('.')[1])).exp * 1000;
 
@@ -133,6 +133,10 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
     loginTokenLifetimeMs: 10 * MINUTE_MS,
     clientClockAheadMs: 0,
     invalidLoginTokens: new Set<string>(),
+    topicGrants: [] as string[],
+    grantStatus: 200,
+    subscribeError: undefined as string | undefined,
+    subscribeBodies: [] as Array<Record<string, unknown>>,
   };
 
   vi.spyOn(Date, 'now').mockImplementation(() => now + state.clientClockAheadMs);
@@ -150,9 +154,26 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
     return token;
   };
 
+  const mintTopicGrant = (topicKey: string) => {
+    const grant = createJwt(
+      { sub: state.signedInUser, aud: 'novu', topic: topicKey },
+      now + MINUTE_MS,
+      'novu-subscriber-topic-grant+jwt'
+    );
+    state.topicGrants.push(grant);
+
+    return grant;
+  };
+
   const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
     if (url === TOKEN_ENDPOINT) {
       state.tokenRequests.push(init);
+      const { topicKey } = JSON.parse(init.body as string) as { topicKey?: string };
+      if (topicKey) {
+        return state.grantStatus === 200
+          ? json(200, { token: mintTopicGrant(topicKey) })
+          : json(state.grantStatus, { message: 'not your topic' });
+      }
       if (state.tokenEndpointStatus !== 200) {
         return json(state.tokenEndpointStatus, { message: 'nope' });
       }
@@ -166,6 +187,15 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
       state.sessionBodies.push(body);
       await wait(state.sessionDelayMs);
       const loginToken = body.subscriberToken;
+      if (!loginToken && body.subscriber) {
+        const token = createJwt(
+          { subscriberId: (body.subscriber as { subscriberId: string }).subscriberId, iat: Math.floor(now / 1000) },
+          now + HOUR_MS
+        );
+        state.sessionTokens.push(token);
+
+        return json(200, { data: { token, contextKeys: [], unreadCount: { total: 0, severity: {} } } });
+      }
       if (loginToken && state.invalidLoginTokens.has(loginToken)) {
         return json(400, { statusCode: 400, message: 'Please provide a valid HMAC hash' });
       }
@@ -192,7 +222,21 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
       return json(401, { message: 'Unauthorized', statusCode: 401 });
     }
     const caller = claimsOf(token).subscriberId as string;
-    state.apiCalls.push({ path: new URL(url).pathname, subscriberId: caller });
+    const path = new URL(url).pathname;
+    state.apiCalls.push({ path, subscriberId: caller });
+    if (path.includes('/subscriptions')) {
+      const body = init.body ? (JSON.parse(init.body as string) as Record<string, unknown>) : {};
+      if (init.method === 'POST') {
+        state.subscribeBodies.push(body);
+        if (state.subscribeError) {
+          return json(403, { statusCode: 403, message: 'Forbidden', error: state.subscribeError });
+        }
+      }
+
+      return json(200, {
+        data: init.method === 'GET' ? [] : { id: 'sub_1', identifier: 'ticket-sub', preferences: [] },
+      });
+    }
     await wait(state.apiDelayMs);
     const bodyDelayMs = state.apiBodyDelayMs;
     const body = { data: [{ id: `${caller}_notification` }], hasMore: false, filter: {} };
@@ -212,6 +256,7 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
   return {
     state,
     mintLoginToken,
+    mintTopicGrant,
     advanceTime: (ms: number) => {
       now += ms;
     },
@@ -812,5 +857,137 @@ describe('identity warnings', () => {
 
     await expect(novu.changeSubscriber({ subscriber: { subscriberId: 'other' } })).rejects.toBeInstanceOf(NovuError);
     await expect(novu.changeContext({ context: { tenant: 'org_2' } })).rejects.toBeInstanceOf(NovuError);
+  });
+});
+
+describe('subscribing to a topic with a token source', () => {
+  const subscriptionCalls = (backend: ReturnType<typeof createFakeBackend>) =>
+    backend.state.apiCalls.filter((call) => call.path.includes('/topics/ticket:1/subscriptions'));
+
+  it('asks the token endpoint for a grant for the topic and subscribes with it', async () => {
+    const backend = createFakeBackend();
+    const novu = createNovu();
+
+    const { data, error } = await novu.subscriptions.create({ topicKey: 'ticket:1' });
+
+    expect(error).toBeUndefined();
+    expect(data?.topicKey).toBe('ticket:1');
+    expect(backend.state.tokenRequests.map((request) => request.body)).toEqual(['{}', '{"topicKey":"ticket:1"}']);
+    expect(backend.state.tokenRequests[1]).toMatchObject({ method: 'POST', credentials: 'include' });
+    expect(backend.state.subscribeBodies).toEqual([
+      expect.objectContaining({ topicGrant: backend.state.topicGrants[0] }),
+    ]);
+  });
+
+  it('calls getToken with no topic to sign in and with the topic to subscribe', async () => {
+    const backend = createFakeBackend();
+    const getToken = vi.fn(async ({ topicKey }: { topicKey?: string }) =>
+      topicKey ? backend.mintTopicGrant(topicKey) : backend.mintLoginToken()
+    );
+    const novu = createNovu({ tokenEndpoint: undefined, getToken });
+
+    const { error } = await novu.subscriptions.create({ topicKey: 'ticket:1' });
+
+    expect(error).toBeUndefined();
+    expect(getToken.mock.calls).toEqual([[{}], [{ topicKey: 'ticket:1' }]]);
+    expect(backend.state.subscribeBodies[0].topicGrant).toBe(backend.state.topicGrants[0]);
+  });
+
+  it('returns SubscriptionNotAllowedError without subscribing when the endpoint refuses the grant', async () => {
+    const backend = createFakeBackend();
+    backend.state.grantStatus = 403;
+    const novu = createNovu();
+
+    const { error } = await novu.subscriptions.create({ topicKey: 'ticket:1' });
+    const after = await novu.notifications.list();
+
+    expect(error).toBeInstanceOf(SubscriptionNotAllowedError);
+    expect((error as SubscriptionNotAllowedError).topicKey).toBe('ticket:1');
+    expect(backend.state.subscribeBodies).toEqual([]);
+    expect(after.error).toBeUndefined();
+  });
+
+  it.each(['topic_grant_invalid', 'topic_grant_expired'])(
+    'returns SubscriptionNotAllowedError when Novu refuses the grant with %s',
+    async (code) => {
+      const backend = createFakeBackend();
+      backend.state.subscribeError = code;
+      const novu = createNovu();
+
+      const { error } = await novu.subscriptions.create({ topicKey: 'ticket:1' });
+
+      expect(error).toBeInstanceOf(SubscriptionNotAllowedError);
+      expect(backend.state.subscribeBodies).toHaveLength(1);
+    }
+  );
+
+  it('fails without subscribing when getToken answers a topic request with a login token', async () => {
+    const backend = createFakeBackend();
+    const getToken = vi.fn(async () => backend.mintLoginToken());
+    const novu = createNovu({ tokenEndpoint: undefined, getToken });
+
+    const { error } = await novu.subscriptions.create({ topicKey: 'ticket:1' });
+
+    expect(error).toBeInstanceOf(NovuError);
+    expect(error).not.toBeInstanceOf(SubscriptionNotAllowedError);
+    expect(getToken).toHaveBeenCalledTimes(2);
+    expect(backend.state.subscribeBodies).toEqual([]);
+    expect(warn.mock.calls.some(([message]: unknown[]) => String(message).includes('tokens.create({ topic'))).toBe(
+      true
+    );
+  });
+
+  it('keeps a 403 that is not about the grant a generic error', async () => {
+    const backend = createFakeBackend();
+    backend.state.subscribeError = 'forbidden';
+    const novu = createNovu();
+
+    const { error } = await novu.subscriptions.create({ topicKey: 'ticket:1' });
+
+    expect(error).toBeInstanceOf(NovuError);
+    expect(error).not.toBeInstanceOf(SubscriptionNotAllowedError);
+  });
+
+  it('tells subscription.create.resolved listeners the subscription was not allowed', async () => {
+    const backend = createFakeBackend();
+    backend.state.subscribeError = 'topic_grant_invalid';
+    const novu = createNovu();
+    const resolved: unknown[] = [];
+    novu.on('subscription.create.resolved', ({ error }) => resolved.push(error));
+
+    await novu.subscriptions.create({ topicKey: 'ticket:1' });
+
+    expect(resolved).toHaveLength(1);
+    expect(resolved[0]).toBeInstanceOf(SubscriptionNotAllowedError);
+  });
+
+  it('does not ask for a grant to update or unsubscribe', async () => {
+    const backend = createFakeBackend();
+    const novu = createNovu();
+    await novu.notifications.list();
+
+    const updated = await novu.subscriptions.update({ topicKey: 'ticket:1', identifier: 'ticket-sub', name: 'x' });
+    const deleted = await novu.subscriptions.delete({ topicKey: 'ticket:1', identifier: 'ticket-sub' });
+
+    expect([updated.error, deleted.error]).toEqual([undefined, undefined]);
+    expect(subscriptionCalls(backend)).toHaveLength(2);
+    expect(backend.state.tokenRequests).toHaveLength(1);
+  });
+
+  it('subscribes without a grant for a subscriber signed in with a hash', async () => {
+    const backend = createFakeBackend();
+    const novu = new Novu({
+      applicationIdentifier: 'app',
+      subscriber: 'user_1',
+      subscriberHash: 'hash',
+      useCache: false,
+    });
+
+    const { error } = await novu.subscriptions.create({ topicKey: 'ticket:1' });
+
+    expect(error).toBeUndefined();
+    expect(backend.state.tokenRequests).toEqual([]);
+    expect(backend.state.subscribeBodies).toHaveLength(1);
+    expect(backend.state.subscribeBodies[0]).not.toHaveProperty('topicGrant');
   });
 });
