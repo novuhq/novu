@@ -483,18 +483,21 @@ export class InboxService {
     topicKey,
     topicName,
     preferences,
+    topicGrant,
   }: {
     identifier?: string;
     name?: string;
     topicKey: string;
     topicName?: string;
     preferences?: Array<PreferenceFilter>;
+    topicGrant?: string;
   }): Promise<SubscriptionResponse> {
     return this.#httpClient.post(`${INBOX_ROUTE}/topics/${topicKey}/subscriptions`, {
       identifier,
       name,
       ...(topicName && { topic: { name: topicName } }),
       ...(preferences !== undefined && { preferences }),
+      ...(topicGrant !== undefined && { topicGrant }),
     });
   }
 
