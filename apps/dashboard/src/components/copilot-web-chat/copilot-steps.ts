@@ -8,7 +8,7 @@ import {
   type StepTypeEnum,
 } from '@novu/shared';
 import { splitCopilotTurns } from './copilot-answers';
-import { getOpenReviewActions, getReviewSpan } from './copilot-web-chat-utils';
+import { findRepliesStart, getOpenReviewActions, getReviewSpan, isLateStoppedCard } from './copilot-web-chat-utils';
 
 const CHANGE_KINDS: ReadonlySet<string> = new Set(Object.values(CopilotWorkflowChangeEnum));
 
@@ -126,27 +126,9 @@ export function getThoughtSeconds(steps: readonly CopilotStepEventData[]): numbe
   return Math.max(1, Math.round(elapsedMs / 1000));
 }
 
-/** Where the replies to the user message before `index` start: right after it, or at 0 when there is none. */
-function findRepliesStart(messages: readonly AgentMessage[], index: number): number {
-  let start = index;
-  while (start > 0 && messages[start - 1].role !== 'user') start--;
-
-  return start;
-}
-
-function hasCard(message: AgentMessage): boolean {
-  return message.parts.some((part) => part.type === 'card');
-}
-
-function hasText(message: AgentMessage): boolean {
-  return message.parts.some((part) => part.type === 'text' && part.text.trim().length > 0);
-}
-
 /**
  * The replies of the turn a card ends, the card's message included: what the agent sent since the user message before
- * the card. A card only lands after a newer message when it is a stopped turn's, which the agent posts once the stop
- * settled; so a card that the newer turn has not replied (or stopped) before goes to the stopped turn ahead of it, when
- * that one has no card yet.
+ * the card, or for a stopped turn's card that landed after the user's next message, that stopped turn's.
  */
 function getCardTurnReplies(messages: readonly AgentMessage[], sourceMessageId: string): AgentMessage[] {
   const cardIndex = messages.findIndex((message) =>
@@ -155,14 +137,10 @@ function getCardTurnReplies(messages: readonly AgentMessage[], sourceMessageId: 
   if (cardIndex < 0) return [];
 
   const start = findRepliesStart(messages, cardIndex);
-  const repliesBefore = messages.slice(start, cardIndex);
-  const promptIndex = start - 1;
-  if (promptIndex > 0 && !repliesBefore.some((message) => message.stopped || hasText(message))) {
-    const earlierTurn = messages.slice(findRepliesStart(messages, promptIndex), promptIndex);
-    const isLateStoppedCard =
-      earlierTurn.some((message) => message.stopped) && !earlierTurn.some((message) => hasCard(message));
+  if (isLateStoppedCard(messages, cardIndex)) {
+    const promptIndex = start - 1;
 
-    if (isLateStoppedCard) return [...earlierTurn, messages[cardIndex]];
+    return [...messages.slice(findRepliesStart(messages, promptIndex), promptIndex), messages[cardIndex]];
   }
 
   return messages.slice(start, cardIndex + 1);
@@ -228,6 +206,13 @@ export function getOpenReviewSourceMessageId(messages: readonly AgentMessage[]):
   const { keep, revert } = getOpenReviewActions(messages);
 
   return keep?.sourceMessageId ?? revert?.sourceMessageId;
+}
+
+/** Whether the open review runs back to the oldest message loaded, so its first turn may be on an older page. */
+export function openReviewReachesLoadedStart(messages: readonly AgentMessage[]): boolean {
+  const sourceMessageId = getOpenReviewSourceMessageId(messages);
+
+  return !!sourceMessageId && getReviewSpan(messages, sourceMessageId)?.start === 0;
 }
 
 /**

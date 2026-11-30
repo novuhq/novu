@@ -218,6 +218,17 @@ describe('canTryAgainReview', () => {
     expect(canTryAgainReview([...turn, userMessage('msg_2', 'Shorter')], 'card_review')).toBe(false);
     expect(canTryAgainReview(turn, 'card_missing')).toBe(false);
   });
+
+  // Its Try again would resend the stopped message, not the user's last one.
+  it("leaves Try again off a stopped turn's card that landed after the user's next message", () => {
+    const stopped = { ...assistantMessage('act_stopped', 'Adding the SMS'), stopped: true };
+    const beforeCard = [userMessage('msg_1', 'Add SMS'), stopped, userMessage('msg_2', 'Make it shorter')];
+
+    expect(canTryAgainReview([...beforeCard, reviewCardMessage('card_late')], 'card_late')).toBe(false);
+    expect(
+      canTryAgainReview([...beforeCard, assistantMessage('act_2', 'Shortened'), reviewCardMessage('card_2')], 'card_2')
+    ).toBe(true);
+  });
 });
 
 describe('getReviewCardState', () => {

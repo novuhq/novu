@@ -544,6 +544,39 @@ function findCardIndex(messages: readonly AgentMessage[], sourceMessageId: strin
   return messages.findIndex((message) => !!findCardPart(message, sourceMessageId));
 }
 
+/** Where the replies to the user message before `index` start: right after it, or at 0 when there is none. */
+export function findRepliesStart(messages: readonly AgentMessage[], index: number): number {
+  let start = index;
+  while (start > 0 && messages[start - 1].role !== 'user') start--;
+
+  return start;
+}
+
+function hasCard(message: AgentMessage): boolean {
+  return message.parts.some((part) => part.type === 'card');
+}
+
+function hasText(message: AgentMessage): boolean {
+  return message.parts.some((part) => part.type === 'text' && part.text.trim().length > 0);
+}
+
+/**
+ * Whether the card at `cardIndex` is a stopped turn's that landed after the user's next message. Only such a card lands
+ * after a newer message, since the agent posts it once the stop settled; so it is one the newer turn has not replied
+ * (or stopped) before, when the stopped turn ahead of that message has no card yet.
+ */
+export function isLateStoppedCard(messages: readonly AgentMessage[], cardIndex: number): boolean {
+  const start = findRepliesStart(messages, cardIndex);
+  const promptIndex = start - 1;
+  if (promptIndex <= 0 || messages.slice(start, cardIndex).some((message) => message.stopped || hasText(message))) {
+    return false;
+  }
+
+  const earlierTurn = messages.slice(findRepliesStart(messages, promptIndex), promptIndex);
+
+  return earlierTurn.some((message) => message.stopped) && !earlierTurn.some(hasCard);
+}
+
 /**
  * Where a review card stands, like Cursor's review: `open` offers Keep all · Discard · Try again; `merged` once a
  * later turn changed the workflow again and added to this review, whose card below carries it on; `replaced` once a
@@ -609,12 +642,13 @@ export function getReviewSpan(
 
 /**
  * Whether the review card can still offer Try again, which reverts the review and resends the message its turn
- * answered: only while that is the last message the user sent. The Copilot leaves Try again off a card that covers
- * several turns, and an earlier card of the review renders nothing.
+ * answered: only while that is the last message the user sent. A stopped turn's card that landed after the user's next
+ * message never can, since it would resend the stopped one. The Copilot leaves Try again off a card that covers several
+ * turns, and an earlier card of the review renders nothing.
  */
 export function canTryAgainReview(messages: readonly AgentMessage[], sourceMessageId: string): boolean {
   const index = findCardIndex(messages, sourceMessageId);
-  if (index < 0) return false;
+  if (index < 0 || isLateStoppedCard(messages, index)) return false;
 
   return !messages.slice(index + 1).some((later) => later.role === 'user' && later.status !== 'failed');
 }

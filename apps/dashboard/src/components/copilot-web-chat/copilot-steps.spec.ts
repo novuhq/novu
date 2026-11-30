@@ -16,6 +16,7 @@ import {
   getReviewTurnSteps,
   getReviewWorkflowId,
   getThoughtSeconds,
+  openReviewReachesLoadedStart,
   readCopilotStepEvent,
 } from './copilot-steps';
 
@@ -368,5 +369,26 @@ describe('getCanvasChanges', () => {
     ];
 
     expect(getCanvasChanges(answering, { isAnswering: true, workflowId: 'wf_1' })).toEqual([]);
+  });
+});
+
+describe('openReviewReachesLoadedStart', () => {
+  const turn = (index: number) => [
+    userMessage(`msg_${index}`),
+    assistantMessage(`run_${index}`, [stepPart({ id: `step_${index}`, label: 'Edited', change: EMAIL_EDITED })]),
+  ];
+
+  // A resumed chat holds only the newest page, so the open review's first turns may be on an older one.
+  it('is true while the open review runs back to the oldest message loaded', () => {
+    expect(openReviewReachesLoadedStart([...turn(1), reviewCard('card_1')])).toBe(true);
+    expect(openReviewReachesLoadedStart([...turn(1), ...turn(2), reviewCard('card_2')])).toBe(true);
+  });
+
+  it('is false once an answered review bounds it, or with no open review', () => {
+    const answered = [...turn(0), reviewCard('card_0'), noteCard('note_0')];
+
+    expect(openReviewReachesLoadedStart([...answered, ...turn(1), reviewCard('card_1')])).toBe(false);
+    expect(openReviewReachesLoadedStart(answered)).toBe(false);
+    expect(openReviewReachesLoadedStart(turn(1))).toBe(false);
   });
 });
