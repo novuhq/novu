@@ -1,7 +1,7 @@
 import { Accessor, batch, createEffect, createResource, createSignal, onCleanup, onMount, Setter } from 'solid-js';
 
 export function createInfiniteScroll<T>(
-  fetcher: (after: string | undefined) => Promise<{ data: T[]; hasMore: boolean }>,
+  fetcher: (after: string | undefined) => Promise<{ data: T[]; hasMore: boolean } | undefined>,
   options: {
     paginationField: string;
     dependency?: Accessor<unknown>;
@@ -28,9 +28,15 @@ export function createInfiniteScroll<T>(
   const [initialLoading, setInitialLoading] = createSignal(true);
   const [after, setAfter] = createSignal<string | undefined>(undefined);
   const [end, setEnd] = createSignal(false);
+  let reloadFallback: { data: T[]; hasMore: boolean } | undefined;
   const [contents, { mutate, refetch }] = createResource(
     () => ({ trigger: true, after: after(), dependency: options.dependency?.() }),
-    (params) => fetcher(params.after)
+    async (params) => {
+      const fallback = reloadFallback;
+      reloadFallback = undefined;
+
+      return (await fetcher(params.after)) ?? fallback ?? { data: [], hasMore: false };
+    }
   );
 
   let observedElement: Element | null = null;
@@ -145,6 +151,7 @@ export function createInfiniteScroll<T>(
   };
 
   const reloadFirstPage = async () => {
+    reloadFallback = { data: data(), hasMore: !end() };
     setEnd(false);
     if (after() !== undefined) {
       setAfter(undefined);

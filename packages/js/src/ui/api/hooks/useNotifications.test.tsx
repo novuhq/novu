@@ -16,6 +16,7 @@ const createJwt = (claims: Record<string, unknown>) =>
 const subscriberOf = (token: string) => JSON.parse(atob(token.split('.')[1])).subscriberId as string;
 
 const signedOut = new Set<string>();
+let listsFail = false;
 const serverInbox = new Map<string, string[]>();
 let heldList: { promise: Promise<void>; release: () => void } | undefined;
 const holdLists = () => {
@@ -86,6 +87,9 @@ const fakeFetch = vi.fn(async (url: string, init: RequestInit) => {
   }
 
   await heldList?.promise;
+  if (listsFail) {
+    return json(500, { statusCode: 500, message: 'Internal Server Error' });
+  }
 
   return json(200, { data: inboxOf(caller).map((id) => ({ id })), hasMore: false, filter: {} });
 });
@@ -94,6 +98,7 @@ const wait = (ms = 50) => new Promise((resolve) => setTimeout(resolve, ms));
 
 beforeEach(() => {
   signedOut.clear();
+  listsFail = false;
   serverInbox.clear();
   heldList = undefined;
   FakeWebSocket.instances = [];
@@ -205,6 +210,42 @@ describe('the Inbox after the socket was down', () => {
 
     expect(shown()).toEqual(['alice_sent_while_down', 'alice_notification']);
     expect(unreadTotal()).toBe(2);
+    dispose();
+    await novu.socket.disconnect();
+  });
+  it('keeps showing the notifications it had when the reload after the reconnect fails', async () => {
+    const novu = new Novu({
+      applicationIdentifier: 'app',
+      getToken: async () => 'login:alice',
+      socketOptions: { minReconnectionDelay: 10, maxReconnectionDelay: 20 },
+    });
+    let shown: () => string[] = () => [];
+    const List = () => {
+      const { data } = useNotificationsInfiniteScroll({ options: () => ({ limit: 10 }) });
+      shown = () => data().map((notification) => notification.id);
+
+      return null;
+    };
+    const mountPoint = document.createElement('div');
+    document.body.appendChild(mountPoint);
+    const dispose = render(
+      () => (
+        <NovuProvider novu={() => novu}>
+          <List />
+        </NovuProvider>
+      ),
+      mountPoint
+    );
+    await novu.socket.connect();
+    await wait();
+    expect(shown()).toEqual(['alice_notification']);
+
+    listsFail = true;
+    FakeWebSocket.instances[0].drop();
+    await wait();
+
+    expect(FakeWebSocket.instances.filter((ws) => ws.readyState === FakeWebSocket.OPEN)).toHaveLength(1);
+    expect(shown()).toEqual(['alice_notification']);
     dispose();
     await novu.socket.disconnect();
   });

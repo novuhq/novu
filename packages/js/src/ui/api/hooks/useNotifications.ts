@@ -18,7 +18,7 @@ export const useNotificationsInfiniteScroll = (props: UseNotificationsInfiniteSc
     async (after) => {
       const { data } = await novuAccessor().notifications.list({ ...(props.options() || {}), after });
 
-      return { data: data?.notifications ?? [], hasMore: data?.hasMore ?? false };
+      return data && { data: data.notifications, hasMore: data.hasMore };
     },
     {
       paginationField: 'id',
