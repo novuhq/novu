@@ -33,6 +33,10 @@ export class ContentService {
   extractVariables(content: string): IMustacheVariable[] {
     if (!content) return [];
 
+    if (typeof content !== 'string') {
+      throw new BadRequestException('Failed to extract variables');
+    }
+
     try {
       const ast: hbs.AST.Program = Handlebars.parseWithoutProcessing(content);
 

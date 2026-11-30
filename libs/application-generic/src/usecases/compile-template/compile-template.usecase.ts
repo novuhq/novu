@@ -157,6 +157,11 @@ export class CompileTemplate {
   ): Promise<string> {
     const templateContent = command.template || '';
 
+    // handlebars.compile() also accepts a pre-parsed AST object; user input must only ever reach it as a string.
+    if (typeof templateContent !== 'string') {
+      throw new BadRequestException('Template content must be a string');
+    }
+
     let result = '';
     try {
       const handlebars = createHandlebarsInstance(i18nInstance);
