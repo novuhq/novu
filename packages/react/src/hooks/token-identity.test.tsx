@@ -43,6 +43,11 @@ class FakeWebSocket extends EventTarget {
   close() {
     this.readyState = FakeWebSocket.CLOSED;
   }
+
+  drop() {
+    this.readyState = FakeWebSocket.CLOSED;
+    this.dispatchEvent(Object.assign(new Event('close'), { code: 1006, reason: '', wasClean: false }));
+  }
 }
 
 const createLockManager = () => {
@@ -76,8 +81,26 @@ const subscriberOf = (token: string) => JSON.parse(atob(token.split('.')[1])).su
 
 const requests: Array<{ url: string; subscriberId?: string }> = [];
 const signedOut = new Set<string>();
-/** A notifications list request of this subscriber waits for the test to release it. */
-const heldLists = new Map<string, () => void>();
+type ServerNotification = { id: string; read: boolean };
+const serverInbox = new Map<string, ServerNotification[]>();
+const inboxOf = (subscriberId: string): ServerNotification[] =>
+  serverInbox.get(subscriberId) ?? [{ id: `${subscriberId}_notification`, read: subscriberId === 'alice' }];
+const heldLists = new Map<string, Promise<void>>();
+const holdListsOf = (subscriberId: string) => {
+  let release = () => {};
+  heldLists.set(
+    subscriberId,
+    new Promise<void>((resolve) => {
+      release = resolve;
+    })
+  );
+
+  return () => {
+    heldLists.delete(subscriberId);
+    release();
+  };
+};
+const failingLists = new Set<string>();
 
 const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
@@ -99,7 +122,9 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     return { ok: false, status: 401, json: async () => ({ statusCode: 401, message: 'Unauthorized' }) };
   }
   if (url.includes('/notifications/count')) {
-    return json({ data: [{ count: caller === 'bob' ? 2 : 0, filter: { read: false } }] });
+    const unread = caller ? inboxOf(caller).filter((notification) => !notification.read).length : 0;
+
+    return json({ data: [{ count: unread, filter: { read: false } }] });
   }
   if (url.includes('/subscriptions/')) {
     return json({ data: caller === 'bob' ? { id: 'sub_bob', identifier: 'tk_news:si_bob' } : null });
@@ -132,12 +157,14 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     });
   }
   if (url.includes('/inbox/notifications') && !url.includes('/count')) {
-    const held = caller ? heldLists.get(caller) : undefined;
-    if (held) {
-      await new Promise<void>((resolve) => heldLists.set(caller as string, resolve));
+    await (caller ? heldLists.get(caller) : undefined);
+    if (caller && failingLists.has(caller)) {
+      return { ok: false, status: 500, json: async () => ({ statusCode: 500, message: 'Internal Server Error' }) };
     }
+    const onlyUnread = new URL(url).searchParams.get('read') === 'false';
+    const notifications = caller ? inboxOf(caller).filter((notification) => !onlyUnread || !notification.read) : [];
 
-    return json({ data: [{ id: `${caller}_notification` }], hasMore: false, filter: {} });
+    return json({ data: notifications.map(({ id }) => ({ id })), hasMore: false, filter: {} });
   }
   if (url.endsWith('/topics/news/subscriptions') && init?.method === 'POST') {
     // With context preferences off, the server stores the identifier without the context.
@@ -160,6 +187,8 @@ beforeEach(() => {
   requests.length = 0;
   signedOut.clear();
   heldLists.clear();
+  failingLists.clear();
+  serverInbox.clear();
   vi.stubGlobal('WebSocket', FakeWebSocket);
   vi.stubGlobal('fetch', fakeFetch);
   Object.defineProperty(navigator, 'locks', { value: createLockManager(), configurable: true });
@@ -323,7 +352,7 @@ describe('hooks under a token source', () => {
 
       return null;
     };
-    heldLists.set('alice', () => {});
+    const releaseAlice = holdListsOf('alice');
     render(
       <NovuProvider applicationIdentifier="app" getToken={async () => `login:${user}`}>
         <Probe />
@@ -338,7 +367,7 @@ describe('hooks under a token source', () => {
     });
     await flush();
     await act(async () => {
-      heldLists.get('alice')?.();
+      releaseAlice();
     });
     await flush();
 
@@ -391,9 +420,134 @@ describe('hooks under a token source', () => {
     expect(state.novu?.subscriberId).toBe('bob');
     expect(state).toMatchObject({
       notifications: ['bob_notification'],
-      unread: 2,
+      unread: 1,
       emailEnabled: true,
       subscription: { id: 'sub_bob' },
     });
+  });
+});
+
+describe('hooks after the socket was down', () => {
+  it('show a notification sent while the socket was down, in the list and the count, without a reload', async () => {
+    let state: { notifications?: string[]; unread?: number; isLoading?: boolean } = {};
+    const Probe = () => {
+      const { notifications, isLoading } = useNotifications();
+      const { counts } = useCounts({ filters: [{ read: false }] });
+      state = {
+        notifications: notifications?.map((notification) => notification.id),
+        unread: counts?.[0]?.count,
+        isLoading,
+      };
+
+      return null;
+    };
+    render(
+      <NovuProvider
+        applicationIdentifier="app"
+        getToken={async () => 'login:alice'}
+        socketOptions={{ minReconnectionDelay: 10, maxReconnectionDelay: 20 }}
+      >
+        <Probe />
+      </NovuProvider>
+    );
+    await flush();
+    expect(state).toEqual({ notifications: ['alice_notification'], unread: 0, isLoading: false });
+
+    serverInbox.set('alice', [
+      { id: 'alice_sent_while_down', read: false },
+      { id: 'alice_notification', read: true },
+    ]);
+    const releaseLists = holdListsOf('alice');
+    await act(async () => {
+      FakeWebSocket.instances.find((ws) => ws.readyState === FakeWebSocket.OPEN)?.drop();
+    });
+    await flush(100);
+
+    expect(FakeWebSocket.instances.filter((ws) => ws.readyState === FakeWebSocket.OPEN)).toHaveLength(1);
+    expect(state).toEqual({ notifications: ['alice_notification'], unread: 1, isLoading: false });
+
+    await act(async () => {
+      releaseLists();
+    });
+    await flush();
+
+    expect(state).toEqual({
+      notifications: ['alice_sent_while_down', 'alice_notification'],
+      unread: 1,
+      isLoading: false,
+    });
+  });
+
+  it('shows the list of the filter chosen while a reconnect refetch was running', async () => {
+    let state: { notifications?: string[] } = {};
+    const Probe = ({ read }: { read?: boolean }) => {
+      const { notifications } = useNotifications({ read });
+      state = { notifications: notifications?.map((notification) => notification.id) };
+
+      return null;
+    };
+    const App = ({ read }: { read?: boolean }) => (
+      <NovuProvider
+        applicationIdentifier="app"
+        getToken={async () => 'login:alice'}
+        socketOptions={{ minReconnectionDelay: 10, maxReconnectionDelay: 20 }}
+      >
+        <Probe read={read} />
+      </NovuProvider>
+    );
+    serverInbox.set('alice', [
+      { id: 'alice_unread', read: false },
+      { id: 'alice_read', read: true },
+    ]);
+    const { rerender } = render(<App />);
+    await flush();
+    expect(state.notifications).toEqual(['alice_unread', 'alice_read']);
+
+    const releaseReconnectRefetch = holdListsOf('alice');
+    await act(async () => {
+      FakeWebSocket.instances.find((ws) => ws.readyState === FakeWebSocket.OPEN)?.drop();
+    });
+    await flush(100);
+    heldLists.delete('alice');
+    rerender(<App read={false} />);
+    await flush();
+    expect(state.notifications).toEqual(['alice_unread']);
+
+    await act(async () => {
+      releaseReconnectRefetch();
+    });
+    await flush();
+
+    expect(state.notifications).toEqual(['alice_unread']);
+  });
+
+  it('clears a list error once the reconnect refetch loaded the list', async () => {
+    let state: { notifications?: string[]; error?: unknown } = {};
+    const Probe = () => {
+      const { notifications, error } = useNotifications();
+      state = { notifications: notifications?.map((notification) => notification.id), error };
+
+      return null;
+    };
+    failingLists.add('alice');
+    render(
+      <NovuProvider
+        applicationIdentifier="app"
+        getToken={async () => 'login:alice'}
+        socketOptions={{ minReconnectionDelay: 10, maxReconnectionDelay: 20 }}
+      >
+        <Probe />
+      </NovuProvider>
+    );
+    await flush();
+    expect(state.error).toBeDefined();
+
+    failingLists.delete('alice');
+    await act(async () => {
+      FakeWebSocket.instances.find((ws) => ws.readyState === FakeWebSocket.OPEN)?.drop();
+    });
+    await flush(100);
+
+    expect(state).toEqual({ notifications: ['alice_notification'], error: undefined });
   });
 });
