@@ -1,12 +1,13 @@
 import type { AgentApprovalPart } from '@novu/js';
 import { ChannelTypeEnum, ENDPOINT_TYPES, type IIntegration } from '@novu/shared';
-import { type ReactNode, useId, useMemo, useState } from 'react';
+import { type ReactNode, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import type { SubscriberCredentialsProviderId } from '@/api/subscriber-credentials';
 import { Button } from '@/components/primitives/button';
 import { Input } from '@/components/primitives/input';
 import { getProviderDisplayName } from '@/components/subscribers/credentials/build-credential-groups';
 import { CredentialVisibilityToggle } from '@/components/subscribers/credentials/credential-visibility-toggle';
 import { useEnvironment } from '@/context/environment/hooks';
+import { useCopilotSettings } from '@/hooks/use-copilot-settings';
 import { useCreateChannelEndpoint } from '@/hooks/use-create-channel-endpoint';
 import { useFetchIntegrations } from '@/hooks/use-fetch-integrations';
 import { useUpdateSubscriberCredentials } from '@/hooks/use-update-subscriber-credentials';
@@ -15,11 +16,12 @@ import {
   type CopilotCredentialRequest,
   getCredentialCopy,
   getCredentialIntegrations,
-  isCredentialSaved,
+  getCredentialSaveState,
   isValidCredentialValue,
-  markCredentialSaved,
   pickInitialIntegration,
   readCredentialRequest,
+  setCredentialSaveState,
+  subscribeCredentialSaves,
 } from './copilot-credential';
 import { useCopilotWebChat } from './copilot-web-chat-context';
 
@@ -31,6 +33,8 @@ import { useCopilotWebChat } from './copilot-web-chat-context';
 export function CopilotCredentialCard({ part }: { part: AgentApprovalPart }) {
   const { currentEnvironment } = useEnvironment();
   const { integrations, isPending, isError } = useFetchIntegrations();
+  const { settings } = useCopilotSettings();
+  const saveState = useCredentialSaveState(part.approvalId);
   const request = readCredentialRequest(part.input);
   const channel = request?.channel;
   const options = useMemo(
@@ -42,13 +46,13 @@ export function CopilotCredentialCard({ part }: { part: AgentApprovalPart }) {
   if (part.state !== 'pending') {
     return (
       <p className="text-xs leading-4 text-text-soft">
-        {describeDecision(part)}: {change}.
+        {describeDecision(part.state, saveState === 'saved')}: {change}.
       </p>
     );
   }
 
-  // A card that mounts again after its value was saved only approves; it needs no form or integrations.
-  if (isCredentialSaved(part.approvalId)) {
+  // Once the value is saved, the card only approves; it needs no form or integrations.
+  if (saveState === 'saved') {
     return (
       <CredentialCardFrame
         title={change}
@@ -63,13 +67,14 @@ export function CopilotCredentialCard({ part }: { part: AgentApprovalPart }) {
 
   const unavailable = describeUnavailable({
     request,
+    editsEnabled: settings.editsEnabled,
     isPending,
     // A failed refetch keeps the integrations it had, and the form can still use them.
     isError: isError && !integrations,
     hasOptions: options.length > 0,
     environmentName: currentEnvironment?.name,
   });
-  if (!request || unavailable) {
+  if (!request || (unavailable && saveState !== 'saving')) {
     return (
       <CredentialCardFrame title={change} approvalId={part.approvalId}>
         <p className="text-xs leading-4 text-text-soft">{unavailable}</p>
@@ -77,17 +82,29 @@ export function CopilotCredentialCard({ part }: { part: AgentApprovalPart }) {
     );
   }
 
-  return <CredentialForm approvalId={part.approvalId} title={change} request={request} options={options} />;
+  return (
+    <CredentialForm
+      approvalId={part.approvalId}
+      title={change}
+      request={request}
+      options={options}
+      isSaving={saveState === 'saving'}
+    />
+  );
+}
+
+function useCredentialSaveState(approvalId: string) {
+  return useSyncExternalStore(subscribeCredentialSaves, () => getCredentialSaveState(approvalId));
 }
 
 /**
  * The record a decided card leaves. "Not saved", not "Skipped": a request left unanswered by a new message expires as
  * denied. A value saved before that still counts as saved, though the Copilot was told nothing changed.
  */
-function describeDecision(part: AgentApprovalPart): string {
-  if (part.state === 'approved') return 'Saved';
+function describeDecision(state: AgentApprovalPart['state'], saved: boolean): string {
+  if (state === 'approved') return 'Saved';
 
-  return isCredentialSaved(part.approvalId) ? "Saved, but the Copilot wasn't told" : 'Not saved';
+  return saved ? "Saved, but the Copilot wasn't told" : 'Not saved';
 }
 
 /** Approves a request whose value is already saved. */
@@ -111,18 +128,24 @@ function ContinueButton({ approvalId }: { approvalId: string }) {
 /** Why the form can't show, or nothing when it can. */
 function describeUnavailable({
   request,
+  editsEnabled,
   isPending,
   isError,
   hasOptions,
   environmentName = 'This environment',
 }: {
   request?: CopilotCredentialRequest;
+  editsEnabled: boolean;
   isPending: boolean;
   isError: boolean;
   hasOptions: boolean;
   environmentName?: string;
 }): string | undefined {
   if (!request) return "This request doesn't name a subscriber and a channel.";
+  // The Copilot holds back its changes then, and this card is one of them, though it saves through the dashboard.
+  if (!editsEnabled) {
+    return "An admin turned off edits from Copilot in Organization settings. Add it on the subscriber's page.";
+  }
   if (isPending) return 'Loading integrations…';
   if (isError) return "Couldn't load the integrations. Reopen the Copilot to try again.";
   if (hasOptions) return undefined;
@@ -137,11 +160,14 @@ function CredentialForm({
   title,
   request,
   options,
+  isSaving,
 }: {
   approvalId: string;
   title: string;
   request: CopilotCredentialRequest;
   options: IIntegration[];
+  /** A save of this approval is running, perhaps started before the popover was reopened. */
+  isSaving: boolean;
 }) {
   const inputId = useId();
   const { respondToApproval, pendingApprovalId } = useCopilotWebChat();
@@ -149,9 +175,6 @@ function CredentialForm({
   const [selectedId, setSelectedId] = useState<string>();
   const [value, setValue] = useState('');
   const [visible, setVisible] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  // Once the value is stored, the card only approves (`isCredentialSaved`).
-  const [saved, setSaved] = useState(() => isCredentialSaved(approvalId));
   const [error, setError] = useState<string>();
 
   const integration =
@@ -161,34 +184,29 @@ function CredentialForm({
   const isResponding = isSaving || pendingApprovalId === approvalId;
 
   const save = async () => {
-    if (!saved) {
-      if (!integration) {
-        setError('Pick the integration to save it to.');
+    if (!integration) {
+      setError('Pick the integration to save it to.');
 
-        return;
-      }
-      if (!isValidCredentialValue(request.channel, value)) {
-        setError(copy.invalid);
+      return;
+    }
+    if (!isValidCredentialValue(request.channel, value)) {
+      setError(copy.invalid);
 
-        return;
-      }
-
-      setIsSaving(true);
-      setError(undefined);
-      try {
-        await saveCredential(request, integration, value.trim());
-      } catch {
-        setError("Couldn't save it. Try again.");
-
-        return;
-      } finally {
-        setIsSaving(false);
-      }
-      markCredentialSaved(approvalId);
-      setSaved(true);
-      setValue('');
+      return;
     }
 
+    setError(undefined);
+    setCredentialSaveState(approvalId, 'saving');
+    try {
+      await saveCredential(request, integration, value.trim());
+    } catch {
+      setCredentialSaveState(approvalId, undefined);
+      setError("Couldn't save it. Try again.");
+
+      return;
+    }
+    // The card then shows only Continue; this approval still goes out if the popover closed meanwhile.
+    setCredentialSaveState(approvalId, 'saved');
     // Reports its own failure and leaves the card pending, so Continue can send it again.
     await respondToApproval(approvalId, 'approved');
   };
@@ -199,7 +217,6 @@ function CredentialForm({
       providerName={providerName}
       approvalId={approvalId}
       busy={isSaving}
-      canSkip={!saved}
       action={
         <Button
           type="button"
@@ -209,7 +226,7 @@ function CredentialForm({
           disabled={isResponding}
           onClick={() => void save()}
         >
-          {saved ? 'Continue' : copy.save}
+          {copy.save}
         </Button>
       }
     >
@@ -222,7 +239,7 @@ function CredentialForm({
               size="2xs"
               variant="secondary"
               mode={option._id === integration?._id ? 'filled' : 'outline'}
-              disabled={isSaving || saved}
+              disabled={isSaving}
               onClick={() => setSelectedId(option._id)}
             >
               {option.name}
@@ -244,7 +261,7 @@ function CredentialForm({
         spellCheck={false}
         placeholder={copy.placeholder}
         value={value}
-        disabled={isSaving || saved}
+        disabled={isSaving}
         hasError={!!error}
         onChange={(event) => setValue(event.target.value)}
         inlineTrailingNode={
@@ -256,7 +273,7 @@ function CredentialForm({
         }
       />
       <p className="text-xs leading-4 text-text-soft">
-        {describeFormHint({ error, saved, hasIntegration: !!integration, providerId: request.providerId })}
+        {describeFormHint({ error, isSaving, hasIntegration: !!integration, providerId: request.providerId })}
       </p>
     </CredentialCardFrame>
   );
@@ -264,17 +281,17 @@ function CredentialForm({
 
 function describeFormHint({
   error,
-  saved,
+  isSaving,
   hasIntegration,
   providerId,
 }: {
   error?: string;
-  saved: boolean;
+  isSaving: boolean;
   hasIntegration: boolean;
   providerId?: string;
 }): string {
   if (error) return error;
-  if (saved) return 'Saved. Continue so the Copilot can check it.';
+  if (isSaving) return 'Saving…';
   if (!hasIntegration && providerId) {
     return `This form can't save to a ${getProviderDisplayName(providerId)} integration here. Pick another, or add it on the subscriber's page.`;
   }

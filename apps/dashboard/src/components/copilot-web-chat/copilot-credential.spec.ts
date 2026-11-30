@@ -1,13 +1,14 @@
 import { ChannelTypeEnum, ChatProviderIdEnum, type IIntegration, PushProviderIdEnum } from '@novu/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   getCredentialIntegrations,
+  getCredentialSaveState,
   isCredentialRequest,
-  isCredentialSaved,
   isValidCredentialValue,
-  markCredentialSaved,
   pickInitialIntegration,
   readCredentialRequest,
+  setCredentialSaveState,
+  subscribeCredentialSaves,
 } from './copilot-credential';
 
 const ENV_ID = 'env-prod';
@@ -126,14 +127,23 @@ describe('pickInitialIntegration', () => {
   });
 });
 
-describe('markCredentialSaved', () => {
-  it('remembers a saved approval, so the card that mounts again only approves', () => {
-    expect(isCredentialSaved('approval_saved')).toBe(false);
+describe('setCredentialSaveState', () => {
+  it('keeps each approval’s save across card mounts and tells every card that shows it', () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeCredentialSaves(listener);
 
-    markCredentialSaved('approval_saved');
+    setCredentialSaveState('approval_1', 'saving');
+    expect(getCredentialSaveState('approval_1')).toBe('saving');
 
-    expect(isCredentialSaved('approval_saved')).toBe(true);
-    expect(isCredentialSaved('approval_other')).toBe(false);
+    setCredentialSaveState('approval_1', 'saved');
+    expect(getCredentialSaveState('approval_1')).toBe('saved');
+    expect(getCredentialSaveState('approval_2')).toBeUndefined();
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    unsubscribe();
+    setCredentialSaveState('approval_1', undefined);
+    expect(getCredentialSaveState('approval_1')).toBeUndefined();
+    expect(listener).toHaveBeenCalledTimes(2);
   });
 });
 

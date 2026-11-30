@@ -13,18 +13,33 @@ export type CopilotCredentialRequest = {
   providerId?: string;
 };
 
-/**
- * Approvals whose value the dashboard already saved. A card mounts again when the popover reopens, and it must then
- * only approve: denying would tell the Copilot nothing changed, and saving again would add a second token or webhook.
- */
-const savedApprovalIds = new Set<string>();
+/** Where the dashboard is with saving one approval's value. */
+export type CredentialSaveState = 'saving' | 'saved';
 
-export function markCredentialSaved(approvalId: string): void {
-  savedApprovalIds.add(approvalId);
+/**
+ * Each approval's save, kept outside the card: it mounts again when the popover reopens, even mid-save. While saving,
+ * the card can't save again (a second token or webhook); once saved, it only approves, since denying would tell the
+ * Copilot nothing changed.
+ */
+const saveStates = new Map<string, CredentialSaveState>();
+const saveListeners = new Set<() => void>();
+
+export function getCredentialSaveState(approvalId: string): CredentialSaveState | undefined {
+  return saveStates.get(approvalId);
 }
 
-export function isCredentialSaved(approvalId: string): boolean {
-  return savedApprovalIds.has(approvalId);
+/** Records a save starting, finishing, or failing (`undefined`), and tells every card that shows it. */
+export function setCredentialSaveState(approvalId: string, state: CredentialSaveState | undefined): void {
+  if (state) saveStates.set(approvalId, state);
+  else saveStates.delete(approvalId);
+
+  for (const listener of saveListeners) listener();
+}
+
+export function subscribeCredentialSaves(listener: () => void): () => void {
+  saveListeners.add(listener);
+
+  return () => saveListeners.delete(listener);
 }
 
 /** Whether an approval is the Copilot asking for a credential, which the dashboard saves before approving. */
