@@ -79,6 +79,7 @@ export class Notifications extends BaseModule {
         this._emitter.emit('notifications.list.pending', { args, data });
 
         if (!data) {
+          const epoch = this.cache.epoch;
           const response = await this._inboxService.fetchNotifications({
             limit,
             ...restOptions,
@@ -90,7 +91,7 @@ export class Notifications extends BaseModule {
             notifications: response.data.map((el) => new Notification(el, this._emitter, this._inboxService)),
           };
 
-          if (shouldUseCache) {
+          if (shouldUseCache && epoch === this.cache.epoch) {
             this.cache.set(args, data);
             data = this.cache.getAll(args);
           }

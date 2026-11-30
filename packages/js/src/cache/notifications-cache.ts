@@ -143,6 +143,8 @@ export class NotificationsCache {
    * The key is the stringified notifications filter, the values are the paginated notifications.
    */
   #cache: Cache<ListNotificationsResponse>;
+  /** Bumped by every clear, so a list request that started before one does not write its response. */
+  #epoch = 0;
 
   constructor({ emitter, inboxService }: { emitter: NovuEventEmitter; inboxService: InboxService }) {
     this.#emitter = emitter;
@@ -320,6 +322,10 @@ export class NotificationsCache {
     return this.#cache.get(getCacheKey(args)) !== undefined;
   }
 
+  get epoch(): number {
+    return this.#epoch;
+  }
+
   set(args: ListNotificationsArgs, data: ListNotificationsResponse): void {
     this.#cache.set(getCacheKey(args), {
       ...data,
@@ -402,6 +408,7 @@ export class NotificationsCache {
   }
 
   clear(filter: NotificationFilter): void {
+    this.#epoch += 1;
     const keys = this.#cache.keys();
     keys.forEach((key) => {
       if (isSameFilter(getFilter(key), filter)) {
@@ -411,6 +418,7 @@ export class NotificationsCache {
   }
 
   clearAll(): void {
+    this.#epoch += 1;
     this.#cache.clear();
   }
 }
