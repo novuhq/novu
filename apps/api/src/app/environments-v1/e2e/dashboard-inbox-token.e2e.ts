@@ -90,6 +90,18 @@ describe('Dashboard Inbox token - /environments/me/dashboard-inbox-token (POST) 
     expect((jwt.decode(res.body.data.token) as JwtPayload).environmentId).to.equal(session.environment._id);
   });
 
+  it('should keep opening the Inbox after the environment requires subscriber tokens', async () => {
+    const required = await session.testAgent
+      .put(`/v1/environments/${session.environment._id}/subscriber-tokens`)
+      .send({ required: true });
+    expect(required.status, JSON.stringify(required.body)).to.equal(200);
+
+    const res = await openInbox();
+
+    expect(res.status, JSON.stringify(res.body)).to.equal(201);
+    expect((jwt.decode(res.body.data.token) as JwtPayload).subscriberId).to.equal(session.user._id);
+  });
+
   it('should refuse a timezone that is not an IANA zone', async () => {
     const res = await requestToken({ timezone: 'Mars/Olympus' });
 
