@@ -1,5 +1,4 @@
 import { forwardRef, useState } from 'react';
-import { isInCopilotSurface } from '@/components/copilot-web-chat/copilot-surface';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/primitives/sheet';
 import { VisuallyHidden } from '@/components/primitives/visually-hidden';
 import { SubscriberTabs } from '@/components/subscribers/subscriber-tabs';
@@ -39,13 +38,7 @@ export const SubscriberDrawer = forwardRef<HTMLDivElement, SubscriberDrawerProps
             })}
           />
         )}
-        {/* Ask Copilot keeps the focus in the Copilot composer, not in the drawer. */}
-        <SheetContent
-          ref={combinedRef}
-          onOpenAutoFocus={(event) => {
-            if (isInCopilotSurface(document.activeElement)) event.preventDefault();
-          }}
-        >
+        <SheetContent ref={combinedRef}>
           <VisuallyHidden>
             <SheetTitle />
             <SheetDescription />

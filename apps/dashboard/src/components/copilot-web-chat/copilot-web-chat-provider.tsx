@@ -353,14 +353,14 @@ const MAX_REVIEW_HISTORY_PAGES = 20;
 /**
  * An open review covers every turn since the last answered one, and a resumed chat holds only the newest page of
  * history: older pages load until the review's first turn shows, or its card and the canvas would count only the
- * changes of the turns loaded.
+ * changes of the turns loaded. A page that failed stops it until Load earlier messages loads one.
  */
 function useOpenReviewHistory({ conversationId, isLoading, messages, pagination }: UseWebChatResult) {
   const loadedRef = useRef<{ conversationId?: string; pages: number }>({ pages: 0 });
 
   useEffect(() => {
     if (loadedRef.current.conversationId !== conversationId) loadedRef.current = { conversationId, pages: 0 };
-    if (isLoading || !pagination.hasMore || pagination.status === 'loading') return;
+    if (isLoading || !pagination.hasMore || pagination.status !== 'idle') return;
     if (loadedRef.current.pages >= MAX_REVIEW_HISTORY_PAGES || !openReviewReachesLoadedStart(messages)) return;
 
     loadedRef.current.pages++;
