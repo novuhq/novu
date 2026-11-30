@@ -13,6 +13,7 @@ import {
   getCopilotFollowUps,
   groupCopilotTurns,
   hasCopilotReviewCard,
+  hasOpenCopilotReview,
   readCopilotAnswerDetails,
   readCopilotResultCard,
 } from './copilot-answers';
@@ -282,6 +283,22 @@ describe('getCopilotAnswerText and hasCopilotReviewCard', () => {
 
     expect(hasCopilotReviewCard(turn)).toBe(true);
     expect(getCopilotFollowUps(turn)).toEqual([]);
+  });
+});
+
+describe('hasOpenCopilotReview', () => {
+  const changed = [userMessage('u1', 'Add a digest'), assistantMessage('a1', 'Added a digest.'), reviewCard('c1')];
+  const isOpen = (messages: AgentMessage[]) => hasOpenCopilotReview(groupCopilotTurns(messages)[0], messages);
+
+  it('is open while the review card waits for Keep all, Discard or Try again, also after another message', () => {
+    expect(isOpen(changed)).toBe(true);
+    expect(isOpen([...changed, userMessage('u2', 'Why?'), assistantMessage('a2', 'It batches.')])).toBe(true);
+  });
+
+  it('is closed once the review was answered, for a turn without a review, and without the thread', () => {
+    expect(isOpen([...changed, noteCard('n1')])).toBe(false);
+    expect(isOpen([userMessage('u1', 'Hi'), assistantMessage('a1', 'Hi')])).toBe(false);
+    expect(hasOpenCopilotReview(groupCopilotTurns(changed)[0], [])).toBe(false);
   });
 });
 
