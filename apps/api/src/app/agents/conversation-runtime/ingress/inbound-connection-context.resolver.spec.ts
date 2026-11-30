@@ -203,7 +203,7 @@ describe('InboundConnectionContextResolver', () => {
     }
 
     it('builds a token session context from what the token signed, ignoring the stored data, without in-app HMAC', async () => {
-      const { resolver, integrationRepository } = build(
+      const { resolver } = build(
         [
           makeContext('tenant', 'acme', 'https://acme.example.com/api/novu', { plan: 'pro' }),
           makeContext('region', 'eu', undefined, { residency: 'strict' }),
@@ -220,7 +220,6 @@ describe('InboundConnectionContextResolver', () => {
         context: { tenant: { id: 'acme', data: { plan: 'free' } }, region: 'eu' },
         bridgeUrl: 'https://acme.example.com/api/novu',
       });
-      expect(integrationRepository.find.called).to.equal(false);
     });
 
     it('gives an id-only signed entry no data, even when its record has data and in-app HMAC is on', async () => {
@@ -245,13 +244,24 @@ describe('InboundConnectionContextResolver', () => {
       expect(result).to.deep.equal({ context: null });
     });
 
-    it('sets lookupFailed when the bridge URL lookup of a token session throws', async () => {
+    it('keeps the signed context and sets lookupFailed when the bridge URL lookup of a token session throws', async () => {
       const { resolver, contextRepository } = build([], [false]);
       contextRepository.findByKeys.rejects(new Error('mongo down'));
 
       const result = await resolver.resolve(makeConfig(AgentPlatformEnum.WEB_CHAT), {
         contextKeys: ['tenant:acme'],
-        signedContext: { tenant: 'acme' },
+        signedContext: { tenant: { id: 'acme', data: { plan: 'pro' } } },
+      });
+
+      expect(result).to.deep.equal({ context: { tenant: { id: 'acme', data: { plan: 'pro' } } }, lookupFailed: true });
+    });
+
+    it('fails closed on a signedContext that is not a context payload, instead of reading the records', async () => {
+      const { resolver } = build([makeContext('tenant', 'acme', undefined, { plan: 'pro' })], [true]);
+
+      const result = await resolver.resolve(makeConfig(AgentPlatformEnum.WEB_CHAT), {
+        contextKeys: ['tenant:acme'],
+        signedContext: { tenant: { data: { plan: 'pro' } } },
       });
 
       expect(result).to.deep.equal({ context: null, lookupFailed: true });

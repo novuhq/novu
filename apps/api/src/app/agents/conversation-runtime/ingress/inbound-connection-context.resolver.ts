@@ -9,7 +9,13 @@ import {
   IntegrationRepository,
 } from '@novu/dal';
 import type { AgentContextPayload, AgentContextValue } from '@novu/framework';
-import { ChannelTypeEnum, type ContextPayload, createContextKey, InAppProviderIdEnum } from '@novu/shared';
+import {
+  ChannelTypeEnum,
+  type ContextPayload,
+  createContextKey,
+  InAppProviderIdEnum,
+  isValidContextPayload,
+} from '@novu/shared';
 import { ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import { captureAgentWarning } from '../../shared/errors/capture-agent-sentry';
@@ -24,7 +30,15 @@ function toContextValue(context: ContextEntity): AgentContextValue {
   return context.id;
 }
 
-/** The agent context a token session signed: an entry with data keeps it, an id-only entry gives the plain id. */
+/** A token that signed no context leaves `{}`, which `isValidContextPayload` rejects. */
+function isSignedContext(value: unknown): value is ContextPayload {
+  return (
+    isValidContextPayload(value) ||
+    (typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length === 0)
+  );
+}
+
+/** The agent context a token session signed: an entry with data keeps it, like `toContextValue`; any other gives the id. */
 function toSignedAgentContext(signedContext: ContextPayload): AgentContextPayload {
   const context: AgentContextPayload = {};
 
@@ -32,7 +46,7 @@ function toSignedAgentContext(signedContext: ContextPayload): AgentContextPayloa
     if (typeof value === 'string') {
       context[type] = value;
     } else if (value) {
-      context[type] = value.data === undefined ? value.id : { id: value.id, data: value.data };
+      context[type] = value.data && Object.keys(value.data).length > 0 ? { id: value.id, data: value.data } : value.id;
     }
   }
 
@@ -65,7 +79,8 @@ const FAILED_RESOLVED_CONTEXT: ResolvedInboundContext = { context: null, lookupF
  *    verified per-user context takes precedence over the workspace hint on conflict — the connection
  *    is only a tenant/routing fallback for unlinked authors.
  *
- *  - **Session scope** (web chat): the tenant rides on the subscriber session's `contextKeys`.
+ *  - **Session scope** (web chat): a token session's context is the one its token signed (`signedContext`);
+ *    any other session's tenant rides on its `contextKeys`.
  *
  *  - **Endpoint scope** (Telegram): there is no workspace — the subscriber links their chat via a
  *    `/start` deep link that binds the tenant to their per-subscriber `ChannelEndpoint`. Matched by
@@ -136,9 +151,11 @@ export class InboundConnectionContextResolver {
     config: ResolvedAgentConfig,
     rawEvent: unknown
   ): Promise<ResolvedInboundContext> {
-    const raw = rawEvent as { contextKeys?: unknown; signedContext?: ContextPayload | null } | null | undefined;
-    if (raw?.signedContext) {
-      return this.resolveSignedSessionContext(config, raw.signedContext);
+    const raw = rawEvent as { contextKeys?: unknown; signedContext?: unknown } | null | undefined;
+    if (raw?.signedContext !== undefined && raw.signedContext !== null) {
+      return isSignedContext(raw.signedContext)
+        ? this.resolveSignedSessionContext(config, raw.signedContext)
+        : FAILED_RESOLVED_CONTEXT;
     }
 
     const contextKeys = raw?.contextKeys;
@@ -192,7 +209,7 @@ export class InboundConnectionContextResolver {
     } catch (err) {
       this.logResolveFailure(err, config, { scope: 'session' });
 
-      return FAILED_RESOLVED_CONTEXT;
+      return { context, lookupFailed: true };
     }
   }
 
