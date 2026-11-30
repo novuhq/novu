@@ -1,16 +1,32 @@
 import type { AgentCardChild, AgentMessage } from '@novu/js';
-import { CopilotPageEnum, CopilotReviewActionEnum, CopilotViewingResourceEnum } from '@novu/shared';
+import {
+  buildCopilotFixActionId,
+  COPILOT_ASK_ACTION_ID,
+  CopilotAnswerToolEnum,
+  CopilotPageEnum,
+  CopilotReviewActionEnum,
+  CopilotViewingResourceEnum,
+} from '@novu/shared';
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildAssistantBlocks,
   buildCopilotMetadata,
+  buildResumePrompt,
+  countCopilotIssuesByStep,
   getCopilotContextLabel,
+  getCopilotLinkKind,
   getCopilotTypingLabel,
+  getOpenCopilotIssues,
   getOpenReviewActions,
+  getReplyAfter,
+  getReviewCardState,
   getTryAgainPrompt,
-  isDashboardLink,
+  loadStoppedPrompt,
   loadTryAgainPrompt,
   orderStoppedTurns,
+  readCopilotIssueRows,
+  splitChoices,
+  toDashboardPath,
 } from './copilot-web-chat-utils';
 
 function userMessage(id: string, text: string): AgentMessage {
@@ -129,6 +145,23 @@ describe('getOpenReviewActions (click state)', () => {
     expect(getOpenReviewActions([...messages, noteCardMessage('card_note')])).toEqual({});
   });
 
+  it("leaves the review to the user's next message, not to a later card of next steps", () => {
+    const nextSteps = cardMessageWith('card_next_steps', [
+      {
+        type: 'actions',
+        children: [
+          { type: 'button', id: COPILOT_ASK_ACTION_ID, label: 'Test it', value: 'Test the workflow' },
+          { type: 'link-button', label: 'Open Activity', url: 'https://dashboard.novu.co/env/e1/activity' },
+        ],
+      },
+    ]);
+
+    expect(getOpenReviewActions([...messages, nextSteps]).keep).toEqual(reviewAction('card_review', KEEP));
+    expect(getReviewCardState([...messages, nextSteps], 'card_review')).toBe('open');
+    // A later turn's answer with next steps leaves the changes applied, with their Revert, not answered.
+    expect(getReviewCardState([...messages, userMessage('msg_2', 'Why?'), nextSteps], 'card_review')).toBe('applied');
+  });
+
   it('offers a card again after the agent only answered in plain text', () => {
     expect(
       getOpenReviewActions([...messages, assistantMessage('act_failed_revert', "Couldn't revert")]).revert
@@ -145,6 +178,163 @@ describe('getOpenReviewActions (click state)', () => {
 
     expect(actions.keep?.sourceMessageId).toBe('card_review_2');
     expect(actions.revert?.sourceMessageId).toBe('card_review_2');
+  });
+});
+
+describe('getOpenReviewActions (a newer message)', () => {
+  it('offers nothing once the user sent another message, which applied the changes', () => {
+    expect(
+      getOpenReviewActions([
+        userMessage('msg_1', 'Add SMS'),
+        reviewCardMessage('card_review'),
+        userMessage('msg_2', 'Hi'),
+      ])
+    ).toEqual({});
+  });
+});
+
+describe('getReviewCardState', () => {
+  const turn = [userMessage('msg_1', 'Add SMS'), reviewCardMessage('card_review')];
+
+  it('is open while the review card is the newest card and no message followed it', () => {
+    expect(getReviewCardState(turn, 'card_review')).toBe('open');
+    expect(getReviewCardState([...turn, assistantMessage('act_failed', "Couldn't revert")], 'card_review')).toBe(
+      'open'
+    );
+  });
+
+  it('is applied once the user sent another message', () => {
+    expect(getReviewCardState([...turn, userMessage('msg_2', 'Make it shorter')], 'card_review')).toBe('applied');
+  });
+
+  it('stays open after a send the server never accepted', () => {
+    const failedSend = { ...userMessage('msg_2', 'Make it shorter'), status: 'failed' as const };
+
+    expect(getReviewCardState([...turn, failedSend], 'card_review')).toBe('open');
+  });
+
+  it('is replaced by a newer turn’s review card, and answered by a note', () => {
+    expect(
+      getReviewCardState(
+        [...turn, userMessage('msg_2', 'Make it shorter'), reviewCardMessage('card_review_2')],
+        'card_review'
+      )
+    ).toBe('replaced');
+    expect(getReviewCardState([...turn, noteCardMessage('card_note')], 'card_review')).toBe('answered');
+  });
+
+  it('reads no state for cards without review buttons or that are not in the thread', () => {
+    expect(getReviewCardState([...turn, noteCardMessage('card_note')], 'card_note')).toBeUndefined();
+    expect(getReviewCardState(turn, 'card_missing')).toBeUndefined();
+  });
+});
+
+describe('loadStoppedPrompt', () => {
+  const stopped = { ...assistantMessage('act_stopped', 'Adding the'), stopped: true };
+
+  it('reads the prompt before the stopped reply without loading more history', async () => {
+    const fetchMore = vi.fn();
+    const prompt = await loadStoppedPrompt({
+      messages: [userMessage('msg_1', 'Add a digest'), stopped],
+      hasMore: true,
+      fetchMore,
+      stoppedMessageId: 'act_stopped',
+    });
+
+    expect(prompt).toBe('Add a digest');
+    expect(fetchMore).not.toHaveBeenCalled();
+  });
+
+  it('loads older pages until the prompt of a long stopped turn shows', async () => {
+    const fetchMore = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { messages: [assistantMessage('act_0', 'Step'), stopped], hasMore: true } })
+      .mockResolvedValueOnce({
+        data: {
+          messages: [userMessage('msg_1', 'Add a digest'), assistantMessage('act_0', 'Step'), stopped],
+          hasMore: false,
+        },
+      });
+
+    const prompt = await loadStoppedPrompt({
+      messages: [stopped],
+      hasMore: true,
+      fetchMore,
+      stoppedMessageId: 'act_stopped',
+    });
+
+    expect(prompt).toBe('Add a digest');
+    expect(fetchMore).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up without the prompt when history has no more pages or the reply is not in it', async () => {
+    const fetchMore = vi.fn();
+
+    expect(
+      await loadStoppedPrompt({ messages: [stopped], hasMore: false, fetchMore, stoppedMessageId: 'act_stopped' })
+    ).toBeUndefined();
+    expect(
+      await loadStoppedPrompt({ messages: [stopped], hasMore: true, fetchMore, stoppedMessageId: 'act_missing' })
+    ).toBeUndefined();
+    expect(fetchMore).not.toHaveBeenCalled();
+  });
+});
+
+describe('buildResumePrompt', () => {
+  it('carries the stopped request, once', () => {
+    expect(buildResumePrompt('Add a digest step')).toBe('Continue where you left off: Add a digest step');
+    expect(buildResumePrompt('Continue where you left off: Add a digest step')).toBe(
+      'Continue where you left off: Add a digest step'
+    );
+    expect(buildResumePrompt(undefined)).toBe('Continue where you left off.');
+  });
+});
+
+/** A reply as history saved it: the model wrote the reasoning tool's arguments as text before its answer. */
+const REASONING_REPLY =
+  '{"label":"Updating email subject","thought":"I’ll update only the email subject and keep the preheader, sender details, reply-to, and body unchanged."}\n\nDone — I updated the subject to **“Your order shipped”** and left everything else unchanged.';
+
+function streamingReply(text: string): AgentMessage {
+  return { ...assistantMessage('act_1', ''), parts: [{ type: 'text', text, state: 'streaming' }] };
+}
+
+describe('buildAssistantBlocks (reasoning JSON)', () => {
+  it('strips the reasoning object the model wrote as text before its reply', () => {
+    expect(buildAssistantBlocks(assistantMessage('act_1', REASONING_REPLY))).toEqual([
+      {
+        kind: 'text',
+        key: 'act_1:0',
+        text: 'Done — I updated the subject to **“Your order shipped”** and left everything else unchanged.',
+        streaming: false,
+      },
+    ]);
+  });
+
+  it('strips one written between paragraphs, escaped quotes included', () => {
+    const blocks = buildAssistantBlocks(
+      assistantMessage('act_1', 'Sure.\n\n{"label":"Plan","thought":"Add a \\"Welcome\\" email."}\n\nDone.')
+    );
+
+    expect(blocks).toEqual([
+      expect.objectContaining({ kind: 'text', text: expect.stringMatching(/^Sure\.\n+Done\.$/) }),
+    ]);
+  });
+
+  it('holds back the object while it streams, then shows the reply that follows it', () => {
+    const reasoning = REASONING_REPLY.slice(0, REASONING_REPLY.indexOf('}') + 1);
+
+    expect(buildAssistantBlocks(streamingReply('{"label":"Updating email sub'))).toEqual([]);
+    expect(buildAssistantBlocks(streamingReply(`${reasoning}\n\nDone`))).toEqual([
+      { kind: 'text', key: 'act_1:0', text: 'Done', streaming: true },
+    ]);
+  });
+
+  it('keeps JSON that is not the reasoning object', () => {
+    const text = '{"name":"Order shipped","steps":1}';
+
+    expect(buildAssistantBlocks(assistantMessage('act_1', text))).toEqual([
+      { kind: 'text', key: 'act_1:0', text, streaming: false },
+    ]);
   });
 });
 
@@ -294,6 +484,254 @@ describe('buildAssistantBlocks (Powered by footer)', () => {
     expect(buildAssistantBlocks(assistantMessage('act_1', text))).toEqual([
       { kind: 'text', key: 'act_1:0', text, streaming: false },
     ]);
+  });
+});
+
+describe('buildAssistantBlocks (answer tools)', () => {
+  it('drops the calls that only put buttons under the reply, and keeps the tools around them in one group', () => {
+    const toolPart = (toolUseId: string, toolName: string) =>
+      ({ type: 'tool', toolUseId, toolName, input: {}, state: 'output-available' }) as const;
+    const message: AgentMessage = {
+      ...assistantMessage('act_1', ''),
+      parts: [
+        toolPart('t1', 'get_workflow_runs'),
+        toolPart('t2', CopilotAnswerToolEnum.SHOW_NEXT_STEPS),
+        toolPart('t3', `novu__${CopilotAnswerToolEnum.REPORT_WORKFLOW_ISSUES}`),
+        toolPart('t4', 'get_workflow_run'),
+      ],
+    };
+
+    const blocks = buildAssistantBlocks(message);
+
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].kind === 'tools' && blocks[0].rows.map((row) => row.id)).toEqual(['t1', 't4']);
+  });
+});
+
+const WORKFLOW_ID = 'wf_reviewed';
+
+function issueSection(title: string, fix: string, step?: { stepId: string; name: string }): AgentCardChild {
+  return {
+    type: 'section',
+    children: [
+      ...(step
+        ? [{ type: 'fields' as const, children: [{ type: 'field' as const, label: 'Step', value: step.name }] }]
+        : []),
+      { type: 'text', content: title },
+      {
+        type: 'actions',
+        children: [
+          { type: 'button', id: buildCopilotFixActionId(WORKFLOW_ID, step?.stepId), label: 'Fix', value: fix },
+        ],
+      },
+    ],
+  };
+}
+
+const EMAIL_STEP = { stepId: 'email-step', name: 'Email Step' };
+const INBOX_STEP = { stepId: 'in-app', name: 'Inbox' };
+
+describe('readCopilotIssueRows', () => {
+  it('reads one row per section that holds a Fix button', () => {
+    const card = {
+      type: 'card' as const,
+      title: '3 issues',
+      children: [
+        issueSection('Placeholder subject', 'Write a real subject', EMAIL_STEP),
+        issueSection('No description', 'Add a description'),
+        { type: 'section' as const, children: [{ type: 'text' as const, content: 'Not an issue' }] },
+        { type: 'actions' as const, children: [reviewButton(KEEP)] },
+      ],
+    };
+
+    expect(readCopilotIssueRows(card)).toEqual([
+      {
+        workflowId: WORKFLOW_ID,
+        stepId: 'email-step',
+        stepName: 'Email Step',
+        title: 'Placeholder subject',
+        fix: 'Write a real subject',
+      },
+      { workflowId: WORKFLOW_ID, stepName: undefined, title: 'No description', fix: 'Add a description' },
+    ]);
+  });
+});
+
+describe('getOpenCopilotIssues', () => {
+  const review = cardMessageWith('card_review_issues', [
+    issueSection('Placeholder subject', 'Write a real subject', EMAIL_STEP),
+    issueSection('Hardcoded URL', 'Take the URL from the payload', INBOX_STEP),
+    issueSection('No condition', 'Only send the email if the in-app message was not seen', EMAIL_STEP),
+  ]);
+
+  it('counts the open issues of the newest review by step', () => {
+    const issues = getOpenCopilotIssues([userMessage('msg_1', 'Audit this workflow'), review]);
+
+    expect(countCopilotIssuesByStep(issues, WORKFLOW_ID)).toEqual([
+      ['email-step', 2],
+      ['in-app', 1],
+    ]);
+  });
+
+  it("counts no issues on another workflow's steps, though their stepIds match", () => {
+    const issues = getOpenCopilotIssues([userMessage('msg_1', 'Audit this workflow'), review]);
+
+    expect(countCopilotIssuesByStep(issues, 'wf_other')).toEqual([]);
+    expect(countCopilotIssuesByStep(issues, undefined)).toEqual([]);
+  });
+
+  it('closes an issue once its fix was sent, as a Fix click sends it', () => {
+    const issues = getOpenCopilotIssues([
+      review,
+      userMessage('msg_2', 'Write a real subject'),
+      assistantMessage('act_2', 'Done.'),
+    ]);
+
+    expect(issues.map((issue) => issue.title)).toEqual(['Hardcoded URL', 'No condition']);
+  });
+
+  it('keeps an issue open when sending its fix failed', () => {
+    const failed: AgentMessage = { ...userMessage('msg_2', 'Write a real subject'), status: 'failed' };
+
+    expect(getOpenCopilotIssues([review, failed])).toHaveLength(3);
+  });
+
+  it('reads the newest review only, and nothing without one', () => {
+    const newer = cardMessageWith('card_review_2', [issueSection('Empty body', 'Write the body', INBOX_STEP)]);
+
+    expect(getOpenCopilotIssues([review, userMessage('msg_2', 'Audit it again'), newer])).toHaveLength(1);
+    expect(getOpenCopilotIssues([userMessage('msg_1', 'Hi'), reviewCardMessage('card_review')])).toEqual([]);
+  });
+});
+
+const CHOICES_REPLY = [
+  'In Development, 3 subscribers match "Naveen". Which one should I check?',
+  '```choices',
+  'Naveen M · naveen@novu.co · connect:67cace',
+  '- Naveen M · agent-quickstart:69fc10',
+  '',
+  '2. Naveen M · 67cace',
+  '```',
+].join('\n');
+
+describe('splitChoices', () => {
+  it('splits the options out of a reply, one per line, without list markers or blank lines', () => {
+    expect(splitChoices(CHOICES_REPLY)).toEqual([
+      { kind: 'text', text: 'In Development, 3 subscribers match "Naveen". Which one should I check?' },
+      {
+        kind: 'choices',
+        choices: [
+          'Naveen M · naveen@novu.co · connect:67cace',
+          'Naveen M · agent-quickstart:69fc10',
+          'Naveen M · 67cace',
+        ],
+      },
+    ]);
+  });
+
+  it('keeps the text after the block, and leaves other code blocks in the text', () => {
+    const text = 'Pick one:\n```choices\nEmail\nSMS\n```\nOr describe another channel.\n```json\n{"a": 1}\n```';
+
+    expect(splitChoices(text)).toEqual([
+      { kind: 'text', text: 'Pick one:' },
+      { kind: 'choices', choices: ['Email', 'SMS'] },
+      { kind: 'text', text: 'Or describe another channel.\n```json\n{"a": 1}\n```' },
+    ]);
+  });
+
+  it('leaves a choices fence inside another code block as code', () => {
+    const inFourBackticks = 'Use this template:\n````markdown\n```choices\nEmail\nSMS\n```\n````\nDone.';
+    const inTildes = '~~~\n```choices\nEmail\n```\n~~~';
+    // An info string can't close a block, so the ```choices line stays inside the ```markdown block.
+    const inThreeBackticks = '```markdown\n```choices\nEmail\n```';
+
+    expect(splitChoices(inFourBackticks)).toEqual([{ kind: 'text', text: inFourBackticks }]);
+    expect(splitChoices(inTildes)).toEqual([{ kind: 'text', text: inTildes }]);
+    expect(splitChoices(inThreeBackticks)).toEqual([{ kind: 'text', text: inThreeBackticks }]);
+  });
+
+  it('finds the options after a code block has closed', () => {
+    expect(splitChoices('```json\n{"a": 1}\n```\nWhich one?\n```choices\nEmail\nSMS\n````')).toEqual([
+      { kind: 'text', text: '```json\n{"a": 1}\n```\nWhich one?' },
+      { kind: 'choices', choices: ['Email', 'SMS'] },
+    ]);
+  });
+
+  it('runs a block whose closing fence has not streamed in yet to the end of the text', () => {
+    expect(splitChoices('Which one?\n```choices\nNaveen M · connect:1\nNaveen')).toEqual([
+      { kind: 'text', text: 'Which one?' },
+      { kind: 'choices', choices: ['Naveen M · connect:1', 'Naveen'] },
+    ]);
+  });
+
+  it('leaves a reply without choices as one text segment', () => {
+    expect(splitChoices('In Development, SMS can reach Jane.')).toEqual([
+      { kind: 'text', text: 'In Development, SMS can reach Jane.' },
+    ]);
+  });
+});
+
+describe('buildAssistantBlocks (choices)', () => {
+  it('renders the options as a choices block after the question, without the footer', () => {
+    const blocks = buildAssistantBlocks(assistantMessage('act_1', `${CHOICES_REPLY}\n\n${POWERED_BY_FOOTER}`));
+
+    expect(blocks).toEqual([
+      {
+        kind: 'text',
+        key: 'act_1:0',
+        text: 'In Development, 3 subscribers match "Naveen". Which one should I check?',
+        streaming: false,
+      },
+      {
+        kind: 'choices',
+        key: 'act_1:0:1',
+        choices: [
+          'Naveen M · naveen@novu.co · connect:67cace',
+          'Naveen M · agent-quickstart:69fc10',
+          'Naveen M · 67cace',
+        ],
+        streaming: false,
+      },
+    ]);
+  });
+
+  it('marks only the last block as streaming while the reply streams', () => {
+    const message: AgentMessage = {
+      ...assistantMessage('act_1', ''),
+      parts: [{ type: 'text', text: 'Which one?\n```choices\nEmail\nSM', state: 'streaming' }],
+    };
+
+    expect(buildAssistantBlocks(message)).toMatchObject([
+      { kind: 'text', streaming: false },
+      { kind: 'choices', streaming: true },
+    ]);
+  });
+
+  it('shows nothing for a block that has no option yet', () => {
+    const message: AgentMessage = {
+      ...assistantMessage('act_1', ''),
+      parts: [{ type: 'text', text: 'Which one?\n```choices\n', state: 'streaming' }],
+    };
+
+    expect(buildAssistantBlocks(message).map((block) => block.kind)).toEqual(['text']);
+  });
+});
+
+describe('getReplyAfter', () => {
+  const messages = [
+    userMessage('msg_1', 'Can we reach Naveen on SMS?'),
+    assistantMessage('act_1', CHOICES_REPLY),
+    userMessage('msg_2', 'Naveen M · naveen@novu.co · connect:67cace'),
+    assistantMessage('act_2', 'In Development, SMS cannot reach Naveen M.'),
+  ];
+
+  it('returns the first user message after the reply', () => {
+    expect(getReplyAfter(messages, 'act_1')).toBe('Naveen M · naveen@novu.co · connect:67cace');
+  });
+
+  it('returns nothing before the user replies, or for a message not in the thread', () => {
+    expect(getReplyAfter(messages, 'act_2')).toBeUndefined();
+    expect(getReplyAfter(messages, 'act_missing')).toBeUndefined();
   });
 });
 
@@ -526,18 +964,48 @@ describe('getCopilotContextLabel', () => {
   });
 });
 
-describe('isDashboardLink', () => {
+describe('getCopilotLinkKind', () => {
   const origin = 'https://dashboard.novu.co';
 
-  it('accepts links on the dashboard origin', () => {
-    expect(isDashboardLink(`${origin}/env/dev_env_1/activity/workflow-runs?activityItemId=run_1`, origin)).toBe(true);
-    expect(isDashboardLink('/env/dev_env_1/activity/requests', origin)).toBe(true);
+  it('opens links on the dashboard origin in place', () => {
+    expect(getCopilotLinkKind(`${origin}/env/dev_env_1/activity/workflow-runs?activityItemId=run_1`, origin)).toBe(
+      'dashboard'
+    );
+    expect(getCopilotLinkKind('/env/dev_env_1/activity/requests', origin)).toBe('dashboard');
   });
 
-  it('rejects other origins and invalid links', () => {
-    expect(isDashboardLink('https://docs.novu.co/platform', origin)).toBe(false);
-    expect(isDashboardLink('https://dashboard.novu.co.evil.com/env', origin)).toBe(false);
-    expect(isDashboardLink('javascript:alert(1)', origin)).toBe(false);
-    expect(isDashboardLink('http://[invalid', origin)).toBe(false);
+  it('asks before opening another site', () => {
+    expect(getCopilotLinkKind('https://docs.novu.co/platform', origin)).toBe('external');
+    expect(getCopilotLinkKind('https://dashboard.novu.co.evil.com/env', origin)).toBe('external');
+  });
+
+  it('keeps mail, phone, script and broken links as plain text', () => {
+    expect(getCopilotLinkKind('mailto:naveen@novu.co', origin)).toBe('text');
+    expect(getCopilotLinkKind('tel:+15550100', origin)).toBe('text');
+    expect(getCopilotLinkKind('javascript:alert(1)', origin)).toBe('text');
+    expect(getCopilotLinkKind('streamdown:incomplete-link', origin)).toBe('text');
+    expect(getCopilotLinkKind('http://[invalid', origin)).toBe('text');
+    expect(getCopilotLinkKind(undefined, origin)).toBe('text');
+  });
+
+  it('keeps a fragment-only link as plain text, which would otherwise resolve to the dashboard root', () => {
+    expect(getCopilotLinkKind('#details', origin)).toBe('text');
+  });
+});
+
+describe('toDashboardPath', () => {
+  const origin = 'https://dashboard.novu.co';
+
+  it('keeps the path, query and hash of a dashboard link', () => {
+    expect(toDashboardPath(`${origin}/env/dev_env_1/workflows/welcome/trigger?tab=payload#top`, origin)).toBe(
+      '/env/dev_env_1/workflows/welcome/trigger?tab=payload#top'
+    );
+    expect(toDashboardPath('/integrations', origin)).toBe('/integrations');
+  });
+
+  it('has none for another origin or an invalid link', () => {
+    expect(toDashboardPath('https://dashboard.novu.co.evil.com/integrations', origin)).toBeUndefined();
+    expect(toDashboardPath('javascript:alert(1)', origin)).toBeUndefined();
+    expect(toDashboardPath('http://[invalid', origin)).toBeUndefined();
   });
 });

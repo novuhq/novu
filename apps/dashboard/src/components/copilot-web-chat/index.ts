@@ -1,5 +1,6 @@
 export { CopilotWebChatCanvasToast } from './copilot-canvas-toast';
 export { useCopilotEntry } from './copilot-entry-store';
+export { clearCopilotHandoff, readCopilotHandoff, writeCopilotHandoff } from './copilot-handoff';
 export type { EditorCopilotMode } from './copilot-mode';
 export { useCopilotWebChatActive, useWorkflowEditorCopilot } from './copilot-mode-context';
 export { CopilotModeProvider } from './copilot-mode-provider';
@@ -7,6 +8,7 @@ export { CopilotPageMount } from './copilot-page-mount';
 export { useRegisterCopilotPageView } from './copilot-page-view-store';
 export { getWorkflowRunQuestion } from './copilot-pages';
 export type { CopilotSuggestion } from './copilot-web-chat-utils';
+export { useCopilotBlockedReason } from './use-copilot-blocked-reason';
 export { useActiveCopilotPage, useCopilotPageEnabled } from './use-copilot-pages';
 export type { CopilotPromptLocationState } from './use-copilot-pending-prompt';
 export { useCopilotWebChatSidebar } from './use-copilot-web-chat-sidebar';

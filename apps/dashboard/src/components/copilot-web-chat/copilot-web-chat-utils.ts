@@ -1,9 +1,18 @@
-import type { AgentCardChild, AgentCardElement, AgentCardPart, AgentMessage, AgentToolPart } from '@novu/js';
+import type {
+  AgentApprovalPart,
+  AgentCardChild,
+  AgentCardElement,
+  AgentCardPart,
+  AgentMessage,
+  AgentToolPart,
+} from '@novu/js';
 import {
   AiWorkflowToolsEnum,
+  CopilotAnswerToolEnum,
   type CopilotPageEnum,
   CopilotReviewActionEnum,
   type CopilotViewing,
+  parseCopilotFixActionId,
   serializeCopilotViewing,
 } from '@novu/shared';
 import type { FC, SVGProps } from 'react';
@@ -16,6 +25,20 @@ const POWERED_BY =
 
 function stripPoweredBy(text: string): string {
   return text.replace(POWERED_BY, '').trimEnd();
+}
+
+// The `reasoning` tool's arguments on a line of their own: the model sometimes writes them as reply text instead of
+// calling the tool, and the bridge streams the text of every model call into the reply.
+const REASONING_JSON =
+  /^[ \t]*\{\s*"label"\s*:\s*"(?:[^"\\]|\\.)*"\s*,\s*"thought"\s*:\s*"(?:[^"\\]|\\.)*"\s*\}[ \t]*$/gm;
+// The line still streaming when it opens an object that may turn out to be one.
+const STREAMING_OBJECT_LINE = /(^|\n)[ \t]*\{[^\n]*$/;
+
+/** Drops the reasoning JSON from a reply. While it streams, an unfinished object is held back so it never flashes. */
+function stripReasoningJson(text: string, streaming: boolean): string {
+  const stripped = text.replace(REASONING_JSON, '');
+
+  return (streaming ? stripped.replace(STREAMING_OBJECT_LINE, '$1') : stripped).trimStart();
 }
 
 /** The tools the Copilot agent emits (the same camelCase names on the direct and the MCP-backed suites). */
@@ -31,7 +54,7 @@ const WORKFLOW_WRITE_TOOL_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 /** Tool names may arrive namespaced by the MCP server (`server__tool`), so match on the last segment. */
-function normalizeToolName(toolName: string): string {
+export function normalizeToolName(toolName: string): string {
   const parts = toolName.split(/__|\./);
 
   return parts[parts.length - 1] ?? toolName;
@@ -40,6 +63,8 @@ function normalizeToolName(toolName: string): string {
 export function isWorkflowWriteTool(toolName: string): boolean {
   return WORKFLOW_WRITE_TOOL_NAMES.has(normalizeToolName(toolName));
 }
+
+const ANSWER_TOOL_NAMES: ReadonlySet<string> = new Set(Object.values(CopilotAnswerToolEnum));
 
 const REVIEW_ACTION_IDS: ReadonlySet<string> = new Set(Object.values(CopilotReviewActionEnum));
 
@@ -64,6 +89,11 @@ export type CopilotPageContext = {
   question?: string;
   /** The workflow editor's new-chat suggestions for the open workflow or step. Not sent to the agent. */
   suggestions?: CopilotSuggestion[];
+  /**
+   * The workflow editor shows the workflow read-only (outside Development, a code workflow, or no Workflow write), so
+   * the Copilot only discusses it. Not sent to the agent, which decides that itself.
+   */
+  readOnly?: boolean;
 };
 
 export type CopilotSuggestion = { label: string; icon?: IconType | FC<SVGProps<SVGSVGElement>> };
@@ -125,6 +155,13 @@ export function writeStoredConversationId(scope: string | undefined, conversatio
     // Storage can be unavailable (private mode, blocked site data); resuming is best-effort.
   }
 }
+
+/**
+ * The raised white surface of the Copilot's cards: the hero's icon tile, the suggestions list, the settings card and the
+ * Suggested card's rows.
+ */
+export const COPILOT_RAISED_SURFACE_SHADOW =
+  'shadow-[0_0_0_1px_rgba(14,18,27,0.04),0_1px_2px_0_rgba(14,18,27,0.06),0_0_2px_0_rgba(14,18,27,0.08)]';
 
 /** DOM id of the popover, so the launcher can tell when the focus sits in it while it animates out. */
 export const COPILOT_POPOVER_ID = 'copilot-popover';
@@ -241,13 +278,105 @@ export function summarizeToolGroup(rows: readonly ToolRow[]): ToolGroupSummary {
 
 export type AssistantBlock =
   | { kind: 'text'; key: string; text: string; streaming: boolean }
+  | { kind: 'choices'; key: string; choices: string[]; streaming: boolean }
   | { kind: 'thinking'; key: string; text: string; streaming: boolean }
   | { kind: 'tools'; key: string; rows: ToolRow[] }
-  | { kind: 'card'; key: string; card: AgentCardElement; sourceMessageId: string };
+  | { kind: 'card'; key: string; card: AgentCardElement; sourceMessageId: string }
+  | { kind: 'approval'; key: string; part: AgentApprovalPart };
+
+// The Copilot's web-chat prompt (`buildWebChatDeliveryContext` in the enterprise agents package) asks for this fence.
+const CHOICES_FENCE = { marker: '```', info: 'choices' };
+const CODE_FENCE = /^ {0,3}(`{3,}|~{3,})\s*(.*?)\s*$/;
+const LIST_MARKER = /^(?:[-*•]|\d+[.)])\s+/;
+
+type CodeFence = { marker: string; info: string };
+
+function readCodeFence(line: string): CodeFence | undefined {
+  const match = CODE_FENCE.exec(line);
+
+  return match ? { marker: match[1], info: match[2] } : undefined;
+}
+
+/** Whether `fence` closes a code block opened with `marker`: the same character, at least as many, no info string. */
+function closesCodeBlock(fence: CodeFence | undefined, marker: string): boolean {
+  return !!fence && !fence.info && fence.marker[0] === marker[0] && fence.marker.length >= marker.length;
+}
+
+/** The marker of the code block open after a line with `fence`, given the one open before it. */
+function nextOpenCodeMarker(openMarker: string | undefined, fence: CodeFence | undefined): string | undefined {
+  if (openMarker) return closesCodeBlock(fence, openMarker) ? undefined : openMarker;
+
+  return fence?.marker;
+}
+
+function isChoicesFence(fence: CodeFence | undefined): boolean {
+  return fence?.marker === CHOICES_FENCE.marker && fence.info === CHOICES_FENCE.info;
+}
+
+export type ReplySegment = { kind: 'text'; text: string } | { kind: 'choices'; choices: string[] };
 
 /**
- * Groups consecutive tool parts into one block and drops parts this UI does not render, including the "Powered by
- * Novu" footer the API appends to replies (it is in the saved text, so restored threads carry it too).
+ * Splits a reply around its ```choices blocks, where each line is one option the user can pick. A block whose closing
+ * fence hasn't streamed in yet runs to the end of the text. Inside another code block, a ```choices line is code.
+ */
+export function splitChoices(text: string): ReplySegment[] {
+  const segments: ReplySegment[] = [];
+  let textLines: string[] = [];
+  let choices: string[] | undefined;
+  let openCodeMarker: string | undefined;
+
+  const flushText = () => {
+    const segmentText = textLines.join('\n');
+    if (segmentText.trim()) segments.push({ kind: 'text', text: segmentText });
+    textLines = [];
+  };
+
+  for (const line of text.split('\n')) {
+    const fence = readCodeFence(line);
+
+    if (choices) {
+      if (closesCodeBlock(fence, CHOICES_FENCE.marker)) {
+        segments.push({ kind: 'choices', choices });
+        choices = undefined;
+      } else {
+        const choice = line.trim().replace(LIST_MARKER, '').trim();
+        if (choice) choices.push(choice);
+      }
+    } else if (!openCodeMarker && isChoicesFence(fence)) {
+      flushText();
+      choices = [];
+    } else {
+      textLines.push(line);
+      openCodeMarker = nextOpenCodeMarker(openCodeMarker, fence);
+    }
+  }
+
+  flushText();
+  if (choices) segments.push({ kind: 'choices', choices });
+
+  return segments;
+}
+
+function pushTextBlocks(blocks: AssistantBlock[], key: string, text: string, streaming: boolean): void {
+  const segments = splitChoices(text);
+
+  segments.forEach((segment, index) => {
+    const segmentKey = index === 0 ? key : `${key}:${index}`;
+    const isStreaming = streaming && index === segments.length - 1;
+
+    if (segment.kind === 'text') {
+      blocks.push({ kind: 'text', key: segmentKey, text: segment.text, streaming: isStreaming });
+    } else if (segment.choices.length > 0) {
+      blocks.push({ kind: 'choices', key: segmentKey, choices: segment.choices, streaming: isStreaming });
+    }
+  });
+}
+
+/**
+ * Groups consecutive tool parts into one block, splits choices out of the text and drops what this UI does not
+ * render: the "Powered by Novu" footer the API appends to replies and the reasoning JSON the model can write as text
+ * (both are in the saved text, so restored threads carry them too), and the calls that only put buttons under the
+ * reply, whose card shows instead. The turn's checklist reads the `copilot.step` data parts itself.
  */
 export function buildAssistantBlocks(message: AgentMessage): AssistantBlock[] {
   const blocks: AssistantBlock[] = [];
@@ -256,12 +385,15 @@ export function buildAssistantBlocks(message: AgentMessage): AssistantBlock[] {
     const key = `${message.id}:${index}`;
 
     if (part.type === 'text') {
-      const text = stripPoweredBy(part.text);
+      const streaming = part.state === 'streaming';
+      const text = stripReasoningJson(stripPoweredBy(part.text), streaming);
       if (!text.trim()) return;
-      blocks.push({ kind: 'text', key, text, streaming: part.state === 'streaming' });
+      pushTextBlocks(blocks, key, text, streaming);
     } else if (part.type === 'thinking') {
       blocks.push({ kind: 'thinking', key, text: part.text, streaming: part.state === 'streaming' });
     } else if (part.type === 'tool') {
+      if (ANSWER_TOOL_NAMES.has(normalizeToolName(part.toolName))) return;
+
       const row = toolPartToRow(part, message.stopped);
       const last = blocks[blocks.length - 1];
 
@@ -269,39 +401,121 @@ export function buildAssistantBlocks(message: AgentMessage): AssistantBlock[] {
       else blocks.push({ kind: 'tools', key, rows: [row] });
     } else if (part.type === 'card') {
       blocks.push({ kind: 'card', key, card: part.card, sourceMessageId: part.sourceMessageId });
+    } else if (part.type === 'approval') {
+      blocks.push({ kind: 'approval', key, part });
     }
   });
 
   return blocks;
 }
 
-function getLastCardPart(messages: readonly AgentMessage[]): AgentCardPart | undefined {
+type CardActionChild = Extract<AgentCardChild, { type: 'actions' }>['children'][number];
+type CardButtonChild = Extract<AgentCardChild, { type: 'button' }>;
+type CardLinkButtonChild = Extract<CardActionChild, { type: 'link-button' }>;
+
+function isCardButton(child: AgentCardChild | CardActionChild): child is CardButtonChild | CardLinkButtonChild {
+  return child.type === 'button' || child.type === 'link-button';
+}
+
+/** The buttons the card renderer draws: in `actions`, in a `section`, or bare. */
+function listCardButtons(children: readonly AgentCardChild[]): Array<CardButtonChild | CardLinkButtonChild> {
+  return children.flatMap((child) => {
+    if (child.type === 'actions') return child.children.filter(isCardButton);
+    if (child.type === 'section') return listCardButtons(child.children);
+
+    return isCardButton(child) ? [child] : [];
+  });
+}
+
+/**
+ * Whether a card takes part in the review: it holds the Keep / Revert / Try again buttons, or it is the buttonless
+ * note that answered a click. A card of next steps or of a review's issues leaves the review buttons above it open.
+ */
+function isReviewCard(card: AgentCardElement): boolean {
+  const buttons = listCardButtons(card.children);
+
+  return (
+    buttons.length === 0 || buttons.some((button) => button.type === 'button' && isCopilotReviewActionId(button.id))
+  );
+}
+
+function getLastReviewCardPart(messages: readonly AgentMessage[]): AgentCardPart | undefined {
   for (let messageIndex = messages.length - 1; messageIndex >= 0; messageIndex--) {
     const parts = messages[messageIndex].parts;
 
     for (let partIndex = parts.length - 1; partIndex >= 0; partIndex--) {
       const part = parts[partIndex];
-      if (part.type === 'card') return part;
+      if (part.type === 'card' && isReviewCard(part.card)) return part;
     }
   }
 
   return undefined;
 }
 
-/** The `sourceMessageId` of the newest card in the thread; review buttons are only offered on that card. */
-export function getLastCardSourceMessageId(messages: readonly AgentMessage[]): string | undefined {
-  return getLastCardPart(messages)?.sourceMessageId;
+/** One issue of a workflow review: a row with the step it is on and a Fix button that sends `fix`. */
+export type CopilotIssueRow = { workflowId: string; stepId?: string; stepName?: string; title: string; fix: string };
+
+/** The issues a review card lists, one per section that holds a Fix button; none for any other card. */
+export function readCopilotIssueRows(card: AgentCardElement): CopilotIssueRow[] {
+  return card.children.flatMap((child): CopilotIssueRow[] => {
+    if (child.type !== 'section') return [];
+
+    const fixButton = listCardButtons(child.children).find(
+      (button): button is CardButtonChild =>
+        button.type === 'button' && parseCopilotFixActionId(button.id) !== undefined && !!button.value
+    );
+    const issue = fixButton && parseCopilotFixActionId(fixButton.id);
+    const title = child.children.find((item) => item.type === 'text');
+    if (!issue || !fixButton?.value || title?.type !== 'text') return [];
+
+    const fields = child.children.flatMap((item) => (item.type === 'fields' ? item.children : []));
+    const stepName = fields.find((field) => field.label === 'Step')?.value;
+
+    return [{ ...issue, stepName, title: title.content, fix: fixButton.value }];
+  });
 }
 
-type CardActionChild = Extract<AgentCardChild, { type: 'actions' }>['children'][number];
-type CardButtonChild = Extract<AgentCardChild, { type: 'button' }>;
+/**
+ * The issues of the thread's newest workflow review that are still open: the user hasn't sent an issue's fix (a
+ * click on its Fix button sends it as is) since the review was posted.
+ */
+export function getOpenCopilotIssues(messages: readonly AgentMessage[]): CopilotIssueRow[] {
+  for (let messageIndex = messages.length - 1; messageIndex >= 0; messageIndex--) {
+    const rows = messages[messageIndex].parts.flatMap((part) =>
+      part.type === 'card' ? readCopilotIssueRows(part.card) : []
+    );
+    if (rows.length === 0) continue;
+
+    const sentSince = getSentUserTexts(messages.slice(messageIndex + 1));
+
+    return rows.filter((row) => !sentSince.has(row.fix));
+  }
+
+  return [];
+}
+
+/**
+ * How many open issues each step of the workflow has, as `[stepId, count]` pairs in step order of first mention. A
+ * chat a link carried over from another workflow keeps that workflow's review, whose stepIds can repeat here.
+ */
+export function countCopilotIssuesByStep(
+  rows: readonly CopilotIssueRow[],
+  workflowId: string | undefined
+): Array<[string, number]> {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    if (row.stepId && row.workflowId === workflowId) counts.set(row.stepId, (counts.get(row.stepId) ?? 0) + 1);
+  }
+
+  return [...counts];
+}
 
 function isEnabledReviewButton(child: AgentCardChild | CardActionChild): child is CardButtonChild {
   return child.type === 'button' && isCopilotReviewActionId(child.id) && !child.disabled;
 }
 
 /** Walks the containers the card renderer draws (`actions`, `section`, a bare `button`) for enabled review buttons. */
-function listEnabledReviewButtons(children: readonly AgentCardChild[]): CardButtonChild[] {
+export function listEnabledReviewButtons(children: readonly AgentCardChild[]): CardButtonChild[] {
   return children.flatMap((child) => {
     if (child.type === 'actions') return child.children.filter(isEnabledReviewButton);
     if (child.type === 'section') return listEnabledReviewButtons(child.children);
@@ -310,21 +524,61 @@ function listEnabledReviewButtons(children: readonly AgentCardChild[]): CardButt
   });
 }
 
+function findCardPart(message: AgentMessage, sourceMessageId?: string): AgentCardPart | undefined {
+  return message.parts.find(
+    (part): part is AgentCardPart =>
+      part.type === 'card' && (sourceMessageId === undefined || part.sourceMessageId === sourceMessageId)
+  );
+}
+
+function hasReviewButtons(card: AgentCardPart): boolean {
+  return listEnabledReviewButtons(card.card.children).length > 0;
+}
+
+/**
+ * Where a review card stands, like Cursor's review: `open` offers Keep all · Discard · Try again; `applied` once the
+ * user sent another message instead, which keeps the changes and leaves them a Revert; `replaced` once a newer turn's
+ * card follows, whose first change retired this card's snapshot; `answered` once a click was answered (a buttonless
+ * note card follows). A plain-text reply (a revert that failed) leaves the card open, and so does a later card of next
+ * steps or issues, which takes no part in the review. `undefined` for other cards.
+ */
+export type CopilotReviewCardState = 'open' | 'applied' | 'replaced' | 'answered';
+
+export function getReviewCardState(
+  messages: readonly AgentMessage[],
+  sourceMessageId: string
+): CopilotReviewCardState | undefined {
+  const index = messages.findIndex((message) => !!findCardPart(message, sourceMessageId));
+  const card = index >= 0 ? findCardPart(messages[index], sourceMessageId) : undefined;
+  if (!card || !hasReviewButtons(card)) return undefined;
+
+  let hasLaterPrompt = false;
+  for (const later of messages.slice(index + 1)) {
+    const laterCard = findCardPart(later);
+    if (laterCard && isReviewCard(laterCard.card)) return hasReviewButtons(laterCard) ? 'replaced' : 'answered';
+    // A send the server never accepted reached no agent, so it applied nothing.
+    if (later.role === 'user' && later.status !== 'failed') hasLaterPrompt = true;
+  }
+
+  return hasLaterPrompt ? 'applied' : 'open';
+}
+
 export type OpenReviewActions = { keep?: CopilotCardAction; revert?: CopilotCardAction };
 
 /**
  * The clicks `CopilotCardBlock` sends for the Keep / Revert buttons the user can click now, each with its button's
- * own `value`. Only the thread's newest card offers them (answering a click, or a stopped run's follow-up, posts a
- * newer buttonless card that supersedes it), and not while a click on it is still waiting for the agent. Mirrors when
- * the card renders those buttons enabled, minus its `isBusy` lock.
+ * own `value`. Only an `open` card offers them (answering a click, or a stopped run's follow-up, posts a newer
+ * buttonless card that supersedes it, and a newer message applies its changes), and not while a click on it is still
+ * waiting for the agent. Mirrors when the card renders those buttons enabled, minus its `isBusy` lock.
  */
 export function getOpenReviewActions(
   messages: readonly AgentMessage[],
   pendingReviewMessageId?: string
 ): OpenReviewActions {
-  const card = getLastCardPart(messages);
+  const card = getLastReviewCardPart(messages);
 
   if (!card || card.sourceMessageId === pendingReviewMessageId) return {};
+  if (getReviewCardState(messages, card.sourceMessageId) !== 'open') return {};
 
   const buttons = listEnabledReviewButtons(card.card.children);
   const toAction = (actionId: CopilotReviewActionEnum): CopilotCardAction | undefined => {
@@ -419,6 +673,49 @@ export async function loadTryAgainPrompt({
   return getTryAgainPrompt(loaded, readyEventData, cardSourceMessageId);
 }
 
+function findPromptBefore(messages: readonly AgentMessage[], messageId: string): AgentMessage | undefined {
+  for (let index = messages.findIndex((message) => message.id === messageId) - 1; index >= 0; index--) {
+    if (messages[index].role === 'user') return messages[index];
+  }
+
+  return undefined;
+}
+
+/**
+ * The text of the user message a stopped reply answers, for Resume. A resumed chat holds only the newest page of
+ * history, and a long turn's events can push its prompt onto an older one, so older pages load until it shows.
+ */
+export async function loadStoppedPrompt({
+  messages,
+  hasMore,
+  fetchMore,
+  stoppedMessageId,
+}: {
+  messages: readonly AgentMessage[];
+  hasMore: boolean;
+  fetchMore: () => Promise<OlderHistoryPage>;
+  stoppedMessageId: string;
+}): Promise<string | undefined> {
+  let loaded = messages;
+  let canLoadMore = hasMore && messages.some((message) => message.id === stoppedMessageId);
+
+  for (
+    let page = 0;
+    !findPromptBefore(loaded, stoppedMessageId) && canLoadMore && page < MAX_TRY_AGAIN_HISTORY_PAGES;
+    page++
+  ) {
+    const { data, error } = await fetchMore();
+    if (error || !data) break;
+
+    loaded = data.messages;
+    canLoadMore = data.hasMore;
+  }
+
+  const prompt = findPromptBefore(loaded, stoppedMessageId);
+
+  return prompt ? getUserMessageText(prompt) || undefined : undefined;
+}
+
 /** The last message is a user send the server never accepted (it stays in the thread and can be retried). */
 export function getFailedSend(messages: readonly AgentMessage[]): AgentMessage | undefined {
   const last = messages[messages.length - 1];
@@ -450,13 +747,13 @@ function isCardMessage(message: AgentMessage): boolean {
   return message.role === 'assistant' && message.parts.some((part) => part.type === 'card');
 }
 
-/** An assistant reply that shows text (a "Powered by" footer alone does not count) and holds no card. */
+/** An assistant reply that shows text or choices (a "Powered by" footer alone does not count) and holds no card. */
 function isTextReply(message: AgentMessage): boolean {
   return (
     message.role === 'assistant' &&
     !message.stopped &&
     !isCardMessage(message) &&
-    buildAssistantBlocks(message).some((block) => block.kind === 'text')
+    buildAssistantBlocks(message).some((block) => block.kind === 'text' || block.kind === 'choices')
   );
 }
 
@@ -493,6 +790,20 @@ export function orderStoppedTurns(messages: readonly AgentMessage[]): AgentMessa
   return ordered;
 }
 
+const RESUME_PREFIX = 'Continue where you left off';
+
+/**
+ * The message Resume sends after a stopped turn. The Copilot's input guard reads a message without the thread, so it
+ * carries the stopped request: "Continue" alone could be turned away as off topic.
+ */
+export function buildResumePrompt(stoppedPrompt: string | undefined): string {
+  const prompt = stoppedPrompt?.trim();
+  if (!prompt) return `${RESUME_PREFIX}.`;
+  if (prompt.startsWith(RESUME_PREFIX)) return prompt;
+
+  return `${RESUME_PREFIX}: ${prompt}`;
+}
+
 export function getUserMessageText(message: AgentMessage): string {
   return message.parts
     .map((part) => (part.type === 'text' ? part.text : ''))
@@ -500,11 +811,58 @@ export function getUserMessageText(message: AgentMessage): string {
     .trim();
 }
 
-/** Links into the dashboard itself, such as the Copilot's Activity links, open without the external-link prompt. */
-export function isDashboardLink(url: string, origin: string): boolean {
+/** The text of the first user message after the message `messageId`, once the user has replied to it. */
+export function getReplyAfter(messages: readonly AgentMessage[], messageId: string): string | undefined {
+  const index = messages.findIndex((message) => message.id === messageId);
+  if (index === -1) return undefined;
+
+  const reply = messages.slice(index + 1).find((message) => message.role === 'user');
+
+  return reply ? getUserMessageText(reply) : undefined;
+}
+
+/** The texts of the user messages that weren't lost: a send that failed stays in the thread, offering Retry. */
+export function getSentUserTexts(messages: readonly AgentMessage[]): Set<string> {
+  return new Set(
+    messages.filter((message) => message.role === 'user' && message.status !== 'failed').map(getUserMessageText)
+  );
+}
+
+export type CopilotLinkKind = 'dashboard' | 'external' | 'text';
+
+/**
+ * How the Copilot shows a link in its reply: a dashboard page opens in place and keeps the chat, another site asks
+ * first, and anything else stays plain text, such as an email address the markdown turned into a mail link or a
+ * `#fragment`, which resolves against the origin and would leave the page.
+ */
+export function getCopilotLinkKind(href: string | undefined, origin: string): CopilotLinkKind {
+  if (!href || href.startsWith('#')) return 'text';
+
+  let url: URL;
   try {
-    return new URL(url, origin).origin === origin;
+    url = new URL(href, origin);
   } catch {
-    return false;
+    return 'text';
+  }
+
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return 'text';
+
+  return url.origin === origin ? 'dashboard' : 'external';
+}
+
+/** A click that asks the browser for another tab or window keeps the browser's behaviour. */
+export function isModifiedClick(event: Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>) {
+  return event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+}
+
+/** The in-app path of a dashboard link, for the router; `undefined` for a link out of the dashboard. */
+export function toDashboardPath(url: string, origin: string): string | undefined {
+  try {
+    const parsed = new URL(url, origin);
+    if (parsed.origin !== origin) return undefined;
+
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return undefined;
   }
 }

@@ -118,6 +118,9 @@ export function registerIntegrationTools(server: McpServer, accessors: ToolAcces
 				return {
 					...redactIntegration(integration),
 					...(environmentName && { environmentName }),
+					...(integration._id && {
+						settingsUrl: integrationSettingsUrl(accessors, integration._id),
+					}),
 				};
 			});
 
@@ -161,7 +164,7 @@ export function registerIntegrationTools(server: McpServer, accessors: ToolAcces
 			return ToolFactory.makeApiRequest(
 				context,
 				{
-					endpoint: `/v1/integrations/${input.integrationId}/set-primary`,
+					endpoint: `/v1/integrations/${encodeURIComponent(input.integrationId)}/set-primary`,
 					formatSuccess: (data) =>
 						`Successfully set integration as primary ${input.integrationId}:\n\n${JSON.stringify(redactIntegration(unwrapData(data) as Integration))}`,
 					identifier: input.integrationId,

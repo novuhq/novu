@@ -129,6 +129,23 @@ describe("integration tools", () => {
 			});
 		});
 
+		it("links each integration to its settings in the dashboard", async () => {
+			fakeIntegrationsApi();
+			const client = await connectAllTools({
+				...tokenAccessors("api-key"),
+				getDashboardUrl: () => "https://eu.dashboard.novu.co/",
+			});
+
+			const text = textOf(await callTool(client, "get_integrations"));
+
+			const list = JSON.parse(text.slice(text.indexOf("[")));
+			expect(list.map((integration: Json) => integration.settingsUrl)).toEqual([
+				`https://eu.dashboard.novu.co/integrations/${SENDGRID_ID}/update`,
+				`https://eu.dashboard.novu.co/integrations/${FCM_ID}/update`,
+				`https://eu.dashboard.novu.co/integrations/${NOVU_INBOX_ID}/update`,
+			]);
+		});
+
 		it("returns the API error with its status", async () => {
 			vi.stubGlobal(
 				"fetch",
@@ -166,6 +183,22 @@ describe("integration tools", () => {
 		expect(text).toContain("Successfully set integration as primary");
 		expect(text).not.toContain(SIGNING_KEY);
 		expect(text).not.toContain("SG.planted");
+	});
+
+	it("set_primary_integration keeps an id that holds path characters inside its own route", async () => {
+		const { requests } = fakeIntegrationsApi();
+		const client = await connectAllTools(tokenAccessors("api-key"));
+
+		await callTool(client, "set_primary_integration", {
+			integrationId: "../../v2/workflows/welcome/step/notify/preview?",
+		});
+
+		expect(requests).toEqual([
+			{
+				method: "POST",
+				path: "/v1/integrations/..%2F..%2Fv2%2Fworkflows%2Fwelcome%2Fstep%2Fnotify%2Fpreview%3F/set-primary",
+			},
+		]);
 	});
 
 	it("delete_integration confirms without echoing the remaining integrations", async () => {

@@ -9,6 +9,8 @@ export type CopilotPageView = {
   question?: string;
   /** A sheet covers the page, so the launcher and popover sit above it, clear of its footer. Not sent to the agent. */
   overSheet?: boolean;
+  /** The sheet needs the room, so the launcher pill stays hidden; ⌘J still opens the Copilot. Not sent to the agent. */
+  hideLauncher?: boolean;
 };
 
 let view: CopilotPageView | undefined;

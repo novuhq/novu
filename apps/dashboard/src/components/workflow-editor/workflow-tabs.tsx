@@ -5,7 +5,7 @@ import {
   PermissionsEnum,
   ResourceOriginEnum,
 } from '@novu/shared';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RiArrowDownSLine, RiCodeSSlashLine, RiFileCopyLine, RiPlayCircleLine } from 'react-icons/ri';
 import { Link, useMatch, useNavigate, useParams } from 'react-router-dom';
 import { useWorkflowEditorRoutes } from '@/components/workflow-editor/use-workflow-editor-routes';
@@ -25,7 +25,9 @@ import { AiChatProvider, NovuCopilotPanel, useAiChat } from '../ai-sidekick';
 import { SidekickToast } from '../ai-sidekick/sidekick-toast';
 import {
   CopilotWebChatCanvasToast,
+  clearCopilotHandoff,
   type EditorCopilotMode,
+  readCopilotHandoff,
   useCopilotWebChatSidebar,
   useWorkflowEditorCopilot,
 } from '../copilot-web-chat';
@@ -36,7 +38,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ToastClose, ToastIcon } from '../primitives/sonner';
 import { showErrorToast, showSuccessToast, showToast } from '../primitives/sonner-helpers';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../primitives/tabs';
-import { getWorkflowNewChatSuggestions, isContentStepType } from './new-chat-suggestions';
+import {
+  getReadOnlyWorkflowSuggestions,
+  getWorkflowNewChatSuggestions,
+  isContentStepType,
+} from './new-chat-suggestions';
 import { CopilotSidebar, CopilotSidebarSkeleton } from './steps/layout/copilot-sidebar';
 import { getInitialPayload, getInitialSubscriber } from './steps/utils/preview-context-storage.utils';
 import { TestWorkflowDrawer } from './test-workflow/test-workflow-drawer';
@@ -299,13 +305,17 @@ export const WorkflowTabs = () => {
   const hasContentSteps = !!workflow?.steps.some((step) => isContentStepType(step.type));
   const hasIssues = !!workflow?.steps.some((step) => Object.keys(step.issues?.controls ?? {}).length > 0);
   const newChatSuggestions = useMemo(
-    () => getWorkflowNewChatSuggestions({ hasSteps, hasContentSteps, hasIssues }),
-    [hasSteps, hasContentSteps, hasIssues]
+    () =>
+      isReadOnly
+        ? getReadOnlyWorkflowSuggestions({ hasIssues })
+        : getWorkflowNewChatSuggestions({ hasSteps, hasContentSteps, hasIssues }),
+    [isReadOnly, hasSteps, hasContentSteps, hasIssues]
   );
   const copilotMode = useWorkflowEditorCopilot({
     workflowId: workflow?._id,
     workflowLabel: workflow?.workflowId,
     suggestions: newChatSuggestions,
+    readOnly: isReadOnly,
     onRefetch: () => refetchWorkflow({ cancelRefetch: true }),
   });
   // Memoize subscriber data and payload for integration instructions
@@ -610,12 +620,31 @@ function hasLegacyChat(copilotMode: EditorCopilotMode | null): boolean {
 
 function WorkflowCopilotSidebar({ isPending, children }: { isPending: boolean; children: React.ReactNode }) {
   const { isGenerating } = useAiChat();
+  const [isRevealPending, setIsRevealPending] = useState(false);
+
+  // A workflow with legacy changes to review stays on the legacy chat, which web chat's handoff (an "Ask Copilot" row
+  // action, a Copilot link) can't reach: take the handoff here and open this panel instead.
+  useEffect(() => {
+    if (isPending) return;
+
+    const handoff = readCopilotHandoff();
+    if (!handoff) return;
+
+    clearCopilotHandoff(handoff);
+    setIsRevealPending(true);
+  }, [isPending]);
+
+  // The sidebar expands in its own effect, which runs before this one.
+  useEffect(() => {
+    if (isRevealPending) setIsRevealPending(false);
+  }, [isRevealPending]);
 
   return (
     <CopilotSidebar
       copilotContent={isPending ? <CopilotSidebarSkeleton /> : <NovuCopilotPanel hideHeader />}
       isGenerating={isGenerating}
       autoSaveId="workflow-editor-copilot-layout"
+      isRevealPending={isRevealPending}
     >
       {children}
     </CopilotSidebar>

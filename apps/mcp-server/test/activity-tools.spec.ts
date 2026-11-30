@@ -158,8 +158,10 @@ describe("get_workflow_runs", () => {
 					id: "run-1",
 					status: "completed",
 					steps: [{ status: "skipped", stepId: "email-step", stepType: "email" }],
+					subscriberDashboardPath: "/subscribers/user_123",
 					subscriberId: "user_123",
 					transactionId: "txn-1",
+					workflowDashboardPath: `/workflows/${WORKFLOW_DB_ID}`,
 					workflowIdentifier: "password-reset",
 					workflowName: "Password reset",
 				},
@@ -440,8 +442,10 @@ describe("get_workflow_run", () => {
 			deliveryLifecycleStatus: "errored",
 			id: "run-1",
 			status: "completed",
+			subscriberDashboardPath: "/subscribers/user_123",
 			subscriberId: "user_123",
 			transactionId: "txn-1",
+			workflowDashboardPath: `/workflows/${WORKFLOW_DB_ID}`,
 			workflowId: WORKFLOW_DB_ID,
 			workflowIdentifier: "password-reset",
 			workflowName: "Password reset",
@@ -534,7 +538,7 @@ describe("get_workflow_run", () => {
 									detail: "HTTP request returned a non-object response",
 									raw: JSON.stringify({
 										message:
-											"Expected an object from https://user:pw@api.example.com/hooks/T0123456789ABCDEFG/handle?token=short-secret-123",
+											"Expected an object from https://user:pw@api.example.com/hooks/T0123456789ABCDEFG/bot123456:AAHdqTcv/AbCdEfGhIjKlMnOpQrStUvWx/handle?token=short-secret-123",
 									}),
 									status: "Warning",
 								},
@@ -555,9 +559,15 @@ describe("get_workflow_run", () => {
 
 		expect(result.steps[0].executionDetails[0].providerResponse).toEqual({
 			message:
-				"Expected an object from https://api.example.com/hooks/[redacted]/handle?[redacted]",
+				"Expected an object from https://api.example.com/hooks/[redacted]/[redacted]/[redacted]/handle?[redacted]",
 		});
-		for (const secret of ["short-secret-123", "user:pw", "T0123456789ABCDEFG"]) {
+		for (const secret of [
+			"short-secret-123",
+			"user:pw",
+			"T0123456789ABCDEFG",
+			"AAHdqTcv",
+			"AbCdEfGhIjKlMnOpQrStUvWx",
+		]) {
 			expect(JSON.stringify(result), secret).not.toContain(secret);
 		}
 	});
@@ -591,6 +601,29 @@ describe("get_workflow_run", () => {
 		expect(result.isError).toBe(true);
 		expect(result.structuredContent?.error).toMatchObject({ status: 404 });
 		expect(textOf(result)).toContain("Workflow run not found");
+	});
+
+	it("reports a run older than the plan's retention without a date range to change", async () => {
+		fakeApi(
+			path(
+				"/v1/activity/workflow-runs/old-run",
+				{
+					message:
+						"This activity is older than your plan's retention period. The earliest accessible date for your plan is 2026-11-25. Please upgrade your plan to access older activities.",
+					statusCode: 402,
+				},
+				402,
+			),
+		);
+
+		const result = await callTool(await client(), "get_workflow_run", {
+			workflowRunId: "old-run",
+		});
+
+		expect(result.isError).toBe(true);
+		expect(result.structuredContent?.error).toMatchObject({ status: 402 });
+		expect(textOf(result)).toContain("older than your plan's retention period");
+		expect(textOf(result)).not.toContain("createdAfter");
 	});
 });
 
@@ -859,6 +892,52 @@ describe("get_trigger_requests", () => {
 
 		expect(result.isError).toBe(true);
 		expect(result.structuredContent?.error).toMatchObject({ status: 403 });
+	});
+
+	it("explains a createdAfter outside the plan's retention and what to send instead", async () => {
+		fakeApi(
+			path(
+				"/v1/activity/requests",
+				{
+					message:
+						"Requested date range exceeds your plan's retention period. The earliest accessible date for your plan is 2026-11-25. Please upgrade your plan to access older activities.",
+					statusCode: 402,
+				},
+				402,
+			),
+		);
+
+		const result = await callTool(await client(), "get_trigger_requests", {
+			createdAfter: "2025-01-01",
+		});
+
+		expect(result.isError).toBe(true);
+		expect(result.structuredContent?.error).toMatchObject({ status: 402 });
+		expect(textOf(result)).toContain("2026-11-25");
+		expect(textOf(result)).toContain("Send a later createdAfter");
+	});
+
+	it("reports a request older than the plan's retention without a date range to change", async () => {
+		fakeApi(
+			path(
+				"/v1/activity/requests/old-req",
+				{
+					message:
+						"This activity is older than your plan's retention period. The earliest accessible date for your plan is 2026-11-25. Please upgrade your plan to access older activities.",
+					statusCode: 402,
+				},
+				402,
+			),
+		);
+
+		const result = await callTool(await client(), "get_trigger_requests", {
+			requestId: "old-req",
+		});
+
+		expect(result.isError).toBe(true);
+		expect(result.structuredContent?.error).toMatchObject({ status: 402 });
+		expect(textOf(result)).toContain("older than your plan's retention period");
+		expect(textOf(result)).not.toContain("createdAfter");
 	});
 });
 

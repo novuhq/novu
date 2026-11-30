@@ -6,12 +6,14 @@ import {
   IEmailOptions,
   IEmailProvider,
   ISendMessageSuccessResponse,
+  IVerifyCredentialsResponse,
 } from '@novu/stateless';
 import axios, { AxiosError } from 'axios';
 import { randomUUID } from 'crypto';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
 import { createProviderHttpClient } from '../../../utils/http';
 import { WithPassthrough } from '../../../utils/types';
+import { verifyCredentialsWithTestEmail } from '../../../utils/verify-credentials';
 import { ISparkPostErrorResponse, SparkPostError } from './sparkpost.error';
 
 interface ISparkPostResponse {
@@ -88,6 +90,11 @@ export class SparkPostEmailProvider extends BaseProvider implements IEmailProvid
       this.createSparkPostError(err);
       throw err;
     }
+  }
+
+  /** There is no read-only call to check the key with, so this sends the test email. */
+  async verifyCredentials(): Promise<IVerifyCredentialsResponse> {
+    return verifyCredentialsWithTestEmail((options) => this.checkIntegration(options));
   }
 
   async checkIntegration(options: IEmailOptions): Promise<ICheckIntegrationResponse> {

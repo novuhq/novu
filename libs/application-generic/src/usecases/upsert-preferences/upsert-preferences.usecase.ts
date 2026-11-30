@@ -92,14 +92,32 @@ export class UpsertPreferences {
       return acc;
     }, {});
 
+    const useContextFiltering = await this.featureFlagsService.getFlag({
+      key: FeatureFlagsKeysEnum.IS_CONTEXT_PREFERENCES_ENABLED,
+      defaultValue: false,
+      organization: { _id: command.organizationId },
+    });
+
+    // Only clear workflow overrides in the same context as the global preference being updated,
+    // otherwise a session for one context could reset preferences stored for another context.
+    const contextQuery = this.preferencesRepository.buildContextExactMatchQuery(command.contextKeys, {
+      enabled: useContextFiltering,
+    });
+
+    const channelExistsQuery = {
+      $or: channelTypes.map((channelType) => ({
+        [`preferences.channels.${channelType}`]: { $exists: true },
+      })),
+    };
+
     await this.preferencesRepository.update(
       {
         _environmentId: command.environmentId,
+        _organizationId: command.organizationId,
         _subscriberId: command._subscriberId,
         type: PreferencesTypeEnum.SUBSCRIBER_WORKFLOW,
-        $or: channelTypes.map((channelType) => ({
-          [`preferences.channels.${channelType}`]: { $exists: true },
-        })),
+        // Both predicates may use `$or`, so combine them with `$and` to avoid one overwriting the other
+        $and: [channelExistsQuery, contextQuery],
       },
       {
         $unset: preferenceUnsetPayload,
