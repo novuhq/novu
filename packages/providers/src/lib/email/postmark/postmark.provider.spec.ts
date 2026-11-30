@@ -370,6 +370,20 @@ test('re-adds a deleted webhook with the secret Novu already saved', async () =>
   );
 });
 
+test('makes a new secret when the saved one is empty', async () => {
+  const provider = new PostmarkEmailProvider({ ...mockConfig, webhookSecret: '' });
+  vi.spyOn((provider as any).client, 'getWebhooks').mockResolvedValue({ Webhooks: [] });
+  const post = vi.spyOn((provider as any).http, 'post').mockResolvedValue({ data: { ID: 9 } });
+
+  const result = await provider.autoConfigureInboundWebhook({ webhookUrl: WEBHOOK_URL });
+
+  const secret = result.configurations?.inboundWebhookSigningKey;
+  expect(secret).toMatch(/^[\w-]{40,}$/);
+  expect(post.mock.calls[0][1]).toEqual(
+    expect.objectContaining({ HttpHeaders: [{ Name: 'X-Novu-Webhook-Secret', Value: secret }] })
+  );
+});
+
 test('accepts webhook events when no secret is stored', async () => {
   const provider = new PostmarkEmailProvider(mockConfig);
 

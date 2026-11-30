@@ -83,7 +83,8 @@ export class PostmarkEmailProvider extends BaseProvider implements IEmailProvide
       const existingSecret = existing?.HttpHeaders?.find(
         (header) => header.Name.toLowerCase() === POSTMARK_WEBHOOK_SECRET_HEADER_LOWER && header.Value
       )?.Value;
-      const secret = existingSecret ?? this.config.webhookSecret ?? randomBytes(32).toString('base64url');
+      // || rather than ??: an empty saved secret is no secret, and reusing it would leave events unchecked.
+      const secret = existingSecret || this.config.webhookSecret || randomBytes(32).toString('base64url');
       const request = {
         Url: configurations.webhookUrl,
         HttpHeaders: [{ Name: POSTMARK_WEBHOOK_SECRET_HEADER, Value: secret }],
