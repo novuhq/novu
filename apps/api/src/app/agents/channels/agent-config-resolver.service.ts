@@ -419,10 +419,11 @@ export class AgentConfigResolver {
    * (the NovuCopilot distribution model), so the token must be resolved per workspace:
    *
    *  1. When a `workspaceId` (Slack `team_id`) is provided, return the token of the connection
-   *     created for that exact workspace.
-   *  2. Otherwise — or when no per-workspace connection matches — fall back to the first connection
-   *     that carries a token. This preserves the historical single-workspace behavior and heals
-   *     legacy connections created before `workspace.id` was persisted.
+   *     created for that exact workspace. Without one, fall back only to a legacy connection
+   *     created before `workspace.id` was persisted — never to another workspace's connection,
+   *     whose bot cannot see this workspace (Slack answers `channel_not_found`).
+   *  2. Without a `workspaceId`, return the first connection that carries a token (the historical
+   *     single-workspace behavior).
    *
    * Rotation-enabled apps get the resolved connection's token refreshed by
    * `RotatingConnectionTokenService` before it expires; legacy long-lived tokens pass through unchanged.
@@ -491,8 +492,8 @@ export class AgentConfigResolver {
   }
 
   /**
-   * Select the Slack channel connection whose stored auth carries an access token, preferring the
-   * connection bound to `workspaceId` when provided. Token rotation/refresh is applied by the caller
+   * Select the Slack channel connection whose stored auth carries an access token: the one bound to
+   * `workspaceId` when provided, else a legacy one with no workspace id. Token rotation/refresh is applied by the caller
    * via `RotatingConnectionTokenService`, so the projection includes the fields that service needs
    * (`providerId`, `_environmentId`, `_organizationId`).
    */
@@ -531,6 +532,11 @@ export class AgentConfigResolver {
     );
 
     for (const connection of connections) {
+      // A connection bound to another workspace holds a token Slack rejects for this one.
+      if (workspaceId && connection.workspace?.id) {
+        continue;
+      }
+
       const decryptedAuth = decryptChannelConnectionAuth(connection.auth);
       if (decryptedAuth?.accessToken) {
         return connection;
