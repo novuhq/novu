@@ -1,5 +1,6 @@
 import { IEmailBlock, MessageTemplateContentType } from '@novu/shared';
 import { IsBoolean, IsDefined, IsOptional, IsString } from 'class-validator';
+import { IsEmailContent } from '../../shared/validators/is-email-content.validator';
 
 export class TestSendEmailRequestDto {
   @IsDefined()
@@ -18,6 +19,7 @@ export class TestSendEmailRequestDto {
   preheader?: string;
 
   @IsDefined()
+  @IsEmailContent()
   content: string | IEmailBlock[];
 
   @IsDefined()

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ParseEnumPipe, Post } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { ApiExcludeController } from '@nestjs/swagger';
 import {
@@ -16,6 +16,12 @@ import i18next from 'i18next';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { TRANSLATIONS_SERVICE } from '../shared/constants';
 import { UserSession } from '../shared/framework/user.decorator';
+import { ParseEmailContentPipe } from './pipes/parse-email-content.pipe';
+
+const EMAIL_CONTENT_TYPES: Record<MessageTemplateContentType, MessageTemplateContentType> = {
+  editor: 'editor',
+  customHtml: 'customHtml',
+};
 
 @Controller('/content-templates')
 @RequireAuthentication()
@@ -34,8 +40,8 @@ export class ContentTemplatesController {
   @Post('/preview/email')
   public async previewEmail(
     @UserSession() user: UserSessionData,
-    @Body('content') content: string | IEmailBlock[],
-    @Body('contentType') contentType: MessageTemplateContentType,
+    @Body('content', ParseEmailContentPipe) content: string | IEmailBlock[],
+    @Body('contentType', new ParseEnumPipe(EMAIL_CONTENT_TYPES)) contentType: MessageTemplateContentType,
     @Body('payload') payload: any,
     @Body('subject') subject: string,
     @Body('layoutId') layoutId: string,
