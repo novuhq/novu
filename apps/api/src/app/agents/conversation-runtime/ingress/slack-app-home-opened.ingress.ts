@@ -30,6 +30,10 @@ export function isSlackAppHomeMessagesOpenedBody(body: unknown): boolean {
   );
 }
 
+function workspaceIdOf(payload: SlackAppHomeOpenedPayload): string | undefined {
+  return payload.authorizations?.[0]?.team_id || payload.team_id || undefined;
+}
+
 /**
  * Sends the agent's welcome message the first time someone opens its Slack Messages tab. Slack Marketplace
  * review requires the app to respond to that open.
@@ -61,7 +65,10 @@ export class SlackAppHomeOpenedIngress {
     }
 
     void this.welcome(config, payload).catch((err) => {
-      this.logger.warn({ err, agentId: config.agentId }, 'Could not send the Slack welcome message');
+      this.logger.warn(
+        { err, agentId: config.agentId, workspaceId: workspaceIdOf(payload) },
+        'Could not send the Slack welcome message'
+      );
       captureAgentException(err, {
         component: 'slack-app-home-opened-ingress',
         operation: 'send-welcome',
@@ -72,7 +79,7 @@ export class SlackAppHomeOpenedIngress {
 
   private async welcome(config: ResolvedAgentConfig, payload: SlackAppHomeOpenedPayload): Promise<void> {
     const channel = payload.event?.channel;
-    const workspaceId = payload.authorizations?.[0]?.team_id || payload.team_id || undefined;
+    const workspaceId = workspaceIdOf(payload);
     if (!channel) {
       return;
     }
@@ -92,7 +99,11 @@ export class SlackAppHomeOpenedIngress {
       workspaceId
     );
     if (!installation) {
-      this.logger.warn({ agentId: config.agentId, workspaceId }, 'No Slack installation for the welcome message');
+      // Typical cause: the app was installed through the customer's own OAuth, so Novu never got this workspace's token.
+      this.logger.warn(
+        { agentId: config.agentId, integrationIdentifier: config.integrationIdentifier, workspaceId },
+        'Slack welcome skipped: no Slack connection with a bot token for this workspace'
+      );
 
       return;
     }
