@@ -73,20 +73,39 @@ export class ContextRepository extends BaseRepository<ContextDBModel, ContextEnt
     data: ContextData,
     issuedAtSeconds: number
   ): Promise<ContextEntity> {
+    const query = { _environmentId: environmentId, _organizationId: organizationId, type, id };
     const issueSecondEnd = new Date((issuedAtSeconds + 1) * 1000);
-    const updated = await this.findOneAndUpdate(
-      {
-        _environmentId: environmentId,
-        _organizationId: organizationId,
-        type,
-        id,
-        $or: [{ updatedAt: { $lt: issueSecondEnd } }, { $expr: { $eq: ['$updatedAt', '$createdAt'] } }],
-      },
-      { $set: { data } },
-      { new: true }
-    );
+    const writeIfNotNewer = () =>
+      this.findOneAndUpdate(
+        {
+          ...query,
+          $or: [{ updatedAt: { $lt: issueSecondEnd } }, { $expr: { $eq: ['$updatedAt', '$createdAt'] } }],
+        },
+        { $set: { data } },
+        { new: true }
+      );
 
-    return updated ?? this.findOrCreateContext(environmentId, organizationId, type, id, data);
+    const written = await writeIfNotNewer();
+    if (written) {
+      return written;
+    }
+
+    try {
+      return await this.create({ ...query, key: createContextKey(type, id), data });
+    } catch (error) {
+      if (!isDuplicateKeyError(error)) {
+        throw error;
+      }
+    }
+
+    // The record exists: it was changed after the token was issued, or an unsigned session created it after the
+    // first write found nothing. Only the second case still takes the signed data.
+    const context = (await writeIfNotNewer()) ?? (await this.findOne(query));
+    if (!context) {
+      throw new Error(`Context ${type}:${id} disappeared while its signed data was written`);
+    }
+
+    return context;
   }
 
   async findOrCreateContext(
@@ -121,10 +140,7 @@ export class ContextRepository extends BaseRepository<ContextDBModel, ContextEnt
     try {
       return await this.create(newContext);
     } catch (error) {
-      const isDuplicateKeyError =
-        error && typeof error === 'object' && 'code' in error && error.code === ErrorCodesEnum.DUPLICATE_KEY;
-
-      if (isDuplicateKeyError) {
+      if (isDuplicateKeyError(error)) {
         const context = await this.findOne(query);
         if (context) {
           return context;
@@ -148,4 +164,8 @@ export class ContextRepository extends BaseRepository<ContextDBModel, ContextEnt
 
     return this.find(query);
   }
+}
+
+function isDuplicateKeyError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === ErrorCodesEnum.DUPLICATE_KEY;
 }
