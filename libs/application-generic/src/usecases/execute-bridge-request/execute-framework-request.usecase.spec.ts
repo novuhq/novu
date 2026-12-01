@@ -155,7 +155,9 @@ describe('ExecuteFrameworkRequest TLS certificate verification', () => {
 
     await usecase.execute(command as never);
 
-    return request.mock.calls[0][0].rejectUnauthorized;
+    const [options] = request.mock.calls[0] as unknown as [{ rejectUnauthorized?: boolean }];
+
+    return options.rejectUnauthorized;
   }
 
   it('verifies certificates for a production-type environment named Production', async () => {
