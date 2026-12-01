@@ -270,6 +270,17 @@ describe('verifySignature', () => {
     ).toBe(true);
   });
 
+  test('reads the token past extra spaces and any casing of the scheme', async () => {
+    const provider = new BrevoEmailProvider({ ...mockConfig, webhookSecret: 'token-1' });
+
+    expect(
+      (await provider.verifySignature({ rawBody: '', headers: { authorization: 'bearer    token-1 ' } })).success
+    ).toBe(true);
+    expect((await provider.verifySignature({ rawBody: '', headers: { authorization: 'Bearer ' } })).success).toBe(
+      false
+    );
+  });
+
   test('refuses a missing or different token', async () => {
     const provider = new BrevoEmailProvider({ ...mockConfig, webhookSecret: 'token-1' });
 

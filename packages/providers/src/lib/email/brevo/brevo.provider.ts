@@ -227,7 +227,7 @@ export class BrevoEmailProvider extends BaseProvider implements IEmailProvider {
 
     const headerName = Object.keys(headers).find((name) => name.toLowerCase() === 'authorization');
     const value = headerName ? headers[headerName] : undefined;
-    const received = typeof value === 'string' ? value.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() : undefined;
+    const received = typeof value === 'string' ? readBearerToken(value) : undefined;
     if (!received) {
       return { success: false, message: 'Authorization bearer token is missing' };
     }
@@ -301,6 +301,15 @@ function getEventDate(body: { date?: unknown; ts_epoch?: unknown; ts_event?: unk
   const parsed = typeof body.date === 'string' ? new Date(body.date) : undefined;
 
   return parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : new Date().toISOString();
+}
+
+/** The token of a `Bearer <token>` header. Parsed without a regex: the header comes from whoever calls the URL. */
+function readBearerToken(header: string): string | undefined {
+  const trimmed = header.trim();
+  const scheme = 'bearer ';
+  if (trimmed.slice(0, scheme.length).toLowerCase() !== scheme) return undefined;
+
+  return trimmed.slice(scheme.length).trim() || undefined;
 }
 
 /** Brevo's own message where it gave one, since an HTTP error's message only has the status. */

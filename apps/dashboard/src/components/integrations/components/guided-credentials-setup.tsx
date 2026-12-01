@@ -402,12 +402,23 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
 
 /**
  * The From address for providers whose key Novu looks up: what the key belongs to and the senders it may send
- * from. Postmark's Manual setup types the address instead.
+ * from. A provider's Manual setup, where it has one (Postmark), types the address instead.
  */
 const SENDER_LOOKUP_FIELDS: Partial<Record<GuidedSetupProviderId, typeof PostmarkServerFields>> = {
   [EmailProviderIdEnum.Postmark]: PostmarkServerFields,
   [EmailProviderIdEnum.Sendinblue]: BrevoAccountFields,
 };
+
+/**
+ * The From address lookup for this setup, if any. Only a provider with its own Manual setup types the address there:
+ * the settings form resolves a provider without the Quick setup / Manual switch to "manual" too, and Brevo's one
+ * setup still looks the key up.
+ */
+function getSenderLookupFields(providerId: GuidedSetupProviderId, setupMode?: ProviderSetupMode) {
+  const isTypedAddress = !!GUIDES[providerId].manual && setupMode === 'manual';
+
+  return isTypedAddress ? undefined : SENDER_LOOKUP_FIELDS[providerId];
+}
 
 /** The provider's guide, with what Manual says instead where its setup has Quick setup and Manual. */
 function resolveGuide(providerId: GuidedSetupProviderId, setupMode?: ProviderSetupMode): CredentialsGuide {
@@ -537,8 +548,8 @@ export function GuidedCredentialsSetup({
       );
     }
 
-    const SenderLookupFields = SENDER_LOOKUP_FIELDS[providerId];
-    if (SenderLookupFields && setupMode !== 'manual' && credential.key === CredentialsKeyEnum.From) {
+    const SenderLookupFields = getSenderLookupFields(providerId, setupMode);
+    if (SenderLookupFields && credential.key === CredentialsKeyEnum.From) {
       return (
         <SenderLookupFields
           key={credential.key}
