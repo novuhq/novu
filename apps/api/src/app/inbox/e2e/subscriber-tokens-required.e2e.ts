@@ -186,6 +186,24 @@ describe('Require signed subscriber tokens: browser sessions #novu-v2', () => {
       expect(await storedSubscriber('sub-legacy')).to.equal(null);
     });
 
+    it('should refuse the legacy chat OAuth start and unsigned callback and create no subscriber', async () => {
+      await requireTokens(true);
+      const query = { environmentId: session.environment._id, integrationIdentifier: slackIdentifier };
+
+      const start = await session.testAgent
+        .get('/v1/subscribers/sub-chat-oauth/credentials/slack/oauth')
+        .query({ ...query, hmacHash: createHash(secretKey(), 'sub-chat-oauth') });
+      const callback = await session.testAgent
+        .get('/v1/subscribers/sub-chat-oauth/credentials/slack/oauth/callback')
+        .query({ ...query, code: 'slack-code' });
+
+      for (const res of [start, callback]) {
+        expect(res.status, JSON.stringify(res.body)).to.equal(403);
+        expect(res.body).to.include(TOKEN_REQUIRED);
+      }
+      expect(await storedSubscriber('sub-chat-oauth')).to.equal(null);
+    });
+
     it('should refuse hash bearers minted before it was required on Inbox, legacy, Web Chat and connect routes', async () => {
       const inboxBearer = await hashSession('sub-old');
       const legacyBearer = await legacySession('sub-old-legacy');
