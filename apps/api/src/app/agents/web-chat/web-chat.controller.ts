@@ -90,7 +90,7 @@ export class WebChatController {
         agentIdentifier,
         session.environmentId,
         session.organizationId,
-        { agentHash, isTokenSession: session.signedContext !== null }
+        { agentHash, isTokenSession: session.contextVerified }
       );
 
       await this.inboundDispatcher.handleWebhook(published.agentId, published.integrationIdentifier, req, res, {
@@ -183,7 +183,7 @@ export class WebChatController {
         contextKeys: subscriberSession.contextKeys ?? [],
         conversationIdentifier: identifier,
         agentIdentifier: body?.agentId?.trim() || undefined,
-        signedContext: subscriberSession.signedContext,
+        contextVerified: subscriberSession.contextVerified,
       })
     );
   }

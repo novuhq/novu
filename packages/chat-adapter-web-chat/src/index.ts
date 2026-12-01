@@ -16,7 +16,6 @@ export type {
   WebChatRawMessage,
   WebChatRequestBody,
   WebChatSession,
-  WebChatSignedContext,
   WebChatStartTypingParams,
   WebChatStreamMessageParams,
   WebChatThreadId,

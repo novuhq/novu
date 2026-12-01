@@ -1,5 +1,4 @@
-import type { ContextPayload } from '@novu/shared';
-import { IsArray, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { EnvironmentCommand } from '../../../shared/commands/project.command';
 
 export class CancelConversationTurnCommand extends EnvironmentCommand {
@@ -14,7 +13,7 @@ export class CancelConversationTurnCommand extends EnvironmentCommand {
   @IsString({ each: true })
   contextKeys?: string[];
 
-  /** The context a subscriber token signed; `null` for a session not started with a token. */
-  @IsOptional()
-  signedContext: ContextPayload | null;
+  /** A token session: the customer's server signed `contextKeys`. */
+  @IsBoolean()
+  contextVerified: boolean;
 }

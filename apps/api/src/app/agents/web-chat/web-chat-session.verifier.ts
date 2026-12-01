@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { WebChatSession } from '@novu/chat-adapter-web-chat';
-import type { ISubscriberJwt } from '@novu/shared';
+import { type ISubscriberJwt, SubscriberSessionAuthMethodEnum } from '@novu/shared';
 import jwt from 'jsonwebtoken';
 import { AuthService } from '../../auth/services/auth.service';
-import { readSignedContext } from '../../inbox/usecases/session/token-session';
 
 /** Inbox subscriber JWT verification for web-chat POST ingress. */
 @Injectable()
@@ -51,7 +50,7 @@ export class WebChatSessionVerifier {
         environmentId: subscriber._environmentId,
         organizationId: subscriber._organizationId,
         contextKeys: Array.isArray(payload.contextKeys) ? payload.contextKeys : [],
-        signedContext: readSignedContext(payload),
+        contextVerified: payload.authMethod === SubscriberSessionAuthMethodEnum.TOKEN,
       };
     } catch {
       return null;

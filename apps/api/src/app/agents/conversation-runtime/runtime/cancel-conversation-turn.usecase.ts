@@ -218,7 +218,7 @@ export class CancelConversationTurn {
         : null;
       const { context, bridgeUrl } = await this.connectionContextResolver.resolve(config, {
         contextKeys: command.contextKeys ?? [],
-        signedContext: command.signedContext,
+        contextVerified: command.contextVerified,
       });
 
       await this.bridgeExecutor.execute({

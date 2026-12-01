@@ -1,5 +1,4 @@
-import type { ContextPayload } from '@novu/shared';
-import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 import { EnvironmentWithSubscriber } from '../../../../shared/commands/project.command';
 
@@ -13,7 +12,7 @@ export class CancelWebChatConversationTurnCommand extends EnvironmentWithSubscri
   @IsString()
   agentIdentifier?: string;
 
-  /** The context a subscriber token signed; `null` for a session not started with a token. */
-  @IsOptional()
-  signedContext: ContextPayload | null;
+  /** A token session: the customer's server signed `contextKeys`. */
+  @IsBoolean()
+  contextVerified: boolean;
 }

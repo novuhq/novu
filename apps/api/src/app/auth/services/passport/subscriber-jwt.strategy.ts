@@ -2,7 +2,6 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ApiAuthSchemeEnum, ISubscriberJwt, SubscriberSessionAuthMethodEnum } from '@novu/shared';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { readSignedContext } from '../../../inbox/usecases/session/token-session';
 import { SubscriberSession } from '../../../shared/framework/user.decorator';
 import { SubscriberTokenScopeEnum } from '../../../shared/services/novu-tokens.service';
 import { AuthService } from '../auth.service';
@@ -42,7 +41,7 @@ export class JwtSubscriberStrategy extends PassportStrategy(Strategy, 'subscribe
         payload.authMethod === SubscriberSessionAuthMethodEnum.TOKEN
           ? (payload.scope as SubscriberTokenScopeEnum[] | undefined)
           : undefined,
-      signedContext: readSignedContext(payload),
+      contextVerified: payload.authMethod === SubscriberSessionAuthMethodEnum.TOKEN,
     };
   }
 }

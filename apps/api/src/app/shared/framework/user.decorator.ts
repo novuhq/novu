@@ -1,7 +1,7 @@
 import { createParamDecorator, UnauthorizedException } from '@nestjs/common';
 import { UserSession } from '@novu/application-generic';
 import { SubscriberEntity } from '@novu/dal';
-import { ApiAuthSchemeEnum, type ContextPayload, SubscriberSessionAuthMethodEnum } from '@novu/shared';
+import { ApiAuthSchemeEnum, SubscriberSessionAuthMethodEnum } from '@novu/shared';
 import jwt from 'jsonwebtoken';
 import { SubscriberTokenScopeEnum } from '../services/novu-tokens.service';
 
@@ -14,8 +14,8 @@ export interface SubscriberSession extends SubscriberEntity {
   scheme: ApiAuthSchemeEnum;
   authMethod?: SubscriberSessionAuthMethodEnum.TOKEN;
   scope?: SubscriberTokenScopeEnum[];
-  /** Set exactly for token sessions: the context the subscriber token signed, `{}` when it signed none. */
-  signedContext: ContextPayload | null;
+  /** A token session: the customer's server signed its `contextKeys`. */
+  contextVerified: boolean;
 }
 
 export const SubscriberSession = createParamDecorator((data, ctx) => {

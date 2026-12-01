@@ -28,6 +28,6 @@ const CONTEXT_PAYLOAD_SWAGGER_OPTIONS: ApiPropertyOptions = {
   },
 };
 
-export function ApiContextPayload(options: Pick<ApiPropertyOptions, 'description'> = {}) {
-  return applyDecorators(ApiPropertyOptional({ ...CONTEXT_PAYLOAD_SWAGGER_OPTIONS, ...options }));
+export function ApiContextPayload() {
+  return applyDecorators(ApiPropertyOptional(CONTEXT_PAYLOAD_SWAGGER_OPTIONS));
 }

@@ -98,7 +98,9 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
     expect(claims.subscriberId).to.equal('sub-new');
     expect(claims.environmentId).to.equal(session.environment._id);
     expect(claims.contextKeys).to.have.members(CONTEXT_KEYS);
-    expect(claims.context).to.deep.equal(CONTEXT);
+    expect(claims, 'the session token rides in the socket URL, so it carries keys, not data').not.to.have.property(
+      'context'
+    );
     expect(contextKeys).to.have.members(CONTEXT_KEYS);
     expect(applicationIdentifier).to.equal(session.environment.identifier);
 
@@ -109,13 +111,6 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
     const feed = await session.testAgent.get('/v1/inbox/notifications').set('Authorization', `Bearer ${token}`);
     expect(feed.status).to.equal(200);
     expect(feed.body.data).to.deep.equal([]);
-  });
-
-  it('should put no context claim on the session of a token that signed none', async () => {
-    const res = await exchange({ subscriberToken: await mint('sub-no-context') });
-
-    expect(res.status, JSON.stringify(res.body)).to.equal(201);
-    expect(jwt.decode(res.body.data.token)).not.to.have.property('context');
   });
 
   it('should ignore the subscriber, context and hashes the browser sends', async () => {
@@ -147,7 +142,6 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
     const claims = jwt.decode(res.body.data.token) as JwtPayload;
     expect(claims.subscriberId).to.equal('sub-existing');
     expect(claims.contextKeys).to.have.members(CONTEXT_KEYS);
-    expect(claims.context).to.deep.equal(CONTEXT);
     expect(res.body.data.contextKeys).to.have.members(CONTEXT_KEYS);
 
     const stored = await storedSubscriber('sub-existing');

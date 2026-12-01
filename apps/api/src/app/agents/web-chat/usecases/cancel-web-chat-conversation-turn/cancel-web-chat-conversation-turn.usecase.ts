@@ -41,7 +41,7 @@ export class CancelWebChatConversationTurn {
         organizationId: command.organizationId,
         conversationId: String(conversation._id),
         contextKeys: command.contextKeys ?? [],
-        signedContext: command.signedContext,
+        contextVerified: command.contextVerified,
       })
     );
   }
