@@ -10,6 +10,7 @@ import {
   GetWorkflowByIdsUseCase,
   InMemoryLRUCacheService,
   InvalidateCacheService,
+  ResolveTriggerContexts,
   UpdateSubscriber,
   UpdateSubscriberChannel,
   UpsertPreferences,
@@ -67,6 +68,7 @@ const USE_CASES = [
   UpsertPreferences,
   GetWorkflowByIdsUseCase,
   CreateSubscriberToken,
+  ResolveTriggerContexts,
 ];
 
 const DAL_MODELS = [

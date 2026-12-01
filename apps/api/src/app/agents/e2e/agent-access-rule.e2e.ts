@@ -403,6 +403,25 @@ describe('Agent access rule #novu-v2', () => {
         });
       }
 
+      async function storedTenantData(tenantId: string) {
+        const res = await ctx.session.testAgent.get(`/v2/contexts/tenant/${tenantId}`);
+        expect(res.status, JSON.stringify(res.body)).to.equal(200);
+
+        return res.body.data.data;
+      }
+
+      it('minting a token stores the context data it signs', async () => {
+        const tenantId = `token-mint-${Date.now()}`;
+
+        const minted = await ctx.session.testAgent
+          .post(`/v2/subscribers/${ctx.session.subscriberId}/tokens`)
+          .set('Authorization', `ApiKey ${ctx.session.environment.apiKeys[0].key}`)
+          .send({ context: { tenant: { id: tenantId, data: { plan: 'pro' } } } });
+        expect(minted.status, JSON.stringify(minted.body)).to.equal(201);
+
+        expect(await storedTenantData(tenantId)).to.deep.equal({ plan: 'pro' });
+      });
+
       it('admits a session whose token signed pro after a newer token signed free, and refuses the newer one', async () => {
         await linkWebChat();
         await setRule(PAID_PLAN_RULE);

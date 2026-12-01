@@ -496,6 +496,7 @@ export class SubscribersController {
       CreateSubscriberTokenCommand.create({
         environmentId: user.environmentId,
         organizationId: user.organizationId,
+        userId: user._id,
         subscriberId,
         request: body,
       })
