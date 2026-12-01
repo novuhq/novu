@@ -1,7 +1,9 @@
 import { Accessor, batch, createEffect, createResource, createSignal, onCleanup, onMount, Setter } from 'solid-js';
 
+type Page<T> = { data: T[]; hasMore: boolean };
+
 export function createInfiniteScroll<T>(
-  fetcher: (after: string | undefined) => Promise<{ data: T[]; hasMore: boolean } | undefined>,
+  fetcher: (after: string | undefined) => Promise<Page<T> | undefined>,
   options: {
     paginationField: string;
     dependency?: Accessor<unknown>;
@@ -15,27 +17,21 @@ export function createInfiniteScroll<T>(
     end: Accessor<boolean>;
     reset: () => Promise<void>;
     reloadFirstPage: () => Promise<void>;
-    mutate: Setter<
-      | {
-          data: T[];
-          hasMore: boolean;
-        }
-      | undefined
-    >;
+    mutate: Setter<Page<T> | undefined>;
   },
 ] {
   const [data, setData] = createSignal<T[]>([]);
   const [initialLoading, setInitialLoading] = createSignal(true);
   const [after, setAfter] = createSignal<string | undefined>(undefined);
   const [end, setEnd] = createSignal(false);
-  let reloadFallback: { data: T[]; hasMore: boolean } | undefined;
+  const [reload, setReload] = createSignal<{ keep?: Page<T> }>();
   const [contents, { mutate, refetch }] = createResource(
-    () => ({ trigger: true, after: after(), dependency: options.dependency?.() }),
+    () => ({ trigger: true, after: after(), dependency: options.dependency?.(), reload: reload() }),
     async (params) => {
-      const fallback = reloadFallback;
-      reloadFallback = undefined;
+      const keep = params.reload?.keep;
+      if (params.reload) params.reload.keep = undefined;
 
-      return (await fetcher(params.after)) ?? fallback ?? { data: [], hasMore: false };
+      return (await fetcher(params.after)) ?? keep ?? { data: [], hasMore: false };
     }
   );
 
@@ -151,13 +147,11 @@ export function createInfiniteScroll<T>(
   };
 
   const reloadFirstPage = async () => {
-    reloadFallback = { data: data(), hasMore: !end() };
-    setEnd(false);
-    if (after() !== undefined) {
+    batch(() => {
+      setReload({ keep: { data: data(), hasMore: !end() } });
+      setEnd(false);
       setAfter(undefined);
-    } else {
-      await refetch();
-    }
+    });
   };
 
   return [
