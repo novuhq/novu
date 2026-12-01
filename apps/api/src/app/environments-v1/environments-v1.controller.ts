@@ -180,6 +180,7 @@ export class EnvironmentsControllerV1 {
       CreateSubscriberTokenCommand.create({
         environmentId: user.environmentId,
         organizationId: user.organizationId,
+        userId: user._id,
         subscriberId: user._id,
         request: {
           subscriber: {
