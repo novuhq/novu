@@ -81,38 +81,11 @@ const subscriberOf = (token: string) => JSON.parse(atob(token.split('.')[1])).su
 
 const requests: Array<{ url: string; subscriberId?: string }> = [];
 const signedOut = new Set<string>();
-type ServerNotification = { id: string; read: boolean };
-const serverInbox = new Map<string, ServerNotification[]>();
-const inboxOf = (subscriberId: string): ServerNotification[] =>
-  serverInbox.get(subscriberId) ?? [{ id: `${subscriberId}_notification`, read: subscriberId === 'alice' }];
-const heldLists = new Map<string, Promise<void>>();
-const holdListsOf = (subscriberId: string) => {
-  let release = () => {};
-  heldLists.set(
-    subscriberId,
-    new Promise<void>((resolve) => {
-      release = resolve;
-    })
-  );
-
-  return () => {
-    heldLists.delete(subscriberId);
-    release();
-  };
-};
-const failingLists = new Set<string>();
-let heldNextPages: Promise<void> | undefined;
-const holdNextPages = () => {
-  let release = () => {};
-  heldNextPages = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-
-  return () => {
-    heldNextPages = undefined;
-    release();
-  };
-};
+/** A notifications list request of this subscriber waits for the test to release it. */
+const heldLists = new Map<string, () => void>();
+/** Unread notifications the server got for a subscriber during the test, newest first. */
+const newNotifications = new Map<string, string[]>();
+const newNotificationsOf = (subscriberId?: string) => (subscriberId && newNotifications.get(subscriberId)) || [];
 
 const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
@@ -134,9 +107,9 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     return { ok: false, status: 401, json: async () => ({ statusCode: 401, message: 'Unauthorized' }) };
   }
   if (url.includes('/notifications/count')) {
-    const unread = caller ? inboxOf(caller).filter((notification) => !notification.read).length : 0;
-
-    return json({ data: [{ count: unread, filter: { read: false } }] });
+    return json({
+      data: [{ count: caller === 'bob' ? 2 : newNotificationsOf(caller).length, filter: { read: false } }],
+    });
   }
   if (url.includes('/subscriptions/')) {
     return json({ data: caller === 'bob' ? { id: 'sub_bob', identifier: 'tk_news:si_bob' } : null });
@@ -169,25 +142,14 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     });
   }
   if (url.includes('/inbox/notifications') && !url.includes('/count')) {
-    await (caller ? heldLists.get(caller) : undefined);
-    if (caller && failingLists.has(caller)) {
-      return { ok: false, status: 500, json: async () => ({ statusCode: 500, message: 'Internal Server Error' }) };
+    const held = caller ? heldLists.get(caller) : undefined;
+    if (held) {
+      await new Promise<void>((resolve) => heldLists.set(caller as string, resolve));
     }
-    const params = new URL(url).searchParams;
-    const after = params.get('after');
-    if (after) {
-      await heldNextPages;
-    }
-    const onlyUnread = params.get('read') === 'false';
-    const notifications = caller ? inboxOf(caller).filter((notification) => !onlyUnread || !notification.read) : [];
-    const start = after ? notifications.findIndex(({ id }) => id === after) + 1 : 0;
-    const end = start + Number(params.get('limit') ?? 10);
 
-    return json({
-      data: notifications.slice(start, end).map(({ id }) => ({ id })),
-      hasMore: end < notifications.length,
-      filter: {},
-    });
+    const ids = [...newNotificationsOf(caller), `${caller}_notification`];
+
+    return json({ data: ids.map((id) => ({ id })), hasMore: false, filter: {} });
   }
   if (url.endsWith('/topics/news/subscriptions') && init?.method === 'POST') {
     // With context preferences off, the server stores the identifier without the context.
@@ -210,9 +172,7 @@ beforeEach(() => {
   requests.length = 0;
   signedOut.clear();
   heldLists.clear();
-  failingLists.clear();
-  heldNextPages = undefined;
-  serverInbox.clear();
+  newNotifications.clear();
   vi.stubGlobal('WebSocket', FakeWebSocket);
   vi.stubGlobal('fetch', fakeFetch);
   Object.defineProperty(navigator, 'locks', { value: createLockManager(), configurable: true });
@@ -376,7 +336,7 @@ describe('hooks under a token source', () => {
 
       return null;
     };
-    const releaseAlice = holdListsOf('alice');
+    heldLists.set('alice', () => {});
     render(
       <NovuProvider applicationIdentifier="app" getToken={async () => `login:${user}`}>
         <Probe />
@@ -391,7 +351,7 @@ describe('hooks under a token source', () => {
     });
     await flush();
     await act(async () => {
-      releaseAlice();
+      heldLists.get('alice')?.();
     });
     await flush();
 
@@ -444,167 +404,42 @@ describe('hooks under a token source', () => {
     expect(state.novu?.subscriberId).toBe('bob');
     expect(state).toMatchObject({
       notifications: ['bob_notification'],
-      unread: 1,
+      unread: 2,
       emailEnabled: true,
       subscription: { id: 'sub_bob' },
     });
   });
 });
 
-const AliceWithFastReconnect = ({ children }: { children: React.ReactNode }) => (
-  <NovuProvider
-    applicationIdentifier="app"
-    getToken={async () => 'login:alice'}
-    socketOptions={{ minReconnectionDelay: 10, maxReconnectionDelay: 20 }}
-  >
-    {children}
-  </NovuProvider>
-);
-
-const renderWithAlice = (ui: React.ReactElement) => render(ui, { wrapper: AliceWithFastReconnect });
-
 describe('hooks after the socket was down', () => {
   it('shows a notification sent while the socket was down, in the list and the count, without a reload', async () => {
-    let state: { notifications?: string[]; unread?: number; isLoading?: boolean } = {};
+    let state: { notifications?: string[]; unread?: number } = {};
     const Probe = () => {
-      const { notifications, isLoading } = useNotifications();
+      const { notifications } = useNotifications();
       const { counts } = useCounts({ filters: [{ read: false }] });
-      state = {
-        notifications: notifications?.map((notification) => notification.id),
-        unread: counts?.[0]?.count,
-        isLoading,
-      };
+      state = { notifications: notifications?.map((notification) => notification.id), unread: counts?.[0]?.count };
 
       return null;
     };
-    renderWithAlice(<Probe />);
+    render(
+      <NovuProvider
+        applicationIdentifier="app"
+        getToken={async () => 'login:alice'}
+        socketOptions={{ minReconnectionDelay: 10, maxReconnectionDelay: 20 }}
+      >
+        <Probe />
+      </NovuProvider>
+    );
     await flush();
-    expect(state).toEqual({ notifications: ['alice_notification'], unread: 0, isLoading: false });
+    expect(state).toEqual({ notifications: ['alice_notification'], unread: 0 });
 
-    serverInbox.set('alice', [
-      { id: 'alice_sent_while_down', read: false },
-      { id: 'alice_notification', read: true },
-    ]);
-    const releaseLists = holdListsOf('alice');
+    newNotifications.set('alice', ['alice_sent_while_down']);
     await act(async () => {
       FakeWebSocket.instances.find((ws) => ws.readyState === FakeWebSocket.OPEN)?.drop();
     });
     await flush(100);
 
     expect(FakeWebSocket.instances.filter((ws) => ws.readyState === FakeWebSocket.OPEN)).toHaveLength(1);
-    expect(state).toEqual({ notifications: ['alice_notification'], unread: 1, isLoading: false });
-
-    await act(async () => {
-      releaseLists();
-    });
-    await flush();
-
-    expect(state).toEqual({
-      notifications: ['alice_sent_while_down', 'alice_notification'],
-      unread: 1,
-      isLoading: false,
-    });
-  });
-
-  it('shows the list of the filter chosen while a reconnect refetch was running', async () => {
-    let state: { notifications?: string[] } = {};
-    const Probe = ({ read }: { read?: boolean }) => {
-      const { notifications } = useNotifications({ read });
-      state = { notifications: notifications?.map((notification) => notification.id) };
-
-      return null;
-    };
-    serverInbox.set('alice', [
-      { id: 'alice_unread', read: false },
-      { id: 'alice_read', read: true },
-    ]);
-    const { rerender } = renderWithAlice(<Probe />);
-    await flush();
-    expect(state.notifications).toEqual(['alice_unread', 'alice_read']);
-
-    const releaseReconnectRefetch = holdListsOf('alice');
-    await act(async () => {
-      FakeWebSocket.instances.find((ws) => ws.readyState === FakeWebSocket.OPEN)?.drop();
-    });
-    await flush(100);
-    heldLists.delete('alice');
-    rerender(<Probe read={false} />);
-    await flush();
-    expect(state.notifications).toEqual(['alice_unread']);
-
-    await act(async () => {
-      releaseReconnectRefetch();
-    });
-    await flush();
-
-    expect(state.notifications).toEqual(['alice_unread']);
-  });
-
-  it('keeps the earlier pages of a list when another list changes its filter while the next page loads', async () => {
-    let first: { notifications?: string[]; fetchMore: () => Promise<void> } = { fetchMore: async () => {} };
-    const FirstList = () => {
-      const { notifications, fetchMore } = useNotifications({ limit: 1 });
-      first = { notifications: notifications?.map((notification) => notification.id), fetchMore };
-
-      return null;
-    };
-    const SecondList = ({ read }: { read: boolean }) => {
-      useNotifications({ read });
-
-      return null;
-    };
-    const Lists = ({ read }: { read: boolean }) => (
-      <>
-        <FirstList />
-        <SecondList read={read} />
-      </>
-    );
-    serverInbox.set('alice', [
-      { id: 'alice_1', read: false },
-      { id: 'alice_2', read: false },
-      { id: 'alice_3', read: false },
-    ]);
-    const { rerender, unmount } = renderWithAlice(<Lists read={false} />);
-    await flush();
-    await act(() => first.fetchMore());
-    await flush();
-    expect(first.notifications).toEqual(['alice_1', 'alice_2']);
-
-    const releaseNextPage = holdNextPages();
-    await act(async () => {
-      void first.fetchMore();
-    });
-    await flush();
-    rerender(<Lists read={true} />);
-    await flush();
-    await act(async () => {
-      releaseNextPage();
-    });
-    await flush();
-
-    expect(first.notifications).toEqual(['alice_1', 'alice_2', 'alice_3']);
-    unmount();
-  });
-
-  it('clears a list error once the reconnect refetch loaded the list', async () => {
-    let state: { notifications?: string[]; error?: unknown } = {};
-    const Probe = () => {
-      const { notifications, error } = useNotifications();
-      state = { notifications: notifications?.map((notification) => notification.id), error };
-
-      return null;
-    };
-    failingLists.add('alice');
-    renderWithAlice(<Probe />);
-    await flush();
-    expect(state.error).toBeDefined();
-
-    failingLists.delete('alice');
-    await act(async () => {
-      FakeWebSocket.instances.find((ws) => ws.readyState === FakeWebSocket.OPEN)?.drop();
-    });
-    await flush(100);
-
-    expect(state).toEqual({ notifications: ['alice_notification'], error: undefined });
+    expect(state).toEqual({ notifications: ['alice_sent_while_down', 'alice_notification'], unread: 1 });
   });
 });

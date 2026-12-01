@@ -75,9 +75,7 @@ export class Notifications extends BaseModule {
       const args = { limit, ...restOptions };
       try {
         const shouldUseCache = 'useCache' in args ? args.useCache : this.#useCache;
-        const version = this.cache.version(args);
-        let data: ListNotificationsResponse | undefined =
-          shouldUseCache && !version.stale ? this.cache.getAll(args) : undefined;
+        let data: ListNotificationsResponse | undefined = shouldUseCache ? this.cache.getAll(args) : undefined;
         this._emitter.emit('notifications.list.pending', { args, data });
 
         if (!data) {
@@ -92,10 +90,7 @@ export class Notifications extends BaseModule {
             notifications: response.data.map((el) => new Notification(el, this._emitter, this._inboxService)),
           };
 
-          if (shouldUseCache && version === this.cache.version(args)) {
-            if (!args.after && version.stale) {
-              this.cache.clear(args);
-            }
+          if (shouldUseCache) {
             this.cache.set(args, data);
             data = this.cache.getAll(args);
           }
@@ -309,7 +304,7 @@ export class Notifications extends BaseModule {
     args:
       | { notificationIds: string[] }
       | { tags?: NotificationFilter['tags']; data?: Record<string, unknown> }
-      | Record<string, never> = {}
+      | {} = {}
   ): Result<void> {
     return this.callWithSession(async () => {
       if ('notificationIds' in args) {
@@ -394,7 +389,6 @@ export class Notifications extends BaseModule {
     this.cache.clearAll();
   }
 
-  // biome-ignore lint/suspicious/noExplicitAny: public signature
   async triggerHelloWorldEvent(): Promise<any> {
     return this._inboxService.triggerHelloWorldEvent();
   }

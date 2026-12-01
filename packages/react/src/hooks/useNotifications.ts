@@ -132,7 +132,6 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
   const length = data?.length;
   const after = length ? data[length - 1].id : undefined;
   const afterRef = useDataRef<string | undefined>(after);
-  const dataRef = useDataRef(data);
 
   useEffect(() => {
     const listener = ({
@@ -171,16 +170,13 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
     },
   });
 
-  // Bumped by every first-page fetch, so a response to an older request cannot land over a newer one.
-  const requestGenerationRef = useRef(0);
+  // Bumped when another subscriber signs in, so a list the previous one started cannot land in the new one's state.
+  const identityGenerationRef = useRef(0);
 
   const fetchNotifications = useCallback(
-    async ({ mode }: { mode: 'reload' | 'reloadInBackground' | 'next' }) => {
-      if (mode !== 'next') {
-        requestGenerationRef.current += 1;
-      }
-      const requestGeneration = requestGenerationRef.current;
-      if (mode === 'reload') {
+    async (options?: { refetch: boolean }) => {
+      const identityGeneration = identityGenerationRef.current;
+      if (options?.refetch) {
         setError(undefined);
         setIsLoading(true);
         setIsFetching(false);
@@ -190,62 +186,53 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
       const response = await novu.notifications.list({
         ...filterRef.current,
         limit,
-        after: mode === 'next' ? afterRef.current : undefined,
+        after: options?.refetch ? undefined : afterRef.current,
       });
 
-      if (requestGeneration !== requestGenerationRef.current) {
+      if (identityGeneration !== identityGenerationRef.current) {
         return;
       }
 
       if (response.error) {
-        if (mode !== 'reloadInBackground' || !dataRef.current) {
-          setError(response.error);
-          onError?.(response.error);
-        }
+        setError(response.error);
+        onError?.(response.error);
         setIsLoading(false);
         setIsFetching(false);
       } else if (response.data) {
         const responseData = response.data;
         onSuccess?.(responseData.notifications);
-        setError(undefined);
-        setData((current) => {
-          if (mode !== 'next' || !current) {
-            return responseData.notifications;
-          }
-          const shown = new Set(current.map((notification) => notification.id));
-
-          return [...current, ...responseData.notifications.filter((notification) => !shown.has(notification.id))];
-        });
+        setData(responseData.notifications);
         setHasMore(responseData.hasMore);
         setIsLoading(false);
         setIsFetching(false);
       }
     },
-    [novu, filterRef, afterRef, dataRef, limit, onError, onSuccess]
+    [novu, filterRef, afterRef, limit, onError, onSuccess]
   );
 
   useEffect(() => {
     novu.notifications.clearCache({ filter: filterRef.current });
-    void fetchNotifications({ mode: 'reload' });
+    void fetchNotifications({ refetch: true });
   }, [filterRef, novu, JSON.stringify(filterRef.current), fetchNotifications]);
 
   const refetch = useCallback(() => {
     novu.notifications.clearCache({ filter: filterRef.current });
-    return fetchNotifications({ mode: 'reload' });
+    return fetchNotifications({ refetch: true });
   }, [filterRef, novu, fetchNotifications]);
 
   useIdentitySwitch(novu, () => {
+    identityGenerationRef.current += 1;
     setData(undefined);
     setHasMore(false);
     void refetch();
   });
 
-  useSocketReconnect(novu, () => void fetchNotifications({ mode: 'reloadInBackground' }), realtime);
+  useSocketReconnect(novu, () => void refetch(), realtime);
 
   const fetchMore = useCallback(async () => {
     if (!hasMore || isFetching) return;
 
-    return fetchNotifications({ mode: 'next' });
+    return fetchNotifications();
   }, [hasMore, isFetching, fetchNotifications]);
 
   const readAll = useCallback(async () => {

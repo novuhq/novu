@@ -90,8 +90,6 @@ const getFilter = (key: string): NotificationFilter => {
   return JSON.parse(key);
 };
 
-type FilterVersion = { stale?: boolean };
-
 // these events should update the notification in the cache
 const updateEvents: NotificationEvents[] = [
   'notification.read.pending',
@@ -145,12 +143,6 @@ export class NotificationsCache {
    * The key is the stringified notifications filter, the values are the paginated notifications.
    */
   #cache: Cache<ListNotificationsResponse>;
-  /**
-   * Per filter key, a token that is replaced whenever the filter's pages are dropped, replaced or invalidated, so a
-   * list request can tell whether its response is still current. `stale` pages stay readable and synced, but the next
-   * list call fetches them again.
-   */
-  #versions = new Map<string, FilterVersion>();
 
   constructor({ emitter, inboxService }: { emitter: NovuEventEmitter; inboxService: InboxService }) {
     this.#emitter = emitter;
@@ -227,44 +219,39 @@ export class NotificationsCache {
     return true;
   };
 
-  #notificationsOfEvent(
-    { data, args }: { data?: unknown; args?: NotificationEventArgs },
-    remove: boolean
-  ): Notification[] {
-    if (data !== undefined && data !== null) {
-      if (
-        Array.isArray(data) &&
-        data.every((item): item is Notification | InboxNotification => typeof item === 'object' && 'id' in item)
-      ) {
-        return this.#normalizeNotifications(data);
-      } else if (typeof data === 'object' && 'id' in data) {
-        return [this.#toNotificationInstance(data as Notification | InboxNotification)];
-      }
-    } else if (remove && args) {
-      if ('notification' in args && args.notification) {
-        return [this.#toNotificationInstance(args.notification)];
-      } else if ('notificationId' in args && args.notificationId) {
-        const foundNotifications: Notification[] = [];
-        this.#cache.keys().forEach((key) => {
-          const cachedResponse = this.#cache.get(key);
-          if (cachedResponse) {
-            const found = cachedResponse.notifications.find((n) => n.id === args.notificationId);
-            if (found) {
-              foundNotifications.push(found);
-            }
-          }
-        });
-        return foundNotifications;
-      }
-    }
-
-    return [];
-  }
-
   private handleNotificationEvent =
     ({ remove }: { remove: boolean } = { remove: false }) =>
     (event: { data?: unknown; args?: NotificationEventArgs }): void => {
-      const notifications = this.#notificationsOfEvent(event, remove);
+      const { data, args } = event;
+
+      let notifications: Notification[] = [];
+
+      if (data !== undefined && data !== null) {
+        if (
+          Array.isArray(data) &&
+          data.every((item): item is Notification | InboxNotification => typeof item === 'object' && 'id' in item)
+        ) {
+          notifications = this.#normalizeNotifications(data);
+        } else if (typeof data === 'object' && 'id' in data) {
+          notifications = [this.#toNotificationInstance(data as Notification | InboxNotification)];
+        }
+      } else if (remove && args) {
+        if ('notification' in args && args.notification) {
+          notifications = [this.#toNotificationInstance(args.notification)];
+        } else if ('notificationId' in args && args.notificationId) {
+          const foundNotifications: Notification[] = [];
+          this.#cache.keys().forEach((key) => {
+            const cachedResponse = this.#cache.get(key);
+            if (cachedResponse) {
+              const found = cachedResponse.notifications.find((n) => n.id === args.notificationId);
+              if (found) {
+                foundNotifications.push(found);
+              }
+            }
+          });
+          notifications = foundNotifications;
+        }
+      }
 
       if (notifications.length === 0) {
         return;
@@ -331,15 +318,6 @@ export class NotificationsCache {
 
   has(args: ListNotificationsArgs): boolean {
     return this.#cache.get(getCacheKey(args)) !== undefined;
-  }
-
-  /** @internal */
-  version(args: ListNotificationsArgs): FilterVersion {
-    const key = getFilterKey(args);
-    const version = this.#versions.get(key) ?? {};
-    this.#versions.set(key, version);
-
-    return version;
   }
 
   set(args: ListNotificationsArgs, data: ListNotificationsResponse): void {
@@ -423,22 +401,9 @@ export class NotificationsCache {
     return Array.from(uniqueNotifications.values());
   }
 
-  /**
-   * @internal
-   * Marks the pages of `filter`, or of every filter that was listed (every cached one included), as stale. A filter that is
-   * already stale keeps its version, so a reload that started after the first invalidation still stores its response.
-   */
-  invalidate(filter?: NotificationFilter): void {
-    for (const key of filter ? [getFilterKey(filter)] : [...this.#versions.keys()]) {
-      if (!this.#versions.get(key)?.stale) {
-        this.#versions.set(key, { stale: true });
-      }
-    }
-  }
-
   clear(filter: NotificationFilter): void {
-    this.#versions.delete(getFilterKey(filter));
-    this.#cache.keys().forEach((key) => {
+    const keys = this.#cache.keys();
+    keys.forEach((key) => {
       if (isSameFilter(getFilter(key), filter)) {
         this.#cache.remove(key);
       }
@@ -446,7 +411,6 @@ export class NotificationsCache {
   }
 
   clearAll(): void {
-    this.#versions.clear();
     this.#cache.clear();
   }
 }

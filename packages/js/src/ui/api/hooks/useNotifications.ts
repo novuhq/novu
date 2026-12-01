@@ -14,11 +14,11 @@ export const useNotificationsInfiniteScroll = (props: UseNotificationsInfiniteSc
   const novuAccessor = useNovu();
   let filter = { ...props.options() };
 
-  const [data, { initialLoading, setEl, end, mutate, reset, reloadFirstPage }] = createInfiniteScroll(
+  const [data, { initialLoading, setEl, end, mutate, reset }] = createInfiniteScroll(
     async (after) => {
       const { data } = await novuAccessor().notifications.list({ ...(props.options() || {}), after });
 
-      return data && { data: data.notifications, hasMore: data.hasMore };
+      return { data: data?.notifications ?? [], hasMore: data?.hasMore ?? false };
     },
     {
       paginationField: 'id',
@@ -53,7 +53,7 @@ export const useNotificationsInfiniteScroll = (props: UseNotificationsInfiniteSc
 
   createIdentitySwitchEffect(novuAccessor, () => void reset());
 
-  createSocketReconnectEffect(novuAccessor, () => void reloadFirstPage());
+  createSocketReconnectEffect(novuAccessor, () => void reset());
 
   const refetch = async ({ filter }: { filter?: NotificationFilter }) => {
     novuAccessor().notifications.clearCache({ filter });

@@ -225,16 +225,12 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
         onCleanup(() => cleanups.forEach((cleanup) => cleanup()));
       });
 
-      createIdentitySwitchEffect(novu, () => {
-        setNewNotificationCounts(new Map());
-        void refreshCounts();
-      });
-
-      const discardWhatWasMissed = () => {
+      const resetCounts = () => {
         setNewNotificationCounts(new Map());
         void refreshCounts();
       };
-      createSocketReconnectEffect(novu, discardWhatWasMissed);
+      createIdentitySwitchEffect(novu, resetCounts);
+      createSocketReconnectEffect(novu, resetCounts);
 
       createNovuEventEffect(novu, 'session.initialize.resolved', ({ data }) => {
         if (!data) {

@@ -1,9 +1,7 @@
 import { Accessor, batch, createEffect, createResource, createSignal, onCleanup, onMount, Setter } from 'solid-js';
 
-type Page<T> = { data: T[]; hasMore: boolean };
-
 export function createInfiniteScroll<T>(
-  fetcher: (after: string | undefined) => Promise<Page<T> | undefined>,
+  fetcher: (after: string | undefined) => Promise<{ data: T[]; hasMore: boolean }>,
   options: {
     paginationField: string;
     dependency?: Accessor<unknown>;
@@ -16,23 +14,22 @@ export function createInfiniteScroll<T>(
     after: Accessor<string | undefined>;
     end: Accessor<boolean>;
     reset: () => Promise<void>;
-    reloadFirstPage: () => Promise<void>;
-    mutate: Setter<Page<T> | undefined>;
+    mutate: Setter<
+      | {
+          data: T[];
+          hasMore: boolean;
+        }
+      | undefined
+    >;
   },
 ] {
   const [data, setData] = createSignal<T[]>([]);
   const [initialLoading, setInitialLoading] = createSignal(true);
   const [after, setAfter] = createSignal<string | undefined>(undefined);
   const [end, setEnd] = createSignal(false);
-  const [reload, setReload] = createSignal<{ keep?: Page<T> }>();
   const [contents, { mutate, refetch }] = createResource(
-    () => ({ trigger: true, after: after(), dependency: options.dependency?.(), reload: reload() }),
-    async (params) => {
-      const keep = params.reload?.keep;
-      if (params.reload) params.reload.keep = undefined;
-
-      return (await fetcher(params.after)) ?? keep ?? { data: [], hasMore: false };
-    }
+    () => ({ trigger: true, after: after(), dependency: options.dependency?.() }),
+    (params) => fetcher(params.after)
   );
 
   let observedElement: Element | null = null;
@@ -146,14 +143,6 @@ export function createInfiniteScroll<T>(
     }
   };
 
-  const reloadFirstPage = async () => {
-    batch(() => {
-      setReload({ keep: { data: data(), hasMore: !end() } });
-      setEnd(false);
-      setAfter(undefined);
-    });
-  };
-
   return [
     data,
     {
@@ -163,7 +152,6 @@ export function createInfiniteScroll<T>(
       end,
       mutate,
       reset,
-      reloadFirstPage,
     },
   ];
 }
