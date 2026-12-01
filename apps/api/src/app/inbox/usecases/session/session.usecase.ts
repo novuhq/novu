@@ -99,6 +99,12 @@ import { parseSubscriberLoginGrant, signTokenSession, subscriberTokenExpiredErro
 const ALLOWED_ORIGINS_REGEX = new RegExp(process.env.FRONT_BASE_URL || '');
 const MAX_NOTIFICATIONS_COUNT = 100;
 
+function toContextIds(context: ContextPayload): ContextPayload {
+  return Object.fromEntries(
+    Object.entries(context).map(([type, value]) => [type, typeof value === 'string' ? value : value?.id])
+  );
+}
+
 type SessionAuth =
   | { method: SubscriberSessionAuthMethodEnum.HMAC | SubscriberSessionAuthMethodEnum.NONE }
   | { method: SubscriberSessionAuthMethodEnum.TOKEN; expiresAt: number; scope: SubscriberTokenScopeEnum[] };
@@ -154,7 +160,7 @@ export class Session {
       ? await this.resolveTokenIdentity(subscriberToken, command.requestData.applicationIdentifier)
       : await this.resolveHashIdentity(command);
 
-    const contextKeys = await this.resolveContexts(environment._id, environment._organizationId, context);
+    const contextKeys = await this.resolveContexts(environment._id, environment._organizationId, context, auth.method);
 
     const subscriberEntity = await this.createSubscriber.execute(
       CreateOrUpdateSubscriberCommand.create({
@@ -530,19 +536,32 @@ export class Session {
     return applicationIdentifier;
   }
 
+  /**
+   * Finds or creates the session's contexts. While subscriber tokens are enabled, a session that proved
+   * nothing (no valid hash, no token) names its contexts but stores no data on them: agents and
+   * workflows read that data, so only the customer's server writes it.
+   */
   private async resolveContexts(
     environmentId: string,
     organizationId: string,
-    context?: ContextPayload
+    context: ContextPayload | undefined,
+    authMethod: SubscriberSessionAuthMethodEnum
   ): Promise<string[]> {
     if (!context) {
       return [];
     }
 
+    const storesData =
+      authMethod !== SubscriberSessionAuthMethodEnum.NONE ||
+      !(await isSubscriberTokensEnabled({
+        featureFlagsService: this.featureFlagsService,
+        environmentId,
+        organizationId,
+      }));
     const contexts = await this.contextRepository.findOrCreateContextsFromPayload(
       environmentId,
       organizationId,
-      context
+      storesData ? context : toContextIds(context)
     );
 
     return contexts.map((context) => context.key);
