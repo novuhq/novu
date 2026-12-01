@@ -172,8 +172,8 @@ export async function bootstrap(
   );
 
   /*
-   * After the body parsers: a context set before them can be lost when a parser resumes on a stream event, and
-   * this one has to last into the route handlers, where changes are recorded.
+   * The last app-level middleware, so no middleware sits between it and the route handlers, where changes are
+   * recorded and its context has to last.
    */
   app.use(auditRequestContextMiddleware);
 

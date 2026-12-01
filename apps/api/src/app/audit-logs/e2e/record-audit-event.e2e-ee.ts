@@ -1,4 +1,12 @@
-import { AuditLogService, type AuditReport, runWithAuditRequest } from '@novu/application-generic';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { BadRequestException } from '@nestjs/common';
+import {
+  AuditLogService,
+  type AuditReport,
+  CreateOrUpdateSubscriberUseCase,
+  runWithAuditRequest,
+} from '@novu/application-generic';
 import { AuditEventRepository } from '@novu/dal';
 import {
   ApiAuthSchemeEnum,
@@ -11,6 +19,7 @@ import {
 } from '@novu/shared';
 import { testServer, UserSession } from '@novu/testing';
 import { expect } from 'chai';
+import sinon from 'sinon';
 
 describe('Recording an audit event #novu-v2', () => {
   const auditEventRepository = new AuditEventRepository();
@@ -118,4 +127,132 @@ describe('Recording an audit event #novu-v2', () => {
 
     expect(await auditEventRepository.count({ _organizationId: session.organization._id })).to.equal(0);
   });
+
+  describe('from a real API request', () => {
+    let execute: sinon.SinonStub | undefined;
+
+    afterEach(() => {
+      execute?.restore();
+      execute = undefined;
+    });
+
+    /**
+     * Makes the create-subscriber route record a change, as the routes that change config will: a workflow update
+     * named after the request's `subscriberId`. The route sits behind the body parsers, the guards and the audit
+     * context middleware, so the facts the event gets are the ones a real request carries.
+     */
+    function recordFromCreateSubscriberRoute(
+      hooks: { beforeRecording?: (id: string) => Promise<void>; afterRecording?: (id: string) => void } = {}
+    ): void {
+      execute = sinon.stub(CreateOrUpdateSubscriberUseCase.prototype, 'execute').callsFake(async (command) => {
+        const id = command.subscriberId;
+        await hooks.beforeRecording?.(id);
+        await testServer.getService(AuditLogService).record({
+          ...workflowRename(),
+          resource: { type: AuditResourceTypeEnum.WORKFLOW, id, name: id },
+        });
+        hooks.afterRecording?.(id);
+
+        throw new BadRequestException('Stopped by the audit log test');
+      });
+    }
+
+    /**
+     * A JSON request to the route from `ip` (in the headers Cloud and self-hosted trust) and `userAgent`. The body
+     * follows the headers a moment later, as a slow or large upload does, so the request reaches the route only
+     * after the body parser resumes it on a later socket event.
+     */
+    async function send(subscriberId: string, from: { ip: string; userAgent: string }): Promise<void> {
+      const { port } = testServer.getHttpServer().address() as AddressInfo;
+      const body = JSON.stringify({ subscriberId });
+      const request = http.request({
+        host: '127.0.0.1',
+        port,
+        method: 'POST',
+        path: '/v2/subscribers',
+        headers: {
+          Authorization: session.token,
+          'Novu-Environment-Id': session.environment._id,
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(body),
+          'User-Agent': from.userAgent,
+          'CF-Connecting-IP': from.ip,
+          'X-Forwarded-For': from.ip,
+        },
+      });
+      const responded = new Promise<void>((resolve, reject) => {
+        request.on('response', (response) => {
+          response.resume();
+          response.on('end', resolve);
+        });
+        request.on('error', reject);
+      });
+
+      request.flushHeaders();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      request.end(body);
+
+      await responded;
+    }
+
+    function eventFor(resourceId: string) {
+      return auditEventRepository.findOne(
+        { _organizationId: session.organization._id, 'resource.id': resourceId },
+        '*'
+      );
+    }
+
+    it('credits a JSON request to the member who sent it, with their IP and browser', async () => {
+      recordFromCreateSubscriberRoute();
+
+      await send('wf-http', { ip: '198.51.100.7', userAgent: 'audit-e2e/1.0' });
+
+      const event = await eventFor('wf-http');
+
+      expect(event?.actor).to.deep.include({ type: AuditActorTypeEnum.MEMBER, id: session.user._id });
+      expect(event).to.deep.include({
+        source: AuditSourceEnum.DASHBOARD,
+        ip: '198.51.100.7',
+        userAgent: 'audit-e2e/1.0',
+      });
+    });
+
+    it('keeps the facts of overlapping requests apart', async () => {
+      const firstIsWaiting = deferred();
+      const secondHasRecorded = deferred();
+      // The first request waits inside its route until the second one has recorded, so their contexts overlap.
+      recordFromCreateSubscriberRoute({
+        beforeRecording: async (id) => {
+          if (id === 'wf-first') {
+            firstIsWaiting.resolve();
+            await secondHasRecorded.promise;
+          } else {
+            await firstIsWaiting.promise;
+          }
+        },
+        afterRecording: (id) => {
+          if (id === 'wf-second') {
+            secondHasRecorded.resolve();
+          }
+        },
+      });
+
+      await Promise.all([
+        send('wf-first', { ip: '198.51.100.1', userAgent: 'audit-e2e/first' }),
+        send('wf-second', { ip: '198.51.100.2', userAgent: 'audit-e2e/second' }),
+      ]);
+
+      expect(await eventFor('wf-first')).to.deep.include({ ip: '198.51.100.1', userAgent: 'audit-e2e/first' });
+      expect(await eventFor('wf-second')).to.deep.include({ ip: '198.51.100.2', userAgent: 'audit-e2e/second' });
+    });
+  });
 });
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve: () => void = () => undefined;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+
+  return { promise, resolve };
+}
