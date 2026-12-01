@@ -38,6 +38,10 @@ const openBroadcaster = (novu: Novu, identityKey: string): Broadcaster => {
   };
 };
 
+/**
+ * Calls `onReconnect` after the socket reconnects, here or in another tab sharing it; each reconnect first clears
+ * the notifications cache once, before the callbacks run, so a closed Inbox does not open on lists from before the outage.
+ */
 export function subscribeToSocketReconnect(novu: Novu, onReconnect: () => void): () => void {
   const identityKey = getIdentityKey(novu);
   if (identityKey === undefined) {
