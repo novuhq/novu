@@ -1,10 +1,10 @@
 import { NovuProvider } from '@novu/react';
-import { type ComponentProps, createContext, type ReactNode, useMemo } from 'react';
+import { type ComponentProps, createContext, type ReactNode } from 'react';
 import { Outlet } from 'react-router-dom';
 import { SOCKET_OPTIONS } from '@/config';
 import { useAuth } from '@/context/auth/hooks';
 import { useEnvironment } from '@/context/environment/hooks';
-import { useDashboardInboxHashes } from '@/hooks/use-dashboard-inbox-hashes';
+import { useDashboardInboxIdentity } from '@/hooks/use-dashboard-inbox-identity';
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
 import { createContextHook } from '@/utils/context';
 
@@ -29,21 +29,11 @@ type NovuProviderChildren = ComponentProps<typeof NovuProvider>['children'];
 export function ConnectSubscriberProvider({ children }: ConnectSubscriberProviderProps) {
   const { currentUser, isUserLoaded } = useAuth();
   const { currentEnvironment } = useEnvironment();
-  const { subscriberHash, isSettled: isHashSettled } = useDashboardInboxHashes(currentEnvironment);
+  const inboxIdentity = useDashboardInboxIdentity(currentEnvironment);
 
   const isReady = isUserLoaded && !!currentUser?._id && !!currentEnvironment?.identifier;
   const subscriberId = currentUser?._id || '';
   const routedContent = (children === undefined ? <Outlet /> : children) as NovuProviderChildren;
-  const subscriber = useMemo(
-    () => ({
-      subscriberId,
-      firstName: currentUser?.firstName ?? '',
-      lastName: currentUser?.lastName ?? '',
-      email: currentUser?.email ?? '',
-      avatar: currentUser?.profilePicture ?? '',
-    }),
-    [subscriberId, currentUser?.firstName, currentUser?.lastName, currentUser?.email, currentUser?.profilePicture]
-  );
 
   if (!isReady) {
     return (
@@ -53,17 +43,16 @@ export function ConnectSubscriberProvider({ children }: ConnectSubscriberProvide
     );
   }
 
-  // Wrapping the page in NovuProvider later would remount it, so it waits for the hash unrendered.
-  if (!isHashSettled) {
+  // Wrapping the page in NovuProvider later would remount it, so it waits for the identity unrendered.
+  if (inboxIdentity.status !== 'ready') {
     return null;
   }
 
   return (
     <ConnectSubscriberContext.Provider value={{ subscriberId, isReady: true }}>
       <NovuProvider
-        key={subscriberId}
-        subscriber={subscriber}
-        subscriberHash={subscriberHash}
+        key={inboxIdentity.remountKey}
+        {...inboxIdentity.identity}
         applicationIdentifier={currentEnvironment.identifier}
         apiUrl={apiHostnameManager.getHostname()}
         socketUrl={apiHostnameManager.getWebSocketHostname()}

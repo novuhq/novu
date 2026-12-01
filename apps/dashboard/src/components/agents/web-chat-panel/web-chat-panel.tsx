@@ -10,7 +10,7 @@ import { SOCKET_OPTIONS } from '@/config';
 import { useAuth } from '@/context/auth/hooks';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useAgentWebChatHash } from '@/hooks/use-agent-web-chat-hash';
-import { useDashboardInboxHashes } from '@/hooks/use-dashboard-inbox-hashes';
+import { useDashboardInboxIdentity } from '@/hooks/use-dashboard-inbox-identity';
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
 
 type WebChatPanelProps = {
@@ -26,30 +26,22 @@ export function WebChatPanel(props: WebChatPanelProps) {
 }
 
 function WebChatPanelInner({ agent, showAddToAppCallouts = false, addToAppHref }: WebChatPanelProps) {
-  const { currentUser, isUserLoaded } = useAuth();
+  const { currentUser } = useAuth();
   const { currentEnvironment } = useEnvironment();
   const testerSubscriberId = currentUser?._id ? buildDashboardWebChatSubscriberId(currentUser._id) : '';
-  const { webChatSubscriberHash, isSettled: isHashSettled } = useDashboardInboxHashes(currentEnvironment);
-  const { agentHash, isSettled: isAgentHashSettled } = useAgentWebChatHash(agent.identifier);
-  const isReady =
-    isUserLoaded &&
-    Boolean(testerSubscriberId) &&
-    Boolean(currentEnvironment?.identifier) &&
-    isHashSettled &&
-    isAgentHashSettled;
-  const subscriber = useMemo(
-    () => ({
-      subscriberId: testerSubscriberId,
-      firstName: currentUser?.firstName ?? '',
-      lastName: currentUser?.lastName ?? '',
-      email: currentUser?.email ?? '',
-      avatar: currentUser?.profilePicture ?? '',
-    }),
-    [testerSubscriberId, currentUser?.firstName, currentUser?.lastName, currentUser?.email, currentUser?.profilePicture]
-  );
+  const testerIdentity = useDashboardInboxIdentity(currentEnvironment, { identity: 'webChatTester' });
+  const isHashMode = testerIdentity.status === 'ready' && testerIdentity.mode === 'hash';
+  const { agentHash, isSettled: isAgentHashSettled } = useAgentWebChatHash(agent.identifier, {
+    enabled: isHashMode,
+  });
   const [resumeId, setResumeId] = useState<string | undefined>();
 
-  if (!isReady || !currentEnvironment) {
+  if (
+    testerIdentity.status !== 'ready' ||
+    (isHashMode && !isAgentHashSettled) ||
+    !testerSubscriberId ||
+    !currentEnvironment
+  ) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-3 py-4">
         <Skeleton className="h-10 w-full" />
@@ -60,9 +52,8 @@ function WebChatPanelInner({ agent, showAddToAppCallouts = false, addToAppHref }
 
   return (
     <NovuProvider
-      key={testerSubscriberId}
-      subscriber={subscriber}
-      subscriberHash={webChatSubscriberHash}
+      key={testerIdentity.remountKey}
+      {...testerIdentity.identity}
       applicationIdentifier={currentEnvironment.identifier}
       apiUrl={apiHostnameManager.getHostname()}
       socketUrl={apiHostnameManager.getWebSocketHostname()}
@@ -71,7 +62,7 @@ function WebChatPanelInner({ agent, showAddToAppCallouts = false, addToAppHref }
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <WebChatSurface
           agentId={agent.identifier}
-          agentHash={agentHash}
+          agentHash={isHashMode ? agentHash : undefined}
           agentName={agent.name}
           conversationId={resumeId}
           showAddToAppCallouts={showAddToAppCallouts}
