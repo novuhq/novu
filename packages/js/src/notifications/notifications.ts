@@ -394,7 +394,8 @@ export class Notifications extends BaseModule {
     this.cache.clearAll();
   }
 
-  async triggerHelloWorldEvent(): Promise<unknown> {
+  // biome-ignore lint/suspicious/noExplicitAny: public signature
+  async triggerHelloWorldEvent(): Promise<any> {
     return this._inboxService.triggerHelloWorldEvent();
   }
 }
