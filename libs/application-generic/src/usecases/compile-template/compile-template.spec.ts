@@ -1,4 +1,6 @@
+import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import Handlebars from 'handlebars';
 import { CompileTemplateCommand } from './compile-template.command';
 import { CompileTemplate } from './compile-template.usecase';
 
@@ -321,6 +323,28 @@ describe('Compile Template', () => {
       });
 
       expect(result).toEqual('<span>else block</span>');
+    });
+  });
+
+  describe('non-string templates', () => {
+    const astTemplate = JSON.parse(JSON.stringify(Handlebars.parse('<div>{{name}}</div>')));
+
+    it('should refuse to compile a pre-parsed Handlebars AST', async () => {
+      await expect(
+        useCase.execute({ data: { name: 'Test Name' }, template: astTemplate as unknown as string })
+      ).rejects.toThrow(new BadRequestException('Template content must be a string'));
+    });
+
+    it('should refuse to compile an array', async () => {
+      await expect(
+        useCase.execute({ data: {}, template: [{ type: 'text', content: 'hi' }] as unknown as string })
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should render an empty string for missing templates', async () => {
+      const result = await useCase.execute({ data: {}, template: undefined as unknown as string });
+
+      expect(result).toEqual('');
     });
   });
 });

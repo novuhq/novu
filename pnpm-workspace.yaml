@@ -304,10 +304,12 @@ overrides:
   rollup@<2.80.0: ^2.80.0
   # GHSA-3g3m-2fjr-6pw4 (moderate): glob AbortSignal cancellation bypass
   # allows post-timeout filesystem traversal. Patched in 14.0.2 (patch bump
-  # within the 14.x line). Supersedes the previous `>=10.2.0 <10.5.0` floor
+  # within the 14.x line). GHSA-qxr8-q827-836c (moderate): affects glob
+  # 13.0.5 - 14.0.5, patched in 14.0.6; widen the floor so 14.0.3 resolutions
+  # (jest, @nx/jest) pick up the fix. Supersedes the previous `>=10.2.0 <10.5.0` floor
   # since no fix was backported to 9.x–13.x; glob 14 is dual-published
   # (ESM/CJS) so transitive consumers (jest, @nx/jest, @auto-it/npm) work.
-  glob@>=9.0.0 <14.0.2: ^14.0.2
+  glob@>=9.0.0 <14.0.6: ^14.0.6
   # GHSA-* (undici): several DoS / cache-key / request-smuggling / cookie
   # forwarding issues in undici 6.x, 7.x, and 8.x. Previous rollups patched in
   # 6.28.1 / 7.29.1 / 8.10.2. GHSA-xjj6-f33q-929c (high), GHSA-4qv8-2p9j-2685
@@ -447,8 +449,10 @@ overrides:
   tmp@<0.2.7: ^0.2.7
   socket.io-parser@>=4.0.0 <4.2.7: ^4.2.7
   # GHSA-2gc4-cqfq-p2gv (high): engine.io protocol revision mismatch DoS.
-  # Patched in 6.6.10. Transitive via @nestjs/platform-socket.io > socket.io.
-  engine.io@>=6.0.0 <6.6.10: ^6.6.10
+  # Patched in 6.6.10. GHSA-v775-f652-7rv6 (high): engine.io 6.6.11 and
+  # earlier, patched in 6.6.12 (patch bump within the 6.6.x line). Transitive
+  # via @nestjs/platform-socket.io > socket.io.
+  engine.io@>=6.0.0 <6.6.12: ^6.6.12
   cross-spawn@<6.0.6: ^6.0.6
   path-to-regexp@>=0.2.0 <1.9.0: ^1.9.0
   path-to-regexp@>=3.0.0 <3.3.0: ^3.3.0
@@ -655,7 +659,10 @@ overrides:
   # widen both overrides so vitest and @vitest/mocker land on 4.1.12.
   vitest@<4.1.12: ^4.1.12
   '@vitest/mocker@<4.1.12': ^4.1.12
-  react-router@>=6.0.0 <7.18.0: ^7.18.0
+  # GHSA-2rq8-3rm6-2w8f / GHSA-qhgm-jj2j-75wj (high) and GHSA-mjj8-rxh9-q8f5
+  # (moderate): react-router 7.x issues patched in 7.18.5 (patch bump within
+  # the 7.18.x line).
+  react-router@>=6.0.0 <7.18.5: ^7.18.5
   js-cookie@<3.0.7: ^3.0.7
   # GHSA-77c7-pq4r-6mcq: degit command injection via unsanitised git repo name.
   # Transitive dev-only dep via hygen. Stay on the 2.x patch (^2.8.6) since

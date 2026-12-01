@@ -79,7 +79,7 @@ export const COPILOT_PAGE_CONFIGS: Partial<Record<CopilotPageEnum, CopilotPageCo
     chip: { label: 'Subscribers', icon: RiGroup2Line },
     emptyState: {
       title: 'Ask about subscribers',
-      body: 'I check which channels can reach a subscriber and why not. Every answer names the environment it used.',
+      body: 'I check which channels can reach a subscriber, and change subscribers once you approve. Credentials never go through this chat.',
     },
     placeholder: 'Ask about a subscriber…',
     suggestions: ['Can we reach jane@acme.com on SMS?', "Why didn't user_123 get their last notification?"],

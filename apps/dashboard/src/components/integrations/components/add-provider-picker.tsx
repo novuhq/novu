@@ -45,6 +45,7 @@ const AUTH_LABEL_OVERRIDES: Partial<Record<string, string>> = {
   [EmailProviderIdEnum.SES]: 'Access keys',
   [SmsProviderIdEnum.SNS]: 'Access keys',
   [EmailProviderIdEnum.Postmark]: 'Server token',
+  [EmailProviderIdEnum.Sendinblue]: 'API key',
 };
 
 /** "Service Account (entire JSON file)" → "Service account"; acronyms such as API or SID keep their case. */

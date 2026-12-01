@@ -177,7 +177,7 @@ describe('getCopilotPanelCopy', () => {
     ).toEqual({
       emptyState: {
         title: 'Ask about subscribers',
-        body: 'I check which channels can reach a subscriber and why not. Every answer names the environment it used.',
+        body: 'I check which channels can reach a subscriber, and change subscribers once you approve. Credentials never go through this chat.',
       },
       placeholder: 'Ask about a subscriber…',
       suggestions: [

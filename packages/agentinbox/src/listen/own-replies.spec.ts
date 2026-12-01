@@ -28,6 +28,8 @@ describe('simpleCommandWords', () => {
       'it’s "fine" | ok',
     ]);
     expect(simpleCommandWords('echo a\\ b "c\\"d"')).toEqual(['echo', 'a b', 'c"d']);
+    // A backslash before a newline in double quotes joins the lines, as the shell does.
+    expect(simpleCommandWords('cat "a\\\nb"')).toEqual(['cat', 'ab']);
   });
 
   it('refuses more than one plain command', () => {

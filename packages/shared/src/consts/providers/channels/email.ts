@@ -2,7 +2,9 @@ import { ChannelTypeEnum, EmailProviderIdEnum } from '../../../types';
 import { UTM_CAMPAIGN_QUERY_PARAM } from '../../../ui';
 import {
   anypostGroupConfigurations,
+  brevoGroupConfigurations,
   mailgunGroupConfigurations,
+  postmarkGroupConfigurations,
   resendGroupConfigurations,
   sendgridGroupConfigurations,
   sesGroupConfigurations,
@@ -77,6 +79,7 @@ export const emailProviders: IProviderConfig[] = [
     displayName: 'Postmark',
     channel: ChannelTypeEnum.EMAIL,
     credentials: postmarkConfig,
+    configurations: postmarkGroupConfigurations,
     docReference: `https://docs.novu.co/platform/integrations/email/postmark${UTM_CAMPAIGN_QUERY_PARAM}`,
     logoFileName: { light: 'postmark.png', dark: 'postmark.png' },
   },
@@ -94,6 +97,7 @@ export const emailProviders: IProviderConfig[] = [
     displayName: 'Brevo (formerly Sendinblue)',
     channel: ChannelTypeEnum.EMAIL,
     credentials: sendinblueConfig,
+    configurations: brevoGroupConfigurations,
     docReference: `https://docs.novu.co/platform/integrations/email/brevo${UTM_CAMPAIGN_QUERY_PARAM}`,
     logoFileName: { light: 'brevo.svg', dark: 'brevo.svg' },
   },

@@ -12,7 +12,7 @@ import {
   slackConfig,
   ToolProviderIdEnum,
 } from '@novu/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { RiInputField } from 'react-icons/ri';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -137,22 +137,39 @@ type IntegrationConfigurationProps = {
 };
 
 const SUBSCRIBERS_DOCS_URL = 'https://docs.novu.co/platform/concepts/subscribers';
+/** "Register each subscriber's APNs deviceTokens from your iOS app": the tip for a provider that sends to devices. */
+function registerTokensTip(tokenName: string, appName: string): ReactNode {
+  return (
+    <>
+      Register each subscriber’s {tokenName} <code className="font-code">deviceTokens</code> from your {appName} so Novu
+      can reach their devices.
+    </>
+  );
+}
+
 /** How a subscriber's device tokens are set, in each push provider's integration docs. */
-const PUSH_DEVICE_TOKENS_DOCS: Partial<Record<string, { url: string; tokenName: string; appName: string }>> = {
+const PUSH_DEVICE_TOKENS_DOCS: Partial<Record<string, { url: string; tip: ReactNode }>> = {
   [PushProviderIdEnum.FCM]: {
     url: 'https://docs.novu.co/platform/integrations/push/fcm',
-    tokenName: 'FCM',
-    appName: 'app',
+    tip: registerTokensTip('FCM', 'app'),
   },
   [PushProviderIdEnum.APNS]: {
     url: 'https://docs.novu.co/platform/integrations/push/apns',
-    tokenName: 'APNs',
-    appName: 'iOS app',
+    tip: registerTokensTip('APNs', 'iOS app'),
   },
   [PushProviderIdEnum.EXPO]: {
     url: 'https://docs.novu.co/platform/integrations/push/expo-push',
-    tokenName: 'Expo push',
-    appName: 'app',
+    tip: registerTokensTip('Expo push', 'app'),
+  },
+  // Novu skips push steps for subscribers without tokens on the integration, whatever the provider.
+  [PushProviderIdEnum.PushWebhook]: {
+    url: 'https://docs.novu.co/platform/integrations/push/push-webhook',
+    tip: (
+      <>
+        Novu calls your endpoint only for subscribers with <code className="font-code">deviceTokens</code> on this
+        integration, and passes them as <code className="font-code">target</code>. Set them from your app.
+      </>
+    ),
   },
 };
 const TEAMS_CONNECT_DOCS_URL = 'https://docs.novu.co/platform/integrations/chat/ms-teams-connect';
@@ -360,9 +377,15 @@ export function IntegrationSettings({
   const [selectedSetupMode, setSetupMode] = useState<ProviderSetupMode>('quick');
   // Only providers with a Quick setup have the two modes; the rest set up one way.
   const hasQuickSetup = !!slackQuickSetup || !!whatsAppQuickSetup || !!msTeamsQuickSetup;
-  // Firebase's and APNs' two modes both run in the browser: Quick setup uploads the key file, Manual pastes it.
+  /*
+   * Firebase's and APNs' two modes both run in the browser: Quick setup uploads the key file, Manual pastes it.
+   * Postmark's Quick setup reads the server and adds the delivery webhook; Manual leaves both to the user.
+   */
   const hasLocalSetupModes =
-    usesSetupLayout && (provider.id === PushProviderIdEnum.FCM || provider.id === PushProviderIdEnum.APNS);
+    usesSetupLayout &&
+    (provider.id === PushProviderIdEnum.FCM ||
+      provider.id === PushProviderIdEnum.APNS ||
+      provider.id === EmailProviderIdEnum.Postmark);
   // A number connected by Embedded Signup runs on Novu's Meta app. Credentials typed in Manual would be saved
   // onto that same integration and still resolve to Novu's app, so the mode stays on Quick setup from then on.
   const isSetupModeLocked = !!whatsAppQuickSetup?.isConnected;
@@ -660,7 +683,10 @@ export function IntegrationSettings({
         <FormRoot
           id={`integration-configuration-form-${provider.id}`}
           onSubmit={async (event) => {
-            if (!isQuickSetupMode) return handleSubmit(onSubmit)(event);
+            // The create flow reads the mode to know whether Novu adds the delivery webhook.
+            if (!isQuickSetupMode) {
+              return handleSubmit((data) => onSubmit(hasLocalSetupModes ? { ...data, setupMode } : data))(event);
+            }
 
             // Quick setup already saved the credentials on the server; only the general settings are left to check.
             event.preventDefault();
@@ -680,9 +706,7 @@ export function IntegrationSettings({
               <>
                 {pushDeviceTokens ? (
                   <SetupTip>
-                    Register each subscriber’s {pushDeviceTokens.tokenName}{' '}
-                    <code className="font-code">deviceTokens</code> from your {pushDeviceTokens.appName} so Novu can
-                    reach their devices.{' '}
+                    {pushDeviceTokens.tip}{' '}
                     <a href={pushDeviceTokens.url} target="_blank" rel="noopener noreferrer" className="underline">
                       Read docs
                     </a>
@@ -699,8 +723,17 @@ export function IntegrationSettings({
                   </SetupTip>
                 ) : guidedSetupProviderId || isCustomSmtp ? (
                   <SetupTip>
-                    Novu emails each subscriber’s <code className="font-code">email</code>. Set it when you create or
-                    identify subscribers.{' '}
+                    {provider.id === EmailProviderIdEnum.EmailWebhook ? (
+                      <>
+                        Novu sends each subscriber’s <code className="font-code">email</code> to your endpoint as the
+                        recipient.
+                      </>
+                    ) : (
+                      <>
+                        Novu emails each subscriber’s <code className="font-code">email</code>.
+                      </>
+                    )}{' '}
+                    Set it when you create or identify subscribers.{' '}
                     <a href={SUBSCRIBERS_DOCS_URL} target="_blank" rel="noopener noreferrer" className="underline">
                       Read docs
                     </a>
