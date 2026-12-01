@@ -21,10 +21,6 @@ export function scheduleSessionHandover({
   if (!session || firstRenewAt === undefined) {
     return () => {};
   }
-  const currentTokenWasDueOnArrival = firstRenewAt <= Date.now() && currentToken() === handshakeToken;
-  if (currentTokenWasDueOnArrival) {
-    return () => {};
-  }
 
   let cancelled = false;
   let timer: ReturnType<typeof setTimeout> | undefined;

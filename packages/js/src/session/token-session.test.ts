@@ -789,13 +789,27 @@ describe('handing the socket over to a renewed session before it expires', () =>
     vi.useRealTimers();
   });
 
-  it.each(
-    transports.flatMap((transport) => [
+  it.each([
+    ...transports.flatMap((transport) => [
       { ...transport, ...aMinuteBeforeTenMinutes, clock: 'on time', clockAheadMs: 0 },
       { ...transport, ...aMinuteBeforeTenMinutes, clock: '5 minutes behind', clockAheadMs: -5 * MINUTE_MS },
       { ...transport, ...beforeThirtySeconds, clock: 'on time', clockAheadMs: 0 },
-    ])
-  )(
+    ]),
+    {
+      ...transports[1],
+      renewal: 'after it reconnected inside the renewal window, before the renewal finished',
+      lifetimeMs: 10 * MINUTE_MS,
+      checkedBeforeExpMs: 1000,
+      clock: 'on time',
+      clockAheadMs: 0,
+      reconnectInsideRenewalWindow: () => {
+        const socket = fakeSocketIo.current;
+        socket?.handlers.get('disconnect')?.('transport close');
+        socket?.managerHandlers.get('reconnect_attempt')?.();
+        socket?.connect();
+      },
+    },
+  ])(
     'moves $transport to a new session $renewal and keeps delivering events, with the browser clock $clock',
     async (transport) => {
       const backend = createFakeBackend();
@@ -813,6 +827,11 @@ describe('handing the socket over to a renewed session before it expires', () =>
       const firstSession = backend.state.sessionTokens[0];
       expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([firstSession]);
 
+      if ('reconnectInsideRenewalWindow' in transport) {
+        backend.state.sessionDelayMs = 5000;
+        await elapse(expOf(firstSession) - serverNow() - 59_000);
+        transport.reconnectInsideRenewalWindow();
+      }
       await elapse(expOf(firstSession) - serverNow() - transport.checkedBeforeExpMs);
 
       expect(backend.state.sessionTokens).toHaveLength(2);
