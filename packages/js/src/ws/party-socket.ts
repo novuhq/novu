@@ -41,9 +41,6 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
   #hasGivenUp = false;
   /** Set once 'socket.disconnect.resolved' went out for the current outage, cleared on 'open' */
   #disconnectEmitted = false;
-  #handingOver = false;
-  /** The socket closed for a handover; events sent until it reopens were missed. */
-  #handedOver = false;
   #session?: SocketSession;
   #handshakeToken: string | undefined;
   #cancelHandover: CancelHandover = () => {};
@@ -241,11 +238,15 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
     this.#lastRetryCount = socket.retryCount;
     this.#hasGivenUp = false;
 
+    let handingOver = false;
+    // The socket closed for a handover; events sent until it reopens were missed.
+    let handedOver = false;
+
     socket.addEventListener('open', () => {
-      const reconnected = this.#disconnectEmitted || this.#handedOver;
+      const reconnected = this.#disconnectEmitted || handedOver;
       this.#lastRetryCount = socket.retryCount;
       this.#disconnectEmitted = false;
-      this.#handedOver = false;
+      handedOver = false;
       this.#startHibernationHeartbeat();
       this.#cancelHandover();
       this.#cancelHandover = scheduleSessionHandover({
@@ -254,7 +255,7 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
         currentToken: () => this.#token,
         // partysocket resets its retry counter here, so the new connection opens without a back-off delay.
         reconnect: () => {
-          this.#handingOver = true;
+          handingOver = true;
           socket.reconnect();
         },
       });
@@ -280,9 +281,9 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
        */
       this.#clearHibernationHeartbeat();
       this.#cancelHandover();
-      if (this.#handingOver) {
-        this.#handingOver = false;
-        this.#handedOver = true;
+      if (handingOver) {
+        handingOver = false;
+        handedOver = true;
 
         return;
       }
