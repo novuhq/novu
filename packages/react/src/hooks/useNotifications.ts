@@ -1,5 +1,4 @@
 import { checkNotificationMatchesFilter, isSameFilter, Notification, NotificationFilter, NovuError } from '@novu/js';
-import { invalidateNotifications } from '@novu/js/internal';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDataRef } from './internal/useDataRef';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
@@ -231,14 +230,7 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
     void refetch();
   });
 
-  useSocketReconnect(
-    novu,
-    () => {
-      invalidateNotifications(novu, filterRef.current);
-      void fetchNotifications({ mode: 'reloadInBackground' });
-    },
-    realtime
-  );
+  useSocketReconnect(novu, () => void fetchNotifications({ mode: 'reloadInBackground' }), realtime);
 
   const fetchMore = useCallback(async () => {
     if (!hasMore || isFetching) return;

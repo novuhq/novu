@@ -12,6 +12,7 @@ const broadcasters = new WeakMap<Novu, Map<string, Broadcaster>>();
 const openBroadcaster = (novu: Novu, identityKey: string): Broadcaster => {
   const callbacks = new Set<() => void>();
   const runAll = () => {
+    novu.notifications.cache.invalidate();
     for (const callback of [...callbacks]) {
       callback();
     }

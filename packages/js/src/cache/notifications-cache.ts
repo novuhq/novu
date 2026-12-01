@@ -424,15 +424,15 @@ export class NotificationsCache {
 
   /**
    * @internal
-   * Marks the pages of `filter`, or of every cached filter, as stale. A filter that is already stale keeps its
-   * version, so a reload that started after the first invalidation still stores its response.
+   * Marks the pages of `filter`, or of every filter that was listed (every cached one included), as stale. A filter that is
+   * already stale keeps its version, so a reload that started after the first invalidation still stores its response.
    */
   invalidate(filter?: NotificationFilter): void {
-    (filter ? [filter] : this.#cache.keys().map(getFilter)).forEach((stale) => {
-      if (!this.version(stale).stale) {
-        this.#versions.set(getFilterKey(stale), { stale: true });
+    for (const key of filter ? [getFilterKey(filter)] : [...this.#versions.keys()]) {
+      if (!this.#versions.get(key)?.stale) {
+        this.#versions.set(key, { stale: true });
       }
-    });
+    }
   }
 
   clear(filter: NotificationFilter): void {

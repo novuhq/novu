@@ -53,10 +53,7 @@ export const useNotificationsInfiniteScroll = (props: UseNotificationsInfiniteSc
 
   createIdentitySwitchEffect(novuAccessor, () => void reset());
 
-  createSocketReconnectEffect(novuAccessor, () => {
-    novuAccessor().notifications.cache.invalidate(filter);
-    void reloadFirstPage();
-  });
+  createSocketReconnectEffect(novuAccessor, () => void reloadFirstPage());
 
   const refetch = async ({ filter }: { filter?: NotificationFilter }) => {
     novuAccessor().notifications.clearCache({ filter });
