@@ -67,6 +67,7 @@ describe('GetBrevoAccount', () => {
       status: 'ok',
       account: { companyName: 'Acme', email: 'owner@acme.com', planType: 'free' },
       senders: [{ email: 'hello@acme.com', name: 'Acme' }, { email: 'billing@acme.com' }],
+      areSendersListed: true,
     });
     expect(get.firstCall.args[1].headers['api-key']).to.equal(KEY);
   });
@@ -74,7 +75,7 @@ describe('GetBrevoAccount', () => {
   it('reports a refused key', async () => {
     get.withArgs(ACCOUNT_URL).rejects(httpError(401, { code: 'unauthorized', message: 'Key not found' }));
 
-    expect(await execute()).to.deep.equal({ status: 'unauthorized', senders: [] });
+    expect(await execute()).to.deep.equal({ status: 'unauthorized', senders: [], areSendersListed: false });
     expect(get.calledWith(SENDERS_URL)).to.equal(false);
   });
 
@@ -104,6 +105,7 @@ describe('GetBrevoAccount', () => {
 
     expect(result.status).to.equal('ok');
     expect(result.senders).to.deep.equal([]);
+    expect(result.areSendersListed).to.equal(false);
   });
 
   it('refuses a lookup past the per-organization limit, without calling Brevo', async () => {

@@ -46,4 +46,10 @@ export class GetBrevoAccountResponseDto {
 
   @ApiProperty({ type: [BrevoSenderDto], description: 'The active senders of the account' })
   senders: BrevoSenderDto[];
+
+  @ApiProperty({
+    type: Boolean,
+    description: 'False when the senders could not be listed, so an empty list does not mean the account has none',
+  })
+  areSendersListed: boolean;
 }

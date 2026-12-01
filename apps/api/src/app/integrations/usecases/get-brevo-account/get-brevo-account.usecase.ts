@@ -33,6 +33,8 @@ export type GetBrevoAccountResult = {
   account?: BrevoAccount;
   /** The account's active senders, the addresses Brevo lets it send from. */
   senders: BrevoSender[];
+  /** False when the account answered but the senders couldn't be listed, so an empty list says nothing. */
+  areSendersListed: boolean;
 };
 
 type AccountResponse = {
@@ -78,16 +80,17 @@ export class GetBrevoAccount {
       const status = toFailureStatus(error);
       this.logger.warn({ status }, 'Could not read the Brevo account');
 
-      return { status, senders: [] };
+      return { status, senders: [], areSendersListed: false };
     }
 
     // The senders are a convenience: without them the form still has the account and asks for the From address.
     const senders = await this.listSenders(headers);
 
-    return { status: 'ok', account, senders };
+    return { status: 'ok', account, senders: senders ?? [], areSendersListed: senders !== undefined };
   }
 
-  private async listSenders(headers: Record<string, string>): Promise<BrevoSender[]> {
+  /** The active senders, or undefined when Brevo didn't list them. */
+  private async listSenders(headers: Record<string, string>): Promise<BrevoSender[] | undefined> {
     try {
       const { data } = await axios.get<SendersResponse>(`${BREVO_API_URL}/senders`, {
         headers,
@@ -98,7 +101,7 @@ export class GetBrevoAccount {
     } catch (error) {
       this.logger.warn({ status: toFailureStatus(error) }, 'Could not list Brevo senders');
 
-      return [];
+      return undefined;
     }
   }
 }

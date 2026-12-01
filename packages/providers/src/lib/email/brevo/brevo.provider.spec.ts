@@ -212,6 +212,23 @@ describe('autoConfigureInboundWebhook', () => {
     );
   });
 
+  test('gives overlapping first setups the same token', async () => {
+    const run = async () => {
+      vi.restoreAllMocks();
+      const provider = new BrevoEmailProvider(mockConfig);
+      const http = (provider as any).axiosInstance;
+      vi.spyOn(http, 'get').mockResolvedValue({ data: { webhooks: [{ id: 7, url: WEBHOOK_URL }] } });
+      vi.spyOn(http, 'put').mockResolvedValue({ data: undefined });
+
+      return (await provider.autoConfigureInboundWebhook({ webhookUrl: WEBHOOK_URL })).configurations
+        ?.inboundWebhookSigningKey;
+    };
+
+    const first = await run();
+    expect(first).toBeTruthy();
+    expect(await run()).toBe(first);
+  });
+
   test("updates Novu's existing webhook and keeps its token", async () => {
     const provider = new BrevoEmailProvider({ ...mockConfig, webhookSecret: 'saved-token' });
     const http = (provider as any).axiosInstance;

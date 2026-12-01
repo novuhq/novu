@@ -569,6 +569,8 @@ export type GetBrevoAccountResult = {
   account?: BrevoAccount;
   /** The account's active senders. */
   senders: { email: string; name?: string }[];
+  /** False when Brevo didn't list the senders, so an empty list says nothing about the account. */
+  areSendersListed: boolean;
 };
 
 /** The account a Brevo API key belongs to and its active senders, for the connect form. The key is not stored. */

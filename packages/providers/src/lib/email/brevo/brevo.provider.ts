@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { EmailProviderIdEnum } from '@novu/shared';
 
 import {
@@ -155,7 +155,8 @@ export class BrevoEmailProvider extends BaseProvider implements IEmailProvider {
    * Adds Novu's delivery webhook to the Brevo account with the API key. Brevo doesn't sign its webhooks, so the
    * webhook carries a random bearer token that verifySignature checks. Run again, it updates Novu's webhook instead of
    * adding a second one, and keeps the token that webhook already carries, or else the one Novu saved, so overlapping
-   * runs all save the same token. A new one is made only for a first setup.
+   * runs all save the same token. A first setup derives the token from the API key and webhook URL, so runs that
+   * overlap before either has saved one still agree on it, whichever save lands last.
    */
   async autoConfigureInboundWebhook(configurations: { webhookUrl: string }): Promise<{
     success: boolean;
@@ -179,7 +180,8 @@ export class BrevoEmailProvider extends BaseProvider implements IEmailProvider {
       const existing = (data?.webhooks ?? []).find((webhook) => webhook.url === configurations.webhookUrl);
       const existingToken = existing?.auth?.type === 'bearer' ? existing.auth.token : undefined;
       // || rather than ??: an empty saved token is no token, and reusing it would leave events unchecked.
-      const token = existingToken || this.config.webhookSecret || randomBytes(32).toString('base64url');
+      const token =
+        existingToken || this.config.webhookSecret || deriveWebhookToken(this.config.apiKey, configurations.webhookUrl);
       const request = {
         url: configurations.webhookUrl,
         description: BREVO_WEBHOOK_DESCRIPTION,
@@ -301,6 +303,14 @@ function getEventDate(body: { date?: unknown; ts_epoch?: unknown; ts_event?: unk
   const parsed = typeof body.date === 'string' ? new Date(body.date) : undefined;
 
   return parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : new Date().toISOString();
+}
+
+/**
+ * A first setup's webhook token: an HMAC of the webhook URL keyed by the API key. Every run for the same integration
+ * and key gets the same token, and it can't be worked out without the key, which only Novu and the account hold.
+ */
+function deriveWebhookToken(apiKey: string, webhookUrl: string): string {
+  return createHmac('sha256', apiKey).update(`novu-brevo-webhook:${webhookUrl}`).digest('base64url');
 }
 
 /** The token of a `Bearer <token>` header. Parsed without a regex: the header comes from whoever calls the URL. */

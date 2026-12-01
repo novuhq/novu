@@ -13,7 +13,7 @@ const SMTP_KEY_PREFIX = 'xsmtpsib-';
 const BREVO_SENDERS_URL = 'https://app.brevo.com/senders/list';
 const BREVO_API_KEYS_URL = 'https://app.brevo.com/settings/keys/api';
 const BREVO_AUTHORISED_IPS_URL = 'https://app.brevo.com/security/authorised_ips';
-const UNREACHABLE: GetBrevoAccountResult = { status: 'unreachable', senders: [] };
+const UNREACHABLE: GetBrevoAccountResult = { status: 'unreachable', senders: [], areSendersListed: false };
 
 type Lookup = KeyLookup<GetBrevoAccountResult>;
 
@@ -86,7 +86,7 @@ function AccountStatus({ lookup }: { lookup: Lookup }) {
     return <Note>Couldn’t reach Brevo to check the key. You can still connect.</Note>;
   }
 
-  const { account, senders } = lookup;
+  const { account, senders, areSendersListed } = lookup;
   const accountName = account.companyName ?? account.email ?? 'Brevo account';
 
   return (
@@ -95,7 +95,8 @@ function AccountStatus({ lookup }: { lookup: Lookup }) {
         Account {accountName}
         {account.planType === 'free' && ' (free plan)'}
       </Note>
-      {senders.length === 0 && (
+      {!areSendersListed && <Note>Couldn’t list this account’s senders. Enter the From address.</Note>}
+      {areSendersListed && senders.length === 0 && (
         <Note tone="warning">
           This account has no active sender yet. Add and verify one in{' '}
           <ExternalLink href={BREVO_SENDERS_URL}>Senders</ExternalLink>; Brevo refuses email from other addresses.
