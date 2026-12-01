@@ -13,11 +13,8 @@ import { useFeatureFlag, useLaunchDarklyIdentified } from '@/hooks/use-feature-f
 
 type InboxSubscriber = { subscriberId: string; firstName: string; lastName: string; email: string; avatar?: string };
 
-type SignInMode = 'token' | 'hash';
-
-/** `mode` is known once the flag settles, before the hashes load, so callers can start mode-specific requests early. */
 export type DashboardInboxIdentityState =
-  | { status: 'loading'; mode?: SignInMode }
+  | { status: 'loading' }
   | {
       status: 'ready';
       mode: 'token';
@@ -68,7 +65,7 @@ export function useDashboardInboxIdentity(
     }
 
     if (!hashes.isSettled) {
-      return { status: 'loading', mode: 'hash' };
+      return { status: 'loading' };
     }
 
     return {

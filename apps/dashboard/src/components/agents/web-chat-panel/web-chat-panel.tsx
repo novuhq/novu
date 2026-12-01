@@ -26,7 +26,7 @@ export function WebChatPanel(props: WebChatPanelProps) {
 function WebChatPanelInner({ agent, showAddToAppCallouts = false, addToAppHref }: WebChatPanelProps) {
   const { currentEnvironment } = useEnvironment();
   const testerIdentity = useDashboardInboxIdentity(currentEnvironment, { identity: 'webChatTester' });
-  const isHashMode = testerIdentity.mode === 'hash';
+  const isHashMode = testerIdentity.status === 'ready' && testerIdentity.mode === 'hash';
   const { agentHash, isSettled: isAgentHashSettled } = useAgentWebChatHash(agent.identifier, {
     enabled: isHashMode,
   });
