@@ -208,7 +208,14 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
         const responseData = response.data;
         onSuccess?.(responseData.notifications);
         setError(undefined);
-        setData(responseData.notifications);
+        setData((current) => {
+          if (mode !== 'next' || !current) {
+            return responseData.notifications;
+          }
+          const shown = new Set(current.map((notification) => notification.id));
+
+          return [...current, ...responseData.notifications.filter((notification) => !shown.has(notification.id))];
+        });
         setHasMore(responseData.hasMore);
         setIsLoading(false);
         setIsFetching(false);
