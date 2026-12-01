@@ -6,11 +6,13 @@ const fakeSocketIo = vi.hoisted(() => {
     const handlers = new Map<string, Handler>();
     const managerHandlers = new Map<string, Handler>();
     const connectedWith: Array<string | undefined> = [];
+    const openedWith: Array<string | undefined> = [];
 
     return {
       handlers,
       managerHandlers,
       connectedWith,
+      openedWith,
       on: (event: string, handler: Handler) => handlers.set(event, handler),
       connect: () => {},
       // Like socket.io, a disconnect from the client reports itself.
@@ -31,10 +33,12 @@ vi.mock('socket.io-client', () => ({
   default: vi.fn((_url: string, options: { query: Record<string, string> }) => {
     const socket = fakeSocketIo.create();
     socket.io.opts.query = options.query;
+    socket.openedWith.push(options.query.token);
     // Like socket.io, a socket connects on creation and on connect(), and reports it once the server accepted.
     const accept = () => setTimeout(() => socket.handlers.get('connect')?.(), 0);
     socket.connect = () => {
       socket.connectedWith.push(socket.io.opts.query?.token);
+      socket.openedWith.push(socket.io.opts.query?.token);
       accept();
     };
     accept();
@@ -766,7 +770,7 @@ describe('handing the socket over to a renewed session before it expires', () =>
   };
   const openConnectionTokens = {
     PartySocket: () => FakeWebSocket.instances.filter((ws) => ws.readyState === FakeWebSocket.OPEN).map(tokenOfUrl),
-    'socket.io': () => (fakeSocketIo.created === 1 ? [fakeSocketIo.current?.io.opts.query?.token] : []),
+    'socket.io': () => (fakeSocketIo.created === 1 ? [fakeSocketIo.current?.openedWith.at(-1)] : []),
   };
 
   const aMinuteBeforeTenMinutes = {

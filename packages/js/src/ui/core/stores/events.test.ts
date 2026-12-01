@@ -171,6 +171,10 @@ describe('refetching after the socket reconnected', () => {
     expect(openSocket()).toBeDefined();
     expect(onReconnect).not.toHaveBeenCalled();
 
+    openSocket()?.drop();
+    await wait();
+
+    expect(onReconnect).toHaveBeenCalledTimes(1);
     unsubscribe();
     tab.dispose();
   });
