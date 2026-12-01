@@ -1011,7 +1011,7 @@ describe('identity warnings', () => {
     await novu.notifications.list();
 
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0][0])).toContain('subscriber, context, subscriberHash');
+    expect(String(warn.mock.calls[0][0])).toContain('subscriber, subscriberHash are ignored');
     for (const body of backend.state.sessionBodies) {
       expect(body).not.toHaveProperty('subscriber');
       expect(body).not.toHaveProperty('subscriberHash');
@@ -1043,6 +1043,91 @@ describe('identity warnings', () => {
 
     await expect(novu.changeSubscriber({ subscriber: { subscriberId: 'other' } })).rejects.toBeInstanceOf(NovuError);
     await expect(novu.changeContext({ context: { tenant: 'org_2' } })).rejects.toBeInstanceOf(NovuError);
+  });
+});
+
+describe('asking the token source for a context', () => {
+  it('asks the token endpoint for the context ids, without its data, and warns once that the data is dropped', async () => {
+    const backend = createFakeBackend({ contextKeys: ['tenant:acme'] });
+    const options = { context: { tenant: { id: 'acme', data: { plan: 'pro' } } } };
+    createNovu(options);
+    const novu = createNovu(options);
+
+    const { error } = await novu.notifications.list();
+
+    expect(error).toBeUndefined();
+    expect(new Set(backend.state.tokenRequests.map((request) => request.body))).toEqual(
+      new Set(['{"context":{"tenant":"acme"}}'])
+    );
+    for (const body of backend.state.sessionBodies) {
+      expect(body).not.toHaveProperty('context');
+    }
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('data is ignored');
+  });
+
+  it('skips null and empty context values', async () => {
+    const backend = createFakeBackend({ contextKeys: ['app:web'] });
+    // biome-ignore lint/suspicious/noExplicitAny: a JavaScript caller can pass null
+    const context = { tenant: null, org: { id: '' }, app: { id: 'web', data: { plan: 'pro' } } } as any;
+
+    const novu = createNovu({ context });
+    const { error } = await novu.notifications.list();
+
+    expect(error).toBeUndefined();
+    expect(backend.state.tokenRequests.map((request) => request.body)).toEqual(['{"context":{"app":"web"}}']);
+  });
+
+  it('passes the requested context ids to getToken, without warning when the token is for that context', async () => {
+    const backend = createFakeBackend({ contextKeys: ['app:web', 'tenant:acme'] });
+    const getToken = vi.fn(async () => backend.mintLoginToken());
+    const novu = createNovu({ tokenEndpoint: undefined, getToken, context: { tenant: 'acme', app: 'web' } });
+
+    await novu.notifications.list();
+
+    expect(getToken.mock.calls).toEqual([[{ context: { tenant: 'acme', app: 'web' } }]]);
+    expect(novu.contextKey).toBe('app:web,tenant:acme');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('uses a token scoped to another context than requested, and warns once', async () => {
+    const backend = createFakeBackend({ contextKeys: ['tenant:other'] });
+    const novu = createNovu({ context: { tenant: 'requested' } });
+
+    const first = await novu.notifications.list();
+    backend.advanceTime(10 * MINUTE_MS);
+    const second = await novu.notifications.list();
+
+    expect([first.error, second.error]).toEqual([undefined, undefined]);
+    expect(backend.state.sessionBodies).toHaveLength(2);
+    expect(novu.contextKey).toBe('tenant:other');
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('tenant:other');
+    expect(String(warn.mock.calls[0][0])).toContain('tenant:requested');
+  });
+
+  it('warns when the server-rendered initial token is scoped to another context than requested', async () => {
+    const backend = createFakeBackend({ contextKeys: ['tenant:rendered'] });
+    const novu = createNovu({ initialToken: backend.mintLoginToken(), context: { tenant: 'asked' } });
+
+    await novu.notifications.list();
+
+    expect(backend.state.tokenRequests).toHaveLength(0);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('tenant:asked');
+  });
+
+  it('asks for a topic grant with the topic only', async () => {
+    const backend = createFakeBackend();
+    const novu = createNovu({ context: { tenant: 'org_1' } });
+
+    const { error } = await novu.subscriptions.create({ topicKey: 'ticket:1' });
+
+    expect(error).toBeUndefined();
+    expect(backend.state.tokenRequests.map((request) => request.body)).toEqual([
+      '{"context":{"tenant":"org_1"}}',
+      '{"topicKey":"ticket:1"}',
+    ]);
   });
 });
 
