@@ -8,7 +8,7 @@ import {
   isFrameworkError,
   PostActionEnum,
 } from '@novu/framework/internal';
-import { ResourceOriginEnum } from '@novu/shared';
+import { EnvironmentTypeEnum, ResourceOriginEnum } from '@novu/shared';
 import { decryptApiKey } from '../../encryption';
 import { HttpRequestHeaderKeysEnum } from '../../http';
 import { Instrument, InstrumentUsecase } from '../../instrumentation';
@@ -144,7 +144,7 @@ export class ExecuteFrameworkRequest {
             body: command.event,
             timeout,
             retriesLimit,
-            environmentName: environment.name,
+            environmentType: environment.type,
             isNovuHostedBridge,
             enforceSsrfProtection,
           }),
@@ -217,11 +217,11 @@ export class ExecuteFrameworkRequest {
     body: ExecuteBridgeRequestCommand['event'];
     timeout: number;
     retriesLimit: number;
-    environmentName: string;
+    environmentType: EnvironmentTypeEnum | undefined;
     isNovuHostedBridge: boolean;
     enforceSsrfProtection: boolean;
   }): Promise<ExecuteBridgeRequestDto<T>> {
-    const { url, method, headers, body, timeout, retriesLimit, environmentName, isNovuHostedBridge } = params;
+    const { url, method, headers, body, timeout, retriesLimit, environmentType, isNovuHostedBridge } = params;
 
     const response = await this.httpClient.request<ExecuteBridgeRequestDto<T>>({
       url,
@@ -233,12 +233,15 @@ export class ExecuteFrameworkRequest {
         limit: retriesLimit,
       },
       /*
-       * A Novu-hosted bridge is this API calling itself, so once TLS is on the
-       * certificate must verify against the private CA no matter what the
-       * environment is called. Externally hosted bridges keep the existing
-       * per-environment behaviour and never see the private CA.
+       * Certificates are verified for every environment except those of type
+       * `dev`, which may point at a local or tunneled bridge with a self-signed
+       * certificate. The check uses the environment type, not its display name,
+       * so added environments (type `prod`) and environments missing a type
+       * verify too. A Novu-hosted bridge is this API calling itself, so once TLS
+       * is on its certificate must verify against the private CA in every
+       * environment. Externally hosted bridges never see the private CA.
        */
-      rejectUnauthorized: environmentName.toLowerCase() === 'production' || (isNovuTlsEnabled() && isNovuHostedBridge),
+      rejectUnauthorized: environmentType !== EnvironmentTypeEnum.DEV || (isNovuTlsEnabled() && isNovuHostedBridge),
       ca: isNovuHostedBridge ? getNovuServiceCa() : undefined,
       // DNS-pinned SSRF guard for user- or environment-controlled bridge
       // targets (stateless bridgeUrl, EXTERNAL origin, or explicit opt-in).
