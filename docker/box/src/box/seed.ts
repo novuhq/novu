@@ -7,13 +7,15 @@ import {
   ApiOrganization,
   ApiSubscription,
   ApiUser,
-  StripeCustomers,
+  StripeCustomer,
   StripePrices,
   WithId,
 } from '../shared/contracts.ts';
 import { api, stripe } from './api.ts';
 import { SEED, testUserOrg, userToken } from './clerk.ts';
+import { checkoutMongoose } from './migrate.ts';
 import { MAIL_HOST, SINK_URL } from './paths.ts';
+import { vars } from './runtime.ts';
 
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
@@ -101,22 +103,37 @@ async function testUserToken(email: string): Promise<string> {
 }
 
 export async function teamTestUser(email: string): Promise<void> {
-  await seedTeamTier(await testUserToken(email), email);
+  await seedTeamTier(await testUserToken(email));
 }
 
 export async function channelsTestUser(email: string): Promise<void> {
   await seedChannels(await testUserToken(email));
 }
 
-export async function seedTeamTier(token: string, email = SEED.email): Promise<void> {
+// The org's own record, not a Stripe search by email or metadata: the seed email has a customer per bake and test
+// user, and Stripe's search index lags behind a new customer.
+async function stripeCustomerOf(orgId: string): Promise<string | null> {
+  const { mongo } = checkoutMongoose().mongoose;
+  const client = await mongo.MongoClient.connect(vars.MONGO_URL);
+  try {
+    const org = await client
+      .db()
+      .collection('organizations')
+      .findOne({ _id: new mongo.ObjectId(orgId) });
+
+    return typeof org?.stripeCustomerId === 'string' ? org.stripeCustomerId : null;
+  } finally {
+    await client.close();
+  }
+}
+
+export async function seedTeamTier(token: string): Promise<void> {
   const auth = { headers: bearer(token) };
   const org = (await api('/v1/organizations/me', ApiOrganization, auth)).data;
+  // It makes the org's Stripe customer if it has none, and saves its ID on the org.
   await api('/v1/billing/subscription', ApiSubscription, auth);
-  const { data: customers } = await stripe(
-    `/customers?email=${encodeURIComponent(email)}&limit=100&expand[]=data.subscriptions`,
-    StripeCustomers
-  );
-  const customer = customers.find((candidate) => candidate.metadata.organizationId === org._id);
+  const customerId = await stripeCustomerOf(org._id);
+  const customer = customerId ? await stripe(`/customers/${customerId}?expand[]=subscriptions`, StripeCustomer) : null;
   const subscription = customer?.subscriptions?.data[0];
   if (!customer || !subscription) throw new Error(`no Stripe subscription for the org ${org._id}`);
   const { data: prices } = await stripe(
