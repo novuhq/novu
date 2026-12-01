@@ -72,7 +72,6 @@ export const defaultSubscriptionLocalization = {
   ...commonLocalization,
   'subscription.subscribe': 'Subscribe',
   'subscription.unsubscribe': 'Unsubscribe',
-  'subscription.notAllowed': 'Not allowed',
   'subscription.preferences.header': 'Manage subscription',
   'subscription.preferences.headerInfo':
     'Manage which updates you’d like to receive. Note: Workflow and global settings control delivery and take precedence when disabled.',

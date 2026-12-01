@@ -17,7 +17,7 @@ export type SubscriptionButtonWrapperProps = {
 export const SubscriptionButtonWrapper = (props: SubscriptionButtonWrapperProps) => {
   const workflowIds = extractWorkflowIds(props.preferences ?? []);
   const tags = extractTags(props.preferences ?? []);
-  const { subscription, loading, notAllowed, create, remove } = useSubscription({
+  const { subscription, loading, create, remove } = useSubscription({
     topicKey: props.topicKey,
     identifier: props.identifier,
     workflowIds,
@@ -60,12 +60,5 @@ export const SubscriptionButtonWrapper = (props: SubscriptionButtonWrapperProps)
     }
   };
 
-  return (
-    <SubscriptionButton
-      subscription={subscription()}
-      loading={loading()}
-      notAllowed={notAllowed()}
-      onClick={onSubscribeClick}
-    />
-  );
+  return <SubscriptionButton subscription={subscription()} loading={loading()} onClick={onSubscribeClick} />;
 };

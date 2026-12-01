@@ -262,19 +262,14 @@ export type InboxTheme = {
 export type InboxAppearance = InboxTheme & { baseTheme?: InboxTheme | InboxTheme[] };
 
 // SUBSCRIPTION APPEARANCE
-type SubscriptionButtonContext = {
-  subscription?: TopicSubscription;
-  /** The last subscribe was refused: your backend gave no topic grant, or Novu rejected it. */
-  notAllowed: boolean;
-};
 export type SubscriptionAppearanceCallback = {
   // Subscription
   subscriptionContainer: (context: { subscription?: TopicSubscription }) => string;
   // Subscription Button
-  subscriptionButton__button: (context: SubscriptionButtonContext) => string;
-  subscriptionButtonContainer: (context: SubscriptionButtonContext) => string;
-  subscriptionButtonIcon: (context: SubscriptionButtonContext) => string;
-  subscriptionButtonLabel: (context: SubscriptionButtonContext) => string;
+  subscriptionButton__button: (context: { subscription?: TopicSubscription }) => string;
+  subscriptionButtonContainer: (context: { subscription?: TopicSubscription }) => string;
+  subscriptionButtonIcon: (context: { subscription?: TopicSubscription }) => string;
+  subscriptionButtonLabel: (context: { subscription?: TopicSubscription }) => string;
   // Subscription Popover
   subscription__popoverTriggerContainer: (context: { subscription?: TopicSubscription }) => string;
   subscription__popoverTrigger: (context: { subscription?: TopicSubscription }) => string;
@@ -382,7 +377,7 @@ export type SubscriptionElements = Partial<
       | SubscriptionAppearanceCallbackFunction<K>;
   }
 >;
-export type SubscriptionIconKey = CommonIconKey | 'bellCross' | 'bellPlus' | 'loader' | 'lock';
+export type SubscriptionIconKey = CommonIconKey | 'bellCross' | 'bellPlus' | 'loader';
 export type SubscriptionIconOverrides = {
   [key in SubscriptionIconKey]?: IconRenderer;
 };

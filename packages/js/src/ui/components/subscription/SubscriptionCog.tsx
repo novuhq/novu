@@ -20,7 +20,6 @@ const ANIMATION_CONFIG = {
 export const SubscriptionCog = (props: {
   subscription?: TopicSubscription | null;
   loading?: boolean;
-  notAllowed?: boolean;
   isOpen: boolean;
   placement: Placement;
   placementOffset?: OffsetOptions;
@@ -118,7 +117,6 @@ export const SubscriptionCog = (props: {
               renderPreferences={props.renderPreferences}
               subscription={subscription()}
               loading={props.loading}
-              notAllowed={props.notAllowed}
               onSubscribeClick={props.onSubscribeClick}
             />
           </Popover.Content>

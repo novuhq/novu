@@ -366,7 +366,7 @@ type TokenSourceOptions =
        *
        * The body says what is asked for: `{}` for a login token, `{ "topicKey": "…" }` when the user subscribes to a
        * topic. Answer a topic request with a grant minted by `tokens.create({ topic: topicKey })`, or with a non-2xx
-       * status to refuse; the subscription UI then shows "not allowed". With a grant, Novu ignores `topicName`: the
+       * status to refuse; subscribing then fails with `SubscriptionNotAllowedError`. With a grant, Novu ignores `topicName`: the
        * browser never names a topic.
        */
       tokenEndpoint: string;
@@ -382,8 +382,8 @@ type TokenSourceOptions =
        * client asks again every 10 seconds. An error thrown for a login token surfaces as a session error.
        *
        * It receives `{}` for a login token and `{ topicKey }` when the user subscribes to a topic. Answer a topic
-       * request with a grant minted by `tokens.create({ topic: topicKey })`, or throw to refuse; the subscription UI
-       * then shows "not allowed". With a grant, Novu ignores `topicName`: the browser never names a topic.
+       * request with a grant minted by `tokens.create({ topic: topicKey })`, or throw to refuse; subscribing then fails
+       * with `SubscriptionNotAllowedError`. With a grant, Novu ignores `topicName`: the browser never names a topic.
        */
       getToken: GetToken;
       /** Pass either `tokenEndpoint` or `getToken`, not both. */
