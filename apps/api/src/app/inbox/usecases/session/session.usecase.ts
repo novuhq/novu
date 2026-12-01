@@ -21,6 +21,7 @@ import {
   PinoLogger,
   SelectIntegration,
   SelectIntegrationCommand,
+  SubscriberTokensRequirement,
   shortId,
   UpsertControlValuesCommand,
   UpsertControlValuesUseCase,
@@ -79,6 +80,7 @@ import {
   SubscriberSessionAuthStatsService,
   SubscriberSessionSourceEnum,
 } from '../../../shared/services/subscriber-session-auth-stats.service';
+import { subscriberTokenRequiredError } from '../../../shared/utils/subscriber-token-required.error';
 import { SubscriberDto, SubscriberSessionRequestDto } from '../../dtos/subscriber-session-request.dto';
 import { SubscriberSessionResponseDto } from '../../dtos/subscriber-session-response.dto';
 import {
@@ -142,7 +144,8 @@ export class Session {
     private keylessAbuseGuard: KeylessAbuseGuardService,
     private subscriberSessionAuthStatsService: SubscriberSessionAuthStatsService,
     private apiKeyRevocationService: ApiKeyRevocationService,
-    private novuTokens: NovuTokens
+    private novuTokens: NovuTokens,
+    private subscriberTokensRequirement: SubscriberTokensRequirement
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -299,6 +302,15 @@ export class Session {
     const environment = await this.environmentRepository.findEnvironmentByIdentifier(applicationIdentifier);
     if (!environment) {
       throw new BadRequestException('Please provide a valid application identifier');
+    }
+
+    if (
+      await this.subscriberTokensRequirement.isRequired({
+        organizationId: environment._organizationId,
+        environmentId: environment._id,
+      })
+    ) {
+      throw subscriberTokenRequiredError(403);
     }
 
     const inAppIntegration = await this.selectInAppIntegration(environment);

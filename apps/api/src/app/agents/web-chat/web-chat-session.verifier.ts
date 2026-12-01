@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { SubscriberTokensRequirement } from '@novu/application-generic';
 import type { WebChatSession } from '@novu/chat-adapter-web-chat';
 import { type ISubscriberJwt, SubscriberSessionAuthMethodEnum } from '@novu/shared';
 import jwt from 'jsonwebtoken';
@@ -7,7 +8,10 @@ import { AuthService } from '../../auth/services/auth.service';
 /** Inbox subscriber JWT verification for web-chat POST ingress. */
 @Injectable()
 export class WebChatSessionVerifier {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly subscriberTokensRequirement: SubscriberTokensRequirement
+  ) {}
 
   /** For an agent's webhook: the session must belong to the agent's environment and organization. */
   async verifySessionIn(
@@ -45,12 +49,23 @@ export class WebChatSessionVerifier {
         return null;
       }
 
+      const isTokenSession = payload.authMethod === SubscriberSessionAuthMethodEnum.TOKEN;
+      if (
+        !isTokenSession &&
+        (await this.subscriberTokensRequirement.isRequired({
+          organizationId: subscriber._organizationId,
+          environmentId: subscriber._environmentId,
+        }))
+      ) {
+        return null;
+      }
+
       return {
         subscriberId: subscriber.subscriberId,
         environmentId: subscriber._environmentId,
         organizationId: subscriber._organizationId,
         contextKeys: Array.isArray(payload.contextKeys) ? payload.contextKeys : [],
-        isTokenSession: payload.authMethod === SubscriberSessionAuthMethodEnum.TOKEN,
+        isTokenSession,
       };
     } catch {
       return null;

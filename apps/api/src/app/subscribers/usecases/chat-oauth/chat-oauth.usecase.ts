@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { FeatureFlagsService, PinoLogger } from '@novu/application-generic';
+import { FeatureFlagsService, PinoLogger, SubscriberTokensRequirement } from '@novu/application-generic';
 import {
   CommunityOrganizationRepository,
   EnvironmentRepository,
@@ -11,6 +11,7 @@ import { ChannelTypeEnum } from '@novu/stateless';
 
 import { ApiKeyRevocationService } from '../../../auth/api-key-revocation/api-key-revocation.service';
 import { isHmacValidForAnyKey } from '../../../shared/helpers/is-valid-hmac';
+import { subscriberTokenRequiredError } from '../../../shared/utils/subscriber-token-required.error';
 import { ChatOauthCommand } from './chat-oauth.command';
 import {
   assertLegacyChatOauthIntegrationHmacEnabled,
@@ -37,7 +38,8 @@ export class ChatOauth {
     private organizationRepository: CommunityOrganizationRepository,
     private featureFlagsService: FeatureFlagsService,
     private logger: PinoLogger,
-    private apiKeyRevocationService: ApiKeyRevocationService
+    private apiKeyRevocationService: ApiKeyRevocationService,
+    private subscriberTokensRequirement: SubscriberTokensRequirement
   ) {
     this.logger.setContext(ChatOauth.name);
   }
@@ -48,6 +50,15 @@ export class ChatOauth {
       this.organizationRepository,
       command.environmentId
     );
+    if (
+      await this.subscriberTokensRequirement.isRequired({
+        organizationId: organization._id,
+        environmentId: command.environmentId,
+      })
+    ) {
+      throw subscriberTokenRequiredError(403);
+    }
+
     const hmacRequiredEnabled = await isLegacySubscriberChatOauthHmacRequired(this.featureFlagsService, organization);
 
     const integration = await this.getIntegration(command);

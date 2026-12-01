@@ -909,7 +909,7 @@ describe('subscribing to a topic with a token source', () => {
     expect(after.error).toBeUndefined();
   });
 
-  it.each(['topic_grant_invalid', 'topic_grant_expired'])(
+  it.each(['topic_grant_invalid', 'topic_grant_expired', 'topic_grant_required'])(
     'returns SubscriptionNotAllowedError when Novu refuses the grant with %s',
     async (code) => {
       const backend = createFakeBackend();
