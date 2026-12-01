@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   buildConnectionAuthFromOAuth,
   decryptCredentials,
@@ -41,6 +41,8 @@ import {
 } from '../../generate-chat-oath-url/generate-slack-oath-url/generate-slack-oauth-url.usecase';
 import { ChatOauthCallbackResult, ResponseTypeEnum } from '../chat-oauth-callback.response';
 import { SlackOauthCallbackCommand } from './slack-oauth-callback.command';
+
+const SLACK_PROVIDER_IDS: string[] = [ChatProviderIdEnum.Slack, ChatProviderIdEnum.Novu];
 
 type SlackOAuthAuthData = {
   authed_user?: { id?: string };
@@ -198,6 +200,13 @@ export class SlackOauthCallback {
     const existingConnection = await this.findExistingConnection(stateData, integration, subscriberId);
     assertCanWriteConnection(stateData, existingConnection);
 
+    // Moving a connection between Slack integrations is fine; turning another provider's connection into a Slack one is not.
+    if (existingConnection?.providerId && !SLACK_PROVIDER_IDS.includes(existingConnection.providerId)) {
+      throw new ConflictException(
+        `Channel connection "${existingConnection.identifier}" belongs to a ${existingConnection.providerId} integration`
+      );
+    }
+
     return { subscriberId, existingConnection };
   }
 
@@ -227,6 +236,10 @@ export class SlackOauthCallback {
           environmentId: stateData.environmentId,
           auth,
           workspace,
+          // Reconnecting through another integration moves the connection there: that integration's app issued the token.
+          ...(existingConnection.integrationIdentifier !== integration.identifier && {
+            integrationIdentifier: integration.identifier,
+          }),
         })
       );
     }

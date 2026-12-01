@@ -63,17 +63,16 @@ export class InboundDispatcher {
       }
     }
 
+    const isSlackAppHomeOpen = options.source === 'webhook_message' && isSlackAppHomeMessagesOpenedBody(req.body);
     const config = await this.agentConfigResolver.resolve(agentId, integrationIdentifier, {
       source: options.source,
+      // The welcome handler logs and skips a workspace with no installation; Slack still gets its 200.
+      allowMissingSlackBotToken: isSlackAppHomeOpen,
     });
     const { platform } = config;
 
     // The Chat SDK drops Messages-tab opens unless `agentView` is on, so the welcome message is sent here.
-    if (
-      options.source === 'webhook_message' &&
-      platform === AgentPlatformEnum.SLACK &&
-      isSlackAppHomeMessagesOpenedBody(req.body)
-    ) {
+    if (isSlackAppHomeOpen && platform === AgentPlatformEnum.SLACK) {
       await this.slackAppHomeOpened.handle(config, req);
       res.status(200).json({});
 

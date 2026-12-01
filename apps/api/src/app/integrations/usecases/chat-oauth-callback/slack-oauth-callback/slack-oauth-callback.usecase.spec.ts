@@ -323,6 +323,75 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
     expect(updateArg.workspace.name).to.equal(MOCK_TEAM_NAME);
   });
 
+  function reconnectState() {
+    return buildEncodedState({
+      environmentId: MOCK_ENVIRONMENT_ID,
+      organizationId: MOCK_ORGANIZATION_ID,
+      integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
+      providerId: ChatProviderIdEnum.Slack,
+      identifier: MOCK_CONNECTION_IDENTIFIER,
+      subscriberId: MOCK_SUBSCRIBER_ID,
+    });
+  }
+
+  it('moves the connection to the integration the user reconnected through', async () => {
+    harness.channelConnectionRepository.findOne.onFirstCall().resolves({
+      identifier: MOCK_CONNECTION_IDENTIFIER,
+      integrationIdentifier: 'another-slack-integration',
+      providerId: ChatProviderIdEnum.Slack,
+      subscriberId: MOCK_SUBSCRIBER_ID,
+      contextKeys: [],
+    } as any);
+
+    await harness.usecase.execute(
+      SlackOauthCallbackCommand.create({ providerCode: 'slack-code', state: reconnectState() })
+    );
+
+    const updateArg = harness.updateChannelConnection.execute.firstCall.args[0];
+    expect(updateArg.integrationIdentifier).to.equal(MOCK_INTEGRATION_IDENTIFIER);
+    expect(updateArg.auth.accessToken).to.equal(MOCK_REFRESHED_ACCESS_TOKEN);
+  });
+
+  it('keeps the integration when the user reconnects through the same one', async () => {
+    harness.channelConnectionRepository.findOne.onFirstCall().resolves({
+      identifier: MOCK_CONNECTION_IDENTIFIER,
+      integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
+      providerId: ChatProviderIdEnum.Slack,
+      subscriberId: MOCK_SUBSCRIBER_ID,
+      contextKeys: [],
+    } as any);
+
+    await harness.usecase.execute(
+      SlackOauthCallbackCommand.create({ providerCode: 'slack-code', state: reconnectState() })
+    );
+
+    const updateArg = harness.updateChannelConnection.execute.firstCall.args[0];
+    expect(updateArg).to.not.have.property('integrationIdentifier');
+  });
+
+  it("refuses to turn another provider's connection into a Slack one, before the code exchange", async () => {
+    harness.channelConnectionRepository.findOne.onFirstCall().resolves({
+      identifier: MOCK_CONNECTION_IDENTIFIER,
+      integrationIdentifier: 'teams-integration',
+      providerId: ChatProviderIdEnum.MsTeams,
+      subscriberId: MOCK_SUBSCRIBER_ID,
+      contextKeys: [],
+    } as any);
+
+    let error: unknown;
+    try {
+      await harness.usecase.execute(
+        SlackOauthCallbackCommand.create({ providerCode: 'slack-code', state: reconnectState() })
+      );
+    } catch (err) {
+      error = err;
+    }
+
+    expect(error).to.be.instanceOf(ConflictException);
+    expect((axios.post as sinon.SinonStub).called).to.be.false;
+    expect(harness.updateChannelConnection.execute.called).to.be.false;
+  });
+
   const ownershipCases = [
     {
       name: "refuses another subscriber's connection",

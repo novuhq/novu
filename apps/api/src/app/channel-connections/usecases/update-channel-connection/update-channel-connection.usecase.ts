@@ -1,6 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { encryptChannelConnectionAuth, InstrumentUsecase } from '@novu/application-generic';
-import { ChannelConnectionEntity, ChannelConnectionRepository, IntegrationRepository } from '@novu/dal';
+import {
+  ChannelConnectionEntity,
+  ChannelConnectionRepository,
+  IntegrationEntity,
+  IntegrationRepository,
+} from '@novu/dal';
 import { AuthDto } from '../../dtos/shared.dto';
 import { validateAndNormalizeConnectionAuth } from '../channel-connection.utils';
 import { UpdateChannelConnectionCommand } from './update-channel-connection.command';
@@ -14,19 +19,29 @@ export class UpdateChannelConnection {
 
   @InstrumentUsecase()
   async execute(command: UpdateChannelConnectionCommand): Promise<ChannelConnectionEntity> {
-    const auth = await this.resolveAuth(command);
-    const updatedChannelConnection = await this.updateChannelConnection(command, auth);
+    const targetIntegration = command.integrationIdentifier
+      ? await this.findIntegration(command, command.integrationIdentifier)
+      : undefined;
+    const auth = await this.resolveAuth(command, targetIntegration);
+    const updatedChannelConnection = await this.updateChannelConnection(command, auth, targetIntegration);
 
     return updatedChannelConnection;
   }
 
   /**
-   * Validates rotating auth against the connection's integration before persisting.
+   * Validates rotating auth against the integration the connection will belong to before persisting.
    * Only does the extra lookups when a `refreshToken` is present.
    */
-  private async resolveAuth(command: UpdateChannelConnectionCommand): Promise<AuthDto> {
+  private async resolveAuth(
+    command: UpdateChannelConnectionCommand,
+    targetIntegration: IntegrationEntity | undefined
+  ): Promise<AuthDto> {
     if (!command.auth.refreshToken) {
       return command.auth;
+    }
+
+    if (targetIntegration) {
+      return validateAndNormalizeConnectionAuth(command.auth, targetIntegration);
     }
 
     const connection = await this.channelConnectionRepository.findOne({
@@ -40,22 +55,32 @@ export class UpdateChannelConnection {
       throw new NotFoundException(`Channel connection with identifier "${command.identifier}" not found`);
     }
 
+    const integration = await this.findIntegration(command, connection.integrationIdentifier);
+
+    return validateAndNormalizeConnectionAuth(command.auth, integration);
+  }
+
+  private async findIntegration(
+    command: UpdateChannelConnectionCommand,
+    integrationIdentifier: string
+  ): Promise<IntegrationEntity> {
     const integration = await this.integrationRepository.findOne({
-      identifier: connection.integrationIdentifier,
+      identifier: integrationIdentifier,
       _organizationId: command.organizationId,
       _environmentId: command.environmentId,
     });
 
     if (!integration) {
-      throw new NotFoundException(`Integration "${connection.integrationIdentifier}" not found`);
+      throw new NotFoundException(`Integration "${integrationIdentifier}" not found`);
     }
 
-    return validateAndNormalizeConnectionAuth(command.auth, integration);
+    return integration;
   }
 
   private async updateChannelConnection(
     command: UpdateChannelConnectionCommand,
-    auth: AuthDto
+    auth: AuthDto,
+    targetIntegration: IntegrationEntity | undefined
   ): Promise<ChannelConnectionEntity> {
     const channelConnection = await this.channelConnectionRepository.findOneAndUpdate(
       {
@@ -67,6 +92,10 @@ export class UpdateChannelConnection {
       {
         workspace: command.workspace,
         auth: encryptChannelConnectionAuth(auth),
+        ...(targetIntegration && {
+          integrationIdentifier: targetIntegration.identifier,
+          providerId: targetIntegration.providerId,
+        }),
       },
       {
         new: true,

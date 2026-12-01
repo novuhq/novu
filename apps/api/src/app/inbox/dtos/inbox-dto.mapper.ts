@@ -5,6 +5,7 @@ import { InboxChannelEndpointResponseDto } from './inbox-channel-endpoint-respon
 export function mapChannelConnectionToInboxDto(entity: ChannelConnectionEntity): InboxChannelConnectionResponseDto {
   return {
     identifier: entity.identifier,
+    integrationIdentifier: entity.integrationIdentifier,
     workspace: entity.workspace
       ? { id: entity.workspace.id, name: entity.workspace.name, botUserId: entity.workspace.botUserId }
       : undefined,

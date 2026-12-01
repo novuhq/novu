@@ -209,7 +209,8 @@ export class AgentConfigResolver {
     environmentId: string,
     organizationId: string,
     integrationIdentifier: string,
-    source: AgentConfigResolveSource | undefined
+    source: AgentConfigResolveSource | undefined,
+    allowMissingSlackBotToken: boolean
   ): Promise<string | undefined> {
     if (platform !== AgentPlatformEnum.SLACK) {
       const connection = await this.channelConnectionRepository.findOne({
@@ -230,7 +231,7 @@ export class AgentConfigResolver {
         );
       }
 
-      if (!botToken) {
+      if (!botToken && !allowMissingSlackBotToken) {
         throw new UnprocessableEntityException(
           'Slack workspace is not installed. Open the agent Slack setup guide and click Install to connect your workspace via OAuth.'
         );
@@ -243,7 +244,11 @@ export class AgentConfigResolver {
   async resolve(
     agentId: string,
     integrationIdentifier: string,
-    options: { source?: AgentConfigResolveSource } = {}
+    options: {
+      source?: AgentConfigResolveSource;
+      /** Resolve a Slack integration with no installed workspace yet, for events that handle that themselves. */
+      allowMissingSlackBotToken?: boolean;
+    } = {}
   ): Promise<ResolvedAgentConfig> {
     const agent = await this.agentRepository.findByIdForWebhook(agentId);
     if (!agent) {
@@ -340,7 +345,8 @@ export class AgentConfigResolver {
       environmentId,
       organizationId,
       integrationIdentifier,
-      options.source
+      options.source,
+      options.allowMissingSlackBotToken === true
     );
 
     // NOTE: `connectedAt` is intentionally NOT written here. Marking the link
