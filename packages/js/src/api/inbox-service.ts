@@ -134,6 +134,10 @@ export class InboxService {
     this.#httpClient = httpClient ?? new HttpClient(httpClientOptions);
   }
 
+  get sessionToken(): string | undefined {
+    return this.#httpClient.sessionToken;
+  }
+
   /** Signs in again after a token source failed to; see `Session.retrySignIn`. */
   retrySignIn(): boolean {
     return this.#httpClient.retrySignIn();
@@ -483,19 +487,28 @@ export class InboxService {
     topicKey,
     topicName,
     preferences,
+    topicGrant,
+    sessionToken,
   }: {
     identifier?: string;
     name?: string;
     topicKey: string;
     topicName?: string;
     preferences?: Array<PreferenceFilter>;
+    topicGrant?: string;
+    sessionToken?: string;
   }): Promise<SubscriptionResponse> {
-    return this.#httpClient.post(`${INBOX_ROUTE}/topics/${topicKey}/subscriptions`, {
-      identifier,
-      name,
-      ...(topicName && { topic: { name: topicName } }),
-      ...(preferences !== undefined && { preferences }),
-    });
+    return this.#httpClient.post(
+      `${INBOX_ROUTE}/topics/${topicKey}/subscriptions`,
+      {
+        identifier,
+        name,
+        ...(topicName && { topic: { name: topicName } }),
+        ...(preferences !== undefined && { preferences }),
+        ...(topicGrant !== undefined && { topicGrant }),
+      },
+      { sessionToken }
+    );
   }
 
   updateSubscription({
