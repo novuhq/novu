@@ -79,6 +79,10 @@ const createJwt = (claims: Record<string, unknown>) =>
 
 const subscriberOf = (token: string) => JSON.parse(atob(token.split('.')[1])).subscriberId as string;
 
+const tenantOf = (token: string) => JSON.parse(atob(token.split('.')[1])).tenant as string | undefined;
+
+const TOKEN_ENDPOINT = '/api/novu-token';
+const tokenEndpointBodies: unknown[] = [];
 const requests: Array<{ url: string; subscriberId?: string }> = [];
 const signedOut = new Set<string>();
 /** A notifications list request of this subscriber waits for the test to release it. */
@@ -89,15 +93,22 @@ const newNotificationsOf = (subscriberId?: string) => (subscriberId && newNotifi
 const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
   const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
+  if (url === TOKEN_ENDPOINT) {
+    const body = JSON.parse(String(init?.body)) as { context?: { tenant?: string } };
+    tokenEndpointBodies.push(body);
+
+    return json({ token: `login:dana@${body.context?.tenant}` });
+  }
   if (url.includes('/inbox/session')) {
     const { subscriberToken, subscriber } = JSON.parse(String(init?.body)) as {
       subscriberToken?: string;
       subscriber?: { subscriberId: string };
     };
-    const subscriberId = subscriber?.subscriberId ?? subscriberToken?.replace('login:', '');
-    const contextKeys = ['tenant:acme'];
+    const [subscriberId, tenant] =
+      (subscriber?.subscriberId ?? subscriberToken?.replace('login:', ''))?.split('@') ?? [];
+    const contextKeys = [`tenant:${tenant ?? 'acme'}`];
 
-    return json({ data: { token: createJwt({ subscriberId, contextKeys }), contextKeys } });
+    return json({ data: { token: createJwt({ subscriberId, tenant, contextKeys }), contextKeys } });
   }
   const bearer = ((init?.headers as Record<string, string> | undefined)?.Authorization ?? '').replace('Bearer ', '');
   const caller = bearer ? subscriberOf(bearer) : undefined;
@@ -146,7 +157,8 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
       await new Promise<void>((resolve) => heldLists.set(caller as string, resolve));
     }
 
-    const ids = [...newNotificationsOf(caller), `${caller}_notification`];
+    const tenant = tenantOf(bearer);
+    const ids = [...newNotificationsOf(caller), `${tenant ? `${tenant}_` : ''}${caller}_notification`];
 
     return json({ data: ids.map((id) => ({ id })), hasMore: false, filter: {} });
   }
@@ -169,6 +181,7 @@ const SignedInAs = ({ user, children }: { user: string; children: React.ReactNod
 beforeEach(() => {
   FakeWebSocket.instances = [];
   requests.length = 0;
+  tokenEndpointBodies.length = 0;
   signedOut.clear();
   heldLists.clear();
   newNotifications.clear();
@@ -180,6 +193,66 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, 'locks');
+});
+
+describe('switching the context of a token source', () => {
+  it("signs in to the new context with a new token, session and socket, and drops the old context's notifications", async () => {
+    let state: { novu?: ReturnType<typeof useNovu>; notifications?: string[] } = {};
+    const Probe = () => {
+      const novu = useNovu();
+      const { notifications } = useNotifications();
+      state = { novu, notifications: notifications?.map((notification) => notification.id) };
+
+      return null;
+    };
+    const App = ({ tenant }: { tenant: string }) => (
+      <NovuProvider applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} context={{ tenant }}>
+        <Probe />
+      </NovuProvider>
+    );
+    const view = render(<App tenant="acme" />);
+    await flush();
+    const acme = { novu: state.novu, socket: FakeWebSocket.instances.at(-1) };
+    expect(state.notifications).toEqual(['acme_dana_notification']);
+
+    view.rerender(<App tenant="globex" />);
+    await flush();
+
+    expect(tokenEndpointBodies).toEqual([{ context: { tenant: 'acme' } }, { context: { tenant: 'globex' } }]);
+    expect(state.novu).not.toBe(acme.novu);
+    expect(state.novu?.contextKey).toBe('tenant:globex');
+    expect(state.notifications).toEqual(['globex_dana_notification']);
+    expect(acme.socket?.readyState).toBe(FakeWebSocket.CLOSED);
+    const openSockets = FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED);
+    expect(openSockets.map((ws) => tenantOf(new URL(ws.url).searchParams.get('token') ?? ''))).toEqual(['globex']);
+  });
+
+  it('keeps the client and its session when only the context data changes', async () => {
+    let novu: ReturnType<typeof useNovu> | undefined;
+    const Probe = () => {
+      novu = useNovu();
+
+      return null;
+    };
+    const App = ({ plan }: { plan: string }) => (
+      <NovuProvider
+        applicationIdentifier="app"
+        tokenEndpoint={TOKEN_ENDPOINT}
+        context={{ tenant: { id: 'acme', data: { plan } } }}
+      >
+        <Probe />
+      </NovuProvider>
+    );
+    const view = render(<App plan="free" />);
+    await flush();
+    const first = novu;
+
+    view.rerender(<App plan="pro" />);
+    await flush();
+
+    expect(novu).toBe(first);
+    expect(tokenEndpointBodies).toEqual([{ context: { tenant: 'acme' } }]);
+  });
 });
 
 describe('hooks under a token source', () => {

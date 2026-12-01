@@ -1,5 +1,5 @@
 import { GetToken, Novu, NovuError, NovuOptions, StandardNovuOptions, TokenNovuOptions } from '@novu/js';
-import { buildSubscriber } from '@novu/js/internal';
+import { buildContextKey, buildSubscriber } from '@novu/js/internal';
 import { createContext, ReactNode, useContext, useEffect, useMemo, useRef } from 'react';
 import { useDataRef } from './internal/useDataRef';
 import { useDisconnectReleasedNovu } from './internal/useDisconnectReleasedNovu';
@@ -28,6 +28,9 @@ const NovuContext = createContext<{ novu: Novu | undefined; realtime: boolean }>
  * On sign-out, unmount `NovuProvider` or change its `key`. With a token source the client learns of a new user only at
  * the next renewal, and until then it keeps the previous user's session; a token route that answers 401 after
  * sign-out is retried every 10 seconds.
+ *
+ * When the user switches organization, change `context`; no `key` is needed. With a token source, the new context's
+ * ids are sent to the token route, and the client signs in again with a new session and socket.
  */
 export const NovuProvider = (props: NovuProviderProps) => {
   const { subscriberId, realtime = true, ...propsWithoutSubscriberId } = props;
@@ -69,7 +72,12 @@ export const InternalNovuProvider = (props: InternalNovuProviderProps) => {
   const subscriberObj = useStableValue(
     buildSubscriber({ subscriberId: props.subscriberId, subscriber: props.subscriber })
   );
-  const context = useStableValue(props.context);
+  const hasTokenSource = Boolean(props.getToken || props.tokenEndpoint);
+  // A token source sends only the context ids, so a change to the context data alone keeps the session.
+  const context = useStableValue(
+    props.context,
+    hasTokenSource ? (a, b) => buildContextKey(a) === buildContextKey(b) : undefined
+  );
   const socketOptions = useStableValue(props.socketOptions);
 
   const {
