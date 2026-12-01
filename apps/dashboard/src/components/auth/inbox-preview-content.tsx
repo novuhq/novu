@@ -31,7 +31,7 @@ export function InboxPreviewContent() {
   }
 
   const configuration: InboxProps = {
-    ...inboxIdentity.identity,
+    ...inboxIdentity.providerProps,
     applicationIdentifier: developmentEnvironment.identifier,
     backendUrl: apiHostnameManager.getHostname(),
     socketUrl: apiHostnameManager.getWebSocketHostname(),

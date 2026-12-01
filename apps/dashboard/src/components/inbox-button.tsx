@@ -206,7 +206,7 @@ function TestInboxButton({ align, side }: InboxButtonProps) {
   return (
     <Inbox
       key={inboxIdentity.remountKey}
-      {...inboxIdentity.identity}
+      {...inboxIdentity.providerProps}
       applicationIdentifier={currentEnvironment.identifier}
       backendUrl={apiHostnameManager.getHostname()}
       socketUrl={apiHostnameManager.getWebSocketHostname()}

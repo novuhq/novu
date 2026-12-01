@@ -13,13 +13,23 @@ import { useFeatureFlag, useLaunchDarklyIdentified } from '@/hooks/use-feature-f
 
 type InboxSubscriber = { subscriberId: string; firstName: string; lastName: string; email: string; avatar?: string };
 
+type SignInMode = 'token' | 'hash';
+
+/** `mode` is known once the flag settles, before the hashes load, so callers can start mode-specific requests early. */
 export type DashboardInboxIdentityState =
-  | { status: 'loading' }
-  | { status: 'ready'; mode: 'token'; identity: { getToken: GetToken }; remountKey: string }
+  | { status: 'loading'; mode?: SignInMode }
+  | {
+      status: 'ready';
+      mode: 'token';
+      subscriberId: string;
+      providerProps: { getToken: GetToken };
+      remountKey: string;
+    }
   | {
       status: 'ready';
       mode: 'hash';
-      identity: { subscriber: InboxSubscriber; subscriberHash: string | undefined };
+      subscriberId: string;
+      providerProps: { subscriber: InboxSubscriber; subscriberHash: string | undefined };
       remountKey: string;
     };
 
@@ -44,33 +54,29 @@ export function useDashboardInboxIdentity(
       return { status: 'loading' };
     }
 
+    const subscriberId = buildDashboardSubscriberId({ userId, identity });
+    const remountKey = `${environment._id}:${subscriberId}`;
+
     if (isTokenMode) {
       return {
         status: 'ready',
         mode: 'token',
-        identity: { getToken: () => createDashboardInboxToken({ environment, identity }) },
-        remountKey: `${environment._id}:${identity}:token`,
+        subscriberId,
+        providerProps: { getToken: () => createDashboardInboxToken({ environment, identity }) },
+        remountKey: `${remountKey}:token`,
       };
     }
 
     if (!hashes.isSettled) {
-      return { status: 'loading' };
+      return { status: 'loading', mode: 'hash' };
     }
 
     return {
       status: 'ready',
       mode: 'hash',
-      identity: {
-        subscriber: {
-          subscriberId: buildDashboardSubscriberId(userId, identity),
-          firstName,
-          lastName,
-          email,
-          avatar,
-        },
-        subscriberHash,
-      },
-      remountKey: `${environment._id}:${identity}:hash`,
+      subscriberId,
+      providerProps: { subscriber: { subscriberId, firstName, lastName, email, avatar }, subscriberHash },
+      remountKey: `${remountKey}:hash`,
     };
   }, [
     environment,

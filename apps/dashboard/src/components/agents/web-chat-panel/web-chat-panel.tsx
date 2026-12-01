@@ -1,5 +1,4 @@
 import { NovuProvider, useWebChat } from '@novu/react';
-import { buildDashboardWebChatSubscriberId } from '@novu/shared';
 import { useMemo, useState } from 'react';
 import type { AgentResponse } from '@/api/agents';
 import { WebChatThread } from '@/components/agents/web-chat-panel/assistant-ui/thread';
@@ -7,7 +6,6 @@ import { WebChatRuntimeProvider } from '@/components/agents/web-chat-panel/assis
 import { useWebChatConversationList } from '@/components/agents/web-chat-panel/use-web-chat-conversation-list';
 import { Skeleton } from '@/components/primitives/skeleton';
 import { SOCKET_OPTIONS } from '@/config';
-import { useAuth } from '@/context/auth/hooks';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useAgentWebChatHash } from '@/hooks/use-agent-web-chat-hash';
 import { useDashboardInboxIdentity } from '@/hooks/use-dashboard-inbox-identity';
@@ -26,22 +24,15 @@ export function WebChatPanel(props: WebChatPanelProps) {
 }
 
 function WebChatPanelInner({ agent, showAddToAppCallouts = false, addToAppHref }: WebChatPanelProps) {
-  const { currentUser } = useAuth();
   const { currentEnvironment } = useEnvironment();
-  const testerSubscriberId = currentUser?._id ? buildDashboardWebChatSubscriberId(currentUser._id) : '';
   const testerIdentity = useDashboardInboxIdentity(currentEnvironment, { identity: 'webChatTester' });
-  const isHashMode = testerIdentity.status === 'ready' && testerIdentity.mode === 'hash';
+  const isHashMode = testerIdentity.mode === 'hash';
   const { agentHash, isSettled: isAgentHashSettled } = useAgentWebChatHash(agent.identifier, {
     enabled: isHashMode,
   });
   const [resumeId, setResumeId] = useState<string | undefined>();
 
-  if (
-    testerIdentity.status !== 'ready' ||
-    (isHashMode && !isAgentHashSettled) ||
-    !testerSubscriberId ||
-    !currentEnvironment
-  ) {
+  if (testerIdentity.status !== 'ready' || (isHashMode && !isAgentHashSettled) || !currentEnvironment) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-3 py-4">
         <Skeleton className="h-10 w-full" />
@@ -53,7 +44,7 @@ function WebChatPanelInner({ agent, showAddToAppCallouts = false, addToAppHref }
   return (
     <NovuProvider
       key={testerIdentity.remountKey}
-      {...testerIdentity.identity}
+      {...testerIdentity.providerProps}
       applicationIdentifier={currentEnvironment.identifier}
       apiUrl={apiHostnameManager.getHostname()}
       socketUrl={apiHostnameManager.getWebSocketHostname()}
@@ -62,7 +53,7 @@ function WebChatPanelInner({ agent, showAddToAppCallouts = false, addToAppHref }
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <WebChatSurface
           agentId={agent.identifier}
-          agentHash={isHashMode ? agentHash : undefined}
+          agentHash={agentHash}
           agentName={agent.name}
           conversationId={resumeId}
           showAddToAppCallouts={showAddToAppCallouts}
@@ -70,7 +61,7 @@ function WebChatPanelInner({ agent, showAddToAppCallouts = false, addToAppHref }
           onSelectConversation={setResumeId}
           onNewChat={() => setResumeId(undefined)}
           environmentIdentifier={currentEnvironment.identifier}
-          subscriberId={testerSubscriberId}
+          subscriberId={testerIdentity.subscriberId}
         />
       </div>
     </NovuProvider>

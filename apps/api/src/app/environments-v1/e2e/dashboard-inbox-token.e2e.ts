@@ -1,5 +1,5 @@
 import { IntegrationRepository, SubscriberRepository } from '@novu/dal';
-import { buildDashboardWebChatSubscriberId, ChannelTypeEnum, InAppProviderIdEnum, UserSessionData } from '@novu/shared';
+import { ChannelTypeEnum, InAppProviderIdEnum, UserSessionData } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import jwt, { JwtPayload } from 'jsonwebtoken';
@@ -66,7 +66,7 @@ describe('Dashboard Inbox token - /environments/me/dashboard-inbox-token (POST) 
   });
 
   it("should sign the session user's Web Chat tester into an HMAC-protected Inbox", async () => {
-    const testerId = buildDashboardWebChatSubscriberId(session.user._id);
+    const testerId = `novu-dashboard-web-chat:${session.user._id}`;
 
     const res = await openInbox({ identity: 'webChatTester' });
 

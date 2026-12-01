@@ -17,7 +17,13 @@ export const DASHBOARD_SUBSCRIBER_IDENTITIES = ['user', 'webChatTester'] as cons
 
 export type DashboardSubscriberIdentity = (typeof DASHBOARD_SUBSCRIBER_IDENTITIES)[number];
 
-export function buildDashboardSubscriberId(userId: string, identity: DashboardSubscriberIdentity): string {
+export function buildDashboardSubscriberId({
+  userId,
+  identity,
+}: {
+  userId: string;
+  identity: DashboardSubscriberIdentity;
+}): string {
   return identity === 'webChatTester' ? buildDashboardWebChatSubscriberId(userId) : userId;
 }
 

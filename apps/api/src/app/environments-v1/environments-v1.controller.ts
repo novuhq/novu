@@ -183,7 +183,7 @@ export class EnvironmentsControllerV1 {
         environmentId: user.environmentId,
         organizationId: user.organizationId,
         userId: user._id,
-        subscriberId: buildDashboardSubscriberId(user._id, body.identity ?? 'user'),
+        subscriberId: buildDashboardSubscriberId({ userId: user._id, identity: body.identity ?? 'user' }),
         request: {
           subscriber: {
             firstName: user.firstName || undefined,

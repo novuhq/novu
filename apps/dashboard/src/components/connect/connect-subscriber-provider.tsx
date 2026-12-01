@@ -49,10 +49,10 @@ export function ConnectSubscriberProvider({ children }: ConnectSubscriberProvide
   }
 
   return (
-    <ConnectSubscriberContext.Provider value={{ subscriberId, isReady: true }}>
+    <ConnectSubscriberContext.Provider value={{ subscriberId: inboxIdentity.subscriberId, isReady: true }}>
       <NovuProvider
         key={inboxIdentity.remountKey}
-        {...inboxIdentity.identity}
+        {...inboxIdentity.providerProps}
         applicationIdentifier={currentEnvironment.identifier}
         apiUrl={apiHostnameManager.getHostname()}
         socketUrl={apiHostnameManager.getWebSocketHostname()}
