@@ -16,8 +16,11 @@ type TokenSessionClaims = {
    * moves off it: `exp` on the server's clock (from `iat`), minus the skew, or minus half the lifetime left on arrival
    * when that is shorter, so a 30 s token renews 15 s early. `undefined` when the token looked expired on
    * arrival (a clock the offset could not correct): it is never renewed early, only after the server rejects it.
+   * Also `undefined` when the token expires no later than the one it renewed, since renewing again cannot extend it.
    */
   renewAt: number | undefined;
+  /** The token's `exp` in milliseconds, on the server's clock. */
+  expiresAt: number;
 };
 
 /**
@@ -351,7 +354,7 @@ export class Session {
       let subscriberChanged = false;
       if (identity === this.#identity) {
         this.#session = response;
-        this.#claims = identity.kind === 'token' ? this.#readClaims(response.token) : undefined;
+        this.#claims = identity.kind === 'token' ? this.#readClaims(response.token, this.#claims) : undefined;
         /*
          * A token source can sign in someone else on renewal (a logout and login in the same tab). The old
          * tokens then belong to the previous subscriber: a request sent with one must not be resent as the new one.
@@ -408,21 +411,20 @@ export class Session {
     );
   }
 
-  #readClaims(token: string): TokenSessionClaims {
+  #readClaims(token: string, previous: TokenSessionClaims | undefined): TokenSessionClaims {
     const payload = decodeJwtPayload(token);
+    const subscriberId = typeof payload?.subscriberId === 'string' ? payload.subscriberId : undefined;
     const issuedAt = payload?.iat;
     const expiresAt = getJwtExpiresAt(token) ?? Number.POSITIVE_INFINITY;
     const clockOffsetMs = typeof issuedAt === 'number' ? issuedAt * 1000 - Date.now() : 0;
     const serverNow = Date.now() + clockOffsetMs;
+    const extended = !previous || previous.subscriberId !== subscriberId || expiresAt > previous.expiresAt;
     const renewAt =
-      serverNow < expiresAt
+      extended && serverNow < expiresAt
         ? expiresAt - Math.min(EXPIRY_SKEW_MS, (expiresAt - serverNow) / 2) - clockOffsetMs
         : undefined;
 
-    return {
-      subscriberId: typeof payload?.subscriberId === 'string' ? payload.subscriberId : undefined,
-      renewAt,
-    };
+    return { subscriberId, renewAt, expiresAt };
   }
 
   #eventArgs(identity: SessionIdentity): InitializeSessionArgs {

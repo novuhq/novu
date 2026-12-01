@@ -494,6 +494,21 @@ describe('refreshing before expiry on the server clock', () => {
 
     expect(backend.state.tokenRequests).toHaveLength(1);
   });
+
+  it('renews at most once in the last minute when the token source keeps returning the same token', async () => {
+    const backend = createFakeBackend();
+    const loginToken = backend.mintLoginToken();
+    const novu = createNovu({ tokenEndpoint: undefined, getToken: async () => loginToken });
+    await novu.notifications.list();
+
+    backend.advanceTime(9 * MINUTE_MS);
+    for (let i = 0; i < 11; i += 1) {
+      await novu.notifications.list();
+      backend.advanceTime(5000);
+    }
+
+    expect(backend.state.sessionTokens.length).toBeLessThanOrEqual(2);
+  });
 });
 
 describe('when the token source fails', () => {
