@@ -8,10 +8,14 @@ export type PreferencesRenderer = (subscription?: TopicSubscription, loading?: b
 
 export type DefaultSubscriptionProps = {
   renderPreferences?: PreferencesRenderer;
-} & Pick<SubscriptionProps, 'open' | 'placement' | 'placementOffset' | 'topicKey' | 'identifier' | 'preferences'>;
+} & Pick<
+  SubscriptionProps,
+  'open' | 'placement' | 'placementOffset' | 'topicKey' | 'identifier' | 'preferences' | 'onCreateError'
+>;
 
 export const DefaultSubscription = (props: DefaultSubscriptionProps) => {
-  const { topicKey, identifier, preferences, open, placement, placementOffset, renderPreferences } = props;
+  const { topicKey, identifier, preferences, open, placement, placementOffset, renderPreferences, onCreateError } =
+    props;
   const renderPreferencesOutlet =
     useOutletRenderer<[TopicSubscription | undefined, boolean | undefined]>(renderPreferences);
 
@@ -24,8 +28,9 @@ export const DefaultSubscription = (props: DefaultSubscriptionProps) => {
       placementOffset,
       placement,
       renderPreferences: renderPreferencesOutlet,
+      onCreateError,
     }),
-    [topicKey, identifier, preferences, open, placementOffset, placement, renderPreferencesOutlet]
+    [topicKey, identifier, preferences, open, placementOffset, placement, renderPreferencesOutlet, onCreateError]
   );
 
   return <Mounter name="Subscription" props={mountProps} />;
