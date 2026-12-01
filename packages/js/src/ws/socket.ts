@@ -35,6 +35,7 @@ export class Socket extends BaseModule implements BaseSocketInterface {
   #handshakeToken: string | undefined;
   #tokenRetryTimeout: ReturnType<typeof setTimeout> | undefined;
   #cancelHandover: CancelHandover = () => {};
+  #handingOver = false;
 
   constructor({
     socketUrl,
@@ -177,6 +178,7 @@ export class Socket extends BaseModule implements BaseSocketInterface {
         handshakeToken: this.#handshakeToken,
         currentToken: () => this.#token,
         reconnect: () => {
+          this.#handingOver = true;
           socket.disconnect();
           this.#useCurrentToken(socket);
           socket.connect();
@@ -195,12 +197,19 @@ export class Socket extends BaseModule implements BaseSocketInterface {
     });
 
     this.#socketIo.on('disconnect', (reason) => {
-      hadOutage = true;
       if (this.#socketIo !== undefined && socket !== this.#socketIo) {
+        hadOutage = true;
+
         return;
       }
 
       this.#cancelHandover();
+      if (this.#handingOver) {
+        this.#handingOver = false;
+
+        return;
+      }
+      hadOutage = true;
       this.#emitter.emit('socket.disconnect.resolved', { args });
 
       if (reason === 'io server disconnect') {

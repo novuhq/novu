@@ -831,9 +831,14 @@ describe('handing the socket over to a renewed session before it expires', () =>
         backend.state.sessionDelayMs = 5000;
         await elapse(expOf(firstSession) - serverNow() - 59_000);
         transport.reconnectInsideRenewalWindow();
+        await elapse(100);
       }
+      const outageEvents: string[] = [];
+      novu.on('socket.disconnect.resolved', () => outageEvents.push('disconnect'));
+      novu.on('socket.reconnect.resolved', () => outageEvents.push('reconnect'));
       await elapse(expOf(firstSession) - serverNow() - transport.checkedBeforeExpMs);
 
+      expect(outageEvents).toEqual([]);
       expect(backend.state.sessionTokens).toHaveLength(2);
       expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([
         backend.state.sessionTokens[1],

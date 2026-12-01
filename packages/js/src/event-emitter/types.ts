@@ -177,7 +177,7 @@ type SocketDisconnectEvents = {
   /**
    * The socket opened again after it was down, and events sent meanwhile were missed: refetch what is shown.
    * Also emitted for the first open of a connection whose first attempt failed. Not emitted for a first open that
-   * succeeded at once, nor after `disconnect()` and `connect()`.
+   * succeeded at once, nor after `disconnect()` and `connect()`, nor when the SDK moves the socket to a renewed session.
    */
   'socket.reconnect.resolved': NovuResolvedEvent<{ socketUrl: string }, undefined>;
 };

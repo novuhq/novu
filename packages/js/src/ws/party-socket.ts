@@ -41,6 +41,7 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
   #hasGivenUp = false;
   /** Set once 'socket.disconnect.resolved' went out for the current outage, cleared on 'open' */
   #disconnectEmitted = false;
+  #handingOver = false;
   #session?: SocketSession;
   #handshakeToken: string | undefined;
   #cancelHandover: CancelHandover = () => {};
@@ -249,7 +250,10 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
         handshakeToken: this.#handshakeToken,
         currentToken: () => this.#token,
         // partysocket resets its retry counter here, so the new connection opens without a back-off delay.
-        reconnect: () => socket.reconnect(),
+        reconnect: () => {
+          this.#handingOver = true;
+          socket.reconnect();
+        },
       });
       this.#emitter.emit('socket.connect.resolved', { args });
       if (reconnected) {
@@ -273,6 +277,11 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
        */
       this.#clearHibernationHeartbeat();
       this.#cancelHandover();
+      if (this.#handingOver) {
+        this.#handingOver = false;
+
+        return;
+      }
       this.#trackGiveUp(socket);
 
       if (!this.#disconnectEmitted) {
