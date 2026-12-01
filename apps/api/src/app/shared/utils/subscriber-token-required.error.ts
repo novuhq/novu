@@ -6,7 +6,6 @@ const BODY = {
   error: 'subscriber_token_required',
 };
 
-/** 403 when a session without a token is asked for, 401 when a bearer without one is presented. */
 export function subscriberTokenRequiredError(statusCode: 401 | 403): ForbiddenException | UnauthorizedException {
   return statusCode === 403
     ? new ForbiddenException({ statusCode, ...BODY })

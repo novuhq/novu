@@ -6,7 +6,6 @@ import { InMemoryLRUCacheService, InMemoryLRUCacheStore } from '../in-memory-lru
 
 type EnvironmentScope = { organizationId: string; environmentId: string };
 
-/** The IS_SUBSCRIBER_TOKENS_ENABLED flag for an environment. */
 export function isSubscriberTokensEnabled({
   featureFlagsService,
   organizationId,
@@ -24,11 +23,6 @@ function cacheKey({ organizationId, environmentId }: EnvironmentScope): string {
   return `${organizationId}:${environmentId}`;
 }
 
-/**
- * Whether an environment refuses subscriber sessions without a signed subscriber token.
- * IS_SUBSCRIBER_TOKENS_ENABLED stays the kill switch: with the flag off this is false and nothing is read.
- * The stored setting is cached per process for a minute, so a change reaches every instance within a minute.
- */
 @Injectable()
 export class SubscriberTokensRequirement {
   constructor(

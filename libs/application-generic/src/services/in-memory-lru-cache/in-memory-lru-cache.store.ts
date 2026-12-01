@@ -107,7 +107,6 @@ export const STORE_CONFIGS: Record<InMemoryLRUCacheStore, StoreConfig> = {
   },
   [InMemoryLRUCacheStore.SUBSCRIBER_TOKENS_REQUIRED]: {
     max: 5000,
-    // Read on every subscriber request while the flag is on; invalidation is local, so other instances catch up within a minute.
     ttl: ONE_MINUTE_MS,
     featureFlagComponent: 'subscriber-tokens-required',
     skipFeatureFlag: true,

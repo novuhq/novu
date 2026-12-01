@@ -131,7 +131,6 @@ describe('Require signed subscriber tokens: browser sessions #novu-v2', () => {
     });
   }
 
-  /** The bearer routes a browser session reaches, each answering with its HTTP status. */
   const bearerRoutes = {
     inboxFeed: (token: string) =>
       session.testAgent.get('/v1/inbox/notifications').set('Authorization', `Bearer ${token}`),
@@ -210,7 +209,6 @@ describe('Require signed subscriber tokens: browser sessions #novu-v2', () => {
       const token = await tokenSession('sub-token', { context: { tenant: 'acme' } });
 
       expect((await bearerRoutes.inboxFeed(token)).status).to.equal(200);
-      // Past the bearer check: the unknown agent is what refuses it.
       expect((await bearerRoutes.webChat(token)).status).to.equal(400);
       const connect = await session.testAgent
         .post('/v1/inbox/channel-connections/oauth')
