@@ -13,7 +13,7 @@ import { QueryKeys } from '../../../utils/query-keys';
 import { buildRoute, ROUTES } from '../../../utils/routes';
 import { Button } from '../../primitives/button';
 import { UnsavedChangesAlertDialog } from '../../unsaved-changes-alert-dialog';
-import { IntegrationFormData, type QuickSetupResult } from '../types';
+import { IntegrationFormData, type NewWebhookSecretState, type QuickSetupResult } from '../types';
 import { AddProviderPicker } from './add-provider-picker';
 import { useCustomSmtpCreated } from './hooks/use-custom-smtp-created';
 import { useIntegrationList } from './hooks/use-integration-list';
@@ -36,10 +36,15 @@ import {
 
 const SIGNING_KEY = 'inboundWebhookSigningKey';
 
-type DeliveryWebhookOutcome = 'added' | 'unsigned' | 'failed';
+/** "manual": the user chose to add the webhook by hand (Postmark's Manual setup), so Novu didn't try. */
+type DeliveryWebhookOutcome = 'added' | 'unsigned' | 'failed' | 'manual';
 
 /** What is left for the user to do in the provider when Novu couldn't finish delivery tracking itself. */
 function getTrackingWarning(outcome: DeliveryWebhookOutcome, providerName: string) {
+  if (outcome === 'manual') {
+    return `Copy the webhook URL from the integration and add it in ${providerName}, with the secret header, to track delivery.`;
+  }
+
   return outcome === 'unsigned'
     ? `Novu added the webhooks but couldn’t read the signing key. Add it on the integration so ${providerName}’s events are verified.`
     : `Copy the webhook URL from the integration and add it in ${providerName} to track delivery.`;
@@ -352,17 +357,10 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
       }
 
       if (usesSetupLayout && tracksDeliveryAfterCreate(provider.id) && isTrackingAvailable && isTrackingOn(data)) {
-        const webhook = await addDeliveryWebhook(integration.data._id, data.environmentId);
+        const webhook =
+          data.setupMode === 'manual' ? 'manual' : await addDeliveryWebhook(integration.data._id, data.environmentId);
         setIsSheetOpen(false);
-
-        if (webhook === 'added') {
-          showSuccessToast(`${provider.displayName} connected. Delivery tracking is on.`);
-          navigate(ROUTES.INTEGRATIONS);
-        } else {
-          // Novu couldn't add the webhook: the integration's drawer shows the URL to add in the provider.
-          showWarningToast(getTrackingWarning(webhook, provider.displayName), `${provider.displayName} connected`);
-          navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId: integration.data._id }));
-        }
+        reportDeliveryTracking(webhook, integration.data._id, data.configurations?.[SIGNING_KEY]);
 
         return;
       }
@@ -375,6 +373,30 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
     } catch (error: unknown) {
       handleIntegrationError(error, 'create');
     }
+  }
+
+  /**
+   * Says how delivery tracking ended up and opens the integration where there is a webhook URL left to add. A Manual
+   * setup's generated secret goes along, since the integration only returns it masked.
+   */
+  function reportDeliveryTracking(webhook: DeliveryWebhookOutcome, integrationId: string, generatedSecret?: string) {
+    const providerName = provider?.displayName ?? 'Provider';
+
+    if (webhook === 'added') {
+      showSuccessToast(`${providerName} connected. Delivery tracking is on.`);
+      navigate(ROUTES.INTEGRATIONS);
+
+      return;
+    }
+
+    // The integration's drawer shows the URL to add in the provider: by choice, or because Novu couldn't.
+    const show = webhook === 'manual' ? showSuccessToast : showWarningToast;
+    show(getTrackingWarning(webhook, providerName), `${providerName} connected`);
+    const state: NewWebhookSecretState | undefined =
+      webhook === 'manual' && generatedSecret
+        ? { newWebhookSecret: { integrationId, value: generatedSecret } }
+        : undefined;
+    navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId }), { state });
   }
 
   /**

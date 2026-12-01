@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@better-auth/sso": "^1.7.19",
-    "@clerk/backend": "^3.4.11",
+    "@clerk/backend": "^3.21.1",
     "@clerk/express": "^2.1.19",
     "@novu/application-generic": "workspace:*",
     "@novu/dal": "workspace:*",
