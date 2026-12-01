@@ -66,6 +66,7 @@ describe('Dashboard Inbox token - /environments/me/dashboard-inbox-token (POST) 
   });
 
   it("should sign the session user's Web Chat tester into an HMAC-protected Inbox", async () => {
+    const sessionUser = jwt.decode(session.token.split(' ')[1]) as UserSessionData;
     const testerId = `novu-dashboard-web-chat:${session.user._id}`;
 
     const res = await openInbox({ identity: 'webChatTester' });
@@ -76,7 +77,7 @@ describe('Dashboard Inbox token - /environments/me/dashboard-inbox-token (POST) 
       _environmentId: session.environment._id,
       subscriberId: testerId,
     });
-    expect(tester?.email).to.equal(session.user.email);
+    expect(tester?.email).to.equal(sessionUser.email);
 
     const feed = await session.testAgent
       .get('/v1/inbox/notifications')
