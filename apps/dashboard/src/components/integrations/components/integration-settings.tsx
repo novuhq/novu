@@ -161,6 +161,15 @@ const PUSH_DEVICE_TOKENS_DOCS: Partial<Record<string, { url: string; tip: ReactN
     url: 'https://docs.novu.co/platform/integrations/push/expo-push',
     tip: registerTokensTip('Expo push', 'app'),
   },
+  [PushProviderIdEnum.OneSignal]: {
+    url: 'https://docs.novu.co/platform/integrations/push/onesignal',
+    tip: (
+      <>
+        Set each subscriber’s <code className="font-code">deviceTokens</code> from your app: their OneSignal external
+        ID, or their player IDs on the player model.
+      </>
+    ),
+  },
   // Novu skips push steps for subscribers without tokens on the integration, whatever the provider.
   [PushProviderIdEnum.PushWebhook]: {
     url: 'https://docs.novu.co/platform/integrations/push/push-webhook',
