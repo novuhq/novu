@@ -138,10 +138,13 @@ const GUIDED_SETUP_PROVIDERS = [
   EmailProviderIdEnum.SendGrid,
   EmailProviderIdEnum.SES,
   EmailProviderIdEnum.Mailgun,
+  EmailProviderIdEnum.Postmark,
+  EmailProviderIdEnum.Sendinblue,
   SmsProviderIdEnum.Twilio,
   PushProviderIdEnum.FCM,
   PushProviderIdEnum.APNS,
   PushProviderIdEnum.EXPO,
+  PushProviderIdEnum.PushWebhook,
 ] as const;
 export type GuidedSetupProviderId = (typeof GUIDED_SETUP_PROVIDERS)[number];
 
@@ -157,7 +160,9 @@ export function hasGuidedActivityTracking(providerId?: string) {
   return (
     providerId === EmailProviderIdEnum.Resend ||
     providerId === EmailProviderIdEnum.SendGrid ||
-    providerId === EmailProviderIdEnum.Mailgun
+    providerId === EmailProviderIdEnum.Mailgun ||
+    providerId === EmailProviderIdEnum.Postmark ||
+    providerId === EmailProviderIdEnum.Sendinblue
   );
 }
 

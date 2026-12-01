@@ -516,3 +516,74 @@ export async function listMailgunDomains(
 
   return data;
 }
+
+export type PostmarkServer = {
+  name: string;
+  /** "Sandbox" servers accept mail but never deliver it. */
+  deliveryType: 'Live' | 'Sandbox';
+  /** The server's page in Postmark. */
+  serverLink?: string;
+  trackOpens: boolean;
+  /** None, HtmlAndText, HtmlOnly or TextOnly. */
+  trackLinks: string;
+};
+
+export type PostmarkSender = { email: string; name?: string };
+
+export type GetPostmarkServerResult = {
+  /** "unauthorized": Postmark refused the token: a wrong one, or an account token, which can't send. */
+  status: 'ok' | 'unauthorized' | 'unreachable';
+  server?: PostmarkServer;
+  /** The From addresses the server sent from lately, most used first. */
+  senders: PostmarkSender[];
+};
+
+/** The server a Postmark server token belongs to and its recent senders, for the connect form. The token is not stored. */
+export async function getPostmarkServer(
+  apiKey: string,
+  environment: IEnvironment,
+  signal?: AbortSignal
+): Promise<GetPostmarkServerResult> {
+  const { data } = await post<{ data: GetPostmarkServerResult }>('/integrations/postmark/server', {
+    environment,
+    body: { apiKey },
+    signal,
+  });
+
+  return data;
+}
+
+export type BrevoAccount = {
+  companyName?: string;
+  email?: string;
+  /** free, payAsYouGo or subscription. */
+  planType?: string;
+};
+
+export type GetBrevoAccountResult = {
+  /**
+   * "unauthorized": Brevo refused the key: a wrong one, or an SMTP key. "ipBlocked": the key is valid, but the account
+   * only accepts API calls from its Authorised IPs, which Novu's servers aren't.
+   */
+  status: 'ok' | 'unauthorized' | 'ipBlocked' | 'unreachable';
+  account?: BrevoAccount;
+  /** The account's active senders. */
+  senders: { email: string; name?: string }[];
+  /** False when Brevo didn't list the senders, so an empty list says nothing about the account. */
+  areSendersListed: boolean;
+};
+
+/** The account a Brevo API key belongs to and its active senders, for the connect form. The key is not stored. */
+export async function getBrevoAccount(
+  apiKey: string,
+  environment: IEnvironment,
+  signal?: AbortSignal
+): Promise<GetBrevoAccountResult> {
+  const { data } = await post<{ data: GetBrevoAccountResult }>('/integrations/brevo/account', {
+    environment,
+    body: { apiKey },
+    signal,
+  });
+
+  return data;
+}
