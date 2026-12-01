@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { EmailProviderIdEnum } from '@novu/shared';
 import {
   ChannelTypeEnum,
@@ -64,10 +64,10 @@ export class PostmarkEmailProvider extends BaseProvider implements IEmailProvide
 
   /**
    * Adds Novu's delivery webhook to the server the token belongs to. Postmark doesn't sign its webhooks, so the
-   * webhook carries a random secret in a header that verifySignature checks. Run again, it updates Novu's webhook
-   * instead of adding a second one. It keeps the secret that webhook already carries, or else the one Novu saved, so
-   * runs that overlap all save the same secret whichever order their saves land in. A new one is made only for a
-   * first setup.
+   * webhook carries a secret in a header that verifySignature checks. Run again, it updates Novu's webhook
+   * instead of adding a second one. It keeps the secret that webhook already carries, or else the one Novu saved. A
+   * first setup derives the secret from the token and the webhook URL rather than picking a random one, so runs that
+   * overlap all send and save the same secret whichever order their calls land in.
    */
   async autoConfigureInboundWebhook(configurations: { webhookUrl: string }): Promise<{
     success: boolean;
@@ -84,7 +84,10 @@ export class PostmarkEmailProvider extends BaseProvider implements IEmailProvide
         (header) => header.Name.toLowerCase() === POSTMARK_WEBHOOK_SECRET_HEADER_LOWER && header.Value
       )?.Value;
       // || rather than ??: an empty saved secret is no secret, and reusing it would leave events unchecked.
-      const secret = existingSecret || this.config.webhookSecret || randomBytes(32).toString('base64url');
+      const secret =
+        existingSecret ||
+        this.config.webhookSecret ||
+        deriveWebhookSecret(this.config.apiKey, configurations.webhookUrl);
       const request = {
         Url: configurations.webhookUrl,
         HttpHeaders: [{ Name: POSTMARK_WEBHOOK_SECRET_HEADER, Value: secret }],
@@ -338,3 +341,11 @@ const mapError = (error: Errors.PostmarkError) => {
     return CheckIntegrationResponseEnum.FAILED;
   }
 };
+
+/**
+ * The secret for a first setup. Derived, not random: overlapping runs must agree on it, or Postmark could keep one
+ * run's secret while Novu saves another's and every event would then fail the check. The URL names the integration.
+ */
+function deriveWebhookSecret(apiKey: string, webhookUrl: string): string {
+  return createHmac('sha256', apiKey).update(`novu-postmark-webhook:${webhookUrl}`).digest('base64url');
+}

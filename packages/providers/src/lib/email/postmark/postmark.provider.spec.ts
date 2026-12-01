@@ -384,6 +384,45 @@ test('makes a new secret when the saved one is empty', async () => {
   );
 });
 
+test('overlapping first setups send and save the same secret', async () => {
+  const runs = [new PostmarkEmailProvider(mockConfig), new PostmarkEmailProvider(mockConfig)].map((provider) => {
+    // A webhook added by hand, without a secret, and nothing saved yet: each run has to pick the secret itself.
+    vi.spyOn((provider as any).client, 'getWebhooks').mockResolvedValue({ Webhooks: [{ ID: 7, Url: WEBHOOK_URL }] });
+    const put = vi.spyOn((provider as any).http, 'put').mockResolvedValue({ data: { ID: 7 } });
+
+    return { provider, put };
+  });
+
+  const [first, second] = await Promise.all(
+    runs.map(({ provider }) => provider.autoConfigureInboundWebhook({ webhookUrl: WEBHOOK_URL }))
+  );
+
+  const secret = first.configurations?.inboundWebhookSigningKey;
+  expect(secret).toMatch(/^[\w-]{40,}$/);
+  expect(second.configurations?.inboundWebhookSigningKey).toBe(secret);
+  for (const { put } of runs) {
+    expect(put.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ HttpHeaders: [{ Name: 'X-Novu-Webhook-Secret', Value: secret }] })
+    );
+  }
+});
+
+test('gives each integration and token its own first-setup secret', async () => {
+  const secretFor = async (apiKey: string, webhookUrl: string) => {
+    const provider = new PostmarkEmailProvider({ ...mockConfig, apiKey });
+    vi.spyOn((provider as any).client, 'getWebhooks').mockResolvedValue({ Webhooks: [] });
+    vi.spyOn((provider as any).http, 'post').mockResolvedValue({ data: { ID: 1 } });
+
+    return (await provider.autoConfigureInboundWebhook({ webhookUrl })).configurations?.inboundWebhookSigningKey;
+  };
+
+  const base = await secretFor('token-a', WEBHOOK_URL);
+  expect(await secretFor('token-b', WEBHOOK_URL)).not.toBe(base);
+  expect(await secretFor('token-a', `${WEBHOOK_URL}-other`)).not.toBe(base);
+  // Not the token itself, which Novu already holds encrypted elsewhere.
+  expect(base).not.toContain('token-a');
+});
+
 test('accepts webhook events when no secret is stored', async () => {
   const provider = new PostmarkEmailProvider(mockConfig);
 
