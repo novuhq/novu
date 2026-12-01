@@ -904,7 +904,8 @@ function hasValue(value: unknown): boolean {
 
 /**
  * Step 2's fields: those shown only while their switch is on are left out until it is, and the guide's
- * `moreOptions` fold under a "More options" section, open from the start when one of them holds a value.
+ * `moreOptions` fold under a "More options" section. It starts open when one of them holds a value, and the user can
+ * close it; only an error among them keeps it open.
  */
 function CredentialFields({
   credentials,
@@ -929,22 +930,21 @@ function CredentialFields({
   });
   const main = visible.filter((credential) => !isMoreOption(credential));
   const more = visible.filter(isMoreOption);
-  // An existing integration that uses one of them, or a field the user must fix, shows the section open.
   const errorKeys = Object.keys((errors.credentials as Record<string, unknown> | undefined) ?? {});
-  const needsAttention = more.some(
-    (credential) => hasValue(values?.[credential.key]) || errorKeys.includes(credential.key)
-  );
-  const [isOpen, setIsOpen] = useState(needsAttention);
+  // A field the user must fix keeps the section open, so the error stays in view.
+  const hasError = more.some((credential) => errorKeys.includes(credential.key));
+  // Values only decide how the section starts: open when one of the options is already in use. After that the user
+  // opens and closes it.
+  const [isOpen, setIsOpen] = useState(() => more.some((credential) => hasValue(values?.[credential.key])));
+  const isShownOpen = isOpen || hasError;
 
   return (
     <>
       {main.map(renderField)}
       {more.length > 0 && (
-        <Collapsible open={isOpen || needsAttention} onOpenChange={setIsOpen} className="flex flex-col gap-3">
+        <Collapsible open={isShownOpen} onOpenChange={setIsOpen} className="flex flex-col gap-3">
           <CollapsibleTrigger className="text-label-xs text-text-sub hover:text-text-strong flex w-fit items-center gap-1">
-            <RiArrowRightSLine
-              className={cn('size-4 transition-transform', (isOpen || needsAttention) && 'rotate-90')}
-            />
+            <RiArrowRightSLine className={cn('size-4 transition-transform', isShownOpen && 'rotate-90')} />
             More options
           </CollapsibleTrigger>
           <CollapsibleContent className="flex flex-col gap-3">{more.map(renderField)}</CollapsibleContent>
