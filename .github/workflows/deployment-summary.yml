@@ -9,16 +9,12 @@ on:
         default: '7'
         type: string
 
-env:
-  NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
-
 jobs:
   generate-deployment-summary:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
-      id-token: write
       models: read
     timeout-minutes: 15
     steps:
@@ -29,40 +25,51 @@ jobs:
 
       - name: Set output variables
         id: output-variables
+        env:
+          DAYS_BACK_INPUT: ${{ github.event.inputs.days_back || '7' }}
         run: |
+          if [[ ! "$DAYS_BACK_INPUT" =~ ^[0-9]{1,3}$ ]]; then
+            echo "::error::days_back must be a whole number between 0 and 999"
+            exit 1
+          fi
+          days_back=$((10#$DAYS_BACK_INPUT))
           echo "date_humanized=$(date +'%Y-%m-%d %H:%M')" >> "$GITHUB_OUTPUT"
-          echo "days_back=${{ github.event.inputs.days_back || '7' }}" >> "$GITHUB_OUTPUT"
-          echo "since_date=$(date -d '${{ github.event.inputs.days_back || '7' }} days ago' --iso-8601)" >> "$GITHUB_OUTPUT"
+          echo "days_back=$days_back" >> "$GITHUB_OUTPUT"
+          echo "since_date=$(date -d "$days_back days ago" --iso-8601)" >> "$GITHUB_OUTPUT"
 
       - name: Fetch recent production PRs
         id: fetch-prs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DAYS_BACK: ${{ steps.output-variables.outputs.days_back }}
+          SINCE_DATE: ${{ steps.output-variables.outputs.since_date }}
         run: |
-          echo "Fetching PRs merged to prod in the last ${{ steps.output-variables.outputs.days_back }} days..."
+          # PR titles, bodies and commit subjects are untrusted. Only ever write them
+          # with printf '%s' and quoted expansions, never into a GitHub expression.
+          echo "Fetching PRs merged to prod in the last $DAYS_BACK days..."
 
           prs_json=$(gh pr list \
             --base prod \
             --state merged \
             --limit 10 \
             --json number,title,body,mergedAt,author,labels,files \
-            --jq "[.[] | select(.mergedAt >= \"${{ steps.output-variables.outputs.since_date }}\")]")
+            | jq --arg since "$SINCE_DATE" '[.[] | select(.mergedAt >= $since)]')
 
-          echo "Found $(echo "$prs_json" | jq length) PRs"
+          echo "Found $(printf '%s' "$prs_json" | jq length) PRs"
 
-          echo "$prs_json" > /tmp/recent_prs.json
+          printf '%s\n' "$prs_json" > /tmp/recent_prs.json
 
           # Clear the output file
           > /tmp/pr_content.txt
 
-          for pr in $(echo "$prs_json" | jq -r '.[] | @base64'); do
-            pr_data=$(echo "$pr" | base64 --decode)
-            pr_number=$(echo "$pr_data" | jq -r '.number')
-            pr_title=$(echo "$pr_data" | jq -r '.title')
-            pr_body=$(echo "$pr_data" | jq -r '.body // "No description provided"')
-            pr_author=$(echo "$pr_data" | jq -r '.author.login')
-            pr_merged_at=$(echo "$pr_data" | jq -r '.mergedAt')
-            pr_labels=$(echo "$pr_data" | jq -r '.labels[].name' | tr '\n' ', ' | sed 's/,$//')
+          for pr in $(printf '%s' "$prs_json" | jq -r '.[] | @base64'); do
+            pr_data=$(printf '%s' "$pr" | base64 --decode)
+            pr_number=$(printf '%s' "$pr_data" | jq -r '.number')
+            pr_title=$(printf '%s' "$pr_data" | jq -r '.title')
+            pr_body=$(printf '%s' "$pr_data" | jq -r '.body // "No description provided"')
+            pr_author=$(printf '%s' "$pr_data" | jq -r '.author.login')
+            pr_merged_at=$(printf '%s' "$pr_data" | jq -r '.mergedAt')
+            pr_labels=$(printf '%s' "$pr_data" | jq -r '.labels[].name' | tr '\n' ', ' | sed 's/,$//')
             
             # Check if this is a release PR
             is_release_pr=false
@@ -73,22 +80,22 @@ jobs:
 
             if [[ "$is_release_pr" == "true" ]]; then
               # Fetch all commits in this PR
-              commits_json=$(gh pr view $pr_number --json commits --jq '.commits')
-              commit_count=$(echo "$commits_json" | jq length)
+              commits_json=$(gh pr view "$pr_number" --json commits --jq '.commits')
+              commit_count=$(printf '%s' "$commits_json" | jq length)
               
-              echo "## Release PR #$pr_number: $pr_title" >> /tmp/pr_content.txt
-              echo "Author: @$pr_author | Merged: $pr_merged_at | Commits: $commit_count" >> /tmp/pr_content.txt
+              printf '## Release PR #%s: %s\n' "$pr_number" "$pr_title" >> /tmp/pr_content.txt
+              printf 'Author: @%s | Merged: %s | Commits: %s\n' "$pr_author" "$pr_merged_at" "$commit_count" >> /tmp/pr_content.txt
               echo "" >> /tmp/pr_content.txt
               echo "### Included Changes:" >> /tmp/pr_content.txt
               echo "" >> /tmp/pr_content.txt
 
               # Process each commit
-              for commit in $(echo "$commits_json" | jq -r '.[] | @base64'); do
-                commit_data=$(echo "$commit" | base64 --decode)
-                commit_sha=$(echo "$commit_data" | jq -r '.oid')
-                commit_message=$(echo "$commit_data" | jq -r '.messageHeadline')
+              for commit in $(printf '%s' "$commits_json" | jq -r '.[] | @base64'); do
+                commit_data=$(printf '%s' "$commit" | base64 --decode)
+                commit_sha=$(printf '%s' "$commit_data" | jq -r '.oid')
+                commit_message=$(printf '%s' "$commit_data" | jq -r '.messageHeadline')
                 # Try different possible author structures in GitHub API
-                commit_author=$(echo "$commit_data" | jq -r '
+                commit_author=$(printf '%s' "$commit_data" | jq -r '
                   if .author.user.login then .author.user.login
                   elif .author.name then .author.name
                   elif .authors then (.authors[0].user.login // .authors[0].name)
@@ -97,54 +104,54 @@ jobs:
                 
                 # Extract scope from conventional commit format using sed
                 commit_scope=""
-                if echo "$commit_message" | grep -q '^[a-z]*([^)]*):'; then
-                  commit_scope=$(echo "$commit_message" | sed -n 's/^[a-z]*(\([^)]*\)):.*/\1/p')
+                if printf '%s\n' "$commit_message" | grep -q '^[a-z]*([^)]*):'; then
+                  commit_scope=$(printf '%s\n' "$commit_message" | sed -n 's/^[a-z]*(\([^)]*\)):.*/\1/p')
                 fi
                 
                 # Extract PR number from commit message using sed
                 original_pr_number=""
-                if echo "$commit_message" | grep -q '(#[0-9]*)'; then
-                  original_pr_number=$(echo "$commit_message" | sed -n 's/.*(#\([0-9]*\)).*/\1/p')
+                if printf '%s\n' "$commit_message" | grep -q '(#[0-9]*)'; then
+                  original_pr_number=$(printf '%s\n' "$commit_message" | sed -n 's/.*(#\([0-9]*\)).*/\1/p')
                 fi
                 
-                if [[ -n "$original_pr_number" ]]; then
+                if [[ "$original_pr_number" =~ ^[0-9]+$ ]]; then
                   # Try to fetch the original PR details
-                  if original_pr=$(gh pr view $original_pr_number --json title,body,labels,author,state,files 2>/dev/null); then
-                    original_pr_title=$(echo "$original_pr" | jq -r '.title')
-                    original_pr_body=$(echo "$original_pr" | jq -r '.body // "No description"' | head -n 30 | sed 's/```[^`]*```//g' | tr '\n' ' ' | sed 's/  */ /g' | cut -c1-500)
-                    original_pr_author=$(echo "$original_pr" | jq -r '.author.login')
-                    original_pr_labels=$(echo "$original_pr" | jq -r '.labels[].name' | tr '\n' ', ' | sed 's/,$//')
-                    original_pr_files=$(echo "$original_pr" | jq -r '.files[].path' | grep -E '\.(ts|tsx|js|jsx)$' | head -5 | tr '\n' ', ' | sed 's/,$//')
+                  if original_pr=$(gh pr view "$original_pr_number" --json title,body,labels,author,state,files 2>/dev/null); then
+                    original_pr_title=$(printf '%s' "$original_pr" | jq -r '.title')
+                    original_pr_body=$(printf '%s' "$original_pr" | jq -r '.body // "No description"' | head -n 30 | sed 's/```[^`]*```//g' | tr '\n' ' ' | sed 's/  */ /g' | cut -c1-500)
+                    original_pr_author=$(printf '%s' "$original_pr" | jq -r '.author.login')
+                    original_pr_labels=$(printf '%s' "$original_pr" | jq -r '.labels[].name' | tr '\n' ', ' | sed 's/,$//')
+                    original_pr_files=$(printf '%s' "$original_pr" | jq -r '.files[].path' | grep -E '\.(ts|tsx|js|jsx)$' | head -5 | tr '\n' ', ' | sed 's/,$//')
                     
-                    echo "- **$commit_message**" >> /tmp/pr_content.txt
-                    echo "  - Original PR: #$original_pr_number by @$original_pr_author" >> /tmp/pr_content.txt
+                    printf -- '- **%s**\n' "$commit_message" >> /tmp/pr_content.txt
+                    printf '  - Original PR: #%s by @%s\n' "$original_pr_number" "$original_pr_author" >> /tmp/pr_content.txt
                     if [[ -n "$commit_scope" ]]; then
-                      echo "  - Scope: $commit_scope" >> /tmp/pr_content.txt
+                      printf '  - Scope: %s\n' "$commit_scope" >> /tmp/pr_content.txt
                     fi
                     if [[ -n "$original_pr_labels" ]]; then
-                      echo "  - Labels: $original_pr_labels" >> /tmp/pr_content.txt
+                      printf '  - Labels: %s\n' "$original_pr_labels" >> /tmp/pr_content.txt
                     fi
                     if [[ -n "$original_pr_files" ]]; then
-                      echo "  - Key files: $original_pr_files" >> /tmp/pr_content.txt
+                      printf '  - Key files: %s\n' "$original_pr_files" >> /tmp/pr_content.txt
                     fi
                     if [[ "$original_pr_body" != "No description" ]] && [[ -n "$original_pr_body" ]]; then
                       # Clean up the body text
-                      cleaned_body=$(echo "$original_pr_body" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+                      cleaned_body=$(printf '%s\n' "$original_pr_body" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
                       if [[ ${#cleaned_body} -gt 200 ]]; then
                         cleaned_body="${cleaned_body:0:200}..."
                       fi
-                      echo "  - Summary: $cleaned_body" >> /tmp/pr_content.txt
+                      printf '  - Summary: %s\n' "$cleaned_body" >> /tmp/pr_content.txt
                     fi
                   else
-                    echo "- **$commit_message** by @$commit_author" >> /tmp/pr_content.txt
+                    printf -- '- **%s** by @%s\n' "$commit_message" "$commit_author" >> /tmp/pr_content.txt
                     if [[ -n "$commit_scope" ]]; then
-                      echo "  - Scope: $commit_scope" >> /tmp/pr_content.txt
+                      printf '  - Scope: %s\n' "$commit_scope" >> /tmp/pr_content.txt
                     fi
                   fi
                 else
-                  echo "- **$commit_message** by @$commit_author" >> /tmp/pr_content.txt
+                  printf -- '- **%s** by @%s\n' "$commit_message" "$commit_author" >> /tmp/pr_content.txt
                   if [[ -n "$commit_scope" ]]; then
-                    echo "  - Scope: $commit_scope" >> /tmp/pr_content.txt
+                    printf '  - Scope: %s\n' "$commit_scope" >> /tmp/pr_content.txt
                   fi
                 fi
                 echo "" >> /tmp/pr_content.txt
@@ -154,25 +161,29 @@ jobs:
               echo "" >> /tmp/pr_content.txt
             else
               # For non-release PRs, use the original format
-              files_changed=$(gh pr view $pr_number --json files --jq '.files[].path' | head -10 | tr '\n' ', ' | sed 's/,$//')
+              files_changed=$(gh pr view "$pr_number" --json files --jq '.files[].path' | head -10 | tr '\n' ', ' | sed 's/,$//')
               
-              printf "## PR #%s: %s\nAuthor: @%s\nMerged: %s\nLabels: %s\nFiles changed: %s\n\nDescription:\n%s\n\n---\n\n" \
+              printf '## PR #%s: %s\nAuthor: @%s\nMerged: %s\nLabels: %s\nFiles changed: %s\n\nDescription:\n%s\n\n---\n\n' \
                 "$pr_number" "$pr_title" "$pr_author" "$pr_merged_at" "$pr_labels" "$files_changed" "$pr_body" >> /tmp/pr_content.txt
             fi
           done
 
-          echo "pr_count=$(echo "$prs_json" | jq length)" >> "$GITHUB_OUTPUT"
+          echo "pr_count=$(printf '%s' "$prs_json" | jq length)" >> "$GITHUB_OUTPUT"
 
       - name: Prepare AI prompts
         id: prepare-prompts
         if: ${{ steps.fetch-prs.outputs.pr_count > 0 }}
+        env:
+          DAYS_BACK: ${{ steps.output-variables.outputs.days_back }}
+          PR_COUNT: ${{ steps.fetch-prs.outputs.pr_count }}
+          SINCE_DATE: ${{ steps.output-variables.outputs.since_date }}
+          DATE_HUMANIZED: ${{ steps.output-variables.outputs.date_humanized }}
         run: |
-          # Read PR content for the prompt
-          pr_content=$(cat /tmp/pr_content.txt)
-
-          # Set system prompt as environment variable
-          echo "SYSTEM_PROMPT<<EOF" >> $GITHUB_ENV
-          echo "You are a technical deployment summary assistant for Novu, an open-source notification infrastructure platform. 
+          # The user prompt carries untrusted PR text. Build it with printf '%s' and
+          # write it to GITHUB_ENV under a random delimiter that PR text cannot guess,
+          # so a line in a PR body cannot close the block and set other variables.
+          cat > /tmp/system_prompt.txt << 'SYSTEM_PROMPT_EOF'
+          You are a technical deployment summary assistant for Novu, an open-source notification infrastructure platform. 
 
           Your task is to analyze recent production deployment PRs and create a well-structured summary that highlights what's NEW and NOW AVAILABLE to users:
 
@@ -213,30 +224,46 @@ jobs:
           • *EU Region Fix*: EU region configuration issues are now resolved (#8489)
           • *Subscription Idempotency*: Duplicate subscription creation is now prevented (#8464)
 
-          Focus on what users can do NOW, what problems are SOLVED, and what value is AVAILABLE." >> $GITHUB_ENV
-          echo "EOF" >> $GITHUB_ENV
+          Focus on what users can do NOW, what problems are SOLVED, and what value is AVAILABLE.
+          SYSTEM_PROMPT_EOF
 
-          # Set user prompt as environment variable
-          echo "USER_PROMPT<<EOF" >> $GITHUB_ENV
-          echo "Please analyze the following production deployment PRs from the last ${{ steps.output-variables.outputs.days_back }} days and create a comprehensive deployment summary:
+          {
+            printf 'Please analyze the following production deployment PRs from the last %s days and create a comprehensive deployment summary:\n\n' "$DAYS_BACK"
+            cat /tmp/pr_content.txt
+            printf '\nTotal PRs analyzed: %s\n' "$PR_COUNT"
+            printf 'Deployment period: %s to %s\n' "$SINCE_DATE" "$DATE_HUMANIZED"
+          } > /tmp/user_prompt.txt
 
-          $pr_content
+          write_env_file() {
+            local name="$1" file="$2" delimiter
+            delimiter="EOF_$(openssl rand -hex 32)"
+            if grep -qF "$delimiter" "$file"; then
+              echo "::error::Generated delimiter collided with prompt content"
+              exit 1
+            fi
+            {
+              printf '%s<<%s\n' "$name" "$delimiter"
+              cat "$file"
+              printf '\n%s\n' "$delimiter"
+            } >> "$GITHUB_ENV"
+          }
 
-          Total PRs analyzed: ${{ steps.fetch-prs.outputs.pr_count }}
-          Deployment period: ${{ steps.output-variables.outputs.since_date }} to ${{ steps.output-variables.outputs.date_humanized }}" >> $GITHUB_ENV
-          echo "EOF" >> $GITHUB_ENV
+          write_env_file SYSTEM_PROMPT /tmp/system_prompt.txt
+          write_env_file USER_PROMPT /tmp/user_prompt.txt
 
       - name: Generate AI deployment summary
         id: ai-summary
         if: ${{ steps.fetch-prs.outputs.pr_count > 0 }}
+        env:
+          PR_COUNT: ${{ steps.fetch-prs.outputs.pr_count }}
         run: |
           echo "🤖 Starting AI deployment summary generation..."
           echo "System prompt length: ${#SYSTEM_PROMPT}"
           echo "User prompt length: ${#USER_PROMPT}"
-          echo "PR count: ${{ steps.fetch-prs.outputs.pr_count }}"
+          echo "PR count: $PR_COUNT"
           echo ""
           echo "First 500 chars of user prompt:"
-          echo "${USER_PROMPT:0:500}..."
+          printf '%s...\n' "${USER_PROMPT:0:500}"
           echo ""
           echo "Calling AI inference action..."
 
@@ -251,31 +278,39 @@ jobs:
 
       - name: Log AI summary errors
         if: ${{ steps.fetch-prs.outputs.pr_count > 0 && steps.ai-inference-call.outcome == 'failure' }}
+        env:
+          STEP_OUTCOME: ${{ steps.ai-inference-call.outcome }}
+          STEP_CONCLUSION: ${{ steps.ai-inference-call.conclusion }}
+          AI_RESPONSE: ${{ steps.ai-inference-call.outputs.response }}
+          AI_ERROR: ${{ steps.ai-inference-call.outputs.error }}
+          AI_STATUS: ${{ steps.ai-inference-call.outputs.status }}
+          AI_OUTPUTS_JSON: ${{ toJson(steps.ai-inference-call.outputs) }}
+          AI_STEP_JSON: ${{ toJson(steps.ai-inference-call) }}
         run: |
           echo "❌ AI deployment summary generation failed"
-          echo "Step outcome: ${{ steps.ai-inference-call.outcome }}"
-          echo "Step conclusion: ${{ steps.ai-inference-call.conclusion }}"
+          printf 'Step outcome: %s\n' "$STEP_OUTCOME"
+          printf 'Step conclusion: %s\n' "$STEP_CONCLUSION"
           echo ""
           echo "=== VERBOSE ERROR DETAILS ==="
           echo "AI Inference outputs:"
-          echo "Response: '${{ steps.ai-inference-call.outputs.response }}'"
-          echo "Error: '${{ steps.ai-inference-call.outputs.error }}'"
-          echo "Status: '${{ steps.ai-inference-call.outputs.status }}'"
+          printf "Response: '%s'\n" "$AI_RESPONSE"
+          printf "Error: '%s'\n" "$AI_ERROR"
+          printf "Status: '%s'\n" "$AI_STATUS"
           echo ""
           echo "All step outputs:"
-          echo "${{ toJson(steps.ai-inference-call.outputs) }}"
+          printf '%s\n' "$AI_OUTPUTS_JSON"
           echo ""
           echo "Step context:"
-          echo "${{ toJson(steps.ai-inference-call) }}"
+          printf '%s\n' "$AI_STEP_JSON"
           echo ""
           echo "Environment variables used:"
           echo "SYSTEM_PROMPT length: ${#SYSTEM_PROMPT}"
           echo "USER_PROMPT length: ${#USER_PROMPT}"
           echo ""
           echo "GitHub context:"
-          echo "Repository: ${{ github.repository }}"
-          echo "Run ID: ${{ github.run_id }}"
-          echo "Actor: ${{ github.actor }}"
+          printf 'Repository: %s\n' "$GITHUB_REPOSITORY"
+          printf 'Run ID: %s\n' "$GITHUB_RUN_ID"
+          printf 'Actor: %s\n' "$GITHUB_ACTOR"
           echo ""
           echo "=== END ERROR DETAILS ==="
           echo "Continuing with fallback summary generation..."
@@ -283,26 +318,32 @@ jobs:
       - name: Handle no recent PRs
         id: no-prs-message
         if: ${{ steps.fetch-prs.outputs.pr_count == 0 }}
+        env:
+          DAYS_BACK: ${{ steps.output-variables.outputs.days_back }}
         run: |
-          echo "summary=No production deployments found in the last ${{ steps.output-variables.outputs.days_back }} days." >> "$GITHUB_OUTPUT"
+          echo "summary=No production deployments found in the last $DAYS_BACK days." >> "$GITHUB_OUTPUT"
 
       - name: Prepare Slack payload
         id: prepare-slack
         if: ${{ always() }}
+        env:
+          AI_OUTCOME: ${{ steps.ai-inference-call.outcome }}
+          # Model output is shaped by PR text: keep it in env, never in the script body
+          SUMMARY_TEXT: ${{ steps.ai-inference-call.outputs.response || steps.no-prs-message.outputs.summary || 'Summary generation failed. Please check the workflow logs.' }}
+          PR_COUNT: ${{ steps.fetch-prs.outputs.pr_count || 0 }}
+          DAYS_BACK: ${{ steps.output-variables.outputs.days_back }}
+          SINCE_DATE: ${{ steps.output-variables.outputs.since_date }}
+          DATE_HUMANIZED: ${{ steps.output-variables.outputs.date_humanized }}
         run: |
           # Write the summary to a temporary file to avoid shell interpretation issues
-          if [[ "${{ steps.ai-inference-call.outcome }}" == "failure" ]]; then
-            cat > /tmp/summary.txt << 'SUMMARY_EOF'
-          ⚠️ AI deployment summary generation failed. Please check the workflow logs for details.
-
-          Found ${{ steps.fetch-prs.outputs.pr_count || 0 }} PRs merged to production in the last ${{ steps.output-variables.outputs.days_back }} days.
-
-          Manual review of recent PRs is recommended. View them at: https://github.com/${{ github.repository }}/pulls?q=is%3Apr+is%3Amerged+base%3Aprod
-          SUMMARY_EOF
+          if [[ "$AI_OUTCOME" == "failure" ]]; then
+            printf '%s\n\n%s\n\n%s\n' \
+              "⚠️ AI deployment summary generation failed. Please check the workflow logs for details." \
+              "Found $PR_COUNT PRs merged to production in the last $DAYS_BACK days." \
+              "Manual review of recent PRs is recommended. View them at: https://github.com/$GITHUB_REPOSITORY/pulls?q=is%3Apr+is%3Amerged+base%3Aprod" \
+              > /tmp/summary.txt
           else
-            cat > /tmp/summary.txt << 'SUMMARY_EOF'
-          ${{ steps.ai-inference-call.outputs.response || steps.no-prs-message.outputs.summary || 'Summary generation failed. Please check the workflow logs.' }}
-          SUMMARY_EOF
+            printf '%s\n' "$SUMMARY_TEXT" > /tmp/summary.txt
           fi
 
           # Read and clean the content for Slack
@@ -364,8 +405,8 @@ jobs:
           echo "Security: ${#security_section} chars"
 
           # Create base Slack payload structure using jq
-          jq -n --arg period "Last ${{ steps.output-variables.outputs.days_back }} days (${{ steps.output-variables.outputs.since_date }} to ${{ steps.output-variables.outputs.date_humanized }})" \
-                --arg pr_count "${{ steps.fetch-prs.outputs.pr_count || 0 }}" '{
+          jq -n --arg period "Last $DAYS_BACK days ($SINCE_DATE to $DATE_HUMANIZED)" \
+                --arg pr_count "$PR_COUNT" '{
             text: "🚀 Novu Production Deployment Summary",
             blocks: [
               {
@@ -393,9 +434,9 @@ jobs:
           # Add sections if they have content
           if [[ -n "$features_section" ]]; then
             # Clean up the features section content and make PR links clickable
-            cleaned_features=$(echo -e "$features_section" | sed 's/\\n/\n/g' | sed 's/\*\*/*/g')
+            cleaned_features=$(printf '%b' "$features_section" | sed 's/\\n/\n/g' | sed 's/\*\*/*/g')
             # Convert (#1234) to markdown links [#1234](URL)
-            cleaned_features=$(echo "$cleaned_features" | sed -E 's|\(#([0-9]+)\)|[#\1](https://github.com/${{ github.repository }}/pull/\1)|g')
+            cleaned_features=$(printf '%s\n' "$cleaned_features" | sed -E "s|\\(#([0-9]+)\\)|[#\\1](https://github.com/$GITHUB_REPOSITORY/pull/\\1)|g")
             features_text="*✨ Key Features & Improvements*"$'\n'"$cleaned_features"
             
             # Check length and truncate if needed (Slack limit is ~3000 chars per block)
@@ -415,9 +456,9 @@ jobs:
 
           if [[ -n "$fixes_section" ]]; then
             # Clean up the fixes section content and make PR links clickable
-            cleaned_fixes=$(echo -e "$fixes_section" | sed 's/\\n/\n/g' | sed 's/\*\*/*/g')
+            cleaned_fixes=$(printf '%b' "$fixes_section" | sed 's/\\n/\n/g' | sed 's/\*\*/*/g')
             # Convert (#1234) to markdown links [#1234](URL)
-            cleaned_fixes=$(echo "$cleaned_fixes" | sed -E 's|\(#([0-9]+)\)|[#\1](https://github.com/${{ github.repository }}/pull/\1)|g')
+            cleaned_fixes=$(printf '%s\n' "$cleaned_fixes" | sed -E "s|\\(#([0-9]+)\\)|[#\\1](https://github.com/$GITHUB_REPOSITORY/pull/\\1)|g")
             fixes_text="*🐛 Bug Fixes & Stability*"$'\n'"$cleaned_fixes"
             
             # Check length and truncate if needed
@@ -437,9 +478,9 @@ jobs:
 
           if [[ -n "$technical_section" ]]; then
             # Clean up the technical section content and make PR links clickable
-            cleaned_technical=$(echo -e "$technical_section" | sed 's/\\n/\n/g' | sed 's/\*\*/*/g')
+            cleaned_technical=$(printf '%b' "$technical_section" | sed 's/\\n/\n/g' | sed 's/\*\*/*/g')
             # Convert (#1234) to markdown links [#1234](URL)
-            cleaned_technical=$(echo "$cleaned_technical" | sed -E 's|\(#([0-9]+)\)|[#\1](https://github.com/${{ github.repository }}/pull/\1)|g')
+            cleaned_technical=$(printf '%s\n' "$cleaned_technical" | sed -E "s|\\(#([0-9]+)\\)|[#\\1](https://github.com/$GITHUB_REPOSITORY/pull/\\1)|g")
             technical_text="*⚙️ Technical Changes*"$'\n'"$cleaned_technical"
             
             # Check length and truncate if needed
@@ -459,9 +500,9 @@ jobs:
 
           if [[ -n "$security_section" ]]; then
             # Clean up the security section content and make PR links clickable
-            cleaned_security=$(echo -e "$security_section" | sed 's/\\n/\n/g' | sed 's/\*\*/*/g')
+            cleaned_security=$(printf '%b' "$security_section" | sed 's/\\n/\n/g' | sed 's/\*\*/*/g')
             # Convert (#1234) to markdown links [#1234](URL)
-            cleaned_security=$(echo "$cleaned_security" | sed -E 's|\(#([0-9]+)\)|[#\1](https://github.com/${{ github.repository }}/pull/\1)|g')
+            cleaned_security=$(printf '%s\n' "$cleaned_security" | sed -E "s|\\(#([0-9]+)\\)|[#\\1](https://github.com/$GITHUB_REPOSITORY/pull/\\1)|g")
             security_text="*🔒 Security & Compliance*"$'\n'"$cleaned_security"
             
             # Check length and truncate if needed
@@ -482,7 +523,7 @@ jobs:
           # If no sections were parsed, add the full summary as one section
           if [[ -z "$features_section" && -z "$fixes_section" && -z "$technical_section" && -z "$security_section" ]]; then
             # Make PR links clickable in the full summary too using markdown format
-            summary_with_links=$(echo "$summary_text" | sed -E 's|\(#([0-9]+)\)|[#\1](https://github.com/${{ github.repository }}/pull/\1)|g')
+            summary_with_links=$(printf '%s\n' "$summary_text" | sed -E "s|\\(#([0-9]+)\\)|[#\\1](https://github.com/$GITHUB_REPOSITORY/pull/\\1)|g")
             jq --arg text "*📋 Deployment Summary*"$'\n'"$summary_with_links" '.blocks += [{
               type: "section",
               text: {
@@ -493,8 +534,8 @@ jobs:
           fi
 
           # Add footer
-          jq --arg run_url "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-             --arg prs_url "https://github.com/${{ github.repository }}/pulls?q=is%3Apr+is%3Amerged+base%3Aprod" \
+          jq --arg run_url "https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+             --arg prs_url "https://github.com/$GITHUB_REPOSITORY/pulls?q=is%3Apr+is%3Amerged+base%3Aprod" \
              '.blocks += [
             {
               type: "divider"
@@ -511,7 +552,7 @@ jobs:
           ]' /tmp/slack_payload.json > /tmp/temp.json && mv /tmp/temp.json /tmp/slack_payload.json
 
           # Extract just the blocks array for the webhook
-          blocks_json=$(cat /tmp/slack_payload.json | jq -c '.blocks')
+          blocks_json=$(jq -c '.blocks' /tmp/slack_payload.json)
           echo "blocks_json=$blocks_json" >> "$GITHUB_OUTPUT"
 
       - name: Send deployment summary to Slack
@@ -527,9 +568,3 @@ jobs:
             }
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.TEAM_PRODUCT_WEBHOOK_SLACK }}
-
-      - name: Save summary to file
-        if: ${{ steps.ai-summary.outputs.response }}
-        run: |
-          echo "${{ steps.ai-summary.outputs.response }}" > deployment-summary-${{ steps.output-variables.outputs.date_humanized }}.md
-          echo "Summary saved to deployment-summary-${{ steps.output-variables.outputs.date_humanized }}.md"
