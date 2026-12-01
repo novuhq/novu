@@ -11,7 +11,6 @@ import { type ClipboardEvent, type ReactNode, useId, useState } from 'react';
 import { type Control, type UseFormSetValue, useFormState, useWatch } from 'react-hook-form';
 import { RiArrowRightSLine, RiCheckLine, RiFileCopyLine, RiInformationFill } from 'react-icons/ri';
 import { SetupButton, SetupStep, SetupStepperRail } from '@/components/agents/setup-guide-primitives';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/primitives/collapsible';
 import { FormControl, FormField, FormItem } from '@/components/primitives/form/form';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { Switch } from '@/components/primitives/switch';
@@ -905,7 +904,8 @@ function hasValue(value: unknown): boolean {
 /**
  * Step 2's fields: those shown only while their switch is on are left out until it is, and the guide's
  * `moreOptions` fold under a "More options" section. It starts open when one of them holds a value, and the user can
- * close it; only an error among them keeps it open.
+ * close it; only an error among them keeps it open. Closing hides its fields but keeps them mounted, so they are
+ * still validated.
  */
 function CredentialFields({
   credentials,
@@ -937,18 +937,29 @@ function CredentialFields({
   // opens and closes it.
   const [isOpen, setIsOpen] = useState(() => more.some((credential) => hasValue(values?.[credential.key])));
   const isShownOpen = isOpen || hasError;
+  const contentId = useId();
 
   return (
     <>
       {main.map(renderField)}
       {more.length > 0 && (
-        <Collapsible open={isShownOpen} onOpenChange={setIsOpen} className="flex flex-col gap-3">
-          <CollapsibleTrigger className="text-label-xs text-text-sub hover:text-text-strong flex w-fit items-center gap-1">
+        <div className="flex flex-col gap-3">
+          <button
+            type="button"
+            aria-expanded={isShownOpen}
+            aria-controls={contentId}
+            onClick={() => setIsOpen(!isShownOpen)}
+            className="text-label-xs text-text-sub hover:text-text-strong flex w-fit items-center gap-1"
+          >
             <RiArrowRightSLine className={cn('size-4 transition-transform', isShownOpen && 'rotate-90')} />
             More options
-          </CollapsibleTrigger>
-          <CollapsibleContent className="flex flex-col gap-3">{more.map(renderField)}</CollapsibleContent>
-        </Collapsible>
+          </button>
+          {/* Hidden, not unmounted: react-hook-form skips unmounted fields, so a closed section would let a required
+              field (token authentication's Auth URL) save empty. Its error then opens the section. */}
+          <div id={contentId} className={cn('flex flex-col gap-3', !isShownOpen && 'hidden')}>
+            {more.map(renderField)}
+          </div>
+        </div>
       )}
     </>
   );
