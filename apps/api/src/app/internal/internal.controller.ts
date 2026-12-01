@@ -1,8 +1,8 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiExcludeController } from '@nestjs/swagger';
+import { SubscriberTokensRequirement } from '@novu/application-generic';
 import { SubscriberSession } from '../shared/framework/user.decorator';
-import { SubscriberTokensRequirement } from '../shared/services/subscriber-tokens-requirement.service';
 import {
   UpdateSubscriberOnlineStateRequestDto,
   UpdateSubscriberOnlineStateResponseDto,

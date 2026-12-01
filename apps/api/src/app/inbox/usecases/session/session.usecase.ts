@@ -16,6 +16,7 @@ import {
   GetSubscriberSchedule,
   GetSubscriberScheduleCommand,
   generateTimestampHex,
+  isSubscriberTokensEnabled,
   LogDecorator,
   PinoLogger,
   SelectIntegration,
@@ -78,7 +79,6 @@ import {
   SubscriberSessionAuthStatsService,
   SubscriberSessionSourceEnum,
 } from '../../../shared/services/subscriber-session-auth-stats.service';
-import { isSubscriberTokensEnabled } from '../../../shared/utils/assert-subscriber-tokens-enabled';
 import { SubscriberDto, SubscriberSessionRequestDto } from '../../dtos/subscriber-session-request.dto';
 import { SubscriberSessionResponseDto } from '../../dtos/subscriber-session-response.dto';
 import {

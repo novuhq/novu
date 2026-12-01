@@ -1,6 +1,5 @@
-import type { FeatureFlagsService, PinoLogger } from '@novu/application-generic';
+import { type FeatureFlagsService, isSubscriberTokensEnabled, type PinoLogger } from '@novu/application-generic';
 import { AgentSubscriberAccessEnum } from '@novu/shared';
-import { isSubscriberTokensEnabled } from '../../../shared/utils/assert-subscriber-tokens-enabled';
 import type { ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
 import { AgentEventEnum } from '../../shared/enums/agent-event.enum';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
