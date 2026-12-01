@@ -19,6 +19,7 @@ import { ResponseInterceptor } from './app/shared/framework/response.interceptor
 import { setupSwagger } from './app/shared/framework/swagger/swagger.controller';
 
 import { accessLogMiddleware } from './app/shared/middleware/access-log.middleware';
+import { auditRequestContextMiddleware } from './app/shared/middleware/audit-request-context.middleware';
 import { RequestIdMiddleware } from './app/shared/middleware/request-id.middleware';
 
 import { AppModule } from './app.module';
@@ -169,6 +170,12 @@ export async function bootstrap(
       },
     })
   );
+
+  /*
+   * After the body parsers: a context set before them can be lost when a parser resumes on a stream event, and
+   * this one has to last into the route handlers, where changes are recorded.
+   */
+  app.use(auditRequestContextMiddleware);
 
   const document = await setupSwagger(app, bootstrapOptions?.internalSdkGeneration);
 

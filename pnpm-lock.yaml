@@ -807,6 +807,9 @@ importers:
       '@novu/ee-api':
         specifier: workspace:*
         version: link:../../enterprise/packages/api
+      '@novu/ee-audit-logs':
+        specifier: workspace:*
+        version: link:../../enterprise/packages/audit-logs
       '@novu/ee-auth':
         specifier: workspace:*
         version: link:../../enterprise/packages/auth
@@ -2312,6 +2315,55 @@ importers:
       rxjs:
         specifier: 7.8.2
         version: 7.8.2
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
+  enterprise/packages/audit-logs:
+    dependencies:
+      '@nestjs/common':
+        specifier: 11.1.27
+        version: 11.1.27(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core':
+        specifier: 11.1.27
+        version: 11.1.27(@nestjs/common@11.1.27(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@11.1.27)(@nestjs/websockets@11.1.27)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@novu/application-generic':
+        specifier: workspace:*
+        version: link:../../../libs/application-generic
+      '@novu/dal':
+        specifier: workspace:*
+        version: link:../../../libs/dal
+      '@novu/shared':
+        specifier: workspace:*
+        version: link:../../../packages/shared
+    devDependencies:
+      '@novu/testing':
+        specifier: workspace:*
+        version: link:../../../libs/testing
+      '@types/chai':
+        specifier: ^4.2.11
+        version: 4.3.4
+      '@types/mocha':
+        specifier: ^10.0.8
+        version: 10.0.8
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.15.13
+      '@types/sinon':
+        specifier: ^9.0.0
+        version: 9.0.11
+      chai:
+        specifier: ^4.2.0
+        version: 4.4.1
+      cross-env:
+        specifier: ^7.0.3
+        version: 7.0.3
+      mocha:
+        specifier: ^11.7.6
+        version: 11.8.0
+      sinon:
+        specifier: ^9.2.4
+        version: 9.2.4
       typescript:
         specifier: 6.0.3
         version: 6.0.3
