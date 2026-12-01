@@ -5,7 +5,7 @@ import {
   PermissionsEnum,
   ResourceOriginEnum,
 } from '@novu/shared';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RiArrowDownSLine, RiCodeSSlashLine, RiFileCopyLine, RiPlayCircleLine } from 'react-icons/ri';
 import { Link, useMatch, useNavigate, useParams } from 'react-router-dom';
 import { useWorkflowEditorRoutes } from '@/components/workflow-editor/use-workflow-editor-routes';
@@ -25,7 +25,9 @@ import { AiChatProvider, NovuCopilotPanel, useAiChat } from '../ai-sidekick';
 import { SidekickToast } from '../ai-sidekick/sidekick-toast';
 import {
   CopilotWebChatCanvasToast,
+  clearCopilotHandoff,
   type EditorCopilotMode,
+  readCopilotHandoff,
   useCopilotWebChatSidebar,
   useWorkflowEditorCopilot,
 } from '../copilot-web-chat';
@@ -618,12 +620,31 @@ function hasLegacyChat(copilotMode: EditorCopilotMode | null): boolean {
 
 function WorkflowCopilotSidebar({ isPending, children }: { isPending: boolean; children: React.ReactNode }) {
   const { isGenerating } = useAiChat();
+  const [isRevealPending, setIsRevealPending] = useState(false);
+
+  // A workflow with legacy changes to review stays on the legacy chat, which web chat's handoff (an "Ask Copilot" row
+  // action, a Copilot link) can't reach: take the handoff here and open this panel instead.
+  useEffect(() => {
+    if (isPending) return;
+
+    const handoff = readCopilotHandoff();
+    if (!handoff) return;
+
+    clearCopilotHandoff(handoff);
+    setIsRevealPending(true);
+  }, [isPending]);
+
+  // The sidebar expands in its own effect, which runs before this one.
+  useEffect(() => {
+    if (isRevealPending) setIsRevealPending(false);
+  }, [isRevealPending]);
 
   return (
     <CopilotSidebar
       copilotContent={isPending ? <CopilotSidebarSkeleton /> : <NovuCopilotPanel hideHeader />}
       isGenerating={isGenerating}
       autoSaveId="workflow-editor-copilot-layout"
+      isRevealPending={isRevealPending}
     >
       {children}
     </CopilotSidebar>

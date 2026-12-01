@@ -129,6 +129,52 @@ describe("integration tools", () => {
 			});
 		});
 
+		it("links each integration to its settings in the dashboard", async () => {
+			fakeIntegrationsApi();
+			const client = await connectAllTools({
+				...tokenAccessors("api-key"),
+				getDashboardUrl: () => "https://eu.dashboard.novu.co/",
+			});
+
+			const text = textOf(await callTool(client, "get_integrations"));
+
+			const list = JSON.parse(text.slice(text.indexOf("[")));
+			expect(list.map((integration: Json) => integration.settingsUrl)).toEqual([
+				`https://eu.dashboard.novu.co/integrations/${SENDGRID_ID}/update`,
+				`https://eu.dashboard.novu.co/integrations/${FCM_ID}/update`,
+				`https://eu.dashboard.novu.co/integrations/${NOVU_INBOX_ID}/update`,
+			]);
+		});
+
+		it("says which integrations Novu records delivery events for", async () => {
+			fakeIntegrationsApi(undefined, [
+				...integrationsFixture(),
+				{
+					_environmentId: DEVELOPMENT_ID,
+					_id: "e".repeat(24),
+					channel: "email",
+					name: "Novu Email",
+					providerId: "novu-email",
+				},
+			]);
+			const client = await connectAllTools(tokenAccessors("api-key"));
+
+			const text = textOf(await callTool(client, "get_integrations"));
+
+			const list = JSON.parse(text.slice(text.indexOf("[")));
+			expect(
+				list.map((integration: Json) => [
+					integration.name,
+					integration.activityTrackingSupported,
+				]),
+			).toEqual([
+				["SendGrid", true],
+				["FCM", true],
+				["Novu Inbox", false],
+				["Novu Email", false],
+			]);
+		});
+
 		it("returns the API error with its status", async () => {
 			vi.stubGlobal(
 				"fetch",

@@ -70,7 +70,14 @@ function describeIntegration(integration: Integration): string {
 	return `"${integration.name ?? integration._id}" (${integration.providerId})`;
 }
 
-function supportsActivityTracking({ channel, providerId = "" }: Integration): boolean {
+/**
+ * Whether Novu records delivery events for the integration's provider. The Copilot asks before turning tracking on, so
+ * it checks this first and skips the approval for a call `set_activity_tracking` would refuse.
+ */
+export function supportsActivityTracking({
+	channel,
+	providerId = "",
+}: Pick<Integration, "channel" | "providerId">): boolean {
 	if (channel === "email") return EMAIL_PROVIDERS_WITH_TRACKING.has(providerId);
 	if (channel === "push") return !PUSH_PROVIDERS_WITHOUT_TRACKING.has(providerId);
 
@@ -117,7 +124,12 @@ export function registerIntegrationTools(server: McpServer, accessors: ToolAcces
 
 				return {
 					...redactIntegration(integration),
+					// So the model offers tracking only where it exists: asked to turn it on, it picked Novu Email, which has none.
+					activityTrackingSupported: supportsActivityTracking(integration),
 					...(environmentName && { environmentName }),
+					...(integration._id && {
+						settingsUrl: integrationSettingsUrl(accessors, integration._id),
+					}),
 				};
 			});
 

@@ -1,3 +1,4 @@
+import type { AgentMessage } from '@novu/js';
 import type { CopilotFollowUp } from '@novu/shared';
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { RiArrowRightSLine, RiCloseLine, RiCornerDownLeftLine, RiErrorWarningFill, RiStopFill } from 'react-icons/ri';
@@ -14,10 +15,13 @@ import { type CopilotPanelCopy, getCopilotPanelCopy } from './copilot-pages';
 import { CopilotErrorNotice, CopilotThinkingIndicator } from './copilot-thread-parts';
 import { useCopilotWebChat } from './copilot-web-chat-context';
 import {
+  buildResumePrompt,
   COPILOT_RAISED_SURFACE_SHADOW,
   getCopilotTypingLabel,
   getFailedSend,
+  getUserMessageText,
   hasPendingReplyGap,
+  loadStoppedPrompt,
   orderStoppedTurns,
 } from './copilot-web-chat-utils';
 import { useCopilotFollowUp } from './use-copilot-follow-up';
@@ -247,19 +251,57 @@ function Composer({
 }
 
 function Thread({ turns, followUps }: { turns: CopilotTurn[]; followUps: CopilotFollowUp[] }) {
-  const { chat, retry, hasRunError, isBusy } = useCopilotWebChat();
+  const { chat, retry, hasRunError, isBusy, pendingReviewMessageId, sendMessage } = useCopilotWebChat();
   const scrollRef = useRef<HTMLDivElement>(null);
   const messages = chat?.messages ?? [];
+  const lastPrompt = turns.at(-1)?.prompt;
   const isStopping = !!chat?.isStopping;
+  const typingLabel = getCopilotTypingLabel(chat?.typing?.status);
+  // The turn the Copilot is answering lists the step it is on in its checklist. A review click is answered by a note.
+  const isAnswering =
+    isBusy && !isStopping && !pendingReviewMessageId && !!lastPrompt && lastPrompt.status !== 'failed';
+  const activeLabel =
+    isAnswering && (typingLabel || hasPendingReplyGap(messages)) ? (typingLabel ?? 'Working…') : undefined;
   // A stop only lands once the agent's current step ends (seconds when it is saving changes), so say so meanwhile.
-  const showThinking = (isBusy || !!chat?.typing) && (isStopping || hasPendingReplyGap(messages));
-  const thinkingLabel = isStopping ? 'Stopping…' : getCopilotTypingLabel(chat?.typing?.status);
+  const showThinking = (isBusy || !!chat?.typing) && (isStopping || (!activeLabel && hasPendingReplyGap(messages)));
+  const thinkingLabel = isStopping ? 'Stopping…' : typingLabel;
   const lastMessage = messages[messages.length - 1];
   // Snapshots are deep-cloned on every update, so scroll on what the newest message shows, not its identity.
   const tailKey = lastMessage
     ? `${lastMessage.id}:${lastMessage.status}:${JSON.stringify(lastMessage.parts).length}`
     : '';
   const pagination = chat?.pagination;
+  const resumeLookupRef = useRef(0);
+  const conversationId = chat?.conversationId;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new conversation retires the Resume lookups of the last one
+  useEffect(() => {
+    resumeLookupRef.current++;
+  }, [conversationId]);
+  useEffect(
+    () => () => {
+      resumeLookupRef.current++;
+    },
+    []
+  );
+
+  // A turn without its prompt is the oldest one loaded, and its prompt is on an older page. A New chat while it loads
+  // (another conversation, or this thread unmounted) owes no resend: `sendMessage` would send into the new chat.
+  const resume = async (prompt: AgentMessage | undefined, stoppedMessageId: string) => {
+    const lookup = resumeLookupRef.current;
+    let stoppedPrompt = prompt && getUserMessageText(prompt);
+    if (!prompt && pagination) {
+      stoppedPrompt = await loadStoppedPrompt({
+        messages,
+        hasMore: pagination.hasMore,
+        fetchMore: pagination.fetchMore,
+        stoppedMessageId,
+      });
+    }
+    if (lookup !== resumeLookupRef.current) return;
+
+    await sendMessage(buildResumePrompt(stoppedPrompt));
+  };
 
   // Keyed on the newest message's content, so loading older pages keeps the reader's place. The follow-ups appear once
   // the run ends, after the newest message settled.
@@ -267,7 +309,7 @@ function Thread({ turns, followUps }: { turns: CopilotTurn[]; followUps: Copilot
   useEffect(() => {
     const element = scrollRef.current;
     if (element) element.scrollTop = element.scrollHeight;
-  }, [tailKey, hasRunError, showThinking, followUps.length]);
+  }, [tailKey, hasRunError, showThinking, activeLabel, followUps.length]);
 
   // The step editor keeps this tab mounted but hidden (0px tall, scroll reset), so it would reopen at the top.
   useEffect(() => {
@@ -306,7 +348,12 @@ function Thread({ turns, followUps }: { turns: CopilotTurn[]; followUps: Copilot
               key={turn.key}
               turn={turn}
               isLatest={isLatest}
+              isWorking={isLatest && isAnswering}
+              activeLabel={isLatest ? activeLabel : undefined}
               followUps={isLatest ? followUps : undefined}
+              onResume={
+                isLatest && !isBusy ? (stoppedMessageId) => void resume(turn.prompt, stoppedMessageId) : undefined
+              }
             />
           );
         })}

@@ -1,4 +1,5 @@
 import {
+  type ConfigConfiguration,
   CredentialsKeyEnum,
   EmailProviderIdEnum,
   type IConfigCredential,
@@ -16,13 +17,16 @@ import { Switch } from '@/components/primitives/switch';
 import type { IntegrationFormData } from '../types';
 import { ApnsEnvironmentField, ApnsKeyPaste, ApnsKeyUpload } from './apns-key-fields';
 import { AwsAccessKeyUpload, AwsRegionField } from './aws-access-key-fields';
+import { BrevoAccountFields } from './brevo-account-fields';
 import { CredentialSection } from './credential-section';
 import { MailgunDomainFields } from './mailgun-domain-fields';
 import { isLikelyAwsCredentialsBlock, parseAwsCredentials } from './parse-aws-credentials';
 import { isLikelyResendCredentialsBlock, parseResendCredentials } from './parse-resend-credentials';
+import { PostmarkServerFields } from './postmark-server-fields';
 import { type ProviderSetupMode, SetupSegmentedControl } from './provider-setup-layout';
 import { ServiceAccountPaste, ServiceAccountUpload } from './service-account-fields';
 import { ACTIVITY_TRACKING_ENABLER, configurationToCredential, type GuidedSetupProviderId } from './utils/helpers';
+import { GeneratedWebhookSecret } from './webhook-secret-fields';
 
 const SIGNING_KEY = 'inboundWebhookSigningKey';
 /** Stands in for a choice without a value; radio items need one. */
@@ -63,7 +67,14 @@ type CredentialsGuide = {
     quickSetupFields?: CredentialsKeyEnum[];
     /** Novu reads the webhook signing key from the provider itself, so the step doesn't ask for it. */
     fetchesSigningKey?: boolean;
+    /** Novu makes up the secret the user adds as a header on the webhook (Postmark, which doesn't sign its own). */
+    generatesSecretHeader?: boolean;
   };
+  /**
+   * For providers whose setup has Quick setup and Manual without a file: what Manual says instead. Quick setup has
+   * Novu read the provider and add the webhook; Manual leaves both to the user.
+   */
+  manual?: Pick<CredentialsGuide, 'credentialsTitle' | 'credentialsDescription' | 'tracking'>;
   /** Credentials another field of the guide sets or shows, so they have no field of their own. */
   managedFields?: CredentialsKeyEnum[];
   /** The credential fields in the order the guide shows them; the rest follow. */
@@ -233,6 +244,67 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     },
     pasted: AWS_PASTED,
   },
+  [EmailProviderIdEnum.Postmark]: {
+    sourceStep: {
+      title: 'Copy a Server API token',
+      description: () =>
+        'Open the server you send transactional email from, then API Tokens. A server holds up to three tokens, so generate one for Novu to rotate on its own. An Account API token can’t send.',
+      buttonLabel: 'Open Postmark servers',
+      url: 'https://account.postmarkapp.com/servers',
+    },
+    credentialsTitle: 'Paste the token',
+    credentialsDescription:
+      'Novu checks the token with Postmark and offers the addresses the server already sends from.',
+    tracking: {
+      description:
+        'After you connect, Novu adds the delivery webhook to the server with your token, with a secret header it checks on every event. Delivered, opened, clicked and bounced then show in the Activity Feed. If the token can’t, you get a URL to paste.',
+      switchLabel: 'Email Activity Tracking',
+      switchDescription: 'Novu sets up the provider’s delivery webhook for you.',
+      fetchesSigningKey: true,
+    },
+    manual: {
+      credentialsDescription:
+        'The From address must be a sender signature or on a domain verified in Postmark, under Sender Signatures.',
+      tracking: {
+        description:
+          'After you connect, the integration shows Novu’s webhook URL. In Postmark, open the server’s transactional stream, then Webhooks, and add the URL with the events to track.',
+        switchLabel: 'Email Activity Tracking',
+        switchDescription: 'Shows delivery events sent by the provider’s webhook.',
+        generatesSecretHeader: true,
+      },
+    },
+    fieldOrder: [CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.From, CredentialsKeyEnum.SenderName],
+    fieldOverrides: {
+      ...SENDER_OVERRIDES,
+      [CredentialsKeyEnum.ApiKey]: {
+        displayName: 'Server API token',
+        placeholder: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
+      },
+    },
+  },
+  [EmailProviderIdEnum.Sendinblue]: {
+    sourceStep: {
+      title: 'Create an API key for Novu',
+      description: (keyName) =>
+        `In Brevo, open SMTP & API, then API keys, and generate a key named “${keyName}”. Use an API key, not an SMTP key. A separate key can be revoked without touching your app.`,
+      buttonLabel: 'Open Brevo API keys',
+      url: 'https://app.brevo.com/settings/keys/api',
+    },
+    credentialsTitle: 'Paste the API key',
+    credentialsDescription: 'Novu checks the key with Brevo and offers the account’s active senders.',
+    tracking: {
+      description:
+        'After you connect, Novu adds a transactional webhook in Brevo with your API key, with a token it checks on every event. Delivered, opened, clicked and bounced then show in the Activity Feed. If the key can’t, you get a URL to paste.',
+      switchLabel: 'Email Activity Tracking',
+      switchDescription: 'Novu sets up the provider’s delivery webhook for you.',
+      fetchesSigningKey: true,
+    },
+    fieldOrder: [CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.From, CredentialsKeyEnum.SenderName],
+    fieldOverrides: {
+      ...SENDER_OVERRIDES,
+      [CredentialsKeyEnum.ApiKey]: { placeholder: 'xkeysib-…' },
+    },
+  },
   [SmsProviderIdEnum.Twilio]: {
     sourceStep: {
       title: 'Copy your credentials from Twilio',
@@ -328,6 +400,33 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
   },
 };
 
+/**
+ * The From address for providers whose key Novu looks up: what the key belongs to and the senders it may send
+ * from. A provider's Manual setup, where it has one (Postmark), types the address instead.
+ */
+const SENDER_LOOKUP_FIELDS: Partial<Record<GuidedSetupProviderId, typeof PostmarkServerFields>> = {
+  [EmailProviderIdEnum.Postmark]: PostmarkServerFields,
+  [EmailProviderIdEnum.Sendinblue]: BrevoAccountFields,
+};
+
+/**
+ * The From address lookup for this setup, if any. Only a provider with its own Manual setup types the address there:
+ * the settings form resolves a provider without the Quick setup / Manual switch to "manual" too, and Brevo's one
+ * setup still looks the key up.
+ */
+function getSenderLookupFields(providerId: GuidedSetupProviderId, setupMode?: ProviderSetupMode) {
+  const isTypedAddress = !!GUIDES[providerId].manual && setupMode === 'manual';
+
+  return isTypedAddress ? undefined : SENDER_LOOKUP_FIELDS[providerId];
+}
+
+/** The provider's guide, with what Manual says instead where its setup has Quick setup and Manual. */
+function resolveGuide(providerId: GuidedSetupProviderId, setupMode?: ProviderSetupMode): CredentialsGuide {
+  const guide = GUIDES[providerId];
+
+  return guide.manual && setupMode === 'manual' ? { ...guide, ...guide.manual } : guide;
+}
+
 function formatList(items: string[]): string {
   if (items.length <= 1) return items.join('');
 
@@ -378,7 +477,7 @@ export function GuidedCredentialsSetup({
   setupMode,
   isReadOnly,
 }: GuidedCredentialsSetupProps) {
-  const guide = GUIDES[providerId];
+  const guide = resolveGuide(providerId, setupMode);
   const { pasted } = guide;
   const [foundFields, setFoundFields] = useState<CredentialsKeyEnum[]>([]);
 
@@ -444,6 +543,19 @@ export function GuidedCredentialsSetup({
           setValue={setValue}
           domainCredential={credential}
           userCredential={credentials.find((candidate) => candidate.key === CredentialsKeyEnum.User)}
+          isReadOnly={isReadOnly}
+        />
+      );
+    }
+
+    const SenderLookupFields = getSenderLookupFields(providerId, setupMode);
+    if (SenderLookupFields && credential.key === CredentialsKeyEnum.From) {
+      return (
+        <SenderLookupFields
+          key={credential.key}
+          control={control}
+          setValue={setValue}
+          fromCredential={credential}
           isReadOnly={isReadOnly}
         />
       );
@@ -580,14 +692,13 @@ export function GuidedCredentialsSetup({
                     isReadOnly={isReadOnly}
                   />
                 ))}
-              {isTrackingEnabled && signingKeyConfig && !guide.tracking.fetchesSigningKey && (
-                <CredentialSection
-                  name="configurations"
-                  credential={{
-                    ...configurationToCredential(signingKeyConfig),
-                    placeholder: 'Paste the verification key from the provider',
-                  }}
+              {isTrackingEnabled && (
+                <TrackingSigningKey
+                  tracking={guide.tracking}
+                  providerName={provider.displayName}
+                  signingKeyConfig={signingKeyConfig}
                   control={control}
+                  setValue={setValue}
                   isReadOnly={isReadOnly}
                 />
               )}
@@ -596,6 +707,50 @@ export function GuidedCredentialsSetup({
         />
       )}
     </SetupStepperRail>
+  );
+}
+
+/**
+ * The key that verifies the provider's webhook events: nothing when Novu reads it from the provider, a secret Novu
+ * makes up for the user to add as a header (Postmark), or the provider's key for the user to paste.
+ */
+function TrackingSigningKey({
+  tracking,
+  providerName,
+  signingKeyConfig,
+  control,
+  setValue,
+  isReadOnly,
+}: {
+  tracking: NonNullable<CredentialsGuide['tracking']>;
+  providerName: string;
+  signingKeyConfig?: ConfigConfiguration;
+  control: Control<IntegrationFormData>;
+  setValue: UseFormSetValue<IntegrationFormData>;
+  isReadOnly?: boolean;
+}) {
+  if (tracking.generatesSecretHeader) {
+    return (
+      <GeneratedWebhookSecret
+        providerName={providerName}
+        control={control}
+        setValue={setValue}
+        isReadOnly={isReadOnly}
+      />
+    );
+  }
+  if (!signingKeyConfig || tracking.fetchesSigningKey) return null;
+
+  return (
+    <CredentialSection
+      name="configurations"
+      credential={{
+        ...configurationToCredential(signingKeyConfig),
+        placeholder: 'Paste the verification key from the provider',
+      }}
+      control={control}
+      isReadOnly={isReadOnly}
+    />
   );
 }
 

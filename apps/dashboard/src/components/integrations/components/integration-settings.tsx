@@ -360,9 +360,15 @@ export function IntegrationSettings({
   const [selectedSetupMode, setSetupMode] = useState<ProviderSetupMode>('quick');
   // Only providers with a Quick setup have the two modes; the rest set up one way.
   const hasQuickSetup = !!slackQuickSetup || !!whatsAppQuickSetup || !!msTeamsQuickSetup;
-  // Firebase's and APNs' two modes both run in the browser: Quick setup uploads the key file, Manual pastes it.
+  /*
+   * Firebase's and APNs' two modes both run in the browser: Quick setup uploads the key file, Manual pastes it.
+   * Postmark's Quick setup reads the server and adds the delivery webhook; Manual leaves both to the user.
+   */
   const hasLocalSetupModes =
-    usesSetupLayout && (provider.id === PushProviderIdEnum.FCM || provider.id === PushProviderIdEnum.APNS);
+    usesSetupLayout &&
+    (provider.id === PushProviderIdEnum.FCM ||
+      provider.id === PushProviderIdEnum.APNS ||
+      provider.id === EmailProviderIdEnum.Postmark);
   // A number connected by Embedded Signup runs on Novu's Meta app. Credentials typed in Manual would be saved
   // onto that same integration and still resolve to Novu's app, so the mode stays on Quick setup from then on.
   const isSetupModeLocked = !!whatsAppQuickSetup?.isConnected;
@@ -660,7 +666,10 @@ export function IntegrationSettings({
         <FormRoot
           id={`integration-configuration-form-${provider.id}`}
           onSubmit={async (event) => {
-            if (!isQuickSetupMode) return handleSubmit(onSubmit)(event);
+            // The create flow reads the mode to know whether Novu adds the delivery webhook.
+            if (!isQuickSetupMode) {
+              return handleSubmit((data) => onSubmit(hasLocalSetupModes ? { ...data, setupMode } : data))(event);
+            }
 
             // Quick setup already saved the credentials on the server; only the general settings are left to check.
             event.preventDefault();

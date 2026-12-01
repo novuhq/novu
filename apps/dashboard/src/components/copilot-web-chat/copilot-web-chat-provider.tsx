@@ -1,8 +1,13 @@
 import type { AgentEventEnvelope } from '@novu/js';
-import { type ListConversationsArgs, useNovu, useWebChat } from '@novu/react';
-import { COPILOT_TRY_AGAIN_READY_EVENT, CopilotReviewActionEnum } from '@novu/shared';
+import { type ListConversationsArgs, type UseWebChatResult, useNovu, useWebChat } from '@novu/react';
+import {
+  COPILOT_TRY_AGAIN_READY_EVENT,
+  CopilotReviewActionEnum,
+  type CopilotWorkflowChangeEnum,
+  type CopilotWorkflowStepChange,
+} from '@novu/shared';
 import { type ComponentProps, memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useCopilotConnectContext } from '@/components/connect/copilot-connect-context';
 import { CopilotConnectProvider } from '@/components/connect/copilot-connect-provider';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
@@ -17,9 +22,13 @@ import {
   writeStoredConversationOrigin,
 } from './copilot-conversation-history';
 import { registerCopilotEntry } from './copilot-entry-store';
+import { type CopilotHandoff, clearCopilotHandoff, readCopilotHandoff } from './copilot-handoff';
+import { getCanvasChanges, openReviewReachesLoadedStart } from './copilot-steps';
 import {
+  CopilotCanvasChangesContext,
   CopilotRegisterContext,
   CopilotSidebarControlContext,
+  CopilotStepIssuesContext,
   type CopilotSurface,
   CopilotWebChatContext,
   type CopilotWebChatContextValue,
@@ -28,7 +37,9 @@ import {
   buildCopilotMetadata,
   type CopilotCardAction,
   type CopilotPageContext,
+  countCopilotIssuesByStep,
   getFailedSend,
+  getOpenCopilotIssues,
   getUserMessageText,
   hasPendingReplyGap,
   isCopilotReviewActionId,
@@ -168,6 +179,12 @@ export function CopilotWebChatProvider({
   // A blocked Copilot never connects, so it opens no web-chat session for an organization that turned it off.
   const { blockedReason, isLoading: isBlockedReasonLoading } = useCopilotBlockedReason();
   const canConnect = !!surface && !blockedReason && !isBlockedReasonLoading;
+  // A link into another environment renders once with the old one before `EnvironmentProvider` catches up. A bridge
+  // under that stale scope would take the chat handoff the link left for the new one, so none renders until then.
+  const { environmentSlug } = useParams<{ environmentSlug?: string }>();
+  const { currentEnvironment } = useEnvironment();
+  const isEnvironmentSettling =
+    !!environmentSlug && environmentSlug !== currentEnvironment?.slug && environmentSlug !== currentEnvironment?._id;
   const {
     isOpen,
     open,
@@ -221,6 +238,20 @@ export function CopilotWebChatProvider({
   const sidebarControl = useMemo(
     () => ({ isGenerating: isBusy, isRevealPending, registerSidebar }),
     [isBusy, isRevealPending, registerSidebar]
+  );
+  // Recomputed on every streamed message, but only a change in the counts hands the canvas a new map.
+  const messages = connected?.chat?.messages;
+  const workflowId = pageContext?.workflowId;
+  const stepIssuesKey = useMemo(
+    () => JSON.stringify(countCopilotIssuesByStep(getOpenCopilotIssues(messages ?? []), workflowId)),
+    [messages, workflowId]
+  );
+  const stepIssues = useMemo(() => new Map<string, number>(JSON.parse(stepIssuesKey)), [stepIssuesKey]);
+  const canvasChanges = useStableCanvasChanges(
+    getCanvasChanges(messages ?? [], {
+      isAnswering: isBusy && !connected?.pendingReviewMessageId,
+      workflowId,
+    })
   );
 
   const value = useMemo<CopilotWebChatContextValue>(
@@ -283,24 +314,58 @@ export function CopilotWebChatProvider({
   return (
     <CopilotRegisterContext.Provider value={registerPageContext}>
       <CopilotSidebarControlContext.Provider value={sidebarControl}>
-        <CopilotWebChatContext.Provider value={value}>
-          {children}
-          {canConnect && (
-            <CopilotConnectProvider>
-              <CopilotWebChatBridge
-                key={conversationScope}
-                shell={bridgeShell}
-                surface={surface}
-                conversationScope={conversationScope}
-                onConnected={setConnected}
-                onMountedChange={setIsBridgeMounted}
-              />
-            </CopilotConnectProvider>
-          )}
-        </CopilotWebChatContext.Provider>
+        <CopilotStepIssuesContext.Provider value={stepIssues}>
+          <CopilotCanvasChangesContext.Provider value={canvasChanges}>
+            <CopilotWebChatContext.Provider value={value}>
+              {children}
+              {canConnect && (
+                <CopilotConnectProvider>
+                  {!isEnvironmentSettling && (
+                    <CopilotWebChatBridge
+                      key={conversationScope}
+                      shell={bridgeShell}
+                      surface={surface}
+                      conversationScope={conversationScope}
+                      onConnected={setConnected}
+                      onMountedChange={setIsBridgeMounted}
+                    />
+                  )}
+                </CopilotConnectProvider>
+              )}
+            </CopilotWebChatContext.Provider>
+          </CopilotCanvasChangesContext.Provider>
+        </CopilotStepIssuesContext.Provider>
       </CopilotSidebarControlContext.Provider>
     </CopilotRegisterContext.Provider>
   );
+}
+
+/** The canvas marks by step id, replaced only when one of them changes. */
+function useStableCanvasChanges(changes: CopilotWorkflowStepChange[]): ReadonlyMap<string, CopilotWorkflowChangeEnum> {
+  const key = changes.map((change) => `${change.stepId}:${change.kind}`).join('|');
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` is what the map holds; `changes` is new every render
+  return useMemo(() => new Map(changes.map((change) => [change.stepId, change.kind])), [key]);
+}
+
+const MAX_REVIEW_HISTORY_PAGES = 20;
+
+/**
+ * An open review covers every turn since the last answered one, and a resumed chat holds only the newest page of
+ * history: older pages load until the review's first turn shows, or its card and the canvas would count only the
+ * changes of the turns loaded. A page that failed stops it until Load earlier messages loads one.
+ */
+function useOpenReviewHistory({ conversationId, isLoading, messages, pagination }: UseWebChatResult) {
+  const loadedRef = useRef<{ conversationId?: string; pages: number }>({ pages: 0 });
+
+  useEffect(() => {
+    if (loadedRef.current.conversationId !== conversationId) loadedRef.current = { conversationId, pages: 0 };
+    if (isLoading || !pagination.hasMore || pagination.status !== 'idle') return;
+    if (loadedRef.current.pages >= MAX_REVIEW_HISTORY_PAGES || !openReviewReachesLoadedStart(messages)) return;
+
+    loadedRef.current.pages++;
+    void pagination.fetchMore();
+  }, [conversationId, isLoading, messages, pagination]);
 }
 
 const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
@@ -325,11 +390,14 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
   const [pendingReviewMessageId, setPendingReviewMessageId] = useState<string>();
   const [pendingApprovalId, setPendingApprovalId] = useState<string>();
   const [isStopPending, setIsStopPending] = useState(false);
+  // The run a review click starts only answers with a note: the user already acted, so it is no answer to come back to.
+  const isReviewAnswerRunRef = useRef(false);
   // A Try again click records its card; the agent's ready event names the prompt to resend in `readyPrompt`, which is sent once the run settles.
   const tryAgainCardRef = useRef<string | undefined>(undefined);
   const readyPromptLookupRef = useRef(0);
   const [readyPrompt, setReadyPrompt] = useState<string>();
   const navigate = useNavigate();
+  const location = useLocation();
   const isOpenRef = useRef(isOpen);
   isOpenRef.current = isOpen;
   const pageContextRef = useRef(pageContext);
@@ -359,6 +427,8 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
         // A failed revert answers in plain text, so the review card is still the latest card and can be clicked again.
         setPendingReviewMessageId(undefined);
         setPendingApprovalId(undefined);
+        const isReviewAnswer = isReviewAnswerRunRef.current;
+        isReviewAnswerRunRef.current = false;
         track(TelemetryEvent.COPILOT_GENERATION_COMPLETED, {
           outcome: event.outcome,
           agentId: NOVU_COPILOT_AGENT_ID,
@@ -366,9 +436,10 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
           page: pageContextRef.current?.page,
         });
         // A stopped run has no answer to come back to.
-        if (event.outcome === 'completed' && !isOpenRef.current) setUnseenAnswer(true);
+        if (event.outcome === 'completed' && !isOpenRef.current && !isReviewAnswer) setUnseenAnswer(true);
       } else if (event.type === 'run-error') {
         setAwaitingReply(false);
+        isReviewAnswerRunRef.current = false;
         tryAgainCardRef.current = undefined;
         readyPromptLookupRef.current++;
         setReadyPrompt(undefined);
@@ -416,11 +487,18 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
   );
 
   const onEvent = useCopilotRefetch(onRefetchRef, handleRunEvent, handleWorkflowDeleted);
-  const [resumeConversationId, setResumeConversationId] = useState(() => readStoredConversationId(conversationScope));
+  // A Copilot link or an "Ask Copilot" row action that navigated here hands over its chat and composer text.
+  const arrivalRef = useRef<CopilotHandoff | undefined>(undefined);
+  const [resumeConversationId, setResumeConversationId] = useState(() => {
+    arrivalRef.current = readCopilotHandoff();
+
+    return arrivalRef.current?.conversationId ?? readStoredConversationId(conversationScope);
+  });
   const novu = useNovu();
   const chat = useWebChat({ agentId: NOVU_COPILOT_AGENT_ID, conversationId: resumeConversationId, onEvent });
   const chatRef = useRef(chat);
   chatRef.current = chat;
+  useOpenReviewHistory(chat);
   const isBusyRef = useRef(false);
   const pendingActionRef = useRef<Promise<unknown> | undefined>(undefined);
   const resumeConversationIdRef = useRef(resumeConversationId);
@@ -429,6 +507,24 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
   useEffect(() => {
     if (chat.conversationId) writeStoredConversationId(conversationScope, chat.conversationId);
   }, [conversationScope, chat.conversationId]);
+
+  useEffect(() => {
+    const arrival = arrivalRef.current;
+    if (!arrival) return;
+
+    arrivalRef.current = undefined;
+    clearCopilotHandoff(arrival);
+    open({ prefill: arrival.prefill });
+  }, [open]);
+
+  // A link to another page of this thread keeps this Copilot mounted, so no other one takes the handoff it left.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on every navigation, which `location.key` names
+  useEffect(() => {
+    const pending = readCopilotHandoff();
+    if (pending?.conversationId && pending.conversationId === chatRef.current.conversationId) {
+      clearCopilotHandoff(pending);
+    }
+  }, [location.key]);
 
   // Taken at a new chat's first send: the id only comes back with the response, and the user may have moved page by then.
   const newChatOriginRef = useRef<CopilotConversationOrigin | undefined>(undefined);
@@ -466,6 +562,7 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
       // A newer request replaces a Try again prompt still being looked up, so it is not resent after this one.
       readyPromptLookupRef.current++;
       setReadyPrompt(undefined);
+      isReviewAnswerRunRef.current = false;
 
       const isNewChat = chatRef.current.messages.length === 0;
       const page = pageContextRef.current?.page;
@@ -574,6 +671,9 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
 
   const sendCardAction = useCallback(async (action: CopilotCardAction) => {
     if (isCopilotReviewActionId(action.actionId)) {
+      // Acting on the review, from the chat or the canvas, is seeing the answer that asked for it.
+      setUnseenAnswer(false);
+      isReviewAnswerRunRef.current = true;
       setPendingReviewMessageId(action.sourceMessageId);
       tryAgainCardRef.current =
         action.actionId === CopilotReviewActionEnum.TRY_AGAIN ? action.sourceMessageId : undefined;
@@ -590,6 +690,7 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
     // The click never reached the agent, so the card stays the user's way to try it again.
     setAwaitingReply(false);
     setPendingReviewMessageId(undefined);
+    isReviewAnswerRunRef.current = false;
     tryAgainCardRef.current = undefined;
     showErrorToast("Couldn't reach the Copilot. Try again.");
   }, []);
@@ -620,6 +721,7 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
   const resetConversationState = useCallback(() => {
     lastSentRef.current = null;
     newChatOriginRef.current = undefined;
+    isReviewAnswerRunRef.current = false;
     tryAgainCardRef.current = undefined;
     readyPromptLookupRef.current++;
     setReadyPrompt(undefined);

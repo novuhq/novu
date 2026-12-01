@@ -18,9 +18,12 @@ import {
   getCopilotAnswerId,
   getCopilotAnswerText,
   hasCopilotReviewCard,
+  hasOpenCopilotReview,
 } from './copilot-answers';
 import { CopilotResultCardView } from './copilot-result-card';
+import { collectTurnSteps } from './copilot-steps';
 import { CopilotAssistantMessage, CopilotUserMessage } from './copilot-thread-parts';
+import { CopilotTurnSteps } from './copilot-turn-steps';
 import { useCopilotWebChat } from './copilot-web-chat-context';
 import { getUserMessageText } from './copilot-web-chat-utils';
 import { useCopilotFollowUp } from './use-copilot-follow-up';
@@ -156,39 +159,56 @@ function CopilotFollowUps({
 
 /**
  * One turn of the thread: the user's message, then the answer with how long the Copilot thought, its result cards,
- * the copy / retry row and, under the newest answer, its follow-ups. Rendered as siblings, so the thread's gap
- * spaces them.
+ * the copy / retry row (none while its review card is open, whose Keep all · Discard · Try again row is the turn's
+ * actions) and, under the newest answer, its follow-ups. Rendered as siblings, so the thread's gap spaces them.
+ * `isWorking` and `activeLabel` keep the turn's checklist open with the step it is on; `onResume` offers to pick a
+ * stopped reply back up.
  */
 export function CopilotTurnView({
   turn,
   isLatest,
+  isWorking,
+  activeLabel,
   followUps = [],
+  onResume,
 }: {
   turn: CopilotTurn;
   isLatest: boolean;
+  isWorking: boolean;
+  activeLabel?: string;
   followUps?: CopilotFollowUp[];
+  onResume?: (stoppedMessageId: string) => void;
 }) {
-  const { isBusy, hasRunError, sendMessage } = useCopilotWebChat();
+  const { chat, isBusy, hasRunError, sendMessage } = useCopilotWebChat();
   const applyFollowUp = useCopilotFollowUp();
   const isAnswering = isLatest && isBusy;
+  const steps = collectTurnSteps(turn.replies);
   const hasThinkingParts = turn.replies.some((reply) => reply.parts.some((part) => part.type === 'thinking'));
   const hasAnswerText = getCopilotAnswerText(turn).length > 0;
   const prompt = turn.prompt ? getUserMessageText(turn.prompt) : '';
   // A turn that changed the workflow retries with its review card's Try again, which reverts the change first; a run
   // that failed retries from the error notice.
   const canRetry = isLatest && !isBusy && !hasRunError && !!prompt && !hasCopilotReviewCard(turn);
+  const isReviewOpen = hasOpenCopilotReview(turn, chat?.messages ?? []);
 
   return (
     <>
       {turn.prompt && <CopilotUserMessage message={turn.prompt} />}
-      {turn.details && !hasThinkingParts && <ThoughtFor details={turn.details} />}
+      <CopilotTurnSteps steps={steps} isWorking={isWorking} activeLabel={activeLabel} />
+      {/* A turn with a checklist folds it into its own "Thought for Xs", with the plans as reasoning rows. */}
+      {turn.details && steps.length === 0 && !hasThinkingParts && <ThoughtFor details={turn.details} />}
       {turn.replies.map((reply) => (
-        <CopilotAssistantMessage key={reply.id} message={reply} />
+        <CopilotAssistantMessage
+          key={reply.id}
+          message={reply}
+          canChoose={turn.details?.asksAllowed === true}
+          onResume={onResume ? () => onResume(reply.id) : undefined}
+        />
       ))}
       {turn.resultCards.map((card, index) => (
         <CopilotResultCardView key={`${card.type}:${index}`} card={card} />
       ))}
-      {hasAnswerText && !isAnswering && (
+      {hasAnswerText && !isAnswering && !isReviewOpen && (
         <AnswerActions turn={turn} onRetry={canRetry ? () => void sendMessage(prompt) : undefined} />
       )}
       {followUps.length > 0 && (
