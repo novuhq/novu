@@ -1,13 +1,10 @@
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { SUBSCRIBER_TOKEN_REQUIRED } from '@novu/application-generic';
 
-const BODY = {
-  message:
-    'This environment requires signed subscriber tokens. Sign the session with a subscriber token (tokenEndpoint or getToken).',
-  error: 'subscriber_token_required',
-};
+export function subscriberTokenRequiredForSession(): ForbiddenException {
+  return new ForbiddenException({ statusCode: 403, ...SUBSCRIBER_TOKEN_REQUIRED });
+}
 
-export function subscriberTokenRequiredError(statusCode: 401 | 403): ForbiddenException | UnauthorizedException {
-  return statusCode === 403
-    ? new ForbiddenException({ statusCode, ...BODY })
-    : new UnauthorizedException({ statusCode, ...BODY });
+export function subscriberTokenRequiredForBearer(): UnauthorizedException {
+  return new UnauthorizedException({ statusCode: 401, ...SUBSCRIBER_TOKEN_REQUIRED });
 }

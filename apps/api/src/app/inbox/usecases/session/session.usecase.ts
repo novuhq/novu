@@ -80,7 +80,7 @@ import {
   SubscriberSessionAuthStatsService,
   SubscriberSessionSourceEnum,
 } from '../../../shared/services/subscriber-session-auth-stats.service';
-import { subscriberTokenRequiredError } from '../../../shared/utils/subscriber-token-required.error';
+import { subscriberTokenRequiredForSession } from '../../../shared/utils/subscriber-token-required.error';
 import { SubscriberDto, SubscriberSessionRequestDto } from '../../dtos/subscriber-session-request.dto';
 import { SubscriberSessionResponseDto } from '../../dtos/subscriber-session-response.dto';
 import {
@@ -310,7 +310,7 @@ export class Session {
         environmentId: environment._id,
       })
     ) {
-      throw subscriberTokenRequiredError(403);
+      throw subscriberTokenRequiredForSession();
     }
 
     const inAppIntegration = await this.selectInAppIntegration(environment);

@@ -1,10 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { EnvironmentRepository } from '@novu/dal';
-import { FeatureFlagsKeysEnum, isSubscriberTokensRequired } from '@novu/shared';
+import { FeatureFlagsKeysEnum, isSubscriberTokensRequired, SubscriberSessionAuthMethodEnum } from '@novu/shared';
 import { FeatureFlagsService } from '../feature-flags';
 import { InMemoryLRUCacheService, InMemoryLRUCacheStore } from '../in-memory-lru-cache';
 
 type EnvironmentScope = { organizationId: string; environmentId: string };
+
+export const SUBSCRIBER_TOKEN_REQUIRED = {
+  error: 'subscriber_token_required',
+  message:
+    'This environment requires signed subscriber tokens. Sign the session with a subscriber token (tokenEndpoint or getToken).',
+} as const;
 
 export function isSubscriberTokensEnabled({
   featureFlagsService,
@@ -47,6 +53,13 @@ export class SubscriberTokensRequirement {
           )
         )
     );
+  }
+
+  async refusesSession({
+    authMethod,
+    ...scope
+  }: EnvironmentScope & { authMethod?: SubscriberSessionAuthMethodEnum }): Promise<boolean> {
+    return authMethod !== SubscriberSessionAuthMethodEnum.TOKEN && this.isRequired(scope);
   }
 
   invalidate(scope: EnvironmentScope): void {

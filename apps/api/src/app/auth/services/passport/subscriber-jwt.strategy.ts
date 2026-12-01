@@ -5,7 +5,7 @@ import { ApiAuthSchemeEnum, ISubscriberJwt, SubscriberSessionAuthMethodEnum } fr
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { SubscriberSession } from '../../../shared/framework/user.decorator';
 import { SubscriberTokenScopeEnum } from '../../../shared/services/novu-tokens.service';
-import { subscriberTokenRequiredError } from '../../../shared/utils/subscriber-token-required.error';
+import { subscriberTokenRequiredForBearer } from '../../../shared/utils/subscriber-token-required.error';
 import { AuthService } from '../auth.service';
 
 @Injectable()
@@ -32,13 +32,13 @@ export class JwtSubscriberStrategy extends PassportStrategy(Strategy, 'subscribe
     }
 
     if (
-      payload.authMethod !== SubscriberSessionAuthMethodEnum.TOKEN &&
-      (await this.subscriberTokensRequirement.isRequired({
+      await this.subscriberTokensRequirement.refusesSession({
+        authMethod: payload.authMethod,
         organizationId: subscriber._organizationId,
         environmentId: subscriber._environmentId,
-      }))
+      })
     ) {
-      throw subscriberTokenRequiredError(401);
+      throw subscriberTokenRequiredForBearer();
     }
 
     /*

@@ -17,7 +17,7 @@ import {
   SubscriberSessionAuthStatsService,
   SubscriberSessionSourceEnum,
 } from '../../../shared/services/subscriber-session-auth-stats.service';
-import { subscriberTokenRequiredError } from '../../../shared/utils/subscriber-token-required.error';
+import { subscriberTokenRequiredForSession } from '../../../shared/utils/subscriber-token-required.error';
 
 import { SessionInitializeResponseDto } from '../../dtos/session-initialize-response.dto';
 import { InitializeSessionCommand } from './initialize-session.command';
@@ -49,7 +49,7 @@ export class InitializeSession {
         environmentId: environment._id,
       })
     ) {
-      throw subscriberTokenRequiredError(403);
+      throw subscriberTokenRequiredForSession();
     }
 
     const selection = await this.selectIntegration.execute(

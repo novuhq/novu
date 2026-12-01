@@ -49,13 +49,12 @@ export class WebChatSessionVerifier {
         return null;
       }
 
-      const isTokenSession = payload.authMethod === SubscriberSessionAuthMethodEnum.TOKEN;
       if (
-        !isTokenSession &&
-        (await this.subscriberTokensRequirement.isRequired({
+        await this.subscriberTokensRequirement.refusesSession({
+          authMethod: payload.authMethod,
           organizationId: subscriber._organizationId,
           environmentId: subscriber._environmentId,
-        }))
+        })
       ) {
         return null;
       }
@@ -65,7 +64,7 @@ export class WebChatSessionVerifier {
         environmentId: subscriber._environmentId,
         organizationId: subscriber._organizationId,
         contextKeys: Array.isArray(payload.contextKeys) ? payload.contextKeys : [],
-        isTokenSession,
+        isTokenSession: payload.authMethod === SubscriberSessionAuthMethodEnum.TOKEN,
       };
     } catch {
       return null;

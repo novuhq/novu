@@ -11,7 +11,7 @@ import { ChannelTypeEnum } from '@novu/stateless';
 
 import { ApiKeyRevocationService } from '../../../auth/api-key-revocation/api-key-revocation.service';
 import { isHmacValidForAnyKey } from '../../../shared/helpers/is-valid-hmac';
-import { subscriberTokenRequiredError } from '../../../shared/utils/subscriber-token-required.error';
+import { subscriberTokenRequiredForSession } from '../../../shared/utils/subscriber-token-required.error';
 import { ChatOauthCommand } from './chat-oauth.command';
 import {
   assertLegacyChatOauthIntegrationHmacEnabled,
@@ -56,7 +56,7 @@ export class ChatOauth {
         environmentId: command.environmentId,
       })
     ) {
-      throw subscriberTokenRequiredError(403);
+      throw subscriberTokenRequiredForSession();
     }
 
     const hmacRequiredEnabled = await isLegacySubscriberChatOauthHmacRequired(this.featureFlagsService, organization);
