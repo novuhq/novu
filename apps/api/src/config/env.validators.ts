@@ -119,8 +119,6 @@ export const envValidators = {
   CLIENT_IP_HEADER: str({ default: undefined }),
   // One log line per API request, on unless set to `false`. See accessLogMiddleware.
   IS_API_ACCESS_LOG_ENABLED: bool({ default: true }),
-  // The access lines of triggers, Inbox, widget and bridge calls, on unless set to `false`. See accessLogMiddleware.
-  IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED: bool({ default: true }),
   JWT_SECRET: str(),
   // Signs `Authorization: Internal <jwt>` loopback tokens (EE only). Empty disables the scheme.
   NOVU_INTERNAL_AUTH_SECRET: str({ default: '' }),

@@ -29,22 +29,6 @@ const MIN_API_KEY_LENGTH = 16;
 const DISABLED_VALUES: ReadonlySet<string> = new Set(['false', 'f', 'no', 'off', '0']);
 
 /*
- * High-throughput requests, which together are most of the API's traffic: a trigger and every Inbox and widget call
- * run once per notification or per Inbox render, the worker calls the bridge of a dashboard workflow once per
- * subscriber and step, and the socket service reports presence on every connection. They keep their line unless
- * `IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED=false`, which keeps the access log without that volume, for example on
- * a self-hosted instance. Either way they get the New Relic attributes. Cancelling a trigger and a broadcast are rare
- * and not in this group.
- */
-const HIGH_THROUGHPUT_REQUESTS: ReadonlySet<string> = new Set([
-  'POST /v1/internal/subscriber-online-state',
-  'POST /v1/events/trigger',
-  'POST /v1/events/trigger/bulk',
-  'POST /v1/environments/:environmentId/bridge',
-]);
-const HIGH_THROUGHPUT_ROUTE_PREFIXES: readonly string[] = ['/v1/inbox/', '/v1/widgets/'];
-
-/*
  * Load balancer and uptime probes, which the middleware leaves alone: no line and no New Relic attributes. They name
  * no caller, and Terminus logs a failed check itself.
  */
@@ -117,7 +101,7 @@ export function accessLogMiddleware(req: AccessLogRequest, res: ServerResponse, 
 
   res.once('close', () => {
     try {
-      if (isTurnedOff(process.env.IS_API_ACCESS_LOG_ENABLED) || !hasAccessLog(req)) {
+      if (DISABLED_VALUES.has(process.env.IS_API_ACCESS_LOG_ENABLED ?? '')) {
         return;
       }
 
@@ -138,29 +122,6 @@ function getRoute(req: AccessLogRequest): string | undefined {
   const path = req.route?.path;
 
   return typeof path === 'string' ? normalizeRoutePath(path) : undefined;
-}
-
-function hasAccessLog(req: AccessLogRequest): boolean {
-  return !isTurnedOff(process.env.IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED) || !isHighThroughput(req);
-}
-
-/** Decided on the matched route and not on the URL, so no path or query string can hide a request. */
-function isHighThroughput(req: AccessLogRequest): boolean {
-  const route = getRoute(req);
-
-  if (!route) {
-    return false;
-  }
-
-  return (
-    HIGH_THROUGHPUT_REQUESTS.has(`${req.method} ${route}`) ||
-    HIGH_THROUGHPUT_ROUTE_PREFIXES.some((prefix) => route.startsWith(prefix))
-  );
-}
-
-/** Off only for a value the environment validation reads as false, so an unset switch is on. */
-function isTurnedOff(value: string | undefined): boolean {
-  return DISABLED_VALUES.has(value ?? '');
 }
 
 /**
