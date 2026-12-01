@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { GetActionEnum, HttpHeaderKeysEnum, PostActionEnum } from '@novu/framework/internal';
-import { ResourceOriginEnum } from '@novu/shared';
+import { EnvironmentTypeEnum, ResourceOriginEnum } from '@novu/shared';
 import { encryptApiKey } from '../../encryption';
 import { HttpClientError, HttpClientErrorType } from '../../services/http-client';
 import { clearAcceptedSigningKeys } from '../../utils/bridge-signing-keys';
@@ -42,10 +42,16 @@ function bridgeOnKey(bridgeKey: string) {
   });
 }
 
-function setup(request: ReturnType<typeof vi.fn>, keys: string[] = ['original-key', 'rotated-key']) {
+function setup(
+  request: ReturnType<typeof vi.fn>,
+  keys: string[] = ['original-key', 'rotated-key'],
+  environmentOverrides: Record<string, unknown> = {}
+) {
   const environment = {
     _id: 'env_1',
     name: 'Production',
+    type: EnvironmentTypeEnum.PROD,
+    ...environmentOverrides,
     bridge: { url: BRIDGE_URL },
     apiKeys: keys.map((key) => ({ key: encryptApiKey(key) })),
   };
@@ -135,5 +141,40 @@ describe('ExecuteFrameworkRequest signing during a key rotation', () => {
     await usecase.execute({ ...command, action: GetActionEnum.HEALTH_CHECK, event: undefined } as never);
 
     expect(request).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('ExecuteFrameworkRequest TLS certificate verification', () => {
+  beforeEach(() => {
+    clearAcceptedSigningKeys();
+  });
+
+  async function rejectUnauthorizedFor(environmentOverrides: Record<string, unknown>) {
+    const request = bridgeOnKey('original-key');
+    const { usecase, command } = setup(request, ['original-key'], environmentOverrides);
+
+    await usecase.execute(command as never);
+
+    return request.mock.calls[0][0].rejectUnauthorized;
+  }
+
+  it('verifies certificates for a production-type environment named Production', async () => {
+    expect(await rejectUnauthorizedFor({ name: 'Production', type: EnvironmentTypeEnum.PROD })).toBe(true);
+  });
+
+  it('verifies certificates for a production-type environment with any other name', async () => {
+    expect(await rejectUnauthorizedFor({ name: 'Staging', type: EnvironmentTypeEnum.PROD })).toBe(true);
+  });
+
+  it('verifies certificates when the environment has no type', async () => {
+    expect(await rejectUnauthorizedFor({ name: 'Legacy', type: undefined })).toBe(true);
+  });
+
+  it('does not verify certificates for a development-type environment', async () => {
+    expect(await rejectUnauthorizedFor({ name: 'Development', type: EnvironmentTypeEnum.DEV })).toBe(false);
+  });
+
+  it('ignores a dev-type environment renamed to Production', async () => {
+    expect(await rejectUnauthorizedFor({ name: 'Production', type: EnvironmentTypeEnum.DEV })).toBe(false);
   });
 });
