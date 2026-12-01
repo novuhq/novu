@@ -1,6 +1,6 @@
-import { ChannelTypeEnum, ENDPOINT_TYPES, type IIntegration } from '@novu/shared';
-import { isPhoneBasedChatProvider } from '@/components/subscribers/credentials/build-credential-groups';
-import { getAddableEndpointTypes } from '@/components/subscribers/credentials/chat-endpoint-types';
+import type { AgentApprovalPart } from '@novu/js';
+import { ChannelTypeEnum, type IIntegration } from '@novu/shared';
+import { takesWebhookUrlAlone } from '@/components/subscribers/credentials/chat-endpoint-types';
 import { normalizeToolName } from './copilot-web-chat-utils';
 
 type CredentialChannel = ChannelTypeEnum.PUSH | ChannelTypeEnum.CHAT;
@@ -19,19 +19,50 @@ export type CredentialSaveState = 'saving' | 'saved';
 /**
  * Each approval's save, kept outside the card: it mounts again when the popover reopens, even mid-save. While saving,
  * the card can't save again (a second token or webhook); once saved, it only approves, since denying would tell the
- * Copilot nothing changed.
+ * Copilot nothing changed. Saved approvals also go to session storage, since a reload resumes the pending approval.
  */
-const saveStates = new Map<string, CredentialSaveState>();
+let saveStates: Map<string, CredentialSaveState> | undefined;
 const saveListeners = new Set<() => void>();
+const SAVED_APPROVALS_STORAGE_KEY = 'novu-copilot-saved-credential-approvals';
+const MAX_REMEMBERED_SAVES = 50;
 
-export function getCredentialSaveState(approvalId: string): CredentialSaveState | undefined {
-  return saveStates.get(approvalId);
+/** The saves, filled from session storage once: only this module writes the key. */
+function getSaveStates(): Map<string, CredentialSaveState> {
+  if (!saveStates) {
+    saveStates = new Map<string, CredentialSaveState>();
+    for (const approvalId of readRememberedSaves()) saveStates.set(approvalId, 'saved');
+  }
+
+  return saveStates;
 }
 
-/** Records a save starting, finishing, or failing (`undefined`), and tells every card that shows it. */
-export function setCredentialSaveState(approvalId: string, state: CredentialSaveState | undefined): void {
-  if (state) saveStates.set(approvalId, state);
-  else saveStates.delete(approvalId);
+function readRememberedSaves(): string[] {
+  try {
+    const stored = JSON.parse(globalThis.sessionStorage?.getItem(SAVED_APPROVALS_STORAGE_KEY) ?? '[]');
+
+    return Array.isArray(stored) ? stored.filter((id) => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberSave(approvalId: string): void {
+  try {
+    const ids = [...readRememberedSaves().filter((id) => id !== approvalId), approvalId];
+    globalThis.sessionStorage?.setItem(SAVED_APPROVALS_STORAGE_KEY, JSON.stringify(ids.slice(-MAX_REMEMBERED_SAVES)));
+  } catch {
+    // Storage is blocked: the save is still remembered until the page reloads.
+  }
+}
+
+export function getCredentialSaveState(approvalId: string): CredentialSaveState | undefined {
+  return getSaveStates().get(approvalId);
+}
+
+function setCredentialSaveState(approvalId: string, state: CredentialSaveState | undefined): void {
+  if (state) getSaveStates().set(approvalId, state);
+  else getSaveStates().delete(approvalId);
+  if (state === 'saved') rememberSave(approvalId);
 
   for (const listener of saveListeners) listener();
 }
@@ -40,6 +71,25 @@ export function subscribeCredentialSaves(listener: () => void): () => void {
   saveListeners.add(listener);
 
   return () => saveListeners.delete(listener);
+}
+
+/**
+ * Runs `save` once per approval and tells every card that shows it. A call while a save runs, or after it saved, does
+ * nothing and returns false. A failed save clears the state so the user can try again, and rethrows.
+ */
+export async function runCredentialSave(approvalId: string, save: () => Promise<void>): Promise<boolean> {
+  if (getCredentialSaveState(approvalId)) return false;
+
+  setCredentialSaveState(approvalId, 'saving');
+  try {
+    await save();
+  } catch (error) {
+    setCredentialSaveState(approvalId, undefined);
+    throw error;
+  }
+  setCredentialSaveState(approvalId, 'saved');
+
+  return true;
 }
 
 /** Whether an approval is the Copilot asking for a credential, which the dashboard saves before approving. */
@@ -71,20 +121,7 @@ export function getCredentialIntegrations(
       integration.active &&
       !integration.deleted &&
       integration.channel === channel &&
-      (channel === ChannelTypeEnum.PUSH || takesChatWebhook(integration.providerId))
-  );
-}
-
-/**
- * Whether the card can save this provider's webhook: a URL alone. Mattermost and Rocket.Chat also need a channel,
- * which the Credentials tab asks for, so they're left to it.
- */
-function takesChatWebhook(providerId: string): boolean {
-  return (
-    !isPhoneBasedChatProvider(providerId) &&
-    getAddableEndpointTypes(providerId, false).some(
-      (option) => option.type === ENDPOINT_TYPES.WEBHOOK && Object.keys(option.skeleton).join() === 'url'
-    )
+      (channel === ChannelTypeEnum.PUSH || takesWebhookUrlAlone(integration.providerId))
   );
 }
 
@@ -98,17 +135,67 @@ export function pickInitialIntegration(options: IIntegration[], providerId?: str
   return candidates.find((integration) => integration.primary) ?? candidates[0];
 }
 
+/**
+ * Why the card shows no form, or nothing when it can. The card saves in the browser before the approval, so the
+ * resumed turn's checks never see that save: it holds back itself while edits from Copilot are off, and until the
+ * setting is known (`'loading'`, `'error'`).
+ */
+export function describeCredentialFormBlocker({
+  request,
+  editsEnabled,
+  integrations,
+  hasOptions,
+  environmentName = 'This environment',
+}: {
+  request: CopilotCredentialRequest;
+  editsEnabled: boolean | 'loading' | 'error';
+  /** Whether any integrations are in; a failed refetch keeps the ones it had, which count as loaded. */
+  integrations: 'loading' | 'error' | 'loaded';
+  hasOptions: boolean;
+  environmentName?: string;
+}): string | undefined {
+  if (editsEnabled === 'loading') return 'Checking the Copilot settings…';
+  if (editsEnabled === 'error')
+    return "Couldn't check whether edits from Copilot are on. Reopen the Copilot to try again.";
+  if (!editsEnabled) {
+    return "An admin turned off edits from Copilot in Organization settings. Add it on the subscriber's page.";
+  }
+  if (integrations === 'loading') return 'Loading integrations…';
+  if (integrations === 'error') return "Couldn't load the integrations. Reopen the Copilot to try again.";
+  if (hasOptions) return undefined;
+
+  return request.channel === ChannelTypeEnum.PUSH
+    ? `${environmentName} has no active push integration. Connect one in Integrations first.`
+    : `${environmentName} has no active chat integration that takes a webhook URL alone. Add the webhook on the subscriber's page.`;
+}
+
+/**
+ * The record a decided card leaves. "Not saved", not "Skipped": a request left unanswered by a new message expires as
+ * denied. A value saved, or still saving, by then counts as such, though the Copilot was told nothing changed.
+ */
+export function describeCredentialDecision(
+  state: AgentApprovalPart['state'],
+  saveState: CredentialSaveState | undefined
+): string {
+  if (state === 'approved') return 'Saved';
+  if (saveState === 'saved') return "Saved, but the Copilot wasn't told";
+
+  return saveState === 'saving' ? "Saving, but the Copilot wasn't told" : 'Not saved';
+}
+
 /** The form's words for a push token or a chat webhook URL. */
 export function getCredentialCopy(channel: CredentialChannel, providerName?: string) {
   return channel === ChannelTypeEnum.PUSH
     ? {
         label: 'Push token',
+        noun: 'push token',
         placeholder: `Paste ${providerName ?? 'push'} token`,
         save: 'Save token',
         invalid: 'Enter the push token.',
       }
     : {
         label: 'Webhook URL',
+        noun: 'webhook URL',
         placeholder: 'https://…',
         save: 'Save webhook',
         invalid: 'Enter the full webhook URL, such as https://…',

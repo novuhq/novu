@@ -1,13 +1,15 @@
 import { ChannelTypeEnum, ChatProviderIdEnum, type IIntegration, PushProviderIdEnum } from '@novu/shared';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  describeCredentialDecision,
+  describeCredentialFormBlocker,
   getCredentialIntegrations,
   getCredentialSaveState,
   isCredentialRequest,
   isValidCredentialValue,
   pickInitialIntegration,
   readCredentialRequest,
-  setCredentialSaveState,
+  runCredentialSave,
   subscribeCredentialSaves,
 } from './copilot-credential';
 
@@ -127,23 +129,116 @@ describe('pickInitialIntegration', () => {
   });
 });
 
-describe('setCredentialSaveState', () => {
-  it('keeps each approval’s save across card mounts and tells every card that shows it', () => {
+describe('describeCredentialFormBlocker', () => {
+  const ready = {
+    request: { subscriberId: 'user_123', channel: ChannelTypeEnum.PUSH } as const,
+    editsEnabled: true,
+    integrations: 'loaded' as const,
+    hasOptions: true,
+    environmentName: 'Production',
+  };
+
+  it('shows the form once the integrations are in and edits from Copilot are on', () => {
+    expect(describeCredentialFormBlocker(ready)).toBeUndefined();
+  });
+
+  it('shows no form while edits from Copilot are off, though the save would go through the dashboard', () => {
+    expect(describeCredentialFormBlocker({ ...ready, editsEnabled: false })).toBe(
+      "An admin turned off edits from Copilot in Organization settings. Add it on the subscriber's page."
+    );
+  });
+
+  it('shows no form until the setting is known, so a slow or failed read never lets a save through', () => {
+    expect(describeCredentialFormBlocker({ ...ready, editsEnabled: 'loading' })).toBe('Checking the Copilot settings…');
+    expect(describeCredentialFormBlocker({ ...ready, editsEnabled: 'error' })).toBe(
+      "Couldn't check whether edits from Copilot are on. Reopen the Copilot to try again."
+    );
+  });
+
+  it('waits for the integrations, and says so when they fail to load, instead of saying there are none', () => {
+    expect(describeCredentialFormBlocker({ ...ready, integrations: 'loading', hasOptions: false })).toBe(
+      'Loading integrations…'
+    );
+    expect(describeCredentialFormBlocker({ ...ready, integrations: 'error', hasOptions: false })).toBe(
+      "Couldn't load the integrations. Reopen the Copilot to try again."
+    );
+  });
+
+  // A failed refetch keeps the integrations it had, which count as loaded: no match means none, not a load error.
+  it('names the environment that has no integration to save to', () => {
+    expect(describeCredentialFormBlocker({ ...ready, hasOptions: false })).toBe(
+      'Production has no active push integration. Connect one in Integrations first.'
+    );
+    expect(
+      describeCredentialFormBlocker({
+        ...ready,
+        request: { subscriberId: 'user_123', channel: ChannelTypeEnum.CHAT },
+        hasOptions: false,
+      })
+    ).toBe(
+      "Production has no active chat integration that takes a webhook URL alone. Add the webhook on the subscriber's page."
+    );
+  });
+});
+
+describe('runCredentialSave', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('saves once per approval, even when a second card asks while the first save runs', async () => {
     const listener = vi.fn();
     const unsubscribe = subscribeCredentialSaves(listener);
+    let finish: () => void = () => {};
+    const save = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
 
-    setCredentialSaveState('approval_1', 'saving');
-    expect(getCredentialSaveState('approval_1')).toBe('saving');
+    const first = runCredentialSave('approval_once', save);
+    expect(getCredentialSaveState('approval_once')).toBe('saving');
+    await expect(runCredentialSave('approval_once', save)).resolves.toBe(false);
 
-    setCredentialSaveState('approval_1', 'saved');
-    expect(getCredentialSaveState('approval_1')).toBe('saved');
-    expect(getCredentialSaveState('approval_2')).toBeUndefined();
+    finish();
+    await expect(first).resolves.toBe(true);
+    expect(getCredentialSaveState('approval_once')).toBe('saved');
+    await expect(runCredentialSave('approval_once', save)).resolves.toBe(false);
+    expect(save).toHaveBeenCalledTimes(1);
     expect(listener).toHaveBeenCalledTimes(2);
-
     unsubscribe();
-    setCredentialSaveState('approval_1', undefined);
-    expect(getCredentialSaveState('approval_1')).toBeUndefined();
-    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears a failed save so the user can try again, and rethrows', async () => {
+    await expect(runCredentialSave('approval_failed', () => Promise.reject(new Error('400')))).rejects.toThrow('400');
+    expect(getCredentialSaveState('approval_failed')).toBeUndefined();
+
+    await expect(runCredentialSave('approval_failed', () => Promise.resolve())).resolves.toBe(true);
+  });
+
+  it('remembers a saved approval across a reload, which resumes the pending approval', async () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => stored.set(key, value),
+    });
+
+    await runCredentialSave('approval_reloaded', () => Promise.resolve());
+    expect(JSON.parse(stored.get('novu-copilot-saved-credential-approvals') ?? '[]')).toContain('approval_reloaded');
+
+    // A reload starts the module over, filling it from session storage.
+    vi.resetModules();
+    const reloaded = await import('./copilot-credential');
+    expect(reloaded.getCredentialSaveState('approval_reloaded')).toBe('saved');
+    expect(reloaded.getCredentialSaveState('approval_never_saved')).toBeUndefined();
+  });
+});
+
+describe('describeCredentialDecision', () => {
+  it('records an approved request as saved', () => {
+    expect(describeCredentialDecision('approved', 'saved')).toBe('Saved');
+  });
+
+  it('never calls a value saved, or still saving, "Not saved" when a new message expired the request', () => {
+    expect(describeCredentialDecision('denied', 'saved')).toBe("Saved, but the Copilot wasn't told");
+    expect(describeCredentialDecision('denied', 'saving')).toBe("Saving, but the Copilot wasn't told");
+    expect(describeCredentialDecision('denied', undefined)).toBe('Not saved');
   });
 });
 

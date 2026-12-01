@@ -1,11 +1,13 @@
 import type { AgentApprovalPart } from '@novu/js';
 import { ChannelTypeEnum, ENDPOINT_TYPES, type IIntegration } from '@novu/shared';
-import { type ReactNode, useId, useMemo, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { SubscriberCredentialsProviderId } from '@/api/subscriber-credentials';
 import { Button } from '@/components/primitives/button';
 import { Input } from '@/components/primitives/input';
+import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { getProviderDisplayName } from '@/components/subscribers/credentials/build-credential-groups';
 import { CredentialVisibilityToggle } from '@/components/subscribers/credentials/credential-visibility-toggle';
+import { IS_CLOUD } from '@/config';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useCopilotSettings } from '@/hooks/use-copilot-settings';
 import { useCreateChannelEndpoint } from '@/hooks/use-create-channel-endpoint';
@@ -14,13 +16,16 @@ import { useUpdateSubscriberCredentials } from '@/hooks/use-update-subscriber-cr
 import { describeCopilotChange } from './copilot-approval';
 import {
   type CopilotCredentialRequest,
+  type CredentialSaveState,
+  describeCredentialDecision,
+  describeCredentialFormBlocker,
   getCredentialCopy,
   getCredentialIntegrations,
   getCredentialSaveState,
   isValidCredentialValue,
   pickInitialIntegration,
   readCredentialRequest,
-  setCredentialSaveState,
+  runCredentialSave,
   subscribeCredentialSaves,
 } from './copilot-credential';
 import { useCopilotWebChat } from './copilot-web-chat-context';
@@ -32,21 +37,14 @@ import { useCopilotWebChat } from './copilot-web-chat-context';
  */
 export function CopilotCredentialCard({ part }: { part: AgentApprovalPart }) {
   const { currentEnvironment } = useEnvironment();
-  const { integrations, isPending, isError } = useFetchIntegrations();
-  const { settings } = useCopilotSettings();
   const saveState = useCredentialSaveState(part.approvalId);
-  const request = readCredentialRequest(part.input);
-  const channel = request?.channel;
-  const options = useMemo(
-    () => (channel ? getCredentialIntegrations(integrations, currentEnvironment?._id, channel) : []),
-    [channel, integrations, currentEnvironment?._id]
-  );
+  const isStillPending = useIsStillPending(part.state);
   const change = describeCopilotChange(part, undefined, currentEnvironment?.name);
 
   if (part.state !== 'pending') {
     return (
       <p className="text-xs leading-4 text-text-soft">
-        {describeDecision(part.state, saveState === 'saved')}: {change}.
+        {describeCredentialDecision(part.state, saveState)}: {change}.
       </p>
     );
   }
@@ -65,19 +63,83 @@ export function CopilotCredentialCard({ part }: { part: AgentApprovalPart }) {
     );
   }
 
-  const unavailable = describeUnavailable({
+  return <PendingCredentialCard part={part} change={change} saveState={saveState} isStillPending={isStillPending} />;
+}
+
+function useCredentialSaveState(approvalId: string) {
+  return useSyncExternalStore(subscribeCredentialSaves, () => getCredentialSaveState(approvalId));
+}
+
+/**
+ * Whether the request still waits for the user, read when a save settles. A new message expires it meanwhile, and an
+ * approve then would fail and unlock the composer mid-turn; a closed popover leaves the card on Continue instead.
+ */
+function useIsStillPending(state: AgentApprovalPart['state']): () => boolean {
+  const pending = useRef(false);
+
+  useEffect(() => {
+    pending.current = state === 'pending';
+
+    return () => {
+      pending.current = false;
+    };
+  }, [state]);
+
+  return useCallback(() => pending.current, []);
+}
+
+/**
+ * Whether edits from Copilot are on, failing closed: the card saves before any check the turn makes, so it waits for
+ * the setting on Cloud, where it exists.
+ */
+function useCopilotEditsEnabled(): boolean | 'loading' | 'error' {
+  const { data, isError, settings } = useCopilotSettings();
+  if (!IS_CLOUD || data) return settings.editsEnabled;
+
+  return isError ? 'error' : 'loading';
+}
+
+function PendingCredentialCard({
+  part,
+  change,
+  saveState,
+  isStillPending,
+}: {
+  part: AgentApprovalPart;
+  change: string;
+  saveState: CredentialSaveState | undefined;
+  isStillPending: () => boolean;
+}) {
+  const { currentEnvironment } = useEnvironment();
+  const { integrations, isError } = useFetchIntegrations();
+  const editsEnabled = useCopilotEditsEnabled();
+  const request = readCredentialRequest(part.input);
+  const channel = request?.channel;
+  const options = useMemo(
+    () => (channel ? getCredentialIntegrations(integrations, currentEnvironment?._id, channel) : []),
+    [channel, integrations, currentEnvironment?._id]
+  );
+
+  if (!request) {
+    return (
+      <CredentialCardFrame title={change} approvalId={part.approvalId}>
+        <p className="text-xs leading-4 text-text-soft">This request doesn't name a subscriber and a channel.</p>
+      </CredentialCardFrame>
+    );
+  }
+
+  const blocker = describeCredentialFormBlocker({
     request,
-    editsEnabled: settings.editsEnabled,
-    isPending,
-    // A failed refetch keeps the integrations it had, and the form can still use them.
-    isError: isError && !integrations,
+    editsEnabled,
+    integrations: integrations ? 'loaded' : isError ? 'error' : 'loading',
     hasOptions: options.length > 0,
     environmentName: currentEnvironment?.name,
   });
-  if (!request || (unavailable && saveState !== 'saving')) {
+  // A save that started before a blocker appeared keeps its form until it settles.
+  if (blocker && saveState !== 'saving') {
     return (
       <CredentialCardFrame title={change} approvalId={part.approvalId}>
-        <p className="text-xs leading-4 text-text-soft">{unavailable}</p>
+        <p className="text-xs leading-4 text-text-soft">{blocker}</p>
       </CredentialCardFrame>
     );
   }
@@ -89,22 +151,9 @@ export function CopilotCredentialCard({ part }: { part: AgentApprovalPart }) {
       request={request}
       options={options}
       isSaving={saveState === 'saving'}
+      isStillPending={isStillPending}
     />
   );
-}
-
-function useCredentialSaveState(approvalId: string) {
-  return useSyncExternalStore(subscribeCredentialSaves, () => getCredentialSaveState(approvalId));
-}
-
-/**
- * The record a decided card leaves. "Not saved", not "Skipped": a request left unanswered by a new message expires as
- * denied. A value saved before that still counts as saved, though the Copilot was told nothing changed.
- */
-function describeDecision(state: AgentApprovalPart['state'], saved: boolean): string {
-  if (state === 'approved') return 'Saved';
-
-  return saved ? "Saved, but the Copilot wasn't told" : 'Not saved';
 }
 
 /** Approves a request whose value is already saved. */
@@ -125,42 +174,13 @@ function ContinueButton({ approvalId }: { approvalId: string }) {
   );
 }
 
-/** Why the form can't show, or nothing when it can. */
-function describeUnavailable({
-  request,
-  editsEnabled,
-  isPending,
-  isError,
-  hasOptions,
-  environmentName = 'This environment',
-}: {
-  request?: CopilotCredentialRequest;
-  editsEnabled: boolean;
-  isPending: boolean;
-  isError: boolean;
-  hasOptions: boolean;
-  environmentName?: string;
-}): string | undefined {
-  if (!request) return "This request doesn't name a subscriber and a channel.";
-  // The Copilot holds back its changes then, and this card is one of them, though it saves through the dashboard.
-  if (!editsEnabled) {
-    return "An admin turned off edits from Copilot in Organization settings. Add it on the subscriber's page.";
-  }
-  if (isPending) return 'Loading integrations…';
-  if (isError) return "Couldn't load the integrations. Reopen the Copilot to try again.";
-  if (hasOptions) return undefined;
-
-  return request.channel === ChannelTypeEnum.PUSH
-    ? `${environmentName} has no active push integration. Connect one in Integrations first.`
-    : `${environmentName} has no active chat integration that takes a webhook URL alone. Add the webhook on the subscriber's page.`;
-}
-
 function CredentialForm({
   approvalId,
   title,
   request,
   options,
   isSaving,
+  isStillPending,
 }: {
   approvalId: string;
   title: string;
@@ -168,6 +188,7 @@ function CredentialForm({
   options: IIntegration[];
   /** A save of this approval is running, perhaps started before the popover was reopened. */
   isSaving: boolean;
+  isStillPending: () => boolean;
 }) {
   const inputId = useId();
   const { respondToApproval, pendingApprovalId } = useCopilotWebChat();
@@ -196,19 +217,18 @@ function CredentialForm({
     }
 
     setError(undefined);
-    setCredentialSaveState(approvalId, 'saving');
     try {
-      await saveCredential(request, integration, value.trim());
+      const saved = await runCredentialSave(approvalId, () => saveCredential(request, integration, value.trim()));
+      if (!saved) return;
     } catch {
-      setCredentialSaveState(approvalId, undefined);
-      setError("Couldn't save it. Try again.");
+      // A toast, not an inline error: the popover may have closed meanwhile, unmounting this form.
+      showErrorToast(`Couldn't save the ${copy.noun} for ${request.subscriberId}.`);
 
       return;
     }
-    // The card then shows only Continue; this approval still goes out if the popover closed meanwhile.
-    setCredentialSaveState(approvalId, 'saved');
-    // Reports its own failure and leaves the card pending, so Continue can send it again.
-    await respondToApproval(approvalId, 'approved');
+    // The card now shows Continue, which this approve skips when the request expired or the popover closed meanwhile.
+    // It reports its own failure and leaves the card pending, so Continue can send it again.
+    if (isStillPending()) await respondToApproval(approvalId, 'approved');
   };
 
   return (
@@ -230,7 +250,7 @@ function CredentialForm({
         </Button>
       }
     >
-      {(options.length > 1 || !integration) && (
+      {(options.length > 1 || (options.length === 1 && !integration)) && (
         <div className="flex flex-wrap gap-1">
           {options.map((option) => (
             <Button
@@ -268,7 +288,7 @@ function CredentialForm({
           <CredentialVisibilityToggle
             visible={visible}
             onToggle={() => setVisible((current) => !current)}
-            ariaLabel={copy.label.toLowerCase()}
+            ariaLabel={copy.noun}
           />
         }
       />
