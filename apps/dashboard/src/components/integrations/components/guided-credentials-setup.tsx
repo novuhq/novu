@@ -76,8 +76,10 @@ type CredentialsGuide = {
    * Novu read the provider and add the webhook; Manual leaves both to the user.
    */
   manual?: Pick<CredentialsGuide, 'credentialsTitle' | 'credentialsDescription' | 'tracking'>;
-  /** A secret Novu signs its calls with, which the user pastes or has Novu generate (Push Webhook). */
+  /** A secret Novu signs its calls with, which the user pastes or has Novu generate (Push and Email Webhook). */
   generatedSecret?: CredentialsKeyEnum;
+  /** The field that says how Novu decodes the generated secret, which Generate writes it in (Email Webhook). */
+  generatedSecretEncoding?: CredentialsKeyEnum;
   /** Credentials another field of the guide sets or shows, so they have no field of their own. */
   managedFields?: CredentialsKeyEnum[];
   /** The credential fields in the order the guide shows them; the rest follow. */
@@ -314,6 +316,38 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       ...SENDER_OVERRIDES,
       [CredentialsKeyEnum.ApiKey]: { placeholder: 'xkeysib-…' },
     },
+  },
+  [EmailProviderIdEnum.EmailWebhook]: {
+    sourceStep: {
+      title: 'Set up an endpoint for Novu',
+      description: () =>
+        'Instead of sending through a provider, Novu POSTs each email to your endpoint as JSON, with the recipient, sender, subject, HTML and text, signed in the X-Novu-Signature header. Your server delivers it and answers 2xx; Novu retries a failed call.',
+      buttonLabel: 'Open the guide',
+      url: 'https://docs.novu.co/platform/integrations/email/webhook',
+    },
+    credentialsTitle: 'Enter the endpoint and sender',
+    credentialsDescription:
+      'Novu signs every call with the secret: an HMAC-SHA256 of the raw body, in hex. Keep a copy on your server to check that a call came from Novu. Choose Base-64 or HEX only for a binary key, such as one held in AWS KMS.',
+    generatedSecret: CredentialsKeyEnum.SecretKey,
+    generatedSecretEncoding: CredentialsKeyEnum.HmacSecretKeyEncoding,
+    fieldOrder: [
+      CredentialsKeyEnum.WebhookUrl,
+      CredentialsKeyEnum.HmacSecretKeyEncoding,
+      CredentialsKeyEnum.SecretKey,
+      CredentialsKeyEnum.From,
+      CredentialsKeyEnum.SenderName,
+    ],
+    fieldOverrides: {
+      ...SENDER_OVERRIDES,
+      [CredentialsKeyEnum.WebhookUrl]: {
+        displayName: 'Endpoint URL',
+        placeholder: 'https://api.acme.com/novu/email',
+        description: undefined,
+      },
+      [CredentialsKeyEnum.SecretKey]: { displayName: 'Signing secret', description: undefined },
+      [CredentialsKeyEnum.HmacSecretKeyEncoding]: { displayName: 'Secret encoding', description: undefined },
+    },
+    segmentedFields: [CredentialsKeyEnum.HmacSecretKeyEncoding],
   },
   [SmsProviderIdEnum.Twilio]: {
     sourceStep: {
@@ -595,6 +629,7 @@ export function GuidedCredentialsSetup({
           control={control}
           setValue={setValue}
           credential={credential}
+          encodingKey={guide.generatedSecretEncoding}
           isReadOnly={isReadOnly}
         />
       );

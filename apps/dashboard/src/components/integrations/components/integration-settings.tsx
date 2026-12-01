@@ -723,8 +723,17 @@ export function IntegrationSettings({
                   </SetupTip>
                 ) : guidedSetupProviderId || isCustomSmtp ? (
                   <SetupTip>
-                    Novu emails each subscriber’s <code className="font-code">email</code>. Set it when you create or
-                    identify subscribers.{' '}
+                    {provider.id === EmailProviderIdEnum.EmailWebhook ? (
+                      <>
+                        Novu sends each subscriber’s <code className="font-code">email</code> to your endpoint as the
+                        recipient.
+                      </>
+                    ) : (
+                      <>
+                        Novu emails each subscriber’s <code className="font-code">email</code>.
+                      </>
+                    )}{' '}
+                    Set it when you create or identify subscribers.{' '}
                     <a href={SUBSCRIBERS_DOCS_URL} target="_blank" rel="noopener noreferrer" className="underline">
                       Read docs
                     </a>
