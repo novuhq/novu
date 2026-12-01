@@ -7,13 +7,15 @@ import {
   PushProviderIdEnum,
   SmsProviderIdEnum,
 } from '@novu/shared';
-import { type ClipboardEvent, useId, useState } from 'react';
-import type { Control, UseFormSetValue } from 'react-hook-form';
-import { RiCheckLine, RiFileCopyLine, RiInformationFill } from 'react-icons/ri';
+import { type ClipboardEvent, type ReactNode, useId, useState } from 'react';
+import { type Control, type UseFormSetValue, useFormState, useWatch } from 'react-hook-form';
+import { RiArrowRightSLine, RiCheckLine, RiFileCopyLine, RiInformationFill } from 'react-icons/ri';
 import { SetupButton, SetupStep, SetupStepperRail } from '@/components/agents/setup-guide-primitives';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/primitives/collapsible';
 import { FormControl, FormField, FormItem } from '@/components/primitives/form/form';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { Switch } from '@/components/primitives/switch';
+import { cn } from '@/utils/ui';
 import type { IntegrationFormData } from '../types';
 import { ApnsEnvironmentField, ApnsKeyPaste, ApnsKeyUpload } from './apns-key-fields';
 import { AwsAccessKeyUpload, AwsRegionField } from './aws-access-key-fields';
@@ -91,6 +93,13 @@ type CredentialsGuide = {
   segmentedFields?: CredentialsKeyEnum[];
   /** Fills in the fields from a pasted block, such as environment variables or a key file's contents. */
   pasted?: PastedCredentials;
+  /**
+   * Fields most setups leave as they are, folded under "More options" in step 2 (SMS Webhook). The section opens by
+   * itself when one of them holds a value or an error.
+   */
+  moreOptions?: CredentialsKeyEnum[];
+  /** Fields shown only while a switch credential is on, by the switch's key (SMS Webhook's token authentication). */
+  shownWhen?: Partial<Record<CredentialsKeyEnum, CredentialsKeyEnum>>;
 };
 
 type PastedCredentials = {
@@ -358,6 +367,91 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       [CredentialsKeyEnum.HmacSecretKeyEncoding]: { displayName: 'Secret encoding', description: undefined },
     },
     segmentedFields: [CredentialsKeyEnum.HmacSecretKeyEncoding],
+  },
+  [SmsProviderIdEnum.GenericSms]: {
+    sourceStep: {
+      title: 'Set up an endpoint for Novu',
+      description: () =>
+        'Instead of sending through a provider, Novu POSTs each text to your endpoint as JSON, with to, content and sender, and your API key in a header you name. Your server sends the text and answers 2xx with the message ID.',
+      buttonLabel: 'Open the guide',
+      url: 'https://docs.novu.co/platform/integrations/sms/sms-webhook',
+    },
+    credentialsTitle: 'Enter the endpoint',
+    credentialsDescription:
+      'The endpoint must be reachable from the internet. Novu sends From as the sender unless a step sets its own.',
+    fieldOrder: [
+      CredentialsKeyEnum.BaseUrl,
+      CredentialsKeyEnum.ApiKeyRequestHeader,
+      CredentialsKeyEnum.ApiKey,
+      CredentialsKeyEnum.From,
+      CredentialsKeyEnum.SecretKeyRequestHeader,
+      CredentialsKeyEnum.SecretKey,
+      CredentialsKeyEnum.IdPath,
+      CredentialsKeyEnum.DatePath,
+      CredentialsKeyEnum.AuthenticateByToken,
+      CredentialsKeyEnum.Domain,
+      CredentialsKeyEnum.AuthenticationTokenKey,
+    ],
+    fieldOverrides: {
+      [CredentialsKeyEnum.BaseUrl]: { displayName: 'Endpoint URL', placeholder: 'https://api.acme.com/novu/sms' },
+      [CredentialsKeyEnum.ApiKeyRequestHeader]: {
+        displayName: 'API key header',
+        placeholder: 'X-API-Key',
+        description: undefined,
+      },
+      [CredentialsKeyEnum.ApiKey]: { displayName: 'API key', description: undefined },
+      [CredentialsKeyEnum.From]: { placeholder: '+1 415 555 0132 or Acme' },
+      [CredentialsKeyEnum.SecretKeyRequestHeader]: {
+        displayName: 'Secret header',
+        placeholder: 'X-API-Secret',
+        description: 'A second header Novu sends with the secret, for endpoints that check a key and a secret.',
+      },
+      [CredentialsKeyEnum.SecretKey]: { displayName: 'Secret', description: undefined },
+      [CredentialsKeyEnum.IdPath]: {
+        displayName: 'Message ID path',
+        placeholder: 'id',
+        description: 'Where the message ID is in your endpoint’s JSON response, such as data.id. Empty reads id.',
+        // The provider reads `id` when the path is empty, so the setup doesn't make every endpoint set it.
+        required: false,
+      },
+      [CredentialsKeyEnum.DatePath]: {
+        displayName: 'Date path',
+        placeholder: 'date',
+        description: 'Where the send date is in the response, such as data.date. Novu uses the time it sent otherwise.',
+      },
+      [CredentialsKeyEnum.AuthenticateByToken]: {
+        displayName: 'Authenticate with a token',
+        description:
+          'Novu first POSTs your API key headers to an auth URL, then sends the text with only the token it returns.',
+      },
+      [CredentialsKeyEnum.Domain]: {
+        displayName: 'Auth URL',
+        placeholder: 'https://api.acme.com/auth/token',
+        description: undefined,
+        // Required only while shown: a field the switch hides isn't mounted, so it isn't validated.
+        required: true,
+        tooltip: undefined,
+      },
+      [CredentialsKeyEnum.AuthenticationTokenKey]: {
+        displayName: 'Token header',
+        placeholder: 'X-Auth-Token',
+        required: true,
+        description: 'Novu reads the token from data.<this name> in the auth response and sends it in this header.',
+      },
+    },
+    moreOptions: [
+      CredentialsKeyEnum.SecretKeyRequestHeader,
+      CredentialsKeyEnum.SecretKey,
+      CredentialsKeyEnum.IdPath,
+      CredentialsKeyEnum.DatePath,
+      CredentialsKeyEnum.AuthenticateByToken,
+      CredentialsKeyEnum.Domain,
+      CredentialsKeyEnum.AuthenticationTokenKey,
+    ],
+    shownWhen: {
+      [CredentialsKeyEnum.Domain]: CredentialsKeyEnum.AuthenticateByToken,
+      [CredentialsKeyEnum.AuthenticationTokenKey]: CredentialsKeyEnum.AuthenticateByToken,
+    },
   },
   [SmsProviderIdEnum.Twilio]: {
     sourceStep: {
@@ -746,7 +840,13 @@ export function GuidedCredentialsSetup({
           description={guide.credentialsDescription}
           extraContent={
             <div className="flex flex-col gap-3" onPasteCapture={handlePaste}>
-              {shownCredentials.map(renderField)}
+              <CredentialFields
+                credentials={shownCredentials}
+                moreOptions={guide.moreOptions}
+                shownWhen={guide.shownWhen}
+                control={control}
+                renderField={renderField}
+              />
               {foundNote}
             </div>
           }
@@ -790,6 +890,67 @@ export function GuidedCredentialsSetup({
         />
       )}
     </SetupStepperRail>
+  );
+}
+
+/** A switch credential is on as a boolean, or as the string the form keeps until it is saved. */
+function isSwitchOn(value: unknown): boolean {
+  return value === true || value === 'true';
+}
+
+function hasValue(value: unknown): boolean {
+  return value !== undefined && value !== null && value !== '' && value !== false && value !== 'false';
+}
+
+/**
+ * Step 2's fields: those shown only while their switch is on are left out until it is, and the guide's
+ * `moreOptions` fold under a "More options" section, open from the start when one of them holds a value.
+ */
+function CredentialFields({
+  credentials,
+  moreOptions,
+  shownWhen,
+  control,
+  renderField,
+}: {
+  credentials: IConfigCredential[];
+  moreOptions?: CredentialsKeyEnum[];
+  shownWhen?: CredentialsGuide['shownWhen'];
+  control: Control<IntegrationFormData>;
+  renderField: (credential: IConfigCredential) => ReactNode;
+}) {
+  const values = useWatch({ control, name: 'credentials' }) as Record<string, unknown> | undefined;
+  const { errors } = useFormState({ control, name: 'credentials' });
+  const isMoreOption = (credential: IConfigCredential) => !!moreOptions?.includes(credential.key as CredentialsKeyEnum);
+  const visible = credentials.filter((credential) => {
+    const switchKey = shownWhen?.[credential.key as CredentialsKeyEnum];
+
+    return !switchKey || isSwitchOn(values?.[switchKey]);
+  });
+  const main = visible.filter((credential) => !isMoreOption(credential));
+  const more = visible.filter(isMoreOption);
+  // An existing integration that uses one of them, or a field the user must fix, shows the section open.
+  const errorKeys = Object.keys((errors.credentials as Record<string, unknown> | undefined) ?? {});
+  const needsAttention = more.some(
+    (credential) => hasValue(values?.[credential.key]) || errorKeys.includes(credential.key)
+  );
+  const [isOpen, setIsOpen] = useState(needsAttention);
+
+  return (
+    <>
+      {main.map(renderField)}
+      {more.length > 0 && (
+        <Collapsible open={isOpen || needsAttention} onOpenChange={setIsOpen} className="flex flex-col gap-3">
+          <CollapsibleTrigger className="text-label-xs text-text-sub hover:text-text-strong flex w-fit items-center gap-1">
+            <RiArrowRightSLine
+              className={cn('size-4 transition-transform', (isOpen || needsAttention) && 'rotate-90')}
+            />
+            More options
+          </CollapsibleTrigger>
+          <CollapsibleContent className="flex flex-col gap-3">{more.map(renderField)}</CollapsibleContent>
+        </Collapsible>
+      )}
+    </>
   );
 }
 
