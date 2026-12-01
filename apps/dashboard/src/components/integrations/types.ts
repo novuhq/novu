@@ -23,9 +23,20 @@ export type IntegrationFormData = {
   check: boolean;
   environmentId: string;
   rules?: Record<string, unknown> | null;
+  /**
+   * Set on submit for providers with Quick setup / Manual, so the create flow knows which one ran. Not a field of the
+   * form and not sent to the API.
+   */
+  setupMode?: 'quick' | 'manual';
 };
 
 export type IntegrationStep = 'select' | 'configure';
+
+/**
+ * Navigation state from a Manual setup to the new integration: the webhook secret the browser generated, which the
+ * API only returns masked from then on, so the drawer can show it next to the webhook URL once.
+ */
+export type NewWebhookSecretState = { newWebhookSecret?: { integrationId: string; value: string } };
 
 /** The integration a Quick setup made on the server, with the environment it lives in. */
 export type QuickSetupResult = {

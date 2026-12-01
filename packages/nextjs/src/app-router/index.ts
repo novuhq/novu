@@ -16,6 +16,7 @@ export {
   SlackConnectButton,
   SlackLinkUser,
   SubscriptionButton,
+  SubscriptionNotAllowedError,
   SubscriptionPreferences,
   TelegramConnectButton,
   useNovu,

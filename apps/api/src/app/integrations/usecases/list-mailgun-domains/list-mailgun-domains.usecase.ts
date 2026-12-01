@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { InstrumentUsecase, PinoLogger } from '@novu/application-generic';
+import { CacheService, InstrumentUsecase, PinoLogger } from '@novu/application-generic';
 import axios from 'axios';
+import { assertProviderLookupLimit } from '../../utils/assert-provider-lookup-limit';
 import { ListMailgunDomainsCommand } from './list-mailgun-domains.command';
 
 export type MailgunRegion = 'us' | 'eu';
@@ -45,12 +46,17 @@ const PAGE_SIZE = 1000;
  */
 @Injectable()
 export class ListMailgunDomains {
-  constructor(private logger: PinoLogger) {
+  constructor(
+    private logger: PinoLogger,
+    private cacheService: CacheService
+  ) {
     this.logger.setContext(this.constructor.name);
   }
 
   @InstrumentUsecase()
   async execute(command: ListMailgunDomainsCommand): Promise<ListMailgunDomainsResult> {
+    await this.assertWithinLimit(command.organizationId);
+
     const apiKey = command.apiKey.trim();
     const outcomes = await Promise.all([this.listRegion('us', apiKey), this.listRegion('eu', apiKey)]);
     const answered = outcomes.filter((outcome) => outcome.status === 'ok');
@@ -67,6 +73,14 @@ export class ListMailgunDomains {
       .sort((a, b) => Number(b.state === 'active') - Number(a.state === 'active') || a.name.localeCompare(b.name));
 
     return { status: 'ok', domains };
+  }
+
+  private assertWithinLimit(organizationId: string): Promise<void> {
+    return assertProviderLookupLimit(this.cacheService, {
+      keyPrefix: 'mailgun-domains-lookup',
+      organizationId,
+      message: 'Too many Mailgun lookups. Wait a minute and paste the key again.',
+    });
   }
 
   private async listRegion(region: MailgunRegion, apiKey: string): Promise<RegionOutcome> {

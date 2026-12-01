@@ -3,9 +3,9 @@ import { HttpError } from '../api/http-client';
 import { NovuEventEmitter } from '../event-emitter';
 import type { DefaultSchedule, Session as SessionResponse } from '../types';
 import { buildContextKey } from '../utils/build-context-key';
-import { NovuError } from '../utils/errors';
+import { NovuError, SubscriptionNotAllowedError } from '../utils/errors';
 import { isBrowser } from '../utils/is-browser';
-import { decodeJwtPayload, EXPIRY_SKEW_MS, getJwtExpiresAt, isJwtExpired } from '../utils/jwt';
+import { decodeJwtHeader, decodeJwtPayload, EXPIRY_SKEW_MS, getJwtExpiresAt, isJwtExpired } from '../utils/jwt';
 import { type SessionIdentity, type SubscriberIdentity, type TokenIdentity, warnOnce } from './identity';
 import type { InitializeSessionArgs } from './types';
 
@@ -26,6 +26,8 @@ type TokenSessionClaims = {
  * dead endpoint sees about one call per tab every 10 s, and a user who signs in again gets a working Inbox within 10 s.
  */
 export const RENEWAL_COOLDOWN_MS = 10_000;
+
+const TOPIC_GRANT_TYP = 'novu-subscriber-topic-grant+jwt';
 
 export class Session {
   #emitter: NovuEventEmitter;
@@ -234,6 +236,32 @@ export class Session {
     const renewAt = this.renewAt(token);
 
     return renewAt !== undefined && Date.now() >= renewAt;
+  }
+
+  public async getTopicGrant(topicKey: string): Promise<string | undefined> {
+    const identity = this.#identity;
+    if (identity.kind !== 'token') {
+      return undefined;
+    }
+
+    let grant: string;
+    try {
+      grant = await identity.getToken({ topicKey });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      warnOnce(`[Novu] ${reason}. Subscribing to ${topicKey} is shown as not allowed.`);
+      throw new SubscriptionNotAllowedError(topicKey, error);
+    }
+
+    if (decodeJwtHeader(grant)?.typ !== TOPIC_GRANT_TYP) {
+      const message =
+        `[Novu] The token source answered the request for a grant to ${topicKey} with another kind of token. ` +
+        'When it is asked for { topicKey }, mint the token with tokens.create({ topic: topicKey }).';
+      warnOnce(message);
+      throw new NovuError(message, undefined);
+    }
+
+    return grant;
   }
 
   public isCurrentToken(token: string): boolean {
@@ -460,7 +488,7 @@ export class Session {
   /** The customer sees nothing in the Inbox while their token source fails, so the reason goes to the console. */
   async #fetchLoginToken(identity: TokenIdentity): Promise<string> {
     try {
-      return await identity.getToken();
+      return await identity.getToken({});
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       warnOnce(`[Novu] ${reason}. The Inbox stays signed out until getting a token succeeds.`);

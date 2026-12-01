@@ -116,6 +116,8 @@ describe('the key guard', () => {
       "cat ~/.agent''inbox/config.json",
       'cat ~/.agent*/config.json',
       'cat $HOME/.a?entinbox/config.json',
+      // Bash joins a line ended by a backslash inside double quotes.
+      'cat ~/".age\\\nntinbox/config.json"',
       'env INBOX_CONFIG=x printenv',
       'cat docs/inbox/config.json',
       'head -n 5 docs/inbox/config.json && echo done',
@@ -128,6 +130,28 @@ describe('the key guard', () => {
     // From where it runs.
     expect(reaches('cat inbox/config.json', join(project, 'docs'))).toBe(true);
     expect(reaches('cat inbox/config.json')).toBe(false);
+  });
+
+  it('counts anything the shell works out for itself as reaching the key, as its words can hide the path', () => {
+    const guard = keyGuardFor(project, home);
+    const reaches = (command: string) => commandReachesKey(command, project, guard);
+
+    for (const command of [
+      "cat $HOME/$'\\x2eagentinbox'/config.json",
+      'cat "$HOME"/config.json',
+      'cat $(printf %s ~/.ag)entinbox/config.json',
+      'cat `echo ~`/x',
+      'cat README.md | sh',
+      'cat README.md; ls',
+      'cat < README.md',
+      'cat {a,b}.md',
+      "cat 'unclosed",
+      'cat ~root/x',
+      'cd ~+ && ls',
+    ]) {
+      expect(reaches(command), command).toBe(true);
+    }
+    expect(reaches("cat 'a b.md' && git status")).toBe(false);
   });
 
   it('reads each command of a chain from where the cd before it left the shell', () => {

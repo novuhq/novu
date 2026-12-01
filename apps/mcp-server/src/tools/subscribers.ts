@@ -3,9 +3,11 @@ import { z } from "zod";
 import type { FindSubscribersParams } from "../types/index";
 import { NovuApiUtils } from "../utils/api";
 import { maskSubscriberCredentials } from "../utils/subscriber-credentials";
+import { toSubscriberWriteResult } from "../utils/subscriber-results";
 import type { ToolAccessors } from "../utils/tool-accessors";
 import { ToolFactory } from "../utils/tool-factory";
 import { ValidationUtils } from "../utils/validation";
+import { SUBSCRIBER_TOOL_NAMES } from "./tool-names";
 
 const createSubscriberSchema = z.object({
 	avatar: z.string().optional().describe("Avatar URL or identifier"),
@@ -53,7 +55,7 @@ export function registerSubscriberTools(server: McpServer, accessors: ToolAccess
 					body,
 					endpoint: `/v2/subscribers${queryString}`,
 					formatSuccess: (data) =>
-						`Successfully created subscriber ${input.subscriberId}:\n\n${maskedJson(data)}`,
+						`Successfully created subscriber ${input.subscriberId}:\n\n${writeResultJson(data)}`,
 					identifier: input.subscriberId,
 					method: "POST",
 					successMessage: "created subscriber",
@@ -61,14 +63,14 @@ export function registerSubscriberTools(server: McpServer, accessors: ToolAccess
 				context.idempotencyKey,
 			);
 		},
-		name: "create_subscriber",
+		name: SUBSCRIBER_TOOL_NAMES.CREATE_SUBSCRIBER,
 		schema: createSubscriberSchema,
 	});
 
 	ToolFactory.createGetByIdTool(
 		server,
 		accessors,
-		"get_subscriber",
+		SUBSCRIBER_TOOL_NAMES.GET_SUBSCRIBER,
 		"Retrieve a single subscriber by their subscriberId with full profile details including channels, preferences, and custom data",
 		"/v2/subscribers/{id}",
 		"fetched subscriber",
@@ -89,7 +91,7 @@ export function registerSubscriberTools(server: McpServer, accessors: ToolAccess
 					body,
 					endpoint: `/v2/subscribers/${encodeURIComponent(subscriberId)}`,
 					formatSuccess: (data) =>
-						`Successfully updated subscriber ${subscriberId}:\n\n${maskedJson(data)}`,
+						`Successfully updated subscriber ${subscriberId}:\n\n${writeResultJson(data)}`,
 					identifier: subscriberId,
 					method: "PATCH",
 					successMessage: "updated subscriber",
@@ -97,7 +99,7 @@ export function registerSubscriberTools(server: McpServer, accessors: ToolAccess
 				context.idempotencyKey,
 			);
 		},
-		name: "update_subscriber",
+		name: SUBSCRIBER_TOOL_NAMES.UPDATE_SUBSCRIBER,
 		schema: z.object({
 			avatar: z.string().optional().describe("Updated avatar URL"),
 			data: z.record(z.string(), z.any()).optional().describe("Updated custom data"),
@@ -114,7 +116,7 @@ export function registerSubscriberTools(server: McpServer, accessors: ToolAccess
 	ToolFactory.createDeleteTool(
 		server,
 		accessors,
-		"delete_subscriber",
+		SUBSCRIBER_TOOL_NAMES.DELETE_SUBSCRIBER,
 		"Delete a subscriber by their subscriberId. This action is irreversible.",
 		"/v2/subscribers/{id}",
 		"deleted subscriber",
@@ -125,7 +127,7 @@ export function registerSubscriberTools(server: McpServer, accessors: ToolAccess
 	ToolFactory.createQueryGetTool(
 		server,
 		accessors,
-		"find_subscribers",
+		SUBSCRIBER_TOOL_NAMES.FIND_SUBSCRIBERS,
 		"Search for subscribers using various query parameters like email, name, phone number, or subscriber ID",
 		"found subscribers",
 		findSubscribersSchema,
@@ -153,6 +155,14 @@ export function registerSubscriberTools(server: McpServer, accessors: ToolAccess
 				]),
 		},
 	);
+}
+
+/**
+ * What a create or update returns: who the subscriber is, and their page. The phone number,
+ * custom data and credentials stay out; get_subscriber reads the whole profile.
+ */
+function writeResultJson(data: unknown): string {
+	return JSON.stringify(toSubscriberWriteResult(data), null, 2);
 }
 
 /** Subscriber responses carry push tokens and chat webhook URLs; MCP clients get them masked. */
