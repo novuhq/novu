@@ -1,5 +1,5 @@
 import { IntegrationRepository, SubscriberRepository } from '@novu/dal';
-import { ChannelTypeEnum, InAppProviderIdEnum, UserSessionData } from '@novu/shared';
+import { buildDashboardWebChatSubscriberId, ChannelTypeEnum, InAppProviderIdEnum, UserSessionData } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import jwt, { JwtPayload } from 'jsonwebtoken';
@@ -63,6 +63,43 @@ describe('Dashboard Inbox token - /environments/me/dashboard-inbox-token (POST) 
       .get('/v1/inbox/notifications')
       .set('Authorization', `Bearer ${res.body.data.token}`);
     expect(feed.status).to.equal(200);
+  });
+
+  it("should sign the session user's Web Chat tester into an HMAC-protected Inbox", async () => {
+    const testerId = buildDashboardWebChatSubscriberId(session.user._id);
+
+    const res = await openInbox({ identity: 'webChatTester' });
+
+    expect(res.status, JSON.stringify(res.body)).to.equal(201);
+    expect((jwt.decode(res.body.data.token) as JwtPayload).subscriberId).to.equal(testerId);
+    const tester = await subscriberRepository.findOne({
+      _environmentId: session.environment._id,
+      subscriberId: testerId,
+    });
+    expect(tester?.email).to.equal(session.user.email);
+
+    const feed = await session.testAgent
+      .get('/v1/inbox/notifications')
+      .set('Authorization', `Bearer ${res.body.data.token}`);
+    expect(feed.status).to.equal(200);
+  });
+
+  it('should reject an identity the dashboard does not sign', async () => {
+    const res = await requestToken({ identity: 'someone-else' });
+
+    expect(res.status).to.equal(400);
+  });
+
+  it('should sign the session user even when the body names another subscriber', async () => {
+    const res = await openInbox({ subscriberId: 'another-subscriber' });
+
+    expect(res.status, JSON.stringify(res.body)).to.equal(201);
+    expect((jwt.decode(res.body.data.token) as JwtPayload).subscriberId).to.equal(session.user._id);
+    const other = await subscriberRepository.findOne({
+      _environmentId: session.environment._id,
+      subscriberId: 'another-subscriber',
+    });
+    expect(other).to.equal(null);
   });
 
   it('should keep opening the Inbox after the environment API keys are regenerated', async () => {
