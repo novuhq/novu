@@ -39,8 +39,19 @@ export const useSubscription = (props: UseSubscriptionProps): UseSubscriptionRes
   const [isLoading, setIsLoading] = useState(true);
   const [isFetching, setIsFetching] = useState(false);
 
+  const { begin } = useIdentitySwitch(novu, {
+    reset: () => {
+      setSubscription(undefined);
+      setError(undefined);
+      setIsLoading(true);
+      setIsFetching(false);
+    },
+    refetch: () => void refetch(),
+  });
+
   const fetchSubscription = useCallback(
     async (options?: { refetch: boolean }) => {
+      const isCurrent = begin();
       const { topicKey, identifier, onSuccess, onError } = propsRef.current;
       if (options?.refetch) {
         setError(undefined);
@@ -60,6 +71,10 @@ export const useSubscription = (props: UseSubscriptionProps): UseSubscriptionRes
         )
       );
 
+      if (!isCurrent()) {
+        return;
+      }
+
       if (response.error) {
         setError(response.error);
         onError?.(response.error);
@@ -70,7 +85,7 @@ export const useSubscription = (props: UseSubscriptionProps): UseSubscriptionRes
       setIsLoading(false);
       setIsFetching(false);
     },
-    [novu, currentIdentifier]
+    [novu, currentIdentifier, begin]
   );
 
   useEffect(() => {
@@ -172,11 +187,6 @@ export const useSubscription = (props: UseSubscriptionProps): UseSubscriptionRes
   }, [novu, fetchSubscription, currentIdentifier]);
 
   const refetch = useCallback(() => fetchSubscription({ refetch: true }), [fetchSubscription]);
-
-  useIdentitySwitch(novu, () => {
-    setSubscription(undefined);
-    void refetch();
-  });
 
   return {
     subscription,

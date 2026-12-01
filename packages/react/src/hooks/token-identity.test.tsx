@@ -85,10 +85,14 @@ const TOKEN_ENDPOINT = '/api/novu-token';
 const tokenEndpointBodies: unknown[] = [];
 const requests: Array<{ url: string; subscriberId?: string }> = [];
 const signedOut = new Set<string>();
-/** A notifications list request of this subscriber waits for the test to release it. */
+/** The token endpoint answers 403 for these tenants. */
+const refusedTenants = new Set<string>();
+/** A notifications list request of this subscriber (`dana@globex` with a tenant) waits for the test to release it. */
 const heldLists = new Map<string, () => void>();
 const newNotifications = new Map<string, string[]>();
 const newNotificationsOf = (subscriberId?: string) => (subscriberId && newNotifications.get(subscriberId)) || [];
+/** A preferences request with a token for this tenant waits for the test to release it. */
+const heldPreferences = new Map<string, () => void>();
 
 const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
@@ -96,6 +100,9 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
   if (url === TOKEN_ENDPOINT) {
     const body = JSON.parse(String(init?.body)) as { context?: { tenant?: string } };
     tokenEndpointBodies.push(body);
+    if (body.context?.tenant && refusedTenants.has(body.context.tenant)) {
+      return { ok: false, status: 403, json: async () => ({ message: 'Forbidden' }) };
+    }
 
     return json({ token: `login:dana@${body.context?.tenant}` });
   }
@@ -117,15 +124,24 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     return { ok: false, status: 401, json: async () => ({ statusCode: 401, message: 'Unauthorized' }) };
   }
   if (url.includes('/notifications/count')) {
-    return json({
-      data: [{ count: caller === 'bob' ? 2 : newNotificationsOf(caller).length, filter: { read: false } }],
-    });
+    const counts: Record<string, number> = { 'dana@acme': 5, bob: 2 };
+    const tenant = tenantOf(bearer);
+    const count =
+      (counts[tenant ? `${caller}@${tenant}` : (caller ?? '')] ?? 0) + newNotificationsOf(caller).length;
+
+    return json({ data: [{ count, filter: { read: false } }] });
   }
   if (url.includes('/subscriptions/')) {
     return json({ data: caller === 'bob' ? { id: 'sub_bob', identifier: 'tk_news:si_bob' } : null });
   }
   if (url.includes('/inbox/preferences')) {
-    return json({ data: [{ level: 'global', enabled: true, channels: { email: caller === 'bob' } }] });
+    const tenant = tenantOf(bearer);
+    if (tenant && heldPreferences.get(tenant)) {
+      await new Promise<void>((resolve) => heldPreferences.set(tenant, resolve));
+    }
+    const workflow = tenant ? { identifier: `${tenant}_workflow` } : undefined;
+
+    return json({ data: [{ level: 'global', enabled: true, channels: { email: caller === 'bob' }, workflow }] });
   }
   if (url.includes('/web-chat/conversations/') && url.includes('/events')) {
     return json({
@@ -152,12 +168,11 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     });
   }
   if (url.includes('/inbox/notifications') && !url.includes('/count')) {
-    const held = caller ? heldLists.get(caller) : undefined;
-    if (held) {
-      await new Promise<void>((resolve) => heldLists.set(caller as string, resolve));
-    }
-
     const tenant = tenantOf(bearer);
+    const heldKey = tenant ? `${caller}@${tenant}` : caller;
+    if (heldKey && heldLists.get(heldKey)) {
+      await new Promise<void>((resolve) => heldLists.set(heldKey, resolve));
+    }
     const ids = [...newNotificationsOf(caller), `${tenant ? `${tenant}_` : ''}${caller}_notification`];
 
     return json({ data: ids.map((id) => ({ id })), hasMore: false, filter: {} });
@@ -183,8 +198,10 @@ beforeEach(() => {
   requests.length = 0;
   tokenEndpointBodies.length = 0;
   signedOut.clear();
+  refusedTenants.clear();
   heldLists.clear();
   newNotifications.clear();
+  heldPreferences.clear();
   vi.stubGlobal('WebSocket', FakeWebSocket);
   vi.stubGlobal('fetch', fakeFetch);
   Object.defineProperty(navigator, 'locks', { value: createLockManager(), configurable: true });
@@ -227,6 +244,68 @@ describe('switching the context of a token source', () => {
     expect(openSockets.map((ws) => tenantOf(new URL(ws.url).searchParams.get('token') ?? ''))).toEqual(['globex']);
   });
 
+  it("shows the token route's refusal instead of the old context's data", async () => {
+    let state: { notifications?: string[]; notificationsError?: unknown; unread?: number } = {};
+    const Probe = () => {
+      const { notifications, error } = useNotifications();
+      const { counts } = useCounts({ filters: [{ read: false }] });
+      state = {
+        notifications: notifications?.map((notification) => notification.id),
+        notificationsError: error,
+        unread: counts?.[0]?.count,
+      };
+
+      return null;
+    };
+    const App = ({ tenant }: { tenant: string }) => (
+      <NovuProvider applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} context={{ tenant }}>
+        <Probe />
+      </NovuProvider>
+    );
+    const view = render(<App tenant="acme" />);
+    await flush();
+    expect(state).toMatchObject({ notifications: ['acme_dana_notification'], unread: 5 });
+
+    refusedTenants.add('initech');
+    view.rerender(<App tenant="initech" />);
+    await flush();
+
+    expect(state.notifications).toBeUndefined();
+    expect(state.unread).toBeUndefined();
+    expect(state.notificationsError).toBeDefined();
+  });
+
+  it("does not show the old context's notifications while the new context's load", async () => {
+    let state: { notifications?: string[]; isLoading?: boolean } = {};
+    const Probe = () => {
+      const { notifications, isLoading } = useNotifications();
+      state = { notifications: notifications?.map((notification) => notification.id), isLoading };
+
+      return null;
+    };
+    const App = ({ tenant }: { tenant: string }) => (
+      <NovuProvider applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} context={{ tenant }}>
+        <Probe />
+      </NovuProvider>
+    );
+    const view = render(<App tenant="acme" />);
+    await flush();
+    expect(state.notifications).toEqual(['acme_dana_notification']);
+
+    heldLists.set('dana@globex', () => {});
+    view.rerender(<App tenant="globex" />);
+    await flush();
+
+    expect(state).toEqual({ notifications: undefined, isLoading: true });
+
+    await act(async () => {
+      heldLists.get('dana@globex')?.();
+    });
+    await flush();
+
+    expect(state).toEqual({ notifications: ['globex_dana_notification'], isLoading: false });
+  });
+
   it('keeps the client and its session when only the context data changes', async () => {
     let novu: ReturnType<typeof useNovu> | undefined;
     const Probe = () => {
@@ -252,6 +331,39 @@ describe('switching the context of a token source', () => {
 
     expect(novu).toBe(first);
     expect(tokenEndpointBodies).toEqual([{ context: { tenant: 'acme' } }]);
+  });
+
+  it("shows the new context's data when a request of the old context answers after the switch", async () => {
+    let state: { notifications?: string[]; workflow?: string } = {};
+    const Probe = () => {
+      const { notifications } = useNotifications();
+      const { preferences } = usePreferences();
+      state = {
+        notifications: notifications?.map((notification) => notification.id),
+        workflow: preferences?.[0]?.workflow?.identifier,
+      };
+
+      return null;
+    };
+    const App = ({ tenant }: { tenant: string }) => (
+      <NovuProvider applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} context={{ tenant }}>
+        <Probe />
+      </NovuProvider>
+    );
+    heldLists.set('dana@acme', () => {});
+    heldPreferences.set('acme', () => {});
+    const view = render(<App tenant="acme" />);
+    await flush();
+
+    view.rerender(<App tenant="globex" />);
+    await flush();
+    await act(async () => {
+      heldLists.get('dana@acme')?.();
+      heldPreferences.get('acme')?.();
+    });
+    await flush();
+
+    expect(state).toEqual({ notifications: ['globex_dana_notification'], workflow: 'globex_workflow' });
   });
 });
 
