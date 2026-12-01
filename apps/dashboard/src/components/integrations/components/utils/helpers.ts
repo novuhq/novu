@@ -144,6 +144,7 @@ const GUIDED_SETUP_PROVIDERS = [
   PushProviderIdEnum.FCM,
   PushProviderIdEnum.APNS,
   PushProviderIdEnum.EXPO,
+  PushProviderIdEnum.PushWebhook,
 ] as const;
 export type GuidedSetupProviderId = (typeof GUIDED_SETUP_PROVIDERS)[number];
 
