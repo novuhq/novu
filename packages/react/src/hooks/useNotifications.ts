@@ -132,6 +132,7 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
   const length = data?.length;
   const after = length ? data[length - 1].id : undefined;
   const afterRef = useDataRef<string | undefined>(after);
+  const dataRef = useDataRef(data);
 
   useEffect(() => {
     const listener = ({
@@ -197,8 +198,10 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
       }
 
       if (response.error) {
-        setError(response.error);
-        onError?.(response.error);
+        if (mode !== 'reloadInBackground' || !dataRef.current) {
+          setError(response.error);
+          onError?.(response.error);
+        }
         setIsLoading(false);
         setIsFetching(false);
       } else if (response.data) {
@@ -211,7 +214,7 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
         setIsFetching(false);
       }
     },
-    [novu, filterRef, afterRef, limit, onError, onSuccess]
+    [novu, filterRef, afterRef, dataRef, limit, onError, onSuccess]
   );
 
   useEffect(() => {
