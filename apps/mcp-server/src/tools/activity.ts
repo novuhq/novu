@@ -158,9 +158,13 @@ async function listInsideRetention(
 	const result = await list(createdAfter);
 	if (!createdAfter || result.ok || result.status !== 402) return { createdAfter, result };
 
+	const fromWindowStart = await list(undefined);
+	// The API refuses a window start after createdBefore as a reversed range: nothing in the range is kept, so the 402 stands.
+	if (!fromWindowStart.ok && fromWindowStart.status === 400) return { createdAfter, result };
+
 	return {
 		note: `createdAfter ${createdAfter} is before your plan's activity retention window, so this searched from the start of the window instead. ${apiMessage(result)}`,
-		result: await list(undefined),
+		result: fromWindowStart,
 	};
 }
 

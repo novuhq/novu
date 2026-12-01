@@ -337,11 +337,20 @@ describe("get_workflow_runs", () => {
 	});
 
 	it("explains a date range wholly outside the plan's retention and what to send instead", async () => {
+		// Without createdGte the API starts at the window's start, after createdBefore, and refuses the range as reversed.
 		const api = fakeApi(
+			(url) =>
+				url.pathname === "/v1/activity/workflow-runs" && url.searchParams.has("createdGte")
+					? { body: { message: RANGE_EXCEEDS_RETENTION, statusCode: 402 }, status: 402 }
+					: undefined,
 			path(
 				"/v1/activity/workflow-runs",
-				{ message: RANGE_EXCEEDS_RETENTION, statusCode: 402 },
-				402,
+				{
+					message:
+						"Invalid date range: start date (after) must be earlier than end date (before)",
+					statusCode: 400,
+				},
+				400,
 			),
 		);
 
