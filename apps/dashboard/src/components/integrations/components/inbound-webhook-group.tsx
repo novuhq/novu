@@ -9,8 +9,8 @@ import { useAutoConfigureIntegration } from '../../../hooks/use-auto-configure-i
 import { IntegrationFormData, NewWebhookSecretState } from '../types';
 import { CredentialSection } from './credential-section';
 import { InboundWebhookUrl } from './inbound-webhook-url';
-import { WebhookSecretHeader } from './postmark-server-fields';
 import { configurationToCredential } from './utils/helpers';
+import { WebhookSecretHeader } from './webhook-secret-fields';
 
 type InboundWebhookGroupProps = {
   integrationId?: string;

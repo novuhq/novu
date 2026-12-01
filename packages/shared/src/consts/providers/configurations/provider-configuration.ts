@@ -73,6 +73,31 @@ const postmarkConfigurations: ConfigConfiguration[] = [
   },
 ];
 
+/** Brevo doesn't sign webhooks: the signing key is the bearer token Novu's webhook sends in its Authorization header. */
+const brevoConfigurations: ConfigConfiguration[] = [
+  {
+    key: 'inboundWebhookEnabled',
+    displayName: 'Email Activity Tracking',
+    tooltip: emailActivityTrackingTooltip,
+    type: 'switch',
+    required: false,
+    links: [
+      {
+        text: 'manual set-up guide',
+        url: 'https://docs.novu.co/platform/integrations/email/activity-tracking',
+      },
+    ],
+  },
+  {
+    key: 'inboundWebhookSigningKey',
+    displayName: 'Webhook bearer token',
+    tooltip:
+      'Set by Novu when it adds the webhook in Brevo. Every event must carry it as a bearer token; leave it empty for a webhook added by hand without one.',
+    type: 'string',
+    required: false,
+  },
+];
+
 const anypostConfigurations: ConfigConfiguration[] = [
   {
     key: 'inboundWebhookEnabled',
@@ -206,6 +231,15 @@ export const postmarkGroupConfigurations: ConfigConfigurationGroup[] = [
   {
     groupType: 'inboundWebhook',
     configurations: postmarkConfigurations,
+    enabler: 'inboundWebhookEnabled',
+    setupWebhookUrlGuide: 'https://docs.novu.co/platform/integrations/email/activity-tracking',
+  },
+];
+
+export const brevoGroupConfigurations: ConfigConfigurationGroup[] = [
+  {
+    groupType: 'inboundWebhook',
+    configurations: brevoConfigurations,
     enabler: 'inboundWebhookEnabled',
     setupWebhookUrlGuide: 'https://docs.novu.co/platform/integrations/email/activity-tracking',
   },

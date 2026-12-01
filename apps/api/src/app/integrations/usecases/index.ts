@@ -27,6 +27,7 @@ import { GenerateSlackOauthUrl } from './generate-chat-oath-url/generate-slack-o
 import { GenerateWebexOauthUrl } from './generate-chat-oath-url/generate-webex-oath-url/generate-webex-oauth-url.usecase';
 import { GenerateMsTeamsArmTemplate } from './generate-msteams-arm-template/generate-msteams-arm-template.usecase';
 import { GetMsTeamsArmTemplate } from './generate-msteams-arm-template/get-msteams-arm-template.usecase';
+import { GetBrevoAccount } from './get-brevo-account/get-brevo-account.usecase';
 import { GetInAppActivated } from './get-in-app-activated/get-in-app-activated.usecase';
 import { GetIntegrationStoreTelegramMobileLinkStatus } from './get-integration-store-telegram-mobile-link-status/get-integration-store-telegram-mobile-link-status.usecase';
 import { GetIntegrations } from './get-integrations/get-integrations.usecase';
@@ -85,6 +86,7 @@ export const USE_CASES = [
   TestIntegrationConnection,
   ListMailgunDomains,
   GetPostmarkServer,
+  GetBrevoAccount,
   SlackQuickSetup,
   SlackTestMessage,
   WhatsAppValidateToken,
