@@ -3,8 +3,8 @@ export type WebChatSession = {
   environmentId: string;
   organizationId: string;
   contextKeys?: string[];
-  /** The session came from a subscriber token, so the customer's server signed its `contextKeys`. */
-  contextVerified: boolean;
+  /** Signed in with a subscriber token, so the customer's server signed its `contextKeys`. */
+  isTokenSession: boolean;
 };
 
 export type WebChatDeliverMessageParams = {

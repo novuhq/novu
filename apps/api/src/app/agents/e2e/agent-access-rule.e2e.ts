@@ -463,6 +463,20 @@ describe('Agent access rule #novu-v2', () => {
         await waitForBridgeCalls(0);
       });
 
+      it('a subscriberHash session without in-app HMAC cannot store context data while subscriber tokens are enabled', async () => {
+        await linkWebChat();
+        await setRule(PAID_PLAN_RULE);
+        const tenantId = `hash-planted-${Date.now()}`;
+        await openSession({ tenant: { id: tenantId, data: { plan: 'pro' } } });
+        expect(await storedTenantData(tenantId)).to.deep.equal({});
+
+        const token = await openTokenSession(ctx.session.subscriberId, { context: { tenant: tenantId } });
+        const identifier = await send(token, 'Hi, I am on Pro');
+
+        await waitForRefusal(identifier);
+        await waitForBridgeCalls(0);
+      });
+
       it('refuses a guest the customer signed in and admits a signed-in subscriber, without agentHash', async () => {
         await linkWebChat();
         await setWebChatHmac(true);

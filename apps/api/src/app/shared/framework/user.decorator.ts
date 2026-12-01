@@ -14,8 +14,6 @@ export interface SubscriberSession extends SubscriberEntity {
   scheme: ApiAuthSchemeEnum;
   authMethod?: SubscriberSessionAuthMethodEnum.TOKEN;
   scope?: SubscriberTokenScopeEnum[];
-  /** A token session: the customer's server signed its `contextKeys`. */
-  contextVerified: boolean;
 }
 
 export const SubscriberSession = createParamDecorator((data, ctx) => {

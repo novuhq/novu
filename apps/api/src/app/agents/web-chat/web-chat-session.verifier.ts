@@ -50,7 +50,7 @@ export class WebChatSessionVerifier {
         environmentId: subscriber._environmentId,
         organizationId: subscriber._organizationId,
         contextKeys: Array.isArray(payload.contextKeys) ? payload.contextKeys : [],
-        contextVerified: payload.authMethod === SubscriberSessionAuthMethodEnum.TOKEN,
+        isTokenSession: payload.authMethod === SubscriberSessionAuthMethodEnum.TOKEN,
       };
     } catch {
       return null;

@@ -36,7 +36,7 @@ const SESSION: WebChatSession = {
   subscriberId: 'sub_1',
   environmentId: 'env_1',
   organizationId: 'org_1',
-  contextVerified: false,
+  isTokenSession: false,
 };
 
 function createConfig(overrides: Partial<WebChatAdapterConfig> = {}): WebChatAdapterConfig {
@@ -506,7 +506,7 @@ describe('NovuWebChatAdapterImpl', () => {
 
     it("stamps the session's contextVerified on the message raw, never the client's", async () => {
       const token = await createAdapter(
-        createConfig({ verifySession: async () => ({ ...SESSION, contextVerified: true }) })
+        createConfig({ verifySession: async () => ({ ...SESSION, isTokenSession: true }) })
       );
       const unsigned = await createAdapter();
 
@@ -521,7 +521,7 @@ describe('NovuWebChatAdapterImpl', () => {
       const token = await createAdapter(
         createConfig({
           authorizeResume: async () => true,
-          verifySession: async () => ({ ...SESSION, contextVerified: true }),
+          verifySession: async () => ({ ...SESSION, isTokenSession: true }),
         })
       );
       const unsigned = await createAdapter(createConfig({ authorizeResume: async () => true }));
