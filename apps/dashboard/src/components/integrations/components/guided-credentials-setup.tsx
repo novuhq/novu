@@ -21,6 +21,7 @@ import { BrevoAccountFields } from './brevo-account-fields';
 import { CredentialSection } from './credential-section';
 import { MailgunDomainFields } from './mailgun-domain-fields';
 import { isLikelyAwsCredentialsBlock, parseAwsCredentials } from './parse-aws-credentials';
+import { isLikelyOneSignalCredentialsBlock, parseOneSignalCredentials } from './parse-onesignal-credentials';
 import { isLikelyResendCredentialsBlock, parseResendCredentials } from './parse-resend-credentials';
 import { PostmarkServerFields } from './postmark-server-fields';
 import { type ProviderSetupMode, SetupSegmentedControl } from './provider-setup-layout';
@@ -117,6 +118,15 @@ const AWS_PASTED: PastedCredentials = {
     [CredentialsKeyEnum.ApiKey]: 'Access key ID',
     [CredentialsKeyEnum.SecretKey]: 'Secret access key',
     [CredentialsKeyEnum.Region]: 'Region',
+  },
+};
+
+const ONESIGNAL_PASTED: PastedCredentials = {
+  isBlock: isLikelyOneSignalCredentialsBlock,
+  parse: parseOneSignalCredentials,
+  labels: {
+    [CredentialsKeyEnum.ApplicationId]: 'App ID',
+    [CredentialsKeyEnum.ApiKey]: 'App API key',
   },
 };
 
@@ -449,6 +459,39 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     credentialsDescription:
       'Novu sends it with every push. To have Expo refuse pushes sent without a token, turn on enhanced push security on the same page.',
     tracking: PUSH_TRACKING,
+  },
+  [PushProviderIdEnum.OneSignal]: {
+    sourceStep: {
+      title: 'Create an App API key for Novu',
+      description: (keyName) =>
+        `Open your app in OneSignal, then Settings and Keys & IDs. Copy the App ID and add an App API key named “${keyName}”. OneSignal shows the key once, and an Organization API key can’t send.`,
+      buttonLabel: 'Open OneSignal apps',
+      url: 'https://dashboard.onesignal.com/apps',
+    },
+    credentialsTitle: 'Paste the App ID and key',
+    credentialsDescription:
+      'Player ID sends to the player IDs in each subscriber’s deviceTokens. Pick External ID when your app calls OneSignal.login with the subscriber’s ID: their deviceTokens then hold that external ID.',
+    tracking: PUSH_TRACKING,
+    fieldOrder: [CredentialsKeyEnum.ApplicationId, CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.ApiVersion],
+    fieldOverrides: {
+      [CredentialsKeyEnum.ApplicationId]: {
+        displayName: 'App ID',
+        placeholder: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
+      },
+      [CredentialsKeyEnum.ApiKey]: { displayName: 'App API key', placeholder: 'os_v2_app_…' },
+      // Unset sends with the player model, as the integration always has, so that choice shows until one is made.
+      [CredentialsKeyEnum.ApiVersion]: {
+        displayName: 'Send to',
+        description: undefined,
+        value: 'playerModel',
+        dropdown: [
+          { name: 'Player ID', value: 'playerModel' },
+          { name: 'External ID', value: 'externalId' },
+        ],
+      },
+    },
+    segmentedFields: [CredentialsKeyEnum.ApiVersion],
+    pasted: ONESIGNAL_PASTED,
   },
 };
 

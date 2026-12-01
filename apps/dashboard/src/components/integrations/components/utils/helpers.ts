@@ -146,6 +146,7 @@ const GUIDED_SETUP_PROVIDERS = [
   PushProviderIdEnum.APNS,
   PushProviderIdEnum.EXPO,
   PushProviderIdEnum.PushWebhook,
+  PushProviderIdEnum.OneSignal,
 ] as const;
 export type GuidedSetupProviderId = (typeof GUIDED_SETUP_PROVIDERS)[number];
 
