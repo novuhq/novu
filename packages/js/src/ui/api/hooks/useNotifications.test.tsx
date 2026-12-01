@@ -12,8 +12,9 @@ import { useNotificationsInfiniteScroll } from './useNotifications';
 const toBase64Url = (value: object) =>
   btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
+let sessionLifetimeS = 600;
 const createJwt = (claims: Record<string, unknown>) =>
-  `${toBase64Url({ alg: 'HS256', typ: 'JWT' })}.${toBase64Url({ ...claims, exp: Math.floor(Date.now() / 1000) + 600 })}.sig`;
+  `${toBase64Url({ alg: 'HS256', typ: 'JWT' })}.${toBase64Url({ ...claims, exp: Math.floor(Date.now() / 1000) + sessionLifetimeS })}.sig`;
 
 const subscriberOf = (token: string) => JSON.parse(atob(token.split('.')[1])).subscriberId as string;
 
@@ -47,6 +48,7 @@ const fakeFetch = vi.fn(async (url: string, init: RequestInit) => {
 const wait = (ms = 50) => new Promise((resolve) => setTimeout(resolve, ms));
 
 beforeEach(() => {
+  sessionLifetimeS = 600;
   signedOut.clear();
   serverInbox.clear();
   FakeWebSocket.instances = [];
@@ -191,6 +193,21 @@ describe('the Inbox after the socket was down', () => {
     await wait();
 
     expect(inbox.shown()).toEqual(['alice_sent_while_down', 'alice_notification']);
+    await inbox.unmount();
+  });
+  it('shows a notification sent while the socket moved to a renewed session', async () => {
+    sessionLifetimeS = 2;
+    const inbox = mountInbox();
+    await wait();
+    expect(inbox.shown()).toEqual(['alice_notification']);
+    const firstSocket = FakeWebSocket.instances[0];
+
+    serverInbox.set('alice', ['alice_sent_during_handover', 'alice_notification']);
+    await wait(2500);
+
+    expect(firstSocket.readyState).toBe(FakeWebSocket.CLOSED);
+    expect(inbox.shown()).toEqual(['alice_sent_during_handover', 'alice_notification']);
+    expect(inbox.unreadTotal()).toBe(2);
     await inbox.unmount();
   });
 });

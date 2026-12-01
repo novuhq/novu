@@ -42,6 +42,8 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
   /** Set once 'socket.disconnect.resolved' went out for the current outage, cleared on 'open' */
   #disconnectEmitted = false;
   #handingOver = false;
+  /** The socket closed for a handover; events sent until it reopens were missed. */
+  #handedOver = false;
   #session?: SocketSession;
   #handshakeToken: string | undefined;
   #cancelHandover: CancelHandover = () => {};
@@ -240,9 +242,10 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
     this.#hasGivenUp = false;
 
     socket.addEventListener('open', () => {
-      const reconnected = this.#disconnectEmitted;
+      const reconnected = this.#disconnectEmitted || this.#handedOver;
       this.#lastRetryCount = socket.retryCount;
       this.#disconnectEmitted = false;
+      this.#handedOver = false;
       this.#startHibernationHeartbeat();
       this.#cancelHandover();
       this.#cancelHandover = scheduleSessionHandover({
@@ -279,6 +282,7 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
       this.#cancelHandover();
       if (this.#handingOver) {
         this.#handingOver = false;
+        this.#handedOver = true;
 
         return;
       }

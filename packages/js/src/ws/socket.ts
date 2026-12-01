@@ -204,12 +204,12 @@ export class Socket extends BaseModule implements BaseSocketInterface {
       }
 
       this.#cancelHandover();
+      hadOutage = true;
       if (this.#handingOver) {
         this.#handingOver = false;
 
         return;
       }
-      hadOutage = true;
       this.#emitter.emit('socket.disconnect.resolved', { args });
 
       if (reason === 'io server disconnect') {
