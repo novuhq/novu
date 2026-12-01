@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from '@novu/application-generic';
 import type { Chat } from 'chat';
 import { Request as ExpressRequest, Response as ExpressResponse } from 'express';
@@ -47,12 +47,28 @@ export class InboundDispatcher {
     this.registry.registerInboundCallbacks(callbacks);
   }
 
-  async handleWebhook(
+  /** A provider's webhook. Web Chat is refused: it only enters through `handleWebChat`, behind its own checks. */
+  handleWebhook(
     agentId: string,
     integrationIdentifier: string,
     req: ExpressRequest,
     res: ExpressResponse,
     options: { source: AgentConfigResolveSource }
+  ) {
+    return this.dispatch(agentId, integrationIdentifier, req, res, { ...options, webChat: false });
+  }
+
+  /** A Web Chat message the caller already bound to a published agent (`POST /v1/web-chat/conversations`). */
+  handleWebChat(agentId: string, integrationIdentifier: string, req: ExpressRequest, res: ExpressResponse) {
+    return this.dispatch(agentId, integrationIdentifier, req, res, { source: 'webhook_message', webChat: true });
+  }
+
+  private async dispatch(
+    agentId: string,
+    integrationIdentifier: string,
+    req: ExpressRequest,
+    res: ExpressResponse,
+    options: { source: AgentConfigResolveSource; webChat: boolean }
   ) {
     // Resolving needs an active agent and a usable bot token, and an uninstalled workspace has neither.
     if (options.source === 'webhook_message' && isSlackAppUninstalledBody(req.body)) {
@@ -67,6 +83,10 @@ export class InboundDispatcher {
       source: options.source,
     });
     const { platform } = config;
+
+    if (platform === AgentPlatformEnum.WEB_CHAT && !options.webChat) {
+      throw new NotFoundException('Web Chat messages are accepted only at POST /v1/web-chat/conversations');
+    }
 
     // The Chat SDK drops Messages-tab opens unless `agentView` is on, so the welcome message is sent here.
     if (
