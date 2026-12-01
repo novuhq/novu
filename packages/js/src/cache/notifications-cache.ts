@@ -90,6 +90,8 @@ const getFilter = (key: string): NotificationFilter => {
   return JSON.parse(key);
 };
 
+type FilterVersion = { stale?: boolean };
+
 // these events should update the notification in the cache
 const updateEvents: NotificationEvents[] = [
   'notification.read.pending',
@@ -148,7 +150,7 @@ export class NotificationsCache {
    * list request can tell whether its response is still current. `stale` pages stay readable and synced, but the next
    * list call fetches them again.
    */
-  #versions = new Map<string, { stale?: boolean }>();
+  #versions = new Map<string, FilterVersion>();
 
   constructor({ emitter, inboxService }: { emitter: NovuEventEmitter; inboxService: InboxService }) {
     this.#emitter = emitter;
@@ -332,13 +334,12 @@ export class NotificationsCache {
   }
 
   /** @internal */
-  version(args: ListNotificationsArgs): { stale?: boolean } {
+  version(args: ListNotificationsArgs): FilterVersion {
     const key = getFilterKey(args);
-    if (!this.#versions.has(key)) {
-      this.#versions.set(key, {});
-    }
+    const version = this.#versions.get(key) ?? {};
+    this.#versions.set(key, version);
 
-    return this.#versions.get(key) as { stale?: boolean };
+    return version;
   }
 
   set(args: ListNotificationsArgs, data: ListNotificationsResponse): void {
@@ -436,7 +437,7 @@ export class NotificationsCache {
   }
 
   clear(filter: NotificationFilter): void {
-    this.#versions.set(getFilterKey(filter), {});
+    this.#versions.delete(getFilterKey(filter));
     this.#cache.keys().forEach((key) => {
       if (isSameFilter(getFilter(key), filter)) {
         this.#cache.remove(key);
