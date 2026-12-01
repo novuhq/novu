@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Novu } from '../../../novu';
 import type { UnreadCount } from '../../../types';
 import { subscribeToSocketReconnect } from '../../internal/socketReconnect';
+import { FakeWebSocket } from '../../testing/fakes';
 import { createWebSocketEventEffect } from './events';
 
 const toBase64Url = (value: object) =>
@@ -10,44 +11,6 @@ const toBase64Url = (value: object) =>
 
 const createJwt = (claims: Record<string, unknown>) =>
   `${toBase64Url({ alg: 'HS256', typ: 'JWT' })}.${toBase64Url({ ...claims, exp: Math.floor(Date.now() / 1000) + 600 })}.sig`;
-
-class FakeWebSocket extends EventTarget {
-  static CONNECTING = 0;
-  static OPEN = 1;
-  static CLOSING = 2;
-  static CLOSED = 3;
-  static instances: FakeWebSocket[] = [];
-
-  CONNECTING = 0;
-  OPEN = 1;
-  CLOSING = 2;
-  CLOSED = 3;
-  readyState = FakeWebSocket.CONNECTING;
-  binaryType = 'blob';
-  url: string;
-
-  constructor(url: string) {
-    super();
-    this.url = url;
-    FakeWebSocket.instances.push(this);
-    setTimeout(() => {
-      if (this.readyState !== FakeWebSocket.CONNECTING) return;
-      this.readyState = FakeWebSocket.OPEN;
-      this.dispatchEvent(new Event('open'));
-    }, 0);
-  }
-
-  send() {}
-
-  close() {
-    this.readyState = FakeWebSocket.CLOSED;
-  }
-
-  drop() {
-    this.readyState = FakeWebSocket.CLOSED;
-    this.dispatchEvent(Object.assign(new Event('close'), { code: 1006, reason: '', wasClean: false }));
-  }
-}
 
 const createLockManager = () => {
   const queues = new Map<string, Array<() => void>>();
@@ -189,7 +152,7 @@ describe('refetching after the socket reconnected', () => {
     other.dispose();
   });
 
-  it('does not refetch on the first connect, nor when the socket is reopened for another subscriber', async () => {
+  it('does not refetch on the first connect, nor when the socket is disconnected and connected again', async () => {
     const novu = signInAs('alice');
     const onReconnect = vi.fn();
     let unsubscribe = () => {};

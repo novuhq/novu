@@ -451,8 +451,20 @@ describe('hooks under a token source', () => {
   });
 });
 
+const AliceWithFastReconnect = ({ children }: { children: React.ReactNode }) => (
+  <NovuProvider
+    applicationIdentifier="app"
+    getToken={async () => 'login:alice'}
+    socketOptions={{ minReconnectionDelay: 10, maxReconnectionDelay: 20 }}
+  >
+    {children}
+  </NovuProvider>
+);
+
+const renderWithAlice = (ui: React.ReactElement) => render(ui, { wrapper: AliceWithFastReconnect });
+
 describe('hooks after the socket was down', () => {
-  it('show a notification sent while the socket was down, in the list and the count, without a reload', async () => {
+  it('shows a notification sent while the socket was down, in the list and the count, without a reload', async () => {
     let state: { notifications?: string[]; unread?: number; isLoading?: boolean } = {};
     const Probe = () => {
       const { notifications, isLoading } = useNotifications();
@@ -465,15 +477,7 @@ describe('hooks after the socket was down', () => {
 
       return null;
     };
-    render(
-      <NovuProvider
-        applicationIdentifier="app"
-        getToken={async () => 'login:alice'}
-        socketOptions={{ minReconnectionDelay: 10, maxReconnectionDelay: 20 }}
-      >
-        <Probe />
-      </NovuProvider>
-    );
+    renderWithAlice(<Probe />);
     await flush();
     expect(state).toEqual({ notifications: ['alice_notification'], unread: 0, isLoading: false });
 
@@ -510,20 +514,11 @@ describe('hooks after the socket was down', () => {
 
       return null;
     };
-    const App = ({ read }: { read?: boolean }) => (
-      <NovuProvider
-        applicationIdentifier="app"
-        getToken={async () => 'login:alice'}
-        socketOptions={{ minReconnectionDelay: 10, maxReconnectionDelay: 20 }}
-      >
-        <Probe read={read} />
-      </NovuProvider>
-    );
     serverInbox.set('alice', [
       { id: 'alice_unread', read: false },
       { id: 'alice_read', read: true },
     ]);
-    const { rerender } = render(<App />);
+    const { rerender } = renderWithAlice(<Probe />);
     await flush();
     expect(state.notifications).toEqual(['alice_unread', 'alice_read']);
 
@@ -533,7 +528,7 @@ describe('hooks after the socket was down', () => {
     });
     await flush(100);
     heldLists.delete('alice');
-    rerender(<App read={false} />);
+    rerender(<Probe read={false} />);
     await flush();
     expect(state.notifications).toEqual(['alice_unread']);
 
@@ -558,30 +553,29 @@ describe('hooks after the socket was down', () => {
 
       return null;
     };
-    const App = ({ read }: { read: boolean }) => (
-      <NovuProvider applicationIdentifier="app" getToken={async () => 'login:alice'}>
+    const Lists = ({ read }: { read: boolean }) => (
+      <>
         <FirstList />
         <SecondList read={read} />
-      </NovuProvider>
+      </>
     );
     serverInbox.set('alice', [
       { id: 'alice_1', read: false },
       { id: 'alice_2', read: false },
       { id: 'alice_3', read: false },
     ]);
-    const { rerender, unmount } = render(<App read={false} />);
+    const { rerender, unmount } = renderWithAlice(<Lists read={false} />);
     await flush();
     await act(() => first.fetchMore());
     await flush();
     expect(first.notifications).toEqual(['alice_1', 'alice_2']);
 
     const releaseNextPage = holdNextPages();
-    let thirdPage: Promise<void> = Promise.resolve();
     await act(async () => {
-      thirdPage = first.fetchMore();
+      void first.fetchMore();
     });
     await flush();
-    rerender(<App read={true} />);
+    rerender(<Lists read={true} />);
     await flush();
     await act(async () => {
       releaseNextPage();
@@ -601,15 +595,7 @@ describe('hooks after the socket was down', () => {
       return null;
     };
     failingLists.add('alice');
-    render(
-      <NovuProvider
-        applicationIdentifier="app"
-        getToken={async () => 'login:alice'}
-        socketOptions={{ minReconnectionDelay: 10, maxReconnectionDelay: 20 }}
-      >
-        <Probe />
-      </NovuProvider>
-    );
+    renderWithAlice(<Probe />);
     await flush();
     expect(state.error).toBeDefined();
 

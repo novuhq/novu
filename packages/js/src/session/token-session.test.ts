@@ -769,6 +769,17 @@ describe('handing the socket over to a renewed session before it expires', () =>
     'socket.io': () => (fakeSocketIo.created === 1 ? [fakeSocketIo.current?.io.opts.query?.token] : []),
   };
 
+  const aMinuteBeforeTenMinutes = {
+    renewal: 'a minute before a 10 minute session expires',
+    lifetimeMs: 10 * MINUTE_MS,
+    checkedBeforeExpMs: 59_000,
+  };
+  const beforeThirtySeconds = {
+    renewal: 'before a 30 second session expires',
+    lifetimeMs: 30_000,
+    checkedBeforeExpMs: 1000,
+  };
+
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     fakeSocketIo.created = 0;
@@ -780,18 +791,21 @@ describe('handing the socket over to a renewed session before it expires', () =>
 
   it.each(
     transports.flatMap((transport) => [
-      { ...transport, clock: 'on time', clockAheadMs: 0 },
-      { ...transport, clock: '5 minutes behind', clockAheadMs: -5 * MINUTE_MS },
+      { ...transport, ...aMinuteBeforeTenMinutes, clock: 'on time', clockAheadMs: 0 },
+      { ...transport, ...aMinuteBeforeTenMinutes, clock: '5 minutes behind', clockAheadMs: -5 * MINUTE_MS },
+      { ...transport, ...beforeThirtySeconds, clock: 'on time', clockAheadMs: 0 },
     ])
   )(
-    'moves $transport to a new session a minute before expiry and keeps delivering events, with the browser clock $clock',
+    'moves $transport to a new session $renewal and keeps delivering events, with the browser clock $clock',
     async (transport) => {
       const backend = createFakeBackend();
+      backend.state.loginTokenLifetimeMs = transport.lifetimeMs;
       backend.state.clientClockAheadMs = transport.clockAheadMs;
       const elapse = async (ms: number) => {
         backend.advanceTime(ms);
         await vi.advanceTimersByTimeAsync(ms);
       };
+      const serverNow = () => Date.now() - transport.clockAheadMs;
       const novu = createNovu(transport.options);
       const unseenCounts: number[] = [];
       novu.on('notifications.unseen_count_changed', ({ result }) => unseenCounts.push(result));
@@ -799,7 +813,7 @@ describe('handing the socket over to a renewed session before it expires', () =>
       const firstSession = backend.state.sessionTokens[0];
       expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([firstSession]);
 
-      await elapse(9 * MINUTE_MS);
+      await elapse(expOf(firstSession) - serverNow() - transport.checkedBeforeExpMs);
 
       expect(backend.state.sessionTokens).toHaveLength(2);
       expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([
@@ -807,31 +821,6 @@ describe('handing the socket over to a renewed session before it expires', () =>
       ]);
       liveEvent[transport.transport as keyof typeof liveEvent]();
       expect(unseenCounts).toEqual([4]);
-
-      await novu.socket.disconnect();
-    }
-  );
-  it.each(transports)(
-    'moves $transport to a new session before a 30 second session expires, without the server closing it',
-    async (transport) => {
-      const backend = createFakeBackend();
-      backend.state.loginTokenLifetimeMs = 30_000;
-      const elapse = async (ms: number) => {
-        backend.advanceTime(ms);
-        await vi.advanceTimersByTimeAsync(ms);
-      };
-      const novu = createNovu(transport.options);
-      novu.on('notifications.unseen_count_changed', () => {});
-      await elapse(100);
-      const firstSession = backend.state.sessionTokens[0];
-      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([firstSession]);
-
-      await elapse(expOf(firstSession) - Date.now() - 1000);
-
-      expect(backend.state.sessionTokens).toHaveLength(2);
-      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([
-        backend.state.sessionTokens[1],
-      ]);
 
       await novu.socket.disconnect();
     }
