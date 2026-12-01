@@ -1,6 +1,8 @@
-import { act, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Inbox } from '../components/Inbox';
+import { Preferences } from '../components/Preferences';
 import { NovuProvider, useNovu } from './NovuProvider';
 import { useCounts } from './useCounts';
 import { useCreateSubscription } from './useCreateSubscription';
@@ -93,6 +95,8 @@ const newNotifications = new Map<string, string[]>();
 const newNotificationsOf = (subscriberId?: string) => (subscriberId && newNotifications.get(subscriberId)) || [];
 /** A preferences request with a token for this tenant waits for the test to release it. */
 const heldPreferences = new Map<string, () => void>();
+/** A subscription request of this subscriber (`dana@acme` with a tenant) waits for the test to release it. */
+const heldSubscriptions = new Map<string, () => void>();
 
 const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
@@ -115,12 +119,19 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
       (subscriber?.subscriberId ?? subscriberToken?.replace('login:', ''))?.split('@') ?? [];
     const contextKeys = [`tenant:${tenant ?? 'acme'}`];
 
-    return json({ data: { token: createJwt({ subscriberId, tenant, contextKeys }), contextKeys } });
+    return json({
+      data: {
+        token: createJwt({ subscriberId, tenant, contextKeys }),
+        contextKeys,
+        unreadCount: { total: 0, severity: {} },
+      },
+    });
   }
   const bearer = ((init?.headers as Record<string, string> | undefined)?.Authorization ?? '').replace('Bearer ', '');
   const caller = bearer ? subscriberOf(bearer) : undefined;
   requests.push({ url, subscriberId: caller });
-  if (caller && signedOut.has(caller)) {
+  const callerKey = tenantOf(bearer) ? `${caller}@${tenantOf(bearer)}` : caller;
+  if (caller && (signedOut.has(caller) || signedOut.has(callerKey ?? ''))) {
     return { ok: false, status: 401, json: async () => ({ statusCode: 401, message: 'Unauthorized' }) };
   }
   if (url.includes('/notifications/count')) {
@@ -128,10 +139,24 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     const tenant = tenantOf(bearer);
     const count =
       (counts[tenant ? `${caller}@${tenant}` : (caller ?? '')] ?? 0) + newNotificationsOf(caller).length;
+    const filters = JSON.parse(new URL(url, 'http://localhost').searchParams.get('filters') ?? '[]') as Array<{
+      severity?: string;
+    }>;
 
-    return json({ data: [{ count, filter: { read: false } }] });
+    // The Inbox bell asks once per severity; the whole count is in `none`.
+    return json({
+      data: filters.map((filter) => ({ count: !filter.severity || filter.severity === 'none' ? count : 0, filter })),
+    });
   }
   if (url.includes('/subscriptions/')) {
+    if (callerKey && heldSubscriptions.get(callerKey)) {
+      await new Promise<void>((resolve) => heldSubscriptions.set(callerKey, resolve));
+    }
+    const tenant = tenantOf(bearer);
+    if (tenant) {
+      return json({ data: { id: `sub_${tenant}`, identifier: `tk_news:si_${caller}` } });
+    }
+
     return json({ data: caller === 'bob' ? { id: 'sub_bob', identifier: 'tk_news:si_bob' } : null });
   }
   if (url.includes('/inbox/preferences')) {
@@ -141,7 +166,15 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     }
     const workflow = tenant ? { identifier: `${tenant}_workflow` } : undefined;
 
-    return json({ data: [{ level: 'global', enabled: true, channels: { email: caller === 'bob' }, workflow }] });
+    const global = { level: 'global', enabled: true, channels: { email: caller === 'bob' }, workflow };
+    const template = tenant && {
+      level: 'template',
+      enabled: true,
+      channels: { email: true },
+      workflow: { id: `${tenant}_workflow`, identifier: `${tenant}_workflow`, name: `${tenant}_workflow` },
+    };
+
+    return json({ data: template ? [global, template] : [global] });
   }
   if (url.includes('/web-chat/conversations/') && url.includes('/events')) {
     return json({
@@ -202,12 +235,30 @@ beforeEach(() => {
   heldLists.clear();
   newNotifications.clear();
   heldPreferences.clear();
+  heldSubscriptions.clear();
   vi.stubGlobal('WebSocket', FakeWebSocket);
   vi.stubGlobal('fetch', fakeFetch);
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  );
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  );
   Object.defineProperty(navigator, 'locks', { value: createLockManager(), configurable: true });
 });
 
 afterEach(() => {
+  cleanup();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, 'locks');
 });
@@ -304,6 +355,106 @@ describe('switching the context of a token source', () => {
     await flush();
 
     expect(state).toEqual({ notifications: ['globex_dana_notification'], isLoading: false });
+  });
+
+  it("does not bring the old context's notifications back through a refetch saved before the switch", async () => {
+    let state: { notifications?: string[]; refetch?: () => Promise<void> } = {};
+    const Probe = () => {
+      const { notifications, refetch } = useNotifications();
+      state = { notifications: notifications?.map((notification) => notification.id), refetch };
+
+      return null;
+    };
+    const App = ({ tenant }: { tenant: string }) => (
+      <NovuProvider applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} context={{ tenant }}>
+        <Probe />
+      </NovuProvider>
+    );
+    const view = render(<App tenant="acme" />);
+    await flush();
+    const acmeRefetch = state.refetch;
+
+    view.rerender(<App tenant="globex" />);
+    await flush();
+    expect(state.notifications).toEqual(['globex_dana_notification']);
+    await act(async () => {
+      await acmeRefetch?.();
+    });
+    await flush();
+
+    expect(state.notifications).toEqual(['globex_dana_notification']);
+  });
+
+  it("does not show the old context's bell count in the Inbox when the route refuses the new context", async () => {
+    const App = ({ tenant }: { tenant: string }) => (
+      <Inbox
+        applicationIdentifier="app"
+        tokenEndpoint={TOKEN_ENDPOINT}
+        context={{ tenant }}
+        renderBell={(unreadCount) => <span data-testid="bell">{unreadCount.total}</span>}
+      />
+    );
+    const view = render(<App tenant="acme" />);
+    await flush(200);
+    expect(view.getByTestId('bell').textContent).toBe('5');
+
+    refusedTenants.add('initech');
+    view.rerender(<App tenant="initech" />);
+    await flush(200);
+
+    expect(view.getByTestId('bell').textContent).toBe('0');
+  });
+
+  it("does not show the old context's notifications in the open Inbox while the new context's load", async () => {
+    const App = ({ tenant }: { tenant: string }) => (
+      <Inbox
+        applicationIdentifier="app"
+        tokenEndpoint={TOKEN_ENDPOINT}
+        context={{ tenant }}
+        open
+        renderNotification={(notification) => <span>{notification.id}</span>}
+      />
+    );
+    const view = render(<App tenant="acme" />);
+    await flush(200);
+    expect(document.body.textContent).toContain('acme_dana_notification');
+
+    heldLists.set('dana@globex', () => {});
+    view.rerender(<App tenant="globex" />);
+    await flush(200);
+
+    expect(document.body.textContent).not.toContain('acme_dana_notification');
+
+    await act(async () => {
+      heldLists.get('dana@globex')?.();
+    });
+    await flush(200);
+
+    expect(document.body.textContent).toContain('globex_dana_notification');
+  });
+
+  it("does not show the old context's preferences in the Inbox while the new context's load", async () => {
+    const App = ({ tenant }: { tenant: string }) => (
+      <Inbox applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} context={{ tenant }}>
+        <Preferences />
+      </Inbox>
+    );
+    const view = render(<App tenant="acme" />);
+    await flush(200);
+    expect(document.body.textContent).toContain('acme_workflow');
+
+    heldPreferences.set('globex', () => {});
+    view.rerender(<App tenant="globex" />);
+    await flush(200);
+
+    expect(document.body.textContent).not.toContain('acme_workflow');
+
+    await act(async () => {
+      heldPreferences.get('globex')?.();
+    });
+    await flush(200);
+
+    expect(document.body.textContent).toContain('globex_workflow');
   });
 
   it('keeps the client and its session when only the context data changes', async () => {
@@ -542,6 +693,40 @@ describe('hooks under a token source', () => {
     expect(state.novu?.subscriberId).toBe('bob');
     expect(state.notifications).toEqual(['bob_notification']);
     expect(state.error).toBeUndefined();
+  });
+
+  it('does not report an error for a subscription request of the context before a renewal', async () => {
+    let tenant = 'acme';
+    const onError = vi.fn();
+    let state: { novu?: ReturnType<typeof useNovu>; subscription?: ReturnType<typeof useSubscription> } = {};
+    const Probe = () => {
+      state = { novu: useNovu(), subscription: useSubscription({ topicKey: 'news', onError }) };
+
+      return null;
+    };
+    heldSubscriptions.set('dana@acme', () => {});
+    render(
+      <NovuProvider applicationIdentifier="app" getToken={async () => `login:dana@${tenant}`}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush();
+
+    tenant = 'globex';
+    signedOut.add('dana@acme');
+    await act(async () => {
+      await state.novu?.notifications.count({ filters: [{ read: false }] });
+    });
+    await flush();
+    await act(async () => {
+      heldSubscriptions.get('dana@acme')?.();
+    });
+    await flush();
+
+    expect(state.novu?.contextKey).toBe('tenant:globex');
+    expect(state.subscription?.error).toBeUndefined();
+    expect(onError).not.toHaveBeenCalled();
+    expect(state.subscription?.subscription).toMatchObject({ id: 'sub_globex' });
   });
 
   it('shows the data of the user a renewal signed in, not of the one before', async () => {

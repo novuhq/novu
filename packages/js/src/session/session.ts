@@ -3,7 +3,7 @@ import { HttpError } from '../api/http-client';
 import { NovuEventEmitter } from '../event-emitter';
 import type { DefaultSchedule, Session as SessionResponse } from '../types';
 import { buildContextKey } from '../utils/build-context-key';
-import { NovuError, SubscriptionNotAllowedError } from '../utils/errors';
+import { NovuError, ReplacedSessionError, SubscriptionNotAllowedError } from '../utils/errors';
 import { isBrowser } from '../utils/is-browser';
 import { decodeJwtHeader, decodeJwtPayload, EXPIRY_SKEW_MS, getJwtExpiresAt, isJwtExpired } from '../utils/jwt';
 import { type SessionIdentity, type SubscriberIdentity, type TokenIdentity, warnOnce } from './identity';
@@ -223,9 +223,8 @@ export class Session {
       }
     }
 
-    throw new NovuError(
-      'The request was made with a session that is no longer current, for example because another subscriber or context signed in, so it was not sent',
-      undefined
+    throw new ReplacedSessionError(
+      'The request was made with a session that is no longer current, for example because another subscriber or context signed in, so it was not sent'
     );
   }
 

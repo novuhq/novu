@@ -150,6 +150,13 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
     }
   };
 
+  /** Drops the counts of the subscriber or context before, so a refresh that fails leaves nothing of theirs. */
+  const clearCounts = () => {
+    setUnreadCount({ total: 0, severity: emptySeverityCounts() });
+    setUnreadCounts(new Map());
+    setNewNotificationCounts(new Map());
+  };
+
   const updateNewNotificationCountsOrCache = (
     tabLabel: string,
     notification: Notification,
@@ -199,11 +206,15 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
 
   const start = () =>
     createRoot((disposeRoot) => {
-      createEffect(() => {
-        // read the novu instance to trigger the effect
-        novu();
-        refreshCounts();
-      });
+      createEffect((previous: Novu | undefined) => {
+        const client = novu();
+        if (previous && previous !== client) {
+          clearCounts();
+        }
+        void refreshCounts();
+
+        return client;
+      }, undefined);
 
       createWebSocketEventEffect(novu, 'notifications.unread_count_changed', (data) => {
         setUnreadCount(data.result);
@@ -229,7 +240,10 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
         setNewNotificationCounts(new Map());
         void refreshCounts();
       };
-      createIdentitySwitchEffect(novu, resetCounts);
+      createIdentitySwitchEffect(novu, () => {
+        clearCounts();
+        resetCounts();
+      });
       createSocketReconnectEffect(novu, resetCounts);
 
       createNovuEventEffect(novu, 'session.initialize.resolved', ({ data }) => {

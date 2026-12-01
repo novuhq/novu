@@ -1,5 +1,5 @@
 import { NovuError, TopicSubscription } from '@novu/js';
-import { buildSubscriptionIdentifier } from '@novu/js/internal';
+import { buildSubscriptionIdentifier, ReplacedSessionError } from '@novu/js/internal';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
 import { useNovu } from './NovuProvider';
@@ -109,7 +109,12 @@ export const useSubscription = (props: UseSubscriptionProps): UseSubscriptionRes
 
     const cleanupGetResolved = novu.on('subscription.get.resolved', ({ args, data, error }) => {
       const { topicKey, onSuccess, onError } = propsRef.current;
-      if (!args || args.topicKey !== topicKey || args.identifier !== currentIdentifier()) {
+      if (
+        !args ||
+        args.topicKey !== topicKey ||
+        args.identifier !== currentIdentifier() ||
+        error instanceof ReplacedSessionError
+      ) {
         return;
       }
       if (error) {
