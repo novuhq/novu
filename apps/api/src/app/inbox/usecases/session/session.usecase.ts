@@ -99,12 +99,6 @@ import { parseSubscriberLoginGrant, signTokenSession, subscriberTokenExpiredErro
 const ALLOWED_ORIGINS_REGEX = new RegExp(process.env.FRONT_BASE_URL || '');
 const MAX_NOTIFICATIONS_COUNT = 100;
 
-function toContextIds(context: ContextPayload): ContextPayload {
-  return Object.fromEntries(
-    Object.entries(context).map(([type, value]) => [type, typeof value === 'string' ? value : value?.id])
-  );
-}
-
 type SessionAuth =
   | { method: SubscriberSessionAuthMethodEnum.HMAC | SubscriberSessionAuthMethodEnum.NONE }
   | { method: SubscriberSessionAuthMethodEnum.TOKEN; expiresAt: number; scope: SubscriberTokenScopeEnum[] };
@@ -114,8 +108,6 @@ interface SessionIdentity {
   inAppIntegration: IntegrationEntity;
   subscriber: { subscriberId: string } & SubscriberLoginProfile;
   context?: ContextPayload;
-  /** The context was signed: by a subscriber token, or by a `contextHash` checked because in-app HMAC is on. */
-  contextVerified: boolean;
   auth: SessionAuth;
 }
 
@@ -158,16 +150,11 @@ export class Session {
   @LogDecorator()
   async execute(command: SessionCommand): Promise<SubscriberSessionResponseDto> {
     const { subscriberToken } = command.requestData;
-    const { environment, inAppIntegration, subscriber, context, contextVerified, auth } = subscriberToken
+    const { environment, inAppIntegration, subscriber, context, auth } = subscriberToken
       ? await this.resolveTokenIdentity(subscriberToken, command.requestData.applicationIdentifier)
       : await this.resolveHashIdentity(command);
 
-    const contextKeys = await this.resolveContexts({
-      environmentId: environment._id,
-      organizationId: environment._organizationId,
-      context,
-      contextVerified,
-    });
+    const contextKeys = await this.resolveContexts(environment._id, environment._organizationId, context);
 
     const subscriberEntity = await this.createSubscriber.execute(
       CreateOrUpdateSubscriberCommand.create({
@@ -358,7 +345,6 @@ export class Session {
       inAppIntegration,
       subscriber: { ...subscriber, data: subscriber.data as CustomDataType },
       context: command.requestData.context,
-      contextVerified: inAppIntegration.credentials.hmac === true,
       auth: { method: hmacValid ? SubscriberSessionAuthMethodEnum.HMAC : SubscriberSessionAuthMethodEnum.NONE },
     };
   }
@@ -389,7 +375,6 @@ export class Session {
       inAppIntegration: await this.selectInAppIntegration(environment),
       subscriber: { ...grant.profile, subscriberId: grant.subscriberId },
       context: grant.context,
-      contextVerified: true,
       auth: { method: SubscriberSessionAuthMethodEnum.TOKEN, expiresAt: grant.expiresAt, scope: grant.scope },
     };
   }
@@ -545,38 +530,19 @@ export class Session {
     return applicationIdentifier;
   }
 
-  /**
-   * Finds or creates the session's contexts. While subscriber tokens are enabled, a session whose context
-   * nobody signed names its contexts but stores no data on them: agents and workflows read that data,
-   * so only the customer's server writes it. A valid `subscriberHash` alone proves the subscriber, not
-   * the context.
-   */
-  private async resolveContexts({
-    environmentId,
-    organizationId,
-    context,
-    contextVerified,
-  }: {
-    environmentId: string;
-    organizationId: string;
-    context: ContextPayload | undefined;
-    contextVerified: boolean;
-  }): Promise<string[]> {
+  private async resolveContexts(
+    environmentId: string,
+    organizationId: string,
+    context?: ContextPayload
+  ): Promise<string[]> {
     if (!context) {
       return [];
     }
 
-    const storesData =
-      contextVerified ||
-      !(await isSubscriberTokensEnabled({
-        featureFlagsService: this.featureFlagsService,
-        environmentId,
-        organizationId,
-      }));
     const contexts = await this.contextRepository.findOrCreateContextsFromPayload(
       environmentId,
       organizationId,
-      storesData ? context : toContextIds(context)
+      context
     );
 
     return contexts.map((context) => context.key);
