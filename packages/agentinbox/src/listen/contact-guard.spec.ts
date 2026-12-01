@@ -116,6 +116,8 @@ describe('the key guard', () => {
       "cat ~/.agent''inbox/config.json",
       'cat ~/.agent*/config.json',
       'cat $HOME/.a?entinbox/config.json',
+      // Bash joins a line ended by a backslash inside double quotes.
+      'cat ~/".age\\\nntinbox/config.json"',
       'env INBOX_CONFIG=x printenv',
       'cat docs/inbox/config.json',
       'head -n 5 docs/inbox/config.json && echo done',
