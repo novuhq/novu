@@ -4,6 +4,7 @@ import type { WebChatSession } from '@novu/chat-adapter-web-chat';
 import { type ISubscriberJwt, SubscriberSessionAuthMethodEnum } from '@novu/shared';
 import jwt from 'jsonwebtoken';
 import { AuthService } from '../../auth/services/auth.service';
+import { subscriberTokenRequiredForBearer } from '../../shared/utils/subscriber-token-required.error';
 
 /** Inbox subscriber JWT verification for web-chat POST ingress. */
 @Injectable()
@@ -13,7 +14,10 @@ export class WebChatSessionVerifier {
     private readonly subscriberTokensRequirement: SubscriberTokensRequirement
   ) {}
 
-  /** For an agent's webhook: the session must belong to the agent's environment and organization. */
+  /**
+   * The adapter's check behind `POST /v1/web-chat/conversations`: the session must belong to the environment and
+   * organization of the published agent the controller resolved. A refusal thrown by `verifySession` becomes a 401.
+   */
   async verifySessionIn(
     request: Request,
     scope: { environmentId: string; organizationId: string }
@@ -26,8 +30,41 @@ export class WebChatSessionVerifier {
     return session;
   }
 
-  /** Any valid session; the caller binds it to the session's own environment. */
+  /**
+   * Any valid session; the caller binds it to the session's own environment.
+   * Throws `subscriber_token_required` (401) for a session without a token while the environment requires one.
+   */
   async verifySession(request: Request): Promise<WebChatSession | null> {
+    const payload = this.decode(request);
+    if (!payload) {
+      return null;
+    }
+
+    const subscriber = await this.authService.validateSubscriber(payload);
+    if (!subscriber) {
+      return null;
+    }
+
+    if (
+      await this.subscriberTokensRequirement.refusesSession({
+        authMethod: payload.authMethod,
+        organizationId: subscriber._organizationId,
+        environmentId: subscriber._environmentId,
+      })
+    ) {
+      throw subscriberTokenRequiredForBearer();
+    }
+
+    return {
+      subscriberId: subscriber.subscriberId,
+      environmentId: subscriber._environmentId,
+      organizationId: subscriber._organizationId,
+      contextKeys: Array.isArray(payload.contextKeys) ? payload.contextKeys : [],
+      isTokenSession: payload.authMethod === SubscriberSessionAuthMethodEnum.TOKEN,
+    };
+  }
+
+  private decode(request: Request): ISubscriberJwt | null {
     const header = request.headers.get('authorization');
     if (!header?.toLowerCase().startsWith('bearer ')) {
       return null;
@@ -40,32 +77,8 @@ export class WebChatSessionVerifier {
 
     try {
       const payload = jwt.verify(token, process.env.JWT_SECRET) as ISubscriberJwt;
-      if (payload.aud !== 'widget_user') {
-        return null;
-      }
 
-      const subscriber = await this.authService.validateSubscriber(payload);
-      if (!subscriber) {
-        return null;
-      }
-
-      if (
-        await this.subscriberTokensRequirement.refusesSession({
-          authMethod: payload.authMethod,
-          organizationId: subscriber._organizationId,
-          environmentId: subscriber._environmentId,
-        })
-      ) {
-        return null;
-      }
-
-      return {
-        subscriberId: subscriber.subscriberId,
-        environmentId: subscriber._environmentId,
-        organizationId: subscriber._organizationId,
-        contextKeys: Array.isArray(payload.contextKeys) ? payload.contextKeys : [],
-        isTokenSession: payload.authMethod === SubscriberSessionAuthMethodEnum.TOKEN,
-      };
+      return payload.aud === 'widget_user' ? payload : null;
     } catch {
       return null;
     }

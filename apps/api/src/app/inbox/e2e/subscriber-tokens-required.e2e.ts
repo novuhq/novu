@@ -216,9 +216,7 @@ describe('Require signed subscriber tokens: browser sessions #novu-v2', () => {
         const bearer = name === 'legacyFeed' ? legacyBearer : inboxBearer;
         const res = await call(bearer);
         expect(res.status, `${name}: ${JSON.stringify(res.body)}`).to.equal(401);
-        if (name !== 'webChat') {
-          expect(res.body, name).to.include(TOKEN_REQUIRED);
-        }
+        expect(res.body, name).to.include(TOKEN_REQUIRED);
       }
     });
 
@@ -227,7 +225,9 @@ describe('Require signed subscriber tokens: browser sessions #novu-v2', () => {
       const token = await tokenSession('sub-token', { context: { tenant: 'acme' } });
 
       expect((await bearerRoutes.inboxFeed(token)).status).to.equal(200);
-      expect((await bearerRoutes.webChat(token)).status).to.equal(400);
+      const webChat = await bearerRoutes.webChat(token);
+      expect(webChat.status, JSON.stringify(webChat.body)).to.equal(400);
+      expect(webChat.body.message).to.equal('This agent is not available on web chat');
       const connect = await session.testAgent
         .post('/v1/inbox/channel-connections/oauth')
         .set('Authorization', `Bearer ${token}`)
