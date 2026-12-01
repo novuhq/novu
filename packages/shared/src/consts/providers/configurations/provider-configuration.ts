@@ -48,6 +48,31 @@ const resendConfigurations: ConfigConfiguration[] = [
   },
 ];
 
+/** Postmark doesn't sign webhooks: the signing key is the secret Novu's webhook sends in a header. */
+const postmarkConfigurations: ConfigConfiguration[] = [
+  {
+    key: 'inboundWebhookEnabled',
+    displayName: 'Email Activity Tracking',
+    tooltip: emailActivityTrackingTooltip,
+    type: 'switch',
+    required: false,
+    links: [
+      {
+        text: 'manual set-up guide',
+        url: 'https://docs.novu.co/platform/integrations/email/activity-tracking',
+      },
+    ],
+  },
+  {
+    key: 'inboundWebhookSigningKey',
+    displayName: 'Webhook secret (X-Novu-Webhook-Secret header)',
+    tooltip:
+      'Set by Novu when it adds the webhook in Postmark. For a webhook added by hand, add the X-Novu-Webhook-Secret custom header in Postmark and enter the same value here.',
+    type: 'string',
+    required: false,
+  },
+];
+
 const anypostConfigurations: ConfigConfiguration[] = [
   {
     key: 'inboundWebhookEnabled',
@@ -174,6 +199,15 @@ export const resendGroupConfigurations: ConfigConfigurationGroup[] = [
     enabler: 'inboundWebhookEnabled',
     setupWebhookUrlGuide:
       'https://docs.novu.co/platform/integrations/email/activity-tracking/manual-configuration/resend',
+  },
+];
+
+export const postmarkGroupConfigurations: ConfigConfigurationGroup[] = [
+  {
+    groupType: 'inboundWebhook',
+    configurations: postmarkConfigurations,
+    enabler: 'inboundWebhookEnabled',
+    setupWebhookUrlGuide: 'https://docs.novu.co/platform/integrations/email/activity-tracking',
   },
 ];
 

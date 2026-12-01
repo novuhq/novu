@@ -516,3 +516,39 @@ export async function listMailgunDomains(
 
   return data;
 }
+
+export type PostmarkServer = {
+  name: string;
+  /** "Sandbox" servers accept mail but never deliver it. */
+  deliveryType: 'Live' | 'Sandbox';
+  /** The server's page in Postmark. */
+  serverLink?: string;
+  trackOpens: boolean;
+  /** None, HtmlAndText, HtmlOnly or TextOnly. */
+  trackLinks: string;
+};
+
+export type PostmarkSender = { email: string; name?: string };
+
+export type GetPostmarkServerResult = {
+  /** "unauthorized": Postmark refused the token: a wrong one, or an account token, which can't send. */
+  status: 'ok' | 'unauthorized' | 'unreachable';
+  server?: PostmarkServer;
+  /** The From addresses the server sent from lately, most used first. */
+  senders: PostmarkSender[];
+};
+
+/** The server a Postmark server token belongs to and its recent senders, for the connect form. The token is not stored. */
+export async function getPostmarkServer(
+  apiKey: string,
+  environment: IEnvironment,
+  signal?: AbortSignal
+): Promise<GetPostmarkServerResult> {
+  const { data } = await post<{ data: GetPostmarkServerResult }>('/integrations/postmark/server', {
+    environment,
+    body: { apiKey },
+    signal,
+  });
+
+  return data;
+}

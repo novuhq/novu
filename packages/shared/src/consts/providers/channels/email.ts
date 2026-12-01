@@ -3,6 +3,7 @@ import { UTM_CAMPAIGN_QUERY_PARAM } from '../../../ui';
 import {
   anypostGroupConfigurations,
   mailgunGroupConfigurations,
+  postmarkGroupConfigurations,
   resendGroupConfigurations,
   sendgridGroupConfigurations,
   sesGroupConfigurations,
@@ -77,6 +78,7 @@ export const emailProviders: IProviderConfig[] = [
     displayName: 'Postmark',
     channel: ChannelTypeEnum.EMAIL,
     credentials: postmarkConfig,
+    configurations: postmarkGroupConfigurations,
     docReference: `https://docs.novu.co/platform/integrations/email/postmark${UTM_CAMPAIGN_QUERY_PARAM}`,
     logoFileName: { light: 'postmark.png', dark: 'postmark.png' },
   },
