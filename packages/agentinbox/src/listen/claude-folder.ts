@@ -220,19 +220,19 @@ interface PlainPart {
 /**
  * A command, part by part: a chain joined by `&&` is decided by its parts, and the chain asks when one part asks.
  * Anything the shell would work out for itself (pipes, `;`, redirections, variables, file name patterns, command
- * substitution) only a rule for every command covers: what it would run can't be told from its words. A command
- * that could reach the key is refused, and changing what decides a run asks.
+ * substitution) is refused, whatever a rule says, a rule for every command too: what it would run can't be told from
+ * its words, so it could reach the key (`commandReachesKey`). Changing what decides a run asks.
  */
 function decideCommand(folder: ClaudeFolder, tool: string, command: string, place: Place, cwd: string): Decision {
   const runsIn = expand(cwd, place);
-  if (commandReachesKey(command, runsIn, folder.guard)) {
+  const parts = plainParts(command);
+  if (!parts || commandReachesKey(command, runsIn, folder.guard)) {
     return 'deny';
   }
 
   const ofTool = (rules: ClaudeRule[]) => rules.filter((rule) => rule.tool === tool);
   const rules = { deny: ofTool(folder.deny), ask: ofTool(folder.ask), allow: ofTool(folder.allow) };
-  const parts = plainParts(command);
-  const decision = parts ? decidePlain(rules, parts) : decideShellWork(rules, command);
+  const decision = decidePlain(rules, parts);
 
   return decision === 'allow' && commandTouchesDeciding(command, runsIn, place) ? 'ask' : decision;
 }
@@ -270,24 +270,6 @@ function decidePlain(rules: CommandRules, parts: PlainPart[]): Decision {
   }
 
   return decision;
-}
-
-/** A command the shell works out for itself: denies are read generously, and only a rule for every command covers it. */
-function decideShellWork(rules: CommandRules, command: string): Decision {
-  const raw = command.trim();
-  const pieces = [raw, ...raw.split(/&&|\|\||[;&|\n]/).map((piece) => piece.trim())].filter(Boolean);
-  const denied = rules.deny.some(
-    (rule) => rule.specifier === undefined || pieces.some((piece) => matchesCommand(rule.specifier ?? '', piece))
-  );
-  // What it builds can't be read, so with denies there is no telling it misses them.
-  if (denied || (rules.deny.length > 0 && /`|\$\(/.test(raw))) {
-    return 'deny';
-  }
-  if (rules.ask.some((rule) => rule.specifier === undefined)) {
-    return 'ask';
-  }
-
-  return rules.allow.some((rule) => rule.specifier === undefined) ? 'allow' : 'deny';
 }
 
 /**

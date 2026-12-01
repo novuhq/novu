@@ -130,6 +130,28 @@ describe('the key guard', () => {
     expect(reaches('cat inbox/config.json')).toBe(false);
   });
 
+  it('counts anything the shell works out for itself as reaching the key, as its words can hide the path', () => {
+    const guard = keyGuardFor(project, home);
+    const reaches = (command: string) => commandReachesKey(command, project, guard);
+
+    for (const command of [
+      "cat $HOME/$'\\x2eagentinbox'/config.json",
+      'cat "$HOME"/config.json',
+      'cat $(printf %s ~/.ag)entinbox/config.json',
+      'cat `echo ~`/x',
+      'cat README.md | sh',
+      'cat README.md; ls',
+      'cat < README.md',
+      'cat {a,b}.md',
+      "cat 'unclosed",
+      'cat ~root/x',
+      'cd ~+ && ls',
+    ]) {
+      expect(reaches(command), command).toBe(true);
+    }
+    expect(reaches("cat 'a b.md' && git status")).toBe(false);
+  });
+
   it('reads each command of a chain from where the cd before it left the shell', () => {
     symlinkSync(join(home, '.agentinbox'), join(project, 'docs', 'inbox'));
     const guard = keyGuardFor(project, home);
