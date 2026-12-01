@@ -77,6 +77,7 @@ import { GenerateChatOauthUrlRequestDto } from './dtos/generate-chat-oauth-url.d
 import { GenerateChatOAuthUrlResponseDto } from './dtos/generate-chat-oauth-url-response.dto';
 import { GenerateConnectOauthUrlRequestDto } from './dtos/generate-connect-oauth-url-request.dto';
 import { GenerateLinkUserOauthUrlRequestDto } from './dtos/generate-link-user-oauth-url-request.dto';
+import { GetBrevoAccountRequestDto, GetBrevoAccountResponseDto } from './dtos/get-brevo-account.dto';
 import { ChannelTypeLimitDto } from './dtos/get-channel-type-limit.sto';
 import { GetPostmarkServerRequestDto, GetPostmarkServerResponseDto } from './dtos/get-postmark-server.dto';
 import { IssueIntegrationMobileLinkRequestDto } from './dtos/issue-integration-mobile-link-request.dto';
@@ -114,6 +115,8 @@ import { GenerateLinkUserOauthUrl } from './usecases/generate-chat-oath-url/gene
 import { GenerateMsTeamsArmTemplateCommand } from './usecases/generate-msteams-arm-template/generate-msteams-arm-template.command';
 import { GenerateMsTeamsArmTemplate } from './usecases/generate-msteams-arm-template/generate-msteams-arm-template.usecase';
 import { GetMsTeamsArmTemplate } from './usecases/generate-msteams-arm-template/get-msteams-arm-template.usecase';
+import { GetBrevoAccountCommand } from './usecases/get-brevo-account/get-brevo-account.command';
+import { GetBrevoAccount } from './usecases/get-brevo-account/get-brevo-account.usecase';
 import { GetInAppActivatedCommand } from './usecases/get-in-app-activated/get-in-app-activated.command';
 import { GetInAppActivated } from './usecases/get-in-app-activated/get-in-app-activated.usecase';
 import { GetIntegrationsCommand } from './usecases/get-integrations/get-integrations.command';
@@ -185,6 +188,7 @@ export class IntegrationsController {
     private slackTestMessageUsecase: SlackTestMessage,
     private listMailgunDomainsUsecase: ListMailgunDomains,
     private getPostmarkServerUsecase: GetPostmarkServer,
+    private getBrevoAccountUsecase: GetBrevoAccount,
     private whatsAppValidateTokenUsecase: WhatsAppValidateToken,
     private whatsAppEmbeddedSignupUsecase: WhatsAppEmbeddedSignup,
     private whatsAppEmbeddedSignupAvailabilityUsecase: WhatsAppEmbeddedSignupAvailability,
@@ -954,6 +958,28 @@ export class IntegrationsController {
   ): Promise<GetPostmarkServerResponseDto> {
     return this.getPostmarkServerUsecase.execute(
       GetPostmarkServerCommand.create({
+        environmentId: user.environmentId,
+        organizationId: user.organizationId,
+        apiKey: body.apiKey,
+      })
+    );
+  }
+
+  /**
+   * For the Brevo connect form: reads the account a Brevo API key belongs to and its active senders, so the form can
+   * confirm the key and offer a sender. The key comes from the form, before any integration exists, and is not stored.
+   */
+  @Post('/brevo/account')
+  @HttpCode(HttpStatus.OK)
+  @ApiExcludeEndpoint()
+  @RequireAuthentication()
+  @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
+  async getBrevoAccount(
+    @UserSession() user: UserSessionData,
+    @Body() body: GetBrevoAccountRequestDto
+  ): Promise<GetBrevoAccountResponseDto> {
+    return this.getBrevoAccountUsecase.execute(
+      GetBrevoAccountCommand.create({
         environmentId: user.environmentId,
         organizationId: user.organizationId,
         apiKey: body.apiKey,

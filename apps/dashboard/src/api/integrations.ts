@@ -552,3 +552,38 @@ export async function getPostmarkServer(
 
   return data;
 }
+
+export type BrevoAccount = {
+  companyName?: string;
+  email?: string;
+  /** free, payAsYouGo or subscription. */
+  planType?: string;
+};
+
+export type GetBrevoAccountResult = {
+  /**
+   * "unauthorized": Brevo refused the key: a wrong one, or an SMTP key. "ipBlocked": the key is valid, but the account
+   * only accepts API calls from its Authorised IPs, which Novu's servers aren't.
+   */
+  status: 'ok' | 'unauthorized' | 'ipBlocked' | 'unreachable';
+  account?: BrevoAccount;
+  /** The account's active senders. */
+  senders: { email: string; name?: string }[];
+  /** False when Brevo didn't list the senders, so an empty list says nothing about the account. */
+  areSendersListed: boolean;
+};
+
+/** The account a Brevo API key belongs to and its active senders, for the connect form. The key is not stored. */
+export async function getBrevoAccount(
+  apiKey: string,
+  environment: IEnvironment,
+  signal?: AbortSignal
+): Promise<GetBrevoAccountResult> {
+  const { data } = await post<{ data: GetBrevoAccountResult }>('/integrations/brevo/account', {
+    environment,
+    body: { apiKey },
+    signal,
+  });
+
+  return data;
+}
