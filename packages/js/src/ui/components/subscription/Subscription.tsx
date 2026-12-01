@@ -42,7 +42,10 @@ export type SubscriptionProps = {
   identifier?: string;
   preferences?: Array<UIPreference>;
   renderPreferences?: SubscriptionPreferencesRenderer;
-  /** Called when subscribing fails, with `SubscriptionNotAllowedError` when your backend or Novu refused the grant. */
+  /**
+   * Called when subscribing fails, with `SubscriptionNotAllowedError` when your backend or Novu refused the grant.
+   * In a composed `<Subscription>`, a control's own `onCreateError` replaces this one.
+   */
   onCreateError?: (error: unknown) => void;
 };
 

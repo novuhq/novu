@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NovuProvider, useNovu } from '../hooks/NovuProvider';
 import { SubscriptionNotAllowedError } from '../index';
 import { Inbox } from './Inbox';
+import { Subscription } from './subscription/Subscription';
+import { SubscriptionButton } from './subscription/SubscriptionButton';
 
 class FakeWebSocket extends EventTarget {
   static CONNECTING = 0;
@@ -76,6 +78,9 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
         contextKeys: [],
       },
     });
+  }
+  if (url.includes('/subscriptions/')) {
+    return json({ data: null });
   }
   if (url.includes('/notifications/count')) {
     return json({ data: [{ count: 0, filter: {} }] });
@@ -195,6 +200,41 @@ describe('NovuProvider with a token source', () => {
 
     expect(requests).toEqual([{}, { topicKey: 'ticket:1' }]);
     expect(result?.error).toBeInstanceOf(SubscriptionNotAllowedError);
+  });
+
+  it.each([
+    { name: 'the parent handler when the button has none', childHandler: false },
+    { name: 'only the button handler when it has its own', childHandler: true },
+  ])('passes a refused subscribe in a composed Subscription to $name', async ({ childHandler }) => {
+    const parentErrors: unknown[] = [];
+    const childErrors: unknown[] = [];
+    const { container } = render(
+      <NovuProvider
+        applicationIdentifier="app"
+        getToken={async (request) => {
+          if (request.topicKey) throw new Error('not your topic');
+
+          return 'login';
+        }}
+      >
+        <Subscription topicKey="billing:acme" onCreateError={(error) => parentErrors.push(error)}>
+          <SubscriptionButton onCreateError={childHandler ? (error) => childErrors.push(error) : undefined} />
+        </Subscription>
+      </NovuProvider>
+    );
+    await flush(50);
+    const button = () => container.querySelector<HTMLButtonElement>('.nv-subscriptionButton__button');
+    await vi.waitFor(() => expect(button()?.disabled).toBe(false));
+
+    await act(async () => {
+      button()?.click();
+    });
+    await flush(50);
+
+    const [received, other] = childHandler ? [childErrors, parentErrors] : [parentErrors, childErrors];
+    expect(received).toHaveLength(1);
+    expect(received[0]).toBeInstanceOf(SubscriptionNotAllowedError);
+    expect(other).toEqual([]);
   });
 
   it('uses the initial token only for the first Novu instance, not one made for a new token endpoint', async () => {
