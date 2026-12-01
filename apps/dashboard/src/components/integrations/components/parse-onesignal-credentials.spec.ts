@@ -18,6 +18,12 @@ describe('isLikelyOneSignalCredentialsBlock', () => {
     expect(isLikelyOneSignalCredentialsBlock(`${APP_ID}\n${APP_KEY}`)).toBe(true);
   });
 
+  it('recognises a single OneSignal key variable holding a legacy key', () => {
+    expect(isLikelyOneSignalCredentialsBlock(`ONESIGNAL_REST_API_KEY=${LEGACY_KEY}`)).toBe(true);
+    expect(isLikelyOneSignalCredentialsBlock(`SENDGRID_API_KEY=${LEGACY_KEY}`)).toBe(false);
+    expect(isLikelyOneSignalCredentialsBlock(`ONESIGNAL_ORG_API_KEY=${LEGACY_KEY}`)).toBe(false);
+  });
+
   it('ignores blocks without an app id or App API key', () => {
     expect(isLikelyOneSignalCredentialsBlock('FOO=bar\nBAZ=qux')).toBe(false);
   });
@@ -51,6 +57,32 @@ describe('parseOneSignalCredentials', () => {
     ].join('\n');
 
     expect(parseOneSignalCredentials(text)).toEqual({ [CredentialsKeyEnum.ApplicationId]: APP_ID });
+  });
+
+  it('reads a single legacy key variable', () => {
+    expect(parseOneSignalCredentials(`ONESIGNAL_REST_API_KEY=${LEGACY_KEY}`)).toEqual({
+      [CredentialsKeyEnum.ApiKey]: LEGACY_KEY,
+    });
+  });
+
+  it('never takes another provider’s key or app id, even when it comes first', () => {
+    const text = [
+      'SENDGRID_API_KEY=SG.abcdefghijklmnop',
+      'EXPO_PUBLIC_APP_ID=11111111-2222-3333-4444-555555555555',
+      `ONESIGNAL_APP_ID=${APP_ID}`,
+      `ONESIGNAL_REST_API_KEY=${LEGACY_KEY}`,
+    ].join('\n');
+
+    expect(parseOneSignalCredentials(text)).toEqual({
+      [CredentialsKeyEnum.ApplicationId]: APP_ID,
+      [CredentialsKeyEnum.ApiKey]: LEGACY_KEY,
+    });
+  });
+
+  it('takes no key from a block whose only key belongs to another provider', () => {
+    expect(parseOneSignalCredentials(`ONESIGNAL_APP_ID=${APP_ID}\nSENDGRID_API_KEY=SG.abcdefghijklmnop`)).toEqual({
+      [CredentialsKeyEnum.ApplicationId]: APP_ID,
+    });
   });
 
   it('skips commented-out lines', () => {
