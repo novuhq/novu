@@ -187,14 +187,33 @@ describe('Access log in a Nest app', () => {
         expect(line).to.include({ method: 'POST', statusCode: 400 });
       });
 
-      it('writes no line for a trigger or an Inbox call, whatever a query string looks like', async () => {
+      it('writes a line for a trigger and an Inbox call', async () => {
         expect(await call('POST', 'v1/events/trigger')).to.equal(201);
         expect(await call('GET', 'v1/inbox/notifications')).to.equal(200);
-        // Responses close in order, so once this line is in, the two calls above have had their turn.
-        expect(await call('GET', 'v1/environments/env-id/api-keys?next=/v1/inbox/')).to.equal(200);
-        const lines = await accessLines(1);
+        const lines = await accessLines(2);
 
-        expect(lines.map((line) => line.route)).to.deep.equal(['/v1/environments/:environmentId/api-keys']);
+        expect(lines.map((line) => line.route)).to.deep.equal(['/v1/events/trigger', '/v1/inbox/notifications']);
+      });
+
+      it('writes no line for a trigger or an Inbox call with the high-throughput switch off', async () => {
+        const original = process.env.IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED;
+        process.env.IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED = 'false';
+
+        try {
+          expect(await call('POST', 'v1/events/trigger')).to.equal(201);
+          expect(await call('GET', 'v1/inbox/notifications')).to.equal(200);
+          // Responses close in order, so once this line is in, the two calls above have had their turn.
+          expect(await call('GET', 'v1/environments/env-id/api-keys?next=/v1/inbox/')).to.equal(200);
+          const lines = await accessLines(1);
+
+          expect(lines.map((line) => line.route)).to.deep.equal(['/v1/environments/:environmentId/api-keys']);
+        } finally {
+          if (original === undefined) {
+            delete process.env.IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED;
+          } else {
+            process.env.IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED = original;
+          }
+        }
       });
 
       it('writes no line for a health check, with GET or HEAD', async () => {

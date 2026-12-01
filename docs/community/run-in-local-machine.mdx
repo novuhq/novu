@@ -103,6 +103,7 @@ If you used `npm run setup:project` or Jarvis, default `.env` files are created 
     - `FRONT_BASE_URL` / `DASHBOARD_URL` - Dashboard URL (default local dev: `http://127.0.0.1:4201`)
     - `DISABLE_USER_REGISTRATION` (default: false) - If users should not be able to create new accounts
     - `IS_API_ACCESS_LOG_ENABLED` (default: true) - Writes one log line per API request with the route, status, caller IP, and organization. Set to `false` to turn it off
+    - `IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED` (default: true) - Includes the high-throughput calls in that log: triggers, Inbox and widget calls, and the worker's bridge calls. They are most of the API's traffic, so set to `false` to leave them out and keep the other lines
     - `MONGO_URL` - MongoDB connection string
     - `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_DB_INDEX` - Redis queue connection
     - `REDIS_CACHE_SERVICE_HOST`, `REDIS_CACHE_SERVICE_PORT` - Optional Redis cache instance

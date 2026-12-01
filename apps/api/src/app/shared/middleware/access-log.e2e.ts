@@ -103,7 +103,8 @@ describe('Access log #novu-v2', () => {
     expect(JSON.stringify(line)).not.to.include(session.apiKey);
   });
 
-  it("records no line for a trigger call or the worker's bridge call", async () => {
+  /** A trigger, the worker's bridge call and an Inbox call, in that order. */
+  async function callHighThroughputRoutes() {
     await session.testAgent
       .post('/v1/events/trigger')
       .set(HttpRequestHeaderKeysEnum.AUTHORIZATION, `${ApiAuthSchemeEnum.API_KEY} ${session.apiKey}`)
@@ -113,10 +114,50 @@ describe('Access log #novu-v2', () => {
       .post(`/v1/environments/${session.environment._id}/bridge?action=execute`)
       .set(HttpRequestHeaderKeysEnum.USER_AGENT, userAgent)
       .send({});
-    // Responses close in order, so once this line is in, the calls above have had their turn.
-    await session.testAgent.get('/v1/environments').set(HttpRequestHeaderKeysEnum.USER_AGENT, userAgent);
-    const lines = await accessLines(1);
+    const inboxResponse = await session.testAgent
+      .get('/v1/inbox/notifications')
+      .set(HttpRequestHeaderKeysEnum.AUTHORIZATION, `${ApiAuthSchemeEnum.BEARER} ${session.subscriberToken}`)
+      .set(HttpRequestHeaderKeysEnum.USER_AGENT, userAgent);
 
-    expect(lines.map((line) => line.route)).to.deep.equal(['/v1/environments']);
+    expect(inboxResponse.statusCode).to.equal(200);
+  }
+
+  it("records a trigger call, the worker's bridge call and an Inbox call", async () => {
+    await callHighThroughputRoutes();
+    const lines = await accessLines(3);
+
+    expect(lines.map((line) => line.route)).to.deep.equal([
+      '/v1/events/trigger',
+      '/v1/environments/:environmentId/bridge',
+      '/v1/inbox/notifications',
+    ]);
+    expect(lines[2]).to.include({
+      statusCode: 200,
+      authScheme: ApiAuthSchemeEnum.BEARER,
+      organizationId: session.organization._id,
+      environmentId: session.environment._id,
+    });
+    expect(lines[2].userId).to.equal(undefined);
+    expect(JSON.stringify(lines[2])).not.to.include(session.subscriberId);
+  });
+
+  it('records none of them when IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED is false', async () => {
+    const original = process.env.IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED;
+    process.env.IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED = 'false';
+
+    try {
+      await callHighThroughputRoutes();
+      // Responses close in order, so once this line is in, the calls above have had their turn.
+      await session.testAgent.get('/v1/environments').set(HttpRequestHeaderKeysEnum.USER_AGENT, userAgent);
+      const lines = await accessLines(1);
+
+      expect(lines.map((line) => line.route)).to.deep.equal(['/v1/environments']);
+    } finally {
+      if (original === undefined) {
+        delete process.env.IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED;
+      } else {
+        process.env.IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED = original;
+      }
+    }
   });
 });

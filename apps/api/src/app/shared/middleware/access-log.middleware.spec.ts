@@ -219,6 +219,7 @@ describe('buildAccessLog', () => {
 describe('accessLogMiddleware', () => {
   const originalEnv = {
     IS_API_ACCESS_LOG_ENABLED: process.env.IS_API_ACCESS_LOG_ENABLED,
+    IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED: process.env.IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED,
     CLIENT_IP_HEADER: process.env.CLIENT_IP_HEADER,
   };
   // nestjs-pino sets the root logger when the logger module starts, which no unit spec does.
@@ -229,6 +230,7 @@ describe('accessLogMiddleware', () => {
 
   beforeEach(() => {
     delete process.env.IS_API_ACCESS_LOG_ENABLED;
+    delete process.env.IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED;
     process.env.CLIENT_IP_HEADER = 'cf-connecting-ip';
     info = sinon.stub();
     rootLoggerHolder.root = { info };
@@ -299,9 +301,18 @@ describe('accessLogMiddleware', () => {
     ['POST', '/api/v1/events/trigger'],
     ['POST', '/v1/environments/:environmentId/bridge'],
     ['GET', '/v1/inbox/notifications'],
+    ['POST', '/api/v1/inbox/session'],
     ['POST', '/v1/widgets/session/initialize'],
   ]) {
-    it(`writes no line for ${method} ${routePath}`, () => {
+    it(`writes a line for the high-throughput call ${method} ${routePath}`, () => {
+      handle(buildRequest({ method, user: USER_SESSION })).close(routePath);
+
+      expect(info.calledOnce).to.equal(true);
+    });
+
+    it(`writes no line for ${method} ${routePath} when IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED is false`, () => {
+      process.env.IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED = 'false';
+
       handle(buildRequest({ method, user: USER_SESSION })).close(routePath);
 
       expect(info.called).to.equal(false);
@@ -313,12 +324,22 @@ describe('accessLogMiddleware', () => {
     ['POST', '/v1/events/trigger/broadcast'],
     ['GET', '/v1/inbox-settings'],
   ]) {
-    it(`writes a line for ${method} ${routePath}`, () => {
+    it(`writes a line for ${method} ${routePath}, which is not a high-throughput call`, () => {
+      process.env.IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED = 'false';
+
       handle(buildRequest({ method, user: USER_SESSION })).close(routePath);
 
       expect(info.calledOnce).to.equal(true);
     });
   }
+
+  it('writes a line for a request that matched no route when IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED is false', () => {
+    process.env.IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED = 'false';
+
+    handle(buildRequest({ url: '/v1/inbox/notifications' })).close(undefined, 404);
+
+    expect(info.calledOnce).to.equal(true);
+  });
 
   for (const [method, url] of [
     ['GET', '/v1/health-check'],
@@ -355,6 +376,27 @@ describe('accessLogMiddleware', () => {
     handle(buildRequest({ user: USER_SESSION })).close('/v1/environments');
 
     expect(info.calledOnce).to.equal(true);
+  });
+
+  for (const value of ['false', 'f', 'no', 'off', '0']) {
+    it(`keeps only the other lines when IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED is ${value}`, () => {
+      process.env.IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED = value;
+
+      handle(buildRequest({ method: 'POST', user: USER_SESSION })).close('/v1/events/trigger');
+      handle(buildRequest({ user: USER_SESSION })).close('/v1/environments');
+
+      expect(info.calledOnce).to.equal(true);
+      expect(info.firstCall.args[0]).to.include({ route: '/v1/environments' });
+    });
+  }
+
+  it('writes no high-throughput line when IS_API_ACCESS_LOG_ENABLED is false, whatever its own switch says', () => {
+    process.env.IS_API_ACCESS_LOG_ENABLED = 'false';
+    process.env.IS_API_HIGH_THROUGHPUT_ACCESS_LOG_ENABLED = 'true';
+
+    handle(buildRequest({ user: USER_SESSION })).close('/v1/inbox/notifications');
+
+    expect(info.called).to.equal(false);
   });
 
   it('adds the caller to the New Relic transaction of a request without a line, whatever the flag says', () => {
