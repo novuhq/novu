@@ -16,7 +16,7 @@ type TokenSessionClaims = {
    * moves off it: `exp` on the server's clock (from `iat`), minus the skew, or minus half the lifetime left on arrival
    * when that is shorter, so a 30 s token renews 15 s early. `undefined` when the token looked expired on
    * arrival (a clock the offset could not correct): it is never renewed early, only after the server rejects it.
-   * Also `undefined` when the token expires no later than the one it renewed, since renewing again cannot extend it.
+   * A token that expires no later than the one it renewed is renewed at `exp` itself, since renewing early cannot extend it.
    */
   renewAt: number | undefined;
   /** The token's `exp` in milliseconds, on the server's clock. */
@@ -419,10 +419,8 @@ export class Session {
     const clockOffsetMs = typeof issuedAt === 'number' ? issuedAt * 1000 - Date.now() : 0;
     const serverNow = Date.now() + clockOffsetMs;
     const extended = !previous || previous.subscriberId !== subscriberId || expiresAt > previous.expiresAt;
-    const renewAt =
-      extended && serverNow < expiresAt
-        ? expiresAt - Math.min(EXPIRY_SKEW_MS, (expiresAt - serverNow) / 2) - clockOffsetMs
-        : undefined;
+    const earlyBy = extended ? Math.min(EXPIRY_SKEW_MS, (expiresAt - serverNow) / 2) : 0;
+    const renewAt = serverNow < expiresAt ? expiresAt - earlyBy - clockOffsetMs : undefined;
 
     return { subscriberId, renewAt, expiresAt };
   }

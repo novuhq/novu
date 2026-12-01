@@ -945,6 +945,35 @@ describe('handing the socket over to a renewed session before it expires', () =>
       await novu.socket.disconnect();
     }
   );
+  it.each(transports)(
+    'moves $transport to a new session after expiry when the token source returned the same token at the early renewal',
+    async (transport) => {
+      const backend = createFakeBackend();
+      const elapse = async (ms: number) => {
+        backend.advanceTime(ms);
+        await vi.advanceTimersByTimeAsync(ms);
+      };
+      const cachedToken = backend.mintLoginToken();
+      const getToken = async () => (Date.now() < expOf(cachedToken) ? cachedToken : backend.mintLoginToken());
+      const novu = createNovu({ ...transport.options, tokenEndpoint: undefined, getToken });
+      novu.on('notifications.unseen_count_changed', () => {});
+      await elapse(100);
+
+      await elapse(expOf(cachedToken) - Date.now() - 61_000);
+      await elapse(2000);
+      expect(expOf(backend.state.sessionTokens.at(-1) as string)).toBe(expOf(cachedToken));
+
+      await elapse(expOf(cachedToken) - Date.now());
+      transport.serverClose();
+      await elapse(30_000);
+
+      const lastSession = backend.state.sessionTokens.at(-1) as string;
+      expect(expOf(lastSession)).toBeGreaterThan(expOf(cachedToken));
+      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([lastSession]);
+
+      await novu.socket.disconnect();
+    }
+  );
 });
 
 describe('several tabs waking up after the session expired', () => {
