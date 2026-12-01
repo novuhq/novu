@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show } from 'solid-js';
-import type { ConnectionMode } from '../../../channel-connections/types';
+import type { ChannelConnectionResponse, ConnectionMode } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
 import { useChannelConnection } from '../../api/hooks/useChannelConnection';
 import { useNovu } from '../../context';
@@ -87,7 +87,10 @@ export const SlackConnectButton = (props: SlackConnectButtonProps) => {
     }
   });
 
-  const isConnected = () => !!connection();
+  /** A connection with this identifier on another integration is not this button's: connecting moves it here. */
+  const isOnThisIntegration = (candidate: ChannelConnectionResponse | null | undefined) =>
+    !!candidate && (!candidate.integrationIdentifier || candidate.integrationIdentifier === integrationIdentifier());
+  const isConnected = () => isOnThisIntegration(connection());
   const isLoading = () => loading() || actionLoading();
   const isIdentityPending = () => connectionIdentifier() === undefined;
 
@@ -114,7 +117,7 @@ export const SlackConnectButton = (props: SlackConnectButtonProps) => {
           identifier: connId,
         });
 
-        if (response.data) {
+        if (isOnThisIntegration(response.data)) {
           if (intervalIdRef.current !== null) {
             clearInterval(intervalIdRef.current);
             intervalIdRef.current = null;
