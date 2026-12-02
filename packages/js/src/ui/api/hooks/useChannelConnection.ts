@@ -8,6 +8,7 @@ import type {
 } from '../../../channel-connections/types';
 import type { Novu } from '../../../novu';
 import { useNovu } from '../../context';
+import { createIdentityKey } from '../../core/stores/events';
 
 /** Whether a connection belongs to this integration. Older Novu APIs don't return the integration, so they count as yes. */
 export const isConnectionOnIntegration = (
@@ -45,10 +46,14 @@ export async function resolveChannelConnection(
   return data?.[0] ?? null;
 }
 
-const isSameLookup = (previous: ChannelConnectionLookup | undefined, next: ChannelConnectionLookup | undefined) =>
+/** A lookup for whoever is signed in: their subscriber and context decide which connection is theirs. */
+type SignedInLookup = ChannelConnectionLookup & { identityKey: string };
+
+const isSameLookup = (previous: SignedInLookup | undefined, next: SignedInLookup | undefined) =>
   previous === next ||
   (!!previous &&
     !!next &&
+    previous.identityKey === next.identityKey &&
     previous.integrationIdentifier === next.integrationIdentifier &&
     previous.connectionMode === next.connectionMode &&
     previous.identifiers.join('\n') === next.identifiers.join('\n'));
@@ -56,9 +61,19 @@ const isSameLookup = (previous: ChannelConnectionLookup | undefined, next: Chann
 /** `lookup` stays undefined until the component knows who is signed in. */
 export const useChannelConnection = (lookup: Accessor<ChannelConnectionLookup | undefined>) => {
   const novuAccessor = useNovu();
+  const identityKey = createIdentityKey(novuAccessor);
   const [loading, setLoading] = createSignal(true);
-  // Rebuilt whenever anything it reads changes; only a different lookup looks again.
-  const currentLookup = createMemo(lookup, undefined, { equals: isSameLookup });
+  // Rebuilt whenever anything it reads changes; only a different lookup, or switching subscriber or tenant, looks again.
+  const currentLookup = createMemo(
+    (): SignedInLookup | undefined => {
+      const signedIn = identityKey();
+      const current = lookup();
+
+      return signedIn && current ? { ...current, identityKey: signedIn } : undefined;
+    },
+    undefined,
+    { equals: isSameLookup }
+  );
 
   const [connection, { mutate }] = createResource(currentLookup, async (current) => {
     try {
@@ -164,7 +179,7 @@ export const useChannelConnection = (lookup: Accessor<ChannelConnectionLookup | 
   });
 
   createEffect(() => {
-    setLoading(connection.loading);
+    setLoading(connection.loading || currentLookup() === undefined);
   });
 
   return { connection, loading, findConnection, generateConnectOAuthUrl, disconnect };

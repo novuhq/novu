@@ -32,6 +32,7 @@ const createBackend = ({
   const requests: Request[] = [];
   let sessions = 0;
   let rejectNext = false;
+  let sessionContextKeys = contextKeys;
   let releaseSession: () => void = () => {};
   const sessionGate = new Promise<void>((resolve) => {
     releaseSession = resolve;
@@ -48,12 +49,12 @@ const createBackend = ({
 
       return json({
         data: {
-          token: sessionJwt({ subscriberId: 'user_1', contextKeys, n: sessions }),
+          token: sessionJwt({ subscriberId: 'user_1', contextKeys: sessionContextKeys, n: sessions }),
           unreadCount: { total: 0, severity: {} },
           removeNovuBranding: false,
           isDevelopmentMode: false,
           maxSnoozeDurationHours: 24,
-          contextKeys,
+          contextKeys: sessionContextKeys,
         },
       });
     }
@@ -99,6 +100,10 @@ const createBackend = ({
     sessionCount: () => sessions,
     rejectNextRequest: () => {
       rejectNext = true;
+    },
+    /** The context of the sessions started from now on, as after the app signs in to another tenant. */
+    setSessionContextKeys: (keys: string[]) => {
+      sessionContextKeys = keys;
     },
   };
 };
@@ -262,6 +267,30 @@ describe('channel connect components on a token session', () => {
       novuUI.unmount();
     }
   );
+
+  it('ConnectChat looks its connection up again after the session switches tenant', async () => {
+    const listed: Record<string, unknown>[] = [{ identifier: 'native-slack-acme', integrationIdentifier: 'chat-int' }];
+    const backend = createBackend({ contextKeys: ['tenant:acme'], listed });
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const { novuUI, element } = mount('ConnectChat', { integrationIdentifier: 'chat-int' });
+
+    await flush();
+    backend.releaseSession();
+    await flush();
+    expect(findButton(element).textContent).toContain('Disconnect');
+
+    // The next session belongs to another tenant, which has no connection on this integration.
+    backend.setSessionContextKeys(['tenant:globex']);
+    listed.length = 0;
+    backend.rejectNextRequest();
+    await novuUI.stores.novu().channelEndpoints.list({ integrationIdentifier: 'chat-int' });
+    await flush();
+
+    expect(backend.sessionCount()).toBe(2);
+    expect(findButton(element).textContent).not.toContain('Disconnect');
+
+    novuUI.unmount();
+  });
 
   it('SlackConnectButton shows its connection once another component on the page finds it under its name', async () => {
     const connections: Record<string, Record<string, unknown>> = {};
