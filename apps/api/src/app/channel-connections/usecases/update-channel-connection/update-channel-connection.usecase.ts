@@ -7,17 +7,13 @@ import {
   IntegrationEntity,
   IntegrationRepository,
 } from '@novu/dal';
+import { ChannelEndpointType, ENDPOINT_TYPES } from '@novu/shared';
 import { AuthDto } from '../../dtos/shared.dto';
 import { validateAndNormalizeConnectionAuth } from '../channel-connection.utils';
 import { UpdateChannelConnectionCommand } from './update-channel-connection.command';
 
-const MONGO_DUPLICATE_KEY_CODE = 11000;
-
-function isDuplicateKeyError(err: unknown): boolean {
-  return Boolean(
-    err && typeof err === 'object' && 'code' in err && (err as { code: unknown }).code === MONGO_DUPLICATE_KEY_CODE
-  );
-}
+/** Endpoint types an integration links each platform user to only once (the `unique_platform_user_per_integration` index). */
+const PLATFORM_USER_ENDPOINT_TYPES: ChannelEndpointType[] = [ENDPOINT_TYPES.SLACK_USER, ENDPOINT_TYPES.MS_TEAMS_USER];
 
 @Injectable()
 export class UpdateChannelConnection {
@@ -92,8 +88,9 @@ export class UpdateChannelConnection {
 
   /**
    * Endpoints are looked up by their integration, so the ones bound to this connection follow it when it moves;
-   * left behind, nothing on the new integration could reach the users they link. Runs before the connection is
-   * written, so a failed attempt is repeated by the next reconnect.
+   * left behind, nothing on the new integration could reach the users they link. The target links each platform user
+   * once, so a link it already has for one of these users, such as one an agent made on its own, makes way for the
+   * one moving in. Runs before the connection is written, so a failed attempt is repeated by the next reconnect.
    */
   private async moveEndpointsToIntegration(
     command: UpdateChannelConnectionCommand,
@@ -118,32 +115,28 @@ export class UpdateChannelConnection {
       connectionIdentifier: command.identifier,
       integrationIdentifier: connection.integrationIdentifier,
     };
-    const moved = {
-      $set: { integrationIdentifier: targetIntegration.identifier, providerId: targetIntegration.providerId },
-    };
-
-    try {
-      await this.channelEndpointRepository.update(scope, moved);
-    } catch (err) {
-      if (!isDuplicateKeyError(err)) {
-        throw err;
-      }
-
-      /*
-       * A platform user is linked once per integration, and the target already links one of these users. Move the
-       * rest one by one; that link stays where it is, and the user is already reachable through the target's.
-       */
-      const remaining = await this.channelEndpointRepository.find(scope, '_id');
-      for (const { _id } of remaining) {
-        try {
-          await this.channelEndpointRepository.updateOne({ ...scope, _id }, moved);
-        } catch (updateErr) {
-          if (!isDuplicateKeyError(updateErr)) {
-            throw updateErr;
-          }
-        }
-      }
+    const endpoints = await this.channelEndpointRepository.find(scope, 'type endpoint');
+    if (endpoints.length === 0) {
+      return;
     }
+
+    const linkedUsers = endpoints.flatMap(({ type, endpoint }) => {
+      const userId = (endpoint as { userId?: string }).userId;
+
+      return PLATFORM_USER_ENDPOINT_TYPES.includes(type) && userId ? [{ type, 'endpoint.userId': userId }] : [];
+    });
+    if (linkedUsers.length > 0) {
+      await this.channelEndpointRepository.delete({
+        _organizationId: command.organizationId,
+        _environmentId: command.environmentId,
+        integrationIdentifier: targetIntegration.identifier,
+        $or: linkedUsers,
+      });
+    }
+
+    await this.channelEndpointRepository.update(scope, {
+      $set: { integrationIdentifier: targetIntegration.identifier, providerId: targetIntegration.providerId },
+    });
   }
 
   private async updateChannelConnection(

@@ -23,7 +23,7 @@ import { UserSession } from '@novu/testing';
 import axios from 'axios';
 import { expect } from 'chai';
 import sinon from 'sinon';
-import { signSlackRequest } from './helpers/providers/slack';
+import { buildSlackAppUninstalled, signSlackRequest } from './helpers/providers/slack';
 import {
   getChannelHistory,
   getEmulatorUrl,
@@ -348,6 +348,59 @@ describe('Agent Slack welcome after an install outside the dashboard #novu-v2', 
     const webhookAnswer = await openMessagesTab(dm);
 
     await expectWelcome(dm, webhookAnswer);
+  });
+
+  it("reconnecting on the agent integration replaces the agent integration's own link for the same Slack user: welcome arrives", async () => {
+    const subscriber = await session.testAgent.post('/v2/subscribers').send({ subscriberId: SUBSCRIBER_ID });
+    expect(subscriber.status, JSON.stringify(subscriber.body)).to.equal(201);
+    // What an agent makes for a Slack user who messages it before connecting: a subscriber and a link of its own.
+    await channelEndpointRepository.create({
+      identifier: `auto-provisioned-${Date.now()}`,
+      _environmentId: session.environment._id,
+      _organizationId: session.organization._id,
+      integrationIdentifier: agentIntegration,
+      providerId: ChatProviderIdEnum.Slack,
+      channel: ChannelTypeEnum.CHAT,
+      subscriberId: 'slack-U_USER',
+      contextKeys: [],
+      type: ENDPOINT_TYPES.SLACK_USER,
+      endpoint: { userId: 'U_USER' },
+    });
+    await installWithConnectButton(otherIntegration, { autoLinkUser: true });
+    await installWithConnectButton(agentIntegration, { autoLinkUser: true });
+
+    const links = await channelEndpointRepository.find({
+      _environmentId: session.environment._id,
+      _organizationId: session.organization._id,
+      type: ENDPOINT_TYPES.SLACK_USER,
+    });
+    expect(
+      links.map((link) => [link.integrationIdentifier, link.subscriberId, link.connectionIdentifier])
+    ).to.deep.equal([[agentIntegration, SUBSCRIBER_ID, CONNECTION_IDENTIFIER]]);
+
+    const dm = await createEmptyDm();
+    const webhookAnswer = await openMessagesTab(dm);
+
+    await expectWelcome(dm, webhookAnswer);
+  });
+
+  it('uninstalling the app after a reconnect moved the connection removes it with its link', async () => {
+    const subscriber = await session.testAgent.post('/v2/subscribers').send({ subscriberId: SUBSCRIBER_ID });
+    expect(subscriber.status, JSON.stringify(subscriber.body)).to.equal(201);
+    await installWithConnectButton(otherIntegration, { autoLinkUser: true });
+    await installWithConnectButton(agentIntegration, { autoLinkUser: true });
+
+    const body = JSON.stringify(buildSlackAppUninstalled({ teamId: WORKSPACE.id }));
+    const uninstalled = await session.testAgent
+      .post(`/v1/agents/${agentId}/webhook/${agentIntegration}`)
+      .set(signSlackRequest(SIGNING_SECRET, Math.floor(Date.now() / 1000), body))
+      .set('content-type', 'application/json')
+      .send(body);
+    expect(uninstalled.status, uninstalled.text).to.equal(200);
+
+    const scope = { _environmentId: session.environment._id, _organizationId: session.organization._id };
+    expect(await channelConnectionRepository.find({ ...scope, identifier: CONNECTION_IDENTIFIER })).to.deep.equal([]);
+    expect(await channelEndpointRepository.find({ ...scope, type: ENDPOINT_TYPES.SLACK_USER })).to.deep.equal([]);
   });
 
   it('Connect button on another integration, disconnect, then on the agent integration: welcome arrives', async () => {

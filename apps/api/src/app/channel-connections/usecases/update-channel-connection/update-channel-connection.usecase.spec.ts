@@ -1,5 +1,5 @@
 import { ChannelConnectionRepository, ChannelEndpointRepository, IntegrationRepository } from '@novu/dal';
-import { ChatProviderIdEnum } from '@novu/shared';
+import { ChatProviderIdEnum, ENDPOINT_TYPES } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { UpdateChannelConnectionCommand } from './update-channel-connection.command';
@@ -10,8 +10,8 @@ const ORGANIZATION_ID = 'org-id-456';
 const CONNECTION_IDENTIFIER = 'workspace-connection';
 const OLD_INTEGRATION = 'slack-old';
 const NEW_INTEGRATION = 'slack-new';
-
-const duplicateKeyError = () => Object.assign(new Error('E11000 duplicate key error'), { code: 11000 });
+const USER_LINK = { type: ENDPOINT_TYPES.SLACK_USER, endpoint: { userId: 'U012AB3CD' } };
+const CHANNEL_LINK = { type: ENDPOINT_TYPES.SLACK_CHANNEL, endpoint: { channelId: 'C012AB3CD' } };
 
 describe('UpdateChannelConnection', () => {
   const previousEncryptionKey = process.env.STORE_ENCRYPTION_KEY;
@@ -56,7 +56,9 @@ describe('UpdateChannelConnection', () => {
       integrationIdentifier: OLD_INTEGRATION,
     } as any);
     channelConnectionRepository.findOneAndUpdate.resolves({ identifier: CONNECTION_IDENTIFIER } as any);
-    channelEndpointRepository.update.resolves({ matched: 1, modified: 1 });
+    channelEndpointRepository.find.resolves([USER_LINK, CHANNEL_LINK] as any);
+    channelEndpointRepository.delete.resolves({ acknowledged: true, deletedCount: 0 } as any);
+    channelEndpointRepository.update.resolves({ matched: 2, modified: 2 });
 
     usecase = new UpdateChannelConnection(
       channelConnectionRepository as any,
@@ -82,6 +84,38 @@ describe('UpdateChannelConnection', () => {
     expect(channelEndpointRepository.update.calledBefore(channelConnectionRepository.findOneAndUpdate)).to.be.true;
   });
 
+  it("removes the target integration's own link for a user whose link moves in, before moving it", async () => {
+    await usecase.execute(command(NEW_INTEGRATION));
+
+    expect(channelEndpointRepository.delete.calledOnce).to.be.true;
+    expect(channelEndpointRepository.delete.firstCall.args[0]).to.deep.equal({
+      _organizationId: ORGANIZATION_ID,
+      _environmentId: ENVIRONMENT_ID,
+      integrationIdentifier: NEW_INTEGRATION,
+      $or: [{ type: ENDPOINT_TYPES.SLACK_USER, 'endpoint.userId': 'U012AB3CD' }],
+    });
+    expect(channelEndpointRepository.delete.calledBefore(channelEndpointRepository.update)).to.be.true;
+  });
+
+  it('removes nothing from the target integration when no user link moves in', async () => {
+    channelEndpointRepository.find.resolves([CHANNEL_LINK] as any);
+
+    await usecase.execute(command(NEW_INTEGRATION));
+
+    expect(channelEndpointRepository.delete.called).to.be.false;
+    expect(channelEndpointRepository.update.calledOnce).to.be.true;
+  });
+
+  it('writes just the connection when it has no endpoints', async () => {
+    channelEndpointRepository.find.resolves([]);
+
+    await usecase.execute(command(NEW_INTEGRATION));
+
+    expect(channelEndpointRepository.delete.called).to.be.false;
+    expect(channelEndpointRepository.update.called).to.be.false;
+    expect(channelConnectionRepository.findOneAndUpdate.calledOnce).to.be.true;
+  });
+
   it('leaves the endpoints alone when the connection stays on its integration', async () => {
     channelConnectionRepository.findOne.resolves({
       identifier: CONNECTION_IDENTIFIER,
@@ -90,6 +124,7 @@ describe('UpdateChannelConnection', () => {
 
     await usecase.execute(command(NEW_INTEGRATION));
 
+    expect(channelEndpointRepository.find.called).to.be.false;
     expect(channelEndpointRepository.update.called).to.be.false;
     expect(channelConnectionRepository.findOneAndUpdate.calledOnce).to.be.true;
   });
@@ -97,27 +132,12 @@ describe('UpdateChannelConnection', () => {
   it('leaves the endpoints alone when no integration is given', async () => {
     await usecase.execute(command());
 
+    expect(channelEndpointRepository.find.called).to.be.false;
     expect(channelEndpointRepository.update.called).to.be.false;
     expect(channelConnectionRepository.findOneAndUpdate.calledOnce).to.be.true;
   });
 
-  it('moves the other endpoints one by one when the target integration already links one of the users', async () => {
-    channelEndpointRepository.update.rejects(duplicateKeyError());
-    channelEndpointRepository.find.resolves([{ _id: 'colliding' }, { _id: 'free' }] as any);
-    channelEndpointRepository.updateOne
-      .withArgs(sinon.match({ _id: 'colliding' }), sinon.match.any)
-      .rejects(duplicateKeyError());
-    channelEndpointRepository.updateOne
-      .withArgs(sinon.match({ _id: 'free' }), sinon.match.any)
-      .resolves({ matched: 1, modified: 1 });
-
-    await usecase.execute(command(NEW_INTEGRATION));
-
-    expect(channelEndpointRepository.updateOne.callCount).to.equal(2);
-    expect(channelConnectionRepository.findOneAndUpdate.calledOnce).to.be.true;
-  });
-
-  it('does not write the connection when moving its endpoints fails for another reason', async () => {
+  it('does not write the connection when moving its endpoints fails', async () => {
     channelEndpointRepository.update.rejects(new Error('connection lost'));
 
     let thrown: unknown;
