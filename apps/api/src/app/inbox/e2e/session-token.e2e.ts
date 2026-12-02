@@ -226,6 +226,16 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
       expect(res.body.message).to.include('different environment than the applicationIdentifier');
     });
 
+    it('with a token issued for an environment that does not exist', async () => {
+      const { token } = new NovuTokens().sign(
+        'subscriberLogin',
+        { iss: '000000000000000000000000', aud: 'novu', sub: 'sub-no-env', scope: [], jti: 'jti-no-env' },
+        60
+      );
+
+      await expectInvalid({ subscriberToken: token });
+    });
+
     it('with a topic claim', async () => {
       const { token } = new NovuTokens().sign(
         'subscriberLogin',
