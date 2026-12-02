@@ -5,6 +5,7 @@ import {
   featureFlagsService,
   InMemoryLRUCacheService,
   PlatformException,
+  SubscriberTokensRequirement,
 } from '@novu/application-generic';
 import { RootEnvironmentGuard } from './framework/root-environment-guard.service';
 import { AuthService } from './services/auth.service';
@@ -31,6 +32,7 @@ export function getEEModuleConfig(): ModuleMetadata {
       cacheService,
       featureFlagsService,
       InMemoryLRUCacheService,
+      SubscriberTokensRequirement,
       RootEnvironmentGuard,
     ],
     exports: [...eeAuthModule.exports, RootEnvironmentGuard, AuthService, FeatureFlagsService],

@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { InMemoryLRUCacheService, InMemoryLRUCacheStore, PinoLogger } from '@novu/application-generic';
+import { PinoLogger, SubscriberTokensRequirement } from '@novu/application-generic';
 import { EnvironmentRepository } from '@novu/dal';
 import { SubscriberTokensSettingResponseDto } from '../../dtos/subscriber-tokens-setting.dto';
 import { UpdateSubscriberTokensSettingCommand } from './update-subscriber-tokens-setting.command';
@@ -8,7 +8,7 @@ import { UpdateSubscriberTokensSettingCommand } from './update-subscriber-tokens
 export class UpdateSubscriberTokensSetting {
   constructor(
     private environmentRepository: EnvironmentRepository,
-    private inMemoryLRUCacheService: InMemoryLRUCacheService,
+    private subscriberTokensRequirement: SubscriberTokensRequirement,
     private logger: PinoLogger
   ) {
     this.logger.setContext(this.constructor.name);
@@ -45,10 +45,10 @@ export class UpdateSubscriberTokensSetting {
       changed = modified > 0;
     }
 
-    this.inMemoryLRUCacheService.invalidate(
-      InMemoryLRUCacheStore.ENVIRONMENT,
-      `${command.organizationId}:${command.environmentId}`
-    );
+    this.subscriberTokensRequirement.invalidate({
+      organizationId: command.organizationId,
+      environmentId: command.environmentId,
+    });
 
     this.logger.info(
       {
