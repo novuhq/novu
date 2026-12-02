@@ -137,8 +137,7 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
   if (url.includes('/notifications/count')) {
     const counts: Record<string, number> = { 'dana@acme': 5, bob: 2 };
     const tenant = tenantOf(bearer);
-    const count =
-      (counts[tenant ? `${caller}@${tenant}` : (caller ?? '')] ?? 0) + newNotificationsOf(caller).length;
+    const count = (counts[tenant ? `${caller}@${tenant}` : (caller ?? '')] ?? 0) + newNotificationsOf(caller).length;
     const filters = JSON.parse(new URL(url, 'http://localhost').searchParams.get('filters') ?? '[]') as Array<{
       severity?: string;
     }>;
@@ -457,31 +456,33 @@ describe('switching the context of a token source', () => {
     expect(document.body.textContent).toContain('globex_workflow');
   });
 
-  it('keeps the client and its session when only the context data changes', async () => {
-    let novu: ReturnType<typeof useNovu> | undefined;
-    const Probe = () => {
-      novu = useNovu();
-
-      return null;
-    };
-    const App = ({ plan }: { plan: string }) => (
+  it('takes context ids with a token source, and context data only with a hash', () => {
+    const ids = (
+      <NovuProvider applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} context={{ tenant: 'acme' }}>
+        {null}
+      </NovuProvider>
+    );
+    const withData = (
+      // @ts-expect-error the token route decides context data, so a token source takes ids only
       <NovuProvider
         applicationIdentifier="app"
         tokenEndpoint={TOKEN_ENDPOINT}
-        context={{ tenant: { id: 'acme', data: { plan } } }}
+        context={{ tenant: { id: 'acme', data: { plan: 'pro' } } }}
       >
-        <Probe />
+        {null}
       </NovuProvider>
     );
-    const view = render(<App plan="free" />);
-    await flush();
-    const first = novu;
+    const hashWithData = (
+      <NovuProvider
+        applicationIdentifier="app"
+        subscriber="dana"
+        context={{ tenant: { id: 'acme', data: { plan: 'pro' } } }}
+      >
+        {null}
+      </NovuProvider>
+    );
 
-    view.rerender(<App plan="pro" />);
-    await flush();
-
-    expect(novu).toBe(first);
-    expect(tokenEndpointBodies).toEqual([{ context: { tenant: 'acme' } }]);
+    expect([ids, withData, hashWithData]).toHaveLength(3);
   });
 
   it("shows the new context's data when a request of the old context answers after the switch", async () => {

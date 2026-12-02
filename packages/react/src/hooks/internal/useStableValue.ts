@@ -34,10 +34,10 @@ export const isDeepEqual = (a: unknown, b: unknown): boolean => {
  * (`subscriber={{ ... }}`) keep their identity across re-renders. Dates compare by time; functions and other class
  * instances compare by reference.
  */
-export const useStableValue = <T>(value: T, isEqual: (a: T, b: T) => boolean = isDeepEqual): T => {
+export const useStableValue = <T>(value: T): T => {
   const ref = useRef(value);
 
-  if (!isEqual(ref.current, value)) {
+  if (!isDeepEqual(ref.current, value)) {
     ref.current = value;
   }
 

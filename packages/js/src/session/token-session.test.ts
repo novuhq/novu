@@ -50,7 +50,7 @@ vi.mock('socket.io-client', () => ({
 }));
 
 import { Novu } from '../novu';
-import type { NovuOptions } from '../types';
+import type { NovuOptions, StandardNovuOptions, TokenNovuOptions } from '../types';
 import { NovuError, SubscriptionNotAllowedError } from '../utils/errors';
 
 const MINUTE_MS = 60 * 1000;
@@ -1047,6 +1047,27 @@ describe('identity warnings', () => {
 });
 
 describe('asking the token source for a context', () => {
+  it('accepts only context ids with a token source, and context data with a hash', () => {
+    const ids: TokenNovuOptions = {
+      applicationIdentifier: 'app',
+      tokenEndpoint: TOKEN_ENDPOINT,
+      context: { tenant: 'acme', app: { id: 'web' } },
+    };
+    const withData: TokenNovuOptions = {
+      applicationIdentifier: 'app',
+      tokenEndpoint: TOKEN_ENDPOINT,
+      // @ts-expect-error the token route decides context data, so a token source takes ids only
+      context: { tenant: { id: 'acme', data: { plan: 'pro' } } },
+    };
+    const hashWithData: StandardNovuOptions = {
+      applicationIdentifier: 'app',
+      subscriber: 'dana',
+      context: { tenant: { id: 'acme', data: { plan: 'pro' } } },
+    };
+
+    expect([ids, withData, hashWithData]).toHaveLength(3);
+  });
+
   it('asks the token endpoint for the context ids, without its data, and warns once that the data is dropped', async () => {
     const backend = createFakeBackend({ contextKeys: ['tenant:acme'] });
     const options = { context: { tenant: { id: 'acme', data: { plan: 'pro' } } } };

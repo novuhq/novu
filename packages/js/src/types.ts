@@ -262,6 +262,9 @@ export type ContextValue =
 
 export type Context = Partial<Record<string, ContextValue>>;
 
+/** A context without `data`, by type: `{ tenant: 'acme' }` or `{ tenant: { id: 'acme' } }`. */
+export type ContextIdsInput = Partial<Record<string, string | { id: string; data?: never }>>;
+
 export type PreferencesResponse = {
   level: PreferenceLevel;
   enabled: boolean;
@@ -419,11 +422,11 @@ export type TokenNovuOptions = CommonNovuOptions &
     /** Ignored with a warning: the token decides who the user is. */
     subscriberId?: string;
     /**
-     * The context to ask the token source for, sent as ids only (`{ tenant: 'acme' }`); `data` is dropped with a
-     * warning, as your token route decides it. The token decides the context: one minted for another context is used,
+     * The context ids to ask the token source for (`{ tenant: 'acme' }`). Your token route checks them and sets any
+     * context `data` when it mints the token. The token decides the context: one minted for another context is used,
      * with a warning. To switch context, change this prop (in React) or create a new `Novu` instance.
      */
-    context?: Context;
+    context?: ContextIdsInput;
     /** Ignored with a warning: the token replaces HMAC hashes. */
     subscriberHash?: string;
     /** Ignored with a warning: the token replaces HMAC hashes. */

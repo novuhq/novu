@@ -1,5 +1,5 @@
 import { GetToken, Novu, NovuError, NovuOptions, StandardNovuOptions, TokenNovuOptions } from '@novu/js';
-import { buildContextKey, buildSubscriber } from '@novu/js/internal';
+import { buildSubscriber } from '@novu/js/internal';
 import { createContext, ReactNode, useContext, useEffect, useMemo, useRef } from 'react';
 import { useDataRef } from './internal/useDataRef';
 import { useDisconnectReleasedNovu } from './internal/useDisconnectReleasedNovu';
@@ -72,12 +72,7 @@ export const InternalNovuProvider = (props: InternalNovuProviderProps) => {
   const subscriberObj = useStableValue(
     buildSubscriber({ subscriberId: props.subscriberId, subscriber: props.subscriber })
   );
-  const hasTokenSource = Boolean(props.getToken || props.tokenEndpoint);
-  // A token source sends only the context ids, so a change to the context data alone keeps the session.
-  const context = useStableValue(
-    props.context,
-    hasTokenSource ? (a, b) => buildContextKey(a) === buildContextKey(b) : undefined
-  );
+  const context = useStableValue(props.context);
   const socketOptions = useStableValue(props.socketOptions);
 
   const {
@@ -135,6 +130,8 @@ export const InternalNovuProvider = (props: InternalNovuProviderProps) => {
     const tokenOptions = tokenSource && {
       ...options,
       ...tokenSource,
+      // Typed callers cannot pass context data with a token source; Novu drops and warns about it for the rest.
+      context: context as TokenNovuOptions['context'],
       initialToken: firstNovuCommitted.current ? undefined : initialToken,
     };
 
