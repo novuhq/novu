@@ -161,6 +161,15 @@ const PUSH_DEVICE_TOKENS_DOCS: Partial<Record<string, { url: string; tip: ReactN
     url: 'https://docs.novu.co/platform/integrations/push/expo-push',
     tip: registerTokensTip('Expo push', 'app'),
   },
+  [PushProviderIdEnum.OneSignal]: {
+    url: 'https://docs.novu.co/platform/integrations/push/onesignal',
+    tip: (
+      <>
+        Set each subscriber’s <code className="font-code">deviceTokens</code> from your app: their OneSignal external
+        ID, or their player IDs on the player model.
+      </>
+    ),
+  },
   // Novu skips push steps for subscribers without tokens on the integration, whatever the provider.
   [PushProviderIdEnum.PushWebhook]: {
     url: 'https://docs.novu.co/platform/integrations/push/push-webhook',
@@ -714,8 +723,22 @@ export function IntegrationSettings({
                   </SetupTip>
                 ) : guidedSetupProviderId && provider.channel === ChannelTypeEnum.SMS ? (
                   <SetupTip>
-                    Novu texts each subscriber’s <code className="font-code">phone</code>. Set it when you create or
-                    identify subscribers.{' '}
+                    {provider.id === SmsProviderIdEnum.GenericSms ? (
+                      <>
+                        Novu sends each subscriber’s <code className="font-code">phone</code> to your endpoint as{' '}
+                        <code className="font-code">to</code>.
+                      </>
+                    ) : provider.id === SmsProviderIdEnum.SNS ? (
+                      <>
+                        Novu texts each subscriber’s <code className="font-code">phone</code>, which SNS takes only in
+                        E.164 format, such as <code className="font-code">+14155550132</code>.
+                      </>
+                    ) : (
+                      <>
+                        Novu texts each subscriber’s <code className="font-code">phone</code>.
+                      </>
+                    )}{' '}
+                    Set it when you create or identify subscribers.{' '}
                     <a href={SUBSCRIBERS_DOCS_URL} target="_blank" rel="noopener noreferrer" className="underline">
                       Read docs
                     </a>
@@ -723,8 +746,17 @@ export function IntegrationSettings({
                   </SetupTip>
                 ) : guidedSetupProviderId || isCustomSmtp ? (
                   <SetupTip>
-                    Novu emails each subscriber’s <code className="font-code">email</code>. Set it when you create or
-                    identify subscribers.{' '}
+                    {provider.id === EmailProviderIdEnum.EmailWebhook ? (
+                      <>
+                        Novu sends each subscriber’s <code className="font-code">email</code> to your endpoint as the
+                        recipient.
+                      </>
+                    ) : (
+                      <>
+                        Novu emails each subscriber’s <code className="font-code">email</code>.
+                      </>
+                    )}{' '}
+                    Set it when you create or identify subscribers.{' '}
                     <a href={SUBSCRIBERS_DOCS_URL} target="_blank" rel="noopener noreferrer" className="underline">
                       Read docs
                     </a>

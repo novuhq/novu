@@ -13,17 +13,25 @@ function decodeBase64Url(value: string): string {
   return new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
 }
 
-export function decodeJwtPayload(token: string | undefined): Record<string, unknown> | undefined {
-  const payload = token?.split('.')[1];
-  if (!payload) {
+function decodeJwtPart(token: string | undefined, index: 0 | 1): Record<string, unknown> | undefined {
+  const part = token?.split('.')[index];
+  if (!part) {
     return undefined;
   }
 
   try {
-    return JSON.parse(decodeBase64Url(payload));
+    return JSON.parse(decodeBase64Url(part));
   } catch {
     return undefined;
   }
+}
+
+export function decodeJwtHeader(token: string | undefined): Record<string, unknown> | undefined {
+  return decodeJwtPart(token, 0);
+}
+
+export function decodeJwtPayload(token: string | undefined): Record<string, unknown> | undefined {
+  return decodeJwtPart(token, 1);
 }
 
 /**

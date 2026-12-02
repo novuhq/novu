@@ -36,6 +36,7 @@ const SESSION: WebChatSession = {
   subscriberId: 'sub_1',
   environmentId: 'env_1',
   organizationId: 'org_1',
+  isTokenSession: false,
 };
 
 function createConfig(overrides: Partial<WebChatAdapterConfig> = {}): WebChatAdapterConfig {
@@ -494,6 +495,44 @@ describe('NovuWebChatAdapterImpl', () => {
       sanitizeMessageMetadata(JSON.parse('{"__proto__":{"polluted":true},"keep":"x","nested":{"a":1}}'))
     );
     expect(Object.prototype.hasOwnProperty.call(raw.metadata ?? {}, '__proto__')).toBe(false);
+  });
+
+  describe('contextVerified', () => {
+    const ACTION_BODY = {
+      agentId: 'a',
+      actionId: 'tool-approval:approve:tc1',
+      conversationIdentifier: 'conv_abcdefghijkl',
+    };
+
+    it("stamps the session's contextVerified on the message raw, never the client's", async () => {
+      const token = await createAdapter(
+        createConfig({ verifySession: async () => ({ ...SESSION, isTokenSession: true }) })
+      );
+      const unsigned = await createAdapter();
+
+      await token.adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'hi', contextVerified: false }));
+      await unsigned.adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'hi', contextVerified: true }));
+
+      expect(token.processMessage.mock.calls[0][2].raw.contextVerified).toBe(true);
+      expect(unsigned.processMessage.mock.calls[0][2].raw.contextVerified).toBe(false);
+    });
+
+    it("stamps the session's contextVerified on the action raw over the client's", async () => {
+      const token = await createAdapter(
+        createConfig({
+          authorizeResume: async () => true,
+          verifySession: async () => ({ ...SESSION, isTokenSession: true }),
+        })
+      );
+      const unsigned = await createAdapter(createConfig({ authorizeResume: async () => true }));
+
+      await token.adapter.handleWebhook(jsonRequest({ ...ACTION_BODY, contextVerified: false }));
+      const response = await unsigned.adapter.handleWebhook(jsonRequest({ ...ACTION_BODY, contextVerified: true }));
+
+      expect(response.status).toBe(200);
+      expect(token.processAction.mock.calls[0]?.[0].raw.contextVerified).toBe(true);
+      expect(unsigned.processAction.mock.calls[0]?.[0].raw.contextVerified).toBe(false);
+    });
   });
 
   it('dispatches processAction then returns 200 for actionId ingress', async () => {

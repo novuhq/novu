@@ -1,4 +1,4 @@
-import { Accessor, batch, createEffect, createResource, createSignal, onCleanup, onMount, Setter } from 'solid-js';
+import { Accessor, batch, createEffect, createResource, createSignal, on, onCleanup, onMount, Setter } from 'solid-js';
 
 export function createInfiniteScroll<T>(
   fetcher: (after: string | undefined) => Promise<{ data: T[]; hasMore: boolean }>,
@@ -31,6 +31,23 @@ export function createInfiniteScroll<T>(
     () => ({ trigger: true, after: after(), dependency: options.dependency?.() }),
     (params) => fetcher(params.after)
   );
+
+  if (options.dependency) {
+    createEffect(
+      on(
+        options.dependency,
+        () => {
+          batch(() => {
+            setData([]);
+            setInitialLoading(true);
+            setEnd(false);
+            setAfter(undefined);
+          });
+        },
+        { defer: true }
+      )
+    );
+  }
 
   let observedElement: Element | null = null;
   let io: IntersectionObserver | null = null;

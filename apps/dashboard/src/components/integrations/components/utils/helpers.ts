@@ -135,16 +135,22 @@ export const ACTIVITY_TRACKING_ENABLER = 'inboundWebhookEnabled';
 /** Providers set up with the guided credentials steps: where to get them, the form, and tracking where it applies. */
 const GUIDED_SETUP_PROVIDERS = [
   EmailProviderIdEnum.Resend,
+  EmailProviderIdEnum.Mandrill,
   EmailProviderIdEnum.SendGrid,
   EmailProviderIdEnum.SES,
   EmailProviderIdEnum.Mailgun,
   EmailProviderIdEnum.Postmark,
+  EmailProviderIdEnum.EmailWebhook,
+  EmailProviderIdEnum.Outlook365,
   EmailProviderIdEnum.Sendinblue,
   SmsProviderIdEnum.Twilio,
+  SmsProviderIdEnum.SNS,
+  SmsProviderIdEnum.GenericSms,
   PushProviderIdEnum.FCM,
   PushProviderIdEnum.APNS,
   PushProviderIdEnum.EXPO,
   PushProviderIdEnum.PushWebhook,
+  PushProviderIdEnum.OneSignal,
 ] as const;
 export type GuidedSetupProviderId = (typeof GUIDED_SETUP_PROVIDERS)[number];
 

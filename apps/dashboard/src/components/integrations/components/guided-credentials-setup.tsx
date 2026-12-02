@@ -7,13 +7,14 @@ import {
   PushProviderIdEnum,
   SmsProviderIdEnum,
 } from '@novu/shared';
-import { type ClipboardEvent, useId, useState } from 'react';
-import type { Control, UseFormSetValue } from 'react-hook-form';
-import { RiCheckLine, RiFileCopyLine, RiInformationFill } from 'react-icons/ri';
+import { type ClipboardEvent, type ReactNode, useId, useState } from 'react';
+import { type Control, type UseFormSetValue, useFormState, useWatch } from 'react-hook-form';
+import { RiArrowRightSLine, RiCheckLine, RiFileCopyLine, RiInformationFill } from 'react-icons/ri';
 import { SetupButton, SetupStep, SetupStepperRail } from '@/components/agents/setup-guide-primitives';
 import { FormControl, FormField, FormItem } from '@/components/primitives/form/form';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { Switch } from '@/components/primitives/switch';
+import { cn } from '@/utils/ui';
 import type { IntegrationFormData } from '../types';
 import { ApnsEnvironmentField, ApnsKeyPaste, ApnsKeyUpload } from './apns-key-fields';
 import { AwsAccessKeyUpload, AwsRegionField } from './aws-access-key-fields';
@@ -21,6 +22,7 @@ import { BrevoAccountFields } from './brevo-account-fields';
 import { CredentialSection } from './credential-section';
 import { MailgunDomainFields } from './mailgun-domain-fields';
 import { isLikelyAwsCredentialsBlock, parseAwsCredentials } from './parse-aws-credentials';
+import { isLikelyOneSignalCredentialsBlock, parseOneSignalCredentials } from './parse-onesignal-credentials';
 import { isLikelyResendCredentialsBlock, parseResendCredentials } from './parse-resend-credentials';
 import { PostmarkServerFields } from './postmark-server-fields';
 import { type ProviderSetupMode, SetupSegmentedControl } from './provider-setup-layout';
@@ -58,6 +60,8 @@ type CredentialsGuide = {
     title: string;
     description: string;
     fileKeys: CredentialsKeyEnum[];
+    /** What the region list asks for while empty, for an AWS key; it says where the SES identity is otherwise. */
+    regionPlaceholder?: string;
   };
   /** Step 3, for providers whose delivery webhook Novu can track. */
   tracking?: {
@@ -76,8 +80,10 @@ type CredentialsGuide = {
    * Novu read the provider and add the webhook; Manual leaves both to the user.
    */
   manual?: Pick<CredentialsGuide, 'credentialsTitle' | 'credentialsDescription' | 'tracking'>;
-  /** A secret Novu signs its calls with, which the user pastes or has Novu generate (Push Webhook). */
+  /** A secret Novu signs its calls with, which the user pastes or has Novu generate (Push and Email Webhook). */
   generatedSecret?: CredentialsKeyEnum;
+  /** The field that says how Novu decodes the generated secret, which Generate writes it in (Email Webhook). */
+  generatedSecretEncoding?: CredentialsKeyEnum;
   /** Credentials another field of the guide sets or shows, so they have no field of their own. */
   managedFields?: CredentialsKeyEnum[];
   /** The credential fields in the order the guide shows them; the rest follow. */
@@ -88,6 +94,13 @@ type CredentialsGuide = {
   segmentedFields?: CredentialsKeyEnum[];
   /** Fills in the fields from a pasted block, such as environment variables or a key file's contents. */
   pasted?: PastedCredentials;
+  /**
+   * Fields most setups leave as they are, folded under "More options" in step 2 (SMS Webhook). The section opens by
+   * itself when one of them holds a value or an error.
+   */
+  moreOptions?: CredentialsKeyEnum[];
+  /** Fields shown only while a switch credential is on, by the switch's key (SMS Webhook's token authentication). */
+  shownWhen?: Partial<Record<CredentialsKeyEnum, CredentialsKeyEnum>>;
 };
 
 type PastedCredentials = {
@@ -117,6 +130,25 @@ const AWS_PASTED: PastedCredentials = {
     [CredentialsKeyEnum.Region]: 'Region',
   },
 };
+
+const ONESIGNAL_PASTED: PastedCredentials = {
+  isBlock: isLikelyOneSignalCredentialsBlock,
+  parse: parseOneSignalCredentials,
+  labels: {
+    [CredentialsKeyEnum.ApplicationId]: 'App ID',
+    [CredentialsKeyEnum.ApiKey]: 'App API key',
+  },
+};
+
+/** What the IAM user Novu texts with may do: publish through SNS, which a text to a phone number needs on "*". */
+const SNS_SEND_POLICY = JSON.stringify(
+  {
+    Version: '2012-10-17',
+    Statement: [{ Effect: 'Allow', Action: ['sns:Publish'], Resource: '*' }],
+  },
+  null,
+  2
+);
 
 /** What the IAM user Novu sends with may do: send email, and nothing else in the account. */
 const SES_SEND_POLICY = JSON.stringify(
@@ -292,6 +324,20 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       },
     },
   },
+  [EmailProviderIdEnum.Mandrill]: {
+    sourceStep: {
+      title: 'Create an API key for Novu',
+      description: (keyName) =>
+        `In Mandrill, open Settings, then SMTP & API Info, and add an API key with the description “${keyName}”. Leave test mode off: a test key accepts messages but never delivers them.`,
+      buttonLabel: 'Open Mandrill settings',
+      url: 'https://mandrillapp.com/settings',
+    },
+    credentialsTitle: 'Paste the API key',
+    credentialsDescription:
+      'The From address must be on a sending domain you’ve verified in Mandrill, under Settings and Domains.',
+    fieldOrder: [CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.From, CredentialsKeyEnum.SenderName],
+    fieldOverrides: SENDER_OVERRIDES,
+  },
   [EmailProviderIdEnum.Sendinblue]: {
     sourceStep: {
       title: 'Create an API key for Novu',
@@ -314,6 +360,171 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       ...SENDER_OVERRIDES,
       [CredentialsKeyEnum.ApiKey]: { placeholder: 'xkeysib-…' },
     },
+  },
+  [EmailProviderIdEnum.Outlook365]: {
+    sourceStep: {
+      title: 'Turn on Authenticated SMTP for the mailbox',
+      description: () =>
+        'In the Microsoft 365 admin center, open Active users and pick the mailbox Novu sends from. Under Mail, choose Manage email apps and check Authenticated SMTP. In the Exchange admin center, SMTP AUTH must also stay on for the organization.',
+      buttonLabel: 'Open Microsoft 365 admin center',
+      url: 'https://admin.microsoft.com/#/users',
+    },
+    credentialsTitle: 'Sign in as the mailbox',
+    credentialsDescription:
+      'Novu signs in to smtp.office365.com as the From address, so use that mailbox’s password, or an app password if it has MFA. Microsoft turns password sign-in for SMTP off by default at the end of December 2026; an admin can turn it back on until Microsoft removes it for good.',
+    fieldOrder: [CredentialsKeyEnum.From, CredentialsKeyEnum.Password, CredentialsKeyEnum.SenderName],
+    fieldOverrides: {
+      ...SENDER_OVERRIDES,
+      [CredentialsKeyEnum.From]: {
+        displayName: 'Mailbox address',
+        placeholder: 'notifications@acme.com',
+        description: undefined,
+      },
+    },
+  },
+  [EmailProviderIdEnum.EmailWebhook]: {
+    sourceStep: {
+      title: 'Set up an endpoint for Novu',
+      description: () =>
+        'Instead of sending through a provider, Novu POSTs each email to your endpoint as JSON, with the recipient, sender, subject, HTML and text, signed in the X-Novu-Signature header. Your server delivers it and answers 2xx; Novu retries a failed call.',
+      buttonLabel: 'Open the guide',
+      url: 'https://docs.novu.co/platform/integrations/email/webhook',
+    },
+    credentialsTitle: 'Enter the endpoint and sender',
+    credentialsDescription:
+      'Novu signs every call with the secret: an HMAC-SHA256 of the raw body, in hex. Keep a copy on your server to check that a call came from Novu. Choose Base-64 or HEX only for a binary key, such as one held in AWS KMS.',
+    generatedSecret: CredentialsKeyEnum.SecretKey,
+    generatedSecretEncoding: CredentialsKeyEnum.HmacSecretKeyEncoding,
+    fieldOrder: [
+      CredentialsKeyEnum.WebhookUrl,
+      CredentialsKeyEnum.HmacSecretKeyEncoding,
+      CredentialsKeyEnum.SecretKey,
+      CredentialsKeyEnum.From,
+      CredentialsKeyEnum.SenderName,
+    ],
+    fieldOverrides: {
+      ...SENDER_OVERRIDES,
+      [CredentialsKeyEnum.WebhookUrl]: {
+        displayName: 'Endpoint URL',
+        placeholder: 'https://api.acme.com/novu/email',
+        description: undefined,
+      },
+      [CredentialsKeyEnum.SecretKey]: { displayName: 'Signing secret', description: undefined },
+      [CredentialsKeyEnum.HmacSecretKeyEncoding]: { displayName: 'Secret encoding', description: undefined },
+    },
+    segmentedFields: [CredentialsKeyEnum.HmacSecretKeyEncoding],
+  },
+  [SmsProviderIdEnum.GenericSms]: {
+    sourceStep: {
+      title: 'Set up an endpoint for Novu',
+      description: () =>
+        'Instead of sending through a provider, Novu POSTs each text to your endpoint as JSON, with to, content and sender, and your API key in a header you name. Your server sends the text and answers 2xx with the message ID.',
+      buttonLabel: 'Open the guide',
+      url: 'https://docs.novu.co/platform/integrations/sms/sms-webhook',
+    },
+    credentialsTitle: 'Enter the endpoint',
+    credentialsDescription:
+      'The endpoint must be reachable from the internet. Novu sends From as the sender unless a step sets its own.',
+    fieldOrder: [
+      CredentialsKeyEnum.BaseUrl,
+      CredentialsKeyEnum.ApiKeyRequestHeader,
+      CredentialsKeyEnum.ApiKey,
+      CredentialsKeyEnum.From,
+      CredentialsKeyEnum.SecretKeyRequestHeader,
+      CredentialsKeyEnum.SecretKey,
+      CredentialsKeyEnum.IdPath,
+      CredentialsKeyEnum.DatePath,
+      CredentialsKeyEnum.AuthenticateByToken,
+      CredentialsKeyEnum.Domain,
+      CredentialsKeyEnum.AuthenticationTokenKey,
+    ],
+    fieldOverrides: {
+      [CredentialsKeyEnum.BaseUrl]: { displayName: 'Endpoint URL', placeholder: 'https://api.acme.com/novu/sms' },
+      [CredentialsKeyEnum.ApiKeyRequestHeader]: {
+        displayName: 'API key header',
+        placeholder: 'X-API-Key',
+        description: undefined,
+      },
+      [CredentialsKeyEnum.ApiKey]: { displayName: 'API key', description: undefined },
+      [CredentialsKeyEnum.From]: { placeholder: '+1 415 555 0132 or Acme' },
+      [CredentialsKeyEnum.SecretKeyRequestHeader]: {
+        displayName: 'Secret header',
+        placeholder: 'X-API-Secret',
+        description: 'A second header Novu sends with the secret, for endpoints that check a key and a secret.',
+      },
+      [CredentialsKeyEnum.SecretKey]: { displayName: 'Secret', description: undefined },
+      [CredentialsKeyEnum.IdPath]: {
+        displayName: 'Message ID path',
+        placeholder: 'id',
+        description: 'Where the message ID is in your endpoint’s JSON response, such as data.id. Empty reads id.',
+        // The provider reads `id` when the path is empty, so the setup doesn't make every endpoint set it.
+        required: false,
+      },
+      [CredentialsKeyEnum.DatePath]: {
+        displayName: 'Date path',
+        placeholder: 'date',
+        description: 'Where the send date is in the response, such as data.date. Novu uses the time it sent otherwise.',
+      },
+      [CredentialsKeyEnum.AuthenticateByToken]: {
+        displayName: 'Authenticate with a token',
+        description:
+          'Novu first POSTs your API key headers to an auth URL, then sends the text with only the token it returns.',
+      },
+      [CredentialsKeyEnum.Domain]: {
+        displayName: 'Auth URL',
+        placeholder: 'https://api.acme.com/auth/token',
+        description: undefined,
+        // Required only while shown: a field the switch hides isn't mounted, so it isn't validated.
+        required: true,
+        tooltip: undefined,
+      },
+      [CredentialsKeyEnum.AuthenticationTokenKey]: {
+        displayName: 'Token header',
+        placeholder: 'X-Auth-Token',
+        required: true,
+        description: 'Novu reads the token from data.<this name> in the auth response and sends it in this header.',
+      },
+    },
+    moreOptions: [
+      CredentialsKeyEnum.SecretKeyRequestHeader,
+      CredentialsKeyEnum.SecretKey,
+      CredentialsKeyEnum.IdPath,
+      CredentialsKeyEnum.DatePath,
+      CredentialsKeyEnum.AuthenticateByToken,
+      CredentialsKeyEnum.Domain,
+      CredentialsKeyEnum.AuthenticationTokenKey,
+    ],
+    shownWhen: {
+      [CredentialsKeyEnum.Domain]: CredentialsKeyEnum.AuthenticateByToken,
+      [CredentialsKeyEnum.AuthenticationTokenKey]: CredentialsKeyEnum.AuthenticateByToken,
+    },
+  },
+  [SmsProviderIdEnum.SNS]: {
+    sourceStep: {
+      title: 'Create an IAM user for Novu',
+      // IAM user names take no spaces or dashes other than the hyphen, so "Novu – Development" is "Novu-Development".
+      description: (keyName) =>
+        `In IAM, create a user named “${keyName.replace(/[^A-Za-z0-9+=,.@_]+/g, '-')}” and attach the publish-only policy as an inline policy. Then, under Security credentials, create an access key and download the .csv file.`,
+      buttonLabel: 'Open AWS IAM',
+      url: 'https://console.aws.amazon.com/iam/home#/users/create',
+      copyable: { label: 'Copy publish-only policy', value: SNS_SEND_POLICY },
+    },
+    credentialsDescription: 'Choose the region you send text messages from.',
+    fileUpload: {
+      kind: 'awsAccessKey',
+      isOnlyMode: true,
+      title: 'Add the access key',
+      description:
+        'Drop the .csv file AWS downloaded; Novu reads it in your browser. A new account is in the SMS sandbox: it texts only verified numbers, under a USD 1 monthly spend limit, until you request production access in the region you choose.',
+      fileKeys: [CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.SecretKey],
+      regionPlaceholder: 'Where you send text messages from',
+    },
+    fieldOrder: [CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.SecretKey, CredentialsKeyEnum.Region],
+    fieldOverrides: {
+      [CredentialsKeyEnum.ApiKey]: { placeholder: 'AKIA…' },
+      [CredentialsKeyEnum.Region]: { displayName: 'Region', placeholder: 'us-east-1' },
+    },
+    pasted: AWS_PASTED,
   },
   [SmsProviderIdEnum.Twilio]: {
     sourceStep: {
@@ -415,6 +626,39 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     credentialsDescription:
       'Novu sends it with every push. To have Expo refuse pushes sent without a token, turn on enhanced push security on the same page.',
     tracking: PUSH_TRACKING,
+  },
+  [PushProviderIdEnum.OneSignal]: {
+    sourceStep: {
+      title: 'Create an App API key for Novu',
+      description: (keyName) =>
+        `Open your app in OneSignal, then Settings and Keys & IDs. Copy the App ID and add an App API key named “${keyName}”. OneSignal shows the key once, and an Organization API key can’t send.`,
+      buttonLabel: 'Open OneSignal apps',
+      url: 'https://dashboard.onesignal.com/apps',
+    },
+    credentialsTitle: 'Paste the App ID and key',
+    credentialsDescription:
+      'Player ID sends to the player IDs in each subscriber’s deviceTokens. Pick External ID when your app calls OneSignal.login with the subscriber’s ID: their deviceTokens then hold that external ID.',
+    tracking: PUSH_TRACKING,
+    fieldOrder: [CredentialsKeyEnum.ApplicationId, CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.ApiVersion],
+    fieldOverrides: {
+      [CredentialsKeyEnum.ApplicationId]: {
+        displayName: 'App ID',
+        placeholder: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
+      },
+      [CredentialsKeyEnum.ApiKey]: { displayName: 'App API key', placeholder: 'os_v2_app_…' },
+      // Unset sends with the player model, as the integration always has, so that choice shows until one is made.
+      [CredentialsKeyEnum.ApiVersion]: {
+        displayName: 'Send to',
+        description: undefined,
+        value: 'playerModel',
+        dropdown: [
+          { name: 'Player ID', value: 'playerModel' },
+          { name: 'External ID', value: 'externalId' },
+        ],
+      },
+    },
+    segmentedFields: [CredentialsKeyEnum.ApiVersion],
+    pasted: ONESIGNAL_PASTED,
   },
 };
 
@@ -581,7 +825,13 @@ export function GuidedCredentialsSetup({
 
     if (isQuickSetup && fileUpload.kind === 'awsAccessKey' && credential.key === CredentialsKeyEnum.Region) {
       return (
-        <AwsRegionField key={credential.key} control={control} label={credential.displayName} isReadOnly={isReadOnly} />
+        <AwsRegionField
+          key={credential.key}
+          control={control}
+          label={credential.displayName}
+          placeholder={fileUpload.regionPlaceholder}
+          isReadOnly={isReadOnly}
+        />
       );
     }
 
@@ -595,6 +845,7 @@ export function GuidedCredentialsSetup({
           control={control}
           setValue={setValue}
           credential={credential}
+          encodingKey={guide.generatedSecretEncoding}
           isReadOnly={isReadOnly}
         />
       );
@@ -668,7 +919,13 @@ export function GuidedCredentialsSetup({
           description={guide.credentialsDescription}
           extraContent={
             <div className="flex flex-col gap-3" onPasteCapture={handlePaste}>
-              {shownCredentials.map(renderField)}
+              <CredentialFields
+                credentials={shownCredentials}
+                moreOptions={guide.moreOptions}
+                shownWhen={guide.shownWhen}
+                control={control}
+                renderField={renderField}
+              />
               {foundNote}
             </div>
           }
@@ -712,6 +969,79 @@ export function GuidedCredentialsSetup({
         />
       )}
     </SetupStepperRail>
+  );
+}
+
+/** A switch credential is on as a boolean, or as the string the form keeps until it is saved. */
+function isSwitchOn(value: unknown): boolean {
+  return value === true || value === 'true';
+}
+
+function hasValue(value: unknown): boolean {
+  return value !== undefined && value !== null && value !== '' && value !== false && value !== 'false';
+}
+
+/**
+ * Step 2's fields: those shown only while their switch is on are left out until it is, and the guide's
+ * `moreOptions` fold under a "More options" section. It starts open when one of them holds a value, and the user can
+ * close it; only an error among them keeps it open. Closing hides its fields but keeps them mounted, so they are
+ * still validated.
+ */
+function CredentialFields({
+  credentials,
+  moreOptions,
+  shownWhen,
+  control,
+  renderField,
+}: {
+  credentials: IConfigCredential[];
+  moreOptions?: CredentialsKeyEnum[];
+  shownWhen?: CredentialsGuide['shownWhen'];
+  control: Control<IntegrationFormData>;
+  renderField: (credential: IConfigCredential) => ReactNode;
+}) {
+  const values = useWatch({ control, name: 'credentials' }) as Record<string, unknown> | undefined;
+  const { errors } = useFormState({ control, name: 'credentials' });
+  const isMoreOption = (credential: IConfigCredential) => !!moreOptions?.includes(credential.key as CredentialsKeyEnum);
+  const visible = credentials.filter((credential) => {
+    const switchKey = shownWhen?.[credential.key as CredentialsKeyEnum];
+
+    return !switchKey || isSwitchOn(values?.[switchKey]);
+  });
+  const main = visible.filter((credential) => !isMoreOption(credential));
+  const more = visible.filter(isMoreOption);
+  const errorKeys = Object.keys((errors.credentials as Record<string, unknown> | undefined) ?? {});
+  // A field the user must fix keeps the section open, so the error stays in view.
+  const hasError = more.some((credential) => errorKeys.includes(credential.key));
+  // Values only decide how the section starts: open when one of the options is already in use. After that the user
+  // opens and closes it.
+  const [isOpen, setIsOpen] = useState(() => more.some((credential) => hasValue(values?.[credential.key])));
+  const isShownOpen = isOpen || hasError;
+  const contentId = useId();
+
+  return (
+    <>
+      {main.map(renderField)}
+      {more.length > 0 && (
+        <div className="flex flex-col gap-3">
+          <button
+            type="button"
+            aria-expanded={isShownOpen}
+            aria-controls={contentId}
+            onClick={() => setIsOpen(!isShownOpen)}
+            className="text-label-xs text-text-sub hover:text-text-strong flex w-fit items-center gap-1"
+          >
+            <RiArrowRightSLine className={cn('size-4 transition-transform', isShownOpen && 'rotate-90')} />
+            More options
+          </button>
+          {/* Hidden, not unmounted: react-hook-form skips unmounted fields, so a closed section would let a required
+              field (token authentication's Auth URL) save empty. Its error then opens the section. */}
+          <div id={contentId} className={cn('flex flex-col gap-3', !isShownOpen && 'hidden')}>
+            {more.map(renderField)}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

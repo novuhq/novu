@@ -38,11 +38,14 @@ const SubscriptionInternal = (props: SubscriptionProps) => {
   if (isWithChildrenProps(props)) {
     const clonedChildren = React.Children.map(props.children, (child) => {
       if (React.isValidElement(child)) {
+        const { onCreateError } = defaultSubscriptionProps;
+
         return React.cloneElement(child, {
           ...child.props,
           topicKey: defaultSubscriptionProps.topicKey,
           identifier: defaultSubscriptionProps.identifier,
           preferences: defaultSubscriptionProps.preferences,
+          ...(onCreateError && { onCreateError: child.props.onCreateError ?? onCreateError }),
         });
       }
 

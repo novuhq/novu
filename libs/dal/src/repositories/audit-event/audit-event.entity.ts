@@ -1,0 +1,66 @@
+import type {
+  AuditActionEnum,
+  AuditSourceEnum,
+  IAuditEventActor,
+  IAuditEventChange,
+  IAuditEventResource,
+} from '@novu/shared';
+import { ChangePropsValueType } from '../../types/helpers';
+import { EnvironmentId } from '../environment';
+import { OrganizationId } from '../organization';
+
+/** A run of one actor's saves to one workflow, kept as one row of the audit log. */
+export type AuditEventRun = {
+  id: string;
+  saves: number;
+  firstSaveAt: Date;
+  lastSaveAt: Date;
+};
+
+/**
+ * The record of one config or access change in an organization: who made it, from where, when, and what
+ * changed. A run of workflow saves is one row, updated in place while the run lasts.
+ */
+export class AuditEventEntity {
+  _id: string;
+
+  _organizationId: OrganizationId;
+
+  /** Missing for organization-wide events, such as sign-ins, members and billing. */
+  _environmentId?: EnvironmentId;
+
+  /** The environment's name at the time. */
+  environmentName?: string;
+
+  action: AuditActionEnum;
+
+  actor: IAuditEventActor;
+
+  source: AuditSourceEnum;
+
+  resource: IAuditEventResource;
+
+  /** Only the fields an update changed; empty for a create or a delete. */
+  changes: IAuditEventChange[];
+
+  /** Facts specific to the action, such as the role an invite gives. */
+  details?: Record<string, unknown>;
+
+  run?: AuditEventRun;
+
+  ip?: string;
+
+  userAgent?: string;
+
+  /** When the change happened; for a run of saves, the last save. */
+  occurredAt: Date;
+
+  /** When the event is deleted, 12 months after it happened. */
+  expireAt: Date;
+
+  createdAt: string;
+
+  updatedAt: string;
+}
+
+export type AuditEventDBModel = ChangePropsValueType<AuditEventEntity, '_environmentId' | '_organizationId'>;

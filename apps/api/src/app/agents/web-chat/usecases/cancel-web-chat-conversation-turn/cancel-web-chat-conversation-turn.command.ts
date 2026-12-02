@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 import { EnvironmentWithSubscriber } from '../../../../shared/commands/project.command';
 
@@ -11,4 +11,8 @@ export class CancelWebChatConversationTurnCommand extends EnvironmentWithSubscri
   @IsOptional()
   @IsString()
   agentIdentifier?: string;
+
+  /** A token session: the customer's server signed `contextKeys`. */
+  @IsBoolean()
+  contextVerified: boolean;
 }

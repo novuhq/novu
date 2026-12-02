@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { FeatureFlagsService, PinoLogger } from '@novu/application-generic';
+import {
+  FeatureFlagsService,
+  PinoLogger,
+  ResolveTriggerContexts,
+  ResolveTriggerContextsCommand,
+} from '@novu/application-generic';
 import { FeatureFlagsKeysEnum } from '@novu/shared';
 import {
   NovuTokens,
@@ -16,6 +21,7 @@ export class CreateSubscriberToken {
   constructor(
     private novuTokens: NovuTokens,
     private featureFlagsService: FeatureFlagsService,
+    private resolveTriggerContexts: ResolveTriggerContexts,
     private logger: PinoLogger
   ) {
     this.logger.setContext(this.constructor.name);
@@ -37,8 +43,20 @@ export class CreateSubscriberToken {
       : this.mintTopicGrant(command, command.request.topic);
   }
 
-  private mintLogin(command: CreateSubscriberTokenCommand): CreateSubscriberTokenResponseDto {
+  /** The customer's server signs the token's context, so it is stored like a trigger's: data given replaces data. */
+  private async mintLogin(command: CreateSubscriberTokenCommand): Promise<CreateSubscriberTokenResponseDto> {
     const { context, subscriber, expiresIn } = command.request;
+    if (context) {
+      await this.resolveTriggerContexts.execute(
+        ResolveTriggerContextsCommand.create({
+          environmentId: command.environmentId,
+          organizationId: command.organizationId,
+          userId: command.userId,
+          context,
+        })
+      );
+    }
+
     const scope = command.request.scope ?? [];
     const claims: SubscriberLoginClaims = {
       iss: command.environmentId,

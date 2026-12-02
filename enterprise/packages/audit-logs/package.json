@@ -1,0 +1,38 @@
+{
+  "name": "@novu/ee-audit-logs",
+  "version": "1.0.0",
+  "private": true,
+  "main": "dist/index.js",
+  "scripts": {
+    "start": "npm run build:watch",
+    "build": "node ./check-ee.mjs",
+    "build:esm": "node_modules/.bin/tsc -p tsconfig.json",
+    "build:watch": "node_modules/.bin/tsc -w -p tsconfig.json",
+    "typecheck:spec": "tsc --noEmit -p tsconfig.spec.json",
+    "test": "if [ -e src ]; then pnpm test-ee; else echo 'skip test: the enterprise source (.source) is not checked out'; fi",
+    "check": "biome check .",
+    "check:fix": "biome check --write .",
+    "test-ee": "cross-env NODE_ENV=test mocha --timeout 10000 --require @novu/testing/swc-register --exit 'src/**/*.spec.ts'"
+  },
+  "dependencies": {
+    "@novu/application-generic": "workspace:*",
+    "@novu/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@novu/testing": "workspace:*",
+    "@types/chai": "^4.2.11",
+    "@types/mocha": "^8.0.1",
+    "@types/node": "^22.0.0",
+    "@types/sinon": "^9.0.0",
+    "chai": "^4.2.0",
+    "cross-env": "^7.0.3",
+    "mocha": "^11.7.6",
+    "sinon": "^9.2.4",
+    "typescript": "6.0.3"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "11.1.27",
+    "@nestjs/core": "11.1.27",
+    "@novu/dal": "workspace:*"
+  }
+}

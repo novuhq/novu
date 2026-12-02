@@ -84,6 +84,10 @@ const enterpriseImports = (): Array<Type | DynamicModule | Promise<DynamicModule
       modules.push(require('@novu/ee-billing')?.BillingModule.forRoot());
     }
 
+    if (require('@novu/ee-audit-logs')?.AuditLogsModule) {
+      modules.push(require('@novu/ee-audit-logs')?.AuditLogsModule);
+    }
+
     if (require('@novu/ee-api')?.InboundWebhooksModule) {
       modules.push(require('@novu/ee-api')?.InboundWebhooksModule);
     }

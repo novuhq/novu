@@ -1,0 +1,91 @@
+import type { GetToken } from '@novu/js';
+import {
+  buildDashboardSubscriberId,
+  type DashboardSubscriberIdentity,
+  FeatureFlagsKeysEnum,
+  IEnvironment,
+} from '@novu/shared';
+import { useMemo } from 'react';
+import { createDashboardSubscriberToken } from '@/api/environments';
+import { useAuth } from '@/context/auth/hooks';
+import { useDashboardInboxHashes } from '@/hooks/use-dashboard-inbox-hashes';
+import { useFeatureFlag, useLaunchDarklyIdentified } from '@/hooks/use-feature-flag';
+
+type InboxSubscriber = { subscriberId: string; firstName: string; lastName: string; email: string; avatar?: string };
+
+export type DashboardSubscriberSessionState =
+  | { status: 'loading' }
+  | {
+      status: 'ready';
+      mode: 'token';
+      subscriberId: string;
+      providerProps: { getToken: GetToken };
+      remountKey: string;
+    }
+  | {
+      status: 'ready';
+      mode: 'hash';
+      subscriberId: string;
+      providerProps: { subscriber: InboxSubscriber; subscriberHash: string | undefined };
+      remountKey: string;
+    };
+
+export function useDashboardSubscriberSession(
+  environment: IEnvironment | undefined,
+  { identity = 'user' }: { identity?: DashboardSubscriberIdentity } = {}
+): DashboardSubscriberSessionState {
+  const { currentUser } = useAuth();
+  const isFlagSettled = useLaunchDarklyIdentified();
+  const isTokenMode = useFeatureFlag(FeatureFlagsKeysEnum.IS_SUBSCRIBER_TOKENS_ENABLED, false);
+  const hashes = useDashboardInboxHashes(environment, { enabled: !isTokenMode });
+  const subscriberHash = identity === 'webChatTester' ? hashes.webChatSubscriberHash : hashes.subscriberHash;
+
+  const userId = currentUser?._id;
+  const firstName = currentUser?.firstName ?? '';
+  const lastName = currentUser?.lastName ?? '';
+  const email = currentUser?.email ?? '';
+  const avatar = currentUser?.profilePicture ?? undefined;
+
+  return useMemo((): DashboardSubscriberSessionState => {
+    if (!environment || !userId || !isFlagSettled) {
+      return { status: 'loading' };
+    }
+
+    const subscriberId = buildDashboardSubscriberId({ userId, identity });
+    const remountKey = `${environment._id}:${subscriberId}`;
+
+    if (isTokenMode) {
+      return {
+        status: 'ready',
+        mode: 'token',
+        subscriberId,
+        providerProps: { getToken: () => createDashboardSubscriberToken({ environment, identity }) },
+        remountKey: `${remountKey}:token`,
+      };
+    }
+
+    if (!hashes.isSettled) {
+      return { status: 'loading' };
+    }
+
+    return {
+      status: 'ready',
+      mode: 'hash',
+      subscriberId,
+      providerProps: { subscriber: { subscriberId, firstName, lastName, email, avatar }, subscriberHash },
+      remountKey: `${remountKey}:hash`,
+    };
+  }, [
+    environment,
+    identity,
+    userId,
+    firstName,
+    lastName,
+    email,
+    avatar,
+    isFlagSettled,
+    isTokenMode,
+    hashes.isSettled,
+    subscriberHash,
+  ]);
+}

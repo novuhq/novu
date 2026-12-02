@@ -2,6 +2,7 @@ import { Accessor, createEffect, createMemo, createSignal, onCleanup } from 'sol
 import type { EventHandler, EventNames, Events, SocketEventNames } from '../../../event-emitter';
 import type { Novu } from '../../../novu';
 import { getIdentityKey, subscribeToIdentity, subscribeToIdentitySwitch } from '../../internal/identity';
+import { subscribeToSocketReconnect } from '../../internal/socketReconnect';
 import { isWebLocksSupported, requestLock } from '../browser';
 
 /** Subscribes to a client event for as long as the owning reactive scope lives, following the current `Novu` instance. */
@@ -37,6 +38,14 @@ export const createIdentityKey = (novu: Accessor<Novu>) => {
     sessionVersion();
 
     return getIdentityKey(novu());
+  });
+};
+
+export const createSocketReconnectEffect = (novu: Accessor<Novu>, onReconnect: () => void) => {
+  const identityKey = createIdentityKey(novu);
+  createEffect(() => {
+    identityKey();
+    onCleanup(subscribeToSocketReconnect(novu(), onReconnect));
   });
 };
 

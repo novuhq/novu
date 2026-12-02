@@ -24,6 +24,7 @@ import { CommunityOrganizationRepository } from '@novu/dal';
 import {
   ApiAuthSchemeEnum,
   ApiServiceLevelEnum,
+  buildDashboardSubscriberId,
   FeatureFlagsKeysEnum,
   FeatureNameEnum,
   getFeatureForTierAsBoolean,
@@ -166,8 +167,9 @@ export class EnvironmentsControllerV1 {
   @ApiOperation({
     summary: 'Create a subscriber token for the dashboard Inbox of the current environment',
     description:
-      'Signs a subscriber login token for the authenticated user in the current environment, so the dashboard ' +
-      'Inbox signs in without the environment API key. Only the session user can be signed.',
+      'Signs a subscriber login token for the authenticated user, or their Web Chat tester, in the current ' +
+      'environment, so the dashboard Inbox, Web Chat tester and Novu Connect sign in without the environment ' +
+      'API key. Only subscribers derived from the session user can be signed.',
   })
   @ApiResponse(CreateSubscriberTokenResponseDto, 201)
   @ApiExcludeEndpoint()
@@ -180,7 +182,8 @@ export class EnvironmentsControllerV1 {
       CreateSubscriberTokenCommand.create({
         environmentId: user.environmentId,
         organizationId: user.organizationId,
-        subscriberId: user._id,
+        userId: user._id,
+        subscriberId: buildDashboardSubscriberId({ userId: user._id, identity: body.identity ?? 'user' }),
         request: {
           subscriber: {
             firstName: user.firstName || undefined,

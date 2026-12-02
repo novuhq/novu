@@ -5,8 +5,9 @@ import type { ToolAccessors } from "../utils/tool-accessors";
 import { apiMessage, type FailedApiCall, ToolFactory } from "../utils/tool-factory";
 import {
 	chartsQuery,
-	DEFAULT_USAGE_PERIODS,
+	DEFAULT_USAGE_PERIOD,
 	MAX_USAGE_WORKFLOWS,
+	periodsFrom,
 	toUsageReport,
 	USAGE_PERIOD_KEYS,
 	USAGE_PERIODS,
@@ -29,7 +30,7 @@ const getUsageSchema = z.object({
 		.enum(USAGE_PERIOD_KEYS)
 		.optional()
 		.describe(
-			`The Usage page's period, counted back from now: ${USAGE_PERIOD_KEYS.join(", ")}. Default: the largest up to 30d that the plan keeps`,
+			`The Usage page's period, counted back from now: ${USAGE_PERIOD_KEYS.join(", ")}. Default: ${DEFAULT_USAGE_PERIOD}. A period longer than the plan keeps steps down to the longest it does, and the notes say so`,
 		),
 	workflowIds: z
 		.array(z.string())
@@ -42,10 +43,11 @@ const getUsageSchema = z.object({
 		),
 });
 
+/** A 402 here is for the shortest period: every longer one was refused first. */
 function usageError(period: UsagePeriod, result: FailedApiCall): ApiResponse {
 	const message =
 		result.status === 402
-			? `Error: ${USAGE_PERIODS[period].label} is outside your plan's activity retention period. ${apiMessage(result)} Ask for a shorter period.`
+			? `Error: ${USAGE_PERIODS[period].label} is outside your plan's activity retention period, and no shorter period is. ${apiMessage(result)}`
 			: `Error: Failed to read usage. Status: ${result.status}, Message: ${apiMessage(result)}`;
 
 	return ToolFactory.errorResult({
@@ -82,15 +84,13 @@ export function registerUsageTools(server: McpServer, accessors: ToolAccessors) 
 			const workflowIds = [...workflows.keys()];
 
 			const now = new Date();
-			const periods: readonly UsagePeriod[] = input.period
-				? [input.period]
-				: DEFAULT_USAGE_PERIODS;
+			const periods = periodsFrom(input.period ?? DEFAULT_USAGE_PERIOD);
 			for (const [index, period] of periods.entries()) {
 				const result = await ToolFactory.callApi(context, {
 					endpoint: `/v1/activity/charts?${chartsQuery(period, now, workflowIds)}`,
 					method: "GET",
 				});
-				// Without a period asked for, step down to what the plan keeps, as the page's default does.
+				// Step down to what the plan keeps, as the page's period filter does, rather than fail the turn.
 				if (!result.ok && result.status === 402 && index < periods.length - 1) continue;
 				if (!result.ok) return usageError(period, result);
 
@@ -100,7 +100,7 @@ export function registerUsageTools(server: McpServer, accessors: ToolAccessors) 
 					period,
 					periodNote:
 						index > 0
-							? `No period was asked for, and longer ones are outside the plan's activity retention period, so this is the ${USAGE_PERIODS[period].label.toLowerCase()}.`
+							? `${USAGE_PERIODS[periods[0]].label} is outside the plan's activity retention period, so this is the ${USAGE_PERIODS[period].label.toLowerCase()}.`
 							: undefined,
 					workflows: [...workflows.values()],
 				});

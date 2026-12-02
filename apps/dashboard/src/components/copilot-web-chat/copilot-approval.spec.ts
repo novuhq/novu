@@ -51,6 +51,67 @@ describe('describeCopilotChange', () => {
   it('falls back to the tool name for a tool it does not know', () => {
     expect(describeCopilotChange({ toolName: 'delete_everything' })).toBe('Run delete everything');
   });
+
+  it('names the subscriber, the environment and the values a subscriber change sets', () => {
+    expect(
+      describeCopilotChange(
+        { toolName: 'update_subscriber', input: { subscriberId: 'user_123', firstName: 'Jane', email: null } },
+        undefined,
+        'Production'
+      )
+    ).toBe('Update subscriber "user_123" in Production: set first name "Jane"');
+    expect(
+      describeCopilotChange({
+        toolName: 'update_subscriber',
+        input: { subscriberId: 'user_123', email: '', data: { plan: 'pro' } },
+      })
+    ).toBe('Update subscriber "user_123": set email "", custom data (replacing all of it)');
+    expect(
+      describeCopilotChange(
+        {
+          toolName: 'create_subscriber',
+          input: { subscriberId: 'user_123', email: 'jane@acme.com', failIfExists: true },
+        },
+        undefined,
+        'Development'
+      )
+    ).toBe('Create subscriber "user_123" in Development: email "jane@acme.com"');
+  });
+
+  it('says a create without failIfExists updates a subscriber that already exists', () => {
+    expect(describeCopilotChange({ toolName: 'create_subscriber', input: { subscriberId: 'user_123' } })).toBe(
+      'Create subscriber "user_123", or update it if it exists'
+    );
+  });
+
+  it('says which channels a preference change turns on or off, and for which workflows', () => {
+    expect(
+      describeCopilotChange(
+        {
+          toolName: 'update_subscriber_preferences',
+          input: { subscriberId: 'user_123', channels: { sms: false, in_app: true, email: null } },
+        },
+        undefined,
+        'Production'
+      )
+    ).toBe('Turn off SMS, turn on in-app for subscriber "user_123" in Production, in their global preferences');
+    expect(
+      describeCopilotChange({
+        toolName: 'update_subscriber_preferences',
+        input: { subscriberId: 'user_123', channels: { email: false }, workflowId: 'password-reset' },
+      })
+    ).toBe('Turn off email for subscriber "user_123", for workflow "password-reset"');
+  });
+
+  it('says which credential a request asks for', () => {
+    expect(
+      describeCopilotChange(
+        { toolName: 'request_subscriber_credential', input: { subscriberId: 'user_123', channel: 'chat' } },
+        undefined,
+        'Production'
+      )
+    ).toBe('Add a chat webhook for subscriber "user_123" in Production');
+  });
 });
 
 describe('getApprovalIntegrationId', () => {
