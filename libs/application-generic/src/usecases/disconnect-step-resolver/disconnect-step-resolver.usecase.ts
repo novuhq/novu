@@ -38,16 +38,8 @@ export class DisconnectStepResolverUsecase {
       }
     );
 
-    // Instead of resetting control values to their defaults, we simply remove them.
-    // This allows new control values in the correct shape to be generated automatically as users input content.
-    await this.controlValuesRepository.deleteMany({
-      _environmentId: command.user.environmentId,
-      _organizationId: command.user.organizationId,
-      _stepId: command.stepInternalId,
-      level: ControlValuesLevelEnum.STEP_CONTROLS,
-    });
-
-    // A step that ran no resolver changed nothing.
+    // Recorded once the step is disconnected, so a cleanup below that fails can't hide it. A step that ran no
+    // resolver changed nothing.
     await audit.record(() =>
       step?.stepResolverHash
         ? {
@@ -63,6 +55,15 @@ export class DisconnectStepResolverUsecase {
           }
         : undefined
     );
+
+    // Instead of resetting control values to their defaults, we simply remove them.
+    // This allows new control values in the correct shape to be generated automatically as users input content.
+    await this.controlValuesRepository.deleteMany({
+      _environmentId: command.user.environmentId,
+      _organizationId: command.user.organizationId,
+      _stepId: command.stepInternalId,
+      level: ControlValuesLevelEnum.STEP_CONTROLS,
+    });
   }
 
   private async findStep(command: DisconnectStepResolverCommand) {

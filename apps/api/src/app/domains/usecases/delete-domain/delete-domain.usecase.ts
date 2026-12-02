@@ -27,17 +27,19 @@ export class DeleteDomain {
       _environmentId: command.environmentId,
       _organizationId: command.organizationId,
     });
-    await this.domainRouteRepository.delete({
-      _domainId: domain._id,
-      _environmentId: command.environmentId,
-      _organizationId: command.organizationId,
-    });
 
-    // Its routes go with it: one deleted domain, not a row per route.
+    // Its routes go with it: one deleted domain, not a row per route. Recorded once the domain is gone, so a route
+    // cleanup below that fails can't hide the deletion.
     await this.auditLogService.record(command.organizationId, () => ({
       action: AuditActionEnum.DOMAIN_DELETED,
       environmentId: command.environmentId,
       resource: { type: AuditResourceTypeEnum.DOMAIN, id: domain._id, name: domain.name },
     }));
+
+    await this.domainRouteRepository.delete({
+      _domainId: domain._id,
+      _environmentId: command.environmentId,
+      _organizationId: command.organizationId,
+    });
   }
 }

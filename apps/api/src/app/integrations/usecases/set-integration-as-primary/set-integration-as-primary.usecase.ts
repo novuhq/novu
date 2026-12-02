@@ -87,6 +87,27 @@ export class SetIntegrationAsPrimary {
 
     await this.updatePrimaryFlag({ existingIntegration });
 
+    // Recorded once it's primary, so a priority update below that fails can't hide it; priorities aren't compared.
+    await this.auditLogService.record(_organizationId, async () => {
+      const primaryIntegration = await this.integrationRepository.findOne({
+        _id: existingIntegration._id,
+        _organizationId,
+        _environmentId,
+      });
+
+      return primaryIntegration
+        ? {
+            action: AuditActionEnum.INTEGRATION_PRIMARY_SET,
+            environmentId: _environmentId,
+            resource: integrationResource(primaryIntegration),
+            before: integrationAuditView(existingIntegration),
+            after: integrationAuditView(primaryIntegration),
+            secretFields: integrationSecretFields(providerId),
+            details: { providerId, channel },
+          }
+        : undefined;
+    });
+
     await this.integrationRepository.recalculatePriorityForAllActive({
       _id: existingIntegration._id,
       _organizationId,
@@ -100,16 +121,6 @@ export class SetIntegrationAsPrimary {
       _environmentId,
     });
     if (!updatedIntegration) throw new NotFoundException(`Integration with id ${command.integrationId} is not found`);
-
-    await this.auditLogService.record(_organizationId, () => ({
-      action: AuditActionEnum.INTEGRATION_PRIMARY_SET,
-      environmentId: _environmentId,
-      resource: integrationResource(updatedIntegration),
-      before: integrationAuditView(existingIntegration),
-      after: integrationAuditView(updatedIntegration),
-      secretFields: integrationSecretFields(providerId),
-      details: { providerId, channel },
-    }));
 
     return updatedIntegration;
   }
