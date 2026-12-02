@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { NovuOptions } from '../../types';
 import { NovuUI } from '../novuUI';
 import type { novuComponents } from './Renderer';
 
@@ -81,13 +82,14 @@ const createBackend = ({ contextKeys = ['tenant:acme'] }: { contextKeys?: string
 
 const flush = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const mount = <T extends 'SlackConnectButton' | 'MsTeamsConnectButton' | 'SlackLinkUser'>(
+const TOKEN_OPTIONS: NovuOptions = { applicationIdentifier: 'app', getToken: async () => 'login-token' };
+
+const mount = <T extends 'SlackConnectButton' | 'MsTeamsConnectButton' | 'SlackLinkUser' | 'MsTeamsLinkUser'>(
   name: T,
-  props: ComponentProps<(typeof novuComponents)[T]>
+  props: ComponentProps<(typeof novuComponents)[T]>,
+  options: NovuOptions = TOKEN_OPTIONS
 ) => {
-  const novuUI = new NovuUI({
-    options: { applicationIdentifier: 'app', getToken: async () => 'login-token' },
-  });
+  const novuUI = new NovuUI({ options });
   const element = document.createElement('div');
   document.body.appendChild(element);
   novuUI.mountComponent({ name, element, props });
@@ -219,6 +221,32 @@ describe('channel connect components on a token session', () => {
     novuUI.unmount();
   });
 
+  it('SlackConnectButton in shared mode sends only the session context, not its context props', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const backend = createBackend({ contextKeys: ['tenant:acme'] });
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const { novuUI, element } = mount('SlackConnectButton', {
+      integrationIdentifier: 'slack-int',
+      connectionMode: 'shared',
+      context: { tenant: 'globex' },
+      contextHash: 'hash',
+    });
+
+    await flush();
+    backend.releaseSession();
+    await flush();
+    findButton(element).click();
+    await flush();
+
+    const oauth = backend.requests.find((r) => r.path === '/inbox/channel-connections/oauth');
+    expect(oauth?.body).toMatchObject({ connectionMode: 'shared' });
+    expect(oauth?.body).not.toHaveProperty('context');
+    expect(oauth?.body).not.toHaveProperty('contextHash');
+
+    novuUI.unmount();
+    warn.mockRestore();
+  });
+
   it('SlackConnectButton in shared mode stays misconfigured when the token carries no context', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const backend = createBackend({ contextKeys: [] });
@@ -239,6 +267,106 @@ describe('channel connect components on a token session', () => {
     expect(backend.requests.some((r) => r.path === '/inbox/channel-connections/oauth')).toBe(false);
 
     novuUI.unmount();
+    warn.mockRestore();
+  });
+
+  it('warns once per component that a context prop is ignored, naming the context the token carries', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const backend = createBackend({ contextKeys: ['tenant:acme'] });
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const first = mount('SlackConnectButton', { integrationIdentifier: 'slack-int', context: { tenant: 'globex' } });
+    const second = mount('SlackConnectButton', { integrationIdentifier: 'slack-int', context: { tenant: 'globex' } });
+    const linkUser = mount('MsTeamsLinkUser', { integrationIdentifier: 'teams-int', context: { tenant: 'globex' } });
+
+    await flush();
+    expect(warn).not.toHaveBeenCalled();
+    backend.releaseSession();
+    await flush();
+    backend.rejectNextRequest();
+    await first.novuUI.stores.novu().channelEndpoints.list({ integrationIdentifier: 'slack-int' });
+    await flush();
+
+    const ignored = warn.mock.calls.map(([message]) => String(message)).filter((m) => m.includes('ignored'));
+    expect(ignored).toEqual([
+      "[Novu] SlackConnectButton: context is ignored with a token source; the connection uses the session's context (tenant:acme).",
+      "[Novu] MsTeamsLinkUser: context is ignored with a token source; the connection uses the session's context (tenant:acme).",
+    ]);
+
+    for (const { novuUI } of [first, second, linkUser]) {
+      novuUI.unmount();
+    }
+    warn.mockRestore();
+  });
+
+  it('SlackConnectButton in shared mode stays misconfigured with only a context prop when the token carries none', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const backend = createBackend({ contextKeys: [] });
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const { novuUI, element } = mount('SlackConnectButton', {
+      integrationIdentifier: 'slack-int',
+      connectionMode: 'shared',
+      context: { tenant: 'globex' },
+      contextHash: 'hash',
+    });
+
+    await flush();
+    backend.releaseSession();
+    await flush();
+
+    const button = findButton(element);
+    expect(button.disabled).toBe(true);
+    button.click();
+    await flush();
+    expect(backend.requests.some((r) => r.path === '/inbox/channel-connections/oauth')).toBe(false);
+    expect(warn).toHaveBeenCalledWith(
+      '[Novu] SlackConnectButton: context, contextHash are ignored with a token source; the session has no context.'
+    );
+    expect(warn).toHaveBeenCalledWith(
+      '[Novu] SlackConnectButton: "context" is required when connectionMode is "shared". Sign in with a token that ' +
+        'carries a context (set context on NovuProvider so your token route can mint one).'
+    );
+    const messages = warn.mock.calls.map(([message]) => String(message));
+    expect(messages.some((message) => message.includes('Provide it via the context prop'))).toBe(false);
+
+    novuUI.unmount();
+    warn.mockRestore();
+  });
+
+  it('connect components with a hash use their context prop and do not warn', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const backend = createBackend({ contextKeys: [] });
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const hashOptions: NovuOptions = { applicationIdentifier: 'app', subscriber: 'user_1', subscriberHash: 'sub-hash' };
+    const { novuUI, element } = mount(
+      'SlackConnectButton',
+      {
+        integrationIdentifier: 'slack-int',
+        connectionMode: 'shared',
+        context: { tenant: 'globex' },
+        contextHash: 'hash',
+      },
+      hashOptions
+    );
+    const linkUser = mount(
+      'SlackLinkUser',
+      { integrationIdentifier: 'slack-int', context: { tenant: 'globex' } },
+      hashOptions
+    );
+
+    await flush();
+    backend.releaseSession();
+    await flush();
+
+    const button = findButton(element);
+    expect(button.disabled).toBe(false);
+    button.click();
+    await flush();
+    const oauth = backend.requests.find((r) => r.path === '/inbox/channel-connections/oauth');
+    expect(oauth?.body).toMatchObject({ context: { tenant: 'globex' }, contextHash: 'hash' });
+    expect(warn).not.toHaveBeenCalled();
+
+    novuUI.unmount();
+    linkUser.novuUI.unmount();
     warn.mockRestore();
   });
 });
