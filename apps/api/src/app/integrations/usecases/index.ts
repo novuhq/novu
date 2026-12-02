@@ -37,6 +37,7 @@ import { IssueIntegrationStoreTelegramMobileLink } from './issue-integration-sto
 import { ListMailgunDomains } from './list-mailgun-domains/list-mailgun-domains.usecase';
 import { MsTeamsHealthCheck } from './msteams-health-check/msteams-health-check.usecase';
 import { RemoveIntegration } from './remove-integration/remove-integration.usecase';
+import { SendIntegrationTestMessage } from './send-integration-test-message/send-integration-test-message.usecase';
 import { SetIntegrationAsPrimary } from './set-integration-as-primary/set-integration-as-primary.usecase';
 import { SlackQuickSetup } from './slack-quick-setup/slack-quick-setup.usecase';
 import { SlackTestMessage } from './slack-test-message/slack-test-message.usecase';
@@ -89,6 +90,7 @@ export const USE_CASES = [
   GetBrevoAccount,
   SlackQuickSetup,
   SlackTestMessage,
+  SendIntegrationTestMessage,
   WhatsAppValidateToken,
   WhatsAppEmbeddedSignup,
   WhatsAppEmbeddedSignupAvailability,

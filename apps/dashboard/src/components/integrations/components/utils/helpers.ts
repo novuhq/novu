@@ -192,6 +192,68 @@ export function usesProviderSetupLayout(providerId?: string) {
   );
 }
 
+/**
+ * How a provider's test message reaches someone once it is connected:
+ * - `self-email`: to the signed-in user's email;
+ * - `own-endpoint`: a sample to the endpoint the integration posts to;
+ * - `linked-chat`: to the chat app the signed-in user links first. Apps that only message people who acted first
+ *   (Telegram needs Start pressed on the bot) belong here;
+ * - `typed-sms` and `typed-whatsapp`: to a phone number the user types, as Novu has none of theirs. WhatsApp gets a
+ *   template, which arrives without that person having messaged the business number first.
+ */
+export type TestSendKind = 'self-email' | 'own-endpoint' | 'linked-chat' | 'typed-sms' | 'typed-whatsapp';
+
+/** Kinds whose test goes to a phone number the user types. */
+export function isTypedPhoneTestSend(kind: TestSendKind) {
+  return kind === 'typed-sms' || kind === 'typed-whatsapp';
+}
+
+const TEST_SEND_KINDS: Partial<Record<string, TestSendKind>> = {
+  [EmailProviderIdEnum.Resend]: 'self-email',
+  [EmailProviderIdEnum.SendGrid]: 'self-email',
+  [EmailProviderIdEnum.Mailjet]: 'self-email',
+  [EmailProviderIdEnum.SES]: 'self-email',
+  [EmailProviderIdEnum.Mailgun]: 'self-email',
+  [EmailProviderIdEnum.Postmark]: 'self-email',
+  [EmailProviderIdEnum.Sendinblue]: 'self-email',
+  [EmailProviderIdEnum.CustomSMTP]: 'self-email',
+  [EmailProviderIdEnum.EmailWebhook]: 'own-endpoint',
+  [SmsProviderIdEnum.GenericSms]: 'own-endpoint',
+  [ChatProviderIdEnum.Telegram]: 'linked-chat',
+  [SmsProviderIdEnum.Twilio]: 'typed-sms',
+  [SmsProviderIdEnum.SNS]: 'typed-sms',
+  [ChatProviderIdEnum.WhatsAppBusiness]: 'typed-whatsapp',
+};
+
+/** The test send the connect sheet offers after creating the provider's integration; none for the rest. */
+export function getTestSendKind(providerId?: string): TestSendKind | undefined {
+  return providerId ? TEST_SEND_KINDS[providerId] : undefined;
+}
+
+/** The test step as the setup steps announce it, before the integration exists. */
+export const TEST_SEND_STEP_COPY: Record<TestSendKind, { title: string; description: string }> = {
+  'self-email': {
+    title: 'Send yourself a test email',
+    description: 'Once the provider is connected, Novu can email you through it, so you see it work.',
+  },
+  'own-endpoint': {
+    title: 'Send a test request',
+    description: 'Once the provider is connected, Novu can send your endpoint a sample request and show its answer.',
+  },
+  'linked-chat': {
+    title: 'Send yourself a test message',
+    description: 'Once the bot is connected, start it in Telegram and Novu messages you from it.',
+  },
+  'typed-sms': {
+    title: 'Text yourself a test',
+    description: 'Once the provider is connected, enter your phone number and Novu texts it through the provider.',
+  },
+  'typed-whatsapp': {
+    title: 'Send yourself a test message',
+    description: 'Once the number is connected, enter your phone number and Novu sends it a WhatsApp template.',
+  },
+};
+
 const SECURE_CREDENTIALS = [
   CredentialsKeyEnum.ApiKey,
   CredentialsKeyEnum.ApiToken,

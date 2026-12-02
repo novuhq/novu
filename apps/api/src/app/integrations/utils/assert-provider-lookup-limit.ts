@@ -15,17 +15,29 @@ const LOOKUP_WINDOW_SECONDS = 60;
  */
 export async function assertProviderLookupLimit(
   cacheService: CacheService,
-  { keyPrefix, organizationId, message }: { keyPrefix: string; organizationId: string; message: string }
+  {
+    keyPrefix,
+    organizationId,
+    message,
+    limit = LOOKUPS_PER_WINDOW,
+  }: {
+    keyPrefix: string;
+    /** What the window counts for: the organization, or a narrower owner such as one of its users. */
+    organizationId: string;
+    message: string;
+    /** Calls allowed per minute; the lookup default when left out. */
+    limit?: number;
+  }
 ): Promise<void> {
   const window = Math.floor(Date.now() / (LOOKUP_WINDOW_SECONDS * 1000));
   const key = `${keyPrefix}:${organizationId}:${window}`;
-  // No jitter: CacheService varies TTLs by default, and a counter gone before its minute ends would allow 30 more.
+  // No jitter: CacheService varies TTLs by default, and a counter gone before its minute ends would allow a whole new window.
   const started = await cacheService.setIfNotExist(key, '1', { ttl: LOOKUP_WINDOW_SECONDS, jitter: false });
   if (started) return;
   if (started === undefined) return;
 
   const count = await cacheService.incrIfExistsAtomic(key);
-  if (count !== null && count > LOOKUPS_PER_WINDOW) {
+  if (count !== null && count > limit) {
     throw new HttpException(message, HttpStatus.TOO_MANY_REQUESTS);
   }
 }
