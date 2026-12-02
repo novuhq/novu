@@ -136,12 +136,13 @@ describe('Dashboard Inbox token - /environments/me/dashboard-inbox-token (POST) 
     expect(stored?.timezone).to.equal('Europe/Berlin');
   });
 
-  it('should return 404 when subscriber tokens are disabled', async () => {
+  it('should return 403 subscriber_tokens_disabled when subscriber tokens are disabled', async () => {
     process.env.IS_SUBSCRIBER_TOKENS_ENABLED = 'false';
 
     const res = await requestToken();
 
-    expect(res.status).to.equal(404);
+    expect(res.status).to.equal(403);
+    expect(res.body).to.include({ error: 'subscriber_tokens_disabled' });
   });
 });
 
