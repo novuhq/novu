@@ -136,6 +136,7 @@ export class ProcessVercelWebhook {
     return true;
   }
 
+  // biome-ignore lint/suspicious/noExplicitAny: existing webhook body type is outside this change
   private verifySignature(signature: string, body: any): void {
     const secret = process.env.VERCEL_CLIENT_SECRET;
 

@@ -47,6 +47,7 @@ export class DeleteLayoutUseCase {
     }
 
     await this.removeLayoutReferencesFromStepControls({
+      // biome-ignore lint/style/noNonNullAssertion: existing layout id assertion is outside this change
       layoutId: layout.layoutId!,
       environmentId,
       organizationId,
@@ -55,6 +56,7 @@ export class DeleteLayoutUseCase {
     // Its translations go with it: one deleted layout.
     await runWithoutAuditRecording(() => this.deleteTranslationGroup(layout, command));
 
+    // biome-ignore lint/style/noNonNullAssertion: existing layout id assertion is outside this change
     await this.layoutRepository.deleteLayout(layout._id!, environmentId, organizationId);
 
     await this.auditLogService.record(organizationId, () => ({
@@ -66,6 +68,7 @@ export class DeleteLayoutUseCase {
     await this.controlValuesRepository.delete({
       _environmentId: environmentId,
       _organizationId: organizationId,
+      // biome-ignore lint/style/noNonNullAssertion: existing layout id assertion is outside this change
       _layoutId: layout._id!,
       level: ControlValuesLevelEnum.LAYOUT_CONTROLS,
     });
@@ -73,6 +76,7 @@ export class DeleteLayoutUseCase {
     this.analyticsService.track('Delete layout - [Layouts]', userId, {
       _organizationId: organizationId,
       _environmentId: environmentId,
+      // biome-ignore lint/style/noNonNullAssertion: existing layout id assertion is outside this change
       layoutId: layout._id!,
     });
   }

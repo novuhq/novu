@@ -62,6 +62,7 @@ export class DeleteWorkflowUseCase {
       eventType: WebhookEventEnum.WORKFLOW_DELETED,
       objectType: WebhookObjectTypeEnum.WORKFLOW,
       payload: {
+        // biome-ignore lint/plugin: existing webhook payload cast is outside this change
         object: workflowEntity as unknown as Record<string, unknown>,
       },
       organizationId: command.organizationId,

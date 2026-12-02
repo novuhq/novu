@@ -43,6 +43,7 @@ export class DuplicateLayoutUseCase {
     const originalControlValues = await this.controlValuesRepository.findOne({
       _environmentId: command.environmentId,
       _organizationId: command.organizationId,
+      // biome-ignore lint/style/noNonNullAssertion: existing layout id assertion is outside this change
       _layoutId: originalLayout._id!,
       level: ControlValuesLevelEnum.LAYOUT_CONTROLS,
     });
@@ -74,6 +75,7 @@ export class DuplicateLayoutUseCase {
     this.analyticsService.track('Duplicate layout - [Layouts]', command.userId, {
       _organizationId: command.organizationId,
       _environmentId: command.environmentId,
+      // biome-ignore lint/style/noNonNullAssertion: existing layout id assertion is outside this change
       originalLayoutId: originalLayout._id!,
       duplicatedLayoutId: duplicatedLayout._id,
     });

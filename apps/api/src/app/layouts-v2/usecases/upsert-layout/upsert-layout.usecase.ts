@@ -122,6 +122,7 @@ export class UpsertLayout {
           environmentId: command.environmentId,
           organizationId: command.organizationId,
           userId: command.userId,
+          // biome-ignore lint/style/noNonNullAssertion: existing layout id assertion is outside this change
           layoutId: existingLayout._id!,
           name: command.layoutDto.name,
           type: existingLayout.type ?? ResourceTypeEnum.BRIDGE,
@@ -155,6 +156,7 @@ export class UpsertLayout {
 
     await this.toggleTranslationsForLayout(command, upsertedLayout);
 
+    // biome-ignore lint/style/noNonNullAssertion: existing layout id assertion is outside this change
     await this.upsertControlValues(command, upsertedLayout._id!);
 
     return await this.getLayoutUseCase.execute(
@@ -243,6 +245,7 @@ export class UpsertLayout {
         environmentId: command.environmentId,
         layoutId,
         level: ControlValuesLevelEnum.LAYOUT_CONTROLS,
+        // biome-ignore lint/plugin: existing control values cast is outside this change
         newControlValues: controlValues as unknown as Record<string, unknown>,
       })
     );
