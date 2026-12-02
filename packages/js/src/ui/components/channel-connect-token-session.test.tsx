@@ -18,10 +18,16 @@ type Request = { method: string; path: string; search: URLSearchParams; body?: R
 const createBackend = ({
   contextKeys = ['tenant:acme'],
   connection,
+  connections = {},
+  listed = [],
 }: {
   contextKeys?: string[];
-  /** What the connection lookup returns; absent, it answers 404. */
+  /** What a lookup by any name returns; absent, a name missing from `connections` answers 404. */
   connection?: Record<string, unknown>;
+  /** What a lookup by one of these names returns. */
+  connections?: Record<string, Record<string, unknown>>;
+  /** What listing the connections of an integration returns. */
+  listed?: Record<string, unknown>[];
 } = {}) => {
   const requests: Request[] = [];
   let sessions = 0;
@@ -68,12 +74,16 @@ const createBackend = ({
     if (parsed.pathname.endsWith('/oauth')) {
       return json({ data: { url: 'https://slack.com/oauth/v2/authorize?state=abc' } });
     }
+    if (parsed.pathname.endsWith('/channel-connections')) {
+      return json({ data: listed, hasMore: false });
+    }
     if (parsed.pathname.includes('/channel-connections/')) {
       if (init?.method === 'DELETE') {
         return { ok: true, status: 204, json: async () => undefined } as unknown as Response;
       }
-      if (connection) {
-        return json({ data: connection });
+      const found = connections[decodeURIComponent(parsed.pathname.split('/').pop() ?? '')] ?? connection;
+      if (found) {
+        return json({ data: found });
       }
 
       return { ok: false, status: 404, json: async () => ({ message: 'Not found' }) } as unknown as Response;
@@ -132,35 +142,51 @@ describe('channel connect components on a token session', () => {
   });
 
   it.each([
-    ['SlackConnectButton', 'chconn-slack-default-user_1'],
-    ['MsTeamsConnectButton', 'chconn-msteams-default-user_1'],
-  ] as const)('%s reads and connects the signed-in subscriber connection, with no hash', async (name, expectedId) => {
-    const backend = createBackend();
-    vi.stubGlobal('fetch', backend.fetchMock);
-    const { novuUI, element } = mount(name, { integrationIdentifier: 'slack-int' });
+    ['SlackConnectButton', 'chconn-slack'],
+    ['MsTeamsConnectButton', 'chconn-msteams'],
+  ] as const)(
+    '%s looks up and connects the signed-in subscriber connection for its integration, with no hash',
+    async (name, prefix) => {
+      const backend = createBackend();
+      vi.stubGlobal('fetch', backend.fetchMock);
+      const { novuUI, element } = mount(name, { integrationIdentifier: 'slack-int' });
 
-    await flush();
-    backend.releaseSession();
-    await flush();
+      await flush();
+      backend.releaseSession();
+      await flush();
 
-    const lookups = backend.requests.filter((r) => r.method === 'GET' && r.path.includes('/channel-connections/'));
-    expect(lookups.map((r) => r.path)).toEqual([`/inbox/channel-connections/${expectedId}`]);
+      // Its integration's name first, then the one earlier versions gave every integration, then any name.
+      const lookups = backend.requests.filter((r) => r.method === 'GET' && r.path.includes('/channel-connections/'));
+      expect(lookups.map((r) => r.path)).toEqual([
+        `/inbox/channel-connections/${prefix}-slack-int-user_1`,
+        `/inbox/channel-connections/${prefix}-default-user_1`,
+      ]);
+      const list = backend.requests.find((r) => r.method === 'GET' && r.path === '/inbox/channel-connections');
+      expect(Object.fromEntries(list?.search ?? [])).toEqual({
+        integrationIdentifier: 'slack-int',
+        connectionMode: 'subscriber',
+        limit: '1',
+      });
 
-    findButton(element).click();
-    await flush();
+      findButton(element).click();
+      await flush();
 
-    const oauth = backend.requests.find((r) => r.path === '/inbox/channel-connections/oauth');
-    expect(oauth?.body).toMatchObject({ connectionIdentifier: expectedId, connectionMode: 'subscriber' });
-    expect(oauth?.body).not.toHaveProperty('contextHash');
-    expect(oauth?.body).not.toHaveProperty('subscriberHash');
-    expect(openSpy).toHaveBeenCalledWith(
-      'https://slack.com/oauth/v2/authorize?state=abc',
-      '_blank',
-      'noopener,noreferrer'
-    );
+      const oauth = backend.requests.find((r) => r.path === '/inbox/channel-connections/oauth');
+      expect(oauth?.body).toMatchObject({
+        connectionIdentifier: `${prefix}-slack-int-user_1`,
+        connectionMode: 'subscriber',
+      });
+      expect(oauth?.body).not.toHaveProperty('contextHash');
+      expect(oauth?.body).not.toHaveProperty('subscriberHash');
+      expect(openSpy).toHaveBeenCalledWith(
+        'https://slack.com/oauth/v2/authorize?state=abc',
+        '_blank',
+        'noopener,noreferrer'
+      );
 
-    novuUI.unmount();
-  });
+      novuUI.unmount();
+    }
+  );
 
   const connectComponents = [
     ['SlackConnectButton', 'Connected'],
@@ -190,13 +216,7 @@ describe('channel connect components on a token session', () => {
     }
   );
 
-  // Their OAuth callbacks move a connection between integrations; the Teams one cannot, so its button does not offer to.
-  const movableConnectComponents = [
-    ['SlackConnectButton', 'Connected'],
-    ['ConnectChat', 'Disconnect'],
-  ] as const;
-
-  it.each(movableConnectComponents)(
+  it.each(connectComponents)(
     '%s offers to connect, and never disconnects, a connection that belongs to another integration',
     async (name, connectedLabel) => {
       const backend = createBackend({ connection: { identifier: 'conn-1', integrationIdentifier: 'other-int' } });
@@ -219,19 +239,77 @@ describe('channel connect components on a token session', () => {
     }
   );
 
-  it('MsTeamsConnectButton shows a connection found by its identifier, whichever integration it belongs to', async () => {
-    const backend = createBackend({ connection: { identifier: 'conn-1', integrationIdentifier: 'other-int' } });
-    vi.stubGlobal('fetch', backend.fetchMock);
-    const { novuUI, element } = mount('MsTeamsConnectButton', {
-      integrationIdentifier: 'chat-int',
-      connectionIdentifier: 'conn-1',
+  it.each(connectComponents)(
+    "%s shows the subscriber's connection on its integration under any name, and disconnects it",
+    async (name, connectedLabel) => {
+      const backend = createBackend({
+        listed: [{ identifier: 'native-slack-org1-user1', integrationIdentifier: 'chat-int' }],
+      });
+      vi.stubGlobal('fetch', backend.fetchMock);
+      const { novuUI, element } = mount(name, { integrationIdentifier: 'chat-int' });
+
+      await flush();
+      backend.releaseSession();
+      await flush();
+
+      expect(findButton(element).textContent).toContain(connectedLabel);
+      findButton(element).click();
+      await flush();
+
+      const deletes = backend.requests.filter((r) => r.method === 'DELETE');
+      expect(deletes.map((r) => r.path)).toEqual(['/inbox/channel-connections/native-slack-org1-user1']);
+
+      novuUI.unmount();
+    }
+  );
+
+  it('SlackConnectButton shows a connection with the name earlier versions gave it, and disconnects it', async () => {
+    const backend = createBackend({
+      connections: {
+        'chconn-slack-default-user_1': { identifier: 'chconn-slack-default-user_1', integrationIdentifier: 'chat-int' },
+      },
     });
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const { novuUI, element } = mount('SlackConnectButton', { integrationIdentifier: 'chat-int' });
 
     await flush();
     backend.releaseSession();
     await flush();
 
     expect(findButton(element).textContent).toContain('Connected');
+    findButton(element).click();
+    await flush();
+
+    const deletes = backend.requests.filter((r) => r.method === 'DELETE');
+    expect(deletes.map((r) => r.path)).toEqual(['/inbox/channel-connections/chconn-slack-default-user_1']);
+
+    novuUI.unmount();
+  });
+
+  it("SlackConnectButton leaves another integration's connection with the earlier name alone and connects its own", async () => {
+    const backend = createBackend({
+      connections: {
+        'chconn-slack-default-user_1': { identifier: 'chconn-slack-default-user_1', integrationIdentifier: 'notify' },
+      },
+    });
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const { novuUI, element } = mount('SlackConnectButton', { integrationIdentifier: 'agent' });
+
+    await flush();
+    backend.releaseSession();
+    await flush();
+
+    expect(findButton(element).textContent).toContain('Connect Slack');
+    findButton(element).click();
+    await flush();
+
+    // A name of its own, so the other integration's button keeps its connection.
+    const oauth = backend.requests.find((r) => r.path === '/inbox/channel-connections/oauth');
+    expect(oauth?.body).toMatchObject({
+      integrationIdentifier: 'agent',
+      connectionIdentifier: 'chconn-slack-agent-user_1',
+    });
+    expect(backend.requests.filter((r) => r.method === 'DELETE')).toHaveLength(0);
 
     novuUI.unmount();
   });
@@ -245,19 +323,43 @@ describe('channel connect components on a token session', () => {
     backend.releaseSession();
     await flush();
 
+    // No connection yet, so the name SlackConnectButton gives a new one.
     const lists = backend.requests.filter((r) => r.method === 'GET' && r.path === '/inbox/channel-endpoints');
-    expect(lists.map((r) => r.search.get('connectionIdentifier'))).toEqual(['chconn-slack-default-user_1']);
+    expect(lists.map((r) => r.search.get('connectionIdentifier'))).toEqual(['chconn-slack-slack-int-user_1']);
 
     findButton(element).click();
     await flush();
 
     const oauth = backend.requests.find((r) => r.path === '/inbox/channel-endpoints/oauth');
     expect(oauth?.body).toMatchObject({
-      connectionIdentifier: 'chconn-slack-default-user_1',
+      connectionIdentifier: 'chconn-slack-slack-int-user_1',
       subscriberId: 'user_1',
     });
     expect(oauth?.body).not.toHaveProperty('contextHash');
     expect(oauth?.body).not.toHaveProperty('subscriberHash');
+
+    novuUI.unmount();
+  });
+
+  it("SlackLinkUser links through the subscriber's connection on its integration", async () => {
+    const backend = createBackend({
+      listed: [{ identifier: 'native-slack-org1-user1', integrationIdentifier: 'slack-int' }],
+    });
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const { novuUI, element } = mount('SlackLinkUser', { integrationIdentifier: 'slack-int' });
+
+    await flush();
+    backend.releaseSession();
+    await flush();
+
+    const lists = backend.requests.filter((r) => r.method === 'GET' && r.path === '/inbox/channel-endpoints');
+    expect(lists.map((r) => r.search.get('connectionIdentifier'))).toEqual(['native-slack-org1-user1']);
+
+    findButton(element).click();
+    await flush();
+
+    const oauth = backend.requests.find((r) => r.path === '/inbox/channel-endpoints/oauth');
+    expect(oauth?.body).toMatchObject({ connectionIdentifier: 'native-slack-org1-user1' });
 
     novuUI.unmount();
   });
