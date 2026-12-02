@@ -95,7 +95,7 @@ const createBackend = ({
 
 const flush = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const mount = <T extends 'SlackConnectButton' | 'MsTeamsConnectButton' | 'SlackLinkUser'>(
+const mount = <T extends 'SlackConnectButton' | 'MsTeamsConnectButton' | 'ConnectChat' | 'SlackLinkUser'>(
   name: T,
   props: ComponentProps<(typeof novuComponents)[T]>
 ) => {
@@ -162,51 +162,56 @@ describe('channel connect components on a token session', () => {
     novuUI.unmount();
   });
 
-  it('SlackConnectButton disconnects its connection when clicked while connected', async () => {
-    const backend = createBackend({
-      connection: { identifier: 'chconn-slack-default-user_1', integrationIdentifier: 'slack-int' },
-    });
-    vi.stubGlobal('fetch', backend.fetchMock);
-    const { novuUI, element } = mount('SlackConnectButton', { integrationIdentifier: 'slack-int' });
+  const connectComponents = [
+    ['SlackConnectButton', 'Connected'],
+    ['MsTeamsConnectButton', 'Connected'],
+    ['ConnectChat', 'Disconnect'],
+  ] as const;
 
-    await flush();
-    backend.releaseSession();
-    await flush();
+  it.each(connectComponents)(
+    '%s disconnects its connection when clicked while connected',
+    async (name, connectedLabel) => {
+      const backend = createBackend({ connection: { identifier: 'conn-1', integrationIdentifier: 'chat-int' } });
+      vi.stubGlobal('fetch', backend.fetchMock);
+      const { novuUI, element } = mount(name, { integrationIdentifier: 'chat-int', connectionIdentifier: 'conn-1' });
 
-    expect(findButton(element).textContent).toContain('Connected');
-    findButton(element).click();
-    await flush();
+      await flush();
+      backend.releaseSession();
+      await flush();
 
-    const deletes = backend.requests.filter((r) => r.method === 'DELETE');
-    expect(deletes.map((r) => r.path)).toEqual(['/inbox/channel-connections/chconn-slack-default-user_1']);
+      expect(findButton(element).textContent).toContain(connectedLabel);
+      findButton(element).click();
+      await flush();
 
-    novuUI.unmount();
-  });
+      const deletes = backend.requests.filter((r) => r.method === 'DELETE');
+      expect(deletes.map((r) => r.path)).toEqual(['/inbox/channel-connections/conn-1']);
 
-  it('SlackConnectButton offers to connect when its connection belongs to another integration', async () => {
-    const backend = createBackend({
-      connection: { identifier: 'chconn-slack-default-user_1', integrationIdentifier: 'other-int' },
-    });
-    vi.stubGlobal('fetch', backend.fetchMock);
-    const { novuUI, element } = mount('SlackConnectButton', { integrationIdentifier: 'slack-int' });
+      novuUI.unmount();
+    }
+  );
 
-    await flush();
-    backend.releaseSession();
-    await flush();
+  it.each(connectComponents)(
+    '%s offers to connect, and never disconnects, a connection that belongs to another integration',
+    async (name, connectedLabel) => {
+      const backend = createBackend({ connection: { identifier: 'conn-1', integrationIdentifier: 'other-int' } });
+      vi.stubGlobal('fetch', backend.fetchMock);
+      const { novuUI, element } = mount(name, { integrationIdentifier: 'chat-int', connectionIdentifier: 'conn-1' });
 
-    expect(findButton(element).textContent).toContain('Connect Slack');
-    findButton(element).click();
-    await flush();
+      await flush();
+      backend.releaseSession();
+      await flush();
 
-    const oauth = backend.requests.find((r) => r.path === '/inbox/channel-connections/oauth');
-    expect(oauth?.body).toMatchObject({
-      integrationIdentifier: 'slack-int',
-      connectionIdentifier: 'chconn-slack-default-user_1',
-    });
-    expect(backend.requests.filter((r) => r.method === 'DELETE')).toHaveLength(0);
+      expect(findButton(element).textContent).not.toContain(connectedLabel);
+      findButton(element).click();
+      await flush();
 
-    novuUI.unmount();
-  });
+      const oauth = backend.requests.find((r) => r.path === '/inbox/channel-connections/oauth');
+      expect(oauth?.body).toMatchObject({ integrationIdentifier: 'chat-int', connectionIdentifier: 'conn-1' });
+      expect(backend.requests.filter((r) => r.method === 'DELETE')).toHaveLength(0);
+
+      novuUI.unmount();
+    }
+  );
 
   it('SlackLinkUser lists and links the signed-in subscriber connection, with no hash', async () => {
     const backend = createBackend();

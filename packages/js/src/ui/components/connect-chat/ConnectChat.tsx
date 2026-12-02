@@ -29,7 +29,10 @@ export const ConnectChat = (props: ConnectChatProps) => {
     loading,
     generateConnectOAuthUrl: connect,
     disconnect,
-  } = useChannelConnection(() => props.connectionIdentifier);
+  } = useChannelConnection(
+    () => props.connectionIdentifier,
+    () => props.integrationIdentifier
+  );
 
   const connectionMode = () => props.connectionMode ?? 'subscriber';
   const resolvedContext = () => props.context ?? identity().context;

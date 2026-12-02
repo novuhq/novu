@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show } from 'solid-js';
-import type { ChannelConnectionResponse, ConnectionMode } from '../../../channel-connections/types';
+import type { ConnectionMode } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
-import { useChannelConnection } from '../../api/hooks/useChannelConnection';
+import { isConnectionOnIntegration, useChannelConnection } from '../../api/hooks/useChannelConnection';
 import { useNovu } from '../../context';
 import { isMissingSharedContext, useSignedInIdentity } from '../../helpers/useSignedInIdentity';
 import { useStyle } from '../../helpers/useStyle';
@@ -69,8 +69,10 @@ export const SlackConnectButton = (props: SlackConnectButtonProps) => {
       props.subscriberId ?? identity().subscriberId
     );
 
-  const { connection, loading, disconnect, mutate, generateConnectOAuthUrl } =
-    useChannelConnection(connectionIdentifier);
+  const { connection, loading, disconnect, mutate, generateConnectOAuthUrl } = useChannelConnection(
+    connectionIdentifier,
+    integrationIdentifier
+  );
 
   const [actionLoading, setActionLoading] = createSignal(false);
   const isMisconfigured = createMemo(
@@ -87,10 +89,7 @@ export const SlackConnectButton = (props: SlackConnectButtonProps) => {
     }
   });
 
-  /** A connection with this identifier on another integration is not this button's: connecting moves it here. */
-  const isOnThisIntegration = (candidate: ChannelConnectionResponse | null | undefined) =>
-    !!candidate && (!candidate.integrationIdentifier || candidate.integrationIdentifier === integrationIdentifier());
-  const isConnected = () => isOnThisIntegration(connection());
+  const isConnected = () => !!connection();
   const isLoading = () => loading() || actionLoading();
   const isIdentityPending = () => connectionIdentifier() === undefined;
 
@@ -117,7 +116,8 @@ export const SlackConnectButton = (props: SlackConnectButtonProps) => {
           identifier: connId,
         });
 
-        if (isOnThisIntegration(response.data)) {
+        // Connecting moves a connection with this identifier from another integration here; wait until it has.
+        if (isConnectionOnIntegration(response.data, integrationIdentifier())) {
           if (intervalIdRef.current !== null) {
             clearInterval(intervalIdRef.current);
             intervalIdRef.current = null;

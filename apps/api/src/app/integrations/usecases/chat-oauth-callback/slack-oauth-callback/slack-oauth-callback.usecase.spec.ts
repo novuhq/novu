@@ -4,6 +4,7 @@ import {
   AgentIntegrationRepository,
   AgentRepository,
   ChannelConnectionRepository,
+  ChannelEndpointRepository,
   EnvironmentRepository,
   IntegrationRepository,
 } from '@novu/dal';
@@ -77,6 +78,8 @@ function createSlackOauthCallbackHarness() {
   const createChannelConnection = sinon.createStubInstance(CreateChannelConnection);
   const updateChannelConnection = sinon.createStubInstance(UpdateChannelConnection);
   const createChannelEndpoint = sinon.createStubInstance(CreateChannelEndpoint);
+  const channelEndpointRepository = sinon.createStubInstance(ChannelEndpointRepository);
+  channelEndpointRepository.findOne.resolves(null);
   const getNovuProviderCredentials = sinon.createStubInstance(GetNovuProviderCredentials);
   const agentIntegrationRepository = sinon.createStubInstance(AgentIntegrationRepository);
   const agentRepository = sinon.createStubInstance(AgentRepository);
@@ -91,6 +94,7 @@ function createSlackOauthCallbackHarness() {
     createChannelConnection as any,
     updateChannelConnection as any,
     createChannelEndpoint as any,
+    channelEndpointRepository as any,
     agentIntegrationRepository as any,
     agentRepository as any,
     agentInboxFeatures as any
@@ -104,6 +108,7 @@ function createSlackOauthCallbackHarness() {
     createChannelConnection,
     updateChannelConnection,
     createChannelEndpoint,
+    channelEndpointRepository,
     getNovuProviderCredentials,
     agentIntegrationRepository,
     agentRepository,
@@ -352,7 +357,7 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
     expect(updateArg.auth.accessToken).to.equal(MOCK_REFRESHED_ACCESS_TOKEN);
   });
 
-  it('keeps the integration when the user reconnects through the same one', async () => {
+  it('writes the integration with the token when the user reconnects through the same one', async () => {
     harness.channelConnectionRepository.findOne.onFirstCall().resolves({
       identifier: MOCK_CONNECTION_IDENTIFIER,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
@@ -365,8 +370,47 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
       SlackOauthCallbackCommand.create({ providerCode: 'slack-code', state: reconnectState() })
     );
 
+    // A callback that read the connection before another one moved it must still pair its token with its own integration.
     const updateArg = harness.updateChannelConnection.execute.firstCall.args[0];
-    expect(updateArg).to.not.have.property('integrationIdentifier');
+    expect(updateArg.integrationIdentifier).to.equal(MOCK_INTEGRATION_IDENTIFIER);
+    expect(updateArg.auth.accessToken).to.equal(MOCK_REFRESHED_ACCESS_TOKEN);
+  });
+
+  it('does not link the Slack user again when the moved connection already links them on its old integration', async () => {
+    harness.channelConnectionRepository.findOne.onFirstCall().resolves({
+      identifier: MOCK_CONNECTION_IDENTIFIER,
+      integrationIdentifier: 'another-slack-integration',
+      providerId: ChatProviderIdEnum.Slack,
+      subscriberId: MOCK_SUBSCRIBER_ID,
+      contextKeys: [],
+    } as any);
+    harness.updateChannelConnection.execute.resolves({ identifier: MOCK_CONNECTION_IDENTIFIER } as any);
+    harness.channelEndpointRepository.findOne.resolves({ _id: 'endpoint-on-old-integration' } as any);
+
+    const state = buildEncodedState({
+      environmentId: MOCK_ENVIRONMENT_ID,
+      organizationId: MOCK_ORGANIZATION_ID,
+      integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
+      providerId: ChatProviderIdEnum.Slack,
+      identifier: MOCK_CONNECTION_IDENTIFIER,
+      subscriberId: MOCK_SUBSCRIBER_ID,
+      autoLinkUser: true,
+    });
+    await harness.usecase.execute(SlackOauthCallbackCommand.create({ providerCode: 'slack-code', state }));
+
+    expect(harness.updateChannelConnection.execute.calledOnce).to.be.true;
+    expect(harness.createChannelEndpoint.execute.called).to.be.false;
+    const lookup = harness.channelEndpointRepository.findOne.firstCall.args[0] as Record<string, unknown>;
+    expect(lookup).to.deep.include({
+      _environmentId: MOCK_ENVIRONMENT_ID,
+      _organizationId: MOCK_ORGANIZATION_ID,
+      type: ENDPOINT_TYPES.SLACK_USER,
+      'endpoint.userId': MOCK_SLACK_USER_ID,
+    });
+    expect(lookup.$or).to.deep.equal([
+      { integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER },
+      { connectionIdentifier: MOCK_CONNECTION_IDENTIFIER },
+    ]);
   });
 
   it("refuses to turn another provider's connection into a Slack one, before the code exchange", async () => {

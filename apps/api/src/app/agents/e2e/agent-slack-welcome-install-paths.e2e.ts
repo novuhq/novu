@@ -15,15 +15,22 @@ import {
   AgentIntegrationRepository,
   AgentRepository,
   ChannelConnectionRepository,
+  ChannelEndpointRepository,
   IntegrationRepository,
 } from '@novu/dal';
-import { ChannelTypeEnum, ChatProviderIdEnum } from '@novu/shared';
+import { ChannelTypeEnum, ChatProviderIdEnum, ENDPOINT_TYPES } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import axios from 'axios';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { signSlackRequest } from './helpers/providers/slack';
-import { getChannelHistory, getEmulatorUrl, startSlackEmulator, stopSlackEmulator } from './helpers/slack-emulator';
+import {
+  getChannelHistory,
+  getEmulatorUrl,
+  getRecordedCalls,
+  startSlackEmulator,
+  stopSlackEmulator,
+} from './helpers/slack-emulator';
 
 const SIGNING_SECRET = 'test-slack-signing-secret';
 const WELCOME = 'Welcome to the support agent.';
@@ -42,6 +49,7 @@ const agentRepository = new AgentRepository();
 const integrationRepository = new IntegrationRepository();
 const agentIntegrationRepository = new AgentIntegrationRepository();
 const channelConnectionRepository = new ChannelConnectionRepository();
+const channelEndpointRepository = new ChannelEndpointRepository();
 
 describe('Agent Slack welcome after an install outside the dashboard #novu-v2', () => {
   let session: UserSession;
@@ -50,6 +58,7 @@ describe('Agent Slack welcome after an install outside the dashboard #novu-v2', 
   let agentIntegration: string;
   /** A second Slack integration on the same Slack app, used for plain notifications. */
   let otherIntegration: string;
+  const previousConversationalAgentsFlag = process.env.IS_CONVERSATIONAL_AGENTS_ENABLED;
 
   before(async () => {
     process.env.IS_CONVERSATIONAL_AGENTS_ENABLED = 'true';
@@ -58,6 +67,11 @@ describe('Agent Slack welcome after an install outside the dashboard #novu-v2', 
 
   after(async () => {
     await stopSlackEmulator();
+    if (previousConversationalAgentsFlag === undefined) {
+      delete process.env.IS_CONVERSATIONAL_AGENTS_ENABLED;
+    } else {
+      process.env.IS_CONVERSATIONAL_AGENTS_ENABLED = previousConversationalAgentsFlag;
+    }
   });
 
   beforeEach(async () => {
@@ -122,14 +136,14 @@ describe('Agent Slack welcome after an install outside the dashboard #novu-v2', 
     return integration.identifier;
   }
 
-  /** What `<SlackConnectButton integrationIdentifier connectionIdentifier connectionMode="subscriber" autoLinkUser={false}>` does. */
-  async function installWithConnectButton(integrationIdentifier: string, connectionIdentifier = CONNECTION_IDENTIFIER) {
+  /** What `<SlackConnectButton integrationIdentifier connectionIdentifier connectionMode="subscriber" autoLinkUser>` does. */
+  async function installWithConnectButton(integrationIdentifier: string, { autoLinkUser = false } = {}) {
     const generated = await session.testAgent.post('/v1/integrations/channel-connections/oauth').send({
       integrationIdentifier,
-      connectionIdentifier,
+      connectionIdentifier: CONNECTION_IDENTIFIER,
       subscriberId: SUBSCRIBER_ID,
       connectionMode: 'subscriber',
-      autoLinkUser: false,
+      autoLinkUser,
     });
     expect(generated.status, JSON.stringify(generated.body)).to.equal(201);
 
@@ -301,6 +315,31 @@ describe('Agent Slack welcome after an install outside the dashboard #novu-v2', 
     });
     await installWithConnectButton(otherIntegration);
     await installWithConnectButton(agentIntegration);
+
+    const dm = await createEmptyDm();
+    const webhookAnswer = await openMessagesTab(dm);
+
+    await expectWelcome(dm, webhookAnswer);
+    const welcomeTokens = getRecordedCalls('chat.postMessage')
+      .filter((call) => call.options.channel === dm)
+      .map((call) => call.token);
+    expect(welcomeTokens, "the welcome must use this workspace's token").to.deep.equal([BOT_TOKEN]);
+  });
+
+  it('reconnecting on the agent integration with the user auto-linked keeps one link for the Slack user: welcome arrives', async () => {
+    const subscriber = await session.testAgent.post('/v2/subscribers').send({ subscriberId: SUBSCRIBER_ID });
+    expect(subscriber.status, JSON.stringify(subscriber.body)).to.equal(201);
+    await installWithConnectButton(otherIntegration, { autoLinkUser: true });
+    await installWithConnectButton(agentIntegration, { autoLinkUser: true });
+
+    expect(await connectionIntegration()).to.equal(agentIntegration);
+    // A second link would send every notification to the user twice.
+    const links = await channelEndpointRepository.find({
+      _environmentId: session.environment._id,
+      _organizationId: session.organization._id,
+      type: ENDPOINT_TYPES.SLACK_USER,
+    });
+    expect(links.map((link) => link.connectionIdentifier)).to.deep.equal([CONNECTION_IDENTIFIER]);
 
     const dm = await createEmptyDm();
     const webhookAnswer = await openMessagesTab(dm);
