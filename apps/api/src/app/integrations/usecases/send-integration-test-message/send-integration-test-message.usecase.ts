@@ -120,8 +120,27 @@ const ERROR_HINTS: { pattern: RegExp; hint: string }[] = [
   },
 ];
 
+/**
+ * The reason inside the provider's HTTP response, where an SDK keeps it apart from its own generic message:
+ * SendGrid and Mailjet-style `response.body.errors[0].message`, or an axios-style `response.data.message`.
+ */
+function readResponseReason(error: unknown): string | undefined {
+  const response = (error as { response?: { body?: unknown; data?: unknown } } | null)?.response;
+  const payload = (response?.body ?? response?.data) as
+    | { errors?: { message?: unknown }[]; message?: unknown; error?: unknown }
+    | undefined;
+  if (!payload || typeof payload !== 'object') return undefined;
+
+  const reason = [payload.errors?.[0]?.message, payload.message, payload.error].find(
+    (candidate) => typeof candidate === 'string' && candidate.trim() !== ''
+  );
+
+  return reason as string | undefined;
+}
+
 function describeProviderError(error: unknown): string {
-  const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  const raw =
+    readResponseReason(error) ?? (error instanceof Error ? error.message : typeof error === 'string' ? error : '');
   const said = raw.trim().slice(0, 500);
   const hint = ERROR_HINTS.find(({ pattern }) => pattern.test(said))?.hint;
 

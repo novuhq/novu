@@ -3,7 +3,7 @@ import { type IEnvironment, IntegrationConnectionStatusEnum } from '@novu/shared
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { RiCheckboxCircleFill, RiErrorWarningFill, RiLoader4Line } from 'react-icons/ri';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   type IntegrationTestMessageResult,
   sendIntegrationTestMessage,
@@ -34,6 +34,11 @@ type ConnectedTestSendProps = {
   environment?: IEnvironment;
   /** The dashboard's Novu session runs in the current environment, so it can only link a chat app there. */
   isInCurrentEnvironment: boolean;
+  /**
+   * Leaves the test step for the integration's settings. The sheet decides how, so what Done would have handed over
+   * (a generated webhook secret, how tracking went) goes along.
+   */
+  onOpenSettings: () => void;
 };
 
 const SEND_LABELS: Record<TestSendKind, string> = {
@@ -138,12 +143,12 @@ function useCredentialsCheck(integrationId: string, environment?: IEnvironment):
 /** Says the integration is saved and how the provider took its credentials. */
 function CredentialsCheckHeader({
   providerName,
-  integrationId,
   credentials,
+  onOpenSettings,
 }: {
   providerName: string;
-  integrationId: string;
   credentials: CredentialsCheck;
+  onOpenSettings: () => void;
 }) {
   if (credentials.state === 'checking') {
     return (
@@ -167,12 +172,9 @@ function CredentialsCheckHeader({
             {credentials.message} The integration is saved, but it can’t send until they are fixed.
           </p>
           <p className="text-paragraph-xs text-text-sub flex gap-3">
-            <Link
-              to={buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId })}
-              className="hover:text-text-strong underline"
-            >
+            <button type="button" className="hover:text-text-strong underline" onClick={onOpenSettings}>
               Open it to fix the credentials
-            </Link>
+            </button>
             <button type="button" className="hover:text-text-strong underline" onClick={credentials.recheck}>
               Check again
             </button>
@@ -208,6 +210,7 @@ function ConnectedTestSend({
   integration,
   environment,
   isInCurrentEnvironment,
+  onOpenSettings,
 }: ConnectedTestSendProps) {
   const [isLinked, setIsLinked] = useState(false);
   const [result, setResult] = useState<IntegrationTestMessageResult>();
@@ -241,11 +244,7 @@ function ConnectedTestSend({
 
   return (
     <div className="flex flex-col gap-4 px-5 py-4">
-      <CredentialsCheckHeader
-        providerName={providerName}
-        integrationId={integration.integrationId}
-        credentials={credentials}
-      />
+      <CredentialsCheckHeader providerName={providerName} credentials={credentials} onOpenSettings={onOpenSettings} />
 
       <SetupStepperRail className="-ml-3 pb-2">
         {needsLink && (
@@ -320,12 +319,13 @@ function ConnectedTestSend({
                   </p>
                   <p className="text-paragraph-xs text-text-soft">
                     The integration is saved either way.{' '}
-                    <Link
-                      to={buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId: integration.integrationId })}
+                    <button
+                      type="button"
                       className="text-text-sub hover:text-text-strong underline"
+                      onClick={onOpenSettings}
                     >
                       Open it to change its settings
-                    </Link>
+                    </button>
                   </p>
                 </div>
               )}
@@ -343,8 +343,17 @@ export function ConnectedTestSendView({
   providerName,
   integration,
   onDone,
-}: Pick<ConnectedTestSendProps, 'kind' | 'providerName' | 'integration'> & { onDone: () => void }) {
+  onOpenSettings,
+}: Pick<ConnectedTestSendProps, 'kind' | 'providerName' | 'integration'> & {
+  onDone: () => void;
+  /** Left out, the integration's settings just open: there is nothing of Done's to take along. */
+  onOpenSettings?: () => void;
+}) {
   const { environments, currentEnvironment } = useEnvironment();
+  const navigate = useNavigate();
+  const openSettings =
+    onOpenSettings ??
+    (() => navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId: integration.integrationId })));
 
   return (
     <>
@@ -355,6 +364,7 @@ export function ConnectedTestSendView({
           integration={integration}
           environment={environments?.find((env) => env._id === integration.environmentId)}
           isInCurrentEnvironment={integration.environmentId === currentEnvironment?._id}
+          onOpenSettings={openSettings}
         />
       </div>
       <div className="bg-bg-weak border-stroke-soft flex items-center justify-end gap-2 border-t px-5 py-3">

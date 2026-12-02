@@ -254,6 +254,17 @@ describe('SendIntegrationTestMessage', () => {
     await expectRefused(usecase.execute(command), 'provider_rejected', 'verified Sender Identity');
   });
 
+  it('reads the reason from the response an SDK error carries, as SendGrid sends it', async () => {
+    const sdkError = Object.assign(new Error('Forbidden'), {
+      response: { body: { errors: [{ message: 'The from address does not match a verified Sender Identity.' }] } },
+    });
+    send.rejects(sdkError);
+    const { usecase } = buildHarness();
+
+    await expectRefused(usecase.execute(command), 'provider_rejected', 'Verify the sender');
+    await expectRefused(usecase.execute(command), 'provider_rejected', 'verified Sender Identity');
+  });
+
   it('gives up on a provider that does not answer in time', async () => {
     const original = SendIntegrationTestMessage.SEND_TIMEOUT_MS;
     SendIntegrationTestMessage.SEND_TIMEOUT_MS = 5;

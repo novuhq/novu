@@ -54,7 +54,15 @@ function getTrackingWarning(outcome: DeliveryWebhookOutcome, providerName: strin
 }
 
 /** The integration the form just created, and what creating would otherwise have done right away. */
-type CreatedState = { integration: CreatedIntegration; finish: () => void };
+type CreatedState = {
+  integration: CreatedIntegration;
+  finish: () => void;
+  /**
+   * Opens the integration from the test step with whatever `finish` would have handed over, such as a generated
+   * webhook secret the integration only returns masked. Left out, the integration just opens.
+   */
+  openSettings?: () => void;
+};
 
 /** Runs `finish` now, or keeps it for Done when the sheet stays open on the provider's test send. */
 function finishOrHold(
@@ -71,7 +79,13 @@ function getConnectedTestSend(provider: { id: string; displayName: string } | un
   const kind = getTestSendKind(provider?.id);
   if (!provider || !created || !kind) return undefined;
 
-  return { kind, providerName: provider.displayName, integration: created.integration, onDone: created.finish };
+  return {
+    kind,
+    providerName: provider.displayName,
+    integration: created.integration,
+    onDone: created.finish,
+    onOpenSettings: created.openSettings,
+  };
 }
 
 function isTrackingOn(data: IntegrationFormData) {
@@ -426,16 +440,21 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
         integrationIdentifier: integration.data.identifier,
         environmentId: data.environmentId,
       };
-      const finishWith = (finish: () => void) =>
-        finishOrHold({ integration: createdIntegration, finish }, testSendKind, setCreated);
+      const finishWith = (finish: () => void, openSettings?: () => void) =>
+        finishOrHold({ integration: createdIntegration, finish, openSettings }, testSendKind, setCreated);
 
       if (usesSetupLayout && tracksDeliveryAfterCreate(provider.id) && isTrackingAvailable && isTrackingOn(data)) {
         const webhook =
           data.setupMode === 'manual' ? 'manual' : await addDeliveryWebhook(integration.data._id, data.environmentId);
-        finishWith(() => {
+        const reportTracking = (opensIntegration: boolean) => {
           setIsSheetOpen(false);
-          reportDeliveryTracking(webhook, integration.data._id, data.configurations?.[SIGNING_KEY]);
-        });
+          reportDeliveryTracking(webhook, integration.data._id, data.configurations?.[SIGNING_KEY], opensIntegration);
+        };
+        // Leaving the test step for the integration's settings still says how tracking went and hands over the secret.
+        finishWith(
+          () => reportTracking(false),
+          () => reportTracking(true)
+        );
 
         return;
       }
@@ -456,12 +475,24 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
    * Says how delivery tracking ended up and opens the integration where there is a webhook URL left to add. A Manual
    * setup's generated secret goes along, since the integration only returns it masked.
    */
-  function reportDeliveryTracking(webhook: DeliveryWebhookOutcome, integrationId: string, generatedSecret?: string) {
+  function reportDeliveryTracking(
+    webhook: DeliveryWebhookOutcome,
+    integrationId: string,
+    generatedSecret?: string,
+    /** Open the integration even when nothing is left to do there: the user asked for its settings. */
+    opensIntegration = false
+  ) {
     const providerName = provider?.displayName ?? 'Provider';
+    const state: NewWebhookSecretState | undefined =
+      webhook === 'manual' && generatedSecret
+        ? { newWebhookSecret: { integrationId, value: generatedSecret } }
+        : undefined;
+    const openIntegration = () => navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId }), { state });
 
     if (webhook === 'added') {
       showSuccessToast(`${providerName} connected. Delivery tracking is on.`);
-      navigate(ROUTES.INTEGRATIONS);
+      if (opensIntegration) openIntegration();
+      else navigate(ROUTES.INTEGRATIONS);
 
       return;
     }
@@ -469,11 +500,7 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
     // The integration's drawer shows the URL to add in the provider: by choice, or because Novu couldn't.
     const show = webhook === 'manual' ? showSuccessToast : showWarningToast;
     show(getTrackingWarning(webhook, providerName), `${providerName} connected`);
-    const state: NewWebhookSecretState | undefined =
-      webhook === 'manual' && generatedSecret
-        ? { newWebhookSecret: { integrationId, value: generatedSecret } }
-        : undefined;
-    navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId }), { state });
+    openIntegration();
   }
 
   /**
@@ -532,8 +559,8 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
   // The integration exists: the sheet is on its test send, and closing it is the same as Done.
   const connected = getConnectedTestSend(provider, created);
   if (connected) {
-    // In a fragment like the form below, so the sheet itself stays mounted across the switch.
     return (
+      // biome-ignore lint/complexity/noUselessFragments: a fragment like the form below, so the sheet itself stays mounted across the switch.
       <>
         <IntegrationSheet
           isOpened={isSheetOpen}
@@ -541,7 +568,7 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
           provider={provider}
           mode="create"
           step={step}
-          onBack={onBack}
+          // No Back: the integration exists, and going back would drop what Done still has to hand over.
         >
           <ConnectedTestSendView {...connected} />
         </IntegrationSheet>
