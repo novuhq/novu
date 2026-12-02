@@ -80,7 +80,14 @@ function buildChannelListSearchParams(args: ChannelListBaseArgs): string {
   if (args.after) searchParams.append('after', args.after);
   if (args.before) searchParams.append('before', args.before);
 
-  return searchParams.size ? `?${searchParams.toString()}` : '';
+  return toQueryString(searchParams);
+}
+
+/** Not `URLSearchParams.size`: React Native's URLSearchParams has none. */
+function toQueryString(searchParams: URLSearchParams): string {
+  const query = searchParams.toString();
+
+  return query ? `?${query}` : '';
 }
 
 function appendTagsToSearchParams(searchParams: URLSearchParams, tags: TagsFilter | undefined): void {
@@ -207,7 +214,8 @@ export class InboxService {
     createdGte?: number;
     createdLte?: number;
   }): Promise<{ data: InboxNotification[]; hasMore: boolean; filter: NotificationFilter }> {
-    const searchParams = new URLSearchParams(`limit=${limit}`);
+    const searchParams = new URLSearchParams();
+    searchParams.append('limit', `${limit}`);
     if (after) {
       searchParams.append('after', after);
     }
@@ -400,7 +408,7 @@ export class InboxService {
       queryParams.append('criticality', criticality);
     }
 
-    const query = queryParams.size ? `?${queryParams.toString()}` : '';
+    const query = toQueryString(queryParams);
 
     return this.#httpClient.get(`${INBOX_ROUTE}/preferences${query}`);
   }
@@ -476,7 +484,7 @@ export class InboxService {
 
     if (tags?.length) for (const tag of tags) searchParams.append('tags', tag);
 
-    const query = searchParams.size ? `?${searchParams.toString()}` : '';
+    const query = toQueryString(searchParams);
 
     return this.#httpClient.get(`${INBOX_ROUTE}/topics/${topicKey}/subscriptions/${identifier}${query}`);
   }

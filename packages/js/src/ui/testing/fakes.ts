@@ -41,6 +41,7 @@ export const createFakeNotificationsApi = (overrides: Partial<Notifications> = {
 export const createFakeSocket = (): Novu['socket'] => ({
   connect: vi.fn(async () => ({})),
   disconnect: vi.fn(async () => ({})),
+  reconnect: vi.fn(async () => ({})),
   isSocketEvent: (eventName: string): eventName is SocketEventNames => false,
 });
 

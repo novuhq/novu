@@ -211,10 +211,10 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
     }
 
     this.#handshakeToken = this.#token;
-    const url = new URL(this.#socketUrl);
-    url.searchParams.set('token', this.#token);
+    // Not URLSearchParams.set: React Native before 0.80 throws 'not implemented'.
+    const separator = this.#socketUrl.includes('?') ? '&' : '?';
 
-    return url.toString();
+    return `${this.#socketUrl}${separator}token=${encodeURIComponent(this.#token)}`;
   };
 
   async #initializeSocket(): Promise<void> {
@@ -338,6 +338,28 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
     }
 
     return this.callWithSession(this.#handleConnectSocket.bind(this));
+  }
+
+  async reconnect(): Result<void> {
+    const socket = this.#partySocket;
+    if (!socket) {
+      return {};
+    }
+
+    try {
+      // A dropped socket waits out partysocket's back-off and ignores reconnect() until then, so replace it.
+      if (socket.readyState !== WebSocket.OPEN) {
+        this.#clearCurrentSocket();
+        socket.close();
+
+        return this.#handleConnectSocket();
+      }
+      socket.reconnect();
+
+      return {};
+    } catch (error) {
+      return { error: new NovuError('Failed to reconnect the PartySocket', error) };
+    }
   }
 
   async disconnect(): Result<void> {
