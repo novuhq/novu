@@ -19,6 +19,7 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiExcludeController } from '@nestjs/swagger';
+import { SubscriberTokensRequirement } from '@novu/application-generic';
 import { IntegrationRepository } from '@novu/dal';
 import {
   ChatProviderIdEnum,
@@ -60,7 +61,6 @@ import { ApiCommonResponses } from '../shared/framework/response.decorator';
 import { KeylessAccessible } from '../shared/framework/swagger/keyless.security';
 import { SubscriberSession } from '../shared/framework/user.decorator';
 import { RequestWithReqId } from '../shared/middleware/request-id.middleware';
-import { SubscriberTokensRequirement } from '../shared/services/subscriber-tokens-requirement.service';
 import { getClientIp } from '../shared/utils/client-ip';
 import {
   GetSubscriberGlobalPreference,

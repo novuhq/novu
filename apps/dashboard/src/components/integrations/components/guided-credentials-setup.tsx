@@ -28,6 +28,7 @@ import { PostmarkServerFields } from './postmark-server-fields';
 import { type ProviderSetupMode, SetupSegmentedControl } from './provider-setup-layout';
 import { ServiceAccountPaste, ServiceAccountUpload } from './service-account-fields';
 import { SigningSecretField } from './signing-secret-field';
+import { UpcomingTestSendStep } from './test-send-step';
 import { ACTIVITY_TRACKING_ENABLER, configurationToCredential, type GuidedSetupProviderId } from './utils/helpers';
 import { GeneratedWebhookSecret } from './webhook-secret-fields';
 
@@ -780,6 +781,8 @@ export function GuidedCredentialsSetup({
       : undefined;
   const signingKeyConfig = trackingGroup?.configurations.find((config) => config.key === SIGNING_KEY);
   const { fileUpload } = guide;
+  // Source and credentials, then tracking where the provider has it.
+  const shownSteps = 2 + Number(Boolean(trackingGroup));
   const isQuickSetup = !!fileUpload && (setupMode === 'quick' || !!fileUpload.isOnlyMode);
   const shownCredentials = orderCredentials(credentials, guide.fieldOrder)
     .filter((credential) => !guide.managedFields?.includes(credential.key as CredentialsKeyEnum))
@@ -968,6 +971,7 @@ export function GuidedCredentialsSetup({
           }
         />
       )}
+      <UpcomingTestSendStep providerId={providerId} index={shownSteps + 1} />
     </SetupStepperRail>
   );
 }

@@ -74,7 +74,8 @@ describe('ChatOauth (deprecated per-subscriber chat OAuth)', () => {
       organizationRepository as any,
       featureFlagsService as unknown as FeatureFlagsService,
       sinon.createStubInstance(PinoLogger) as any,
-      apiKeyRevocationService as any
+      apiKeyRevocationService as any,
+      { isRequired: async () => false } as any
     );
 
     stubIntegration({ clientId: CLIENT_ID, secretKey: 'victim-secret' });
