@@ -1,5 +1,5 @@
 import { DynamicModule, Module, OnApplicationShutdown, Provider } from '@nestjs/common';
-import { CommunityOrganizationRepository, MessageRepository } from '@novu/dal';
+import { CommunityOrganizationRepository, EnvironmentRepository, MessageRepository } from '@novu/dal';
 import { JobTopicNameEnum } from '@novu/shared';
 import { hasMetricsBackend, isBullMqEnabled } from '../config';
 import { featureFlagsService } from '../custom-providers';
@@ -14,9 +14,11 @@ import {
 } from '../health';
 import {
   EventBridgeSchedulerService,
+  InMemoryLRUCacheService,
   ReadinessService,
   SocketWorkerService,
   SqsService,
+  SubscriberTokensRequirement,
   WorkflowInMemoryProviderService,
 } from '../services';
 import {
@@ -80,6 +82,9 @@ export class QueuesModule implements OnApplicationShutdown {
           tokenList.push(WebSocketsQueueService);
           DYNAMIC_PROVIDERS.push(
             MessageRepository,
+            EnvironmentRepository,
+            InMemoryLRUCacheService,
+            SubscriberTokensRequirement,
             SocketWorkerService,
             WebSocketsQueueService,
             WebSocketsQueueServiceHealthIndicator
