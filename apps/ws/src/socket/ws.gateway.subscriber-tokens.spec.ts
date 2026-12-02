@@ -8,6 +8,7 @@ import { WebSocketEventEnum } from '@novu/shared';
 import { wsTestServer } from '@novu/testing';
 import { expect } from 'chai';
 import jwt from 'jsonwebtoken';
+import sinon from 'sinon';
 import { io, Socket } from 'socket.io-client';
 import { WSGateway } from './ws.gateway';
 
@@ -201,6 +202,26 @@ describe('WSGateway subscriber tokens requirement', () => {
     });
     expect(hash.received(WebSocketEventEnum.AGENT_EVENT)).to.equal(false);
     expect(token.socket.connected).to.equal(true);
+  });
+
+  it('refuses a session without a subscriber token when the requirement cannot be read, and accepts a token session', async () => {
+    setFlag(true);
+    const environment = await createEnvironment();
+    const subscriber = await createSubscriber(environment);
+    const unreadable = sinon
+      .stub(EnvironmentRepository.prototype, 'findOne')
+      .rejects(new Error('environment store unavailable'));
+
+    try {
+      const hash = track('unreadable-hash', signSession(subscriber));
+      expect(await within(hash.disconnected, 2000, 'unreadable-hash refusal')).to.equal('io server disconnect');
+
+      const token = track('unreadable-token', signSession(subscriber, 'token'));
+      await within(token.connected, 2000, 'unreadable-token connect');
+      expect(token.socket.connected).to.equal(true);
+    } finally {
+      unreadable.restore();
+    }
   });
 
   it('keeps accepting and delivering to a session without a subscriber token while the flag is off', async () => {
