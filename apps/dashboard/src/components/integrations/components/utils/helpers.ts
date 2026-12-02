@@ -140,6 +140,7 @@ const GUIDED_SETUP_PROVIDERS = [
   EmailProviderIdEnum.Mailgun,
   EmailProviderIdEnum.Postmark,
   EmailProviderIdEnum.EmailWebhook,
+  EmailProviderIdEnum.Outlook365,
   EmailProviderIdEnum.Sendinblue,
   SmsProviderIdEnum.Twilio,
   SmsProviderIdEnum.SNS,

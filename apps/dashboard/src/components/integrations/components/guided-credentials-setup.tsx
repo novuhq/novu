@@ -347,6 +347,27 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       [CredentialsKeyEnum.ApiKey]: { placeholder: 'xkeysib-…' },
     },
   },
+  [EmailProviderIdEnum.Outlook365]: {
+    sourceStep: {
+      title: 'Turn on Authenticated SMTP for the mailbox',
+      description: () =>
+        'In the Microsoft 365 admin center, open Active users and pick the mailbox Novu sends from. Under Mail, choose Manage email apps and check Authenticated SMTP. In the Exchange admin center, SMTP AUTH must also stay on for the organization.',
+      buttonLabel: 'Open Microsoft 365 admin center',
+      url: 'https://admin.microsoft.com/#/users',
+    },
+    credentialsTitle: 'Sign in as the mailbox',
+    credentialsDescription:
+      'Novu signs in to smtp.office365.com as the From address, so use that mailbox’s password, or an app password if it has MFA. Microsoft turns password sign-in for SMTP off by default at the end of December 2026; an admin can turn it back on until Microsoft removes it for good.',
+    fieldOrder: [CredentialsKeyEnum.From, CredentialsKeyEnum.Password, CredentialsKeyEnum.SenderName],
+    fieldOverrides: {
+      ...SENDER_OVERRIDES,
+      [CredentialsKeyEnum.From]: {
+        displayName: 'Mailbox address',
+        placeholder: 'notifications@acme.com',
+        description: undefined,
+      },
+    },
+  },
   [EmailProviderIdEnum.EmailWebhook]: {
     sourceStep: {
       title: 'Set up an endpoint for Novu',
