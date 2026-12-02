@@ -14,6 +14,7 @@ import {
 } from '../health';
 import {
   EventBridgeSchedulerService,
+  FeatureFlagsService,
   InMemoryLRUCacheService,
   ReadinessService,
   SocketWorkerService,
@@ -41,6 +42,21 @@ const memoryQueueService = {
 
     return memoryService;
   },
+};
+
+/*
+ * Built here rather than injected, so this module registers no EnvironmentRepository or InMemoryLRUCacheService
+ * of its own beside the importing app's. The LRU stores are module-level, so both instances share one cache.
+ */
+const subscriberTokensRequirement: Provider = {
+  provide: SubscriberTokensRequirement,
+  useFactory: (featureFlags: FeatureFlagsService) =>
+    new SubscriberTokensRequirement(
+      featureFlags,
+      new InMemoryLRUCacheService(featureFlags),
+      new EnvironmentRepository()
+    ),
+  inject: [FeatureFlagsService],
 };
 
 const INTERNAL_MODULE_PROVIDERS = [memoryQueueService, featureFlagsService];
@@ -82,9 +98,7 @@ export class QueuesModule implements OnApplicationShutdown {
           tokenList.push(WebSocketsQueueService);
           DYNAMIC_PROVIDERS.push(
             MessageRepository,
-            EnvironmentRepository,
-            InMemoryLRUCacheService,
-            SubscriberTokensRequirement,
+            subscriberTokensRequirement,
             SocketWorkerService,
             WebSocketsQueueService,
             WebSocketsQueueServiceHealthIndicator
