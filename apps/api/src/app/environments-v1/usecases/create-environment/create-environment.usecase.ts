@@ -37,24 +37,36 @@ export class CreateEnvironment {
   ) {}
 
   /**
-   * One created environment: its first key, default layout and Novu integrations record nothing on their own. The
-   * environments a new organization starts with (`system`) belong to creating it, so they aren't recorded at all.
+   * One created environment: its first key, default layout and Novu integrations record nothing on their own. It
+   * records once the environment is saved, even when that setup fails after it. The environments a new organization
+   * starts with (`system`) belong to creating it, so they aren't recorded at all.
    */
   async execute(command: CreateEnvironmentCommand): Promise<EnvironmentResponseDto> {
-    const environment = await runWithoutAuditRecording(() => this.create(command));
+    const saved: { environment?: EnvironmentEntity } = {};
 
-    if (!command.system) {
-      await this.auditLogService.record(command.organizationId, () => ({
-        action: AuditActionEnum.ENVIRONMENT_CREATED,
-        environmentId: environment._id,
-        resource: environmentResource(environment),
-      }));
+    try {
+      return await runWithoutAuditRecording(() =>
+        this.create(command, (environment) => {
+          saved.environment = environment;
+        })
+      );
+    } finally {
+      if (saved.environment && !command.system) {
+        const { environment } = saved;
+
+        await this.auditLogService.record(command.organizationId, () => ({
+          action: AuditActionEnum.ENVIRONMENT_CREATED,
+          environmentId: environment._id,
+          resource: environmentResource(environment),
+        }));
+      }
     }
-
-    return environment;
   }
 
-  private async create(command: CreateEnvironmentCommand): Promise<EnvironmentResponseDto> {
+  private async create(
+    command: CreateEnvironmentCommand,
+    onSaved: (environment: EnvironmentEntity) => void
+  ): Promise<EnvironmentResponseDto> {
     if (command.returnApiKeys === undefined) {
       command.returnApiKeys = command.system === true;
     }
@@ -112,6 +124,9 @@ export class CreateEnvironment {
         },
       ],
     });
+
+    // The environment exists now: it records, whatever happens in the setup below.
+    onSaved(environment);
 
     if (!command.parentEnvironmentId) {
       await this.notificationGroupRepository.create({

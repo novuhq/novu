@@ -17,6 +17,7 @@ import {
 } from '@novu/shared';
 import axios, { AxiosError } from 'axios';
 import { humanRelayProfile } from '../../../agents/human-relay/human-relay-identity';
+import { agentIntegrationResource } from '../../../agents/shared/util/agent-audit';
 import { AgentInboxFeaturesService } from '../../../human/services/agent-inbox-features.service';
 import { agentPictureOrDefaultUrl, type MascotLook } from '../../../human/services/agent-picture-url';
 import { integrationAuditView, integrationResource, integrationSecretFields } from '../../utils/integration-audit';
@@ -110,7 +111,21 @@ export class SlackQuickSetup {
 
     const { client_id, client_secret, signing_secret } = slackResponse.credentials;
 
-    if (agentId) await this.ensureAgentIntegrationLink(command, agentId);
+    if (agentId) {
+      const link = await this.ensureAgentIntegrationLink(command, agentId);
+
+      // A link this setup made is the integration added to the agent, recorded as adding it would be; recorded now,
+      // so saving the credentials below can't hide it by failing.
+      if (link) {
+        await this.auditLogService.record(command.organizationId, () => ({
+          action: AuditActionEnum.AGENT_INTEGRATION_ADDED,
+          environmentId: command.environmentId,
+          resource: agentIntegrationResource(link, integration),
+          details: { agent: agent?.name || agent?.identifier || agentId, providerId: integration.providerId },
+        }));
+      }
+    }
+
     const credentials = await this.saveCredentials(
       command,
       client_id,
@@ -158,7 +173,11 @@ export class SlackQuickSetup {
     return `Slack app creation failed: ${baseError}.${hint}${errorDetails}`;
   }
 
-  private async ensureAgentIntegrationLink(command: SlackQuickSetupCommand, agentId: string): Promise<void> {
+  /** Links the integration to the agent when it isn't yet; returns the link only when it made one. */
+  private async ensureAgentIntegrationLink(
+    command: SlackQuickSetupCommand,
+    agentId: string
+  ): Promise<{ _id: string } | undefined> {
     const existing = await this.agentIntegrationRepository.findOne(
       {
         _agentId: agentId,
@@ -170,7 +189,7 @@ export class SlackQuickSetup {
     );
 
     if (existing) {
-      return;
+      return undefined;
     }
 
     const linkedElsewhere = await this.agentIntegrationRepository.findOne(
@@ -188,7 +207,7 @@ export class SlackQuickSetup {
 
     // Revives a tombstoned (disconnected) link when one exists for this pair —
     // a plain create would violate the unique (_agentId, _integrationId) index.
-    await this.agentIntegrationRepository.createOrReviveLink({
+    return this.agentIntegrationRepository.createOrReviveLink({
       agentId,
       integrationId: command.integrationId,
       environmentId: command.environmentId,
@@ -209,10 +228,10 @@ export class SlackQuickSetup {
   private async findAgent(
     command: SlackQuickSetupCommand,
     agentId: string
-  ): Promise<Pick<AgentEntity, 'runtime' | 'description' | 'picture' | 'look'> | null> {
+  ): Promise<Pick<AgentEntity, 'name' | 'identifier' | 'runtime' | 'description' | 'picture' | 'look'> | null> {
     return this.agentRepository.findOne(
       { _id: agentId, _environmentId: command.environmentId, _organizationId: command.organizationId },
-      ['runtime', 'description', 'picture', 'look']
+      ['name', 'identifier', 'runtime', 'description', 'picture', 'look']
     );
   }
 

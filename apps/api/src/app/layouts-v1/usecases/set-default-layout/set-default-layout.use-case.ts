@@ -48,6 +48,18 @@ export class SetDefaultLayoutUseCase {
       await this.setIsDefaultForLayout(existingDefaultLayoutId, command.environmentId, command.organizationId, false);
 
       if (!isV2Layout) {
+        await this.setIsDefaultForLayout(layout._id as string, command.environmentId, command.organizationId, true);
+      }
+
+      // Recorded once the default has moved, so the change bookkeeping below can't hide it by failing.
+      await this.auditLogService.record(command.organizationId, () => ({
+        action: AuditActionEnum.LAYOUT_DEFAULT_SET,
+        environmentId: command.environmentId,
+        resource: layoutResource(layout),
+        details: { previousDefaultLayout: existingDefaultLayout.name },
+      }));
+
+      if (!isV2Layout) {
         const existingParentChangeId = await this.getParentChangeId(command.environmentId, existingDefaultLayoutId);
         const previousDefaultLayoutChangeId = await this.changeRepository.getChangeId(
           command.environmentId,
@@ -62,7 +74,6 @@ export class SetDefaultLayoutUseCase {
           isV2Layout
         );
 
-        await this.setIsDefaultForLayout(layout._id as string, command.environmentId, command.organizationId, true);
         await this.createDefaultChange(
           {
             ...command,
@@ -78,13 +89,6 @@ export class SetDefaultLayoutUseCase {
         newDefaultLayoutId: layout._id,
         previousDefaultLayout: existingDefaultLayoutId,
       });
-
-      await this.auditLogService.record(command.organizationId, () => ({
-        action: AuditActionEnum.LAYOUT_DEFAULT_SET,
-        environmentId: command.environmentId,
-        resource: layoutResource(layout),
-        details: { previousDefaultLayout: existingDefaultLayout.name },
-      }));
     } catch (error) {
       this.logger.error({ err: error });
       // TODO: Rollback through transactions

@@ -222,35 +222,54 @@ export class PollPhotonDeviceAuth {
         throw new Error('bound integration was deleted during connect');
       }
 
-      // Set outside the integration update, so recorded here: secrets, shown only as changed. The webhook secret
-      // stored next is part of the same connect.
-      await this.auditLogService.record(command.organizationId, () => ({
-        action: AuditActionEnum.INTEGRATION_UPDATED,
-        environmentId: command.environmentId,
-        resource: integrationResource(boundIntegration),
-        before: {
-          credentials: {
-            apiKey: boundIntegration.credentials?.apiKey,
-            secretKey: boundIntegration.credentials?.secretKey,
-          },
-        },
-        after: { credentials: savedCredentials },
-      }));
-
       // Enables the iMessage platform, registers the inbound webhook, and
       // stores the Photon-issued signing secret — same path as the manual
       // "Configure webhook" button, so a failure here degrades to that step.
-      const webhookResult = await runWithoutAuditRecording(() =>
-        this.configurePhotonWebhookUsecase.execute(
-          ConfigurePhotonWebhookCommand.create({
-            userId: command.userId,
+      let webhookResult: Awaited<ReturnType<ConfigurePhotonWebhook['execute']>>;
+
+      try {
+        webhookResult = await runWithoutAuditRecording(() =>
+          this.configurePhotonWebhookUsecase.execute(
+            ConfigurePhotonWebhookCommand.create({
+              userId: command.userId,
+              environmentId: command.environmentId,
+              organizationId: command.organizationId,
+              agentIdentifier: command.agentIdentifier,
+              integrationIdentifier: command.integrationIdentifier,
+            })
+          )
+        );
+      } finally {
+        /*
+         * Set outside the integration update, so recorded here: secrets, shown only as changed. The webhook signing
+         * secret stored (or cleared) above belongs to the same connect, so the row comes after it, and still comes
+         * when that step fails.
+         */
+        await this.auditLogService.record(command.organizationId, async () => {
+          const saved = await this.integrationRepository.findOne(
+            {
+              _id: integration._id,
+              _environmentId: command.environmentId,
+              _organizationId: command.organizationId,
+            },
+            'credentials'
+          );
+
+          return {
+            action: AuditActionEnum.INTEGRATION_UPDATED,
             environmentId: command.environmentId,
-            organizationId: command.organizationId,
-            agentIdentifier: command.agentIdentifier,
-            integrationIdentifier: command.integrationIdentifier,
-          })
-        )
-      );
+            resource: integrationResource(boundIntegration),
+            before: {
+              credentials: {
+                apiKey: boundIntegration.credentials?.apiKey,
+                secretKey: boundIntegration.credentials?.secretKey,
+                token: boundIntegration.credentials?.token,
+              },
+            },
+            after: { credentials: { ...savedCredentials, token: saved?.credentials?.token } },
+          };
+        });
+      }
 
       const warnings = [
         createWarning,

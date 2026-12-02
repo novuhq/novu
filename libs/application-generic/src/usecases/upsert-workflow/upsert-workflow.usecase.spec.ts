@@ -50,16 +50,18 @@ describe('UpsertWorkflowUseCase integration overrides', () => {
   const resourceValidatorService = { validateActiveWorkflowLimit: vi.fn() };
   let usecase: UpsertWorkflowUseCase;
 
-  beforeEach(() => {
-    vi.resetAllMocks();
-    getWorkflowByIdsUseCase.execute.mockResolvedValue(existingWorkflow);
-    updateWorkflowV0Usecase.execute.mockResolvedValue(existingWorkflow);
-    getWorkflowUseCase.execute.mockResolvedValue({ workflowId: 'alerts', name: 'Alerts' });
-    buildStepIssuesUsecase.execute.mockResolvedValue({});
-    controlValuesRepository.find.mockResolvedValue([]);
+  // Audit logs off: nothing to read or record.
+  const auditLogsOff = {
+    forOrganization: async () => ({
+      isRecording: false,
+      read: async () => undefined,
+      record: async () => undefined,
+    }),
+  };
 
+  const build = (auditLogService: unknown) =>
     // biome-ignore lint/plugin: the constructor takes a dozen collaborators; only the ones this flow touches are stubbed
-    usecase = new (UpsertWorkflowUseCase as unknown as new (...args: unknown[]) => UpsertWorkflowUseCase)(
+    new (UpsertWorkflowUseCase as unknown as new (...args: unknown[]) => UpsertWorkflowUseCase)(
       {},
       updateWorkflowV0Usecase,
       {},
@@ -74,15 +76,18 @@ describe('UpsertWorkflowUseCase integration overrides', () => {
       { warn: vi.fn() } as unknown as PinoLogger,
       sendWebhookMessage,
       resourceValidatorService,
-      // Audit logs off: nothing to read or record.
-      {
-        forOrganization: async () => ({
-          isRecording: false,
-          read: async () => undefined,
-          record: async () => undefined,
-        }),
-      }
+      auditLogService
     );
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    getWorkflowByIdsUseCase.execute.mockResolvedValue(existingWorkflow);
+    updateWorkflowV0Usecase.execute.mockResolvedValue(existingWorkflow);
+    getWorkflowUseCase.execute.mockResolvedValue({ workflowId: 'alerts', name: 'Alerts' });
+    buildStepIssuesUsecase.execute.mockResolvedValue({});
+    controlValuesRepository.find.mockResolvedValue([]);
+
+    usecase = build(auditLogsOff);
   });
 
   const upsertStep = (step: Partial<UpsertStepDataCommand>) =>
@@ -277,6 +282,43 @@ describe('UpsertWorkflowUseCase integration overrides', () => {
       ([command]) => command.level === ControlValuesLevelEnum.STEP_CONTROLS
     );
     expect(stepControlsUpsert?.[0].newControlValues).toEqual({ body: 'hello' });
+  });
+
+  describe('audit log', () => {
+    type Recorded = { action: string; before?: { name?: string }; after?: { name?: string } };
+
+    const recordingAuditLogs = (reports: Recorded[]) => ({
+      forOrganization: async () => ({
+        isRecording: true,
+        read: async <T>(read: () => T | Promise<T>) => read(),
+        record: async (report: Recorded | (() => Recorded | undefined | Promise<Recorded | undefined>)) => {
+          const built = typeof report === 'function' ? await report() : report;
+
+          if (built) {
+            reports.push(built);
+          }
+        },
+      }),
+    });
+
+    it("records a save even when the steps' content fails after the workflow is saved", async () => {
+      const reports: Recorded[] = [];
+      usecase = build(recordingAuditLogs(reports));
+      getWorkflowUseCase.execute
+        .mockResolvedValueOnce({ workflowId: 'alerts', name: 'Alerts', steps: [] })
+        .mockResolvedValueOnce({ workflowId: 'alerts', name: 'Alerts renamed', steps: [] });
+      controlValuesRepository.deleteMany.mockRejectedValue(new Error('controls failed'));
+
+      await expect(upsertStep({ integrationOverrides: null })).rejects.toThrow('controls failed');
+
+      expect(updateWorkflowV0Usecase.execute).toHaveBeenCalledTimes(1);
+      expect(reports).toHaveLength(1);
+      expect(reports[0]).toMatchObject({
+        action: 'workflow.updated',
+        before: { name: 'Alerts' },
+        after: { name: 'Alerts renamed' },
+      });
+    });
   });
 
   describe('active workflow limit', () => {

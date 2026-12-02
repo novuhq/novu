@@ -16,6 +16,8 @@ type StoredWorkflow = Pick<
   | 'validatePayload'
   | 'isTranslationEnabled'
   | 'agent'
+  | 'data'
+  | '_notificationGroupId'
   | 'rawData'
   | 'triggers'
   | 'steps'
@@ -93,6 +95,8 @@ export function workflowEntityAuditView(workflow: StoredWorkflow, options: Workf
     validatePayload: workflow.validatePayload,
     isTranslationEnabled: workflow.isTranslationEnabled,
     agent: workflow.agent ?? undefined,
+    data: workflow.data,
+    notificationGroupId: workflow._notificationGroupId,
     ...(options.withPreferences
       ? { preferences: { user: workflow.userPreferences ?? undefined, default: workflow.defaultPreferences } }
       : {}),
@@ -141,7 +145,9 @@ function messageView(template: MessageTemplateEntity) {
     senderName: template.senderName,
     cta: template.cta,
     actor: template.actor,
+    variables: template.variables,
     layoutId: template._layoutId,
+    feedId: template._feedId,
   };
 }
 

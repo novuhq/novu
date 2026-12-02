@@ -11,6 +11,7 @@ import {
 } from '@novu/application-generic';
 import { AgentEntity, AgentRepository, type ClientSession } from '@novu/dal';
 import { AGENT_NAME_MAX_LENGTH, AgentReplyPolicyEnum, AgentSubscriberAccessEnum, AuditActionEnum } from '@novu/shared';
+import { integrationResource } from '../../../../integrations/utils/integration-audit';
 import { KeylessAbuseGuardService } from '../../../../keyless/keyless-abuse-guard.service';
 import { trackAgentCreated } from '../../../shared/analytics/agent-analytics';
 import type { AgentResponseDto, AgentRuntimeConfigResponseDto } from '../../../shared/dtos';
@@ -19,7 +20,10 @@ import { agentResource } from '../../../shared/util/agent-audit';
 import { GetAgentRuntimeConfigCommand } from '../get-agent-runtime-config/get-agent-runtime-config.command';
 import { GetAgentRuntimeConfig } from '../get-agent-runtime-config/get-agent-runtime-config.usecase';
 import { ProvisionManagedAgentCommand } from '../provision-managed-agent/provision-managed-agent.command';
-import { ProvisionManagedAgent } from '../provision-managed-agent/provision-managed-agent.usecase';
+import {
+  ProvisionManagedAgent,
+  type RuntimeEnvironmentChange,
+} from '../provision-managed-agent/provision-managed-agent.usecase';
 import { CreateAgentCommand } from './create-agent.command';
 
 /** Temporary placeholder used for the initial Mongo insert in adopt mode. */
@@ -65,8 +69,11 @@ export class CreateAgent {
     }
 
     // One created agent: what provisioning a managed runtime sets up with it records nothing on its own.
+    const provisioned: { runtimeEnvironmentChange?: RuntimeEnvironmentChange } = {};
     const agent = isManaged
-      ? await runWithoutAuditRecording(() => this.createManagedAgent(command, identifier, isAdoptMode, behavior))
+      ? await runWithoutAuditRecording(() =>
+          this.createManagedAgent(command, identifier, isAdoptMode, behavior, provisioned)
+        )
       : await this.agentRepository.create({
           name: command.name ?? '',
           identifier: identifier ?? '',
@@ -94,6 +101,20 @@ export class CreateAgent {
       resource: agentResource(updatedAgent ?? agent),
       ...(command.runtime ? { details: { runtime: command.runtime } } : {}),
     }));
+
+    // Provisioning moved the shared runtime integration to another provider environment, which changes it for every
+    // agent on it: a change of its own, recorded once the agent's transaction has committed.
+    const environmentChange = provisioned.runtimeEnvironmentChange;
+
+    if (environmentChange) {
+      await this.auditLogService.record(command.organizationId, () => ({
+        action: AuditActionEnum.INTEGRATION_UPDATED,
+        environmentId: command.environmentId,
+        resource: integrationResource(environmentChange.integration),
+        before: { credentials: { externalEnvironmentId: environmentChange.before } },
+        after: { credentials: { externalEnvironmentId: environmentChange.after } },
+      }));
+    }
 
     trackAgentCreated(this.analyticsService, {
       userId: command.userId,
@@ -148,7 +169,8 @@ export class CreateAgent {
     command: CreateAgentCommand,
     identifier: string | undefined,
     isAdoptMode: boolean,
-    behavior: ReturnType<typeof defaultCreateBehavior>
+    behavior: ReturnType<typeof defaultCreateBehavior>,
+    provisioned: { runtimeEnvironmentChange?: RuntimeEnvironmentChange }
   ): Promise<AgentEntity> {
     return this.agentRepository.withTransaction(async (session) => {
       await this.keylessAbuseGuard.assertManagedAgentCap(command.environmentId, command.organizationId);
@@ -181,7 +203,7 @@ export class CreateAgent {
       );
 
       try {
-        await this.provisionManagedAgent(command, created._id, managedRuntime, isAdoptMode, session);
+        await this.provisionManagedAgent(command, created._id, managedRuntime, isAdoptMode, session, provisioned);
       } catch (provisionError) {
         // When running without a replica set (e.g. local dev), the transaction does not
         // auto-abort on throw, so we delete the agent we just inserted as a compensating action.
@@ -204,7 +226,8 @@ export class CreateAgent {
     agentId: string,
     managedRuntime: NonNullable<CreateAgentCommand['managedRuntime']>,
     isAdoptMode: boolean,
-    session: ClientSession | null
+    session: ClientSession | null,
+    provisioned: { runtimeEnvironmentChange?: RuntimeEnvironmentChange }
   ): Promise<void> {
     const provisionResult = await this.provisionManagedAgentUsecase.execute(
       Object.assign(new ProvisionManagedAgentCommand(), {
@@ -224,6 +247,9 @@ export class CreateAgent {
       }),
       { session }
     );
+
+    // Kept for the caller, which records it once this transaction has committed.
+    provisioned.runtimeEnvironmentChange = provisionResult.runtimeEnvironmentChange;
 
     if (!isAdoptMode) {
       return;

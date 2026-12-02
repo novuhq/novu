@@ -3,6 +3,7 @@ import { ModuleRef } from '@nestjs/core';
 import {
   AnalyticsService,
   AuditLogService,
+  type AuditScope,
   GetLayoutCommand,
   GetLayoutCommandV0,
   GetLayoutUseCase,
@@ -64,8 +65,52 @@ export class UpsertLayout {
     const audit = await this.auditLogService.forOrganization(command.organizationId);
     const layoutBefore = command.layoutIdOrInternalId ? await audit.read(() => this.findLayoutBefore(command)) : null;
 
-    // One save of the editor: the older layout code and the control values it goes through record nothing on their own.
-    const layout = await runWithoutAuditRecording(() => this.upsert(command));
+    /*
+     * One save of the editor: the older layout code and the control values it goes through record nothing on their
+     * own. It records once the layout is saved, even when its translations, control values or the read after them
+     * fail.
+     */
+    const saved: { identifier?: string; layout?: LayoutResponseDto } = {};
+
+    try {
+      saved.layout = await runWithoutAuditRecording(() =>
+        this.upsert(command, (identifier) => {
+          saved.identifier = identifier;
+        })
+      );
+
+      return saved.layout;
+    } finally {
+      if (saved.identifier) {
+        await this.recordSave(audit, command, layoutBefore, saved.identifier, saved.layout);
+      }
+    }
+  }
+
+  /** One save of the editor. When the work after the save failed, the layout is read again, only while recording. */
+  private async recordSave(
+    audit: AuditScope,
+    command: UpsertLayoutCommand,
+    layoutBefore: LayoutResponseDto | null | undefined,
+    identifier: string,
+    layoutAfter: LayoutResponseDto | undefined
+  ): Promise<void> {
+    const layout =
+      layoutAfter ??
+      (await audit.read(() =>
+        this.getLayoutUseCase.execute(
+          GetLayoutCommand.create({
+            layoutIdOrInternalId: identifier,
+            environmentId: command.environmentId,
+            organizationId: command.organizationId,
+            userId: command.userId,
+          })
+        )
+      ));
+
+    if (!layout) {
+      return;
+    }
 
     await audit.record(() => ({
       action: layoutBefore ? AuditActionEnum.LAYOUT_UPDATED : AuditActionEnum.LAYOUT_CREATED,
@@ -73,8 +118,6 @@ export class UpsertLayout {
       resource: layoutResource(layout),
       ...(layoutBefore ? { before: layoutAuditView(layoutBefore), after: layoutAuditView(layout) } : {}),
     }));
-
-    return layout;
   }
 
   /** The layout as the editor last saved it, to compare the save with; `null` when there is none to update. */
@@ -98,7 +141,10 @@ export class UpsertLayout {
     }
   }
 
-  private async upsert(command: UpsertLayoutCommand): Promise<LayoutResponseDto> {
+  private async upsert(
+    command: UpsertLayoutCommand,
+    onSaved: (identifier: string) => void
+  ): Promise<LayoutResponseDto> {
     const { controlValues } = command.layoutDto;
 
     await this.validateLayout({
@@ -158,6 +204,9 @@ export class UpsertLayout {
         })
       );
     }
+
+    // The layout is saved now: it records, whatever happens below.
+    onSaved(upsertedLayout.identifier);
 
     await this.toggleTranslationsForLayout(command, upsertedLayout);
 
@@ -234,7 +283,8 @@ export class UpsertLayout {
 
     const shouldDelete = controlValues === null;
     if (shouldDelete) {
-      this.controlValuesRepository.delete({
+      // Awaited, so the layout read after this save shows the controls gone.
+      await this.controlValuesRepository.delete({
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
         _layoutId: layoutId,

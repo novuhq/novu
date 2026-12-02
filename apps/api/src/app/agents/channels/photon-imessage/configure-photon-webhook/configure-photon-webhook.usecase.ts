@@ -6,7 +6,7 @@ import {
   InstrumentUsecase,
   PinoLogger,
 } from '@novu/application-generic';
-import { AgentIntegrationRepository, AgentRepository, IntegrationRepository } from '@novu/dal';
+import { AgentIntegrationRepository, AgentRepository, type IntegrationEntity, IntegrationRepository } from '@novu/dal';
 import { AuditActionEnum, ChatProviderIdEnum } from '@novu/shared';
 import { integrationResource } from '../../../../integrations/utils/integration-audit';
 
@@ -176,14 +176,7 @@ export class ConfigurePhotonWebhook {
       );
 
       if (deletedOwnRegistration) {
-        // The old registration (and its secret) is gone; clearing the stored token
-        // keeps the UI showing unconfigured instead of a green state with no webhook.
-        await this.integrationRepository
-          .update(
-            { _id: integration._id, _environmentId: command.environmentId, _organizationId: command.organizationId },
-            { $unset: { 'credentials.token': '' } }
-          )
-          .catch(() => {});
+        await this.clearStoredSecret(command, integration);
       }
 
       return {
@@ -202,5 +195,30 @@ export class ConfigurePhotonWebhook {
       callbackUrl,
       ...(existingNovuWebhookUrls.length > 0 ? { existingNovuWebhookUrls } : {}),
     };
+  }
+
+  /**
+   * The old registration (and its secret) is gone; clearing the stored token keeps the UI showing unconfigured
+   * instead of a green state with no webhook. Clearing it is a change too: recorded as one, the secret shown only as
+   * changed.
+   */
+  private async clearStoredSecret(command: ConfigurePhotonWebhookCommand, integration: IntegrationEntity) {
+    const cleared = await this.integrationRepository
+      .update(
+        { _id: integration._id, _environmentId: command.environmentId, _organizationId: command.organizationId },
+        { $unset: { 'credentials.token': '' } }
+      )
+      .then(() => true)
+      .catch(() => false);
+
+    if (cleared) {
+      await this.auditLogService.record(command.organizationId, () => ({
+        action: AuditActionEnum.INTEGRATION_UPDATED,
+        environmentId: command.environmentId,
+        resource: integrationResource(integration),
+        before: { credentials: { token: integration.credentials?.token } },
+        after: { credentials: { token: undefined } },
+      }));
+    }
   }
 }

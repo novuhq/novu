@@ -51,7 +51,7 @@ export class MigrateAgentRuntime {
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       },
-      ['_id', 'providerId', 'kind', 'credentials']
+      ['_id', 'identifier', 'name', 'providerId', 'kind', 'credentials']
     );
 
     if (!sourceIntegration || sourceIntegration.providerId !== AgentRuntimeProviderIdEnum.NovuAnthropic) {
@@ -64,7 +64,7 @@ export class MigrateAgentRuntime {
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       },
-      ['_id', 'providerId', 'kind', 'active', 'credentials']
+      ['_id', 'identifier', 'name', 'providerId', 'kind', 'active', 'credentials']
     );
 
     if (!targetIntegration) {
@@ -108,6 +108,8 @@ export class MigrateAgentRuntime {
       skills: config.skills,
     });
 
+    let removedDemoIntegration = false;
+
     try {
       await this.agentRepository.withTransaction(async (session) => {
         await this.agentRepository.update(
@@ -146,7 +148,9 @@ export class MigrateAgentRuntime {
           session ? { session } : {}
         );
 
-        if (remainingDemoAgents.length === 0) {
+        removedDemoIntegration = remainingDemoAgents.length === 0;
+
+        if (removedDemoIntegration) {
           await this.integrationRepository.delete(
             {
               _id: sourceIntegration._id,
@@ -170,6 +174,7 @@ export class MigrateAgentRuntime {
       resource: agentResource(agent),
       before: { runtimeIntegration: sourceIntegration.identifier, providerId: agent.managedRuntime?.providerId },
       after: { runtimeIntegration: targetIntegration.identifier, providerId: AgentRuntimeProviderIdEnum.Anthropic },
+      ...(removedDemoIntegration ? { details: { removedIntegration: sourceIntegration.identifier } } : {}),
     }));
 
     this.analyticsService.track('[Novu Managed Claude] - Upgraded to own key', command.userId, {

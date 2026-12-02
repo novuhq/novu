@@ -406,6 +406,27 @@ export class UpdateIntegration {
       }
     });
 
+    // Recorded once the change is committed, so a priority update below that fails can't hide it; priorities aren't
+    // compared. The integration is read for it only while audit logs are on.
+    await this.auditLogService.record(command.organizationId, async () => {
+      const savedIntegration = await this.integrationRepository.findOne({
+        _id: command.integrationId,
+        _organizationId: existingIntegration._organizationId,
+        _environmentId: environmentId,
+      });
+
+      return savedIntegration
+        ? {
+            action: AuditActionEnum.INTEGRATION_UPDATED,
+            environmentId: savedIntegration._environmentId,
+            resource: integrationResource(savedIntegration),
+            before: integrationAuditView(existingIntegration),
+            after: integrationAuditView(savedIntegration),
+            secretFields: integrationSecretFields(existingIntegration.providerId),
+          }
+        : undefined;
+    });
+
     if (shouldRemovePrimary) {
       await this.integrationRepository.recalculatePriorityForAllActive({
         _id: existingIntegration._id,
@@ -423,15 +444,6 @@ export class UpdateIntegration {
     if (!updatedIntegration) {
       throw new NotFoundException(`Integration with id ${command.integrationId} is not found`);
     }
-
-    await this.auditLogService.record(command.organizationId, () => ({
-      action: AuditActionEnum.INTEGRATION_UPDATED,
-      environmentId: updatedIntegration._environmentId,
-      resource: integrationResource(updatedIntegration),
-      before: integrationAuditView(existingIntegration),
-      after: integrationAuditView(updatedIntegration),
-      secretFields: integrationSecretFields(existingIntegration.providerId),
-    }));
 
     return updatedIntegration;
   }

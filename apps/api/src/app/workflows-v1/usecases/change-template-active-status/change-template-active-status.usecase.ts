@@ -65,6 +65,11 @@ export class ChangeTemplateActiveStatus {
     const item = await this.notificationTemplateRepository.findById(command.templateId, command.environmentId);
     if (!item) throw new NotFoundException(`Notification template ${command.templateId} is not found`);
 
+    // Recorded once the status is saved, so the change bookkeeping below can't hide it by failing.
+    await this.auditLogService.record(command.organizationId, () =>
+      workflowStatusReport(command.environmentId, workflowResource(item), foundTemplate.active, item.active)
+    );
+
     const parentChangeId: string = await this.changeRepository.getChangeId(
       command.environmentId,
       ChangeEntityTypeEnum.NOTIFICATION_TEMPLATE,
@@ -80,10 +85,6 @@ export class ChangeTemplateActiveStatus {
         item,
         changeId: parentChangeId,
       })
-    );
-
-    await this.auditLogService.record(command.organizationId, () =>
-      workflowStatusReport(command.environmentId, workflowResource(item), foundTemplate.active, item.active)
     );
 
     return item;

@@ -89,15 +89,31 @@ export class ConsumeTelegramMobileLink {
         throw err;
       });
 
-      // Opened from a link with no one signed in, so Novu isn't told who saved the bot.
-      await this.auditLogService.record(payload.org, () => ({
-        action: AuditActionEnum.INTEGRATION_UPDATED,
-        environmentId: payload.env,
-        resource: integrationResource(integration),
-        source: AuditSourceEnum.DASHBOARD,
-        before: { credentials: { apiToken: integration.credentials?.apiToken } },
-        after: { credentials: { apiToken: savedToken } },
-      }));
+      /*
+       * Opened from a link with no one signed in, so Novu isn't told who saved the bot. The webhook step stored a new
+       * secret token too: it shows next to the bot token in this one row, both only as changed.
+       */
+      await this.auditLogService.record(payload.org, async () => {
+        const saved = await this.integrationRepository.findOne(
+          {
+            _id: integration._id,
+            _environmentId: payload.env,
+            _organizationId: payload.org,
+          },
+          'credentials'
+        );
+
+        return {
+          action: AuditActionEnum.INTEGRATION_UPDATED,
+          environmentId: payload.env,
+          resource: integrationResource(integration),
+          source: AuditSourceEnum.DASHBOARD,
+          before: {
+            credentials: { apiToken: integration.credentials?.apiToken, token: integration.credentials?.token },
+          },
+          after: { credentials: { apiToken: savedToken, token: saved?.credentials?.token } },
+        };
+      });
 
       let deepLinkUrl: string | undefined;
 

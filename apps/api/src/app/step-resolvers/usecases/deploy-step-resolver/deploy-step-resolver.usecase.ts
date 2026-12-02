@@ -148,8 +148,7 @@ export class DeployStepResolverUsecase {
       await this.updateStepControlSchemas(command, stepsToProcess, session);
     });
 
-    await this.recalculateAndPersistStepIssues(command, stepsToProcess);
-
+    // Recorded once the steps run the new resolver, so the step issues below can't hide the deploy by failing.
     await this.auditLogService.record(command.user.organizationId, () => {
       const steps = stepsToProcess.map((step) => `${step.workflowId}/${step.stepId}`);
 
@@ -167,6 +166,8 @@ export class DeployStepResolverUsecase {
         },
       };
     });
+
+    await this.recalculateAndPersistStepIssues(command, stepsToProcess);
 
     this.analyticsService.mixpanelTrack('Step resolver deployed - [Step Resolvers]', command.user._id, {
       deployedStepsCount: stepsToProcess.length,

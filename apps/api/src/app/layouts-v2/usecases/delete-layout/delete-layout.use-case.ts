@@ -46,7 +46,7 @@ export class DeleteLayoutUseCase {
       );
     }
 
-    await this.removeLayoutReferencesFromStepControls({
+    const removedFromSteps = await this.removeLayoutReferencesFromStepControls({
       // biome-ignore lint/style/noNonNullAssertion: existing layout id assertion is outside this change
       layoutId: layout.layoutId!,
       environmentId,
@@ -59,10 +59,12 @@ export class DeleteLayoutUseCase {
     // biome-ignore lint/style/noNonNullAssertion: existing layout id assertion is outside this change
     await this.layoutRepository.deleteLayout(layout._id!, environmentId, organizationId);
 
+    // The steps that used it lose it with it: counted here rather than recorded as changes of their own.
     await this.auditLogService.record(organizationId, () => ({
       action: AuditActionEnum.LAYOUT_DELETED,
       environmentId,
       resource: layoutResource(layout),
+      ...(removedFromSteps > 0 ? { details: { removedFromSteps } } : {}),
     }));
 
     await this.controlValuesRepository.delete({
@@ -89,8 +91,8 @@ export class DeleteLayoutUseCase {
     layoutId: string;
     environmentId: string;
     organizationId: string;
-  }): Promise<void> {
-    await this.controlValuesRepository.update(
+  }): Promise<number> {
+    const { modified } = await this.controlValuesRepository.update(
       {
         level: ControlValuesLevelEnum.STEP_CONTROLS,
         _environmentId: environmentId,
@@ -99,6 +101,8 @@ export class DeleteLayoutUseCase {
       },
       { $unset: { 'controls.layoutId': '' } }
     );
+
+    return modified;
   }
 
   private async deleteTranslationGroup(layout: LayoutResponseDto, command: DeleteLayoutCommand) {

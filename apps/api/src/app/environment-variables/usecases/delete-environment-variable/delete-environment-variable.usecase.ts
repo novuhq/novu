@@ -71,11 +71,20 @@ export class DeleteEnvironmentVariable {
 
     // Remove the org-level record when no per-environment values remain.
     // Scoped to empty values so a concurrent sibling-env write cannot be wiped.
-    const { deletedCount } = await this.environmentVariableRepository.delete({
-      _id: existing._id,
-      _organizationId: command.organizationId,
-      values: { $size: 0 },
-    });
+    let deletedCount: number;
+
+    try {
+      ({ deletedCount } = await this.environmentVariableRepository.delete({
+        _id: existing._id,
+        _organizationId: command.organizationId,
+        values: { $size: 0 },
+      }));
+    } catch (error) {
+      // The caller's value is gone already: that records even when removing the then-empty variable fails.
+      await this.recordValueRemoved(command, existing, callerEnvironmentId);
+
+      throw error;
+    }
 
     if (deletedCount > 0) {
       await this.recordDeleted(command, existing);
@@ -83,7 +92,15 @@ export class DeleteEnvironmentVariable {
       return;
     }
 
-    // Only the caller's environment lost its value: the variable stays, so this is an update.
+    await this.recordValueRemoved(command, existing, callerEnvironmentId);
+  }
+
+  /** Only the caller's environment lost its value: the variable stays, so this is an update. */
+  private async recordValueRemoved(
+    command: DeleteEnvironmentVariableCommand,
+    existing: DeletedVariable,
+    callerEnvironmentId: string
+  ): Promise<void> {
     await this.auditLogService.record(command.organizationId, async () => {
       const remaining = {
         ...existing,

@@ -47,7 +47,7 @@ describe('ConsumeTelegramMobileLink', () => {
       auditLogService as any
     );
 
-    return { usecase, tokenService, logger, reports };
+    return { usecase, tokenService, logger, reports, integrationRepository };
   }
 
   const consume = (usecase: ConsumeTelegramMobileLink) =>
@@ -93,6 +93,22 @@ describe('ConsumeTelegramMobileLink', () => {
       environmentId: 'env-1',
       source: AuditSourceEnum.DASHBOARD,
     });
+  });
+
+  it("shows the webhook's new secret token next to the bot token, in the same row", async () => {
+    const { usecase, reports, integrationRepository } = makeUsecase({
+      credentials: { apiToken: 'earlier-bot-token', token: 'earlier-secret-token' },
+    });
+    integrationRepository.findOne.onSecondCall().resolves({ credentials: { token: 'new-secret-token' } });
+
+    await consume(usecase);
+
+    expect(reports).to.have.length(1);
+    expect(reports[0].before).to.deep.equal({
+      credentials: { apiToken: 'earlier-bot-token', token: 'earlier-secret-token' },
+    });
+    expect(reports[0].after).to.have.nested.property('credentials.token', 'new-secret-token');
+    expect(reports[0].after).to.have.nested.property('credentials.apiToken').that.is.a('string');
   });
 
   describe('when Telegram turns the webhook down', () => {

@@ -32,7 +32,7 @@ import { WorkflowResponseDto } from '../../dtos/workflow/workflow-response.dto';
 import { Instrument, InstrumentUsecase } from '../../instrumentation';
 import { ChatControlType, EmailControlType } from '../../schemas/control';
 import { AnalyticsService } from '../../services';
-import { AuditLogService, runWithoutAuditRecording } from '../../services/audit-log';
+import { AuditLogService, type AuditScope, runWithoutAuditRecording } from '../../services/audit-log';
 import { ResourceValidatorService } from '../../services/resource-validator.service';
 import {
   computeWorkflowStatus,
@@ -182,46 +182,31 @@ export class UpsertWorkflowUseCase {
       upsertedWorkflow = await runWithoutAuditRecording(() => this.createWorkflowV0Usecase.execute(createCommand));
     }
 
-    await this.upsertControlValues(upsertedWorkflow, resolvedCommand);
+    // The workflow is saved by now: the save records even when its steps' content, or the read after it, fails.
+    let updatedWorkflow: WorkflowResponseDto | undefined;
 
-    const updatedWorkflow = await this.getWorkflowUseCase.execute(
-      GetWorkflowCommand.create({
-        workflowIdOrInternalId: upsertedWorkflow._id,
+    try {
+      await this.upsertControlValues(upsertedWorkflow, resolvedCommand);
+
+      updatedWorkflow = await this.getWorkflowUseCase.execute(
+        GetWorkflowCommand.create({
+          workflowIdOrInternalId: upsertedWorkflow._id,
+          user: command.user,
+          // Read-after-write: must reflect the preferences we just persisted.
+          skipPreferencesCache: true,
+        })
+      );
+    } finally {
+      await this.recordSave(audit, {
         user: command.user,
-        // Read-after-write: must reflect the preferences we just persisted.
-        skipPreferencesCache: true,
-      })
-    );
+        savedWorkflowId: upsertedWorkflow._id,
+        existingWorkflow,
+        workflowBefore,
+        workflowAfter: updatedWorkflow,
+      });
+    }
 
     this.trackAgentAssignedToWorkflow(existingWorkflow, updatedWorkflow, resolvedCommand);
-
-    const environmentId = command.user.environmentId;
-    if (existingWorkflow) {
-      await audit.record(() =>
-        workflowBefore
-          ? workflowUpdatedReport(
-              environmentId,
-              workflowResource(updatedWorkflow),
-              workflowAuditView(workflowBefore),
-              workflowAuditView(updatedWorkflow)
-            )
-          : undefined
-      );
-      await audit.record(() =>
-        workflowStatusReport(
-          environmentId,
-          workflowResource(updatedWorkflow),
-          existingWorkflow.active,
-          updatedWorkflow.active
-        )
-      );
-    } else {
-      await audit.record(() => ({
-        action: AuditActionEnum.WORKFLOW_CREATED,
-        environmentId,
-        resource: workflowResource(updatedWorkflow),
-      }));
-    }
 
     if (existingWorkflow) {
       await this.sendWebhookMessage.execute({
@@ -250,6 +235,63 @@ export class UpsertWorkflowUseCase {
     }
 
     return updatedWorkflow;
+  }
+
+  /**
+   * Records one save of the editor: what it changed and, apart from that, whether it turned the workflow on or off.
+   * When the work after the save failed, the workflow as saved is read again for this, only while audit logs are on.
+   */
+  private async recordSave(
+    audit: AuditScope,
+    {
+      user,
+      savedWorkflowId,
+      existingWorkflow,
+      workflowBefore,
+      workflowAfter,
+    }: {
+      user: UpsertWorkflowCommand['user'];
+      savedWorkflowId: string;
+      existingWorkflow: NotificationTemplateEntity | null;
+      workflowBefore: WorkflowResponseDto | undefined;
+      workflowAfter: WorkflowResponseDto | undefined;
+    }
+  ): Promise<void> {
+    const after =
+      workflowAfter ??
+      (await audit.read(() =>
+        this.getWorkflowUseCase.execute(
+          GetWorkflowCommand.create({ workflowIdOrInternalId: savedWorkflowId, user, skipPreferencesCache: true })
+        )
+      ));
+
+    if (!after) {
+      return;
+    }
+
+    const { environmentId } = user;
+
+    if (existingWorkflow) {
+      await audit.record(() =>
+        workflowBefore
+          ? workflowUpdatedReport(
+              environmentId,
+              workflowResource(after),
+              workflowAuditView(workflowBefore),
+              workflowAuditView(after)
+            )
+          : undefined
+      );
+      await audit.record(() =>
+        workflowStatusReport(environmentId, workflowResource(after), existingWorkflow.active, after.active)
+      );
+    } else {
+      await audit.record(() => ({
+        action: AuditActionEnum.WORKFLOW_CREATED,
+        environmentId,
+        resource: workflowResource(after),
+      }));
+    }
   }
 
   private resolveWorkflowOrigin(

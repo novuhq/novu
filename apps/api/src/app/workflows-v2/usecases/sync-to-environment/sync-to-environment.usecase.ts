@@ -56,6 +56,16 @@ import { SyncToEnvironmentCommand } from './sync-to-environment.command';
 
 export const SYNCABLE_WORKFLOW_ORIGINS = [ResourceOriginEnum.NOVU_CLOUD];
 
+/** How far a publish got, for its audit event: what of it reached the target environment. */
+type PublishProgress = {
+  source?: WorkflowResponseDto;
+  layouts?: string[];
+  agent?: string;
+  published?: WorkflowResponseDto;
+};
+
+type PublishDetails = { fromEnvironment: string; failed?: boolean; layouts?: string[]; agent?: string };
+
 /**
  * This usecase is used to sync a workflow from one environment to another.
  * It will create a new workflow in the target environment if it doesn't exist, or update it if it does.
@@ -87,50 +97,62 @@ export class SyncToEnvironmentUseCase {
 
   /**
    * One publish: the workflow, layouts and step resolvers it saves in the target environment record nothing on
-   * their own. It records once the workflow reaches the target, even when a later part of the publish fails.
+   * their own. It records whatever reached the target, even when a later part of the publish fails: once the
+   * workflow is saved there, or, when it failed before that, the layouts and agent already copied for it.
    */
   @InstrumentUsecase()
   async execute(command: SyncToEnvironmentCommand): Promise<WorkflowResponseDto> {
     const audit = await this.auditLogService.forOrganization(command.user.organizationId);
-    const saved: { workflow?: WorkflowResponseDto } = {};
+    const progress: PublishProgress = {};
 
     try {
-      return await runWithoutAuditRecording(() =>
-        this.publish(command, (workflow) => {
-          saved.workflow = workflow;
-        })
-      );
+      return await runWithoutAuditRecording(() => this.publish(command, progress));
     } finally {
-      if (saved.workflow) {
-        await this.recordPublish(audit, command, saved.workflow);
-      }
+      await this.recordPublish(audit, command, progress);
     }
   }
 
   private async recordPublish(
     audit: AuditScope,
     command: SyncToEnvironmentCommand,
-    published: WorkflowResponseDto
+    progress: PublishProgress
   ): Promise<void> {
+    const workflow = progress.published ?? progress.source;
+    const copiedOnlyItsParts = !progress.published && Boolean(progress.layouts?.length || progress.agent);
+
+    if (!workflow || !(progress.published || copiedOnlyItsParts)) {
+      return;
+    }
+
     await audit.record(async () => {
       const source = await this.environmentRepository.findOne(
         { _id: command.user.environmentId, _organizationId: command.user.organizationId },
         'name'
       );
+      const details: PublishDetails = { fromEnvironment: source?.name ?? command.user.environmentId };
+
+      if (copiedOnlyItsParts) {
+        details.failed = true;
+
+        if (progress.layouts?.length) {
+          details.layouts = progress.layouts;
+        }
+
+        if (progress.agent) {
+          details.agent = progress.agent;
+        }
+      }
 
       return {
         action: AuditActionEnum.WORKFLOW_PUBLISHED,
         environmentId: command.targetEnvironmentId,
-        resource: workflowResource(published),
-        details: { fromEnvironment: source?.name ?? command.user.environmentId },
+        resource: workflowResource(workflow),
+        details,
       };
     });
   }
 
-  private async publish(
-    command: SyncToEnvironmentCommand,
-    onSaved: (workflow: WorkflowResponseDto) => void
-  ): Promise<WorkflowResponseDto> {
+  private async publish(command: SyncToEnvironmentCommand, progress: PublishProgress): Promise<WorkflowResponseDto> {
     if (command.user.environmentId === command.targetEnvironmentId) {
       throw new BadRequestException('Cannot sync workflow to the same environment');
     }
@@ -147,6 +169,8 @@ export class SyncToEnvironmentUseCase {
     if (!this.isSyncable(sourceWorkflow)) {
       throw new WorkflowNotSyncableException(sourceWorkflow);
     }
+
+    progress.source = sourceWorkflow;
 
     const preferencesToClone = await this.getWorkflowPreferences(
       sourceWorkflow._id,
@@ -176,6 +200,7 @@ export class SyncToEnvironmentUseCase {
       )
     );
     await Promise.all(layoutsToSyncPromises);
+    progress.layouts = layoutsToSync;
 
     const layoutsTranslationGroupsPromises = layoutsToSync.map((layoutId) =>
       this.publishTranslationGroup(layoutId, LocalizationResourceEnum.LAYOUT, command)
@@ -192,6 +217,7 @@ export class SyncToEnvironmentUseCase {
           userId: command.user._id,
         })
       );
+      progress.agent = workflowDto.agent.identifier;
 
       await this.resolveAgentInboundAddresses.validateWorkflowAgentConfig({
         agent: workflowDto.agent,
@@ -211,7 +237,7 @@ export class SyncToEnvironmentUseCase {
     );
 
     // The workflow is in the target now: the publish records it, whatever happens below.
-    onSaved(upsertedWorkflow);
+    progress.published = upsertedWorkflow;
 
     await this.syncStepResolver(command, sourceWorkflow, upsertedWorkflow);
 
