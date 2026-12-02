@@ -1,4 +1,4 @@
-import { NovuError } from '../utils/errors';
+import { ReplacedSessionError } from '../utils/errors';
 
 export type HttpClientOptions = {
   apiVersion?: string;
@@ -191,9 +191,8 @@ export class HttpClient {
     // The subscriber or context can change until the body has been read; a response for the replaced one is dropped
     const dropIfReplaced = () => {
       if (allowSessionRefresh && token && this.session && !this.session.isCurrentToken(token)) {
-        throw new NovuError(
-          'The subscriber or context changed while the request was running, so its response was dropped',
-          undefined
+        throw new ReplacedSessionError(
+          'The subscriber or context changed while the request was running, so its response was dropped'
         );
       }
     };

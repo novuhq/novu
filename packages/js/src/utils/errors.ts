@@ -17,3 +17,11 @@ export class SubscriptionNotAllowedError extends NovuError {
     this.topicKey = topicKey;
   }
 }
+
+/** A request of a subscriber or context that has been replaced since: it was not sent, or its response was dropped. */
+export class ReplacedSessionError extends NovuError {
+  constructor(message: string) {
+    super(message, undefined);
+    this.name = 'ReplacedSessionError';
+  }
+}

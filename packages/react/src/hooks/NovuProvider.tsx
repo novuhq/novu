@@ -28,6 +28,9 @@ const NovuContext = createContext<{ novu: Novu | undefined; realtime: boolean }>
  * On sign-out, unmount `NovuProvider` or change its `key`. With a token source the client learns of a new user only at
  * the next renewal, and until then it keeps the previous user's session; a token route that answers 401 after
  * sign-out is retried every 10 seconds.
+ *
+ * When the user switches organization, change `context`; no `key` is needed. With a token source, the new context's
+ * ids are sent to the token route, and the client signs in again with a new session and socket.
  */
 export const NovuProvider = (props: NovuProviderProps) => {
   const { subscriberId, realtime = true, ...propsWithoutSubscriberId } = props;
@@ -127,6 +130,8 @@ export const InternalNovuProvider = (props: InternalNovuProviderProps) => {
     const tokenOptions = tokenSource && {
       ...options,
       ...tokenSource,
+      // Typed callers cannot pass context data with a token source; Novu drops and warns about it for the rest.
+      context: context as TokenNovuOptions['context'],
       initialToken: firstNovuCommitted.current ? undefined : initialToken,
     };
 

@@ -262,6 +262,9 @@ export type ContextValue =
 
 export type Context = Partial<Record<string, ContextValue>>;
 
+/** A context without `data`, by type: `{ tenant: 'acme' }` or `{ tenant: { id: 'acme' } }`. */
+export type ContextIdsInput = Partial<Record<string, string | { id: string; data?: never }>>;
+
 export type PreferencesResponse = {
   level: PreferenceLevel;
   enabled: boolean;
@@ -364,9 +367,10 @@ type TokenSourceOptions =
        * CORS that allows credentials. If it needs a header (a CSRF token, a bearer token), use `getToken` instead.
        * A failed login-token request surfaces as a session error.
        *
-       * The body says what is asked for: `{}` for a login token, `{ "topicKey": "…" }` when the user subscribes to a
-       * topic. Answer a topic request with a grant minted by `tokens.create({ topic: topicKey })`, or with a non-2xx
-       * status to refuse; subscribing then fails with `SubscriptionNotAllowedError`. With a grant, Novu ignores `topicName`: the
+       * The body says what is asked for: `{}` for a login token (`{ "context": { "tenant": "…" } }` when `context` is
+       * set; mint the token for it if the user may use it), `{ "topicKey": "…" }` when the user subscribes to a topic.
+       * Answer a topic request with a grant minted by `tokens.create({ topic: topicKey })`, or with a non-2xx status to
+       * refuse; subscribing then fails with `SubscriptionNotAllowedError`. With a grant, Novu ignores `topicName`: the
        * browser never names a topic.
        */
       tokenEndpoint: string;
@@ -381,9 +385,10 @@ type TokenSourceOptions =
        * Return a newly minted token on every call. A cached token keeps failing with 401 once it expires, and the
        * client asks again every 10 seconds. An error thrown for a login token surfaces as a session error.
        *
-       * It receives `{}` for a login token and `{ topicKey }` when the user subscribes to a topic. Answer a topic
-       * request with a grant minted by `tokens.create({ topic: topicKey })`, or throw to refuse; subscribing then fails
-       * with `SubscriptionNotAllowedError`. With a grant, Novu ignores `topicName`: the browser never names a topic.
+       * It receives `{}` for a login token (`{ context }` when `context` is set; mint the token for it if the user may
+       * use it) and `{ topicKey }` when the user subscribes to a topic. Answer a topic request with a grant minted by
+       * `tokens.create({ topic: topicKey })`, or throw to refuse; subscribing then fails with
+       * `SubscriptionNotAllowedError`. With a grant, Novu ignores `topicName`: the browser never names a topic.
        */
       getToken: GetToken;
       /** Pass either `tokenEndpoint` or `getToken`, not both. */
@@ -416,8 +421,12 @@ export type TokenNovuOptions = CommonNovuOptions &
     subscriber?: Subscriber | string;
     /** Ignored with a warning: the token decides who the user is. */
     subscriberId?: string;
-    /** Ignored with a warning: the token decides the context. */
-    context?: Context;
+    /**
+     * The context ids to ask the token source for (`{ tenant: 'acme' }`). Your token route checks them and sets any
+     * context `data` when it mints the token. The token decides the context: one minted for another context is used,
+     * with a warning. To switch context, change this prop (in React) or create a new `Novu` instance.
+     */
+    context?: ContextIdsInput;
     /** Ignored with a warning: the token replaces HMAC hashes. */
     subscriberHash?: string;
     /** Ignored with a warning: the token replaces HMAC hashes. */

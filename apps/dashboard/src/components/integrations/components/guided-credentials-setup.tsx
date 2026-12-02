@@ -324,6 +324,20 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       },
     },
   },
+  [EmailProviderIdEnum.Mandrill]: {
+    sourceStep: {
+      title: 'Create an API key for Novu',
+      description: (keyName) =>
+        `In Mandrill, open Settings, then SMTP & API Info, and add an API key with the description “${keyName}”. Leave test mode off: a test key accepts messages but never delivers them.`,
+      buttonLabel: 'Open Mandrill settings',
+      url: 'https://mandrillapp.com/settings',
+    },
+    credentialsTitle: 'Paste the API key',
+    credentialsDescription:
+      'The From address must be on a sending domain you’ve verified in Mandrill, under Settings and Domains.',
+    fieldOrder: [CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.From, CredentialsKeyEnum.SenderName],
+    fieldOverrides: SENDER_OVERRIDES,
+  },
   [EmailProviderIdEnum.Sendinblue]: {
     sourceStep: {
       title: 'Create an API key for Novu',
@@ -345,6 +359,27 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     fieldOverrides: {
       ...SENDER_OVERRIDES,
       [CredentialsKeyEnum.ApiKey]: { placeholder: 'xkeysib-…' },
+    },
+  },
+  [EmailProviderIdEnum.Outlook365]: {
+    sourceStep: {
+      title: 'Turn on Authenticated SMTP for the mailbox',
+      description: () =>
+        'In the Microsoft 365 admin center, open Active users and pick the mailbox Novu sends from. Under Mail, choose Manage email apps and check Authenticated SMTP. In the Exchange admin center, SMTP AUTH must also stay on for the organization.',
+      buttonLabel: 'Open Microsoft 365 admin center',
+      url: 'https://admin.microsoft.com/#/users',
+    },
+    credentialsTitle: 'Sign in as the mailbox',
+    credentialsDescription:
+      'Novu signs in to smtp.office365.com as the From address, so use that mailbox’s password, or an app password if it has MFA. Microsoft turns password sign-in for SMTP off by default at the end of December 2026; an admin can turn it back on until Microsoft removes it for good.',
+    fieldOrder: [CredentialsKeyEnum.From, CredentialsKeyEnum.Password, CredentialsKeyEnum.SenderName],
+    fieldOverrides: {
+      ...SENDER_OVERRIDES,
+      [CredentialsKeyEnum.From]: {
+        displayName: 'Mailbox address',
+        placeholder: 'notifications@acme.com',
+        description: undefined,
+      },
     },
   },
   [EmailProviderIdEnum.EmailWebhook]: {
