@@ -4,7 +4,12 @@ import type { Novu } from '../../../novu';
 import { Notification, NotificationFilter, SeverityLevelEnum } from '../../../types';
 import { checkNotificationMatchesFilter } from '../../../utils/notification-utils';
 import type { Tab } from '../../types';
-import { createIdentitySwitchEffect, createNovuEventEffect, createWebSocketEventEffect } from './events';
+import {
+  createIdentitySwitchEffect,
+  createNovuEventEffect,
+  createSocketReconnectEffect,
+  createWebSocketEventEffect,
+} from './events';
 import { getTagsFromTab, type InboxStore } from './inbox';
 
 const MIN_AMOUNT_OF_NOTIFICATIONS = 1;
@@ -220,10 +225,12 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
         onCleanup(() => cleanups.forEach((cleanup) => cleanup()));
       });
 
-      createIdentitySwitchEffect(novu, () => {
+      const resetCounts = () => {
         setNewNotificationCounts(new Map());
         void refreshCounts();
-      });
+      };
+      createIdentitySwitchEffect(novu, resetCounts);
+      createSocketReconnectEffect(novu, resetCounts);
 
       createNovuEventEffect(novu, 'session.initialize.resolved', ({ data }) => {
         if (!data) {

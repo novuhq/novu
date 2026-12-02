@@ -2,6 +2,7 @@ import { checkNotificationMatchesFilter, isSameFilter, Notification, Notificatio
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDataRef } from './internal/useDataRef';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
+import { useSocketReconnect } from './internal/useSocketReconnect';
 import { useWebSocketEvent } from './internal/useWebsocketEvent';
 import { useNovu, useRealtime } from './NovuProvider';
 
@@ -225,6 +226,8 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
     setHasMore(false);
     void refetch();
   });
+
+  useSocketReconnect(novu, () => void refetch(), realtime);
 
   const fetchMore = useCallback(async () => {
     if (!hasMore || isFetching) return;

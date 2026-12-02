@@ -9,6 +9,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDataRef } from './internal/useDataRef';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
+import { useSocketReconnect } from './internal/useSocketReconnect';
 import { useWebSocketEvent } from './internal/useWebsocketEvent';
 import { useNovu, useRealtime } from './NovuProvider';
 
@@ -189,6 +190,8 @@ export const useCounts = (props: UseCountsProps): UseCountsResult => {
     setCounts(undefined);
     void sync();
   });
+
+  useSocketReconnect(novu, () => void sync(), realtime);
 
   return { counts, error, refetch, isLoading, isFetching };
 };

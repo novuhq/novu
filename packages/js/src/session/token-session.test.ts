@@ -6,14 +6,17 @@ const fakeSocketIo = vi.hoisted(() => {
     const handlers = new Map<string, Handler>();
     const managerHandlers = new Map<string, Handler>();
     const connectedWith: Array<string | undefined> = [];
+    const openedWith: Array<string | undefined> = [];
 
     return {
       handlers,
       managerHandlers,
       connectedWith,
+      openedWith,
       on: (event: string, handler: Handler) => handlers.set(event, handler),
       connect: () => {},
-      disconnect: () => {},
+      // Like socket.io, a disconnect from the client reports itself.
+      disconnect: () => handlers.get('disconnect')?.('io client disconnect'),
       io: {
         opts: {} as { query?: Record<string, string> },
         on: (event: string, handler: Handler) => managerHandlers.set(event, handler),
@@ -22,7 +25,7 @@ const fakeSocketIo = vi.hoisted(() => {
     };
   };
 
-  return { create, current: undefined as ReturnType<typeof create> | undefined };
+  return { create, current: undefined as ReturnType<typeof create> | undefined, created: 0 };
 });
 
 vi.mock('socket.io-client', () => ({
@@ -30,8 +33,17 @@ vi.mock('socket.io-client', () => ({
   default: vi.fn((_url: string, options: { query: Record<string, string> }) => {
     const socket = fakeSocketIo.create();
     socket.io.opts.query = options.query;
-    socket.connect = () => socket.connectedWith.push(socket.io.opts.query?.token);
+    socket.openedWith.push(options.query.token);
+    // Like socket.io, a socket connects on creation and on connect(), and reports it once the server accepted.
+    const accept = () => setTimeout(() => socket.handlers.get('connect')?.(), 0);
+    socket.connect = () => {
+      socket.connectedWith.push(socket.io.opts.query?.token);
+      socket.openedWith.push(socket.io.opts.query?.token);
+      accept();
+    };
+    accept();
     fakeSocketIo.current = socket;
+    fakeSocketIo.created += 1;
 
     return socket;
   }),
@@ -482,6 +494,21 @@ describe('refreshing before expiry on the server clock', () => {
 
     expect(backend.state.tokenRequests).toHaveLength(1);
   });
+
+  it('renews at most once in the last minute when the token source keeps returning the same token', async () => {
+    const backend = createFakeBackend();
+    const loginToken = backend.mintLoginToken();
+    const novu = createNovu({ tokenEndpoint: undefined, getToken: async () => loginToken });
+    await novu.notifications.list();
+
+    backend.advanceTime(9 * MINUTE_MS);
+    for (let i = 0; i < 11; i += 1) {
+      await novu.notifications.list();
+      backend.advanceTime(5000);
+    }
+
+    expect(backend.state.sessionTokens.length).toBeLessThanOrEqual(2);
+  });
 });
 
 describe('when the token source fails', () => {
@@ -785,6 +812,163 @@ describe('the realtime socket with a token source', () => {
 
       expect(backend.state.tokenRequests).toHaveLength(1);
       expect(transport.liveToken()).toBe(backend.state.sessionTokens[0]);
+
+      await novu.socket.disconnect();
+    }
+  );
+});
+
+describe('handing the socket over to a renewed session before it expires', () => {
+  const liveEvent = {
+    PartySocket: () =>
+      FakeWebSocket.instances
+        .find((ws) => ws.readyState === FakeWebSocket.OPEN)
+        ?.dispatchEvent(
+          new MessageEvent('message', {
+            data: JSON.stringify({ event: 'unseen_count_changed', data: { unseenCount: 4 } }),
+          })
+        ),
+    'socket.io': () => fakeSocketIo.current?.handlers.get('unseen_count_changed')?.({ unseenCount: 4 }),
+  };
+  const openConnectionTokens = {
+    PartySocket: () => FakeWebSocket.instances.filter((ws) => ws.readyState === FakeWebSocket.OPEN).map(tokenOfUrl),
+    'socket.io': () => (fakeSocketIo.created === 1 ? [fakeSocketIo.current?.openedWith.at(-1)] : []),
+  };
+
+  const aMinuteBeforeTenMinutes = {
+    renewal: 'a minute before a 10 minute session expires',
+    lifetimeMs: 10 * MINUTE_MS,
+    checkedBeforeExpMs: 59_000,
+  };
+  const beforeThirtySeconds = {
+    renewal: 'before a 30 second session expires',
+    lifetimeMs: 30_000,
+    checkedBeforeExpMs: 1000,
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    fakeSocketIo.created = 0;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ...transports.flatMap((transport) => [
+      { ...transport, ...aMinuteBeforeTenMinutes, clock: 'on time', clockAheadMs: 0 },
+      { ...transport, ...aMinuteBeforeTenMinutes, clock: '5 minutes behind', clockAheadMs: -5 * MINUTE_MS },
+      { ...transport, ...beforeThirtySeconds, clock: 'on time', clockAheadMs: 0 },
+    ]),
+    {
+      ...transports[1],
+      renewal: 'after it reconnected inside the renewal window, before the renewal finished',
+      lifetimeMs: 10 * MINUTE_MS,
+      checkedBeforeExpMs: 1000,
+      clock: 'on time',
+      clockAheadMs: 0,
+      reconnectInsideRenewalWindow: () => {
+        const socket = fakeSocketIo.current;
+        socket?.handlers.get('disconnect')?.('transport close');
+        socket?.managerHandlers.get('reconnect_attempt')?.();
+        socket?.connect();
+      },
+    },
+  ])(
+    'moves $transport to a new session $renewal and keeps delivering events, with the browser clock $clock',
+    async (transport) => {
+      const backend = createFakeBackend();
+      backend.state.loginTokenLifetimeMs = transport.lifetimeMs;
+      backend.state.clientClockAheadMs = transport.clockAheadMs;
+      const elapse = async (ms: number) => {
+        backend.advanceTime(ms);
+        await vi.advanceTimersByTimeAsync(ms);
+      };
+      const serverNow = () => Date.now() - transport.clockAheadMs;
+      const novu = createNovu(transport.options);
+      const unseenCounts: number[] = [];
+      novu.on('notifications.unseen_count_changed', ({ result }) => unseenCounts.push(result));
+      await elapse(100);
+      const firstSession = backend.state.sessionTokens[0];
+      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([firstSession]);
+
+      if ('reconnectInsideRenewalWindow' in transport) {
+        backend.state.sessionDelayMs = 5000;
+        await elapse(expOf(firstSession) - serverNow() - 59_000);
+        transport.reconnectInsideRenewalWindow();
+        await elapse(100);
+      }
+      const socketEvents: string[] = [];
+      novu.on('socket.disconnect.resolved', () => socketEvents.push('disconnect'));
+      novu.on('socket.reconnect.resolved', () => socketEvents.push('reconnect'));
+      await elapse(expOf(firstSession) - serverNow() - transport.checkedBeforeExpMs);
+
+      expect(socketEvents).toEqual(['reconnect']);
+      expect(backend.state.sessionTokens).toHaveLength(2);
+      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([
+        backend.state.sessionTokens[1],
+      ]);
+      liveEvent[transport.transport as keyof typeof liveEvent]();
+      expect(unseenCounts).toEqual([4]);
+
+      await novu.socket.disconnect();
+    }
+  );
+  it.each(transports)(
+    'moves $transport to a new session before expiry when the token endpoint failed once at the handover',
+    async (transport) => {
+      const backend = createFakeBackend();
+      const elapse = async (ms: number) => {
+        backend.advanceTime(ms);
+        await vi.advanceTimersByTimeAsync(ms);
+      };
+      const novu = createNovu(transport.options);
+      novu.on('notifications.unseen_count_changed', () => {});
+      await elapse(100);
+      const firstSession = backend.state.sessionTokens[0];
+
+      backend.state.tokenEndpointStatus = 503;
+      await elapse(9 * MINUTE_MS);
+      expect(backend.state.tokenRequests).toHaveLength(2);
+      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([firstSession]);
+
+      backend.state.tokenEndpointStatus = 200;
+      await elapse(expOf(firstSession) - Date.now() - 1000);
+
+      expect(backend.state.sessionTokens).toHaveLength(2);
+      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([
+        backend.state.sessionTokens[1],
+      ]);
+
+      await novu.socket.disconnect();
+    }
+  );
+  it.each(transports)(
+    'moves $transport to a new session after expiry when the token source returned the same token at the early renewal',
+    async (transport) => {
+      const backend = createFakeBackend();
+      const elapse = async (ms: number) => {
+        backend.advanceTime(ms);
+        await vi.advanceTimersByTimeAsync(ms);
+      };
+      const cachedToken = backend.mintLoginToken();
+      const getToken = async () => (Date.now() < expOf(cachedToken) ? cachedToken : backend.mintLoginToken());
+      const novu = createNovu({ ...transport.options, tokenEndpoint: undefined, getToken });
+      novu.on('notifications.unseen_count_changed', () => {});
+      await elapse(100);
+
+      await elapse(expOf(cachedToken) - Date.now() - 61_000);
+      await elapse(2000);
+      expect(expOf(backend.state.sessionTokens.at(-1) as string)).toBe(expOf(cachedToken));
+
+      await elapse(expOf(cachedToken) - Date.now());
+      transport.serverClose();
+      await elapse(30_000);
+
+      const lastSession = backend.state.sessionTokens.at(-1) as string;
+      expect(expOf(lastSession)).toBeGreaterThan(expOf(cachedToken));
+      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([lastSession]);
 
       await novu.socket.disconnect();
     }

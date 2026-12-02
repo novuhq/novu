@@ -11,12 +11,8 @@ import type { InitializeSessionArgs } from './types';
 
 type TokenSessionClaims = {
   subscriberId: string | undefined;
-  /**
-   * Browser time at which the session token is renewed before it is sent: `exp` on the server's clock (from `iat`),
-   * minus the skew, or minus nothing for a lifetime under the skew. `undefined` when the token looked expired on
-   * arrival (a clock the offset could not correct): it is never renewed early, only after the server rejects it.
-   */
   renewAt: number | undefined;
+  serverExpiresAtMs: number;
 };
 
 /**
@@ -24,9 +20,28 @@ type TokenSessionClaims = {
  * instead of each calling the customer's token endpoint again; 10 s matches socket.io's longest reconnect delay, so a
  * dead endpoint sees about one call per tab every 10 s, and a user who signs in again gets a working Inbox within 10 s.
  */
-const RENEWAL_COOLDOWN_MS = 10_000;
+export const RENEWAL_COOLDOWN_MS = 10_000;
 
 const TOPIC_GRANT_TYP = 'novu-subscriber-topic-grant+jwt';
+
+function renewalTime({
+  serverNow,
+  expiresAt,
+  extendsPrevious,
+}: {
+  serverNow: number;
+  expiresAt: number;
+  extendsPrevious: boolean;
+}): number | undefined {
+  if (serverNow >= expiresAt) {
+    return undefined;
+  }
+  if (!extendsPrevious) {
+    return expiresAt;
+  }
+
+  return expiresAt - Math.min(EXPIRY_SKEW_MS, (expiresAt - serverNow) / 2);
+}
 
 export class Session {
   #emitter: NovuEventEmitter;
@@ -214,25 +229,27 @@ export class Session {
     );
   }
 
-  /**
-   * Whether `token` must be renewed before it is sent. The one expiry rule for requests and sockets.
-   * - A subscriber session judges it on the browser clock, a little before the real expiry.
-   * - A token source judges it on the server's clock, so a browser clock that is off neither keeps an expired token
-   *   nor renews a fresh one (see `renewAt`). A token it has replaced counts as expired.
-   */
-  public isExpired(token: string | undefined): boolean {
+  public renewAt(token: string | undefined): number | undefined {
+    if (token === undefined) {
+      return undefined;
+    }
     const claims = this.#claims;
     if (this.#identity.kind === 'subscriber' || !claims) {
-      return isJwtExpired(token);
-    }
-    if (token === undefined) {
-      return false;
+      const expiresAt = getJwtExpiresAt(token);
+
+      return expiresAt === undefined ? undefined : expiresAt - EXPIRY_SKEW_MS;
     }
     if (token !== this.#session?.token) {
-      return true;
+      return Date.now();
     }
 
-    return claims.renewAt !== undefined && Date.now() >= claims.renewAt;
+    return claims.renewAt;
+  }
+
+  public isExpired(token: string | undefined): boolean {
+    const renewAt = this.renewAt(token);
+
+    return renewAt !== undefined && Date.now() >= renewAt;
   }
 
   public async getTopicGrant(topicKey: string): Promise<string | undefined> {
@@ -348,7 +365,7 @@ export class Session {
       let subscriberChanged = false;
       if (identity === this.#identity) {
         this.#session = response;
-        this.#claims = identity.kind === 'token' ? this.#readClaims(response.token) : undefined;
+        this.#claims = identity.kind === 'token' ? this.#readClaims(response.token, this.#claims) : undefined;
         /*
          * A token source can sign in someone else on renewal (a logout and login in the same tab). The old
          * tokens then belong to the previous subscriber: a request sent with one must not be resent as the new one.
@@ -405,22 +422,21 @@ export class Session {
     );
   }
 
-  #readClaims(token: string): TokenSessionClaims {
+  #readClaims(token: string, previous: TokenSessionClaims | undefined): TokenSessionClaims {
     const payload = decodeJwtPayload(token);
+    const subscriberId = typeof payload?.subscriberId === 'string' ? payload.subscriberId : undefined;
     const issuedAt = payload?.iat;
     const expiresAt = getJwtExpiresAt(token) ?? Number.POSITIVE_INFINITY;
     const clockOffsetMs = typeof issuedAt === 'number' ? issuedAt * 1000 - Date.now() : 0;
     const serverNow = Date.now() + clockOffsetMs;
-    let renewAt: number | undefined;
-    if (serverNow < expiresAt - EXPIRY_SKEW_MS) {
-      renewAt = expiresAt - EXPIRY_SKEW_MS - clockOffsetMs;
-    } else if (serverNow < expiresAt) {
-      renewAt = expiresAt - clockOffsetMs;
-    }
+    const extendsPrevious =
+      !previous || previous.subscriberId !== subscriberId || expiresAt > previous.serverExpiresAtMs;
+    const serverRenewAt = renewalTime({ serverNow, expiresAt, extendsPrevious });
 
     return {
-      subscriberId: typeof payload?.subscriberId === 'string' ? payload.subscriberId : undefined,
-      renewAt,
+      subscriberId,
+      renewAt: serverRenewAt === undefined ? undefined : serverRenewAt - clockOffsetMs,
+      serverExpiresAtMs: expiresAt,
     };
   }
 

@@ -43,6 +43,11 @@ class FakeWebSocket extends EventTarget {
   close() {
     this.readyState = FakeWebSocket.CLOSED;
   }
+
+  drop() {
+    this.readyState = FakeWebSocket.CLOSED;
+    this.dispatchEvent(Object.assign(new Event('close'), { code: 1006, reason: '', wasClean: false }));
+  }
 }
 
 const createLockManager = () => {
@@ -78,6 +83,8 @@ const requests: Array<{ url: string; subscriberId?: string }> = [];
 const signedOut = new Set<string>();
 /** A notifications list request of this subscriber waits for the test to release it. */
 const heldLists = new Map<string, () => void>();
+const newNotifications = new Map<string, string[]>();
+const newNotificationsOf = (subscriberId?: string) => (subscriberId && newNotifications.get(subscriberId)) || [];
 
 const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
@@ -99,7 +106,9 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     return { ok: false, status: 401, json: async () => ({ statusCode: 401, message: 'Unauthorized' }) };
   }
   if (url.includes('/notifications/count')) {
-    return json({ data: [{ count: caller === 'bob' ? 2 : 0, filter: { read: false } }] });
+    return json({
+      data: [{ count: caller === 'bob' ? 2 : newNotificationsOf(caller).length, filter: { read: false } }],
+    });
   }
   if (url.includes('/subscriptions/')) {
     return json({ data: caller === 'bob' ? { id: 'sub_bob', identifier: 'tk_news:si_bob' } : null });
@@ -137,7 +146,9 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
       await new Promise<void>((resolve) => heldLists.set(caller as string, resolve));
     }
 
-    return json({ data: [{ id: `${caller}_notification` }], hasMore: false, filter: {} });
+    const ids = [...newNotificationsOf(caller), `${caller}_notification`];
+
+    return json({ data: ids.map((id) => ({ id })), hasMore: false, filter: {} });
   }
   if (url.endsWith('/topics/news/subscriptions') && init?.method === 'POST') {
     // With context preferences off, the server stores the identifier without the context.
@@ -160,6 +171,7 @@ beforeEach(() => {
   requests.length = 0;
   signedOut.clear();
   heldLists.clear();
+  newNotifications.clear();
   vi.stubGlobal('WebSocket', FakeWebSocket);
   vi.stubGlobal('fetch', fakeFetch);
   Object.defineProperty(navigator, 'locks', { value: createLockManager(), configurable: true });
@@ -395,5 +407,38 @@ describe('hooks under a token source', () => {
       emailEnabled: true,
       subscription: { id: 'sub_bob' },
     });
+  });
+});
+
+describe('hooks after the socket was down', () => {
+  it('shows a notification sent while the socket was down, in the list and the count, without a reload', async () => {
+    let state: { notifications?: string[]; unread?: number } = {};
+    const Probe = () => {
+      const { notifications } = useNotifications();
+      const { counts } = useCounts({ filters: [{ read: false }] });
+      state = { notifications: notifications?.map((notification) => notification.id), unread: counts?.[0]?.count };
+
+      return null;
+    };
+    render(
+      <NovuProvider
+        applicationIdentifier="app"
+        getToken={async () => 'login:alice'}
+        socketOptions={{ minReconnectionDelay: 10, maxReconnectionDelay: 20 }}
+      >
+        <Probe />
+      </NovuProvider>
+    );
+    await flush();
+    expect(state).toEqual({ notifications: ['alice_notification'], unread: 0 });
+
+    newNotifications.set('alice', ['alice_sent_while_down']);
+    await act(async () => {
+      FakeWebSocket.instances.find((ws) => ws.readyState === FakeWebSocket.OPEN)?.drop();
+    });
+    await flush(100);
+
+    expect(FakeWebSocket.instances.filter((ws) => ws.readyState === FakeWebSocket.OPEN)).toHaveLength(1);
+    expect(state).toEqual({ notifications: ['alice_sent_while_down', 'alice_notification'], unread: 1 });
   });
 });
