@@ -193,7 +193,7 @@ export async function getDashboardInboxHashes({
   return data;
 }
 
-export async function createDashboardInboxToken({
+export async function createDashboardSubscriberToken({
   environment,
   identity,
   signal,

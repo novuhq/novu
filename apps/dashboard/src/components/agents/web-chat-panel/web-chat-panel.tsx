@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/primitives/skeleton';
 import { SOCKET_OPTIONS } from '@/config';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useAgentWebChatHash } from '@/hooks/use-agent-web-chat-hash';
-import { useDashboardInboxIdentity } from '@/hooks/use-dashboard-inbox-identity';
+import { useDashboardSubscriberSession } from '@/hooks/use-dashboard-subscriber-session';
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
 
 type WebChatPanelProps = {
@@ -25,14 +25,14 @@ export function WebChatPanel(props: WebChatPanelProps) {
 
 function WebChatPanelInner({ agent, showAddToAppCallouts = false, addToAppHref }: WebChatPanelProps) {
   const { currentEnvironment } = useEnvironment();
-  const testerIdentity = useDashboardInboxIdentity(currentEnvironment, { identity: 'webChatTester' });
-  const isHashMode = testerIdentity.status === 'ready' && testerIdentity.mode === 'hash';
+  const testerSession = useDashboardSubscriberSession(currentEnvironment, { identity: 'webChatTester' });
+  const isHashMode = testerSession.status === 'ready' && testerSession.mode === 'hash';
   const { agentHash, isSettled: isAgentHashSettled } = useAgentWebChatHash(agent.identifier, {
     enabled: isHashMode,
   });
   const [resumeId, setResumeId] = useState<string | undefined>();
 
-  if (testerIdentity.status !== 'ready' || (isHashMode && !isAgentHashSettled) || !currentEnvironment) {
+  if (testerSession.status !== 'ready' || (isHashMode && !isAgentHashSettled) || !currentEnvironment) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-3 py-4">
         <Skeleton className="h-10 w-full" />
@@ -43,8 +43,8 @@ function WebChatPanelInner({ agent, showAddToAppCallouts = false, addToAppHref }
 
   return (
     <NovuProvider
-      key={testerIdentity.remountKey}
-      {...testerIdentity.providerProps}
+      key={testerSession.remountKey}
+      {...testerSession.providerProps}
       applicationIdentifier={currentEnvironment.identifier}
       apiUrl={apiHostnameManager.getHostname()}
       socketUrl={apiHostnameManager.getWebSocketHostname()}
@@ -61,7 +61,7 @@ function WebChatPanelInner({ agent, showAddToAppCallouts = false, addToAppHref }
           onSelectConversation={setResumeId}
           onNewChat={() => setResumeId(undefined)}
           environmentIdentifier={currentEnvironment.identifier}
-          subscriberId={testerIdentity.subscriberId}
+          subscriberId={testerSession.subscriberId}
         />
       </div>
     </NovuProvider>

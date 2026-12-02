@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverPortal, PopoverTrigger } from '@/compon
 import { APP_ID, IS_SELF_HOSTED, SOCKET_OPTIONS } from '@/config';
 import { useAuth } from '@/context/auth/hooks';
 import { useEnvironment } from '@/context/environment/hooks';
-import { useDashboardInboxIdentity } from '@/hooks/use-dashboard-inbox-identity';
+import { useDashboardSubscriberSession } from '@/hooks/use-dashboard-subscriber-session';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import { useWorkflowEditorPage } from '@/hooks/use-workflow-editor-page';
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
@@ -197,16 +197,16 @@ function TestInboxButton({ align, side }: InboxButtonProps) {
   const navigate = useNavigate();
   const { currentEnvironment } = useEnvironment();
   const { currentOrganization } = useAuth();
-  const inboxIdentity = useDashboardInboxIdentity(currentEnvironment);
+  const session = useDashboardSubscriberSession(currentEnvironment);
 
-  if (!currentEnvironment || !currentOrganization || inboxIdentity.status !== 'ready') {
+  if (!currentEnvironment || !currentOrganization || session.status !== 'ready') {
     return null;
   }
 
   return (
     <Inbox
-      key={inboxIdentity.remountKey}
-      {...inboxIdentity.providerProps}
+      key={session.remountKey}
+      {...session.providerProps}
       applicationIdentifier={currentEnvironment.identifier}
       backendUrl={apiHostnameManager.getHostname()}
       socketUrl={apiHostnameManager.getWebSocketHostname()}

@@ -6,14 +6,14 @@ import {
   IEnvironment,
 } from '@novu/shared';
 import { useMemo } from 'react';
-import { createDashboardInboxToken } from '@/api/environments';
+import { createDashboardSubscriberToken } from '@/api/environments';
 import { useAuth } from '@/context/auth/hooks';
 import { useDashboardInboxHashes } from '@/hooks/use-dashboard-inbox-hashes';
 import { useFeatureFlag, useLaunchDarklyIdentified } from '@/hooks/use-feature-flag';
 
 type InboxSubscriber = { subscriberId: string; firstName: string; lastName: string; email: string; avatar?: string };
 
-export type DashboardInboxIdentityState =
+export type DashboardSubscriberSessionState =
   | { status: 'loading' }
   | {
       status: 'ready';
@@ -30,10 +30,10 @@ export type DashboardInboxIdentityState =
       remountKey: string;
     };
 
-export function useDashboardInboxIdentity(
+export function useDashboardSubscriberSession(
   environment: IEnvironment | undefined,
   { identity = 'user' }: { identity?: DashboardSubscriberIdentity } = {}
-): DashboardInboxIdentityState {
+): DashboardSubscriberSessionState {
   const { currentUser } = useAuth();
   const isFlagSettled = useLaunchDarklyIdentified();
   const isTokenMode = useFeatureFlag(FeatureFlagsKeysEnum.IS_SUBSCRIBER_TOKENS_ENABLED, false);
@@ -46,7 +46,7 @@ export function useDashboardInboxIdentity(
   const email = currentUser?.email ?? '';
   const avatar = currentUser?.profilePicture ?? undefined;
 
-  return useMemo((): DashboardInboxIdentityState => {
+  return useMemo((): DashboardSubscriberSessionState => {
     if (!environment || !userId || !isFlagSettled) {
       return { status: 'loading' };
     }
@@ -59,7 +59,7 @@ export function useDashboardInboxIdentity(
         status: 'ready',
         mode: 'token',
         subscriberId,
-        providerProps: { getToken: () => createDashboardInboxToken({ environment, identity }) },
+        providerProps: { getToken: () => createDashboardSubscriberToken({ environment, identity }) },
         remountKey: `${remountKey}:token`,
       };
     }

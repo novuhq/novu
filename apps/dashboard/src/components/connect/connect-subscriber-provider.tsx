@@ -4,7 +4,7 @@ import { Outlet } from 'react-router-dom';
 import { SOCKET_OPTIONS } from '@/config';
 import { useAuth } from '@/context/auth/hooks';
 import { useEnvironment } from '@/context/environment/hooks';
-import { useDashboardInboxIdentity } from '@/hooks/use-dashboard-inbox-identity';
+import { useDashboardSubscriberSession } from '@/hooks/use-dashboard-subscriber-session';
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
 import { createContextHook } from '@/utils/context';
 
@@ -29,7 +29,7 @@ type NovuProviderChildren = ComponentProps<typeof NovuProvider>['children'];
 export function ConnectSubscriberProvider({ children }: ConnectSubscriberProviderProps) {
   const { currentUser, isUserLoaded } = useAuth();
   const { currentEnvironment } = useEnvironment();
-  const inboxIdentity = useDashboardInboxIdentity(currentEnvironment);
+  const session = useDashboardSubscriberSession(currentEnvironment);
 
   const isReady = isUserLoaded && !!currentUser?._id && !!currentEnvironment?.identifier;
   const subscriberId = currentUser?._id || '';
@@ -44,15 +44,15 @@ export function ConnectSubscriberProvider({ children }: ConnectSubscriberProvide
   }
 
   // Wrapping the page in NovuProvider later would remount it, so it waits for the identity unrendered.
-  if (inboxIdentity.status !== 'ready') {
+  if (session.status !== 'ready') {
     return null;
   }
 
   return (
-    <ConnectSubscriberContext.Provider value={{ subscriberId: inboxIdentity.subscriberId, isReady: true }}>
+    <ConnectSubscriberContext.Provider value={{ subscriberId: session.subscriberId, isReady: true }}>
       <NovuProvider
-        key={inboxIdentity.remountKey}
-        {...inboxIdentity.providerProps}
+        key={session.remountKey}
+        {...session.providerProps}
         applicationIdentifier={currentEnvironment.identifier}
         apiUrl={apiHostnameManager.getHostname()}
         socketUrl={apiHostnameManager.getWebSocketHostname()}
