@@ -207,6 +207,41 @@ describe('InboundConnectionContextResolver', () => {
       expect(contextRepository.findByKeys.called).to.equal(false);
     });
 
+    it("resolves a token session's contextKeys to their stored data and bridge URL without in-app HMAC", async () => {
+      const { resolver } = build(
+        [
+          makeContext('tenant', 'acme', 'https://acme.example.com/api/novu', { plan: 'pro' }),
+          makeContext('region', 'eu'),
+        ],
+        [false]
+      );
+
+      const result = await resolver.resolve(makeConfig(AgentPlatformEnum.WEB_CHAT), {
+        contextKeys: ['tenant:acme', 'region:eu'],
+        contextVerified: true,
+      });
+
+      expect(result).to.deep.equal({
+        context: { tenant: { id: 'acme', data: { plan: 'pro' } }, region: 'eu' },
+        bridgeUrl: 'https://acme.example.com/api/novu',
+      });
+    });
+
+    it('trusts contextVerified only when it is literally true', async () => {
+      const { resolver, contextRepository } = build(
+        [makeContext('tenant', 'acme', undefined, { plan: 'pro' })],
+        [false]
+      );
+      const config = makeConfig(AgentPlatformEnum.WEB_CHAT);
+
+      for (const contextVerified of ['true', 1, {}, false]) {
+        expect((await resolver.resolve(config, { contextKeys: ['tenant:acme'], contextVerified })).context).to.equal(
+          null
+        );
+      }
+      expect(contextRepository.findByKeys.called).to.equal(false);
+    });
+
     it('ignores session contextKeys while any active in-app integration skips HMAC, or none is active', async () => {
       const config = makeConfig(AgentPlatformEnum.WEB_CHAT);
       const contexts = [makeContext('tenant', 'acme')];

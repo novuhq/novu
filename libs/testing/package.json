@@ -21,7 +21,7 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "dependencies": {
-    "@clerk/backend": "^3.4.11",
+    "@clerk/backend": "^3.21.1",
     "@clerk/shared": "^4.12.2",
     "@faker-js/faker": "^10.5.0",
     "@novu/dal": "workspace:*",

@@ -1,0 +1,321 @@
+/**
+ * Every action the audit log records, written as a resource and a past-tense verb. A change to config or
+ * access reports one of these through the audit hook; nothing else is recorded.
+ */
+export enum AuditActionEnum {
+  USER_SIGNED_IN = 'user.signed_in',
+  USER_SIGNED_OUT = 'user.signed_out',
+  USER_SESSION_REVOKED = 'user.session_revoked',
+  USER_MFA_ENABLED = 'user.mfa_enabled',
+  USER_MFA_DISABLED = 'user.mfa_disabled',
+  USER_PASSWORD_CHANGED = 'user.password_changed',
+  USER_PASSWORD_RESET = 'user.password_reset',
+  USER_EMAIL_CHANGED = 'user.email_changed',
+  USER_DELETED = 'user.deleted',
+
+  MEMBER_INVITED = 'member.invited',
+  MEMBER_INVITE_RESENT = 'member.invite_resent',
+  MEMBER_INVITE_REVOKED = 'member.invite_revoked',
+  MEMBER_JOINED = 'member.joined',
+  MEMBER_REMOVED = 'member.removed',
+  MEMBER_ROLE_CHANGED = 'member.role_changed',
+
+  API_KEY_CREATED = 'api_key.created',
+  API_KEY_DELETED = 'api_key.deleted',
+  API_KEY_REGENERATED = 'api_key.regenerated',
+  CLI_LOGIN_APPROVED = 'cli_login.approved',
+
+  WORKFLOW_CREATED = 'workflow.created',
+  WORKFLOW_UPDATED = 'workflow.updated',
+  WORKFLOW_DELETED = 'workflow.deleted',
+  WORKFLOW_STATUS_CHANGED = 'workflow.status_changed',
+  WORKFLOW_PUBLISHED = 'workflow.published',
+  WORKFLOW_PREFERENCES_UPDATED = 'workflow_preferences.updated',
+  STEP_RESOLVER_DEPLOYED = 'step_resolver.deployed',
+  STEP_RESOLVER_DISCONNECTED = 'step_resolver.disconnected',
+
+  LAYOUT_CREATED = 'layout.created',
+  LAYOUT_UPDATED = 'layout.updated',
+  LAYOUT_DELETED = 'layout.deleted',
+  LAYOUT_DUPLICATED = 'layout.duplicated',
+  LAYOUT_DEFAULT_SET = 'layout.default_set',
+
+  TRANSLATION_GROUP_CREATED = 'translation_group.created',
+  TRANSLATION_GROUP_UPDATED = 'translation_group.updated',
+  TRANSLATION_GROUP_DELETED = 'translation_group.deleted',
+  TRANSLATION_CREATED = 'translation.created',
+  TRANSLATION_UPDATED = 'translation.updated',
+  TRANSLATION_DELETED = 'translation.deleted',
+  TRANSLATION_IMPORTED = 'translation.imported',
+  TRANSLATION_DEFAULT_LOCALE_CHANGED = 'translation.default_locale_changed',
+
+  ENVIRONMENT_CREATED = 'environment.created',
+  ENVIRONMENT_UPDATED = 'environment.updated',
+  ENVIRONMENT_DELETED = 'environment.deleted',
+  ENVIRONMENT_PUBLISHED = 'environment.published',
+  ENVIRONMENT_BRIDGE_URL_UPDATED = 'environment.bridge_url_updated',
+
+  ENVIRONMENT_VARIABLE_CREATED = 'environment_variable.created',
+  ENVIRONMENT_VARIABLE_UPDATED = 'environment_variable.updated',
+  ENVIRONMENT_VARIABLE_DELETED = 'environment_variable.deleted',
+
+  INTEGRATION_CREATED = 'integration.created',
+  INTEGRATION_UPDATED = 'integration.updated',
+  INTEGRATION_DELETED = 'integration.deleted',
+  INTEGRATION_PRIMARY_SET = 'integration.primary_set',
+
+  WEBHOOK_ENDPOINT_CREATED = 'webhook_endpoint.created',
+  WEBHOOK_ENDPOINT_UPDATED = 'webhook_endpoint.updated',
+  WEBHOOK_ENDPOINT_DELETED = 'webhook_endpoint.deleted',
+  WEBHOOK_ENDPOINT_DISABLED = 'webhook_endpoint.disabled',
+  WEBHOOK_ENDPOINT_ENABLED = 'webhook_endpoint.enabled',
+
+  DOMAIN_CREATED = 'domain.created',
+  DOMAIN_VERIFIED = 'domain.verified',
+  DOMAIN_UPDATED = 'domain.updated',
+  DOMAIN_DELETED = 'domain.deleted',
+  DOMAIN_ROUTE_CREATED = 'domain_route.created',
+  DOMAIN_ROUTE_UPDATED = 'domain_route.updated',
+  DOMAIN_ROUTE_DELETED = 'domain_route.deleted',
+
+  AGENT_CREATED = 'agent.created',
+  AGENT_UPDATED = 'agent.updated',
+  AGENT_DELETED = 'agent.deleted',
+  AGENT_BRIDGE_UPDATED = 'agent.bridge_updated',
+  AGENT_RUNTIME_UPDATED = 'agent.runtime_updated',
+  AGENT_MCP_SERVER_ADDED = 'agent_mcp_server.added',
+  AGENT_MCP_SERVER_UPDATED = 'agent_mcp_server.updated',
+  AGENT_MCP_SERVER_REMOVED = 'agent_mcp_server.removed',
+  AGENT_INTEGRATION_ADDED = 'agent_integration.added',
+  AGENT_INTEGRATION_UPDATED = 'agent_integration.updated',
+  AGENT_INTEGRATION_REMOVED = 'agent_integration.removed',
+
+  BILLING_PLAN_CHANGED = 'billing.plan_changed',
+  USAGE_LIMIT_SET = 'usage_limit.set',
+  USAGE_LIMIT_REMOVED = 'usage_limit.removed',
+
+  ORGANIZATION_UPDATED = 'organization.updated',
+}
+
+/** The groups the dashboard's Event filter lists actions under. */
+export enum AuditActionGroupEnum {
+  SIGN_IN_AND_ACCOUNT = 'sign_in_and_account',
+  MEMBERS_AND_ROLES = 'members_and_roles',
+  API_KEYS_AND_CLI = 'api_keys_and_cli',
+  WORKFLOWS = 'workflows',
+  LAYOUTS = 'layouts',
+  TRANSLATIONS = 'translations',
+  ENVIRONMENTS = 'environments',
+  ENVIRONMENT_VARIABLES = 'environment_variables',
+  INTEGRATIONS = 'integrations',
+  WEBHOOK_ENDPOINTS = 'webhook_endpoints',
+  DOMAINS = 'domains',
+  AGENTS = 'agents',
+  BILLING = 'billing',
+  ORGANIZATION = 'organization',
+}
+
+export const AUDIT_ACTION_GROUPS: Record<AuditActionGroupEnum, AuditActionEnum[]> = {
+  [AuditActionGroupEnum.SIGN_IN_AND_ACCOUNT]: [
+    AuditActionEnum.USER_SIGNED_IN,
+    AuditActionEnum.USER_SIGNED_OUT,
+    AuditActionEnum.USER_SESSION_REVOKED,
+    AuditActionEnum.USER_MFA_ENABLED,
+    AuditActionEnum.USER_MFA_DISABLED,
+    AuditActionEnum.USER_PASSWORD_CHANGED,
+    AuditActionEnum.USER_PASSWORD_RESET,
+    AuditActionEnum.USER_EMAIL_CHANGED,
+    AuditActionEnum.USER_DELETED,
+  ],
+  [AuditActionGroupEnum.MEMBERS_AND_ROLES]: [
+    AuditActionEnum.MEMBER_INVITED,
+    AuditActionEnum.MEMBER_INVITE_RESENT,
+    AuditActionEnum.MEMBER_INVITE_REVOKED,
+    AuditActionEnum.MEMBER_JOINED,
+    AuditActionEnum.MEMBER_REMOVED,
+    AuditActionEnum.MEMBER_ROLE_CHANGED,
+  ],
+  [AuditActionGroupEnum.API_KEYS_AND_CLI]: [
+    AuditActionEnum.API_KEY_CREATED,
+    AuditActionEnum.API_KEY_DELETED,
+    AuditActionEnum.API_KEY_REGENERATED,
+    AuditActionEnum.CLI_LOGIN_APPROVED,
+  ],
+  [AuditActionGroupEnum.WORKFLOWS]: [
+    AuditActionEnum.WORKFLOW_CREATED,
+    AuditActionEnum.WORKFLOW_UPDATED,
+    AuditActionEnum.WORKFLOW_DELETED,
+    AuditActionEnum.WORKFLOW_STATUS_CHANGED,
+    AuditActionEnum.WORKFLOW_PUBLISHED,
+    AuditActionEnum.WORKFLOW_PREFERENCES_UPDATED,
+    AuditActionEnum.STEP_RESOLVER_DEPLOYED,
+    AuditActionEnum.STEP_RESOLVER_DISCONNECTED,
+  ],
+  [AuditActionGroupEnum.LAYOUTS]: [
+    AuditActionEnum.LAYOUT_CREATED,
+    AuditActionEnum.LAYOUT_UPDATED,
+    AuditActionEnum.LAYOUT_DELETED,
+    AuditActionEnum.LAYOUT_DUPLICATED,
+    AuditActionEnum.LAYOUT_DEFAULT_SET,
+  ],
+  [AuditActionGroupEnum.TRANSLATIONS]: [
+    AuditActionEnum.TRANSLATION_GROUP_CREATED,
+    AuditActionEnum.TRANSLATION_GROUP_UPDATED,
+    AuditActionEnum.TRANSLATION_GROUP_DELETED,
+    AuditActionEnum.TRANSLATION_CREATED,
+    AuditActionEnum.TRANSLATION_UPDATED,
+    AuditActionEnum.TRANSLATION_DELETED,
+    AuditActionEnum.TRANSLATION_IMPORTED,
+    AuditActionEnum.TRANSLATION_DEFAULT_LOCALE_CHANGED,
+  ],
+  [AuditActionGroupEnum.ENVIRONMENTS]: [
+    AuditActionEnum.ENVIRONMENT_CREATED,
+    AuditActionEnum.ENVIRONMENT_UPDATED,
+    AuditActionEnum.ENVIRONMENT_DELETED,
+    AuditActionEnum.ENVIRONMENT_PUBLISHED,
+    AuditActionEnum.ENVIRONMENT_BRIDGE_URL_UPDATED,
+  ],
+  [AuditActionGroupEnum.ENVIRONMENT_VARIABLES]: [
+    AuditActionEnum.ENVIRONMENT_VARIABLE_CREATED,
+    AuditActionEnum.ENVIRONMENT_VARIABLE_UPDATED,
+    AuditActionEnum.ENVIRONMENT_VARIABLE_DELETED,
+  ],
+  [AuditActionGroupEnum.INTEGRATIONS]: [
+    AuditActionEnum.INTEGRATION_CREATED,
+    AuditActionEnum.INTEGRATION_UPDATED,
+    AuditActionEnum.INTEGRATION_DELETED,
+    AuditActionEnum.INTEGRATION_PRIMARY_SET,
+  ],
+  [AuditActionGroupEnum.WEBHOOK_ENDPOINTS]: [
+    AuditActionEnum.WEBHOOK_ENDPOINT_CREATED,
+    AuditActionEnum.WEBHOOK_ENDPOINT_UPDATED,
+    AuditActionEnum.WEBHOOK_ENDPOINT_DELETED,
+    AuditActionEnum.WEBHOOK_ENDPOINT_DISABLED,
+    AuditActionEnum.WEBHOOK_ENDPOINT_ENABLED,
+  ],
+  [AuditActionGroupEnum.DOMAINS]: [
+    AuditActionEnum.DOMAIN_CREATED,
+    AuditActionEnum.DOMAIN_VERIFIED,
+    AuditActionEnum.DOMAIN_UPDATED,
+    AuditActionEnum.DOMAIN_DELETED,
+    AuditActionEnum.DOMAIN_ROUTE_CREATED,
+    AuditActionEnum.DOMAIN_ROUTE_UPDATED,
+    AuditActionEnum.DOMAIN_ROUTE_DELETED,
+  ],
+  [AuditActionGroupEnum.AGENTS]: [
+    AuditActionEnum.AGENT_CREATED,
+    AuditActionEnum.AGENT_UPDATED,
+    AuditActionEnum.AGENT_DELETED,
+    AuditActionEnum.AGENT_BRIDGE_UPDATED,
+    AuditActionEnum.AGENT_RUNTIME_UPDATED,
+    AuditActionEnum.AGENT_MCP_SERVER_ADDED,
+    AuditActionEnum.AGENT_MCP_SERVER_UPDATED,
+    AuditActionEnum.AGENT_MCP_SERVER_REMOVED,
+    AuditActionEnum.AGENT_INTEGRATION_ADDED,
+    AuditActionEnum.AGENT_INTEGRATION_UPDATED,
+    AuditActionEnum.AGENT_INTEGRATION_REMOVED,
+  ],
+  [AuditActionGroupEnum.BILLING]: [
+    AuditActionEnum.BILLING_PLAN_CHANGED,
+    AuditActionEnum.USAGE_LIMIT_SET,
+    AuditActionEnum.USAGE_LIMIT_REMOVED,
+  ],
+  [AuditActionGroupEnum.ORGANIZATION]: [AuditActionEnum.ORGANIZATION_UPDATED],
+};
+
+/** Who an audit event is attributed to. */
+export enum AuditActorTypeEnum {
+  /** A person, signed in to the dashboard, MCP or the Copilot. */
+  MEMBER = 'member',
+  /** The secret key a request was made with, never the person who created it. */
+  SECRET_KEY = 'secret_key',
+  /** A service that changed config with no person involved, such as Vercel, Stripe or Svix. */
+  SERVICE = 'service',
+  /** A person made the change, but Novu isn't told who. */
+  UNKNOWN = 'unknown',
+  /** Novu staff, signed in as a member through Clerk's impersonation. */
+  NOVU_SUPPORT = 'novu_support',
+}
+
+/** How a change reached Novu. */
+export enum AuditSourceEnum {
+  DASHBOARD = 'dashboard',
+  MCP = 'mcp',
+  COPILOT = 'copilot',
+  CLI = 'cli',
+  API = 'api',
+  VERCEL = 'vercel',
+  STRIPE = 'stripe',
+  SVIX = 'svix',
+}
+
+/** What an audit event is about. */
+export enum AuditResourceTypeEnum {
+  ACCOUNT = 'account',
+  MEMBER = 'member',
+  API_KEY = 'api_key',
+  CLI_LOGIN = 'cli_login',
+  WORKFLOW = 'workflow',
+  STEP_RESOLVER = 'step_resolver',
+  LAYOUT = 'layout',
+  TRANSLATION_GROUP = 'translation_group',
+  TRANSLATION = 'translation',
+  ENVIRONMENT = 'environment',
+  ENVIRONMENT_VARIABLE = 'environment_variable',
+  INTEGRATION = 'integration',
+  WEBHOOK_ENDPOINT = 'webhook_endpoint',
+  DOMAIN = 'domain',
+  DOMAIN_ROUTE = 'domain_route',
+  AGENT = 'agent',
+  AGENT_MCP_SERVER = 'agent_mcp_server',
+  AGENT_INTEGRATION = 'agent_integration',
+  BILLING_PLAN = 'billing_plan',
+  USAGE_LIMIT = 'usage_limit',
+  ORGANIZATION = 'organization',
+}
+
+/** Who an audit event names as its actor, as they were at the time. */
+export interface IAuditEventActor {
+  type: AuditActorTypeEnum;
+  /** User id, a secret key's hash, or Novu support's Clerk id. */
+  id?: string;
+  /** A person's name, or a service's, such as `Vercel`. */
+  name?: string;
+  email?: string;
+  /** Last four characters of a secret key, shown as `Secret key …a1b2`. */
+  keyLast4?: string;
+  /** The member whose account Novu support was signed in as. */
+  actingAs?: { id: string; name?: string; email?: string };
+}
+
+/** What an audit event is about, named as it was at the time. */
+export interface IAuditEventResource {
+  type: AuditResourceTypeEnum;
+  id: string;
+  /** The identifier people know it by, such as a workflow's `payment-failed`. */
+  identifier?: string;
+  name?: string;
+}
+
+/** A field an update gave a new value. A secret carries no values, only that it changed. */
+export interface IAuditEventChange {
+  /** Path of the field; list items are named by their id, such as `steps.<stepId>.controls.subject`. */
+  field: string;
+  /** The same path with list items named as the dashboard shows them, such as `steps.Welcome email.controls.subject`. */
+  label?: string;
+  before?: unknown;
+  after?: unknown;
+  secret?: true;
+  truncated?: true;
+}
+
+/** How long an audit event is kept. A merged update counts from its last save. */
+export const AUDIT_EVENT_RETENTION_MONTHS = 12;
+
+/**
+ * The CLI and MCP server name themselves in the `Novu-User-Agent` header, such as `novu-cli/2.4.0` or
+ * `novu-mcp/1.3.0`, so their changes show them as the source. Without it, a change made with a secret key
+ * shows the API as its source.
+ */
+export const AUDIT_CLI_USER_AGENT_PREFIX = 'novu-cli/';
+export const AUDIT_MCP_USER_AGENT_PREFIX = 'novu-mcp/';

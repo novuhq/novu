@@ -42,6 +42,11 @@ export type SubscriptionProps = {
   identifier?: string;
   preferences?: Array<UIPreference>;
   renderPreferences?: SubscriptionPreferencesRenderer;
+  /**
+   * Called when subscribing fails, with `SubscriptionNotAllowedError` when your backend or Novu refused the grant.
+   * In a composed `<Subscription>`, a control's own `onCreateError` replaces this one.
+   */
+  onCreateError?: (error: unknown) => void;
 };
 
 export function extractWorkflowIds(preferences: Array<UIPreference>): string[] {
@@ -98,7 +103,11 @@ export const Subscription = (props: SubscriptionProps) => {
 
         return preference;
       });
-      create({ topicKey: props.topicKey, identifier: props.identifier, preferences: preferences });
+      create({ topicKey: props.topicKey, identifier: props.identifier, preferences: preferences }).then(({ error }) => {
+        if (error) {
+          props.onCreateError?.(error);
+        }
+      });
     }
   };
 

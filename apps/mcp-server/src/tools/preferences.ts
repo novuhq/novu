@@ -3,12 +3,13 @@ import { z } from "zod";
 import type { ChannelPreferences, UpdatePreferencesRequest } from "../types/index";
 import type { ToolAccessors } from "../utils/tool-accessors";
 import { ToolFactory } from "../utils/tool-factory";
+import { PREFERENCE_TOOL_NAMES } from "./tool-names";
 
 export function registerPreferenceTools(server: McpServer, accessors: ToolAccessors) {
 	ToolFactory.createGetByIdTool(
 		server,
 		accessors,
-		"get_subscriber_preferences",
+		PREFERENCE_TOOL_NAMES.GET_SUBSCRIBER_PREFERENCES,
 		"Get subscriber notification preferences for every channel (email, SMS, in-app, push, chat, tool) across all workflows and global settings",
 		"/v2/subscribers/{id}/preferences",
 		"fetched subscriber preferences",
@@ -57,7 +58,7 @@ export function registerPreferenceTools(server: McpServer, accessors: ToolAccess
 				context.idempotencyKey,
 			);
 		},
-		name: "update_subscriber_preferences",
+		name: PREFERENCE_TOOL_NAMES.UPDATE_SUBSCRIBER_PREFERENCES,
 		schema: z.object({
 			channels: z
 				.object({

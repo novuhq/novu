@@ -69,7 +69,8 @@ export const COPILOT_PAGE_CONFIGS: Partial<Record<CopilotPageEnum, CopilotPageCo
     suggestions: [
       'Is push set up in Production?',
       'Which email provider is primary in each environment?',
-      'Turn on activity tracking for my email provider',
+      // A question, not a write: the write version asked to approve tracking for Novu Email, which has none.
+      'Which of my providers support activity tracking?',
     ],
     suggestionIcon: RiPlugLine,
   },
@@ -78,7 +79,7 @@ export const COPILOT_PAGE_CONFIGS: Partial<Record<CopilotPageEnum, CopilotPageCo
     chip: { label: 'Subscribers', icon: RiGroup2Line },
     emptyState: {
       title: 'Ask about subscribers',
-      body: 'I check which channels can reach a subscriber and why not. Every answer names the environment it used.',
+      body: 'I check which channels can reach a subscriber, and change subscribers once you approve. Credentials never go through this chat.',
     },
     placeholder: 'Ask about a subscriber…',
     suggestions: ['Can we reach jane@acme.com on SMS?', "Why didn't user_123 get their last notification?"],

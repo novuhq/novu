@@ -1,6 +1,7 @@
 import { checkNotificationMatchesFilter, isSameFilter, Notification, NotificationFilter, NovuError } from '@novu/js';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDataRef } from './internal/useDataRef';
+import { useIdentitySwitch } from './internal/useIdentitySwitch';
 import { useWebSocketEvent } from './internal/useWebsocketEvent';
 import { useNovu, useRealtime } from './NovuProvider';
 
@@ -168,8 +169,12 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
     },
   });
 
+  // Bumped when another subscriber signs in, so a list the previous one started cannot land in the new one's state.
+  const identityGenerationRef = useRef(0);
+
   const fetchNotifications = useCallback(
     async (options?: { refetch: boolean }) => {
+      const identityGeneration = identityGenerationRef.current;
       if (options?.refetch) {
         setError(undefined);
         setIsLoading(true);
@@ -182,6 +187,10 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
         limit,
         after: options?.refetch ? undefined : afterRef.current,
       });
+
+      if (identityGeneration !== identityGenerationRef.current) {
+        return;
+      }
 
       if (response.error) {
         setError(response.error);
@@ -202,13 +211,20 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
 
   useEffect(() => {
     novu.notifications.clearCache({ filter: filterRef.current });
-    fetchNotifications({ refetch: true });
+    void fetchNotifications({ refetch: true });
   }, [filterRef, novu, JSON.stringify(filterRef.current), fetchNotifications]);
 
   const refetch = useCallback(() => {
     novu.notifications.clearCache({ filter: filterRef.current });
     return fetchNotifications({ refetch: true });
   }, [filterRef, novu, fetchNotifications]);
+
+  useIdentitySwitch(novu, () => {
+    identityGenerationRef.current += 1;
+    setData(undefined);
+    setHasMore(false);
+    void refetch();
+  });
 
   const fetchMore = useCallback(async () => {
     if (!hasMore || isFetching) return;

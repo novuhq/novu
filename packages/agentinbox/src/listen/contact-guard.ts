@@ -172,13 +172,16 @@ export function reachesKey(path: string, guard: KeyGuard, searched = false): boo
 }
 
 /**
- * Whether a command could reach the key. By its words: the key's name, the variable that points the CLI elsewhere, a
- * path to where the key is, or a file name pattern among hidden folders, where `~/.agent*` would find it. By the paths
- * it names (`cwd` for where it runs), their links followed: one that leads to the key, or to a folder that holds it.
- * And by where it runs: in a folder that holds the key, or one of the folder's links to it, any command could reach it
- * without naming it (`grep -r`). Each command of a chain runs where a `cd` before it left the shell; a change of folder
- * this can't follow (`cd -`, `pushd`, `popd`) counts as reaching it. Words only: a rule that runs any code it is given
- * reaches anything, which the docs say.
+ * Whether a command could reach the key. Anything but a plain chain of commands joined by `&&` (`simpleCommandWords`)
+ * could: the shell builds what it runs from variables, ANSI-C quotes, patterns, substitutions and pipes, so a path to
+ * the key need never show in its words (`cat $HOME/$'\x2eagentinbox'/config.json`). Of a plain chain, by its words:
+ * the key's name, the variable that points the CLI elsewhere, a path to where the key is, or a file name pattern among
+ * hidden folders, where `~/.agent*` would find it. By the paths it names (`cwd` for where it runs), their links
+ * followed: one that leads to the key, or to a folder that holds it. And by where it runs: in a folder that holds the
+ * key, or one of the folder's links to it, any command could reach it without naming it (`grep -r`). Each command of a
+ * chain runs where a `cd` before it left the shell; a change of folder this can't follow (`cd -`, `pushd`, `popd`)
+ * counts as reaching it. Words only: a plain command that runs any code it is given (`python -c`) reaches anything,
+ * which the docs say.
  */
 export function commandReachesKey(command: string, cwd: string, guard: KeyGuard): boolean {
   const unquoted = command.replace(/["'\\]/g, '');
@@ -191,15 +194,20 @@ export function commandReachesKey(command: string, cwd: string, guard: KeyGuard)
     return true;
   }
 
-  const parts = chainParts(command) ?? [command];
+  const parts = chainParts(command);
+  const words = parts?.map((part) => simpleCommandWords(part));
+  if (!parts || !words || words.some((partWords) => partWords === null)) {
+    return true;
+  }
+
   const folders = chainFolders(parts, cwd, guard.home);
 
   return (
     folders === undefined ||
     parts.some(
-      (part, at) =>
+      (_part, at) =>
         reachesKey(folders[at], guard, true) ||
-        namesPathTo(simpleCommandWords(part) ?? [], folders[at], guard.home, (path) => reachesKey(path, guard, true))
+        namesPathTo(words[at] ?? [], folders[at], guard.home, (path) => reachesKey(path, guard, true))
     )
   );
 }
@@ -247,12 +255,14 @@ export function namesPathTo(
   home: string,
   test: (path: string) => boolean
 ): boolean {
-  return words.some((word) => pathsIn(word).some((path) => test(realTarget(expandPath(path, home, cwd)))));
+  return words.some((word) =>
+    pathsIn(word).some((path) => tildeUnknown(path) || test(realTarget(expandPath(path, home, cwd))))
+  );
 }
 
 /** Where `cd` leaves the shell: the home folder without a folder named. Undefined where this can't tell. */
 function folderAfterCd(words: string[], home: string, cwd: string): string | undefined {
-  if (words[0] !== 'cd' || words.length > 2 || words[1]?.startsWith('-')) {
+  if (words[0] !== 'cd' || words.length > 2 || words[1]?.startsWith('-') || tildeUnknown(words[1] ?? '')) {
     return undefined;
   }
 
@@ -264,6 +274,14 @@ function pathsIn(word: string): string[] {
   const equals = word.indexOf('=');
 
   return [word, ...(equals >= 0 ? [word.slice(equals + 1)] : [])].filter(Boolean);
+}
+
+/**
+ * Whether the shell expands a path's `~` to a folder this can't tell: another user's home (`~root`), or where the
+ * shell is or was (`~+`, `~-`). Words only: a quoted `~` stays, but the words come with their quotes gone.
+ */
+function tildeUnknown(path: string): boolean {
+  return path.startsWith('~') && path !== '~' && !path.startsWith('~/');
 }
 
 /** A path as the shell finds it: from the home folder for `~`, else from where it runs. */

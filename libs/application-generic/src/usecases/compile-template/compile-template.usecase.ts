@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { HandlebarHelpersEnum } from '@novu/shared';
 import { format } from 'date-fns';
 import Handlebars from 'handlebars';
+import type { i18n } from 'i18next';
 import { CompileTemplateCommand } from './compile-template.command';
 
 const assertResult = (condition: boolean, options) => {
@@ -10,7 +11,7 @@ const assertResult = (condition: boolean, options) => {
   return typeof fn === 'function' ? fn(this) : condition;
 };
 
-function createHandlebarsInstance(i18next: any) {
+function createHandlebarsInstance(i18next?: i18n) {
   const handlebars = Handlebars.create();
 
   handlebars.registerHelper('json', (context) => JSON.stringify(context));
@@ -35,7 +36,7 @@ function createHandlebarsInstance(i18next: any) {
         options.defaultValue = fn(replace);
       }
 
-      return new handlebars.SafeString(i18next.t(key, options));
+      return new handlebars.SafeString(i18next.t(key, options) as string);
     });
   }
 
@@ -153,9 +154,14 @@ export class CompileTemplate {
   async execute(
     command: CompileTemplateCommand,
     // we need i18nInstance outside the command on order to avoid command serialization on it.
-    i18nInstance?: any
+    i18nInstance?: i18n
   ): Promise<string> {
     const templateContent = command.template || '';
+
+    // handlebars.compile() also accepts a pre-parsed AST object; user input must only ever reach it as a string.
+    if (typeof templateContent !== 'string') {
+      throw new BadRequestException('Template content must be a string');
+    }
 
     let result = '';
     try {
@@ -163,8 +169,9 @@ export class CompileTemplate {
       const template = handlebars.compile(templateContent);
 
       result = template(command.data, {});
-    } catch (e: any) {
-      throw new BadRequestException(e?.message || `Handlebars message content could not be generated ${e}`);
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : undefined;
+      throw new BadRequestException(message || `Handlebars message content could not be generated ${e}`);
     }
 
     return result.replace(/&#x27;/g, "'");
