@@ -29,10 +29,10 @@ export class UpdateChannelConnection {
       ? await this.findIntegration(command, command.integrationIdentifier)
       : undefined;
     const auth = await this.resolveAuth(command, targetIntegration);
-    if (targetIntegration) {
-      await this.moveEndpointsToIntegration(command, targetIntegration);
-    }
     const updatedChannelConnection = await this.updateChannelConnection(command, auth, targetIntegration);
+    if (targetIntegration) {
+      await this.moveEndpointsToConnectionIntegration(command);
+    }
 
     return updatedChannelConnection;
   }
@@ -87,15 +87,14 @@ export class UpdateChannelConnection {
   }
 
   /**
-   * Endpoints are looked up by their integration, so the ones bound to this connection follow it when it moves;
-   * left behind, nothing on the new integration could reach the users they link. The target links each platform user
-   * once, so a link it already has for one of these users, such as one an agent made on its own, makes way for the
-   * one moving in. Runs before the connection is written, so a failed attempt is repeated by the next reconnect.
+   * Endpoints are looked up by their integration, so the ones bound to this connection follow it; left behind, nothing
+   * on its integration could reach the users they link. Runs after the connection is written and moves them to where
+   * the connection is, not where this call sent it: when reconnects through different integrations overlap, the last
+   * one to run puts the endpoints wherever the last write left the connection, and the next reconnect finishes a move
+   * that failed. The connection's integration links each platform user once, so a link it already has for one of
+   * these users, such as one an agent made on its own, makes way for the one moving in.
    */
-  private async moveEndpointsToIntegration(
-    command: UpdateChannelConnectionCommand,
-    targetIntegration: IntegrationEntity
-  ): Promise<void> {
+  private async moveEndpointsToConnectionIntegration(command: UpdateChannelConnectionCommand): Promise<void> {
     const connection = await this.channelConnectionRepository.findOne(
       {
         identifier: command.identifier,
@@ -103,9 +102,9 @@ export class UpdateChannelConnection {
         _environmentId: command.environmentId,
         ...(command.channelConnectionId ? { _id: command.channelConnectionId } : {}),
       },
-      'integrationIdentifier'
+      'integrationIdentifier providerId'
     );
-    if (!connection || connection.integrationIdentifier === targetIntegration.identifier) {
+    if (!connection) {
       return;
     }
 
@@ -113,7 +112,7 @@ export class UpdateChannelConnection {
       _organizationId: command.organizationId,
       _environmentId: command.environmentId,
       connectionIdentifier: command.identifier,
-      integrationIdentifier: connection.integrationIdentifier,
+      integrationIdentifier: { $ne: connection.integrationIdentifier },
     };
     const endpoints = await this.channelEndpointRepository.find(scope, 'type endpoint');
     if (endpoints.length === 0) {
@@ -129,13 +128,13 @@ export class UpdateChannelConnection {
       await this.channelEndpointRepository.delete({
         _organizationId: command.organizationId,
         _environmentId: command.environmentId,
-        integrationIdentifier: targetIntegration.identifier,
+        integrationIdentifier: connection.integrationIdentifier,
         $or: linkedUsers,
       });
     }
 
     await this.channelEndpointRepository.update(scope, {
-      $set: { integrationIdentifier: targetIntegration.identifier, providerId: targetIntegration.providerId },
+      $set: { integrationIdentifier: connection.integrationIdentifier, providerId: connection.providerId },
     });
   }
 

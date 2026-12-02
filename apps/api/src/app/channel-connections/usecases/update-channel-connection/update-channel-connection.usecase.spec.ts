@@ -51,9 +51,11 @@ describe('UpdateChannelConnection', () => {
       identifier: NEW_INTEGRATION,
       providerId: ChatProviderIdEnum.Novu,
     } as any);
+    // Where the connection is once written.
     channelConnectionRepository.findOne.resolves({
       identifier: CONNECTION_IDENTIFIER,
-      integrationIdentifier: OLD_INTEGRATION,
+      integrationIdentifier: NEW_INTEGRATION,
+      providerId: ChatProviderIdEnum.Novu,
     } as any);
     channelConnectionRepository.findOneAndUpdate.resolves({ identifier: CONNECTION_IDENTIFIER } as any);
     channelEndpointRepository.find.resolves([USER_LINK, CHANNEL_LINK] as any);
@@ -67,7 +69,7 @@ describe('UpdateChannelConnection', () => {
     );
   });
 
-  it("moves the connection's endpoints to the integration it moves to, before writing the connection", async () => {
+  it("moves the connection's endpoints to its integration after writing it", async () => {
     await usecase.execute(command(NEW_INTEGRATION));
 
     expect(channelEndpointRepository.update.calledOnce).to.be.true;
@@ -76,12 +78,28 @@ describe('UpdateChannelConnection', () => {
       _organizationId: ORGANIZATION_ID,
       _environmentId: ENVIRONMENT_ID,
       connectionIdentifier: CONNECTION_IDENTIFIER,
-      integrationIdentifier: OLD_INTEGRATION,
+      integrationIdentifier: { $ne: NEW_INTEGRATION },
     });
     expect(update).to.deep.equal({
       $set: { integrationIdentifier: NEW_INTEGRATION, providerId: ChatProviderIdEnum.Novu },
     });
-    expect(channelEndpointRepository.update.calledBefore(channelConnectionRepository.findOneAndUpdate)).to.be.true;
+    expect(channelEndpointRepository.update.calledAfter(channelConnectionRepository.findOneAndUpdate)).to.be.true;
+  });
+
+  it('follows the connection to where an overlapping reconnect left it, not where this call sent it', async () => {
+    channelConnectionRepository.findOne.resolves({
+      identifier: CONNECTION_IDENTIFIER,
+      integrationIdentifier: OLD_INTEGRATION,
+      providerId: ChatProviderIdEnum.Slack,
+    } as any);
+
+    await usecase.execute(command(NEW_INTEGRATION));
+
+    const [query, update] = channelEndpointRepository.update.firstCall.args;
+    expect(query).to.deep.include({ integrationIdentifier: { $ne: OLD_INTEGRATION } });
+    expect(update).to.deep.equal({
+      $set: { integrationIdentifier: OLD_INTEGRATION, providerId: ChatProviderIdEnum.Slack },
+    });
   });
 
   it("removes the target integration's own link for a user whose link moves in, before moving it", async () => {
@@ -106,25 +124,12 @@ describe('UpdateChannelConnection', () => {
     expect(channelEndpointRepository.update.calledOnce).to.be.true;
   });
 
-  it('writes just the connection when it has no endpoints', async () => {
+  it('writes just the connection when its endpoints are already on its integration', async () => {
     channelEndpointRepository.find.resolves([]);
 
     await usecase.execute(command(NEW_INTEGRATION));
 
     expect(channelEndpointRepository.delete.called).to.be.false;
-    expect(channelEndpointRepository.update.called).to.be.false;
-    expect(channelConnectionRepository.findOneAndUpdate.calledOnce).to.be.true;
-  });
-
-  it('leaves the endpoints alone when the connection stays on its integration', async () => {
-    channelConnectionRepository.findOne.resolves({
-      identifier: CONNECTION_IDENTIFIER,
-      integrationIdentifier: NEW_INTEGRATION,
-    } as any);
-
-    await usecase.execute(command(NEW_INTEGRATION));
-
-    expect(channelEndpointRepository.find.called).to.be.false;
     expect(channelEndpointRepository.update.called).to.be.false;
     expect(channelConnectionRepository.findOneAndUpdate.calledOnce).to.be.true;
   });
@@ -137,7 +142,7 @@ describe('UpdateChannelConnection', () => {
     expect(channelConnectionRepository.findOneAndUpdate.calledOnce).to.be.true;
   });
 
-  it('does not write the connection when moving its endpoints fails', async () => {
+  it('fails after writing the connection when moving its endpoints fails, for the next reconnect to finish', async () => {
     channelEndpointRepository.update.rejects(new Error('connection lost'));
 
     let thrown: unknown;
@@ -148,6 +153,6 @@ describe('UpdateChannelConnection', () => {
     }
 
     expect((thrown as Error).message).to.equal('connection lost');
-    expect(channelConnectionRepository.findOneAndUpdate.called).to.be.false;
+    expect(channelConnectionRepository.findOneAndUpdate.calledOnce).to.be.true;
   });
 });
