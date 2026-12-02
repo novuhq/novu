@@ -19,10 +19,13 @@ const ignoredContextWarning = (component: string, identity: SignedInIdentity, pr
   return `[Novu] ${component}: ${ignored.join(', ')} ${ignored.length > 1 ? 'are' : 'is'} ignored with a token source; ${used}.`;
 };
 
+export const TOKEN_SHARED_CONTEXT_ADVICE =
+  'Sign in with a token that carries a context (set context on NovuProvider so your token route can mint one).';
+
 const missingSharedContextWarning = (component: string, identity: SignedInIdentity) => {
   const advice =
     identity.kind === 'token'
-      ? 'Sign in with a token that carries a context (set context on NovuProvider so your token route can mint one).'
+      ? TOKEN_SHARED_CONTEXT_ADVICE
       : `Provide it via the context prop on ${component} or on NovuProvider, or sign in with a token that carries a context.`;
 
   return `[Novu] ${component}: "context" is required when connectionMode is "shared". ${advice}`;

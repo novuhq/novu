@@ -2,6 +2,7 @@ import type { ComponentProps } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NovuOptions } from '../../types';
 import { NovuUI } from '../novuUI';
+import { TOOLTIP_OPEN_DELAY_MS } from './primitives/Tooltip/TooltipRoot';
 import type { novuComponents } from './Renderer';
 
 const TOKEN_ENDPOINT = '/api/novu-token';
@@ -327,6 +328,13 @@ describe('channel connect components on a token session', () => {
     );
     const messages = warn.mock.calls.map(([message]) => String(message));
     expect(messages.some((message) => message.includes('Provide it via the context prop'))).toBe(false);
+
+    button.dispatchEvent(new MouseEvent('mouseenter'));
+    await flush(TOOLTIP_OPEN_DELAY_MS + 50);
+    expect(document.body.textContent).toContain(
+      'Missing context. Sign in with a token that carries a context (set context on NovuProvider so your token route can mint one).'
+    );
+    expect(document.body.textContent).not.toContain('provide a context prop');
 
     novuUI.unmount();
     warn.mockRestore();

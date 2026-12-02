@@ -7,6 +7,7 @@ import { useStyle } from '../../helpers/useStyle';
 import { Loader } from '../../icons/Loader';
 import { Button, Motion } from '../primitives';
 import { Tooltip } from '../primitives/Tooltip';
+import { MissingSharedContextHint } from '../shared/MissingSharedContextHint';
 
 export type ConnectChatProps = {
   integrationIdentifier: string;
@@ -139,8 +140,7 @@ export const ConnectChat = (props: ConnectChatProps) => {
                   'nt-bg-foreground nt-p-2 nt-shadow-tooltip nt-rounded-lg nt-text-background nt-text-xs nt-max-w-[220px]',
               })}
             >
-              Missing context — provide a <code>context</code> prop on <code>ConnectChat</code> or{' '}
-              <code>NovuProvider</code> when using <code>connectionMode="shared"</code>
+              <MissingSharedContextHint component="ConnectChat" kind={identity().kind} />
             </Tooltip.Content>
           </Tooltip.Root>
         }

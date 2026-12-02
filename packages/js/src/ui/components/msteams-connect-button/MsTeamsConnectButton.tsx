@@ -13,6 +13,7 @@ import { buildDefaultConnectionIdentifier, DEFAULT_MSTEAMS_CONNECTION_IDENTIFIER
 import { Button, Motion } from '../primitives';
 import { Tooltip } from '../primitives/Tooltip';
 import { IconRendererWrapper } from '../shared/IconRendererWrapper';
+import { MissingSharedContextHint } from '../shared/MissingSharedContextHint';
 
 export type MsTeamsConnectButtonProps = {
   integrationIdentifier: string;
@@ -302,8 +303,7 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
                     'nt-bg-foreground nt-p-2 nt-shadow-tooltip nt-rounded-lg nt-text-background nt-text-xs nt-max-w-[220px]',
                 })}
               >
-                Missing context — provide a <code>context</code> prop on <code>MsTeamsConnectButton</code> or{' '}
-                <code>NovuProvider</code> when using <code>connectionMode="shared"</code>
+                <MissingSharedContextHint component="MsTeamsConnectButton" kind={identity().kind} />
               </Tooltip.Content>
             </Tooltip.Root>
           }
