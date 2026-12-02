@@ -324,6 +324,20 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       },
     },
   },
+  [EmailProviderIdEnum.Mandrill]: {
+    sourceStep: {
+      title: 'Create an API key for Novu',
+      description: (keyName) =>
+        `In Mandrill, open Settings, then SMTP & API Info, and add an API key with the description “${keyName}”. Leave test mode off: a test key accepts messages but never delivers them.`,
+      buttonLabel: 'Open Mandrill settings',
+      url: 'https://mandrillapp.com/settings',
+    },
+    credentialsTitle: 'Paste the API key',
+    credentialsDescription:
+      'The From address must be on a sending domain you’ve verified in Mandrill, under Settings and Domains.',
+    fieldOrder: [CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.From, CredentialsKeyEnum.SenderName],
+    fieldOverrides: SENDER_OVERRIDES,
+  },
   [EmailProviderIdEnum.Sendinblue]: {
     sourceStep: {
       title: 'Create an API key for Novu',
