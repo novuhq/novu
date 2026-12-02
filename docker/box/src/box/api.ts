@@ -21,9 +21,14 @@ export async function apiHas(path: string, headers: Record<string, string>): Pro
   }
 }
 
-export function stripe<T>(path: string, schema: z.ZodType<T>, form?: Record<string, string>): Promise<T> {
+export function stripe<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  form?: Record<string, string>,
+  method = form ? 'POST' : 'GET'
+): Promise<T> {
   return fetchJson(`https://api.stripe.com/v1${path}`, schema, {
-    method: form ? 'POST' : 'GET',
+    method,
     headers: { Authorization: `Bearer ${vars.STRIPE_API_KEY ?? ''}`, 'Stripe-Version': '2022-11-15' },
     ...(form && { form }),
   });

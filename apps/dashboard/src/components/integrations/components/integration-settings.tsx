@@ -723,8 +723,22 @@ export function IntegrationSettings({
                   </SetupTip>
                 ) : guidedSetupProviderId && provider.channel === ChannelTypeEnum.SMS ? (
                   <SetupTip>
-                    Novu texts each subscriber’s <code className="font-code">phone</code>. Set it when you create or
-                    identify subscribers.{' '}
+                    {provider.id === SmsProviderIdEnum.GenericSms ? (
+                      <>
+                        Novu sends each subscriber’s <code className="font-code">phone</code> to your endpoint as{' '}
+                        <code className="font-code">to</code>.
+                      </>
+                    ) : provider.id === SmsProviderIdEnum.SNS ? (
+                      <>
+                        Novu texts each subscriber’s <code className="font-code">phone</code>, which SNS takes only in
+                        E.164 format, such as <code className="font-code">+14155550132</code>.
+                      </>
+                    ) : (
+                      <>
+                        Novu texts each subscriber’s <code className="font-code">phone</code>.
+                      </>
+                    )}{' '}
+                    Set it when you create or identify subscribers.{' '}
                     <a href={SUBSCRIBERS_DOCS_URL} target="_blank" rel="noopener noreferrer" className="underline">
                       Read docs
                     </a>

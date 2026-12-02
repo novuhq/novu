@@ -383,6 +383,12 @@ export enum FeatureFlagsKeysEnum {
    * Default off.
    */
   IS_INTEGRATION_STORE_V_2_ENABLED = 'IS_INTEGRATION_STORE_V_2_ENABLED',
+  /**
+   * Records config and access changes in the audit log, for an organization whose plan includes audit logs.
+   * Organization-scoped. Create the boolean in LaunchDarkly for cloud. Self-hosted Enterprise, set
+   * `IS_AUDIT_LOGS_ENABLED=true` (API). Default off.
+   */
+  IS_AUDIT_LOGS_ENABLED = 'IS_AUDIT_LOGS_ENABLED',
 }
 
 export type FeatureFlags = {

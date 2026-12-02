@@ -191,9 +191,15 @@ overrides:
   # within the 1.4.x line). Widen the previous `<1.4.1` floor so transitive
   # consumers pick up the fix.
   node-forge@<1.4.3: ^1.4.3
-  ws@>=8.0.0 <8.21.0: ^8.21.0
-  ws@>=7.0.0 <7.5.11: ^7.5.11
-  websocket-driver@<0.7.5: ^0.7.5
+  # GHSA-37g9-w4hg-h9qr (high): ws denial of service. Patched in 8.23.0 and
+  # 7.5.14 (minor/patch bumps within the existing 8.x and 7.x lines).
+  ws@>=8.0.0 <8.23.0: ^8.23.0
+  ws@>=7.0.0 <7.5.14: ^7.5.14
+  # GHSA-v36f-rjg3-3v46 (critical) plus several high advisories (GHSA-c4gv-fww2-jp3r,
+  # GHSA-9g4r-f5gq-qjrr, GHSA-7487-9gcw-9w8w, GHSA-v674-7268-hvqh): websocket-driver
+  # vulnerabilities. Patched in 0.8.1. Transitive via
+  # firebase-admin > @firebase/database > faye-websocket.
+  websocket-driver@<0.8.1: ^0.8.1
   # Pin playground `nextjs` package's `next` to the patched 15.5.x release.
   # GHSA-2464-fhr4-w9xw (critical): Next.js unauthenticated RCE in the Image
   # Optimization API when SVG files are used. Patched in 15.5.28 for the 15.x
@@ -453,7 +459,10 @@ overrides:
   # earlier, patched in 6.6.12 (patch bump within the 6.6.x line). Transitive
   # via @nestjs/platform-socket.io > socket.io.
   engine.io@>=6.0.0 <6.6.12: ^6.6.12
-  cross-spawn@<6.0.6: ^6.0.6
+  # GHSA-ghv9-86vm-4v8m (critical): cross-spawn vulnerability. Patched in 6.0.7
+  # and 7.1.0 (patch/minor bumps within the 6.x and 7.x lines).
+  cross-spawn@<6.0.7: ^6.0.7
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
   path-to-regexp@>=0.2.0 <1.9.0: ^1.9.0
   path-to-regexp@>=3.0.0 <3.3.0: ^3.3.0
   path-to-regexp@>=6.0.0 <6.3.0: ^6.3.0

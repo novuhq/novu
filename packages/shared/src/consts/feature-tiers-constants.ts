@@ -60,6 +60,7 @@ export enum FeatureNameEnum {
   ACCOUNT_STANDARD_BUILT_IN_AUTHENTICATION_BOOLEAN = 'accountStandardBuiltInAuthenticationBoolean',
   ACCOUNT_CUSTOM_SAML_SSO_OIDC_BOOLEAN = 'accountCustomSamlSsoOidcBoolean',
   ACCOUNT_MULTI_FACTOR_AUTHENTICATION_BOOLEAN = 'accountMultiFactorAuthenticationBoolean',
+  ACCOUNT_AUDIT_LOGS_BOOLEAN = 'accountAuditLogsBoolean',
 
   // Compliance Features
   COMPLIANCE_GDPR_BOOLEAN = 'complianceGdprBoolean',
@@ -456,6 +457,13 @@ const novuServiceTiers: Record<FeatureNameEnum, Record<ApiServiceLevelEnum, Feat
     [ApiServiceLevelEnum.PRO]: 1,
     [ApiServiceLevelEnum.BUSINESS]: 1,
     [ApiServiceLevelEnum.ENTERPRISE]: 1,
+    [ApiServiceLevelEnum.UNLIMITED]: 1,
+  },
+  [FeatureNameEnum.ACCOUNT_AUDIT_LOGS_BOOLEAN]: {
+    [ApiServiceLevelEnum.FREE]: { label: 'Audit logs', value: false },
+    [ApiServiceLevelEnum.PRO]: { label: 'Audit logs', value: false },
+    [ApiServiceLevelEnum.BUSINESS]: { label: 'Audit logs', value: false },
+    [ApiServiceLevelEnum.ENTERPRISE]: { label: 'Audit logs', value: true },
     [ApiServiceLevelEnum.UNLIMITED]: 1,
   },
   [FeatureNameEnum.ACCOUNT_CUSTOM_SAML_SSO_OIDC_BOOLEAN]: {
