@@ -1,5 +1,5 @@
 import { checkNotificationMatchesFilter, isSameFilter, Notification, NotificationFilter, NovuError } from '@novu/js';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useDataRef } from './internal/useDataRef';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
 import { useSocketReconnect } from './internal/useSocketReconnect';
@@ -170,12 +170,23 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
     },
   });
 
-  // Bumped when another subscriber signs in, so a list the previous one started cannot land in the new one's state.
-  const identityGenerationRef = useRef(0);
+  const { begin } = useIdentitySwitch(novu, {
+    reset: () => {
+      setData(undefined);
+      setHasMore(false);
+      setError(undefined);
+      setIsLoading(true);
+      setIsFetching(false);
+    },
+    refetch: () => void refetch(),
+  });
 
   const fetchNotifications = useCallback(
     async (options?: { refetch: boolean }) => {
-      const identityGeneration = identityGenerationRef.current;
+      const isCurrent = begin();
+      if (!isCurrent) {
+        return;
+      }
       if (options?.refetch) {
         setError(undefined);
         setIsLoading(true);
@@ -189,7 +200,7 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
         after: options?.refetch ? undefined : afterRef.current,
       });
 
-      if (identityGeneration !== identityGenerationRef.current) {
+      if (!isCurrent()) {
         return;
       }
 
@@ -207,7 +218,7 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
         setIsFetching(false);
       }
     },
-    [novu, filterRef, afterRef, limit, onError, onSuccess]
+    [novu, filterRef, afterRef, limit, onError, onSuccess, begin]
   );
 
   useEffect(() => {
@@ -219,13 +230,6 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
     novu.notifications.clearCache({ filter: filterRef.current });
     return fetchNotifications({ refetch: true });
   }, [filterRef, novu, fetchNotifications]);
-
-  useIdentitySwitch(novu, () => {
-    identityGenerationRef.current += 1;
-    setData(undefined);
-    setHasMore(false);
-    void refetch();
-  });
 
   useSocketReconnect(novu, () => void refetch(), realtime);
 

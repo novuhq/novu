@@ -3,7 +3,7 @@ import { HttpError } from '../api/http-client';
 import { NovuEventEmitter } from '../event-emitter';
 import type { DefaultSchedule, Session as SessionResponse } from '../types';
 import { buildContextKey } from '../utils/build-context-key';
-import { NovuError, SubscriptionNotAllowedError } from '../utils/errors';
+import { NovuError, ReplacedSessionError, SubscriptionNotAllowedError } from '../utils/errors';
 import { isBrowser } from '../utils/is-browser';
 import { decodeJwtHeader, decodeJwtPayload, EXPIRY_SKEW_MS, getJwtExpiresAt, isJwtExpired } from '../utils/jwt';
 import { type SessionIdentity, type SubscriberIdentity, type TokenIdentity, warnOnce } from './identity';
@@ -223,9 +223,8 @@ export class Session {
       }
     }
 
-    throw new NovuError(
-      'The request was made with a session that is no longer current, for example because another subscriber or context signed in, so it was not sent',
-      undefined
+    throw new ReplacedSessionError(
+      'The request was made with a session that is no longer current, for example because another subscriber or context signed in, so it was not sent'
     );
   }
 
@@ -376,6 +375,9 @@ export class Session {
         }
         this.#tokens.add(response.token);
         this.#lastFailure = undefined;
+        if (identity.kind === 'token') {
+          this.#warnOnContextMismatch(identity);
+        }
       }
 
       if (response?.applicationIdentifier?.startsWith('pk_keyless_')) {
@@ -408,6 +410,15 @@ export class Session {
     // A subscriber identity is known without a session, so the previous one's data goes even when this failed.
     if (identity.kind === 'subscriber' && this.#recordSignedIn()) {
       this.#onSubscriberChange();
+    }
+  }
+
+  #warnOnContextMismatch(identity: TokenIdentity): void {
+    const requested = buildContextKey(identity.context);
+    if (requested && requested !== this.contextKey) {
+      warnOnce(
+        `[Novu] Context ${requested} was asked for, but the token is for ${this.contextKey || 'none'}; the token wins.`
+      );
     }
   }
 
@@ -503,7 +514,7 @@ export class Session {
   /** The customer sees nothing in the Inbox while their token source fails, so the reason goes to the console. */
   async #fetchLoginToken(identity: TokenIdentity): Promise<string> {
     try {
-      return await identity.getToken({});
+      return await identity.getToken(identity.context ? { context: identity.context } : {});
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       warnOnce(`[Novu] ${reason}. The Inbox stays signed out until getting a token succeeds.`);
