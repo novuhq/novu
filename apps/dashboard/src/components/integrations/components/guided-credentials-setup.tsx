@@ -60,6 +60,8 @@ type CredentialsGuide = {
     title: string;
     description: string;
     fileKeys: CredentialsKeyEnum[];
+    /** What the region list asks for while empty, for an AWS key; it says where the SES identity is otherwise. */
+    regionPlaceholder?: string;
   };
   /** Step 3, for providers whose delivery webhook Novu can track. */
   tracking?: {
@@ -137,6 +139,16 @@ const ONESIGNAL_PASTED: PastedCredentials = {
     [CredentialsKeyEnum.ApiKey]: 'App API key',
   },
 };
+
+/** What the IAM user Novu texts with may do: publish through SNS, which a text to a phone number needs on "*". */
+const SNS_SEND_POLICY = JSON.stringify(
+  {
+    Version: '2012-10-17',
+    Statement: [{ Effect: 'Allow', Action: ['sns:Publish'], Resource: '*' }],
+  },
+  null,
+  2
+);
 
 /** What the IAM user Novu sends with may do: send email, and nothing else in the account. */
 const SES_SEND_POLICY = JSON.stringify(
@@ -452,6 +464,33 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       [CredentialsKeyEnum.AuthenticationTokenKey]: CredentialsKeyEnum.AuthenticateByToken,
     },
   },
+  [SmsProviderIdEnum.SNS]: {
+    sourceStep: {
+      title: 'Create an IAM user for Novu',
+      // IAM user names take no spaces or dashes other than the hyphen, so "Novu – Development" is "Novu-Development".
+      description: (keyName) =>
+        `In IAM, create a user named “${keyName.replace(/[^A-Za-z0-9+=,.@_]+/g, '-')}” and attach the publish-only policy as an inline policy. Then, under Security credentials, create an access key and download the .csv file.`,
+      buttonLabel: 'Open AWS IAM',
+      url: 'https://console.aws.amazon.com/iam/home#/users/create',
+      copyable: { label: 'Copy publish-only policy', value: SNS_SEND_POLICY },
+    },
+    credentialsDescription: 'Choose the region you send text messages from.',
+    fileUpload: {
+      kind: 'awsAccessKey',
+      isOnlyMode: true,
+      title: 'Add the access key',
+      description:
+        'Drop the .csv file AWS downloaded; Novu reads it in your browser. A new account is in the SMS sandbox: it texts only verified numbers, under a USD 1 monthly spend limit, until you request production access in the region you choose.',
+      fileKeys: [CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.SecretKey],
+      regionPlaceholder: 'Where you send text messages from',
+    },
+    fieldOrder: [CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.SecretKey, CredentialsKeyEnum.Region],
+    fieldOverrides: {
+      [CredentialsKeyEnum.ApiKey]: { placeholder: 'AKIA…' },
+      [CredentialsKeyEnum.Region]: { displayName: 'Region', placeholder: 'us-east-1' },
+    },
+    pasted: AWS_PASTED,
+  },
   [SmsProviderIdEnum.Twilio]: {
     sourceStep: {
       title: 'Copy your credentials from Twilio',
@@ -751,7 +790,13 @@ export function GuidedCredentialsSetup({
 
     if (isQuickSetup && fileUpload.kind === 'awsAccessKey' && credential.key === CredentialsKeyEnum.Region) {
       return (
-        <AwsRegionField key={credential.key} control={control} label={credential.displayName} isReadOnly={isReadOnly} />
+        <AwsRegionField
+          key={credential.key}
+          control={control}
+          label={credential.displayName}
+          placeholder={fileUpload.regionPlaceholder}
+          isReadOnly={isReadOnly}
+        />
       );
     }
 

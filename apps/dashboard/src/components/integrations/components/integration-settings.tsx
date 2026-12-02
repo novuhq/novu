@@ -728,6 +728,11 @@ export function IntegrationSettings({
                         Novu sends each subscriber’s <code className="font-code">phone</code> to your endpoint as{' '}
                         <code className="font-code">to</code>.
                       </>
+                    ) : provider.id === SmsProviderIdEnum.SNS ? (
+                      <>
+                        Novu texts each subscriber’s <code className="font-code">phone</code>, which SNS takes only in
+                        E.164 format, such as <code className="font-code">+14155550132</code>.
+                      </>
                     ) : (
                       <>
                         Novu texts each subscriber’s <code className="font-code">phone</code>.
