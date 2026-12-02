@@ -120,4 +120,21 @@ describe('Create checkout session #novu-v2', async () => {
       subscription_data: { metadata: { userId: 'user_id' } },
     });
   });
+
+  it('also names Novu support on the subscription when it started the checkout signed in as the member', async () => {
+    const usecase = new CreateCheckoutSession(stripeStub, getOrCreateCustomer, getPrices, auditLogsFlag(true));
+
+    await usecase.execute({
+      organizationId: 'organization_id',
+      userId: 'user_id',
+      impersonatorId: 'staff_id',
+      billingInterval: StripeBillingIntervalEnum.MONTH,
+      apiServiceLevel: ApiServiceLevelEnum.BUSINESS,
+      origin: dashboardOrigin,
+    });
+
+    expect(checkoutCreateStub.lastCall.args.at(0)).to.deep.include({
+      subscription_data: { metadata: { userId: 'user_id', impersonatorId: 'staff_id' } },
+    });
+  });
 });

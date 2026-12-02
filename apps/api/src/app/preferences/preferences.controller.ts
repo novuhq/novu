@@ -21,7 +21,7 @@ import {
   UserSession,
   workflowResource,
 } from '@novu/application-generic';
-import { NotificationTemplateRepository } from '@novu/dal';
+import { NotificationTemplateRepository, PreferencesRepository } from '@novu/dal';
 import { AuditActionEnum, PreferencesTypeEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { UpsertPreferencesDto } from './dtos/upsert-preferences.dto';
@@ -39,6 +39,7 @@ export class PreferencesController {
     private getPreferences: GetPreferences,
     private deletePreferences: DeletePreferencesUseCase,
     private notificationTemplateRepository: NotificationTemplateRepository,
+    private preferencesRepository: PreferencesRepository,
     private auditLogService: AuditLogService
   ) {}
 
@@ -118,15 +119,21 @@ export class PreferencesController {
     });
   }
 
+  /**
+   * The preferences set on the workflow through this route. Read from the stored set itself on the primary, not
+   * through the preference cache or a replica, so the read after a save sees that save.
+   */
   private async readSetPreferences(user: UserSessionData, workflowId: string) {
-    const preferences = await this.getPreferences.safeExecute(
-      GetPreferencesCommand.create({
-        templateId: workflowId,
-        environmentId: user.environmentId,
-        organizationId: user.organizationId,
-      })
+    const set = await this.preferencesRepository.findOne(
+      {
+        _environmentId: user.environmentId,
+        _organizationId: user.organizationId,
+        _templateId: workflowId,
+        type: PreferencesTypeEnum.USER_WORKFLOW,
+      },
+      'preferences'
     );
 
-    return preferences?.source?.[PreferencesTypeEnum.USER_WORKFLOW] ?? null;
+    return set?.preferences ?? null;
   }
 }

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import {
   AnalyticsService,
@@ -88,8 +88,13 @@ export class UpsertLayout {
           userId: command.userId,
         })
       );
-    } catch {
-      return null;
+    } catch (error) {
+      // Only a layout that isn't there yet makes this save a create; any other failure skips the event.
+      if (error instanceof NotFoundException) {
+        return null;
+      }
+
+      throw error;
     }
   }
 

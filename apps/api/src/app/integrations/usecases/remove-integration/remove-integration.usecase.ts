@@ -78,6 +78,17 @@ export class RemoveIntegration {
         );
       });
 
+      const { channel } = existingIntegration;
+
+      // Its channel connections and agent links go with it: one deleted integration. Recorded once the delete is
+      // committed, so the priority update below can't hide it by failing.
+      await this.auditLogService.record(existingIntegration._organizationId, () => ({
+        action: AuditActionEnum.INTEGRATION_DELETED,
+        environmentId: existingIntegration._environmentId,
+        resource: integrationResource(existingIntegration),
+        details: { providerId: existingIntegration.providerId, ...(channel ? { channel } : {}) },
+      }));
+
       void this.channelEndpointRepository
         .delete({
           integrationIdentifier: existingIntegration.identifier,
@@ -91,7 +102,6 @@ export class RemoveIntegration {
           );
         });
 
-      const { channel } = existingIntegration;
       const isChannelSupportsPrimary = !!channel && CHANNELS_WITH_PRIMARY.includes(channel);
       if (isChannelSupportsPrimary) {
         await this.integrationRepository.recalculatePriorityForAllActive({
@@ -100,14 +110,6 @@ export class RemoveIntegration {
           channel,
         });
       }
-
-      // Its channel connections and agent links go with it: one deleted integration.
-      await this.auditLogService.record(existingIntegration._organizationId, () => ({
-        action: AuditActionEnum.INTEGRATION_DELETED,
-        environmentId: existingIntegration._environmentId,
-        resource: integrationResource(existingIntegration),
-        details: { providerId: existingIntegration.providerId, ...(channel ? { channel } : {}) },
-      }));
     } catch (e) {
       if (e instanceof DalException) {
         throw new BadRequestException(e.message);

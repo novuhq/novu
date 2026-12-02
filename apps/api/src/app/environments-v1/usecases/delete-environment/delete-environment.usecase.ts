@@ -48,6 +48,13 @@ export class DeleteEnvironment {
       _organizationId: command.organizationId,
     });
 
+    // Recorded once the environment is gone: a cleanup below that fails can't hide the deletion.
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.ENVIRONMENT_DELETED,
+      environmentId: environment._id,
+      resource: environmentResource(environment),
+    }));
+
     const integrations = await this.integrationRepository.find({
       _organizationId: command.organizationId,
       _environmentId: command.environmentId,
@@ -66,11 +73,5 @@ export class DeleteEnvironment {
         );
       }
     });
-
-    await this.auditLogService.record(command.organizationId, () => ({
-      action: AuditActionEnum.ENVIRONMENT_DELETED,
-      environmentId: environment._id,
-      resource: environmentResource(environment),
-    }));
   }
 }

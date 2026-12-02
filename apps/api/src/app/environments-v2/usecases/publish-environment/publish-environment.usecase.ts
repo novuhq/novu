@@ -13,6 +13,7 @@ import {
   SyncActionEnum,
 } from '../../types/sync.types';
 import { AgentSyncStrategy } from '../sync-strategies/agent-sync.strategy';
+import { partialSyncResultOf } from '../sync-strategies/base/operations/partial-sync-result';
 import { LayoutSyncStrategy } from '../sync-strategies/layout-sync.strategy';
 import { WorkflowSyncStrategy } from '../sync-strategies/workflow-sync.strategy';
 import { PublishEnvironmentCommand } from './publish-environment.command';
@@ -67,9 +68,25 @@ export class PublishEnvironmentUseCase {
       this.logger.info(`Starting environment publish from ${sourceEnvironmentId} to ${command.targetEnvironmentId}`);
 
       const strategies = [this.workflowSyncStrategy, this.layoutSyncStrategy, this.agentSyncStrategy];
+      const results: ISyncResult[] = [];
 
-      // One publish: the workflows, layouts and agents it saves in the target record nothing on their own.
-      const results = await runWithoutAuditRecording(() => this.executeSync(strategies, syncContext));
+      try {
+        // One publish: the workflows, layouts and agents it saves in the target record nothing on their own.
+        await runWithoutAuditRecording(() => this.executeSync(strategies, syncContext, results));
+      } catch (error) {
+        // What reached the target before the failure stays there: the publish still records it, with the failure.
+        if (!options.dryRun) {
+          const partial = error instanceof Error ? partialSyncResultOf(error) : undefined;
+          await this.recordPublish(
+            command,
+            sourceEnvironment,
+            targetEnvironment,
+            partial ? [...results, partial] : results
+          );
+        }
+
+        throw error;
+      }
 
       const summary = this.calculateSummary(results);
 
@@ -93,9 +110,8 @@ export class PublishEnvironmentUseCase {
     }
   }
 
-  private async executeSync(strategies: ISyncStrategy[], context: ISyncContext): Promise<ISyncResult[]> {
-    const results: ISyncResult[] = [];
-
+  /** Runs each strategy in turn, adding its result to `results` as soon as it finishes. */
+  private async executeSync(strategies: ISyncStrategy[], context: ISyncContext, results: ISyncResult[]): Promise<void> {
     if (context.options.dryRun) {
       // For dry runs, we don't need transactions
       for (const strategy of strategies) {
@@ -110,8 +126,6 @@ export class PublishEnvironmentUseCase {
         results.push(result);
       }
     }
-
-    return results;
   }
 
   /** Names what the publish changed in the target; a publish that changed nothing records nothing. */

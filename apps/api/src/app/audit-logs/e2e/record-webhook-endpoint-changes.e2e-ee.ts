@@ -28,23 +28,36 @@ describe('Audit log: webhook endpoints, from Svix operational webhooks #novu-v2'
     );
   });
 
-  function sendEvent(type: string, data: Record<string, unknown> = {}, signWith = secret) {
-    const payload = JSON.stringify({
-      type,
-      timestamp: new Date().toISOString(),
-      data: { appId: 'app_audit', appUid, endpointId: 'ep_audit', endpointUid: null, ...data },
-    });
-    const id = `msg_${randomUUID()}`;
+  type SvixMessage = { id: string; payload: string };
+
+  /** A message as Svix sends it, with an id of its own. */
+  function newMessage(type: string, data: Record<string, unknown> = {}): SvixMessage {
+    return {
+      id: `msg_${randomUUID()}`,
+      payload: JSON.stringify({
+        type,
+        timestamp: new Date().toISOString(),
+        data: { appId: 'app_audit', appUid, endpointId: 'ep_audit', endpointUid: null, ...data },
+      }),
+    };
+  }
+
+  /** One delivery of a message, signed as it's sent, as Svix signs each retry. */
+  function deliver(message: SvixMessage, signWith = secret) {
     const sentAt = new Date();
 
     return session()
       .testAgent.post('/v1/webhooks/svix')
       .set('Authorization', '')
       .set('Content-Type', 'application/json')
-      .set('svix-id', id)
+      .set('svix-id', message.id)
       .set('svix-timestamp', String(Math.floor(sentAt.getTime() / 1000)))
-      .set('svix-signature', new Webhook(signWith).sign(id, sentAt, payload))
-      .send(payload);
+      .set('svix-signature', new Webhook(signWith).sign(message.id, sentAt, message.payload))
+      .send(message.payload);
+  }
+
+  function sendEvent(type: string, data: Record<string, unknown> = {}, signWith = secret) {
+    return deliver(newMessage(type, data), signWith);
   }
 
   const personActions: Array<[string, AuditActionEnum]> = [
@@ -73,6 +86,15 @@ describe('Audit log: webhook endpoints, from Svix operational webhooks #novu-v2'
     expect(event.actor).to.deep.equal({ type: AuditActorTypeEnum.SERVICE, id: AuditSourceEnum.SVIX, name: 'Svix' });
     expect(event.source).to.equal(AuditSourceEnum.SVIX);
     expect(event.ip).to.equal(undefined);
+  });
+
+  it('records a message once when Svix delivers it again', async () => {
+    const message = newMessage('endpoint.created');
+
+    await deliver(message).expect(204);
+    await deliver(message).expect(204);
+
+    await expectOneAuditEvent(session(), AuditActionEnum.WEBHOOK_ENDPOINT_CREATED);
   });
 
   it('records a person turning off an endpoint as unknown', async () => {

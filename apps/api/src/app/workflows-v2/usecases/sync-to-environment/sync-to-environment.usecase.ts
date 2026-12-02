@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException, Optional } from '@n
 import { ModuleRef } from '@nestjs/core';
 import {
   AuditLogService,
+  type AuditScope,
   FeatureFlagsService,
   GetWorkflowCommand,
   GetWorkflowUseCase,
@@ -86,13 +87,31 @@ export class SyncToEnvironmentUseCase {
 
   /**
    * One publish: the workflow, layouts and step resolvers it saves in the target environment record nothing on
-   * their own.
+   * their own. It records once the workflow reaches the target, even when a later part of the publish fails.
    */
   @InstrumentUsecase()
   async execute(command: SyncToEnvironmentCommand): Promise<WorkflowResponseDto> {
     const audit = await this.auditLogService.forOrganization(command.user.organizationId);
-    const published = await runWithoutAuditRecording(() => this.publish(command));
+    const saved: { workflow?: WorkflowResponseDto } = {};
 
+    try {
+      return await runWithoutAuditRecording(() =>
+        this.publish(command, (workflow) => {
+          saved.workflow = workflow;
+        })
+      );
+    } finally {
+      if (saved.workflow) {
+        await this.recordPublish(audit, command, saved.workflow);
+      }
+    }
+  }
+
+  private async recordPublish(
+    audit: AuditScope,
+    command: SyncToEnvironmentCommand,
+    published: WorkflowResponseDto
+  ): Promise<void> {
     await audit.record(async () => {
       const source = await this.environmentRepository.findOne(
         { _id: command.user.environmentId, _organizationId: command.user.organizationId },
@@ -106,11 +125,12 @@ export class SyncToEnvironmentUseCase {
         details: { fromEnvironment: source?.name ?? command.user.environmentId },
       };
     });
-
-    return published;
   }
 
-  private async publish(command: SyncToEnvironmentCommand): Promise<WorkflowResponseDto> {
+  private async publish(
+    command: SyncToEnvironmentCommand,
+    onSaved: (workflow: WorkflowResponseDto) => void
+  ): Promise<WorkflowResponseDto> {
     if (command.user.environmentId === command.targetEnvironmentId) {
       throw new BadRequestException('Cannot sync workflow to the same environment');
     }
@@ -189,6 +209,9 @@ export class SyncToEnvironmentUseCase {
         session: command.session,
       })
     );
+
+    // The workflow is in the target now: the publish records it, whatever happens below.
+    onSaved(upsertedWorkflow);
 
     await this.syncStepResolver(command, sourceWorkflow, upsertedWorkflow);
 

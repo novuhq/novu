@@ -1,6 +1,7 @@
 import { MessageTemplateRepository } from '@novu/dal';
 import { workflow } from '@novu/framework';
 import { AuditActionEnum, AuditResourceTypeEnum, StepTypeEnum, WorkflowCreationSourceEnum } from '@novu/shared';
+import { NotificationTemplateService } from '@novu/testing';
 import { expect } from 'chai';
 import getPort from 'get-port';
 import { TestBridgeServer } from '../../../../e2e/test-bridge-server';
@@ -128,6 +129,33 @@ describe('Audit log: workflows #novu-v2', () => {
 
     const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_STATUS_CHANGED);
     expect(changesByField(event).active).to.deep.include({ before: true, after: false });
+  });
+
+  it("records a step's message edited through the older workflows API", async () => {
+    const workflow = await new NotificationTemplateService(
+      session().user._id,
+      session().organization._id,
+      session().environment._id
+    ).createTemplate({ steps: [{ type: StepTypeEnum.EMAIL, subject: 'Welcome', content: 'Hello' }] });
+    const [step] = workflow.steps;
+
+    await session()
+      .testAgent.put(`/v1/workflows/${workflow._id}`)
+      .send({
+        steps: [
+          {
+            _id: step._id,
+            _templateId: step._templateId,
+            template: { type: StepTypeEnum.EMAIL, subject: 'Welcome aboard', content: 'Hello' },
+          },
+        ],
+      })
+      .expect(200);
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+    expectMemberFromDashboard(event, session());
+    const subject = Object.entries(changesByField(event)).find(([field]) => field.endsWith('message.subject'));
+    expect(subject?.[1]).to.deep.include({ before: 'Welcome', after: 'Welcome aboard' });
   });
 
   it('records a deleted workflow', async () => {

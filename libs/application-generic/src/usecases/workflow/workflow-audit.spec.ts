@@ -56,6 +56,65 @@ describe('workflow audit views', () => {
     );
   });
 
+  it("shows a step's message, conditions and settings as the older API saves them", () => {
+    const savedWith = (subject: string) =>
+      ({
+        _id: 'wf-1',
+        name: 'Welcome',
+        triggers: [{ identifier: 'welcome' }],
+        steps: [
+          {
+            _id: 'step-1',
+            _templateId: 'message-1',
+            name: 'Email',
+            active: true,
+            filters: [{ isNegated: false, type: 'GROUP', value: 'AND', children: [] }],
+            metadata: { amount: 5, unit: 'minutes' },
+            template: { type: 'email', subject, content: 'Hello' },
+          },
+        ],
+      }) as unknown as NotificationTemplateEntity;
+
+    const before = workflowEntityAuditView(savedWith('Hi'));
+    const after = workflowEntityAuditView(savedWith('Hi there'));
+
+    expect(before.steps[0]).toMatchObject({
+      id: 'message-1',
+      active: true,
+      metadata: { amount: 5, unit: 'minutes' },
+      message: { type: 'email', subject: 'Hi', content: 'Hello' },
+    });
+    expect(after.steps[0].message?.subject).toBe('Hi there');
+    expect({ ...after.steps[0], message: before.steps[0].message }).toEqual(before.steps[0]);
+  });
+
+  it("tells a step apart by its step id when it has one, and by its message's id otherwise", () => {
+    const view = workflowEntityAuditView({
+      name: 'Welcome',
+      steps: [
+        { _id: 'step-1', _templateId: 'message-1', stepId: 'send-email', name: 'Email' },
+        { _id: 'step-2', _templateId: 'message-2', name: 'SMS' },
+      ],
+    } as unknown as NotificationTemplateEntity);
+
+    expect(view.steps[0]).not.toHaveProperty('id');
+    expect(view.steps[1]).toMatchObject({ id: 'message-2' });
+  });
+
+  it('compares the preferences set on a workflow only when both sides were read for it', () => {
+    const workflow = {
+      ...storedWorkflow(code('Hi')),
+      userPreferences: { all: { enabled: true, readOnly: true }, channels: {} },
+      defaultPreferences: { all: { enabled: true, readOnly: false }, channels: {} },
+    } as unknown as NotificationTemplateEntity;
+
+    expect(workflowEntityAuditView(workflow)).not.toHaveProperty('preferences');
+    expect(workflowEntityAuditView(workflow, { withPreferences: true }).preferences).toEqual({
+      user: { all: { enabled: true, readOnly: true }, channels: {} },
+      default: { all: { enabled: true, readOnly: false }, channels: {} },
+    });
+  });
+
   it('records a status change only when a save turned the workflow on or off', () => {
     const resource = workflowResource({ _id: 'wf-1', name: 'Welcome' });
 

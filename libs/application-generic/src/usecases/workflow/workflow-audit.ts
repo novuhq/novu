@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import type { NotificationTemplateEntity } from '@novu/dal';
+import type { MessageTemplateEntity, NotificationStepData, NotificationTemplateEntity } from '@novu/dal';
 import { AuditActionEnum, AuditResourceTypeEnum, type IAuditEventResource, isRecord } from '@novu/shared';
+import type { WorkflowWithPreferencesResponseDto } from '../../dtos/get-workflow-with-preferences.dto';
 import type { WorkflowResponseDto } from '../../dtos/workflow/workflow-response.dto';
 import type { AuditScopedReport } from '../../services/audit-log/audit-log.types';
 
@@ -18,7 +19,13 @@ type StoredWorkflow = Pick<
   | 'rawData'
   | 'triggers'
   | 'steps'
->;
+> &
+  Partial<Pick<WorkflowWithPreferencesResponseDto, 'userPreferences' | 'defaultPreferences'>>;
+
+export type WorkflowEntityAuditViewOptions = {
+  /** Compares the preferences set on the workflow: only when both sides were read for it, as a code sync's aren't. */
+  withPreferences?: boolean;
+};
 
 /** A workflow in the audit log, named as people know it: by its identifier and name. */
 export function workflowResource(workflow: {
@@ -38,8 +45,9 @@ export function workflowResource(workflow: {
 }
 
 /**
- * A workflow as the editor and the API save it: its settings, the preferences set on it, and each step's content.
- * Whether it's active is left out; turning it on or off records as a status change of its own.
+ * A workflow as the editor and the API save it: its settings, its preferences (those people set, and its own
+ * defaults), and each step's content. Whether it's active is left out; turning it on or off records as a status
+ * change of its own.
  */
 export function workflowAuditView(workflow: WorkflowResponseDto) {
   return {
@@ -52,7 +60,9 @@ export function workflowAuditView(workflow: WorkflowResponseDto) {
     validatePayload: workflow.validatePayload,
     isTranslationEnabled: workflow.isTranslationEnabled,
     agent: workflow.agent ?? undefined,
-    preferences: workflow.preferences?.user ?? undefined,
+    preferences: workflow.preferences
+      ? { user: workflow.preferences.user ?? undefined, default: workflow.preferences.default }
+      : undefined,
     steps: workflow.steps.map((step) => ({
       stepId: step.stepId,
       name: step.name,
@@ -65,10 +75,11 @@ export function workflowAuditView(workflow: WorkflowResponseDto) {
 }
 
 /**
- * A workflow as it's stored: what the older API and a code sync save. A code workflow's definition shows as a short
- * fingerprint, for the workflow and for each step, so a sync that changes only code still shows where.
+ * A workflow as it's stored: what the older API and a code sync save, with each step's conditions, settings and
+ * message. A code workflow's definition shows as a short fingerprint, for the workflow and for each step, so a sync
+ * that changes only code still shows where.
  */
-export function workflowEntityAuditView(workflow: StoredWorkflow) {
+export function workflowEntityAuditView(workflow: StoredWorkflow, options: WorkflowEntityAuditViewOptions = {}) {
   const code = codeFingerprints(workflow.rawData);
 
   return {
@@ -82,12 +93,55 @@ export function workflowEntityAuditView(workflow: StoredWorkflow) {
     validatePayload: workflow.validatePayload,
     isTranslationEnabled: workflow.isTranslationEnabled,
     agent: workflow.agent ?? undefined,
+    ...(options.withPreferences
+      ? { preferences: { user: workflow.userPreferences ?? undefined, default: workflow.defaultPreferences } }
+      : {}),
     ...(code ? { code: code.workflow } : {}),
     steps: (workflow.steps ?? []).map((step) => ({
+      // A step the older API saved without a step id is told apart by its message, which a save keeps.
+      ...(!step.stepId && step._templateId ? { id: String(step._templateId) } : {}),
       stepId: step.stepId,
       name: step.name,
+      ...storedStepView(step),
       ...(step.stepId && code?.steps.has(step.stepId) ? { code: code.steps.get(step.stepId) } : {}),
     })),
+  };
+}
+
+/** What a stored step does: when it runs, how it behaves, and the message it sends. */
+function storedStepView(step: NonNullable<StoredWorkflow['steps']>[number]) {
+  return {
+    active: step.active,
+    shouldStopOnFail: step.shouldStopOnFail,
+    replyCallback: step.replyCallback,
+    filters: step.filters,
+    metadata: step.metadata,
+    ...(step.template ? { message: messageView(step.template) } : {}),
+    ...(step.variants?.length ? { variants: step.variants.map(variantView) } : {}),
+  };
+}
+
+function variantView(variant: NotificationStepData) {
+  return {
+    ...(variant._templateId ? { id: String(variant._templateId) } : {}),
+    filters: variant.filters,
+    ...(variant.template ? { message: messageView(variant.template) } : {}),
+  };
+}
+
+/** A message as the older API writes it; a code step's message comes from its code, shown by its fingerprint. */
+function messageView(template: MessageTemplateEntity) {
+  return {
+    type: template.type,
+    subject: template.subject,
+    content: template.content,
+    contentType: template.contentType,
+    title: template.title,
+    preheader: template.preheader,
+    senderName: template.senderName,
+    cta: template.cta,
+    actor: template.actor,
+    layoutId: template._layoutId,
   };
 }
 

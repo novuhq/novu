@@ -91,6 +91,14 @@ export class UpdateWorkflowV0 {
   async execute(command: UpdateWorkflowCommandV0): Promise<WorkflowWithPreferencesResponseDto> {
     await this.validatePayload(command);
 
+    /*
+     * While this save is recorded, a save through the API also compares the workflow's preferences, read past the
+     * preference cache so the read after the save sees it. A code sync passes the workflow it read, which carries
+     * none: its preferences show through the code's fingerprint.
+     */
+    const audit = await this.auditLogService.forOrganization(command.organizationId);
+    const comparesPreferences = audit.isRecording && !command.existingWorkflow;
+
     const existingTemplate: WorkflowWithPreferencesResponseDto = command.existingWorkflow
       ? { ...command.existingWorkflow, userPreferences: null, defaultPreferences: DEFAULT_WORKFLOW_PREFERENCES }
       : await this.getWorkflowWithPreferencesUseCase.execute(
@@ -98,6 +106,7 @@ export class UpdateWorkflowV0 {
             workflowIdOrInternalId: command.id,
             environmentId: command.environmentId,
             organizationId: command.organizationId,
+            skipPreferencesCache: comparesPreferences,
           })
         );
     if (!existingTemplate) throw new NotFoundException(`Notification template with id ${command.id} not found`);
@@ -338,17 +347,17 @@ export class UpdateWorkflowV0 {
         organizationId: command.organizationId,
         workflowIdOrInternalId: command.id,
         session: command.session,
+        skipPreferencesCache: comparesPreferences,
       })
     );
 
     // What this save changed, and, apart from that, whether it turned the workflow on or off.
-    const audit = await this.auditLogService.forOrganization(command.organizationId);
     await audit.record(() =>
       workflowUpdatedReport(
         command.environmentId,
         workflowResource(notificationTemplateWithStepTemplate),
-        workflowEntityAuditView(existingTemplate),
-        workflowEntityAuditView(notificationTemplateWithStepTemplate)
+        workflowEntityAuditView(existingTemplate, { withPreferences: comparesPreferences }),
+        workflowEntityAuditView(notificationTemplateWithStepTemplate, { withPreferences: comparesPreferences })
       )
     );
     await audit.record(() =>

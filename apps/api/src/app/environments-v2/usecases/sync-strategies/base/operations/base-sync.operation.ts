@@ -9,6 +9,7 @@ import {
 import { SyncResultBuilder } from '../../builders/sync-result.builder';
 import { SKIP_REASONS, SYNC_ACTIONS } from '../../constants/sync.constants';
 import { IBaseComparator, IBaseDeleteService, IBaseRepositoryService, IBaseSyncService } from '../interfaces';
+import { keepPartialSyncResult } from './partial-sync-result';
 
 interface IResourceSyncDecision<T> {
   resource: T;
@@ -118,7 +119,9 @@ export abstract class BaseSyncOperation<T> {
       return resultBuilder.build();
     } catch (error) {
       this.logger.error(this.getSyncCompleteFailedMessage(error.message));
-      throw error;
+
+      // What synced before the failure stays in the target: a publish still names it.
+      throw error instanceof Error ? keepPartialSyncResult(error, resultBuilder.build()) : error;
     }
   }
 
@@ -173,6 +176,7 @@ export abstract class BaseSyncOperation<T> {
           resultBuilder.addSkipped(
             this.repositoryService.getResourceIdentifier(decision.resource),
             this.getResourceName(decision.resource),
+            // biome-ignore lint/style/noNonNullAssertion: existing skip reason assertion is outside this change
             decision.reason!
           );
           this.logger.debug(this.getSyncSkipMessage(this.getResourceName(decision.resource), decision.action));
