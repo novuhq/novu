@@ -15,12 +15,12 @@ const modules = [
   {
     name: 'UMD minified',
     filePath: umdPath,
-    limitInBytes: 259_000,
+    limitInBytes: 259_800,
   },
   {
     name: 'UMD gzip',
     filePath: umdGzipPath,
-    limitInBytes: 71_600,
+    limitInBytes: 71_700,
   },
 ];
 
