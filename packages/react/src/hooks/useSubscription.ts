@@ -52,6 +52,9 @@ export const useSubscription = (props: UseSubscriptionProps): UseSubscriptionRes
   const fetchSubscription = useCallback(
     async (options?: { refetch: boolean }) => {
       const isCurrent = begin();
+      if (!isCurrent) {
+        return;
+      }
       const { topicKey, identifier, onSuccess, onError } = propsRef.current;
       if (options?.refetch) {
         setError(undefined);

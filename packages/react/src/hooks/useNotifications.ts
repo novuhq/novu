@@ -184,6 +184,9 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
   const fetchNotifications = useCallback(
     async (options?: { refetch: boolean }) => {
       const isCurrent = begin();
+      if (!isCurrent) {
+        return;
+      }
       if (options?.refetch) {
         setError(undefined);
         setIsLoading(true);

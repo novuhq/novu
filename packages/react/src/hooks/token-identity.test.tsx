@@ -384,6 +384,90 @@ describe('switching the context of a token source', () => {
     expect(state.notifications).toEqual(['globex_dana_notification']);
   });
 
+  it('stays loaded when a refetch saved before the switch is called after it', async () => {
+    let state: { notifications?: string[]; isLoading?: boolean; isFetching?: boolean; refetch?: () => Promise<void> } =
+      {};
+    const Probe = () => {
+      const { notifications, isLoading, isFetching, refetch } = useNotifications();
+      state = { notifications: notifications?.map((notification) => notification.id), isLoading, isFetching, refetch };
+
+      return null;
+    };
+    const App = ({ tenant }: { tenant: string }) => (
+      <NovuProvider applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} context={{ tenant }}>
+        <Probe />
+      </NovuProvider>
+    );
+    const view = render(<App tenant="acme" />);
+    await flush();
+    const acmeRefetch = state.refetch;
+    view.rerender(<App tenant="globex" />);
+    await flush();
+
+    await act(async () => {
+      await acmeRefetch?.();
+    });
+    await flush();
+
+    expect(state).toMatchObject({
+      notifications: ['globex_dana_notification'],
+      isLoading: false,
+      isFetching: false,
+    });
+  });
+
+  it('shows the answer of the client on screen when a switch to another client is abandoned', async () => {
+    let state: { notifications?: string[]; isLoading?: boolean; refetch?: () => Promise<void> } = {};
+    const Probe = () => {
+      const { notifications, isLoading, refetch } = useNotifications();
+      React.useEffect(() => {
+        state = { notifications: notifications?.map((notification) => notification.id), isLoading, refetch };
+      });
+
+      return null;
+    };
+    const never = new Promise<never>(() => {});
+    const Suspends = ({ suspend }: { suspend: boolean }) => {
+      if (suspend) {
+        throw never;
+      }
+
+      return null;
+    };
+    let switchTenant: (tenant: string) => void = () => {};
+    const App = () => {
+      const [tenant, setTenant] = React.useState('acme');
+      switchTenant = (next) => React.startTransition(() => setTenant(next));
+
+      return (
+        <NovuProvider applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} context={{ tenant }}>
+          <React.Suspense fallback={null}>
+            <Probe />
+            <Suspends suspend={tenant === 'globex'} />
+          </React.Suspense>
+        </NovuProvider>
+      );
+    };
+    render(<App />);
+    await flush();
+    heldLists.set('dana@acme', () => {});
+    let acmeRefetch: Promise<void> | undefined;
+    act(() => {
+      acmeRefetch = state.refetch?.();
+    });
+    await flush();
+
+    act(() => switchTenant('globex'));
+    await flush();
+    await act(async () => {
+      heldLists.get('dana@acme')?.();
+      await acmeRefetch;
+    });
+    await flush();
+
+    expect(state).toMatchObject({ notifications: ['acme_dana_notification'], isLoading: false });
+  });
+
   it("does not show the old context's bell count in the Inbox when the route refuses the new context", async () => {
     const App = ({ tenant }: { tenant: string }) => (
       <Inbox

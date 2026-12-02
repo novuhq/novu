@@ -2,6 +2,7 @@ import type { Novu } from '@novu/js';
 import { subscribeToIdentitySwitch } from '@novu/js/internal';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDataRef } from './useDataRef';
+import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 
 type IdentitySwitchHandlers = {
   /** Drops the previous identity's state. */
@@ -12,13 +13,17 @@ type IdentitySwitchHandlers = {
 
 /**
  * Handles another subscriber or context signing in, either on `novu` (for example after a logout and login) or by
- * replacing `novu`. Returns `begin`: call it when a request starts, and drop the response unless the returned
- * `isCurrent()` is still true, so a response of a previous identity never lands. `begin` belongs to the render's
- * `novu`, so a callback saved before `novu` was replaced never counts as current.
+ * replacing `novu`. Returns `begin`: call it before a request touches any state. It returns `undefined` when this
+ * render's `novu` is not the committed one (a callback saved before a switch), so the caller does nothing; otherwise
+ * it returns `isCurrent`, and the caller drops the response unless it is still true.
  */
-export const useIdentitySwitch = (novu: Novu, handlers: IdentitySwitchHandlers): { begin: () => () => boolean } => {
+export const useIdentitySwitch = (
+  novu: Novu,
+  handlers: IdentitySwitchHandlers
+): { begin: () => (() => boolean) | undefined } => {
   const handlersRef = useDataRef(handlers);
-  const latestNovuRef = useDataRef(novu);
+  // The committed client, not the rendered one: a render React abandons must not invalidate the client on screen.
+  const committedNovuRef = useRef(novu);
   const generationRef = useRef(0);
   const [renderedNovu, setRenderedNovu] = useState(novu);
 
@@ -26,6 +31,10 @@ export const useIdentitySwitch = (novu: Novu, handlers: IdentitySwitchHandlers):
     setRenderedNovu(novu);
     handlers.reset?.();
   }
+
+  useIsomorphicLayoutEffect(() => {
+    committedNovuRef.current = novu;
+  }, [novu]);
 
   useEffect(
     () =>
@@ -38,10 +47,13 @@ export const useIdentitySwitch = (novu: Novu, handlers: IdentitySwitchHandlers):
   );
 
   const begin = useCallback(() => {
+    if (committedNovuRef.current !== novu) {
+      return undefined;
+    }
     const generation = generationRef.current;
 
-    return () => latestNovuRef.current === novu && generationRef.current === generation;
-  }, [novu, latestNovuRef]);
+    return () => committedNovuRef.current === novu && generationRef.current === generation;
+  }, [novu]);
 
   return { begin };
 };

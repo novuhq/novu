@@ -63,6 +63,9 @@ export const usePreferences = (props?: UsePreferencesProps): UsePreferencesResul
 
   const fetchPreferences = async () => {
     const isCurrent = begin();
+    if (!isCurrent) {
+      return;
+    }
     setIsFetching(true);
     const response = await preferences.list(props?.filter);
     if (!isCurrent()) {

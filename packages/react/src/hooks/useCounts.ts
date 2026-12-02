@@ -113,6 +113,9 @@ export const useCounts = (props: UseCountsProps): UseCountsResult => {
       }
 
       const isCurrent = begin();
+      if (!isCurrent) {
+        return;
+      }
       const generation = ++syncGenerationRef.current;
       setIsFetching(true);
 
