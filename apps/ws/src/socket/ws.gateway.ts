@@ -162,8 +162,6 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
     }
 
     if (await this.refusesSession(subscriber)) {
-      Logger.warn(`Refused connection ${connection.id}: the environment requires a subscriber token`, LOG_CONTEXT);
-
       return this.disconnect(connection);
     }
 
@@ -226,11 +224,18 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
     }
   }
 
+  // Connect only: a session without a token is refused when the requirement cannot be read
   private async refusesSession({ authMethod, organizationId, environmentId }: SubscriberSession): Promise<boolean> {
-    return (
-      authMethod !== SubscriberSessionAuthMethodEnum.TOKEN &&
-      this.subscriberTokensRequirement.isRequiredForRealtime({ organizationId, environmentId })
-    );
+    try {
+      if (!(await this.subscriberTokensRequirement.refusesSession({ authMethod, organizationId, environmentId }))) {
+        return false;
+      }
+      Logger.warn(`Refused a session in ${environmentId}: the environment requires a subscriber token`, LOG_CONTEXT);
+    } catch (error) {
+      Logger.error(error, `Refused a session in ${environmentId}: the requirement could not be read`, LOG_CONTEXT);
+    }
+
+    return true;
   }
 
   private async closeRefusedSessions(sockets: RemoteConnection[]): Promise<RemoteConnection[]> {
@@ -238,7 +243,13 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
       .map((socket) => socket.data.session)
       .find((session) => session && session.authMethod !== SubscriberSessionAuthMethodEnum.TOKEN);
 
-    if (!nonTokenSession || !(await this.refusesSession(nonTokenSession))) {
+    if (
+      !nonTokenSession ||
+      !(await this.subscriberTokensRequirement.isRequiredForDelivery({
+        organizationId: nonTokenSession.organizationId,
+        environmentId: nonTokenSession.environmentId,
+      }))
+    ) {
       return sockets;
     }
 
@@ -247,7 +258,6 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
         return true;
       }
 
-      Logger.warn(`Closing socket ${socket.id}: the environment requires a subscriber token`, LOG_CONTEXT);
       socket.disconnect();
 
       return false;

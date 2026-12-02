@@ -52,7 +52,7 @@ export class SocketWorkerService {
   async sendMessage(params: SendMessageParams): Promise<void> {
     const dispatchParams = {
       ...params,
-      subscriberTokensRequired: await this.subscriberTokensRequirement.isRequiredForRealtime(params),
+      subscriberTokensRequired: await this.subscriberTokensRequirement.isRequiredForDelivery(params),
     };
 
     switch (params.event) {

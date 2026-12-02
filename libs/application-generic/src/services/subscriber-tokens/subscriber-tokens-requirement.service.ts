@@ -37,7 +37,8 @@ export class SubscriberTokensRequirement {
     private environmentRepository: EnvironmentRepository
   ) {}
 
-  async isRequired(scope: EnvironmentScope): Promise<boolean> {
+  /** `fresh` skips this process's cache, for callers that cache the answer themselves. */
+  async isRequired(scope: EnvironmentScope, { fresh = false }: { fresh?: boolean } = {}): Promise<boolean> {
     if (!(await isSubscriberTokensEnabled({ featureFlagsService: this.featureFlagsService, ...scope }))) {
       return false;
     }
@@ -51,17 +52,19 @@ export class SubscriberTokensRequirement {
             { _id: scope.environmentId, _organizationId: scope.organizationId },
             'subscriberTokens'
           )
-        )
+        ),
+      { skipCache: fresh }
     );
   }
 
-  async isRequiredForRealtime(scope: EnvironmentScope): Promise<boolean> {
+  // Delivery only: sockets were admitted at connect, so an unread requirement must not close them all
+  async isRequiredForDelivery(scope: EnvironmentScope): Promise<boolean> {
     try {
       return await this.isRequired(scope);
     } catch (error) {
       Logger.error(
         error,
-        'Failed to read the subscriber tokens requirement, treating it as off',
+        'Failed to read the subscriber tokens requirement, keeping sockets open',
         'SubscriberTokensRequirement'
       );
 
