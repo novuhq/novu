@@ -83,7 +83,6 @@ const requests: Array<{ url: string; subscriberId?: string }> = [];
 const signedOut = new Set<string>();
 /** A notifications list request of this subscriber waits for the test to release it. */
 const heldLists = new Map<string, () => void>();
-/** Unread notifications the server got for a subscriber during the test, newest first. */
 const newNotifications = new Map<string, string[]>();
 const newNotificationsOf = (subscriberId?: string) => (subscriberId && newNotifications.get(subscriberId)) || [];
 

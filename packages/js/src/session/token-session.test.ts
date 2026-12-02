@@ -904,7 +904,6 @@ describe('handing the socket over to a renewed session before it expires', () =>
       novu.on('socket.reconnect.resolved', () => socketEvents.push('reconnect'));
       await elapse(expOf(firstSession) - serverNow() - transport.checkedBeforeExpMs);
 
-      // The move is not reported as an outage, but what was sent while it reconnected is refetched.
       expect(socketEvents).toEqual(['reconnect']);
       expect(backend.state.sessionTokens).toHaveLength(2);
       expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([

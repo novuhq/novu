@@ -238,15 +238,13 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
     this.#lastRetryCount = socket.retryCount;
     this.#hasGivenUp = false;
 
-    let handingOver = false;
-    // The socket closed for a handover; events sent until it reopens were missed.
-    let handedOver = false;
+    let handover: 'none' | 'closing' | 'reopening' = 'none';
 
     socket.addEventListener('open', () => {
-      const reconnected = this.#disconnectEmitted || handedOver;
+      const reconnected = this.#disconnectEmitted || handover === 'reopening';
       this.#lastRetryCount = socket.retryCount;
       this.#disconnectEmitted = false;
-      handedOver = false;
+      handover = 'none';
       this.#startHibernationHeartbeat();
       this.#cancelHandover();
       this.#cancelHandover = scheduleSessionHandover({
@@ -255,7 +253,7 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
         currentToken: () => this.#token,
         // partysocket resets its retry counter here, so the new connection opens without a back-off delay.
         reconnect: () => {
-          handingOver = true;
+          handover = 'closing';
           socket.reconnect();
         },
       });
@@ -281,9 +279,8 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
        */
       this.#clearHibernationHeartbeat();
       this.#cancelHandover();
-      if (handingOver) {
-        handingOver = false;
-        handedOver = true;
+      if (handover === 'closing') {
+        handover = 'reopening';
 
         return;
       }

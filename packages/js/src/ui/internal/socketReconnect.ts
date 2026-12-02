@@ -11,7 +11,7 @@ const broadcasters = new WeakMap<Novu, Map<string, Broadcaster>>();
 
 const openBroadcaster = (novu: Novu, identityKey: string): Broadcaster => {
   const callbacks = new Set<() => void>();
-  const runAll = () => {
+  const clearCacheThenNotify = () => {
     novu.notifications.clearCache();
     for (const callback of [...callbacks]) {
       callback();
@@ -19,10 +19,10 @@ const openBroadcaster = (novu: Novu, identityKey: string): Broadcaster => {
   };
   const channel =
     typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(`nv_ws_reconnect:${identityKey}`);
-  channel?.addEventListener('message', runAll);
+  channel?.addEventListener('message', clearCacheThenNotify);
   const socketIsSharedAcrossTabs = isWebLocksSupported();
   const off = novu.on('socket.reconnect.resolved', () => {
-    runAll();
+    clearCacheThenNotify();
     if (socketIsSharedAcrossTabs) {
       channel?.postMessage(null);
     }
@@ -32,16 +32,12 @@ const openBroadcaster = (novu: Novu, identityKey: string): Broadcaster => {
     callbacks,
     close: () => {
       off();
-      channel?.removeEventListener('message', runAll);
+      channel?.removeEventListener('message', clearCacheThenNotify);
       channel?.close();
     },
   };
 };
 
-/**
- * Calls `onReconnect` after the socket reconnects, here or in another tab sharing it; each reconnect first clears
- * the notifications cache once, before the callbacks run, so a closed Inbox does not open on lists from before the outage.
- */
 export function subscribeToSocketReconnect(novu: Novu, onReconnect: () => void): () => void {
   const identityKey = getIdentityKey(novu);
   if (identityKey === undefined) {

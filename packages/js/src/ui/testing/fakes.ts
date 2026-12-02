@@ -57,10 +57,6 @@ export const createFakeNovu = (overrides: Partial<Novu> = {}): Novu => {
   return novu as Novu;
 };
 
-/**
- * A `WebSocket` that opens on the next tick. `close()` closes it without an event; `drop()` closes it like a lost
- * connection (1006). Every instance is kept in `instances`.
- */
 export class FakeWebSocket extends EventTarget {
   static CONNECTING = 0;
   static OPEN = 1;

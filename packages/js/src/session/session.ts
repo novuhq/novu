@@ -11,16 +11,8 @@ import type { InitializeSessionArgs } from './types';
 
 type TokenSessionClaims = {
   subscriberId: string | undefined;
-  /**
-   * Browser time at which the session token is renewed, before a request is sent with it and before the socket
-   * moves off it: `exp` on the server's clock (from `iat`), minus the skew, or minus half the lifetime left on arrival
-   * when that is shorter, so a 30 s token renews 15 s early. `undefined` when the token looked expired on
-   * arrival (a clock the offset could not correct): it is never renewed early, only after the server rejects it.
-   * A token that expires no later than the one it renewed is renewed at `exp` itself, since renewing early cannot extend it.
-   */
   renewAt: number | undefined;
-  /** The token's `exp` in milliseconds, on the server's clock. */
-  expiresAt: number;
+  serverExpiresAtMs: number;
 };
 
 /**
@@ -31,6 +23,25 @@ type TokenSessionClaims = {
 export const RENEWAL_COOLDOWN_MS = 10_000;
 
 const TOPIC_GRANT_TYP = 'novu-subscriber-topic-grant+jwt';
+
+function renewalTime({
+  serverNow,
+  expiresAt,
+  extendsPrevious,
+}: {
+  serverNow: number;
+  expiresAt: number;
+  extendsPrevious: boolean;
+}): number | undefined {
+  if (serverNow >= expiresAt) {
+    return undefined;
+  }
+  if (!extendsPrevious) {
+    return expiresAt;
+  }
+
+  return expiresAt - Math.min(EXPIRY_SKEW_MS, (expiresAt - serverNow) / 2);
+}
 
 export class Session {
   #emitter: NovuEventEmitter;
@@ -418,11 +429,15 @@ export class Session {
     const expiresAt = getJwtExpiresAt(token) ?? Number.POSITIVE_INFINITY;
     const clockOffsetMs = typeof issuedAt === 'number' ? issuedAt * 1000 - Date.now() : 0;
     const serverNow = Date.now() + clockOffsetMs;
-    const extended = !previous || previous.subscriberId !== subscriberId || expiresAt > previous.expiresAt;
-    const earlyBy = extended ? Math.min(EXPIRY_SKEW_MS, (expiresAt - serverNow) / 2) : 0;
-    const renewAt = serverNow < expiresAt ? expiresAt - earlyBy - clockOffsetMs : undefined;
+    const extendsPrevious =
+      !previous || previous.subscriberId !== subscriberId || expiresAt > previous.serverExpiresAtMs;
+    const serverRenewAt = renewalTime({ serverNow, expiresAt, extendsPrevious });
 
-    return { subscriberId, renewAt, expiresAt };
+    return {
+      subscriberId,
+      renewAt: serverRenewAt === undefined ? undefined : serverRenewAt - clockOffsetMs,
+      serverExpiresAtMs: expiresAt,
+    };
   }
 
   #eventArgs(identity: SessionIdentity): InitializeSessionArgs {
