@@ -1,12 +1,14 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import {
+  AuditLogService,
   FeatureFlagsService,
   GetWorkflowCommand,
   GetWorkflowUseCase,
   Instrument,
   InstrumentUsecase,
   ResolveAgentInboundAddresses,
+  runWithoutAuditRecording,
   SendWebhookMessage,
   StepResponseDto,
   UpsertStepDataCommand,
@@ -15,6 +17,7 @@ import {
   UpsertWorkflowUseCase,
   WorkflowPreferencesDto,
   WorkflowResponseDto,
+  workflowResource,
 } from '@novu/application-generic';
 import {
   BaseRepository,
@@ -26,6 +29,7 @@ import {
   PreferencesRepository,
 } from '@novu/dal';
 import {
+  AuditActionEnum,
   FeatureFlagsKeysEnum,
   PreferencesTypeEnum,
   ResourceOriginEnum,
@@ -75,12 +79,38 @@ export class SyncToEnvironmentUseCase {
     private notificationTemplateRepository: NotificationTemplateRepository,
     private environmentRepository: EnvironmentRepository,
     private resolveAgentInboundAddresses: ResolveAgentInboundAddresses,
+    private auditLogService: AuditLogService,
     @Optional()
     private sendWebhookMessage?: SendWebhookMessage
   ) {}
 
+  /**
+   * One publish: the workflow, layouts and step resolvers it saves in the target environment record nothing on
+   * their own.
+   */
   @InstrumentUsecase()
   async execute(command: SyncToEnvironmentCommand): Promise<WorkflowResponseDto> {
+    const audit = await this.auditLogService.forOrganization(command.user.organizationId);
+    const published = await runWithoutAuditRecording(() => this.publish(command));
+
+    await audit.record(async () => {
+      const source = await this.environmentRepository.findOne(
+        { _id: command.user.environmentId, _organizationId: command.user.organizationId },
+        'name'
+      );
+
+      return {
+        action: AuditActionEnum.WORKFLOW_PUBLISHED,
+        environmentId: command.targetEnvironmentId,
+        resource: workflowResource(published),
+        details: { fromEnvironment: source?.name ?? command.user.environmentId },
+      };
+    });
+
+    return published;
+  }
+
+  private async publish(command: SyncToEnvironmentCommand): Promise<WorkflowResponseDto> {
     if (command.user.environmentId === command.targetEnvironmentId) {
       throw new BadRequestException('Cannot sync workflow to the same environment');
     }

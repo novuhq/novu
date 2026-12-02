@@ -1,8 +1,10 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { AuditLogService, runWithoutAuditRecording } from '@novu/application-generic';
 import { EnvironmentRepository, IntegrationRepository } from '@novu/dal';
-import { EnvironmentEnum, PROTECTED_ENVIRONMENTS } from '@novu/shared';
+import { AuditActionEnum, EnvironmentEnum, PROTECTED_ENVIRONMENTS } from '@novu/shared';
 import { RemoveIntegrationCommand } from '../../../integrations/usecases/remove-integration/remove-integration.command';
 import { RemoveIntegration } from '../../../integrations/usecases/remove-integration/remove-integration.usecase';
+import { environmentResource } from '../environment-audit';
 import { DeleteEnvironmentCommand } from './delete-environment.command';
 
 @Injectable()
@@ -10,7 +12,8 @@ export class DeleteEnvironment {
   constructor(
     private environmentRepository: EnvironmentRepository,
     private removeIntegration: RemoveIntegration,
-    private integrationRepository: IntegrationRepository
+    private integrationRepository: IntegrationRepository,
+    private auditLogService: AuditLogService
   ) {}
 
   async execute(command: DeleteEnvironmentCommand): Promise<void> {
@@ -50,15 +53,24 @@ export class DeleteEnvironment {
       _environmentId: command.environmentId,
     });
 
-    for (const integration of integrations) {
-      await this.removeIntegration.execute(
-        RemoveIntegrationCommand.create({
-          organizationId: command.organizationId,
-          integrationId: integration._id,
-          userId: command.userId,
-          environmentId: command.environmentId,
-        })
-      );
-    }
+    // Its integrations go with it: one deleted environment.
+    await runWithoutAuditRecording(async () => {
+      for (const integration of integrations) {
+        await this.removeIntegration.execute(
+          RemoveIntegrationCommand.create({
+            organizationId: command.organizationId,
+            integrationId: integration._id,
+            userId: command.userId,
+            environmentId: command.environmentId,
+          })
+        );
+      }
+    });
+
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.ENVIRONMENT_DELETED,
+      environmentId: environment._id,
+      resource: environmentResource(environment),
+    }));
   }
 }

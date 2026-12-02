@@ -1,7 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { ControlValuesRepository, MessageTemplateRepository } from '@novu/dal';
-import { ControlValuesLevelEnum } from '@novu/shared';
+import { ControlValuesRepository, MessageTemplateRepository, NotificationTemplateRepository } from '@novu/dal';
+import { AuditActionEnum, AuditResourceTypeEnum, ControlValuesLevelEnum } from '@novu/shared';
 import { InstrumentUsecase } from '../../instrumentation';
+import { AuditLogService } from '../../services/audit-log/audit-log.service';
 import { isStepResolverSupportedType } from '../../utils/digest';
 import { stepTypeToControlSchema } from '../../utils/step-type-to-control.mapper';
 import { DisconnectStepResolverCommand } from './disconnect-step-resolver.command';
@@ -10,7 +11,9 @@ import { DisconnectStepResolverCommand } from './disconnect-step-resolver.comman
 export class DisconnectStepResolverUsecase {
   constructor(
     private messageTemplateRepository: MessageTemplateRepository,
-    private controlValuesRepository: ControlValuesRepository
+    private controlValuesRepository: ControlValuesRepository,
+    private notificationTemplateRepository: NotificationTemplateRepository,
+    private auditLogService: AuditLogService
   ) {}
 
   @InstrumentUsecase()
@@ -20,6 +23,9 @@ export class DisconnectStepResolverUsecase {
     }
 
     const controlSchemas = stepTypeToControlSchema[command.stepType];
+    // The step and its workflow are read only while audit logs are on, to name what was disconnected.
+    const audit = await this.auditLogService.forOrganization(command.user.organizationId);
+    const step = await audit.read(() => this.findStep(command));
 
     await this.messageTemplateRepository.update(
       { _id: command.stepInternalId, _environmentId: command.user.environmentId },
@@ -40,5 +46,49 @@ export class DisconnectStepResolverUsecase {
       _stepId: command.stepInternalId,
       level: ControlValuesLevelEnum.STEP_CONTROLS,
     });
+
+    // A step that ran no resolver changed nothing.
+    await audit.record(() =>
+      step?.stepResolverHash
+        ? {
+            action: AuditActionEnum.STEP_RESOLVER_DISCONNECTED,
+            environmentId: command.user.environmentId,
+            resource: {
+              type: AuditResourceTypeEnum.STEP_RESOLVER,
+              id: command.stepInternalId,
+              ...(step.stepId ? { identifier: step.stepId } : {}),
+              name: step.name ?? step.stepId ?? command.stepInternalId,
+            },
+            ...(step.workflow ? { details: { workflow: step.workflow } } : {}),
+          }
+        : undefined
+    );
+  }
+
+  private async findStep(command: DisconnectStepResolverCommand) {
+    const template = await this.messageTemplateRepository.findOne(
+      { _id: command.stepInternalId, _environmentId: command.user.environmentId },
+      'name stepId stepResolverHash'
+    );
+
+    if (!template) {
+      return null;
+    }
+
+    const workflow = await this.notificationTemplateRepository.findOne(
+      {
+        _environmentId: command.user.environmentId,
+        _organizationId: command.user.organizationId,
+        'steps._templateId': command.stepInternalId,
+      },
+      'name triggers'
+    );
+
+    return {
+      name: template.name,
+      stepId: template.stepId,
+      stepResolverHash: template.stepResolverHash,
+      workflow: workflow?.triggers?.[0]?.identifier ?? workflow?.name,
+    };
   }
 }

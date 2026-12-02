@@ -8,7 +8,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AnalyticsService, encryptSecret, FeatureFlagsService, isAgentEmailEnabled } from '@novu/application-generic';
+import {
+  AnalyticsService,
+  AuditLogService,
+  encryptSecret,
+  FeatureFlagsService,
+  isAgentEmailEnabled,
+} from '@novu/application-generic';
 import {
   type AgentEntity,
   AgentIntegrationRepository,
@@ -21,6 +27,7 @@ import {
 import {
   type AgentInboxProviderId,
   ApiServiceLevelEnum,
+  AuditActionEnum,
   ChatProviderIdEnum,
   EmailProviderIdEnum,
   EnvironmentTypeEnum,
@@ -37,6 +44,7 @@ import { trackAgentIntegrationConnected } from '../../../shared/analytics/agent-
 import { assertWebChatEnabledForConnect } from '../../../shared/assert-web-chat-enabled';
 import type { AgentIntegrationResponseDto } from '../../../shared/dtos';
 import { toAgentIntegrationResponse } from '../../../shared/mappers/agent-response.mapper';
+import { agentIntegrationResource } from '../../../shared/util/agent-audit';
 import { NovuWebChatProvisioningService } from '../../web-chat/find-or-create-novu-web-chat/find-or-create-novu-web-chat.service';
 import { AddAgentIntegrationCommand } from './add-agent-integration.command';
 
@@ -51,7 +59,8 @@ export class AddAgentIntegration {
     private readonly findOrCreateNovuEmail: NovuEmailProvisioningService,
     private readonly findOrCreateNovuWebChat: NovuWebChatProvisioningService,
     private readonly analyticsService: AnalyticsService,
-    private readonly featureFlagsService: FeatureFlagsService
+    private readonly featureFlagsService: FeatureFlagsService,
+    private readonly auditLogService: AuditLogService
   ) {}
 
   async execute(command: AddAgentIntegrationCommand): Promise<AgentIntegrationResponseDto> {
@@ -89,6 +98,7 @@ export class AddAgentIntegration {
       );
 
       if (provisionedNewLink) {
+        await this.recordAdded(command, agent, response);
         trackAgentIntegrationConnected(this.analyticsService, {
           userId: command.userId,
           organizationId: command.organizationId,
@@ -115,6 +125,7 @@ export class AddAgentIntegration {
       );
 
       if (provisionedNewLink) {
+        await this.recordAdded(command, agent, response);
         trackAgentIntegrationConnected(this.analyticsService, {
           userId: command.userId,
           organizationId: command.organizationId,
@@ -142,6 +153,7 @@ export class AddAgentIntegration {
       );
 
       if (provisionedNewLink) {
+        await this.recordAdded(command, agent, response);
         trackAgentIntegrationConnected(this.analyticsService, {
           userId: command.userId,
           organizationId: command.organizationId,
@@ -199,6 +211,20 @@ export class AddAgentIntegration {
     return this.createLink(agent, integration, command);
   }
 
+  /** The integration and anything provisioned for it come with linking it: one added link. */
+  private async recordAdded(
+    command: AddAgentIntegrationCommand,
+    agent: Pick<AgentEntity, 'identifier' | 'name'>,
+    response: AgentIntegrationResponseDto
+  ): Promise<void> {
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.AGENT_INTEGRATION_ADDED,
+      environmentId: command.environmentId,
+      resource: agentIntegrationResource(response, response.integration),
+      details: { agent: agent.name || agent.identifier, providerId: response.integration.providerId },
+    }));
+  }
+
   private async createLink(
     agent: Pick<AgentEntity, '_id' | 'identifier' | 'name' | 'runtime'>,
     integration: Pick<IntegrationEntity, '_id' | 'identifier' | 'name' | 'providerId' | 'channel' | 'active'>,
@@ -245,6 +271,8 @@ export class AddAgentIntegration {
     });
 
     const response = toAgentIntegrationResponse(link, integration, agent);
+
+    await this.recordAdded(command, agent, response);
 
     trackAgentIntegrationConnected(this.analyticsService, {
       userId: command.userId,

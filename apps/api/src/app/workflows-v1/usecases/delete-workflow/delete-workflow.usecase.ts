@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import {
+  AuditLogService,
   DeletePreferencesCommand,
   DeletePreferencesUseCase,
   GetWorkflowByIdsUseCase,
@@ -8,7 +9,9 @@ import {
   Instrument,
   InstrumentUsecase,
   PinoLogger,
+  runWithoutAuditRecording,
   SendWebhookMessage,
+  workflowResource,
 } from '@novu/application-generic';
 import {
   ClientSession,
@@ -18,7 +21,7 @@ import {
   NotificationTemplateEntity,
   NotificationTemplateRepository,
 } from '@novu/dal';
-import { PreferencesTypeEnum, WebhookEventEnum, WebhookObjectTypeEnum } from '@novu/shared';
+import { AuditActionEnum, PreferencesTypeEnum, WebhookEventEnum, WebhookObjectTypeEnum } from '@novu/shared';
 import { DeleteWorkflowCommand } from './delete-workflow.command';
 
 @Injectable()
@@ -31,7 +34,8 @@ export class DeleteWorkflowUseCase {
     private deletePreferencesUsecase: DeletePreferencesUseCase,
     private moduleRef: ModuleRef,
     private logger: PinoLogger,
-    private sendWebhookMessage: SendWebhookMessage
+    private sendWebhookMessage: SendWebhookMessage,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -45,7 +49,14 @@ export class DeleteWorkflowUseCase {
       })
     );
 
-    await this.deleteRelatedEntities(command, workflowEntity);
+    // One deleted workflow: its translations, removed with it, record nothing on their own.
+    await runWithoutAuditRecording(() => this.deleteRelatedEntities(command, workflowEntity));
+
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.WORKFLOW_DELETED,
+      environmentId: command.environmentId,
+      resource: workflowResource(workflowEntity),
+    }));
 
     await this.sendWebhookMessage.execute({
       eventType: WebhookEventEnum.WORKFLOW_DELETED,

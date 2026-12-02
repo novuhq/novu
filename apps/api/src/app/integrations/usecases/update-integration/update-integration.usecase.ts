@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   AnalyticsService,
+  AuditLogService,
   decryptCredentials,
   encryptCredentials,
   hasIntegrationRules,
@@ -14,9 +15,10 @@ import {
   IntegrationEntity,
   IntegrationRepository,
 } from '@novu/dal';
-import { CHANNELS_WITH_PRIMARY, ControlValuesLevelEnum, type IConfigurations } from '@novu/shared';
+import { AuditActionEnum, CHANNELS_WITH_PRIMARY, ControlValuesLevelEnum, type IConfigurations } from '@novu/shared';
 import { assertIntegrationEnvironmentScope } from '../../utils/assert-integration-environment-scope';
 import { assertValidIntegrationRules } from '../../utils/assert-integration-rules';
+import { integrationAuditView, integrationResource, integrationSecretFields } from '../../utils/integration-audit';
 import {
   restoreMaskedIntegrationConfigurations,
   restoreMaskedIntegrationCredentials,
@@ -37,7 +39,8 @@ export class UpdateIntegration {
     private analyticsService: AnalyticsService,
     private environmentRepository: EnvironmentRepository,
     private logger: PinoLogger,
-    private controlValuesRepository: ControlValuesRepository
+    private controlValuesRepository: ControlValuesRepository,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -420,6 +423,15 @@ export class UpdateIntegration {
     if (!updatedIntegration) {
       throw new NotFoundException(`Integration with id ${command.integrationId} is not found`);
     }
+
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.INTEGRATION_UPDATED,
+      environmentId: updatedIntegration._environmentId,
+      resource: integrationResource(updatedIntegration),
+      before: integrationAuditView(existingIntegration),
+      after: integrationAuditView(updatedIntegration),
+      secretFields: integrationSecretFields(existingIntegration.providerId),
+    }));
 
     return updatedIntegration;
   }

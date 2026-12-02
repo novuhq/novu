@@ -1,19 +1,21 @@
 import { BadRequestException, Injectable, UnauthorizedException, UnprocessableEntityException } from '@nestjs/common';
-import { PinoLogger } from '@novu/application-generic';
+import { AuditLogService, PinoLogger } from '@novu/application-generic';
 import { EnvironmentEntity, EnvironmentRepository } from '@novu/dal';
-import { EnvironmentEnum, PROTECTED_ENVIRONMENTS } from '@novu/shared';
+import { AuditActionEnum, EnvironmentEnum, PROTECTED_ENVIRONMENTS } from '@novu/shared';
 import {
   assertSafeOutboundUrl,
   resolvePublicAddresses,
   SsrfBlockedError,
 } from '@novu/shared/utils/ssrf-url-validation';
+import { environmentResource } from '../environment-audit';
 import { UpdateEnvironmentCommand } from './update-environment.command';
 
 @Injectable()
 export class UpdateEnvironment {
   constructor(
     private environmentRepository: EnvironmentRepository,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -70,13 +72,51 @@ export class UpdateEnvironment {
       updatePayload['bridge.url'] = bridgeUrl;
     }
 
-    return await this.environmentRepository.update(
+    const result = await this.environmentRepository.update(
       {
         _id: command.environmentId,
         _organizationId: command.organizationId,
       },
       { $set: updatePayload }
     );
+
+    await this.recordChanges(command, environment, updatePayload);
+
+    return result;
+  }
+
+  /** The settings and the bridge URL are separate actions; each records only what this save changed. */
+  private async recordChanges(
+    command: UpdateEnvironmentCommand,
+    environment: EnvironmentEntity,
+    updatePayload: Partial<EnvironmentEntity>
+  ): Promise<void> {
+    const audit = await this.auditLogService.forOrganization(command.organizationId);
+    const after: Record<string, unknown> = updatePayload;
+    const name = (after.name as string | undefined) ?? environment.name;
+    const report = () => ({ environmentId: environment._id, resource: environmentResource({ ...environment, name }) });
+
+    await audit.record(() => ({
+      ...report(),
+      action: AuditActionEnum.ENVIRONMENT_UPDATED,
+      before: settingsOf(environment),
+      after: {
+        name,
+        identifier: after.identifier ?? environment.identifier,
+        color: after.color ?? environment.color,
+        parentId: after._parentId ?? environment._parentId,
+        inboundParseDomain: after['dns.inboundParseDomain'] ?? environment.dns?.inboundParseDomain,
+      },
+    }));
+
+    if (command.bridge) {
+      await audit.record(() => ({
+        ...report(),
+        action: AuditActionEnum.ENVIRONMENT_BRIDGE_URL_UPDATED,
+        before: { bridgeUrl: environment.bridge?.url },
+        after: { bridgeUrl: after['bridge.url'] },
+      }));
+    }
   }
 
   // Persisted bridge URLs are later used by the worker for EXTERNAL-origin
@@ -109,4 +149,15 @@ export class UpdateEnvironment {
       return undefined;
     }
   }
+}
+
+/** The settings of an environment a person can change, apart from its bridge URL. */
+function settingsOf(environment: EnvironmentEntity) {
+  return {
+    name: environment.name,
+    identifier: environment.identifier,
+    color: environment.color,
+    parentId: environment._parentId,
+    inboundParseDomain: environment.dns?.inboundParseDomain,
+  };
 }

@@ -1,7 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { decryptCredentials, encryptSecret, InstrumentUsecase, PinoLogger } from '@novu/application-generic';
+import {
+  AuditLogService,
+  decryptCredentials,
+  encryptSecret,
+  InstrumentUsecase,
+  PinoLogger,
+} from '@novu/application-generic';
 import { AgentIntegrationRepository, AgentRepository, IntegrationRepository } from '@novu/dal';
-import { ChatProviderIdEnum } from '@novu/shared';
+import { AuditActionEnum, ChatProviderIdEnum } from '@novu/shared';
+import { integrationResource } from '../../../../integrations/utils/integration-audit';
 
 import {
   isAgentWebhookUrl,
@@ -40,7 +47,8 @@ export class ConfigurePhotonWebhook {
     private readonly agentRepository: AgentRepository,
     private readonly integrationRepository: IntegrationRepository,
     private readonly agentIntegrationRepository: AgentIntegrationRepository,
-    private readonly logger: PinoLogger
+    private readonly logger: PinoLogger,
+    private readonly auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -123,6 +131,7 @@ export class ConfigurePhotonWebhook {
       const createdWebhook = await createPhotonWebhook(photonCredentials, callbackUrl);
 
       // Photon-issued, returned once — persist immediately or the registration is unverifiable.
+      const savedSecret = encryptSecret(createdWebhook.signingSecret);
       try {
         await this.integrationRepository.update(
           {
@@ -133,7 +142,7 @@ export class ConfigurePhotonWebhook {
           // The v0 secret: Spectrum production signs deliveries with the native
           // X-Spectrum-Signature scheme only (Standard Webhooks is a future
           // Spectrum refactor; standardSigningSecret is returned but unused).
-          { $set: { 'credentials.token': encryptSecret(createdWebhook.signingSecret) } }
+          { $set: { 'credentials.token': savedSecret } }
         );
       } catch (persistError) {
         /*
@@ -150,6 +159,15 @@ export class ConfigurePhotonWebhook {
         });
         throw persistError;
       }
+
+      // Set outside the integration update, so recorded here: a secret, shown only as changed.
+      await this.auditLogService.record(command.organizationId, () => ({
+        action: AuditActionEnum.INTEGRATION_UPDATED,
+        environmentId: command.environmentId,
+        resource: integrationResource(integration),
+        before: { credentials: { token: integration.credentials?.token } },
+        after: { credentials: { token: savedSecret } },
+      }));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.warn(

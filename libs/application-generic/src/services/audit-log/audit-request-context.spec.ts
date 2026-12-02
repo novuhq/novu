@@ -1,7 +1,14 @@
 import { createHash } from 'node:crypto';
 import { ApiAuthSchemeEnum, AuditActorTypeEnum, AuditSourceEnum, UserSessionData } from '@novu/shared';
 import { expect } from 'chai';
-import { AuditRequest, readAuditRequestFacts, runAsAuditActor, runWithAuditRequest } from './audit-request-context';
+import {
+  AuditRequest,
+  isAuditRecordingMuted,
+  readAuditRequestFacts,
+  runAsAuditActor,
+  runWithAuditRequest,
+  runWithoutAuditRecording,
+} from './audit-request-context';
 
 const session = {
   _id: 'user-1',
@@ -101,5 +108,43 @@ describe('audit request context', () => {
     );
 
     expect(facts).to.deep.equal({ actor, source: AuditSourceEnum.COPILOT });
+  });
+
+  it("keeps the request's IP and browser for an actor acting from the person's own browser, when asked", () => {
+    const actor = { type: AuditActorTypeEnum.UNKNOWN };
+
+    const facts = runWithAuditRequest(
+      { headers: { 'user-agent': 'Mozilla/5.0' } },
+      () => '198.51.100.7',
+      () =>
+        runAsAuditActor(actor, AuditSourceEnum.DASHBOARD, () => readAuditRequestFacts(), { keepRequestOrigin: true })
+    );
+
+    expect(facts).to.deep.equal({
+      actor,
+      source: AuditSourceEnum.DASHBOARD,
+      ip: '198.51.100.7',
+      userAgent: 'Mozilla/5.0',
+    });
+  });
+
+  it('mutes recording only inside runWithoutAuditRecording, across awaits, and keeps the request', async () => {
+    const request: AuditRequest = { headers: { 'user-agent': 'Mozilla/5.0' }, user: session };
+
+    expect(isAuditRecordingMuted()).to.equal(false);
+
+    await runWithAuditRequest(
+      request,
+      () => undefined,
+      () =>
+        runWithoutAuditRecording(async () => {
+          await new Promise((resolve) => setImmediate(resolve));
+
+          expect(isAuditRecordingMuted()).to.equal(true);
+          expect(readAuditRequestFacts().session).to.equal(session);
+        })
+    );
+
+    expect(isAuditRecordingMuted()).to.equal(false);
   });
 });

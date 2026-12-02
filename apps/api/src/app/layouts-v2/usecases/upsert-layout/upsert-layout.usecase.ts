@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import {
   AnalyticsService,
+  AuditLogService,
   GetLayoutCommand,
   GetLayoutCommandV0,
   GetLayoutUseCase,
@@ -12,11 +13,13 @@ import {
   LayoutResponseDto,
   layoutControlSchema,
   PinoLogger,
+  runWithoutAuditRecording,
   UpsertControlValuesCommand,
   UpsertControlValuesUseCase,
 } from '@novu/application-generic';
 import { ControlValuesRepository, LayoutRepository, LocalizationResourceEnum } from '@novu/dal';
 import {
+  AuditActionEnum,
   ControlValuesLevelEnum,
   LayoutControlValuesDto,
   ResourceOriginEnum,
@@ -29,6 +32,7 @@ import {
   UpdateLayoutCommand,
   UpdateLayoutUseCase,
 } from '../../../layouts-v1/usecases';
+import { layoutAuditView, layoutResource } from '../../../layouts-v1/usecases/layout-audit';
 import { MANAGE_TRANSLATIONS } from '../../../shared/constants';
 import { BuildLayoutIssuesCommand } from '../build-layout-issues/build-layout-issues.command';
 import { BuildLayoutIssuesUsecase } from '../build-layout-issues/build-layout-issues.usecase';
@@ -47,13 +51,49 @@ export class UpsertLayout {
     private buildLayoutIssuesUsecase: BuildLayoutIssuesUsecase,
     private getLayoutUseCase: GetLayoutUseCase,
     private moduleRef: ModuleRef,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
 
   @InstrumentUsecase()
   async execute(command: UpsertLayoutCommand): Promise<LayoutResponseDto> {
+    // Read only for the audit event: while audit logs are on, and not where nothing is recorded, such as a publish
+    // copying layouts.
+    const audit = await this.auditLogService.forOrganization(command.organizationId);
+    const layoutBefore = command.layoutIdOrInternalId ? await audit.read(() => this.findLayoutBefore(command)) : null;
+
+    // One save of the editor: the older layout code and the control values it goes through record nothing on their own.
+    const layout = await runWithoutAuditRecording(() => this.upsert(command));
+
+    await audit.record(() => ({
+      action: layoutBefore ? AuditActionEnum.LAYOUT_UPDATED : AuditActionEnum.LAYOUT_CREATED,
+      environmentId: command.environmentId,
+      resource: layoutResource(layout),
+      ...(layoutBefore ? { before: layoutAuditView(layoutBefore), after: layoutAuditView(layout) } : {}),
+    }));
+
+    return layout;
+  }
+
+  /** The layout as the editor last saved it, to compare the save with; `null` when there is none to update. */
+  private async findLayoutBefore(command: UpsertLayoutCommand): Promise<LayoutResponseDto | null> {
+    try {
+      return await this.getLayoutUseCase.execute(
+        GetLayoutCommand.create({
+          layoutIdOrInternalId: command.layoutIdOrInternalId as string,
+          environmentId: command.environmentId,
+          organizationId: command.organizationId,
+          userId: command.userId,
+        })
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  private async upsert(command: UpsertLayoutCommand): Promise<LayoutResponseDto> {
     const { controlValues } = command.layoutDto;
 
     await this.validateLayout({

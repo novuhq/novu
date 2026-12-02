@@ -5,9 +5,10 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { encryptSecret, PinoLogger } from '@novu/application-generic';
+import { AuditLogService, encryptSecret, PinoLogger, runWithoutAuditRecording } from '@novu/application-generic';
 import { type IntegrationEntity, IntegrationRepository } from '@novu/dal';
-import { ChatProviderIdEnum } from '@novu/shared';
+import { AuditActionEnum, AuditSourceEnum, ChatProviderIdEnum } from '@novu/shared';
+import { integrationResource } from '../../integrations/utils/integration-audit';
 import { ConfigureTelegramWebhookCommand } from '../configure-telegram-webhook/configure-telegram-webhook.command';
 import { ConfigureTelegramWebhook } from '../configure-telegram-webhook/configure-telegram-webhook.usecase';
 import { IssueTelegramSubscriberLinkCommand } from '../issue-telegram-subscriber-link/issue-telegram-subscriber-link.command';
@@ -33,7 +34,8 @@ export class ConsumeTelegramMobileLink {
     private readonly integrationRepository: IntegrationRepository,
     private readonly configureTelegramWebhookUsecase: ConfigureTelegramWebhook,
     private readonly issueTelegramSubscriberLink: IssueTelegramSubscriberLink,
-    private readonly logger: PinoLogger
+    private readonly logger: PinoLogger,
+    private readonly auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -49,7 +51,7 @@ export class ConsumeTelegramMobileLink {
           _environmentId: payload.env,
           _organizationId: payload.org,
         },
-        '_id identifier providerId credentials'
+        '_id identifier name providerId credentials'
       );
 
       if (!integration) {
@@ -71,8 +73,9 @@ export class ConsumeTelegramMobileLink {
         { $set: { 'credentials.apiToken': savedToken } }
       );
 
-      const result = await this.configureTelegramWebhookUsecase
-        .execute(
+      // The webhook is part of saving the bot: one change, recorded below once it all worked.
+      const result = await runWithoutAuditRecording(() =>
+        this.configureTelegramWebhookUsecase.execute(
           ConfigureTelegramWebhookCommand.create({
             userId: 'telegram-mobile-link',
             environmentId: payload.env,
@@ -80,11 +83,21 @@ export class ConsumeTelegramMobileLink {
             integrationIdentifier: integration.identifier,
           })
         )
-        .catch(async (err: unknown) => {
-          await this.takeBackBotToken(integration, payload, savedToken);
+      ).catch(async (err: unknown) => {
+        await this.takeBackBotToken(integration, payload, savedToken);
 
-          throw err;
-        });
+        throw err;
+      });
+
+      // Opened from a link with no one signed in, so Novu isn't told who saved the bot.
+      await this.auditLogService.record(payload.org, () => ({
+        action: AuditActionEnum.INTEGRATION_UPDATED,
+        environmentId: payload.env,
+        resource: integrationResource(integration),
+        source: AuditSourceEnum.DASHBOARD,
+        before: { credentials: { apiToken: integration.credentials?.apiToken } },
+        after: { credentials: { apiToken: savedToken } },
+      }));
 
       let deepLinkUrl: string | undefined;
 

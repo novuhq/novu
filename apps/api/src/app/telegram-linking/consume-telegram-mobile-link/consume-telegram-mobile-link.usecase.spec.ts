@@ -1,7 +1,9 @@
 import { BadGatewayException } from '@nestjs/common';
-import { ChatProviderIdEnum } from '@novu/shared';
+import { isAuditRecordingMuted } from '@novu/application-generic';
+import { AuditActionEnum, AuditSourceEnum, ChatProviderIdEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
+import { fakeAuditLogService } from '../../audit-logs/e2e/audit-log.fake';
 import { ConsumeTelegramMobileLinkCommand } from './consume-telegram-mobile-link.command';
 import { ConsumeTelegramMobileLink } from './consume-telegram-mobile-link.usecase';
 
@@ -34,16 +36,18 @@ describe('ConsumeTelegramMobileLink', () => {
       execute: sinon.stub().resolves({ deepLinkUrl: 'https://t.me/atlas_bot?start=code' }),
     };
     const logger = { setContext: sinon.stub(), warn: sinon.stub(), error: sinon.stub() };
+    const { service: auditLogService, reports } = fakeAuditLogService();
 
     const usecase = new ConsumeTelegramMobileLink(
       tokenService as any,
       integrationRepository as any,
       { execute: configure } as any,
       issueSubscriberLink as any,
-      logger as any
+      logger as any,
+      auditLogService as any
     );
 
-    return { usecase, tokenService, logger };
+    return { usecase, tokenService, logger, reports };
   }
 
   const consume = (usecase: ConsumeTelegramMobileLink) =>
@@ -68,6 +72,27 @@ describe('ConsumeTelegramMobileLink', () => {
     expect(result.deepLinkUrl).to.equal('https://t.me/atlas_bot?start=code');
     expect(update.calledOnce).to.equal(true);
     expect(tokenService.release.called).to.equal(false);
+  });
+
+  it('records saving the bot once, from the dashboard, with its webhook set up inside that one change', async () => {
+    let configuredWhileMuted = false;
+    const configure = sinon.stub().callsFake(async () => {
+      configuredWhileMuted = isAuditRecordingMuted();
+
+      return { botUsername: 'atlas_bot', webhookUrl: 'https://api.test/webhook' };
+    });
+    const { usecase, reports } = makeUsecase({ configure });
+
+    await consume(usecase);
+
+    expect(configuredWhileMuted).to.equal(true);
+    expect(reports).to.have.length(1);
+    expect(reports[0]).to.deep.include({
+      action: AuditActionEnum.INTEGRATION_UPDATED,
+      organizationId: 'org-1',
+      environmentId: 'env-1',
+      source: AuditSourceEnum.DASHBOARD,
+    });
   });
 
   describe('when Telegram turns the webhook down', () => {

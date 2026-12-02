@@ -1,13 +1,26 @@
 import { BadRequestException, Injectable, UnprocessableEntityException } from '@nestjs/common';
-import { encryptApiKey, FeatureFlagsService, SYSTEM_LIMITS } from '@novu/application-generic';
+import {
+  AuditLogService,
+  encryptApiKey,
+  FeatureFlagsService,
+  runWithoutAuditRecording,
+  SYSTEM_LIMITS,
+} from '@novu/application-generic';
 import { EnvironmentEntity, EnvironmentRepository, NotificationGroupRepository } from '@novu/dal';
-import { EnvironmentEnum, EnvironmentTypeEnum, FeatureFlagsKeysEnum, PROTECTED_ENVIRONMENTS } from '@novu/shared';
+import {
+  AuditActionEnum,
+  EnvironmentEnum,
+  EnvironmentTypeEnum,
+  FeatureFlagsKeysEnum,
+  PROTECTED_ENVIRONMENTS,
+} from '@novu/shared';
 import { createHash } from 'crypto';
 import { nanoid } from 'nanoid';
 import { CreateNovuIntegrationsCommand } from '../../../integrations/usecases/create-novu-integrations/create-novu-integrations.command';
 import { CreateNovuIntegrations } from '../../../integrations/usecases/create-novu-integrations/create-novu-integrations.usecase';
 import { CreateDefaultLayout, CreateDefaultLayoutCommand } from '../../../layouts-v1/usecases';
 import { EnvironmentResponseDto } from '../../dtos/environment-response.dto';
+import { environmentResource } from '../environment-audit';
 import { GenerateUniqueApiKey } from '../generate-unique-api-key/generate-unique-api-key.usecase';
 import { CreateEnvironmentCommand } from './create-environment.command';
 
@@ -19,10 +32,29 @@ export class CreateEnvironment {
     private generateUniqueApiKey: GenerateUniqueApiKey,
     private createDefaultLayoutUsecase: CreateDefaultLayout,
     private createNovuIntegrationsUsecase: CreateNovuIntegrations,
-    private featureFlagsService: FeatureFlagsService
+    private featureFlagsService: FeatureFlagsService,
+    private auditLogService: AuditLogService
   ) {}
 
+  /**
+   * One created environment: its first key, default layout and Novu integrations record nothing on their own. The
+   * environments a new organization starts with (`system`) belong to creating it, so they aren't recorded at all.
+   */
   async execute(command: CreateEnvironmentCommand): Promise<EnvironmentResponseDto> {
+    const environment = await runWithoutAuditRecording(() => this.create(command));
+
+    if (!command.system) {
+      await this.auditLogService.record(command.organizationId, () => ({
+        action: AuditActionEnum.ENVIRONMENT_CREATED,
+        environmentId: environment._id,
+        resource: environmentResource(environment),
+      }));
+    }
+
+    return environment;
+  }
+
+  private async create(command: CreateEnvironmentCommand): Promise<EnvironmentResponseDto> {
     if (command.returnApiKeys === undefined) {
       command.returnApiKeys = command.system === true;
     }

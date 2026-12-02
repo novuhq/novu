@@ -50,6 +50,7 @@ describe('Domain route usecases', () => {
   let domainRepositoryMock;
   let domainRouteRepositoryMock;
   let agentRepositoryMock;
+  const auditLogServiceMock = { record: stub().resolves() } as any;
 
   beforeEach(() => {
     domainRepositoryMock = {
@@ -79,7 +80,12 @@ describe('Domain route usecases', () => {
 
   it('creates a domain route after resolving the agent identifier', async () => {
     domainRouteRepositoryMock.findOneByAddressAndDomain.resolves(null);
-    const usecase = new CreateDomainRoute(domainRepositoryMock, domainRouteRepositoryMock, agentRepositoryMock);
+    const usecase = new CreateDomainRoute(
+      domainRepositoryMock,
+      domainRouteRepositoryMock,
+      agentRepositoryMock,
+      auditLogServiceMock
+    );
 
     const result = await usecase.execute({
       domain: DOMAIN_NAME,
@@ -111,7 +117,12 @@ describe('Domain route usecases', () => {
 
   it('throws ConflictException when a route already exists for the address', async () => {
     domainRouteRepositoryMock.findOneByAddressAndDomain.resolves({ _id: 'existing-route-id' });
-    const usecase = new CreateDomainRoute(domainRepositoryMock, domainRouteRepositoryMock, agentRepositoryMock);
+    const usecase = new CreateDomainRoute(
+      domainRepositoryMock,
+      domainRouteRepositoryMock,
+      agentRepositoryMock,
+      auditLogServiceMock
+    );
 
     try {
       await usecase.execute({
@@ -169,7 +180,12 @@ describe('Domain route usecases', () => {
   });
 
   it('updates a route by domain and address', async () => {
-    const usecase = new UpdateDomainRoute(domainRepositoryMock, domainRouteRepositoryMock, agentRepositoryMock);
+    const usecase = new UpdateDomainRoute(
+      domainRepositoryMock,
+      domainRouteRepositoryMock,
+      agentRepositoryMock,
+      auditLogServiceMock
+    );
 
     const result = await usecase.execute({
       domain: DOMAIN_NAME,
@@ -186,7 +202,12 @@ describe('Domain route usecases', () => {
 
   it('throws NotFoundException when updating a missing route', async () => {
     domainRouteRepositoryMock.findOneByAddressAndDomain.resolves(null);
-    const usecase = new UpdateDomainRoute(domainRepositoryMock, domainRouteRepositoryMock, agentRepositoryMock);
+    const usecase = new UpdateDomainRoute(
+      domainRepositoryMock,
+      domainRouteRepositoryMock,
+      agentRepositoryMock,
+      auditLogServiceMock
+    );
 
     try {
       await usecase.execute({
@@ -205,7 +226,7 @@ describe('Domain route usecases', () => {
   });
 
   it('deletes a route by domain and address', async () => {
-    const usecase = new DeleteDomainRoute(domainRepositoryMock, domainRouteRepositoryMock);
+    const usecase = new DeleteDomainRoute(domainRepositoryMock, domainRouteRepositoryMock, auditLogServiceMock);
 
     await usecase.execute({
       domain: DOMAIN_NAME,
@@ -225,7 +246,12 @@ describe('Domain route usecases', () => {
 
   it('throws NotFoundException when the parent domain does not exist', async () => {
     domainRepositoryMock.findOne.resolves(null);
-    const usecase = new CreateDomainRoute(domainRepositoryMock, domainRouteRepositoryMock, agentRepositoryMock);
+    const usecase = new CreateDomainRoute(
+      domainRepositoryMock,
+      domainRouteRepositoryMock,
+      agentRepositoryMock,
+      auditLogServiceMock
+    );
 
     try {
       await usecase.execute({

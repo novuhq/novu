@@ -24,6 +24,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { WorkflowWithPreferencesResponseDto } from '../../dtos/get-workflow-with-preferences.dto';
 import { Instrument, InstrumentUsecase } from '../../instrumentation';
 import { AnalyticsService, ContentService } from '../../services';
+import { AuditLogService } from '../../services/audit-log/audit-log.service';
 import { ResourceValidatorService } from '../../services/resource-validator.service';
 import { isVariantEmpty, PlatformException, STEP_CONTROL_LEVELS } from '../../utils';
 import { computeWorkflowStatus } from '../../utils/compute-workflow-status';
@@ -46,6 +47,12 @@ import {
   UpsertUserWorkflowPreferencesCommand,
   UpsertWorkflowPreferencesCommand,
 } from '../upsert-preferences';
+import {
+  workflowEntityAuditView,
+  workflowResource,
+  workflowStatusReport,
+  workflowUpdatedReport,
+} from '../workflow/workflow-audit';
 import { UpdateWorkflowCommandV0 } from './update-workflow.command';
 
 /** The minimal step shape needed to diff which MessageTemplates a workflow references. */
@@ -75,7 +82,8 @@ export class UpdateWorkflowV0 {
     private deletePreferencesUsecase: DeletePreferencesUseCase,
     private getWorkflowWithPreferencesUseCase: GetWorkflowWithPreferencesUseCase,
     private controlValuesRepository: ControlValuesRepository,
-    private resourceValidatorService: ResourceValidatorService
+    private resourceValidatorService: ResourceValidatorService,
+    private auditLogService: AuditLogService
   ) {}
 
   @InstrumentUsecase()
@@ -331,6 +339,25 @@ export class UpdateWorkflowV0 {
         workflowIdOrInternalId: command.id,
         session: command.session,
       })
+    );
+
+    // What this save changed, and, apart from that, whether it turned the workflow on or off.
+    const audit = await this.auditLogService.forOrganization(command.organizationId);
+    await audit.record(() =>
+      workflowUpdatedReport(
+        command.environmentId,
+        workflowResource(notificationTemplateWithStepTemplate),
+        workflowEntityAuditView(existingTemplate),
+        workflowEntityAuditView(notificationTemplateWithStepTemplate)
+      )
+    );
+    await audit.record(() =>
+      workflowStatusReport(
+        command.environmentId,
+        workflowResource(notificationTemplateWithStepTemplate),
+        existingTemplate.active,
+        notificationTemplateWithStepTemplate.active
+      )
     );
 
     if (!isBridgeWorkflow(command.type)) {

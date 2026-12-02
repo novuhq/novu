@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { BadRequestException, HttpException, Injectable, InternalServerErrorException } from '@nestjs/common';
-import { PinoLogger } from '@novu/application-generic';
+import { PinoLogger, runAsAuditActor } from '@novu/application-generic';
 import {
   CommunityOrganizationRepository,
   CommunityUserRepository,
@@ -8,9 +8,12 @@ import {
   EnvironmentRepository,
   MemberRepository,
 } from '@novu/dal';
+import { AuditActorTypeEnum, AuditSourceEnum } from '@novu/shared';
 import { Sync } from '../../../bridge/usecases/sync';
 import { areHexDigestsEqual } from '../../../shared/helpers/timing-safe-equal';
 import { ProcessVercelWebhookCommand } from './process-vercel-webhook.command';
+
+const VERCEL_AUDIT_ACTOR = { type: AuditActorTypeEnum.SERVICE, id: AuditSourceEnum.VERCEL, name: 'Vercel' };
 
 @Injectable()
 export class ProcessVercelWebhook {
@@ -99,13 +102,16 @@ export class ProcessVercelWebhook {
           throw new BadRequestException('User not found');
         }
 
-        await this.syncUsecase.execute({
-          organizationId: environment._organizationId,
-          userId: internalUser?._id as string,
-          environmentId: environment._id,
-          bridgeUrl: `https://${deploymentUrl}/api/novu`,
-          source: 'vercel',
-        });
+        // No person deploys here: the sync runs as the owner for its commands, but its changes are Vercel's.
+        await runAsAuditActor(VERCEL_AUDIT_ACTOR, AuditSourceEnum.VERCEL, () =>
+          this.syncUsecase.execute({
+            organizationId: environment._organizationId,
+            userId: internalUser?._id as string,
+            environmentId: environment._id,
+            bridgeUrl: `https://${deploymentUrl}/api/novu`,
+            source: 'vercel',
+          })
+        );
       } catch (error) {
         if (error instanceof HttpException) {
           throw error;

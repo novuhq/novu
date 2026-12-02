@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException, Scope } from '@nestjs/common';
-import { PinoLogger } from '@novu/application-generic';
+import { AuditLogService, PinoLogger } from '@novu/application-generic';
 import {
   AgentIntegrationRepository,
   ChannelConnectionRepository,
@@ -7,9 +7,10 @@ import {
   DalException,
   IntegrationRepository,
 } from '@novu/dal';
-import { CHANNELS_WITH_PRIMARY } from '@novu/shared';
+import { AuditActionEnum, CHANNELS_WITH_PRIMARY } from '@novu/shared';
 
 import { assertIntegrationEnvironmentScope } from '../../utils/assert-integration-environment-scope';
+import { integrationResource } from '../../utils/integration-audit';
 import { RemoveIntegrationCommand } from './remove-integration.command';
 
 @Injectable({
@@ -21,7 +22,8 @@ export class RemoveIntegration {
     private agentIntegrationRepository: AgentIntegrationRepository,
     private channelEndpointRepository: ChannelEndpointRepository,
     private channelConnectionRepository: ChannelConnectionRepository,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(RemoveIntegration.name);
   }
@@ -98,6 +100,14 @@ export class RemoveIntegration {
           channel,
         });
       }
+
+      // Its channel connections and agent links go with it: one deleted integration.
+      await this.auditLogService.record(existingIntegration._organizationId, () => ({
+        action: AuditActionEnum.INTEGRATION_DELETED,
+        environmentId: existingIntegration._environmentId,
+        resource: integrationResource(existingIntegration),
+        details: { providerId: existingIntegration.providerId, ...(channel ? { channel } : {}) },
+      }));
     } catch (e) {
       if (e instanceof DalException) {
         throw new BadRequestException(e.message);

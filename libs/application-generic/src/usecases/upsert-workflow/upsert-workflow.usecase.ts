@@ -10,6 +10,7 @@ import {
 } from '@novu/dal';
 import {
   AGENTS_ORG_FUNNEL_EVENTS,
+  AuditActionEnum,
   buildWorkflowPreferences,
   ControlValuesLevelEnum,
   isRecord,
@@ -31,6 +32,7 @@ import { WorkflowResponseDto } from '../../dtos/workflow/workflow-response.dto';
 import { Instrument, InstrumentUsecase } from '../../instrumentation';
 import { ChatControlType, EmailControlType } from '../../schemas/control';
 import { AnalyticsService } from '../../services';
+import { AuditLogService, runWithoutAuditRecording } from '../../services/audit-log';
 import { ResourceValidatorService } from '../../services/resource-validator.service';
 import {
   computeWorkflowStatus,
@@ -54,7 +56,14 @@ import { GetWorkflowCommand, GetWorkflowUseCase } from '../get-workflow';
 import { PreviewCommand, PreviewUsecase } from '../preview';
 import { UpdateWorkflowCommandV0, UpdateWorkflowV0 } from '../update-workflow-v0';
 import { UpsertControlValuesCommand, UpsertControlValuesUseCase } from '../upsert-control-values';
-import { GetWorkflowByIdsCommand, GetWorkflowByIdsUseCase } from '../workflow';
+import {
+  GetWorkflowByIdsCommand,
+  GetWorkflowByIdsUseCase,
+  workflowAuditView,
+  workflowResource,
+  workflowStatusReport,
+  workflowUpdatedReport,
+} from '../workflow';
 import { UpsertStepDataCommand, UpsertWorkflowCommand } from './upsert-workflow.command';
 
 /** One override control-values doc: a provider override, or an integration override when it carries an identifier. */
@@ -111,7 +120,8 @@ export class UpsertWorkflowUseCase {
     private analyticsService: AnalyticsService,
     private logger: PinoLogger,
     private sendWebhookMessage: SendWebhookMessage,
-    private resourceValidatorService: ResourceValidatorService
+    private resourceValidatorService: ResourceValidatorService,
+    private auditLogService: AuditLogService
   ) {}
 
   @InstrumentUsecase()
@@ -129,6 +139,21 @@ export class UpsertWorkflowUseCase {
 
     const resolvedCommand = this.resolveWorkflowOrigin(command, existingWorkflow);
 
+    // One save: the older workflow use cases it goes through record nothing on their own. The workflow as last saved
+    // is read only while audit logs are on, to show what the save changed.
+    const audit = await this.auditLogService.forOrganization(command.user.organizationId);
+    const workflowBefore = existingWorkflow
+      ? await audit.read(() =>
+          this.getWorkflowUseCase.execute(
+            GetWorkflowCommand.create({
+              workflowIdOrInternalId: existingWorkflow._id,
+              user: command.user,
+              skipPreferencesCache: true,
+            })
+          )
+        )
+      : undefined;
+
     let upsertedWorkflow: NotificationTemplateEntity;
 
     if (existingWorkflow) {
@@ -142,21 +167,19 @@ export class UpsertWorkflowUseCase {
         );
       }
 
-      upsertedWorkflow = await this.updateWorkflowV0Usecase.execute(
-        UpdateWorkflowCommandV0.create({
-          ...(await this.buildUpdateWorkflowCommand(resolvedCommand, existingWorkflow)),
-          session: resolvedCommand.session,
-        })
-      );
+      const updateCommand = UpdateWorkflowCommandV0.create({
+        ...(await this.buildUpdateWorkflowCommand(resolvedCommand, existingWorkflow)),
+        session: resolvedCommand.session,
+      });
+      upsertedWorkflow = await runWithoutAuditRecording(() => this.updateWorkflowV0Usecase.execute(updateCommand));
     } else {
       this.mixpanelTrack(resolvedCommand, 'Workflow Created - [API]');
 
-      upsertedWorkflow = await this.createWorkflowV0Usecase.execute(
-        CreateWorkflowCommandV0.create({
-          ...(await this.buildCreateWorkflowCommand(resolvedCommand)),
-          session: resolvedCommand.session,
-        })
-      );
+      const createCommand = CreateWorkflowCommandV0.create({
+        ...(await this.buildCreateWorkflowCommand(resolvedCommand)),
+        session: resolvedCommand.session,
+      });
+      upsertedWorkflow = await runWithoutAuditRecording(() => this.createWorkflowV0Usecase.execute(createCommand));
     }
 
     await this.upsertControlValues(upsertedWorkflow, resolvedCommand);
@@ -171,6 +194,34 @@ export class UpsertWorkflowUseCase {
     );
 
     this.trackAgentAssignedToWorkflow(existingWorkflow, updatedWorkflow, resolvedCommand);
+
+    const environmentId = command.user.environmentId;
+    if (existingWorkflow) {
+      await audit.record(() =>
+        workflowBefore
+          ? workflowUpdatedReport(
+              environmentId,
+              workflowResource(updatedWorkflow),
+              workflowAuditView(workflowBefore),
+              workflowAuditView(updatedWorkflow)
+            )
+          : undefined
+      );
+      await audit.record(() =>
+        workflowStatusReport(
+          environmentId,
+          workflowResource(updatedWorkflow),
+          existingWorkflow.active,
+          updatedWorkflow.active
+        )
+      );
+    } else {
+      await audit.record(() => ({
+        action: AuditActionEnum.WORKFLOW_CREATED,
+        environmentId,
+        resource: workflowResource(updatedWorkflow),
+      }));
+    }
 
     if (existingWorkflow) {
       await this.sendWebhookMessage.execute({

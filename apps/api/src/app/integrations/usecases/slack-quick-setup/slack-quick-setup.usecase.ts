@@ -1,13 +1,15 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { encryptCredentials, PinoLogger } from '@novu/application-generic';
+import { AuditLogService, encryptCredentials, PinoLogger } from '@novu/application-generic';
 import {
   type AgentEntity,
   AgentIntegrationRepository,
   type AgentPicture,
   AgentRepository,
+  type IntegrationEntity,
   IntegrationRepository,
 } from '@novu/dal';
 import {
+  AuditActionEnum,
   ChatProviderIdEnum,
   SLACK_AGENT_BOT_EVENTS,
   SLACK_AGENT_DEFAULT_DESCRIPTION,
@@ -17,6 +19,7 @@ import axios, { AxiosError } from 'axios';
 import { humanRelayProfile } from '../../../agents/human-relay/human-relay-identity';
 import { AgentInboxFeaturesService } from '../../../human/services/agent-inbox-features.service';
 import { agentPictureOrDefaultUrl, type MascotLook } from '../../../human/services/agent-picture-url';
+import { integrationAuditView, integrationResource, integrationSecretFields } from '../../utils/integration-audit';
 import { CHAT_OAUTH_CALLBACK_PATH } from '../generate-chat-oath-url/chat-oauth.constants';
 import {
   GenerateSlackOauthUrl,
@@ -68,7 +71,8 @@ export class SlackQuickSetup {
     private agentIntegrationRepository: AgentIntegrationRepository,
     private agentRepository: AgentRepository,
     private agentInboxFeatures: AgentInboxFeaturesService,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(SlackQuickSetup.name);
   }
@@ -107,7 +111,23 @@ export class SlackQuickSetup {
     const { client_id, client_secret, signing_secret } = slackResponse.credentials;
 
     if (agentId) await this.ensureAgentIntegrationLink(command, agentId);
-    await this.saveCredentials(command, client_id, client_secret, signing_secret, slackResponse.app_id);
+    const credentials = await this.saveCredentials(
+      command,
+      client_id,
+      client_secret,
+      signing_secret,
+      slackResponse.app_id
+    );
+
+    // The quick setup is one change to the integration: new app credentials, switched on.
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.INTEGRATION_UPDATED,
+      environmentId: command.environmentId,
+      resource: integrationResource(integration),
+      before: integrationAuditView(integration),
+      after: integrationAuditView({ ...integration, credentials, active: true }),
+      secretFields: integrationSecretFields(integration.providerId),
+    }));
 
     this.logger.info(`Slack quick setup: credentials saved for integrationId=${command.integrationId}`);
 
@@ -376,7 +396,7 @@ export class SlackQuickSetup {
     clientSecret: string,
     signingSecret: string,
     applicationId?: string
-  ): Promise<void> {
+  ): Promise<IntegrationEntity['credentials']> {
     const credentials = encryptCredentials({
       clientId,
       secretKey: clientSecret,
@@ -393,5 +413,7 @@ export class SlackQuickSetup {
         },
       }
     );
+
+    return credentials;
   }
 }

@@ -47,6 +47,8 @@ describe('Create checkout session #novu-v2', async () => {
       },
     },
   };
+  // The IS_AUDIT_LOGS_ENABLED flag: only while it's on does the subscription keep who started the checkout.
+  const auditLogsFlag = (isEnabled: boolean) => ({ getFlag: () => Promise.resolve(isEnabled) });
   let checkoutCreateStub: sinon.SinonStub;
 
   beforeEach(() => {
@@ -58,7 +60,7 @@ describe('Create checkout session #novu-v2', async () => {
   });
 
   it('Create checkout session with 1 subscription containing 1 licensed item and 1 metered item for monthly billing interval', async () => {
-    const usecase = new CreateCheckoutSession(stripeStub, getOrCreateCustomer, getPrices);
+    const usecase = new CreateCheckoutSession(stripeStub, getOrCreateCustomer, getPrices, auditLogsFlag(false));
 
     const result = await usecase.execute({
       organizationId: 'organization_id',
@@ -81,7 +83,7 @@ describe('Create checkout session #novu-v2', async () => {
   });
 
   it('Create checkout session with 1 subscription containing 1 licensed item for annual billing interval', async () => {
-    const usecase = new CreateCheckoutSession(stripeStub, getOrCreateCustomer, getPrices);
+    const usecase = new CreateCheckoutSession(stripeStub, getOrCreateCustomer, getPrices, auditLogsFlag(false));
 
     const result = await usecase.execute({
       organizationId: 'organization_id',
@@ -101,5 +103,21 @@ describe('Create checkout session #novu-v2', async () => {
     });
 
     expect(result).to.deep.equal({ stripeCheckoutUrl: 'url' });
+  });
+
+  it('names who started the checkout on the subscription while the audit log flag is on', async () => {
+    const usecase = new CreateCheckoutSession(stripeStub, getOrCreateCustomer, getPrices, auditLogsFlag(true));
+
+    await usecase.execute({
+      organizationId: 'organization_id',
+      userId: 'user_id',
+      billingInterval: StripeBillingIntervalEnum.MONTH,
+      apiServiceLevel: ApiServiceLevelEnum.BUSINESS,
+      origin: dashboardOrigin,
+    });
+
+    expect(checkoutCreateStub.lastCall.args.at(0)).to.deep.include({
+      subscription_data: { metadata: { userId: 'user_id' } },
+    });
   });
 });

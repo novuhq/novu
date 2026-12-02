@@ -73,7 +73,15 @@ describe('UpsertWorkflowUseCase integration overrides', () => {
       analyticsService,
       { warn: vi.fn() } as unknown as PinoLogger,
       sendWebhookMessage,
-      resourceValidatorService
+      resourceValidatorService,
+      // Audit logs off: nothing to read or record.
+      {
+        forOrganization: async () => ({
+          isRecording: false,
+          read: async () => undefined,
+          record: async () => undefined,
+        }),
+      }
     );
   });
 

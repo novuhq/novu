@@ -25,6 +25,7 @@ import {
 } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
+import { fakeAuditLogService } from '../../../audit-logs/e2e/audit-log.fake';
 import { CreateLayoutUseCase, UpdateLayoutUseCase } from '../../../layouts-v1/usecases';
 import { BuildLayoutIssuesUsecase } from '../build-layout-issues/build-layout-issues.usecase';
 import { UpsertLayoutCommand } from './upsert-layout.command';
@@ -170,7 +171,8 @@ describe('UpsertLayoutUseCase', () => {
       buildLayoutIssuesUsecaseMock as any,
       getLayoutUseCaseMock as any,
       moduleRefMock as any,
-      pinoLoggerMock as any
+      pinoLoggerMock as any,
+      fakeAuditLogService({ isRecording: false }).service as any
     );
 
     // Default mocks setup

@@ -2,17 +2,20 @@ import { BadRequestException, Injectable, UnprocessableEntityException } from '@
 import {
   AgentEntitlementsService,
   AnalyticsService,
+  AuditLogService,
   PinoLogger,
+  runWithoutAuditRecording,
   shortId,
   slugifyOrRandom,
   throwPlanLimitExceeded,
 } from '@novu/application-generic';
 import { AgentEntity, AgentRepository, type ClientSession } from '@novu/dal';
-import { AGENT_NAME_MAX_LENGTH, AgentReplyPolicyEnum, AgentSubscriberAccessEnum } from '@novu/shared';
+import { AGENT_NAME_MAX_LENGTH, AgentReplyPolicyEnum, AgentSubscriberAccessEnum, AuditActionEnum } from '@novu/shared';
 import { KeylessAbuseGuardService } from '../../../../keyless/keyless-abuse-guard.service';
 import { trackAgentCreated } from '../../../shared/analytics/agent-analytics';
 import type { AgentResponseDto, AgentRuntimeConfigResponseDto } from '../../../shared/dtos';
 import { toAgentResponse } from '../../../shared/mappers/agent-response.mapper';
+import { agentResource } from '../../../shared/util/agent-audit';
 import { GetAgentRuntimeConfigCommand } from '../get-agent-runtime-config/get-agent-runtime-config.command';
 import { GetAgentRuntimeConfig } from '../get-agent-runtime-config/get-agent-runtime-config.usecase';
 import { ProvisionManagedAgentCommand } from '../provision-managed-agent/provision-managed-agent.command';
@@ -38,7 +41,8 @@ export class CreateAgent {
     private readonly getAgentRuntimeConfigUsecase: GetAgentRuntimeConfig,
     private readonly logger: PinoLogger,
     private readonly keylessAbuseGuard: KeylessAbuseGuardService,
-    private readonly agentEntitlementsService: AgentEntitlementsService
+    private readonly agentEntitlementsService: AgentEntitlementsService,
+    private readonly auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -60,8 +64,9 @@ export class CreateAgent {
       await this.keylessAbuseGuard.assertKeylessAiEnabled(command.organizationId);
     }
 
+    // One created agent: what provisioning a managed runtime sets up with it records nothing on its own.
     const agent = isManaged
-      ? await this.createManagedAgent(command, identifier, isAdoptMode, behavior)
+      ? await runWithoutAuditRecording(() => this.createManagedAgent(command, identifier, isAdoptMode, behavior))
       : await this.agentRepository.create({
           name: command.name ?? '',
           identifier: identifier ?? '',
@@ -82,6 +87,13 @@ export class CreateAgent {
       },
       '*'
     );
+
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.AGENT_CREATED,
+      environmentId: command.environmentId,
+      resource: agentResource(updatedAgent ?? agent),
+      ...(command.runtime ? { details: { runtime: command.runtime } } : {}),
+    }));
 
     trackAgentCreated(this.analyticsService, {
       userId: command.userId,

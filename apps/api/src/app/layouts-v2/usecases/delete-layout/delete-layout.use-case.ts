@@ -2,13 +2,16 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import {
   AnalyticsService,
+  AuditLogService,
   GetLayoutCommand,
   GetLayoutUseCase,
   LayoutResponseDto,
   PinoLogger,
+  runWithoutAuditRecording,
 } from '@novu/application-generic';
 import { ControlValuesRepository, LayoutRepository, LocalizationResourceEnum } from '@novu/dal';
-import { ControlValuesLevelEnum } from '@novu/shared';
+import { AuditActionEnum, ControlValuesLevelEnum } from '@novu/shared';
+import { layoutResource } from '../../../layouts-v1/usecases/layout-audit';
 import { DeleteLayoutCommand } from './delete-layout.command';
 
 @Injectable()
@@ -19,7 +22,8 @@ export class DeleteLayoutUseCase {
     private controlValuesRepository: ControlValuesRepository,
     private analyticsService: AnalyticsService,
     private moduleRef: ModuleRef,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -48,9 +52,16 @@ export class DeleteLayoutUseCase {
       organizationId,
     });
 
-    await this.deleteTranslationGroup(layout, command);
+    // Its translations go with it: one deleted layout.
+    await runWithoutAuditRecording(() => this.deleteTranslationGroup(layout, command));
 
     await this.layoutRepository.deleteLayout(layout._id!, environmentId, organizationId);
+
+    await this.auditLogService.record(organizationId, () => ({
+      action: AuditActionEnum.LAYOUT_DELETED,
+      environmentId,
+      resource: layoutResource(layout),
+    }));
 
     await this.controlValuesRepository.delete({
       _environmentId: environmentId,
