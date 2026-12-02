@@ -8,8 +8,8 @@ import { UpdateChannelConnection } from './update-channel-connection.usecase';
 const ENVIRONMENT_ID = 'env-id-123';
 const ORGANIZATION_ID = 'org-id-456';
 const CONNECTION_IDENTIFIER = 'workspace-connection';
-const OLD_INTEGRATION = 'slack-old';
 const NEW_INTEGRATION = 'slack-new';
+const SESSION = { id: 'transaction-session' } as never;
 const USER_LINK = { type: ENDPOINT_TYPES.SLACK_USER, endpoint: { userId: 'U012AB3CD' } };
 const CHANNEL_LINK = { type: ENDPOINT_TYPES.SLACK_CHANNEL, endpoint: { channelId: 'C012AB3CD' } };
 
@@ -51,12 +51,7 @@ describe('UpdateChannelConnection', () => {
       identifier: NEW_INTEGRATION,
       providerId: ChatProviderIdEnum.Novu,
     } as any);
-    // Where the connection is once written.
-    channelConnectionRepository.findOne.resolves({
-      identifier: CONNECTION_IDENTIFIER,
-      integrationIdentifier: NEW_INTEGRATION,
-      providerId: ChatProviderIdEnum.Novu,
-    } as any);
+    channelConnectionRepository.withTransaction.callsFake(async (fn) => fn(SESSION));
     channelConnectionRepository.findOneAndUpdate.resolves({ identifier: CONNECTION_IDENTIFIER } as any);
     channelEndpointRepository.find.resolves([USER_LINK, CHANNEL_LINK] as any);
     channelEndpointRepository.delete.resolves({ acknowledged: true, deletedCount: 0 } as any);
@@ -69,49 +64,39 @@ describe('UpdateChannelConnection', () => {
     );
   });
 
-  it("moves the connection's endpoints to its integration after writing it", async () => {
+  it('writes the connection and moves its endpoints to its integration in one transaction', async () => {
     await usecase.execute(command(NEW_INTEGRATION));
 
-    expect(channelEndpointRepository.update.calledOnce).to.be.true;
-    const [query, update] = channelEndpointRepository.update.firstCall.args;
-    expect(query).to.deep.equal({
+    expect(channelConnectionRepository.withTransaction.calledOnce).to.be.true;
+    expect(channelConnectionRepository.findOneAndUpdate.firstCall.args[2]).to.include({ session: SESSION });
+    const scope = {
       _organizationId: ORGANIZATION_ID,
       _environmentId: ENVIRONMENT_ID,
       connectionIdentifier: CONNECTION_IDENTIFIER,
       integrationIdentifier: { $ne: NEW_INTEGRATION },
-    });
-    expect(update).to.deep.equal({
-      $set: { integrationIdentifier: NEW_INTEGRATION, providerId: ChatProviderIdEnum.Novu },
-    });
+    };
+    expect(channelEndpointRepository.find.firstCall.args).to.deep.equal([scope, 'type endpoint', { session: SESSION }]);
+    expect(channelEndpointRepository.update.firstCall.args).to.deep.equal([
+      scope,
+      { $set: { integrationIdentifier: NEW_INTEGRATION, providerId: ChatProviderIdEnum.Novu } },
+      { session: SESSION },
+    ]);
     expect(channelEndpointRepository.update.calledAfter(channelConnectionRepository.findOneAndUpdate)).to.be.true;
-  });
-
-  it('follows the connection to where an overlapping reconnect left it, not where this call sent it', async () => {
-    channelConnectionRepository.findOne.resolves({
-      identifier: CONNECTION_IDENTIFIER,
-      integrationIdentifier: OLD_INTEGRATION,
-      providerId: ChatProviderIdEnum.Slack,
-    } as any);
-
-    await usecase.execute(command(NEW_INTEGRATION));
-
-    const [query, update] = channelEndpointRepository.update.firstCall.args;
-    expect(query).to.deep.include({ integrationIdentifier: { $ne: OLD_INTEGRATION } });
-    expect(update).to.deep.equal({
-      $set: { integrationIdentifier: OLD_INTEGRATION, providerId: ChatProviderIdEnum.Slack },
-    });
   });
 
   it("removes the target integration's own link for a user whose link moves in, before moving it", async () => {
     await usecase.execute(command(NEW_INTEGRATION));
 
     expect(channelEndpointRepository.delete.calledOnce).to.be.true;
-    expect(channelEndpointRepository.delete.firstCall.args[0]).to.deep.equal({
-      _organizationId: ORGANIZATION_ID,
-      _environmentId: ENVIRONMENT_ID,
-      integrationIdentifier: NEW_INTEGRATION,
-      $or: [{ type: ENDPOINT_TYPES.SLACK_USER, 'endpoint.userId': 'U012AB3CD' }],
-    });
+    expect(channelEndpointRepository.delete.firstCall.args).to.deep.equal([
+      {
+        _organizationId: ORGANIZATION_ID,
+        _environmentId: ENVIRONMENT_ID,
+        integrationIdentifier: NEW_INTEGRATION,
+        $or: [{ type: ENDPOINT_TYPES.SLACK_USER, 'endpoint.userId': 'U012AB3CD' }],
+      },
+      { session: SESSION },
+    ]);
     expect(channelEndpointRepository.delete.calledBefore(channelEndpointRepository.update)).to.be.true;
   });
 
@@ -134,15 +119,15 @@ describe('UpdateChannelConnection', () => {
     expect(channelConnectionRepository.findOneAndUpdate.calledOnce).to.be.true;
   });
 
-  it('leaves the endpoints alone when no integration is given', async () => {
+  it('writes just the connection, outside a transaction, when no integration is given', async () => {
     await usecase.execute(command());
 
+    expect(channelConnectionRepository.withTransaction.called).to.be.false;
     expect(channelEndpointRepository.find.called).to.be.false;
-    expect(channelEndpointRepository.update.called).to.be.false;
     expect(channelConnectionRepository.findOneAndUpdate.calledOnce).to.be.true;
   });
 
-  it('fails after writing the connection when moving its endpoints fails, for the next reconnect to finish', async () => {
+  it('fails the transaction when moving the endpoints fails, so the connection write does not stay', async () => {
     channelEndpointRepository.update.rejects(new Error('connection lost'));
 
     let thrown: unknown;
@@ -153,6 +138,6 @@ describe('UpdateChannelConnection', () => {
     }
 
     expect((thrown as Error).message).to.equal('connection lost');
-    expect(channelConnectionRepository.findOneAndUpdate.calledOnce).to.be.true;
+    expect(channelConnectionRepository.findOneAndUpdate.firstCall.args[2]).to.include({ session: SESSION });
   });
 });
