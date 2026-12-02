@@ -136,6 +136,7 @@ export const ACTIVITY_TRACKING_ENABLER = 'inboundWebhookEnabled';
 const GUIDED_SETUP_PROVIDERS = [
   EmailProviderIdEnum.Resend,
   EmailProviderIdEnum.SendGrid,
+  EmailProviderIdEnum.Mailjet,
   EmailProviderIdEnum.SES,
   EmailProviderIdEnum.Mailgun,
   EmailProviderIdEnum.Postmark,
