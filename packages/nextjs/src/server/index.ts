@@ -12,6 +12,7 @@ export {
   SeverityLevelEnum,
   Subscription,
   SubscriptionButton,
+  SubscriptionNotAllowedError,
   SubscriptionPreferences,
   useCounts,
   useCreateSubscription,

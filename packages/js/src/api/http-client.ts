@@ -21,6 +21,11 @@ export type HttpRequestOptions = RequestInit & {
    * Set for the session request itself, which would otherwise wait on its own refresh.
    */
   skipSessionRefresh?: boolean;
+  /**
+   * Send the request as the session this token belongs to (renewed if needed), or not at all if another subscriber
+   * or context has signed in since. Defaults to the current session.
+   */
+  sessionToken?: string;
 };
 
 export class HttpError extends Error {
@@ -59,6 +64,10 @@ export class HttpClient {
       'Content-Type': 'application/json',
       ...headers,
     };
+  }
+
+  get sessionToken(): string | undefined {
+    return this.headers.Authorization?.replace(/^Bearer /, '');
   }
 
   setAuthorizationToken(token: string) {
@@ -112,6 +121,7 @@ export class HttpClient {
         headers: options?.headers,
       },
       allowSessionRefresh: !options?.skipSessionRefresh,
+      sessionToken: options?.sessionToken,
     });
   }
 
@@ -142,6 +152,7 @@ export class HttpClient {
     unwrapEnvelope = true,
     allowSessionRefresh = true,
     retryToken,
+    sessionToken = this.sessionToken,
   }: {
     path: string;
     searchParams?: URLSearchParams;
@@ -149,14 +160,14 @@ export class HttpClient {
     unwrapEnvelope?: boolean;
     allowSessionRefresh?: boolean;
     retryToken?: string;
+    sessionToken?: string;
   }): Promise<T> {
     const fullUrl = combineUrl(this.apiUrl, path, searchParams ? `?${searchParams.toString()}` : '');
     const isRetry = retryToken !== undefined;
-    const currentToken = this.headers.Authorization?.replace(/^Bearer /, '');
     const token =
       allowSessionRefresh && !isRetry && this.session
-        ? await this.session.tokenForRequest(currentToken)
-        : (retryToken ?? currentToken);
+        ? await this.session.tokenForRequest(sessionToken)
+        : (retryToken ?? sessionToken);
     const headers: Record<string, string> = {
       ...this.headers,
       ...(token ? { Authorization: `Bearer ${token}` } : {}),

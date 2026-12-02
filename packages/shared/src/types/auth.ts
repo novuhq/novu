@@ -22,6 +22,11 @@ export type UserSessionData = {
     | ApiAuthSchemeEnum.OAUTH2
     | ApiAuthSchemeEnum.INTERNAL;
   environmentId: string;
+  /**
+   * Set when Novu staff signed in as this member through Clerk's impersonation: the Clerk id of the person
+   * really acting. The audit log shows their changes as Novu support.
+   */
+  impersonatorId?: string;
 };
 
 export enum ApiAuthSchemeEnum {

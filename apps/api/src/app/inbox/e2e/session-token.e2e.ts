@@ -98,6 +98,9 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
     expect(claims.subscriberId).to.equal('sub-new');
     expect(claims.environmentId).to.equal(session.environment._id);
     expect(claims.contextKeys).to.have.members(CONTEXT_KEYS);
+    expect(claims, 'the session token rides in the socket URL, so it carries keys, not data').not.to.have.property(
+      'context'
+    );
     expect(contextKeys).to.have.members(CONTEXT_KEYS);
     expect(applicationIdentifier).to.equal(session.environment.identifier);
 

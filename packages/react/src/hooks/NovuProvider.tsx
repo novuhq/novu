@@ -94,13 +94,13 @@ export const InternalNovuProvider = (props: InternalNovuProviderProps) => {
   }, []);
   const tokenSource = useMemo((): TokenSource | undefined => {
     if (hasGetToken) {
-      const getToken: GetToken = async () => {
+      const getToken: GetToken = async (request) => {
         const latest = getTokenRef.current;
         if (!latest) {
           throw new NovuError('getToken was removed from the Novu provider', undefined);
         }
 
-        return latest();
+        return latest(request);
       };
 
       return { getToken };

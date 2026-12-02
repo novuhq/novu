@@ -27,7 +27,7 @@ import type {
 
 export class Subscriptions extends BaseModule {
   #useCache: boolean;
-  #session: Pick<Session, 'subscriberId' | 'contextKey'>;
+  #session: Pick<Session, 'subscriberId' | 'contextKey' | 'getTopicGrant'>;
   readonly cache: SubscriptionsCache;
 
   constructor({
@@ -39,7 +39,7 @@ export class Subscriptions extends BaseModule {
     useCache: boolean;
     inboxServiceInstance: InboxService;
     eventEmitterInstance: NovuEventEmitter;
-    session: Pick<Session, 'subscriberId' | 'contextKey'>;
+    session: Pick<Session, 'subscriberId' | 'contextKey' | 'getTopicGrant'>;
   }) {
     super({
       eventEmitterInstance,
@@ -100,6 +100,7 @@ export class Subscriptions extends BaseModule {
         apiService: this._inboxService,
         cache: this.cache,
         useCache: this.#useCache,
+        getTopicGrant: (topicKey) => this.#session.getTopicGrant(topicKey),
         args,
       })
     );

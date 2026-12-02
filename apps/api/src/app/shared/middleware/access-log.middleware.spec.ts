@@ -299,24 +299,21 @@ describe('accessLogMiddleware', () => {
     ['POST', '/api/v1/events/trigger'],
     ['POST', '/v1/environments/:environmentId/bridge'],
     ['GET', '/v1/inbox/notifications'],
+    ['POST', '/api/v1/inbox/session'],
     ['POST', '/v1/widgets/session/initialize'],
-  ]) {
-    it(`writes no line for ${method} ${routePath}`, () => {
-      handle(buildRequest({ method, user: USER_SESSION })).close(routePath);
-
-      expect(info.called).to.equal(false);
-    });
-  }
-
-  for (const [method, routePath] of [
-    ['DELETE', '/v1/events/trigger/:transactionId'],
-    ['POST', '/v1/events/trigger/broadcast'],
-    ['GET', '/v1/inbox-settings'],
   ]) {
     it(`writes a line for ${method} ${routePath}`, () => {
       handle(buildRequest({ method, user: USER_SESSION })).close(routePath);
 
       expect(info.calledOnce).to.equal(true);
+    });
+
+    it(`writes no line for ${method} ${routePath} when IS_API_ACCESS_LOG_ENABLED is false`, () => {
+      process.env.IS_API_ACCESS_LOG_ENABLED = 'false';
+
+      handle(buildRequest({ method, user: USER_SESSION })).close(routePath);
+
+      expect(info.called).to.equal(false);
     });
   }
 

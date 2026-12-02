@@ -139,12 +139,16 @@ const GUIDED_SETUP_PROVIDERS = [
   EmailProviderIdEnum.SES,
   EmailProviderIdEnum.Mailgun,
   EmailProviderIdEnum.Postmark,
+  EmailProviderIdEnum.EmailWebhook,
   EmailProviderIdEnum.Sendinblue,
   SmsProviderIdEnum.Twilio,
+  SmsProviderIdEnum.SNS,
+  SmsProviderIdEnum.GenericSms,
   PushProviderIdEnum.FCM,
   PushProviderIdEnum.APNS,
   PushProviderIdEnum.EXPO,
   PushProviderIdEnum.PushWebhook,
+  PushProviderIdEnum.OneSignal,
 ] as const;
 export type GuidedSetupProviderId = (typeof GUIDED_SETUP_PROVIDERS)[number];
 
