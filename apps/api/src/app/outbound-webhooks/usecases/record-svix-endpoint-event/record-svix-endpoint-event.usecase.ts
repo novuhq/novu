@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
-import { AuditActorInput, AuditLogService, CacheService, PinoLogger, SvixClient } from '@novu/application-generic';
+import { AuditActorInput, AuditLogService, PinoLogger, SvixClient } from '@novu/application-generic';
 import { EnvironmentRepository } from '@novu/dal';
 import { AuditActionEnum, AuditActorTypeEnum, AuditResourceTypeEnum, AuditSourceEnum } from '@novu/shared';
 import { Webhook, WebhookVerificationError } from 'svix';
@@ -17,9 +17,6 @@ const ENDPOINT_ACTIONS: Record<string, AuditActionEnum> = {
 const APP_UID_PATTERN = /^o-([a-f0-9]{24})-e-([a-f0-9]{24})$/;
 
 const SVIX_ACTOR: AuditActorInput = { type: AuditActorTypeEnum.SERVICE, id: AuditSourceEnum.SVIX, name: 'Svix' };
-
-/** How long a Svix message stays recorded against a repeat: past the day or so Svix keeps retrying a delivery. */
-const MESSAGE_CLAIM_TTL_SECONDS = 3 * 24 * 60 * 60;
 
 type EndpointEventData = {
   appId: string;
@@ -43,7 +40,6 @@ export class RecordSvixEndpointEvent {
   constructor(
     private readonly environmentRepository: EnvironmentRepository,
     private readonly auditLogService: AuditLogService,
-    private readonly cacheService: CacheService,
     private readonly logger: PinoLogger,
     @Inject('SVIX_CLIENT') private readonly svix: SvixClient
   ) {
@@ -82,11 +78,6 @@ export class RecordSvixEndpointEvent {
       return;
     }
 
-    // Svix delivers a message again when it doesn't hear back in time: each message records once.
-    if (!(await this.claimMessage(headers['svix-id']))) {
-      return;
-    }
-
     const isAutomatic = event.type === 'endpoint.disabled' && event.data.trigger === 'automatic';
 
     await audit.record(async () => ({
@@ -101,23 +92,6 @@ export class RecordSvixEndpointEvent {
       actor: isAutomatic ? SVIX_ACTOR : { type: AuditActorTypeEnum.UNKNOWN },
       source: isAutomatic ? AuditSourceEnum.SVIX : AuditSourceEnum.DASHBOARD,
     }));
-  }
-
-  /** Claims a Svix message for the audit log across API instances; `false` when a delivery of it already did. */
-  private async claimMessage(messageId: string): Promise<boolean> {
-    try {
-      const claimed = await this.cacheService.setIfNotExist(`audit-log:svix-message:${messageId}`, '1', {
-        ttl: MESSAGE_CLAIM_TTL_SECONDS,
-        jitter: false,
-      });
-
-      // `null` means an earlier delivery set it; with no cache to claim it in, the message records.
-      return claimed !== null;
-    } catch (error) {
-      this.logger.warn({ err: error, messageId }, 'Could not claim a Svix message; recording it');
-
-      return true;
-    }
   }
 
   private verify(payload: string, headers: SvixEventHeaders): SvixEndpointEvent {

@@ -88,15 +88,6 @@ describe('Audit log: webhook endpoints, from Svix operational webhooks #novu-v2'
     expect(event.ip).to.equal(undefined);
   });
 
-  it('records a message once when Svix delivers it again', async () => {
-    const message = newMessage('endpoint.created');
-
-    await deliver(message).expect(204);
-    await deliver(message).expect(204);
-
-    await expectOneAuditEvent(session(), AuditActionEnum.WEBHOOK_ENDPOINT_CREATED);
-  });
-
   it('records a person turning off an endpoint as unknown', async () => {
     await sendEvent('endpoint.disabled', { trigger: 'manual' }).expect(204);
 
