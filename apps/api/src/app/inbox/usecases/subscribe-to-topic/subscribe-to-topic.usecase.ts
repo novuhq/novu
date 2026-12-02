@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
-import { InstrumentUsecase } from '@novu/application-generic';
+import { InstrumentUsecase, SubscriberTokensRequirement } from '@novu/application-generic';
 import { SubscriptionDetailsResponseDto } from '../../../shared/dtos/subscription-details-response.dto';
 import { NovuTokens } from '../../../shared/services/novu-tokens.service';
 import {
@@ -13,7 +13,8 @@ import { SubscribeToTopicCommand } from './subscribe-to-topic.command';
 export class SubscribeToTopic {
   constructor(
     private novuTokens: NovuTokens,
-    private createSubscriptionsUsecase: CreateSubscriptionsUsecase
+    private createSubscriptionsUsecase: CreateSubscriptionsUsecase,
+    private subscriberTokensRequirement: SubscriberTokensRequirement
   ) {}
 
   @InstrumentUsecase()
@@ -22,6 +23,17 @@ export class SubscribeToTopic {
     const { topicGrant } = request;
     if (topicGrant !== undefined) {
       this.assertTopicGrant(command, topicGrant);
+    } else if (
+      await this.subscriberTokensRequirement.isRequired({
+        organizationId: command.organizationId,
+        environmentId: command.environmentId,
+      })
+    ) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        message: 'This environment requires signed subscriber tokens: subscribing to a topic needs a topic grant.',
+        error: 'topic_grant_required',
+      });
     }
 
     const result = await this.createSubscriptionsUsecase.execute(

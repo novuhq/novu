@@ -1,3 +1,4 @@
+import { ChatProviderIdEnum } from '@novu/shared';
 import { RiArrowRightUpLine } from 'react-icons/ri';
 import type { WhatsAppEmbeddedSignupResult } from '@/api/integrations';
 import { SetupButton, SetupStep, SetupStepperRail } from '@/components/agents/setup-guide-primitives';
@@ -5,6 +6,7 @@ import {
   type EmbeddedSignupCompletion,
   WhatsAppEmbeddedSignupCoreButton,
 } from '@/components/agents/whatsapp-embedded-signup-button';
+import { UpcomingTestSendStep } from './test-send-step';
 
 type WhatsAppQuickSetupProps = {
   /** True once Meta's signup finished and the credentials are saved. */
@@ -55,6 +57,7 @@ export function WhatsAppQuickSetup({
           )
         }
       />
+      <UpcomingTestSendStep providerId={ChatProviderIdEnum.WhatsAppBusiness} index={2} />
     </SetupStepperRail>
   );
 }
