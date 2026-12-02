@@ -85,6 +85,7 @@ import { IssueIntegrationStoreTelegramMobileLinkResponseDto } from './dtos/issue
 import { LinkChannelEndpointRequestDto } from './dtos/link-channel-endpoint-request.dto';
 import { LinkChannelEndpointResponseDto } from './dtos/link-channel-endpoint-response.dto';
 import { ListMailgunDomainsRequestDto, ListMailgunDomainsResponseDto } from './dtos/list-mailgun-domains.dto';
+import { SendIntegrationTestMessageRequestDto } from './dtos/send-integration-test-message-request.dto';
 import { SlackQuickSetupRequestDto, SlackQuickSetupResponseDto } from './dtos/slack-quick-setup.dto';
 import { TestIntegrationConnectionResponseDto } from './dtos/test-integration-connection-response.dto';
 import { UpdateIntegrationRequestDto } from './dtos/update-integration.dto';
@@ -136,6 +137,11 @@ import {
 } from './usecases/msteams-health-check/msteams-health-check.usecase';
 import { RemoveIntegrationCommand } from './usecases/remove-integration/remove-integration.command';
 import { RemoveIntegration } from './usecases/remove-integration/remove-integration.usecase';
+import { SendIntegrationTestMessageCommand } from './usecases/send-integration-test-message/send-integration-test-message.command';
+import {
+  SendIntegrationTestMessage,
+  type SendIntegrationTestMessageResult,
+} from './usecases/send-integration-test-message/send-integration-test-message.usecase';
 import { SetIntegrationAsPrimaryCommand } from './usecases/set-integration-as-primary/set-integration-as-primary.command';
 import { SetIntegrationAsPrimary } from './usecases/set-integration-as-primary/set-integration-as-primary.usecase';
 import { SlackQuickSetupCommand } from './usecases/slack-quick-setup/slack-quick-setup.command';
@@ -186,6 +192,7 @@ export class IntegrationsController {
     private msTeamsHealthCheckUsecase: MsTeamsHealthCheck,
     private testIntegrationConnectionUsecase: TestIntegrationConnection,
     private slackTestMessageUsecase: SlackTestMessage,
+    private sendIntegrationTestMessageUsecase: SendIntegrationTestMessage,
     private listMailgunDomainsUsecase: ListMailgunDomains,
     private getPostmarkServerUsecase: GetPostmarkServer,
     private getBrevoAccountUsecase: GetBrevoAccount,
@@ -1327,6 +1334,35 @@ export class IntegrationsController {
         userId: user._id,
         integrationId,
         // The dashboard connects Slack as the signed-in user, so only their own Slack gets the message.
+        subscriberId: user._id,
+      })
+    );
+  }
+
+  /**
+   * "Send a test" from the integration store: sends a fixed test message through the integration to the signed-in
+   * user (their email, their linked chat), to the integration's own endpoint, or, for SMS and WhatsApp, to a phone
+   * number they type. The caller never picks the content.
+   */
+  @Post('/:integrationId/test-message')
+  @HttpCode(HttpStatus.OK)
+  @ApiExcludeEndpoint()
+  @RequireAuthentication()
+  @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
+  async sendIntegrationTestMessage(
+    @UserSession() user: UserSessionData,
+    @Param('integrationId') integrationId: string,
+    @Body() body: SendIntegrationTestMessageRequestDto
+  ): Promise<SendIntegrationTestMessageResult> {
+    return this.sendIntegrationTestMessageUsecase.execute(
+      SendIntegrationTestMessageCommand.create({
+        environmentId: user.environmentId,
+        organizationId: user.organizationId,
+        userId: user._id,
+        integrationId,
+        email: user.email,
+        to: body.to,
+        // The dashboard links chat apps as the signed-in user, so only their own chat gets the message.
         subscriberId: user._id,
       })
     );

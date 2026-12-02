@@ -5,7 +5,6 @@ import {
   ContextRepository,
   ConversationActivitySenderTypeEnum,
   ConversationActivityTypeEnum,
-  type EnvironmentEntity,
   IntegrationRepository,
   SubscriberRepository,
 } from '@novu/dal';
@@ -366,19 +365,15 @@ describe('Agent access rule #novu-v2', () => {
         );
       }
 
-      async function openTokenSession(
-        subscriberId: string,
-        body: Record<string, unknown> = {},
-        environment: EnvironmentEntity = ctx.session.environment
-      ) {
+      async function openTokenSession(subscriberId: string, body: Record<string, unknown> = {}) {
         const minted = await ctx.session.testAgent
           .post(`/v2/subscribers/${subscriberId}/tokens`)
-          .set('Authorization', `ApiKey ${environment.apiKeys[0].key}`)
+          .set('Authorization', `ApiKey ${ctx.session.environment.apiKeys[0].key}`)
           .send(body);
         expect(minted.status, JSON.stringify(minted.body)).to.equal(201);
 
         const res = await ctx.session.testAgent.post('/v1/inbox/session').send({
-          applicationIdentifier: environment.identifier,
+          applicationIdentifier: ctx.session.environment.identifier,
           subscriberToken: minted.body.data.token,
         });
         expect(res.status, JSON.stringify(res.body)).to.equal(201);
@@ -479,26 +474,24 @@ describe('Agent access rule #novu-v2', () => {
         await waitForBridgeCalls(2);
       });
 
-      it("refuses a session from another environment on the agent's webhook", async () => {
+      it("refuses Web Chat on the agent's generic webhook, which skips the publication checks", async () => {
         const integrationIdentifier = await linkWebChat();
+        await setWebChatHmac(true);
         const webhook = `/v1/agents/${ctx.agentId}/webhook/${integrationIdentifier}`;
-        const otherEnvironment = await ctx.session.createEnvironment('Other');
-        await ctx.session.createIntegrations([otherEnvironment]);
-        const foreign = await openTokenSession(ctx.session.subscriberId, {}, otherEnvironment);
 
-        const refused = await ctx.session.testAgent
-          .post(webhook)
-          .set('Authorization', `Bearer ${foreign}`)
-          .send({ text: 'Hello from another environment' });
-        expect(refused.status, JSON.stringify(refused.body)).to.equal(401);
+        for (const token of [await openSession(), await openTokenSession(ctx.session.subscriberId)]) {
+          const refused = await ctx.session.testAgent
+            .post(webhook)
+            .set('Authorization', `Bearer ${token}`)
+            .send({ text: 'Hello through the webhook' });
+          expect(refused.status, JSON.stringify(refused.body)).to.equal(404);
+        }
 
-        const own = await ctx.session.testAgent
-          .post(webhook)
-          .set('Authorization', `Bearer ${await openTokenSession(ctx.session.subscriberId)}`)
-          .send({ text: 'Hello from this environment' });
-        expect(own.status, JSON.stringify(own.body)).to.equal(201);
-        await waitForBridgeCalls(1);
-        expect(bridgeCalls[0].subscriber?.subscriberId).to.equal(ctx.session.subscriberId);
+        await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+        expect(bridgeCalls).to.have.length(0);
+        expect(
+          await conversationRepository.count({ _environmentId: ctx.session.environment._id, _agentId: ctx.agentId })
+        ).to.equal(0);
       });
 
       it('ignores a contextVerified flag sent by the client of an unsigned session', async () => {

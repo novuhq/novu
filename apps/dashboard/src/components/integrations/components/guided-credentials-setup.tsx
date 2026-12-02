@@ -28,6 +28,7 @@ import { PostmarkServerFields } from './postmark-server-fields';
 import { type ProviderSetupMode, SetupSegmentedControl } from './provider-setup-layout';
 import { ServiceAccountPaste, ServiceAccountUpload } from './service-account-fields';
 import { SigningSecretField } from './signing-secret-field';
+import { UpcomingTestSendStep } from './test-send-step';
 import { ACTIVITY_TRACKING_ENABLER, configurationToCredential, type GuidedSetupProviderId } from './utils/helpers';
 import { GeneratedWebhookSecret } from './webhook-secret-fields';
 
@@ -60,6 +61,8 @@ type CredentialsGuide = {
     title: string;
     description: string;
     fileKeys: CredentialsKeyEnum[];
+    /** What the region list asks for while empty, for an AWS key; it says where the SES identity is otherwise. */
+    regionPlaceholder?: string;
   };
   /** Step 3, for providers whose delivery webhook Novu can track. */
   tracking?: {
@@ -137,6 +140,16 @@ const ONESIGNAL_PASTED: PastedCredentials = {
     [CredentialsKeyEnum.ApiKey]: 'App API key',
   },
 };
+
+/** What the IAM user Novu texts with may do: publish through SNS, which a text to a phone number needs on "*". */
+const SNS_SEND_POLICY = JSON.stringify(
+  {
+    Version: '2012-10-17',
+    Statement: [{ Effect: 'Allow', Action: ['sns:Publish'], Resource: '*' }],
+  },
+  null,
+  2
+);
 
 /** What the IAM user Novu sends with may do: send email, and nothing else in the account. */
 const SES_SEND_POLICY = JSON.stringify(
@@ -312,6 +325,20 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       },
     },
   },
+  [EmailProviderIdEnum.Mandrill]: {
+    sourceStep: {
+      title: 'Create an API key for Novu',
+      description: (keyName) =>
+        `In Mandrill, open Settings, then SMTP & API Info, and add an API key with the description “${keyName}”. Leave test mode off: a test key accepts messages but never delivers them.`,
+      buttonLabel: 'Open Mandrill settings',
+      url: 'https://mandrillapp.com/settings',
+    },
+    credentialsTitle: 'Paste the API key',
+    credentialsDescription:
+      'The From address must be on a sending domain you’ve verified in Mandrill, under Settings and Domains.',
+    fieldOrder: [CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.From, CredentialsKeyEnum.SenderName],
+    fieldOverrides: SENDER_OVERRIDES,
+  },
   [EmailProviderIdEnum.Sendinblue]: {
     sourceStep: {
       title: 'Create an API key for Novu',
@@ -333,6 +360,27 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     fieldOverrides: {
       ...SENDER_OVERRIDES,
       [CredentialsKeyEnum.ApiKey]: { placeholder: 'xkeysib-…' },
+    },
+  },
+  [EmailProviderIdEnum.Outlook365]: {
+    sourceStep: {
+      title: 'Turn on Authenticated SMTP for the mailbox',
+      description: () =>
+        'In the Microsoft 365 admin center, open Active users and pick the mailbox Novu sends from. Under Mail, choose Manage email apps and check Authenticated SMTP. In the Exchange admin center, SMTP AUTH must also stay on for the organization.',
+      buttonLabel: 'Open Microsoft 365 admin center',
+      url: 'https://admin.microsoft.com/#/users',
+    },
+    credentialsTitle: 'Sign in as the mailbox',
+    credentialsDescription:
+      'Novu signs in to smtp.office365.com as the From address, so use that mailbox’s password, or an app password if it has MFA. Microsoft turns password sign-in for SMTP off by default at the end of December 2026; an admin can turn it back on until Microsoft removes it for good.',
+    fieldOrder: [CredentialsKeyEnum.From, CredentialsKeyEnum.Password, CredentialsKeyEnum.SenderName],
+    fieldOverrides: {
+      ...SENDER_OVERRIDES,
+      [CredentialsKeyEnum.From]: {
+        displayName: 'Mailbox address',
+        placeholder: 'notifications@acme.com',
+        description: undefined,
+      },
     },
   },
   [EmailProviderIdEnum.EmailWebhook]: {
@@ -451,6 +499,33 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       [CredentialsKeyEnum.Domain]: CredentialsKeyEnum.AuthenticateByToken,
       [CredentialsKeyEnum.AuthenticationTokenKey]: CredentialsKeyEnum.AuthenticateByToken,
     },
+  },
+  [SmsProviderIdEnum.SNS]: {
+    sourceStep: {
+      title: 'Create an IAM user for Novu',
+      // IAM user names take no spaces or dashes other than the hyphen, so "Novu – Development" is "Novu-Development".
+      description: (keyName) =>
+        `In IAM, create a user named “${keyName.replace(/[^A-Za-z0-9+=,.@_]+/g, '-')}” and attach the publish-only policy as an inline policy. Then, under Security credentials, create an access key and download the .csv file.`,
+      buttonLabel: 'Open AWS IAM',
+      url: 'https://console.aws.amazon.com/iam/home#/users/create',
+      copyable: { label: 'Copy publish-only policy', value: SNS_SEND_POLICY },
+    },
+    credentialsDescription: 'Choose the region you send text messages from.',
+    fileUpload: {
+      kind: 'awsAccessKey',
+      isOnlyMode: true,
+      title: 'Add the access key',
+      description:
+        'Drop the .csv file AWS downloaded; Novu reads it in your browser. A new account is in the SMS sandbox: it texts only verified numbers, under a USD 1 monthly spend limit, until you request production access in the region you choose.',
+      fileKeys: [CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.SecretKey],
+      regionPlaceholder: 'Where you send text messages from',
+    },
+    fieldOrder: [CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.SecretKey, CredentialsKeyEnum.Region],
+    fieldOverrides: {
+      [CredentialsKeyEnum.ApiKey]: { placeholder: 'AKIA…' },
+      [CredentialsKeyEnum.Region]: { displayName: 'Region', placeholder: 'us-east-1' },
+    },
+    pasted: AWS_PASTED,
   },
   [SmsProviderIdEnum.Twilio]: {
     sourceStep: {
@@ -706,6 +781,8 @@ export function GuidedCredentialsSetup({
       : undefined;
   const signingKeyConfig = trackingGroup?.configurations.find((config) => config.key === SIGNING_KEY);
   const { fileUpload } = guide;
+  // Source and credentials, then tracking where the provider has it.
+  const shownSteps = 2 + Number(Boolean(trackingGroup));
   const isQuickSetup = !!fileUpload && (setupMode === 'quick' || !!fileUpload.isOnlyMode);
   const shownCredentials = orderCredentials(credentials, guide.fieldOrder)
     .filter((credential) => !guide.managedFields?.includes(credential.key as CredentialsKeyEnum))
@@ -751,7 +828,13 @@ export function GuidedCredentialsSetup({
 
     if (isQuickSetup && fileUpload.kind === 'awsAccessKey' && credential.key === CredentialsKeyEnum.Region) {
       return (
-        <AwsRegionField key={credential.key} control={control} label={credential.displayName} isReadOnly={isReadOnly} />
+        <AwsRegionField
+          key={credential.key}
+          control={control}
+          label={credential.displayName}
+          placeholder={fileUpload.regionPlaceholder}
+          isReadOnly={isReadOnly}
+        />
       );
     }
 
@@ -888,6 +971,7 @@ export function GuidedCredentialsSetup({
           }
         />
       )}
+      <UpcomingTestSendStep providerId={providerId} index={shownSteps + 1} />
     </SetupStepperRail>
   );
 }

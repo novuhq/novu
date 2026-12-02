@@ -6,14 +6,17 @@ const fakeSocketIo = vi.hoisted(() => {
     const handlers = new Map<string, Handler>();
     const managerHandlers = new Map<string, Handler>();
     const connectedWith: Array<string | undefined> = [];
+    const openedWith: Array<string | undefined> = [];
 
     return {
       handlers,
       managerHandlers,
       connectedWith,
+      openedWith,
       on: (event: string, handler: Handler) => handlers.set(event, handler),
       connect: () => {},
-      disconnect: () => {},
+      // Like socket.io, a disconnect from the client reports itself.
+      disconnect: () => handlers.get('disconnect')?.('io client disconnect'),
       io: {
         opts: {} as { query?: Record<string, string> },
         on: (event: string, handler: Handler) => managerHandlers.set(event, handler),
@@ -22,7 +25,7 @@ const fakeSocketIo = vi.hoisted(() => {
     };
   };
 
-  return { create, current: undefined as ReturnType<typeof create> | undefined };
+  return { create, current: undefined as ReturnType<typeof create> | undefined, created: 0 };
 });
 
 vi.mock('socket.io-client', () => ({
@@ -30,15 +33,24 @@ vi.mock('socket.io-client', () => ({
   default: vi.fn((_url: string, options: { query: Record<string, string> }) => {
     const socket = fakeSocketIo.create();
     socket.io.opts.query = options.query;
-    socket.connect = () => socket.connectedWith.push(socket.io.opts.query?.token);
+    socket.openedWith.push(options.query.token);
+    // Like socket.io, a socket connects on creation and on connect(), and reports it once the server accepted.
+    const accept = () => setTimeout(() => socket.handlers.get('connect')?.(), 0);
+    socket.connect = () => {
+      socket.connectedWith.push(socket.io.opts.query?.token);
+      socket.openedWith.push(socket.io.opts.query?.token);
+      accept();
+    };
+    accept();
     fakeSocketIo.current = socket;
+    fakeSocketIo.created += 1;
 
     return socket;
   }),
 }));
 
 import { Novu } from '../novu';
-import type { NovuOptions } from '../types';
+import type { NovuOptions, StandardNovuOptions, TokenNovuOptions } from '../types';
 import { NovuError, SubscriptionNotAllowedError } from '../utils/errors';
 
 const MINUTE_MS = 60 * 1000;
@@ -482,6 +494,21 @@ describe('refreshing before expiry on the server clock', () => {
 
     expect(backend.state.tokenRequests).toHaveLength(1);
   });
+
+  it('renews at most once in the last minute when the token source keeps returning the same token', async () => {
+    const backend = createFakeBackend();
+    const loginToken = backend.mintLoginToken();
+    const novu = createNovu({ tokenEndpoint: undefined, getToken: async () => loginToken });
+    await novu.notifications.list();
+
+    backend.advanceTime(9 * MINUTE_MS);
+    for (let i = 0; i < 11; i += 1) {
+      await novu.notifications.list();
+      backend.advanceTime(5000);
+    }
+
+    expect(backend.state.sessionTokens.length).toBeLessThanOrEqual(2);
+  });
 });
 
 describe('when the token source fails', () => {
@@ -791,6 +818,163 @@ describe('the realtime socket with a token source', () => {
   );
 });
 
+describe('handing the socket over to a renewed session before it expires', () => {
+  const liveEvent = {
+    PartySocket: () =>
+      FakeWebSocket.instances
+        .find((ws) => ws.readyState === FakeWebSocket.OPEN)
+        ?.dispatchEvent(
+          new MessageEvent('message', {
+            data: JSON.stringify({ event: 'unseen_count_changed', data: { unseenCount: 4 } }),
+          })
+        ),
+    'socket.io': () => fakeSocketIo.current?.handlers.get('unseen_count_changed')?.({ unseenCount: 4 }),
+  };
+  const openConnectionTokens = {
+    PartySocket: () => FakeWebSocket.instances.filter((ws) => ws.readyState === FakeWebSocket.OPEN).map(tokenOfUrl),
+    'socket.io': () => (fakeSocketIo.created === 1 ? [fakeSocketIo.current?.openedWith.at(-1)] : []),
+  };
+
+  const aMinuteBeforeTenMinutes = {
+    renewal: 'a minute before a 10 minute session expires',
+    lifetimeMs: 10 * MINUTE_MS,
+    checkedBeforeExpMs: 59_000,
+  };
+  const beforeThirtySeconds = {
+    renewal: 'before a 30 second session expires',
+    lifetimeMs: 30_000,
+    checkedBeforeExpMs: 1000,
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    fakeSocketIo.created = 0;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ...transports.flatMap((transport) => [
+      { ...transport, ...aMinuteBeforeTenMinutes, clock: 'on time', clockAheadMs: 0 },
+      { ...transport, ...aMinuteBeforeTenMinutes, clock: '5 minutes behind', clockAheadMs: -5 * MINUTE_MS },
+      { ...transport, ...beforeThirtySeconds, clock: 'on time', clockAheadMs: 0 },
+    ]),
+    {
+      ...transports[1],
+      renewal: 'after it reconnected inside the renewal window, before the renewal finished',
+      lifetimeMs: 10 * MINUTE_MS,
+      checkedBeforeExpMs: 1000,
+      clock: 'on time',
+      clockAheadMs: 0,
+      reconnectInsideRenewalWindow: () => {
+        const socket = fakeSocketIo.current;
+        socket?.handlers.get('disconnect')?.('transport close');
+        socket?.managerHandlers.get('reconnect_attempt')?.();
+        socket?.connect();
+      },
+    },
+  ])(
+    'moves $transport to a new session $renewal and keeps delivering events, with the browser clock $clock',
+    async (transport) => {
+      const backend = createFakeBackend();
+      backend.state.loginTokenLifetimeMs = transport.lifetimeMs;
+      backend.state.clientClockAheadMs = transport.clockAheadMs;
+      const elapse = async (ms: number) => {
+        backend.advanceTime(ms);
+        await vi.advanceTimersByTimeAsync(ms);
+      };
+      const serverNow = () => Date.now() - transport.clockAheadMs;
+      const novu = createNovu(transport.options);
+      const unseenCounts: number[] = [];
+      novu.on('notifications.unseen_count_changed', ({ result }) => unseenCounts.push(result));
+      await elapse(100);
+      const firstSession = backend.state.sessionTokens[0];
+      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([firstSession]);
+
+      if ('reconnectInsideRenewalWindow' in transport) {
+        backend.state.sessionDelayMs = 5000;
+        await elapse(expOf(firstSession) - serverNow() - 59_000);
+        transport.reconnectInsideRenewalWindow();
+        await elapse(100);
+      }
+      const socketEvents: string[] = [];
+      novu.on('socket.disconnect.resolved', () => socketEvents.push('disconnect'));
+      novu.on('socket.reconnect.resolved', () => socketEvents.push('reconnect'));
+      await elapse(expOf(firstSession) - serverNow() - transport.checkedBeforeExpMs);
+
+      expect(socketEvents).toEqual(['reconnect']);
+      expect(backend.state.sessionTokens).toHaveLength(2);
+      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([
+        backend.state.sessionTokens[1],
+      ]);
+      liveEvent[transport.transport as keyof typeof liveEvent]();
+      expect(unseenCounts).toEqual([4]);
+
+      await novu.socket.disconnect();
+    }
+  );
+  it.each(transports)(
+    'moves $transport to a new session before expiry when the token endpoint failed once at the handover',
+    async (transport) => {
+      const backend = createFakeBackend();
+      const elapse = async (ms: number) => {
+        backend.advanceTime(ms);
+        await vi.advanceTimersByTimeAsync(ms);
+      };
+      const novu = createNovu(transport.options);
+      novu.on('notifications.unseen_count_changed', () => {});
+      await elapse(100);
+      const firstSession = backend.state.sessionTokens[0];
+
+      backend.state.tokenEndpointStatus = 503;
+      await elapse(9 * MINUTE_MS);
+      expect(backend.state.tokenRequests).toHaveLength(2);
+      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([firstSession]);
+
+      backend.state.tokenEndpointStatus = 200;
+      await elapse(expOf(firstSession) - Date.now() - 1000);
+
+      expect(backend.state.sessionTokens).toHaveLength(2);
+      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([
+        backend.state.sessionTokens[1],
+      ]);
+
+      await novu.socket.disconnect();
+    }
+  );
+  it.each(transports)(
+    'moves $transport to a new session after expiry when the token source returned the same token at the early renewal',
+    async (transport) => {
+      const backend = createFakeBackend();
+      const elapse = async (ms: number) => {
+        backend.advanceTime(ms);
+        await vi.advanceTimersByTimeAsync(ms);
+      };
+      const cachedToken = backend.mintLoginToken();
+      const getToken = async () => (Date.now() < expOf(cachedToken) ? cachedToken : backend.mintLoginToken());
+      const novu = createNovu({ ...transport.options, tokenEndpoint: undefined, getToken });
+      novu.on('notifications.unseen_count_changed', () => {});
+      await elapse(100);
+
+      await elapse(expOf(cachedToken) - Date.now() - 61_000);
+      await elapse(2000);
+      expect(expOf(backend.state.sessionTokens.at(-1) as string)).toBe(expOf(cachedToken));
+
+      await elapse(expOf(cachedToken) - Date.now());
+      transport.serverClose();
+      await elapse(30_000);
+
+      const lastSession = backend.state.sessionTokens.at(-1) as string;
+      expect(expOf(lastSession)).toBeGreaterThan(expOf(cachedToken));
+      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([lastSession]);
+
+      await novu.socket.disconnect();
+    }
+  );
+});
+
 describe('several tabs waking up after the session expired', () => {
   it('refreshes only in tabs that make a request, once each', async () => {
     const backend = createFakeBackend();
@@ -827,7 +1011,7 @@ describe('identity warnings', () => {
     await novu.notifications.list();
 
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0][0])).toContain('subscriber, context, subscriberHash');
+    expect(String(warn.mock.calls[0][0])).toContain('subscriber, subscriberHash are ignored');
     for (const body of backend.state.sessionBodies) {
       expect(body).not.toHaveProperty('subscriber');
       expect(body).not.toHaveProperty('subscriberHash');
@@ -859,6 +1043,112 @@ describe('identity warnings', () => {
 
     await expect(novu.changeSubscriber({ subscriber: { subscriberId: 'other' } })).rejects.toBeInstanceOf(NovuError);
     await expect(novu.changeContext({ context: { tenant: 'org_2' } })).rejects.toBeInstanceOf(NovuError);
+  });
+});
+
+describe('asking the token source for a context', () => {
+  it('accepts only context ids with a token source, and context data with a hash', () => {
+    const ids: TokenNovuOptions = {
+      applicationIdentifier: 'app',
+      tokenEndpoint: TOKEN_ENDPOINT,
+      context: { tenant: 'acme', app: { id: 'web' } },
+    };
+    const withData: TokenNovuOptions = {
+      applicationIdentifier: 'app',
+      tokenEndpoint: TOKEN_ENDPOINT,
+      // @ts-expect-error the token route decides context data, so a token source takes ids only
+      context: { tenant: { id: 'acme', data: { plan: 'pro' } } },
+    };
+    const hashWithData: StandardNovuOptions = {
+      applicationIdentifier: 'app',
+      subscriber: 'dana',
+      context: { tenant: { id: 'acme', data: { plan: 'pro' } } },
+    };
+
+    expect([ids, withData, hashWithData]).toHaveLength(3);
+  });
+
+  it('asks the token endpoint for the context ids, without its data, and warns once that the data is dropped', async () => {
+    const backend = createFakeBackend({ contextKeys: ['tenant:acme'] });
+    const options = { context: { tenant: { id: 'acme', data: { plan: 'pro' } } } };
+    createNovu(options);
+    const novu = createNovu(options);
+
+    const { error } = await novu.notifications.list();
+
+    expect(error).toBeUndefined();
+    expect(new Set(backend.state.tokenRequests.map((request) => request.body))).toEqual(
+      new Set(['{"context":{"tenant":"acme"}}'])
+    );
+    for (const body of backend.state.sessionBodies) {
+      expect(body).not.toHaveProperty('context');
+    }
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('data is ignored');
+  });
+
+  it('skips null and empty context values', async () => {
+    const backend = createFakeBackend({ contextKeys: ['app:web'] });
+    // biome-ignore lint/suspicious/noExplicitAny: a JavaScript caller can pass null
+    const context = { tenant: null, org: { id: '' }, app: { id: 'web', data: { plan: 'pro' } } } as any;
+
+    const novu = createNovu({ context });
+    const { error } = await novu.notifications.list();
+
+    expect(error).toBeUndefined();
+    expect(backend.state.tokenRequests.map((request) => request.body)).toEqual(['{"context":{"app":"web"}}']);
+  });
+
+  it('passes the requested context ids to getToken, without warning when the token is for that context', async () => {
+    const backend = createFakeBackend({ contextKeys: ['app:web', 'tenant:acme'] });
+    const getToken = vi.fn(async () => backend.mintLoginToken());
+    const novu = createNovu({ tokenEndpoint: undefined, getToken, context: { tenant: 'acme', app: 'web' } });
+
+    await novu.notifications.list();
+
+    expect(getToken.mock.calls).toEqual([[{ context: { tenant: 'acme', app: 'web' } }]]);
+    expect(novu.contextKey).toBe('app:web,tenant:acme');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('uses a token scoped to another context than requested, and warns once', async () => {
+    const backend = createFakeBackend({ contextKeys: ['tenant:other'] });
+    const novu = createNovu({ context: { tenant: 'requested' } });
+
+    const first = await novu.notifications.list();
+    backend.advanceTime(10 * MINUTE_MS);
+    const second = await novu.notifications.list();
+
+    expect([first.error, second.error]).toEqual([undefined, undefined]);
+    expect(backend.state.sessionBodies).toHaveLength(2);
+    expect(novu.contextKey).toBe('tenant:other');
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('tenant:other');
+    expect(String(warn.mock.calls[0][0])).toContain('tenant:requested');
+  });
+
+  it('warns when the server-rendered initial token is scoped to another context than requested', async () => {
+    const backend = createFakeBackend({ contextKeys: ['tenant:rendered'] });
+    const novu = createNovu({ initialToken: backend.mintLoginToken(), context: { tenant: 'asked' } });
+
+    await novu.notifications.list();
+
+    expect(backend.state.tokenRequests).toHaveLength(0);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('tenant:asked');
+  });
+
+  it('asks for a topic grant with the topic only', async () => {
+    const backend = createFakeBackend();
+    const novu = createNovu({ context: { tenant: 'org_1' } });
+
+    const { error } = await novu.subscriptions.create({ topicKey: 'ticket:1' });
+
+    expect(error).toBeUndefined();
+    expect(backend.state.tokenRequests.map((request) => request.body)).toEqual([
+      '{"context":{"tenant":"org_1"}}',
+      '{"topicKey":"ticket:1"}',
+    ]);
   });
 });
 
@@ -909,7 +1199,7 @@ describe('subscribing to a topic with a token source', () => {
     expect(after.error).toBeUndefined();
   });
 
-  it.each(['topic_grant_invalid', 'topic_grant_expired'])(
+  it.each(['topic_grant_invalid', 'topic_grant_expired', 'topic_grant_required'])(
     'returns SubscriptionNotAllowedError when Novu refuses the grant with %s',
     async (code) => {
       const backend = createFakeBackend();

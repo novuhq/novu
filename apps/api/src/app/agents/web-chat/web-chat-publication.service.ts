@@ -1,9 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { FeatureFlagsService } from '@novu/application-generic';
+import { FeatureFlagsService, isSubscriberTokensEnabled } from '@novu/application-generic';
 import { AgentIntegrationRepository, AgentRepository, EnvironmentRepository, IntegrationRepository } from '@novu/dal';
 import { ChatProviderIdEnum } from '@novu/shared';
 import { ApiKeyRevocationService } from '../../auth/api-key-revocation/api-key-revocation.service';
-import { isSubscriberTokensEnabled } from '../../shared/utils/assert-subscriber-tokens-enabled';
 import { isWebChatAgentHashValidForAnyKey } from './web-chat-agent-hash';
 
 const WEB_CHAT_UNAVAILABLE_MESSAGE = 'This agent is not available on web chat';

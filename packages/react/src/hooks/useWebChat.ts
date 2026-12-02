@@ -365,7 +365,10 @@ export const useWebChat = (props: UseWebChatProps): UseWebChatResult => {
   const [createEpoch, setCreateEpoch] = useState(0);
   // Another subscriber signed in on the same client: its runtime must not show the previous one's conversation.
   const [identityEpoch, setIdentityEpoch] = useState(0);
-  useIdentitySwitch(novu, () => setIdentityEpoch((epoch) => epoch + 1));
+  useIdentitySwitch(novu, {
+    reset: () => setManagedRuntime(null),
+    refetch: () => setIdentityEpoch((epoch) => epoch + 1),
+  });
   const managedRuntimeKey = sharedRuntime
     ? null
     : `${getManagedRuntimeKey(agentId, agentHash, conversationIdProp, createEpoch)}\0${identityEpoch}`;

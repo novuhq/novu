@@ -141,8 +141,10 @@ describe('PartySocketClient', () => {
     await client.disconnect();
   });
 
-  it('restarts a socket that used up a caller-provided maxRetries', async () => {
-    const { client } = createClient({ maxRetries: 1 });
+  it('restarts a socket that used up a caller-provided maxRetries, and reports it as a reconnect', async () => {
+    const { client, emitter } = createClient({ maxRetries: 1 });
+    const reconnected = vi.fn();
+    emitter.on('socket.reconnect.resolved', reconnected);
 
     await client.connect();
     await wait();
@@ -154,10 +156,13 @@ describe('PartySocketClient', () => {
     expect(FakeWebSocket.instances).toHaveLength(2);
     expect(openSockets()).toHaveLength(0);
 
+    expect(reconnected).toHaveBeenCalledTimes(1);
+
     await client.connect();
     await wait();
 
     expect(openSockets()).toHaveLength(1);
+    expect(reconnected).toHaveBeenCalledTimes(2);
 
     await client.disconnect();
   });

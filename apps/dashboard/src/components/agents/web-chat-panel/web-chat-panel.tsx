@@ -1,5 +1,4 @@
 import { NovuProvider, useWebChat } from '@novu/react';
-import { buildDashboardWebChatSubscriberId } from '@novu/shared';
 import { useMemo, useState } from 'react';
 import type { AgentResponse } from '@/api/agents';
 import { WebChatThread } from '@/components/agents/web-chat-panel/assistant-ui/thread';
@@ -7,10 +6,9 @@ import { WebChatRuntimeProvider } from '@/components/agents/web-chat-panel/assis
 import { useWebChatConversationList } from '@/components/agents/web-chat-panel/use-web-chat-conversation-list';
 import { Skeleton } from '@/components/primitives/skeleton';
 import { SOCKET_OPTIONS } from '@/config';
-import { useAuth } from '@/context/auth/hooks';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useAgentWebChatHash } from '@/hooks/use-agent-web-chat-hash';
-import { useDashboardInboxHashes } from '@/hooks/use-dashboard-inbox-hashes';
+import { useDashboardSubscriberSession } from '@/hooks/use-dashboard-subscriber-session';
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
 
 type WebChatPanelProps = {
@@ -26,30 +24,15 @@ export function WebChatPanel(props: WebChatPanelProps) {
 }
 
 function WebChatPanelInner({ agent, showAddToAppCallouts = false, addToAppHref }: WebChatPanelProps) {
-  const { currentUser, isUserLoaded } = useAuth();
   const { currentEnvironment } = useEnvironment();
-  const testerSubscriberId = currentUser?._id ? buildDashboardWebChatSubscriberId(currentUser._id) : '';
-  const { webChatSubscriberHash, isSettled: isHashSettled } = useDashboardInboxHashes(currentEnvironment);
-  const { agentHash, isSettled: isAgentHashSettled } = useAgentWebChatHash(agent.identifier);
-  const isReady =
-    isUserLoaded &&
-    Boolean(testerSubscriberId) &&
-    Boolean(currentEnvironment?.identifier) &&
-    isHashSettled &&
-    isAgentHashSettled;
-  const subscriber = useMemo(
-    () => ({
-      subscriberId: testerSubscriberId,
-      firstName: currentUser?.firstName ?? '',
-      lastName: currentUser?.lastName ?? '',
-      email: currentUser?.email ?? '',
-      avatar: currentUser?.profilePicture ?? '',
-    }),
-    [testerSubscriberId, currentUser?.firstName, currentUser?.lastName, currentUser?.email, currentUser?.profilePicture]
-  );
+  const testerSession = useDashboardSubscriberSession(currentEnvironment, { identity: 'webChatTester' });
+  const isHashMode = testerSession.status === 'ready' && testerSession.mode === 'hash';
+  const { agentHash, isSettled: isAgentHashSettled } = useAgentWebChatHash(agent.identifier, {
+    enabled: isHashMode,
+  });
   const [resumeId, setResumeId] = useState<string | undefined>();
 
-  if (!isReady || !currentEnvironment) {
+  if (testerSession.status !== 'ready' || (isHashMode && !isAgentHashSettled) || !currentEnvironment) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-3 py-4">
         <Skeleton className="h-10 w-full" />
@@ -60,9 +43,8 @@ function WebChatPanelInner({ agent, showAddToAppCallouts = false, addToAppHref }
 
   return (
     <NovuProvider
-      key={testerSubscriberId}
-      subscriber={subscriber}
-      subscriberHash={webChatSubscriberHash}
+      key={testerSession.remountKey}
+      {...testerSession.providerProps}
       applicationIdentifier={currentEnvironment.identifier}
       apiUrl={apiHostnameManager.getHostname()}
       socketUrl={apiHostnameManager.getWebSocketHostname()}
@@ -79,7 +61,7 @@ function WebChatPanelInner({ agent, showAddToAppCallouts = false, addToAppHref }
           onSelectConversation={setResumeId}
           onNewChat={() => setResumeId(undefined)}
           environmentIdentifier={currentEnvironment.identifier}
-          subscriberId={testerSubscriberId}
+          subscriberId={testerSession.subscriberId}
         />
       </div>
     </NovuProvider>

@@ -2,6 +2,8 @@ import { createRoot } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Novu } from '../../../novu';
 import type { UnreadCount } from '../../../types';
+import { subscribeToSocketReconnect } from '../../internal/socketReconnect';
+import { FakeWebSocket } from '../../testing/fakes';
 import { createWebSocketEventEffect } from './events';
 
 const toBase64Url = (value: object) =>
@@ -9,39 +11,6 @@ const toBase64Url = (value: object) =>
 
 const createJwt = (claims: Record<string, unknown>) =>
   `${toBase64Url({ alg: 'HS256', typ: 'JWT' })}.${toBase64Url({ ...claims, exp: Math.floor(Date.now() / 1000) + 600 })}.sig`;
-
-class FakeWebSocket extends EventTarget {
-  static CONNECTING = 0;
-  static OPEN = 1;
-  static CLOSING = 2;
-  static CLOSED = 3;
-  static instances: FakeWebSocket[] = [];
-
-  CONNECTING = 0;
-  OPEN = 1;
-  CLOSING = 2;
-  CLOSED = 3;
-  readyState = FakeWebSocket.CONNECTING;
-  binaryType = 'blob';
-  url: string;
-
-  constructor(url: string) {
-    super();
-    this.url = url;
-    FakeWebSocket.instances.push(this);
-    setTimeout(() => {
-      if (this.readyState !== FakeWebSocket.CONNECTING) return;
-      this.readyState = FakeWebSocket.OPEN;
-      this.dispatchEvent(new Event('open'));
-    }, 0);
-  }
-
-  send() {}
-
-  close() {
-    this.readyState = FakeWebSocket.CLOSED;
-  }
-}
 
 const createLockManager = () => {
   const queues = new Map<string, Array<() => void>>();
@@ -153,4 +122,60 @@ describe('websocket events across tabs signed in with a token source', () => {
       secondTab.dispose();
     }
   );
+});
+
+describe('refetching after the socket reconnected', () => {
+  const openSocket = () => FakeWebSocket.instances.find((ws) => ws.readyState === FakeWebSocket.OPEN);
+
+  it('tells every consumer in every tab once when the tab holding the socket reconnects', async () => {
+    const ownerTab = signInAs('alice');
+    const otherTab = signInAs('alice');
+    const owner = listen(ownerTab);
+    const other = listen(otherTab);
+    await wait();
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    const refetches = { list: 0, counts: 0, otherTab: 0 };
+    const unsubscribe = [
+      subscribeToSocketReconnect(ownerTab, () => refetches.list++),
+      subscribeToSocketReconnect(ownerTab, () => refetches.counts++),
+      subscribeToSocketReconnect(otherTab, () => refetches.otherTab++),
+    ];
+
+    openSocket()?.drop();
+    await wait();
+
+    expect(openSocket()).toBeDefined();
+    expect(refetches).toEqual({ list: 1, counts: 1, otherTab: 1 });
+
+    unsubscribe.forEach((off) => off());
+    owner.dispose();
+    other.dispose();
+  });
+
+  it('does not refetch on the first connect, nor when the socket is disconnected and connected again', async () => {
+    const novu = signInAs('alice');
+    const onReconnect = vi.fn();
+    let unsubscribe = () => {};
+    const stopWaiting = novu.on('session.initialize.resolved', () => {
+      unsubscribe = subscribeToSocketReconnect(novu, onReconnect);
+      stopWaiting();
+    });
+    const tab = listen(novu);
+    await wait();
+    expect(openSocket()).toBeDefined();
+
+    await novu.socket.disconnect();
+    await novu.socket.connect();
+    await wait();
+
+    expect(openSocket()).toBeDefined();
+    expect(onReconnect).not.toHaveBeenCalled();
+
+    openSocket()?.drop();
+    await wait();
+
+    expect(onReconnect).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    tab.dispose();
+  });
 });
