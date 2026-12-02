@@ -1,10 +1,15 @@
 import { Logger, OnModuleDestroy } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { OnGatewayConnection, OnGatewayDisconnect, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
-import { IDestroy } from '@novu/application-generic';
-import { ISubscriberJwt, ObservabilityBackgroundTransactionEnum, WebSocketEventEnum } from '@novu/shared';
+import { IDestroy, SubscriberTokensRequirement } from '@novu/application-generic';
+import {
+  ISubscriberJwt,
+  ObservabilityBackgroundTransactionEnum,
+  SubscriberSessionAuthMethodEnum,
+  WebSocketEventEnum,
+} from '@novu/shared';
 import { instrument } from '@socket.io/admin-ui';
-import { DefaultEventsMap, Server, Socket } from 'socket.io';
+import { DefaultEventsMap, RemoteSocket, Server, Socket } from 'socket.io';
 
 import { SubscriberOnlineService } from '../shared/subscriber-online';
 
@@ -24,6 +29,7 @@ type ConnectionData = {
 };
 
 type Connection = Socket<DefaultEventsMap, DefaultEventsMap, DefaultEventsMap, ConnectionData>;
+type RemoteConnection = RemoteSocket<DefaultEventsMap, ConnectionData>;
 
 @WebSocketGateway()
 export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDestroy, OnModuleDestroy {
@@ -31,7 +37,8 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
 
   constructor(
     private jwtService: JwtService,
-    private subscriberOnlineService: SubscriberOnlineService
+    private subscriberOnlineService: SubscriberOnlineService,
+    private subscriberTokensRequirement: SubscriberTokensRequirement
   ) {}
 
   @WebSocketServer()
@@ -154,6 +161,12 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
       return this.disconnect(connection);
     }
 
+    if (await this.refusesSession(subscriber)) {
+      Logger.warn(`Refused connection ${connection.id}: the environment requires a subscriber token`, LOG_CONTEXT);
+
+      return this.disconnect(connection);
+    }
+
     Logger.debug(
       `Connection request received from ${subscriber._id} external id: ${subscriber.subscriberId} organization id: ${subscriber.organizationId}`,
       LOG_CONTEXT
@@ -188,7 +201,7 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
     }
 
     const safeContextKeys = contextKeys ?? [];
-    const sockets = await this.server.in(userId).fetchSockets();
+    const sockets = await this.closeRefusedSessions(await this.server.in(userId).fetchSockets());
 
     Logger.log(
       `Sending event ${event} to ${userId} with message contexts: ${safeContextKeys.length === 0 ? 'none' : safeContextKeys.join(', ')} (${sockets.length} socket(s))`,
@@ -211,6 +224,34 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
         );
       }
     }
+  }
+
+  private async refusesSession({ authMethod, organizationId, environmentId }: SubscriberSession): Promise<boolean> {
+    return (
+      authMethod !== SubscriberSessionAuthMethodEnum.TOKEN &&
+      this.subscriberTokensRequirement.isRequiredForRealtime({ organizationId, environmentId })
+    );
+  }
+
+  private async closeRefusedSessions(sockets: RemoteConnection[]): Promise<RemoteConnection[]> {
+    const nonTokenSession = sockets
+      .map((socket) => socket.data.session)
+      .find((session) => session && session.authMethod !== SubscriberSessionAuthMethodEnum.TOKEN);
+
+    if (!nonTokenSession || !(await this.refusesSession(nonTokenSession))) {
+      return sockets;
+    }
+
+    return sockets.filter((socket) => {
+      if (socket.data.session?.authMethod === SubscriberSessionAuthMethodEnum.TOKEN) {
+        return true;
+      }
+
+      Logger.warn(`Closing socket ${socket.id}: the environment requires a subscriber token`, LOG_CONTEXT);
+      socket.disconnect();
+
+      return false;
+    });
   }
 
   private isExactMatch(messageContextKeys: string[], inboxContextKeys: string[]): boolean {
