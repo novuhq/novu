@@ -1025,6 +1025,38 @@ describe('handing the socket over to a renewed session before it expires', () =>
       await novu.socket.disconnect();
     }
   );
+
+  it('reports the PartySocket reconnect when the app comes back while the socket moves to a renewed session', async () => {
+    const backend = createFakeBackend();
+    const elapse = async (ms: number) => {
+      backend.advanceTime(ms);
+      await vi.advanceTimersByTimeAsync(ms);
+    };
+    const novu = createNovu();
+    const unseenCounts: number[] = [];
+    novu.on('notifications.unseen_count_changed', ({ result }) => unseenCounts.push(result));
+    await elapse(100);
+    const firstSession = backend.state.sessionTokens[0];
+    const [firstSocket] = FakeWebSocket.instances;
+    const closeForHandover = firstSocket.close.bind(firstSocket);
+    firstSocket.close = (...args) => {
+      closeForHandover(...args);
+      // The app comes back while the handover is reopening the socket.
+      queueMicrotask(() => void novu.socket.reconnect());
+    };
+    const socketEvents: string[] = [];
+    novu.on('socket.disconnect.resolved', () => socketEvents.push('disconnect'));
+    novu.on('socket.reconnect.resolved', () => socketEvents.push('reconnect'));
+
+    await elapse(expOf(firstSession) - Date.now() - 59_000);
+
+    expect(socketEvents).toContain('reconnect');
+    expect(openConnectionTokens.PartySocket()).toEqual([backend.state.sessionTokens[1]]);
+    liveEvent.PartySocket();
+    expect(unseenCounts).toEqual([4]);
+
+    await novu.socket.disconnect();
+  });
 });
 
 describe('reconnecting the socket when the app comes back', () => {

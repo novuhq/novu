@@ -41,6 +41,8 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
   #hasGivenUp = false;
   /** Set once 'socket.disconnect.resolved' went out for the current outage, cleared on 'open' */
   #disconnectEmitted = false;
+  /** Set when reconnect() replaced the socket, so the replacement's first 'open' is reported as a reconnect */
+  #replaced = false;
   #session?: SocketSession;
   #handshakeToken: string | undefined;
   #cancelHandover: CancelHandover = () => {};
@@ -241,9 +243,10 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
     let handover: 'none' | 'closing' | 'reopening' = 'none';
 
     socket.addEventListener('open', () => {
-      const reconnected = this.#disconnectEmitted || handover === 'reopening';
+      const reconnected = this.#disconnectEmitted || this.#replaced || handover === 'reopening';
       this.#lastRetryCount = socket.retryCount;
       this.#disconnectEmitted = false;
+      this.#replaced = false;
       handover = 'none';
       this.#startHibernationHeartbeat();
       this.#cancelHandover();
@@ -310,6 +313,7 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
       const socket = this.#partySocket;
       this.#clearCurrentSocket();
       socket?.close();
+      this.#replaced = false;
 
       // A drop already reported this outage; the socket was only reconnecting
       if (socket && !this.#disconnectEmitted) {
@@ -351,6 +355,7 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
       if (socket.readyState !== WebSocket.OPEN) {
         this.#clearCurrentSocket();
         socket.close();
+        this.#replaced = true;
 
         return this.#handleConnectSocket();
       }
