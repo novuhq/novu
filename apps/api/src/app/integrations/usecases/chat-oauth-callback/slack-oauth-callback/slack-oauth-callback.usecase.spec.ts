@@ -376,7 +376,7 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
     expect(updateArg.auth.accessToken).to.equal(MOCK_REFRESHED_ACCESS_TOKEN);
   });
 
-  it('does not link the Slack user again when the moved connection already links them on its old integration', async () => {
+  it('does not link the Slack user again when the integration already links them, as after a moved connection brought its links along', async () => {
     harness.channelConnectionRepository.findOne.onFirstCall().resolves({
       identifier: MOCK_CONNECTION_IDENTIFIER,
       integrationIdentifier: 'another-slack-integration',
@@ -385,7 +385,7 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
       contextKeys: [],
     } as any);
     harness.updateChannelConnection.execute.resolves({ identifier: MOCK_CONNECTION_IDENTIFIER } as any);
-    harness.channelEndpointRepository.findOne.resolves({ _id: 'endpoint-on-old-integration' } as any);
+    harness.channelEndpointRepository.findOne.resolves({ _id: 'endpoint-moved-with-connection' } as any);
 
     const state = buildEncodedState({
       environmentId: MOCK_ENVIRONMENT_ID,
@@ -401,16 +401,13 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
     expect(harness.updateChannelConnection.execute.calledOnce).to.be.true;
     expect(harness.createChannelEndpoint.execute.called).to.be.false;
     const lookup = harness.channelEndpointRepository.findOne.firstCall.args[0] as Record<string, unknown>;
-    expect(lookup).to.deep.include({
+    expect(lookup).to.deep.equal({
       _environmentId: MOCK_ENVIRONMENT_ID,
       _organizationId: MOCK_ORGANIZATION_ID,
       type: ENDPOINT_TYPES.SLACK_USER,
       'endpoint.userId': MOCK_SLACK_USER_ID,
+      integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
     });
-    expect(lookup.$or).to.deep.equal([
-      { integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER },
-      { connectionIdentifier: MOCK_CONNECTION_IDENTIFIER },
-    ]);
   });
 
   it("refuses to turn another provider's connection into a Slack one, before the code exchange", async () => {

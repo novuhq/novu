@@ -14,9 +14,13 @@ export const isConnectionOnIntegration = (
 ): connection is ChannelConnectionResponse =>
   !!connection && (!connection.integrationIdentifier || connection.integrationIdentifier === integrationIdentifier);
 
+/**
+ * `integrationIdentifier` scopes the connection to that integration, for providers whose OAuth callback can move a
+ * connection between integrations. Without it, a connection found by its identifier counts wherever it belongs.
+ */
 export const useChannelConnection = (
   connectionIdentifier: Accessor<string | undefined>,
-  integrationIdentifier: Accessor<string>
+  integrationIdentifier?: Accessor<string>
 ) => {
   const novuAccessor = useNovu();
   const [loading, setLoading] = createSignal(true);
@@ -109,7 +113,7 @@ export const useChannelConnection = (
   const connection = () => {
     const current = fetchedConnection();
 
-    return isConnectionOnIntegration(current, integrationIdentifier()) ? current : null;
+    return integrationIdentifier && !isConnectionOnIntegration(current, integrationIdentifier()) ? null : current;
   };
 
   return { connection, loading, mutate, refetch, generateConnectOAuthUrl, disconnect };

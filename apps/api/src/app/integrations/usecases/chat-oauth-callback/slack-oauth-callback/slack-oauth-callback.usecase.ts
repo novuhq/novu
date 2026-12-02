@@ -285,8 +285,8 @@ export class SlackOauthCallback {
   }
 
   /**
-   * Links the Slack user who authorized the install, unless they already are: on this integration, or through
-   * this connection on the integration it moved from. A second link would deliver every message twice.
+   * Links the Slack user who authorized the install, unless this integration already links them. A reconnect through
+   * another integration moves the connection's links along with it, so a link made earlier counts.
    */
   private async autoLinkUser(
     stateData: StateData,
@@ -300,7 +300,7 @@ export class SlackOauthCallback {
         _organizationId: stateData.organizationId,
         type: ENDPOINT_TYPES.SLACK_USER,
         'endpoint.userId': slackUserId,
-        $or: [{ integrationIdentifier: integration.identifier }, { connectionIdentifier: connection.identifier }],
+        integrationIdentifier: integration.identifier,
       },
       '_id'
     );

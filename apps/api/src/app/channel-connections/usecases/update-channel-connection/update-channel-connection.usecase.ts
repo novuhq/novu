@@ -3,6 +3,7 @@ import { encryptChannelConnectionAuth, InstrumentUsecase } from '@novu/applicati
 import {
   ChannelConnectionEntity,
   ChannelConnectionRepository,
+  ChannelEndpointRepository,
   IntegrationEntity,
   IntegrationRepository,
 } from '@novu/dal';
@@ -10,10 +11,19 @@ import { AuthDto } from '../../dtos/shared.dto';
 import { validateAndNormalizeConnectionAuth } from '../channel-connection.utils';
 import { UpdateChannelConnectionCommand } from './update-channel-connection.command';
 
+const MONGO_DUPLICATE_KEY_CODE = 11000;
+
+function isDuplicateKeyError(err: unknown): boolean {
+  return Boolean(
+    err && typeof err === 'object' && 'code' in err && (err as { code: unknown }).code === MONGO_DUPLICATE_KEY_CODE
+  );
+}
+
 @Injectable()
 export class UpdateChannelConnection {
   constructor(
     private readonly channelConnectionRepository: ChannelConnectionRepository,
+    private readonly channelEndpointRepository: ChannelEndpointRepository,
     private readonly integrationRepository: IntegrationRepository
   ) {}
 
@@ -23,6 +33,9 @@ export class UpdateChannelConnection {
       ? await this.findIntegration(command, command.integrationIdentifier)
       : undefined;
     const auth = await this.resolveAuth(command, targetIntegration);
+    if (targetIntegration) {
+      await this.moveEndpointsToIntegration(command, targetIntegration);
+    }
     const updatedChannelConnection = await this.updateChannelConnection(command, auth, targetIntegration);
 
     return updatedChannelConnection;
@@ -75,6 +88,62 @@ export class UpdateChannelConnection {
     }
 
     return integration;
+  }
+
+  /**
+   * Endpoints are looked up by their integration, so the ones bound to this connection follow it when it moves;
+   * left behind, nothing on the new integration could reach the users they link. Runs before the connection is
+   * written, so a failed attempt is repeated by the next reconnect.
+   */
+  private async moveEndpointsToIntegration(
+    command: UpdateChannelConnectionCommand,
+    targetIntegration: IntegrationEntity
+  ): Promise<void> {
+    const connection = await this.channelConnectionRepository.findOne(
+      {
+        identifier: command.identifier,
+        _organizationId: command.organizationId,
+        _environmentId: command.environmentId,
+        ...(command.channelConnectionId ? { _id: command.channelConnectionId } : {}),
+      },
+      'integrationIdentifier'
+    );
+    if (!connection || connection.integrationIdentifier === targetIntegration.identifier) {
+      return;
+    }
+
+    const scope = {
+      _organizationId: command.organizationId,
+      _environmentId: command.environmentId,
+      connectionIdentifier: command.identifier,
+      integrationIdentifier: connection.integrationIdentifier,
+    };
+    const moved = {
+      $set: { integrationIdentifier: targetIntegration.identifier, providerId: targetIntegration.providerId },
+    };
+
+    try {
+      await this.channelEndpointRepository.update(scope, moved);
+    } catch (err) {
+      if (!isDuplicateKeyError(err)) {
+        throw err;
+      }
+
+      /*
+       * A platform user is linked once per integration, and the target already links one of these users. Move the
+       * rest one by one; that link stays where it is, and the user is already reachable through the target's.
+       */
+      const remaining = await this.channelEndpointRepository.find(scope, '_id');
+      for (const { _id } of remaining) {
+        try {
+          await this.channelEndpointRepository.updateOne({ ...scope, _id }, moved);
+        } catch (updateErr) {
+          if (!isDuplicateKeyError(updateErr)) {
+            throw updateErr;
+          }
+        }
+      }
+    }
   }
 
   private async updateChannelConnection(

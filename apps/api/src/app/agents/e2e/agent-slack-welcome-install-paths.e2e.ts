@@ -326,7 +326,7 @@ describe('Agent Slack welcome after an install outside the dashboard #novu-v2', 
     expect(welcomeTokens, "the welcome must use this workspace's token").to.deep.equal([BOT_TOKEN]);
   });
 
-  it('reconnecting on the agent integration with the user auto-linked keeps one link for the Slack user: welcome arrives', async () => {
+  it('reconnecting on the agent integration with the user auto-linked moves the one link for the Slack user there: welcome arrives', async () => {
     const subscriber = await session.testAgent.post('/v2/subscribers').send({ subscriberId: SUBSCRIBER_ID });
     expect(subscriber.status, JSON.stringify(subscriber.body)).to.equal(201);
     await installWithConnectButton(otherIntegration, { autoLinkUser: true });
@@ -339,7 +339,10 @@ describe('Agent Slack welcome after an install outside the dashboard #novu-v2', 
       _organizationId: session.organization._id,
       type: ENDPOINT_TYPES.SLACK_USER,
     });
-    expect(links.map((link) => link.connectionIdentifier)).to.deep.equal([CONNECTION_IDENTIFIER]);
+    // Messages on the agent integration find the user through a link on that integration.
+    expect(links.map((link) => [link.integrationIdentifier, link.connectionIdentifier])).to.deep.equal([
+      [agentIntegration, CONNECTION_IDENTIFIER],
+    ]);
 
     const dm = await createEmptyDm();
     const webhookAnswer = await openMessagesTab(dm);

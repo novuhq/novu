@@ -9,6 +9,7 @@ import {
 } from '@novu/application-generic';
 import {
   ChannelConnectionRepository,
+  ChannelEndpointRepository,
   CommunityOrganizationRepository,
   ContextRepository,
   EnvironmentRepository,
@@ -33,6 +34,7 @@ const USE_CASES = [
 
 const DAL_MODELS = [
   ChannelConnectionRepository,
+  ChannelEndpointRepository,
   SubscriberRepository,
   IntegrationRepository,
   EnvironmentRepository,

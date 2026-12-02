@@ -190,7 +190,13 @@ describe('channel connect components on a token session', () => {
     }
   );
 
-  it.each(connectComponents)(
+  // Their OAuth callbacks move a connection between integrations; the Teams one cannot, so its button does not offer to.
+  const movableConnectComponents = [
+    ['SlackConnectButton', 'Connected'],
+    ['ConnectChat', 'Disconnect'],
+  ] as const;
+
+  it.each(movableConnectComponents)(
     '%s offers to connect, and never disconnects, a connection that belongs to another integration',
     async (name, connectedLabel) => {
       const backend = createBackend({ connection: { identifier: 'conn-1', integrationIdentifier: 'other-int' } });
@@ -212,6 +218,23 @@ describe('channel connect components on a token session', () => {
       novuUI.unmount();
     }
   );
+
+  it('MsTeamsConnectButton shows a connection found by its identifier, whichever integration it belongs to', async () => {
+    const backend = createBackend({ connection: { identifier: 'conn-1', integrationIdentifier: 'other-int' } });
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const { novuUI, element } = mount('MsTeamsConnectButton', {
+      integrationIdentifier: 'chat-int',
+      connectionIdentifier: 'conn-1',
+    });
+
+    await flush();
+    backend.releaseSession();
+    await flush();
+
+    expect(findButton(element).textContent).toContain('Connected');
+
+    novuUI.unmount();
+  });
 
   it('SlackLinkUser lists and links the signed-in subscriber connection, with no hash', async () => {
     const backend = createBackend();
