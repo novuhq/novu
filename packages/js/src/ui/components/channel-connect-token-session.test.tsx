@@ -263,6 +263,30 @@ describe('channel connect components on a token session', () => {
     }
   );
 
+  it('SlackConnectButton shows its connection once another component on the page finds it under its name', async () => {
+    const connections: Record<string, Record<string, unknown>> = {};
+    const backend = createBackend({ connections });
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const { novuUI, element } = mount('SlackConnectButton', { integrationIdentifier: 'slack-int' });
+
+    await flush();
+    backend.releaseSession();
+    await flush();
+    expect(findButton(element).textContent).toContain('Connect Slack');
+
+    // What a second button for the same integration does once its connect finishes.
+    connections['chconn-slack-slack-int-user_1'] = {
+      identifier: 'chconn-slack-slack-int-user_1',
+      integrationIdentifier: 'slack-int',
+    };
+    await novuUI.stores.novu().channelConnections.get({ identifier: 'chconn-slack-slack-int-user_1' });
+    await flush();
+
+    expect(findButton(element).textContent).toContain('Connected');
+
+    novuUI.unmount();
+  });
+
   it('SlackConnectButton shows a connection with the name earlier versions gave it, and disconnects it', async () => {
     const backend = createBackend({
       connections: {

@@ -117,12 +117,21 @@ export const useChannelConnection = (lookup: Accessor<ChannelConnectionLookup | 
     const cleanupGetResolved = currentNovu.on(
       'channel-connection.get.resolved',
       ({ args, data }: { args: GetChannelConnectionArgs; data?: ChannelConnectionResponse | null }) => {
-        if (!isShown(args?.identifier)) {
+        const current = currentLookup();
+        if (!current || !args) {
           return;
         }
-        const integrationIdentifier = currentLookup()?.integrationIdentifier;
-        mutate(integrationIdentifier && isConnectionOnIntegration(data, integrationIdentifier) ? data : null);
-        setLoading(false);
+
+        // Another component finding a connection under one of this component's names, as when it finishes connecting,
+        // shows it here too; a lookup that misses only clears the connection this component shows.
+        const isLookedFor = isShown(args.identifier) || current.identifiers.includes(args.identifier);
+        if (isLookedFor && isConnectionOnIntegration(data, current.integrationIdentifier)) {
+          mutate(data);
+          setLoading(false);
+        } else if (isShown(args.identifier)) {
+          mutate(null);
+          setLoading(false);
+        }
       }
     );
 
