@@ -92,6 +92,7 @@ export class MarkAllMessagesAs {
           event: eventMessage,
           userId: subscriber._id,
           _environmentId: command.environmentId,
+          _organizationId: subscriber._organizationId,
           contextKeys: [],
         },
         groupId: subscriber._organizationId,

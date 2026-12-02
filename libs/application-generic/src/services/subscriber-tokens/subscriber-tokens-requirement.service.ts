@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { EnvironmentRepository } from '@novu/dal';
 import { FeatureFlagsKeysEnum, isSubscriberTokensRequired, SubscriberSessionAuthMethodEnum } from '@novu/shared';
 import { FeatureFlagsService } from '../feature-flags';
@@ -53,6 +53,20 @@ export class SubscriberTokensRequirement {
           )
         )
     );
+  }
+
+  async isRequiredForRealtime(scope: EnvironmentScope): Promise<boolean> {
+    try {
+      return await this.isRequired(scope);
+    } catch (error) {
+      Logger.error(
+        error,
+        'Failed to read the subscriber tokens requirement, treating it as off',
+        'SubscriberTokensRequirement'
+      );
+
+      return false;
+    }
   }
 
   async refusesSession({
