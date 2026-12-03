@@ -1,12 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { decryptCredentials, MsTeamsTokenService, PinoLogger } from '@novu/application-generic';
-import {
-  ChannelTypeEnum,
-  EnvironmentRepository,
-  ICredentialsEntity,
-  IntegrationEntity,
-  IntegrationRepository,
-} from '@novu/dal';
+import { ChannelTypeEnum, ICredentialsEntity, IntegrationEntity, IntegrationRepository } from '@novu/dal';
 import { ChatProviderIdEnum, ENDPOINT_TYPES } from '@novu/shared';
 import axios, { AxiosError } from 'axios';
 import { CreateChannelConnectionCommand } from '../../../../channel-connections/usecases/create-channel-connection/create-channel-connection.command';
@@ -15,12 +9,9 @@ import { CreateChannelEndpointCommand } from '../../../../channel-endpoints/usec
 import { CreateChannelEndpoint } from '../../../../channel-endpoints/usecases/create-channel-endpoint/create-channel-endpoint.usecase';
 import { renderConnectionResultPage } from '../../../../shared/html/connection-result-page';
 import { findOrgCatalogTeamsAppIds } from '../../../utils/msteams-app-catalog';
-import { peekOAuthStatePayload } from '../../generate-chat-oath-url/chat-oauth-state.util';
+import type { ChatOAuthState } from '../../generate-chat-oath-url/chat-oauth-state';
 import { GenerateMsTeamsOauthUrlCommand } from '../../generate-chat-oath-url/generate-msteams-oath-url/generate-msteams-oauth-url.command';
-import {
-  GenerateMsTeamsOauthUrl,
-  StateData,
-} from '../../generate-chat-oath-url/generate-msteams-oath-url/generate-msteams-oauth-url.usecase';
+import { GenerateMsTeamsOauthUrl } from '../../generate-chat-oath-url/generate-msteams-oath-url/generate-msteams-oauth-url.usecase';
 import { ChatOauthCallbackResult, ResponseTypeEnum } from '../chat-oauth-callback.response';
 import { MsTeamsOauthCallbackCommand } from './msteams-oauth-callback.command';
 
@@ -32,7 +23,6 @@ export class MsTeamsOauthCallback {
 
   constructor(
     private integrationRepository: IntegrationRepository,
-    private environmentRepository: EnvironmentRepository,
     private createChannelConnection: CreateChannelConnection,
     private createChannelEndpoint: CreateChannelEndpoint,
     private msTeamsTokenService: MsTeamsTokenService,
@@ -43,12 +33,11 @@ export class MsTeamsOauthCallback {
   }
 
   // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Existing OAuth callback flow is outside this change.
-  async execute(command: MsTeamsOauthCallbackCommand): Promise<ChatOauthCallbackResult> {
+  async execute(command: MsTeamsOauthCallbackCommand, stateData: ChatOAuthState): Promise<ChatOauthCallbackResult> {
     this.logger.info(
       `MS Teams OAuth callback received: mode=${command.adminConsent ? 'admin_consent' : 'link_user'} tenant=${command.tenant ?? 'n/a'}`
     );
 
-    const stateData = await this.decodeMsTeamsState(command.state);
     const integration = await this.getIntegration(stateData);
     const credentials = await this.getIntegrationCredentials(integration);
 
@@ -129,7 +118,7 @@ export class MsTeamsOauthCallback {
 
   private async createAdminConsentConnection(
     command: MsTeamsOauthCallbackCommand,
-    stateData: StateData,
+    stateData: ChatOAuthState,
     integration: IntegrationEntity
   ): Promise<void> {
     if (!command.tenant) {
@@ -165,7 +154,7 @@ export class MsTeamsOauthCallback {
 
   private async linkUserEndpoint(
     command: MsTeamsOauthCallbackCommand,
-    stateData: StateData,
+    stateData: ChatOAuthState,
     integration: IntegrationEntity,
     credentials: ICredentialsEntity
   ): Promise<void> {
@@ -501,7 +490,7 @@ export class MsTeamsOauthCallback {
     }
   }
 
-  private async getIntegration(stateData: StateData): Promise<IntegrationEntity> {
+  private async getIntegration(stateData: ChatOAuthState): Promise<IntegrationEntity> {
     const integration = await this.integrationRepository.findOne({
       _environmentId: stateData.environmentId,
       _organizationId: stateData.organizationId,
@@ -531,37 +520,5 @@ export class MsTeamsOauthCallback {
     }
 
     return integration.credentials;
-  }
-
-  private async decodeMsTeamsState(state: string): Promise<StateData> {
-    try {
-      const preliminaryData = peekOAuthStatePayload<Partial<StateData>>(state);
-
-      if (!preliminaryData.environmentId) {
-        throw new BadRequestException('Invalid MS Teams state: missing environmentId');
-      }
-
-      const environment = await this.environmentRepository.findOne({
-        _id: preliminaryData.environmentId,
-        _organizationId: preliminaryData.organizationId,
-      });
-
-      if (!environment) {
-        throw new NotFoundException(`Environment not found: ${preliminaryData.environmentId}`);
-      }
-
-      if (!environment.apiKeys?.length) {
-        throw new NotFoundException(`Environment ${preliminaryData.environmentId} has no API keys`);
-      }
-
-      const environmentApiKey = environment.apiKeys[0].key;
-
-      return await GenerateMsTeamsOauthUrl.validateAndDecodeState(state, environmentApiKey);
-    } catch (error) {
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
-        throw error;
-      }
-      throw new BadRequestException('Invalid or expired MS Teams OAuth state parameter');
-    }
   }
 }

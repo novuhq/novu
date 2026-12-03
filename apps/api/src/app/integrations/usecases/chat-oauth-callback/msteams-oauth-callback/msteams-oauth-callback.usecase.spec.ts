@@ -1,21 +1,19 @@
 import { BadRequestException } from '@nestjs/common';
 import { MsTeamsTokenService } from '@novu/application-generic';
-import { EnvironmentRepository, IntegrationRepository } from '@novu/dal';
+import { IntegrationRepository } from '@novu/dal';
 import { ChatProviderIdEnum, ENDPOINT_TYPES } from '@novu/shared';
 import axios from 'axios';
 import { expect } from 'chai';
-import { createHmac } from 'crypto';
 import sinon from 'sinon';
 import { CreateChannelConnection } from '../../../../channel-connections/usecases/create-channel-connection/create-channel-connection.usecase';
 import { CreateChannelEndpoint } from '../../../../channel-endpoints/usecases/create-channel-endpoint/create-channel-endpoint.usecase';
-import { encodeOAuthState } from '../../generate-chat-oath-url/chat-oauth-state.util';
+import type { ChatOAuthState } from '../../generate-chat-oath-url/chat-oauth-state';
 import { GenerateMsTeamsOauthUrl } from '../../generate-chat-oath-url/generate-msteams-oath-url/generate-msteams-oauth-url.usecase';
 import { MsTeamsOauthCallbackCommand } from './msteams-oauth-callback.command';
 import { MsTeamsOauthCallback } from './msteams-oauth-callback.usecase';
 
 const MOCK_ENVIRONMENT_ID = 'env-id-123';
 const MOCK_ORGANIZATION_ID = 'org-id-456';
-const MOCK_API_KEY = 'test-api-key-for-hmac';
 const MOCK_CLIENT_ID = 'azure-client-id';
 const MOCK_TENANT_ID = 'azure-tenant-id';
 const MOCK_SECRET_KEY = 'azure-secret-key';
@@ -41,11 +39,8 @@ function buildMockIntegration(overrides: Record<string, unknown> = {}) {
   } as any;
 }
 
-function buildEncodedState(payload: Record<string, unknown>): string {
-  const payloadStr = JSON.stringify({ ...payload, timestamp: Date.now() });
-  const signature = createHmac('sha256', MOCK_API_KEY).update(payloadStr).digest('hex');
-
-  return encodeOAuthState(payloadStr, signature);
+function buildState(payload: Record<string, unknown>): ChatOAuthState {
+  return payload as ChatOAuthState;
 }
 
 function buildIdToken(claims: Record<string, unknown>): string {
@@ -59,7 +54,6 @@ function buildIdToken(claims: Record<string, unknown>): string {
 describe('MsTeamsOauthCallback', () => {
   let usecase: MsTeamsOauthCallback;
   let integrationRepository: sinon.SinonStubbedInstance<IntegrationRepository>;
-  let environmentRepository: sinon.SinonStubbedInstance<EnvironmentRepository>;
   let createChannelConnection: sinon.SinonStubbedInstance<CreateChannelConnection>;
   let createChannelEndpoint: sinon.SinonStubbedInstance<CreateChannelEndpoint>;
   let msTeamsTokenService: sinon.SinonStubbedInstance<MsTeamsTokenService>;
@@ -70,7 +64,6 @@ describe('MsTeamsOauthCallback', () => {
 
   beforeEach(() => {
     integrationRepository = sinon.createStubInstance(IntegrationRepository);
-    environmentRepository = sinon.createStubInstance(EnvironmentRepository);
     createChannelConnection = sinon.createStubInstance(CreateChannelConnection);
     createChannelEndpoint = sinon.createStubInstance(CreateChannelEndpoint);
     msTeamsTokenService = sinon.createStubInstance(MsTeamsTokenService);
@@ -80,7 +73,6 @@ describe('MsTeamsOauthCallback', () => {
 
     usecase = new MsTeamsOauthCallback(
       integrationRepository as any,
-      environmentRepository as any,
       createChannelConnection as any,
       createChannelEndpoint as any,
       msTeamsTokenService as any,
@@ -90,11 +82,6 @@ describe('MsTeamsOauthCallback', () => {
 
     originalApiRootUrl = process.env.API_ROOT_URL;
     Reflect.set(process.env, 'API_ROOT_URL', MOCK_API_ROOT_URL);
-
-    environmentRepository.findOne.resolves({
-      _id: MOCK_ENVIRONMENT_ID,
-      apiKeys: [{ key: MOCK_API_KEY }],
-    } as any);
 
     integrationRepository.findOne.resolves(buildMockIntegration());
   });
@@ -111,7 +98,7 @@ describe('MsTeamsOauthCallback', () => {
 
   describe('admin consent (connect) mode', () => {
     it('should create a ChannelConnection on valid admin consent', async () => {
-      const state = buildEncodedState({
+      const state = buildState({
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
@@ -123,10 +110,9 @@ describe('MsTeamsOauthCallback', () => {
       const command = MsTeamsOauthCallbackCommand.create({
         tenant: 'tenant-xyz',
         adminConsent: 'True',
-        state,
       });
 
-      await usecase.execute(command);
+      await usecase.execute(command, state);
 
       expect(createChannelConnection.execute.calledOnce).to.be.true;
       const callArg = createChannelConnection.execute.firstCall.args[0];
@@ -135,7 +121,7 @@ describe('MsTeamsOauthCallback', () => {
     });
 
     it('should throw if adminConsent is not "True"', async () => {
-      const state = buildEncodedState({
+      const state = buildState({
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
@@ -145,11 +131,10 @@ describe('MsTeamsOauthCallback', () => {
       const command = MsTeamsOauthCallbackCommand.create({
         tenant: 'tenant-xyz',
         adminConsent: 'False',
-        state,
       });
 
       try {
-        await usecase.execute(command);
+        await usecase.execute(command, state);
         expect.fail('Expected BadRequestException but none was thrown');
       } catch (err) {
         expect(err).to.be.instanceOf(BadRequestException);
@@ -160,7 +145,7 @@ describe('MsTeamsOauthCallback', () => {
     it('should chain a link_user redirect when autoLinkUser=true and subscriberId are present in the state', async () => {
       const MOCK_LINK_USER_URL = 'https://login.microsoftonline.com/tenant/oauth2/v2.0/authorize?link_user=1';
 
-      const state = buildEncodedState({
+      const state = buildState({
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
@@ -175,10 +160,9 @@ describe('MsTeamsOauthCallback', () => {
       const command = MsTeamsOauthCallbackCommand.create({
         tenant: 'tenant-xyz',
         adminConsent: 'True',
-        state,
       });
 
-      const result = await usecase.execute(command);
+      const result = await usecase.execute(command, state);
 
       expect(createChannelConnection.execute.calledOnce).to.be.true;
       expect(generateMsTeamsOauthUrl.execute.calledOnce).to.be.true;
@@ -189,7 +173,7 @@ describe('MsTeamsOauthCallback', () => {
     });
 
     it('should fall through to close-tab when subscriberId is absent', async () => {
-      const state = buildEncodedState({
+      const state = buildState({
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
@@ -202,17 +186,16 @@ describe('MsTeamsOauthCallback', () => {
       const command = MsTeamsOauthCallbackCommand.create({
         tenant: 'tenant-xyz',
         adminConsent: 'True',
-        state,
       });
 
-      const result = await usecase.execute(command);
+      const result = await usecase.execute(command, state);
 
       expect(generateMsTeamsOauthUrl.execute.called).to.be.false;
       expect(result.result).to.include('Microsoft Teams is connected');
     });
 
     it('should fall through to close-tab when autoLinkUser=false even if subscriberId is present', async () => {
-      const state = buildEncodedState({
+      const state = buildState({
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
@@ -226,17 +209,16 @@ describe('MsTeamsOauthCallback', () => {
       const command = MsTeamsOauthCallbackCommand.create({
         tenant: 'tenant-xyz',
         adminConsent: 'True',
-        state,
       });
 
-      const result = await usecase.execute(command);
+      const result = await usecase.execute(command, state);
 
       expect(generateMsTeamsOauthUrl.execute.called).to.be.false;
       expect(result.result).to.include('Microsoft Teams is connected');
     });
 
     it('should fall through to close-tab when autoLinkUser is absent (raw API callers default to false)', async () => {
-      const state = buildEncodedState({
+      const state = buildState({
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
@@ -249,17 +231,16 @@ describe('MsTeamsOauthCallback', () => {
       const command = MsTeamsOauthCallbackCommand.create({
         tenant: 'tenant-xyz',
         adminConsent: 'True',
-        state,
       });
 
-      const result = await usecase.execute(command);
+      const result = await usecase.execute(command, state);
 
       expect(generateMsTeamsOauthUrl.execute.called).to.be.false;
       expect(result.result).to.include('Microsoft Teams is connected');
     });
 
     it('should fall through to close-tab and not throw when link_user chaining fails', async () => {
-      const state = buildEncodedState({
+      const state = buildState({
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
@@ -274,26 +255,25 @@ describe('MsTeamsOauthCallback', () => {
       const command = MsTeamsOauthCallbackCommand.create({
         tenant: 'tenant-xyz',
         adminConsent: 'True',
-        state,
       });
 
-      const result = await usecase.execute(command);
+      const result = await usecase.execute(command, state);
 
       expect(result.result).to.include('Microsoft Teams is connected');
     });
 
     it('should throw if tenant is missing', async () => {
-      const state = buildEncodedState({
+      const state = buildState({
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
         providerId: ChatProviderIdEnum.MsTeams,
       });
 
-      const command = MsTeamsOauthCallbackCommand.create({ state });
+      const command = MsTeamsOauthCallbackCommand.create({});
 
       try {
-        await usecase.execute(command);
+        await usecase.execute(command, state);
         expect.fail('Expected BadRequestException but none was thrown');
       } catch (err) {
         expect(err).to.be.instanceOf(BadRequestException);
@@ -309,7 +289,7 @@ describe('MsTeamsOauthCallback', () => {
     });
 
     function buildLinkUserState(overrides: Record<string, unknown> = {}) {
-      return buildEncodedState({
+      return buildState({
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
@@ -338,10 +318,9 @@ describe('MsTeamsOauthCallback', () => {
 
       const command = MsTeamsOauthCallbackCommand.create({
         providerCode: 'auth-code-abc',
-        state: buildLinkUserState(),
       });
 
-      await usecase.execute(command);
+      await usecase.execute(command, buildLinkUserState());
 
       expect(msTeamsTokenService.getGraphToken.calledOnceWith(MOCK_CLIENT_ID, MOCK_SECRET_KEY, MOCK_TENANT_ID)).to.be
         .true;
@@ -367,10 +346,9 @@ describe('MsTeamsOauthCallback', () => {
 
       const command = MsTeamsOauthCallbackCommand.create({
         providerCode: 'auth-code-abc',
-        state: buildLinkUserState(),
       });
 
-      await usecase.execute(command);
+      await usecase.execute(command, buildLinkUserState());
 
       const installBody = axiosPost.secondCall.args[1] as Record<string, string>;
       expect(installBody['teamsApp@odata.bind']).to.equal(
@@ -386,10 +364,9 @@ describe('MsTeamsOauthCallback', () => {
 
       const command = MsTeamsOauthCallbackCommand.create({
         providerCode: 'auth-code-abc',
-        state: buildLinkUserState(),
       });
 
-      const result = await usecase.execute(command);
+      const result = await usecase.execute(command, buildLinkUserState());
 
       expect(result.result).to.include('app not found in your organization catalog');
       expect(axiosPost.callCount).to.equal(1);
@@ -408,10 +385,9 @@ describe('MsTeamsOauthCallback', () => {
 
       const command = MsTeamsOauthCallbackCommand.create({
         providerCode: 'auth-code-abc',
-        state: buildLinkUserState(),
       });
 
-      const result = await usecase.execute(command);
+      const result = await usecase.execute(command, buildLinkUserState());
 
       expect(result.result).to.include('webApplicationInfo.id');
       expect(result.result).to.include('TeamsAppInstallation.ReadWriteSelfForUser.All');
@@ -424,11 +400,10 @@ describe('MsTeamsOauthCallback', () => {
 
       const command = MsTeamsOauthCallbackCommand.create({
         providerCode: 'auth-code-abc',
-        state,
       });
 
       try {
-        await usecase.execute(command);
+        await usecase.execute(command, state);
         expect.fail('Expected an error');
       } catch (err) {
         expect(err).to.be.instanceOf(BadRequestException);
@@ -437,10 +412,10 @@ describe('MsTeamsOauthCallback', () => {
     });
 
     it('should throw if providerCode is missing in link_user mode', async () => {
-      const command = MsTeamsOauthCallbackCommand.create({ state: buildLinkUserState() });
+      const command = MsTeamsOauthCallbackCommand.create({});
 
       try {
-        await usecase.execute(command);
+        await usecase.execute(command, buildLinkUserState());
         expect.fail('Expected an error');
       } catch (err) {
         expect(err).to.be.instanceOf(BadRequestException);
@@ -465,10 +440,9 @@ describe('MsTeamsOauthCallback', () => {
 
       const command = MsTeamsOauthCallbackCommand.create({
         providerCode: 'auth-code-abc',
-        state: buildLinkUserState(),
       });
 
-      const result = await usecase.execute(command);
+      const result = await usecase.execute(command, buildLinkUserState());
 
       // Apostrophes are HTML-escaped in the rendered page, so match the escape-free part
       expect(result.result).to.include('set up Microsoft Teams');
@@ -487,10 +461,9 @@ describe('MsTeamsOauthCallback', () => {
 
       const command = MsTeamsOauthCallbackCommand.create({
         providerCode: 'auth-code-abc',
-        state: buildLinkUserState(),
       });
 
-      const result = await usecase.execute(command);
+      const result = await usecase.execute(command, buildLinkUserState());
 
       expect(result.result).to.include('set up Microsoft Teams');
       expect(result.result).to.include('AADSTS700016');
@@ -504,11 +477,10 @@ describe('MsTeamsOauthCallback', () => {
 
       const command = MsTeamsOauthCallbackCommand.create({
         providerCode: 'auth-code-abc',
-        state: buildLinkUserState(),
       });
 
       try {
-        await usecase.execute(command);
+        await usecase.execute(command, buildLinkUserState());
         expect.fail('Expected an error');
       } catch (err) {
         expect(err).to.be.instanceOf(BadRequestException);
@@ -522,11 +494,10 @@ describe('MsTeamsOauthCallback', () => {
 
       const command = MsTeamsOauthCallbackCommand.create({
         providerCode: 'auth-code-abc',
-        state: buildLinkUserState(),
       });
 
       try {
-        await usecase.execute(command);
+        await usecase.execute(command, buildLinkUserState());
         expect.fail('Expected an error');
       } catch (err) {
         expect(err).to.be.instanceOf(BadRequestException);
