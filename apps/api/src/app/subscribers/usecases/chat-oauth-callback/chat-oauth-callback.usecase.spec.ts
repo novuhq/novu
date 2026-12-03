@@ -12,7 +12,8 @@ import { expect } from 'chai';
 import sinon from 'sinon';
 import { ApiKeyRevocationService } from '../../../auth/api-key-revocation/api-key-revocation.service';
 import { CreateChannelEndpoint } from '../../../channel-endpoints/usecases/create-channel-endpoint/create-channel-endpoint.usecase';
-import { encodeLegacyChatOauthState } from '../chat-oauth/legacy-chat-oauth-state';
+import { NovuTokens } from '../../../shared/services/novu-tokens.service';
+import { type LegacyChatOauthState, signLegacyChatOauthState } from '../chat-oauth/legacy-chat-oauth-state';
 import { ChatOauthCallbackCommand } from './chat-oauth-callback.command';
 import { ChatOauthCallback } from './chat-oauth-callback.usecase';
 
@@ -32,18 +33,29 @@ function buildCommand(overrides: Partial<ChatOauthCallbackCommand> = {}): ChatOa
   });
 }
 
-function buildState(overrides: Record<string, unknown> = {}, signingKey = API_KEY): string {
-  return encodeLegacyChatOauthState(
-    {
-      environmentId: ENVIRONMENT_ID,
-      subscriberId: SUBSCRIBER_ID,
-      providerId: ChatProviderIdEnum.Slack,
-      subscriberVerified: false,
-      timestamp: Date.now(),
-      ...overrides,
-    },
-    signingKey
-  );
+const novuTokens = new NovuTokens();
+
+function buildState(overrides: Partial<LegacyChatOauthState> = {}): string {
+  return signLegacyChatOauthState(novuTokens, {
+    environmentId: ENVIRONMENT_ID,
+    subscriberId: SUBSCRIBER_ID,
+    providerId: ChatProviderIdEnum.Slack,
+    subscriberVerified: false,
+    ...overrides,
+  });
+}
+
+/** The state this flow minted before NovuTokens: an HMAC of the payload with the environment API key. */
+function buildApiKeyHmacState(): string {
+  const payload = JSON.stringify({
+    environmentId: ENVIRONMENT_ID,
+    subscriberId: SUBSCRIBER_ID,
+    providerId: ChatProviderIdEnum.Slack,
+    subscriberVerified: true,
+    timestamp: Date.now(),
+  });
+
+  return Buffer.from(`${payload}.${createHash(API_KEY, payload)}`).toString('base64url');
 }
 
 describe('ChatOauthCallback (deprecated per-subscriber chat OAuth)', () => {
@@ -108,7 +120,8 @@ describe('ChatOauthCallback (deprecated per-subscriber chat OAuth)', () => {
       createChannelEndpoint as any,
       sinon.createStubInstance(PinoLogger) as any,
       apiKeyRevocationService as any,
-      { isRequired: async () => false } as any
+      { isRequired: async () => false } as any,
+      novuTokens
     );
   });
 
@@ -159,11 +172,8 @@ describe('ChatOauthCallback (deprecated per-subscriber chat OAuth)', () => {
     });
   });
 
-  it('rejects a state signed with another environment key', async () => {
-    await expectRejection(
-      usecase.execute(buildCommand({ state: buildState({}, 'attacker-environment-api-key') })),
-      BadRequestException
-    );
+  it('rejects a state this API did not sign, including the API-key HMAC state minted before NovuTokens', async () => {
+    await expectRejection(usecase.execute(buildCommand({ state: buildApiKeyHmacState() })), BadRequestException);
 
     expect(createChannelEndpoint.execute.called).to.equal(false);
   });
@@ -185,15 +195,6 @@ describe('ChatOauthCallback (deprecated per-subscriber chat OAuth)', () => {
 
   it('rejects an HMAC-protected flow whose state does not say the subscriber was verified', async () => {
     await expectRejection(usecase.execute(buildCommand({ state: buildState() })), BadRequestException);
-
-    expect(createChannelEndpoint.execute.called).to.equal(false);
-  });
-
-  it('rejects an HMAC-protected flow whose state carries only a hash, as states minted before this change did', async () => {
-    await expectRejection(
-      usecase.execute(buildCommand({ state: buildState({ hmacHash: createHash(API_KEY, SUBSCRIBER_ID) as string }) })),
-      BadRequestException
-    );
 
     expect(createChannelEndpoint.execute.called).to.equal(false);
   });
@@ -228,15 +229,12 @@ describe('ChatOauthCallback (deprecated per-subscriber chat OAuth)', () => {
     expect(createChannelEndpoint.execute.called).to.equal(false);
   });
 
-  it('rejects a verified state signed with a key the revocation policy stopped allowing during consent', async () => {
-    apiKeyRevocationService.getSigningKeys.resolves([]);
+  it('completes a verified flow after the API key that started it is rotated', async () => {
+    apiKeyRevocationService.getSigningKeys.resolves(['rotated-api-key']);
 
-    await expectRejection(
-      usecase.execute(buildCommand({ state: buildState({ subscriberVerified: true }) })),
-      BadRequestException
-    );
+    await usecase.execute(buildCommand({ state: buildState({ subscriberVerified: true }) }));
 
-    expect(createChannelEndpoint.execute.called).to.equal(false);
+    expect(createChannelEndpoint.execute.calledOnce).to.equal(true);
   });
 
   it('rejects a hash signed with a key the revocation policy stops from signing', async () => {

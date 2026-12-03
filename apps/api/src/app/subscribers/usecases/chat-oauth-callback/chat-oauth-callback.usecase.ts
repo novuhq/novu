@@ -20,6 +20,7 @@ import axios from 'axios';
 import { ApiKeyRevocationService } from '../../../auth/api-key-revocation/api-key-revocation.service';
 import { CreateChannelEndpointCommand } from '../../../channel-endpoints/usecases/create-channel-endpoint/create-channel-endpoint.command';
 import { CreateChannelEndpoint } from '../../../channel-endpoints/usecases/create-channel-endpoint/create-channel-endpoint.usecase';
+import { NovuTokens } from '../../../shared/services/novu-tokens.service';
 import { subscriberTokenRequiredForSession } from '../../../shared/utils/subscriber-token-required.error';
 import { assertLegacyChatOauthHmac } from '../chat-oauth/chat-oauth.usecase';
 import {
@@ -30,10 +31,7 @@ import {
   resolveLegacyChatOauthHmacRequired,
   resolveLegacyChatOauthOrganization,
 } from '../chat-oauth/legacy-chat-oauth.config';
-import {
-  decodeLegacyChatOauthState,
-  peekLegacyChatOauthStateEnvironmentId,
-} from '../chat-oauth/legacy-chat-oauth-state';
+import { verifyLegacyChatOauthState } from '../chat-oauth/legacy-chat-oauth-state';
 import { ChatOauthCallbackCommand } from './chat-oauth-callback.command';
 import { ChatOauthCallbackResult, ResponseTypeEnum } from './chat-oauth-callback.result';
 
@@ -64,24 +62,23 @@ export class ChatOauthCallback {
     private createChannelEndpoint: CreateChannelEndpoint,
     private logger: PinoLogger,
     private apiKeyRevocationService: ApiKeyRevocationService,
-    private subscriberTokensRequirement: SubscriberTokensRequirement
+    private subscriberTokensRequirement: SubscriberTokensRequirement,
+    private novuTokens: NovuTokens
   ) {
     this.logger.setContext(ChatOauthCallback.name);
   }
 
   async execute(command: ChatOauthCallbackCommand): Promise<ChatOauthCallbackResult> {
-    const routingEnvironmentId = command.state
-      ? peekLegacyChatOauthStateEnvironmentId(command.state)
-      : command.environmentId;
+    const routing = this.resolveRouting(command);
     const organization = await resolveLegacyChatOauthOrganization(
       this.environmentRepository,
       this.organizationRepository,
-      routingEnvironmentId
+      routing.environmentId
     );
     if (
       await this.subscriberTokensRequirement.isRequired({
         organizationId: organization._id,
-        environmentId: routingEnvironmentId,
+        environmentId: routing.environmentId,
       })
     ) {
       throw subscriberTokenRequiredForSession();
@@ -89,7 +86,6 @@ export class ChatOauthCallback {
 
     const hmacRequiredEnabled = await isLegacySubscriberChatOauthHmacRequired(this.featureFlagsService, organization);
 
-    const routing = await this.resolveRouting(command);
     const integration = await this.getIntegration(routing);
     const integrationCredentials = integration.credentials;
     const integrationHmacEnabled = integrationCredentials.hmac === true;
@@ -125,7 +121,7 @@ export class ChatOauthCallback {
    * A signed `state` is the only thing that ties this callback to an OAuth URL
    * this API actually minted, so whatever it carries wins over the query string.
    */
-  private async resolveRouting(command: ChatOauthCallbackCommand): Promise<ResolvedCallbackRouting> {
+  private resolveRouting(command: ChatOauthCallbackCommand): ResolvedCallbackRouting {
     if (!command.state) {
       this.logger.warn(
         {
@@ -146,8 +142,7 @@ export class ChatOauthCallback {
       };
     }
 
-    const stateEnvironmentId = peekLegacyChatOauthStateEnvironmentId(command.state);
-    const state = decodeLegacyChatOauthState(command.state, await this.getSigningKeys(stateEnvironmentId));
+    const state = verifyLegacyChatOauthState(this.novuTokens, command.state);
 
     if (state.subscriberId !== command.subscriberId || state.providerId !== command.providerId) {
       throw new BadRequestException('OAuth state does not match the requested subscriber');
@@ -158,7 +153,7 @@ export class ChatOauthCallback {
       subscriberId: state.subscriberId,
       providerId: state.providerId,
       integrationIdentifier: state.integrationIdentifier,
-      subscriberVerified: state.subscriberVerified === true,
+      subscriberVerified: state.subscriberVerified,
     };
   }
 
@@ -198,16 +193,6 @@ export class ChatOauthCallback {
     }
 
     return environment;
-  }
-
-  private async getSigningKeys(environmentId: string): Promise<string[]> {
-    const environment = await this.getEnvironment(environmentId);
-
-    return this.apiKeyRevocationService.getSigningKeys({
-      organizationId: environment._organizationId,
-      environmentId,
-      apiKeys: environment.apiKeys,
-    });
   }
 
   private async getWebhook(
