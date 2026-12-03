@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { ClickHouseClient, createClickHouseClient } from '@novu/application-generic';
 import { type Connection, DalService } from '@novu/dal';
 import { testServer } from '@novu/testing';
@@ -316,7 +317,21 @@ function logE2EFailure(error: unknown): void {
   }
 }
 
+function useRotatingTokenSigningKeys(): void {
+  if (process.env.NOVU_TOKEN_SIGNING_KEYS) {
+    return;
+  }
+
+  const newKey = () =>
+    Buffer.from(
+      generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' })
+    ).toString('base64');
+  process.env.NOVU_TOKEN_SIGNING_KEYS = `${newKey()},${newKey()}`;
+}
+
 before(async () => {
+  useRotatingTokenSigningKeys();
+
   /**
    * disable truncating for better error messages - https://www.chaijs.com/guide/styles/#configtruncatethreshold
    */

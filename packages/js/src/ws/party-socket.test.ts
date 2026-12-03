@@ -18,10 +18,12 @@ class FakeWebSocket extends EventTarget {
   readyState = FakeWebSocket.CONNECTING;
   binaryType = 'blob';
   url: string;
+  protocols: string[];
 
-  constructor(url: string) {
+  constructor(url: string, protocols?: string | string[]) {
     super();
     this.url = url;
+    this.protocols = typeof protocols === 'string' ? [protocols] : (protocols ?? []);
     FakeWebSocket.instances.push(this);
     setTimeout(() => {
       if (this.readyState !== FakeWebSocket.CONNECTING) return;
@@ -76,14 +78,11 @@ afterEach(() => {
 
 describe('PartySocketClient', () => {
   it.each([
-    { socketUrl: 'wss://socket.test', query: { token: 'token-1' } },
-    { socketUrl: 'wss://socket.test/?region=eu', query: { region: 'eu', token: 'token-1' } },
+    { socketUrl: 'wss://socket.test', query: {} },
+    { socketUrl: 'wss://socket.test/?region=eu', query: { region: 'eu' } },
   ])(
-    'connects to $socketUrl with the token where URLSearchParams.set is missing, as on React Native before 0.80',
+    'connects to $socketUrl offering the session as a subprotocol, with no token in the URL',
     async ({ socketUrl, query }) => {
-      vi.spyOn(URLSearchParams.prototype, 'set').mockImplementation(() => {
-        throw new Error('URLSearchParams.set is not implemented');
-      });
       const { client, emitter } = createClient({}, socketUrl);
       const connected = vi.fn();
       emitter.on('socket.connect.resolved', connected);
@@ -91,9 +90,11 @@ describe('PartySocketClient', () => {
       await client.connect();
       await wait();
 
-      const urls = openSockets().map((ws) => new URL(ws.url));
+      const sockets = openSockets();
+      const urls = sockets.map((ws) => new URL(ws.url));
       expect(urls.map((url) => url.host)).toEqual(['socket.test']);
       expect(Object.fromEntries(urls[0].searchParams)).toEqual(query);
+      expect(sockets[0].protocols).toEqual(['novu.v1', 'novu.session.token-1']);
       expect(connected).toHaveBeenCalledWith({ args: { socketUrl } });
 
       await client.disconnect();
