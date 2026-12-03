@@ -1,67 +1,42 @@
 import { BadRequestException } from '@nestjs/common';
-import { createHash, encodeOAuthState, peekOAuthStatePayload, splitOAuthState } from '@novu/application-generic';
 import { ChatProviderIdEnum } from '@novu/shared';
-import { areHexDigestsEqual } from '../../../shared/helpers/timing-safe-equal';
+import { JwtPayload } from 'jsonwebtoken';
+import { LegacyChatOAuthStateClaims, NovuTokens } from '../../../shared/services/novu-tokens.service';
 
-export type LegacyChatOauthStateData = {
-  environmentId: string;
-  subscriberId: string;
-  providerId: ChatProviderIdEnum;
-  integrationIdentifier?: string;
-  subscriberVerified: boolean;
-  timestamp: number;
-};
+export type LegacyChatOauthState = Omit<LegacyChatOAuthStateClaims, 'iss'> & { environmentId: string };
 
 /**
  * Generous compared to the 5 minutes used by `POST /v1/integrations/chat/oauth`:
  * the legacy flow routinely includes a full provider sign-in and workspace
  * picker in the same hop, and expiring mid-install would be a regression.
  */
-const STATE_TTL_MS = 15 * 60 * 1000;
+const STATE_TTL_SECONDS = 15 * 60;
+const CHAT_PROVIDER_IDS = new Set<string>(Object.values(ChatProviderIdEnum));
 
-export function encodeLegacyChatOauthState(data: LegacyChatOauthStateData, environmentApiKey: string): string {
-  const payload = JSON.stringify(data);
-  const signature = createHash(environmentApiKey, payload);
-
-  if (!signature) {
-    throw new BadRequestException('Failed to create OAuth state signature');
-  }
-
-  return encodeOAuthState(payload, signature);
+export function signLegacyChatOauthState(novuTokens: NovuTokens, { environmentId, ...rest }: LegacyChatOauthState) {
+  return novuTokens.sign('legacyChatOAuthState', { ...rest, iss: environmentId }, STATE_TTL_SECONDS).token;
 }
 
-export function peekLegacyChatOauthStateEnvironmentId(state: string): string {
-  try {
-    const { environmentId } = peekOAuthStatePayload<Partial<LegacyChatOauthStateData>>(state);
-
-    if (!environmentId) {
-      throw new Error('Missing environmentId');
-    }
-
-    return environmentId;
-  } catch {
-    throw new BadRequestException('Invalid OAuth state parameter');
-  }
-}
-
-export function decodeLegacyChatOauthState(state: string, signingKeys: string[]): LegacyChatOauthStateData {
-  let data: LegacyChatOauthStateData;
-
-  try {
-    const { payload, signature } = splitOAuthState(state);
-
-    if (!signingKeys.some((key) => areHexDigestsEqual(createHash(key, payload), signature))) {
-      throw new Error('Invalid state signature');
-    }
-
-    data = JSON.parse(payload) as LegacyChatOauthStateData;
-  } catch {
-    throw new BadRequestException('Invalid OAuth state parameter');
-  }
-
-  if (typeof data.timestamp !== 'number' || Date.now() - data.timestamp > STATE_TTL_MS) {
+export function verifyLegacyChatOauthState(novuTokens: NovuTokens, state: string): LegacyChatOauthState {
+  const verification = novuTokens.verify('legacyChatOAuthState', state);
+  if (verification.ok === false && verification.reason === 'expired') {
     throw new BadRequestException('OAuth state expired, please restart the authorization flow');
   }
+  if (!verification.ok || !isLegacyChatOauthClaims(verification.claims)) {
+    throw new BadRequestException('Invalid OAuth state parameter');
+  }
 
-  return data;
+  const { iss, subscriberId, providerId, integrationIdentifier, subscriberVerified } = verification.claims;
+
+  return { environmentId: iss, subscriberId, providerId, integrationIdentifier, subscriberVerified };
+}
+
+function isLegacyChatOauthClaims(claims: JwtPayload): claims is JwtPayload & LegacyChatOAuthStateClaims {
+  return (
+    typeof claims.iss === 'string' &&
+    typeof claims.subscriberId === 'string' &&
+    CHAT_PROVIDER_IDS.has(claims.providerId) &&
+    (claims.integrationIdentifier === undefined || typeof claims.integrationIdentifier === 'string') &&
+    typeof claims.subscriberVerified === 'boolean'
+  );
 }
