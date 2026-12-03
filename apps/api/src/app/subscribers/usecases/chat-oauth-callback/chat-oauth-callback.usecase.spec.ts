@@ -45,7 +45,6 @@ function buildState(overrides: Partial<LegacyChatOauthState> = {}): string {
   });
 }
 
-/** The state this flow minted before NovuTokens: an HMAC of the payload with the environment API key. */
 function buildApiKeyHmacState(): string {
   const payload = JSON.stringify({
     environmentId: ENVIRONMENT_ID,

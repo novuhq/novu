@@ -160,8 +160,6 @@ export class GenerateSlackOauthUrl {
 
     const secureState = signChatOAuthState(this.novuTokens, stateData);
 
-    // Never log the full state or context — it can carry tenant identifiers.
-    // Log only non-sensitive routing fields for tracing.
     this.logger.info(
       {
         integrationIdentifier: stateData.integrationIdentifier,
