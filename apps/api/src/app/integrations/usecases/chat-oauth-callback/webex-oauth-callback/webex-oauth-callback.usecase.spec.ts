@@ -41,10 +41,6 @@ function buildMockIntegration(overrides: Record<string, unknown> = {}) {
   } as any;
 }
 
-function buildState(payload: Record<string, unknown>): ChatOAuthState {
-  return payload as ChatOAuthState;
-}
-
 describe('WebexOauthCallback', () => {
   let usecase: WebexOauthCallback;
   let integrationRepository: sinon.SinonStubbedInstance<IntegrationRepository>;
@@ -105,14 +101,14 @@ describe('WebexOauthCallback', () => {
   });
 
   it('should create a Webex connection and auto-link the authenticated person endpoint', async () => {
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.WebexMessaging,
       subscriberId: MOCK_SUBSCRIBER_ID,
       autoLinkUser: true,
-    });
+    } satisfies ChatOAuthState;
 
     const command = WebexOauthCallbackCommand.create({
       providerCode: 'webex-code',
@@ -140,7 +136,7 @@ describe('WebexOauthCallback', () => {
   });
 
   it('should create a Webex person endpoint in link_user mode without creating a new connection', async () => {
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
@@ -148,7 +144,7 @@ describe('WebexOauthCallback', () => {
       subscriberId: MOCK_SUBSCRIBER_ID,
       identifier: 'existing-webex-connection',
       mode: 'link_user',
-    });
+    } satisfies ChatOAuthState;
 
     const command = WebexOauthCallbackCommand.create({
       providerCode: 'webex-code',
@@ -180,14 +176,14 @@ describe('WebexOauthCallback', () => {
       },
     });
 
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.WebexMessaging,
       identifier: MOCK_CONNECTION_IDENTIFIER,
       subscriberId: MOCK_SUBSCRIBER_ID,
-    });
+    } satisfies ChatOAuthState;
 
     await usecase.execute(
       WebexOauthCallbackCommand.create({
@@ -217,7 +213,7 @@ describe('WebexOauthCallback', () => {
       contextKeys: [],
     } as any);
 
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
@@ -225,7 +221,7 @@ describe('WebexOauthCallback', () => {
       identifier: MOCK_CONNECTION_IDENTIFIER,
       subscriberId: MOCK_SUBSCRIBER_ID,
       autoLinkUser: true,
-    });
+    } satisfies ChatOAuthState;
 
     let error: unknown;
     try {
@@ -253,13 +249,13 @@ describe('WebexOauthCallback', () => {
       },
     });
 
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.WebexMessaging,
       subscriberId: MOCK_SUBSCRIBER_ID,
-    });
+    } satisfies ChatOAuthState;
 
     await usecase.execute(
       WebexOauthCallbackCommand.create({
@@ -284,7 +280,7 @@ describe('WebexOauthCallback', () => {
     } as any);
     updateChannelConnection.execute.resolves({ identifier: MOCK_CONNECTION_IDENTIFIER } as any);
 
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
@@ -292,7 +288,7 @@ describe('WebexOauthCallback', () => {
       identifier: MOCK_CONNECTION_IDENTIFIER,
       subscriberId: MOCK_SUBSCRIBER_ID,
       autoLinkUser: true,
-    });
+    } satisfies ChatOAuthState;
 
     await usecase.execute(
       WebexOauthCallbackCommand.create({
@@ -321,13 +317,13 @@ describe('WebexOauthCallback', () => {
       })
     );
 
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.WebexMessaging,
       subscriberId: MOCK_SUBSCRIBER_ID,
-    });
+    } satisfies ChatOAuthState;
 
     let error: unknown;
     try {
@@ -359,13 +355,13 @@ describe('WebexOauthCallback', () => {
       })
     );
 
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.WebexMessaging,
       subscriberId: MOCK_SUBSCRIBER_ID,
-    });
+    } satisfies ChatOAuthState;
 
     let error: unknown;
     try {
@@ -396,13 +392,13 @@ describe('WebexOauthCallback', () => {
       },
     });
 
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.WebexMessaging,
       subscriberId: MOCK_SUBSCRIBER_ID,
-    });
+    } satisfies ChatOAuthState;
 
     let error: unknown;
     try {
@@ -432,13 +428,13 @@ describe('WebexOauthCallback', () => {
       },
     });
 
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.WebexMessaging,
       subscriberId: MOCK_SUBSCRIBER_ID,
-    });
+    } satisfies ChatOAuthState;
 
     let error: unknown;
     try {

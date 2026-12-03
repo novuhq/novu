@@ -50,10 +50,6 @@ function buildMockIntegration(overrides: Record<string, unknown> = {}) {
   } as any;
 }
 
-function buildState(payload: Record<string, unknown>): ChatOAuthState {
-  return payload as ChatOAuthState;
-}
-
 function buildSlackAuthResponse(overrides: Record<string, unknown> = {}) {
   return {
     ok: true,
@@ -129,14 +125,14 @@ describe('SlackOauthCallback — autoLinkUser', () => {
   });
 
   it('should create connection AND endpoint when autoLinkUser=true, subscriberId, and authed_user.id are present', async () => {
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.Slack,
       subscriberId: MOCK_SUBSCRIBER_ID,
       autoLinkUser: true,
-    });
+    } satisfies ChatOAuthState;
 
     const command = SlackOauthCallbackCommand.create({
       providerCode: 'slack-code',
@@ -158,14 +154,14 @@ describe('SlackOauthCallback — autoLinkUser', () => {
       data: buildSlackAuthResponse({ authed_user: undefined }),
     });
 
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.Slack,
       subscriberId: MOCK_SUBSCRIBER_ID,
       autoLinkUser: true,
-    });
+    } satisfies ChatOAuthState;
 
     const command = SlackOauthCallbackCommand.create({
       providerCode: 'slack-code',
@@ -178,14 +174,14 @@ describe('SlackOauthCallback — autoLinkUser', () => {
   });
 
   it('should create connection but skip endpoint when autoLinkUser=false even if subscriberId and authed_user.id are present', async () => {
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.Slack,
       subscriberId: MOCK_SUBSCRIBER_ID,
       autoLinkUser: false,
-    });
+    } satisfies ChatOAuthState;
 
     const command = SlackOauthCallbackCommand.create({
       providerCode: 'slack-code',
@@ -198,13 +194,13 @@ describe('SlackOauthCallback — autoLinkUser', () => {
   });
 
   it('should create connection but skip endpoint when autoLinkUser is absent (raw API callers default to false)', async () => {
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.Slack,
       subscriberId: MOCK_SUBSCRIBER_ID,
-    });
+    } satisfies ChatOAuthState;
 
     const command = SlackOauthCallbackCommand.create({
       providerCode: 'slack-code',
@@ -217,13 +213,13 @@ describe('SlackOauthCallback — autoLinkUser', () => {
   });
 
   it('should create connection but skip endpoint when autoLinkUser=true but subscriberId is absent', async () => {
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.Slack,
       autoLinkUser: true,
-    });
+    } satisfies ChatOAuthState;
 
     const command = SlackOauthCallbackCommand.create({
       providerCode: 'slack-code',
@@ -271,14 +267,14 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
       contextKeys: [],
     } as any);
 
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.Slack,
       identifier: MOCK_CONNECTION_IDENTIFIER,
       subscriberId: MOCK_SUBSCRIBER_ID,
-    });
+    } satisfies ChatOAuthState;
 
     const command = SlackOauthCallbackCommand.create({
       providerCode: 'slack-code',
@@ -315,7 +311,7 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
       caller: { subscriberId: MOCK_SUBSCRIBER_ID, connectionMode: 'subscriber', context: { tenant: 'acme' } },
       allowed: true,
     },
-  ];
+  ] satisfies { name: string; connection: object; caller: Partial<ChatOAuthState>; allowed: boolean }[];
 
   for (const { name, connection, caller, allowed } of ownershipCases) {
     it(`reconnect by identifier ${name}`, async () => {
@@ -323,14 +319,14 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
         .onFirstCall()
         .resolves({ identifier: MOCK_CONNECTION_IDENTIFIER, ...connection } as any);
 
-      const state = buildState({
+      const state = {
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
         providerId: ChatProviderIdEnum.Slack,
         identifier: MOCK_CONNECTION_IDENTIFIER,
         ...caller,
-      });
+      } satisfies ChatOAuthState;
 
       let error: unknown;
       try {
@@ -360,7 +356,7 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
       identifier: MOCK_CONNECTION_IDENTIFIER,
     } as any);
 
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
@@ -368,7 +364,7 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
       identifier: MOCK_CONNECTION_IDENTIFIER,
       subscriberId: MOCK_SUBSCRIBER_ID,
       autoLinkUser: true,
-    });
+    } satisfies ChatOAuthState;
 
     const command = SlackOauthCallbackCommand.create({
       providerCode: 'slack-code',
@@ -391,13 +387,13 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
       identifier: 'existing-generated-identifier',
     } as any);
 
-    const state = buildState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.Slack,
       subscriberId: MOCK_SUBSCRIBER_ID,
-    });
+    } satisfies ChatOAuthState;
 
     const command = SlackOauthCallbackCommand.create({
       providerCode: 'slack-code',
@@ -446,13 +442,13 @@ describe('SlackOauthCallback — Agent Inbox result page', () => {
     }
   });
 
-  const connectState = buildState({
+  const connectState = {
     environmentId: MOCK_ENVIRONMENT_ID,
     organizationId: MOCK_ORGANIZATION_ID,
     integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
     providerId: ChatProviderIdEnum.Slack,
     subscriberId: MOCK_SUBSCRIBER_ID,
-  });
+  } satisfies ChatOAuthState;
 
   function connect() {
     return harness.usecase.execute(SlackOauthCallbackCommand.create({ providerCode: 'slack-code' }), connectState);
