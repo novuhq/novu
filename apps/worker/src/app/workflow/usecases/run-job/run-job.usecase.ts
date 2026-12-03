@@ -852,8 +852,7 @@ export class RunJob {
           transactionId: job.transactionId,
           attachments: payload?.attachments,
         },
-        // One chain per notification.
-        `notification:${job._notificationId}`
+        job.subscriberId
       );
     } catch (error: unknown) {
       this.logger.warn(

@@ -10,7 +10,11 @@ import { StorageService } from './storage.service';
  */
 const COUNTER_TTL_SECONDS = 190 * 24 * 60 * 60;
 
-// Only has to outlive redeliveries of one queue message.
+/*
+ * A redelivered queue message repeats a subscriber's work minutes after the
+ * first delivery, and both copies run the same steps, so they finish close
+ * together.
+ */
 const RELEASE_MARKER_TTL_SECONDS = 24 * 60 * 60;
 
 const ADD_SCRIPT = `
@@ -63,13 +67,14 @@ export class TriggerAttachmentsService {
 
   /**
    * Called when an enqueued subscriber is done with the files. Counts once per
-   * `readerId`, because the queue may deliver the same message again.
+   * subscriber, the unit the fan-out counted: a redelivered queue message can
+   * repeat a subscriber's exit, or create a second workflow chain for it.
    */
-  async releaseReader(ref: TriggerAttachmentsRef, readerId: string): Promise<void> {
-    await this.add(ref, -1, readerId);
+  async releaseReader(ref: TriggerAttachmentsRef, subscriberId: string): Promise<void> {
+    await this.add(ref, -1, subscriberId);
   }
 
-  private async add(ref: TriggerAttachmentsRef, delta: number, readerId?: string): Promise<void> {
+  private async add(ref: TriggerAttachmentsRef, delta: number, subscriberId?: string): Promise<void> {
     const storagePaths = getStoragePaths(ref);
     if (storagePaths.length === 0) {
       return;
@@ -78,8 +83,8 @@ export class TriggerAttachmentsService {
     try {
       const key = buildTriggerAttachmentsKey({ _environmentId: ref.environmentId, transactionId: ref.transactionId });
 
-      if (readerId) {
-        const marker = await this.cacheService.setIfNotExist(`${key}:released:${readerId}`, '1', {
+      if (subscriberId) {
+        const marker = await this.cacheService.setIfNotExist(`${key}:released:${subscriberId}`, '1', {
           ttl: RELEASE_MARKER_TTL_SECONDS,
         });
         if (marker !== 'OK') {

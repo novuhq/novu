@@ -270,7 +270,7 @@ export class SubscriberJobBound {
         transactionId: command.transactionId,
         attachments: command.payload?.attachments,
       },
-      `subscriber:${command.subscriber.subscriberId}`
+      command.subscriber.subscriberId
     );
   }
 

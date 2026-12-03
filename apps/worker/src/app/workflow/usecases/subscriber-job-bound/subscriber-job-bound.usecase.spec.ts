@@ -103,7 +103,7 @@ describe('SubscriberJobBound', () => {
     sinon.assert.calledOnceWithExactly(
       triggerAttachmentsService.releaseReader,
       { organizationId: ORGANIZATION_ID, environmentId: ENVIRONMENT_ID, transactionId: 'tx_1', attachments },
-      'subscriber:external-subscriber-1'
+      'external-subscriber-1'
     );
   });
 

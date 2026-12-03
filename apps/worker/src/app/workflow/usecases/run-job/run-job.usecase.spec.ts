@@ -113,7 +113,7 @@ describe('RunJob - attachment cleanup ordering', () => {
         transactionId: 'transaction-id',
         attachments: notification.payload.attachments,
       },
-      'notification:notification-id'
+      'subscriber-id'
     );
   }
 
@@ -298,11 +298,14 @@ describe('RunJob - attachment lifecycle across subscriber chains', () => {
   };
 
   /** Replays one subscriber's trigger -> email chain and returns what its email step read. */
-  async function runSubscriberChain(subscriberId: string): Promise<Buffer | null | undefined> {
-    const notification = buildNotification(`notification-${subscriberId}`);
-    const jobDefaults = { _subscriberId: subscriberId, _notificationId: notification._id, payload: undefined };
-    const triggerJob = buildJob({ ...jobDefaults, _id: `trigger-${subscriberId}` });
-    const emailJob = buildJob({ ...jobDefaults, _id: `email-${subscriberId}`, type: StepTypeEnum.EMAIL });
+  async function runSubscriberChain(
+    subscriberId: string,
+    notificationId = `notification-${subscriberId}`
+  ): Promise<Buffer | null | undefined> {
+    const notification = buildNotification(notificationId);
+    const jobDefaults = { subscriberId, _notificationId: notification._id, payload: undefined };
+    const triggerJob = buildJob({ ...jobDefaults, _id: `trigger-${notificationId}` });
+    const emailJob = buildJob({ ...jobDefaults, _id: `email-${notificationId}`, type: StepTypeEnum.EMAIL });
 
     // Trigger step runs: resolves its payload from the notification and hydrates the file.
     triggerJob.payload = getEffectiveJobPayload(triggerJob, notification);
@@ -358,6 +361,18 @@ describe('RunJob - attachment lifecycle across subscriber chains', () => {
     await triggerAttachmentsService.addReaders(triggerRef, 2);
 
     expect(await runSubscriberChain('subscriber-a')).to.deep.equal(PDF_BYTES);
+    expect(storage.has(ATTACHMENT_STORAGE_PATH)).to.equal(true);
+
+    expect(await runSubscriberChain('subscriber-b')).to.deep.equal(PDF_BYTES);
+    expect(storage.has(ATTACHMENT_STORAGE_PATH)).to.equal(false);
+  });
+
+  it('counts a subscriber once when a redelivered message created a second chain for it', async () => {
+    await triggerAttachmentsService.addReaders(triggerRef, 2);
+
+    // Subscriber A's queue message was delivered twice, so it has two chains with their own notifications.
+    expect(await runSubscriberChain('subscriber-a', 'notification-a-1')).to.deep.equal(PDF_BYTES);
+    expect(await runSubscriberChain('subscriber-a', 'notification-a-2')).to.deep.equal(PDF_BYTES);
     expect(storage.has(ATTACHMENT_STORAGE_PATH)).to.equal(true);
 
     expect(await runSubscriberChain('subscriber-b')).to.deep.equal(PDF_BYTES);
