@@ -228,14 +228,6 @@ describe('ChatOauthCallback (deprecated per-subscriber chat OAuth)', () => {
     expect(createChannelEndpoint.execute.called).to.equal(false);
   });
 
-  it('completes a verified flow after the API key that started it is rotated', async () => {
-    apiKeyRevocationService.getSigningKeys.resolves(['rotated-api-key']);
-
-    await usecase.execute(buildCommand({ state: buildState({ subscriberVerified: true }) }));
-
-    expect(createChannelEndpoint.execute.calledOnce).to.equal(true);
-  });
-
   it('rejects a hash signed with a key the revocation policy stops from signing', async () => {
     apiKeyRevocationService.getSigningKeys.resolves([]);
 

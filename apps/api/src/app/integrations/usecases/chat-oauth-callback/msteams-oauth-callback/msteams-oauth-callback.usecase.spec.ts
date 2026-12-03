@@ -39,10 +39,6 @@ function buildMockIntegration(overrides: Record<string, unknown> = {}) {
   } as any;
 }
 
-function buildState(payload: Record<string, unknown>): ChatOAuthState {
-  return payload as ChatOAuthState;
-}
-
 function buildIdToken(claims: Record<string, unknown>): string {
   const header = Buffer.from(JSON.stringify({ alg: 'RS256' })).toString('base64url');
   const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
@@ -98,12 +94,12 @@ describe('MsTeamsOauthCallback', () => {
 
   describe('admin consent (connect) mode', () => {
     it('should create a ChannelConnection on valid admin consent', async () => {
-      const state = buildState({
+      const state = {
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
         providerId: ChatProviderIdEnum.MsTeams,
-      });
+      } satisfies ChatOAuthState;
 
       createChannelConnection.execute.resolves({ identifier: 'conn-abc' } as any);
 
@@ -121,12 +117,12 @@ describe('MsTeamsOauthCallback', () => {
     });
 
     it('should throw if adminConsent is not "True"', async () => {
-      const state = buildState({
+      const state = {
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
         providerId: ChatProviderIdEnum.MsTeams,
-      });
+      } satisfies ChatOAuthState;
 
       const command = MsTeamsOauthCallbackCommand.create({
         tenant: 'tenant-xyz',
@@ -145,14 +141,14 @@ describe('MsTeamsOauthCallback', () => {
     it('should chain a link_user redirect when autoLinkUser=true and subscriberId are present in the state', async () => {
       const MOCK_LINK_USER_URL = 'https://login.microsoftonline.com/tenant/oauth2/v2.0/authorize?link_user=1';
 
-      const state = buildState({
+      const state = {
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
         providerId: ChatProviderIdEnum.MsTeams,
         subscriberId: MOCK_SUBSCRIBER_ID,
         autoLinkUser: true,
-      });
+      } satisfies ChatOAuthState;
 
       createChannelConnection.execute.resolves({ identifier: 'conn-abc' } as any);
       generateMsTeamsOauthUrl.execute.resolves(MOCK_LINK_USER_URL);
@@ -173,13 +169,13 @@ describe('MsTeamsOauthCallback', () => {
     });
 
     it('should fall through to close-tab when subscriberId is absent', async () => {
-      const state = buildState({
+      const state = {
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
         providerId: ChatProviderIdEnum.MsTeams,
         autoLinkUser: true,
-      });
+      } satisfies ChatOAuthState;
 
       createChannelConnection.execute.resolves({ identifier: 'conn-abc' } as any);
 
@@ -195,14 +191,14 @@ describe('MsTeamsOauthCallback', () => {
     });
 
     it('should fall through to close-tab when autoLinkUser=false even if subscriberId is present', async () => {
-      const state = buildState({
+      const state = {
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
         providerId: ChatProviderIdEnum.MsTeams,
         subscriberId: MOCK_SUBSCRIBER_ID,
         autoLinkUser: false,
-      });
+      } satisfies ChatOAuthState;
 
       createChannelConnection.execute.resolves({ identifier: 'conn-abc' } as any);
 
@@ -218,13 +214,13 @@ describe('MsTeamsOauthCallback', () => {
     });
 
     it('should fall through to close-tab when autoLinkUser is absent (raw API callers default to false)', async () => {
-      const state = buildState({
+      const state = {
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
         providerId: ChatProviderIdEnum.MsTeams,
         subscriberId: MOCK_SUBSCRIBER_ID,
-      });
+      } satisfies ChatOAuthState;
 
       createChannelConnection.execute.resolves({ identifier: 'conn-abc' } as any);
 
@@ -240,14 +236,14 @@ describe('MsTeamsOauthCallback', () => {
     });
 
     it('should fall through to close-tab and not throw when link_user chaining fails', async () => {
-      const state = buildState({
+      const state = {
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
         providerId: ChatProviderIdEnum.MsTeams,
         subscriberId: MOCK_SUBSCRIBER_ID,
         autoLinkUser: true,
-      });
+      } satisfies ChatOAuthState;
 
       createChannelConnection.execute.resolves({ identifier: 'conn-abc' } as any);
       generateMsTeamsOauthUrl.execute.rejects(new Error('Subscriber not found'));
@@ -263,12 +259,12 @@ describe('MsTeamsOauthCallback', () => {
     });
 
     it('should throw if tenant is missing', async () => {
-      const state = buildState({
+      const state = {
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
         providerId: ChatProviderIdEnum.MsTeams,
-      });
+      } satisfies ChatOAuthState;
 
       const command = MsTeamsOauthCallbackCommand.create({});
 
@@ -289,7 +285,7 @@ describe('MsTeamsOauthCallback', () => {
     });
 
     function buildLinkUserState(overrides: Record<string, unknown> = {}) {
-      return buildState({
+      return {
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
@@ -297,7 +293,7 @@ describe('MsTeamsOauthCallback', () => {
         subscriberId: MOCK_SUBSCRIBER_ID,
         mode: 'link_user',
         ...overrides,
-      });
+      } satisfies ChatOAuthState;
     }
 
     function stubTokenExchange() {

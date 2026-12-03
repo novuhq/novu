@@ -19,18 +19,29 @@ const STATE: ChatOAuthState = {
   canManageSharedConnections: false,
 };
 
+function restoreEnv(name: string, value: string | undefined): void {
+  if (value === undefined) {
+    delete process.env[name];
+  } else {
+    process.env[name] = value;
+  }
+}
+
 describe('chat OAuth state', () => {
   const originalJwtSecret = process.env.JWT_SECRET;
+  const originalSigningKeys = process.env.NOVU_TOKEN_SIGNING_KEYS;
   let novuTokens: NovuTokens;
 
   beforeEach(() => {
+    delete process.env.NOVU_TOKEN_SIGNING_KEYS;
     process.env.JWT_SECRET = 'chat-oauth-state-spec-secret';
     novuTokens = new NovuTokens();
   });
 
   afterEach(() => {
     sinon.restore();
-    process.env.JWT_SECRET = originalJwtSecret;
+    restoreEnv('JWT_SECRET', originalJwtSecret);
+    restoreEnv('NOVU_TOKEN_SIGNING_KEYS', originalSigningKeys);
   });
 
   it('reads back what was signed', () => {
@@ -53,11 +64,13 @@ describe('chat OAuth state', () => {
   });
 
   it('rejects another kind of Novu token, such as a subscriber login token', () => {
-    const { token } = novuTokens.sign(
-      'subscriberLogin',
-      { iss: STATE.environmentId, aud: 'novu', sub: 'subscriber-abc', scope: [], jti: 'jti' },
-      60
-    );
+    const { token } = novuTokens.sign('subscriberLogin', {
+      iss: STATE.environmentId,
+      aud: 'novu',
+      sub: 'subscriber-abc',
+      scope: [],
+      jti: 'jti',
+    });
 
     expect(() => verifyChatOAuthState(novuTokens, token)).to.throw(BadRequestException);
   });
