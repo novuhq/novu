@@ -10,7 +10,10 @@ import { RenameOrganizationCommand } from './rename-organization-command';
 describe('RenameOrganization', () => {
   function setup(isRecording: boolean) {
     const organizationRepository = { renameOrganization: sinon.stub().resolves({ matched: 1, modified: 1 }) };
-    const communityOrganizationRepository = { findOne: sinon.stub().resolves({ _id: 'org-1', name: 'Acme' }) };
+    const communityOrganizationRepository = {
+      findOne: sinon.stub().resolves({ _id: 'org-1', name: 'Acme' }),
+      update: sinon.stub().resolves({ matched: 1, modified: 1 }),
+    };
     const { service, reports } = fakeAuditLogService({ isRecording });
     const usecase = new RenameOrganization(
       organizationRepository as unknown as OrganizationRepository,
@@ -21,7 +24,7 @@ describe('RenameOrganization', () => {
     return { usecase, organizationRepository, communityOrganizationRepository, reports };
   }
 
-  it('records the rename once, with the old and the new name', async () => {
+  it("records the rename once, with the old and the new name, and brings Novu's copy of the name up to date", async () => {
     const { usecase, organizationRepository, communityOrganizationRepository, reports } = setup(true);
 
     await usecase.execute(RenameOrganizationCommand.create({ id: 'org-1', userId: 'user-1', name: 'Acme Corp' }));
@@ -32,6 +35,9 @@ describe('RenameOrganization', () => {
       'name',
       { readPreference: 'primary' },
     ]);
+    expect(
+      communityOrganizationRepository.update.calledOnceWith({ _id: 'org-1' }, { $set: { name: 'Acme Corp' } })
+    ).to.equal(true);
     expect(reports).to.deep.equal([
       {
         organizationId: 'org-1',
@@ -49,6 +55,7 @@ describe('RenameOrganization', () => {
     await usecase.execute(RenameOrganizationCommand.create({ id: 'org-1', userId: 'user-1', name: 'Acme Corp' }));
 
     expect(communityOrganizationRepository.findOne.called).to.equal(false);
+    expect(communityOrganizationRepository.update.called).to.equal(false);
     expect(organizationRepository.renameOrganization.calledOnce).to.equal(true);
     expect(reports).to.deep.equal([]);
   });

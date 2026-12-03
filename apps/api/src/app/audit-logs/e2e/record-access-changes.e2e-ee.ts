@@ -514,13 +514,35 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       expect((await organizationRepository.findById(enterprise.id))?.name).to.equal('Acme Renamed');
     });
 
-    it("records nothing for a change Novu's own server made, but still updates the copy of the name", async () => {
-      await sendClerkEvent('organization.updated', organizationData('Acme By Novu'), {
+    it('records a change that keeps the name as an organization change, not a rename', async () => {
+      const name = (await organizationRepository.findById(enterprise.id))?.name as string;
+
+      await sendClerkEvent('organization.updated', { ...organizationData(name), has_image: true });
+
+      const events = await eventsOf(AuditActionEnum.ORGANIZATION_UPDATED);
+
+      expect(events).to.have.length(1);
+      expect(events[0]).to.deep.include({
+        actor: { type: AuditActorTypeEnum.UNKNOWN },
+        resource: { type: AuditResourceTypeEnum.ORGANIZATION, id: enterprise.id, name },
+        details: { slug: 'acme', hasLogo: true },
+        ip: CLIENT_IP,
+      });
+      expect(events[0].changes ?? []).to.deep.equal([]);
+    });
+
+    it("records a rename whatever user agent the request claims, since anyone can send Clerk's own", async () => {
+      const previousName = (await organizationRepository.findById(enterprise.id))?.name;
+
+      await sendClerkEvent('organization.updated', organizationData('Acme By Clerk Agent'), {
         userAgent: '@clerk/express@2.1.19',
       });
 
-      expect(await eventsOf(AuditActionEnum.ORGANIZATION_UPDATED)).to.deep.equal([]);
-      expect((await organizationRepository.findById(enterprise.id))?.name).to.equal('Acme By Novu');
+      const events = await eventsOf(AuditActionEnum.ORGANIZATION_UPDATED);
+
+      expect(events).to.have.length(1);
+      expect(events[0].changes).to.deep.equal([{ field: 'name', before: previousName, after: 'Acme By Clerk Agent' }]);
+      expect((await organizationRepository.findById(enterprise.id))?.name).to.equal('Acme By Clerk Agent');
     });
 
     it('records a settings change made in the dashboard once, credited to the member', async () => {

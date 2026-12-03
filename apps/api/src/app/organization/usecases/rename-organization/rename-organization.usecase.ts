@@ -5,9 +5,9 @@ import { AuditActionEnum, AuditResourceTypeEnum } from '@novu/shared';
 import { RenameOrganizationCommand } from './rename-organization-command';
 
 /**
- * Renames the organization and records it. On Cloud the name lives in Clerk, whose webhook then reports the rename
- * as made by Novu's own server, leaves the recording to this use case, and updates Novu's copy of the name, which is
- * what the old name is read from here.
+ * Renames the organization and records it, with the old name read from Novu's own copy. On Cloud the name lives in
+ * Clerk, so where audit logs are on this use case also brings that copy up to date: the change Clerk's webhook
+ * reports next then shows no new name, and isn't recorded as a second rename.
  */
 @Injectable()
 export class RenameOrganization {
@@ -29,11 +29,15 @@ export class RenameOrganization {
     );
     await this.organizationRepository.renameOrganization(command.id, payload);
 
-    await audit.record({
-      action: AuditActionEnum.ORGANIZATION_UPDATED,
-      resource: { type: AuditResourceTypeEnum.ORGANIZATION, id: command.id, name: payload.name },
-      before: { name: organization?.name },
-      after: payload,
+    await audit.record(async () => {
+      await this.communityOrganizationRepository.update({ _id: command.id }, { $set: { name: payload.name } });
+
+      return {
+        action: AuditActionEnum.ORGANIZATION_UPDATED,
+        resource: { type: AuditResourceTypeEnum.ORGANIZATION, id: command.id, name: payload.name },
+        before: { name: organization?.name },
+        after: payload,
+      };
     });
 
     return payload;
