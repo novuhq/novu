@@ -1,7 +1,10 @@
 import {
+  CacheService,
   getEffectiveJobPayload,
+  PinoLogger,
   StorageHelperService,
   StorageService,
+  TriggerAttachmentsService,
   WEBHOOK_FILTER_REQUEST_FAILED_DATA,
   WorkflowRunStatusEnum,
 } from '@novu/application-generic';
@@ -31,14 +34,14 @@ type RunJobTestDouble = {
   stepRunV2Writer: { write: sinon.SinonStub; writeByIds: sinon.SinonStub };
   addJobUsecase: { execute: sinon.SinonStub };
   setJobAsFailed: { execute: sinon.SinonStub };
-  storageHelperService: StorageHelperService;
+  triggerAttachmentsService: TriggerAttachmentsService;
   workflowRunService: { updateDeliveryLifecycle: sinon.SinonStub };
   stepRunRepository: { create: sinon.SinonStub; createMany: sinon.SinonStub };
   createExecutionDetails: { execute: sinon.SinonStub };
   logger: { debug: sinon.SinonStub; warn: sinon.SinonStub; error: sinon.SinonStub };
 };
 
-const ATTACHMENT_STORAGE_PATH = 'environment-id/attachment.pdf';
+const ATTACHMENT_STORAGE_PATH = 'organization-id/environment-id/random-id/attachment.pdf';
 const PDF_BYTES = Buffer.from('%PDF-1.7 pdf-bytes');
 
 function buildUsecase(sandbox: sinon.SinonSandbox): RunJobTestDouble {
@@ -69,9 +72,9 @@ function buildStoredAttachment() {
   return { storagePath: ATTACHMENT_STORAGE_PATH, mime: 'application/pdf', name: 'attachment.pdf' };
 }
 
-function buildNotification(): PartialNotificationEntity {
+function buildNotification(id = 'notification-id'): PartialNotificationEntity {
   return {
-    _id: 'notification-id',
+    _id: id,
     payload: { attachments: [buildStoredAttachment()] },
   } as unknown as PartialNotificationEntity;
 }
@@ -97,16 +100,29 @@ function buildJob(overrides: Partial<JobEntity> = {}): JobEntity {
 describe('RunJob - attachment cleanup ordering', () => {
   let sandbox: sinon.SinonSandbox;
   let usecase: RunJobTestDouble;
-  let deleteAttachments: sinon.SinonStub;
+  let releaseReader: sinon.SinonStub;
   let notification: PartialNotificationEntity;
   let triggerJob: JobEntity;
+
+  function expectReleased() {
+    sinon.assert.calledOnceWithExactly(
+      releaseReader,
+      {
+        organizationId: 'organization-id',
+        environmentId: 'environment-id',
+        transactionId: 'transaction-id',
+        attachments: notification.payload.attachments,
+      },
+      'notification:notification-id'
+    );
+  }
 
   beforeEach(() => {
     sandbox = sinon.createSandbox();
 
     usecase = buildUsecase(sandbox);
-    deleteAttachments = sandbox.stub().resolves();
-    usecase.storageHelperService = { deleteAttachments } as unknown as StorageHelperService;
+    releaseReader = sandbox.stub().resolves();
+    usecase.triggerAttachmentsService = { releaseReader } as unknown as TriggerAttachmentsService;
 
     notification = buildNotification();
     // Payload-dedup: the executed job shares the notification's payload object,
@@ -119,7 +135,7 @@ describe('RunJob - attachment cleanup ordering', () => {
     sandbox.restore();
   });
 
-  it('keeps the attachments in storage while a next job is still queued', async () => {
+  it('keeps the attachments while a next job is still queued', async () => {
     const emailJob = buildJob({ _id: 'email-job-id', type: StepTypeEnum.EMAIL, payload: undefined });
     usecase.jobRepository.claimNextChildAsQueued.resolves(emailJob);
     usecase.addJobUsecase.execute.resolves({
@@ -129,15 +145,15 @@ describe('RunJob - attachment cleanup ordering', () => {
 
     await usecase.tryQueueNextJobs(triggerJob, notification);
 
-    sinon.assert.notCalled(deleteAttachments);
+    sinon.assert.notCalled(releaseReader);
   });
 
-  it('deletes the attachments once the chain has no next job', async () => {
+  it('releases the attachments once the chain has no next job', async () => {
     usecase.jobRepository.claimNextChildAsQueued.resolves(null);
 
     await usecase.tryQueueNextJobs(triggerJob, notification);
 
-    sinon.assert.calledOnceWithExactly(deleteAttachments, notification.payload.attachments);
+    expectReleased();
   });
 
   it('keeps the attachments when the finished job errored, so its retries still find them', async () => {
@@ -145,12 +161,12 @@ describe('RunJob - attachment cleanup ordering', () => {
 
     await usecase.tryQueueNextJobs(triggerJob, notification, true);
 
-    sinon.assert.notCalled(deleteAttachments);
+    sinon.assert.notCalled(releaseReader);
   });
 
   it('leaves the completed state untouched when the attachment cleanup fails', async () => {
     usecase.jobRepository.claimNextChildAsQueued.resolves(null);
-    deleteAttachments.rejects(new Error('storage is unavailable'));
+    releaseReader.rejects(new Error('storage is unavailable'));
 
     await usecase.tryQueueNextJobs(triggerJob, notification);
 
@@ -165,11 +181,11 @@ describe('RunJob - attachment cleanup ordering', () => {
 
     await usecase.tryQueueNextJobs(dedupJob, notification);
 
-    sinon.assert.calledOnceWithExactly(deleteAttachments, notification.payload.attachments);
+    expectReleased();
     expect(dedupJob.payload).to.equal(undefined);
   });
 
-  it('deletes the attachments when a failing child halts the workflow', async () => {
+  it('releases the attachments when a failing child halts the workflow', async () => {
     const haltingJob = buildJob({
       _id: 'email-job-id',
       type: StepTypeEnum.EMAIL,
@@ -182,7 +198,7 @@ describe('RunJob - attachment cleanup ordering', () => {
     await usecase.tryQueueNextJobs(triggerJob, notification);
 
     sinon.assert.calledOnce(usecase.jobRepository.cancelPendingJobs);
-    sinon.assert.calledOnceWithExactly(deleteAttachments, notification.payload.attachments);
+    expectReleased();
   });
 
   it('keeps the attachments when a failing child will be retried', async () => {
@@ -198,10 +214,10 @@ describe('RunJob - attachment cleanup ordering', () => {
     await usecase.tryQueueNextJobs(triggerJob, notification);
 
     sinon.assert.notCalled(usecase.jobRepository.cancelPendingJobs);
-    sinon.assert.notCalled(deleteAttachments);
+    sinon.assert.notCalled(releaseReader);
   });
 
-  it('deletes the executed job attachments when the chain ends on a skipped step', async () => {
+  it('releases the executed job attachments when the chain ends on a skipped step', async () => {
     const skippedJob = buildJob({ _id: 'digest-job-id', type: StepTypeEnum.DIGEST, payload: undefined });
     usecase.jobRepository.claimNextChildAsQueued.onFirstCall().resolves(skippedJob).onSecondCall().resolves(null);
     usecase.addJobUsecase.execute.resolves({
@@ -212,7 +228,7 @@ describe('RunJob - attachment cleanup ordering', () => {
 
     await usecase.tryQueueNextJobs(triggerJob, notification);
 
-    sinon.assert.calledOnceWithExactly(deleteAttachments, notification.payload.attachments);
+    expectReleased();
   });
 });
 
@@ -245,19 +261,48 @@ class InMemoryStorageService {
   }
 }
 
-describe('RunJob - attachment lifecycle across a trigger -> email chain', () => {
-  it('leaves the file in storage for the email step and removes it when the chain ends', async () => {
-    const sandbox = sinon.createSandbox();
-    const storage = new InMemoryStorageService();
-    await storage.uploadFile(ATTACHMENT_STORAGE_PATH, PDF_BYTES);
+/** In-memory stand-in for the Redis counter script and the release markers. */
+class InMemoryCacheService {
+  private readonly counters = new Map<string, number>();
+  private readonly markers = new Set<string>();
 
-    const storageHelperService = new StorageHelperService(storage as unknown as StorageService);
-    const usecase = buildUsecase(sandbox);
-    usecase.storageHelperService = storageHelperService;
+  async eval(_script: string, [key]: string[], [delta]: number[]): Promise<number> {
+    const count = (this.counters.get(key) ?? 0) + delta;
+    this.counters.set(key, count);
 
-    const notification = buildNotification();
-    const triggerJob = buildJob({ payload: undefined });
-    const emailJob = buildJob({ _id: 'email-job-id', type: StepTypeEnum.EMAIL, payload: undefined });
+    return count;
+  }
+
+  async setIfNotExist(key: string): Promise<string | null> {
+    if (this.markers.has(key)) {
+      return null;
+    }
+    this.markers.add(key);
+
+    return 'OK';
+  }
+}
+
+describe('RunJob - attachment lifecycle across subscriber chains', () => {
+  let sandbox: sinon.SinonSandbox;
+  let storage: InMemoryStorageService;
+  let storageHelperService: StorageHelperService;
+  let triggerAttachmentsService: TriggerAttachmentsService;
+  let usecase: RunJobTestDouble;
+
+  const triggerRef = {
+    organizationId: 'organization-id',
+    environmentId: 'environment-id',
+    transactionId: 'transaction-id',
+    attachments: [buildStoredAttachment()],
+  };
+
+  /** Replays one subscriber's trigger -> email chain and returns what its email step read. */
+  async function runSubscriberChain(subscriberId: string): Promise<Buffer | null | undefined> {
+    const notification = buildNotification(`notification-${subscriberId}`);
+    const jobDefaults = { _subscriberId: subscriberId, _notificationId: notification._id, payload: undefined };
+    const triggerJob = buildJob({ ...jobDefaults, _id: `trigger-${subscriberId}` });
+    const emailJob = buildJob({ ...jobDefaults, _id: `email-${subscriberId}`, type: StepTypeEnum.EMAIL });
 
     // Trigger step runs: resolves its payload from the notification and hydrates the file.
     triggerJob.payload = getEffectiveJobPayload(triggerJob, notification);
@@ -271,20 +316,62 @@ describe('RunJob - attachment lifecycle across a trigger -> email chain', () => 
     });
     await usecase.tryQueueNextJobs(triggerJob, notification);
 
-    expect(storage.has(ATTACHMENT_STORAGE_PATH)).to.equal(true);
-
-    // Email step runs and still finds the file it is supposed to send.
+    // Email step runs and reads the file it is supposed to send.
     emailJob.payload = getEffectiveJobPayload(emailJob, notification);
     await storageHelperService.getAttachments(emailJob.payload.attachments);
-    expect(emailJob.payload.attachments[0].file).to.deep.equal(PDF_BYTES);
+    const sentFile = emailJob.payload.attachments[0].file;
 
-    // Email step has no child, so the chain ends and the file is cleaned up.
+    // Email step has no child, so the chain ends.
     usecase.jobRepository.claimNextChildAsQueued.resolves(null);
     await usecase.tryQueueNextJobs(emailJob, notification);
 
-    expect(storage.has(ATTACHMENT_STORAGE_PATH)).to.equal(false);
+    return sentFile;
+  }
 
+  beforeEach(async () => {
+    sandbox = sinon.createSandbox();
+    storage = new InMemoryStorageService();
+    await storage.uploadFile(ATTACHMENT_STORAGE_PATH, PDF_BYTES);
+
+    storageHelperService = new StorageHelperService(storage as unknown as StorageService);
+    triggerAttachmentsService = new TriggerAttachmentsService(
+      new InMemoryCacheService() as unknown as CacheService,
+      storage as unknown as StorageService,
+      { setContext: sandbox.stub(), warn: sandbox.stub() } as unknown as PinoLogger
+    );
+    usecase = buildUsecase(sandbox);
+    usecase.triggerAttachmentsService = triggerAttachmentsService;
+  });
+
+  afterEach(() => {
     sandbox.restore();
+  });
+
+  it('keeps the file for the email step of a single subscriber and removes it when the chain ends', async () => {
+    await triggerAttachmentsService.addReaders(triggerRef, 1);
+
+    expect(await runSubscriberChain('subscriber-a')).to.deep.equal(PDF_BYTES);
+    expect(storage.has(ATTACHMENT_STORAGE_PATH)).to.equal(false);
+  });
+
+  it('delivers the shared file to every subscriber of a topic and removes it after the last chain', async () => {
+    await triggerAttachmentsService.addReaders(triggerRef, 2);
+
+    expect(await runSubscriberChain('subscriber-a')).to.deep.equal(PDF_BYTES);
+    expect(storage.has(ATTACHMENT_STORAGE_PATH)).to.equal(true);
+
+    expect(await runSubscriberChain('subscriber-b')).to.deep.equal(PDF_BYTES);
+    expect(storage.has(ATTACHMENT_STORAGE_PATH)).to.equal(false);
+  });
+
+  it('keeps the file when the first chain finishes before the fan-out has enqueued everyone', async () => {
+    expect(await runSubscriberChain('subscriber-a')).to.deep.equal(PDF_BYTES);
+    expect(storage.has(ATTACHMENT_STORAGE_PATH)).to.equal(true);
+
+    await triggerAttachmentsService.addReaders(triggerRef, 2);
+
+    expect(await runSubscriberChain('subscriber-b')).to.deep.equal(PDF_BYTES);
+    expect(storage.has(ATTACHMENT_STORAGE_PATH)).to.equal(false);
   });
 });
 
