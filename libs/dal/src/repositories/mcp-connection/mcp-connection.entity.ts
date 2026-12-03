@@ -111,7 +111,8 @@ export interface McpConnectionOAuthState {
   callbackClaimedAt?: Date;
   /**
    * Opaque nonce mirrored into the compact signed OAuth `state` parameter.
-   * The authorize URL carries only this nonce (+ env/org/timestamp); the fat
+   * The authorize URL state carries only this nonce, the environment id, the
+   * connection id and the optional tool-trust flag; the fat
    * callback context lives in {@link callbackContext} so AS state-length
    * limits (e.g. Campfire's 512-char cap) are not exceeded.
    */
