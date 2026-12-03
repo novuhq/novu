@@ -1,10 +1,10 @@
-import { timingSafeEqual } from 'node:crypto';
 import { BadGatewayException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { decryptCredentials, PinoLogger } from '@novu/application-generic';
 import { ChannelEndpointRepository, IntegrationRepository } from '@novu/dal';
 import { ChatProviderIdEnum, ENDPOINT_TYPES } from '@novu/shared';
 import Axios from 'axios';
 
+import { areSecretsEqual } from '../../shared/helpers/timing-safe-equal';
 import { LinkTelegramChatToSubscriberCommand } from '../link-telegram-chat-to-subscriber/link-telegram-chat-to-subscriber.command';
 import { LinkTelegramChatToSubscriber } from '../link-telegram-chat-to-subscriber/link-telegram-chat-to-subscriber.usecase';
 import { integrationTelegramLinkScope } from '../telegram-link-scope';
@@ -25,13 +25,6 @@ import {
 import { ProcessIntegrationTelegramWebhookCommand } from './process-integration-telegram-webhook.command';
 
 const TELEGRAM_API_TIMEOUT_MS = 10_000;
-
-function isSameSecret(expected: string, provided: string): boolean {
-  const expectedBuffer = Buffer.from(expected);
-  const providedBuffer = Buffer.from(provided);
-
-  return expectedBuffer.length === providedBuffer.length && timingSafeEqual(expectedBuffer, providedBuffer);
-}
 
 @Injectable()
 export class ProcessIntegrationTelegramWebhook {
@@ -65,7 +58,7 @@ export class ProcessIntegrationTelegramWebhook {
       throw new NotFoundException();
     }
 
-    if (!command.secretToken || !isSameSecret(configuredSecret, command.secretToken)) {
+    if (!areSecretsEqual(configuredSecret, command.secretToken)) {
       throw new UnauthorizedException();
     }
 
