@@ -22,14 +22,19 @@ class FakeWebSocket extends EventTarget {
   extensions = '';
   protocol = '';
   url: string;
+  /** The session the SDK offers as the `novu.session.<jwt>` subprotocol, as the socket worker reads it. */
+  token: string | null;
 
-  constructor(url: string) {
+  constructor(url: string, protocols?: string | string[]) {
     super();
     this.url = url;
+    const offered = ([] as string[]).concat(protocols ?? []);
+    this.token = offered.find((p) => p.startsWith('novu.session.'))?.slice('novu.session.'.length) ?? null;
     FakeWebSocket.instances.push(this);
     setTimeout(() => {
       if (this.readyState !== FakeWebSocket.CONNECTING) return;
       this.readyState = FakeWebSocket.OPEN;
+      this.protocol = offered[0] ?? '';
       this.dispatchEvent(new Event('open'));
     }, 0);
   }
@@ -47,10 +52,6 @@ class FakeWebSocket extends EventTarget {
   drop() {
     this.readyState = FakeWebSocket.CLOSED;
     this.dispatchEvent(Object.assign(new Event('close'), { code: 1006, reason: '', wasClean: false }));
-  }
-
-  get token() {
-    return new URL(this.url).searchParams.get('token');
   }
 }
 
