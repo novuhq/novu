@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
 import {
   AnalyticsService,
   createNestLoggingModuleOptions,
@@ -13,6 +12,7 @@ import { DalService, MessageRepository, NotificationRepository, SubscriberReposi
 import { JobTopicNameEnum } from '@novu/shared';
 import packageJson from '../../package.json';
 import { SubscriberOnlineService } from './subscriber-online';
+import { SubscriberSessionVerifier } from './subscriber-sessions';
 
 const DAL_MODELS = [SubscriberRepository, NotificationRepository, MessageRepository];
 
@@ -41,6 +41,7 @@ const PROVIDERS = [
   dalService,
   DalServiceHealthIndicator,
   SubscriberOnlineService,
+  SubscriberSessionVerifier,
   WebSocketsInMemoryProviderService,
   ...DAL_MODELS,
 ];
@@ -54,14 +55,8 @@ const PROVIDERS = [
       })
     ),
     QueuesModule.forRoot([JobTopicNameEnum.WEB_SOCKETS]),
-    JwtModule.register({
-      secretOrKeyProvider: () => process.env.JWT_SECRET as string,
-      signOptions: {
-        expiresIn: 360000,
-      },
-    }),
   ],
   providers: [...PROVIDERS],
-  exports: [...PROVIDERS, JwtModule, LoggerModule, QueuesModule],
+  exports: [...PROVIDERS, LoggerModule, QueuesModule],
 })
 export class SharedModule {}
