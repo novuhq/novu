@@ -60,10 +60,6 @@ export class ChatOauthCallback {
     }
   }
 
-  /**
-   * Agent Inbox Slack failures land on the public result page. Every other callback, and a state
-   * this API did not sign, keeps its error.
-   */
   async resolveHumanRelayErrorRedirect(state: string): Promise<string | null> {
     let stateData: ChatOAuthState;
     try {

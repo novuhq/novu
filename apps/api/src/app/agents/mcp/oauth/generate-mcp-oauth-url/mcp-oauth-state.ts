@@ -75,7 +75,6 @@ function isMcpOAuthStateClaims(claims: JwtPayload): claims is JwtPayload & McpOA
   return typeof claims.iss === 'string' && typeof claims.sub === 'string' && typeof claims.nonce === 'string';
 }
 
-/** Rebuild {@link McpOAuthState} from the row-persisted callback context plus the verified state. */
 export function mergeCallbackContextIntoOAuthState(
   callbackContext: McpOAuthCallbackContext,
   owner: { environmentId: string; organizationId: string; trustToolsOnConnect?: boolean }

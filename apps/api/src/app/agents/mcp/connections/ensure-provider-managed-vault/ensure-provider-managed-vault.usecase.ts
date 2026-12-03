@@ -132,9 +132,6 @@ export class EnsureProviderManagedVault {
       externalVaultId: internal.externalVaultId,
       ...(internal.externalWorkspaceId ? { externalWorkspaceId: internal.externalWorkspaceId } : {}),
       ...(command.conversationId ? { conversationId: command.conversationId } : {}),
-      // Tool-call context so `CompleteProviderManagedRedirect` can resolve the
-      // parked `novu_tool_catalog` request_connect call when the user clicks
-      // the in-channel link (mirrors the OAuth callback resolving its tool call).
       ...(command.toolUseId ? { toolUseId: command.toolUseId } : {}),
       ...(command.agentIdentifier ? { agentIdentifier: command.agentIdentifier } : {}),
       ...(command.integrationIdentifier ? { integrationIdentifier: command.integrationIdentifier } : {}),

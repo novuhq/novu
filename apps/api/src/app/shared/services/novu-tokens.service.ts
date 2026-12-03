@@ -53,7 +53,6 @@ export type SubscriberTopicGrantClaims = {
   jti: string;
 };
 
-/** `state` of `POST /v1/integrations/chat/oauth` (Slack, MS Teams, Webex). */
 export type ChatOAuthStateClaims = {
   iss: EnvironmentId;
   organizationId: string;
@@ -62,16 +61,13 @@ export type ChatOAuthStateClaims = {
   identifier?: string;
   subscriberId?: SubscriberId;
   context?: ContextPayload;
-  /** Trusted, session-validated context keys. When present the callback persists these directly. */
   contextKeys?: string[];
   mode?: 'connect' | 'link_user';
   connectionMode?: ConnectionMode;
   autoLinkUser?: boolean;
-  /** `false` when the caller may not create or replace a shared connection. Absent means allowed. */
   canManageSharedConnections?: boolean;
 };
 
-/** `state` of the deprecated per-subscriber chat OAuth (`/v1/subscribers/:id/credentials/:provider/oauth`). */
 export type LegacyChatOAuthStateClaims = {
   iss: EnvironmentId;
   subscriberId: SubscriberId;
@@ -80,7 +76,6 @@ export type LegacyChatOAuthStateClaims = {
   subscriberVerified: boolean;
 };
 
-/** `state` of the MS Teams Azure quick-setup OAuth. */
 export type AzureSetupOAuthStateClaims = {
   iss: EnvironmentId;
   organizationId: string;
@@ -88,27 +83,20 @@ export type AzureSetupOAuthStateClaims = {
   userId: string;
 };
 
-/**
- * `state` of the per-subscriber MCP OAuth. Some authorization servers (Campfire) refuse a `state` over
- * 512 characters, so it carries only what finds the pending connection; the callback reads the rest,
- * the organization included, from that row.
- */
+/** Some authorization servers (Campfire) refuse a `state` over 512 characters. */
 export type McpOAuthStateClaims = {
   iss: EnvironmentId;
-  /** Pending `mcp_connection` row id. */
   sub: string;
   nonce: string;
   trustToolsOnConnect?: true;
 };
 
-/** The in-channel "Connect from provider" link of a provider-managed MCP. */
 export type McpProviderRedirectClaims = {
   iss: EnvironmentId;
   organizationId: string;
   connectionId: string;
   agentId: string;
   agentMcpServerId: string;
-  /** Mongo `Subscriber._id`, not the external subscriberId. */
   subscriberId: string;
   mcpId: string;
   externalVaultId: string;

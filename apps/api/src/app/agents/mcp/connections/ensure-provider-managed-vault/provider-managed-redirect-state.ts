@@ -48,7 +48,6 @@ export function signProviderManagedRedirectState(
     .token;
 }
 
-/** The controller renders the "link expired" page when the message says `redirect state expired`. */
 export function verifyProviderManagedRedirectState(
   novuTokens: NovuTokens,
   state: string
