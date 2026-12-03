@@ -1,7 +1,9 @@
 import { SubscriberRepository } from '@novu/dal';
+import { SubscriberSessionAuthMethodEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import jwt from 'jsonwebtoken';
+import { NovuTokens } from '../../shared/services/novu-tokens.service';
 
 const subscriberRepository = new SubscriberRepository();
 
@@ -123,6 +125,42 @@ describe('Internal Controller (GET /v1/internal) - #novu-v2', () => {
         await session.testAgent
           .post('/v1/internal/subscriber-online-state')
           .set('Authorization', `Bearer ${expiredSession}`)
+          .set('X-Novu-Internal-Key', INTERNAL_KEY)
+          .send({ isOnline: false })
+          .expect(200);
+
+        expect((await subscriberRepository.findOne(subscriberQuery))?.isOnline).to.equal(false);
+      });
+
+      it('should record offline for an expired token session when the socket server sends the internal services key', async () => {
+        const subscriberQuery = { subscriberId: session.subscriberId, _environmentId: session.environment._id };
+        await subscriberRepository.update(subscriberQuery, { $set: { isOnline: true } });
+        const subscriber = await subscriberRepository.findOne(subscriberQuery);
+        const tokenSession = new NovuTokens().sign(
+          'subscriberSession',
+          {
+            _id: `${subscriber?._id}`,
+            organizationId: session.organization._id,
+            environmentId: session.environment._id,
+            subscriberId: session.subscriberId,
+            contextKeys: [],
+            authMethod: SubscriberSessionAuthMethodEnum.TOKEN,
+            scope: [],
+            aud: 'widget_user',
+            iss: 'novu_api',
+          },
+          1
+        ).token;
+        await new Promise((resolve) => setTimeout(resolve, 2100));
+
+        await session.testAgent
+          .post('/v1/internal/subscriber-online-state')
+          .set('Authorization', `Bearer ${tokenSession}`)
+          .send({ isOnline: false })
+          .expect(401);
+        await session.testAgent
+          .post('/v1/internal/subscriber-online-state')
+          .set('Authorization', `Bearer ${tokenSession}`)
           .set('X-Novu-Internal-Key', INTERNAL_KEY)
           .send({ isOnline: false })
           .expect(200);
