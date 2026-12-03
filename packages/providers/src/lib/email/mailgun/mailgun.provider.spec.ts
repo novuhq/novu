@@ -1,6 +1,13 @@
+import { createHmac, timingSafeEqual } from 'crypto';
 import nock from 'nock';
-import { expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { MailgunEmailProvider } from './mailgun.provider';
+
+vi.mock('crypto', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('crypto')>();
+
+  return { ...actual, timingSafeEqual: vi.fn(actual.timingSafeEqual) };
+});
 
 const mockConfig = {
   apiKey: 'SG.1234',
@@ -87,4 +94,61 @@ test('should trigger mailgun correctly with custom baseUrl', async () => {
 
   expect(api.isDone()).toBeTruthy();
   api.done();
+});
+
+describe('verifySignature', () => {
+  const webhookSigningKey = 'signing-key';
+  const timestamp = '1700000000';
+  const token = 'event-token';
+  const validSignature = createHmac('sha256', webhookSigningKey)
+    .update(timestamp + token)
+    .digest('hex');
+  const provider = new MailgunEmailProvider({ ...mockConfig, webhookSigningKey });
+
+  const verify = (signature: string) =>
+    provider.verifySignature({ rawBody: '', body: { signature: { timestamp, token, signature } } });
+
+  test('accepts the signature Mailgun computed, comparing it in constant time', async () => {
+    vi.mocked(timingSafeEqual).mockClear();
+
+    expect((await verify(validSignature)).success).toBe(true);
+    expect(timingSafeEqual).toHaveBeenCalledOnce();
+  });
+
+  test('refuses a wrong signature of the same length', async () => {
+    const wrongSignature = `${validSignature.slice(0, -1)}${validSignature.endsWith('0') ? '1' : '0'}`;
+
+    expect(await verify(wrongSignature)).toEqual({
+      success: false,
+      message: 'Mailgun signature verification failed',
+    });
+  });
+
+  test('refuses a signature of a different length without throwing', async () => {
+    expect(await verify(validSignature.slice(0, -2))).toEqual({
+      success: false,
+      message: 'Mailgun signature verification failed',
+    });
+    expect(await verify(`${validSignature}00`)).toEqual({
+      success: false,
+      message: 'Mailgun signature verification failed',
+    });
+  });
+});
+
+describe('verifySignature with a signature that is not a string', () => {
+  const provider = new MailgunEmailProvider({ ...mockConfig, webhookSigningKey: 'signing-key' });
+  const hugeArrayLike = { length: 256 * 1024 * 1024 };
+
+  test('refuses it without allocating memory for it', async () => {
+    const before = process.memoryUsage().arrayBuffers;
+
+    const result = await provider.verifySignature({
+      rawBody: '',
+      body: { signature: { timestamp: '1700000000', token: 'event-token', signature: hugeArrayLike } },
+    });
+
+    expect(process.memoryUsage().arrayBuffers - before).toBeLessThan(16 * 1024 * 1024);
+    expect(result.success).toBe(false);
+  });
 });
