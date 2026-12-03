@@ -34,7 +34,7 @@ describe('VerifyDomain usecase', () => {
   }
 
   function buildUsecase() {
-    return new VerifyDomain(domainRepositoryMock as any, loggerMock as any);
+    return new VerifyDomain(domainRepositoryMock as any, loggerMock as any, { record: stub().resolves() } as any);
   }
 
   beforeEach(async () => {

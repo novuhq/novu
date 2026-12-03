@@ -1,7 +1,10 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { AuditLogService } from '@novu/application-generic';
 import { AgentIntegrationRepository, AgentRepository, IntegrationRepository } from '@novu/dal';
+import { AuditActionEnum } from '@novu/shared';
 import type { AgentIntegrationResponseDto } from '../../../shared/dtos';
 import { toAgentIntegrationResponse } from '../../../shared/mappers/agent-response.mapper';
+import { agentIntegrationResource } from '../../../shared/util/agent-audit';
 import { UpdateAgentIntegrationCommand } from './update-agent-integration.command';
 
 @Injectable()
@@ -9,7 +12,8 @@ export class UpdateAgentIntegration {
   constructor(
     private readonly agentRepository: AgentRepository,
     private readonly integrationRepository: IntegrationRepository,
-    private readonly agentIntegrationRepository: AgentIntegrationRepository
+    private readonly agentIntegrationRepository: AgentIntegrationRepository,
+    private readonly auditLogService: AuditLogService
   ) {}
 
   async execute(command: UpdateAgentIntegrationCommand): Promise<AgentIntegrationResponseDto> {
@@ -106,6 +110,26 @@ export class UpdateAgentIntegration {
     if (!updated) {
       throw new NotFoundException(`Agent-integration link "${command.agentIntegrationId}" was not found after update.`);
     }
+
+    await this.auditLogService.record(command.organizationId, async () => {
+      const previousIntegration = await this.integrationRepository.findOne(
+        {
+          _id: existingLink._integrationId,
+          _environmentId: command.environmentId,
+          _organizationId: command.organizationId,
+        },
+        '_id identifier name'
+      );
+
+      return {
+        action: AuditActionEnum.AGENT_INTEGRATION_UPDATED,
+        environmentId: command.environmentId,
+        resource: agentIntegrationResource(updated, targetIntegration),
+        before: { integration: previousIntegration?.identifier ?? existingLink._integrationId },
+        after: { integration: targetIntegration.identifier },
+        details: { agent: agent.name || agent.identifier },
+      };
+    });
 
     return toAgentIntegrationResponse(updated, targetIntegration, agent);
   }

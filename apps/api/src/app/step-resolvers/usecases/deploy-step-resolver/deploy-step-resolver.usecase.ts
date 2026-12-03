@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import {
   AnalyticsService,
+  AuditLogService,
   BuildStepIssuesUsecase,
   computeWorkflowStatus,
   FeatureFlagsService,
@@ -21,7 +22,14 @@ import {
   MessageTemplateRepository,
   NotificationTemplateRepository,
 } from '@novu/dal';
-import { ControlValuesLevelEnum, FeatureFlagsKeysEnum, StepTypeEnum, UNLIMITED_VALUE } from '@novu/shared';
+import {
+  AuditActionEnum,
+  AuditResourceTypeEnum,
+  ControlValuesLevelEnum,
+  FeatureFlagsKeysEnum,
+  StepTypeEnum,
+  UNLIMITED_VALUE,
+} from '@novu/shared';
 import { DeployStepResolverResponseDto, SkippedStepDto } from '../../dtos';
 import { CloudflareStepResolverDeployService } from '../../services/cloudflare-step-resolver-deploy.service';
 import { generateStepResolverWorkerId } from '../../utils/generate-step-resolver-worker-id';
@@ -44,6 +52,9 @@ interface ResolvedManifestStep {
   existingControlValues: ControlValuesEntity | null;
 }
 
+/** A deploy lists at most this many steps in the audit log. */
+const MAX_LISTED_STEPS = 100;
+
 @Injectable()
 export class DeployStepResolverUsecase {
   constructor(
@@ -56,7 +67,8 @@ export class DeployStepResolverUsecase {
     private featureFlagsService: FeatureFlagsService,
     private resourceValidatorService: ResourceValidatorService,
     private analyticsService: AnalyticsService,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -134,6 +146,25 @@ export class DeployStepResolverUsecase {
       await this.writeHashToMessageTemplates(command, stepsToProcess, stepResolverHash, session);
       await this.upsertControlValues(command, stepsToProcess, session);
       await this.updateStepControlSchemas(command, stepsToProcess, session);
+    });
+
+    // Recorded once the steps run the new resolver, so the step issues below can't hide the deploy by failing.
+    await this.auditLogService.record(command.user.organizationId, () => {
+      const steps = stepsToProcess.map((step) => `${step.workflowId}/${step.stepId}`);
+
+      return {
+        action: AuditActionEnum.STEP_RESOLVER_DEPLOYED,
+        environmentId: command.user.environmentId,
+        resource: {
+          type: AuditResourceTypeEnum.STEP_RESOLVER,
+          id: stepResolverHash,
+          name: steps.length > 1 ? `${steps[0]} and ${steps.length - 1} more` : (steps[0] ?? stepResolverHash),
+        },
+        details: {
+          steps: steps.slice(0, MAX_LISTED_STEPS),
+          ...(skippedSteps.length ? { skipped: skippedSteps.map((step) => `${step.workflowId}/${step.stepId}`) } : {}),
+        },
+      };
     });
 
     await this.recalculateAndPersistStepIssues(command, stepsToProcess);

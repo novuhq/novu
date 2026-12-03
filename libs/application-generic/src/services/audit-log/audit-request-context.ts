@@ -10,9 +10,11 @@ export type AuditRequest = {
   authScheme?: string;
 };
 
+type RequestStore = { kind: 'request'; request: AuditRequest; getClientIp: () => string | undefined };
+
 type AuditRequestStore =
-  | { kind: 'request'; request: AuditRequest; getClientIp: () => string | undefined }
-  | { kind: 'actor'; actor: AuditActorInput; source: AuditSourceEnum };
+  | RequestStore
+  | { kind: 'actor'; actor: AuditActorInput; source: AuditSourceEnum; origin?: RequestStore };
 
 const API_KEY_PREFIX = 'ApiKey ';
 /** Shorter values aren't keys, and their last characters would give most of them away. */
@@ -20,6 +22,9 @@ const MIN_API_KEY_LENGTH = 16;
 const MAX_HEADER_LENGTH = 256;
 
 const storage = new AsyncLocalStorage<AuditRequestStore>();
+
+/** Set inside code whose changes belong to one action recorded around it. Kept apart, so a request's facts stay. */
+const muted = new AsyncLocalStorage<true>();
 
 /**
  * Runs the rest of an API request with the request within reach of the audit log. Nothing is read from it
@@ -36,9 +41,35 @@ export function runWithAuditRequest<T>(
 /**
  * Runs `callback` with every change it makes attributed to `actor` through `source`, whatever request it runs
  * in: for code that acts for someone the request doesn't name, such as the Copilot answering in a chat.
+ *
+ * The request's IP and browser are left out, since such a request is usually Novu's own. Pass
+ * `keepRequestOrigin` when the request does come from the person: a setup page opened from a link with no one
+ * signed in.
  */
-export function runAsAuditActor<T>(actor: AuditActorInput, source: AuditSourceEnum, callback: () => T): T {
-  return storage.run({ kind: 'actor', actor, source }, callback);
+export function runAsAuditActor<T>(
+  actor: AuditActorInput,
+  source: AuditSourceEnum,
+  callback: () => T,
+  options: { keepRequestOrigin?: boolean } = {}
+): T {
+  const current = storage.getStore();
+  const origin = options.keepRequestOrigin && current?.kind === 'request' ? current : undefined;
+
+  return storage.run({ kind: 'actor', actor, source, ...(origin ? { origin } : {}) }, callback);
+}
+
+/**
+ * Runs `callback` with none of its changes recorded on their own: for one action made of others, which records
+ * itself once around them. Publishing saves workflows and layouts in the target environment but is one publish;
+ * creating an environment also creates its integrations, but is one created environment.
+ */
+export function runWithoutAuditRecording<T>(callback: () => T): T {
+  return muted.run(true, callback);
+}
+
+/** Whether the code running now is inside `runWithoutAuditRecording`. */
+export function isAuditRecordingMuted(): boolean {
+  return muted.getStore() === true;
 }
 
 /** What the current request tells about who is making a change and from where; empty outside a request. */
@@ -50,7 +81,13 @@ export function readAuditRequestFacts(): AuditRequestFacts {
   }
 
   if (store.kind === 'actor') {
-    return { actor: store.actor, source: store.source };
+    const { origin } = store;
+
+    return {
+      actor: store.actor,
+      source: store.source,
+      ...(origin ? { ip: readClientIp(origin.getClientIp), userAgent: readHeader(origin.request, 'user-agent') } : {}),
+    };
   }
 
   const { request } = store;

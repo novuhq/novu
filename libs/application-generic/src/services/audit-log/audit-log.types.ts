@@ -12,6 +12,8 @@ export type AuditActorInput = {
   id?: string;
   name?: string;
   email?: string;
+  /** For Novu support: the member whose account the staff member was signed in as. */
+  actingAs?: { id: string; name?: string; email?: string };
 };
 
 /** One change, reported to the audit log by the code that made it, after it succeeded. */
@@ -36,6 +38,31 @@ export type AuditReport = {
   userAgent?: string;
 };
 
+/** A report for one organization's audit log; the hook fills in the organization. */
+export type AuditScopedReport = Omit<AuditReport, 'organizationId'>;
+
+/**
+ * Builds a report. It runs only while the organization's changes are recorded, so it may read or decrypt what the
+ * event needs; returning undefined records nothing.
+ */
+export type AuditReportBuilder = () => AuditScopedReport | undefined | Promise<AuditScopedReport | undefined>;
+
+/**
+ * One organization's audit log, checked once: whether its changes are recorded (Enterprise, the
+ * IS_AUDIT_LOGS_ENABLED flag and, on Cloud, a plan with audit logs). Anything only the audit event needs goes
+ * through it, so nothing extra runs while audit logs are off, and nothing in it can fail the change.
+ */
+export interface AuditScope {
+  readonly isRecording: boolean;
+  /**
+   * Reads something only the event needs, such as the value a change replaces, and only while recording; it
+   * returns undefined otherwise. A failed read is logged and returns undefined, and the scope then records nothing,
+   * since its event would be incomplete.
+   */
+  read<T>(read: () => T | Promise<T>): Promise<T | undefined>;
+  record(report: AuditScopedReport | AuditReportBuilder): Promise<void>;
+}
+
 /** What the current request tells about who is making a change and from where. */
 export type AuditRequestFacts = {
   session?: UserSessionData;
@@ -54,4 +81,6 @@ export type AuditRequestFacts = {
 /** The enterprise recorder the hook hands each report to. */
 export interface AuditLogRecorder {
   record(report: AuditReport, facts: AuditRequestFacts): Promise<void>;
+  /** Whether the organization's changes are recorded at all. */
+  isRecordedFor?(organizationId: string): Promise<boolean>;
 }
