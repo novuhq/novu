@@ -100,6 +100,28 @@ describe('PartySocketClient', () => {
     }
   );
 
+  it('provides the MessageEvent that partysocket builds messages with on React Native, whose Hermes has none', async () => {
+    vi.stubGlobal('MessageEvent', undefined);
+    const { client, emitter } = createClient();
+    const unseenCounts: number[] = [];
+    emitter.on('notifications.unseen_count_changed', ({ result }) => unseenCounts.push(result));
+
+    await client.connect();
+    await wait();
+    // partysocket 1.3 re-dispatches every message on React Native as `new MessageEvent(type, event)`; the monorepo's
+    // partysocket predates that path, so the message is built here the same way.
+    const socket = openSockets()[0];
+    socket.dispatchEvent(
+      new MessageEvent('message', {
+        data: JSON.stringify({ event: 'unseen_count_changed', data: { unseenCount: 2 } }),
+      })
+    );
+
+    expect(unseenCounts).toEqual([2]);
+
+    await client.disconnect();
+  });
+
   it('reconnects the same socket after a drop instead of opening a second one', async () => {
     const { client, emitter } = createClient();
     const disconnected = vi.fn();

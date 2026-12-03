@@ -16,6 +16,7 @@ import { Result, Session, WebSocketEvent } from '../types';
 import { NovuError } from '../utils/errors';
 import type { BaseSocketInterface, SocketSession } from './base-socket';
 import { mapToNotification, subscriberIdOfToken } from './map-to-notification';
+import { installMessageEventPolyfill } from './message-event-polyfill';
 import { type CancelHandover, scheduleSessionHandover } from './session-handover';
 
 export const PRODUCTION_SOCKET_URL = 'wss://socket.novu.co';
@@ -233,6 +234,7 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
     const args = { socketUrl: this.#socketUrl };
     this.#emitter.emit('socket.connect.pending', { args });
 
+    installMessageEventPolyfill();
     // PartySocket calls the URL provider before every connection attempt, including reconnects.
     this.#partySocket = new WebSocket(this.#getSocketUrl, undefined, this.#socketOptions);
 
