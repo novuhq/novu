@@ -51,6 +51,7 @@ const auditEventSchema = new Schema<AuditEventDBModel>(
     },
     ip: Schema.Types.String,
     userAgent: Schema.Types.String,
+    idempotencyKey: Schema.Types.String,
     occurredAt: {
       type: Schema.Types.Date,
       required: true,
@@ -70,6 +71,12 @@ auditEventSchema.index({ _organizationId: 1, action: 1, occurredAt: -1 });
 auditEventSchema.index({ _organizationId: 1, 'actor.id': 1, occurredAt: -1 });
 auditEventSchema.index({ _organizationId: 1, 'resource.id': 1, occurredAt: -1 });
 auditEventSchema.index({ _organizationId: 1, ip: 1, occurredAt: -1 });
+
+// A change reported twice, such as a webhook delivered again, is saved once.
+auditEventSchema.index(
+  { _organizationId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $exists: true } } }
+);
 
 /*
  * Events are deleted 12 months after they happen. Production doesn't build indexes from schemas

@@ -1,17 +1,37 @@
 import { Injectable } from '@nestjs/common';
-import { OrganizationRepository } from '@novu/dal';
+import { AuditLogService } from '@novu/application-generic';
+import { CommunityOrganizationRepository, OrganizationRepository } from '@novu/dal';
+import { AuditActionEnum, AuditResourceTypeEnum } from '@novu/shared';
 import { RenameOrganizationCommand } from './rename-organization-command';
 
+/**
+ * Renames the organization and records it. On Cloud the name lives in Clerk, whose webhook then reports the rename
+ * as made by Novu's own server, leaves the recording to this use case, and updates Novu's copy of the name, which is
+ * what the old name is read from here.
+ */
 @Injectable()
 export class RenameOrganization {
-  constructor(private organizationRepository: OrganizationRepository) {}
+  constructor(
+    private organizationRepository: OrganizationRepository,
+    private communityOrganizationRepository: CommunityOrganizationRepository,
+    private auditLogService: AuditLogService
+  ) {}
 
   async execute(command: RenameOrganizationCommand) {
     const payload = {
       name: command.name,
     };
 
+    const audit = await this.auditLogService.forOrganization(command.id);
+    const organization = await audit.read(() => this.communityOrganizationRepository.findById(command.id, 'name'));
     await this.organizationRepository.renameOrganization(command.id, payload);
+
+    await audit.record({
+      action: AuditActionEnum.ORGANIZATION_UPDATED,
+      resource: { type: AuditResourceTypeEnum.ORGANIZATION, id: command.id, name: payload.name },
+      before: { name: organization?.name },
+      after: payload,
+    });
 
     return payload;
   }
