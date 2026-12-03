@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   AnalyticsService,
+  AuditLogService,
   decryptCredentials,
   encryptCredentials,
   hasIntegrationRules,
@@ -14,9 +15,10 @@ import {
   IntegrationEntity,
   IntegrationRepository,
 } from '@novu/dal';
-import { CHANNELS_WITH_PRIMARY, ControlValuesLevelEnum, type IConfigurations } from '@novu/shared';
+import { AuditActionEnum, CHANNELS_WITH_PRIMARY, ControlValuesLevelEnum, type IConfigurations } from '@novu/shared';
 import { assertIntegrationEnvironmentScope } from '../../utils/assert-integration-environment-scope';
 import { assertValidIntegrationRules } from '../../utils/assert-integration-rules';
+import { integrationAuditView, integrationResource, integrationSecretFields } from '../../utils/integration-audit';
 import {
   restoreMaskedIntegrationConfigurations,
   restoreMaskedIntegrationCredentials,
@@ -37,7 +39,8 @@ export class UpdateIntegration {
     private analyticsService: AnalyticsService,
     private environmentRepository: EnvironmentRepository,
     private logger: PinoLogger,
-    private controlValuesRepository: ControlValuesRepository
+    private controlValuesRepository: ControlValuesRepository,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -401,6 +404,27 @@ export class UpdateIntegration {
       if (newIdentifier) {
         await this.renameStepIntegrationOverrides(existingIntegration, newIdentifier, environmentIdsToRekey, session);
       }
+    });
+
+    // Recorded once the change is committed, so a priority update below that fails can't hide it; priorities aren't
+    // compared. The integration is read for it only while audit logs are on.
+    await this.auditLogService.record(command.organizationId, async () => {
+      const savedIntegration = await this.integrationRepository.findOne({
+        _id: command.integrationId,
+        _organizationId: existingIntegration._organizationId,
+        _environmentId: environmentId,
+      });
+
+      return savedIntegration
+        ? {
+            action: AuditActionEnum.INTEGRATION_UPDATED,
+            environmentId: savedIntegration._environmentId,
+            resource: integrationResource(savedIntegration),
+            before: integrationAuditView(existingIntegration),
+            after: integrationAuditView(savedIntegration),
+            secretFields: integrationSecretFields(existingIntegration.providerId),
+          }
+        : undefined;
     });
 
     if (shouldRemovePrimary) {

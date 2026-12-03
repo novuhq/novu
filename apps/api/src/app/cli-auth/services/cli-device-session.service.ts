@@ -379,7 +379,7 @@ export class CliDeviceSessionService {
     user?: CliDeviceSessionUser | null;
     /** The hold of the approval doing this. It is then only written while that hold is still on the session. */
     approvalHoldId?: string;
-  }): Promise<void> {
+  }): Promise<{ name?: string; machineName?: string }> {
     if (!params.deviceCode || !this.cacheService.cacheEnabled()) {
       throw new CliDeviceSessionNotFoundError();
     }
@@ -414,6 +414,8 @@ export class CliDeviceSessionService {
     if (approved !== 1) {
       throw new CliDeviceSessionNotFoundError();
     }
+
+    return { name: existing.name, machineName: existing.machineName };
   }
 
   private async readPendingByUserCode(

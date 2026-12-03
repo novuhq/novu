@@ -135,6 +135,18 @@ describe('Require signed subscriber tokens - PUT /v1/environments/:environmentId
       expect((await getRequirement()).body.data).to.deep.equal({ required: false });
     });
 
+    // The socket worker caches the answer for 60 s; an answer cached here too would let a change take two minutes
+    it('should answer a change written by another API instance at once', async () => {
+      expect((await getRequirement()).body.data).to.deep.equal({ required: false });
+
+      await environmentRepository.update(
+        { _id: session.environment._id, _organizationId: session.organization._id },
+        { $set: { 'subscriberTokens.requiredAt': new Date() } }
+      );
+
+      expect((await getRequirement()).body.data).to.deep.equal({ required: true });
+    });
+
     it('should reject a request without a subscriber token', async () => {
       await session.testAgent.get('/v1/internal/subscriber-tokens-requirement').expect(401);
     });

@@ -3,13 +3,11 @@ import {
   ChatProviderIdEnum,
   CredentialsKeyEnum,
   EmailProviderIdEnum,
-  getUnusedTwilioAuthCredentialKeys,
   IIntegration,
   IProviderConfig,
   PermissionsEnum,
   PushProviderIdEnum,
   SmsProviderIdEnum,
-  slackConfig,
   ToolProviderIdEnum,
 } from '@novu/shared';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -32,6 +30,7 @@ import { CredentialSection } from './credential-section';
 import { CustomSmtpSetup } from './custom-smtp-setup';
 import { GuidedCredentialsSetup } from './guided-credentials-setup';
 import { useIsActivityTrackingAvailable } from './hooks/use-is-activity-tracking-available';
+import { useVisibleProviderCredentials } from './hooks/use-visible-provider-credentials';
 import { IntegrationConditionsDrawer } from './integration-conditions-drawer';
 import { GeneralSettings } from './integration-general-settings';
 import { MsTeamsManualSetup } from './msteams-manual-setup';
@@ -451,10 +450,6 @@ export function IntegrationSettings({
 
     form.setValue(`configurations.${ACTIVITY_TRACKING_ENABLER}`, 'true');
   }, [isTrackingAvailable, shouldDefaultTrackingOn]);
-  const unusedCredentialKeys = useMemo(
-    () => (provider.id === SmsProviderIdEnum.Twilio ? getUnusedTwilioAuthCredentialKeys(authMethod) : []),
-    [provider.id, authMethod]
-  );
 
   useEffect(() => {
     if (mode === 'create') {
@@ -504,29 +499,14 @@ export function IntegrationSettings({
     ? handleWhatsAppCredentialsPaste
     : handleSlackCredentialsPaste;
 
-  const providerCredentials = useMemo(() => {
-    let credentials = provider.credentials;
-
-    if (provider.id === ChatProviderIdEnum.Slack) {
-      // For existing integrations (update mode), show HMAC if it is true in credentials
-      if (mode === 'update' && integration?.credentials?.hmac === true) {
-        credentials = provider.credentials;
-      } else {
-        // For new integrations (create mode), use config without HMAC
-        credentials = slackConfig;
-      }
-    }
-
-    const visibleCredentials = credentials.filter(
-      (credential) => credential.hidden !== true && !unusedCredentialKeys.includes(credential.key)
-    );
-
-    if (isAgentOnboarding) {
-      return visibleCredentials.filter((credential) => credential.key !== CredentialsKeyEnum.RedirectUrl);
-    }
-
-    return visibleCredentials;
-  }, [provider.id, provider.credentials, mode, integration?.credentials, isAgentOnboarding, unusedCredentialKeys]);
+  const providerCredentials = useVisibleProviderCredentials({
+    provider,
+    integration,
+    mode,
+    environmentId,
+    authMethod,
+    isAgentOnboarding,
+  });
 
   const credentialFields = (
     <>

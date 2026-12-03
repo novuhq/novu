@@ -176,7 +176,7 @@
     "@vitejs/plugin-react": "^6.1.2",
     "cross-fetch": "^4.0.0",
     "globals": "^15.9.0",
-    "http-proxy-middleware": "^3.0.7",
+    "http-proxy-middleware": "^3.0.11",
     "http-server": "^0.13.0",
     "postcss": "^8.5.10",
     "rimraf": "^3.0.2",

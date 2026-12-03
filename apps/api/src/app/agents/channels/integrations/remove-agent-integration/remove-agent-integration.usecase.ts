@@ -1,9 +1,16 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { AnalyticsService } from '@novu/application-generic';
-import { AgentIntegrationRepository, AgentRepository, EnvironmentRepository } from '@novu/dal';
-import { EnvironmentTypeEnum } from '@novu/shared';
+import { AnalyticsService, AuditLogService } from '@novu/application-generic';
+import {
+  AgentIntegrationRepository,
+  AgentRepository,
+  EnvironmentRepository,
+  type IntegrationEntity,
+  IntegrationRepository,
+} from '@novu/dal';
+import { AuditActionEnum, EnvironmentTypeEnum } from '@novu/shared';
 import { NovuEmailCleanupService } from '../../../email/novu-email/cleanup-novu-email/cleanup-novu-email.service';
 import { trackAgentIntegrationRemoved } from '../../../shared/analytics/agent-analytics';
+import { agentIntegrationResource } from '../../../shared/util/agent-audit';
 import { RemoveAgentIntegrationCommand } from './remove-agent-integration.command';
 
 @Injectable()
@@ -13,7 +20,9 @@ export class RemoveAgentIntegration {
     private readonly agentIntegrationRepository: AgentIntegrationRepository,
     private readonly environmentRepository: EnvironmentRepository,
     private readonly cleanupNovuEmail: NovuEmailCleanupService,
-    private readonly analyticsService: AnalyticsService
+    private readonly analyticsService: AnalyticsService,
+    private readonly integrationRepository: IntegrationRepository,
+    private readonly auditLogService: AuditLogService
   ) {}
 
   async execute(command: RemoveAgentIntegrationCommand): Promise<void> {
@@ -25,12 +34,16 @@ export class RemoveAgentIntegration {
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       },
-      ['_id']
+      ['_id', 'identifier', 'name']
     );
 
     if (!agent) {
       throw new NotFoundException(`Agent with identifier "${command.agentIdentifier}" was not found.`);
     }
+
+    // Read before the transaction, whose cleanup removes a Novu inbox together with its link.
+    const audit = await this.auditLogService.forOrganization(command.organizationId);
+    const linkedIntegration = await audit.read(() => this.findLinkedIntegration(command, agent._id));
 
     await this.agentIntegrationRepository.withTransaction(async (session) => {
       // Soft delete: the tombstoned link lets the inbound-webhook heal distinguish
@@ -59,6 +72,16 @@ export class RemoveAgentIntegration {
       );
     });
 
+    await audit.record(() => ({
+      action: AuditActionEnum.AGENT_INTEGRATION_REMOVED,
+      environmentId: command.environmentId,
+      resource: agentIntegrationResource(
+        { _id: command.agentIntegrationId },
+        linkedIntegration ?? { identifier: command.agentIntegrationId }
+      ),
+      details: { agent: agent.name || agent.identifier },
+    }));
+
     trackAgentIntegrationRemoved(this.analyticsService, {
       userId: command.userId,
       organizationId: command.organizationId,
@@ -66,6 +89,30 @@ export class RemoveAgentIntegration {
       agentIdentifier: command.agentIdentifier,
       agentIntegrationId: command.agentIntegrationId,
     });
+  }
+
+  private async findLinkedIntegration(
+    command: RemoveAgentIntegrationCommand,
+    agentId: string
+  ): Promise<Pick<IntegrationEntity, '_id' | 'identifier' | 'name'> | null> {
+    const link = await this.agentIntegrationRepository.findOne(
+      {
+        _id: command.agentIntegrationId,
+        _agentId: agentId,
+        _environmentId: command.environmentId,
+        _organizationId: command.organizationId,
+      },
+      ['_integrationId']
+    );
+
+    if (!link) {
+      return null;
+    }
+
+    return this.integrationRepository.findOne(
+      { _id: link._integrationId, _environmentId: command.environmentId, _organizationId: command.organizationId },
+      '_id identifier name'
+    );
   }
 
   private async assertNotProductionEnvironment(environmentId: string, organizationId: string): Promise<void> {

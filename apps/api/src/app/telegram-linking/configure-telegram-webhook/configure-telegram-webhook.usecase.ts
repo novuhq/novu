@@ -6,13 +6,14 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { decryptCredentials, encryptSecret } from '@novu/application-generic';
+import { AuditLogService, decryptCredentials, encryptSecret } from '@novu/application-generic';
 import { IntegrationRepository } from '@novu/dal';
-import { ChatProviderIdEnum } from '@novu/shared';
+import { AuditActionEnum, ChatProviderIdEnum } from '@novu/shared';
 import Axios from 'axios';
 
 import { humanRelayProfile } from '../../agents/human-relay/human-relay-identity';
 import { AgentInboxFeaturesService } from '../../human/services/agent-inbox-features.service';
+import { integrationResource } from '../../integrations/utils/integration-audit';
 import { TelegramAgentLinkResolver } from '../telegram-agent-link.resolver';
 import { TelegramBotProfile } from '../telegram-bot-profile.service';
 import {
@@ -76,7 +77,8 @@ export class ConfigureTelegramWebhook {
     private readonly integrationRepository: IntegrationRepository,
     private readonly agentLinkResolver: TelegramAgentLinkResolver,
     private readonly botProfile: TelegramBotProfile,
-    private readonly agentInboxFeatures: AgentInboxFeaturesService
+    private readonly agentInboxFeatures: AgentInboxFeaturesService,
+    private readonly auditLogService: AuditLogService
   ) {}
 
   async execute(command: ConfigureTelegramWebhookCommand): Promise<TelegramSetWebhookResult> {
@@ -86,7 +88,7 @@ export class ConfigureTelegramWebhook {
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       },
-      '_id identifier credentials providerId'
+      '_id identifier name credentials providerId'
     );
 
     if (!integration) {
@@ -146,14 +148,24 @@ export class ConfigureTelegramWebhook {
     }
 
     // Last, so a failure anywhere above can't leave a saved secret that belongs to a bot the caller then gives up on.
+    const savedSecretToken = encryptSecret(secretToken);
     await this.integrationRepository.update(
       {
         _id: integration._id,
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       },
-      { $set: { 'credentials.token': encryptSecret(secretToken) } }
+      { $set: { 'credentials.token': savedSecretToken } }
     );
+
+    // Set outside the integration update, so recorded here: a secret, shown only as changed.
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.INTEGRATION_UPDATED,
+      environmentId: command.environmentId,
+      resource: integrationResource(integration),
+      before: { credentials: { token: integration.credentials?.token } },
+      after: { credentials: { token: savedSecretToken } },
+    }));
 
     return { webhookUrl, configuredAt: new Date().toISOString(), botUsername };
   }

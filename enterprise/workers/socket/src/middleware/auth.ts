@@ -1,5 +1,11 @@
 import jwt from '@tsndr/cloudflare-worker-jwt';
 import type { Context, Next } from 'hono';
+import {
+  checkSession,
+  SUBSCRIBER_TOKEN_REQUIRED,
+  SUBSCRIBER_TOKENS_REQUIREMENT_UNAVAILABLE,
+  type TOKEN_AUTH_METHOD,
+} from '../subscriber-tokens';
 
 // Other tokens signed with JWT_SECRET, such as Community dashboard user tokens, carry no audience
 const SUBSCRIBER_SESSION_AUDIENCE = 'widget_user';
@@ -26,6 +32,7 @@ interface ISubscriberSessionPayload {
   organizationId?: string;
   environmentId?: string;
   contextKeys?: string[];
+  authMethod?: typeof TOKEN_AUTH_METHOD;
 }
 
 export async function authenticateJWT(context: Context, next: Next) {
@@ -53,6 +60,16 @@ export async function authenticateJWT(context: Context, next: Next) {
 
     if (!userId || !subscriberId || !organizationId || !environmentId) {
       return context.json({ error: 'Unauthorized: Missing required user information in JWT' }, 401);
+    }
+
+    const check = await checkSession(context.env, { authMethod: userPayload.authMethod, environmentId, token });
+
+    if (check === 'token_required') {
+      return context.json(SUBSCRIBER_TOKEN_REQUIRED, 401);
+    }
+
+    if (check === 'requirement_unavailable') {
+      return context.json(SUBSCRIBER_TOKENS_REQUIREMENT_UNAVAILABLE, 503, { 'Retry-After': '5' });
     }
 
     // Store user info in context

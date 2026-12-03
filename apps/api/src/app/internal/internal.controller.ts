@@ -25,10 +25,11 @@ export class InternalController {
   async getSubscriberTokensRequirement(
     @SubscriberSession() subscriberSession: StatelessSubscriberSession
   ): Promise<{ required: boolean }> {
-    const required = await this.subscriberTokensRequirement.isRequired({
-      organizationId: subscriberSession._organizationId,
-      environmentId: subscriberSession._environmentId,
-    });
+    // The socket worker caches this answer for 60 s, so a second cache here would double how long a change takes
+    const required = await this.subscriberTokensRequirement.isRequired(
+      { organizationId: subscriberSession._organizationId, environmentId: subscriberSession._environmentId },
+      { fresh: true }
+    );
 
     return { required };
   }

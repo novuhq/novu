@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { BaseRepository, EnvironmentRepository } from '@novu/dal';
+import { BaseRepository, EnvironmentEntity, EnvironmentRepository } from '@novu/dal';
 import { EnvironmentEnum, UserSessionData } from '@novu/shared';
 import { assertEnvironmentScopedAccess } from '../../shared/utils/auth.utils';
 
@@ -13,7 +13,9 @@ export interface IEnvironmentValidationParams {
 export class EnvironmentValidationService {
   constructor(private environmentRepository: EnvironmentRepository) {}
 
-  async validateEnvironments(params: IEnvironmentValidationParams): Promise<void> {
+  async validateEnvironments(
+    params: IEnvironmentValidationParams
+  ): Promise<{ sourceEnvironment: EnvironmentEntity; targetEnvironment: EnvironmentEntity }> {
     const { sourceEnvironmentId, targetEnvironmentId, user } = params;
 
     if (sourceEnvironmentId === targetEnvironmentId) {
@@ -46,6 +48,8 @@ export class EnvironmentValidationService {
 
       assertEnvironmentScopedAccess(user.scheme, user.environmentId, sourceEnvironmentId);
       assertEnvironmentScopedAccess(user.scheme, user.environmentId, targetEnvironmentId);
+
+      return { sourceEnvironment: sourceEnv, targetEnvironment: targetEnv };
     } catch (error) {
       if (error.name === 'CastError') {
         throw new BadRequestException('Invalid environment ID format');
