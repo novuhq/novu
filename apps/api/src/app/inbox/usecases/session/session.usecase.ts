@@ -16,7 +16,6 @@ import {
   GetSubscriberSchedule,
   GetSubscriberScheduleCommand,
   generateTimestampHex,
-  isSubscriberTokensEnabled,
   LogDecorator,
   PinoLogger,
   SelectIntegration,
@@ -80,6 +79,7 @@ import {
   SubscriberSessionAuthStatsService,
   SubscriberSessionSourceEnum,
 } from '../../../shared/services/subscriber-session-auth-stats.service';
+import { assertSubscriberTokensEnabled } from '../../../shared/utils/assert-subscriber-tokens-enabled';
 import { subscriberTokenRequiredForSession } from '../../../shared/utils/subscriber-token-required.error';
 import { SubscriberDto, SubscriberSessionRequestDto } from '../../dtos/subscriber-session-request.dto';
 import { SubscriberSessionResponseDto } from '../../dtos/subscriber-session-response.dto';
@@ -89,14 +89,19 @@ import {
   KEYLESS_SUBSCRIBER_ID,
   KEYLESS_WORKFLOW_IDENTIFIER,
 } from '../../utils';
-import { invalidHmacHashError, validateContextHmacEncryption, validateHmacEncryption } from '../../utils/encryption';
+import { validateContextHmacEncryption, validateHmacEncryption } from '../../utils/encryption';
 import { isKeylessEnvironmentExpired } from '../../utils/keyless-expiry';
 import { NotificationsCountCommand } from '../notifications-count/notifications-count.command';
 import { NotificationsCount } from '../notifications-count/notifications-count.usecase';
 import { UpdatePreferencesCommand } from '../update-preferences/update-preferences.command';
 import { UpdatePreferences } from '../update-preferences/update-preferences.usecase';
 import { SessionCommand } from './session.command';
-import { parseSubscriberLoginGrant, signTokenSession, subscriberTokenExpiredError } from './token-session';
+import {
+  parseSubscriberLoginGrant,
+  signTokenSession,
+  subscriberTokenExpiredError,
+  subscriberTokenInvalidError,
+} from './token-session';
 
 const ALLOWED_ORIGINS_REGEX = new RegExp(process.env.FRONT_BASE_URL || '');
 const MAX_NOTIFICATIONS_COUNT = 100;
@@ -365,18 +370,20 @@ export class Session {
     const grant = parseSubscriberLoginGrant(this.novuTokens.verify('subscriberLogin', token));
 
     const environment = await this.environmentRepository.findOne({ _id: grant.environmentId });
-    if (!environment || (applicationIdentifier && applicationIdentifier !== environment.identifier)) {
-      throw invalidHmacHashError();
+    if (!environment) {
+      throw subscriberTokenInvalidError();
+    }
+    if (applicationIdentifier && applicationIdentifier !== environment.identifier) {
+      throw subscriberTokenInvalidError(
+        'The subscriber token was created for a different environment than the applicationIdentifier. Create the token with the secret key of the environment the applicationIdentifier belongs to.'
+      );
     }
 
-    const enabled = await isSubscriberTokensEnabled({
+    await assertSubscriberTokensEnabled({
       featureFlagsService: this.featureFlagsService,
       environmentId: environment._id,
       organizationId: environment._organizationId,
     });
-    if (!enabled) {
-      throw invalidHmacHashError();
-    }
 
     if (grant.isExpired) {
       throw subscriberTokenExpiredError();
