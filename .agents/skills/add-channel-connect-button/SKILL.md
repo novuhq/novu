@@ -38,10 +38,10 @@ This single decision drives which SDK module, hook, and props you use.
 | Use when | Provider authorizes at **workspace/tenant** level via OAuth | Subscriber links by opening a **deep link**; no workspace auth |
 | SDK module | `novu.channelConnections` | `novu.channelEndpoints` |
 | Connect call | `generateConnectOAuthUrl()` → OAuth popup URL | `link({ integrationIdentifier })` → deep-link URL |
-| Detect / poll | `get(connectionIdentifier)` | `list({ providerId, integrationIdentifier, limit: 1 })` |
+| Detect / poll | `useChannelConnection(lookup)`: names first, then the integration's list; poll `findConnection(name)` | `list({ providerId, integrationIdentifier, limit: 1 })` |
 | Data hook | reuse `useChannelConnection` | new `use<Channel>Connection` (list-based, copy `useTelegramConnection`) |
 | Extra props | `connectionIdentifier`, `context`, `scope`, `connectionMode`, `autoLinkUser` | none beyond the base props |
-| Identifier | `buildDefaultConnectionIdentifier(...)` from `components/constants.ts` | not needed |
+| Identifier | `buildDefaultConnectionIdentifiers(prefix, integration, mode, subscriberId)` from `components/constants.ts` | not needed |
 
 If unsure: OAuth/app-install provider → **connection-based**; bot deep-link/token provider → **endpoint-based**.
 

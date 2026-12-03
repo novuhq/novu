@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   buildConnectionAuthFromOAuth,
   decryptCredentials,
@@ -11,6 +11,7 @@ import {
   AgentRepository,
   ChannelConnectionEntity,
   ChannelConnectionRepository,
+  ChannelEndpointRepository,
   ChannelTypeEnum,
   EnvironmentRepository,
   ICredentialsEntity,
@@ -42,6 +43,8 @@ import {
 import { ChatOauthCallbackResult, ResponseTypeEnum } from '../chat-oauth-callback.response';
 import { SlackOauthCallbackCommand } from './slack-oauth-callback.command';
 
+const SLACK_PROVIDER_IDS: string[] = [ChatProviderIdEnum.Slack, ChatProviderIdEnum.Novu];
+
 type SlackOAuthAuthData = {
   authed_user?: { id?: string };
   incoming_webhook?: { url: string };
@@ -57,6 +60,7 @@ export class SlackOauthCallback {
     private createChannelConnection: CreateChannelConnection,
     private updateChannelConnection: UpdateChannelConnection,
     private createChannelEndpoint: CreateChannelEndpoint,
+    private channelEndpointRepository: ChannelEndpointRepository,
     private agentIntegrationRepository: AgentIntegrationRepository,
     private agentRepository: AgentRepository,
     private agentInboxFeatures: AgentInboxFeaturesService
@@ -89,21 +93,10 @@ export class SlackOauthCallback {
     } else if (target) {
       const connection = await this.upsertWorkspaceConnection(stateData, integration, target, authData);
       if (stateData.autoLinkUser === true && stateData.subscriberId && authData.authed_user?.id) {
-        await this.createChannelEndpoint.execute(
-          CreateChannelEndpointCommand.create({
-            organizationId: stateData.organizationId,
-            environmentId: stateData.environmentId,
-            integrationIdentifier: integration.identifier,
-            connectionIdentifier: connection.identifier,
-            subscriberId: stateData.subscriberId,
-            context: stateData.context,
-            contextKeys: stateData.contextKeys,
-            type: ENDPOINT_TYPES.SLACK_USER,
-            endpoint: { userId: authData.authed_user.id },
-            // userId comes from the verified Slack OAuth token exchange.
-            platformIdentityVerified: true,
-          })
-        );
+        await this.autoLinkUser(stateData, integration, connection, {
+          subscriberId: stateData.subscriberId,
+          slackUserId: authData.authed_user.id,
+        });
       }
     }
 
@@ -135,7 +128,7 @@ export class SlackOauthCallback {
   async resolveHumanRelayErrorRedirect(state: string): Promise<string | null> {
     try {
       const preliminary = peekOAuthStatePayload<{ providerId?: ChatProviderIdEnum }>(state);
-      if (preliminary.providerId !== ChatProviderIdEnum.Slack && preliminary.providerId !== ChatProviderIdEnum.Novu) {
+      if (!preliminary.providerId || !SLACK_PROVIDER_IDS.includes(preliminary.providerId)) {
         return null;
       }
 
@@ -198,6 +191,13 @@ export class SlackOauthCallback {
     const existingConnection = await this.findExistingConnection(stateData, integration, subscriberId);
     assertCanWriteConnection(stateData, existingConnection);
 
+    // Moving a connection between Slack integrations is fine; turning another provider's connection into a Slack one is not.
+    if (existingConnection?.providerId && !SLACK_PROVIDER_IDS.includes(existingConnection.providerId)) {
+      throw new ConflictException(
+        `Channel connection "${existingConnection.identifier}" belongs to a ${existingConnection.providerId} integration`
+      );
+    }
+
     return { subscriberId, existingConnection };
   }
 
@@ -227,6 +227,8 @@ export class SlackOauthCallback {
           environmentId: stateData.environmentId,
           auth,
           workspace,
+          // Written with every token, so the two always come from the same Slack app; a reconnect through another integration moves the connection there.
+          integrationIdentifier: integration.identifier,
         })
       );
     }
@@ -280,6 +282,47 @@ export class SlackOauthCallback {
       subscriberId,
       ...contextQuery,
     });
+  }
+
+  /**
+   * Links the Slack user who authorized the install, unless this integration already links them. A reconnect through
+   * another integration moves the connection's links along with it, so a link made earlier counts.
+   */
+  private async autoLinkUser(
+    stateData: StateData,
+    integration: IntegrationEntity,
+    connection: ChannelConnectionEntity,
+    { subscriberId, slackUserId }: { subscriberId: string; slackUserId: string }
+  ): Promise<void> {
+    const existingLink = await this.channelEndpointRepository.findOne(
+      {
+        _environmentId: stateData.environmentId,
+        _organizationId: stateData.organizationId,
+        type: ENDPOINT_TYPES.SLACK_USER,
+        'endpoint.userId': slackUserId,
+        integrationIdentifier: integration.identifier,
+      },
+      '_id'
+    );
+    if (existingLink) {
+      return;
+    }
+
+    await this.createChannelEndpoint.execute(
+      CreateChannelEndpointCommand.create({
+        organizationId: stateData.organizationId,
+        environmentId: stateData.environmentId,
+        integrationIdentifier: integration.identifier,
+        connectionIdentifier: connection.identifier,
+        subscriberId,
+        context: stateData.context,
+        contextKeys: stateData.contextKeys,
+        type: ENDPOINT_TYPES.SLACK_USER,
+        endpoint: { userId: slackUserId },
+        // userId comes from the verified Slack OAuth token exchange.
+        platformIdentityVerified: true,
+      })
+    );
   }
 
   private async linkUserEndpoint(
@@ -344,7 +387,7 @@ export class SlackOauthCallback {
       _environmentId: stateData.environmentId,
       _organizationId: stateData.organizationId,
       channel: ChannelTypeEnum.CHAT,
-      providerId: { $in: [ChatProviderIdEnum.Slack, ChatProviderIdEnum.Novu] },
+      providerId: { $in: SLACK_PROVIDER_IDS },
       identifier: stateData.integrationIdentifier,
     });
 

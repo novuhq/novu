@@ -24,14 +24,18 @@ export type ConnectChatProps = {
 export const ConnectChat = (props: ConnectChatProps) => {
   const style = useStyle();
   const identity = useSignedInIdentity();
+  const connectionMode = () => props.connectionMode ?? 'subscriber';
   const {
     connection,
     loading,
     generateConnectOAuthUrl: connect,
     disconnect,
-  } = useChannelConnection(() => props.connectionIdentifier);
+  } = useChannelConnection(() => ({
+    integrationIdentifier: props.integrationIdentifier,
+    connectionMode: connectionMode(),
+    identifiers: props.connectionIdentifier ? [props.connectionIdentifier] : [],
+  }));
 
-  const connectionMode = () => props.connectionMode ?? 'subscriber';
   const resolvedContext = () => props.context ?? identity().context;
   const isMisconfigured = createMemo(
     () => connectionMode() === 'shared' && isMissingSharedContext(identity(), props.context)

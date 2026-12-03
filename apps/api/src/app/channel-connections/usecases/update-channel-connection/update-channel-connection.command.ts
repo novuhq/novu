@@ -17,6 +17,14 @@ export class UpdateChannelConnectionCommand extends EnvironmentCommand {
   @IsMongoId()
   channelConnectionId?: string;
 
+  /**
+   * Moves the connection to this integration. OAuth reconnects pass the integration the user just authorized,
+   * whose app issued the new token. Omitted, the connection keeps its integration.
+   */
+  @IsOptional()
+  @IsString()
+  integrationIdentifier?: string;
+
   @IsDefined()
   @ValidateNested()
   @Type(() => WorkspaceDto)

@@ -1,15 +1,14 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show } from 'solid-js';
 import type { ConnectionMode } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
-import { useChannelConnection } from '../../api/hooks/useChannelConnection';
-import { useNovu } from '../../context';
+import { type ChannelConnectionLookup, useChannelConnection } from '../../api/hooks/useChannelConnection';
 import { isMissingSharedContext, useSignedInIdentity } from '../../helpers/useSignedInIdentity';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
 import { Loader } from '../../icons/Loader';
 import { MsTeamsColored } from '../../icons/MsTeamsColored';
 import type { ChannelConnectButtonAppearanceCallback } from '../../types';
-import { buildDefaultConnectionIdentifier, DEFAULT_MSTEAMS_CONNECTION_IDENTIFIER } from '../constants';
+import { buildDefaultConnectionIdentifiers, MSTEAMS_CONNECTION_IDENTIFIER_PREFIX } from '../constants';
 import { Button, Motion } from '../primitives';
 import { Tooltip } from '../primitives/Tooltip';
 import { IconRendererWrapper } from '../shared/IconRendererWrapper';
@@ -43,23 +42,31 @@ const POLL_TIMEOUT_MS = 300_000; // 5 minutes
 
 export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
   const style = useStyle();
-  const novuAccessor = useNovu();
   const identity = useSignedInIdentity();
   const integrationIdentifier = () => props.integrationIdentifier;
   const connectionMode = () => props.connectionMode ?? 'subscriber';
   const resolvedContext = () => props.context ?? identity().context;
   const resolvedSubscriberId = () =>
     connectionMode() === 'subscriber' ? (props.subscriberId ?? identity().subscriberId) : undefined;
-  const connectionIdentifier = () =>
-    props.connectionIdentifier ??
-    buildDefaultConnectionIdentifier(
-      DEFAULT_MSTEAMS_CONNECTION_IDENTIFIER,
+  const defaultConnectionIdentifiers = () =>
+    buildDefaultConnectionIdentifiers(
+      MSTEAMS_CONNECTION_IDENTIFIER_PREFIX,
+      integrationIdentifier(),
       connectionMode(),
       props.subscriberId ?? identity().subscriberId
     );
+  // The name a new connection gets.
+  const connectionIdentifier = () => props.connectionIdentifier ?? defaultConnectionIdentifiers()?.[0];
+  const connectionLookup = (): ChannelConnectionLookup | undefined => {
+    const identifiers = props.connectionIdentifier ? [props.connectionIdentifier] : defaultConnectionIdentifiers();
 
-  const { connection, loading, disconnect, mutate, generateConnectOAuthUrl } =
-    useChannelConnection(connectionIdentifier);
+    return (
+      identifiers && { integrationIdentifier: integrationIdentifier(), connectionMode: connectionMode(), identifiers }
+    );
+  };
+
+  const { connection, loading, disconnect, findConnection, generateConnectOAuthUrl } =
+    useChannelConnection(connectionLookup);
 
   const [actionLoading, setActionLoading] = createSignal(false);
 
@@ -79,7 +86,7 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
 
   const isConnected = () => !!connection();
   const isLoading = () => loading() || actionLoading();
-  const isIdentityPending = () => connectionIdentifier() === undefined;
+  const isIdentityPending = () => connectionLookup() === undefined;
 
   const timeoutIdRef: { current: ReturnType<typeof setTimeout> | null } = { current: null };
 
@@ -101,14 +108,9 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
     const schedulePoll = (intervalMs: number) => {
       timeoutIdRef.current = setTimeout(async () => {
         try {
-          const response = await novuAccessor().channelConnections.get({
-            identifier: connId,
-          });
-
-          if (response.data) {
+          if (await findConnection(connId)) {
             timeoutIdRef.current = null;
             setActionLoading(false);
-            mutate(response.data);
             props.onConnectSuccess?.(connId);
 
             return;
