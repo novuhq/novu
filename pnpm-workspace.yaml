@@ -80,6 +80,8 @@ overrides:
   # source-map section offsets. Patched in 1.2.2 (patch bump within the 1.x line).
   # Transitive via postcss and css-tree across apps/api and apps/dashboard.
   source-map-js@>=1.0.0 <1.2.2: ^1.2.2
+  # A peer of @novu/react-native that the app installs; autoInstallPeers would pull React Native into the monorepo.
+  react-native: '-'
   proxy-agent@<6.3.1: ^6.3.1
   # GHSA-jqcg-44mw-7w3h (critical): proxy-addr trusts IPv4-mapped IPv6 addresses
   # (`::ffff:a.b.c.d`) against IPv4 trust subnets, enabling X-Forwarded-For

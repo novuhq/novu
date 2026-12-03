@@ -13,6 +13,8 @@ const fakeSocketIo = vi.hoisted(() => {
       managerHandlers,
       connectedWith,
       openedWith,
+      // socket.io connects on creation
+      connected: true,
       on: (event: string, handler: Handler) => handlers.set(event, handler),
       connect: () => {},
       // Like socket.io, a disconnect from the client reports itself.
@@ -25,7 +27,11 @@ const fakeSocketIo = vi.hoisted(() => {
     };
   };
 
-  return { create, current: undefined as ReturnType<typeof create> | undefined, created: 0 };
+  return {
+    create,
+    current: undefined as ReturnType<typeof create> | undefined,
+    instances: [] as ReturnType<typeof create>[],
+  };
 });
 
 vi.mock('socket.io-client', () => ({
@@ -37,13 +43,19 @@ vi.mock('socket.io-client', () => ({
     // Like socket.io, a socket connects on creation and on connect(), and reports it once the server accepted.
     const accept = () => setTimeout(() => socket.handlers.get('connect')?.(), 0);
     socket.connect = () => {
+      socket.connected = true;
       socket.connectedWith.push(socket.io.opts.query?.token);
       socket.openedWith.push(socket.io.opts.query?.token);
       accept();
     };
+    const reportDisconnect = socket.disconnect;
+    socket.disconnect = () => {
+      socket.connected = false;
+      reportDisconnect();
+    };
     accept();
     fakeSocketIo.current = socket;
-    fakeSocketIo.created += 1;
+    fakeSocketIo.instances.push(socket);
 
     return socket;
   }),
@@ -63,10 +75,12 @@ const toBase64Url = (value: object) =>
     .replace(/\//g, '_')
     .replace(/=+$/, '');
 
+const NativeTextDecoder = TextDecoder;
+
 const claimsOf = (token: string) => {
   const binary = atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'));
 
-  return JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0))));
+  return JSON.parse(new NativeTextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0))));
 };
 
 const createJwt = (claims: Record<string, unknown>, expiresAtMs: number, typ = 'JWT') =>
@@ -291,6 +305,8 @@ let warn: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   FakeWebSocket.instances = [];
+  fakeSocketIo.current = undefined;
+  fakeSocketIo.instances = [];
   vi.stubGlobal('WebSocket', FakeWebSocket);
   warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -468,6 +484,27 @@ describe('keeping the session alive', () => {
     expect(error).toBeDefined();
     expect(backend.state.tokenRequests).toHaveLength(2);
     expect(backend.state.apiRequests).toHaveLength(3);
+  });
+});
+
+describe('on React Native, which has no TextDecoder before 0.88', () => {
+  beforeEach(() => {
+    vi.stubGlobal('TextDecoder', undefined);
+  });
+
+  it('reads the subscriber from the session and renews it a minute before it expires', async () => {
+    const backend = createFakeBackend({ subscriberId: 'józef' });
+    const novu = createNovu();
+    await novu.notifications.list();
+
+    expect(novu.subscriberId).toBe('józef');
+
+    backend.advanceTime(9 * MINUTE_MS + 30 * 1000);
+    const { error } = await novu.notifications.list();
+
+    expect(error).toBeUndefined();
+    expect(backend.state.tokenRequests).toHaveLength(2);
+    expect(backend.state.apiRequests).toEqual([backend.state.sessionTokens[0], backend.state.sessionTokens[1]]);
   });
 });
 
@@ -757,6 +794,17 @@ const transports = [
       return open && tokenOfUrl(open);
     },
     reconnectTokens: () => FakeWebSocket.instances.slice(1).map(tokenOfUrl),
+    openConnections: () => FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED).length,
+    connectionAttempts: () => FakeWebSocket.instances.length,
+    openTokens: () => FakeWebSocket.instances.filter((ws) => ws.readyState === FakeWebSocket.OPEN).map(tokenOfUrl),
+    sendUnseenCount: (unseenCount: number) =>
+      FakeWebSocket.instances
+        .find((ws) => ws.readyState === FakeWebSocket.OPEN)
+        ?.dispatchEvent(
+          new MessageEvent('message', {
+            data: JSON.stringify({ event: 'unseen_count_changed', data: { unseenCount } }),
+          })
+        ),
   },
   {
     transport: 'socket.io',
@@ -765,6 +813,12 @@ const transports = [
     reconnectAttempt: () => fakeSocketIo.current?.managerHandlers.get('reconnect_attempt')?.(),
     liveToken: () => fakeSocketIo.current?.io.opts.query?.token,
     reconnectTokens: () => fakeSocketIo.current?.connectedWith,
+    openConnections: () => fakeSocketIo.instances.filter((socket) => socket.connected).length,
+    connectionAttempts: () =>
+      fakeSocketIo.instances.reduce((attempts, socket) => attempts + 1 + socket.connectedWith.length, 0),
+    openTokens: () => (fakeSocketIo.instances.length === 1 ? [fakeSocketIo.current?.openedWith.at(-1)] : []),
+    sendUnseenCount: (unseenCount: number) =>
+      fakeSocketIo.current?.handlers.get('unseen_count_changed')?.({ unseenCount }),
   },
 ];
 
@@ -819,22 +873,6 @@ describe('the realtime socket with a token source', () => {
 });
 
 describe('handing the socket over to a renewed session before it expires', () => {
-  const liveEvent = {
-    PartySocket: () =>
-      FakeWebSocket.instances
-        .find((ws) => ws.readyState === FakeWebSocket.OPEN)
-        ?.dispatchEvent(
-          new MessageEvent('message', {
-            data: JSON.stringify({ event: 'unseen_count_changed', data: { unseenCount: 4 } }),
-          })
-        ),
-    'socket.io': () => fakeSocketIo.current?.handlers.get('unseen_count_changed')?.({ unseenCount: 4 }),
-  };
-  const openConnectionTokens = {
-    PartySocket: () => FakeWebSocket.instances.filter((ws) => ws.readyState === FakeWebSocket.OPEN).map(tokenOfUrl),
-    'socket.io': () => (fakeSocketIo.created === 1 ? [fakeSocketIo.current?.openedWith.at(-1)] : []),
-  };
-
   const aMinuteBeforeTenMinutes = {
     renewal: 'a minute before a 10 minute session expires',
     lifetimeMs: 10 * MINUTE_MS,
@@ -848,7 +886,6 @@ describe('handing the socket over to a renewed session before it expires', () =>
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
-    fakeSocketIo.created = 0;
   });
 
   afterEach(() => {
@@ -891,7 +928,7 @@ describe('handing the socket over to a renewed session before it expires', () =>
       novu.on('notifications.unseen_count_changed', ({ result }) => unseenCounts.push(result));
       await elapse(100);
       const firstSession = backend.state.sessionTokens[0];
-      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([firstSession]);
+      expect(transport.openTokens()).toEqual([firstSession]);
 
       if ('reconnectInsideRenewalWindow' in transport) {
         backend.state.sessionDelayMs = 5000;
@@ -906,10 +943,8 @@ describe('handing the socket over to a renewed session before it expires', () =>
 
       expect(socketEvents).toEqual(['reconnect']);
       expect(backend.state.sessionTokens).toHaveLength(2);
-      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([
-        backend.state.sessionTokens[1],
-      ]);
-      liveEvent[transport.transport as keyof typeof liveEvent]();
+      expect(transport.openTokens()).toEqual([backend.state.sessionTokens[1]]);
+      transport.sendUnseenCount(4);
       expect(unseenCounts).toEqual([4]);
 
       await novu.socket.disconnect();
@@ -931,15 +966,13 @@ describe('handing the socket over to a renewed session before it expires', () =>
       backend.state.tokenEndpointStatus = 503;
       await elapse(9 * MINUTE_MS);
       expect(backend.state.tokenRequests).toHaveLength(2);
-      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([firstSession]);
+      expect(transport.openTokens()).toEqual([firstSession]);
 
       backend.state.tokenEndpointStatus = 200;
       await elapse(expOf(firstSession) - Date.now() - 1000);
 
       expect(backend.state.sessionTokens).toHaveLength(2);
-      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([
-        backend.state.sessionTokens[1],
-      ]);
+      expect(transport.openTokens()).toEqual([backend.state.sessionTokens[1]]);
 
       await novu.socket.disconnect();
     }
@@ -968,11 +1001,127 @@ describe('handing the socket over to a renewed session before it expires', () =>
 
       const lastSession = backend.state.sessionTokens.at(-1) as string;
       expect(expOf(lastSession)).toBeGreaterThan(expOf(cachedToken));
-      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([lastSession]);
+      expect(transport.openTokens()).toEqual([lastSession]);
 
       await novu.socket.disconnect();
     }
   );
+
+  it('reports the PartySocket reconnect when the app comes back while the socket moves to a renewed session', async () => {
+    const backend = createFakeBackend();
+    const elapse = async (ms: number) => {
+      backend.advanceTime(ms);
+      await vi.advanceTimersByTimeAsync(ms);
+    };
+    const novu = createNovu();
+    const unseenCounts: number[] = [];
+    novu.on('notifications.unseen_count_changed', ({ result }) => unseenCounts.push(result));
+    await elapse(100);
+    const firstSession = backend.state.sessionTokens[0];
+    const [partySocket] = transports;
+    const [firstSocket] = FakeWebSocket.instances;
+    const closeForHandover = firstSocket.close.bind(firstSocket);
+    let cameBack = false;
+    firstSocket.close = (...args) => {
+      closeForHandover(...args);
+      // The app comes back while the handover is reopening the socket.
+      cameBack = true;
+      queueMicrotask(() => void novu.socket.reconnect());
+    };
+    const socketEvents: string[] = [];
+    novu.on('socket.disconnect.resolved', () => socketEvents.push('disconnect'));
+    novu.on('socket.reconnect.resolved', () => socketEvents.push('reconnect'));
+
+    await elapse(expOf(firstSession) - Date.now() - 59_000);
+
+    expect(cameBack).toBe(true);
+    expect(socketEvents).toEqual(['reconnect']);
+    expect(partySocket.openTokens()).toEqual([backend.state.sessionTokens[1]]);
+    partySocket.sendUnseenCount(4);
+    expect(unseenCounts).toEqual([4]);
+
+    await novu.socket.disconnect();
+  });
+});
+
+describe('reconnecting the socket when the app comes back', () => {
+  it.each(transports)(
+    'reopens the one $transport socket with a renewed token after the app was away past expiry',
+    async (transport) => {
+      const backend = createFakeBackend();
+      const novu = createNovu(transport.options);
+      const unseenCounts: number[] = [];
+      novu.on('notifications.unseen_count_changed', ({ result }) => unseenCounts.push(result));
+      await wait();
+      expect(transport.liveToken()).toBe(backend.state.sessionTokens[0]);
+
+      backend.advanceTime(HOUR_MS);
+      const { error } = await novu.socket.reconnect();
+      await wait();
+
+      expect(error).toBeUndefined();
+      expect(backend.state.tokenRequests).toHaveLength(2);
+      expect(transport.liveToken()).toBe(backend.state.sessionTokens[1]);
+      expect(transport.openConnections()).toBe(1);
+      expect(transport.reconnectTokens()).toEqual([backend.state.sessionTokens[1]]);
+
+      transport.sendUnseenCount(3);
+      expect(unseenCounts).toEqual([3]);
+
+      await novu.socket.disconnect();
+    }
+  );
+
+  it('opens the PartySocket at once with a renewed token when the dropped socket waits out its retry delay', async () => {
+    const backend = createFakeBackend();
+    const retryDelayMs = 500;
+    const novu = createNovu({
+      socketOptions: { minReconnectionDelay: retryDelayMs, maxReconnectionDelay: retryDelayMs },
+    });
+    await novu.socket.connect();
+    await wait();
+    closePartySocketFromServer();
+    backend.advanceTime(HOUR_MS);
+
+    await novu.socket.reconnect();
+    await wait();
+
+    const [partySocket] = transports;
+    expect(partySocket.openConnections()).toBe(1);
+    expect(partySocket.liveToken()).toBe(backend.state.sessionTokens[1]);
+
+    await wait(retryDelayMs);
+    expect(partySocket.connectionAttempts()).toBe(2);
+
+    await novu.socket.disconnect();
+  });
+
+  it.each(transports)('opens no $transport socket when none was open', async (transport) => {
+    createFakeBackend();
+    const novu = createNovu(transport.options);
+    await novu.notifications.list();
+
+    await novu.socket.reconnect();
+    await wait();
+
+    expect(transport.connectionAttempts()).toBe(0);
+  });
+
+  it.each(transports)('opens no $transport socket after it was disconnected', async (transport) => {
+    createFakeBackend();
+    const novu = createNovu(transport.options);
+    await novu.socket.connect();
+    await wait();
+    await novu.socket.disconnect();
+    await wait();
+    const attemptsBefore = transport.connectionAttempts();
+
+    await novu.socket.reconnect();
+    await wait();
+
+    expect(transport.connectionAttempts()).toBe(attemptsBefore);
+    expect(transport.openConnections()).toBe(0);
+  });
 });
 
 describe('several tabs waking up after the session expired', () => {
