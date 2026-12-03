@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { BadGatewayException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { decryptCredentials, PinoLogger } from '@novu/application-generic';
 import { ChannelEndpointRepository, IntegrationRepository } from '@novu/dal';
@@ -24,6 +25,13 @@ import {
 import { ProcessIntegrationTelegramWebhookCommand } from './process-integration-telegram-webhook.command';
 
 const TELEGRAM_API_TIMEOUT_MS = 10_000;
+
+function isSameSecret(expected: string, provided: string): boolean {
+  const expectedBuffer = Buffer.from(expected);
+  const providedBuffer = Buffer.from(provided);
+
+  return expectedBuffer.length === providedBuffer.length && timingSafeEqual(expectedBuffer, providedBuffer);
+}
 
 @Injectable()
 export class ProcessIntegrationTelegramWebhook {
@@ -57,7 +65,7 @@ export class ProcessIntegrationTelegramWebhook {
       throw new NotFoundException();
     }
 
-    if (!command.secretToken || command.secretToken !== configuredSecret) {
+    if (!command.secretToken || !isSameSecret(configuredSecret, command.secretToken)) {
       throw new UnauthorizedException();
     }
 

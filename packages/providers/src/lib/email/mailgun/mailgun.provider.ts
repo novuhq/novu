@@ -9,7 +9,7 @@ import {
   IEmailProvider,
   ISendMessageSuccessResponse,
 } from '@novu/stateless';
-import { createHmac } from 'crypto';
+import { createHmac, timingSafeEqual } from 'crypto';
 import formData from 'form-data';
 import Mailgun from 'mailgun.js';
 import { IMailgunClient } from 'mailgun.js/interfaces/IMailgunClient';
@@ -269,7 +269,9 @@ export class MailgunEmailProvider extends BaseProvider implements IEmailProvider
       const data = timestamp + token;
       const computedSignature = createHmac('sha256', webhookSigningKey).update(data).digest('hex');
 
-      const isValid = computedSignature === signature;
+      const computedBuffer = Buffer.from(computedSignature);
+      const receivedBuffer = Buffer.from(signature);
+      const isValid = computedBuffer.length === receivedBuffer.length && timingSafeEqual(computedBuffer, receivedBuffer);
 
       return {
         success: isValid,
