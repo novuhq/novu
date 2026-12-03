@@ -169,6 +169,8 @@ function refusalSpeaks(event: AgentEventEnum): boolean {
     case AgentEventEnum.ON_REACTION:
     case AgentEventEnum.ON_RESOLVE:
     case AgentEventEnum.ON_ABORT:
+    // Platform events never pass the access gate; listed so the switch stays exhaustive.
+    case AgentEventEnum.ON_PLATFORM_EVENT:
       return false;
     default: {
       const exhaustiveCheck: never = event;
