@@ -2,7 +2,7 @@ import { createSignal, onCleanup, Show } from 'solid-js';
 import type { Context } from '../../../types';
 import { useTelegramConnection } from '../../api/hooks/useTelegramConnection';
 import { useNovu } from '../../context';
-import { useSignedInIdentity } from '../../helpers/useSignedInIdentity';
+import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
 import { Loader } from '../../icons/Loader';
@@ -16,7 +16,8 @@ export type TelegramConnectButtonProps = {
   subscriberId?: string;
   /**
    * Context bound to the Telegram endpoint at link time. Falls back to the
-   * `context` configured on `NovuProvider`. Ignored with a token source: the token decides the context.
+   * `context` configured on `NovuProvider`. Ignored with a token source (`tokenEndpoint`/`getToken`), with a
+   * console warning: the token decides the context.
    */
   context?: Context;
   /**
@@ -25,7 +26,8 @@ export type TelegramConnectButtonProps = {
    * with HMAC validation enabled and the current session did not already verify
    * the context. Must be minted by an authenticated backend — never computed in
    * the browser.
-   * Not needed with a token source (`tokenEndpoint`/`getToken`): the token's context is already verified.
+   * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token's context is
+   * already verified.
    */
   contextHash?: string;
   onConnectSuccess?: (endpointIdentifier: string) => void;
@@ -44,10 +46,8 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
   const style = useStyle();
   const novuAccessor = useNovu();
   const integrationIdentifier = () => props.integrationIdentifier;
-  const identity = useSignedInIdentity();
+  const { identity, context, contextHash } = useConnectContext('TelegramConnectButton', props);
   const resolvedSubscriberId = () => props.subscriberId ?? identity().subscriberId;
-  const resolvedContext = () => props.context ?? identity().context;
-  const resolvedContextHash = () => props.contextHash ?? novuAccessor().contextHash;
 
   const { endpoint, loading, disconnect, mutate, link } = useTelegramConnection(() => {
     const subscriberId = resolvedSubscriberId();
@@ -142,8 +142,8 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
 
       const result = await link({
         integrationIdentifier: integrationIdentifier(),
-        context: resolvedContext(),
-        contextHash: resolvedContextHash(),
+        context: context(),
+        contextHash: contextHash(),
       });
 
       if (result.error) {

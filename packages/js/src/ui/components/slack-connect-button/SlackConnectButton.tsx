@@ -1,9 +1,9 @@
-import { createEffect, createMemo, createSignal, onCleanup, Show } from 'solid-js';
+import { createSignal, onCleanup, Show } from 'solid-js';
 import type { ConnectionMode } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
 import { useChannelConnection } from '../../api/hooks/useChannelConnection';
 import { useNovu } from '../../context';
-import { isMissingSharedContext, useSignedInIdentity } from '../../helpers/useSignedInIdentity';
+import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
 import { Loader } from '../../icons/Loader';
@@ -13,12 +13,16 @@ import { buildDefaultConnectionIdentifier, DEFAULT_SLACK_CONNECTION_IDENTIFIER }
 import { Button, Motion } from '../primitives';
 import { Tooltip } from '../primitives/Tooltip';
 import { IconRendererWrapper } from '../shared/IconRendererWrapper';
+import { MissingSharedContextHint } from '../shared/MissingSharedContextHint';
 
 export type SlackConnectButtonProps = {
   integrationIdentifier: string;
   connectionIdentifier?: string;
   subscriberId?: string;
-  /** Ignored with a token source: the token decides the context. */
+  /**
+   * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token decides the
+   * context.
+   */
   context?: Context;
   /**
    * HMAC-SHA256 of the canonicalized `context`, signed with the tenant environment
@@ -26,7 +30,8 @@ export type SlackConnectButtonProps = {
    * a `restricted` agent and the current session did not already verify the context
    * (e.g. cross-org distribution like the Novu-hosted copilot). Must be minted by an
    * authenticated backend — never computed in the browser.
-   * Not needed with a token source (`tokenEndpoint`/`getToken`): the token's context is already verified.
+   * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token's context is
+   * already verified.
    */
   contextHash?: string;
   scope?: string[];
@@ -54,11 +59,9 @@ const POLL_TIMEOUT_MS = 120_000;
 export const SlackConnectButton = (props: SlackConnectButtonProps) => {
   const style = useStyle();
   const novuAccessor = useNovu();
-  const identity = useSignedInIdentity();
+  const { identity, context, contextHash, isMisconfigured } = useConnectContext('SlackConnectButton', props);
   const integrationIdentifier = () => props.integrationIdentifier;
   const connectionMode = () => props.connectionMode ?? 'subscriber';
-  const resolvedContext = () => props.context ?? identity().context;
-  const resolvedContextHash = () => props.contextHash ?? novuAccessor().contextHash;
   const resolvedSubscriberId = () =>
     connectionMode() === 'subscriber' ? (props.subscriberId ?? identity().subscriberId) : undefined;
   const connectionIdentifier = () =>
@@ -73,20 +76,6 @@ export const SlackConnectButton = (props: SlackConnectButtonProps) => {
     useChannelConnection(connectionIdentifier);
 
   const [actionLoading, setActionLoading] = createSignal(false);
-  const isMisconfigured = createMemo(
-    () => connectionMode() === 'shared' && isMissingSharedContext(identity(), props.context)
-  );
-
-  createEffect(() => {
-    if (isMisconfigured()) {
-      console.warn(
-        '[Novu] SlackConnectButton: "context" is required when connectionMode is "shared". ' +
-          'Provide it via the context prop on SlackConnectButton or on NovuProvider, or sign in with a token ' +
-          'that carries a context.'
-      );
-    }
-  });
-
   const isConnected = () => !!connection();
   const isLoading = () => loading() || actionLoading();
   const isIdentityPending = () => connectionIdentifier() === undefined;
@@ -164,8 +153,8 @@ export const SlackConnectButton = (props: SlackConnectButtonProps) => {
         integrationIdentifier: integrationIdentifier(),
         connectionIdentifier: connId,
         subscriberId: resolvedSubscriberId(),
-        context: resolvedContext(),
-        contextHash: resolvedContextHash(),
+        context: context(),
+        contextHash: contextHash(),
         scope: props.scope,
         connectionMode: mode,
         autoLinkUser: mode === 'subscriber' ? (props.autoLinkUser ?? true) : false,
@@ -323,8 +312,7 @@ export const SlackConnectButton = (props: SlackConnectButtonProps) => {
                     'nt-bg-foreground nt-p-2 nt-shadow-tooltip nt-rounded-lg nt-text-background nt-text-xs nt-max-w-[220px]',
                 })}
               >
-                Missing context — provide a <code>context</code> prop on <code>SlackConnectButton</code> or{' '}
-                <code>NovuProvider</code> when using <code>connectionMode="shared"</code>
+                <MissingSharedContextHint component="SlackConnectButton" kind={identity().kind} />
               </Tooltip.Content>
             </Tooltip.Root>
           }

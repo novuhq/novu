@@ -1068,6 +1068,28 @@ describe('asking the token source for a context', () => {
     expect([ids, withData, hashWithData]).toHaveLength(3);
   });
 
+  it('rejects subscriber and hash props with a token source, and keeps them with a hash', () => {
+    const rejected: TokenNovuOptions[] = [
+      // @ts-expect-error the token decides who the user is
+      { applicationIdentifier: 'app', tokenEndpoint: TOKEN_ENDPOINT, subscriber: 'dana' },
+      // @ts-expect-error the token decides who the user is
+      { applicationIdentifier: 'app', getToken: async () => 'token', subscriberId: 'dana' },
+      // @ts-expect-error the token replaces HMAC hashes
+      { applicationIdentifier: 'app', tokenEndpoint: TOKEN_ENDPOINT, subscriberHash: 'hash' },
+      // @ts-expect-error the token replaces HMAC hashes
+      { applicationIdentifier: 'app', tokenEndpoint: TOKEN_ENDPOINT, contextHash: 'hash' },
+    ];
+    const hashed: StandardNovuOptions = {
+      applicationIdentifier: 'app',
+      subscriber: 'dana',
+      subscriberHash: 'hash',
+      context: { tenant: 'acme' },
+      contextHash: 'hash',
+    };
+
+    expect([...rejected, hashed]).toHaveLength(5);
+  });
+
   it('asks the token endpoint for the context ids, without its data, and warns once that the data is dropped', async () => {
     const backend = createFakeBackend({ contextKeys: ['tenant:acme'] });
     const options = { context: { tenant: { id: 'acme', data: { plan: 'pro' } } } };

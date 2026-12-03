@@ -417,20 +417,20 @@ export type TokenNovuOptions = CommonNovuOptions &
      * `tokenEndpoint`. An expired or rejected one is skipped.
      */
     initialToken?: string;
-    /** Ignored with a warning: the token decides who the user is. */
-    subscriber?: Subscriber | string;
-    /** Ignored with a warning: the token decides who the user is. */
-    subscriberId?: string;
+    /** Not allowed with a token source: the token decides who the user is. Remove `subscriber`. */
+    subscriber?: never;
+    /** Not allowed with a token source: the token decides who the user is. Remove `subscriberId`. */
+    subscriberId?: never;
     /**
      * The context ids to ask the token source for (`{ tenant: 'acme' }`). Your token route checks them and sets any
      * context `data` when it mints the token. The token decides the context: one minted for another context is used,
      * with a warning. To switch context, change this prop (in React) or create a new `Novu` instance.
      */
     context?: ContextIdsInput;
-    /** Ignored with a warning: the token replaces HMAC hashes. */
-    subscriberHash?: string;
-    /** Ignored with a warning: the token replaces HMAC hashes. */
-    contextHash?: string;
+    /** Not allowed with a token source: the token replaces HMAC hashes. Remove `subscriberHash`. */
+    subscriberHash?: never;
+    /** Not allowed with a token source: the token replaces HMAC hashes. Remove `contextHash`. */
+    contextHash?: never;
   };
 
 export type NovuOptions = KeylessNovuOptions | StandardNovuOptions | TokenNovuOptions;

@@ -1,9 +1,9 @@
-import { createEffect, createMemo, createSignal, onCleanup, Show } from 'solid-js';
+import { createSignal, onCleanup, Show } from 'solid-js';
 import type { ConnectionMode } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
 import { useChannelConnection } from '../../api/hooks/useChannelConnection';
 import { useNovu } from '../../context';
-import { isMissingSharedContext, useSignedInIdentity } from '../../helpers/useSignedInIdentity';
+import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
 import { Loader } from '../../icons/Loader';
@@ -13,11 +13,16 @@ import { buildDefaultConnectionIdentifier, DEFAULT_MSTEAMS_CONNECTION_IDENTIFIER
 import { Button, Motion } from '../primitives';
 import { Tooltip } from '../primitives/Tooltip';
 import { IconRendererWrapper } from '../shared/IconRendererWrapper';
+import { MissingSharedContextHint } from '../shared/MissingSharedContextHint';
 
 export type MsTeamsConnectButtonProps = {
   integrationIdentifier: string;
   connectionIdentifier?: string;
   subscriberId?: string;
+  /**
+   * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token decides the
+   * context.
+   */
   context?: Context;
   scope?: string[];
   connectionMode?: ConnectionMode;
@@ -44,10 +49,9 @@ const POLL_TIMEOUT_MS = 300_000; // 5 minutes
 export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
   const style = useStyle();
   const novuAccessor = useNovu();
-  const identity = useSignedInIdentity();
+  const { identity, context, isMisconfigured } = useConnectContext('MsTeamsConnectButton', props);
   const integrationIdentifier = () => props.integrationIdentifier;
   const connectionMode = () => props.connectionMode ?? 'subscriber';
-  const resolvedContext = () => props.context ?? identity().context;
   const resolvedSubscriberId = () =>
     connectionMode() === 'subscriber' ? (props.subscriberId ?? identity().subscriberId) : undefined;
   const connectionIdentifier = () =>
@@ -62,20 +66,6 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
     useChannelConnection(connectionIdentifier);
 
   const [actionLoading, setActionLoading] = createSignal(false);
-
-  const isMisconfigured = createMemo(
-    () => connectionMode() === 'shared' && isMissingSharedContext(identity(), props.context)
-  );
-
-  createEffect(() => {
-    if (isMisconfigured()) {
-      console.warn(
-        '[Novu] MsTeamsConnectButton: "context" is required when connectionMode is "shared". ' +
-          'Provide it via the context prop on MsTeamsConnectButton or on NovuProvider, or sign in with a token ' +
-          'that carries a context.'
-      );
-    }
-  });
 
   const isConnected = () => !!connection();
   const isLoading = () => loading() || actionLoading();
@@ -155,7 +145,7 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
         integrationIdentifier: integrationIdentifier(),
         connectionIdentifier: connId,
         subscriberId: resolvedSubscriberId(),
-        context: resolvedContext(),
+        context: context(),
         scope: props.scope,
         connectionMode: mode,
         autoLinkUser: mode === 'subscriber' ? (props.autoLinkUser ?? true) : false,
@@ -313,8 +303,7 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
                     'nt-bg-foreground nt-p-2 nt-shadow-tooltip nt-rounded-lg nt-text-background nt-text-xs nt-max-w-[220px]',
                 })}
               >
-                Missing context — provide a <code>context</code> prop on <code>MsTeamsConnectButton</code> or{' '}
-                <code>NovuProvider</code> when using <code>connectionMode="shared"</code>
+                <MissingSharedContextHint component="MsTeamsConnectButton" kind={identity().kind} />
               </Tooltip.Content>
             </Tooltip.Root>
           }

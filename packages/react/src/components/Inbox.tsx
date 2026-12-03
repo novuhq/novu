@@ -49,27 +49,15 @@ const DefaultInbox = (props: DefaultInboxProps) => {
 };
 
 export const Inbox = React.memo((props: InboxProps) => {
-  const { subscriberId, ...propsWithoutSubscriberId } = props;
-  const subscriber = useMemo(
-    () => buildSubscriber({ subscriberId: props.subscriberId, subscriber: props.subscriber }),
-    [props.subscriberId, props.subscriber]
-  );
-  const applicationIdentifier = props.applicationIdentifier ? props.applicationIdentifier : ''; // for keyless we provide an empty string, the api will generate a identifier
   const novu = useUnsafeNovu();
 
   if (novu) {
-    return (
-      <InboxChild {...propsWithoutSubscriberId} applicationIdentifier={applicationIdentifier} subscriber={subscriber} />
-    );
+    return <InboxChild {...props} />;
   }
 
   return (
-    <InternalNovuProvider
-      {...propsWithoutSubscriberId}
-      applicationIdentifier={applicationIdentifier}
-      subscriber={subscriber}
-    >
-      <InboxChild {...propsWithoutSubscriberId} applicationIdentifier={applicationIdentifier} subscriber={subscriber} />
+    <InternalNovuProvider {...props}>
+      <InboxChild {...props} />
     </InternalNovuProvider>
   );
 });

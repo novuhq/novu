@@ -2,7 +2,7 @@ import { createResource, createSignal, onCleanup, onMount, Show } from 'solid-js
 import type { ChannelEndpointResponse } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
 import { useNovu } from '../../context';
-import { useSignedInIdentity } from '../../helpers/useSignedInIdentity';
+import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
 import { Loader } from '../../icons/Loader';
@@ -16,6 +16,10 @@ export type SlackLinkUserProps = {
   integrationIdentifier: string;
   connectionIdentifier?: string;
   subscriberId?: string;
+  /**
+   * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token decides the
+   * context.
+   */
   context?: Context;
   onLinkSuccess?: (endpoint: { identifier: string }) => void;
   onLinkError?: (error: unknown) => void;
@@ -31,7 +35,7 @@ const POLL_TIMEOUT_MS = 120_000;
 export const SlackLinkUser = (props: SlackLinkUserProps) => {
   const style = useStyle();
   const novuAccessor = useNovu();
-  const identity = useSignedInIdentity();
+  const { identity, context } = useConnectContext('SlackLinkUser', props);
   const integrationIdentifier = () => props.integrationIdentifier;
   const resolvedSubscriberId = () => props.subscriberId ?? identity().subscriberId;
   const connectionIdentifier = () =>
@@ -150,7 +154,7 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
         integrationIdentifier: integrationIdentifier(),
         connectionIdentifier: connId,
         subscriberId,
-        context: props.context,
+        context: context(),
         userScope: ['identity.basic'],
       });
 

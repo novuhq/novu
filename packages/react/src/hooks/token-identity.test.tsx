@@ -569,6 +569,73 @@ describe('switching the context of a token source', () => {
     expect([ids, withData, hashWithData]).toHaveLength(3);
   });
 
+  it('rejects subscriber and hash props with a token source on NovuProvider and Inbox, and keeps them with a hash', () => {
+    const rejected = [
+      // @ts-expect-error the token decides who the user is
+      <NovuProvider applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} subscriber="dana">
+        {null}
+      </NovuProvider>,
+      // @ts-expect-error the token decides who the user is
+      <NovuProvider applicationIdentifier="app" getToken={async () => 'token'} subscriberId="dana">
+        {null}
+      </NovuProvider>,
+      // @ts-expect-error the token replaces HMAC hashes
+      <NovuProvider applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} subscriberHash="hash">
+        {null}
+      </NovuProvider>,
+      // @ts-expect-error the token replaces HMAC hashes
+      <NovuProvider applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} contextHash="hash">
+        {null}
+      </NovuProvider>,
+      // @ts-expect-error the token decides who the user is
+      <Inbox applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} subscriber="dana" />,
+      // @ts-expect-error the token decides who the user is
+      <Inbox applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} subscriberId="dana" />,
+      // @ts-expect-error the token replaces HMAC hashes
+      <Inbox applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} subscriberHash="hash" />,
+      // @ts-expect-error the token replaces HMAC hashes
+      <Inbox applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} contextHash="hash" />,
+    ];
+    const hashed = [
+      <NovuProvider
+        key="provider"
+        applicationIdentifier="app"
+        subscriber="dana"
+        subscriberHash="hash"
+        context={{ tenant: 'acme' }}
+        contextHash="hash"
+      >
+        {null}
+      </NovuProvider>,
+      <Inbox
+        key="inbox"
+        applicationIdentifier="app"
+        subscriber="dana"
+        subscriberHash="hash"
+        context={{ tenant: 'acme' }}
+        contextHash="hash"
+      />,
+    ];
+
+    expect([...rejected, ...hashed]).toHaveLength(10);
+  });
+
+  it('warns that a hash passed from plain JS with a token source is ignored, and signs in with the token', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fromPlainJs = { subscriberHash: 'hash' } as object;
+    render(
+      <NovuProvider applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} {...fromPlainJs}>
+        {null}
+      </NovuProvider>
+    );
+    await flush();
+
+    const messages = warn.mock.calls.map(([message]) => String(message));
+    expect(messages.filter((message) => message.startsWith('[Novu] subscriberHash is ignored'))).toHaveLength(1);
+    expect(tokenEndpointBodies).toEqual([{}]);
+    warn.mockRestore();
+  });
+
   it("shows the new context's data when a request of the old context answers after the switch", async () => {
     let state: { notifications?: string[]; workflow?: string } = {};
     const Probe = () => {
