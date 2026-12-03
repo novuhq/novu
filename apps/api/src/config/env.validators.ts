@@ -1,7 +1,10 @@
 import {
   assertQueueBackendConfig,
   createThrowingEnvReporter,
+  DEFAULT_TOKEN_SIGNING_ALGORITHM,
   requiresStandaloneRedis,
+  TOKEN_SIGNING_ALGORITHMS,
+  TokenSigningAlgorithm,
 } from '@novu/application-generic';
 import {
   DEFAULT_NOTIFICATION_RETENTION_DAYS,
@@ -172,6 +175,10 @@ export const envValidators = {
   NOVU_INVITE_TEAM_MEMBER_NUDGE_TRIGGER_IDENTIFIER: str({ default: undefined }),
   SUBSCRIBER_WIDGET_JWT_EXPIRATION_TIME: str({ default: '15 days' }),
   NOVU_TOKEN_SIGNING_KEYS: str({ default: undefined }),
+  NOVU_TOKEN_SIGNING_ALGORITHM: str({
+    choices: Object.keys(TOKEN_SIGNING_ALGORITHMS) as TokenSigningAlgorithm[],
+    default: DEFAULT_TOKEN_SIGNING_ALGORITHM,
+  }),
   NOVU_REGION: str({ default: 'local' }),
   NOVU_SECRET_KEY: str({ default: '' }),
   INTERNAL_SERVICES_API_KEY: str({ default: undefined }),
