@@ -1,4 +1,3 @@
-import { generateKeyPairSync } from 'node:crypto';
 import { ClickHouseClient, createClickHouseClient } from '@novu/application-generic';
 import { type Connection, DalService } from '@novu/dal';
 import { testServer } from '@novu/testing';
@@ -8,6 +7,7 @@ import sinon from 'sinon';
 // The generated API SDK validates responses with `zod/v3`, so its validation errors are v3 `ZodError`s.
 import { ZodError } from 'zod/v3';
 import { bootstrap } from '../src/bootstrap';
+import { TEST_TOKEN_SIGNING_KEYS_ENV } from './token-signing-keys';
 
 let databaseConnection: Connection;
 const dalService = new DalService();
@@ -317,20 +317,8 @@ function logE2EFailure(error: unknown): void {
   }
 }
 
-function useRotatingTokenSigningKeys(): void {
-  if (process.env.NOVU_TOKEN_SIGNING_KEYS) {
-    return;
-  }
-
-  const newKey = () =>
-    Buffer.from(
-      generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' })
-    ).toString('base64');
-  process.env.NOVU_TOKEN_SIGNING_KEYS = `${newKey()},${newKey()}`;
-}
-
 before(async () => {
-  useRotatingTokenSigningKeys();
+  process.env.NOVU_TOKEN_SIGNING_KEYS = TEST_TOKEN_SIGNING_KEYS_ENV;
 
   /**
    * disable truncating for better error messages - https://www.chaijs.com/guide/styles/#configtruncatethreshold

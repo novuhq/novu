@@ -1,4 +1,4 @@
-import { createPrivateKey, createPublicKey, JsonWebKey, KeyObject } from 'node:crypto';
+import { createPublicKey, JsonWebKey, KeyObject } from 'node:crypto';
 import {
   buildDefaultSubscriptionIdentifier,
   createContextHash,
@@ -17,6 +17,7 @@ import {
 import { testServer, UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import jwt, { JwtHeader, JwtPayload } from 'jsonwebtoken';
+import { TEST_TOKEN_SIGNING_KEYS } from '../../../../e2e/token-signing-keys';
 import { startTelegramApiStub } from '../../agents/e2e/helpers/telegram-api-stub';
 import { NovuTokens } from '../../shared/services/novu-tokens.service';
 import { SubscriberSessionAuthStatsService } from '../../shared/services/subscriber-session-auth-stats.service';
@@ -132,8 +133,7 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
       header: JwtHeader;
       payload: JwtPayload;
     };
-    const [, previousEntry] = `${process.env.NOVU_TOKEN_SIGNING_KEYS}`.split(',');
-    const previousKey = createPrivateKey(Buffer.from(previousEntry, 'base64').toString('utf8'));
+    const previousKey = TEST_TOKEN_SIGNING_KEYS.previous;
     const previousKid = (await session.testAgent.get('/.well-known/jwks.json')).body.keys[1].kid as string;
     expect(previousKid).to.not.equal(header.kid);
     const fromPreviousKey = jwt.sign(payload, previousKey, {
