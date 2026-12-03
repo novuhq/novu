@@ -38,10 +38,7 @@ export const usePreferences = (options?: FetchPreferencesArgs) => {
     onCleanup(() => cleanup());
   });
 
-  createIdentitySwitchEffect(novuAccessor, () => {
-    mutate(undefined);
-    void refetch();
-  });
+  createIdentitySwitchEffect(novuAccessor, { reset: () => mutate(undefined), refetch: () => void refetch() });
 
   createEffect(() => {
     setLoading(preferences.loading);

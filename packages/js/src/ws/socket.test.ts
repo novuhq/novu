@@ -72,6 +72,8 @@ const createClient = () => {
       isExpired: (token) => isJwtExpired(token),
       renewAt: () => undefined,
       refresh: refreshSession,
+      isCurrentToken: () => true,
+      isSignedOut: false,
     },
   });
   emitSession(emitter, oldToken);

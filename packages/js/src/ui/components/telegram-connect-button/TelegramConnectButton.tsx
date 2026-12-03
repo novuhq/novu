@@ -2,6 +2,7 @@ import { createSignal, onCleanup, Show } from 'solid-js';
 import type { Context } from '../../../types';
 import { useTelegramConnection } from '../../api/hooks/useTelegramConnection';
 import { useNovu } from '../../context';
+import { createIdentitySwitchEffect } from '../../core/stores/events';
 import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
@@ -73,7 +74,16 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
 
   onCleanup(stopPolling);
 
-  const startPolling = () => {
+  // A connect started by the user before a sign-out or a switch must not finish as the next one.
+  const begin = createIdentitySwitchEffect(novuAccessor, {
+    reset: () => {
+      stopPolling();
+      setActionLoading(false);
+    },
+    refetch: () => {},
+  });
+
+  const startPolling = (isCurrent: () => boolean) => {
     stopPolling();
 
     const startedAt = Date.now();
@@ -95,7 +105,7 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
           limit: 1,
         });
 
-        if (committed) {
+        if (committed || !isCurrent()) {
           return;
         }
 
@@ -139,12 +149,16 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
       }
     } else {
       setActionLoading(true);
+      const isCurrent = begin();
 
       const result = await link({
         integrationIdentifier: integrationIdentifier(),
         context: context(),
         contextHash: contextHash(),
       });
+      if (!isCurrent()) {
+        return;
+      }
 
       if (result.error) {
         setActionLoading(false);
@@ -155,7 +169,7 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
 
       if (result.data?.url) {
         window.open(result.data.url, '_blank', 'noopener,noreferrer');
-        startPolling();
+        startPolling(isCurrent);
       } else {
         setActionLoading(false);
         props.onConnectError?.(new Error('Telegram link URL was not returned. Please try again.'));

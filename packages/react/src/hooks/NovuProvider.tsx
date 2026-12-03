@@ -26,9 +26,10 @@ const NovuContext = createContext<{ novu: Novu | undefined; realtime: boolean }>
  * Opens one Novu client for its children. The hooks below it show the data of whoever is signed in, and refetch when
  * another subscriber or context signs in.
  *
- * On sign-out, unmount `NovuProvider` or change its `key`. With a token source the client learns of a new user only at
- * the next renewal, and until then it keeps the previous user's session; a token route that answers 401 after
- * sign-out is retried every 10 seconds.
+ * On logout call `useNovu().signOut()`. When a user logs in or switches account without a reload, call
+ * `useNovu().signIn()` (or remount `NovuProvider` or change its `key`). A token route that answers 401 or 403, or a `getToken` that returns
+ * `null`, signs the client out the same way: the hooks and the Inbox show no data, the socket closes, and the token
+ * route is not called again. The client stays signed out until `signIn()`.
  *
  * When the user switches organization, change `context`; no `key` is needed. With a token source, the new context's
  * ids are sent to the token route, and the client signs in again with a new session and socket.

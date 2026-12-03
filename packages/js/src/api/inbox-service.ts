@@ -133,7 +133,6 @@ function appendTagsToSearchParams(searchParams: URLSearchParams, tags: TagsFilte
 }
 
 export class InboxService {
-  isSessionInitialized = false;
   #httpClient: HttpClient;
 
   constructor(options: InboxServiceOptions = {}) {
@@ -143,6 +142,18 @@ export class InboxService {
 
   get sessionToken(): string | undefined {
     return this.#httpClient.sessionToken;
+  }
+
+  get isSessionInitialized(): boolean {
+    return this.#httpClient.sessionToken !== undefined;
+  }
+
+  setSessionToken(token: string | undefined): void {
+    this.#httpClient.setAuthorizationToken(token);
+  }
+
+  get isSignedOut(): boolean {
+    return this.#httpClient.isSignedOut;
   }
 
   /** Signs in again after a token source failed to; see `Session.retrySignIn`. */
@@ -180,9 +191,7 @@ export class InboxService {
       },
       { skipSessionRefresh: true }
     )) as Session;
-    this.#httpClient.setAuthorizationToken(response.token);
     this.#httpClient.setKeylessHeader(response.applicationIdentifier);
-    this.isSessionInitialized = true;
 
     return response;
   }

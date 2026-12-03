@@ -41,7 +41,7 @@ export const usePreferences = (props?: UsePreferencesProps): UsePreferencesResul
     reset: () => {
       setData(undefined);
       setError(undefined);
-      setIsLoading(true);
+      setIsLoading(!novu.isSignedOut);
       setIsFetching(false);
     },
     refetch: () => void refetch(),

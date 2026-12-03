@@ -90,7 +90,7 @@ export class Socket extends BaseModule implements BaseSocketInterface {
 
   /** Sends the current token with the next connection attempt. */
   #useCurrentToken(socket: SocketIO): void {
-    socket.io.opts.query = { ...socket.io.opts.query, token: `${this.#token}` };
+    socket.io.opts.query = { ...socket.io.opts.query, token: this.#token };
     this.#handshakeToken = this.#token;
   }
 
@@ -154,7 +154,7 @@ export class Socket extends BaseModule implements BaseSocketInterface {
       reconnectionDelayMax: 10000,
       transports: ['websocket'],
       query: {
-        token: `${this.#token}`,
+        token: this.#token,
       },
       ...(this.#socketOptions ?? {}),
     });
@@ -262,7 +262,7 @@ export class Socket extends BaseModule implements BaseSocketInterface {
   }
 
   async connect(): Result<void> {
-    if (this.#token) {
+    if (this.#token && (this.#session?.isCurrentToken(this.#token) ?? true)) {
       return this.#handleConnectSocket();
     }
 
@@ -290,6 +290,10 @@ export class Socket extends BaseModule implements BaseSocketInterface {
   async disconnect(): Result<void> {
     if (this.#socketIo) {
       return this.#handleDisconnectSocket();
+    }
+    // NovuProvider unmount disconnects; that must not sign anyone in.
+    if (this.#session?.isSignedOut) {
+      return {};
     }
 
     return this.callWithSession(this.#handleDisconnectSocket.bind(this));

@@ -3,7 +3,7 @@ import { HttpError } from '../api/http-client';
 import { NovuEventEmitter } from '../event-emitter';
 import type { DefaultSchedule, Session as SessionResponse } from '../types';
 import { buildContextKey } from '../utils/build-context-key';
-import { NovuError, ReplacedSessionError, SubscriptionNotAllowedError } from '../utils/errors';
+import { NovuError, ReplacedSessionError, SignedOutError, SubscriptionNotAllowedError } from '../utils/errors';
 import { isBrowser } from '../utils/is-browser';
 import { decodeJwtHeader, decodeJwtPayload, EXPIRY_SKEW_MS, getJwtExpiresAt, isJwtExpired } from '../utils/jwt';
 import { type SessionIdentity, type SubscriberIdentity, type TokenIdentity, warnOnce } from './identity';
@@ -16,13 +16,24 @@ type TokenSessionClaims = {
 };
 
 /**
- * How long a token source is left alone after a sign-in or renewal failed. Requests made meanwhile fail at once
- * instead of each calling the customer's token endpoint again; 10 s matches socket.io's longest reconnect delay, so a
- * dead endpoint sees about one call per tab every 10 s, and a user who signs in again gets a working Inbox within 10 s.
+ * How long a token source is left alone after getting a token failed with an outage. Requests made meanwhile fail at
+ * once instead of each calling the customer's token endpoint again. 10 s matches socket.io's longest reconnect delay,
+ * so a dead endpoint sees about one call per tab every 10 s.
  */
 export const RENEWAL_COOLDOWN_MS = 10_000;
 
 const TOPIC_GRANT_TYP = 'novu-subscriber-topic-grant+jwt';
+
+/** Who the client was last signed in as. A sign-in after a sign-out counts as a change of subscriber. */
+type SignedInAs =
+  | { kind: 'never' }
+  | { kind: 'signedOut' }
+  | { kind: 'signedIn'; subscriberId: string | undefined; contextKey: string };
+
+type SessionStatus =
+  | { kind: 'active' }
+  | { kind: 'unavailable'; failedAt: number; error: unknown }
+  | { kind: 'signedOut' };
 
 function renewalTime({
   serverNow,
@@ -55,16 +66,20 @@ export class Session {
   #claims: TokenSessionClaims | undefined;
   /** Every token issued for the current subscriber and context; cleared when either changes. */
   #tokens = new Set<string>();
-  /** Who the client was last signed in as; kept across `changeIdentity`, so a switch is noticed when it resolves. */
-  #signedInAs: { subscriberId: string | undefined; contextKey: string } | undefined;
-  #lastFailure: { at: number; error: unknown } | undefined;
+  /** Kept across `changeIdentity`, so a switch is noticed when it resolves. */
+  #signedInAs: SignedInAs = { kind: 'never' };
+  #status: SessionStatus = { kind: 'active' };
   #onSubscriberChange: () => void;
+  #onSignOut: () => void;
+  /** Counts the app's signOut() calls, so a signIn() waiting on a request can tell them from a refusal. */
+  #signOuts = 0;
 
   constructor(
     {
       identity,
       defaultSchedule,
       onSubscriberChange,
+      onSignOut,
     }: {
       identity: SessionIdentity;
       defaultSchedule?: DefaultSchedule;
@@ -73,6 +88,7 @@ export class Session {
        * `changeIdentity` or a renewal, before `session.initialize.resolved` reaches any listener.
        */
       onSubscriberChange: () => void;
+      onSignOut: () => void;
     },
     inboxServiceInstance: InboxService,
     eventEmitterInstance: NovuEventEmitter
@@ -82,6 +98,7 @@ export class Session {
     this.#identity = identity;
     this.#defaultSchedule = defaultSchedule;
     this.#onSubscriberChange = onSubscriberChange;
+    this.#onSignOut = onSignOut;
     this.#initialToken = identity.kind === 'token' ? identity.initialToken : undefined;
   }
 
@@ -90,6 +107,9 @@ export class Session {
   }
 
   public get subscriberId(): string | undefined {
+    if (this.isSignedOut) {
+      return undefined;
+    }
     if (this.#identity.kind === 'subscriber') {
       return this.#identity.subscriber.subscriberId;
     }
@@ -174,7 +194,7 @@ export class Session {
 
     const subscriberUnchanged = current.subscriber.subscriberId === identity.subscriber.subscriberId;
     const contextUnchanged = JSON.stringify(current.context) === JSON.stringify(identity.context);
-    if (subscriberUnchanged && contextUnchanged) {
+    if (subscriberUnchanged && contextUnchanged && !this.isSignedOut) {
       return;
     }
 
@@ -183,6 +203,7 @@ export class Session {
     this.#identity = identity;
     this.#tokens.clear();
     this.#session = undefined;
+    this.#status = { kind: 'active' };
 
     // Let a request that is already running finish first, so its token cannot overwrite the new one.
     while (this.#inFlight) {
@@ -202,6 +223,7 @@ export class Session {
    * Only a token source renews here (see `isExpired`); a subscriber session renews after a 401.
    */
   public async tokenForRequest(currentToken: string | undefined): Promise<string | undefined> {
+    this.throwIfSignedOut();
     if (this.#identity.kind !== 'token' || currentToken === undefined) {
       return currentToken;
     }
@@ -209,6 +231,7 @@ export class Session {
     while (this.#inFlight) {
       await this.#inFlight;
     }
+    this.throwIfSignedOut();
     const session = this.#session;
     if (session && this.#tokens.has(currentToken)) {
       if (!this.isExpired(session.token)) {
@@ -218,8 +241,13 @@ export class Session {
       if (renewed) {
         return renewed;
       }
+      this.throwIfSignedOut();
       if (this.#tokens.has(currentToken)) {
-        throw new NovuError('The session could not be renewed, so the request was not sent', this.#lastFailure?.error);
+        const status = this.#status;
+        throw new NovuError(
+          'The session could not be renewed, so the request was not sent',
+          status.kind === 'unavailable' ? status.error : undefined
+        );
       }
     }
 
@@ -257,13 +285,16 @@ export class Session {
       return undefined;
     }
 
-    let grant: string;
+    let grant: string | null;
     try {
       grant = await identity.getToken({ topicKey });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       warnOnce(`[Novu] ${reason}. Subscribing to ${topicKey} is shown as not allowed.`);
       throw new SubscriptionNotAllowedError(topicKey, error);
+    }
+    if (grant === null) {
+      throw new SubscriptionNotAllowedError(topicKey, undefined);
     }
 
     if (decodeJwtHeader(grant)?.typ !== TOPIC_GRANT_TYP) {
@@ -281,6 +312,43 @@ export class Session {
     return this.#tokens.has(token);
   }
 
+  /** True after `signOut()` or a refused sign-in, until `signIn()` or a change of subscriber or context. */
+  public get isSignedOut(): boolean {
+    return this.#status.kind === 'signedOut';
+  }
+
+  public throwIfSignedOut(): void {
+    if (this.isSignedOut) {
+      throw new SignedOutError();
+    }
+  }
+
+  /**
+   * Also cancels a sign-in started after the last sign-out, so its answer cannot sign the user back in. Already signed
+   * out, it tells listeners only when it cancelled a sign-in.
+   */
+  public signOut(): void {
+    if (!this.isSignedOut || this.#inFlight) {
+      this.#signOuts += 1;
+      this.#signOut();
+    }
+  }
+
+  /**
+   * A token source is asked again even while signed in: the app's login changed, and a sign-in already running may
+   * have started before it. Another user in its answer is a switch, as on renewal.
+   */
+  public async signIn(): Promise<void> {
+    const signOuts = this.#signOuts;
+    while (this.#inFlight) {
+      await this.#inFlight;
+    }
+    // The app's signOut() while this waited wins; an older request's refusal does not.
+    if (signOuts === this.#signOuts && (this.isSignedOut || !this.#session || this.#identity.kind === 'token')) {
+      await this.#start(false);
+    }
+  }
+
   /**
    * Asks the server for a new token for the current subscriber and context, for example after the old one expired.
    * Callers that ask while a session request is already running share that request.
@@ -291,7 +359,7 @@ export class Session {
    * - the current token of a subscriber session that has not expired → `undefined`: the 401 has another cause, and
    *   a new token would not fix it;
    * - otherwise the session is renewed. A token source always renews: its 401 can come from clock skew. Within
-   *   `RENEWAL_COOLDOWN_MS` of its last failed renewal it resolves to `undefined` without asking again.
+   *   `RENEWAL_COOLDOWN_MS` of an outage, or while signed out, it resolves to `undefined` without asking.
    *
    * Resolves to the token to use instead: newer than the stale one, for the same subscriber and context. A renewal
    * that fails or signs in someone else resolves to `undefined`, so the request is not resent as them.
@@ -314,7 +382,7 @@ export class Session {
     if (this.#inFlight) {
       return this.#inFlight;
     }
-    if (this.#inCooldown()) {
+    if (this.#inCooldown() || this.isSignedOut) {
       return Promise.resolve(undefined);
     }
 
@@ -322,35 +390,51 @@ export class Session {
   }
 
   /**
-   * Signs in again after a token source failed to, once `RENEWAL_COOLDOWN_MS` has passed since the failure.
-   * Returns whether a session request is running, so `session.initialize.resolved` will follow. A subscriber session
-   * is not retried.
+   * Lets a call that found no session wait for a sign-in: the one running, or a new one when a token source failed
+   * with an outage more than `RENEWAL_COOLDOWN_MS` ago. While signed out it starts nothing: only `signIn()` (or a
+   * change of subscriber or context) signs in again. A subscriber signed in with a hash never retries.
    */
   public retrySignIn(): boolean {
-    if (this.#identity.kind !== 'token' || this.#inCooldown()) {
+    if (this.#inFlight) {
+      return true;
+    }
+    if (this.#identity.kind !== 'token' || this.isSignedOut || this.#inCooldown()) {
       return false;
     }
-    if (!this.#inFlight) {
-      void this.#start(false);
-    }
+    void this.#start(false);
 
     return true;
   }
 
   #inCooldown(): boolean {
-    return this.#lastFailure !== undefined && Date.now() - this.#lastFailure.at < RENEWAL_COOLDOWN_MS;
+    const status = this.#status;
+    switch (status.kind) {
+      case 'active':
+      case 'signedOut':
+        return false;
+      case 'unavailable':
+        return Date.now() - status.failedAt < RENEWAL_COOLDOWN_MS;
+      default: {
+        const unhandled: never = status;
+
+        return unhandled;
+      }
+    }
   }
 
   #start(renew: boolean): Promise<string | undefined> {
-    const request = this.#requestSession(renew).finally(() => {
-      this.#inFlight = undefined;
+    const request: Promise<string | undefined> = this.#requestSession(renew, () => {
+      // Before its result is emitted, so a call made by a listener does not wait on a request that already ended.
+      if (this.#inFlight === request) {
+        this.#inFlight = undefined;
+      }
     });
     this.#inFlight = request;
 
     return request;
   }
 
-  async #requestSession(renew: boolean): Promise<string | undefined> {
+  async #requestSession(renew: boolean, settle: () => void): Promise<string | undefined> {
     const identity = this.#identity;
     const args = this.#eventArgs(identity);
     try {
@@ -360,24 +444,24 @@ export class Session {
         identity.kind === 'token'
           ? await this.#exchangeLoginToken(identity, renew)
           : await this.#initializeSubscriberSession(identity, renew);
+      settle();
 
-      let subscriberChanged = false;
-      if (identity === this.#identity) {
-        this.#session = response;
-        this.#claims = identity.kind === 'token' ? this.#readClaims(response.token, this.#claims) : undefined;
-        /*
-         * A token source can sign in someone else on renewal (a logout and login in the same tab). The old
-         * tokens then belong to the previous subscriber: a request sent with one must not be resent as the new one.
-         */
-        subscriberChanged = this.#recordSignedIn();
-        if (subscriberChanged) {
-          this.#tokens.clear();
-        }
-        this.#tokens.add(response.token);
-        this.#lastFailure = undefined;
-        if (identity.kind === 'token') {
-          this.#warnOnContextMismatch(identity);
-        }
+      if (identity !== this.#identity) {
+        return undefined;
+      }
+
+      this.#session = response;
+      this.#claims = identity.kind === 'token' ? this.#readClaims(response.token, this.#claims) : undefined;
+      // Before recording: `subscriberId` reads as undefined while signed out.
+      this.#status = { kind: 'active' };
+      const subscriberChanged = this.#recordSignedIn();
+      if (subscriberChanged) {
+        this.#tokens.clear();
+      }
+      this.#tokens.add(response.token);
+      this.#inboxService.setSessionToken(response.token);
+      if (identity.kind === 'token') {
+        this.#warnOnContextMismatch(identity);
       }
 
       if (response?.applicationIdentifier?.startsWith('pk_keyless_')) {
@@ -392,20 +476,42 @@ export class Session {
       }
       this.#emitter.emit('session.initialize.resolved', { args, data: response });
 
-      return identity === this.#identity && !subscriberChanged ? response.token : undefined;
+      return subscriberChanged ? undefined : response.token;
     } catch (error) {
-      if (identity === this.#identity) {
-        this.#recordFailure(identity, error);
+      settle();
+      if (identity !== this.#identity) {
+        return undefined;
       }
+      if (error instanceof SignedOutError) {
+        this.#signOut();
+
+        return undefined;
+      }
+      this.#recordFailure(identity, error);
       this.#emitter.emit('session.initialize.resolved', { args, error });
 
       return undefined;
     }
   }
 
+  #signOut(): void {
+    const args = this.#eventArgs(this.#identity);
+    // A session request still running compares against this identity object, so it records nothing.
+    this.#identity = { ...this.#identity };
+    this.#inFlight = undefined;
+    this.#session = undefined;
+    this.#claims = undefined;
+    this.#tokens.clear();
+    this.#signedInAs = { kind: 'signedOut' };
+    this.#status = { kind: 'signedOut' };
+    this.#inboxService.setSessionToken(undefined);
+    this.#onSignOut();
+    this.#emitter.emit('session.initialize.resolved', { args, error: new SignedOutError() });
+  }
+
   #recordFailure(identity: SessionIdentity, error: unknown): void {
     if (identity.kind === 'token') {
-      this.#lastFailure = { at: Date.now(), error };
+      this.#status = { kind: 'unavailable', failedAt: Date.now(), error };
     }
     // A subscriber identity is known without a session, so the previous one's data goes even when this failed.
     if (identity.kind === 'subscriber' && this.#recordSignedIn()) {
@@ -424,13 +530,21 @@ export class Session {
 
   #recordSignedIn(): boolean {
     const previous = this.#signedInAs;
-    const current = { subscriberId: this.subscriberId, contextKey: this.contextKey };
+    const current = { kind: 'signedIn', subscriberId: this.subscriberId, contextKey: this.contextKey } as const;
     this.#signedInAs = current;
+    switch (previous.kind) {
+      case 'never':
+        return false;
+      case 'signedOut':
+        return true;
+      case 'signedIn':
+        return previous.subscriberId !== current.subscriberId || previous.contextKey !== current.contextKey;
+      default: {
+        const unhandled: never = previous;
 
-    return (
-      previous !== undefined &&
-      (previous.subscriberId !== current.subscriberId || previous.contextKey !== current.contextKey)
-    );
+        return unhandled;
+      }
+    }
   }
 
   #readClaims(token: string, previous: TokenSessionClaims | undefined): TokenSessionClaims {
@@ -513,12 +627,18 @@ export class Session {
 
   /** The customer sees nothing in the Inbox while their token source fails, so the reason goes to the console. */
   async #fetchLoginToken(identity: TokenIdentity): Promise<string> {
+    let token: string | null;
     try {
-      return await identity.getToken(identity.context ? { context: identity.context } : {});
+      token = await identity.getToken(identity.context ? { context: identity.context } : {});
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       warnOnce(`[Novu] ${reason}. The Inbox stays signed out until getting a token succeeds.`);
       throw error;
     }
+    if (token === null) {
+      throw new SignedOutError();
+    }
+
+    return token;
   }
 }

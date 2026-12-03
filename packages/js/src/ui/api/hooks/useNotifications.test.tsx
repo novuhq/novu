@@ -28,7 +28,13 @@ const fakeFetch = vi.fn(async (url: string, init: RequestInit) => {
     const { subscriberToken } = JSON.parse(init.body as string) as { subscriberToken: string };
     const subscriberId = subscriberToken.replace('login:', '');
 
-    return json(200, { data: { token: createJwt({ subscriberId }), contextKeys: [] } });
+    return json(200, {
+      data: {
+        token: createJwt({ subscriberId }),
+        contextKeys: [],
+        unreadCount: { total: inboxOf(subscriberId).length, severity: {} },
+      },
+    });
   }
   const caller = subscriberOf((init.headers as Record<string, string>).Authorization.replace('Bearer ', ''));
   if (signedOut.has(caller)) {

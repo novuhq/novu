@@ -175,7 +175,7 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
       setData(undefined);
       setHasMore(false);
       setError(undefined);
-      setIsLoading(true);
+      setIsLoading(!novu.isSignedOut);
       setIsFetching(false);
     },
     refetch: () => void refetch(),

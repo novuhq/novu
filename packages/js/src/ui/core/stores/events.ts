@@ -1,7 +1,12 @@
 import { Accessor, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
 import type { EventHandler, EventNames, Events, SocketEventNames } from '../../../event-emitter';
 import type { Novu } from '../../../novu';
-import { getIdentityKey, subscribeToIdentity, subscribeToIdentitySwitch } from '../../internal/identity';
+import {
+  getIdentityKey,
+  type IdentitySwitchHandlers,
+  subscribeToIdentity,
+  subscribeToIdentitySwitch,
+} from '../../internal/identity';
 import { subscribeToSocketReconnect } from '../../internal/socketReconnect';
 import { isWebLocksSupported, requestLock } from '../browser';
 
@@ -20,11 +25,29 @@ export const createNovuEventEffect = <E extends EventNames>(
   });
 };
 
-/** Runs `onSwitch` when another subscriber or context signs in on the current `Novu` instance. */
-export const createIdentitySwitchEffect = (novu: Accessor<Novu>, onSwitch: () => void) => {
+/**
+ * Returns `begin`: the `isCurrent` it returns stays true until the next reset, so work started before a sign-out or a
+ * switch (a poll, a request) can drop its result.
+ */
+export const createIdentitySwitchEffect = (novu: Accessor<Novu>, handlers: IdentitySwitchHandlers) => {
+  let generation = 0;
   createEffect(() => {
-    onCleanup(subscribeToIdentitySwitch(novu(), onSwitch));
+    onCleanup(
+      subscribeToIdentitySwitch(novu(), {
+        reset: () => {
+          generation += 1;
+          handlers.reset();
+        },
+        refetch: handlers.refetch,
+      })
+    );
   });
+
+  return () => {
+    const started = generation;
+
+    return () => generation === started;
+  };
 };
 
 /** The current identity key (`getIdentityKey`), re-read on every sign-in; a renewal for the same identity does not notify. */

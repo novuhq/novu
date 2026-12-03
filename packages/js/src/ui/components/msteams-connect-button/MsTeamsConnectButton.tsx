@@ -3,6 +3,7 @@ import type { ConnectionMode } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
 import { useChannelConnection } from '../../api/hooks/useChannelConnection';
 import { useNovu } from '../../context';
+import { createIdentitySwitchEffect } from '../../core/stores/events';
 import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
@@ -73,18 +74,26 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
 
   const timeoutIdRef: { current: ReturnType<typeof setTimeout> | null } = { current: null };
 
-  onCleanup(() => {
+  const stopPolling = () => {
     if (timeoutIdRef.current !== null) {
       clearTimeout(timeoutIdRef.current);
       timeoutIdRef.current = null;
     }
+  };
+
+  onCleanup(stopPolling);
+
+  // A connect started by the user before a sign-out or a switch must not finish as the next one.
+  const begin = createIdentitySwitchEffect(novuAccessor, {
+    reset: () => {
+      stopPolling();
+      setActionLoading(false);
+    },
+    refetch: () => {},
   });
 
-  const startPolling = (connId: string) => {
-    if (timeoutIdRef.current !== null) {
-      clearTimeout(timeoutIdRef.current);
-      timeoutIdRef.current = null;
-    }
+  const startPolling = (connId: string, isCurrent: () => boolean) => {
+    stopPolling();
 
     const startedAt = Date.now();
 
@@ -94,6 +103,9 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
           const response = await novuAccessor().channelConnections.get({
             identifier: connId,
           });
+          if (!isCurrent()) {
+            return;
+          }
 
           if (response.data) {
             timeoutIdRef.current = null;
@@ -123,22 +135,27 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
     schedulePoll(POLL_INITIAL_INTERVAL_MS);
   };
 
+  const handleDisconnect = async () => {
+    const identifier = connection()?.identifier;
+    if (!identifier) return;
+
+    const result = await disconnect(identifier);
+    if (result.error) {
+      props.onDisconnectError?.(result.error);
+    } else {
+      props.onDisconnectSuccess?.();
+    }
+  };
+
   const handleClick = async () => {
     if (isConnected()) {
-      const identifier = connection()?.identifier;
-      if (!identifier) return;
-
-      const result = await disconnect(identifier);
-      if (result.error) {
-        props.onDisconnectError?.(result.error);
-      } else {
-        props.onDisconnectSuccess?.();
-      }
+      await handleDisconnect();
     } else {
       const connId = connectionIdentifier();
       if (!connId) return;
 
       setActionLoading(true);
+      const isCurrent = begin();
 
       const mode = connectionMode();
       const result = await generateConnectOAuthUrl({
@@ -150,6 +167,9 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
         connectionMode: mode,
         autoLinkUser: mode === 'subscriber' ? (props.autoLinkUser ?? true) : false,
       });
+      if (!isCurrent()) {
+        return;
+      }
 
       if (result.error) {
         setActionLoading(false);
@@ -160,7 +180,7 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
 
       if (result.data?.url) {
         window.open(result.data.url, '_blank', 'noopener,noreferrer');
-        startPolling(connId);
+        startPolling(connId, isCurrent);
       } else {
         setActionLoading(false);
         props.onConnectError?.(new Error('OAuth URL was not returned. Please try again.'));
