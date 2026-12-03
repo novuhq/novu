@@ -122,7 +122,7 @@ export async function getPublicKey(env: IEnv, alg: TokenSigningAlgorithm, kid: s
   const mayFetch = current.attemptedAt === undefined || now - current.attemptedAt >= REFETCH_INTERVAL_MS;
   if (isStale && mayFetch) {
     await refresh(current);
-  } else if (current.inFlight) {
+  } else if (isStale && current.inFlight) {
     await settled(current.inFlight);
   }
 
