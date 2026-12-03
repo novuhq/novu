@@ -270,8 +270,11 @@ export class MailgunEmailProvider extends BaseProvider implements IEmailProvider
       const computedSignature = createHmac('sha256', webhookSigningKey).update(data).digest('hex');
 
       const computedBuffer = Buffer.from(computedSignature);
-      const receivedBuffer = Buffer.from(signature);
-      const isValid = computedBuffer.length === receivedBuffer.length && timingSafeEqual(computedBuffer, receivedBuffer);
+      const receivedBuffer = Buffer.from(
+        typeof signature === 'string' && signature.length === computedSignature.length ? signature : ''
+      );
+      const isValid =
+        computedBuffer.length === receivedBuffer.length && timingSafeEqual(computedBuffer, receivedBuffer);
 
       return {
         success: isValid,
@@ -282,6 +285,7 @@ export class MailgunEmailProvider extends BaseProvider implements IEmailProvider
     }
   }
 
+  // biome-ignore lint/suspicious/noExplicitAny: pre-existing; mirrors the untyped provider webhook body contract
   getMessageId(body: any): string[] {
     try {
       const messageId = body['event-data']?.message?.headers?.['message-id'] || body['event-data']?.id;
@@ -297,6 +301,7 @@ export class MailgunEmailProvider extends BaseProvider implements IEmailProvider
     }
   }
 
+  // biome-ignore lint/suspicious/noExplicitAny: pre-existing; mirrors the untyped provider webhook body contract
   parseEventBody(body: any): IEmailEventBody | undefined {
     try {
       const eventData = body['event-data'];

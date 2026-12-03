@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 
 export function areSecretsEqual(expected: string | null | undefined, provided: string | null | undefined): boolean {
-  if (!expected || !provided) {
+  if (!expected || typeof provided !== 'string' || provided.length !== expected.length) {
     return false;
   }
 
