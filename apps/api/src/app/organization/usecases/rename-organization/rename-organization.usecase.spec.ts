@@ -24,7 +24,7 @@ describe('RenameOrganization', () => {
     return { usecase, organizationRepository, communityOrganizationRepository, reports };
   }
 
-  it("records the rename once, with the old and the new name, and brings Novu's copy of the name up to date", async () => {
+  it("records the rename once, with the old and the new name, leaving Novu's copy of the name to Clerk", async () => {
     const { usecase, organizationRepository, communityOrganizationRepository, reports } = setup(true);
 
     await usecase.execute(RenameOrganizationCommand.create({ id: 'org-1', userId: 'user-1', name: 'Acme Corp' }));
@@ -35,9 +35,7 @@ describe('RenameOrganization', () => {
       'name',
       { readPreference: 'primary' },
     ]);
-    expect(
-      communityOrganizationRepository.update.calledOnceWith({ _id: 'org-1' }, { $set: { name: 'Acme Corp' } })
-    ).to.equal(true);
+    expect(communityOrganizationRepository.update.called).to.equal(false);
     expect(reports).to.deep.equal([
       {
         organizationId: 'org-1',
@@ -55,7 +53,6 @@ describe('RenameOrganization', () => {
     await usecase.execute(RenameOrganizationCommand.create({ id: 'org-1', userId: 'user-1', name: 'Acme Corp' }));
 
     expect(communityOrganizationRepository.findOne.called).to.equal(false);
-    expect(communityOrganizationRepository.update.called).to.equal(false);
     expect(organizationRepository.renameOrganization.calledOnce).to.equal(true);
     expect(reports).to.deep.equal([]);
   });

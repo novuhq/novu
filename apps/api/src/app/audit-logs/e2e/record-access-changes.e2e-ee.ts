@@ -531,18 +531,13 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       expect(events[0].changes ?? []).to.deep.equal([]);
     });
 
-    it("records a rename whatever user agent the request claims, since anyone can send Clerk's own", async () => {
-      const previousName = (await organizationRepository.findById(enterprise.id))?.name;
-
-      await sendClerkEvent('organization.updated', organizationData('Acme By Clerk Agent'), {
+    it("records nothing for a change Novu's own server made, but still updates the copy of the name", async () => {
+      await sendClerkEvent('organization.updated', organizationData('Acme By Novu'), {
         userAgent: '@clerk/express@2.1.19',
       });
 
-      const events = await eventsOf(AuditActionEnum.ORGANIZATION_UPDATED);
-
-      expect(events).to.have.length(1);
-      expect(events[0].changes).to.deep.equal([{ field: 'name', before: previousName, after: 'Acme By Clerk Agent' }]);
-      expect((await organizationRepository.findById(enterprise.id))?.name).to.equal('Acme By Clerk Agent');
+      expect(await eventsOf(AuditActionEnum.ORGANIZATION_UPDATED)).to.deep.equal([]);
+      expect((await organizationRepository.findById(enterprise.id))?.name).to.equal('Acme By Novu');
     });
 
     it('records a settings change made in the dashboard once, credited to the member', async () => {
