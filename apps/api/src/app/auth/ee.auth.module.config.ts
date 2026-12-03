@@ -7,6 +7,8 @@ import {
   PlatformException,
   SubscriberTokensRequirement,
 } from '@novu/application-generic';
+import { NovuTokens } from '../shared/services/novu-tokens.service';
+import { SubscriberSessionVerifier } from '../shared/services/subscriber-session-verifier.service';
 import { RootEnvironmentGuard } from './framework/root-environment-guard.service';
 import { AuthService } from './services/auth.service';
 import { ApiKeyStrategy } from './services/passport/apikey.strategy';
@@ -33,6 +35,8 @@ export function getEEModuleConfig(): ModuleMetadata {
       featureFlagsService,
       InMemoryLRUCacheService,
       SubscriberTokensRequirement,
+      NovuTokens,
+      SubscriberSessionVerifier,
       RootEnvironmentGuard,
     ],
     exports: [...eeAuthModule.exports, RootEnvironmentGuard, AuthService, FeatureFlagsService],
