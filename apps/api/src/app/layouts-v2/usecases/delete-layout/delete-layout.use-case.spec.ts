@@ -85,7 +85,8 @@ describe('DeleteLayoutUseCase', () => {
       controlValuesRepositoryMock as any,
       analyticsServiceMock as any,
       moduleRefMock as any,
-      pinoLoggerMock as any
+      pinoLoggerMock as any,
+      { record: sinon.stub().resolves() } as any
     );
 
     // Default mocks

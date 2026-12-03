@@ -40,7 +40,7 @@ export async function handleWebSocketUpgrade(context: Context) {
 // Send message handler - Protected by internal API key authentication
 export async function handleSendMessage(context: Context) {
   try {
-    const { userId, event, data, environmentId, contextKeys } = await context.req.json();
+    const { userId, event, data, environmentId, contextKeys, subscriberTokensRequired } = await context.req.json();
 
     // Validate required fields
     if (!userId || !event) {
@@ -76,7 +76,9 @@ export async function handleSendMessage(context: Context) {
     const id = namespace.idFromName(roomId);
     const stub = namespace.get(id);
 
-    context.executionCtx.waitUntil(stub.sendToUser(userId, event, data, safeContextKeys));
+    context.executionCtx.waitUntil(
+      stub.sendToUser(userId, event, data, safeContextKeys, subscriberTokensRequired === true)
+    );
 
     return context.json({ success: true, roomId, timestamp: new Date().toISOString() });
   } catch (error) {

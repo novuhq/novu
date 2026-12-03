@@ -1,13 +1,26 @@
 import { BadRequestException, Injectable, UnprocessableEntityException } from '@nestjs/common';
-import { encryptApiKey, FeatureFlagsService, SYSTEM_LIMITS } from '@novu/application-generic';
+import {
+  AuditLogService,
+  encryptApiKey,
+  FeatureFlagsService,
+  runWithoutAuditRecording,
+  SYSTEM_LIMITS,
+} from '@novu/application-generic';
 import { EnvironmentEntity, EnvironmentRepository, NotificationGroupRepository } from '@novu/dal';
-import { EnvironmentEnum, EnvironmentTypeEnum, FeatureFlagsKeysEnum, PROTECTED_ENVIRONMENTS } from '@novu/shared';
+import {
+  AuditActionEnum,
+  EnvironmentEnum,
+  EnvironmentTypeEnum,
+  FeatureFlagsKeysEnum,
+  PROTECTED_ENVIRONMENTS,
+} from '@novu/shared';
 import { createHash } from 'crypto';
 import { nanoid } from 'nanoid';
 import { CreateNovuIntegrationsCommand } from '../../../integrations/usecases/create-novu-integrations/create-novu-integrations.command';
 import { CreateNovuIntegrations } from '../../../integrations/usecases/create-novu-integrations/create-novu-integrations.usecase';
 import { CreateDefaultLayout, CreateDefaultLayoutCommand } from '../../../layouts-v1/usecases';
 import { EnvironmentResponseDto } from '../../dtos/environment-response.dto';
+import { environmentResource } from '../environment-audit';
 import { GenerateUniqueApiKey } from '../generate-unique-api-key/generate-unique-api-key.usecase';
 import { CreateEnvironmentCommand } from './create-environment.command';
 
@@ -19,10 +32,41 @@ export class CreateEnvironment {
     private generateUniqueApiKey: GenerateUniqueApiKey,
     private createDefaultLayoutUsecase: CreateDefaultLayout,
     private createNovuIntegrationsUsecase: CreateNovuIntegrations,
-    private featureFlagsService: FeatureFlagsService
+    private featureFlagsService: FeatureFlagsService,
+    private auditLogService: AuditLogService
   ) {}
 
+  /**
+   * One created environment: its first key, default layout and Novu integrations record nothing on their own. It
+   * records once the environment is saved, even when that setup fails after it. The environments a new organization
+   * starts with (`system`) belong to creating it, so they aren't recorded at all.
+   */
   async execute(command: CreateEnvironmentCommand): Promise<EnvironmentResponseDto> {
+    const saved: { environment?: EnvironmentEntity } = {};
+
+    try {
+      return await runWithoutAuditRecording(() =>
+        this.create(command, (environment) => {
+          saved.environment = environment;
+        })
+      );
+    } finally {
+      if (saved.environment && !command.system) {
+        const { environment } = saved;
+
+        await this.auditLogService.record(command.organizationId, () => ({
+          action: AuditActionEnum.ENVIRONMENT_CREATED,
+          environmentId: environment._id,
+          resource: environmentResource(environment),
+        }));
+      }
+    }
+  }
+
+  private async create(
+    command: CreateEnvironmentCommand,
+    onSaved: (environment: EnvironmentEntity) => void
+  ): Promise<EnvironmentResponseDto> {
     if (command.returnApiKeys === undefined) {
       command.returnApiKeys = command.system === true;
     }
@@ -80,6 +124,9 @@ export class CreateEnvironment {
         },
       ],
     });
+
+    // The environment exists now: it records, whatever happens in the setup below.
+    onSaved(environment);
 
     if (!command.parentEnvironmentId) {
       await this.notificationGroupRepository.create({

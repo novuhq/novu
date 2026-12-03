@@ -69,6 +69,7 @@ export class RemoveMessagesBulk {
         event: eventMessage,
         userId: subscriber._id,
         _environmentId: subscriber._environmentId,
+        _organizationId: subscriber._organizationId,
         contextKeys: [],
       },
       groupId: subscriber._organizationId,

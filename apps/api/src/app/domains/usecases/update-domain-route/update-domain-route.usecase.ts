@@ -1,9 +1,16 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { AuditLogService } from '@novu/application-generic';
 import { AgentRepository, DomainRepository, DomainRouteRepository } from '@novu/dal';
-import { DomainRouteTypeEnum } from '@novu/shared';
+import { AuditActionEnum, DomainRouteTypeEnum } from '@novu/shared';
 import { DomainRouteResponseDto } from '../../dtos/domain-route-response.dto';
 import { toDomainRouteResponse } from '../../mappers/domain-route-response.mapper';
-import { assertAgentDestination, resolveAgentIdentifier, resolveDomainName } from '../domain-route.utils';
+import {
+  assertAgentDestination,
+  domainRouteAuditView,
+  domainRouteResource,
+  resolveAgentIdentifier,
+  resolveDomainName,
+} from '../domain-route.utils';
 import { UpdateDomainRouteCommand } from './update-domain-route.command';
 
 @Injectable()
@@ -11,7 +18,8 @@ export class UpdateDomainRoute {
   constructor(
     private readonly domainRepository: DomainRepository,
     private readonly domainRouteRepository: DomainRouteRepository,
-    private readonly agentRepository: AgentRepository
+    private readonly agentRepository: AgentRepository,
+    private readonly auditLogService: AuditLogService
   ) {}
 
   async execute(command: UpdateDomainRouteCommand): Promise<DomainRouteResponseDto> {
@@ -82,6 +90,14 @@ export class UpdateDomainRoute {
     if (!updated) {
       throw new NotFoundException(`Route "${command.address}@${domain.name}" not found.`);
     }
+
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.DOMAIN_ROUTE_UPDATED,
+      environmentId: command.environmentId,
+      resource: domainRouteResource(updated, domain.name),
+      before: domainRouteAuditView(currentRoute),
+      after: domainRouteAuditView(updated),
+    }));
 
     return toDomainRouteResponse(updated);
   }

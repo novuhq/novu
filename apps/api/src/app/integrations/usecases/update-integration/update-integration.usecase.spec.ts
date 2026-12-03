@@ -61,7 +61,8 @@ describe('UpdateIntegration - step integration overrides', () => {
       sinon.createStubInstance(AnalyticsService) as unknown as AnalyticsService,
       sinon.createStubInstance(EnvironmentRepository) as unknown as EnvironmentRepository,
       { setContext: sinon.stub(), trace: sinon.stub() } as unknown as PinoLogger,
-      controlValuesRepository as unknown as ControlValuesRepository
+      controlValuesRepository as unknown as ControlValuesRepository,
+      { record: sinon.stub().resolves() } as never
     );
   });
 
