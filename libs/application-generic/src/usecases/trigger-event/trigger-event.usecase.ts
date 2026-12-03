@@ -22,6 +22,7 @@ import { LogRepository, mapEventTypeToTitle, TraceLogRepository } from '../../se
 import { AnalyticsService } from '../../services/analytics.service';
 import { FeatureFlagsService } from '../../services/feature-flags';
 import { InMemoryLRUCacheService, InMemoryLRUCacheStore } from '../../services/in-memory-lru-cache';
+import { TriggerAttachmentsService } from '../../services/storage/trigger-attachments.service';
 import { CreateOrUpdateSubscriberCommand, CreateOrUpdateSubscriberUseCase } from '../create-or-update-subscriber';
 import { ProcessTenant, ProcessTenantCommand } from '../process-tenant';
 import { ResolveTriggerContexts, ResolveTriggerContextsCommand } from '../resolve-trigger-contexts';
@@ -50,7 +51,8 @@ export class TriggerEvent {
     private resolveTriggerContexts: ResolveTriggerContexts,
     private verifyPayload: VerifyPayload,
     private featureFlagsService: FeatureFlagsService,
-    private inMemoryLRUCacheService: InMemoryLRUCacheService
+    private inMemoryLRUCacheService: InMemoryLRUCacheService,
+    private triggerAttachmentsService: TriggerAttachmentsService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -176,9 +178,11 @@ export class TriggerEvent {
         // biome-ignore lint/plugin: bridge workflows are discovered at runtime and only carry the fields the trigger commands read
         (command.bridgeWorkflow as unknown as NotificationTemplateEntity);
 
+      let enqueuedSubscribers: number;
+
       switch (mappedCommand.addressingType) {
         case AddressingTypeEnum.MULTICAST: {
-          await this.triggerMulticast.execute(
+          enqueuedSubscribers = await this.triggerMulticast.execute(
             TriggerMulticastCommand.create({
               ...mappedCommand,
               actor: actorProcessed,
@@ -188,7 +192,7 @@ export class TriggerEvent {
           break;
         }
         case AddressingTypeEnum.BROADCAST: {
-          await this.triggerBroadcast.execute(
+          enqueuedSubscribers = await this.triggerBroadcast.execute(
             TriggerBroadcastCommand.create({
               ...mappedCommand,
               actor: actorProcessed,
@@ -198,7 +202,7 @@ export class TriggerEvent {
           break;
         }
         default: {
-          await this.triggerMulticast.execute(
+          enqueuedSubscribers = await this.triggerMulticast.execute(
             TriggerMulticastCommand.create({
               addressingType: AddressingTypeEnum.MULTICAST,
               ...(mappedCommand as TriggerMulticastCommand),
@@ -209,6 +213,17 @@ export class TriggerEvent {
           break;
         }
       }
+
+      // Every enqueued subscriber reads the attachments this trigger uploaded once.
+      await this.triggerAttachmentsService.addReaders(
+        {
+          organizationId,
+          environmentId,
+          transactionId: mappedCommand.transactionId,
+          attachments: mappedCommand.payload?.attachments,
+        },
+        enqueuedSubscribers
+      );
     } catch (e) {
       const error = e as Error;
       const isBadRequest = e instanceof BadRequestException;

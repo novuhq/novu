@@ -44,7 +44,7 @@ export class TriggerMulticast extends TriggerBase {
 
   @InstrumentUsecase()
   // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: sequential fan-out over single subscribers, then paged topic subscribers minus exclusions
-  async execute(command: TriggerMulticastCommand) {
+  async execute(command: TriggerMulticastCommand): Promise<number> {
     const { environmentId, organizationId, to: recipients, actor } = command;
 
     try {
@@ -166,6 +166,8 @@ export class TriggerMulticast extends TriggerBase {
           topicsUsed: topics.length,
         }
       );
+
+      return totalProcessed;
     } catch (e) {
       const error = e as Error;
       await this.createMulticastTrace(
