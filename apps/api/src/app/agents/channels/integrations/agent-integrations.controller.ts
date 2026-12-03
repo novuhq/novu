@@ -233,7 +233,9 @@ export class AgentIntegrationsController {
   @ApiResponse(AgentIntegrationResponseDto)
   @ApiOperation({
     summary: 'Update an agent integration',
-    description: 'Update which integration a link points to (by integration **identifier**, not the internal _id).',
+    description:
+      'Update which integration a link points to (by integration **identifier**, not the internal _id), and which ' +
+      'platform events Novu forwards to the agent bridge as `onPlatformEvent`.',
   })
   @ApiNotFoundResponse({
     description: 'The agent, integration, or link was not found.',
@@ -253,6 +255,7 @@ export class AgentIntegrationsController {
         agentIdentifier: identifier,
         agentIntegrationId,
         integrationIdentifier: body.integrationIdentifier,
+        platformEventsForward: body.platformEvents?.forward,
       })
     );
   }

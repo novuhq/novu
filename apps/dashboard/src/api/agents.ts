@@ -481,6 +481,8 @@ export type AgentIntegrationLink = {
    * active-channel limit (by connection order) — the agent won't respond on it.
    */
   exceedsPlanLimit?: boolean;
+  /** Platform event types forwarded to the bridge as `onPlatformEvent`. Absent when none are configured. */
+  platformEvents?: { forward: string[] };
 };
 
 export type ListAgentIntegrationsResponse = {
@@ -538,6 +540,20 @@ export async function addAgentIntegration(
   const response = await post<AgentIntegrationLinkEnvelope>(
     `/agents/${encodeURIComponent(agentIdentifier)}/integrations`,
     { environment, body }
+  );
+
+  return response.data;
+}
+
+export async function updateAgentIntegrationPlatformEvents(
+  environment: IEnvironment,
+  agentIdentifier: string,
+  agentIntegrationId: string,
+  forward: string[]
+): Promise<AgentIntegrationLink> {
+  const response = await patch<AgentIntegrationLinkEnvelope>(
+    `/agents/${encodeURIComponent(agentIdentifier)}/integrations/${encodeURIComponent(agentIntegrationId)}`,
+    { environment, body: { platformEvents: { forward } } }
   );
 
   return response.data;

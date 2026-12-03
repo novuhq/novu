@@ -153,4 +153,20 @@ export const customCodeAgent = agent('custom-code-agent', {
     ctx.humanResponse ? formatHumanResponse(ctx.humanResponse) : features.describeAction(action),
   onToolApproval: ({ toolCall, approved }) =>
     approved ? features.weather(String((toolCall.input as { city?: string }).city)) : `Skipped ${toolCall.name}`,
+  // Platform events Novu doesn't handle, when the integration forwards them (e.g. Slack `link_shared`).
+  onPlatformEvent: async (platform, event, ctx) => {
+    console.log(`[platform-event] ${platform} ${event.type} ${event.id}`);
+    if (platform !== 'slack' || !event.is('link_shared')) return;
+
+    const { channel, message_ts, unfurl_id, source, links } = event.payload;
+    const target = unfurl_id && source ? { unfurl_id, source } : { channel, ts: message_ts };
+    const unfurls = Object.fromEntries(
+      links.map((link) => [
+        link.url,
+        { blocks: [{ type: 'section', text: { type: 'mrkdwn', text: `*Preview from Novu:* <${link.url}>` } }] },
+      ])
+    );
+    const result = await ctx.platformApi.call('chat.unfurl', { ...target, unfurls });
+    console.log(`[platform-event] chat.unfurl -> ${JSON.stringify(result)}`);
+  },
 });
