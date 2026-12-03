@@ -72,7 +72,37 @@ async function fetchPublicKeys(apiUrl: string): Promise<PublicKeys> {
   return new Map(imported.filter((entry) => entry.length === 2));
 }
 
-let cache: { apiUrl: string; keys: PublicKeys; fetchedAt?: number; attemptedAt?: number } | undefined;
+interface IKeyCache {
+  apiUrl: string;
+  keys: PublicKeys;
+  fetchedAt?: number;
+  attemptedAt?: number;
+  inFlight?: Promise<void>;
+}
+
+let cache: IKeyCache | undefined;
+
+function refresh(current: IKeyCache): Promise<void> {
+  current.attemptedAt = Date.now();
+  current.inFlight ??= fetchPublicKeys(current.apiUrl)
+    .then((keys) => {
+      current.keys = keys;
+      current.fetchedAt = Date.now();
+    })
+    .catch((error) =>
+      console.error(`Failed to fetch the token signing keys from ${current.apiUrl}${JWKS_PATH}:`, error)
+    )
+    .finally(() => {
+      current.inFlight = undefined;
+    });
+
+  return current.inFlight;
+}
+
+// Waiters stop at the fetch timeout, in case the request that started the download was cancelled with it
+function settled(download: Promise<void>): Promise<void> {
+  return Promise.race([download, new Promise<void>((resolve) => setTimeout(resolve, FETCH_TIMEOUT_MS))]);
+}
 
 export async function getPublicKey(env: IEnv, alg: TokenSigningAlgorithm, kid: string): Promise<CryptoKey | undefined> {
   const apiUrl = env.API_URL;
@@ -91,19 +121,9 @@ export async function getPublicKey(env: IEnv, alg: TokenSigningAlgorithm, kid: s
   const isStale = !current.keys.has(kid) || current.fetchedAt === undefined || now - current.fetchedAt >= MAX_AGE_MS;
   const mayFetch = current.attemptedAt === undefined || now - current.attemptedAt >= REFETCH_INTERVAL_MS;
   if (isStale && mayFetch) {
-    const isWarm = current.fetchedAt !== undefined;
-    if (isWarm) {
-      current.attemptedAt = now;
-    }
-    try {
-      current.keys = await fetchPublicKeys(apiUrl);
-      current.fetchedAt = Date.now();
-    } catch (error) {
-      console.error(`Failed to fetch the token signing keys from ${apiUrl}${JWKS_PATH}:`, error);
-    }
-    if (!isWarm) {
-      current.attemptedAt = Date.now();
-    }
+    await refresh(current);
+  } else if (current.inFlight) {
+    await settled(current.inFlight);
   }
 
   const found = current.keys.get(kid);

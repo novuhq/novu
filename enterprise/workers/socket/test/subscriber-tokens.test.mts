@@ -38,11 +38,14 @@ class FakeApi {
   readonly lookups: string[] = [];
   readonly signingKeys: SigningKey[] = [signingKey()];
   jwksFetches = 0;
+  jwksDelayMs = 0;
   private server: Server = createServer((req, res) => {
     if (req.url === '/.well-known/jwks.json') {
       this.jwksFetches += 1;
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ keys: this.signingKeys.map(({ jwk }) => jwk) }));
+      setTimeout(() => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ keys: this.signingKeys.map(({ jwk }) => jwk) }));
+      }, this.jwksDelayMs);
 
       return;
     }
@@ -67,6 +70,10 @@ class FakeApi {
   async start(): Promise<string> {
     await new Promise<void>((resolve) => this.server.listen(0, '127.0.0.1', resolve));
 
+    return this.url();
+  }
+
+  url(): string {
     return `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
   }
 
@@ -285,6 +292,28 @@ describe('socket worker: signed subscriber tokens', () => {
       assert.equal((await upgrade(unconfigured.url, session(environmentId, 'token'), 'protocol')).status, 401);
     } finally {
       await unconfigured.worker.dispose();
+    }
+  });
+
+  test('jwks: concurrent token connects on a fresh isolate share one JWKS download and all open', async () => {
+    const fresh = await startSocketWorker(api.url());
+    api.jwksDelayMs = 500;
+    try {
+      const environmentId = objectId();
+      api.answers.set(environmentId, 'required');
+      const fetchesBefore = api.jwksFetches;
+
+      const sessions = Array.from({ length: 20 }, () => ({ ...session(environmentId, 'token'), label: 'cold-token' }));
+      const results = await Promise.all(sessions.map((subject) => upgrade(fresh.url, subject, 'protocol')));
+
+      assert.deepEqual(
+        results.map(({ status }) => status),
+        sessions.map(() => 101)
+      );
+      assert.equal(api.jwksFetches - fetchesBefore, 1, `fetched the JWKS ${api.jwksFetches - fetchesBefore} times`);
+    } finally {
+      api.jwksDelayMs = 0;
+      await fresh.worker.dispose();
     }
   });
 
