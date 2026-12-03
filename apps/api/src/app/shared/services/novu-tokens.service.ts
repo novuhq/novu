@@ -1,6 +1,13 @@
 import { createECDH, createHash, createPrivateKey, createPublicKey, hkdfSync, KeyObject } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { ContextPayload, EnvironmentId, ISubscriberPayload, SubscriberId } from '@novu/shared';
+import {
+  ChatProviderIdEnum,
+  ConnectionMode,
+  ContextPayload,
+  EnvironmentId,
+  ISubscriberPayload,
+  SubscriberId,
+} from '@novu/shared';
 import jwt, { JwtPayload, TokenExpiredError } from 'jsonwebtoken';
 
 type TokenTyp = `novu-${string}-${string}+jwt`;
@@ -13,6 +20,11 @@ interface TokenKindSpec {
 export const TOKEN_KINDS = {
   subscriberLogin: { typ: 'novu-subscriber-login+jwt', maxLifetimeSeconds: 60 * 60 },
   subscriberTopicGrant: { typ: 'novu-subscriber-topic-grant+jwt', maxLifetimeSeconds: 60 },
+  chatOAuthState: { typ: 'novu-chat-oauth-state+jwt', maxLifetimeSeconds: 5 * 60 },
+  legacyChatOAuthState: { typ: 'novu-legacy-chat-oauth-state+jwt', maxLifetimeSeconds: 15 * 60 },
+  azureSetupOAuthState: { typ: 'novu-azure-setup-oauth-state+jwt', maxLifetimeSeconds: 15 * 60 },
+  mcpOAuthState: { typ: 'novu-mcp-oauth-state+jwt', maxLifetimeSeconds: 5 * 60 },
+  mcpProviderRedirect: { typ: 'novu-mcp-provider-redirect+jwt', maxLifetimeSeconds: 24 * 60 * 60 },
 } as const satisfies Record<string, TokenKindSpec>;
 
 export type TokenKind = keyof typeof TOKEN_KINDS;
@@ -41,9 +53,82 @@ export type SubscriberTopicGrantClaims = {
   jti: string;
 };
 
+/** `state` of `POST /v1/integrations/chat/oauth` (Slack, MS Teams, Webex). */
+export type ChatOAuthStateClaims = {
+  iss: EnvironmentId;
+  organizationId: string;
+  integrationIdentifier: string;
+  providerId: ChatProviderIdEnum;
+  identifier?: string;
+  subscriberId?: SubscriberId;
+  context?: ContextPayload;
+  /** Trusted, session-validated context keys. When present the callback persists these directly. */
+  contextKeys?: string[];
+  mode?: 'connect' | 'link_user';
+  connectionMode?: ConnectionMode;
+  autoLinkUser?: boolean;
+  /** `false` when the caller may not create or replace a shared connection. Absent means allowed. */
+  canManageSharedConnections?: boolean;
+};
+
+/** `state` of the deprecated per-subscriber chat OAuth (`/v1/subscribers/:id/credentials/:provider/oauth`). */
+export type LegacyChatOAuthStateClaims = {
+  iss: EnvironmentId;
+  subscriberId: SubscriberId;
+  providerId: ChatProviderIdEnum;
+  integrationIdentifier?: string;
+  subscriberVerified: boolean;
+};
+
+/** `state` of the MS Teams Azure quick-setup OAuth. */
+export type AzureSetupOAuthStateClaims = {
+  iss: EnvironmentId;
+  organizationId: string;
+  integrationId: string;
+  userId: string;
+};
+
+/**
+ * `state` of the per-subscriber MCP OAuth. Some authorization servers (Campfire) refuse a `state` over
+ * 512 characters, so it carries only what finds the pending connection; the callback reads the rest,
+ * the organization included, from that row.
+ */
+export type McpOAuthStateClaims = {
+  iss: EnvironmentId;
+  /** Pending `mcp_connection` row id. */
+  sub: string;
+  nonce: string;
+  trustToolsOnConnect?: true;
+};
+
+/** The in-channel "Connect from provider" link of a provider-managed MCP. */
+export type McpProviderRedirectClaims = {
+  iss: EnvironmentId;
+  organizationId: string;
+  connectionId: string;
+  agentId: string;
+  agentMcpServerId: string;
+  /** Mongo `Subscriber._id`, not the external subscriberId. */
+  subscriberId: string;
+  mcpId: string;
+  externalVaultId: string;
+  externalWorkspaceId?: string;
+  conversationId?: string;
+  toolUseId?: string;
+  agentIdentifier?: string;
+  integrationIdentifier?: string;
+  platform?: string;
+  platformThreadId?: string;
+};
+
 type TokenClaims = {
   subscriberLogin: SubscriberLoginClaims;
   subscriberTopicGrant: SubscriberTopicGrantClaims;
+  chatOAuthState: ChatOAuthStateClaims;
+  legacyChatOAuthState: LegacyChatOAuthStateClaims;
+  azureSetupOAuthState: AzureSetupOAuthStateClaims;
+  mcpOAuthState: McpOAuthStateClaims;
+  mcpProviderRedirect: McpProviderRedirectClaims;
 };
 
 export type TokenVerification =
