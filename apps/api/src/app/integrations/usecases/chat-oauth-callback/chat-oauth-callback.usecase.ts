@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ChatProviderIdEnum } from '@novu/shared';
-import { peekOAuthStatePayload } from '../generate-chat-oath-url/chat-oauth-state.util';
+import { NovuTokens } from '../../../shared/services/novu-tokens.service';
+import { ChatOAuthState, verifyChatOAuthState } from '../generate-chat-oath-url/chat-oauth-state';
 import { ChatOauthCallbackCommand } from './chat-oauth-callback.command';
 import { ChatOauthCallbackResult } from './chat-oauth-callback.response';
 import { MsTeamsOauthCallbackCommand } from './msteams-oauth-callback/msteams-oauth-callback.command';
@@ -15,13 +16,14 @@ export class ChatOauthCallback {
   constructor(
     private slackOauthCallback: SlackOauthCallback,
     private msTeamsOauthCallback: MsTeamsOauthCallback,
-    private webexOauthCallback: WebexOauthCallback
+    private webexOauthCallback: WebexOauthCallback,
+    private novuTokens: NovuTokens
   ) {}
 
   async execute(command: ChatOauthCallbackCommand): Promise<ChatOauthCallbackResult> {
-    const providerId = this.extractProviderIdFromState(command.state);
+    const stateData = verifyChatOAuthState(this.novuTokens, command.state);
 
-    switch (providerId) {
+    switch (stateData.providerId) {
       case ChatProviderIdEnum.Slack:
       case ChatProviderIdEnum.Novu:
         if (!command.providerCode) {
@@ -29,10 +31,8 @@ export class ChatOauthCallback {
         }
 
         return await this.slackOauthCallback.execute(
-          SlackOauthCallbackCommand.create({
-            providerCode: command.providerCode,
-            state: command.state,
-          })
+          SlackOauthCallbackCommand.create({ providerCode: command.providerCode }),
+          stateData
         );
 
       case ChatProviderIdEnum.MsTeams:
@@ -41,8 +41,8 @@ export class ChatOauthCallback {
             tenant: command.tenant,
             adminConsent: command.adminConsent,
             providerCode: command.providerCode,
-            state: command.state,
-          })
+          }),
+          stateData
         );
 
       case ChatProviderIdEnum.WebexMessaging:
@@ -51,36 +51,27 @@ export class ChatOauthCallback {
         }
 
         return await this.webexOauthCallback.execute(
-          WebexOauthCallbackCommand.create({
-            providerCode: command.providerCode,
-            state: command.state,
-          })
+          WebexOauthCallbackCommand.create({ providerCode: command.providerCode }),
+          stateData
         );
 
       default:
-        throw new BadRequestException(`OAuth callback not supported for provider: ${providerId}`);
+        throw new BadRequestException(`OAuth callback not supported for provider: ${stateData.providerId}`);
     }
   }
 
-  /** Agent Inbox Slack failures land on the public result page. Every other callback keeps its error. */
-  resolveHumanRelayErrorRedirect(state: string): Promise<string | null> {
-    return this.slackOauthCallback.resolveHumanRelayErrorRedirect(state);
-  }
-
-  private extractProviderIdFromState(state: string): ChatProviderIdEnum {
+  /**
+   * Agent Inbox Slack failures land on the public result page. Every other callback, and a state
+   * this API did not sign, keeps its error.
+   */
+  async resolveHumanRelayErrorRedirect(state: string): Promise<string | null> {
+    let stateData: ChatOAuthState;
     try {
-      const preliminaryData = peekOAuthStatePayload<{ providerId?: ChatProviderIdEnum }>(state);
-
-      if (!preliminaryData.providerId) {
-        throw new BadRequestException('Invalid state: missing providerId');
-      }
-
-      return preliminaryData.providerId;
-    } catch (error) {
-      if (error instanceof BadRequestException) {
-        throw error;
-      }
-      throw new BadRequestException('Invalid OAuth state parameter - cannot extract provider');
+      stateData = verifyChatOAuthState(this.novuTokens, state);
+    } catch {
+      return null;
     }
+
+    return this.slackOauthCallback.resolveHumanRelayErrorRedirect(stateData);
   }
 }
