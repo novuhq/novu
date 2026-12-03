@@ -89,9 +89,10 @@ export class Socket extends BaseModule implements BaseSocketInterface {
   };
 
   /** socket.io asks for this on every connection attempt, so each one carries the newest session. */
-  #sendCurrentToken = (send: (auth: { token: string }) => void): void => {
+  #sendCurrentToken = (send: (auth: Record<string, unknown>) => void): void => {
     this.#handshakeToken = this.#token;
-    send({ token: this.#token });
+    const callerAuth = this.#socketOptions?.auth;
+    send({ ...(typeof callerAuth === 'object' && callerAuth !== null ? callerAuth : {}), token: this.#token });
   };
 
   /**
@@ -152,8 +153,8 @@ export class Socket extends BaseModule implements BaseSocketInterface {
     this.#socketIo = io(this.#socketUrl, {
       reconnectionDelayMax: 10000,
       transports: ['websocket'],
-      auth: this.#sendCurrentToken,
       ...(this.#socketOptions ?? {}),
+      auth: this.#sendCurrentToken,
     });
 
     const socket = this.#socketIo;

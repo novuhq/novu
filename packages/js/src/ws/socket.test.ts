@@ -19,6 +19,7 @@ const fakeSocketIo = vi.hoisted(() => {
       connect: () => {},
       disconnect: () => {},
       handshakeToken: undefined as string | undefined,
+      handshakeAuth: undefined as Record<string, unknown> | undefined,
       reattempt: () => {},
       io: {
         opts: {} as { query?: Record<string, string> },
@@ -36,7 +37,10 @@ vi.mock('socket.io-client', () => ({
   default: vi.fn(
     (
       _url: string,
-      options: { query?: Record<string, string>; auth: (send: (data: { token: string }) => void) => void }
+      options: {
+        query?: Record<string, string>;
+        auth: (send: (data: { token: string } & Record<string, unknown>) => void) => void;
+      }
     ) => {
       const socket = fakeSocketIo.create();
       socket.io.opts.query = options.query;
@@ -44,6 +48,7 @@ vi.mock('socket.io-client', () => ({
       const handshake = () =>
         options.auth((data) => {
           socket.handshakeToken = data.token;
+          socket.handshakeAuth = data;
         });
       handshake();
       socket.connect = vi.fn(handshake);
@@ -74,7 +79,7 @@ const emitSession = (emitter: NovuEventEmitter, token: string) =>
     data: { token } as Session,
   });
 
-const createClient = () => {
+const createClient = (socketOptions?: Record<string, unknown>) => {
   const emitter = new NovuEventEmitter();
   const refreshSession = vi.fn(async (): Promise<string | undefined> => {
     emitSession(emitter, newToken);
@@ -83,6 +88,7 @@ const createClient = () => {
   });
   const client = new Socket({
     socketUrl: 'https://ws.example.com',
+    socketOptions,
     inboxServiceInstance: new InboxService(),
     eventEmitterInstance: emitter,
     session: {
@@ -175,6 +181,21 @@ describe('Socket (socket.io)', () => {
     socket.reattempt();
 
     expect(socket.handshakeToken).toBe(newToken);
+  });
+
+  it("sends the caller's auth fields with the session, and the session wins over a caller token", async () => {
+    const { client } = createClient({ auth: { tenant: 'acme', token: 'caller-token' } });
+    await client.connect();
+    const socket = fakeSocketIo.current!;
+
+    expect(socket.handshakeAuth).toEqual({ tenant: 'acme', token: oldToken });
+
+    now += 2 * HOUR_MS;
+    socket.reattempt();
+    await flush();
+    socket.reattempt();
+
+    expect(socket.handshakeAuth).toEqual({ tenant: 'acme', token: newToken });
   });
 
   it('keeps trying to get a token when the refresh fails after a server disconnect', async () => {
