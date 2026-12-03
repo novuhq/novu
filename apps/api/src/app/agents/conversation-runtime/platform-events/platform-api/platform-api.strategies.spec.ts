@@ -3,20 +3,34 @@ import { isBlockedSlackMethod, platformApiStrategyFor, resolvePlatformApiUrl } f
 
 describe('platform API strategies', () => {
   describe('resolvePlatformApiUrl', () => {
-    it('keeps the path inside the API root', () => {
-      expect(resolvePlatformApiUrl('https://slack.com/api/', '/chat.unfurl')?.toString()).to.equal(
-        'https://slack.com/api/chat.unfurl'
+    const slack = {
+      baseUrl: () => 'https://slack.com/api/',
+      pathPattern: platformApiStrategyFor('slack')!.pathPattern,
+    };
+
+    it('builds the URL from one Slack method name', () => {
+      expect(resolvePlatformApiUrl(slack, '/chat.unfurl')?.toString()).to.equal('https://slack.com/api/chat.unfurl');
+      expect(resolvePlatformApiUrl(slack, '/conversations.info', { channel: 'C1' })?.toString()).to.equal(
+        'https://slack.com/api/conversations.info?channel=C1'
       );
       expect(
-        resolvePlatformApiUrl('https://slack.com/api', '/conversations.info', { channel: 'C1' })?.toString()
-      ).to.equal('https://slack.com/api/conversations.info?channel=C1');
+        resolvePlatformApiUrl({ ...slack, baseUrl: () => 'http://router.box/api' }, '/chat.unfurl')?.toString()
+      ).to.equal('http://router.box/api/chat.unfurl');
     });
 
-    it('refuses paths that would leave the root', () => {
-      expect(resolvePlatformApiUrl('https://slack.com/api/', '//evil.com/x')).to.equal(null);
-      expect(resolvePlatformApiUrl('https://slack.com/api/', '/../oauth')).to.equal(null);
-      expect(resolvePlatformApiUrl('https://slack.com/api/', 'https://evil.com')).to.equal(null);
-      expect(resolvePlatformApiUrl('https://slack.com/api/', '/a\\b')).to.equal(null);
+    it('refuses anything that is not a method name', () => {
+      for (const path of [
+        '//evil.com/x',
+        '/../oauth.v2.access',
+        'https://evil.com',
+        '/a\\b',
+        '/chat',
+        '/chat.unfurl/x',
+        '/chat.unfurl?x=1',
+        '/@evil.com',
+      ]) {
+        expect(resolvePlatformApiUrl(slack, path), path).to.equal(null);
+      }
     });
   });
 

@@ -89,9 +89,9 @@ export class PlatformApiProxyService {
       throw new ForbiddenException(blocked);
     }
 
-    const url = resolvePlatformApiUrl(strategy.baseUrl(), request.path, request.query);
+    const url = resolvePlatformApiUrl(strategy, request.path, request.query);
     if (!url) {
-      throw new UnprocessableEntityException("`path` must stay inside the platform's API root.");
+      throw new UnprocessableEntityException(`\`path\` is not a ${platform} API path (e.g. \`/chat.unfurl\`).`);
     }
 
     const body = request.body === undefined || request.method === 'GET' ? undefined : JSON.stringify(request.body);
