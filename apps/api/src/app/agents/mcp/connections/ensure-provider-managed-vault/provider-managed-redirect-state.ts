@@ -1,7 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
+import { EnvironmentId } from '@novu/shared';
 import { JwtPayload } from 'jsonwebtoken';
 
-import { McpProviderRedirectClaims, NovuTokens } from '../../../../shared/services/novu-tokens.service';
+import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
+import { OAuthState, readOAuthState, signOAuthState } from '../../../../shared/services/oauth-state-token';
 import { buildAgentApiRootUrl } from '../../../shared/util/agent-api-root-url';
 
 /**
@@ -24,10 +25,31 @@ export const PROVIDER_MANAGED_REDIRECT_PATH = '/v1/agents/mcp/provider-managed/r
  * signed payload itself stays compact because we re-derive the Claude URL
  * from the state at click time, instead of round-tripping a full URL.
  */
-export type ProviderManagedRedirectState = Omit<McpProviderRedirectClaims, 'iss'> & { environmentId: string };
+export type McpProviderRedirectClaims = {
+  iss: EnvironmentId;
+  organizationId: string;
+  connectionId: string;
+  agentId: string;
+  agentMcpServerId: string;
+  subscriberId: string;
+  mcpId: string;
+  externalVaultId: string;
+  externalWorkspaceId?: string;
+  conversationId?: string;
+  toolUseId?: string;
+  agentIdentifier?: string;
+  integrationIdentifier?: string;
+  platform?: string;
+  platformThreadId?: string;
+};
 
-/** Maximum lifetime of a signed redirect link before re-issue is required. */
-const PROVIDER_MANAGED_REDIRECT_TTL_SECONDS = 24 * 60 * 60;
+declare module '../../../../shared/services/novu-tokens.service' {
+  interface TokenClaims {
+    mcpProviderRedirect: McpProviderRedirectClaims;
+  }
+}
+
+export type ProviderManagedRedirectState = OAuthState<'mcpProviderRedirect'>;
 
 const REQUIRED_STRING_CLAIMS = [
   'iss',
@@ -40,29 +62,20 @@ const REQUIRED_STRING_CLAIMS = [
   'externalVaultId',
 ] as const;
 
-export function signProviderManagedRedirectState(
-  novuTokens: NovuTokens,
-  { environmentId, ...rest }: ProviderManagedRedirectState
-): string {
-  return novuTokens.sign('mcpProviderRedirect', { ...rest, iss: environmentId }, PROVIDER_MANAGED_REDIRECT_TTL_SECONDS)
-    .token;
+export function signProviderManagedRedirectState(novuTokens: NovuTokens, state: ProviderManagedRedirectState): string {
+  return signOAuthState(novuTokens, 'mcpProviderRedirect', state);
 }
 
+/** Throws `OAuthStateRejectedException` for an expired or invalid link. */
 export function verifyProviderManagedRedirectState(
   novuTokens: NovuTokens,
   state: string
 ): ProviderManagedRedirectState {
-  const verification = novuTokens.verify('mcpProviderRedirect', state);
-  if (verification.ok === false && verification.reason === 'expired') {
-    throw new BadRequestException('Provider-managed redirect state expired. Restart the setup flow.');
-  }
-  if (!verification.ok || !isProviderRedirectClaims(verification.claims)) {
-    throw new BadRequestException('Invalid provider-managed redirect state.');
-  }
-
-  const { iss, iat: _iat, exp: _exp, ...rest } = verification.claims;
-
-  return { ...rest, environmentId: iss };
+  return readOAuthState(novuTokens, 'mcpProviderRedirect', state, {
+    isClaims: isProviderRedirectClaims,
+    invalidMessage: 'Invalid provider-managed redirect state.',
+    expiredMessage: 'Provider-managed redirect state expired. Restart the setup flow.',
+  });
 }
 
 function isProviderRedirectClaims(claims: JwtPayload): claims is JwtPayload & McpProviderRedirectClaims {

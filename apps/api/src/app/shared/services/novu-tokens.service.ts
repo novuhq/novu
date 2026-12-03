@@ -1,13 +1,6 @@
 import { createECDH, createHash, createPrivateKey, createPublicKey, hkdfSync, KeyObject } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import {
-  ChatProviderIdEnum,
-  ConnectionMode,
-  ContextPayload,
-  EnvironmentId,
-  ISubscriberPayload,
-  SubscriberId,
-} from '@novu/shared';
+import { ContextPayload, EnvironmentId, ISubscriberPayload, SubscriberId } from '@novu/shared';
 import jwt, { JwtPayload, TokenExpiredError } from 'jsonwebtoken';
 
 type TokenTyp = `novu-${string}-${string}+jwt`;
@@ -21,6 +14,7 @@ export const TOKEN_KINDS = {
   subscriberLogin: { typ: 'novu-subscriber-login+jwt', maxLifetimeSeconds: 60 * 60 },
   subscriberTopicGrant: { typ: 'novu-subscriber-topic-grant+jwt', maxLifetimeSeconds: 60 },
   chatOAuthState: { typ: 'novu-chat-oauth-state+jwt', maxLifetimeSeconds: 5 * 60 },
+  /** Longer than chatOAuthState: the legacy flow often includes a full provider sign-in and workspace picker. */
   legacyChatOAuthState: { typ: 'novu-legacy-chat-oauth-state+jwt', maxLifetimeSeconds: 15 * 60 },
   azureSetupOAuthState: { typ: 'novu-azure-setup-oauth-state+jwt', maxLifetimeSeconds: 15 * 60 },
   mcpOAuthState: { typ: 'novu-mcp-oauth-state+jwt', maxLifetimeSeconds: 5 * 60 },
@@ -53,71 +47,11 @@ export type SubscriberTopicGrantClaims = {
   jti: string;
 };
 
-export type ChatOAuthStateClaims = {
-  iss: EnvironmentId;
-  organizationId: string;
-  integrationIdentifier: string;
-  providerId: ChatProviderIdEnum;
-  identifier?: string;
-  subscriberId?: SubscriberId;
-  context?: ContextPayload;
-  contextKeys?: string[];
-  mode?: 'connect' | 'link_user';
-  connectionMode?: ConnectionMode;
-  autoLinkUser?: boolean;
-  canManageSharedConnections?: boolean;
-};
-
-export type LegacyChatOAuthStateClaims = {
-  iss: EnvironmentId;
-  subscriberId: SubscriberId;
-  providerId: ChatProviderIdEnum;
-  integrationIdentifier?: string;
-  subscriberVerified: boolean;
-};
-
-export type AzureSetupOAuthStateClaims = {
-  iss: EnvironmentId;
-  organizationId: string;
-  integrationId: string;
-  userId: string;
-};
-
-/** Some authorization servers (Campfire) refuse a `state` over 512 characters. */
-export type McpOAuthStateClaims = {
-  iss: EnvironmentId;
-  sub: string;
-  nonce: string;
-  trustToolsOnConnect?: true;
-};
-
-export type McpProviderRedirectClaims = {
-  iss: EnvironmentId;
-  organizationId: string;
-  connectionId: string;
-  agentId: string;
-  agentMcpServerId: string;
-  subscriberId: string;
-  mcpId: string;
-  externalVaultId: string;
-  externalWorkspaceId?: string;
-  conversationId?: string;
-  toolUseId?: string;
-  agentIdentifier?: string;
-  integrationIdentifier?: string;
-  platform?: string;
-  platformThreadId?: string;
-};
-
-type TokenClaims = {
+/** Claims per kind. Each OAuth state module adds its own kind's claims through declaration merging. */
+export interface TokenClaims {
   subscriberLogin: SubscriberLoginClaims;
   subscriberTopicGrant: SubscriberTopicGrantClaims;
-  chatOAuthState: ChatOAuthStateClaims;
-  legacyChatOAuthState: LegacyChatOAuthStateClaims;
-  azureSetupOAuthState: AzureSetupOAuthStateClaims;
-  mcpOAuthState: McpOAuthStateClaims;
-  mcpProviderRedirect: McpProviderRedirectClaims;
-};
+}
 
 export type TokenVerification =
   | { ok: true; claims: JwtPayload }
@@ -216,7 +150,11 @@ function loadKeys(configured: string | undefined, jwtSecret: string): TokenKeys 
 export class NovuTokens {
   private readonly keys = loadKeys(process.env.NOVU_TOKEN_SIGNING_KEYS, `${process.env.JWT_SECRET}`);
 
-  sign<K extends TokenKind>(kind: K, claims: TokenClaims[K], expiresInSeconds: number): SignedToken {
+  sign<K extends TokenKind>(
+    kind: K,
+    claims: TokenClaims[K],
+    expiresInSeconds: number = TOKEN_KINDS[kind].maxLifetimeSeconds
+  ): SignedToken {
     const { typ, maxLifetimeSeconds } = TOKEN_KINDS[kind];
     if (!(expiresInSeconds > 0 && expiresInSeconds <= maxLifetimeSeconds)) {
       throw new Error(`A ${kind} token must expire within 1 to ${maxLifetimeSeconds} seconds.`);

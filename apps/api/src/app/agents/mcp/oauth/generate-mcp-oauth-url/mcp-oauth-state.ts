@@ -1,9 +1,9 @@
-import { BadRequestException } from '@nestjs/common';
 import type { McpConnectionOAuthCallbackContext } from '@novu/dal';
-import { McpConnectionScopeEnum } from '@novu/shared';
+import { EnvironmentId, McpConnectionScopeEnum } from '@novu/shared';
 import { JwtPayload } from 'jsonwebtoken';
 
-import { McpOAuthStateClaims, NovuTokens } from '../../../../shared/services/novu-tokens.service';
+import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
+import { readOAuthState, signOAuthState } from '../../../../shared/services/oauth-state-token';
 import { buildAgentApiRootUrl } from '../../../shared/util/agent-api-root-url';
 import { MCP_OAUTH_CALLBACK_PATH } from './mcp-oauth.constants';
 
@@ -42,37 +42,41 @@ export interface McpOAuthStateRef {
   trustToolsOnConnect?: boolean;
 }
 
-const STATE_TTL_SECONDS = 5 * 60;
+/** Some authorization servers (Campfire) refuse a `state` over 512 characters. */
+export type McpOAuthStateClaims = {
+  iss: EnvironmentId;
+  sub: string;
+  nonce: string;
+  trustToolsOnConnect?: true;
+};
+
+declare module '../../../../shared/services/novu-tokens.service' {
+  interface TokenClaims {
+    mcpOAuthState: McpOAuthStateClaims;
+  }
+}
 
 export function signMcpOAuthState(novuTokens: NovuTokens, ref: McpOAuthStateRef): string {
-  return novuTokens.sign(
-    'mcpOAuthState',
-    {
-      iss: ref.environmentId,
-      sub: ref.connectionId,
-      nonce: ref.nonce,
-      ...(ref.trustToolsOnConnect ? { trustToolsOnConnect: true as const } : {}),
-    },
-    STATE_TTL_SECONDS
-  ).token;
+  return signOAuthState(novuTokens, 'mcpOAuthState', {
+    environmentId: ref.environmentId,
+    sub: ref.connectionId,
+    nonce: ref.nonce,
+    ...(ref.trustToolsOnConnect ? { trustToolsOnConnect: true as const } : {}),
+  });
 }
 
 export function verifyMcpOAuthState(novuTokens: NovuTokens, state: string): McpOAuthStateRef {
-  const verification = novuTokens.verify('mcpOAuthState', state);
-  if (verification.ok === false && verification.reason === 'expired') {
-    throw new BadRequestException('OAuth state expired. Restart the authorisation flow.');
-  }
-  if (!verification.ok || !isMcpOAuthStateClaims(verification.claims)) {
-    throw new BadRequestException('Invalid OAuth state parameter.');
-  }
+  const { sub, ...ref } = readOAuthState(novuTokens, 'mcpOAuthState', state, {
+    isClaims: isMcpOAuthStateClaims,
+    invalidMessage: 'Invalid OAuth state parameter.',
+    expiredMessage: 'OAuth state expired. Restart the authorisation flow.',
+  });
 
-  const { iss, sub, nonce, trustToolsOnConnect } = verification.claims;
-
-  return { environmentId: iss, connectionId: sub, nonce, ...(trustToolsOnConnect ? { trustToolsOnConnect } : {}) };
+  return { ...ref, connectionId: sub };
 }
 
 function isMcpOAuthStateClaims(claims: JwtPayload): claims is JwtPayload & McpOAuthStateClaims {
-  return typeof claims.iss === 'string' && typeof claims.sub === 'string' && typeof claims.nonce === 'string';
+  return typeof claims.sub === 'string' && typeof claims.nonce === 'string';
 }
 
 export function mergeCallbackContextIntoOAuthState(

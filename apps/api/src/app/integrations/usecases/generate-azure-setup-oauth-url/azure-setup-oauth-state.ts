@@ -1,29 +1,36 @@
-import { BadRequestException } from '@nestjs/common';
+import { EnvironmentId } from '@novu/shared';
 import { JwtPayload } from 'jsonwebtoken';
-import { AzureSetupOAuthStateClaims, NovuTokens } from '../../../shared/services/novu-tokens.service';
+import { NovuTokens } from '../../../shared/services/novu-tokens.service';
+import { OAuthState, readOAuthState, signOAuthState } from '../../../shared/services/oauth-state-token';
 
-export type AzureSetupState = Omit<AzureSetupOAuthStateClaims, 'iss'> & { environmentId: string };
+export type AzureSetupOAuthStateClaims = {
+  iss: EnvironmentId;
+  organizationId: string;
+  integrationId: string;
+  userId: string;
+};
 
-const STATE_TTL_SECONDS = 15 * 60;
+declare module '../../../shared/services/novu-tokens.service' {
+  interface TokenClaims {
+    azureSetupOAuthState: AzureSetupOAuthStateClaims;
+  }
+}
 
-export function signAzureSetupState(novuTokens: NovuTokens, { environmentId, ...rest }: AzureSetupState): string {
-  return novuTokens.sign('azureSetupOAuthState', { ...rest, iss: environmentId }, STATE_TTL_SECONDS).token;
+export type AzureSetupState = OAuthState<'azureSetupOAuthState'>;
+
+export function signAzureSetupState(novuTokens: NovuTokens, state: AzureSetupState): string {
+  return signOAuthState(novuTokens, 'azureSetupOAuthState', state);
 }
 
 export function verifyAzureSetupState(novuTokens: NovuTokens, state: string): AzureSetupState {
-  const verification = novuTokens.verify('azureSetupOAuthState', state);
-  if (!verification.ok || !isAzureSetupClaims(verification.claims)) {
-    throw new BadRequestException('Invalid or expired Azure setup OAuth state');
-  }
-
-  const { iss, organizationId, integrationId, userId } = verification.claims;
-
-  return { environmentId: iss, organizationId, integrationId, userId };
+  return readOAuthState(novuTokens, 'azureSetupOAuthState', state, {
+    isClaims: isAzureSetupClaims,
+    invalidMessage: 'Invalid or expired Azure setup OAuth state',
+  });
 }
 
 function isAzureSetupClaims(claims: JwtPayload): claims is JwtPayload & AzureSetupOAuthStateClaims {
   return (
-    typeof claims.iss === 'string' &&
     typeof claims.organizationId === 'string' &&
     typeof claims.integrationId === 'string' &&
     typeof claims.userId === 'string'
