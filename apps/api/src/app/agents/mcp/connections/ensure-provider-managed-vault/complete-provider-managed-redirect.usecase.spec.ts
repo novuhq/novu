@@ -1,9 +1,9 @@
-import { BadRequestException } from '@nestjs/common';
 import { McpConnectionStatusEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 
 import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
+import { OAuthStateRejectedException } from '../../../../shared/services/oauth-state-token';
 import { AgentPlatformEnum } from '../../../shared/enums/agent-platform.enum';
 import { CompleteProviderManagedRedirect } from './complete-provider-managed-redirect.usecase';
 import { type ProviderManagedRedirectState, signProviderManagedRedirectState } from './provider-managed-redirect-state';
@@ -137,7 +137,7 @@ describe('CompleteProviderManagedRedirect', () => {
     expect(managedAgentService.sendToolResult.calledOnce).to.equal(true);
   });
 
-  it('reports a link older than 24 hours as expired, so the controller can show the expired page', async () => {
+  it('rejects a link older than 24 hours without touching the connection', async () => {
     const { usecase, mcpConnectionRepository } = makeDeps({});
     const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
     const state = signProviderManagedRedirectState(novuTokens, BASE_PAYLOAD);
@@ -145,10 +145,9 @@ describe('CompleteProviderManagedRedirect', () => {
 
     try {
       await usecase.execute(state);
-      expect.fail('Expected BadRequestException');
+      expect.fail('Expected OAuthStateRejectedException');
     } catch (err) {
-      expect(err).to.be.instanceOf(BadRequestException);
-      expect((err as Error).message).to.include('redirect state expired');
+      expect(err).to.be.instanceOf(OAuthStateRejectedException);
     } finally {
       clock.restore();
     }
@@ -164,10 +163,9 @@ describe('CompleteProviderManagedRedirect', () => {
 
     try {
       await usecase.execute(`${header}.${edited}.${signature}`);
-      expect.fail('Expected BadRequestException');
+      expect.fail('Expected OAuthStateRejectedException');
     } catch (err) {
-      expect(err).to.be.instanceOf(BadRequestException);
-      expect((err as Error).message).to.not.include('expired');
+      expect(err).to.be.instanceOf(OAuthStateRejectedException);
     }
     expect(mcpConnectionRepository.findOne.called).to.equal(false);
   });
