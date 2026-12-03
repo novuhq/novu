@@ -88,11 +88,11 @@ export class Socket extends BaseModule implements BaseSocketInterface {
     });
   };
 
-  /** Sends the current token with the next connection attempt. */
-  #useCurrentToken(socket: SocketIO): void {
-    socket.io.opts.query = { ...socket.io.opts.query, token: this.#token };
+  /** socket.io asks for this on every connection attempt, so each one carries the newest session. */
+  #sendCurrentToken = (send: (auth: { token: string }) => void): void => {
     this.#handshakeToken = this.#token;
-  }
+    send({ token: this.#token });
+  };
 
   /**
    * The server checks the token only when the socket connects. When it rejects an expired token it disconnects
@@ -138,7 +138,6 @@ export class Socket extends BaseModule implements BaseSocketInterface {
       return;
     }
 
-    this.#useCurrentToken(socket);
     socket.connect();
   }
 
@@ -153,18 +152,13 @@ export class Socket extends BaseModule implements BaseSocketInterface {
     this.#socketIo = io(this.#socketUrl, {
       reconnectionDelayMax: 10000,
       transports: ['websocket'],
-      query: {
-        token: this.#token,
-      },
+      auth: this.#sendCurrentToken,
       ...(this.#socketOptions ?? {}),
     });
 
     const socket = this.#socketIo;
-    this.#handshakeToken = this.#token;
 
     socket.io.on('reconnect_attempt', () => {
-      this.#useCurrentToken(socket);
-
       if (this.#session?.isExpired(this.#token)) {
         // This attempt still carries the expired token; the next one picks up the new token.
         this.#session.refresh().catch(() => undefined);
@@ -185,7 +179,6 @@ export class Socket extends BaseModule implements BaseSocketInterface {
         reconnect: () => {
           handingOver = true;
           socket.disconnect();
-          this.#useCurrentToken(socket);
           socket.connect();
         },
       });

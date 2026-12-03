@@ -18,6 +18,8 @@ const fakeSocketIo = vi.hoisted(() => {
       connect: () => {},
       // Like socket.io, a disconnect from the client reports itself.
       disconnect: () => handlers.get('disconnect')?.('io client disconnect'),
+      handshakeToken: undefined as string | undefined,
+      reattempt: () => {},
       io: {
         opts: {} as { query?: Record<string, string> },
         on: (event: string, handler: Handler) => managerHandlers.set(event, handler),
@@ -37,29 +39,47 @@ const fakeSocketIo = vi.hoisted(() => {
 
 vi.mock('socket.io-client', () => ({
   __esModule: true,
-  default: vi.fn((_url: string, options: { query: Record<string, string> }) => {
-    const socket = fakeSocketIo.create();
-    socket.io.opts.query = options.query;
-    socket.openedWith.push(options.query.token);
-    // Like socket.io, a socket connects on creation and on connect(), and reports it once the server accepted.
-    const accept = () => setTimeout(() => socket.handlers.get('connect')?.(), 0);
-    socket.connect = () => {
-      socket.connected = true;
-      socket.connectedWith.push(socket.io.opts.query?.token);
-      socket.openedWith.push(socket.io.opts.query?.token);
-      accept();
-    };
-    const reportDisconnect = socket.disconnect;
-    socket.disconnect = () => {
-      socket.connected = false;
-      reportDisconnect();
-    };
-    accept();
-    fakeSocketIo.current = socket;
-    fakeSocketIo.instances.push(socket);
+  default: vi.fn(
+    (
+      _url: string,
+      options: { query?: Record<string, string>; auth: (send: (data: { token: string }) => void) => void }
+    ) => {
+      const socket = fakeSocketIo.create();
+      socket.io.opts.query = options.query;
+      // Like socket.io, every connection attempt asks `auth` for its handshake data.
+      const handshake = () => {
+        options.auth((data) => {
+          socket.handshakeToken = data.token;
+        });
 
-    return socket;
-  }),
+        return socket.handshakeToken;
+      };
+      socket.openedWith.push(handshake());
+      // Like socket.io, a socket connects on creation and on connect(), and reports it once the server accepted.
+      const accept = () => setTimeout(() => socket.handlers.get('connect')?.(), 0);
+      socket.connect = () => {
+        socket.connected = true;
+        const token = handshake();
+        socket.connectedWith.push(token);
+        socket.openedWith.push(token);
+        accept();
+      };
+      socket.reattempt = () => {
+        socket.managerHandlers.get('reconnect_attempt')?.();
+        handshake();
+      };
+      const reportDisconnect = socket.disconnect;
+      socket.disconnect = () => {
+        socket.connected = false;
+        reportDisconnect();
+      };
+      accept();
+      fakeSocketIo.current = socket;
+      fakeSocketIo.instances.push(socket);
+
+      return socket;
+    }
+  ),
 }));
 
 import { Novu } from '../novu';
@@ -105,10 +125,12 @@ class FakeWebSocket extends EventTarget {
   readyState = FakeWebSocket.CONNECTING;
   binaryType = 'blob';
   url: string;
+  protocols: string[];
 
-  constructor(url: string) {
+  constructor(url: string, protocols?: string | string[]) {
     super();
     this.url = url;
+    this.protocols = typeof protocols === 'string' ? [protocols] : (protocols ?? []);
     FakeWebSocket.instances.push(this);
     setTimeout(() => {
       if (this.readyState !== FakeWebSocket.CONNECTING) return;
@@ -867,7 +889,7 @@ describe('when the token endpoint signs in another user', () => {
 
     expect(data?.notifications.map((notification) => notification.id)).toEqual(['bob_notification']);
     const sockets = FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED);
-    expect(sockets.map((ws) => claimsOf(new URL(ws.url).searchParams.get('token')!).subscriberId)).toEqual(['bob']);
+    expect(sockets.map((ws) => claimsOf(sessionOf(ws)!).subscriberId)).toEqual(['bob']);
 
     await novu.socket.disconnect();
   });
@@ -959,7 +981,12 @@ describe('when the token endpoint signs in another user', () => {
   });
 });
 
-const tokenOfUrl = (ws: FakeWebSocket) => new URL(ws.url).searchParams.get('token');
+const sessionOf = (ws: FakeWebSocket) => {
+  expect(new URL(ws.url).searchParams.has('token'), 'the session stays out of the socket URL').toBe(false);
+  expect(ws.protocols[0]).toBe('novu.v1');
+
+  return ws.protocols.find((protocol) => protocol.startsWith('novu.session.'))?.slice('novu.session.'.length);
+};
 
 const closePartySocketFromServer = () =>
   FakeWebSocket.instances.find((ws) => ws.readyState !== FakeWebSocket.CLOSED)?.closeFromServer();
@@ -973,12 +1000,12 @@ const transports = [
     liveToken: () => {
       const open = FakeWebSocket.instances.find((ws) => ws.readyState !== FakeWebSocket.CLOSED);
 
-      return open && tokenOfUrl(open);
+      return open && sessionOf(open);
     },
-    reconnectTokens: () => FakeWebSocket.instances.slice(1).map(tokenOfUrl),
+    reconnectTokens: () => FakeWebSocket.instances.slice(1).map(sessionOf),
     openConnections: () => FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED).length,
     connectionAttempts: () => FakeWebSocket.instances.length,
-    openTokens: () => FakeWebSocket.instances.filter((ws) => ws.readyState === FakeWebSocket.OPEN).map(tokenOfUrl),
+    openTokens: () => FakeWebSocket.instances.filter((ws) => ws.readyState === FakeWebSocket.OPEN).map(sessionOf),
     sendUnseenCount: (unseenCount: number) =>
       FakeWebSocket.instances
         .find((ws) => ws.readyState === FakeWebSocket.OPEN)
@@ -992,8 +1019,12 @@ const transports = [
     transport: 'socket.io',
     options: { socketUrl: 'https://ws.self-hosted.example.com' },
     serverClose: () => fakeSocketIo.current?.handlers.get('disconnect')?.('io server disconnect'),
-    reconnectAttempt: () => fakeSocketIo.current?.managerHandlers.get('reconnect_attempt')?.(),
-    liveToken: () => fakeSocketIo.current?.io.opts.query?.token,
+    reconnectAttempt: () => fakeSocketIo.current?.reattempt(),
+    liveToken: () => {
+      expect(fakeSocketIo.current?.io.opts.query?.token, 'the session stays out of the socket URL').toBeUndefined();
+
+      return fakeSocketIo.current?.handshakeToken;
+    },
     reconnectTokens: () => fakeSocketIo.current?.connectedWith,
     openConnections: () => fakeSocketIo.instances.filter((socket) => socket.connected).length,
     connectionAttempts: () =>
@@ -1090,7 +1121,7 @@ describe('handing the socket over to a renewed session before it expires', () =>
       reconnectInsideRenewalWindow: () => {
         const socket = fakeSocketIo.current;
         socket?.handlers.get('disconnect')?.('transport close');
-        socket?.managerHandlers.get('reconnect_attempt')?.();
+        socket?.reattempt();
         socket?.connect();
       },
     },
@@ -1658,7 +1689,7 @@ describe('signing out', () => {
   const ids = (data: { notifications: Array<{ id: string }> } | undefined) =>
     data?.notifications.map((notification) => notification.id);
   const openSocketTokens = () =>
-    FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED).map(tokenOfUrl);
+    FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED).map(sessionOf);
 
   it("tells listeners with SignedOutError on signOut, keeps calls from asking the token route, and shows only the next user's data after signIn", async () => {
     const backend = createFakeBackend({ subscriberId: 'alice' });
@@ -1730,7 +1761,7 @@ describe('signing out', () => {
       novu.on('notifications.unseen_count_changed', () => {});
       await wait();
 
-      expect(FakeWebSocket.instances.slice(socketsBefore).map(tokenOfUrl)).not.toContain(aliceToken);
+      expect(FakeWebSocket.instances.slice(socketsBefore).map(sessionOf)).not.toContain(aliceToken);
       expect(fakeSocketIo.instances.length > 0 ? fakeSocketIo.current?.openedWith : []).not.toContain(aliceToken);
       expect(FakeWebSocket.instances).toHaveLength(socketsBefore);
       expect(fakeSocketIo.instances).toHaveLength(0);
@@ -1806,7 +1837,7 @@ describe('signing out', () => {
     expect(novu.subscriberId).toBe('bob');
     expect(ids(data)).toEqual(['bob_notification']);
     const sockets = FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED);
-    expect(sockets.map((ws) => claimsOf(tokenOfUrl(ws)!).subscriberId)).toEqual(['bob']);
+    expect(sockets.map((ws) => claimsOf(sessionOf(ws)!).subscriberId)).toEqual(['bob']);
 
     await novu.socket.disconnect();
   });
