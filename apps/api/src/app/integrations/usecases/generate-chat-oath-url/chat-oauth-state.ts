@@ -1,33 +1,48 @@
-import { BadRequestException } from '@nestjs/common';
-import { ChatProviderIdEnum } from '@novu/shared';
+import { ChatProviderIdEnum, ConnectionMode, ContextPayload, EnvironmentId, SubscriberId } from '@novu/shared';
 import { JwtPayload } from 'jsonwebtoken';
-import { ChatOAuthStateClaims, NovuTokens } from '../../../shared/services/novu-tokens.service';
+import { NovuTokens } from '../../../shared/services/novu-tokens.service';
+import { OAuthState, readOAuthState, signOAuthState } from '../../../shared/services/oauth-state-token';
 
-export type OAuthMode = 'connect' | 'link_user';
+export type ChatOAuthStateClaims = {
+  iss: EnvironmentId;
+  organizationId: string;
+  integrationIdentifier: string;
+  providerId: ChatProviderIdEnum;
+  identifier?: string;
+  subscriberId?: SubscriberId;
+  context?: ContextPayload;
+  contextKeys?: string[];
+  mode?: 'connect' | 'link_user';
+  connectionMode?: ConnectionMode;
+  autoLinkUser?: boolean;
+  canManageSharedConnections?: boolean;
+};
 
-export type ChatOAuthState = Omit<ChatOAuthStateClaims, 'iss'> & { environmentId: string };
+declare module '../../../shared/services/novu-tokens.service' {
+  interface TokenClaims {
+    chatOAuthState: ChatOAuthStateClaims;
+  }
+}
 
-const STATE_TTL_SECONDS = 5 * 60;
-const CHAT_PROVIDER_IDS = new Set<string>(Object.values(ChatProviderIdEnum));
+export type OAuthMode = NonNullable<ChatOAuthStateClaims['mode']>;
 
-export function signChatOAuthState(novuTokens: NovuTokens, { environmentId, ...rest }: ChatOAuthState): string {
-  return novuTokens.sign('chatOAuthState', { ...rest, iss: environmentId }, STATE_TTL_SECONDS).token;
+export type ChatOAuthState = OAuthState<'chatOAuthState'>;
+
+export const CHAT_PROVIDER_IDS: ReadonlySet<string> = new Set(Object.values(ChatProviderIdEnum));
+
+export function signChatOAuthState(novuTokens: NovuTokens, state: ChatOAuthState): string {
+  return signOAuthState(novuTokens, 'chatOAuthState', state);
 }
 
 export function verifyChatOAuthState(novuTokens: NovuTokens, state: string): ChatOAuthState {
-  const verification = novuTokens.verify('chatOAuthState', state);
-  if (!verification.ok || !isChatOAuthStateClaims(verification.claims)) {
-    throw new BadRequestException('Invalid OAuth state parameter');
-  }
-
-  const { iss, iat: _iat, exp: _exp, ...rest } = verification.claims;
-
-  return { ...rest, environmentId: iss };
+  return readOAuthState(novuTokens, 'chatOAuthState', state, {
+    isClaims: isChatOAuthStateClaims,
+    invalidMessage: 'Invalid OAuth state parameter',
+  });
 }
 
 function isChatOAuthStateClaims(claims: JwtPayload): claims is JwtPayload & ChatOAuthStateClaims {
   return (
-    typeof claims.iss === 'string' &&
     typeof claims.organizationId === 'string' &&
     typeof claims.integrationIdentifier === 'string' &&
     CHAT_PROVIDER_IDS.has(claims.providerId)
