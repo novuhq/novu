@@ -20,4 +20,7 @@ export type SocketSession = {
   isExpired: (token: string | undefined) => boolean;
   renewAt: (token: string | undefined) => number | undefined;
   refresh: SessionRefresher;
+  /** False once another session replaced the token's, or after a sign-out, so the socket must not open with it. */
+  isCurrentToken: (token: string) => boolean;
+  isSignedOut: boolean;
 };

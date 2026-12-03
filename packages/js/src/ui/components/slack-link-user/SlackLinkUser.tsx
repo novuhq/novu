@@ -2,6 +2,7 @@ import { createResource, createSignal, onCleanup, onMount, Show } from 'solid-js
 import type { ChannelEndpointResponse } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
 import { useNovu } from '../../context';
+import { createIdentitySwitchEffect } from '../../core/stores/events';
 import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
@@ -47,15 +48,14 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
   const [actionLoading, setActionLoading] = createSignal(false);
 
   let pollingIntervalId: ReturnType<typeof setInterval> | undefined;
+  const stopPolling = () => clearInterval(pollingIntervalId);
 
-  onCleanup(() => {
-    clearInterval(pollingIntervalId);
-  });
+  onCleanup(stopPolling);
 
   const isLinked = () => !!endpoint();
   const isLoading = () => loading() || actionLoading();
 
-  createResource(
+  const [, { refetch }] = createResource(
     () => {
       const connId = connectionIdentifier();
 
@@ -79,6 +79,16 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
     }
   );
 
+  // A link started by the user before a sign-out or a switch must not finish as the next one.
+  const begin = createIdentitySwitchEffect(novuAccessor, {
+    reset: () => {
+      stopPolling();
+      setActionLoading(false);
+      setEndpoint(null);
+    },
+    refetch: () => void refetch(),
+  });
+
   onMount(() => {
     const currentNovu = novuAccessor();
 
@@ -93,7 +103,7 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
     });
   });
 
-  const startPolling = () => {
+  const startPolling = (isCurrent: () => boolean) => {
     const startedAt = Date.now();
 
     pollingIntervalId = setInterval(async () => {
@@ -102,6 +112,9 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
           integrationIdentifier: integrationIdentifier(),
           connectionIdentifier: connectionIdentifier(),
         });
+        if (!isCurrent()) {
+          return;
+        }
         const found = response.data?.find((ep) => ep.type === 'slack_user') ?? null;
 
         if (found) {
@@ -149,6 +162,7 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
       }
 
       setActionLoading(true);
+      const isCurrent = begin();
 
       const result = await novuAccessor().channelEndpoints.generateLinkUserOAuthUrl({
         integrationIdentifier: integrationIdentifier(),
@@ -157,6 +171,9 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
         context: context(),
         userScope: ['identity.basic'],
       });
+      if (!isCurrent()) {
+        return;
+      }
 
       if (result.error) {
         setActionLoading(false);
@@ -167,7 +184,7 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
 
       if (result.data?.url) {
         window.open(result.data.url, '_blank', 'noopener,noreferrer');
-        startPolling();
+        startPolling(isCurrent);
       } else {
         setActionLoading(false);
         props.onLinkError?.(new Error('OAuth URL was not returned. Please try again.'));
