@@ -52,6 +52,9 @@ export class AuditEventEntity {
 
   userAgent?: string;
 
+  /** Set for changes reported by something that may report them twice, so a repeat records nothing. */
+  idempotencyKey?: string;
+
   /** When the change happened; for a run of saves, the last save. */
   occurredAt: Date;
 
