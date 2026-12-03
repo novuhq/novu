@@ -112,6 +112,7 @@ const extraUnread = new Map<string, number>();
 const heldTabCounts = new Map<string, () => void>();
 /** A channel endpoint or connection delete waits until the test calls the release function. */
 const heldChannelDeletes = new Map<string, () => void>();
+const heldChannelGets = new Map<string, () => void>();
 /** A token route the test controls: who it signs in, its status, and how long it takes to answer. */
 const AUTH_ROUTE = '/api/auth-token';
 const authRoute = { user: 'alice', status: 200, delayMs: 0 };
@@ -204,6 +205,9 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
   }
   if (path.endsWith('/inbox/channel-connections')) {
     return json({ data: [{ identifier: `conn_${caller}` }] });
+  }
+  if (path.includes('/inbox/channel-') && !path.endsWith('s') && heldChannelGets.has(path)) {
+    await new Promise<void>((resolve) => heldChannelGets.set(path, resolve));
   }
   if (path.includes('/inbox/channel-connections/')) {
     return json({ identifier: `conn_${caller}` });
@@ -305,6 +309,7 @@ beforeEach(() => {
   extraUnread.clear();
   heldTabCounts.clear();
   heldChannelDeletes.clear();
+  heldChannelGets.clear();
   Object.assign(authRoute, { user: 'alice', status: 200, delayMs: 0 });
   vi.stubGlobal('WebSocket', FakeWebSocket);
   vi.stubGlobal('fetch', fakeFetch);
@@ -1154,6 +1159,59 @@ describe('signing out', () => {
       expect(view.getByTestId('bell').textContent).toBe('2');
     }
   );
+});
+
+describe('a channel request in flight at signOut', () => {
+  it.each([
+    { kind: 'endpoint', path: '/v1/inbox/channel-endpoints/ep' },
+    { kind: 'connection', path: '/v1/inbox/channel-connections/conn' },
+  ])('does not bring back an error into the $kind hook, nor into the next user', async ({ kind, path }) => {
+    let user: string | null = 'alice';
+    let shown: { identifier?: string; error?: unknown } = {};
+    const onError = vi.fn();
+    let novu: ReturnType<typeof useNovu> | undefined;
+    const Probe = () => {
+      novu = useNovu();
+      const result =
+        kind === 'endpoint'
+          ? (() => {
+              const { endpoint, error } = useChannelEndpoint({ identifier: 'ep', onError });
+
+              return { identifier: endpoint?.identifier, error };
+            })()
+          : (() => {
+              const { connection, error } = useChannelConnection({ identifier: 'conn', onError });
+
+              return { identifier: connection?.identifier, error };
+            })();
+      shown = result;
+
+      return null;
+    };
+    heldChannelGets.set(path, () => {});
+    render(
+      <NovuProvider applicationIdentifier="app" getToken={async () => (user ? `login:${user}` : null)}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush(200);
+
+    await act(async () => {
+      await novu?.signOut();
+    });
+    heldChannelGets.get(path)?.();
+    await flush(200);
+    expect(shown).toEqual({ identifier: undefined, error: undefined });
+
+    user = 'bob';
+    await act(async () => {
+      await novu?.signIn();
+    });
+    await flush(200);
+
+    expect(shown.error).toBeUndefined();
+    expect(onError).not.toHaveBeenCalled();
+  });
 });
 
 describe('signing out, a failed sign-in, and the next user, end to end', () => {

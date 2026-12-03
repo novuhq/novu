@@ -158,6 +158,7 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
     tokenEndpointStatus: 200,
     tokenEndpointDown: false,
     sessionDelayMs: 0,
+    tokenDelayMs: 0,
     loginTokenLifetimeMs: 10 * MINUTE_MS,
     clientClockAheadMs: 0,
     invalidLoginTokens: new Set<string>(),
@@ -207,10 +208,12 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
           ? json(200, { token: mintTopicGrant(topicKey) })
           : json(state.grantStatus, { message: 'not your topic' });
       }
+      const signedInUser = state.signedInUser;
+      await wait(state.tokenDelayMs);
       if (state.tokenEndpointStatus !== 200) {
         return json(state.tokenEndpointStatus, { message: 'nope' });
       }
-      if (state.signedInUser === null) {
+      if (signedInUser === null) {
         return json(401, { message: 'not signed in' });
       }
       const token = mintLoginToken();
@@ -1582,6 +1585,40 @@ describe('signing out', () => {
 
     expect(novu.isSignedOut).toBe(true);
     expect(novu.subscriberId).toBeUndefined();
+  });
+
+  it('signs in the user who logged in while an older sign-in was being refused', async () => {
+    const backend = createFakeBackend({ subscriberId: 'alice' });
+    backend.state.signedInUser = null;
+    backend.state.tokenDelayMs = 100;
+    const novu = createNovu();
+    await wait(10);
+
+    backend.state.signedInUser = 'bob';
+    await novu.signIn();
+
+    expect(novu.subscriberId).toBe('bob');
+  });
+
+  it('answers a call made from a failed sign-in event after the cooldown, instead of leaving it pending', async () => {
+    const backend = createFakeBackend({ subscriberId: 'alice' });
+    backend.state.tokenEndpointStatus = 500;
+    const novu = createNovu();
+    let fromListener: ReturnType<typeof novu.notifications.list> | undefined;
+    novu.on('session.initialize.resolved', ({ error }) => {
+      if (error && !fromListener) {
+        fromListener = novu.notifications.list();
+      }
+    });
+
+    await novu.notifications.list();
+    const first = await Promise.race([fromListener, wait(200).then(() => 'still pending' as const)]);
+
+    expect(first).not.toBe('still pending');
+    backend.state.tokenEndpointStatus = 200;
+    backend.advanceTime(11_000);
+    const { error } = await novu.notifications.list();
+    expect(error).toBeUndefined();
   });
 
   it('switches to the user the token route answers for on signIn while another is signed in', async () => {

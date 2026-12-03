@@ -71,6 +71,8 @@ export class Session {
   #status: SessionStatus = { kind: 'active' };
   #onSubscriberChange: () => void;
   #onSignOut: () => void;
+  /** Counts the app's signOut() calls, so a signIn() waiting on a request can tell them from a refusal. */
+  #signOuts = 0;
 
   constructor(
     {
@@ -327,6 +329,7 @@ export class Session {
    */
   public signOut(): void {
     if (!this.isSignedOut || this.#inFlight) {
+      this.#signOuts += 1;
       this.#signOut();
     }
   }
@@ -336,12 +339,12 @@ export class Session {
    * have started before it. Another user in its answer is a switch, as on renewal.
    */
   public async signIn(): Promise<void> {
-    const identity = this.#identity;
+    const signOuts = this.#signOuts;
     while (this.#inFlight) {
       await this.#inFlight;
     }
-    // A signOut() while this waited replaced the identity: it wins.
-    if (identity === this.#identity && (this.isSignedOut || !this.#session || identity.kind === 'token')) {
+    // The app's signOut() while this waited wins; an older request's refusal does not.
+    if (signOuts === this.#signOuts && (this.isSignedOut || !this.#session || this.#identity.kind === 'token')) {
       await this.#start(false);
     }
   }
@@ -420,7 +423,8 @@ export class Session {
   }
 
   #start(renew: boolean): Promise<string | undefined> {
-    const request: Promise<string | undefined> = this.#requestSession(renew).finally(() => {
+    const request: Promise<string | undefined> = this.#requestSession(renew, () => {
+      // Before its result is emitted, so a call made by a listener does not wait on a request that already ended.
       if (this.#inFlight === request) {
         this.#inFlight = undefined;
       }
@@ -430,7 +434,7 @@ export class Session {
     return request;
   }
 
-  async #requestSession(renew: boolean): Promise<string | undefined> {
+  async #requestSession(renew: boolean, settle: () => void): Promise<string | undefined> {
     const identity = this.#identity;
     const args = this.#eventArgs(identity);
     try {
@@ -440,6 +444,7 @@ export class Session {
         identity.kind === 'token'
           ? await this.#exchangeLoginToken(identity, renew)
           : await this.#initializeSubscriberSession(identity, renew);
+      settle();
 
       if (identity !== this.#identity) {
         return undefined;
@@ -473,6 +478,7 @@ export class Session {
 
       return subscriberChanged ? undefined : response.token;
     } catch (error) {
+      settle();
       if (identity !== this.#identity) {
         return undefined;
       }

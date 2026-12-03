@@ -1,4 +1,5 @@
-import type { ChannelEndpointResponse, NovuError } from '@novu/js';
+import { type ChannelEndpointResponse, type NovuError, SignedOutError } from '@novu/js';
+import { ReplacedSessionError } from '@novu/js/internal';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
 import { useNovu } from './NovuProvider';
@@ -81,6 +82,10 @@ export const useChannelEndpoint = (props: UseChannelEndpointProps): UseChannelEn
     const cleanupGetResolved = novu.on('channel-endpoint.get.resolved', ({ data, error: resolvedError }) => {
       const { onSuccess, onError } = propsRef.current;
       if (resolvedError) {
+        // A request of a session that signed out or was replaced; the identity switch already reset this hook.
+        if (resolvedError instanceof SignedOutError || resolvedError instanceof ReplacedSessionError) {
+          return;
+        }
         setError(resolvedError as NovuError);
         onError?.(resolvedError as NovuError);
       } else {
