@@ -1,19 +1,16 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   AnalyticsService,
-  createHash,
   decryptMcpConnectionOAuthClient,
   encryptMcpConnectionAuth,
   type IAgentRuntimeProvider,
   PinoLogger,
   resolveAgentRuntime,
-  splitOAuthState,
 } from '@novu/application-generic';
 import {
   AgentMcpServerRepository,
   AgentRepository,
   AgentToolTrustRepository,
-  EnvironmentRepository,
   IntegrationRepository,
   McpConnectionEntity,
   McpConnectionOAuthClient,
@@ -30,7 +27,7 @@ import {
 } from '@novu/shared';
 import { safeOutboundJsonRequest } from '@novu/shared/utils/safe-outbound-http';
 import { SsrfBlockedError } from '@novu/shared/utils/ssrf-url-validation';
-import { areHexDigestsEqual } from '../../../../shared/helpers/timing-safe-equal';
+import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
 import { AgentConversationService } from '../../../conversation-runtime/conversation/agent-conversation.service';
 import { OutboundGateway } from '../../../conversation-runtime/egress/outbound.gateway';
 import { ManagedAgentService } from '../../../managed-runtime/managed-agent.service';
@@ -38,13 +35,12 @@ import { trackAgentMcpOAuthCompleted, trackAgentMcpOAuthFailed } from '../../../
 import { AgentPlatformEnum, PLATFORMS_WITH_TYPING_INDICATOR } from '../../../shared/enums/agent-platform.enum';
 import { McpNovuAppCredentialsService } from '../../connections/get-mcp-novu-app-credentials/get-mcp-novu-app-credentials.service';
 import { McpConnectionVaultService } from '../../connections/mcp-connection-vault.service';
-import { MCP_OAUTH_STATE_TTL_MS } from '../generate-mcp-oauth-url/mcp-oauth.constants';
 import {
   buildMcpOAuthRedirectUri,
-  isMcpOAuthStateRef,
   type McpOAuthState,
   type McpOAuthStateRef,
   mergeCallbackContextIntoOAuthState,
+  verifyMcpOAuthState,
 } from '../generate-mcp-oauth-url/mcp-oauth-state';
 import {
   McpOAuthDiscoveryError,
@@ -75,12 +71,9 @@ interface TokenResponse {
  * (`modelcontextprotocol.io/specification/draft/basic/authorization`).
  *
  * Trust chain on entry:
- *  - The signed `state` parameter is verified against the originating
- *    environment's API key (HMAC, same primitive as chat OAuth callbacks).
- *    Modern flows carry a compact `McpOAuthStateRef` (env/org/nonce); the fat
- *    callback context is loaded from `oauthState.callbackContext` after the
- *    nonce lookup. Legacy fully-inline `McpOAuthState` payloads are still
- *    accepted for in-flight redirects during deploy.
+ *  - The `state` parameter is a NovuTokens JWT carrying env/connection/nonce;
+ *    the fat callback context and the organization are loaded from the
+ *    connection row after the nonce check.
  *  - The Mongo `oauthState` is treated as a one-shot nonce: status transitions
  *    only fire when the row is currently `pending_oauth`. This prevents a
  *    replay of the signed state from flipping a `connected` row back to
@@ -96,7 +89,7 @@ interface TokenResponse {
 @Injectable()
 export class McpOAuthCallback {
   constructor(
-    private readonly environmentRepository: EnvironmentRepository,
+    private readonly novuTokens: NovuTokens,
     private readonly agentRepository: AgentRepository,
     private readonly agentMcpServerRepository: AgentMcpServerRepository,
     private readonly integrationRepository: IntegrationRepository,
@@ -116,7 +109,7 @@ export class McpOAuthCallback {
   }
 
   async execute(command: McpOAuthCallbackCommand): Promise<McpOAuthCallbackResult> {
-    const stateData = await this.decodeAndValidateState(command.state);
+    const stateData = await this.rehydrateStateFromNonce(verifyMcpOAuthState(this.novuTokens, command.state));
 
     if (command.error) {
       return this.handleUpstreamError(stateData, command.error);
@@ -1019,68 +1012,6 @@ export class McpOAuthCallback {
     }
   }
 
-  private async decodeAndValidateState(state: string): Promise<McpOAuthState> {
-    let parts: { payload: string; signature: string };
-    try {
-      parts = splitOAuthState(state);
-    } catch {
-      throw new BadRequestException('Invalid OAuth state parameter.');
-    }
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(parts.payload);
-    } catch {
-      throw new BadRequestException('Invalid OAuth state parameter.');
-    }
-
-    if (!parsed || typeof parsed !== 'object') {
-      throw new BadRequestException('OAuth state missing required fields.');
-    }
-
-    const environmentId = (parsed as { environmentId?: unknown }).environmentId;
-    const organizationId = (parsed as { organizationId?: unknown }).organizationId;
-
-    if (typeof environmentId !== 'string' || typeof organizationId !== 'string') {
-      throw new BadRequestException('OAuth state missing required fields.');
-    }
-
-    const environment = await this.environmentRepository.findOne(
-      {
-        _id: environmentId,
-        _organizationId: organizationId,
-      },
-      ['apiKeys']
-    );
-
-    if (!environment?.apiKeys?.length) {
-      throw new NotFoundException('Environment for OAuth state not found or has no API keys.');
-    }
-
-    const apiKey = environment.apiKeys[0].key;
-    const expected = createHash(apiKey, parts.payload);
-
-    if (!areHexDigestsEqual(expected, parts.signature)) {
-      throw new BadRequestException('OAuth state signature mismatch.');
-    }
-
-    if (isMcpOAuthStateRef(parsed)) {
-      return this.rehydrateStateFromNonce(parsed);
-    }
-
-    const payload = parsed as McpOAuthState;
-
-    if (!payload.agentId) {
-      throw new BadRequestException('OAuth state missing required fields.');
-    }
-
-    if (Date.now() - payload.timestamp > MCP_OAUTH_STATE_TTL_MS) {
-      throw new BadRequestException('OAuth state expired. Restart the authorisation flow.');
-    }
-
-    return payload;
-  }
-
   /**
    * Resolve compact `McpOAuthStateRef` → full `McpOAuthState` via the
    * connection row's stored `callbackContext`. `trustToolsOnConnect` stays on
@@ -1090,16 +1021,8 @@ export class McpOAuthCallback {
    * after `oauthState` is cleared can still resolve to Connected.
    */
   private async rehydrateStateFromNonce(stateRef: McpOAuthStateRef): Promise<McpOAuthState> {
-    if (Date.now() - stateRef.timestamp > MCP_OAUTH_STATE_TTL_MS) {
-      throw new BadRequestException('OAuth state expired. Restart the authorisation flow.');
-    }
-
     const connection = await this.mcpConnectionRepository.findOne(
-      {
-        _id: stateRef.connectionId,
-        _environmentId: stateRef.environmentId,
-        _organizationId: stateRef.organizationId,
-      },
+      { _id: stateRef.connectionId, _environmentId: stateRef.environmentId },
       '*'
     );
 
@@ -1108,6 +1031,8 @@ export class McpOAuthCallback {
         'OAuth callback rejected: connection for state was not found. Restart the authorisation flow.'
       );
     }
+
+    const organizationId = connection._organizationId;
 
     const callbackContext = connection.oauthState?.callbackContext;
     const storedNonce = connection.oauthState?.stateNonce;
@@ -1119,7 +1044,7 @@ export class McpOAuthCallback {
         );
       }
 
-      return mergeCallbackContextIntoOAuthState(callbackContext, stateRef);
+      return mergeCallbackContextIntoOAuthState(callbackContext, { ...stateRef, organizationId });
     }
 
     // Connected / error / other — rebuild enough state for claimPendingConnection
@@ -1134,7 +1059,7 @@ export class McpOAuthCallback {
       {
         _id: connection._agentMcpServerId,
         _environmentId: stateRef.environmentId,
-        _organizationId: stateRef.organizationId,
+        _organizationId: organizationId,
       },
       ['_id', '_agentId']
     );
@@ -1148,10 +1073,9 @@ export class McpOAuthCallback {
       agentMcpServerId: connection._agentMcpServerId,
       subscriberId: connection._subscriberId,
       environmentId: stateRef.environmentId,
-      organizationId: stateRef.organizationId,
+      organizationId,
       mcpId: connection.mcpId,
       scope: connection.scope as McpOAuthState['scope'],
-      timestamp: stateRef.timestamp,
       ...(stateRef.trustToolsOnConnect ? { trustToolsOnConnect: true } : {}),
     };
   }
