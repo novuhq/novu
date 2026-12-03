@@ -102,6 +102,11 @@ export function parsePlatformEventBridgeRequest(body: unknown): AgentPlatformEve
   }
 
   const { platformEvent } = body;
+  const { payload } = platformEvent;
+  if (!isRecord(payload)) {
+    return null;
+  }
+
   const agentId = nonEmptyString(body.agentId);
   const integrationIdentifier = nonEmptyString(body.integrationIdentifier);
   const platform = nonEmptyString(body.platform);
@@ -126,7 +131,7 @@ export function parsePlatformEventBridgeRequest(body: unknown): AgentPlatformEve
     platformEvent: {
       id,
       type,
-      payload: platformEvent.payload,
+      payload,
       ...(workspaceId ? { workspaceId } : {}),
       integrationIdentifier: nonEmptyString(platformEvent.integrationIdentifier) ?? integrationIdentifier,
       receivedAt: nonEmptyString(platformEvent.receivedAt) ?? new Date().toISOString(),
