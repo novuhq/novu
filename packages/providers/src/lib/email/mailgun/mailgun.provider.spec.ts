@@ -135,3 +135,20 @@ describe('verifySignature', () => {
     });
   });
 });
+
+describe('verifySignature with a signature that is not a string', () => {
+  const provider = new MailgunEmailProvider({ ...mockConfig, webhookSigningKey: 'signing-key' });
+  const hugeArrayLike = { length: 256 * 1024 * 1024 };
+
+  test('refuses it without allocating memory for it', async () => {
+    const before = process.memoryUsage().arrayBuffers;
+
+    const result = await provider.verifySignature({
+      rawBody: '',
+      body: { signature: { timestamp: '1700000000', token: 'event-token', signature: hugeArrayLike } },
+    });
+
+    expect(process.memoryUsage().arrayBuffers - before).toBeLessThan(16 * 1024 * 1024);
+    expect(result.success).toBe(false);
+  });
+});
