@@ -317,6 +317,43 @@ describe('socket worker: signed subscriber tokens', () => {
     }
   });
 
+  test(
+    'jwks: a session whose key is cached opens at once while another connect waits on a slow JWKS download',
+    { timeout: JWKS_REFETCH_INTERVAL_MS * 3 },
+    async () => {
+      const fresh = await startSocketWorker(api.url());
+      try {
+        const environmentId = objectId();
+        api.answers.set(environmentId, 'required');
+        assert.equal((await upgrade(fresh.url, session(environmentId, 'token'), 'protocol')).status, 101);
+        await sleep(JWKS_REFETCH_INTERVAL_MS + 1000);
+
+        api.jwksDelayMs = 3000;
+        const madeUp = {
+          ...session(environmentId, 'token', { key: { ...api.signingKeys[0], kid: `made-up-${objectId()}` } }),
+          label: 'slow-refetch',
+        };
+        const refetching = upgrade(fresh.url, madeUp, 'protocol');
+        await sleep(300);
+
+        const startedAt = performance.now();
+        const cached = await upgrade(
+          fresh.url,
+          { ...session(environmentId, 'token'), label: 'cached-kid' },
+          'protocol'
+        );
+        const waitedMs = performance.now() - startedAt;
+
+        assert.equal(cached.status, 101);
+        assert.ok(waitedMs < 1500, `a cached kid waited ${Math.round(waitedMs)} ms for the download`);
+        assert.equal((await refetching).status, 401);
+      } finally {
+        api.jwksDelayMs = 0;
+        await fresh.worker.dispose();
+      }
+    }
+  );
+
   test('connect: a token session offered as a subprotocol, with no token in the URL, opens with novu.v1 echoed', async () => {
     const environmentId = objectId();
     api.answers.set(environmentId, 'required');
