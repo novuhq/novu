@@ -68,7 +68,11 @@ overrides:
   # 7.4.8, 8.0.6, 9.0.7) since no fix was backported. Both ESM and CJS
   # consumers (@nx/jest, jest, verdaccio, eslint, auto-it, @puppeteer/*)
   # resolve to the dual-published 11.x build.
-  minimatch@<11.0.1: ^11.0.1
+  # GHSA-cf2h-pxjq-68xw (high) plus GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75
+  # (moderate): minimatch ReDoS / pattern-handling issues. Patched in 11.0.8
+  # (patch bump within the 11.x line). Widen the previous `<11.0.1` floor so
+  # transitive 11.0.3 resolutions pick up the fix.
+  minimatch@<11.0.8: ^11.0.8
   nanoid@>=3.0.0 <3.3.17: ^3.3.17
   nth-check: ^2.1.1
   postcss@<8.5.23: ^8.5.23
@@ -237,7 +241,10 @@ overrides:
   # and `>=5.9.3 <5.10.1` overrides into a single blanket floor since no fix
   # was backported to earlier majors and transitive 5.10.x / 5.11.x
   # resolutions (via @aws-sdk/*, @smithy/*, mailparser) need the bump.
-  fast-xml-parser@<5.12.0: ^5.12.0
+  # GHSA-7cfw-w2rf-f3jc (moderate): fast-xml-parser vulnerability patched in
+  # 5.12.1 (patch bump within the 5.12.x line). Widen the previous `<5.12.0`
+  # floor so transitive 5.12.0 resolutions pick up the fix.
+  fast-xml-parser@<5.12.1: ^5.12.1
   # GHSA-c475-qrg2-pj4r: basic-ftp SSRF via `./` prefixed paths in list()
   # bypassing the loopback / private-IP guard. Patched in 6.2.1. Widen the
   # override from the previous 5.3.1 floor so the transitive `get-uri` >
