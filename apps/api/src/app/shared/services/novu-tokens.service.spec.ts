@@ -1,11 +1,11 @@
-import { generateKeyPairSync } from 'node:crypto';
+import { createPublicKey, generateKeyPairSync } from 'node:crypto';
 import { inspect } from 'node:util';
+import { SubscriberSessionAuthMethodEnum } from '@novu/shared';
 import { expect } from 'chai';
 import jwt from 'jsonwebtoken';
+import { NovuTokens, SubscriberLoginClaims, SubscriberSessionClaims, TOKEN_KINDS } from './novu-tokens.service';
 
-import { NovuTokens, SubscriberLoginClaims, TOKEN_KINDS } from './novu-tokens.service';
-
-const ENV_KEYS = ['JWT_SECRET', 'NOVU_TOKEN_SIGNING_KEYS'] as const;
+const ENV_KEYS = ['JWT_SECRET', 'NOVU_TOKEN_SIGNING_KEYS', 'NOVU_TOKEN_SIGNING_ALGORITHM'] as const;
 const LOGIN_TYP = TOKEN_KINDS.subscriberLogin.typ;
 const YEAR_SECONDS = 365 * 24 * 60 * 60;
 const LOGIN_CLAIMS: SubscriberLoginClaims = { iss: 'env-1', aud: 'novu', sub: 'subscriber-1', scope: [], jti: 'jti-1' };
@@ -21,7 +21,7 @@ function base64(pem: string): string {
   return Buffer.from(pem).toString('base64');
 }
 
-function tokensWith(env: { JWT_SECRET?: string; NOVU_TOKEN_SIGNING_KEYS?: string }): NovuTokens {
+function tokensWith(env: Partial<Record<(typeof ENV_KEYS)[number], string>>): NovuTokens {
   for (const key of ENV_KEYS) {
     delete process.env[key];
   }
@@ -41,6 +41,18 @@ function payloadOf(token: string) {
 function signLogin(tokens: NovuTokens, claims: SubscriberLoginClaims = LOGIN_CLAIMS): string {
   return tokens.sign('subscriberLogin', claims, 3600).token;
 }
+
+const SESSION_CLAIMS: SubscriberSessionClaims = {
+  _id: 'subscriber-object-id',
+  organizationId: 'org-1',
+  environmentId: 'env-1',
+  subscriberId: 'subscriber-1',
+  contextKeys: [],
+  authMethod: SubscriberSessionAuthMethodEnum.TOKEN,
+  scope: [],
+  aud: 'widget_user',
+  iss: 'novu_api',
+};
 
 function nowSeconds(): number {
   return Math.floor(Date.now() / 1000);
@@ -184,6 +196,93 @@ describe('NovuTokens', () => {
 
       expect(inspect(tokens, { depth: Infinity })).to.not.contain(keyBody);
       expect(JSON.stringify(tokens)).to.not.contain(keyBody);
+    });
+  });
+
+  describe('kinds', () => {
+    it('gives each kind its own typ, so no kind verifies as another', () => {
+      const tokens = tokensWith({ JWT_SECRET: 'secret-a' });
+      const signed = {
+        subscriberLogin: signLogin(tokens),
+        subscriberTopicGrant: tokens.sign(
+          'subscriberTopicGrant',
+          { iss: 'env-1', aud: 'novu', sub: 'subscriber-1', topic: 'topic-1', jti: 'jti-2' },
+          60
+        ).token,
+        subscriberSession: tokens.sign('subscriberSession', SESSION_CLAIMS, 3600).token,
+      };
+
+      expect(headerOf(signed.subscriberSession)).to.include({ alg: 'ES256', typ: 'novu-subscriber-session+jwt' });
+      for (const [signedKind, token] of Object.entries(signed)) {
+        for (const kind of Object.keys(signed) as (keyof typeof signed)[]) {
+          expect(tokens.verify(kind, token).ok, `${signedKind} verified as ${kind}`).to.equal(kind === signedKind);
+        }
+      }
+    });
+
+    it('signs a session that expires with the login token it was exchanged for', () => {
+      const tokens = tokensWith({ JWT_SECRET: 'secret-a' });
+      const loginExp = payloadOf(signLogin(tokens))?.exp as number;
+      const { token, expiresAt } = tokens.sign('subscriberSession', SESSION_CLAIMS, { at: loginExp });
+
+      expect(payloadOf(token)?.exp).to.equal(loginExp);
+      expect(expiresAt.getTime()).to.equal(loginExp * 1000);
+    });
+
+    it('refuses to copy an expiry that already passed or lies beyond the kind maximum', () => {
+      const tokens = tokensWith({ JWT_SECRET: 'secret-a' });
+      const max = TOKEN_KINDS.subscriberSession.maxLifetimeSeconds;
+
+      for (const at of [nowSeconds() - 1, nowSeconds() + max + 3600]) {
+        expect(() => tokens.sign('subscriberSession', SESSION_CLAIMS, { at }), `${at}`).to.throw('subscriberSession');
+      }
+    });
+  });
+
+  describe('NOVU_TOKEN_SIGNING_ALGORITHM', () => {
+    it('defaults to ES256', () => {
+      expect(headerOf(signLogin(tokensWith({ JWT_SECRET: 'secret-a' })))?.alg).to.equal('ES256');
+    });
+
+    it('refuses to start on an algorithm it does not support, HS256 included', () => {
+      for (const algorithm of ['HS256', 'none', 'ML-DSA-44', 'es256']) {
+        expect(
+          () => tokensWith({ JWT_SECRET: 'secret-a', NOVU_TOKEN_SIGNING_ALGORITHM: algorithm }),
+          algorithm
+        ).to.throw('NOVU_TOKEN_SIGNING_ALGORITHM');
+      }
+    });
+  });
+
+  describe('published public keys', () => {
+    const keyA = generateP256Pem();
+    const keyB = generateP256Pem();
+
+    it('publishes every configured key, public members only, each under the kid its tokens carry', () => {
+      const tokens = tokensWith({
+        JWT_SECRET: 'secret-a',
+        NOVU_TOKEN_SIGNING_KEYS: [keyA, keyB].map(base64).join(','),
+      });
+      const signedWithB = signLogin(tokensWith({ JWT_SECRET: 'secret-a', NOVU_TOKEN_SIGNING_KEYS: base64(keyB) }));
+      const jwks = tokens.publicJwks();
+
+      expect(jwks.map((jwk) => jwk.kid)).to.deep.equal([headerOf(signLogin(tokens))?.kid, headerOf(signedWithB)?.kid]);
+      for (const jwk of jwks) {
+        expect(jwk).to.not.have.property('d');
+        expect(jwk).to.include({ alg: 'ES256', use: 'sig', kty: 'EC', crv: 'P-256' });
+      }
+
+      const session = tokens.sign('subscriberSession', SESSION_CLAIMS, 60).token;
+      const published = createPublicKey({ format: 'jwk', key: jwks[0] });
+      expect(jwt.verify(session, published, { algorithms: ['ES256'] })).to.include({ subscriberId: 'subscriber-1' });
+    });
+
+    it('finds a published key by its kid and no key for an unknown kid', () => {
+      const tokens = tokensWith({ JWT_SECRET: 'secret-a' });
+      const { kid } = tokens.publicJwks()[0];
+
+      expect(tokens.publicKey('ES256', kid)).to.not.equal(undefined);
+      expect(tokens.publicKey('ES256', 'unknown')).to.equal(undefined);
     });
   });
 
