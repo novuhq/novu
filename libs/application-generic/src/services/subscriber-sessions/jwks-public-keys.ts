@@ -31,8 +31,17 @@ async function fetchKeys(url: string): Promise<KeysByKid> {
   );
 }
 
+function withoutTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === '/') {
+    end -= 1;
+  }
+
+  return url.slice(0, end);
+}
+
 export function createJwksPublicKeys(apiRootUrl: string, { now = Date.now } = {}): PublicKeyLookup {
-  const url = `${apiRootUrl.replace(/\/+$/, '')}${JWKS_PATH}`;
+  const url = `${withoutTrailingSlashes(apiRootUrl)}${JWKS_PATH}`;
   let keys: KeysByKid = new Map();
   let fetchedAt: number | undefined;
   let lastFetchAt: number | undefined;

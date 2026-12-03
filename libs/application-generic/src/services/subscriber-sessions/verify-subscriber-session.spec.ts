@@ -308,6 +308,17 @@ describe('verifySubscriberSession with public keys from a JWKS endpoint', () => 
     expect(jwks.fetches).toBe(2);
   });
 
+  it('fetches the JWKS from an API root URL with trailing slashes, and reads a URL with a long run of slashes quickly', async () => {
+    const key = newSigningKey();
+    jwks.publish(key.jwk);
+    const publicKey = createJwksPublicKeys(`${apiRootUrl}//`, { now: () => clock });
+    expect(await verifySubscriberSession(tokenSession(key), { jwtSecret: JWT_SECRET, publicKey })).toBeDefined();
+
+    const startedAt = performance.now();
+    createJwksPublicKeys(`https://api.example.com${'/'.repeat(100_000)}v1`);
+    expect(performance.now() - startedAt).toBeLessThan(100);
+  });
+
   it('keeps the last keys when the JWKS endpoint fails', async () => {
     const key = newSigningKey();
     jwks.publish(key.jwk);
