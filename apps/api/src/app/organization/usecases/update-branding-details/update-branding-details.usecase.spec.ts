@@ -21,7 +21,7 @@ describe('UpdateBrandingDetails', () => {
   function setup(isRecording: boolean) {
     const organizationRepository = { updateBrandingDetails: sinon.stub().resolves({ matched: 1, modified: 1 }) };
     const communityOrganizationRepository = {
-      findById: sinon.stub().resolves({ _id: 'org-1', name: 'Acme', branding: { color: '#000000' } }),
+      findOne: sinon.stub().resolves({ _id: 'org-1', name: 'Acme', branding: { color: '#000000' } }),
     };
     const { service, reports } = fakeAuditLogService({ isRecording });
     const usecase = new UpdateBrandingDetails(
@@ -34,10 +34,15 @@ describe('UpdateBrandingDetails', () => {
   }
 
   it('records the branding change once, with the branding before and after', async () => {
-    const { usecase, reports } = setup(true);
+    const { usecase, communityOrganizationRepository, reports } = setup(true);
 
     await usecase.execute(command());
 
+    expect(communityOrganizationRepository.findOne.firstCall.args).to.deep.equal([
+      { _id: 'org-1' },
+      'name branding',
+      { readPreference: 'primary' },
+    ]);
     expect(reports).to.have.length(1);
     expect(reports[0]).to.deep.include({
       organizationId: 'org-1',
@@ -56,7 +61,7 @@ describe('UpdateBrandingDetails', () => {
 
     await usecase.execute(command());
 
-    expect(communityOrganizationRepository.findById.called).to.equal(false);
+    expect(communityOrganizationRepository.findOne.called).to.equal(false);
     expect(organizationRepository.updateBrandingDetails.calledOnce).to.equal(true);
     expect(reports).to.deep.equal([]);
   });

@@ -21,7 +21,10 @@ export class UpdateOrganizationSettings {
   ) {}
 
   async execute(command: UpdateOrganizationSettingsCommand): Promise<GetOrganizationSettingsDto> {
-    const organization = await this.organizationRepository.findById(command.organizationId);
+    // From the primary: the audit log shows the settings this save replaced, even right after another save.
+    const organization = await this.organizationRepository.findOne({ _id: command.organizationId }, undefined, {
+      readPreference: 'primary',
+    });
 
     if (!organization) {
       throw new NotFoundException('Organization not found');

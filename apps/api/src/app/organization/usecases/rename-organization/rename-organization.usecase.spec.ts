@@ -10,7 +10,7 @@ import { RenameOrganizationCommand } from './rename-organization-command';
 describe('RenameOrganization', () => {
   function setup(isRecording: boolean) {
     const organizationRepository = { renameOrganization: sinon.stub().resolves({ matched: 1, modified: 1 }) };
-    const communityOrganizationRepository = { findById: sinon.stub().resolves({ _id: 'org-1', name: 'Acme' }) };
+    const communityOrganizationRepository = { findOne: sinon.stub().resolves({ _id: 'org-1', name: 'Acme' }) };
     const { service, reports } = fakeAuditLogService({ isRecording });
     const usecase = new RenameOrganization(
       organizationRepository as unknown as OrganizationRepository,
@@ -22,11 +22,16 @@ describe('RenameOrganization', () => {
   }
 
   it('records the rename once, with the old and the new name', async () => {
-    const { usecase, organizationRepository, reports } = setup(true);
+    const { usecase, organizationRepository, communityOrganizationRepository, reports } = setup(true);
 
     await usecase.execute(RenameOrganizationCommand.create({ id: 'org-1', userId: 'user-1', name: 'Acme Corp' }));
 
     expect(organizationRepository.renameOrganization.calledOnceWith('org-1', { name: 'Acme Corp' })).to.equal(true);
+    expect(communityOrganizationRepository.findOne.firstCall.args).to.deep.equal([
+      { _id: 'org-1' },
+      'name',
+      { readPreference: 'primary' },
+    ]);
     expect(reports).to.deep.equal([
       {
         organizationId: 'org-1',
@@ -43,7 +48,7 @@ describe('RenameOrganization', () => {
 
     await usecase.execute(RenameOrganizationCommand.create({ id: 'org-1', userId: 'user-1', name: 'Acme Corp' }));
 
-    expect(communityOrganizationRepository.findById.called).to.equal(false);
+    expect(communityOrganizationRepository.findOne.called).to.equal(false);
     expect(organizationRepository.renameOrganization.calledOnce).to.equal(true);
     expect(reports).to.deep.equal([]);
   });

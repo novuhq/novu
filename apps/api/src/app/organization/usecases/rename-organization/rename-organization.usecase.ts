@@ -23,7 +23,10 @@ export class RenameOrganization {
     };
 
     const audit = await this.auditLogService.forOrganization(command.id);
-    const organization = await audit.read(() => this.communityOrganizationRepository.findById(command.id, 'name'));
+    // Read from the primary, so a rename right after another one shows the name it replaced.
+    const organization = await audit.read(() =>
+      this.communityOrganizationRepository.findOne({ _id: command.id }, 'name', { readPreference: 'primary' })
+    );
     await this.organizationRepository.renameOrganization(command.id, payload);
 
     await audit.record({

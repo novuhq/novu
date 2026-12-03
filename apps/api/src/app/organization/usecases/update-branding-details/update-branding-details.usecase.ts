@@ -21,10 +21,13 @@ export class UpdateBrandingDetails {
       fontFamily: command.fontFamily,
     };
 
-    // Read only while audit logs are on. Branding lives in Novu's own database on every edition, so this never calls Clerk.
+    /*
+     * Read only while audit logs are on, from the primary, so a save right after another one shows the branding it
+     * replaced. Branding lives in Novu's own database on every edition, so this never calls Clerk.
+     */
     const audit = await this.auditLogService.forOrganization(command.id);
     const organization = await audit.read(() =>
-      this.communityOrganizationRepository.findById(command.id, 'name branding')
+      this.communityOrganizationRepository.findOne({ _id: command.id }, 'name branding', { readPreference: 'primary' })
     );
     await this.organizationRepository.updateBrandingDetails(command.id, payload);
 

@@ -21,7 +21,12 @@ export class UpdateCopilotSettings {
   ) {}
 
   async execute(command: UpdateCopilotSettingsCommand): Promise<CopilotSettingsDto> {
-    const organization = await this.organizationRepository.findById(command.organizationId, 'name copilotSettings');
+    // From the primary: the switches are merged into what's stored, and the audit log shows what they replaced.
+    const organization = await this.organizationRepository.findOne(
+      { _id: command.organizationId },
+      'name copilotSettings',
+      { readPreference: 'primary' }
+    );
 
     if (!organization) {
       throw new NotFoundException('Organization not found');
