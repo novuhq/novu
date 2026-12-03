@@ -11,6 +11,7 @@ import { ChannelTypeEnum } from '@novu/stateless';
 
 import { ApiKeyRevocationService } from '../../../auth/api-key-revocation/api-key-revocation.service';
 import { isHmacValidForAnyKey } from '../../../shared/helpers/is-valid-hmac';
+import { NovuTokens } from '../../../shared/services/novu-tokens.service';
 import { subscriberTokenRequiredForSession } from '../../../shared/utils/subscriber-token-required.error';
 import { ChatOauthCommand } from './chat-oauth.command';
 import {
@@ -18,11 +19,10 @@ import {
   CHAT_INTEGRATION_NOT_FOUND_MESSAGE,
   isLegacySubscriberChatOauthHmacRequired,
   LEGACY_CHAT_OAUTH_MIGRATION_HINT,
-  LEGACY_CHAT_OAUTH_NO_SIGNING_KEY_MESSAGE,
   resolveLegacyChatOauthHmacRequired,
   resolveLegacyChatOauthOrganization,
 } from './legacy-chat-oauth.config';
-import { encodeLegacyChatOauthState } from './legacy-chat-oauth-state';
+import { signLegacyChatOauthState } from './legacy-chat-oauth-state';
 
 /**
  * @deprecated See {@link LEGACY_CHAT_OAUTH_MIGRATION_HINT}.
@@ -39,7 +39,8 @@ export class ChatOauth {
     private featureFlagsService: FeatureFlagsService,
     private logger: PinoLogger,
     private apiKeyRevocationService: ApiKeyRevocationService,
-    private subscriberTokensRequirement: SubscriberTokensRequirement
+    private subscriberTokensRequirement: SubscriberTokensRequirement,
+    private novuTokens: NovuTokens
   ) {
     this.logger.setContext(ChatOauth.name);
   }
@@ -76,10 +77,6 @@ export class ChatOauth {
       environmentId: command.environmentId,
       apiKeys: await this.getEnvironmentApiKeys(command.environmentId),
     });
-    if (!signingKeys.length) {
-      throw new BadRequestException(LEGACY_CHAT_OAUTH_NO_SIGNING_KEY_MESSAGE);
-    }
-
     const isHmacRequired = resolveLegacyChatOauthHmacRequired(hmacRequiredEnabled, integrationHmacEnabled);
 
     assertLegacyChatOauthHmac({
@@ -101,17 +98,13 @@ export class ChatOauth {
       `Deprecated per-subscriber chat OAuth URL requested. ${LEGACY_CHAT_OAUTH_MIGRATION_HINT}`
     );
 
-    const state = encodeLegacyChatOauthState(
-      {
-        environmentId: command.environmentId,
-        subscriberId: command.subscriberId,
-        providerId: command.providerId,
-        integrationIdentifier: command.integrationIdentifier,
-        subscriberVerified: isHmacRequired,
-        timestamp: Date.now(),
-      },
-      signingKeys[0]
-    );
+    const state = signLegacyChatOauthState(this.novuTokens, {
+      environmentId: command.environmentId,
+      subscriberId: command.subscriberId,
+      providerId: command.providerId,
+      integrationIdentifier: command.integrationIdentifier,
+      subscriberVerified: isHmacRequired,
+    });
 
     return this.getOAuthUrl(
       command.subscriberId,

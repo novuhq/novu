@@ -15,7 +15,6 @@ import {
 import {
   AgentMcpServerRepository,
   AgentRepository,
-  EnvironmentRepository,
   IntegrationRepository,
   McpConnectionRepository,
   SubscriberRepository,
@@ -29,7 +28,7 @@ import {
   McpConnectionScopeEnum,
   McpConnectionStatusEnum,
 } from '@novu/shared';
-
+import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
 import { EnableAgentMcpServerCommand } from '../../enablement/enable-agent-mcp-server/enable-agent-mcp-server.command';
 import { EnableAgentMcpServer } from '../../enablement/enable-agent-mcp-server/enable-agent-mcp-server.usecase';
 import { assertMcpProviderManagedFlagEnabled } from '../../shared/assert-mcp-provider-managed-flag-enabled';
@@ -83,7 +82,7 @@ export class EnsureProviderManagedVault {
     private readonly mcpConnectionRepository: McpConnectionRepository,
     private readonly integrationRepository: IntegrationRepository,
     private readonly subscriberRepository: SubscriberRepository,
-    private readonly environmentRepository: EnvironmentRepository,
+    private readonly novuTokens: NovuTokens,
     private readonly createOrUpdateSubscriber: CreateOrUpdateSubscriberUseCase,
     private readonly enableAgentMcpServer: EnableAgentMcpServer,
     private readonly mcpConnectionVaultService: McpConnectionVaultService,
@@ -122,31 +121,26 @@ export class EnsureProviderManagedVault {
       enableIfMissing: false,
     });
 
-    const apiKey = await this.getEnvironmentApiKey(command.environmentId);
-    const signedState = signProviderManagedRedirectState(
-      {
-        connectionId: internal.connection._id,
-        agentId: internal.agentId,
-        agentMcpServerId: internal.agentMcpServerId,
-        subscriberId: internal.subscriberMongoId,
-        environmentId: command.environmentId,
-        organizationId: command.organizationId,
-        mcpId: command.mcpId,
-        externalVaultId: internal.externalVaultId,
-        ...(internal.externalWorkspaceId ? { externalWorkspaceId: internal.externalWorkspaceId } : {}),
-        ...(command.conversationId ? { conversationId: command.conversationId } : {}),
-        // Tool-call context so `CompleteProviderManagedRedirect` can resolve the
-        // parked `novu_tool_catalog` request_connect call when the user clicks
-        // the in-channel link (mirrors the OAuth callback resolving its tool call).
-        ...(command.toolUseId ? { toolUseId: command.toolUseId } : {}),
-        ...(command.agentIdentifier ? { agentIdentifier: command.agentIdentifier } : {}),
-        ...(command.integrationIdentifier ? { integrationIdentifier: command.integrationIdentifier } : {}),
-        ...(command.platform ? { platform: command.platform } : {}),
-        ...(command.platformThreadId ? { platformThreadId: command.platformThreadId } : {}),
-        timestamp: Date.now(),
-      },
-      apiKey
-    );
+    const signedState = signProviderManagedRedirectState(this.novuTokens, {
+      connectionId: internal.connection._id,
+      agentId: internal.agentId,
+      agentMcpServerId: internal.agentMcpServerId,
+      subscriberId: internal.subscriberMongoId,
+      environmentId: command.environmentId,
+      organizationId: command.organizationId,
+      mcpId: command.mcpId,
+      externalVaultId: internal.externalVaultId,
+      ...(internal.externalWorkspaceId ? { externalWorkspaceId: internal.externalWorkspaceId } : {}),
+      ...(command.conversationId ? { conversationId: command.conversationId } : {}),
+      // Tool-call context so `CompleteProviderManagedRedirect` can resolve the
+      // parked `novu_tool_catalog` request_connect call when the user clicks
+      // the in-channel link (mirrors the OAuth callback resolving its tool call).
+      ...(command.toolUseId ? { toolUseId: command.toolUseId } : {}),
+      ...(command.agentIdentifier ? { agentIdentifier: command.agentIdentifier } : {}),
+      ...(command.integrationIdentifier ? { integrationIdentifier: command.integrationIdentifier } : {}),
+      ...(command.platform ? { platform: command.platform } : {}),
+      ...(command.platformThreadId ? { platformThreadId: command.platformThreadId } : {}),
+    });
 
     return {
       vaultUrl: buildProviderManagedRedirectUrl(signedState),
@@ -170,18 +164,6 @@ export class EnsureProviderManagedVault {
       vaultUrl: buildClaudePlatformVaultUrl(internal.externalVaultId, internal.externalWorkspaceId),
       externalVaultId: internal.externalVaultId,
     };
-  }
-
-  private async getEnvironmentApiKey(environmentId: string): Promise<string> {
-    const environment = await this.environmentRepository.findOne({ _id: environmentId }, ['apiKeys']);
-
-    if (!environment?.apiKeys?.length) {
-      throw new UnprocessableEntityException(
-        'Environment has no API keys; cannot sign provider-managed redirect state.'
-      );
-    }
-
-    return environment.apiKeys[0].key;
   }
 
   // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: exhaustive mapping over MCP servers

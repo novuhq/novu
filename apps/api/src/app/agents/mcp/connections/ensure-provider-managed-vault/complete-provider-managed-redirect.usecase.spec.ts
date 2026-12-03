@@ -2,11 +2,13 @@ import { McpConnectionStatusEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 
+import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
+import { OAuthStateRejectedException } from '../../../../shared/services/oauth-state-token';
 import { AgentPlatformEnum } from '../../../shared/enums/agent-platform.enum';
 import { CompleteProviderManagedRedirect } from './complete-provider-managed-redirect.usecase';
 import { type ProviderManagedRedirectState, signProviderManagedRedirectState } from './provider-managed-redirect-state';
 
-const API_KEY = 'test-api-key';
+const novuTokens = new NovuTokens();
 
 const BASE_PAYLOAD: ProviderManagedRedirectState = {
   connectionId: 'conn_1',
@@ -23,7 +25,6 @@ const BASE_PAYLOAD: ProviderManagedRedirectState = {
   integrationIdentifier: 'integration-identifier',
   platform: AgentPlatformEnum.SLACK,
   platformThreadId: 'slack:thread_1',
-  timestamp: Date.now(),
 };
 
 function makeLogger() {
@@ -51,9 +52,6 @@ function makeDeps(oauthState: Record<string, unknown>) {
     findOne: sinon.stub().resolves({ _id: 'conn_1', oauthState }),
     update: sinon.stub().resolves({ matched: 1, modified: 1 }),
   };
-  const environmentRepository = {
-    findOne: sinon.stub().resolves({ apiKeys: [{ key: API_KEY }] }),
-  };
   const managedAgentService = { sendToolResult: sinon.stub().resolves(undefined) };
   const outboundGateway = {
     editInConversation: sinon.stub().resolves({ messageId: 'msg_123', platformThreadId: 'slack:thread_1' }),
@@ -62,7 +60,7 @@ function makeDeps(oauthState: Record<string, unknown>) {
 
   const usecase = new CompleteProviderManagedRedirect(
     mcpConnectionRepository as never,
-    environmentRepository as never,
+    novuTokens,
     managedAgentService as never,
     outboundGateway as never,
     logger as never
@@ -79,7 +77,7 @@ describe('CompleteProviderManagedRedirect', () => {
       connectCardPlatform: AgentPlatformEnum.SLACK,
     });
 
-    const state = signProviderManagedRedirectState(BASE_PAYLOAD, API_KEY);
+    const state = signProviderManagedRedirectState(novuTokens, BASE_PAYLOAD);
     const result = await usecase.execute(state);
     await flush();
 
@@ -114,7 +112,7 @@ describe('CompleteProviderManagedRedirect', () => {
   it('skips the card edit when no connect-card id was stored but still resumes the session', async () => {
     const { usecase, outboundGateway, managedAgentService } = makeDeps({});
 
-    const state = signProviderManagedRedirectState(BASE_PAYLOAD, API_KEY);
+    const state = signProviderManagedRedirectState(novuTokens, BASE_PAYLOAD);
     await usecase.execute(state);
     await flush();
 
@@ -128,11 +126,47 @@ describe('CompleteProviderManagedRedirect', () => {
       connectCardThreadId: 'thread_1',
     });
 
-    const state = signProviderManagedRedirectState({ ...BASE_PAYLOAD, platform: AgentPlatformEnum.WEB_CHAT }, API_KEY);
+    const state = signProviderManagedRedirectState(novuTokens, {
+      ...BASE_PAYLOAD,
+      platform: AgentPlatformEnum.WEB_CHAT,
+    });
     await usecase.execute(state);
     await flush();
 
     expect(outboundGateway.editInConversation.called).to.equal(false);
     expect(managedAgentService.sendToolResult.calledOnce).to.equal(true);
+  });
+
+  it('rejects a link older than 24 hours without touching the connection', async () => {
+    const { usecase, mcpConnectionRepository } = makeDeps({});
+    const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+    const state = signProviderManagedRedirectState(novuTokens, BASE_PAYLOAD);
+    clock.tick(24 * 60 * 60 * 1000 + 61 * 1000);
+
+    try {
+      await usecase.execute(state);
+      expect.fail('Expected OAuthStateRejectedException');
+    } catch (err) {
+      expect(err).to.be.instanceOf(OAuthStateRejectedException);
+    } finally {
+      clock.restore();
+    }
+    expect(mcpConnectionRepository.update.called).to.equal(false);
+  });
+
+  it('refuses a link this API did not sign without touching the connection', async () => {
+    const { usecase, mcpConnectionRepository } = makeDeps({});
+    const [header, , signature] = signProviderManagedRedirectState(novuTokens, BASE_PAYLOAD).split('.');
+    const edited = Buffer.from(JSON.stringify({ ...BASE_PAYLOAD, iss: 'env_1', connectionId: 'conn_2' })).toString(
+      'base64url'
+    );
+
+    try {
+      await usecase.execute(`${header}.${edited}.${signature}`);
+      expect.fail('Expected OAuthStateRejectedException');
+    } catch (err) {
+      expect(err).to.be.instanceOf(OAuthStateRejectedException);
+    }
+    expect(mcpConnectionRepository.findOne.called).to.equal(false);
   });
 });
