@@ -236,6 +236,10 @@ async function orderUnfurl(url: string, order: Order) {
 
 Fetch your data in parallel for messages with several links, and fall back to a plain preview when a lookup fails, so every link still gets a card.
 
+<Warning>
+  Everyone in the channel sees an unfurl, and your bridge reads the data with its own credentials, not the access of the person who posted the link. Before you show record details, check that the sharer may see the record, for example with `ctx.resolveSubscriber(event.payload.user)` and your own permission check, and show a plain preview otherwise.
+</Warning>
+
 ### Handle buttons in your unfurls
 
 Buttons in an unfurl send `block_actions`. Forward `block_actions` and handle the ones whose container is your unfurl. `ctx.resolveSubscriber()` maps the Slack user to the Novu subscriber linked to them:
