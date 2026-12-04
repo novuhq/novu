@@ -45,18 +45,39 @@ function pickResponseHeaders(headers: Headers): Record<string, string> {
   return picked;
 }
 
+class ResponseTooLargeError extends Error {}
+
+/** Reads the body as it streams in and stops as soon as it passes the cap, so a large reply is never buffered whole. */
 async function readCapped(response: Response): Promise<string> {
   const declared = Number(response.headers.get('content-length') ?? 0);
   if (declared > MAX_RESPONSE_BYTES) {
-    throw new UnprocessableEntityException('The platform response is larger than 5 MB.');
+    await response.body?.cancel();
+    throw new ResponseTooLargeError();
   }
 
-  const buffer = Buffer.from(await response.arrayBuffer());
-  if (buffer.byteLength > MAX_RESPONSE_BYTES) {
-    throw new UnprocessableEntityException('The platform response is larger than 5 MB.');
+  if (!response.body) {
+    return '';
   }
 
-  return buffer.toString('utf8');
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+
+    received += value.byteLength;
+    if (received > MAX_RESPONSE_BYTES) {
+      await reader.cancel();
+      throw new ResponseTooLargeError();
+    }
+
+    chunks.push(value);
+  }
+
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 /**
@@ -123,7 +144,9 @@ export class PlatformApiProxyService {
 
     const startedAt = Date.now();
     let response: Response;
+    let text: string;
     try {
+      // The timeout covers reading the body too: a platform that sends headers and then stalls is still a timeout.
       response = await fetch(url, {
         method: request.method,
         headers: {
@@ -134,7 +157,12 @@ export class PlatformApiProxyService {
         redirect: 'error',
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
+      text = await readCapped(response);
     } catch (err) {
+      if (err instanceof ResponseTooLargeError) {
+        throw new UnprocessableEntityException('The platform response is larger than 5 MB.');
+      }
+
       this.logger.warn(
         { err: err instanceof Error ? err.message : String(err), agentId, platform, path: url.pathname },
         'Platform API call failed'
@@ -142,7 +170,6 @@ export class PlatformApiProxyService {
       throw new UnprocessableEntityException('The platform did not answer in time.');
     }
 
-    const text = await readCapped(response);
     let parsed: unknown = text;
     if ((response.headers.get('content-type') ?? '').includes('json')) {
       try {

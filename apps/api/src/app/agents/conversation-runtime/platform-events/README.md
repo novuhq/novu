@@ -19,7 +19,7 @@ Two halves, both generic:
 agent('support', {
   onMessage: …,
   onPlatformEvent: async (platform, event, ctx) => {
-    if (platform === 'slack' && event.type === 'link_shared') {
+    if (platform === 'slack' && event.is('link_shared')) {
       const { channel, message_ts, links } = event.payload;
       await ctx.platformApi.call('chat.unfurl', {
         channel,
