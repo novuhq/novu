@@ -1,0 +1,138 @@
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { agent } from './agent.resource';
+import { createPlatformApi, dispatchPlatformEvent, PlatformApiError } from './platform-event';
+import type { AgentPlatformEventBridgeRequest, SlackLinkSharedPayload } from './platform-event.types';
+
+const bridge: AgentPlatformEventBridgeRequest = {
+  version: 1,
+  timestamp: '2026-12-03T00:00:00.000Z',
+  deliveryId: 'd1',
+  event: 'onPlatformEvent',
+  agentId: 'support',
+  integrationIdentifier: 'slack-prod',
+  platform: 'slack',
+  apiUrl: 'https://api.novu.test/',
+  platformEvent: {
+    id: 'Ev1',
+    type: 'link_shared',
+    payload: {
+      type: 'link_shared',
+      channel: 'C1',
+      message_ts: '1.2',
+      links: [{ domain: 'a.com', url: 'https://a.com/1' }],
+    },
+    workspaceId: 'T1',
+    integrationIdentifier: 'slack-prod',
+    receivedAt: '2026-12-03T00:00:00.000Z',
+  },
+};
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+}
+
+describe('onPlatformEvent', () => {
+  it('calls the handler with the platform first and a narrowed event', async () => {
+    const seen: unknown[] = [];
+    const support = agent('support', {
+      onMessage: () => undefined,
+      onPlatformEvent: async (platform, event, ctx) => {
+        if (platform === 'slack' && event.is('link_shared')) {
+          expectTypeOf(event.payload).toEqualTypeOf<SlackLinkSharedPayload>();
+          seen.push(platform, event.payload.links[0].url, event.workspaceId, ctx.integrationIdentifier);
+        }
+      },
+    });
+
+    await dispatchPlatformEvent({ agent: support, bridge, secretKey: 'sk', fetch: vi.fn() });
+
+    expect(seen).toEqual(['slack', 'https://a.com/1', 'T1', 'slack-prod']);
+  });
+
+  it('is a no-op without a handler and logs handler failures', async () => {
+    const logger = { error: vi.fn() };
+    await dispatchPlatformEvent({
+      agent: agent('support', { onMessage: () => undefined }),
+      bridge,
+      secretKey: 'sk',
+      logger,
+    });
+    expect(logger.error).not.toHaveBeenCalled();
+
+    const failing = agent('support', {
+      onMessage: () => undefined,
+      onPlatformEvent: () => {
+        throw new Error('boom');
+      },
+    });
+    await dispatchPlatformEvent({ agent: failing, bridge, secretKey: 'sk', logger });
+    expect(logger.error).toHaveBeenCalledOnce();
+  });
+
+  it('binds ctx.platformApi to the event integration and workspace', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ data: { status: 200, headers: {}, body: { ok: true } } }));
+    const support = agent('support', {
+      onMessage: () => undefined,
+      onPlatformEvent: async (_platform, _event, ctx) => {
+        expect(await ctx.platformApi.call('chat.unfurl', { channel: 'C1' })).toEqual({ ok: true });
+      },
+    });
+
+    await dispatchPlatformEvent({
+      agent: support,
+      bridge,
+      secretKey: 'sk',
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://api.novu.test/v1/agents/support/integrations/slack-prod/platform-api');
+    expect((init.headers as Record<string, string>).Authorization).toBe('ApiKey sk');
+    expect(JSON.parse(init.body as string)).toEqual({
+      method: 'POST',
+      path: '/chat.unfurl',
+      body: { channel: 'C1' },
+      workspaceId: 'T1',
+    });
+  });
+
+  it('resolves a subscriber and returns null when none is linked', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ data: { subscriberId: 'sub-1' } }))
+      .mockResolvedValueOnce(new Response('', { status: 404 }));
+    const results: unknown[] = [];
+    const support = agent('support', {
+      onMessage: () => undefined,
+      onPlatformEvent: async (_platform, _event, ctx) => {
+        results.push(await ctx.resolveSubscriber('U1'), await ctx.resolveSubscriber('U2'));
+      },
+    });
+
+    await dispatchPlatformEvent({ agent: support, bridge, secretKey: 'sk', fetch: fetchMock });
+
+    expect(results).toEqual([{ subscriberId: 'sub-1' }, null]);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://api.novu.test/v1/agents/support/integrations/slack-prod/platform-users/U1/subscriber'
+    );
+  });
+});
+
+describe('createPlatformApi', () => {
+  it('throws when Novu refuses the call, and returns platform errors as data', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ message: 'Slack method "auth.revoke" cannot be called' }, 403))
+      .mockResolvedValueOnce(jsonResponse({ data: { status: 200, headers: {}, body: { ok: false, error: 'x' } } }));
+    const api = createPlatformApi({
+      apiUrl: 'https://api.novu.test',
+      secretKey: 'sk',
+      agentId: 'support',
+      integrationIdentifier: 'slack-prod',
+      fetch: fetchMock,
+    });
+
+    await expect(api.call('auth.revoke')).rejects.toBeInstanceOf(PlatformApiError);
+    expect(await api.call('chat.unfurl')).toEqual({ ok: false, error: 'x' });
+  });
+});

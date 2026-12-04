@@ -1,5 +1,6 @@
 import { Actions, type AgentHumanResponse, type AgentMessageContext, agent, Button, Card } from '@novu/framework';
 import * as features from './features';
+import { buildNovuLinkUnfurl } from './novu-link-unfurl';
 
 const HELP = [
   'Custom-code agent (plain `agent()`, no model). Message me with one of:',
@@ -153,4 +154,25 @@ export const customCodeAgent = agent('custom-code-agent', {
     ctx.humanResponse ? formatHumanResponse(ctx.humanResponse) : features.describeAction(action),
   onToolApproval: ({ toolCall, approved }) =>
     approved ? features.weather(String((toolCall.input as { city?: string }).city)) : `Skipped ${toolCall.name}`,
+  // Platform events Novu doesn't handle, when the integration forwards them (e.g. Slack `link_shared`).
+  onPlatformEvent: async (platform, event, ctx) => {
+    console.log(`[platform-event] ${platform} ${event.type} ${event.id}`);
+    if (platform !== 'slack' || !event.is('link_shared')) return;
+
+    const { channel, message_ts, unfurl_id, source, links, user } = event.payload;
+    const target = unfurl_id && source ? { unfurl_id, source } : { channel, ts: message_ts };
+    /*
+     * Everyone in the channel sees the card, and the details come from the bridge's secret key. Show them only when
+     * the person sharing is linked to a Novu subscriber; anyone else gets the plain card. A real product would check
+     * that this user may see the linked record (and who else is in the channel) before showing it.
+     */
+    const detailed = Boolean(await ctx.resolveSubscriber(user).catch(() => null));
+    const unfurls = Object.fromEntries(
+      await Promise.all(
+        links.map(async (link) => [link.url, await buildNovuLinkUnfurl(link.url, { detailed })] as const)
+      )
+    );
+    const result = await ctx.platformApi.call('chat.unfurl', { ...target, unfurls });
+    console.log(`[platform-event] chat.unfurl -> ${JSON.stringify(result)}`);
+  },
 });

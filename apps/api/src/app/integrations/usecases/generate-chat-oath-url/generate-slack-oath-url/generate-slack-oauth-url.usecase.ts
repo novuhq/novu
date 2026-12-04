@@ -14,6 +14,8 @@ import {
   SubscriberRepository,
 } from '@novu/dal';
 import {
+  AgentPlatformEnum,
+  agentPlatformEventScopes,
   ChannelTypeEnum,
   ChatProviderIdEnum,
   ConnectionMode,
@@ -92,26 +94,23 @@ export class GenerateSlackOauthUrl {
       return command.scope;
     }
 
-    const isAgentLinked = await this.isIntegrationLinkedToAgent(command.integration);
-
-    if (isAgentLinked) {
-      return [...SLACK_AGENT_OAUTH_SCOPES];
-    }
-
-    return undefined;
-  }
-
-  private async isIntegrationLinkedToAgent(integration: IntegrationEntity): Promise<boolean> {
-    const link = await this.agentIntegrationRepository.findOne(
+    const links = await this.agentIntegrationRepository.find(
       {
-        _integrationId: integration._id,
-        _environmentId: integration._environmentId,
-        _organizationId: integration._organizationId,
+        _integrationId: command.integration._id,
+        _environmentId: command.integration._environmentId,
+        _organizationId: command.integration._organizationId,
       },
-      ['_id']
+      ['_id', 'platformEvents']
     );
 
-    return link != null;
+    if (!links.length) {
+      return undefined;
+    }
+
+    // Forwarded platform events can need more than the agent scopes, e.g. Slack sends `link_shared` only with links:read.
+    const forwarded = links.flatMap((link) => link.platformEvents?.forward ?? []);
+
+    return [...new Set([...SLACK_AGENT_OAUTH_SCOPES, ...agentPlatformEventScopes(AgentPlatformEnum.SLACK, forwarded)])];
   }
 
   private validateSubscriberIdOrContext(command: GenerateSlackOauthUrlCommand): void {

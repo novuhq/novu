@@ -25,6 +25,7 @@ import type { Agent } from './resources/agent';
 import { type AgentBridgeRequest, AgentEventEnum } from './resources/agent/agent.types';
 import { dispatchAgentEvent } from './resources/agent/agent-dispatch';
 import { AgentLiveStream } from './resources/agent/agent-live-stream';
+import { dispatchPlatformEvent, parsePlatformEventBridgeRequest } from './resources/agent/platform-event';
 import type { Awaitable, EventTriggerParams, Workflow } from './types';
 import { createHmacSubtle, initApiClient, timingSafeEqual } from './utils';
 import { parseSignatureHeader } from './utils/bridge-signature';
@@ -284,6 +285,29 @@ export class NovuRequestHandler<Input extends any[] = any[], Output = any> {
 
         if (!registeredAgent) {
           return this.createResponse(HttpStatusEnum.NOT_FOUND, { error: `Agent '${agentId}' not registered` });
+        }
+
+        // Platform events are not conversation turns: no live stream, no turn lifecycle.
+        if (agentEvent === AgentEventEnum.ON_PLATFORM_EVENT) {
+          const platformEventRequest = parsePlatformEventBridgeRequest(body);
+          if (!platformEventRequest) {
+            return this.createResponse(HttpStatusEnum.BAD_REQUEST, { error: 'Invalid platform event' });
+          }
+
+          const platformEventPromise = dispatchPlatformEvent({
+            agent: registeredAgent,
+            bridge: platformEventRequest,
+            secretKey: this.client.secretKey,
+            logger: this.client.logger,
+          });
+
+          if (waitUntil) {
+            waitUntil(platformEventPromise);
+          } else {
+            this.warnOnUnprotectedServerlessRuntime(agentId);
+          }
+
+          return this.createResponse(HttpStatusEnum.OK, { status: 'ack' });
         }
 
         const live = streamReplies ? new AgentLiveStream() : undefined;
