@@ -94,7 +94,9 @@ export function SlackAgentConnectedDetails({
 /**
  * The connection the reinstall should update: the one the setup guide's install step created for this
  * user and agent, else this user's most recent connection for the integration, else the install
- * step's identifier (the callback then creates it, as a first install would).
+ * step's identifier (the callback then creates it, as a first install would). This flow sends no
+ * context, and the callback only reconnects a connection whose context matches the caller's, so
+ * connections bound to a context are left out.
  */
 async function resolveReinstallConnectionIdentifier({
   environment,
@@ -108,7 +110,9 @@ async function resolveReinstallConnectionIdentifier({
   fallbackIdentifier: string;
 }): Promise<string> {
   const { data: connections } = await listChannelConnections({ environment, integrationIdentifier, subscriberId });
-  const ownConnections = connections.filter((connection) => connection.subscriberId === subscriberId);
+  const ownConnections = connections.filter(
+    (connection) => connection.subscriberId === subscriberId && connection.contextKeys.length === 0
+  );
 
   if (ownConnections.some((connection) => connection.identifier === fallbackIdentifier)) {
     return fallbackIdentifier;
@@ -137,6 +141,14 @@ function ReinstallSlackAppButton({
     if (!canReinstall || !currentUser?._id || !currentEnvironment) return;
 
     setIsGenerating(true);
+    // Open the tab while the click still counts as a user gesture: the requests below can outlast it,
+    // and a window.open after them may be blocked as a popup. The tab is pointed at Slack once the URL
+    // is ready, and closed if anything fails.
+    const consentTab = window.open('', '_blank');
+
+    if (consentTab) {
+      consentTab.opener = null;
+    }
 
     try {
       const integrationIdentifier = integrationLink.integration.identifier;
@@ -154,8 +166,13 @@ function ReinstallSlackAppButton({
         autoLinkUser: true,
       });
 
-      window.open(url, '_blank', 'noopener,noreferrer');
+      if (consentTab && !consentTab.closed) {
+        consentTab.location.href = url;
+      } else {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
     } catch (error) {
+      consentTab?.close();
       console.error(error);
       showErrorToast('Failed to start the Slack reinstall. Please try again.');
     } finally {
