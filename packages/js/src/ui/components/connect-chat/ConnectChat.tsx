@@ -1,17 +1,22 @@
-import { createEffect, createMemo, Show } from 'solid-js';
+import { Show } from 'solid-js';
 import type { ConnectionMode } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
 import { useChannelConnection } from '../../api/hooks/useChannelConnection';
-import { isMissingSharedContext, useSignedInIdentity } from '../../helpers/useSignedInIdentity';
+import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { Loader } from '../../icons/Loader';
 import { Button, Motion } from '../primitives';
 import { Tooltip } from '../primitives/Tooltip';
+import { MissingSharedContextHint } from '../shared/MissingSharedContextHint';
 
 export type ConnectChatProps = {
   integrationIdentifier: string;
   connectionIdentifier?: string;
   subscriberId?: string;
+  /**
+   * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token decides the
+   * context.
+   */
   context?: Context;
   scope?: string[];
   connectionMode?: ConnectionMode;
@@ -23,7 +28,7 @@ export type ConnectChatProps = {
 
 export const ConnectChat = (props: ConnectChatProps) => {
   const style = useStyle();
-  const identity = useSignedInIdentity();
+  const { identity, context, isMisconfigured } = useConnectContext('ConnectChat', props);
   const {
     connection,
     loading,
@@ -32,21 +37,6 @@ export const ConnectChat = (props: ConnectChatProps) => {
   } = useChannelConnection(() => props.connectionIdentifier);
 
   const connectionMode = () => props.connectionMode ?? 'subscriber';
-  const resolvedContext = () => props.context ?? identity().context;
-  const isMisconfigured = createMemo(
-    () => connectionMode() === 'shared' && isMissingSharedContext(identity(), props.context)
-  );
-
-  createEffect(() => {
-    if (isMisconfigured()) {
-      console.warn(
-        '[Novu] ConnectChat: "context" is required when connectionMode is "shared". ' +
-          'Provide it via the context prop on ConnectChat or on NovuProvider, or sign in with a token ' +
-          'that carries a context.'
-      );
-    }
-  });
-
   const isConnected = () => !!connection();
 
   const handleClick = async () => {
@@ -62,14 +52,13 @@ export const ConnectChat = (props: ConnectChatProps) => {
       }
     } else {
       const mode = connectionMode();
-      const ctx = resolvedContext();
       const resolvedSubscriberId = mode === 'subscriber' ? (props.subscriberId ?? identity().subscriberId) : undefined;
 
       const result = await connect({
         integrationIdentifier: props.integrationIdentifier,
         connectionIdentifier: props.connectionIdentifier,
         subscriberId: resolvedSubscriberId,
-        context: ctx,
+        context: context(),
         scope: props.scope,
         connectionMode: mode,
       });
@@ -151,8 +140,7 @@ export const ConnectChat = (props: ConnectChatProps) => {
                   'nt-bg-foreground nt-p-2 nt-shadow-tooltip nt-rounded-lg nt-text-background nt-text-xs nt-max-w-[220px]',
               })}
             >
-              Missing context — provide a <code>context</code> prop on <code>ConnectChat</code> or{' '}
-              <code>NovuProvider</code> when using <code>connectionMode="shared"</code>
+              <MissingSharedContextHint component="ConnectChat" kind={identity().kind} />
             </Tooltip.Content>
           </Tooltip.Root>
         }

@@ -1,13 +1,19 @@
 import { InboxService } from './api';
 import { NovuEventEmitter } from './event-emitter';
 import { Result, Session } from './types';
-import { NovuError } from './utils/errors';
+import { NovuError, SignedOutError } from './utils/errors';
 
 interface CallQueueItem {
   fn: () => Promise<unknown>;
   resolve(value: unknown): void;
   reject: (reason?: unknown) => void;
 }
+
+const sessionFailure = (error: unknown) =>
+  new NovuError(
+    error instanceof SignedOutError ? error.message : 'Failed to initialize session, please contact the support',
+    error
+  );
 
 export class BaseModule {
   _inboxService: InboxService;
@@ -32,10 +38,9 @@ export class BaseModule {
         });
         this.#callsQueue = [];
       } else if (error) {
-        this.onSessionError(error);
         this.#sessionError = error;
         this.#callsQueue.forEach(({ resolve }) => {
-          resolve({ error: new NovuError('Failed to initialize session, please contact the support', error) });
+          resolve({ error: sessionFailure(error) });
         });
         this.#callsQueue = [];
       }
@@ -44,21 +49,21 @@ export class BaseModule {
 
   protected onSessionSuccess(_: Session): void {}
 
-  protected onSessionError(_: unknown): void {}
-
   async callWithSession<T, E = NovuError>(fn: () => Result<T, E>): Result<T, E> {
     if (this._inboxService.isSessionInitialized) {
       return fn();
     }
 
+    // A module created after the sign-out did not hear it.
+    if (!this.#sessionError && this._inboxService.isSignedOut) {
+      this.#sessionError = new SignedOutError();
+    }
     if (this.#sessionError && this._inboxService.retrySignIn()) {
       this.#sessionError = undefined;
     }
 
     if (this.#sessionError) {
-      return Promise.resolve({
-        error: new NovuError('Failed to initialize session, please contact the support', this.#sessionError),
-      }) as Result<T, E>;
+      return Promise.resolve({ error: sessionFailure(this.#sessionError) }) as Result<T, E>;
     }
 
     return new Promise((resolve, reject) => {

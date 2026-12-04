@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { AgentRepository, DomainRepository, DomainRouteRepository } from '@novu/dal';
-import { DomainRouteTypeEnum } from '@novu/shared';
+import { AuditLogService } from '@novu/application-generic';
+import { AgentRepository, DomainRepository, DomainRouteEntity, DomainRouteRepository } from '@novu/dal';
+import { AuditActionEnum, DomainRouteTypeEnum } from '@novu/shared';
 import { DomainRouteResponseDto } from '../../dtos/domain-route-response.dto';
 import { toDomainRouteResponse } from '../../mappers/domain-route-response.mapper';
 import {
   assertAgentDestination,
+  domainRouteResource,
   isDuplicateKeyError,
   resolveAgentIdentifier,
   resolveDomainName,
@@ -17,7 +19,8 @@ export class CreateDomainRoute {
   constructor(
     private readonly domainRepository: DomainRepository,
     private readonly domainRouteRepository: DomainRouteRepository,
-    private readonly agentRepository: AgentRepository
+    private readonly agentRepository: AgentRepository,
+    private readonly auditLogService: AuditLogService
   ) {}
 
   async execute(command: CreateDomainRouteCommand): Promise<DomainRouteResponseDto> {
@@ -57,8 +60,10 @@ export class CreateDomainRoute {
       throw toDuplicateRouteConflict(command.address, domain.name);
     }
 
+    let route: DomainRouteEntity;
+
     try {
-      const route = await this.domainRouteRepository.create({
+      route = await this.domainRouteRepository.create({
         _domainId: domain._id,
         address: command.address,
         ...(command.type === DomainRouteTypeEnum.AGENT && destination ? { destination } : {}),
@@ -67,8 +72,6 @@ export class CreateDomainRoute {
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       });
-
-      return toDomainRouteResponse(route);
     } catch (err: unknown) {
       if (isDuplicateKeyError(err)) {
         throw toDuplicateRouteConflict(command.address, domain.name);
@@ -76,5 +79,13 @@ export class CreateDomainRoute {
 
       throw err;
     }
+
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.DOMAIN_ROUTE_CREATED,
+      environmentId: command.environmentId,
+      resource: domainRouteResource(route, domain.name),
+    }));
+
+    return toDomainRouteResponse(route);
   }
 }

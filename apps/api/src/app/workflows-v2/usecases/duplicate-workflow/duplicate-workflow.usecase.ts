@@ -6,6 +6,7 @@ import {
   InstrumentUsecase,
   PinoLogger,
   ResolveAgentInboundAddresses,
+  runWithoutAuditRecording,
   StepResponseDto,
   UpsertStepDataCommand,
   UpsertWorkflowCommand,
@@ -67,12 +68,15 @@ export class DuplicateWorkflowUseCase {
       })
     );
 
+    // A duplicate is one action: the created workflow records it, and the translations copied with it nothing more.
     if (duplicatedWorkflow.isTranslationEnabled) {
-      await this.duplicateTranslationsForWorkflow({
-        sourceResourceId: workflow.workflowId,
-        targetResourceId: duplicatedWorkflow.workflowId,
-        command,
-      });
+      await runWithoutAuditRecording(() =>
+        this.duplicateTranslationsForWorkflow({
+          sourceResourceId: workflow.workflowId,
+          targetResourceId: duplicatedWorkflow.workflowId,
+          command,
+        })
+      );
     }
 
     return duplicatedWorkflow;

@@ -1,6 +1,6 @@
 {
   "name": "@novu/react-native",
-  "version": "3.21.0",
+  "version": "3.21.1",
   "repository": "https://github.com/novuhq/novu",
   "description": "Novu's React Native SDK for building custom inbox notification experiences",
   "author": "",
@@ -35,18 +35,26 @@
     "check": "biome check .",
     "check:fix": "biome check --write .",
     "check:exports": "attw --pack .",
-    "release:preview": "pnpx pkg-pr-new publish"
+    "release:preview": "pnpx pkg-pr-new publish",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^22.0.0",
     "@types/react": "*",
     "@types/react-dom": "*",
+    "jsdom": "^30.0.1",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
     "tsup": "^9.0.0",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "^4.1.0"
   },
   "peerDependencies": {
-    "react": ">=17"
+    "react": ">=17",
+    "react-native": ">=0.74"
   },
   "dependencies": {
     "@novu/react": "workspace:*"

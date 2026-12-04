@@ -1,4 +1,4 @@
-import { IApiKey, IEnvironment, ITagsResponse } from '@novu/shared';
+import { type DashboardSubscriberIdentity, IApiKey, IEnvironment, ITagsResponse } from '@novu/shared';
 import { del, get, getV2, post, postV2, put } from './api.client';
 
 export interface IDiffSummary {
@@ -193,16 +193,18 @@ export async function getDashboardInboxHashes({
   return data;
 }
 
-export async function createDashboardInboxToken({
+export async function createDashboardSubscriberToken({
   environment,
+  identity,
   signal,
 }: {
   environment: IEnvironment;
+  identity: DashboardSubscriberIdentity;
   signal?: AbortSignal;
 }): Promise<string> {
   const { data } = await post<{ data: { token: string; expiresAt: string } }>(
     `/environments/me/dashboard-inbox-token`,
-    { environment, signal, body: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }
+    { environment, signal, body: { identity, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }
   );
 
   return data.token;

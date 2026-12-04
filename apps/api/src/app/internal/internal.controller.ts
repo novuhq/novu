@@ -1,8 +1,8 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiExcludeController } from '@nestjs/swagger';
+import { SubscriberTokensRequirement } from '@novu/application-generic';
 import { SubscriberSession } from '../shared/framework/user.decorator';
-import { SubscriberTokensRequirement } from '../shared/services/subscriber-tokens-requirement.service';
 import {
   UpdateSubscriberOnlineStateRequestDto,
   UpdateSubscriberOnlineStateResponseDto,
@@ -25,10 +25,11 @@ export class InternalController {
   async getSubscriberTokensRequirement(
     @SubscriberSession() subscriberSession: StatelessSubscriberSession
   ): Promise<{ required: boolean }> {
-    const required = await this.subscriberTokensRequirement.isRequired({
-      organizationId: subscriberSession._organizationId,
-      environmentId: subscriberSession._environmentId,
-    });
+    // The socket worker caches this answer for 60 s, so a second cache here would double how long a change takes
+    const required = await this.subscriberTokensRequirement.isRequired(
+      { organizationId: subscriberSession._organizationId, environmentId: subscriberSession._environmentId },
+      { fresh: true }
+    );
 
     return { required };
   }

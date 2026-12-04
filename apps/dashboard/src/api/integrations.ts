@@ -208,6 +208,30 @@ export async function sendSlackTestMessage(integrationId: string, environment: I
   await post(`/integrations/${integrationId}/slack-test-message`, { environment });
 }
 
+export type IntegrationTestMessageResult = {
+  sent: true;
+  /** Where the test went: the signed-in user's own address, or the phone number they typed. */
+  to?: string;
+};
+
+/**
+ * Sends Novu's fixed test message through the integration: to the signed-in user, or to the integration's own
+ * endpoint for the webhook providers, or to a typed phone number for SMS and WhatsApp.
+ */
+export async function sendIntegrationTestMessage(
+  integrationId: string,
+  environment: IEnvironment,
+  /** A phone number in E.164, for the providers whose test goes to a number the user types. */
+  to?: string
+): Promise<IntegrationTestMessageResult> {
+  const { data } = await post<{ data: IntegrationTestMessageResult }>(`/integrations/${integrationId}/test-message`, {
+    environment,
+    body: to ? { to } : undefined,
+  });
+
+  return data;
+}
+
 export async function completeWhatsAppEmbeddedSignup(
   params: WhatsAppEmbeddedSignupParams,
   environment: IEnvironment

@@ -2,7 +2,8 @@ import { createSignal, onCleanup, Show } from 'solid-js';
 import type { Context } from '../../../types';
 import { useTelegramConnection } from '../../api/hooks/useTelegramConnection';
 import { useNovu } from '../../context';
-import { useSignedInIdentity } from '../../helpers/useSignedInIdentity';
+import { createIdentitySwitchEffect } from '../../core/stores/events';
+import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
 import { Loader } from '../../icons/Loader';
@@ -16,7 +17,8 @@ export type TelegramConnectButtonProps = {
   subscriberId?: string;
   /**
    * Context bound to the Telegram endpoint at link time. Falls back to the
-   * `context` configured on `NovuProvider`. Ignored with a token source: the token decides the context.
+   * `context` configured on `NovuProvider`. Ignored with a token source (`tokenEndpoint`/`getToken`), with a
+   * console warning: the token decides the context.
    */
   context?: Context;
   /**
@@ -25,7 +27,8 @@ export type TelegramConnectButtonProps = {
    * with HMAC validation enabled and the current session did not already verify
    * the context. Must be minted by an authenticated backend — never computed in
    * the browser.
-   * Not needed with a token source (`tokenEndpoint`/`getToken`): the token's context is already verified.
+   * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token's context is
+   * already verified.
    */
   contextHash?: string;
   onConnectSuccess?: (endpointIdentifier: string) => void;
@@ -44,10 +47,8 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
   const style = useStyle();
   const novuAccessor = useNovu();
   const integrationIdentifier = () => props.integrationIdentifier;
-  const identity = useSignedInIdentity();
+  const { identity, context, contextHash } = useConnectContext('TelegramConnectButton', props);
   const resolvedSubscriberId = () => props.subscriberId ?? identity().subscriberId;
-  const resolvedContext = () => props.context ?? identity().context;
-  const resolvedContextHash = () => props.contextHash ?? novuAccessor().contextHash;
 
   const { endpoint, loading, disconnect, mutate, link } = useTelegramConnection(() => {
     const subscriberId = resolvedSubscriberId();
@@ -73,7 +74,16 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
 
   onCleanup(stopPolling);
 
-  const startPolling = () => {
+  // A connect started by the user before a sign-out or a switch must not finish as the next one.
+  const begin = createIdentitySwitchEffect(novuAccessor, {
+    reset: () => {
+      stopPolling();
+      setActionLoading(false);
+    },
+    refetch: () => {},
+  });
+
+  const startPolling = (isCurrent: () => boolean) => {
     stopPolling();
 
     const startedAt = Date.now();
@@ -95,7 +105,7 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
           limit: 1,
         });
 
-        if (committed) {
+        if (committed || !isCurrent()) {
           return;
         }
 
@@ -139,12 +149,16 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
       }
     } else {
       setActionLoading(true);
+      const isCurrent = begin();
 
       const result = await link({
         integrationIdentifier: integrationIdentifier(),
-        context: resolvedContext(),
-        contextHash: resolvedContextHash(),
+        context: context(),
+        contextHash: contextHash(),
       });
+      if (!isCurrent()) {
+        return;
+      }
 
       if (result.error) {
         setActionLoading(false);
@@ -155,7 +169,7 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
 
       if (result.data?.url) {
         window.open(result.data.url, '_blank', 'noopener,noreferrer');
-        startPolling();
+        startPolling(isCurrent);
       } else {
         setActionLoading(false);
         props.onConnectError?.(new Error('Telegram link URL was not returned. Please try again.'));

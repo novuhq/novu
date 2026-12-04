@@ -1,6 +1,7 @@
 export * from './agent-email-inbox-quota';
 export * from './analytic-logs';
 export { AnalyticsService } from './analytics.service';
+export * from './audit-log';
 export * from './auth';
 export {
   BullMqConnectionOptions,
@@ -58,6 +59,7 @@ export {
   toLeanStep,
 } from './step-template-hydration.service';
 export * from './storage';
+export * from './subscriber-tokens';
 export { SupportService } from './support.service';
 export * from './throttle';
 export * from './tls';

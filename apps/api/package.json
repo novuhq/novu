@@ -186,6 +186,7 @@
     "@novu/ee-agents": "workspace:*",
     "@novu/ee-ai": "workspace:*",
     "@novu/ee-api": "workspace:*",
+    "@novu/ee-audit-logs": "workspace:*",
     "@novu/ee-auth": "workspace:*",
     "@novu/ee-billing": "workspace:*",
     "@novu/ee-shared-services": "workspace:*",

@@ -1,22 +1,25 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { InMemoryLRUCacheService, InMemoryLRUCacheStore, PinoLogger } from '@novu/application-generic';
+import { AuditLogService, PinoLogger, SubscriberTokensRequirement } from '@novu/application-generic';
 import { EnvironmentRepository } from '@novu/dal';
+import { AuditActionEnum } from '@novu/shared';
 import { SubscriberTokensSettingResponseDto } from '../../dtos/subscriber-tokens-setting.dto';
+import { environmentResource } from '../environment-audit';
 import { UpdateSubscriberTokensSettingCommand } from './update-subscriber-tokens-setting.command';
 
 @Injectable()
 export class UpdateSubscriberTokensSetting {
   constructor(
     private environmentRepository: EnvironmentRepository,
-    private inMemoryLRUCacheService: InMemoryLRUCacheService,
-    private logger: PinoLogger
+    private subscriberTokensRequirement: SubscriberTokensRequirement,
+    private logger: PinoLogger,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
 
   async execute(command: UpdateSubscriberTokensSettingCommand): Promise<SubscriberTokensSettingResponseDto> {
     const scope = { _id: command.environmentId, _organizationId: command.organizationId };
-    const previous = await this.environmentRepository.findOne(scope, 'subscriberTokens');
+    const previous = await this.environmentRepository.findOne(scope, '_id name subscriberTokens');
 
     if (!previous) {
       throw new NotFoundException(`Environment ${command.environmentId} not found`);
@@ -45,10 +48,20 @@ export class UpdateSubscriberTokensSetting {
       changed = modified > 0;
     }
 
-    this.inMemoryLRUCacheService.invalidate(
-      InMemoryLRUCacheStore.ENVIRONMENT,
-      `${command.organizationId}:${command.environmentId}`
-    );
+    this.subscriberTokensRequirement.invalidate({
+      organizationId: command.organizationId,
+      environmentId: command.environmentId,
+    });
+
+    if (changed) {
+      await this.auditLogService.record(command.organizationId, () => ({
+        action: AuditActionEnum.ENVIRONMENT_UPDATED,
+        environmentId: command.environmentId,
+        resource: environmentResource(previous),
+        before: { subscriberTokensRequired: Boolean(previousRequiredAt) },
+        after: { subscriberTokensRequired: command.required },
+      }));
+    }
 
     this.logger.info(
       {

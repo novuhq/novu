@@ -1,6 +1,6 @@
 import { BadGatewayException, ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
-import { PinoLogger } from '@novu/application-generic';
-import { ChannelTypeEnum, ChatProviderIdEnum, slugify } from '@novu/shared';
+import { PinoLogger, runAsAuditActor } from '@novu/application-generic';
+import { AuditActorTypeEnum, AuditSourceEnum, ChannelTypeEnum, ChatProviderIdEnum, slugify } from '@novu/shared';
 import Axios from 'axios';
 import shortid from 'shortid';
 
@@ -66,19 +66,26 @@ export class ConsumeIntegrationStoreTelegramMobileLink {
       const baseName = `Telegram @${botUsername}`;
       const identifier = `${slugify(`telegram-${botUsername}`)}-${shortid.generate()}`;
 
-      const integration = await this.createIntegrationUsecase.execute(
-        CreateIntegrationCommand.create({
-          userId: SYNTHETIC_USER_ID,
-          environmentId: payload.env,
-          organizationId: payload.org,
-          providerId: ChatProviderIdEnum.Telegram,
-          channel: ChannelTypeEnum.CHAT,
-          name: baseName,
-          identifier,
-          credentials: { apiToken: command.botToken },
-          active: true,
-          check: false,
-        })
+      // Opened from a link with no one signed in, so Novu isn't told who added the bot.
+      const integration = await runAsAuditActor(
+        { type: AuditActorTypeEnum.UNKNOWN },
+        AuditSourceEnum.DASHBOARD,
+        () =>
+          this.createIntegrationUsecase.execute(
+            CreateIntegrationCommand.create({
+              userId: SYNTHETIC_USER_ID,
+              environmentId: payload.env,
+              organizationId: payload.org,
+              providerId: ChatProviderIdEnum.Telegram,
+              channel: ChannelTypeEnum.CHAT,
+              name: baseName,
+              identifier,
+              credentials: { apiToken: command.botToken },
+              active: true,
+              check: false,
+            })
+          ),
+        { keepRequestOrigin: true }
       );
 
       return {

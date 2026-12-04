@@ -6,6 +6,7 @@ import {
   TopicSubscription,
 } from '../../../subscriptions';
 import { useNovu } from '../../context';
+import { createIdentitySwitchEffect } from '../../core/stores/events';
 import { buildSubscriptionIdentifier } from '../../internal';
 
 export const useSubscription = (options: GetSubscriptionArgs) => {
@@ -35,6 +36,8 @@ export const useSubscription = (options: GetSubscriptionArgs) => {
       }
     }
   );
+
+  createIdentitySwitchEffect(novuAccessor, { reset: () => mutate(undefined), refetch: () => void refetch() });
 
   const create = async (args: CreateSubscriptionArgs) => {
     setLoading(true);

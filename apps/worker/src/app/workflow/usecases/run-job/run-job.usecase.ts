@@ -21,6 +21,7 @@ import {
   StepTemplateHydrationService,
   StepTemplateHydrationStatus,
   StorageHelperService,
+  TriggerAttachmentsService,
   type WorkflowForTrace,
   WorkflowRunService,
   WorkflowRunStatusEnum,
@@ -88,7 +89,8 @@ export class RunJob {
     private executeBridgeJob: ExecuteBridgeJob,
     private inMemoryLRUCacheService: InMemoryLRUCacheService,
     private notificationPayloadService: NotificationPayloadService,
-    private stepRunV2Writer: StepRunV2Writer
+    private stepRunV2Writer: StepRunV2Writer,
+    private triggerAttachmentsService: TriggerAttachmentsService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -827,7 +829,9 @@ export class RunJob {
   }
 
   /**
-   * Deletes the trigger attachments of a finished workflow chain. Under
+   * Reports a finished workflow chain as done with the trigger attachments. The
+   * files are shared by every subscriber of the trigger, so they are deleted
+   * only once the last one is done (see TriggerAttachmentsService). Under
    * payload-dedup the payload lives on the parent notification when the job
    * carries none.
    *
@@ -841,7 +845,15 @@ export class RunJob {
     const payload: JobEntity['payload'] = getEffectiveJobPayload(job, notification);
 
     try {
-      await this.storageHelperService.deleteAttachments(payload?.attachments);
+      await this.triggerAttachmentsService.releaseReader(
+        {
+          organizationId: job._organizationId,
+          environmentId: job._environmentId,
+          transactionId: job.transactionId,
+          attachments: payload?.attachments,
+        },
+        job.subscriberId
+      );
     } catch (error: unknown) {
       this.logger.warn(
         { err: error, nv: { jobId: job._id, transactionId: job.transactionId } },

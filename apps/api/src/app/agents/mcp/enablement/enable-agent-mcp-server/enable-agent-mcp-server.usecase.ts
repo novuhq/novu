@@ -1,9 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { AnalyticsService, FeatureFlagsService } from '@novu/application-generic';
+import { AnalyticsService, AuditLogService, FeatureFlagsService } from '@novu/application-generic';
 import { AgentMcpServerEntity, AgentMcpServerRepository, AgentRepository } from '@novu/dal';
-import { MCP_SERVERS, McpConnectionAuthModeEnum, McpConnectionScopeEnum } from '@novu/shared';
+import { AuditActionEnum, MCP_SERVERS, McpConnectionAuthModeEnum, McpConnectionScopeEnum } from '@novu/shared';
 import { trackAgentMcpServerEnabled } from '../../../shared/analytics/agent-analytics';
 import { AgentMcpServerEnablementResponseDto } from '../../../shared/dtos/mcp-server.dto';
+import { agentMcpServerResource } from '../../../shared/util/agent-audit';
 import { AgentMcpDefinitionService } from '../../runtime/agent-mcp-definition.service';
 import { assertMcpNovuAppFlagEnabled } from '../../shared/assert-mcp-novu-app-flag-enabled';
 import { assertMcpProviderManagedFlagEnabled } from '../../shared/assert-mcp-provider-managed-flag-enabled';
@@ -28,7 +29,8 @@ export class EnableAgentMcpServer {
     private readonly agentMcpServerRepository: AgentMcpServerRepository,
     private readonly agentMcpDefinitionService: AgentMcpDefinitionService,
     private readonly analyticsService: AnalyticsService,
-    private readonly featureFlagsService: FeatureFlagsService
+    private readonly featureFlagsService: FeatureFlagsService,
+    private readonly auditLogService: AuditLogService
   ) {}
 
   async execute(command: EnableAgentMcpServerCommand): Promise<AgentMcpServerEnablementResponseDto> {
@@ -107,6 +109,21 @@ export class EnableAgentMcpServer {
     const row = existing
       ? await this.reEnableExistingRow(existing, command, defaultScope, defaultAuthMode)
       : await this.createNewRow(agent._id, command, defaultScope, defaultAuthMode);
+
+    // Recorded before the provider sync, which can fail after the row is saved; a retry then changes nothing.
+    const isAdded = !existing?.enabled;
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: isAdded ? AuditActionEnum.AGENT_MCP_SERVER_ADDED : AuditActionEnum.AGENT_MCP_SERVER_UPDATED,
+      environmentId: command.environmentId,
+      resource: agentMcpServerResource(row, command.mcpId),
+      details: { agent: command.agentIdentifier },
+      ...(isAdded
+        ? {}
+        : {
+            before: { defaultScope: existing?.defaultScope, defaultAuthMode: existing?.defaultAuthMode },
+            after: { defaultScope: row.defaultScope, defaultAuthMode: row.defaultAuthMode },
+          }),
+    }));
 
     // Row is in Mongo; refresh Anthropic's shared agent (not per-subscriber session MCPs).
     await this.agentMcpDefinitionService.reconcile({

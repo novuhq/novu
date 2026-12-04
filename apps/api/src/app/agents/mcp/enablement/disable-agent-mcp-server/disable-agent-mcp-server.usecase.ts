@@ -1,8 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { AnalyticsService, PinoLogger, resolveAgentRuntime } from '@novu/application-generic';
+import { AnalyticsService, AuditLogService, PinoLogger, resolveAgentRuntime } from '@novu/application-generic';
 import { AgentMcpServerRepository, AgentRepository, IntegrationRepository, McpConnectionRepository } from '@novu/dal';
+import { AuditActionEnum } from '@novu/shared';
 
 import { trackAgentMcpServerDisabled } from '../../../shared/analytics/agent-analytics';
+import { agentMcpServerResource } from '../../../shared/util/agent-audit';
 import { AgentMcpDefinitionService } from '../../runtime/agent-mcp-definition.service';
 import { DisableAgentMcpServerCommand } from './disable-agent-mcp-server.command';
 
@@ -37,7 +39,8 @@ export class DisableAgentMcpServer {
     private readonly integrationRepository: IntegrationRepository,
     private readonly agentMcpDefinitionService: AgentMcpDefinitionService,
     private readonly analyticsService: AnalyticsService,
-    private readonly logger: PinoLogger
+    private readonly logger: PinoLogger,
+    private readonly auditLogService: AuditLogService
   ) {
     this.logger.setContext(DisableAgentMcpServer.name);
   }
@@ -85,6 +88,16 @@ export class DisableAgentMcpServer {
       },
       { $set: { enabled: false, status: 'syncing' }, $unset: { lastError: 1 } }
     );
+
+    // Switched off from here on, even if the provider sync below fails; a retry finds it off and records nothing.
+    if (enablement.enabled) {
+      await this.auditLogService.record(command.organizationId, () => ({
+        action: AuditActionEnum.AGENT_MCP_SERVER_REMOVED,
+        environmentId: command.environmentId,
+        resource: agentMcpServerResource(enablement, command.mcpId),
+        details: { agent: command.agentIdentifier },
+      }));
+    }
 
     try {
       await this.agentMcpDefinitionService.reconcile({
