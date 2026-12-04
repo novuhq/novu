@@ -1,5 +1,6 @@
 import { Actions, type AgentHumanResponse, type AgentMessageContext, agent, Button, Card } from '@novu/framework';
 import * as features from './features';
+import { buildNovuLinkUnfurl } from './novu-link-unfurl';
 
 const HELP = [
   'Custom-code agent (plain `agent()`, no model). Message me with one of:',
@@ -160,11 +161,9 @@ export const customCodeAgent = agent('custom-code-agent', {
 
     const { channel, message_ts, unfurl_id, source, links } = event.payload;
     const target = unfurl_id && source ? { unfurl_id, source } : { channel, ts: message_ts };
+    // A card per link, built from what the Novu API knows about the agent, workflow or list it points to.
     const unfurls = Object.fromEntries(
-      links.map((link) => [
-        link.url,
-        { blocks: [{ type: 'section', text: { type: 'mrkdwn', text: `*Preview from Novu:* <${link.url}>` } }] },
-      ])
+      await Promise.all(links.map(async (link) => [link.url, await buildNovuLinkUnfurl(link.url)] as const))
     );
     const result = await ctx.platformApi.call('chat.unfurl', { ...target, unfurls });
     console.log(`[platform-event] chat.unfurl -> ${JSON.stringify(result)}`);
