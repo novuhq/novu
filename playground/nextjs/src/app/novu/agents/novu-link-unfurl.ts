@@ -60,8 +60,13 @@ interface WorkflowData {
 
 async function novuApi<T>(path: string): Promise<T | null> {
   const key = process.env.NOVU_SECRET_KEY;
-  const base = process.env.NOVU_API_URL ?? process.env.NEXT_PUBLIC_NOVU_BACKEND_URL;
-  if (!key || !base) return null;
+  // The same settings as the playground's other server helpers; NOVU_API_URL is what the bridge itself uses.
+  const base =
+    process.env.NOVU_API_BASE_URL ??
+    process.env.NOVU_API_URL ??
+    process.env.NEXT_PUBLIC_NOVU_BACKEND_URL ??
+    'https://api.novu.co';
+  if (!key) return null;
 
   try {
     const response = await fetch(`${base.replace(/\/$/, '')}${path}`, {
@@ -76,6 +81,26 @@ async function novuApi<T>(path: string): Promise<T | null> {
 }
 
 const enc = encodeURIComponent;
+
+let keyEnvironmentSlug: Promise<string | null> | undefined;
+
+/** The slug of the environment NOVU_SECRET_KEY belongs to, as dashboard URLs show it (`/env/<slug>/…`). */
+function environmentSlugOfKey(): Promise<string | null> {
+  keyEnvironmentSlug ??= (async () => {
+    const [current, all] = await Promise.all([
+      novuApi<{ _id: string }>('/v1/environments/me'),
+      novuApi<Array<{ _id: string; slug?: string }>>('/v1/environments'),
+    ]);
+
+    const slug = all?.find((environment) => environment._id === current?._id)?.slug ?? null;
+    // Ask again next time when the lookup failed.
+    if (!slug) keyEnvironmentSlug = undefined;
+
+    return slug;
+  })();
+
+  return keyEnvironmentSlug;
+}
 
 /** Slack renders this in the reader's own time zone, with the text after `|` as the fallback. */
 function slackDate(iso: string | null | undefined, fallback = 'never'): string {
@@ -207,7 +232,7 @@ async function listUnfurl(url: URL, base: string, kind: 'agents' | 'workflows'):
         text: { type: 'mrkdwn', text: `${shown.join('\n')}${more > 0 ? `\n_and ${more} more_` : ''}` || '_None yet_' },
       },
       context(kind === 'agents' ? 'Agents' : 'Workflows'),
-      buttons({ text: `Open ${kind}`, url: base ? `${base}/${kind}` : url.href, primary: true }),
+      buttons({ text: `Open ${kind}`, url: `${base}/${kind}`, primary: true }),
     ],
   };
 }
@@ -226,14 +251,18 @@ function genericUnfurl(url: URL): SlackUnfurl {
 /** The richest card the link's path allows, falling back to a plain Novu card when the API can't say more. */
 export async function buildNovuLinkUnfurl(link: string): Promise<SlackUnfurl> {
   const url = new URL(link);
-  const parts = url.pathname.split('/').filter(Boolean);
-  const env = parts[0] === 'env' && parts[1] ? `/env/${parts[1]}` : '';
-  const [section, id] = env ? parts.slice(2) : parts;
-  const base = env ? `${url.origin}${env}` : '';
+  const [envSegment, environmentSlug, section, id] = url.pathname.split('/').filter(Boolean);
 
+  // The API answers only for the key's own environment: a link to another one, or to none, gets the plain card, so a
+  // production link never shows development data.
+  if (envSegment !== 'env' || !environmentSlug || environmentSlug !== (await environmentSlugOfKey())) {
+    return genericUnfurl(url);
+  }
+
+  const base = `${url.origin}/env/${environmentSlug}`;
   let unfurl: SlackUnfurl | null = null;
-  if (section === 'agents' && id) unfurl = await agentUnfurl(url, base || url.origin, id);
-  else if (section === 'workflows' && id) unfurl = await workflowUnfurl(url, base || url.origin, id);
+  if (section === 'agents' && id) unfurl = await agentUnfurl(url, base, id);
+  else if (section === 'workflows' && id) unfurl = await workflowUnfurl(url, base, id);
   else if (section === 'agents' || section === 'workflows') unfurl = await listUnfurl(url, base, section);
 
   return unfurl ?? genericUnfurl(url);
