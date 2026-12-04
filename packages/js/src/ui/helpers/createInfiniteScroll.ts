@@ -14,6 +14,7 @@ export function createInfiniteScroll<T>(
     after: Accessor<string | undefined>;
     end: Accessor<boolean>;
     reset: () => Promise<void>;
+    clear: () => void;
     mutate: Setter<
       | {
           data: T[];
@@ -160,6 +161,15 @@ export function createInfiniteScroll<T>(
     }
   };
 
+  const clear = () => {
+    batch(() => {
+      mutate(undefined);
+      setData([]);
+      setInitialLoading(false);
+      setEnd(true);
+    });
+  };
+
   return [
     data,
     {
@@ -169,6 +179,7 @@ export function createInfiniteScroll<T>(
       end,
       mutate,
       reset,
+      clear,
     },
   ];
 }

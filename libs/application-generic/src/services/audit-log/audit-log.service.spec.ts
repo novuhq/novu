@@ -179,4 +179,48 @@ describe('AuditLogService', () => {
     expect(logger.error.calledOnce).to.equal(true);
     expect(logger.error.firstCall.args[0]).to.include({ auditLogRecordingFailed: true, resourceId: 'wf-1' });
   });
+
+  describe('for a change that must look its organizations up first', () => {
+    function recorderRecordingIn(organizationIds: string[]) {
+      return {
+        record: sinon.stub().resolves(),
+        isRecordedFor: sinon.stub().callsFake(async (id: string) => organizationIds.includes(id)),
+      };
+    }
+
+    it('checks the flag for each organization found, once each, and keeps the ones that record', async () => {
+      const recorder = recorderRecordingIn(['org-1', 'org-3']);
+      const { service } = build(recorder);
+
+      const logs = await service.forOrganizations(async () => ['org-1', 'org-2', 'org-3', 'org-1']);
+      await Promise.all(logs.map((log) => log.record(scopedReport)));
+
+      expect(recorder.isRecordedFor.getCalls().map((call) => call.args[0])).to.have.members([
+        'org-1',
+        'org-2',
+        'org-3',
+      ]);
+      expect(logs).to.have.length(2);
+      expect(recorder.record.getCalls().map((call) => call.args[0].organizationId)).to.have.members(['org-1', 'org-3']);
+    });
+
+    it('looks nothing up without Enterprise', async () => {
+      process.env.NOVU_ENTERPRISE = 'false';
+      const findOrganizationIds = sinon.stub().resolves(['org-1']);
+      const { service } = build(recorderRecordingIn(['org-1']));
+
+      expect(await service.forOrganizations(findOrganizationIds)).to.deep.equal([]);
+      expect(findOrganizationIds.called).to.equal(false);
+    });
+
+    it('logs a failed lookup, never throws, and records nothing', async () => {
+      const { service, logger } = build(recorderRecordingIn(['org-1']));
+
+      const logs = await service.forOrganizations(() => Promise.reject(new Error('Clerk is down')));
+
+      expect(logs).to.deep.equal([]);
+      expect(logger.error.calledOnce).to.equal(true);
+      expect(logger.error.firstCall.args[0]).to.include({ auditLogRecordingFailed: true });
+    });
+  });
 });

@@ -7,12 +7,13 @@ const fakeSocketIo = vi.hoisted(() => {
     const managerHandlers = new Map<string, Handler>();
     const connectedWith: Array<string | undefined> = [];
     const openedWith: Array<string | undefined> = [];
-
-    return {
+    const socket = {
       handlers,
       managerHandlers,
       connectedWith,
       openedWith,
+      // socket.io connects on creation
+      connected: true,
       on: (event: string, handler: Handler) => handlers.set(event, handler),
       connect: () => {},
       // Like socket.io, a disconnect from the client reports itself.
@@ -23,9 +24,15 @@ const fakeSocketIo = vi.hoisted(() => {
         reconnectionDelayMax: () => 10,
       },
     };
+
+    return socket;
   };
 
-  return { create, current: undefined as ReturnType<typeof create> | undefined, created: 0 };
+  return {
+    create,
+    current: undefined as ReturnType<typeof create> | undefined,
+    instances: [] as ReturnType<typeof create>[],
+  };
 });
 
 vi.mock('socket.io-client', () => ({
@@ -37,13 +44,19 @@ vi.mock('socket.io-client', () => ({
     // Like socket.io, a socket connects on creation and on connect(), and reports it once the server accepted.
     const accept = () => setTimeout(() => socket.handlers.get('connect')?.(), 0);
     socket.connect = () => {
+      socket.connected = true;
       socket.connectedWith.push(socket.io.opts.query?.token);
       socket.openedWith.push(socket.io.opts.query?.token);
       accept();
     };
+    const reportDisconnect = socket.disconnect;
+    socket.disconnect = () => {
+      socket.connected = false;
+      reportDisconnect();
+    };
     accept();
     fakeSocketIo.current = socket;
-    fakeSocketIo.created += 1;
+    fakeSocketIo.instances.push(socket);
 
     return socket;
   }),
@@ -51,7 +64,7 @@ vi.mock('socket.io-client', () => ({
 
 import { Novu } from '../novu';
 import type { NovuOptions, StandardNovuOptions, TokenNovuOptions } from '../types';
-import { NovuError, SubscriptionNotAllowedError } from '../utils/errors';
+import { NovuError, ReplacedSessionError, SignedOutError, SubscriptionNotAllowedError } from '../utils/errors';
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -63,10 +76,12 @@ const toBase64Url = (value: object) =>
     .replace(/\//g, '_')
     .replace(/=+$/, '');
 
+const NativeTextDecoder = TextDecoder;
+
 const claimsOf = (token: string) => {
   const binary = atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'));
 
-  return JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0))));
+  return JSON.parse(new NativeTextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0))));
 };
 
 const createJwt = (claims: Record<string, unknown>, expiresAtMs: number, typ = 'JWT') =>
@@ -129,7 +144,7 @@ type SessionBody = {
 const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org_1'] } = {}) => {
   let now = Date.now();
   const state = {
-    signedInUser: subscriberId,
+    signedInUser: subscriberId as string | null,
     contextKeys,
     apiDelayMs: 0,
     apiBodyDelayMs: 0,
@@ -141,7 +156,9 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
     tokenRequests: [] as RequestInit[],
     apiRequests: [] as string[],
     tokenEndpointStatus: 200,
+    tokenEndpointDown: false,
     sessionDelayMs: 0,
+    tokenDelayMs: 0,
     loginTokenLifetimeMs: 10 * MINUTE_MS,
     clientClockAheadMs: 0,
     invalidLoginTokens: new Set<string>(),
@@ -181,6 +198,9 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
   const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
     if (url === TOKEN_ENDPOINT) {
       state.tokenRequests.push(init);
+      if (state.tokenEndpointDown) {
+        throw new TypeError('Failed to fetch');
+      }
       const { topicKey } = JSON.parse(init.body as string) as { topicKey?: string };
       if (topicKey) {
         await wait(state.grantDelayMs);
@@ -188,8 +208,13 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
           ? json(200, { token: mintTopicGrant(topicKey) })
           : json(state.grantStatus, { message: 'not your topic' });
       }
+      const signedInUser = state.signedInUser;
+      await wait(state.tokenDelayMs);
       if (state.tokenEndpointStatus !== 200) {
         return json(state.tokenEndpointStatus, { message: 'nope' });
+      }
+      if (signedInUser === null) {
+        return json(401, { message: 'not signed in' });
       }
       const token = mintLoginToken();
 
@@ -291,6 +316,8 @@ let warn: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   FakeWebSocket.instances = [];
+  fakeSocketIo.current = undefined;
+  fakeSocketIo.instances = [];
   vi.stubGlobal('WebSocket', FakeWebSocket);
   warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -471,6 +498,27 @@ describe('keeping the session alive', () => {
   });
 });
 
+describe('on React Native, which has no TextDecoder before 0.88', () => {
+  beforeEach(() => {
+    vi.stubGlobal('TextDecoder', undefined);
+  });
+
+  it('reads the subscriber from the session and renews it a minute before it expires', async () => {
+    const backend = createFakeBackend({ subscriberId: 'józef' });
+    const novu = createNovu();
+    await novu.notifications.list();
+
+    expect(novu.subscriberId).toBe('józef');
+
+    backend.advanceTime(9 * MINUTE_MS + 30 * 1000);
+    const { error } = await novu.notifications.list();
+
+    expect(error).toBeUndefined();
+    expect(backend.state.tokenRequests).toHaveLength(2);
+    expect(backend.state.apiRequests).toEqual([backend.state.sessionTokens[0], backend.state.sessionTokens[1]]);
+  });
+});
+
 describe('refreshing before expiry on the server clock', () => {
   it.each([
     {
@@ -551,21 +599,21 @@ describe('when the token source fails', () => {
 
   it('warns once, naming the route and its status, while the token endpoint keeps failing', async () => {
     const backend = createFakeBackend();
-    backend.state.tokenEndpointStatus = 401;
+    backend.state.tokenEndpointStatus = 502;
     const novu = createNovu();
 
     await novu.notifications.list();
     backend.advanceTime(MINUTE_MS);
     await novu.notifications.list();
 
-    const expected = `[Novu] The token endpoint ${TOKEN_ENDPOINT} answered 401. The Inbox stays signed out until getting a token succeeds.`;
+    const expected = `[Novu] The token endpoint ${TOKEN_ENDPOINT} answered 502. The Inbox stays signed out until getting a token succeeds.`;
     expect(backend.state.tokenRequests).toHaveLength(2);
     expect(warn.mock.calls.filter(([message]: unknown[]) => message === expected)).toHaveLength(1);
   });
 
-  it('signs in on the first call after the cooldown when the first token fetch failed', async () => {
+  it('signs in on the first call after the cooldown when the first token fetch failed with an outage', async () => {
     const backend = createFakeBackend();
-    backend.state.tokenEndpointStatus = 401;
+    backend.state.tokenEndpointStatus = 500;
     const novu = createNovu();
     const first = await novu.notifications.list();
     backend.state.tokenEndpointStatus = 200;
@@ -757,6 +805,17 @@ const transports = [
       return open && tokenOfUrl(open);
     },
     reconnectTokens: () => FakeWebSocket.instances.slice(1).map(tokenOfUrl),
+    openConnections: () => FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED).length,
+    connectionAttempts: () => FakeWebSocket.instances.length,
+    openTokens: () => FakeWebSocket.instances.filter((ws) => ws.readyState === FakeWebSocket.OPEN).map(tokenOfUrl),
+    sendUnseenCount: (unseenCount: number) =>
+      FakeWebSocket.instances
+        .find((ws) => ws.readyState === FakeWebSocket.OPEN)
+        ?.dispatchEvent(
+          new MessageEvent('message', {
+            data: JSON.stringify({ event: 'unseen_count_changed', data: { unseenCount } }),
+          })
+        ),
   },
   {
     transport: 'socket.io',
@@ -765,6 +824,12 @@ const transports = [
     reconnectAttempt: () => fakeSocketIo.current?.managerHandlers.get('reconnect_attempt')?.(),
     liveToken: () => fakeSocketIo.current?.io.opts.query?.token,
     reconnectTokens: () => fakeSocketIo.current?.connectedWith,
+    openConnections: () => fakeSocketIo.instances.filter((socket) => socket.connected).length,
+    connectionAttempts: () =>
+      fakeSocketIo.instances.reduce((attempts, socket) => attempts + 1 + socket.connectedWith.length, 0),
+    openTokens: () => (fakeSocketIo.instances.length === 1 ? [fakeSocketIo.current?.openedWith.at(-1)] : []),
+    sendUnseenCount: (unseenCount: number) =>
+      fakeSocketIo.current?.handlers.get('unseen_count_changed')?.({ unseenCount }),
   },
 ];
 
@@ -819,22 +884,6 @@ describe('the realtime socket with a token source', () => {
 });
 
 describe('handing the socket over to a renewed session before it expires', () => {
-  const liveEvent = {
-    PartySocket: () =>
-      FakeWebSocket.instances
-        .find((ws) => ws.readyState === FakeWebSocket.OPEN)
-        ?.dispatchEvent(
-          new MessageEvent('message', {
-            data: JSON.stringify({ event: 'unseen_count_changed', data: { unseenCount: 4 } }),
-          })
-        ),
-    'socket.io': () => fakeSocketIo.current?.handlers.get('unseen_count_changed')?.({ unseenCount: 4 }),
-  };
-  const openConnectionTokens = {
-    PartySocket: () => FakeWebSocket.instances.filter((ws) => ws.readyState === FakeWebSocket.OPEN).map(tokenOfUrl),
-    'socket.io': () => (fakeSocketIo.created === 1 ? [fakeSocketIo.current?.openedWith.at(-1)] : []),
-  };
-
   const aMinuteBeforeTenMinutes = {
     renewal: 'a minute before a 10 minute session expires',
     lifetimeMs: 10 * MINUTE_MS,
@@ -848,7 +897,6 @@ describe('handing the socket over to a renewed session before it expires', () =>
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
-    fakeSocketIo.created = 0;
   });
 
   afterEach(() => {
@@ -891,7 +939,7 @@ describe('handing the socket over to a renewed session before it expires', () =>
       novu.on('notifications.unseen_count_changed', ({ result }) => unseenCounts.push(result));
       await elapse(100);
       const firstSession = backend.state.sessionTokens[0];
-      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([firstSession]);
+      expect(transport.openTokens()).toEqual([firstSession]);
 
       if ('reconnectInsideRenewalWindow' in transport) {
         backend.state.sessionDelayMs = 5000;
@@ -906,10 +954,8 @@ describe('handing the socket over to a renewed session before it expires', () =>
 
       expect(socketEvents).toEqual(['reconnect']);
       expect(backend.state.sessionTokens).toHaveLength(2);
-      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([
-        backend.state.sessionTokens[1],
-      ]);
-      liveEvent[transport.transport as keyof typeof liveEvent]();
+      expect(transport.openTokens()).toEqual([backend.state.sessionTokens[1]]);
+      transport.sendUnseenCount(4);
       expect(unseenCounts).toEqual([4]);
 
       await novu.socket.disconnect();
@@ -931,15 +977,13 @@ describe('handing the socket over to a renewed session before it expires', () =>
       backend.state.tokenEndpointStatus = 503;
       await elapse(9 * MINUTE_MS);
       expect(backend.state.tokenRequests).toHaveLength(2);
-      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([firstSession]);
+      expect(transport.openTokens()).toEqual([firstSession]);
 
       backend.state.tokenEndpointStatus = 200;
       await elapse(expOf(firstSession) - Date.now() - 1000);
 
       expect(backend.state.sessionTokens).toHaveLength(2);
-      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([
-        backend.state.sessionTokens[1],
-      ]);
+      expect(transport.openTokens()).toEqual([backend.state.sessionTokens[1]]);
 
       await novu.socket.disconnect();
     }
@@ -968,11 +1012,127 @@ describe('handing the socket over to a renewed session before it expires', () =>
 
       const lastSession = backend.state.sessionTokens.at(-1) as string;
       expect(expOf(lastSession)).toBeGreaterThan(expOf(cachedToken));
-      expect(openConnectionTokens[transport.transport as keyof typeof liveEvent]()).toEqual([lastSession]);
+      expect(transport.openTokens()).toEqual([lastSession]);
 
       await novu.socket.disconnect();
     }
   );
+
+  it('reports the PartySocket reconnect when the app comes back while the socket moves to a renewed session', async () => {
+    const backend = createFakeBackend();
+    const elapse = async (ms: number) => {
+      backend.advanceTime(ms);
+      await vi.advanceTimersByTimeAsync(ms);
+    };
+    const novu = createNovu();
+    const unseenCounts: number[] = [];
+    novu.on('notifications.unseen_count_changed', ({ result }) => unseenCounts.push(result));
+    await elapse(100);
+    const firstSession = backend.state.sessionTokens[0];
+    const [partySocket] = transports;
+    const [firstSocket] = FakeWebSocket.instances;
+    const closeForHandover = firstSocket.close.bind(firstSocket);
+    let cameBack = false;
+    firstSocket.close = (...args) => {
+      closeForHandover(...args);
+      // The app comes back while the handover is reopening the socket.
+      cameBack = true;
+      queueMicrotask(() => void novu.socket.reconnect());
+    };
+    const socketEvents: string[] = [];
+    novu.on('socket.disconnect.resolved', () => socketEvents.push('disconnect'));
+    novu.on('socket.reconnect.resolved', () => socketEvents.push('reconnect'));
+
+    await elapse(expOf(firstSession) - Date.now() - 59_000);
+
+    expect(cameBack).toBe(true);
+    expect(socketEvents).toEqual(['reconnect']);
+    expect(partySocket.openTokens()).toEqual([backend.state.sessionTokens[1]]);
+    partySocket.sendUnseenCount(4);
+    expect(unseenCounts).toEqual([4]);
+
+    await novu.socket.disconnect();
+  });
+});
+
+describe('reconnecting the socket when the app comes back', () => {
+  it.each(transports)(
+    'reopens the one $transport socket with a renewed token after the app was away past expiry',
+    async (transport) => {
+      const backend = createFakeBackend();
+      const novu = createNovu(transport.options);
+      const unseenCounts: number[] = [];
+      novu.on('notifications.unseen_count_changed', ({ result }) => unseenCounts.push(result));
+      await wait();
+      expect(transport.liveToken()).toBe(backend.state.sessionTokens[0]);
+
+      backend.advanceTime(HOUR_MS);
+      const { error } = await novu.socket.reconnect();
+      await wait();
+
+      expect(error).toBeUndefined();
+      expect(backend.state.tokenRequests).toHaveLength(2);
+      expect(transport.liveToken()).toBe(backend.state.sessionTokens[1]);
+      expect(transport.openConnections()).toBe(1);
+      expect(transport.reconnectTokens()).toEqual([backend.state.sessionTokens[1]]);
+
+      transport.sendUnseenCount(3);
+      expect(unseenCounts).toEqual([3]);
+
+      await novu.socket.disconnect();
+    }
+  );
+
+  it('opens the PartySocket at once with a renewed token when the dropped socket waits out its retry delay', async () => {
+    const backend = createFakeBackend();
+    const retryDelayMs = 500;
+    const novu = createNovu({
+      socketOptions: { minReconnectionDelay: retryDelayMs, maxReconnectionDelay: retryDelayMs },
+    });
+    await novu.socket.connect();
+    await wait();
+    closePartySocketFromServer();
+    backend.advanceTime(HOUR_MS);
+
+    await novu.socket.reconnect();
+    await wait();
+
+    const [partySocket] = transports;
+    expect(partySocket.openConnections()).toBe(1);
+    expect(partySocket.liveToken()).toBe(backend.state.sessionTokens[1]);
+
+    await wait(retryDelayMs);
+    expect(partySocket.connectionAttempts()).toBe(2);
+
+    await novu.socket.disconnect();
+  });
+
+  it.each(transports)('opens no $transport socket when none was open', async (transport) => {
+    createFakeBackend();
+    const novu = createNovu(transport.options);
+    await novu.notifications.list();
+
+    await novu.socket.reconnect();
+    await wait();
+
+    expect(transport.connectionAttempts()).toBe(0);
+  });
+
+  it.each(transports)('opens no $transport socket after it was disconnected', async (transport) => {
+    createFakeBackend();
+    const novu = createNovu(transport.options);
+    await novu.socket.connect();
+    await wait();
+    await novu.socket.disconnect();
+    await wait();
+    const attemptsBefore = transport.connectionAttempts();
+
+    await novu.socket.reconnect();
+    await wait();
+
+    expect(transport.connectionAttempts()).toBe(attemptsBefore);
+    expect(transport.openConnections()).toBe(0);
+  });
 });
 
 describe('several tabs waking up after the session expired', () => {
@@ -1066,6 +1226,28 @@ describe('asking the token source for a context', () => {
     };
 
     expect([ids, withData, hashWithData]).toHaveLength(3);
+  });
+
+  it('rejects subscriber and hash props with a token source, and keeps them with a hash', () => {
+    const rejected: TokenNovuOptions[] = [
+      // @ts-expect-error the token decides who the user is
+      { applicationIdentifier: 'app', tokenEndpoint: TOKEN_ENDPOINT, subscriber: 'dana' },
+      // @ts-expect-error the token decides who the user is
+      { applicationIdentifier: 'app', getToken: async () => 'token', subscriberId: 'dana' },
+      // @ts-expect-error the token replaces HMAC hashes
+      { applicationIdentifier: 'app', tokenEndpoint: TOKEN_ENDPOINT, subscriberHash: 'hash' },
+      // @ts-expect-error the token replaces HMAC hashes
+      { applicationIdentifier: 'app', tokenEndpoint: TOKEN_ENDPOINT, contextHash: 'hash' },
+    ];
+    const hashed: StandardNovuOptions = {
+      applicationIdentifier: 'app',
+      subscriber: 'dana',
+      subscriberHash: 'hash',
+      context: { tenant: 'acme' },
+      contextHash: 'hash',
+    };
+
+    expect([...rejected, hashed]).toHaveLength(5);
   });
 
   it('asks the token endpoint for the context ids, without its data, and warns once that the data is dropped', async () => {
@@ -1299,5 +1481,345 @@ describe('subscribing to a topic with a token source', () => {
     expect(backend.state.tokenRequests).toEqual([]);
     expect(backend.state.subscribeBodies).toHaveLength(1);
     expect(backend.state.subscribeBodies[0]).not.toHaveProperty('topicGrant');
+  });
+});
+
+describe('signing out', () => {
+  const ids = (data: { notifications: Array<{ id: string }> } | undefined) =>
+    data?.notifications.map((notification) => notification.id);
+  const openSocketTokens = () =>
+    FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED).map(tokenOfUrl);
+
+  it("tells listeners with SignedOutError on signOut, keeps calls from asking the token route, and shows only the next user's data after signIn", async () => {
+    const backend = createFakeBackend({ subscriberId: 'alice' });
+    const novu = createNovu({ useCache: true });
+    await novu.notifications.list();
+    expect(novu.subscriberId).toBe('alice');
+    const errors: unknown[] = [];
+    novu.on('session.initialize.resolved', ({ error }) => error && errors.push(error));
+
+    await novu.signOut();
+    expect(errors).toEqual([expect.any(SignedOutError)]);
+    expect(novu.subscriberId).toBeUndefined();
+    expect(novu.session).toBeUndefined();
+    expect(novu.notifications.cache.getAll({ limit: 10 })).toBeUndefined();
+
+    backend.state.signedInUser = 'bob';
+    const whileSignedOut = await Promise.all([novu.notifications.list(), novu.notifications.count({})]);
+
+    expect(whileSignedOut.map((result) => result.error?.originalError)).toEqual([
+      expect.any(SignedOutError),
+      expect.any(SignedOutError),
+    ]);
+    expect(backend.state.tokenRequests).toHaveLength(1);
+
+    await novu.signIn();
+    const results = await Promise.all([novu.notifications.list(), novu.notifications.count({})]);
+
+    expect(results.map((result) => result.error)).toEqual([undefined, undefined]);
+    expect(ids(results[0].data)).toEqual(['bob_notification']);
+    expect(novu.subscriberId).toBe('bob');
+    expect(backend.state.tokenRequests).toHaveLength(2);
+    expect(backend.state.apiCalls.map((call) => call.subscriberId)).toEqual(['alice', 'bob', 'bob']);
+  });
+
+  it('drops a list response of the user before that arrives after signOut', async () => {
+    const backend = createFakeBackend({ subscriberId: 'alice' });
+    const novu = createNovu({ useCache: true });
+    await novu.notifications.list({ limit: 5 });
+    novu.notifications.cache.clearAll();
+    backend.state.apiBodyDelayMs = 100;
+    const aliceList = novu.notifications.list();
+    await wait(10);
+
+    await novu.signOut();
+    const { data, error } = await aliceList;
+
+    expect(data).toBeUndefined();
+    expect(error).toBeInstanceOf(NovuError);
+    expect(novu.notifications.cache.getAll({ limit: 10 })).toBeUndefined();
+  });
+
+  it.each(transports)(
+    'does not open the $transport socket with the old token when a sign-in after signOut failed with an outage',
+    async (transport) => {
+      const backend = createFakeBackend({ subscriberId: 'alice' });
+      const novu = createNovu(transport.options);
+      await novu.socket.connect();
+      await wait();
+      const aliceToken = backend.state.sessionTokens[0];
+      await novu.signOut();
+      await wait();
+      backend.state.tokenEndpointStatus = 500;
+      await novu.signIn();
+      expect(novu.isSignedOut).toBe(false);
+      fakeSocketIo.instances = [];
+      const socketsBefore = FakeWebSocket.instances.length;
+
+      const { error } = await novu.socket.connect();
+      novu.on('notifications.unseen_count_changed', () => {});
+      await wait();
+
+      expect(FakeWebSocket.instances.slice(socketsBefore).map(tokenOfUrl)).not.toContain(aliceToken);
+      expect(fakeSocketIo.instances.length > 0 ? fakeSocketIo.current?.openedWith : []).not.toContain(aliceToken);
+      expect(FakeWebSocket.instances).toHaveLength(socketsBefore);
+      expect(fakeSocketIo.instances).toHaveLength(0);
+      expect(error).toBeInstanceOf(NovuError);
+    }
+  );
+
+  it('stays signed out when signOut follows a signIn that waits for a renewal', async () => {
+    const backend = createFakeBackend({ subscriberId: 'alice' });
+    const novu = createNovu();
+    await novu.notifications.list();
+    backend.state.sessionDelayMs = 100;
+    backend.advanceTime(10 * MINUTE_MS);
+    const renewing = novu.notifications.list();
+    await wait(10);
+
+    const signingIn = novu.signIn();
+    await novu.signOut();
+    backend.state.sessionDelayMs = 0;
+    await Promise.all([renewing, signingIn]);
+    await wait();
+
+    expect(novu.isSignedOut).toBe(true);
+    expect(novu.subscriberId).toBeUndefined();
+  });
+
+  it('signs in the user who logged in while an older sign-in was being refused', async () => {
+    const backend = createFakeBackend({ subscriberId: 'alice' });
+    backend.state.signedInUser = null;
+    backend.state.tokenDelayMs = 100;
+    const novu = createNovu();
+    await wait(10);
+
+    backend.state.signedInUser = 'bob';
+    await novu.signIn();
+
+    expect(novu.subscriberId).toBe('bob');
+  });
+
+  it('answers a call made from a failed sign-in event after the cooldown, instead of leaving it pending', async () => {
+    const backend = createFakeBackend({ subscriberId: 'alice' });
+    backend.state.tokenEndpointStatus = 500;
+    const novu = createNovu();
+    let fromListener: ReturnType<typeof novu.notifications.list> | undefined;
+    novu.on('session.initialize.resolved', ({ error }) => {
+      if (error && !fromListener) {
+        fromListener = novu.notifications.list();
+      }
+    });
+
+    await novu.notifications.list();
+    const first = await Promise.race([fromListener, wait(200).then(() => 'still pending' as const)]);
+
+    expect(first).not.toBe('still pending');
+    backend.state.tokenEndpointStatus = 200;
+    backend.advanceTime(11_000);
+    const { error } = await novu.notifications.list();
+    expect(error).toBeUndefined();
+  });
+
+  it('switches to the user the token route answers for on signIn while another is signed in', async () => {
+    const backend = createFakeBackend({ subscriberId: 'alice' });
+    const novu = createNovu({ useCache: true });
+    await novu.socket.connect();
+    await novu.notifications.list();
+    await wait();
+    backend.state.signedInUser = 'bob';
+
+    await novu.signIn();
+    await wait();
+    const { data } = await novu.notifications.list();
+
+    expect(novu.subscriberId).toBe('bob');
+    expect(ids(data)).toEqual(['bob_notification']);
+    const sockets = FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED);
+    expect(sockets.map((ws) => claimsOf(tokenOfUrl(ws)!).subscriberId)).toEqual(['bob']);
+
+    await novu.socket.disconnect();
+  });
+
+  it('keeps the next user signed in, with their data and socket, at a renewal after signOut and signIn', async () => {
+    const backend = createFakeBackend({ subscriberId: 'alice' });
+    const novu = createNovu({ useCache: true, socketUrl: 'https://ws.self-hosted.example.com' });
+    novu.on('notifications.unseen_count_changed', () => {});
+    await novu.notifications.list();
+    await wait();
+    await novu.signOut();
+    backend.state.signedInUser = 'bob';
+    await novu.signIn();
+    await novu.notifications.list();
+    await wait();
+    const socketsBefore = fakeSocketIo.instances.length;
+
+    backend.advanceTime(10 * MINUTE_MS);
+    const { data, error } = await novu.notifications.count({});
+    await wait();
+
+    expect(error).toBeUndefined();
+    expect(data).toBeDefined();
+    expect(novu.subscriberId).toBe('bob');
+    expect(ids(novu.notifications.cache.getAll({ limit: 10 }))).toEqual(['bob_notification']);
+    expect(fakeSocketIo.instances).toHaveLength(socketsBefore);
+  });
+
+  it('stays signed out when a signIn after signOut answers after a second signOut', async () => {
+    const backend = createFakeBackend({ subscriberId: 'alice' });
+    const novu = createNovu({ useCache: true });
+    await novu.socket.connect();
+    await novu.notifications.list();
+    await wait();
+    await novu.signOut();
+    backend.state.sessionDelayMs = 100;
+    const signingIn = novu.signIn();
+    await wait(10);
+
+    await novu.signOut();
+    await signingIn;
+    await wait();
+
+    expect(novu.isSignedOut).toBe(true);
+    expect(novu.subscriberId).toBeUndefined();
+    expect(novu.session).toBeUndefined();
+    expect(novu.notifications.cache.getAll({ limit: 10 })).toBeUndefined();
+    expect(openSocketTokens()).toEqual([]);
+
+    backend.state.sessionDelayMs = 0;
+    backend.state.signedInUser = 'bob';
+    await novu.signIn();
+    const { data } = await novu.notifications.list();
+
+    expect(ids(data)).toEqual(['bob_notification']);
+    expect(backend.state.apiCalls.map((call) => call.subscriberId)).toEqual(['alice', 'bob']);
+  });
+});
+
+describe('when the token source says nobody is signed in', () => {
+  const ids = (data: { notifications: Array<{ id: string }> } | undefined) =>
+    data?.notifications.map((notification) => notification.id);
+  const signedOutSources = [
+    {
+      source: 'the token route answers 401',
+      signOut: (backend: ReturnType<typeof createFakeBackend>) => {
+        backend.state.signedInUser = null;
+      },
+      sourceOptions: (_backend: ReturnType<typeof createFakeBackend>) => ({}),
+    },
+    {
+      source: 'the token route answers 403',
+      signOut: (backend: ReturnType<typeof createFakeBackend>) => {
+        backend.state.tokenEndpointStatus = 403;
+      },
+      sourceOptions: (_backend: ReturnType<typeof createFakeBackend>) => ({}),
+    },
+    {
+      source: 'getToken returns null',
+      signOut: (backend: ReturnType<typeof createFakeBackend>) => {
+        backend.state.signedInUser = null;
+      },
+      sourceOptions: (backend: ReturnType<typeof createFakeBackend>) => ({
+        tokenEndpoint: undefined,
+        getToken: async () => (backend.state.signedInUser === null ? null : backend.mintLoginToken()),
+      }),
+    },
+  ];
+
+  it.each(signedOutSources.flatMap((source) => transports.map((transport) => ({ ...source, ...transport }))))(
+    'closes the $transport socket and stops calling the token source when $source at a renewal',
+    async ({ signOut, sourceOptions, ...transport }) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+      try {
+        fakeSocketIo.instances = [];
+        const backend = createFakeBackend({ subscriberId: 'alice' });
+        const elapse = async (ms: number) => {
+          backend.advanceTime(ms);
+          await vi.advanceTimersByTimeAsync(ms);
+        };
+        const tokenSourceCalls = vi.fn();
+        const source = sourceOptions(backend) as { getToken?: (request: object) => Promise<string | null> };
+        const getToken = source.getToken;
+        const novu = createNovu({
+          ...transport.options,
+          ...source,
+          ...(getToken && {
+            getToken: (request: object) => {
+              tokenSourceCalls();
+
+              return getToken(request);
+            },
+          }),
+        } as Partial<NovuOptions>);
+        novu.on('notifications.unseen_count_changed', () => {});
+        await elapse(100);
+        expect(novu.subscriberId).toBe('alice');
+        const calls = () => backend.state.tokenRequests.length + tokenSourceCalls.mock.calls.length;
+        expect(calls()).toBe(1);
+
+        const elapseInSteps = async (ms: number) => {
+          for (let elapsed = 0; elapsed < ms; elapsed += 5000) {
+            await elapse(5000);
+          }
+        };
+
+        signOut(backend);
+        await elapseInSteps(10 * MINUTE_MS);
+        const afterRefusal = calls();
+        await elapseInSteps(10 * MINUTE_MS);
+
+        expect(afterRefusal).toBeGreaterThanOrEqual(2);
+        expect(calls()).toBe(afterRefusal);
+        expect(novu.subscriberId).toBeUndefined();
+        expect(FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED)).toEqual([]);
+        expect(!(fakeSocketIo.current?.connected ?? false)).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  );
+
+  it.each([
+    {
+      outage: 'the token route answers 500',
+      fail: (backend: ReturnType<typeof createFakeBackend>) => {
+        backend.state.tokenEndpointStatus = 500;
+      },
+    },
+    {
+      outage: 'the token route cannot be reached',
+      fail: (backend: ReturnType<typeof createFakeBackend>) => {
+        backend.state.tokenEndpointDown = true;
+      },
+    },
+    {
+      outage: 'getToken throws',
+      fail: (backend: ReturnType<typeof createFakeBackend>) => {
+        backend.state.tokenEndpointDown = true;
+      },
+      options: (backend: ReturnType<typeof createFakeBackend>) => ({
+        tokenEndpoint: undefined,
+        getToken: async () => {
+          if (backend.state.tokenEndpointDown) {
+            throw new Error('token service is down');
+          }
+
+          return backend.mintLoginToken();
+        },
+      }),
+    },
+  ])('keeps the user and their data when $outage at a renewal', async ({ fail, options }) => {
+    const backend = createFakeBackend({ subscriberId: 'alice' });
+    const novu = createNovu({ useCache: true, ...options?.(backend) });
+    await novu.notifications.list();
+    fail(backend);
+    backend.advanceTime(10 * MINUTE_MS);
+
+    const { error } = await novu.notifications.count({});
+
+    expect(error).toBeInstanceOf(NovuError);
+    expect(error?.originalError).not.toBeInstanceOf(SignedOutError);
+    expect(novu.subscriberId).toBe('alice');
+    expect(ids(novu.notifications.cache.getAll({ limit: 10 }))).toEqual(['alice_notification']);
   });
 });

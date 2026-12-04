@@ -1,6 +1,7 @@
 import { type Accessor, createEffect, createResource, createSignal } from 'solid-js';
 import type { ChannelEndpointResponse, LinkChannelEndpointArgs } from '../../../channel-connections/types';
 import { useNovu } from '../../context';
+import { createIdentitySwitchEffect } from '../../core/stores/events';
 
 const TELEGRAM_PROVIDER_ID = 'telegram';
 
@@ -30,6 +31,8 @@ export const useTelegramConnection = (options: Accessor<UseTelegramConnectionOpt
       }
     }
   );
+
+  createIdentitySwitchEffect(novuAccessor, { reset: () => mutate(null), refetch: () => void refetch() });
 
   const link = async (args: LinkChannelEndpointArgs) => {
     return novuAccessor().channelEndpoints.link(args);

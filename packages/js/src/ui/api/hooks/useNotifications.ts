@@ -14,7 +14,7 @@ export const useNotificationsInfiniteScroll = (props: UseNotificationsInfiniteSc
   const novuAccessor = useNovu();
   let filter = { ...props.options() };
 
-  const [data, { initialLoading, setEl, end, mutate, reset }] = createInfiniteScroll(
+  const [data, { initialLoading, setEl, end, mutate, reset, clear }] = createInfiniteScroll(
     async (after) => {
       const { data } = await novuAccessor().notifications.list({ ...(props.options() || {}), after });
 
@@ -51,7 +51,7 @@ export const useNotificationsInfiniteScroll = (props: UseNotificationsInfiniteSc
     filter = newFilter;
   });
 
-  createIdentitySwitchEffect(novuAccessor, () => void reset());
+  createIdentitySwitchEffect(novuAccessor, { reset: clear, refetch: () => void reset() });
 
   createSocketReconnectEffect(novuAccessor, () => void reset());
 
