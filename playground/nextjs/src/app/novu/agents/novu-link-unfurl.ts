@@ -59,6 +59,10 @@ interface WorkflowData {
 }
 
 async function novuApi<T>(path: string): Promise<T | null> {
+  return (await novuBody<{ data: T }>(path))?.data ?? null;
+}
+
+async function novuBody<T>(path: string): Promise<T | null> {
   const key = process.env.NOVU_SECRET_KEY;
   // The same settings as the playground's other server helpers; NOVU_API_URL is what the bridge itself uses.
   const base =
@@ -74,13 +78,35 @@ async function novuApi<T>(path: string): Promise<T | null> {
       signal: AbortSignal.timeout(3000),
     });
 
-    return response.ok ? ((await response.json()) as { data: T }).data : null;
+    return response.ok ? ((await response.json()) as T) : null;
   } catch {
     return null;
   }
 }
 
 const enc = encodeURIComponent;
+
+/** Slack rejects a text object over 3,000 characters (2,000 in a field), and a preview should stay short anyway. */
+function clip(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+/** Every link of an agent, following the cursor (a few pages at most). */
+async function allAgentLinks(identifier: string): Promise<AgentLink[] | null> {
+  const links: AgentLink[] = [];
+  let after: string | undefined;
+  for (let page = 0; page < 10; page += 1) {
+    const body = await novuBody<{ data: AgentLink[]; next?: string | null }>(
+      `/v1/agents/${enc(identifier)}/integrations?limit=100${after ? `&after=${enc(after)}` : ''}`
+    );
+    if (!body) return page === 0 ? null : links;
+    links.push(...body.data);
+    if (!body.next) break;
+    after = body.next;
+  }
+
+  return links;
+}
 
 let keyEnvironmentSlug: Promise<string | null> | undefined;
 
@@ -140,19 +166,19 @@ function buttons(...items: Array<{ text: string; url: string; primary?: boolean 
 function headline(url: string, title: string, subtitle: string): Block {
   return {
     type: 'section',
-    text: { type: 'mrkdwn', text: `*<${url}|${title}>*\n${subtitle}` },
+    text: { type: 'mrkdwn', text: `*<${url}|${clip(title, 150)}>*\n${clip(subtitle, 300)}` },
     accessory: { type: 'image', image_url: NOVU_LOGO, alt_text: 'Novu' },
   };
 }
 
 function fields(entries: Array<[string, string]>): Block {
-  return { type: 'section', fields: entries.map(([label, value]) => ({ type: 'mrkdwn', text: `*${label}*\n${value}` })) };
+  return { type: 'section', fields: entries.map(([label, value]) => ({ type: 'mrkdwn', text: `*${label}*\n${clip(value, 1900)}` })) };
 }
 
 async function agentUnfurl(url: URL, base: string, identifier: string): Promise<SlackUnfurl | null> {
   const [agent, links] = await Promise.all([
     novuApi<AgentData>(`/v1/agents/${enc(identifier)}`),
-    novuApi<AgentLink[]>(`/v1/agents/${enc(identifier)}/integrations`),
+    allAgentLinks(identifier),
   ]);
   if (!agent) return null;
 
@@ -194,7 +220,7 @@ async function workflowUnfurl(url: URL, base: string, slug: string): Promise<Sla
     color: NOVU_PINK,
     blocks: [
       headline(url.href, `⚡ ${workflow.name}`, workflow.description || `Workflow \`${workflow.workflowId}\``),
-      { type: 'section', text: { type: 'mrkdwn', text: pipeline || '_No steps yet_' } },
+      { type: 'section', text: { type: 'mrkdwn', text: clip(pipeline, 2900) || '_No steps yet_' } },
       fields([
         ['Status', active ? '🟢 Active' : '⚪️ Inactive'],
         ['Steps', String(workflow.steps.length)],
@@ -212,21 +238,27 @@ async function workflowUnfurl(url: URL, base: string, slug: string): Promise<Sla
 }
 
 async function listUnfurl(url: URL, base: string, kind: 'agents' | 'workflows'): Promise<SlackUnfurl | null> {
-  const names =
-    kind === 'agents'
-      ? (await novuApi<AgentData[]>('/v1/agents?limit=50'))?.map((agent) => `🤖 ${agent.name}`)
-      : (await novuApi<{ workflows: WorkflowData[] }>('/v2/workflows?limit=50'))?.workflows.map(
-          (workflow) => `⚡ ${workflow.name}  ·  ${workflow.steps.length} steps`
-        );
-  if (!names) return null;
+  const SHOWN = 6;
+  let list: { names: string[]; total: number } | null = null;
+  if (kind === 'agents') {
+    const body = await novuBody<{ data: AgentData[]; totalCount?: number }>(`/v1/agents?limit=${SHOWN}`);
+    list = body && { names: body.data.map((agent) => `🤖 ${agent.name}`), total: body.totalCount ?? body.data.length };
+  } else {
+    const data = await novuApi<{ workflows: WorkflowData[]; totalCount?: number }>(`/v2/workflows?limit=${SHOWN}`);
+    list = data && {
+      names: data.workflows.map((workflow) => `⚡ ${workflow.name}  ·  ${workflow.steps.length} steps`),
+      total: data.totalCount ?? data.workflows.length,
+    };
+  }
+  if (!list) return null;
 
-  const shown = names.slice(0, 6);
-  const more = names.length - shown.length;
+  const shown = list.names.slice(0, SHOWN).map((name) => clip(name, 200));
+  const more = list.total - shown.length;
 
   return {
     color: NOVU_PINK,
     blocks: [
-      headline(url.href, kind === 'agents' ? '🤖 Agents' : '⚡ Workflows', `*${names.length}* in this environment`),
+      headline(url.href, kind === 'agents' ? '🤖 Agents' : '⚡ Workflows', `*${list.total}* in this environment`),
       {
         type: 'section',
         text: { type: 'mrkdwn', text: `${shown.join('\n')}${more > 0 ? `\n_and ${more} more_` : ''}` || '_None yet_' },
