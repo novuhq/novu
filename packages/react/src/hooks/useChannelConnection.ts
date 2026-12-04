@@ -1,5 +1,7 @@
-import type { ChannelConnectionResponse, NovuError } from '@novu/js';
+import { type ChannelConnectionResponse, type NovuError, SignedOutError } from '@novu/js';
+import { ReplacedSessionError } from '@novu/js/internal';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useIdentitySwitch } from './internal/useIdentitySwitch';
 import { useNovu } from './NovuProvider';
 
 export type UseChannelConnectionProps = {
@@ -29,8 +31,22 @@ export const useChannelConnection = (props: UseChannelConnectionProps): UseChann
   const [isLoading, setIsLoading] = useState(true);
   const [isFetching, setIsFetching] = useState(false);
 
+  const { begin } = useIdentitySwitch(novu, {
+    reset: () => {
+      setConnection(undefined);
+      setError(undefined);
+      setIsLoading(!novu.isSignedOut);
+      setIsFetching(false);
+    },
+    refetch: () => void fetchConnection({ refetch: true }),
+  });
+
   const fetchConnection = useCallback(
     async (options?: { refetch: boolean }) => {
+      const isCurrent = begin();
+      if (!isCurrent) {
+        return;
+      }
       const { identifier, onSuccess, onError } = propsRef.current;
       if (options?.refetch) {
         setError(undefined);
@@ -40,6 +56,9 @@ export const useChannelConnection = (props: UseChannelConnectionProps): UseChann
       setIsFetching(true);
 
       const response = await novu.channelConnections.get({ identifier });
+      if (!isCurrent()) {
+        return;
+      }
 
       if (response.error) {
         setError(response.error as NovuError);
@@ -51,7 +70,7 @@ export const useChannelConnection = (props: UseChannelConnectionProps): UseChann
       setIsLoading(false);
       setIsFetching(false);
     },
-    [novu]
+    [novu, begin]
   );
 
   // props.identifier triggers a re-fetch and re-registration whenever the
@@ -72,6 +91,10 @@ export const useChannelConnection = (props: UseChannelConnectionProps): UseChann
       }
       const { onSuccess, onError } = propsRef.current;
       if (resolvedError) {
+        // A request of a session that signed out or was replaced; the identity switch already reset this hook.
+        if (resolvedError instanceof SignedOutError || resolvedError instanceof ReplacedSessionError) {
+          return;
+        }
         setError(resolvedError as NovuError);
         onError?.(resolvedError as NovuError);
       } else {
@@ -81,8 +104,8 @@ export const useChannelConnection = (props: UseChannelConnectionProps): UseChann
       setIsFetching(false);
     });
 
-    const cleanupDeleteResolved = novu.on('channel-connection.delete.resolved', ({ args }) => {
-      if (!args || args.identifier !== propsRef.current.identifier) {
+    const cleanupDeleteResolved = novu.on('channel-connection.delete.resolved', ({ args, error }) => {
+      if (error || !args || args.identifier !== propsRef.current.identifier) {
         return;
       }
       setConnection(null);

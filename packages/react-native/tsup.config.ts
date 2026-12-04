@@ -10,6 +10,6 @@ export default defineConfig([
     clean: true,
     dts: true,
     treeshake: false,
-    bundle: false,
+    bundle: true,
   },
 ]);

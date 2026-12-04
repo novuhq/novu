@@ -90,7 +90,7 @@ export const useCounts = (props: UseCountsProps): UseCountsResult => {
     reset: () => {
       setCounts(undefined);
       setError(undefined);
-      setIsLoading(true);
+      setIsLoading(!novu.isSignedOut);
       setIsFetching(false);
     },
     refetch: () => void sync(),

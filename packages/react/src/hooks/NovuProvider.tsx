@@ -1,6 +1,7 @@
 import { GetToken, Novu, NovuError, NovuOptions, StandardNovuOptions, TokenNovuOptions } from '@novu/js';
 import { buildSubscriber } from '@novu/js/internal';
 import { createContext, ReactNode, useContext, useEffect, useMemo, useRef } from 'react';
+import type { IdentityProps } from '../utils/types';
 import { useDataRef } from './internal/useDataRef';
 import { useDisconnectReleasedNovu } from './internal/useDisconnectReleasedNovu';
 import { useStableValue } from './internal/useStableValue';
@@ -25,41 +26,24 @@ const NovuContext = createContext<{ novu: Novu | undefined; realtime: boolean }>
  * Opens one Novu client for its children. The hooks below it show the data of whoever is signed in, and refetch when
  * another subscriber or context signs in.
  *
- * On sign-out, unmount `NovuProvider` or change its `key`. With a token source the client learns of a new user only at
- * the next renewal, and until then it keeps the previous user's session; a token route that answers 401 after
- * sign-out is retried every 10 seconds.
+ * On logout call `useNovu().signOut()`. When a user logs in or switches account without a reload, call
+ * `useNovu().signIn()` (or remount `NovuProvider` or change its `key`). A token route that answers 401 or 403, or a `getToken` that returns
+ * `null`, signs the client out the same way: the hooks and the Inbox show no data, the socket closes, and the token
+ * route is not called again. The client stays signed out until `signIn()`.
  *
  * When the user switches organization, change `context`; no `key` is needed. With a token source, the new context's
  * ids are sent to the token route, and the client signs in again with a new session and socket.
  */
-export const NovuProvider = (props: NovuProviderProps) => {
-  const { subscriberId, realtime = true, ...propsWithoutSubscriberId } = props;
-  const subscriberObj = useMemo(
-    () => buildSubscriber({ subscriberId, subscriber: props.subscriber }),
-    [subscriberId, props.subscriber]
-  );
-  const applicationIdentifier = propsWithoutSubscriberId.applicationIdentifier
-    ? propsWithoutSubscriberId.applicationIdentifier
-    : '';
+export const NovuProvider = (props: NovuProviderProps) => <InternalNovuProvider {...props} />;
 
-  const providerProps: NovuProviderProps = {
-    ...propsWithoutSubscriberId,
-    applicationIdentifier,
-    subscriber: subscriberObj,
-    realtime,
+type InternalNovuProviderProps = IdentityProps &
+  Pick<
+    StandardNovuOptions,
+    'backendUrl' | 'apiUrl' | 'socketUrl' | 'socketOptions' | 'useCache' | 'defaultSchedule'
+  > & {
+    realtime?: boolean;
+    children: ReactNode;
   };
-
-  return (
-    <InternalNovuProvider {...providerProps} applicationIdentifier={applicationIdentifier}>
-      {props.children}
-    </InternalNovuProvider>
-  );
-};
-
-type InternalNovuProviderProps = NovuOptions & {
-  realtime?: boolean;
-  children: ReactNode;
-};
 
 type TokenSource = { getToken: GetToken; tokenEndpoint?: never } | { tokenEndpoint: string; getToken?: never };
 
@@ -113,22 +97,15 @@ export const InternalNovuProvider = (props: InternalNovuProviderProps) => {
   }, [hasGetToken, tokenEndpoint]);
 
   const value = useMemo(() => {
-    const options = {
-      applicationIdentifier,
-      subscriberHash,
-      contextHash,
-      backendUrl,
-      apiUrl,
-      socketUrl,
-      socketOptions,
-      useCache,
-      subscriber: subscriberObj,
-      defaultSchedule,
-      context,
-    } satisfies StandardNovuOptions;
+    const common = { applicationIdentifier, backendUrl, apiUrl, socketUrl, socketOptions, useCache, defaultSchedule };
+    const identityProps = { subscriber: subscriberObj, subscriberHash, contextHash };
 
-    const tokenOptions = tokenSource && {
-      ...options,
+    if (!tokenSource) {
+      return { novu: new Novu({ ...common, ...identityProps, context } satisfies StandardNovuOptions), realtime };
+    }
+
+    const tokenOptions: TokenNovuOptions = {
+      ...common,
       ...tokenSource,
       // Typed callers cannot pass context data with a token source; Novu drops and warns about it for the rest.
       context: context as TokenNovuOptions['context'],
@@ -136,8 +113,7 @@ export const InternalNovuProvider = (props: InternalNovuProviderProps) => {
     };
 
     return {
-      // The subscriber props still reach a token source, so Novu can warn that they are ignored.
-      novu: new Novu(tokenOptions ? (tokenOptions satisfies TokenNovuOptions) : options),
+      novu: new Novu({ ...tokenOptions, ...(identityProps as Record<keyof typeof identityProps, never>) }),
       realtime,
     };
   }, [

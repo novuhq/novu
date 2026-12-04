@@ -89,6 +89,35 @@ export class AuditLogService {
     };
   }
 
+  /**
+   * The audit logs of a change that must look its organizations up first, such as a sign-in, which belongs to every
+   * organization of the account: the flag is checked for each organization `findOrganizationIds` finds. It runs only
+   * with the enterprise package loaded; a failure in it is logged and nothing is recorded. Returns the logs of the
+   * found organizations whose changes are recorded.
+   */
+  async forOrganizations(findOrganizationIds: () => Promise<string[]>): Promise<AuditScope[]> {
+    if (!this.activeRecorder()) {
+      return [];
+    }
+
+    let organizationIds: string[];
+
+    try {
+      organizationIds = await findOrganizationIds();
+    } catch (error) {
+      this.logger.error(
+        { err: error, auditLogRecordingFailed: true },
+        'Audit log lookup failed; the change is not recorded'
+      );
+
+      return [];
+    }
+
+    const scopes = await Promise.all([...new Set(organizationIds)].map((id) => this.forOrganization(id)));
+
+    return scopes.filter((scope) => scope.isRecording);
+  }
+
   private async handOver(
     recorder: AuditLogRecorder,
     organizationId: string,

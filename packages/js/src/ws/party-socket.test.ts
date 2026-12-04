@@ -48,10 +48,10 @@ class FakeWebSocket extends EventTarget {
 const openSockets = () => FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED);
 const wait = (ms = 50) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const createClient = (socketOptions: Record<string, unknown> = {}) => {
+const createClient = (socketOptions: Record<string, unknown> = {}, socketUrl = 'wss://socket.test') => {
   const emitter = new NovuEventEmitter();
   const client = new PartySocketClient({
-    socketUrl: 'wss://socket.test',
+    socketUrl,
     socketOptions: { minReconnectionDelay: 10, maxReconnectionDelay: 20, ...socketOptions },
     inboxServiceInstance: new InboxService(),
     eventEmitterInstance: emitter,
@@ -71,9 +71,57 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('PartySocketClient', () => {
+  it.each([
+    { socketUrl: 'wss://socket.test', query: { token: 'token-1' } },
+    { socketUrl: 'wss://socket.test/?region=eu', query: { region: 'eu', token: 'token-1' } },
+  ])(
+    'connects to $socketUrl with the token where URLSearchParams.set is missing, as on React Native before 0.80',
+    async ({ socketUrl, query }) => {
+      vi.spyOn(URLSearchParams.prototype, 'set').mockImplementation(() => {
+        throw new Error('URLSearchParams.set is not implemented');
+      });
+      const { client, emitter } = createClient({}, socketUrl);
+      const connected = vi.fn();
+      emitter.on('socket.connect.resolved', connected);
+
+      await client.connect();
+      await wait();
+
+      const urls = openSockets().map((ws) => new URL(ws.url));
+      expect(urls.map((url) => url.host)).toEqual(['socket.test']);
+      expect(Object.fromEntries(urls[0].searchParams)).toEqual(query);
+      expect(connected).toHaveBeenCalledWith({ args: { socketUrl } });
+
+      await client.disconnect();
+    }
+  );
+
+  it('provides the MessageEvent that partysocket builds messages with on React Native, whose Hermes has none', async () => {
+    vi.stubGlobal('MessageEvent', undefined);
+    const { client, emitter } = createClient();
+    const unseenCounts: number[] = [];
+    emitter.on('notifications.unseen_count_changed', ({ result }) => unseenCounts.push(result));
+
+    await client.connect();
+    await wait();
+    // partysocket 1.3 re-dispatches every message on React Native as `new MessageEvent(type, event)`; the monorepo's
+    // partysocket predates that path, so the message is built here the same way.
+    const socket = openSockets()[0];
+    socket.dispatchEvent(
+      new MessageEvent('message', {
+        data: JSON.stringify({ event: 'unseen_count_changed', data: { unseenCount: 2 } }),
+      })
+    );
+
+    expect(unseenCounts).toEqual([2]);
+
+    await client.disconnect();
+  });
+
   it('reconnects the same socket after a drop instead of opening a second one', async () => {
     const { client, emitter } = createClient();
     const disconnected = vi.fn();

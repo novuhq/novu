@@ -16,6 +16,7 @@ import { Result, Session, WebSocketEvent } from '../types';
 import { NovuError } from '../utils/errors';
 import type { BaseSocketInterface, SocketSession } from './base-socket';
 import { mapToNotification, subscriberIdOfToken } from './map-to-notification';
+import { installMessageEventPolyfill } from './message-event-polyfill';
 import { type CancelHandover, scheduleSessionHandover } from './session-handover';
 
 export const PRODUCTION_SOCKET_URL = 'wss://socket.novu.co';
@@ -41,6 +42,8 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
   #hasGivenUp = false;
   /** Set once 'socket.disconnect.resolved' went out for the current outage, cleared on 'open' */
   #disconnectEmitted = false;
+  /** Set when reconnect() replaced the socket, so the replacement's first 'open' is reported as a reconnect */
+  #replaced = false;
   #session?: SocketSession;
   #handshakeToken: string | undefined;
   #cancelHandover: CancelHandover = () => {};
@@ -211,10 +214,10 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
     }
 
     this.#handshakeToken = this.#token;
-    const url = new URL(this.#socketUrl);
-    url.searchParams.set('token', this.#token);
+    // Not URLSearchParams.set: React Native before 0.80 throws 'not implemented'.
+    const separator = this.#socketUrl.includes('?') ? '&' : '?';
 
-    return url.toString();
+    return `${this.#socketUrl}${separator}token=${encodeURIComponent(this.#token)}`;
   };
 
   async #initializeSocket(): Promise<void> {
@@ -231,6 +234,7 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
     const args = { socketUrl: this.#socketUrl };
     this.#emitter.emit('socket.connect.pending', { args });
 
+    installMessageEventPolyfill();
     // PartySocket calls the URL provider before every connection attempt, including reconnects.
     this.#partySocket = new WebSocket(this.#getSocketUrl, undefined, this.#socketOptions);
 
@@ -241,9 +245,10 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
     let handover: 'none' | 'closing' | 'reopening' = 'none';
 
     socket.addEventListener('open', () => {
-      const reconnected = this.#disconnectEmitted || handover === 'reopening';
+      const reconnected = this.#disconnectEmitted || this.#replaced || handover === 'reopening';
       this.#lastRetryCount = socket.retryCount;
       this.#disconnectEmitted = false;
+      this.#replaced = false;
       handover = 'none';
       this.#startHibernationHeartbeat();
       this.#cancelHandover();
@@ -310,6 +315,7 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
       const socket = this.#partySocket;
       this.#clearCurrentSocket();
       socket?.close();
+      this.#replaced = false;
 
       // A drop already reported this outage; the socket was only reconnecting
       if (socket && !this.#disconnectEmitted) {
@@ -333,16 +339,43 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
   }
 
   async connect(): Result<void> {
-    if (this.#token) {
+    if (this.#token && (this.#session?.isCurrentToken(this.#token) ?? true)) {
       return this.#handleConnectSocket();
     }
 
     return this.callWithSession(this.#handleConnectSocket.bind(this));
   }
 
+  async reconnect(): Result<void> {
+    const socket = this.#partySocket;
+    if (!socket) {
+      return {};
+    }
+
+    try {
+      // A dropped socket waits out partysocket's back-off and ignores reconnect() until then, so replace it.
+      if (socket.readyState !== WebSocket.OPEN) {
+        this.#clearCurrentSocket();
+        socket.close();
+        this.#replaced = true;
+
+        return this.#handleConnectSocket();
+      }
+      socket.reconnect();
+
+      return {};
+    } catch (error) {
+      return { error: new NovuError('Failed to reconnect the PartySocket', error) };
+    }
+  }
+
   async disconnect(): Result<void> {
     if (this.#partySocket) {
       return this.#handleDisconnectSocket();
+    }
+    // NovuProvider unmount disconnects; that must not sign anyone in.
+    if (this.#session?.isSignedOut) {
+      return {};
     }
 
     return this.callWithSession(this.#handleDisconnectSocket.bind(this));

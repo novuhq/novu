@@ -36,6 +36,11 @@ export type AuditReport = {
   /** Where the change came from, when a webhook says so, such as Clerk's `client_ip`. */
   ip?: string;
   userAgent?: string;
+  /**
+   * Names this change for reports that can arrive twice, such as a webhook delivered again: a later report with the
+   * same key in the same organization records nothing.
+   */
+  idempotencyKey?: string;
 };
 
 /** A report for one organization's audit log; the hook fills in the organization. */

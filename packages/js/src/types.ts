@@ -365,13 +365,14 @@ type TokenSourceOptions =
        *
        * The request sends the browser's cookies (`credentials: 'include'`), so an endpoint on another origin needs
        * CORS that allows credentials. If it needs a header (a CSRF token, a bearer token), use `getToken` instead.
-       * A failed login-token request surfaces as a session error.
+       * Answer 401 or 403 when nobody is signed in: the client signs out and stays signed out until `novu.signIn()`.
+       * Any other failure surfaces as a session error, and the client tries again 10 seconds later.
        *
        * The body says what is asked for: `{}` for a login token (`{ "context": { "tenant": "…" } }` when `context` is
        * set; mint the token for it if the user may use it), `{ "topicKey": "…" }` when the user subscribes to a topic.
        * Answer a topic request with a grant minted by `tokens.create({ topic: topicKey })`, or with a non-2xx status to
-       * refuse; subscribing then fails with `SubscriptionNotAllowedError`. With a grant, Novu ignores `topicName`: the
-       * browser never names a topic.
+       * refuse; subscribing then fails with `SubscriptionNotAllowedError` and the user stays signed in. With a grant,
+       * Novu ignores `topicName`: the browser never names a topic.
        */
       tokenEndpoint: string;
       /** Pass either `tokenEndpoint` or `getToken`, not both. */
@@ -383,11 +384,14 @@ type TokenSourceOptions =
        * headers (CSRF, bearer).
        *
        * Return a newly minted token on every call. A cached token keeps failing with 401 once it expires, and the
-       * client asks again every 10 seconds. An error thrown for a login token surfaces as a session error.
+       * client asks again every 10 seconds.
+       *
+       * Return `null` when nobody is signed in: the client signs out until `novu.signIn()`. An error thrown for a login token means the
+       * token could not be fetched; it surfaces as a session error and the client tries again 10 seconds later.
        *
        * It receives `{}` for a login token (`{ context }` when `context` is set; mint the token for it if the user may
        * use it) and `{ topicKey }` when the user subscribes to a topic. Answer a topic request with a grant minted by
-       * `tokens.create({ topic: topicKey })`, or throw to refuse; subscribing then fails with
+       * `tokens.create({ topic: topicKey })`, or return `null` or throw to refuse; subscribing then fails with
        * `SubscriptionNotAllowedError`. With a grant, Novu ignores `topicName`: the browser never names a topic.
        */
       getToken: GetToken;
@@ -401,12 +405,17 @@ type TokenSourceOptions =
  * A token is renewed 60 seconds before it expires, so mint tokens that live well over 2 minutes (`expiresIn`);
  * shorter ones are renewed on almost every request.
  *
- * When getting a token fails, calls made in the next 10 seconds fail at once with a session error and a console
- * warning. The first call after that tries again, so an Inbox mounted before the user finished signing in recovers on
- * its own. A route that answers 401 after sign-out is retried the same way, every 10 seconds.
+ * When getting a token fails (a 5xx, a network error, a thrown error), calls made in the next 10 seconds fail at once
+ * with a session error and a console warning. The user and their data stay, and the first call after that tries
+ * again.
  *
- * On sign-out, drop the `Novu` instance (in React, unmount `NovuProvider` or change its `key`). The client learns of
- * a new user only at the next renewal, and until then it keeps the previous user's session.
+ * On sign-out, call `novu.signOut()` (`useNovu().signOut()` in React), or drop the `Novu` instance (unmount
+ * `NovuProvider` or change its `key`). A token route that answers 401 or 403, or a `getToken` that returns `null`,
+ * signs the client out the same way: it drops the user's data, closes the socket and stops renewing in the background.
+ * Calls made while signed out fail with a `NovuError` whose `originalError` is a `SignedOutError`, and
+ * `session.initialize.resolved` fires with a `SignedOutError`. The client stays signed out until `novu.signIn()`: no
+ * call, socket or poll asks the token source meanwhile. When the next user logs in without a reload, call
+ * `novu.signIn()`. It asks the token source at once, and the Inbox and hooks show the new user.
  */
 export type TokenNovuOptions = CommonNovuOptions &
   TokenSourceOptions & {
@@ -417,20 +426,20 @@ export type TokenNovuOptions = CommonNovuOptions &
      * `tokenEndpoint`. An expired or rejected one is skipped.
      */
     initialToken?: string;
-    /** Ignored with a warning: the token decides who the user is. */
-    subscriber?: Subscriber | string;
-    /** Ignored with a warning: the token decides who the user is. */
-    subscriberId?: string;
+    /** Not allowed with a token source: the token decides who the user is. Remove `subscriber`. */
+    subscriber?: never;
+    /** Not allowed with a token source: the token decides who the user is. Remove `subscriberId`. */
+    subscriberId?: never;
     /**
      * The context ids to ask the token source for (`{ tenant: 'acme' }`). Your token route checks them and sets any
      * context `data` when it mints the token. The token decides the context: one minted for another context is used,
      * with a warning. To switch context, change this prop (in React) or create a new `Novu` instance.
      */
     context?: ContextIdsInput;
-    /** Ignored with a warning: the token replaces HMAC hashes. */
-    subscriberHash?: string;
-    /** Ignored with a warning: the token replaces HMAC hashes. */
-    contextHash?: string;
+    /** Not allowed with a token source: the token replaces HMAC hashes. Remove `subscriberHash`. */
+    subscriberHash?: never;
+    /** Not allowed with a token source: the token replaces HMAC hashes. Remove `contextHash`. */
+    contextHash?: never;
   };
 
 export type NovuOptions = KeylessNovuOptions | StandardNovuOptions | TokenNovuOptions;

@@ -17,22 +17,46 @@ export function subscribeToIdentity(novu: Novu, onChange: () => void): () => voi
   return novu.on('session.initialize.resolved', onChange);
 }
 
+export type IdentitySwitchHandlers = {
+  reset: () => void;
+  refetch: () => void;
+};
+
+type ShownIdentity = { kind: 'none' } | { kind: 'signedIn'; key: string } | { kind: 'signedOut' };
+
 /**
- * Calls `onSwitch` when another subscriber or context signs in on `novu` than the one before, so a view can drop the
- * data it shows. The first sign-in is not a switch.
+ * Keeps a view in step with who is signed in on `novu`. The first sign-in is not a switch: the view's own mount fetch
+ * covers it. A sign-out only resets, as nobody's data can be fetched. Another subscriber or context, or any sign-in
+ * after a sign-out (the same user included), resets and refetches.
  */
-export function subscribeToIdentitySwitch(novu: Novu, onSwitch: () => void): () => void {
-  let signedInAs = getIdentityKey(novu);
+export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: IdentitySwitchHandlers): () => void {
+  const initialKey = getIdentityKey(novu);
+  let shown: ShownIdentity = novu.isSignedOut
+    ? { kind: 'signedOut' }
+    : initialKey === undefined
+      ? { kind: 'none' }
+      : { kind: 'signedIn', key: initialKey };
 
   return subscribeToIdentity(novu, () => {
-    const identityKey = getIdentityKey(novu);
-    if (identityKey === undefined || identityKey === signedInAs) {
+    const key = getIdentityKey(novu);
+    if (key === undefined) {
+      if (shown.kind === 'signedIn') {
+        reset();
+      }
+      if (shown.kind === 'signedIn' || novu.isSignedOut) {
+        shown = { kind: 'signedOut' };
+      }
+
       return;
     }
-    const switched = signedInAs !== undefined;
-    signedInAs = identityKey;
-    if (switched) {
-      onSwitch();
+    if (shown.kind === 'signedIn' && shown.key === key) {
+      return;
+    }
+    const previous = shown;
+    shown = { kind: 'signedIn', key };
+    if (previous.kind !== 'none') {
+      reset();
+      refetch();
     }
   });
 }

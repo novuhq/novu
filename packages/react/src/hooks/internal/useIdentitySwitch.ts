@@ -12,11 +12,11 @@ type IdentitySwitchHandlers = {
 };
 
 /**
- * Handles another subscriber or context signing in, either on `novu` (for example after a logout and login) or by
- * replacing `novu`. Returns `begin`: call it before a request touches any state. It returns `undefined` when this
- * render's `novu` is not the committed one (a callback saved before a switch), so the caller does nothing; otherwise
- * it returns `isCurrent`, and the caller drops the response unless it is still true.
+ * Handles who is signed in changing on `novu`, or `novu` being replaced. Returns `begin`: call it before a request
+ * touches any state. It returns `undefined` when this render's `novu` is not the committed one, so the caller does
+ * nothing; otherwise it returns `isCurrent`, and the caller drops the response unless it is still true.
  */
+
 export const useIdentitySwitch = (
   novu: Novu,
   handlers: IdentitySwitchHandlers
@@ -38,10 +38,12 @@ export const useIdentitySwitch = (
 
   useEffect(
     () =>
-      subscribeToIdentitySwitch(novu, () => {
-        generationRef.current += 1;
-        handlersRef.current.reset?.();
-        handlersRef.current.refetch();
+      subscribeToIdentitySwitch(novu, {
+        reset: () => {
+          generationRef.current += 1;
+          handlersRef.current.reset?.();
+        },
+        refetch: () => handlersRef.current.refetch(),
       }),
     [novu, handlersRef]
   );

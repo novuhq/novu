@@ -1,7 +1,14 @@
 import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { AnalyticsService } from '@novu/application-generic';
+import { AnalyticsService, AuditLogService } from '@novu/application-generic';
 import { CommunityOrganizationRepository, OrganizationEntity } from '@novu/dal';
-import { ApiServiceLevelEnum, DEFAULT_LOCALE, FeatureNameEnum, getFeatureForTierAsBoolean } from '@novu/shared';
+import {
+  ApiServiceLevelEnum,
+  AuditActionEnum,
+  AuditResourceTypeEnum,
+  DEFAULT_LOCALE,
+  FeatureNameEnum,
+  getFeatureForTierAsBoolean,
+} from '@novu/shared';
 import { GetOrganizationSettingsDto } from '../../dtos/get-organization-settings.dto';
 import { UpdateOrganizationSettingsCommand } from './update-organization-settings.command';
 
@@ -9,11 +16,15 @@ import { UpdateOrganizationSettingsCommand } from './update-organization-setting
 export class UpdateOrganizationSettings {
   constructor(
     private organizationRepository: CommunityOrganizationRepository,
-    private analyticsService: AnalyticsService
+    private analyticsService: AnalyticsService,
+    private auditLogService: AuditLogService
   ) {}
 
   async execute(command: UpdateOrganizationSettingsCommand): Promise<GetOrganizationSettingsDto> {
-    const organization = await this.organizationRepository.findById(command.organizationId);
+    // From the primary: the audit log shows the settings this save replaced, even right after another save.
+    const organization = await this.organizationRepository.findOne({ _id: command.organizationId }, undefined, {
+      readPreference: 'primary',
+    });
 
     if (!organization) {
       throw new NotFoundException('Organization not found');
@@ -28,6 +39,7 @@ export class UpdateOrganizationSettings {
     }
 
     await this.organizationRepository.updateOne({ _id: organization._id }, { $set: updateFields });
+    await this.recordChanges(organization, updateFields);
 
     if (command.removeNovuBranding !== undefined) {
       this.analyticsService.mixpanelTrack('Remove Branding', command.userId, {
@@ -40,6 +52,35 @@ export class UpdateOrganizationSettings {
       ...organization,
       ...updateFields,
     });
+  }
+
+  /**
+   * The default locale is a translation setting with an action of its own; Novu branding and the locales to translate
+   * to are organization settings. Each records only the fields that changed.
+   */
+  private async recordChanges(organization: OrganizationEntity, updateFields: Partial<OrganizationEntity>) {
+    const audit = await this.auditLogService.forOrganization(organization._id);
+    const resource = { type: AuditResourceTypeEnum.ORGANIZATION, id: organization._id, name: organization.name };
+    const current = this.buildSettingsResponse(organization);
+    const updated = this.buildSettingsResponse({ ...organization, ...updateFields });
+
+    if (updateFields.removeNovuBranding !== undefined || updateFields.targetLocales !== undefined) {
+      await audit.record({
+        action: AuditActionEnum.ORGANIZATION_UPDATED,
+        resource,
+        before: { removeNovuBranding: current.removeNovuBranding, targetLocales: current.targetLocales },
+        after: { removeNovuBranding: updated.removeNovuBranding, targetLocales: updated.targetLocales },
+      });
+    }
+
+    if (updateFields.defaultLocale !== undefined) {
+      await audit.record({
+        action: AuditActionEnum.TRANSLATION_DEFAULT_LOCALE_CHANGED,
+        resource,
+        before: { defaultLocale: current.defaultLocale },
+        after: { defaultLocale: updated.defaultLocale },
+      });
+    }
   }
 
   private validateTierRestrictions(command: UpdateOrganizationSettingsCommand, organization: OrganizationEntity): void {
