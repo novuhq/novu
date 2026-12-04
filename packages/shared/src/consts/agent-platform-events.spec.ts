@@ -33,6 +33,7 @@ describe('agent platform events', () => {
 
   it('asks for the scopes Slack needs to send and answer a forwarded event', () => {
     expect(agentPlatformEventScopes('slack', ['link_shared', 'team_join'])).toEqual(['links:read', 'links:write']);
+    expect(agentPlatformEventScopes('slack', ['slash_command', 'shortcut'])).toEqual(['commands']);
     expect(agentPlatformEventScopes('slack', ['*'])).toEqual([]);
     expect(agentPlatformEventScopes('slack', ['constructor'])).toEqual([]);
     expect(agentPlatformEventScopes('msteams', ['link_shared'])).toEqual([]);

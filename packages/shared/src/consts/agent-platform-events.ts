@@ -107,6 +107,13 @@ export const AGENT_PLATFORM_EVENT_SCOPES: Readonly<
 > = {
   [AgentPlatformEnum.SLACK]: {
     link_shared: ['links:read', 'links:write'],
+    slash_command: ['commands'],
+    shortcut: ['commands'],
+    message_action: ['commands'],
+    pin_added: ['pins:read'],
+    pin_removed: ['pins:read'],
+    star_added: ['stars:read'],
+    star_removed: ['stars:read'],
   },
 };
 
