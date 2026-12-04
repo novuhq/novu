@@ -96,3 +96,26 @@ export function validateAgentPlatformEventsForward(platform: string, forward: re
 
   return problems;
 }
+
+/**
+ * Bot scopes the platform's install must grant before it sends an event type, and that handling it needs (Slack sends
+ * `link_shared` only with `links:read`, and `chat.unfurl` needs `links:write`). Requested on install for the event
+ * types an integration forwards by name; the wildcard requests none, since the app may not declare them.
+ */
+export const AGENT_PLATFORM_EVENT_SCOPES: Readonly<
+  Partial<Record<AgentPlatformEnum, Readonly<Record<string, readonly string[]>>>>
+> = {
+  [AgentPlatformEnum.SLACK]: {
+    link_shared: ['links:read', 'links:write'],
+  },
+};
+
+/** The extra install scopes for the event types an integration forwards, without duplicates. */
+export function agentPlatformEventScopes(platform: string, forward: readonly string[] | undefined): string[] {
+  const byType = AGENT_PLATFORM_EVENT_SCOPES[platform as AgentPlatformEnum];
+  if (!byType || !forward?.length) {
+    return [];
+  }
+
+  return [...new Set(forward.flatMap((type) => (Object.hasOwn(byType, type) ? (byType[type] ?? []) : [])))];
+}

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isAgentPlatformEventForwarded, validateAgentPlatformEventsForward } from './agent-platform-events';
+import {
+  agentPlatformEventScopes,
+  isAgentPlatformEventForwarded,
+  validateAgentPlatformEventsForward,
+} from './agent-platform-events';
 
 describe('agent platform events', () => {
   it('forwards listed types and everything under the wildcard', () => {
@@ -25,5 +29,12 @@ describe('agent platform events', () => {
         Array.from({ length: 51 }, (_, i) => `e${i}`)
       )
     ).toHaveLength(1);
+  });
+
+  it('asks for the scopes Slack needs to send and answer a forwarded event', () => {
+    expect(agentPlatformEventScopes('slack', ['link_shared', 'team_join'])).toEqual(['links:read', 'links:write']);
+    expect(agentPlatformEventScopes('slack', ['*'])).toEqual([]);
+    expect(agentPlatformEventScopes('slack', ['constructor'])).toEqual([]);
+    expect(agentPlatformEventScopes('msteams', ['link_shared'])).toEqual([]);
   });
 });

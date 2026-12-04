@@ -74,7 +74,10 @@ Slack proxy: base `https://slack.com/api` (`SLACK_API_URL` overrides it, as for 
 2. In the Slack app: subscribe to the bot events you want (`link_shared`), add the scopes they need (`links:read`,
    `links:write`), and register your domains under **App unfurl domains**.
 3. In Novu: open the agent's Slack integration and add the event types under **Platform events**.
-4. Implement `onPlatformEvent` in the bridge.
+4. Install (or reinstall) the app from Novu. The install asks for the agent scopes plus the ones a forwarded event
+   needs (`AGENT_PLATFORM_EVENT_SCOPES`: `link_shared` adds `links:read` and `links:write`); Slack sends `link_shared`
+   only to an install that granted `links:read`. Forwarding `*` adds none.
+5. Implement `onPlatformEvent` in the bridge.
 
 ## Later
 
