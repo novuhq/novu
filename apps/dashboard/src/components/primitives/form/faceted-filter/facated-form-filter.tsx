@@ -33,6 +33,8 @@ export function FacetedFormFilter({
   searchQuery: controlledSearchQuery,
   onSearchQueryChange,
   isLoading = false,
+  loadError,
+  optionLabelClassName,
 }: FacetedFilterProps) {
   const [internalSearchQuery, setInternalSearchQuery] = React.useState('');
   const inputRef = React.useRef<HTMLInputElement | null>(null);
@@ -148,6 +150,8 @@ export function FacetedFormFilter({
       searchQuery,
       onSearchChange: (value: string) => setSearchQuery(value),
       isLoading,
+      loadError,
+      optionLabelClassName,
     };
 
     return type === 'single' ? <SingleFilterContent {...filterProps} /> : <MultiFilterContent {...filterProps} />;

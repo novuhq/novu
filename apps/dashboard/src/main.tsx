@@ -519,6 +519,22 @@ const router = createBrowserRouter([
                 ),
               },
               {
+                path: ROUTES.ACTIVITY_AUDIT_LOGS,
+                element: (
+                  <ProtectedRoute permission={PermissionsEnum.NOTIFICATION_READ}>
+                    <ActivityFeed />
+                  </ProtectedRoute>
+                ),
+              },
+              {
+                path: ROUTES.ACTIVITY_AUDIT_LOGS_WEBHOOKS,
+                element: (
+                  <ProtectedRoute permission={PermissionsEnum.NOTIFICATION_READ}>
+                    <ActivityFeed />
+                  </ProtectedRoute>
+                ),
+              },
+              {
                 path: ROUTES.ANALYTICS,
                 element: (
                   <ProtectedRoute permission={PermissionsEnum.NOTIFICATION_READ}>

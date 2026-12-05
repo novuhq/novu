@@ -1,0 +1,155 @@
+import type { IAuditEvent, IEnvironment } from '@novu/shared';
+import { Skeleton } from '@/components/primitives/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/primitives/table';
+import type { AuditLogFilters } from '@/hooks/use-audit-logs-url-state';
+import { cn } from '@/utils/ui';
+import { ActorCell, EnvironmentCell, EventChip, ResourceCell } from './audit-log-cells';
+import { touchedEnvironmentsOf } from './audit-log-format';
+import {
+  AuditActorHoverCard,
+  AuditEventHoverCard,
+  AuditResourceHoverCard,
+  AuditTimeHoverCard,
+} from './audit-log-hover-cards';
+
+const DATE_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const TIME_FORMAT = new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+});
+
+const COLUMNS = ['Date', 'Actor', 'Event', 'Resource', 'Environment', 'IP address'];
+const CELL = 'h-11 px-3 py-0 border-b border-stroke-weak';
+
+type AuditLogsTableProps = {
+  events: IAuditEvent[];
+  environments: IEnvironment[];
+  isLoading: boolean;
+  selectedEventId: string | null;
+  onSelect: (event: IAuditEvent) => void;
+  /** Narrows the log from a hover card's "Filter by event" or "Filter by actor". */
+  onFilter: (patch: Partial<AuditLogFilters>) => void;
+  footer?: React.ReactNode;
+};
+
+export function AuditLogsTable({
+  events,
+  environments,
+  isLoading,
+  selectedEventId,
+  onSelect,
+  onFilter,
+  footer,
+}: AuditLogsTableProps) {
+  return (
+    <Table
+      isLoading={isLoading}
+      loadingRow={<AuditLogSkeletonRow />}
+      loadingRowsCount={10}
+      containerClassname="border-stroke-soft rounded-lg border bg-bg-white shadow-none"
+    >
+      <TableHeader>
+        <TableRow>
+          {COLUMNS.map((column) => (
+            <TableHead key={column} className="text-text-sub text-label-xs h-9 px-3 font-medium">
+              {column}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      {!isLoading && (
+        <TableBody>
+          {events.map((event) => (
+            <AuditLogRow
+              key={event.id}
+              event={event}
+              environments={environments}
+              isSelected={event.id === selectedEventId}
+              onSelect={onSelect}
+              onFilter={onFilter}
+            />
+          ))}
+          {footer}
+        </TableBody>
+      )}
+    </Table>
+  );
+}
+
+function AuditLogRow({
+  event,
+  environments,
+  isSelected,
+  onSelect,
+  onFilter,
+}: {
+  event: IAuditEvent;
+  environments: IEnvironment[];
+  isSelected: boolean;
+  onSelect: (event: IAuditEvent) => void;
+  onFilter: (patch: Partial<AuditLogFilters>) => void;
+}) {
+  const occurredAt = new Date(event.occurredAt);
+
+  return (
+    <TableRow
+      className={cn(
+        'group cursor-pointer transition-colors duration-150 ease-out hover:bg-neutral-50',
+        isSelected && 'bg-bg-weak'
+      )}
+      onClick={() => onSelect(event)}
+    >
+      <TableCell className={cn(CELL, 'whitespace-nowrap')}>
+        <AuditTimeHoverCard date={occurredAt}>
+          <span className="text-paragraph-xs text-text-sub">{DATE_FORMAT.format(occurredAt)}</span>
+          <span className="text-text-soft font-code text-label-xs ml-2 tracking-[-0.24px]">
+            {TIME_FORMAT.format(occurredAt)}
+          </span>
+        </AuditTimeHoverCard>
+      </TableCell>
+      <TableCell className={CELL}>
+        <AuditActorHoverCard event={event} environments={environments} onFilter={onFilter}>
+          <ActorCell event={event} />
+        </AuditActorHoverCard>
+      </TableCell>
+      <TableCell className={CELL}>
+        <AuditEventHoverCard event={event} onFilter={onFilter}>
+          <EventChip action={event.action} />
+        </AuditEventHoverCard>
+      </TableCell>
+      <TableCell className={CELL}>
+        <AuditResourceHoverCard event={event} environments={environments} onFilter={onFilter}>
+          <ResourceCell resource={event.resource} />
+        </AuditResourceHoverCard>
+      </TableCell>
+      <TableCell className={CELL}>
+        <EnvironmentCell
+          environment={event.environment}
+          environments={environments}
+          touched={touchedEnvironmentsOf(event, environments)}
+        />
+      </TableCell>
+      <TableCell className={cn(CELL, 'whitespace-nowrap')}>
+        {event.ip ? (
+          <span className="text-text-sub font-code text-label-xs tracking-[-0.24px]">{event.ip}</span>
+        ) : (
+          <span className="text-text-soft text-paragraph-xs">—</span>
+        )}
+      </TableCell>
+    </TableRow>
+  );
+}
+
+function AuditLogSkeletonRow() {
+  return (
+    <TableRow>
+      {COLUMNS.map((column) => (
+        <TableCell key={column} className={CELL}>
+          <Skeleton className="h-4 w-24 rounded" />
+        </TableCell>
+      ))}
+    </TableRow>
+  );
+}

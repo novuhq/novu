@@ -141,13 +141,79 @@ describe('Audit log: environments, variables, API keys and CLI logins #novu-v2',
         'sk_live_rotated_1234',
       ]);
       expectMemberFromDashboard(event, session());
-      expect(event.changes).to.deep.equal([
-        {
-          field: `values.${session().environment._id}.value`,
-          label: 'values.Development.value',
-          secret: true,
-        },
+      expect(event.changes).to.deep.equal([{ field: `values.${session().environment._id}`, secret: true }]);
+      expect(event.details).to.deep.equal({ environments: { [session().environment._id]: 'Development' } });
+    });
+
+    it('records a value added for another environment as one change, naming that environment apart', async () => {
+      await createVariable(false);
+      const productionId = await productionEnvironmentId();
+
+      await session()
+        .testAgent.patch('/v1/environment-variables/PAYMENTS_KEY')
+        .send({
+          values: [
+            { _environmentId: session().environment._id, value: SECRET_VALUE },
+            { _environmentId: productionId, value: 'pk_live_production' },
+          ],
+        })
+        .expect(200);
+
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.ENVIRONMENT_VARIABLE_UPDATED);
+
+      expect(event.changes).to.deep.equal([{ field: `values.${productionId}`, after: 'pk_live_production' }]);
+      expect(event.details).to.deep.equal({ environments: { [productionId]: 'Production' } });
+    });
+
+    it("finds a value change under that value's environment only, and a secret switch under none", async () => {
+      await createVariable(false);
+      const productionId = await productionEnvironmentId();
+      const developmentId = session().environment._id;
+
+      await session()
+        .testAgent.patch('/v1/environment-variables/PAYMENTS_KEY')
+        .send({
+          values: [
+            { _environmentId: developmentId, value: SECRET_VALUE },
+            { _environmentId: productionId, value: 'pk_live_production' },
+          ],
+        })
+        .expect(200);
+      await session().testAgent.patch('/v1/environment-variables/PAYMENTS_KEY').send({ isSecret: true }).expect(200);
+
+      const updates = await findAuditEvents(session(), AuditActionEnum.ENVIRONMENT_VARIABLE_UPDATED);
+      const valueChange = updates.find((event) => event.changes.some((change) => change.field.startsWith('values.')));
+      const secretSwitch = updates.find((event) => event.changes.some((change) => change.field === 'isSecret'));
+      const [created] = await findAuditEvents(session(), AuditActionEnum.ENVIRONMENT_VARIABLE_CREATED);
+
+      expect(updates).to.have.length(2);
+      expect(valueChange?.environmentIds?.map(String)).to.deep.equal([productionId]);
+      expect(secretSwitch?.environmentIds).to.equal(undefined);
+      // A variable made with a value is found under the environment that value is for.
+      expect(created.environmentIds?.map(String)).to.deep.equal([developmentId]);
+
+      async function listedUnder(environmentId: string) {
+        const { body } = await session()
+          .testAgent.get(`/v2/audit-logs?environmentIds=${environmentId}&limit=100`)
+          .expect(200);
+
+        return body.data as Array<{ id: string; environmentIds?: string[] }>;
+      }
+
+      const underProduction = await listedUnder(productionId);
+      const underDevelopment = (await listedUnder(developmentId)).map((event) => event.id);
+
+      expect(underProduction.map((event) => event.id))
+        .to.include(String(valueChange?._id))
+        .and.not.include(String(secretSwitch?._id))
+        .and.not.include(String(created._id));
+      expect(underProduction.find((event) => event.id === String(valueChange?._id))?.environmentIds).to.deep.equal([
+        productionId,
       ]);
+      expect(underDevelopment)
+        .to.include(String(created._id))
+        .and.not.include(String(valueChange?._id))
+        .and.not.include(String(secretSwitch?._id));
     });
 
     it('records nothing when a save leaves the values as they were', async () => {
