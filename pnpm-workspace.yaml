@@ -419,7 +419,12 @@ overrides:
   # (`@streamdown/mermaid > mermaid`) in apps/dashboard and playground/nextjs
   # pick up the fix. GHSA-p98j-92pf-mc4p (low) in 3.4.13-3.4.15 also stays
   # covered.
-  dompurify@>=3.1.3 <3.4.17: ^3.4.17
+  # GHSA-hrxw-jjj6-2g2j (high): SAFE_FOR_TEMPLATES bypass via a nested <form>
+  # that reassembles a template expression when the sanitized output is
+  # reparsed. Patched in 3.5.0 (minor bump within the 3.x line). GHSA-qm7q-q8h9-jg8q
+  # (moderate) is patched in 3.4.18 and is covered as well. Widen the previous
+  # `<3.4.17` floor so the same mermaid consumers pick up the fix.
+  dompurify@>=3.1.3 <3.5.0: ^3.5.0
   '@octokit/endpoint@>=9.0.5 <9.0.6': ^9.0.6
   '@octokit/request-error@<5.1.1': ^5.1.1
   '@octokit/plugin-paginate-rest@<9.2.2': ^9.2.2
@@ -435,6 +440,11 @@ overrides:
   # and markdownlint) pick up the fix.
   markdown-it@>=13.0.0 <14.3.3: ^14.3.3
   mdast-util-to-hast@>=13.0.0 <13.2.1: ^13.2.1
+  # GHSA-cp6q-959q-f8rh (moderate): Tiptap mergeAttributes() turns an own
+  # `__proto__` key into inherited executable DOM attributes. Patched in 2.27.3
+  # (minor bump within the 2.x line). Direct dep of apps/dashboard, libs/maily-core
+  # and libs/maily-render, and pulled by every @tiptap/extension-* package.
+  '@tiptap/core@>=2.0.0-alpha.0 <2.27.3': ^2.27.3
   webpack@>=5.49.0 <5.104.1: ^5.104.1
   micromatch@>=4.0.0 <4.0.8: ^4.0.8
   # GHSA-238p-pmpm-9mq7 (low): KaTeX pre-existing prototype pollution can bypass
@@ -587,7 +597,12 @@ overrides:
   # (@nestjs/terminus across apps/api, apps/worker, apps/webhook, apps/ws)
   # and the enterprise auth package pick up the fix. enterprise/packages/auth
   # declares `mongoose: ^8.22.1`, which semver-allows 8.24.x.
-  mongoose@>=8.0.0 <8.24.8: ^8.24.8
+  # GHSA-xfcm-rmv3-crmq (high): sanitizeProjection can be bypassed to include
+  # fields deselected with `select: false`. GHSA-25v4-hrwm-qj9f (moderate) is
+  # fixed in the same release. Patched in 8.24.10 (patch bump within the 8.24.x
+  # line). Widen the previous `<8.24.8` floor so libs/dal, the enterprise
+  # auth/billing packages and @nestjs/terminus consumers pick up the fix.
+  mongoose@>=8.0.0 <8.24.10: ^8.24.10
   newrelic: 14.13.0
   # GHSA-5jgf-p345-68v8 / GHSA-f65p-4m7j-42xc / GHSA-fph4-wmhf-6fwf /
   # GHSA-jqff-g426-hqxp: fast-uri vulnerable to host confusion and SSRF via
