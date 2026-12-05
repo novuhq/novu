@@ -196,7 +196,10 @@ overrides:
   # received without a session. All four are patched in 1.4.3 (patch bump
   # within the 1.4.x line). Widen the previous `<1.4.1` floor so transitive
   # consumers pick up the fix.
-  node-forge@<1.4.3: ^1.4.3
+  # GHSA-w73w-hhm4-q25p (low): forge reads RSA multi-prime private keys as
+  # two-prime keys and signatures leak a factor of the modulus. Patched in
+  # 1.4.4 (patch bump within the 1.4.x line). Widen the previous `<1.4.3` floor.
+  node-forge@<1.4.4: ^1.4.4
   # GHSA-37g9-w4hg-h9qr (high): ws denial of service. Patched in 8.23.0 and
   # 7.5.14 (minor/patch bumps within the existing 8.x and 7.x lines).
   ws@>=8.0.0 <8.23.0: ^8.23.0
@@ -205,7 +208,14 @@ overrides:
   # GHSA-9g4r-f5gq-qjrr, GHSA-7487-9gcw-9w8w, GHSA-v674-7268-hvqh): websocket-driver
   # vulnerabilities. Patched in 0.8.1. Transitive via
   # firebase-admin > @firebase/database > faye-websocket.
-  websocket-driver@<0.8.1: ^0.8.1
+  # GHSA-mxfr-rg9v-vp3c / GHSA-pgmr-8h6h-x8vv (high): server crash when a client
+  # sends message data in the same TCP chunk as the request headers. Patched in
+  # 0.8.3 (patch bump within the 0.8.x line). Widen the previous `<0.8.1` floor.
+  websocket-driver@<0.8.3: ^0.8.3
+  # GHSA-6jpm-p5cq-9q44 (moderate): terser input sourcemap `sourcesContent`
+  # leaks input source code. Patched in 5.51.3 (minor bump within the 5.x line).
+  # Transitive via vite, webpack's terser-webpack-plugin and @nestjs/cli.
+  terser@>=5.0.0 <5.51.3: ^5.51.3
   # Pin playground `nextjs` package's `next` to the patched 15.5.x release.
   # GHSA-2464-fhr4-w9xw (critical): Next.js unauthenticated RCE in the Image
   # Optimization API when SVG files are used. Patched in 15.5.28 for the 15.x
