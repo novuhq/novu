@@ -27,6 +27,11 @@ export type UserSessionData = {
    * really acting. The audit log shows their changes as Novu support.
    */
   impersonatorId?: string;
+  /**
+   * The person's id where they signed in: Clerk on Cloud, Better Auth on self-hosted. The audit log keeps it beside
+   * Novu's id, so rows recorded before Novu had its copy of the person and their later rows stay one actor.
+   */
+  externalUserId?: string;
 };
 
 export enum ApiAuthSchemeEnum {

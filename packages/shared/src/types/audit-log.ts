@@ -1,3 +1,5 @@
+import type { MemberRoleEnum } from '../entities/organization/member.enum';
+
 /**
  * Every action the audit log records, written as a resource and a past-tense verb. A change to config or
  * access reports one of these through the audit hook; nothing else is recorded.
@@ -28,6 +30,7 @@ export enum AuditActionEnum {
   WORKFLOW_CREATED = 'workflow.created',
   WORKFLOW_UPDATED = 'workflow.updated',
   WORKFLOW_DELETED = 'workflow.deleted',
+  WORKFLOW_DUPLICATED = 'workflow.duplicated',
   WORKFLOW_STATUS_CHANGED = 'workflow.status_changed',
   WORKFLOW_PUBLISHED = 'workflow.published',
   WORKFLOW_PREFERENCES_UPDATED = 'workflow_preferences.updated',
@@ -63,12 +66,18 @@ export enum AuditActionEnum {
   INTEGRATION_UPDATED = 'integration.updated',
   INTEGRATION_DELETED = 'integration.deleted',
   INTEGRATION_PRIMARY_SET = 'integration.primary_set',
+  /** Novu stored the connection Vercel's OAuth gave it, for the Vercel configuration that was installed. */
+  VERCEL_CONNECTED = 'vercel.connected',
+  /** The Vercel projects linked to the organization changed: Novu writes its environments' keys to each one. */
+  VERCEL_PROJECTS_LINKED = 'vercel.projects_linked',
 
   WEBHOOK_ENDPOINT_CREATED = 'webhook_endpoint.created',
   WEBHOOK_ENDPOINT_UPDATED = 'webhook_endpoint.updated',
   WEBHOOK_ENDPOINT_DELETED = 'webhook_endpoint.deleted',
   WEBHOOK_ENDPOINT_DISABLED = 'webhook_endpoint.disabled',
   WEBHOOK_ENDPOINT_ENABLED = 'webhook_endpoint.enabled',
+  /** The endpoint's signing secret was rotated. The event never holds the secret. */
+  WEBHOOK_ENDPOINT_SECRET_ROTATED = 'webhook_endpoint.secret_rotated',
 
   DOMAIN_CREATED = 'domain.created',
   DOMAIN_VERIFIED = 'domain.verified',
@@ -145,6 +154,7 @@ export const AUDIT_ACTION_GROUPS: Record<AuditActionGroupEnum, AuditActionEnum[]
     AuditActionEnum.WORKFLOW_CREATED,
     AuditActionEnum.WORKFLOW_UPDATED,
     AuditActionEnum.WORKFLOW_DELETED,
+    AuditActionEnum.WORKFLOW_DUPLICATED,
     AuditActionEnum.WORKFLOW_STATUS_CHANGED,
     AuditActionEnum.WORKFLOW_PUBLISHED,
     AuditActionEnum.WORKFLOW_PREFERENCES_UPDATED,
@@ -185,6 +195,8 @@ export const AUDIT_ACTION_GROUPS: Record<AuditActionGroupEnum, AuditActionEnum[]
     AuditActionEnum.INTEGRATION_UPDATED,
     AuditActionEnum.INTEGRATION_DELETED,
     AuditActionEnum.INTEGRATION_PRIMARY_SET,
+    AuditActionEnum.VERCEL_CONNECTED,
+    AuditActionEnum.VERCEL_PROJECTS_LINKED,
   ],
   [AuditActionGroupEnum.WEBHOOK_ENDPOINTS]: [
     AuditActionEnum.WEBHOOK_ENDPOINT_CREATED,
@@ -192,6 +204,7 @@ export const AUDIT_ACTION_GROUPS: Record<AuditActionGroupEnum, AuditActionEnum[]
     AuditActionEnum.WEBHOOK_ENDPOINT_DELETED,
     AuditActionEnum.WEBHOOK_ENDPOINT_DISABLED,
     AuditActionEnum.WEBHOOK_ENDPOINT_ENABLED,
+    AuditActionEnum.WEBHOOK_ENDPOINT_SECRET_ROTATED,
   ],
   [AuditActionGroupEnum.DOMAINS]: [
     AuditActionEnum.DOMAIN_CREATED,
@@ -263,6 +276,8 @@ export enum AuditResourceTypeEnum {
   ENVIRONMENT = 'environment',
   ENVIRONMENT_VARIABLE = 'environment_variable',
   INTEGRATION = 'integration',
+  /** The organization's connection to Vercel, by the id of the Vercel configuration it was installed with. */
+  VERCEL_INTEGRATION = 'vercel_integration',
   WEBHOOK_ENDPOINT = 'webhook_endpoint',
   DOMAIN = 'domain',
   DOMAIN_ROUTE = 'domain_route',
@@ -274,18 +289,38 @@ export enum AuditResourceTypeEnum {
   ORGANIZATION = 'organization',
 }
 
+/** A person an audit event names, as they were at the time. */
+export interface IAuditEventPerson {
+  id: string;
+  name?: string;
+  email?: string;
+  /** Their id in Clerk, on Cloud. */
+  externalId?: string;
+}
+
 /** Who an audit event names as its actor, as they were at the time. */
 export interface IAuditEventActor {
   type: AuditActorTypeEnum;
   /** User id, a secret key's hash, or Novu support's Clerk id. */
   id?: string;
+  /**
+   * A person's id in Clerk, on Cloud. A member Clerk reports before Novu has their user id is recorded by this id, so
+   * their later rows keep it too, and the Actor filter and list treat both as one person.
+   */
+  externalId?: string;
   /** A person's name, or a service's, such as `Vercel`. */
   name?: string;
   email?: string;
+  /** A person's role in the organization when they acted. */
+  role?: MemberRoleEnum;
+  /** A person's photo when they acted. */
+  imageUrl?: string;
   /** Last four characters of a secret key, shown as `Secret key …a1b2`. */
   keyLast4?: string;
-  /** The member whose account Novu support was signed in as. */
-  actingAs?: { id: string; name?: string; email?: string };
+  /** Who created the secret key a request was made with; the key stays the actor. */
+  createdBy?: IAuditEventPerson;
+  /** The member whose account Novu support was signed in as, with that member's role. */
+  actingAs?: IAuditEventPerson & { role?: MemberRoleEnum };
 }
 
 /** What an audit event is about, named as it was at the time. */
@@ -299,7 +334,10 @@ export interface IAuditEventResource {
 
 /** A field an update gave a new value. A secret carries no values, only that it changed. */
 export interface IAuditEventChange {
-  /** Path of the field; list items are named by their id, such as `steps.<stepId>.controls.subject`. */
+  /**
+   * Path of the field; list items are named by their id, such as `steps.<stepId>.controls.subject`. A key containing a
+   * dot, a bracket or a quote appears in brackets as a JSON string, such as `data["user.email"]`.
+   */
   field: string;
   /** The same path with list items named as the dashboard shows them, such as `steps.Welcome email.controls.subject`. */
   label?: string;
@@ -319,3 +357,77 @@ export const AUDIT_EVENT_RETENTION_MONTHS = 12;
  */
 export const AUDIT_CLI_USER_AGENT_PREFIX = 'novu-cli/';
 export const AUDIT_MCP_USER_AGENT_PREFIX = 'novu-mcp/';
+
+/** A run of one actor's saves to one workflow, shown in the audit log as one merged update. */
+export interface IAuditEventRun {
+  id: string;
+  /** How many saves the run has had so far. */
+  saves: number;
+  firstSaveAt: string;
+  lastSaveAt: string;
+}
+
+/**
+ * One audit event, as the read API returns it and an audit webhook carries it. A merged update stands for its run:
+ * `occurredAt` is its last save and `changes` the run's net change. Each save of a run is sent as an audit webhook of
+ * its own, with its own id and changes and the run it belongs to.
+ */
+export interface IAuditEvent {
+  id: string;
+  action: AuditActionEnum;
+  /** When the change happened; for a merged update, its last save. */
+  occurredAt: string;
+  organizationId: string;
+  /** The environment the change was made in, named as it was then; `null` for organization-wide events. */
+  environment: { id: string; name?: string } | null;
+  /**
+   * The environments an organization-wide change touched, such as those whose value of a variable it changed, named in
+   * `details.environments`. The Environment filter finds the event under each of them.
+   */
+  environmentIds?: string[];
+  actor: IAuditEventActor;
+  source: AuditSourceEnum;
+  resource: IAuditEventResource;
+  /**
+   * What changed. For a merged update, the net change across the run's saves; if two saves overlap, the final value can
+   * lag, so read the resource itself for its current state.
+   */
+  changes: IAuditEventChange[];
+  details?: Record<string, unknown>;
+  /** For a merged update, the run of saves it stands for; its `changes` are the run's net change. */
+  run?: IAuditEventRun;
+  ip?: string;
+  userAgent?: string;
+}
+
+/** A page of the audit log, newest first. */
+export interface IAuditEventsPage {
+  data: IAuditEvent[];
+  /** The cursor of the next, older page; `null` on the last page. */
+  next: string | null;
+  /** The cursor of the previous, newer page; `null` on the first page. */
+  previous: string | null;
+}
+
+/**
+ * What the audit log knows about one resource, for the dashboard's resource card. A workflow is matched by its
+ * identifier too, so its changes in every environment count.
+ */
+export interface IAuditResourceSummary {
+  /** The environments its changes were made in, most recently changed first; empty for organization-wide resources. */
+  environments: Array<{ id: string; name?: string }>;
+  /** When it last changed, in any of those environments. */
+  lastChangedAt: string;
+  /** Whether the newest change to this resource, by its id, deleted it. */
+  isDeleted: boolean;
+}
+
+/** Someone who acted in the audit log, as the Actor filter lists them, named as in their latest event. */
+export interface IAuditActorSummary {
+  type: AuditActorTypeEnum;
+  id?: string;
+  name?: string;
+  email?: string;
+  keyLast4?: string;
+  lastSeenAt: string;
+}
