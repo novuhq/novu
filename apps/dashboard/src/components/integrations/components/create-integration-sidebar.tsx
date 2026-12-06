@@ -1,7 +1,7 @@
 import { ChatProviderIdEnum, CopilotPageEnum, EmailProviderIdEnum } from '@novu/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { autoConfigureIntegration, getIntegrations, slackQuickSetup, updateIntegration } from '@/api/integrations';
 import { useRegisterCopilotPageView } from '@/components/copilot-web-chat';
 import { useEnvironment } from '@/context/environment/hooks';
@@ -141,8 +141,13 @@ export type CreateIntegrationSidebarProps = {
   isOpened: boolean;
 };
 
+/** Router state for opening the form from an integration's drawer, so the back arrow returns to it. */
+export type ConnectReturnState = { returnToIntegrationId?: string };
+
 export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarProps) {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const returnToIntegrationId = (state as ConnectReturnState | null)?.returnToIntegrationId;
   const { providerId } = useParams();
   const { search, channel, onChannelChange: handleChannelChange } = useConnectDrawerSearch();
 
@@ -170,6 +175,13 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
       onIntegrationSelect: handleIntegrationSelect,
       onBack: handleBack,
     });
+
+  // Opened from an integration's drawer to add it to another environment: the back arrow returns to that integration.
+  // "Pick a different provider" still opens the picker.
+  const handleHeaderBack = returnToIntegrationId
+    ? () =>
+        navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId: returnToIntegrationId }), { replace: true })
+    : onBack;
 
   const { catalogProviders } = useIntegrationList();
   const provider = catalogProviders.find((providerItem) => providerItem.id === (selectedIntegration || providerId));
@@ -612,7 +624,7 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
         provider={provider}
         mode="create"
         step={step}
-        onBack={onBack}
+        onBack={handleHeaderBack}
       >
         {step === 'select' ? (
           <AddProviderPicker
