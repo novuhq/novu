@@ -1,13 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { AnalyticsService, AuditLogService } from '@novu/application-generic';
 import { CommunityOrganizationRepository } from '@novu/dal';
-import {
-  AuditActionEnum,
-  AuditResourceTypeEnum,
-  type IOrganizationCopilotSettings,
-  resolveCopilotSettings,
-} from '@novu/shared';
+import { AuditActionEnum, AuditResourceTypeEnum, type CopilotSwitches, resolveCopilotSettings } from '@novu/shared';
 import { CopilotSettingsDto } from '../../dtos/copilot-settings.dto';
+import { mapCopilotSettingsToDto } from '../../dtos/dto.mapper';
 import { UpdateCopilotSettingsCommand } from './update-copilot-settings.command';
 
 const COPILOT_SETTING_KEYS = ['dashboardEnabled', 'slackEnabled', 'editsEnabled'] as const;
@@ -32,7 +28,7 @@ export class UpdateCopilotSettings {
       throw new NotFoundException('Organization not found');
     }
 
-    const changes: IOrganizationCopilotSettings = {};
+    const changes: Partial<CopilotSwitches> = {};
     for (const key of COPILOT_SETTING_KEYS) {
       const value = command[key];
       if (value !== undefined) {
@@ -41,19 +37,38 @@ export class UpdateCopilotSettings {
     }
 
     if (Object.keys(changes).length === 0) {
-      return resolveCopilotSettings(organization.copilotSettings);
+      return mapCopilotSettingsToDto(organization.copilotSettings);
     }
 
-    const updateFields = Object.fromEntries(
+    const before = resolveCopilotSettings(organization.copilotSettings);
+    const after = resolveCopilotSettings({ ...organization.copilotSettings, ...changes });
+    const $set: Record<string, unknown> = Object.fromEntries(
       Object.entries(changes).map(([key, value]) => [`copilotSettings.${key}`, value])
     );
-    await this.organizationRepository.updateOne({ _id: command.organizationId }, { $set: updateFields });
+    let $unset: Record<string, ''> | undefined;
+
+    // Only the switch from off to on records who did it, so re-sending `true` keeps the admin who turned it on.
+    if (!before.dashboardEnabled && after.dashboardEnabled) {
+      $set['copilotSettings.enabledBy'] = {
+        _userId: command.user.impersonatorId ?? command.userId,
+        name: getUserName(command.user),
+      };
+      $set['copilotSettings.enabledAt'] = new Date();
+    } else if (before.dashboardEnabled && !after.dashboardEnabled) {
+      $unset = { 'copilotSettings.enabledBy': '', 'copilotSettings.enabledAt': '' };
+    }
+
+    const saved = await this.organizationRepository.findOneAndUpdate(
+      { _id: command.organizationId },
+      { $set, ...($unset && { $unset }) },
+      { new: true, projection: 'copilotSettings' }
+    );
 
     await this.auditLogService.record(command.organizationId, () => ({
       action: AuditActionEnum.ORGANIZATION_UPDATED,
       resource: { type: AuditResourceTypeEnum.ORGANIZATION, id: command.organizationId, name: organization.name },
-      before: { copilot: resolveCopilotSettings(organization.copilotSettings) },
-      after: { copilot: resolveCopilotSettings({ ...organization.copilotSettings, ...changes }) },
+      before: { copilot: before },
+      after: { copilot: after },
     }));
 
     this.analyticsService.mixpanelTrack('Copilot Settings Updated', command.userId, {
@@ -61,6 +76,18 @@ export class UpdateCopilotSettings {
       ...changes,
     });
 
-    return resolveCopilotSettings({ ...organization.copilotSettings, ...changes });
+    return mapCopilotSettingsToDto(saved?.copilotSettings);
   }
+}
+
+/**
+ * A snapshot of the member's name, so reading who turned Copilot on never needs a user lookup. Novu staff signed in as
+ * the member show as Novu support, as in the audit log.
+ */
+function getUserName(user: UpdateCopilotSettingsCommand['user']): string {
+  if (user.impersonatorId) {
+    return 'Novu support';
+  }
+
+  return `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || user.email || '';
 }

@@ -567,14 +567,14 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       expect(await eventsOf(AuditActionEnum.ORGANIZATION_UPDATED)).to.deep.equal([]);
     });
 
-    it('records a Copilot switch turned off once, credited to the member', async () => {
-      await session.testAgent.patch('/v1/organizations/settings/copilot').send({ slackEnabled: false }).expect(200);
+    it('records a Copilot switch turned on once, credited to the member', async () => {
+      await session.testAgent.patch('/v1/organizations/settings/copilot').send({ slackEnabled: true }).expect(200);
 
       const events = await eventsOf(AuditActionEnum.ORGANIZATION_UPDATED);
 
       expect(events).to.have.length(1);
       expectMemberFromDashboard(events[0], session);
-      expect(events[0].changes).to.deep.equal([{ field: 'copilot.slackEnabled', before: true, after: false }]);
+      expect(events[0].changes).to.deep.equal([{ field: 'copilot.slackEnabled', before: false, after: true }]);
     });
   });
 

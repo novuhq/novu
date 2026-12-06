@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CommunityOrganizationRepository } from '@novu/dal';
-import { resolveCopilotSettings } from '@novu/shared';
 import { CopilotSettingsDto } from '../../dtos/copilot-settings.dto';
+import { mapCopilotSettingsToDto } from '../../dtos/dto.mapper';
 import { GetCopilotSettingsCommand } from './get-copilot-settings.command';
 
 @Injectable()
@@ -15,6 +15,6 @@ export class GetCopilotSettings {
       throw new NotFoundException('Organization not found');
     }
 
-    return resolveCopilotSettings(organization.copilotSettings);
+    return mapCopilotSettingsToDto(organization.copilotSettings);
   }
 }

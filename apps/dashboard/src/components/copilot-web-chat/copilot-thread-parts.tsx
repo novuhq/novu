@@ -35,6 +35,22 @@ const CHANGE_STYLES: Record<ToolChange, string> = {
   Moved: 'bg-feature-base/10 text-feature-base',
 };
 
+/** The bubble of something the user asked, also for a question held while Copilot is off. */
+export function CopilotUserBubble({ text, isFailed = false }: { text: string; isFailed?: boolean }) {
+  return (
+    <div className="flex flex-col items-end">
+      <div
+        className={cn(
+          'max-w-[352px] whitespace-pre-wrap break-words rounded-2xl rounded-tr-[4px] bg-[#f4f4f5] px-3 py-2 text-xs leading-4 text-text-strong',
+          isFailed && 'opacity-60'
+        )}
+      >
+        {text}
+      </div>
+    </div>
+  );
+}
+
 export function CopilotUserMessage({ message }: { message: AgentMessage }) {
   const text = getUserMessageText(message);
 
@@ -42,18 +58,7 @@ export function CopilotUserMessage({ message }: { message: AgentMessage }) {
     return <div className="text-right text-xs leading-4 text-text-soft">Resumed</div>;
   }
 
-  return (
-    <div className="flex flex-col items-end">
-      <div
-        className={cn(
-          'max-w-[352px] whitespace-pre-wrap break-words rounded-2xl rounded-tr-[4px] bg-[#f4f4f5] px-3 py-2 text-xs leading-4 text-text-strong',
-          message.status === 'failed' && 'opacity-60'
-        )}
-      >
-        {text}
-      </div>
-    </div>
-  );
+  return <CopilotUserBubble text={text} isFailed={message.status === 'failed'} />;
 }
 
 /** Animated dot grid; the pulse sweeps diagonally (delay grows with row + column). */
