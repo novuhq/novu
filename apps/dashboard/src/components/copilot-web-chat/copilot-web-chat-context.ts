@@ -15,8 +15,10 @@ export type CopilotApprovalDecision = 'approved' | 'denied';
 /** The questions asked on a page while Copilot is off, and the card's answers for the newest one. */
 export type CopilotOptInValue = {
   thread: CopilotOptInThread;
-  /** Copilot is on now: the held question is sent once the chat has connected. The consent's `onEnabled`. */
+  /** An admin approved turning Copilot on: the held question is sent once the chat has connected. */
   release: () => void;
+  /** The save that turns Copilot on failed: the released question goes back under the card. */
+  cancelRelease: () => void;
   /** "Not now": the card closes and the question stays unanswered. */
   dismiss: () => void;
 };

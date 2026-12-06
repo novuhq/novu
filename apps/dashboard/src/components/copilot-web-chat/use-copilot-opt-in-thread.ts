@@ -1,5 +1,5 @@
 import type { UseWebChatResult } from '@novu/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   askWhileOff,
   type CopilotOffState,
@@ -10,6 +10,8 @@ import {
   EMPTY_OPT_IN_THREAD,
   getHeldQuestion,
   getHeldQuestionAction,
+  getRestoredDraft,
+  holdAgain,
   isOptInViewShown,
   markSending,
   releaseHeldQuestion,
@@ -18,13 +20,12 @@ import type { CopilotOptInValue } from './copilot-web-chat-context';
 
 /**
  * Holds what a member asks on a page while Copilot is off, kept by the provider so minimizing the popover or a
- * re-render of the panel loses nothing. A question released by turning Copilot on from its card is sent once, as soon
+ * re-render of the panel loses nothing. A question released by an admin's approval on its card is sent once, as soon
  * as the chat has connected; the thread it is sent into is remembered for its "Copilot enabled" step. Both reset with
- * the conversation scope.
+ * the conversation scope. A held question nobody released goes back to the composer once Copilot is on.
  */
 export function useCopilotOptInThread({
   offState,
-  isSavingSettings,
   scope,
   chat,
   isBusy,
@@ -33,8 +34,6 @@ export function useCopilotOptInThread({
   setDraft,
 }: {
   offState: CopilotOffState;
-  /** A save of the Copilot settings is in flight; it shows Copilot on before it lands. */
-  isSavingSettings: boolean;
   scope?: string;
   /** The connected chat, or undefined while it isn't. */
   chat?: UseWebChatResult;
@@ -43,7 +42,7 @@ export function useCopilotOptInThread({
   isConnectFailed: boolean;
   /** The connected chat's send. */
   sendMessage?: (text: string) => Promise<boolean>;
-  setDraft: (value: string) => void;
+  setDraft: Dispatch<SetStateAction<string>>;
 }) {
   const [thread, setThread] = useState<CopilotOptInThread>(EMPTY_OPT_IN_THREAD);
   const [optInTurn, setOptInTurn] = useState<CopilotOptInTurn>();
@@ -68,6 +67,7 @@ export function useCopilotOptInThread({
   }, []);
   const dismiss = useCallback(() => setThread(dismissHeldQuestion), []);
   const release = useCallback(() => setThread(releaseHeldQuestion), []);
+  const cancelRelease = useCallback(() => setThread(holdAgain), []);
   const clear = useCallback(() => {
     setThread(clearOptInThread);
     setOptInTurn(undefined);
@@ -78,13 +78,13 @@ export function useCopilotOptInThread({
   chatRef.current = chat;
 
   useEffect(() => {
-    const action = getHeldQuestionAction({ thread, isReady, isConnectFailed });
+    const action = getHeldQuestionAction({ thread, offState, isReady, isConnectFailed });
     const text = getHeldQuestion(thread);
     if (action === 'wait' || !text) return;
 
     if (action === 'restore' || !sendMessage) {
       setThread(EMPTY_OPT_IN_THREAD);
-      setDraft(text);
+      setDraft((draft) => getRestoredDraft(draft, text));
 
       return;
     }
@@ -96,17 +96,17 @@ export function useCopilotOptInThread({
       if (isSent) return;
 
       setOptInTurn(undefined);
-      setDraft(text);
+      setDraft((draft) => getRestoredDraft(draft, text));
     };
     setThread(sending);
     setOptInTurn({ text, afterMessageId: chatRef.current?.messages.at(-1)?.id });
     void sendMessage(text).then(settle, () => settle(false));
-  }, [thread, isReady, isConnectFailed, sendMessage, setDraft]);
+  }, [thread, offState, isReady, isConnectFailed, sendMessage, setDraft]);
 
-  const isShown = isOptInViewShown({ offState, thread, isSavingSettings });
+  const isShown = isOptInViewShown({ offState, thread });
   const optIn = useMemo<CopilotOptInValue | undefined>(
-    () => (isShown ? { thread, release, dismiss } : undefined),
-    [isShown, thread, release, dismiss]
+    () => (isShown ? { thread, release, cancelRelease, dismiss } : undefined),
+    [isShown, thread, release, cancelRelease, dismiss]
   );
 
   return { optIn, optInTurn, ask, clear };

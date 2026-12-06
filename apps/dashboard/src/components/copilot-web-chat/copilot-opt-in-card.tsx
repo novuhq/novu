@@ -123,8 +123,8 @@ function CopilotOptInCard({
 
 /**
  * The thread of a page while Copilot is off: the questions asked, none of them sent, and under the newest one the card
- * that asks to turn Copilot on. Once it is on, the card gives way to the "Copilot enabled" step until the chat, which
- * connects to send the question, shows it.
+ * that asks to turn Copilot on. Once an admin approves, the card gives way to the "Copilot enabled" step until the chat,
+ * which connects to send the question once the save lands, shows it.
  */
 export function CopilotOptInThreadView({
   thread,

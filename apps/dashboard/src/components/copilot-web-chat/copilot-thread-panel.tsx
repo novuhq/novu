@@ -463,7 +463,7 @@ function ThreadBody({
  */
 function OptInPanel({ optIn, copy }: { optIn: CopilotOptInValue; copy: CopilotPanelCopy }) {
   const { canChange, requestEnable, consentDialog } = useCopilotOptIn();
-  const { thread, release, dismiss } = optIn;
+  const { thread, release, cancelRelease, dismiss } = optIn;
   const hasQuestions = thread.questions.length > 0;
 
   return (
@@ -472,8 +472,7 @@ function OptInPanel({ optIn, copy }: { optIn: CopilotOptInValue; copy: CopilotPa
         <CopilotOptInThreadView
           thread={thread}
           canChange={canChange}
-          // `onEnabled` runs once Copilot is on and the settings say so, even if this panel closed meanwhile.
-          onEnable={() => requestEnable({ onEnabled: release })}
+          onEnable={() => requestEnable({ onApprove: release, onFailed: cancelRelease })}
           onDismiss={dismiss}
         />
       ) : (

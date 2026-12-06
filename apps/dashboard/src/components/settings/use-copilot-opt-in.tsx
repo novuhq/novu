@@ -9,10 +9,12 @@ import { getCopilotOrganizationName } from './copilot-settings-utils';
 
 export type RequestEnableCopilotOptions = {
   /**
-   * Runs once Copilot is on for the organization: after the save and the read that follows it, so the settings
-   * already show it on. Runs even if the caller unmounted meanwhile. Not on cancel or a failed save.
+   * Runs when the admin approves, as the save starts. Not on cancel. A chat waiting to send a held question can't
+   * connect before the save lands and the settings say Copilot is on, so the question can be released right away.
    */
-  onEnabled?: () => void;
+  onApprove?: () => void;
+  /** Runs when that save fails, after its error toast: Copilot stays off and the dialog stays open. */
+  onFailed?: () => void;
 };
 
 export type CopilotOptIn = {
@@ -38,10 +40,12 @@ export function useCopilotOptIn(): CopilotOptIn {
   const canChange = has({ permission: PermissionsEnum.ORG_SETTINGS_WRITE });
   const organizationName = getCopilotOrganizationName(currentOrganization?.name);
 
-  // `mutateAsync`, not `mutate` callbacks: the chat card that asks unmounts once Copilot is on, and its held question
-  // must still be sent. A failed save already showed its error toast, so its rejection is ignored here.
-  const save = (dashboardEnabled: boolean, onSaved: () => void) => {
-    updateCopilotSettings.mutateAsync({ dashboardEnabled, slackEnabled: dashboardEnabled }).then(onSaved, () => {});
+  // `mutateAsync`, not `mutate` callbacks, which are dropped once the caller unmounts: a failed save must still put a
+  // held question back under its card. The failure already showed its error toast.
+  const save = (dashboardEnabled: boolean, onSaved: () => void, onFailed?: () => void) => {
+    updateCopilotSettings
+      .mutateAsync({ dashboardEnabled, slackEnabled: dashboardEnabled })
+      .then(onSaved, () => onFailed?.());
   };
 
   const requestEnable = (options: RequestEnableCopilotOptions = {}) => {
@@ -55,11 +59,15 @@ export function useCopilotOptIn(): CopilotOptIn {
       return;
     }
 
-    save(true, () => {
-      setRequest(null);
-      showCopilotEnabledToast(organizationName);
-      request.onEnabled?.();
-    });
+    request.onApprove?.();
+    save(
+      true,
+      () => {
+        setRequest(null);
+        showCopilotEnabledToast(organizationName);
+      },
+      request.onFailed
+    );
   };
 
   const turnOff = () => {

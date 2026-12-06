@@ -4,7 +4,7 @@ import { type CopilotOffState, getCopilotOffState } from './copilot-opt-in';
 
 /** What the organization's Copilot switch does to the Copilot of the workflow editor or of a dashboard page. */
 export function useCopilotOffState({ isWorkflowEditor }: { isWorkflowEditor: boolean }): CopilotOffState {
-  const { data, isLoading } = useCopilotSettings();
+  const { data, isLoading, isError } = useCopilotSettings();
 
-  return getCopilotOffState({ isCloudOnly: IS_SELF_HOSTED, isWorkflowEditor, settings: { data, isLoading } });
+  return getCopilotOffState({ isCloudOnly: IS_SELF_HOSTED, isWorkflowEditor, settings: { data, isLoading, isError } });
 }

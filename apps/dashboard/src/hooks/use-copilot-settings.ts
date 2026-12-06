@@ -109,12 +109,17 @@ export function useUpdateCopilotSettings() {
 
       showErrorToast(error.message || 'There was an error updating the Copilot settings.', 'Failed to update settings');
     },
-    // Each save replies with only what it saw, so overlapping saves can settle out of order. Read the settings again
-    // once the last one settles instead of trusting any single reply. Returning the read keeps the save pending until
-    // it lands, so turning Copilot on resolves with the switch on and who turned it on.
+    // The reply is the saved settings, with who turned Copilot on, so the switch shows on as soon as the save lands even
+    // if reading the settings again fails. Overlapping saves can reply out of order: only the last one in flight writes
+    // its reply, and the settings are read again once it settles, without holding the save until that read lands.
+    onSuccess: (saved) => {
+      if (queryClient.isMutating({ mutationKey }) === 1) {
+        queryClient.setQueryData<CopilotSettings>(queryKey, saved);
+      }
+    },
     onSettled: () => {
       if (queryClient.isMutating({ mutationKey }) === 1) {
-        return queryClient.invalidateQueries({ queryKey });
+        void queryClient.invalidateQueries({ queryKey });
       }
     },
   });

@@ -14,6 +14,9 @@ export type CopilotOffState = 'none' | 'opt-in' | 'pending' | 'cloud-only';
 /**
  * The workflow editor keeps its Copilot while Copilot is turned off: its turns name a workflow and no page, which the
  * agent lets through (`isCopilotEditorTurn`). Only the cloud-only state reaches it, and that one never loads.
+ *
+ * A page whose settings failed to load runs: read as off, an organization that has Copilot on would show its members
+ * the card and ask its admins to turn it on again, and the agent checks the switch on every turn anyway.
  */
 export function getCopilotOffState({
   isCloudOnly,
@@ -22,20 +25,21 @@ export function getCopilotOffState({
 }: {
   isCloudOnly: boolean;
   isWorkflowEditor: boolean;
-  /** The read of the organization's Copilot settings. */
-  settings: { data?: Partial<CopilotSwitches>; isLoading: boolean };
+  /** The read of the organization's Copilot settings; `data` stays from the last read when reading again fails. */
+  settings: { data?: Partial<CopilotSwitches>; isLoading: boolean; isError: boolean };
 }): CopilotOffState {
   if (isCloudOnly) return 'cloud-only';
   if (isWorkflowEditor) return 'none';
   if (settings.isLoading) return 'pending';
+  if (!settings.data && settings.isError) return 'none';
 
   return resolveCopilotSettings(settings.data).dashboardEnabled ? 'none' : 'opt-in';
 }
 
 /**
  * Where the newest question asked while Copilot is off stands: under the card (`asking`), released to be sent once
- * the chat connects because Copilot was turned on from the card (`released`), or handed to the chat, which shows it
- * once its session answers (`sending`).
+ * the chat connects because an admin approved turning Copilot on from the card (`released`), or handed to the chat,
+ * which shows it once its session answers (`sending`).
  */
 export type CopilotHeldQuestionStatus = 'asking' | 'released' | 'sending';
 
@@ -67,9 +71,17 @@ export function dismissHeldQuestion(thread: CopilotOptInThread): CopilotOptInThr
   return thread.held === 'asking' ? { questions: thread.questions, held: undefined } : thread;
 }
 
-/** Copilot is on now: the held question goes out once the chat has connected. */
+/**
+ * An admin approved turning Copilot on from the card: the held question goes out once the save landed and the chat has
+ * connected, which it can't before the settings read as on.
+ */
 export function releaseHeldQuestion(thread: CopilotOptInThread): CopilotOptInThread {
   return thread.held === 'asking' ? { ...thread, held: 'released' } : thread;
+}
+
+/** The save that turns Copilot on failed: the question is held under the card again, unless the chat already has it. */
+export function holdAgain(thread: CopilotOptInThread): CopilotOptInThread {
+  return thread.held === 'released' ? { ...thread, held: 'asking' } : thread;
 }
 
 /** The released question was handed to the chat; it is never sent again. */
@@ -88,42 +100,48 @@ export function getHeldQuestion(thread: CopilotOptInThread): string | undefined 
 
 /**
  * Send the released question once the chat is ready, or put it back in the composer when the chat failed to connect.
- * A question is only ever released by turning Copilot on from its card.
+ * A question is only ever released by an admin approving to turn Copilot on from its card. One still under the card
+ * when Copilot turns on elsewhere (another admin, another tab) goes back to the composer too: the card is gone, and
+ * nobody chose to send it.
  */
 export function getHeldQuestionAction({
   thread,
+  offState,
   isReady,
   isConnectFailed,
 }: {
   thread: CopilotOptInThread;
+  offState: CopilotOffState;
   isReady: boolean;
   isConnectFailed: boolean;
 }): 'wait' | 'send' | 'restore' {
+  if (thread.held === 'asking') return offState === 'none' ? 'restore' : 'wait';
   if (thread.held !== 'released') return 'wait';
   if (isReady) return 'send';
 
   return isConnectFailed ? 'restore' : 'wait';
 }
 
+/** The composer text once a held question comes back to it: the question, then anything typed meanwhile. */
+export function getRestoredDraft(draft: string, question: string): string {
+  return draft.trim() ? `${question}\n\n${draft}` : question;
+}
+
 /**
- * The held questions and the card take the conversation's place on a page while Copilot is off. The card stays while
- * a save of the settings is in flight, since the save turns the switch on in the cache before it lands, and a
- * cancelled or failed one leaves Copilot off. A question Copilot was turned on for stays until the chat has it: it is
- * released after the settings were read again, and the chat shows it once its session answers.
+ * The held questions and the card take the conversation's place on a page while Copilot is off. A question an admin
+ * approved turning Copilot on for stays until the chat has it, which the chat shows once its session answers.
  */
 export function isOptInViewShown({
   offState,
   thread,
-  isSavingSettings,
 }: {
   offState: CopilotOffState;
   thread: CopilotOptInThread;
-  isSavingSettings: boolean;
 }): boolean {
   if (offState === 'opt-in') return true;
   if (offState !== 'none') return false;
 
-  return isOnItsWay(thread.held) || (isSavingSettings && thread.held === 'asking');
+  return isOnItsWay(thread.held);
 }
 
 const CHOOSE_AN_OPTION = 'Choose an option above to continue';
