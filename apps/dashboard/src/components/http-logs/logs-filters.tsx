@@ -15,7 +15,7 @@ import { LogsTextFilter } from './logs-text-filter';
 
 interface RequestsFiltersProps {
   filters: LogsFilters;
-  onFiltersChange: (filters: LogsFilters) => void;
+  onFiltersChange: (changes: Partial<LogsFilters>) => void;
   onClearFilters: () => void;
   hasActiveFilters: boolean;
   showSourceFilter?: boolean;
@@ -89,10 +89,6 @@ export function RequestsFilters({
     }));
   }, [organization, subscription]);
 
-  const updateFilters = (changes: Partial<LogsFilters>) => {
-    onFiltersChange({ ...filters, ...changes });
-  };
-
   return (
     <div className="flex flex-wrap items-center gap-2">
       <FacetedFormFilter
@@ -104,13 +100,13 @@ export function RequestsFilters({
         title="Time period"
         options={maxLogsRetentionOptions}
         selected={filters.dateRange ? [filters.dateRange] : []}
-        onSelect={([dateRange]) => updateFilters({ dateRange })}
+        onSelect={([dateRange]) => onFiltersChange({ dateRange })}
         icon={CalendarIcon}
       />
       <LogsTextFilter
         title="Transaction ID"
         value={filters.transactionId}
-        onChange={(transactionId) => updateFilters({ transactionId })}
+        onChange={(transactionId) => onFiltersChange({ transactionId })}
         placeholder="Search by transaction ID..."
       />
       <FacetedFormFilter
@@ -120,13 +116,13 @@ export function RequestsFilters({
         placeholder="Filter by status"
         options={STATUS_OPTIONS}
         selected={filters.status}
-        onSelect={(status) => updateFilters({ status })}
+        onSelect={(status) => onFiltersChange({ status })}
       />
       <LogsTextFilter
         title="Endpoint"
-        // A link's exact route shows here until the user edits it.
+        // A link's exact route shows here until the user types an endpoint.
         value={filters.endpoint || filters.urlPattern}
-        onChange={(endpoint) => updateFilters({ endpoint, urlPattern: '' })}
+        onChange={(endpoint) => onFiltersChange({ endpoint })}
         placeholder="Search by endpoint, e.g. /v1/subscribers"
       />
       <FacetedFormFilter
@@ -136,13 +132,13 @@ export function RequestsFilters({
         hideSearch
         options={METHOD_OPTIONS}
         selected={filters.method ? [filters.method] : []}
-        onSelect={([method = '']) => updateFilters({ method })}
+        onSelect={([method = '']) => onFiltersChange({ method })}
       />
       <LogsTextFilter
         title="Key ending"
         value={filters.apiKeyLast4}
         normalize={toApiKeyLast4}
-        onChange={(apiKeyLast4) => updateFilters({ apiKeyLast4 })}
+        onChange={(apiKeyLast4) => onFiltersChange({ apiKeyLast4 })}
         placeholder="Last 4 characters of the secret key"
       />
       {showSourceFilter && (
@@ -153,7 +149,7 @@ export function RequestsFilters({
           placeholder="Filter by type"
           options={SOURCE_OPTIONS}
           selected={filters.source ? [filters.source] : []}
-          onSelect={([source = '']) => updateFilters({ source })}
+          onSelect={([source = '']) => onFiltersChange({ source })}
         />
       )}
       {hasActiveFilters && (

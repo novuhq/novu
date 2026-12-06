@@ -31,9 +31,8 @@ export function LogsDetailPanel({ log, isLoading, error }: LogsDetailPanelProps)
 
   // Workflow runs are found by the transaction id. A trigger the API rejected has none, so it shows its trace only.
   const isTriggerRequest = TRIGGER_PATHS.has(log.path);
-  const shouldShowWorkflowRuns = isTriggerRequest && Boolean(log.transactionId);
-  const shouldShowTracesOnly =
-    log.source === RequestLogSource.INBOUND_EMAIL || (isTriggerRequest && !shouldShowWorkflowRuns);
+  const hasWorkflowRuns = isTriggerRequest && Boolean(log.transactionId);
+  const hasTraces = isTriggerRequest || log.source === RequestLogSource.INBOUND_EMAIL;
 
   return (
     <motion.div
@@ -44,8 +43,7 @@ export function LogsDetailPanel({ log, isLoading, error }: LogsDetailPanelProps)
     >
       <LogsDetailHeader />
       <LogsDetailContent log={log} />
-      {shouldShowWorkflowRuns && <WorkflowRunsContent log={log} />}
-      {shouldShowTracesOnly && <RequestTracesContent log={log} />}
+      {hasWorkflowRuns ? <WorkflowRunsContent log={log} /> : hasTraces && <RequestTracesContent log={log} />}
     </motion.div>
   );
 }

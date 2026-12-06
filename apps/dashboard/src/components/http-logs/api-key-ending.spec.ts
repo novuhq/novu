@@ -8,7 +8,7 @@ describe('formatApiKeyEnding', () => {
 
   it('shows nothing for a request made without a key', () => {
     expect(formatApiKeyEnding('')).toBeUndefined();
-    expect(formatApiKeyEnding(undefined)).toBeUndefined();
+    expect(formatApiKeyEnding(null)).toBeUndefined();
   });
 });
 
@@ -36,6 +36,7 @@ describe('isApiKeyLast4', () => {
   it('accepts only a whole ending', () => {
     expect(isApiKeyLast4('1a2b')).toBe(true);
     expect(isApiKeyLast4('1a2')).toBe(false);
+    expect(isApiKeyLast4('1a-b')).toBe(false);
     expect(isApiKeyLast4('')).toBe(false);
   });
 });

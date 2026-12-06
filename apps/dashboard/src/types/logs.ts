@@ -25,8 +25,8 @@ export type RequestLog = {
   authType: string;
   durationMs: number;
   source: RequestLogSourceType;
-  /** The last 4 characters of the secret key that made the request; empty without one, such as inbound email. */
-  apiKeyLast4: string;
+  /** The last 4 characters of the secret key that made the request; null without one, such as inbound email. */
+  apiKeyLast4: string | null;
 };
 
 export type ApiTrace = {

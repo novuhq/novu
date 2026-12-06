@@ -1,4 +1,5 @@
 import { type CopilotViewing, CopilotViewingResourceEnum } from '@novu/shared';
+import { isApiKeyLast4 } from '../http-logs/api-key-ending';
 
 type ViewingFilters = NonNullable<CopilotViewing['filters']>;
 
@@ -24,8 +25,8 @@ const WORKFLOW_RUNS_FILTER_PARAMS: Record<string, FilterParamFormat> = {
 };
 
 /**
- * The requests tab's filter params, as `use-logs-url-state.ts` writes them. `urlPattern`, one exact route, comes only from
- * links such as the Copilot's own `dashboardPath`.
+ * The requests tab's filter params, as `use-logs-url-state.ts` writes them. `urlPattern`, one exact route, comes only
+ * from links such as the Copilot's own `dashboardPath`.
  */
 const REQUESTS_FILTER_PARAMS: Record<string, FilterParamFormat> = {
   status: 'value',
@@ -95,7 +96,8 @@ export function buildWorkflowRunsViewing(
 /**
  * What the requests tab shows: the request open in its side panel and the active filters. The URL can name a period the
  * plan doesn't allow, which the table then replaces with the longest allowed one, so a `dateRange` in the URL is
- * reported as the period the table shows (`shownDateRange`).
+ * reported as the period the table shows (`shownDateRange`). A key ending still being typed doesn't filter the table
+ * yet, so it is left out.
  */
 export function buildRequestsViewing(
   searchParams: URLSearchParams,
@@ -112,6 +114,10 @@ export function buildRequestsViewing(
 
   if (shownDateRange && shownParams.has('dateRange')) {
     shownParams.set('dateRange', shownDateRange);
+  }
+
+  if (!isApiKeyLast4(shownParams.get('apiKeyLast4')?.trim() ?? '')) {
+    shownParams.delete('apiKeyLast4');
   }
 
   return toViewing(resource, readViewingFilters(shownParams, REQUESTS_FILTER_PARAMS));

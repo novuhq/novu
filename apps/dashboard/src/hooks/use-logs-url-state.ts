@@ -13,16 +13,16 @@ export interface LogsFilters {
   endpoint: string; // Part of the route pattern, such as '/v1/subscribers'
   /**
    * One exact route pattern. Only links set it, such as the Copilot's Activity results (`get_trigger_requests`); the
-   * endpoint filter shows it and replaces it once edited.
+   * endpoint filter shows it, and a typed endpoint replaces it.
    */
   urlPattern: string;
   method: string; // One HTTP method, such as 'GET'
   apiKeyLast4: string; // The last 4 characters of the secret key that made the request
   dateRange: string; // Period such as '7d'; the URL's when the plan allows it, otherwise the longest one it allows
-  source: string; // Request origin filter ('http' | 'inbound_email'); empty means all sources
+  source: string; // Request origin ('http' | 'inbound_email'); empty means all sources, as when the filter is off
 }
 
-/** The filters kept in the URL as one value under their own name; an empty one is left out. */
+/** The filters kept in the URL as one trimmed value under their own name; an empty one is left out. */
 const VALUE_FILTER_PARAMS = [
   'transactionId',
   'endpoint',
@@ -35,6 +35,38 @@ const VALUE_FILTER_PARAMS = [
 /** Every filter param, and `createdGte`: a timestamp the period replaced, which older links still carry. */
 const FILTER_PARAMS = ['status', ...VALUE_FILTER_PARAMS, 'dateRange', 'createdGte'];
 
+/** Writes the filters given into the URL params and keeps the others. */
+function writeFilterChanges(params: URLSearchParams, changes: Partial<LogsFilters>): void {
+  if (changes.status) {
+    params.delete('status');
+
+    for (const status of changes.status) {
+      params.append('status', status);
+    }
+  }
+
+  for (const param of VALUE_FILTER_PARAMS) {
+    const value = changes[param]?.trim();
+
+    if (value) {
+      params.set(param, value);
+    } else if (value === '') {
+      params.delete(param);
+    }
+  }
+
+  // A typed endpoint replaces the exact route a link set.
+  if (changes.endpoint !== undefined) {
+    params.delete('urlPattern');
+  }
+
+  if (changes.dateRange) {
+    params.set('dateRange', changes.dateRange);
+  }
+
+  params.delete('createdGte');
+}
+
 export interface LogsUrlState {
   selectedLogId: string | null;
   handleLogSelect: (logId: string) => void;
@@ -45,7 +77,8 @@ export interface LogsUrlState {
   handleFirst: () => void;
   handlePageSizeChange: (newLimit: number) => void;
   filters: LogsFilters;
-  handleFiltersChange: (newFilters: LogsFilters) => void;
+  /** Sets the filters given and keeps the others. */
+  handleFiltersChange: (changes: Partial<LogsFilters>) => void;
   clearFilters: () => void;
   hasActiveFilters: boolean;
 }
@@ -128,42 +161,25 @@ export function useLogsUrlState({ isSourceFilterEnabled = true }: UseLogsUrlStat
     [setSearchParams, setPersistedPageSize]
   );
 
-  // Filter state
-  const filters = useMemo(
-    (): LogsFilters => ({
+  const filters = useMemo((): LogsFilters => {
+    const readValue = (param: (typeof VALUE_FILTER_PARAMS)[number]) => searchParams.get(param)?.trim() ?? '';
+
+    return {
       status: searchParams.getAll('status'),
-      transactionId: searchParams.get('transactionId') || '',
-      endpoint: searchParams.get('endpoint') || '',
-      urlPattern: searchParams.get('urlPattern') || '',
-      method: searchParams.get('method') || '',
-      apiKeyLast4: searchParams.get('apiKeyLast4') || '',
+      transactionId: readValue('transactionId'),
+      endpoint: readValue('endpoint'),
+      urlPattern: readValue('urlPattern'),
+      method: readValue('method'),
+      apiKeyLast4: readValue('apiKeyLast4'),
       dateRange: resolveLogsDateRange({ dateRange: searchParams.get('dateRange'), organization, subscription }),
-      source: searchParams.get('source') || '',
-    }),
-    [searchParams, organization, subscription]
-  );
+      source: isSourceFilterEnabled ? readValue('source') : '',
+    };
+  }, [searchParams, organization, subscription, isSourceFilterEnabled]);
 
   const handleFiltersChange = useCallback(
-    (newFilters: LogsFilters) => {
+    (changes: Partial<LogsFilters>) => {
       setSearchParams((prev) => {
-        for (const param of FILTER_PARAMS) {
-          prev.delete(param);
-        }
-
-        for (const status of newFilters.status) {
-          prev.append('status', status);
-        }
-
-        for (const param of VALUE_FILTER_PARAMS) {
-          if (newFilters[param].trim()) {
-            prev.set(param, newFilters[param]);
-          }
-        }
-
-        if (newFilters.dateRange) {
-          prev.set('dateRange', newFilters.dateRange);
-        }
-
+        writeFilterChanges(prev, changes);
         // Reset to first page when filters change
         prev.delete('page');
 
@@ -187,7 +203,7 @@ export function useLogsUrlState({ isSourceFilterEnabled = true }: UseLogsUrlStat
   }, [setSearchParams]);
 
   useEffect(() => {
-    if (isSourceFilterEnabled || filters.source.trim() === '') {
+    if (isSourceFilterEnabled || !searchParams.has('source')) {
       return;
     }
 
@@ -196,15 +212,15 @@ export function useLogsUrlState({ isSourceFilterEnabled = true }: UseLogsUrlStat
 
       return prev;
     });
-  }, [isSourceFilterEnabled, filters.source, setSearchParams]);
+  }, [isSourceFilterEnabled, searchParams, setSearchParams]);
 
   const hasActiveFilters = useMemo(() => {
     return (
       filters.status.length > 0 ||
       filters.dateRange !== maxAvailableLogsDateRange ||
-      VALUE_FILTER_PARAMS.some((param) => (param !== 'source' || isSourceFilterEnabled) && filters[param].trim() !== '')
+      VALUE_FILTER_PARAMS.some((param) => filters[param] !== '')
     );
-  }, [filters, maxAvailableLogsDateRange, isSourceFilterEnabled]);
+  }, [filters, maxAvailableLogsDateRange]);
 
   return useMemo(
     () => ({

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FacetedFormFilter } from '@/components/primitives/form/faceted-filter/facated-form-filter';
 import { useDebounce } from '@/hooks/use-debounce';
 
@@ -13,13 +13,22 @@ type LogsTextFilterProps = {
   normalize?: (value: string) => string;
 };
 
-/** A text filter that shows each key typed at once and reports the text once typing pauses: one query, not one per key. */
+/** A text filter that shows each key typed at once and reports the text once typing pauses: one query per pause. */
 export function LogsTextFilter({ title, placeholder, value, onChange, normalize }: LogsTextFilterProps) {
   const [draft, setDraft] = useState(value);
-  const debouncedOnChange = useDebounce(onChange, TYPING_PAUSE_MS);
+  // The value this filter last reported, trimmed as the URL keeps it. It comes back as `value`, by which time the user
+  // may be typing more, so it must not replace the text.
+  const reported = useRef(value);
+  const debouncedOnChange = useDebounce((text: string) => {
+    reported.current = text.trim();
+    onChange(reported.current);
+  }, TYPING_PAUSE_MS);
 
-  // A change made elsewhere, such as Clear filters, replaces the text and drops a pending report.
+  // A value changed elsewhere, such as by Clear filters or a link, replaces the text and drops a pending report.
   useEffect(() => {
+    if (value === reported.current) return;
+
+    reported.current = value;
     debouncedOnChange.cancel();
     setDraft(value);
   }, [value, debouncedOnChange]);

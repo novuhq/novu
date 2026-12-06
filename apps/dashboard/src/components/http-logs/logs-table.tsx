@@ -61,7 +61,7 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
     limit: limit,
     status: filters.status,
     transactionId: filters.transactionId || undefined,
-    endpoint: filters.endpoint.trim() || undefined,
+    endpoint: filters.endpoint || undefined,
     urlPattern: filters.urlPattern || undefined,
     method: filters.method || undefined,
     apiKeyLast4: isApiKeyLast4(filters.apiKeyLast4) ? filters.apiKeyLast4 : undefined,
