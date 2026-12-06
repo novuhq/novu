@@ -94,6 +94,8 @@ class OuterTestInterceptor implements NestInterceptor {
   }
 }
 
+const heldRequest = { markEntered: () => {}, release: () => {} };
+
 class CreateSubscriberTestCommand extends BaseCommand {
   @IsEmail()
   email: string;
@@ -105,6 +107,18 @@ class SubscribersTestController {
   @Get('/:subscriberId')
   getSubscriber(@Param('subscriberId') subscriberId: string) {
     return { data: { subscriberId, email: 'subscriber@example.com' } };
+  }
+
+  // Waits for the test to let it go, so the caller can hang up first; then fails.
+  @Get('/:subscriberId/held')
+  async getHeldSubscriber(): Promise<never> {
+    const released = new Promise<void>((resolve) => {
+      heldRequest.release = resolve;
+    });
+    heldRequest.markEntered();
+    await released;
+
+    throw new Error('Failed after the caller hung up');
   }
 
   // Validates like a use case command: a failure is a 422 that lists each invalid field with the value sent.
@@ -322,6 +336,27 @@ describe('Request logs in a Nest app', () => {
       expect(rows).to.have.length(1);
       expect(rows[0]).to.include({ status_code: 500 });
       expect(featureFlagsService.getFlag.calledOnce).to.equal(true);
+    });
+
+    it('writes one row with status 499 for a request the caller hung up on', async () => {
+      const entered = new Promise<void>((resolve) => {
+        heldRequest.markEntered = resolve;
+      });
+      const hangUp = new AbortController();
+      const request = fetch(`${baseUrl}v1/subscribers/sub-1/held`, {
+        headers: { authorization: `ApiKey ${API_KEY}` },
+        signal: hangUp.signal,
+      }).catch(() => undefined);
+
+      await entered;
+      hangUp.abort();
+      await request;
+      const rowsAfterHangUp = await storedRows(1);
+      heldRequest.release();
+
+      expect(rowsAfterHangUp).to.have.length(1);
+      expect(rowsAfterHangUp[0]).to.include({ url_pattern: '/v1/subscribers/:subscriberId/held', status_code: 499 });
+      expect(await storedRows(2)).to.have.length(1);
     });
 
     it('writes a row for a request rejected before the handler or answered without it', async () => {

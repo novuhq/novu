@@ -8,6 +8,8 @@ import { RequestWithReqId } from '../middleware/request-id.middleware';
 import { buildApiKeyRequestLog } from '../utils/mappers';
 
 const LOG_ANALYTICS_KEY = 'logAnalytics';
+// What a row says when the caller hung up before the response went out: its status code isn't what they saw.
+const CLIENT_CLOSED_REQUEST = 499;
 
 /** What AnalyticsLogsGuard and AllExceptionsFilter leave on a request for its row. */
 export type AnalyticsLogsRequest = RequestWithReqId & {
@@ -100,7 +102,8 @@ export class AnalyticsLogsGuard implements CanActivate {
 
     if (!isEnabled) return;
 
-    const log = buildApiKeyRequestLog(req, res.statusCode, user, duration, req._requestLogErrorDto);
+    const statusCode = res.writableEnded ? res.statusCode : CLIENT_CLOSED_REQUEST;
+    const log = buildApiKeyRequestLog(req, statusCode, user, duration, req._requestLogErrorDto);
 
     if (!log) return;
 
