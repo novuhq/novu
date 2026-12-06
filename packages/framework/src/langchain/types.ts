@@ -40,7 +40,7 @@ export interface LangChainAgentConfig {
   model: string | LanguageModelLike;
   /** Tools available to the agent. */
   tools?: StructuredToolInterface[];
-  /** System prompt for the agent (forwarded to `createAgent` as `prompt`). */
+  /** System prompt for the agent (forwarded to `createAgent` as `systemPrompt`). */
   system?: string;
   /**
    * Return (or resolve to) `true` to gate a tool call behind a Novu approval card before it runs. Return `false` for

@@ -89,7 +89,7 @@ function mapHistoryEntry(entry: AgentHistoryEntry, multiSender: boolean, index: 
  * If you invoke the agent yourself, wrap this result in `hydrateUnreachableAttachmentUrls`.
  *
  * @param system - Optional system prompt prepended as a `SystemMessage`. Omit it when the
- *   agent already receives a prompt (e.g. via `createAgent({ prompt })`) to avoid duplication.
+ *   agent already receives a prompt (e.g. via `createAgent({ systemPrompt })`) to avoid duplication.
  * @param freshResults - Tool outputs the adapter executed this turn (approve-resume). Cycles
  *   with a fresh result are replayed as resolved call+result pairs.
  */
