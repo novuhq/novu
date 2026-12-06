@@ -13,11 +13,17 @@ describe('resolveCopilotSettings', () => {
   });
 
   it('keeps the switches an admin set, and only those', () => {
-    expect(resolveCopilotSettings({ dashboardEnabled: true, editsEnabled: false })).toEqual({
-      dashboardEnabled: true,
-      slackEnabled: false,
+    expect(resolveCopilotSettings({ slackEnabled: true, editsEnabled: false })).toEqual({
+      dashboardEnabled: false,
+      slackEnabled: true,
       editsEnabled: false,
     });
+  });
+
+  it('keeps Slack with the dashboard when only the dashboard was saved', () => {
+    expect(resolveCopilotSettings({ dashboardEnabled: true }).slackEnabled).toBe(true);
+    expect(resolveCopilotSettings({ dashboardEnabled: false }).slackEnabled).toBe(false);
+    expect(resolveCopilotSettings({ dashboardEnabled: true, slackEnabled: false }).slackEnabled).toBe(false);
   });
 
   it('returns only the switches, not who turned Copilot on', () => {
@@ -27,7 +33,7 @@ describe('resolveCopilotSettings', () => {
       enabledAt: '2026-12-06T10:00:00.000Z',
     };
 
-    expect(resolveCopilotSettings(stored)).toEqual({ dashboardEnabled: true, slackEnabled: false, editsEnabled: true });
+    expect(resolveCopilotSettings(stored)).toEqual({ dashboardEnabled: true, slackEnabled: true, editsEnabled: true });
   });
 });
 
