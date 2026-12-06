@@ -27,13 +27,24 @@ type TelegramQuickSetupProps = {
   /** Where a bot set up from the phone is created: the environment picked above. */
   environment?: IEnvironment;
   isReadOnly?: boolean;
+  /**
+   * False when the integration must keep a given identifier (added from another environment's drawer): the phone
+   * path creates it on the server with its own identifier, so only pasting is offered.
+   */
+  allowPhoneSetup?: boolean;
 };
 
 /**
  * Quick setup for Telegram: create a bot with BotFather, then paste its confirmation message (Novu finds the token
  * in it) or finish from the phone, where the bot was created.
  */
-export function TelegramQuickSetup({ control, setValue, environment, isReadOnly }: TelegramQuickSetupProps) {
+export function TelegramQuickSetup({
+  control,
+  setValue,
+  environment,
+  isReadOnly,
+  allowPhoneSetup = true,
+}: TelegramQuickSetupProps) {
   const token = useWatch({ control, name: TOKEN_FIELD });
   const hasToken = typeof token === 'string' && token.trim().length > 0;
 
@@ -62,12 +73,16 @@ export function TelegramQuickSetup({ control, setValue, environment, isReadOnly 
         index={2}
         status="current"
         title="Paste the BotFather message"
-        description="Paste the whole confirmation message and Novu finds the token in it, or finish from your phone."
+        description={
+          allowPhoneSetup
+            ? 'Paste the whole confirmation message and Novu finds the token in it, or finish from your phone.'
+            : 'Paste the whole confirmation message and Novu finds the token in it.'
+        }
         extraContent={
           <div className="bg-bg-white flex flex-col gap-2 rounded-lg">
             <div className="bg-bg-weak border-stroke-weak flex flex-col gap-4 rounded-lg border px-2 py-2">
               {/* A token is on its way in, so the phone link stops, and can't create a second integration. */}
-              {!hasToken && !isReadOnly && (
+              {allowPhoneSetup && !hasToken && !isReadOnly && (
                 <>
                   <PhoneSetup environment={environment} />
                   <OrDivider />

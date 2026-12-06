@@ -499,10 +499,11 @@ export function IntegrationSettings({
       return { kind: 'agent', integrationIdentifier: integration.identifier, testSubscriberId };
     }
 
-    if (mode === 'create') return { kind: 'integration-store' };
+    // The phone path creates the integration with its own identifier, so it's off when one was passed in.
+    if (mode === 'create' && !linkedIdentifier) return { kind: 'integration-store' };
 
     return undefined;
-  }, [showTelegramPaste, isAgentOnboarding, integration?.identifier, mode, testSubscriberId]);
+  }, [showTelegramPaste, isAgentOnboarding, integration?.identifier, mode, testSubscriberId, linkedIdentifier]);
   const handleSlackCredentialsPaste = useSlackCredentialsPasteFallback({
     control,
     setValue,
@@ -977,6 +978,7 @@ export function IntegrationSettings({
                   setValue={setValue}
                   environment={environments?.find((environment) => environment._id === environmentId)}
                   isReadOnly={isReadOnly}
+                  allowPhoneSetup={!linkedIdentifier}
                 />
               </Protect>
             )}
