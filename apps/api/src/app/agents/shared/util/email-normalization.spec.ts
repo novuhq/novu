@@ -17,5 +17,25 @@ describe('email-normalization', () => {
       expect(isValidEmailForLookup('user@')).to.equal(false);
       expect(isValidEmailForLookup('not-an-email')).to.equal(false);
     });
+
+    it('should reject what the old pattern rejected', () => {
+      for (const value of [
+        '@example.com',
+        'user@example',
+        'user@.com',
+        'user@example.',
+        'a b@example.com',
+        'a@b@c.d',
+      ]) {
+        expect(isValidEmailForLookup(value), value).to.equal(false);
+      }
+      expect(isValidEmailForLookup('user@mail.example.co')).to.equal(true);
+    });
+
+    it('should answer quickly for a long hostile value', () => {
+      const started = Date.now();
+      isValidEmailForLookup(`!@!.${'!.'.repeat(50_000)}`);
+      expect(Date.now() - started).to.be.below(100);
+    });
   });
 });

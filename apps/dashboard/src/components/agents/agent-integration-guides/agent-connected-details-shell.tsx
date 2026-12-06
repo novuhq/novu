@@ -16,6 +16,7 @@ import { useFetchIntegrations } from '@/hooks/use-fetch-integrations';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
 import { AgentIntegrationGuideHeader } from './agent-integration-guide-layout';
+import { AgentPlatformEventsSection } from './agent-platform-events-section';
 import { AgentChannelWhatsNextGuide } from './whats-next/agent-channel-whats-next-guide';
 
 function FieldLabel({
@@ -258,6 +259,8 @@ export function AgentConnectedDetailsShell({
       ) : null}
 
       {children({ credentials, integrationName: integration?.name, isLoading })}
+
+      <AgentPlatformEventsSection agent={agent} integrationLink={integrationLink} providerId={providerId} />
     </div>
   );
 }
