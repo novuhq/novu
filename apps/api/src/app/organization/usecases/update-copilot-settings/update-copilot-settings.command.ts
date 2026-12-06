@@ -8,7 +8,7 @@ export class UpdateCopilotSettingsCommand extends AuthenticatedCommand {
 
   /** The member making the change, recorded by name when they turn Copilot on. */
   @IsDefined()
-  readonly user: Pick<UserSessionData, 'firstName' | 'lastName' | 'email'>;
+  readonly user: Pick<UserSessionData, 'firstName' | 'lastName' | 'email' | 'impersonatorId'>;
 
   @IsOptional()
   @IsBoolean()

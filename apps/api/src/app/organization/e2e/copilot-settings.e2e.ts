@@ -73,6 +73,17 @@ describe('Copilot settings - /organizations/settings/copilot #novu-v2', () => {
     expect(body.data.enabledBy).to.deep.equal({ name: 'copilot-admin@example.com' });
   });
 
+  it('names Novu support when Novu staff signed in as the admin turn the dashboard on', async () => {
+    await session.updateEETokenClaims({ firstName: 'Ada', lastName: 'Lovelace', act: { sub: 'user_novu_staff' } });
+
+    const { body } = await session.testAgent
+      .patch('/v1/organizations/settings/copilot')
+      .send({ dashboardEnabled: true })
+      .expect(200);
+
+    expect(body.data.enabledBy).to.deep.equal({ name: 'Novu support' });
+  });
+
   it('keeps who turned the dashboard on while it stays on', async () => {
     await session.updateEETokenClaims({ firstName: 'Ada', lastName: 'Lovelace' });
     const { body: turnedOn } = await session.testAgent

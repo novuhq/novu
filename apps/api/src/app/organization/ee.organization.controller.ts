@@ -186,7 +186,12 @@ export class EEOrganizationController {
       UpdateCopilotSettingsCommand.create({
         userId: user._id,
         organizationId: user.organizationId,
-        user: { firstName: user.firstName, lastName: user.lastName, email: user.email },
+        user: {
+          firstName: user.firstName,
+          lastName: user.lastName,
+          email: user.email,
+          impersonatorId: user.impersonatorId,
+        },
         dashboardEnabled: body.dashboardEnabled,
         slackEnabled: body.slackEnabled,
         editsEnabled: body.editsEnabled,
