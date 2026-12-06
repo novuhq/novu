@@ -4,6 +4,7 @@ import { CreateOrganization } from './create-organization/create-organization.us
 import { SyncExternalOrganization } from './create-organization/sync-external-organization/sync-external-organization.usecase';
 import { BrandRetrievalService } from './enrich-organization-brand/brand-retrieval.service';
 import { EnrichOrganizationBrand } from './enrich-organization-brand/enrich-organization-brand.usecase';
+import { GetCopilotAdmins } from './get-copilot-admins/get-copilot-admins.usecase';
 import { GetCopilotSettings } from './get-copilot-settings/get-copilot-settings.usecase';
 import { GetMyOrganization } from './get-my-organization/get-my-organization.usecase';
 import { GetOrganization } from './get-organization/get-organization.usecase';
@@ -60,5 +61,6 @@ export const USE_CASES = [
   UpdateOrganizationSettings,
   GetCopilotSettings,
   UpdateCopilotSettings,
+  GetCopilotAdmins,
   ...getEnterpriseUsecases(),
 ];

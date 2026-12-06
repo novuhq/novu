@@ -4,10 +4,12 @@ import { CommunityOrganizationRepository } from '@novu/dal';
 import {
   AuditActionEnum,
   AuditResourceTypeEnum,
+  type CopilotSwitches,
   type IOrganizationCopilotSettings,
   resolveCopilotSettings,
 } from '@novu/shared';
 import { CopilotSettingsDto } from '../../dtos/copilot-settings.dto';
+import { mapCopilotSettingsToDto } from '../../dtos/dto.mapper';
 import { UpdateCopilotSettingsCommand } from './update-copilot-settings.command';
 
 const COPILOT_SETTING_KEYS = ['dashboardEnabled', 'slackEnabled', 'editsEnabled'] as const;
@@ -32,7 +34,7 @@ export class UpdateCopilotSettings {
       throw new NotFoundException('Organization not found');
     }
 
-    const changes: IOrganizationCopilotSettings = {};
+    const changes: Partial<CopilotSwitches> = {};
     for (const key of COPILOT_SETTING_KEYS) {
       const value = command[key];
       if (value !== undefined) {
@@ -41,19 +43,43 @@ export class UpdateCopilotSettings {
     }
 
     if (Object.keys(changes).length === 0) {
-      return resolveCopilotSettings(organization.copilotSettings);
+      return mapCopilotSettingsToDto(organization.copilotSettings);
     }
 
-    const updateFields = Object.fromEntries(
+    const before = resolveCopilotSettings(organization.copilotSettings);
+    const updated: IOrganizationCopilotSettings = { ...organization.copilotSettings, ...changes };
+    const after = resolveCopilotSettings(updated);
+    const $set: Record<string, unknown> = Object.fromEntries(
       Object.entries(changes).map(([key, value]) => [`copilotSettings.${key}`, value])
     );
-    await this.organizationRepository.updateOne({ _id: command.organizationId }, { $set: updateFields });
+
+    const $unset: Record<string, ''> = {};
+
+    // Only the switch from off to on records who did it, so re-sending `true` keeps the admin who turned it on.
+    if (!before.dashboardEnabled && after.dashboardEnabled) {
+      const enabledBy = { _userId: command.userId, name: this.getUserName(command.user) };
+      const enabledAt = new Date();
+      $set['copilotSettings.enabledBy'] = enabledBy;
+      $set['copilotSettings.enabledAt'] = enabledAt;
+      updated.enabledBy = enabledBy;
+      updated.enabledAt = enabledAt.toISOString();
+    } else if (before.dashboardEnabled && !after.dashboardEnabled) {
+      $unset['copilotSettings.enabledBy'] = '';
+      $unset['copilotSettings.enabledAt'] = '';
+      delete updated.enabledBy;
+      delete updated.enabledAt;
+    }
+
+    await this.organizationRepository.updateOne(
+      { _id: command.organizationId },
+      Object.keys($unset).length > 0 ? { $set, $unset } : { $set }
+    );
 
     await this.auditLogService.record(command.organizationId, () => ({
       action: AuditActionEnum.ORGANIZATION_UPDATED,
       resource: { type: AuditResourceTypeEnum.ORGANIZATION, id: command.organizationId, name: organization.name },
-      before: { copilot: resolveCopilotSettings(organization.copilotSettings) },
-      after: { copilot: resolveCopilotSettings({ ...organization.copilotSettings, ...changes }) },
+      before: { copilot: before },
+      after: { copilot: after },
     }));
 
     this.analyticsService.mixpanelTrack('Copilot Settings Updated', command.userId, {
@@ -61,6 +87,11 @@ export class UpdateCopilotSettings {
       ...changes,
     });
 
-    return resolveCopilotSettings({ ...organization.copilotSettings, ...changes });
+    return mapCopilotSettingsToDto(updated);
+  }
+
+  /** A snapshot of the member's name, so reading who turned Copilot on never needs a user lookup. */
+  private getUserName(user: UpdateCopilotSettingsCommand['user']): string {
+    return `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || user.email || '';
   }
 }
