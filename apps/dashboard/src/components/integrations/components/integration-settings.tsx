@@ -27,7 +27,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { LinkButton } from '@/components/primitives/button-link';
 import { Form, FormRoot } from '@/components/primitives/form/form';
 import { Label } from '@/components/primitives/label';
-import { showErrorToast, showWarningToast } from '@/components/primitives/sonner-helpers';
+import { showErrorToast, showSuccessToast, showWarningToast } from '@/components/primitives/sonner-helpers';
 import { useEnvironment } from '@/context/environment/hooks';
 import { Protect } from '@/utils/protect';
 import { ROUTES } from '@/utils/routes';
@@ -641,6 +641,17 @@ export function IntegrationSettings({
     setReplacingSavedCredentialsKey(null);
   };
 
+  /** Compares values rather than dirty fields, which some inputs don't mark; a difference only means no auto-save. */
+  const hasPendingChangesBesidesCredentials = () => {
+    if (!integration) return false;
+    const saved = toFormValues(integration);
+    const current = form.getValues();
+
+    return (Object.keys(saved) as Array<keyof typeof saved>).some(
+      (key) => key !== 'credentials' && JSON.stringify(current[key] ?? null) !== JSON.stringify(saved[key] ?? null)
+    );
+  };
+
   const onVerifyCredentials = async () => {
     if (!(await form.trigger(credentialPaths))) return;
 
@@ -652,6 +663,12 @@ export function IntegrationSettings({
 
         switch (result.status) {
           case IntegrationConnectionStatusEnum.VALID:
+            // Saving goes through the whole form, so it only runs on its own when the credentials are all that changed:
+            // other edits (pausing it, its routing rules) are saved only when Save changes is clicked.
+            if (hasPendingChangesBesidesCredentials()) {
+              showSuccessToast('Save changes to apply them with your other changes.', 'Credentials verified');
+              break;
+            }
             // Saved as Save changes saves, so its checks, toast and closing the drawer all apply.
             setIsSavingVerifiedCredentials(true);
             void handleSubmit(onSubmit)().finally(() => setIsSavingVerifiedCredentials(false));
@@ -661,6 +678,12 @@ export function IntegrationSettings({
             break;
           case IntegrationConnectionStatusEnum.UNREACHABLE:
             showWarningToast(result.message, 'Provider unreachable');
+            break;
+          case IntegrationConnectionStatusEnum.UNSUPPORTED:
+            showWarningToast(
+              `${provider.displayName} credentials can't be checked yet. Save changes to use them without a check.`,
+              'Verification not available'
+            );
             break;
           default:
             showWarningToast(result.message, "Couldn't verify these credentials");
