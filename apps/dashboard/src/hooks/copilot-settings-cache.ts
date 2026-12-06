@@ -1,10 +1,5 @@
-import { type CopilotSwitches, resolveCopilotSettings } from '@novu/shared';
+import { resolveCopilotSettings } from '@novu/shared';
 import type { CopilotSettings, CopilotSettingsChanges } from '@/api/organization';
-
-/** The three switches, each resolved to on or off. Takes the API's reply, whose `enabledBy` carries only a name. */
-export function resolveCopilotSwitches(settings: Partial<CopilotSwitches> | null | undefined): CopilotSwitches {
-  return resolveCopilotSettings(settings);
-}
 
 /**
  * The settings to show while a save is in flight, or `undefined` to wait for the API. Turning Copilot on records an
@@ -18,7 +13,7 @@ export function getOptimisticCopilotSettings(
     return undefined;
   }
 
-  const switches = resolveCopilotSwitches(previous);
+  const switches = resolveCopilotSettings(previous);
   const next: CopilotSettings = {
     dashboardEnabled: changes.dashboardEnabled ?? switches.dashboardEnabled,
     slackEnabled: changes.slackEnabled ?? switches.slackEnabled,

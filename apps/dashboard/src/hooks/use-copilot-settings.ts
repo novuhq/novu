@@ -1,3 +1,4 @@
+import { resolveCopilotSettings } from '@novu/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type CopilotSettings,
@@ -11,7 +12,7 @@ import { IS_CLOUD } from '@/config';
 import { useAuth } from '@/context/auth/hooks';
 import { requireEnvironment, useEnvironment } from '@/context/environment/hooks';
 import { QueryKeys } from '@/utils/query-keys';
-import { getOptimisticCopilotSettings, resolveCopilotSwitches } from './copilot-settings-cache';
+import { getOptimisticCopilotSettings } from './copilot-settings-cache';
 
 function useCopilotSettingsQueryKey() {
   const { currentOrganization } = useAuth();
@@ -48,7 +49,7 @@ export function useCopilotSettings() {
     meta: { showError: false },
   });
 
-  return { ...query, settings: resolveCopilotSwitches(query.data) };
+  return { ...query, settings: resolveCopilotSettings(query.data) };
 }
 
 /** How many members can turn Copilot on. Only fetched while `enabled`, for members who have to ask one of them. */

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { IOrganizationCopilotSettings } from '../entities/organization/organization.interface';
 import { isCopilotEditorTurn, resolveCopilotSettings } from './copilot-settings';
 
 describe('resolveCopilotSettings', () => {
@@ -20,13 +21,13 @@ describe('resolveCopilotSettings', () => {
   });
 
   it('returns only the switches, not who turned Copilot on', () => {
-    expect(
-      resolveCopilotSettings({
-        dashboardEnabled: true,
-        enabledBy: { _userId: 'user-1', name: 'Ada Lovelace' },
-        enabledAt: '2026-12-06T10:00:00.000Z',
-      })
-    ).toEqual({ dashboardEnabled: true, slackEnabled: false, editsEnabled: true });
+    const stored: IOrganizationCopilotSettings = {
+      dashboardEnabled: true,
+      enabledBy: { _userId: 'user-1', name: 'Ada Lovelace' },
+      enabledAt: '2026-12-06T10:00:00.000Z',
+    };
+
+    expect(resolveCopilotSettings(stored)).toEqual({ dashboardEnabled: true, slackEnabled: false, editsEnabled: true });
   });
 });
 
