@@ -25,7 +25,6 @@ function statements(sql: string): string[] {
 
 function buildRepository() {
   const clickhouseService = {
-    client: {},
     exec: vi.fn().mockResolvedValue(undefined),
     query: vi.fn().mockResolvedValue({ data: [{ total: 0 }], rows: 1 }),
   };
@@ -40,6 +39,10 @@ function buildRepository() {
 }
 
 describe('RequestLogRepository', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("keeps the DDL constant identical to the migration's CREATE TABLE", () => {
     const [createTable] = statements(readFileSync(MIGRATION_PATH, 'utf8'));
 
@@ -47,12 +50,13 @@ describe('RequestLogRepository', () => {
   });
 
   it('creates the local and test table from the DDL constant', () => {
+    vi.stubEnv('NODE_ENV', 'test');
     const { clickhouseService } = buildRepository();
 
     expect(clickhouseService.exec.mock.calls).toEqual([[{ query: REQUESTS_V2_DDL }]]);
   });
 
-  it('finds a request by one transaction id of a bulk trigger', async () => {
+  it('filters on one transaction id in transaction_ids, passed as a String parameter', async () => {
     const { repository, clickhouseService } = buildRepository();
     const where = new QueryBuilder<RequestLog>({ environmentId: 'env_1' }).whereHas('transaction_ids', 'txn_2').build();
 

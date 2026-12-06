@@ -53,6 +53,7 @@ TTL toDateTime(expires_at)
 SETTINGS ttl_only_drop_parts = 1;
 `;
 
+/** Column types for the row type and query parameters. The table itself is REQUESTS_V2_DDL. */
 const schemaDefinition = {
   id: { type: CHString() },
   created_at: { type: CHDateTime64(3, 'UTC') },
@@ -74,22 +75,13 @@ const schemaDefinition = {
   auth_type: { type: CHLowCardinality(CHString()) },
   duration_ms: { type: CHUInt32() },
   expires_at: { type: CHDateTime64(3, 'UTC') },
-  source: { type: CHLowCardinality(CHString(), 'http') },
-  api_key_last4: { type: CHString('') },
+  source: { type: CHLowCardinality(CHString()) },
+  api_key_last4: { type: CHString() },
 };
 
 export const ORDER_BY: (keyof typeof schemaDefinition)[] = ['organization_id', 'environment_id', 'created_at'];
 
-export const TTL: keyof typeof schemaDefinition = 'expires_at';
-
-const clickhouseSchemaOptions = {
-  table_name: TABLE_NAME,
-  engine: 'MergeTree',
-  order_by: `(${ORDER_BY.join(', ')})` as keyof typeof schemaDefinition,
-  additional_options: ['PARTITION BY toYYYYMM(created_at)', `TTL toDateTime(${TTL})`],
-};
-
-export const requestLogSchema = new ClickhouseSchema(schemaDefinition, clickhouseSchemaOptions);
+export const requestLogSchema = new ClickhouseSchema(schemaDefinition, { table_name: TABLE_NAME });
 
 export type RequestLogComplex = InferClickhouseSchemaType<typeof requestLogSchema>;
 
@@ -102,8 +94,8 @@ export type RequestLog = Prettify<
 >;
 
 /**
- * Origin of a logged request. `http` covers every authenticated request to the NestJS HTTP API;
- * `inbound_email` covers inbound mail processed by the worker.
+ * How a logged request came in, not which endpoint it hit. `http` marks a request to the NestJS HTTP API;
+ * `inbound_email` marks inbound mail processed by the worker.
  */
 export const RequestLogSourceEnum = {
   HTTP: 'http',

@@ -33,7 +33,8 @@ const CLICKHOUSE_OPERATORS = [
 ] as const;
 
 // Define array operators that require array values
-type ArrayOperators = 'IN' | 'NOT IN' | 'GLOBAL IN' | 'GLOBAL NOT IN' | 'hasAny' | 'hasAll';
+const ARRAY_OPERATORS = ['IN', 'NOT IN', 'GLOBAL IN', 'GLOBAL NOT IN', 'hasAny', 'hasAll'] as const;
+type ArrayOperators = (typeof ARRAY_OPERATORS)[number];
 
 // Define null operators that don't require values
 type NullOperators = 'IS NULL' | 'IS NOT NULL';
@@ -111,10 +112,8 @@ export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnha
       return;
     }
 
-    const query = this.getCreateTableQuery();
-
     try {
-      await this.clickhouseService.exec({ query });
+      await this.clickhouseService.exec({ query: this.getCreateTableQuery() });
       console.log('Table created', this.table);
     } catch (error) {
       this.logger.error('Failed to create ClickHouse table', error);
@@ -188,7 +187,7 @@ export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnha
     params: Record<string, unknown>;
   } {
     // Cast enhanced type to raw schema type only at this lowest level
-    // biome-ignore lint/plugin: the enhanced row type narrows the schema's inferred type, so it can't be asserted directly
+    // biome-ignore lint/plugin: TEnhancedType is an unconstrained generic, unrelated to the schema's inferred row type
     const rawWhere = where as unknown as Where<InferClickhouseSchemaType<TSchema>>;
     let allConditions: WhereCondition<InferClickhouseSchemaType<TSchema>>[] = [];
 
@@ -264,7 +263,7 @@ export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnha
       paramIndex++;
       params[paramName] = value;
 
-      const paramType = this.getParamType(String(field), operator, value);
+      const paramType = this.getParamType(String(field), operator, Array.isArray(value));
       const arrayFunctionOperators = ['has', 'hasAny', 'hasAll'];
 
       // ClickHouse array functions use function syntax: has(array, value)
@@ -280,9 +279,8 @@ export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnha
     return { clause: clauses ? `WHERE ${clauses}` : '', params };
   }
 
-  private getParamType(column: string, operator: ClickhouseOperator, value: unknown): string {
+  private getParamType(column: string, operator: ClickhouseOperator, isArrayValue: boolean): string {
     const columnType = this.getColumnType(column);
-    const arrayOperators: ArrayOperators[] = ['IN', 'NOT IN', 'GLOBAL IN', 'GLOBAL NOT IN', 'hasAny', 'hasAll'];
 
     // has(array, value) looks for one element, so its parameter takes the array's element type
     if (operator === 'has' && this.isArrayColumn(column)) {
@@ -291,7 +289,7 @@ export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnha
 
     // For array operators with array values, wrap non-array columns with Array()
     // Array columns (e.g., context_keys: Array(String)) should not be double-wrapped
-    if (arrayOperators.includes(operator as ArrayOperators) && Array.isArray(value) && !this.isArrayColumn(column)) {
+    if (ARRAY_OPERATORS.includes(operator as ArrayOperators) && isArrayValue && !this.isArrayColumn(column)) {
       return `Array(${columnType})`;
     }
 

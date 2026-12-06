@@ -65,4 +65,23 @@ describe('QueryBuilder', () => {
       expect(clickhouseService.query).not.toHaveBeenCalled();
     });
   });
+
+  it.each([
+    {
+      condition: 'IN on a scalar column',
+      build: (builder: QueryBuilder<TestLog>) => builder.whereIn('id', ['a']),
+      sql: 'id IN {param_1_id:Array(String)}',
+    },
+    {
+      condition: 'hasAny on an array column',
+      build: (builder: QueryBuilder<TestLog>) => builder.whereHasAny('tags', ['a']),
+      sql: 'hasAny(tags, {param_1_tags:Array(String)})',
+    },
+  ])('passes the values of $condition as one Array parameter', async ({ build, sql }) => {
+    const { repository, clickhouseService } = buildRepository();
+
+    await repository.count({ where: build(new QueryBuilder<TestLog>({ environmentId: 'env_1' })).build() });
+
+    expect(clickhouseService.query.mock.calls[0][0].query).toContain(sql);
+  });
 });
