@@ -7,6 +7,7 @@ import type { AgentEmailActionClaims } from '../../email/agent-email-action-toke
 import { WhatsAppFirstMessageStatus } from '../../human-relay/whatsapp-first-message-status.service';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import { sendWebResponse, toWebRequest } from '../../shared/util/express-to-web-request';
+import { PlatformEventIngress } from '../platform-events/platform-event.ingress';
 import { ChatInstanceRegistry, InboundCallbacks, platformAdapterKey } from './chat-instance.registry';
 import { isSlackAppHomeMessagesOpenedBody, SlackAppHomeOpenedIngress } from './slack-app-home-opened.ingress';
 import { isSlackAppUninstalledBody, SlackAppUninstallIngress } from './slack-app-uninstall.ingress';
@@ -38,7 +39,8 @@ export class InboundDispatcher {
     private readonly agentConfigResolver: AgentConfigResolver,
     private readonly whatsAppFirstMessageStatus: WhatsAppFirstMessageStatus,
     private readonly slackAppUninstall: SlackAppUninstallIngress,
-    private readonly slackAppHomeOpened: SlackAppHomeOpenedIngress
+    private readonly slackAppHomeOpened: SlackAppHomeOpenedIngress,
+    private readonly platformEventIngress: PlatformEventIngress
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -84,6 +86,13 @@ export class InboundDispatcher {
 
     if (platform === AgentPlatformEnum.WEB_CHAT && !options.webChat) {
       throw new NotFoundException('Web Chat messages are accepted only at POST /v1/web-chat/conversations');
+    }
+
+    // Events the integration forwards to `onPlatformEvent` (e.g. Slack `link_shared`); the Chat SDK drops them.
+    if (options.source === 'webhook_message' && (await this.platformEventIngress.tryHandle(config, req))) {
+      res.status(200).send('');
+
+      return;
     }
 
     // The Chat SDK drops Messages-tab opens unless `agentView` is on, so the welcome message is sent here.

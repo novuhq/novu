@@ -540,7 +540,8 @@
                   "agents/custom-code-agent/building-blocks/typing-indicator",
                   "agents/custom-code-agent/building-blocks/edit-sent-messages",
                   "agents/custom-code-agent/building-blocks/signals",
-                  "agents/custom-code-agent/building-blocks/tool-approval"
+                  "agents/custom-code-agent/building-blocks/tool-approval",
+                  "agents/custom-code-agent/building-blocks/platform-events"
                 ]
               },
               "agents/custom-code-agent/connect-components",

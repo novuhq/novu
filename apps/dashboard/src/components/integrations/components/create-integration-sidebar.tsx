@@ -14,7 +14,7 @@ import { buildRoute, ROUTES } from '../../../utils/routes';
 import { Button } from '../../primitives/button';
 import { UnsavedChangesAlertDialog } from '../../unsaved-changes-alert-dialog';
 import { IntegrationFormData, type NewWebhookSecretState, type QuickSetupResult } from '../types';
-import { AddProviderPicker } from './add-provider-picker';
+import { AddProviderPicker, type ChannelFilter } from './add-provider-picker';
 import { useCustomSmtpCreated } from './hooks/use-custom-smtp-created';
 import { useIntegrationList } from './hooks/use-integration-list';
 import { useIntegrationPrimaryModal } from './hooks/use-integration-primary-modal';
@@ -106,6 +106,37 @@ function useCopilotProviderView(isOpened: boolean, providerId: string | undefine
   });
 }
 
+/**
+ * A Copilot setup link's environment and the picker's channel chip, kept in the URL so they survive opening a
+ * provider and going back. `search` is the query string to carry onto those navigations.
+ */
+function useConnectDrawerSearch() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedEnvironmentId = searchParams.get('environmentId');
+  const channel = searchParams.get('channel');
+  const keptParams = new URLSearchParams({
+    ...(linkedEnvironmentId && { environmentId: linkedEnvironmentId }),
+    ...(channel && { channel }),
+  }).toString();
+
+  const onChannelChange = (nextChannel: ChannelFilter) => {
+    setSearchParams(
+      (params) => {
+        if (nextChannel === 'all') {
+          params.delete('channel');
+        } else {
+          params.set('channel', nextChannel);
+        }
+
+        return params;
+      },
+      { replace: true }
+    );
+  };
+
+  return { search: keptParams ? `?${keptParams}` : '', channel, onChannelChange };
+}
+
 export type CreateIntegrationSidebarProps = {
   isOpened: boolean;
 };
@@ -113,10 +144,7 @@ export type CreateIntegrationSidebarProps = {
 export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarProps) {
   const navigate = useNavigate();
   const { providerId } = useParams();
-  // A Copilot setup link's environment stays while the user goes back and picks another provider.
-  const [searchParams] = useSearchParams();
-  const linkedEnvironmentId = searchParams.get('environmentId');
-  const search = linkedEnvironmentId ? `?${new URLSearchParams({ environmentId: linkedEnvironmentId })}` : '';
+  const { search, channel, onChannelChange: handleChannelChange } = useConnectDrawerSearch();
 
   const { mutateAsync: createIntegration, isPending } = useCreateIntegration();
   const { mutateAsync: setPrimaryIntegration, isPending: isSettingPrimary } = useSetPrimaryIntegration();
@@ -592,7 +620,8 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
             onSearchChange={setSearchQuery}
             searchInputRef={searchInputRef}
             onProviderSelect={onIntegrationSelect}
-            defaultChannel={searchParams.get('channel')}
+            channel={channel}
+            onChannelChange={handleChannelChange}
           />
         ) : provider ? (
           <>
