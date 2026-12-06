@@ -1,5 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { AnalyticsLogsRequest } from './analytics-logs.interceptor';
 
 const LOG_ANALYTICS_KEY = 'logAnalytics';
 
@@ -22,16 +23,20 @@ const LOG_ANALYTICS_KEY = 'logAnalytics';
  * 1. Guard runs → sets _shouldLogAnalytics = true
  * 2. QuotaThrottlerInterceptor runs → throws exception
  * 3. AllExceptionsFilter runs → finds _shouldLogAnalytics = true → logs analytics
+ *
+ * It also stamps every request with the time it got here, so an API key request's row has a duration whichever
+ * of the interceptor or the filter writes it. The session isn't known yet: the authentication guards run after
+ * this global one.
  */
 @Injectable()
 export class AnalyticsLogsGuard implements CanActivate {
   constructor(private reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const shouldLogAnalytics = this.shouldLogAnalytics(context);
+    const request = context.switchToHttp().getRequest<AnalyticsLogsRequest>();
+    request._requestLogStartedAt = Date.now();
 
-    if (shouldLogAnalytics) {
-      const request = context.switchToHttp().getRequest();
+    if (this.shouldLogAnalytics(context)) {
       request._shouldLogAnalytics = true;
     }
 

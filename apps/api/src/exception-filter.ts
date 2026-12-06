@@ -1,14 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import { ArgumentsHost, ExceptionFilter, HttpException, HttpStatus, PayloadTooLargeException } from '@nestjs/common';
 import { InternalServerErrorException } from '@nestjs/common/exceptions/internal-server-error.exception';
-import { HttpArgumentsHost } from '@nestjs/common/interfaces';
-import { CommandValidationException, PinoLogger, RequestLogRepository } from '@novu/application-generic';
-import { UserSessionData } from '@novu/shared';
+import {
+  CommandValidationException,
+  FeatureFlagsService,
+  PinoLogger,
+  RequestLogRepository,
+} from '@novu/application-generic';
 import { captureException } from '@sentry/node';
 import { Response } from 'express';
 import { ZodError } from 'zod';
+import {
+  AnalyticsLogsRequest,
+  getRequestLogDuration,
+  shouldLogApiKeyRequest,
+} from './app/shared/framework/analytics-logs.interceptor';
 import { RequestWithReqId } from './app/shared/middleware/request-id.middleware';
-import { buildLog } from './app/shared/utils/mappers';
+import { buildApiKeyRequestLog, buildLog, RequestLogRow, stripQuery } from './app/shared/utils/mappers';
 import { ErrorDto, ValidationErrorDto } from './error-dto';
 
 const ERROR_MSG_500 = `Internal server error, contact support and provide them with the errorId`;
@@ -25,12 +33,13 @@ interface MulterErrorLike extends Error {
 export class AllExceptionsFilter implements ExceptionFilter {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly requestLogRepository: RequestLogRepository
+    private readonly requestLogRepository: RequestLogRepository,
+    private readonly featureFlagsService: FeatureFlagsService
   ) {}
   async catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
-    const request = ctx.getRequest<RequestWithReqId>();
+    const request = ctx.getRequest<AnalyticsLogsRequest>();
     const errorDto = this.buildErrorResponse(exception, request);
 
     // TODO: In same cases the statusCode is a string. We should investigate why this is happening.
@@ -42,7 +51,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // This is for backwards compatibility for clients waiting for the context elements to appear flat
     const finalResponse = { ...errorDto.ctx, ...errorDto };
 
-    await this.createAnalyticsLog(ctx, request, statusCode, errorDto);
+    await this.createAnalyticsLog(request, statusCode, errorDto);
 
     /*
      * A response that has already started cannot be replaced. Writing to it again throws
@@ -61,21 +70,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
     response.status(statusCode).json(finalResponse);
   }
 
-  private async createAnalyticsLog(
-    ctx: HttpArgumentsHost,
-    request: RequestWithReqId,
-    statusCode: number,
-    errorDto: ErrorDto
-  ) {
-    const shouldRun = await this.shouldRun(ctx);
+  private async createAnalyticsLog(request: AnalyticsLogsRequest, statusCode: number, errorDto: ErrorDto) {
+    const log = await this.buildAnalyticsLog(request, statusCode, errorDto);
 
-    if (!shouldRun) return;
-
-    const req = ctx.getRequest();
-    const user = req.user as UserSessionData;
-    const basicLog = buildLog(request, statusCode, errorDto, user);
-
-    if (!basicLog) return;
+    if (!log) return;
 
     /**
      * Fire-and-forget the ClickHouse write so a slow or failing analytics
@@ -84,25 +82,34 @@ export class AllExceptionsFilter implements ExceptionFilter {
      * the runtime when the underlying ClickHouse write rejects.
      */
     this.requestLogRepository
-      .create(basicLog, {
-        organizationId: user?.organizationId,
-        environmentId: user?.environmentId,
-        userId: user?._id,
+      .create(log, {
+        organizationId: request.user?.organizationId,
+        environmentId: request.user?.environmentId,
+        userId: request.user?._id,
       })
       .catch((err) => {
         this.logger.warn({ err }, 'Failed to log analytics to ClickHouse after retries');
       });
   }
 
-  private async shouldRun(ctx: HttpArgumentsHost): Promise<boolean> {
-    const req = ctx.getRequest();
+  private async buildAnalyticsLog(
+    request: AnalyticsLogsRequest,
+    statusCode: number,
+    errorDto: ErrorDto
+  ): Promise<RequestLogRow | null> {
+    // The interceptor already wrote this request's row when the error came after the handler returned
+    if (process.env.IS_ANALYTICS_LOGS_ENABLED !== 'true' || request._isRequestLogged) return null;
 
-    // Check if the analytics metadata was set by the guard (AnalyticsLogsGuard)
-    if (req._shouldLogAnalytics !== true) return false;
+    // Set by AnalyticsLogsGuard on a route decorated with @LogAnalytics
+    if (request._shouldLogAnalytics === true) {
+      return buildLog(request, statusCode, errorDto, request.user ?? null);
+    }
 
-    const isEnabled = process.env.IS_ANALYTICS_LOGS_ENABLED === 'true';
+    if (await shouldLogApiKeyRequest(request, this.featureFlagsService)) {
+      return buildApiKeyRequestLog(request, statusCode, request.user ?? null, getRequestLogDuration(request), errorDto);
+    }
 
-    return isEnabled;
+    return null;
   }
 
   private logError(errorDto: ErrorDto, exception: unknown) {
@@ -283,11 +290,4 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
 function safeHasProperty(obj: unknown, property: string): boolean {
   return typeof obj === 'object' && obj !== null && property in obj;
-}
-
-function stripQuery(url: string | undefined): string {
-  if (!url) return '';
-  const questionMark = url.indexOf('?');
-
-  return questionMark === -1 ? url : url.slice(0, questionMark);
 }

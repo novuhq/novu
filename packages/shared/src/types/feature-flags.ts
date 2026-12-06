@@ -328,9 +328,13 @@ export enum FeatureFlagsKeysEnum {
    */
   IS_API_KEY_REVOCATION_HMAC_BLOCK_ENABLED = 'IS_API_KEY_REVOCATION_HMAC_BLOCK_ENABLED',
   /**
-   * Organization-scoped: logs every API request made with a secret key to ClickHouse and lists it in
-   * Activity → Requests, not only the trigger requests. Create the boolean in LaunchDarkly for cloud, or set
-   * `IS_API_KEY_REQUEST_LOGS_ENABLED=true` for the API when self-hosted. Default off.
+   * Organization-scoped: besides the trigger requests, logs every API request made with a secret key, success or
+   * error, to ClickHouse (`requests_v2`) and lists it in Activity → Requests. These rows keep the route, status,
+   * duration, IP, user agent and key ending, but no request body, query string or success response body; an error
+   * keeps only what failed, and integration routes keep no body. Dashboard sessions, Inbox subscribers and keyless
+   * calls are never logged this way. The API still needs `IS_ANALYTICS_LOGS_ENABLED=true`, which gates all request
+   * logging. Create the boolean in LaunchDarkly for cloud, or set `IS_API_KEY_REQUEST_LOGS_ENABLED=true` for the API
+   * when self-hosted. Default off.
    */
   IS_API_KEY_REQUEST_LOGS_ENABLED = 'IS_API_KEY_REQUEST_LOGS_ENABLED',
 
