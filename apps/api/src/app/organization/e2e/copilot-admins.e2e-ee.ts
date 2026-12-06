@@ -26,36 +26,42 @@ describe('Admins who can turn Copilot on - /organizations/settings/copilot/admin
     await session.initialize();
     await session.updateOrganizationServiceLevel(ApiServiceLevelEnum.BUSINESS);
 
-    // The test server can't reach Clerk, so the member repositories get a fake Clerk that knows only this
-    // organization's owner and admin.
+    // The test server can't reach Clerk, so the member repositories get a fake Clerk. Like Clerk, it filters the
+    // memberships by organization and role: this organization has an owner, an admin and a viewer.
     const clerkOrganizationId = session.organization.externalId;
+    const memberships = [
+      { organizationId: clerkOrganizationId, role: MemberRoleEnum.OWNER },
+      { organizationId: clerkOrganizationId, role: MemberRoleEnum.ADMIN },
+      { organizationId: clerkOrganizationId, role: MemberRoleEnum.VIEWER },
+      { organizationId: 'org_another', role: MemberRoleEnum.ADMIN },
+    ].map((membership, index) => ({
+      ...membership,
+      id: `orgmem_${index}`,
+      publicUserData: { userId: `user_${index}` },
+    }));
     const clerk = {
       organizations: {
-        getOrganizationMembershipList: sinon.stub().callsFake(async ({ organizationId }) => {
-          const data =
-            organizationId === clerkOrganizationId
-              ? [membership('owner', MemberRoleEnum.OWNER), membership('admin', MemberRoleEnum.ADMIN)]
-              : [];
+        getOrganizationMembershipList: async ({
+          organizationId,
+          role,
+        }: {
+          organizationId: string;
+          role?: string[];
+        }) => {
+          const data = memberships.filter(
+            (membership) => membership.organizationId === organizationId && (!role || role.includes(membership.role))
+          );
 
           return { data, totalCount: data.length };
-        }),
+        },
       },
     };
 
     const moduleRef: ModuleRef = testServer.getService(ModuleRef);
     for (const repository of new Set(moduleRef.get('MEMBER_REPOSITORY', { strict: false, each: true }))) {
-      sinon.replace(
-        // biome-ignore lint/plugin: the repository keeps its Clerk client private, so the test swaps it in place
-        repository as unknown as { clerkClient: unknown },
-        'clerkClient',
-        clerk
-      );
+      sinon.replace(repository, 'clerkClient', clerk);
     }
   });
-
-  function membership(userId: string, role: MemberRoleEnum) {
-    return { id: `orgmem_${userId}`, role, publicUserData: { userId: `user_${userId}` } };
-  }
 
   it('counts the organization’s owners and admins', async () => {
     const { body } = await session.testAgent.get('/v1/organizations/settings/copilot/admins').expect(200);

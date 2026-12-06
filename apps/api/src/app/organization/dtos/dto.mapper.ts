@@ -12,7 +12,6 @@ export function mapCopilotSettingsToDto(settings: IOrganizationCopilotSettings |
   return {
     ...switches,
     enabledBy: { name: settings.enabledBy.name },
-    // Stored as a Date; the shared type describes it as it reaches the client.
-    enabledAt: new Date(settings.enabledAt).toISOString(),
+    enabledAt: settings.enabledAt,
   };
 }

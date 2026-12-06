@@ -1,13 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { AnalyticsService, AuditLogService } from '@novu/application-generic';
 import { CommunityOrganizationRepository } from '@novu/dal';
-import {
-  AuditActionEnum,
-  AuditResourceTypeEnum,
-  type CopilotSwitches,
-  type IOrganizationCopilotSettings,
-  resolveCopilotSettings,
-} from '@novu/shared';
+import { AuditActionEnum, AuditResourceTypeEnum, type CopilotSwitches, resolveCopilotSettings } from '@novu/shared';
 import { CopilotSettingsDto } from '../../dtos/copilot-settings.dto';
 import { mapCopilotSettingsToDto } from '../../dtos/dto.mapper';
 import { UpdateCopilotSettingsCommand } from './update-copilot-settings.command';
@@ -47,32 +41,24 @@ export class UpdateCopilotSettings {
     }
 
     const before = resolveCopilotSettings(organization.copilotSettings);
-    const updated: IOrganizationCopilotSettings = { ...organization.copilotSettings, ...changes };
-    const after = resolveCopilotSettings(updated);
+    const after = resolveCopilotSettings({ ...organization.copilotSettings, ...changes });
     const $set: Record<string, unknown> = Object.fromEntries(
       Object.entries(changes).map(([key, value]) => [`copilotSettings.${key}`, value])
     );
-
-    const $unset: Record<string, ''> = {};
+    let $unset: Record<string, ''> | undefined;
 
     // Only the switch from off to on records who did it, so re-sending `true` keeps the admin who turned it on.
     if (!before.dashboardEnabled && after.dashboardEnabled) {
-      const enabledBy = { _userId: command.userId, name: this.getUserName(command.user) };
-      const enabledAt = new Date();
-      $set['copilotSettings.enabledBy'] = enabledBy;
-      $set['copilotSettings.enabledAt'] = enabledAt;
-      updated.enabledBy = enabledBy;
-      updated.enabledAt = enabledAt.toISOString();
+      $set['copilotSettings.enabledBy'] = { _userId: command.userId, name: getUserName(command.user) };
+      $set['copilotSettings.enabledAt'] = new Date();
     } else if (before.dashboardEnabled && !after.dashboardEnabled) {
-      $unset['copilotSettings.enabledBy'] = '';
-      $unset['copilotSettings.enabledAt'] = '';
-      delete updated.enabledBy;
-      delete updated.enabledAt;
+      $unset = { 'copilotSettings.enabledBy': '', 'copilotSettings.enabledAt': '' };
     }
 
-    await this.organizationRepository.updateOne(
+    const saved = await this.organizationRepository.findOneAndUpdate(
       { _id: command.organizationId },
-      Object.keys($unset).length > 0 ? { $set, $unset } : { $set }
+      { $set, ...($unset && { $unset }) },
+      { new: true, projection: 'copilotSettings' }
     );
 
     await this.auditLogService.record(command.organizationId, () => ({
@@ -87,11 +73,11 @@ export class UpdateCopilotSettings {
       ...changes,
     });
 
-    return mapCopilotSettingsToDto(updated);
+    return mapCopilotSettingsToDto(saved?.copilotSettings);
   }
+}
 
-  /** A snapshot of the member's name, so reading who turned Copilot on never needs a user lookup. */
-  private getUserName(user: UpdateCopilotSettingsCommand['user']): string {
-    return `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || user.email || '';
-  }
+/** A snapshot of the member's name, so reading who turned Copilot on never needs a user lookup. */
+function getUserName(user: UpdateCopilotSettingsCommand['user']): string {
+  return `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || user.email || '';
 }
