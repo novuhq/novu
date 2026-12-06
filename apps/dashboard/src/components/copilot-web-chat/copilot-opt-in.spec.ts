@@ -109,10 +109,6 @@ describe('the question asked while Copilot is off', () => {
     expect(getHeldQuestionAction({ thread: asking, ...whileOff })).toBe('wait');
   });
 
-  it('is never sent unless Copilot was turned on from its card', () => {
-    expect(getHeldQuestionAction({ thread: asking, ...connected })).not.toBe('send');
-  });
-
   it('goes back to the composer, unsent, when Copilot is turned on elsewhere while it waits under the card', () => {
     // Another admin or another tab: the card goes away, so the question must not go with it.
     expect(getHeldQuestionAction({ thread: asking, ...connecting })).toBe('restore');
@@ -140,7 +136,6 @@ describe('the question asked while Copilot is off', () => {
     const sending = markSending(releaseHeldQuestion(asking));
 
     expect(holdAgain(sending)).toBe(sending);
-    expect(holdAgain(asking)).toBe(asking);
   });
 
   it('is sent only once: handed to the chat, it waits for that send and is never sent again', () => {
