@@ -222,6 +222,38 @@ describe('RecordSvixEndpointEvent', () => {
       ]);
     });
 
+    it('when a rotation comes between the toggle and its update', async () => {
+      await created();
+      endpoint.disabled = true;
+      await send('endpoint.disabled', { trigger: 'manual' });
+      signingSecret = ROTATED_SECRET;
+      await send('endpoint.updated');
+
+      // The toggle's own update, delivered late.
+      await send('endpoint.updated');
+
+      expect(actions()).to.deep.equal([
+        AuditActionEnum.WEBHOOK_ENDPOINT_DISABLED,
+        AuditActionEnum.WEBHOOK_ENDPOINT_SECRET_ROTATED,
+      ]);
+    });
+
+    it("when an edit comes between the toggle's early update and its event, and records the edits", async () => {
+      await created();
+      endpoint.disabled = true;
+      await send('endpoint.updated');
+      await send('endpoint.updated');
+      await send('endpoint.disabled', { trigger: 'manual' });
+
+      await send('endpoint.updated');
+
+      expect(actions()).to.deep.equal([
+        AuditActionEnum.WEBHOOK_ENDPOINT_UPDATED,
+        AuditActionEnum.WEBHOOK_ENDPOINT_DISABLED,
+        AuditActionEnum.WEBHOOK_ENDPOINT_UPDATED,
+      ]);
+    });
+
     it("for the audit log's own endpoints too, apart from any environment", async () => {
       appUid = `o-${ORGANIZATION_ID}-audit`;
       await created();

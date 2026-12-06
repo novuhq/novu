@@ -202,12 +202,14 @@ export class RecordSvixEndpointEvent {
     const now = Date.now();
     const changes = endpointUpdateChanges(before, current, now);
 
-    // An update takes the mark its toggle left. One that shows the endpoint turned on or off before the toggle's event
-    // came leaves a mark for that event to take instead.
+    // The toggle's own update changes nothing else, and takes the mark the toggle left. One that shows the endpoint
+    // turned on or off before the toggle's event came leaves a mark for that event to take instead. An update that
+    // records a change of its own, such as a rotation, isn't the toggle's, so the marks wait on for the update that is.
     await states.save(endpointId, {
       ...current,
       secretFingerprint: current.secretFingerprint ?? before?.secretFingerprint,
-      ...(before && before.settings.disabled !== current.settings.disabled ? { toggleUpdatedAt: now } : {}),
+      toggledAt: changes.length > 0 ? before?.toggledAt : undefined,
+      toggleUpdatedAt: before && before.settings.disabled !== current.settings.disabled ? now : before?.toggleUpdatedAt,
     });
 
     return { changes, name: current.settings.url };
