@@ -14,7 +14,6 @@ import {
   getHeldQuestion,
   getHeldQuestionAction,
   getOptInComposerLock,
-  isGuidedCreateAvailable,
   isOptInViewShown,
   markSending,
   releaseHeldQuestion,
@@ -31,42 +30,44 @@ const asking = askWhileOff(EMPTY_OPT_IN_THREAD, QUESTION);
 const settled = { isReady: false, isConnectFailed: false };
 
 describe('getCopilotOffState', () => {
+  const cloud = { isCloudOnly: false };
+  const off = { data: { dashboardEnabled: false }, isLoading: false };
+  const on = { data: { dashboardEnabled: true }, isLoading: false };
+  const loading = { data: undefined, isLoading: true };
+
   it('blocks nothing in the workflow editor while an admin has Copilot turned off', () => {
-    expect(getCopilotOffState({ blockedReason: 'turned-off', isLoading: false, isWorkflowEditor: true })).toBe('none');
+    expect(getCopilotOffState({ ...cloud, isWorkflowEditor: true, settings: off })).toBe('none');
   });
 
   it('does not wait for the organization settings in the workflow editor', () => {
-    expect(getCopilotOffState({ blockedReason: undefined, isLoading: true, isWorkflowEditor: true })).toBe('none');
+    expect(getCopilotOffState({ ...cloud, isWorkflowEditor: true, settings: loading })).toBe('none');
   });
 
   it('asks to turn Copilot on from a dashboard page while it is turned off', () => {
-    expect(getCopilotOffState({ blockedReason: 'turned-off', isLoading: false, isWorkflowEditor: false })).toBe(
+    expect(getCopilotOffState({ ...cloud, isWorkflowEditor: false, settings: off })).toBe('opt-in');
+  });
+
+  it('reads Copilot as off on a dashboard page while it was never turned on', () => {
+    expect(getCopilotOffState({ ...cloud, isWorkflowEditor: false, settings: { data: {}, isLoading: false } })).toBe(
       'opt-in'
     );
   });
 
   it('waits for the organization settings on a dashboard page', () => {
-    expect(getCopilotOffState({ blockedReason: undefined, isLoading: true, isWorkflowEditor: false })).toBe('pending');
+    expect(getCopilotOffState({ ...cloud, isWorkflowEditor: false, settings: loading })).toBe('pending');
   });
 
   it('runs on a dashboard page once Copilot is on', () => {
-    expect(getCopilotOffState({ blockedReason: undefined, isLoading: false, isWorkflowEditor: false })).toBe('none');
+    expect(getCopilotOffState({ ...cloud, isWorkflowEditor: false, settings: on })).toBe('none');
   });
 
-  it.each([true, false])('keeps the cloud-only state everywhere (workflow editor: %s)', (isWorkflowEditor) => {
-    expect(getCopilotOffState({ blockedReason: 'cloud-only', isLoading: false, isWorkflowEditor })).toBe('cloud-only');
-  });
-});
-
-describe('isGuidedCreateAvailable', () => {
-  it('keeps Guided in the create-workflow modal while Copilot is on, loading or turned off', () => {
-    expect(isGuidedCreateAvailable(undefined)).toBe(true);
-    expect(isGuidedCreateAvailable('turned-off')).toBe(true);
-  });
-
-  it('hides Guided only when Copilot runs on Novu Cloud alone', () => {
-    expect(isGuidedCreateAvailable('cloud-only')).toBe(false);
-  });
+  it.each([true, false])(
+    'keeps the cloud-only state everywhere on self-hosted Novu (workflow editor: %s)',
+    (isWorkflowEditor) => {
+      expect(getCopilotOffState({ isCloudOnly: true, isWorkflowEditor, settings: on })).toBe('cloud-only');
+      expect(getCopilotOffState({ isCloudOnly: true, isWorkflowEditor, settings: loading })).toBe('cloud-only');
+    }
+  );
 });
 
 describe('the question asked while Copilot is off', () => {

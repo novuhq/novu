@@ -7,7 +7,7 @@ import { cn } from '@/utils/ui';
 import { useCopilotPageView } from './copilot-page-view-store';
 import { COPILOT_SURFACE_PROPS } from './copilot-surface';
 import { DotGrid } from './copilot-thread-parts';
-import { type CopilotBlockedReason, useCopilotWebChat } from './copilot-web-chat-context';
+import { useCopilotWebChat } from './copilot-web-chat-context';
 import {
   COPILOT_POPOVER_ID,
   COPILOT_SHEET_LIFT_PX,
@@ -70,8 +70,8 @@ function LauncherIcon({ state }: { state: LauncherState }) {
   }
 }
 
-function getLauncherLabel(state: LauncherState, blockedReason: CopilotBlockedReason | undefined): string {
-  if (blockedReason === 'cloud-only') return 'Ask Copilot';
+function getLauncherLabel(state: LauncherState, isCloudOnly: boolean): string {
+  if (isCloudOnly) return 'Ask Copilot';
 
   return state === 'off' ? 'Copilot is off' : 'Ask Copilot';
 }
@@ -103,8 +103,7 @@ function getLauncherClassName({
 }
 
 export function CopilotLauncher({ isHiddenWhileOpen }: { isHiddenWhileOpen: boolean }) {
-  const { isAvailable, blockedReason, optIn, isOpen, open, close, hasUnseenAnswer, hasRunError, isBusy } =
-    useCopilotWebChat();
+  const { isCloudOnly, canAsk, isOpen, open, close, hasUnseenAnswer, hasRunError, isBusy } = useCopilotWebChat();
   // Over a sheet it stays visible above it, as the design shows, rising clear of the sheet's footer so its buttons stay usable.
   const isOverSheet = !!useCopilotPageView()?.overSheet;
   // Back under a modal dialog opened over the sheet, with the popover.
@@ -123,15 +122,14 @@ export function CopilotLauncher({ isHiddenWhileOpen }: { isHiddenWhileOpen: bool
   }, [isOpen]);
 
   const state = deriveLauncherState({
-    // Members can type on a page while Copilot is off; their question waits under a card that asks to turn it on.
-    isAvailable: isAvailable || !!optIn,
+    isAvailable: canAsk,
     isRunning: isBusy,
     hasError: hasRunError,
     hasUnseenAnswer,
   });
   const isOff = !isOpen && state === 'off';
-  // A blocked Copilot still opens, to say why it is off; one that failed to connect has nothing to show.
-  const isDisabled = isOff && !blockedReason;
+  // A cloud-only Copilot still opens, to say it runs on Novu Cloud; one that failed to connect has nothing to show.
+  const isDisabled = isOff && !isCloudOnly;
 
   return (
     // Closed, it is named by its visible text, so the status (Working…, Answer ready, Couldn’t finish) is read out with it.
@@ -167,7 +165,7 @@ export function CopilotLauncher({ isHiddenWhileOpen }: { isHiddenWhileOpen: bool
       >
         <span className="flex items-center gap-2 whitespace-nowrap pl-2">
           <span className={cn('text-label-sm', isOff ? 'text-text-soft' : 'text-text-strong')}>
-            {getLauncherLabel(state, blockedReason)}
+            {getLauncherLabel(state, isCloudOnly)}
           </span>
           <LauncherStatus state={state} />
         </span>

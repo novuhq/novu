@@ -1,7 +1,7 @@
 import { AiResourceTypeEnum, CopilotPageEnum, FeatureFlagsKeysEnum } from '@novu/shared';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { showSuccessToast } from '@/components/primitives/sonner-helpers';
-import { IS_AI_FEATURES_ENABLED } from '@/config';
+import { IS_AI_FEATURES_ENABLED, IS_SELF_HOSTED } from '@/config';
 import { useAuth } from '@/context/auth/hooks';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useFeatureFlag, useLaunchDarklyIdentified, useLaunchDarklyReady } from '@/hooks/use-feature-flag';
@@ -19,10 +19,8 @@ import {
   type VisitCopilotMode,
 } from './copilot-mode';
 import { CopilotModeContext, LegacyCopilotMigrationContext, useLiveCopilotMode } from './copilot-mode-context';
-import { getCopilotOffState } from './copilot-opt-in';
 import { CopilotPopoverMount } from './copilot-popover';
 import { CopilotWebChatProvider } from './copilot-web-chat-provider';
-import { useCopilotBlockedReason } from './use-copilot-blocked-reason';
 import { useCopilotPageEnabled } from './use-copilot-pages';
 import { useCopilotPendingPrompt } from './use-copilot-pending-prompt';
 
@@ -37,13 +35,6 @@ type VisitCopilot = {
 const NO_LEGACY_CHAT = { isPending: false, isError: false, hasPendingChanges: false };
 
 const NO_COPILOT: VisitCopilot = { mode: null, isLegacyMigrationPending: false };
-
-/** The editor keeps its Copilot while an admin has Copilot turned off; only running on Novu Cloud alone stops it. */
-function useIsEditorCopilotCloudOnly(): boolean {
-  const { blockedReason, isLoading } = useCopilotBlockedReason();
-
-  return getCopilotOffState({ blockedReason, isLoading, isWorkflowEditor: true }) === 'cloud-only';
-}
 
 /**
  * Fixes the Copilot mode once per workflow visit: LaunchDarkly pushes flag changes into the page live, and swapping
@@ -61,7 +52,6 @@ function useVisitCopilotMode(workflowSlug: string | undefined, visitKey: string)
   const liveMode = useLiveCopilotMode();
   const isAiWorkflowGenerationEnabled =
     useFeatureFlag(FeatureFlagsKeysEnum.IS_AI_WORKFLOW_GENERATION_ENABLED) && IS_AI_FEATURES_ENABLED;
-  const isCloudOnly = useIsEditorCopilotCloudOnly();
   const { currentEnvironment } = useEnvironment();
   const { workflow } = useFetchWorkflow({ workflowSlug });
   const isWorkflowsPageEnabled = useCopilotPageEnabled(CopilotPageEnum.WORKFLOWS);
@@ -70,7 +60,7 @@ function useVisitCopilotMode(workflowSlug: string | undefined, visitKey: string)
   const { hasCopilot, isReadOnly: isReadOnlyCopilot } = getEditorCopilotAccess({
     environmentType: currentEnvironment?.type,
     workflow,
-    isAiWorkflowGenerationEnabled: isAiWorkflowGenerationEnabled || isCloudOnly,
+    isAiWorkflowGenerationEnabled: isAiWorkflowGenerationEnabled || IS_SELF_HOSTED,
     isWorkflowsPageEnabled,
     liveMode,
   });
@@ -79,7 +69,7 @@ function useVisitCopilotMode(workflowSlug: string | undefined, visitKey: string)
     // The latest-chat endpoint answers 404 (an error toast) while AI workflow generation is off. The legacy chat only
     // ever edited workflows in Development, so a read-only visit has none to review, and a cloud-only one shows neither.
     resourceId:
-      workflow && hasCopilot && !isReadOnlyCopilot && !isCloudOnly && isWebChatMode(liveMode)
+      workflow && hasCopilot && !isReadOnlyCopilot && !IS_SELF_HOSTED && isWebChatMode(liveMode)
         ? workflow._id
         : undefined,
   });
@@ -112,9 +102,9 @@ function useVisitCopilotMode(workflowSlug: string | undefined, visitKey: string)
     return NO_COPILOT;
   }
 
-  // The popover says the Copilot only runs on Novu Cloud, whichever Copilot the flags pick. Copilot turned off in
-  // Organization settings leaves the editor's Copilot as it is.
-  if (isCloudOnly) {
+  // On self-hosted Novu the popover says the Copilot only runs on Novu Cloud, whichever Copilot the flags pick. Copilot
+  // turned off in Organization settings leaves the editor's Copilot as it is.
+  if (IS_SELF_HOSTED) {
     return { mode: 'web-chat-popover', isLegacyMigrationPending: false };
   }
 
@@ -170,7 +160,6 @@ export function CopilotModeProvider({ workflowSlug, children }: { workflowSlug?:
   const visitKey = `${currentEnvironment?._id}:${workflowKey}`;
   const { mode, isLegacyMigrationPending } = useVisitCopilotMode(workflowSlug, visitKey);
   useAnnounceLegacyMigration(visitKey, isLegacyMigrationPending, mode);
-  const isCloudOnly = useIsEditorCopilotCloudOnly();
   const surface = getCopilotSurface(mode);
   const conversationScope =
     currentUser?._id && currentEnvironment?._id && workflowSlug
@@ -182,7 +171,7 @@ export function CopilotModeProvider({ workflowSlug, children }: { workflowSlug?:
       <LegacyCopilotMigrationContext.Provider value={isLegacyMigrationPending}>
         <CopilotWebChatProvider surface={surface} conversationScope={conversationScope} isWorkflowEditor>
           {children}
-          {surface && !isCloudOnly && <CopilotPendingPrompt />}
+          {surface && !IS_SELF_HOSTED && <CopilotPendingPrompt />}
           {surface === 'popover' && <CopilotPopoverMount />}
         </CopilotWebChatProvider>
       </LegacyCopilotMigrationContext.Provider>

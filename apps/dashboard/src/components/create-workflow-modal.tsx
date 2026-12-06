@@ -26,12 +26,7 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { fetchWorkflowSuggestions, WorkflowSuggestionResponse } from '@/api/ai';
-import {
-  type CopilotPromptLocationState,
-  isGuidedCreateAvailable,
-  useCopilotBlockedReason,
-  useCopilotWebChatActive,
-} from '@/components/copilot-web-chat';
+import { type CopilotPromptLocationState, useCopilotWebChatActive } from '@/components/copilot-web-chat';
 import { Sparkling } from '@/components/icons/sparkling';
 import { Button } from '@/components/primitives/button';
 import { CompactButton } from '@/components/primitives/button-compact';
@@ -177,7 +172,6 @@ export function CreateWorkflowModal({ mode, workflowId }: { mode: 'create' | 'du
   const { currentEnvironment } = useEnvironment();
   const track = useTelemetry();
   const isCopilotWebChatEnabled = useCopilotWebChatActive();
-  const { blockedReason: copilotBlockedReason } = useCopilotBlockedReason();
   const [open, setOpen] = useState(true);
   const [tab, setTab] = useState<CreateWorkflowTab>(IS_AI_FEATURES_ENABLED ? 'guided' : 'manual');
 
@@ -261,9 +255,8 @@ export function CreateWorkflowModal({ mode, workflowId }: { mode: 'create' | 'du
   };
 
   const isDuplicateMode = mode === 'duplicate';
-  // Guided generation is the workflow editor's Copilot, which keeps working while an admin has Copilot turned off. Only
-  // self-hosted Novu, which knows that without loading anything, has no Guided tab.
-  const showTabs = IS_AI_FEATURES_ENABLED && !isDuplicateMode && isGuidedCreateAvailable(copilotBlockedReason);
+  // Guided generation is the workflow editor's Copilot, which keeps working while an admin has Copilot turned off.
+  const showTabs = IS_AI_FEATURES_ENABLED && !isDuplicateMode;
   const showGuidedContent = showTabs && tab === 'guided';
   const showManualContent = !showGuidedContent;
 

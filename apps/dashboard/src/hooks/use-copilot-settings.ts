@@ -52,21 +52,21 @@ export function useCopilotSettings() {
   return { ...query, settings: resolveCopilotSettings(query.data) };
 }
 
-/** How many members can turn Copilot on. Only fetched while `enabled`, for members who have to ask one of them. */
-export function useCopilotAdminCount({ enabled }: { enabled: boolean }) {
+/** How many members can turn Copilot on, for members who have to ask one of them. */
+export function useCopilotAdminCount() {
   const { currentEnvironment } = useEnvironment();
-  const queryKey = useCopilotSettingsQueryKey();
+  const { currentOrganization } = useAuth();
   const canRead = useCanReadCopilotSettings();
 
   return useQuery({
-    queryKey: [...queryKey, 'admins'],
+    queryKey: [QueryKeys.copilotAdminCount, currentOrganization?._id],
     queryFn: async ({ signal }) => {
       const environment = requireEnvironment(currentEnvironment, 'No current environment selected');
       const { data } = await getCopilotAdminCount({ environment, signal });
 
       return data.count;
     },
-    enabled: enabled && canRead,
+    enabled: canRead,
     staleTime: 5 * 60 * 1000,
     meta: { showError: false },
   });
@@ -92,8 +92,7 @@ export function useUpdateCopilotSettings() {
       return data;
     },
     onMutate: async (changes) => {
-      // `exact`: the admin count lives under the same key and is not affected by a save.
-      await queryClient.cancelQueries({ queryKey, exact: true });
+      await queryClient.cancelQueries({ queryKey });
       const previous = queryClient.getQueryData<CopilotSettings>(queryKey);
       const optimistic = getOptimisticCopilotSettings(previous, changes);
 
@@ -115,7 +114,7 @@ export function useUpdateCopilotSettings() {
     // it lands, so turning Copilot on resolves with the switch on and who turned it on.
     onSettled: () => {
       if (queryClient.isMutating({ mutationKey }) === 1) {
-        return queryClient.invalidateQueries({ queryKey, exact: true });
+        return queryClient.invalidateQueries({ queryKey });
       }
     },
   });

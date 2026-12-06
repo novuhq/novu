@@ -70,7 +70,7 @@ function AdminFooter({ onEnable, onDismiss }: { onEnable: () => void; onDismiss:
 
 function MemberFooter() {
   // Without a count to trust (loading or failed), the line only says who can.
-  const { data: adminCount } = useCopilotAdminCount({ enabled: true });
+  const { data: adminCount } = useCopilotAdminCount();
 
   return (
     <>

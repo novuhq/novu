@@ -277,7 +277,7 @@ function useRestoreFocusWhileLauncherHidden(isOpen: boolean, isLauncherHidden: b
 
 /** Shows the launcher/popover only once a page registered its context: the canvas or step editor, or a Copilot page. */
 export function CopilotPopoverMount() {
-  const { pageContext, isOpen, isAvailable, blockedReason, optIn } = useCopilotWebChat();
+  const { pageContext, isOpen, isCloudOnly, canAsk } = useCopilotWebChat();
   const panelRef = useRef<HTMLDivElement>(null);
   const layout = useCopilotPanelLayout();
   const viewport = useCopilotViewport();
@@ -291,7 +291,7 @@ export function CopilotPopoverMount() {
   const topLimit = useCopilotTopLimit();
   const frame = resolveCopilotPanelFrame({ layout, viewport, sheetLift, topLimit });
   // A Copilot that is off still opens: to say it runs on Novu Cloud, or on a page to take questions while it is off.
-  const isShown = isOpen && (isAvailable || !!blockedReason || !!optIn);
+  const isShown = isOpen && (canAsk || isCloudOnly);
   const drag = useCopilotPanelDrag({
     panelRef,
     isShown,

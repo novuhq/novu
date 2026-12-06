@@ -1,14 +1,13 @@
 import type { AgentMessage } from '@novu/js';
-import type { CopilotStepEventData } from '@novu/shared';
+import { type CopilotStepEventData, type CopilotSwitches, resolveCopilotSettings } from '@novu/shared';
 import { COPILOT_SETTINGS_ANCHOR } from '@/components/settings/copilot-settings-utils';
 import { ROUTES } from '@/utils/routes';
-import type { CopilotBlockedReason } from './copilot-web-chat-context';
 import { getUserMessageText } from './copilot-web-chat-utils';
 
 /**
  * What the organization's Copilot switch does to one Copilot. `none`: it runs. `opt-in`: a dashboard page while an
  * admin has Copilot turned off takes questions but holds them, and asks to turn Copilot on. `pending`: a page waits for
- * the settings to know which. `cloud-only`: it can't run anywhere and says why.
+ * the settings to know which. `cloud-only`: self-hosted Novu, where it can't run at all and says why.
  */
 export type CopilotOffState = 'none' | 'opt-in' | 'pending' | 'cloud-only';
 
@@ -17,24 +16,20 @@ export type CopilotOffState = 'none' | 'opt-in' | 'pending' | 'cloud-only';
  * agent lets through (`isCopilotEditorTurn`). Only the cloud-only state reaches it, and that one never loads.
  */
 export function getCopilotOffState({
-  blockedReason,
-  isLoading,
+  isCloudOnly,
   isWorkflowEditor,
+  settings,
 }: {
-  blockedReason?: CopilotBlockedReason;
-  isLoading: boolean;
+  isCloudOnly: boolean;
   isWorkflowEditor: boolean;
+  /** The read of the organization's Copilot settings. */
+  settings: { data?: Partial<CopilotSwitches>; isLoading: boolean };
 }): CopilotOffState {
-  if (blockedReason === 'cloud-only') return 'cloud-only';
+  if (isCloudOnly) return 'cloud-only';
   if (isWorkflowEditor) return 'none';
-  if (isLoading) return 'pending';
+  if (settings.isLoading) return 'pending';
 
-  return blockedReason === 'turned-off' ? 'opt-in' : 'none';
-}
-
-/** Guided creation hands the prompt to the new workflow's editor Copilot, which keeps working while Copilot is off. */
-export function isGuidedCreateAvailable(blockedReason: CopilotBlockedReason | undefined): boolean {
-  return getCopilotOffState({ blockedReason, isLoading: false, isWorkflowEditor: true }) !== 'cloud-only';
+  return resolveCopilotSettings(settings.data).dashboardEnabled ? 'none' : 'opt-in';
 }
 
 /**

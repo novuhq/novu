@@ -146,8 +146,7 @@ function Composer({
   lock?: { isLocked: boolean; placeholder?: string };
 }) {
   const {
-    isAvailable,
-    optIn,
+    canAsk,
     chat,
     sendMessage,
     retry,
@@ -165,8 +164,7 @@ function Composer({
   // The failure stays until retried, dismissed or a new chat starts: the strip is the only place it can be retried.
   const showFailureStrip = !!failedSend && failedSend.id !== dismissedFailureId;
   const isLocked = !!lock?.isLocked;
-  // While Copilot is off on a page, a question is held instead of sent, so the composer takes it without a chat.
-  const canSend = (isAvailable || !!optIn) && !isLocked && value.trim().length > 0 && !isBusy && !chat?.isLoading;
+  const canSend = canAsk && !isLocked && value.trim().length > 0 && !isBusy && !chat?.isLoading;
   const ghost = value ? undefined : ghostFollowUp;
   const idlePlaceholder = hasMessages ? 'Ask a follow-up…' : placeholder;
 
@@ -215,8 +213,7 @@ function Composer({
           onDismiss={() => setDismissedFailureId(failedSend?.id)}
         />
       ) : (
-        // A page with Copilot off asks to turn it on first; offering Slack there would be a second, unrelated ask.
-        !optIn && <CopilotSlackConnectBanner />
+        <CopilotSlackConnectBanner />
       )}
       <div
         className={cn(
@@ -498,7 +495,7 @@ function OptInPanel({ optIn, copy }: { optIn: CopilotOptInValue; copy: CopilotPa
  * their place. On a Copilot page the page's copy and suggestions replace the workflow editor's.
  */
 export function CopilotThreadPanel() {
-  const { chat, pageContext, blockedReason, optIn, isBusy, hasRunError, isHistoryOpen } = useCopilotWebChat();
+  const { chat, pageContext, isCloudOnly, optIn, isBusy, hasRunError, isHistoryOpen } = useCopilotWebChat();
   const messages = chat?.messages;
   const hasMessages = (messages?.length ?? 0) > 0;
   const copy = getCopilotPanelCopy(pageContext);
@@ -506,7 +503,7 @@ export function CopilotThreadPanel() {
   const followUps = getSettledCopilotFollowUps(turns, { isBusy, hasRunError });
   const ghostIndex = followUps.findIndex((followUp) => !followUp.url);
 
-  if (blockedReason) {
+  if (isCloudOnly) {
     return (
       <>
         <CopilotBlockedState />

@@ -25,6 +25,7 @@ export const QueryKeys = Object.freeze({
   myOrganization: 'myOrganization',
   organizationSettings: 'organizationSettings',
   copilotSettings: 'copilotSettings',
+  copilotAdminCount: 'copilotAdminCount',
   fetchLayouts: 'fetchLayouts',
   fetchLayout: 'fetchLayout',
   fetchLayoutUsage: 'fetchLayoutUsage',

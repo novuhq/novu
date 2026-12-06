@@ -9,12 +9,6 @@ export type CopilotOpenOptions = { prefill?: string };
 /** Where the workflow editor shows the conversation: inside its sidebar, or in the floating popover. */
 export type CopilotSurface = 'sidebar' | 'popover';
 
-/**
- * Why the Copilot is off in the organization: it only runs on Novu Cloud (`cloud-only`), or an admin turned it off in
- * Organization settings (`turned-off`). `getCopilotOffState` says what each does to one Copilot.
- */
-export type CopilotBlockedReason = 'cloud-only' | 'turned-off';
-
 /** The user's answer to a change the Copilot wants to make outside the workflow editor. */
 export type CopilotApprovalDecision = 'approved' | 'denied';
 
@@ -30,8 +24,10 @@ export type CopilotOptInValue = {
 export type CopilotWebChatContextValue = {
   /** False on self-hosted or while the tenant context is unavailable. */
   isAvailable: boolean;
-  /** Set when the Copilot can't run anywhere; the panel explains why instead of connecting. */
-  blockedReason?: Extract<CopilotBlockedReason, 'cloud-only'>;
+  /** Self-hosted Novu, where the Copilot never runs: the panel says it runs on Novu Cloud instead of connecting. */
+  isCloudOnly: boolean;
+  /** The composer takes a question: the chat is connected, or a page holds it while Copilot is off (`optIn`). */
+  canAsk: boolean;
   /**
    * Set while a dashboard page shows the questions asked with Copilot turned off, in place of the conversation: while
    * it is off (the chat does not connect, and `sendMessage` holds the question under a card that asks to turn Copilot
@@ -95,6 +91,8 @@ const noop = () => {};
 
 export const CopilotWebChatContext = createContext<CopilotWebChatContextValue>({
   isAvailable: false,
+  isCloudOnly: false,
+  canAsk: false,
   isConnecting: false,
   surface: null,
   isOpen: false,

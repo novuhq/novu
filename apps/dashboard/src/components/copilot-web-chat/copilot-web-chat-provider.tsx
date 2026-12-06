@@ -25,7 +25,6 @@ import {
 } from './copilot-conversation-history';
 import { registerCopilotEntry } from './copilot-entry-store';
 import { type CopilotHandoff, clearCopilotHandoff, readCopilotHandoff } from './copilot-handoff';
-import { getCopilotOffState } from './copilot-opt-in';
 import { getCanvasChanges, openReviewReachesLoadedStart } from './copilot-steps';
 import {
   CopilotCanvasChangesContext,
@@ -50,8 +49,8 @@ import {
   readStoredConversationId,
   writeStoredConversationId,
 } from './copilot-web-chat-utils';
-import { useCopilotBlockedReason } from './use-copilot-blocked-reason';
 import { useCopilotHotkey } from './use-copilot-hotkey';
+import { useCopilotOffState } from './use-copilot-off-state';
 import { useCopilotOptInThread } from './use-copilot-opt-in-thread';
 import { useCopilotRefetch } from './use-copilot-refetch';
 
@@ -190,15 +189,9 @@ export function CopilotWebChatProvider({
   // it off, and a Copilot that only runs on Novu Cloud never connects anywhere. A save that turns Copilot on shows it on
   // before it lands, so the page starts connecting then and the held question goes out sooner; the agent still checks
   // the switch on every turn.
-  const { blockedReason: organizationBlockedReason, isLoading: isBlockedReasonLoading } = useCopilotBlockedReason();
+  const offState = useCopilotOffState({ isWorkflowEditor });
   // Any save of the Copilot settings: on a page, only the card's Enable Copilot makes one.
   const isSavingSettings = useIsMutating({ mutationKey: [QueryKeys.copilotSettings] }) > 0;
-  const offState = getCopilotOffState({
-    blockedReason: organizationBlockedReason,
-    isLoading: isBlockedReasonLoading,
-    isWorkflowEditor,
-  });
-  const blockedReason = offState === 'cloud-only' ? offState : undefined;
   const canConnect = !!surface && offState === 'none';
   // A link into another environment renders once with the old one before `EnvironmentProvider` catches up. A bridge
   // under that stale scope would take the chat handoff the link left for the new one, so none renders until then.
@@ -299,7 +292,8 @@ export function CopilotWebChatProvider({
   const value = useMemo<CopilotWebChatContextValue>(
     () => ({
       isAvailable: !!connected,
-      blockedReason,
+      isCloudOnly: offState === 'cloud-only',
+      canAsk: !!connected || !!optIn,
       optIn,
       optInTurn,
       // Until the settings say whether Copilot is on, a page waits like one that is connecting.
@@ -335,7 +329,6 @@ export function CopilotWebChatProvider({
     }),
     [
       connected,
-      blockedReason,
       optIn,
       optInTurn,
       offState,
