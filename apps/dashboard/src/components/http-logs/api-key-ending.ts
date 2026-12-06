@@ -11,7 +11,7 @@ export function toApiKeyLast4(input: string): string {
   return input.replace(/[^a-zA-Z0-9]/g, '').slice(-4);
 }
 
-/** Whether the filter holds a whole key ending, the only kind the API accepts; a shorter one is still being typed. */
-export function isApiKeyLast4(value: string): boolean {
-  return /^[a-zA-Z0-9]{4}$/.test(value);
+/** The key ending a typed one filters by: itself once whole (4 letters or digits, as the API requires), none before. */
+export function toApiKeyLast4Filter(text: string): string {
+  return /^[a-zA-Z0-9]{4}$/.test(text) ? text : '';
 }

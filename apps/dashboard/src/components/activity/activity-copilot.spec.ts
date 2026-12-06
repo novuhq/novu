@@ -69,12 +69,6 @@ describe('buildRequestsViewing', () => {
     });
   });
 
-  it('leaves out a key ending still being typed, which the table does not apply yet', () => {
-    expect(buildRequestsViewing(new URLSearchParams('apiKeyLast4=1a2&method=GET'))).toEqual({
-      filters: { method: 'GET' },
-    });
-  });
-
   it("keeps the exact route a link's urlPattern sets", () => {
     expect(buildRequestsViewing(new URLSearchParams('urlPattern=/v1/events/trigger'))).toEqual({
       filters: { urlPattern: '/v1/events/trigger' },

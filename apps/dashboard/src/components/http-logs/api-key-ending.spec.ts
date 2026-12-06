@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatApiKeyEnding, isApiKeyLast4, toApiKeyLast4 } from './api-key-ending';
+import { formatApiKeyEnding, toApiKeyLast4, toApiKeyLast4Filter } from './api-key-ending';
 
 describe('formatApiKeyEnding', () => {
   it('writes the ending like the API keys page', () => {
@@ -32,11 +32,11 @@ describe('toApiKeyLast4', () => {
   });
 });
 
-describe('isApiKeyLast4', () => {
-  it('accepts only a whole ending', () => {
-    expect(isApiKeyLast4('1a2b')).toBe(true);
-    expect(isApiKeyLast4('1a2')).toBe(false);
-    expect(isApiKeyLast4('1a-b')).toBe(false);
-    expect(isApiKeyLast4('')).toBe(false);
+describe('toApiKeyLast4Filter', () => {
+  it('filters by a whole ending only', () => {
+    expect(toApiKeyLast4Filter('1a2b')).toBe('1a2b');
+    expect(toApiKeyLast4Filter('1a2')).toBe('');
+    expect(toApiKeyLast4Filter('1a-b')).toBe('');
+    expect(toApiKeyLast4Filter('')).toBe('');
   });
 });

@@ -10,7 +10,7 @@ import type { LogsFilters } from '@/hooks/use-logs-url-state';
 import { buildLogsDateFilters } from '@/utils/logs-filters.utils';
 import { ROUTES } from '@/utils/routes';
 import { IS_CLOUD } from '../../config';
-import { toApiKeyLast4 } from './api-key-ending';
+import { toApiKeyLast4, toApiKeyLast4Filter } from './api-key-ending';
 import { LogsTextFilter } from './logs-text-filter';
 
 interface RequestsFiltersProps {
@@ -138,6 +138,7 @@ export function RequestsFilters({
         title="Key ending"
         value={filters.apiKeyLast4}
         normalize={toApiKeyLast4}
+        toValue={toApiKeyLast4Filter}
         onChange={(apiKeyLast4) => onFiltersChange({ apiKeyLast4 })}
         placeholder="Last 4 characters of the secret key"
       />
