@@ -4179,7 +4179,7 @@ importers:
         specifier: ^5.0.0
         version: 5.0.1
       cross-spawn:
-        specifier: ^7.1.0
+        specifier: 7.1.2
         version: 7.1.2
       diff:
         specifier: 9.0.0
