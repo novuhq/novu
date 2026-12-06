@@ -3,16 +3,14 @@ import {
   ChatProviderIdEnum,
   CredentialsKeyEnum,
   EmailProviderIdEnum,
-  getUnusedTwilioAuthCredentialKeys,
   IIntegration,
   IProviderConfig,
   PermissionsEnum,
   PushProviderIdEnum,
   SmsProviderIdEnum,
-  slackConfig,
   ToolProviderIdEnum,
 } from '@novu/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { RiInputField } from 'react-icons/ri';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -32,6 +30,7 @@ import { CredentialSection } from './credential-section';
 import { CustomSmtpSetup } from './custom-smtp-setup';
 import { GuidedCredentialsSetup } from './guided-credentials-setup';
 import { useIsActivityTrackingAvailable } from './hooks/use-is-activity-tracking-available';
+import { useVisibleProviderCredentials } from './hooks/use-visible-provider-credentials';
 import { IntegrationConditionsDrawer } from './integration-conditions-drawer';
 import { GeneralSettings } from './integration-general-settings';
 import { MsTeamsManualSetup } from './msteams-manual-setup';
@@ -137,22 +136,48 @@ type IntegrationConfigurationProps = {
 };
 
 const SUBSCRIBERS_DOCS_URL = 'https://docs.novu.co/platform/concepts/subscribers';
+/** "Register each subscriber's APNs deviceTokens from your iOS app": the tip for a provider that sends to devices. */
+function registerTokensTip(tokenName: string, appName: string): ReactNode {
+  return (
+    <>
+      Register each subscriber’s {tokenName} <code className="font-code">deviceTokens</code> from your {appName} so Novu
+      can reach their devices.
+    </>
+  );
+}
+
 /** How a subscriber's device tokens are set, in each push provider's integration docs. */
-const PUSH_DEVICE_TOKENS_DOCS: Partial<Record<string, { url: string; tokenName: string; appName: string }>> = {
+const PUSH_DEVICE_TOKENS_DOCS: Partial<Record<string, { url: string; tip: ReactNode }>> = {
   [PushProviderIdEnum.FCM]: {
     url: 'https://docs.novu.co/platform/integrations/push/fcm',
-    tokenName: 'FCM',
-    appName: 'app',
+    tip: registerTokensTip('FCM', 'app'),
   },
   [PushProviderIdEnum.APNS]: {
     url: 'https://docs.novu.co/platform/integrations/push/apns',
-    tokenName: 'APNs',
-    appName: 'iOS app',
+    tip: registerTokensTip('APNs', 'iOS app'),
   },
   [PushProviderIdEnum.EXPO]: {
     url: 'https://docs.novu.co/platform/integrations/push/expo-push',
-    tokenName: 'Expo push',
-    appName: 'app',
+    tip: registerTokensTip('Expo push', 'app'),
+  },
+  [PushProviderIdEnum.OneSignal]: {
+    url: 'https://docs.novu.co/platform/integrations/push/onesignal',
+    tip: (
+      <>
+        Set each subscriber’s <code className="font-code">deviceTokens</code> from your app: their OneSignal external
+        ID, or their player IDs on the player model.
+      </>
+    ),
+  },
+  // Novu skips push steps for subscribers without tokens on the integration, whatever the provider.
+  [PushProviderIdEnum.PushWebhook]: {
+    url: 'https://docs.novu.co/platform/integrations/push/push-webhook',
+    tip: (
+      <>
+        Novu calls your endpoint only for subscribers with <code className="font-code">deviceTokens</code> on this
+        integration, and passes them as <code className="font-code">target</code>. Set them from your app.
+      </>
+    ),
   },
 };
 const TEAMS_CONNECT_DOCS_URL = 'https://docs.novu.co/platform/integrations/chat/ms-teams-connect';
@@ -425,10 +450,6 @@ export function IntegrationSettings({
 
     form.setValue(`configurations.${ACTIVITY_TRACKING_ENABLER}`, 'true');
   }, [isTrackingAvailable, shouldDefaultTrackingOn]);
-  const unusedCredentialKeys = useMemo(
-    () => (provider.id === SmsProviderIdEnum.Twilio ? getUnusedTwilioAuthCredentialKeys(authMethod) : []),
-    [provider.id, authMethod]
-  );
 
   useEffect(() => {
     if (mode === 'create') {
@@ -478,29 +499,14 @@ export function IntegrationSettings({
     ? handleWhatsAppCredentialsPaste
     : handleSlackCredentialsPaste;
 
-  const providerCredentials = useMemo(() => {
-    let credentials = provider.credentials;
-
-    if (provider.id === ChatProviderIdEnum.Slack) {
-      // For existing integrations (update mode), show HMAC if it is true in credentials
-      if (mode === 'update' && integration?.credentials?.hmac === true) {
-        credentials = provider.credentials;
-      } else {
-        // For new integrations (create mode), use config without HMAC
-        credentials = slackConfig;
-      }
-    }
-
-    const visibleCredentials = credentials.filter(
-      (credential) => credential.hidden !== true && !unusedCredentialKeys.includes(credential.key)
-    );
-
-    if (isAgentOnboarding) {
-      return visibleCredentials.filter((credential) => credential.key !== CredentialsKeyEnum.RedirectUrl);
-    }
-
-    return visibleCredentials;
-  }, [provider.id, provider.credentials, mode, integration?.credentials, isAgentOnboarding, unusedCredentialKeys]);
+  const providerCredentials = useVisibleProviderCredentials({
+    provider,
+    integration,
+    mode,
+    environmentId,
+    authMethod,
+    isAgentOnboarding,
+  });
 
   const credentialFields = (
     <>
@@ -689,9 +695,7 @@ export function IntegrationSettings({
               <>
                 {pushDeviceTokens ? (
                   <SetupTip>
-                    Register each subscriber’s {pushDeviceTokens.tokenName}{' '}
-                    <code className="font-code">deviceTokens</code> from your {pushDeviceTokens.appName} so Novu can
-                    reach their devices.{' '}
+                    {pushDeviceTokens.tip}{' '}
                     <a href={pushDeviceTokens.url} target="_blank" rel="noopener noreferrer" className="underline">
                       Read docs
                     </a>
@@ -699,8 +703,22 @@ export function IntegrationSettings({
                   </SetupTip>
                 ) : guidedSetupProviderId && provider.channel === ChannelTypeEnum.SMS ? (
                   <SetupTip>
-                    Novu texts each subscriber’s <code className="font-code">phone</code>. Set it when you create or
-                    identify subscribers.{' '}
+                    {provider.id === SmsProviderIdEnum.GenericSms ? (
+                      <>
+                        Novu sends each subscriber’s <code className="font-code">phone</code> to your endpoint as{' '}
+                        <code className="font-code">to</code>.
+                      </>
+                    ) : provider.id === SmsProviderIdEnum.SNS ? (
+                      <>
+                        Novu texts each subscriber’s <code className="font-code">phone</code>, which SNS takes only in
+                        E.164 format, such as <code className="font-code">+14155550132</code>.
+                      </>
+                    ) : (
+                      <>
+                        Novu texts each subscriber’s <code className="font-code">phone</code>.
+                      </>
+                    )}{' '}
+                    Set it when you create or identify subscribers.{' '}
                     <a href={SUBSCRIBERS_DOCS_URL} target="_blank" rel="noopener noreferrer" className="underline">
                       Read docs
                     </a>
@@ -708,8 +726,17 @@ export function IntegrationSettings({
                   </SetupTip>
                 ) : guidedSetupProviderId || isCustomSmtp ? (
                   <SetupTip>
-                    Novu emails each subscriber’s <code className="font-code">email</code>. Set it when you create or
-                    identify subscribers.{' '}
+                    {provider.id === EmailProviderIdEnum.EmailWebhook ? (
+                      <>
+                        Novu sends each subscriber’s <code className="font-code">email</code> to your endpoint as the
+                        recipient.
+                      </>
+                    ) : (
+                      <>
+                        Novu emails each subscriber’s <code className="font-code">email</code>.
+                      </>
+                    )}{' '}
+                    Set it when you create or identify subscribers.{' '}
                     <a href={SUBSCRIBERS_DOCS_URL} target="_blank" rel="noopener noreferrer" className="underline">
                       Read docs
                     </a>

@@ -35,7 +35,8 @@ function buildHarness() {
     agentIntegrationRepository as any,
     agentRepository as any,
     agentInboxFeatures as any,
-    logger as any
+    logger as any,
+    { record: sinon.stub().resolves() } as any
   );
 
   return { usecase, integrationRepository, agentIntegrationRepository, agentRepository, agentInboxFeatures, logger };

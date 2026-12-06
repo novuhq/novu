@@ -6,6 +6,7 @@ import type {
   GetChannelConnectionArgs,
 } from '../../../channel-connections/types';
 import { useNovu } from '../../context';
+import { createIdentitySwitchEffect } from '../../core/stores/events';
 
 export const useChannelConnection = (connectionIdentifier: Accessor<string | undefined>) => {
   const novuAccessor = useNovu();
@@ -22,6 +23,8 @@ export const useChannelConnection = (connectionIdentifier: Accessor<string | und
       return null;
     }
   });
+
+  createIdentitySwitchEffect(novuAccessor, { reset: () => mutate(null), refetch: () => void refetch() });
 
   const generateConnectOAuthUrl = async (args: GenerateConnectOAuthUrlArgs) => {
     return novuAccessor().channelConnections.generateConnectOAuthUrl(args);

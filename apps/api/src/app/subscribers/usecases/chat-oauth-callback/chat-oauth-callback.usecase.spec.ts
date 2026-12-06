@@ -107,7 +107,8 @@ describe('ChatOauthCallback (deprecated per-subscriber chat OAuth)', () => {
       createSubscriber as any,
       createChannelEndpoint as any,
       sinon.createStubInstance(PinoLogger) as any,
-      apiKeyRevocationService as any
+      apiKeyRevocationService as any,
+      { isRequired: async () => false } as any
     );
   });
 

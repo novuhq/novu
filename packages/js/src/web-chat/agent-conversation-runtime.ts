@@ -180,6 +180,8 @@ export class AgentConversationRuntime {
       return;
     }
 
+    // A view still holding this runtime (a conversation the app passed in) must not keep the last messages.
+    this.#publish(createEmptySnapshot(this.key));
     this.#disposed = true;
     this.#stopListening?.();
     this.#stopListening = undefined;

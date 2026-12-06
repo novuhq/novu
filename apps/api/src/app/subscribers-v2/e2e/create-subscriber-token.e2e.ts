@@ -188,12 +188,13 @@ describe('Create subscriber token - /v2/subscribers/:subscriberId/tokens (POST) 
     ['login token', {}],
     ['topic grant', { topic: 'ticket:1' }],
   ] as const) {
-    it(`should return 404 for a ${name} when subscriber tokens are disabled`, async () => {
+    it(`should return 403 subscriber_tokens_disabled for a ${name} when subscriber tokens are disabled`, async () => {
       process.env.IS_SUBSCRIBER_TOKENS_ENABLED = 'false';
 
       const res = await mint('sub-flag-off', body);
 
-      expect(res.status).to.equal(404);
+      expect(res.status).to.equal(403);
+      expect(res.body).to.include({ error: 'subscriber_tokens_disabled' });
     });
   }
 

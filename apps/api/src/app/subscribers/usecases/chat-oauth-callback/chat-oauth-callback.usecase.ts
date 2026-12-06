@@ -5,6 +5,7 @@ import {
   decryptCredentials,
   FeatureFlagsService,
   PinoLogger,
+  SubscriberTokensRequirement,
 } from '@novu/application-generic';
 import {
   ChannelTypeEnum,
@@ -19,6 +20,7 @@ import axios from 'axios';
 import { ApiKeyRevocationService } from '../../../auth/api-key-revocation/api-key-revocation.service';
 import { CreateChannelEndpointCommand } from '../../../channel-endpoints/usecases/create-channel-endpoint/create-channel-endpoint.command';
 import { CreateChannelEndpoint } from '../../../channel-endpoints/usecases/create-channel-endpoint/create-channel-endpoint.usecase';
+import { subscriberTokenRequiredForSession } from '../../../shared/utils/subscriber-token-required.error';
 import { assertLegacyChatOauthHmac } from '../chat-oauth/chat-oauth.usecase';
 import {
   assertLegacyChatOauthIntegrationHmacEnabled,
@@ -61,7 +63,8 @@ export class ChatOauthCallback {
     private createSubscriberUsecase: CreateOrUpdateSubscriberUseCase,
     private createChannelEndpoint: CreateChannelEndpoint,
     private logger: PinoLogger,
-    private apiKeyRevocationService: ApiKeyRevocationService
+    private apiKeyRevocationService: ApiKeyRevocationService,
+    private subscriberTokensRequirement: SubscriberTokensRequirement
   ) {
     this.logger.setContext(ChatOauthCallback.name);
   }
@@ -75,6 +78,15 @@ export class ChatOauthCallback {
       this.organizationRepository,
       routingEnvironmentId
     );
+    if (
+      await this.subscriberTokensRequirement.isRequired({
+        organizationId: organization._id,
+        environmentId: routingEnvironmentId,
+      })
+    ) {
+      throw subscriberTokenRequiredForSession();
+    }
+
     const hmacRequiredEnabled = await isLegacySubscriberChatOauthHmacRequired(this.featureFlagsService, organization);
 
     const routing = await this.resolveRouting(command);

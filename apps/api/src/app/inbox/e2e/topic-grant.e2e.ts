@@ -116,8 +116,8 @@ describe('Subscribe with a topic grant - /inbox/topics/:topicKey/subscriptions (
 
     const res = await session.testAgent.post('/v1/inbox/session').send({ subscriberToken });
 
-    expect(res.status).to.equal(400);
-    expect(res.body).to.include({ message: 'Please provide a valid HMAC hash' });
+    expect(res.status).to.equal(401);
+    expect(res.body).to.include({ error: 'subscriber_token_invalid' });
   });
 
   it('should subscribe and unsubscribe without a grant as before', async () => {

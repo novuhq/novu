@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
-import { InstrumentUsecase, PinoLogger } from '@novu/application-generic';
+import { InstrumentUsecase, PinoLogger, runAsAuditActor } from '@novu/application-generic';
+import { AuditActorTypeEnum, AuditSourceEnum } from '@novu/shared';
 
 import type { WhatsAppEmbeddedSignupResponseDto } from '../../dtos/whatsapp-embedded-signup.dto';
 import {
@@ -44,17 +45,24 @@ export class CompleteWhatsAppSignupLink {
 
     let result: WhatsAppEmbeddedSignupResponseDto;
     try {
-      result = await this.embeddedSignupUsecase.execute(
-        WhatsAppEmbeddedSignupCommand.create({
-          userId: SYNTHETIC_USER_ID,
-          environmentId: payload.env,
-          organizationId: payload.org,
-          code: command.code,
-          wabaId: command.wabaId,
-          phoneNumberId: command.phoneNumberId,
-          integrationIdentifier: payload.iid,
-          agentIdentifier: payload.aid,
-        })
+      // Opened from a link with no one signed in, so Novu isn't told who connected WhatsApp.
+      result = await runAsAuditActor(
+        { type: AuditActorTypeEnum.UNKNOWN },
+        AuditSourceEnum.DASHBOARD,
+        () =>
+          this.embeddedSignupUsecase.execute(
+            WhatsAppEmbeddedSignupCommand.create({
+              userId: SYNTHETIC_USER_ID,
+              environmentId: payload.env,
+              organizationId: payload.org,
+              code: command.code,
+              wabaId: command.wabaId,
+              phoneNumberId: command.phoneNumberId,
+              integrationIdentifier: payload.iid,
+              agentIdentifier: payload.aid,
+            })
+          ),
+        { keepRequestOrigin: true }
       );
     } catch (err) {
       await this.releaseToken(command.token, claimed);

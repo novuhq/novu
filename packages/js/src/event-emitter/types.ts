@@ -88,7 +88,7 @@ type NotificationsReadAllEvents = BaseEvents<
 >;
 type NotificationsSeenAllEvents = BaseEvents<
   'notifications.seen_all',
-  { notificationIds: string[] } | { tags?: TagsFilter; data?: Record<string, unknown> } | {},
+  { notificationIds: string[] } | { tags?: TagsFilter; data?: Record<string, unknown> } | Record<string, never>,
   Notification[]
 >;
 type NotificationsArchivedAllEvents = BaseEvents<
@@ -174,6 +174,12 @@ type ChannelEndpointLinkEvents = BaseEvents<
 type SocketConnectEvents = BaseEvents<'socket.connect', { socketUrl: string }, undefined>;
 type SocketDisconnectEvents = {
   'socket.disconnect.resolved': NovuResolvedEvent<{ socketUrl: string }, undefined>;
+  /**
+   * The socket opened again after it was down, and events sent meanwhile were missed: refetch what is shown.
+   * Also emitted after the SDK moved the socket to a renewed session, and for the first open of a connection whose
+   * first attempt failed. Not emitted for a first open that succeeded at once, nor after `disconnect()` and `connect()`.
+   */
+  'socket.reconnect.resolved': NovuResolvedEvent<{ socketUrl: string }, undefined>;
 };
 export type NotificationReceivedEvent = `notifications.${WebSocketEvent.RECEIVED}`;
 export type NotificationUnseenEvent = `notifications.${WebSocketEvent.UNSEEN}`;

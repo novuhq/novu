@@ -28,7 +28,8 @@ describe('RegenerateApiKeys', () => {
       environmentRepository as never,
       generateUniqueApiKey as never,
       new GetApiKeys(environmentRepository as never, apiKeyRevocationService as never),
-      inMemoryLRUCacheService as never
+      inMemoryLRUCacheService as never,
+      { record: sinon.stub().resolves() } as never
     );
 
     return { useCase, inMemoryLRUCacheService };

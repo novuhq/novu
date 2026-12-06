@@ -1,6 +1,6 @@
 {
   "name": "novu",
-  "version": "2.21.5",
+  "version": "2.21.6",
   "description": "Novu CLI. Run Novu Studio and sync workflows with Novu Cloud",
   "main": "src/index.js",
   "publishConfig": {
@@ -86,7 +86,7 @@
     "clipboardy": "4.0.0",
     "commander": "^9.0.0",
     "configstore": "^5.0.0",
-    "cross-spawn": "7.0.5",
+    "cross-spawn": "7.1.2",
     "diff": "9.0.0",
     "dotenv": "^16.6.1",
     "esbuild": "^0.28.1",

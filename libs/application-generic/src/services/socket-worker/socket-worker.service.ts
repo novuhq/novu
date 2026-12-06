@@ -4,6 +4,7 @@ import { ChannelTypeEnum, FeatureFlagsKeysEnum, WebSocketEventEnum } from '@novu
 import got, { HTTPError, RequestError } from 'got';
 
 import { FeatureFlagsService } from '../feature-flags';
+import { SubscriberTokensRequirement } from '../subscriber-tokens';
 
 const LOG_CONTEXT = 'SocketWorkerService';
 
@@ -20,12 +21,14 @@ type UnseenCountPaginationIndication = {
 export interface SendMessageParams {
   userId: string;
   event: string;
-  data: any;
-  organizationId?: string;
-  environmentId?: string;
+  data?: Record<string, unknown>;
+  organizationId: string;
+  environmentId: string;
   subscriberId?: string;
   contextKeys: string[];
 }
+
+type DispatchParams = SendMessageParams & { subscriberTokensRequired: boolean };
 
 @Injectable()
 export class SocketWorkerService {
@@ -39,34 +42,33 @@ export class SocketWorkerService {
 
   constructor(
     private featureFlagsService: FeatureFlagsService,
-    private messageRepository: MessageRepository
+    private messageRepository: MessageRepository,
+    private subscriberTokensRequirement: SubscriberTokensRequirement
   ) {
     this.socketWorkerUrl = process.env.SOCKET_WORKER_URL;
     this.socketWorkerApiKey = process.env.INTERNAL_SERVICES_API_KEY;
   }
 
   async sendMessage(params: SendMessageParams): Promise<void> {
+    const dispatchParams = {
+      ...params,
+      subscriberTokensRequired: await this.subscriberTokensRequirement.isRequiredForDelivery(params),
+    };
+
     switch (params.event) {
       case WebSocketEventEnum.RECEIVED:
-        return this.handleReceivedEvent(params);
+        return this.handleReceivedEvent(dispatchParams);
       case WebSocketEventEnum.UNREAD:
-        return this.handleUnreadEvent(params);
+        return this.sendUnreadCountChange(dispatchParams);
       case WebSocketEventEnum.UNSEEN:
-        return this.handleUnseenEvent(params);
+        return this.sendUnseenCountChange(dispatchParams);
       default:
-        return this.sendMessageInternal(params);
+        return this.sendMessageInternal(dispatchParams);
     }
   }
 
-  private async handleReceivedEvent({
-    userId,
-    event,
-    data,
-    organizationId,
-    environmentId,
-    subscriberId,
-    contextKeys,
-  }: SendMessageParams): Promise<void> {
+  private async handleReceivedEvent(params: DispatchParams): Promise<void> {
+    const { data, environmentId } = params;
     const { messageId } = data || {};
     const storedMessage = await this.messageRepository.findOne({
       _id: messageId,
@@ -79,41 +81,12 @@ export class SocketWorkerService {
       return;
     }
 
-    await this.sendMessageInternal({
-      userId,
-      event,
-      data: { message: storedMessage },
-      organizationId,
-      environmentId,
-      subscriberId,
-      contextKeys,
-    });
+    await this.sendMessageInternal({ ...params, data: { message: storedMessage } });
 
     // Only recalculate the counts if we send a messageId/message.
     if (messageId) {
-      await Promise.all([
-        this.sendUnseenCount(userId, environmentId, contextKeys, organizationId),
-        this.sendUnreadCount(userId, environmentId, contextKeys, organizationId),
-      ]);
+      await Promise.all([this.sendUnseenCountChange(params), this.sendUnreadCountChange(params)]);
     }
-  }
-
-  private async handleUnreadEvent({
-    userId,
-    environmentId,
-    organizationId,
-    contextKeys,
-  }: SendMessageParams): Promise<void> {
-    await this.sendUnreadCount(userId, environmentId, contextKeys, organizationId);
-  }
-
-  private async handleUnseenEvent({
-    userId,
-    environmentId,
-    organizationId,
-    contextKeys,
-  }: SendMessageParams): Promise<void> {
-    await this.sendUnseenCount(userId, environmentId, contextKeys, organizationId);
   }
 
   private async sendMessageInternal({
@@ -124,7 +97,8 @@ export class SocketWorkerService {
     environmentId,
     subscriberId,
     contextKeys,
-  }: SendMessageParams): Promise<void> {
+    subscriberTokensRequired,
+  }: DispatchParams): Promise<void> {
     if (!this.socketWorkerUrl) {
       Logger.debug('Socket worker URL not configured, skipping dispatch', LOG_CONTEXT);
 
@@ -146,6 +120,7 @@ export class SocketWorkerService {
         environmentId,
         subscriberId,
         contextKeys,
+        subscriberTokensRequired,
       };
 
       Logger.debug(`Dispatching event ${event} to socket worker for user ${userId}`, LOG_CONTEXT);
@@ -191,12 +166,13 @@ export class SocketWorkerService {
     }
   }
 
-  private async sendUnreadCountChange(
-    userId: string,
-    environmentId: string,
-    contextKeys: string[],
-    organizationId?: string
-  ): Promise<void> {
+  private async sendUnreadCountChange({
+    userId,
+    environmentId,
+    organizationId,
+    contextKeys,
+    subscriberTokensRequired,
+  }: DispatchParams): Promise<void> {
     try {
       const [unreadCount, severityCounts] = await Promise.all([
         this.messageRepository.getCount(
@@ -251,6 +227,7 @@ export class SocketWorkerService {
         organizationId,
         environmentId,
         contextKeys,
+        subscriberTokensRequired,
       });
     } catch (error) {
       Logger.error(
@@ -260,12 +237,13 @@ export class SocketWorkerService {
     }
   }
 
-  private async sendUnseenCountChange(
-    userId: string,
-    environmentId: string,
-    contextKeys: string[],
-    organizationId?: string
-  ): Promise<void> {
+  private async sendUnseenCountChange({
+    userId,
+    environmentId,
+    organizationId,
+    contextKeys,
+    subscriberTokensRequired,
+  }: DispatchParams): Promise<void> {
     try {
       const unseenCount = await this.messageRepository.getCount(
         environmentId,
@@ -293,6 +271,7 @@ export class SocketWorkerService {
         organizationId,
         environmentId,
         contextKeys,
+        subscriberTokensRequired,
       });
     } catch (error) {
       Logger.error(
@@ -300,24 +279,6 @@ export class SocketWorkerService {
         LOG_CONTEXT
       );
     }
-  }
-
-  async sendUnseenCount(
-    userId: string,
-    environmentId: string,
-    contextKeys: string[],
-    organizationId?: string
-  ): Promise<void> {
-    return this.sendUnseenCountChange(userId, environmentId, contextKeys, organizationId);
-  }
-
-  async sendUnreadCount(
-    userId: string,
-    environmentId: string,
-    contextKeys: string[],
-    organizationId?: string
-  ): Promise<void> {
-    return this.sendUnreadCountChange(userId, environmentId, contextKeys, organizationId);
   }
 
   async isEnabled(environmentId?: string): Promise<boolean> {

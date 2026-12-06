@@ -48,6 +48,33 @@ export const AGENT_READINESS_TOOL_NAMES = ["get_agent_readiness"] as const;
 
 export type AgentReadinessToolName = (typeof AGENT_READINESS_TOOL_NAMES)[number];
 
+/** Every tool `registerSubscriberTools` registers, by public MCP name. */
+export const SUBSCRIBER_TOOL_NAMES = {
+	CREATE_SUBSCRIBER: "create_subscriber",
+	DELETE_SUBSCRIBER: "delete_subscriber",
+	FIND_SUBSCRIBERS: "find_subscribers",
+	GET_SUBSCRIBER: "get_subscriber",
+	UPDATE_SUBSCRIBER: "update_subscriber",
+} as const;
+
+export type SubscriberToolName = (typeof SUBSCRIBER_TOOL_NAMES)[keyof typeof SUBSCRIBER_TOOL_NAMES];
+
+/** Every tool `registerPreferenceTools` registers, by public MCP name. */
+export const PREFERENCE_TOOL_NAMES = {
+	GET_SUBSCRIBER_PREFERENCES: "get_subscriber_preferences",
+	UPDATE_SUBSCRIBER_PREFERENCES: "update_subscriber_preferences",
+} as const;
+
+export type PreferenceToolName = (typeof PREFERENCE_TOOL_NAMES)[keyof typeof PREFERENCE_TOOL_NAMES];
+
+/**
+ * Every tool `registerSubscriberCredentialRequestTool` registers, by public MCP name. Copilot
+ * only: the dashboard draws the form the value goes into, so it isn't on the hosted server.
+ */
+export const SUBSCRIBER_CREDENTIAL_TOOL_NAMES = ["request_subscriber_credential"] as const;
+
+export type SubscriberCredentialToolName = (typeof SUBSCRIBER_CREDENTIAL_TOOL_NAMES)[number];
+
 /** Every tool `registerSubscriberReachabilityTool` registers, by public MCP name. All are read-only. */
 export const SUBSCRIBER_REACHABILITY_TOOL_NAMES = ["get_subscriber_reachability"] as const;
 

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import {
   AgentEmailInboxQuotaService,
+  AuditLogService,
   analyticsService,
   CacheServiceHealthIndicator,
   ComputeJobWaitDurationService,
@@ -28,6 +29,7 @@ import {
   StepRunRepository,
   StepRunV2Repository,
   StepRunV2Writer,
+  SubscriberTokensRequirement,
   storageService,
   TraceLogRepository,
   TraceRollupRepository,
@@ -37,6 +39,7 @@ import {
 import {
   AgentIntegrationRepository,
   AgentRepository,
+  AuditEventRepository,
   ChangeRepository,
   CommunityMemberRepository,
   CommunityOrganizationRepository,
@@ -73,7 +76,6 @@ import { ApiKeyRevocationService } from '../auth/api-key-revocation/api-key-revo
 import { ActivityRetentionService } from './services/activity-retention.service';
 import { NovuTokens } from './services/novu-tokens.service';
 import { SubscriberSessionAuthStatsService } from './services/subscriber-session-auth-stats.service';
-import { SubscriberTokensRequirement } from './services/subscriber-tokens-requirement.service';
 import { getClientIp } from './utils/client-ip';
 
 function getDynamicAuthProviders() {
@@ -130,6 +132,7 @@ const DAL_MODELS = [
   AgentIntegrationRepository,
   DomainRepository,
   DomainRouteRepository,
+  AuditEventRepository,
 ];
 
 const dalService = {
@@ -163,6 +166,8 @@ const PROVIDERS = [
   // Here rather than in one module: every module that provides `GetApiKeys` needs it.
   ApiKeyRevocationService,
   AgentEmailInboxQuotaService,
+  // The hook every config or access change calls; it does nothing unless @novu/ee-audit-logs is loaded.
+  AuditLogService,
   SubscriberSessionAuthStatsService,
   SubscriberTokensRequirement,
   analyticsService,

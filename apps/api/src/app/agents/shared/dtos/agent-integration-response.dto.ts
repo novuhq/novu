@@ -50,6 +50,11 @@ export class AgentIntegrationResponseIntegrationDto {
   sharedInboxDisabled?: boolean;
 }
 
+export class AgentIntegrationResponsePlatformEventsDto {
+  @ApiProperty({ type: [String], description: 'Event types forwarded to the bridge as `onPlatformEvent`.' })
+  forward: string[];
+}
+
 export class AgentIntegrationResponseDto {
   @ApiProperty({ description: 'Agent–integration link document id.' })
   _id: string;
@@ -70,6 +75,12 @@ export class AgentIntegrationResponseDto {
     description: 'Set when the agent–integration link received its first inbound webhook delivery.',
   })
   connectedAt?: string | null;
+
+  @ApiPropertyOptional({
+    type: AgentIntegrationResponsePlatformEventsDto,
+    description: 'Platform events forwarded to the agent bridge. Absent when none are configured.',
+  })
+  platformEvents?: AgentIntegrationResponsePlatformEventsDto;
 
   @ApiProperty()
   createdAt: string;

@@ -1,9 +1,9 @@
 import { BadGatewayException } from '@nestjs/common';
-import { ChatProviderIdEnum } from '@novu/shared';
+import { AuditActionEnum, ChatProviderIdEnum } from '@novu/shared';
 import Axios from 'axios';
 import { expect } from 'chai';
 import sinon from 'sinon';
-
+import { fakeAuditLogService } from '../../audit-logs/e2e/audit-log.fake';
 import type { ResolvedTelegramAgent } from '../telegram-agent-link.resolver';
 import { ConfigureTelegramWebhookCommand } from './configure-telegram-webhook.command';
 import { ConfigureTelegramWebhook } from './configure-telegram-webhook.usecase';
@@ -43,14 +43,16 @@ describe('ConfigureTelegramWebhook', () => {
     const agentLinkResolver = { resolveOptional: sinon.stub().resolves(agent) };
     const botProfile = { apply: sinon.stub().resolves() };
     const agentInboxFeatures = { mascotLookOf: sinon.stub().resolves(null) };
+    const { service: auditLogService, reports } = fakeAuditLogService();
     const usecase = new ConfigureTelegramWebhook(
       integrationRepository as never,
       agentLinkResolver as never,
       botProfile as never,
-      agentInboxFeatures as never
+      agentInboxFeatures as never,
+      auditLogService as never
     );
 
-    return { usecase, integrationRepository, botProfile, agentInboxFeatures };
+    return { usecase, integrationRepository, botProfile, agentInboxFeatures, reports };
   }
 
   beforeEach(() => {
@@ -93,6 +95,22 @@ describe('ConfigureTelegramWebhook', () => {
 
     expect(result.botUsername).to.equal('atlas_bot');
     sinon.assert.callOrder(getMe, setWebhook, botProfile.apply, integrationRepository.update);
+  });
+
+  it('records the new webhook secret as an integration update, with the secret only as encrypted values', async () => {
+    const { usecase, integrationRepository, reports } = setup();
+
+    await usecase.execute(buildCommand());
+
+    expect(reports).to.have.length(1);
+    const report = reports[0];
+    const saved = integrationRepository.update.firstCall.args[1].$set['credentials.token'];
+    expect(report).to.deep.include({
+      action: AuditActionEnum.INTEGRATION_UPDATED,
+      before: { credentials: { token: undefined } },
+      after: { credentials: { token: saved } },
+    });
+    expect(saved).to.match(/^nvsk\./);
   });
 
   it('saves no secret when the webhook fails', async () => {

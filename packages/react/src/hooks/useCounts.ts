@@ -9,6 +9,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDataRef } from './internal/useDataRef';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
+import { useSocketReconnect } from './internal/useSocketReconnect';
 import { useWebSocketEvent } from './internal/useWebsocketEvent';
 import { useNovu, useRealtime } from './NovuProvider';
 
@@ -85,6 +86,16 @@ export const useCounts = (props: UseCountsProps): UseCountsResult => {
   const [isLoading, setIsLoading] = useState(true);
   const [isFetching, setIsFetching] = useState(false);
 
+  const { begin } = useIdentitySwitch(novu, {
+    reset: () => {
+      setCounts(undefined);
+      setError(undefined);
+      setIsLoading(!novu.isSignedOut);
+      setIsFetching(false);
+    },
+    refetch: () => void sync(),
+  });
+
   const sync = useCallback(
     async (notification?: Notification, overrideFilters?: NotificationFilter[]) => {
       const currentFilters = overrideFilters || filtersRef.current;
@@ -101,12 +112,16 @@ export const useCounts = (props: UseCountsProps): UseCountsResult => {
         return;
       }
 
+      const isCurrent = begin();
+      if (!isCurrent) {
+        return;
+      }
       const generation = ++syncGenerationRef.current;
       setIsFetching(true);
 
       const countsRes = await notifications.count({ filters: countFiltersToFetch });
 
-      if (generation !== syncGenerationRef.current) {
+      if (!isCurrent() || generation !== syncGenerationRef.current) {
         return;
       }
 
@@ -141,7 +156,7 @@ export const useCounts = (props: UseCountsProps): UseCountsResult => {
         return newCounts;
       });
     },
-    [notifications, filtersRef, onErrorRef, onSuccessRef]
+    [notifications, filtersRef, onErrorRef, onSuccessRef, begin]
   );
 
   useWebSocketEvent({
@@ -185,10 +200,7 @@ export const useCounts = (props: UseCountsProps): UseCountsResult => {
     await sync();
   }, [sync]);
 
-  useIdentitySwitch(novu, () => {
-    setCounts(undefined);
-    void sync();
-  });
+  useSocketReconnect(novu, () => void sync(), realtime);
 
   return { counts, error, refetch, isLoading, isFetching };
 };

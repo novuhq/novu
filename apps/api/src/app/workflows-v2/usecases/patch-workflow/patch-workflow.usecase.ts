@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import {
+  AuditLogService,
   BuildStepIssuesUsecase,
   computeWorkflowStatus,
   GetWorkflowUseCase,
@@ -13,6 +14,10 @@ import {
   SendWebhookMessage,
   WorkflowResponseDto,
   WorkflowWithPreferencesResponseDto,
+  workflowEntityAuditView,
+  workflowResource,
+  workflowStatusReport,
+  workflowUpdatedReport,
 } from '@novu/application-generic';
 import { LocalizationResourceEnum, NotificationTemplateEntity, NotificationTemplateRepository } from '@novu/dal';
 import { UserSessionData, WebhookEventEnum, WebhookObjectTypeEnum } from '@novu/shared';
@@ -29,7 +34,8 @@ export class PatchWorkflowUsecase {
     private moduleRef: ModuleRef,
     private logger: PinoLogger,
     private sendWebhookMessage: SendWebhookMessage,
-    private resourceValidatorService: ResourceValidatorService
+    private resourceValidatorService: ResourceValidatorService,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -60,6 +66,26 @@ export class PatchWorkflowUsecase {
     transientWorkflow.status = computeWorkflowStatus(transientWorkflow.active ?? false, transientWorkflow.steps);
 
     await this.persistWorkflow(transientWorkflow, command.user);
+
+    // What the patch changed, and, apart from that, whether it turned the workflow on or off.
+    const audit = await this.auditLogService.forOrganization(command.user.organizationId);
+    const { environmentId } = command.user;
+    await audit.record(() =>
+      workflowUpdatedReport(
+        environmentId,
+        workflowResource(transientWorkflow),
+        workflowEntityAuditView(persistedWorkflow),
+        workflowEntityAuditView(transientWorkflow)
+      )
+    );
+    await audit.record(() =>
+      workflowStatusReport(
+        environmentId,
+        workflowResource(transientWorkflow),
+        persistedWorkflow.active,
+        transientWorkflow.active
+      )
+    );
 
     const updatedWorkflow = await this.getWorkflowUseCase.execute({
       workflowIdOrInternalId: command.workflowIdOrInternalId,

@@ -1,11 +1,61 @@
 import type { Novu } from '@novu/js';
 import { subscribeToIdentitySwitch } from '@novu/js/internal';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDataRef } from './useDataRef';
+import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 
-/** Runs `onSwitch` when another subscriber or context signs in on `novu`, for example after a logout and login. */
-export const useIdentitySwitch = (novu: Novu, onSwitch: () => void): void => {
-  const onSwitchRef = useDataRef(onSwitch);
+type IdentitySwitchHandlers = {
+  /** Drops the previous identity's state. */
+  reset?: () => void;
+  /** Fetches the new identity's state. Not called for a replaced `novu`, whose own effects fetch. */
+  refetch: () => void;
+};
 
-  useEffect(() => subscribeToIdentitySwitch(novu, () => onSwitchRef.current()), [novu, onSwitchRef]);
+/**
+ * Handles who is signed in changing on `novu`, or `novu` being replaced. Returns `begin`: call it before a request
+ * touches any state. It returns `undefined` when this render's `novu` is not the committed one, so the caller does
+ * nothing; otherwise it returns `isCurrent`, and the caller drops the response unless it is still true.
+ */
+
+export const useIdentitySwitch = (
+  novu: Novu,
+  handlers: IdentitySwitchHandlers
+): { begin: () => (() => boolean) | undefined } => {
+  const handlersRef = useDataRef(handlers);
+  // The committed client, not the rendered one: a render React abandons must not invalidate the client on screen.
+  const committedNovuRef = useRef(novu);
+  const generationRef = useRef(0);
+  const [renderedNovu, setRenderedNovu] = useState(novu);
+
+  if (renderedNovu !== novu) {
+    setRenderedNovu(novu);
+    handlers.reset?.();
+  }
+
+  useIsomorphicLayoutEffect(() => {
+    committedNovuRef.current = novu;
+  }, [novu]);
+
+  useEffect(
+    () =>
+      subscribeToIdentitySwitch(novu, {
+        reset: () => {
+          generationRef.current += 1;
+          handlersRef.current.reset?.();
+        },
+        refetch: () => handlersRef.current.refetch(),
+      }),
+    [novu, handlersRef]
+  );
+
+  const begin = useCallback(() => {
+    if (committedNovuRef.current !== novu) {
+      return undefined;
+    }
+    const generation = generationRef.current;
+
+    return () => committedNovuRef.current === novu && generationRef.current === generation;
+  }, [novu]);
+
+  return { begin };
 };

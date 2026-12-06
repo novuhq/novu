@@ -1,8 +1,8 @@
 import { promises as dnsPromises, type MxRecord } from 'node:dns';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { PinoLogger } from '@novu/application-generic';
+import { AuditLogService, PinoLogger } from '@novu/application-generic';
 import { DomainRepository } from '@novu/dal';
-import { DomainStatusEnum } from '@novu/shared';
+import { AuditActionEnum, AuditResourceTypeEnum, DomainStatusEnum } from '@novu/shared';
 
 import { DomainResponseDto } from '../../dtos/domain-response.dto';
 import { toDomainResponse } from '../../mappers/domain-response.mapper';
@@ -14,7 +14,8 @@ import { VerifyDomainCommand } from './verify-domain.command';
 export class VerifyDomain {
   constructor(
     private readonly domainRepository: DomainRepository,
-    private readonly logger: PinoLogger
+    private readonly logger: PinoLogger,
+    private readonly auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -43,6 +44,7 @@ export class VerifyDomain {
       (mxRecordConfigured && domain.status !== DomainStatusEnum.VERIFIED)
     ) {
       const newStatus = mxRecordConfigured ? DomainStatusEnum.VERIFIED : DomainStatusEnum.PENDING;
+      const isNewlyVerified = newStatus === DomainStatusEnum.VERIFIED && domain.status !== DomainStatusEnum.VERIFIED;
 
       await this.domainRepository.update(
         {
@@ -55,6 +57,15 @@ export class VerifyDomain {
 
       domain.mxRecordConfigured = mxRecordConfigured;
       domain.status = newStatus;
+
+      // Only verifying is a change someone made; a check that finds the MX record gone is Novu's own finding.
+      if (isNewlyVerified) {
+        await this.auditLogService.record(command.organizationId, () => ({
+          action: AuditActionEnum.DOMAIN_VERIFIED,
+          environmentId: command.environmentId,
+          resource: { type: AuditResourceTypeEnum.DOMAIN, id: domain._id, name: domain.name },
+        }));
+      }
     }
 
     return {
