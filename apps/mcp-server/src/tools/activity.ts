@@ -39,7 +39,8 @@ const RUN_REQUESTS_SCAN = 50;
 const REQUESTS_PAGE_SIZE = 100;
 const REQUESTS_SCAN_CAP = 500;
 /**
- * Every secret-key API request is logged with source `http`, so the trigger routes are found by method and path.
+ * Request logs can hold any secret-key API request, each with source `http`, so the trigger routes are found by
+ * method and path.
  * `endpoint` is a contains match on the route, so it also keeps the bulk and broadcast routes.
  */
 const TRIGGER_ROUTES_FILTER = { endpoint: "/v1/events/trigger", method: "POST" } as const;

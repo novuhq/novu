@@ -744,7 +744,6 @@ describe("get_trigger_requests", () => {
 		);
 
 		const query = api.urls[0].searchParams;
-		// Every secret-key API request is logged with source http, so the trigger routes are found by method and path.
 		expect(query.get("method")).toBe("POST");
 		expect(query.get("endpoint")).toBe("/v1/events/trigger");
 		expect(query.has("source")).toBe(false);
