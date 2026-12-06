@@ -23,6 +23,7 @@ import { expectMemberFromDashboard } from './audit-e2e.helpers';
 
 const CLIENT_IP = '198.51.100.23';
 const EMMA_EMAIL = 'emma.wright@acme.com';
+const EMMA_PHOTO = 'https://img.clerk.com/emma.png';
 const BROWSER = 'Mozilla/5.0 (Macintosh) Chrome/158.0.0.0';
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -127,9 +128,12 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
     return { id: organization._id, clerkId };
   }
 
+  /** Emma's membership as Clerk's API lists it: she is an admin in each organization. */
   function membershipOf(novuOrganizationId: string) {
     return {
+      role: 'org:admin',
       organization: { id: `org_of_${novuOrganizationId}`, publicMetadata: { externalOrgId: novuOrganizationId } },
+      publicUserData: { userId: clerkUserId, imageUrl: EMMA_PHOTO },
     };
   }
 
@@ -141,6 +145,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       external_id: session.user._id,
       first_name: 'Emma',
       last_name: 'Wright',
+      image_url: EMMA_PHOTO,
       primary_email_address_id: 'idn_primary',
       email_addresses: [{ id: 'idn_primary', object: 'email_address', email_address: EMMA_EMAIL }],
       password_enabled: true,
@@ -160,8 +165,8 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       identifier: EMMA_EMAIL,
       first_name: 'Emma',
       last_name: 'Wright',
-      image_url: '',
-      has_image: false,
+      image_url: EMMA_PHOTO,
+      has_image: true,
     };
   }
 
@@ -239,8 +244,17 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
     return found.flat();
   }
 
-  function person() {
-    return { type: AuditActorTypeEnum.MEMBER, id: session.user._id, name: 'Emma Wright', email: EMMA_EMAIL };
+  /** Emma as an actor, with her photo from Clerk and her role in the organization the row is for. */
+  function person(role: string) {
+    return {
+      type: AuditActorTypeEnum.MEMBER,
+      id: session.user._id,
+      externalId: clerkUserId,
+      name: 'Emma Wright',
+      email: EMMA_EMAIL,
+      imageUrl: EMMA_PHOTO,
+      role,
+    };
   }
 
   function account() {
@@ -263,7 +277,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       const events = await eventsOf(AuditActionEnum.USER_SIGNED_IN);
 
       expectOncePerEnterpriseOrganization(events);
-      expect(events[0].actor).to.deep.equal(person());
+      expect(events[0].actor).to.deep.equal(person('org:admin'));
       expect(events[0].resource).to.deep.equal(account());
       expect(events[0].details).to.deep.equal({ sessionId: 'sess_nv9702' });
     });
@@ -290,7 +304,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       const events = await eventsOf(AuditActionEnum.USER_SIGNED_OUT);
 
       expectOncePerEnterpriseOrganization(events);
-      expect(events[0].actor).to.deep.equal(person());
+      expect(events[0].actor).to.deep.equal(person('org:admin'));
     });
 
     it('records a revoked session once in every Enterprise organization of the account', async () => {
@@ -299,7 +313,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       const events = await eventsOf(AuditActionEnum.USER_SESSION_REVOKED);
 
       expectOncePerEnterpriseOrganization(events);
-      expect(events[0].actor).to.deep.equal(person());
+      expect(events[0].actor).to.deep.equal(person('org:admin'));
     });
 
     it('records a new password once, by the date Clerk keeps for it', async () => {
@@ -313,7 +327,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       const events = await eventsOf(AuditActionEnum.USER_PASSWORD_CHANGED);
 
       expectOncePerEnterpriseOrganization(events);
-      expect(events[0].actor).to.deep.equal(person());
+      expect(events[0].actor).to.deep.equal(person('org:admin'));
       expect(events[0].resource).to.deep.equal(account());
     });
 
@@ -339,7 +353,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       const events = await eventsOf(AuditActionEnum.USER_MFA_ENABLED);
 
       expectOncePerEnterpriseOrganization(events);
-      expect(events[0].actor).to.deep.equal(person());
+      expect(events[0].actor).to.deep.equal(person('org:admin'));
     });
 
     it('records MFA turned off once in every Enterprise organization of the account', async () => {
@@ -383,7 +397,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       const events = await eventsOf(AuditActionEnum.USER_DELETED);
 
       expectOncePerEnterpriseOrganization(events);
-      expect(events[0].actor).to.deep.equal(person());
+      expect(events[0].actor).to.deep.equal(person('org:viewer'));
       expect(events[0].resource).to.deep.equal(account());
       expect(await eventsOf(AuditActionEnum.MEMBER_REMOVED)).to.deep.equal([]);
     });
@@ -415,7 +429,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       expect(events).to.have.length(1);
       expect(events[0]).to.deep.include({
         _organizationId: enterprise.id,
-        actor: person(),
+        actor: person('org:viewer'),
         resource: { type: AuditResourceTypeEnum.MEMBER, id: session.user._id, name: 'Emma Wright' },
         details: { role: 'org:viewer' },
         ip: CLIENT_IP,
@@ -453,11 +467,37 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       expect(events).to.have.length(1);
       expect(events[0]).to.deep.include({
         _organizationId: enterprise.id,
-        actor: person(),
+        actor: person('org:admin'),
         resource: { type: AuditResourceTypeEnum.MEMBER, id: 'orginv_nv9702', name: 'carla@acme.com' },
         details: { role: 'org:viewer' },
         source: AuditSourceEnum.DASHBOARD,
         ip: CLIENT_IP,
+      });
+    });
+
+    it("still records an invite when Clerk can't say the inviter's role, without the role", async () => {
+      clerk.users.getOrganizationMembershipList.rejects(new Error('Clerk is not answering'));
+
+      await sendClerkEvent('organizationInvitation.created', {
+        id: 'orginv_nv9700',
+        object: 'organization_invitation',
+        email_address: 'dan@acme.com',
+        role: 'org:viewer',
+        organization_id: enterprise.clerkId,
+        status: 'pending',
+        inviter_id: clerkUserId,
+        public_inviter_data: { user_id: clerkUserId, first_name: 'Emma', last_name: 'Wright', identifier: EMMA_EMAIL },
+      });
+
+      const events = await eventsOf(AuditActionEnum.MEMBER_INVITED);
+
+      expect(events).to.have.length(1);
+      expect(events[0].actor).to.deep.equal({
+        type: AuditActorTypeEnum.MEMBER,
+        id: session.user._id,
+        externalId: clerkUserId,
+        name: 'Emma Wright',
+        email: EMMA_EMAIL,
       });
     });
 
@@ -597,9 +637,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       expect(await eventsOf(AuditActionEnum.USER_SIGNED_IN)).to.deep.equal([]);
     });
 
-    it("records a rename nowhere, and leaves Novu's copy of the name as it was", async () => {
-      const previousName = (await organizationRepository.findById(enterprise.id))?.name;
-
+    it("records a rename nowhere, but still updates Novu's copy of the name", async () => {
       await sendClerkEvent('organization.updated', {
         id: enterprise.clerkId,
         object: 'organization',
@@ -608,7 +646,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       });
 
       expect(await eventsOf(AuditActionEnum.ORGANIZATION_UPDATED)).to.deep.equal([]);
-      expect((await organizationRepository.findById(enterprise.id))?.name).to.equal(previousName);
+      expect((await organizationRepository.findById(enterprise.id))?.name).to.equal('Acme While Off');
     });
   });
 });

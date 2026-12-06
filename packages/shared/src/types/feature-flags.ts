@@ -390,9 +390,10 @@ export enum FeatureFlagsKeysEnum {
    */
   IS_INTEGRATION_STORE_V_2_ENABLED = 'IS_INTEGRATION_STORE_V_2_ENABLED',
   /**
-   * Records config and access changes in the audit log, for an organization whose plan includes audit logs.
-   * Organization-scoped. Create the boolean in LaunchDarkly for cloud. Self-hosted Enterprise, set
-   * `IS_AUDIT_LOGS_ENABLED=true` (API). Default off.
+   * Records config and access changes in the audit log, for an organization whose plan includes audit logs, and
+   * shows the Audit logs tab under Activity. Organization-scoped. Create the boolean in LaunchDarkly for cloud and
+   * make it available to client-side SDKs. Self-hosted Enterprise, set `IS_AUDIT_LOGS_ENABLED=true` (API) and
+   * `VITE_IS_AUDIT_LOGS_ENABLED=true` (dashboard). Default off.
    */
   IS_AUDIT_LOGS_ENABLED = 'IS_AUDIT_LOGS_ENABLED',
 }

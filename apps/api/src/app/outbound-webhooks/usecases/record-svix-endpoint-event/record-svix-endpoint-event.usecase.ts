@@ -1,8 +1,18 @@
 import { BadRequestException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
-import { AuditActorInput, AuditLogService, PinoLogger, SvixClient } from '@novu/application-generic';
+import {
+  AuditActorInput,
+  AuditLogService,
+  AuditScope,
+  CacheService,
+  PinoLogger,
+  SvixClient,
+  WebhookEndpointState,
+  WebhookEndpointStates,
+} from '@novu/application-generic';
 import { EnvironmentRepository } from '@novu/dal';
 import { AuditActionEnum, AuditActorTypeEnum, AuditResourceTypeEnum, AuditSourceEnum } from '@novu/shared';
 import { Webhook, WebhookVerificationError } from 'svix';
+import { EndpointChange, endpointUpdateChanges, isWithinToggleWindow } from './endpoint-update-changes';
 
 /** The operational events Svix sends about an environment's webhook endpoints, and what each one records. */
 const ENDPOINT_ACTIONS: Record<string, AuditActionEnum> = {
@@ -13,8 +23,21 @@ const ENDPOINT_ACTIONS: Record<string, AuditActionEnum> = {
   'endpoint.enabled': AuditActionEnum.WEBHOOK_ENDPOINT_ENABLED,
 };
 
+/**
+ * How long an update about an endpoint the audit log has no state for waits for the toggle Svix may send with it, so
+ * turning an endpoint on or off records one row whichever of its two events arrives first. They arrive within
+ * milliseconds of each other.
+ */
+export const TOGGLE_WAIT_MS = 2 * 1000;
+
+/** How long what a message from Svix found is kept: Svix delivers a message again for about a day after a failure. */
+const SVIX_MESSAGE_TTL_SECONDS = 2 * 24 * 60 * 60;
+
 /** The Svix app of an environment is created with this id; see `generateWebhookAppId`. */
 const APP_UID_PATTERN = /^o-([a-f0-9]{24})-e-([a-f0-9]{24})$/;
+
+/** The organization's audit log webhooks have a Svix app of their own, with this id. */
+const AUDIT_APP_UID_PATTERN = /^o-([a-f0-9]{24})-audit$/;
 
 const SVIX_ACTOR: AuditActorInput = { type: AuditActorTypeEnum.SERVICE, id: AuditSourceEnum.SVIX, name: 'Svix' };
 
@@ -31,15 +54,25 @@ type SvixEndpointEvent = { type: string; data: EndpointEventData };
 export type SvixEventHeaders = { 'svix-id': string; 'svix-timestamp': string; 'svix-signature': string };
 
 /**
- * Records changes to an environment's webhook endpoints, which people make in Svix's portal inside the dashboard,
- * from the operational webhooks Svix sends about them. Svix doesn't say who made a change, so it shows an unknown
- * person from the dashboard; Svix turning off an endpoint that keeps failing shows Svix.
+ * Records changes to webhook endpoints, which people make in Svix's portal inside the dashboard, from the operational
+ * webhooks Svix sends about them: an environment's endpoints, and the organization's audit log endpoints, which belong
+ * to no environment. Svix doesn't say who made a change, so it shows an unknown person from the dashboard; Svix
+ * turning off an endpoint that keeps failing shows Svix.
+ *
+ * Svix's `endpoint.updated` names only the endpoint, and comes with every toggle and secret rotation too, so each event
+ * is compared with what the audit log last saw of the endpoint (`WebhookEndpointStates`, kept in the cache): a toggle
+ * records one row, a rotation records `webhook_endpoint.secret_rotated`, and an update records the settings it changed.
+ * The signing secret is read only to fingerprint it, and never reaches the event, the log or the cache.
  */
 @Injectable()
 export class RecordSvixEndpointEvent {
+  /** How long an update about an endpoint with no state waits for its toggle; see `TOGGLE_WAIT_MS`. */
+  toggleWaitMs = TOGGLE_WAIT_MS;
+
   constructor(
     private readonly environmentRepository: EnvironmentRepository,
     private readonly auditLogService: AuditLogService,
+    private readonly cacheService: CacheService,
     private readonly logger: PinoLogger,
     @Inject('SVIX_CLIENT') private readonly svix: SvixClient
   ) {
@@ -54,44 +87,161 @@ export class RecordSvixEndpointEvent {
       return;
     }
 
-    // An environment's Svix app is created with an id naming its organization and environment.
-    const appUid = event.data.appUid;
-    const match = appUid ? APP_UID_PATTERN.exec(appUid) : null;
+    const owner = appOwnerOf(event.data.appUid);
 
-    if (!appUid || !match) {
+    if (!owner) {
       return;
     }
 
-    const [, organizationId, environmentId] = match;
+    // Nothing is read, or asked of Svix, unless audit logs are on for the organization. On Cloud that needs the
+    // organization here on a plan with audit logs, so an audit app of another region's organization records nothing.
+    const audit = await this.auditLogService.forOrganization(owner.organizationId);
+    const environmentId = owner.environmentId ? await this.findEnvironmentId(audit, owner, owner.environmentId) : null;
 
-    // Nothing is read, or asked of Svix, unless audit logs are on for the organization.
-    const audit = await this.auditLogService.forOrganization(organizationId);
+    // Svix sends every app's events; an environment this deployment doesn't hold belongs to another region.
+    if (environmentId === undefined || !audit.isRecording) {
+      return;
+    }
+
+    const { changes, name } = await this.changesOf(event, action, headers['svix-id']);
+    const isAutomatic = event.type === 'endpoint.disabled' && event.data.trigger === 'automatic';
+
+    for (const change of changes) {
+      await audit.record({
+        action: change.action,
+        ...(environmentId ? { environmentId } : { details: { webhooks: 'Audit logs' } }),
+        resource: {
+          type: AuditResourceTypeEnum.WEBHOOK_ENDPOINT,
+          id: event.data.endpointId,
+          ...(event.data.endpointUid ? { identifier: event.data.endpointUid } : {}),
+          name,
+        },
+        ...(change.before ? { before: change.before, after: change.after } : {}),
+        actor: isAutomatic ? SVIX_ACTOR : { type: AuditActorTypeEnum.UNKNOWN },
+        source: isAutomatic ? AuditSourceEnum.SVIX : AuditSourceEnum.DASHBOARD,
+        // Svix delivers a message again after a failed attempt; each change it reported is recorded once.
+        idempotencyKey: `svix:${headers['svix-id']}:${change.action}`,
+      });
+    }
+  }
+
+  /**
+   * What the event records, compared with what the audit log last saw of the endpoint, and the endpoint's name: its
+   * URL as the portal shows it, else its uid or id. Without Svix, or when Svix or the cache can't be read, it records
+   * the event as Svix sent it.
+   */
+  private async changesOf(
+    event: SvixEndpointEvent,
+    action: AuditActionEnum,
+    messageId: string
+  ): Promise<{ changes: EndpointChange[]; name: string }> {
+    const fallback = { changes: [{ action }], name: event.data.endpointUid ?? event.data.endpointId };
+
+    if (!this.svix) {
+      return fallback;
+    }
+
+    try {
+      // Svix delivers a message again after a failed attempt. Comparing again would find the endpoint as the first
+      // delivery left it, so each delivery records what the first one found.
+      const delivered = await this.cacheService.get(svixMessageKey(messageId));
+
+      if (delivered) {
+        return JSON.parse(delivered) as { changes: EndpointChange[]; name: string };
+      }
+
+      const found = await this.compare(new WebhookEndpointStates(this.svix, this.cacheService), event, fallback.name);
+      await this.cacheService.set(svixMessageKey(messageId), JSON.stringify(found), { ttl: SVIX_MESSAGE_TTL_SECONDS });
+
+      return found;
+    } catch (error) {
+      this.logger.warn(
+        { err: error, endpointId: event.data.endpointId, eventType: event.type },
+        'Could not compare the webhook endpoint with its last state; recording the event as Svix sent it'
+      );
+
+      return fallback;
+    }
+  }
+
+  private async compare(
+    states: WebhookEndpointStates,
+    event: SvixEndpointEvent,
+    fallbackName: string
+  ): Promise<{ changes: EndpointChange[]; name: string }> {
+    const { appId, endpointId } = event.data;
+    const previous = await states.load(endpointId);
+
+    if (event.type === 'endpoint.deleted') {
+      await states.forget(endpointId);
+
+      return {
+        changes: [{ action: AuditActionEnum.WEBHOOK_ENDPOINT_DELETED }],
+        name: previous?.settings.url ?? fallbackName,
+      };
+    }
+
+    if (event.type !== 'endpoint.updated') {
+      // A new endpoint, or one turned on or off: recorded as it is. Its secret is read only when it isn't known yet.
+      const current = await states.current(appId, endpointId, !previous?.secretFingerprint);
+      const now = Date.now();
+      // A toggle leaves a mark for the update Svix sends with it, unless that update came first and left one here.
+      const awaitsUpdate = event.type !== 'endpoint.created' && !isWithinToggleWindow(previous?.toggleUpdatedAt, now);
+
+      await states.save(endpointId, {
+        ...current,
+        secretFingerprint: current.secretFingerprint ?? previous?.secretFingerprint,
+        ...(awaitsUpdate ? { toggledAt: now } : {}),
+      });
+
+      return { changes: [{ action: ENDPOINT_ACTIONS[event.type] }], name: current.settings.url };
+    }
+
+    const before = previous ?? (await this.waitForToggle(states, endpointId));
+    const current = await states.current(appId, endpointId, true);
+    const now = Date.now();
+    const changes = endpointUpdateChanges(before, current, now);
+
+    // The toggle's own update changes nothing else, and takes the mark the toggle left. One that shows the endpoint
+    // turned on or off before the toggle's event came leaves a mark for that event to take instead. An update that
+    // records a change of its own, such as a rotation, isn't the toggle's, so the marks wait on for the update that is.
+    await states.save(endpointId, {
+      ...current,
+      secretFingerprint: current.secretFingerprint ?? before?.secretFingerprint,
+      toggledAt: changes.length > 0 ? before?.toggledAt : undefined,
+      toggleUpdatedAt: before && before.settings.disabled !== current.settings.disabled ? now : before?.toggleUpdatedAt,
+    });
+
+    return { changes, name: current.settings.url };
+  }
+
+  /**
+   * An update about an endpoint the audit log has no state for may be one half of turning it on or off, whose other
+   * half is on its way: waits for it, then reads what the toggle remembered.
+   */
+  private async waitForToggle(
+    states: WebhookEndpointStates,
+    endpointId: string
+  ): Promise<WebhookEndpointState | undefined> {
+    await new Promise((resolve) => setTimeout(resolve, this.toggleWaitMs));
+
+    return states.load(endpointId);
+  }
+
+  /** The environment whose app it is, when this deployment holds it; `undefined` when it doesn't. */
+  private async findEnvironmentId(
+    audit: AuditScope,
+    owner: AppOwner,
+    environmentId: string
+  ): Promise<string | undefined> {
     const environment = await audit.read(() =>
       this.environmentRepository.findOne(
-        { _id: environmentId, _organizationId: organizationId, webhookAppId: appUid },
+        { _id: environmentId, _organizationId: owner.organizationId, webhookAppId: owner.appUid },
         '_id _organizationId'
       )
     );
 
-    // Svix sends every app's events; one this deployment doesn't hold belongs to another region.
-    if (!environment) {
-      return;
-    }
-
-    const isAutomatic = event.type === 'endpoint.disabled' && event.data.trigger === 'automatic';
-
-    await audit.record(async () => ({
-      action,
-      environmentId: environment._id,
-      resource: {
-        type: AuditResourceTypeEnum.WEBHOOK_ENDPOINT,
-        id: event.data.endpointId,
-        ...(event.data.endpointUid ? { identifier: event.data.endpointUid } : {}),
-        name: await this.findEndpointUrl(event),
-      },
-      actor: isAutomatic ? SVIX_ACTOR : { type: AuditActorTypeEnum.UNKNOWN },
-      source: isAutomatic ? AuditSourceEnum.SVIX : AuditSourceEnum.DASHBOARD,
-    }));
+    return environment?._id;
   }
 
   private verify(payload: string, headers: SvixEventHeaders): SvixEndpointEvent {
@@ -111,17 +261,30 @@ export class RecordSvixEndpointEvent {
       throw error;
     }
   }
+}
 
-  /** An endpoint is named by its URL, as the portal shows it; a deleted one can't be read, so it goes by its id. */
-  private async findEndpointUrl(event: SvixEndpointEvent): Promise<string> {
-    if (event.type === 'endpoint.deleted' || !this.svix) {
-      return event.data.endpointUid ?? event.data.endpointId;
-    }
+type AppOwner = { appUid: string; organizationId: string; environmentId?: string };
 
-    try {
-      return (await this.svix.endpoint.get(event.data.appId, event.data.endpointId)).url;
-    } catch {
-      return event.data.endpointUid ?? event.data.endpointId;
-    }
+function svixMessageKey(messageId: string): string {
+  return `audit_webhooks:svix_message:${messageId}`;
+}
+
+/**
+ * Whose Svix app it is, from the id it was created with: an environment's (naming its organization and environment),
+ * or the organization's audit log app. `undefined` for any other app.
+ */
+function appOwnerOf(appUid: string | null | undefined): AppOwner | undefined {
+  if (!appUid) {
+    return undefined;
   }
+
+  const environmentApp = APP_UID_PATTERN.exec(appUid);
+
+  if (environmentApp) {
+    return { appUid, organizationId: environmentApp[1], environmentId: environmentApp[2] };
+  }
+
+  const auditApp = AUDIT_APP_UID_PATTERN.exec(appUid);
+
+  return auditApp ? { appUid, organizationId: auditApp[1] } : undefined;
 }

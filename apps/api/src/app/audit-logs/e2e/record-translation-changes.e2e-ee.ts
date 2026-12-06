@@ -1,6 +1,6 @@
 import { AuditActionEnum, AuditResourceTypeEnum, StepTypeEnum, WorkflowCreationSourceEnum } from '@novu/shared';
 import { expect } from 'chai';
-import { expectMemberFromDashboard, expectOneAuditEvent, useAuditedSession } from './audit-e2e.helpers';
+import { changesByField, expectMemberFromDashboard, expectOneAuditEvent, useAuditedSession } from './audit-e2e.helpers';
 
 describe('Audit log: translations #novu-v2', () => {
   const session = useAuditedSession();
@@ -84,6 +84,45 @@ describe('Audit log: translations #novu-v2', () => {
     expectMemberFromDashboard(event, session());
     expect(event.resource).to.deep.include({ identifier: 'de_DE' });
     expect(event.details?.resources).to.deep.equal([workflowId]);
+  });
+
+  it('records a translation group created, updated and deleted through the older translations API', async () => {
+    // The older API needs a default locale before it creates a group.
+    await session().testAgent.patch('/v1/translations/language').send({ locale: 'en_US' }).expect(204);
+    await session()
+      .testAgent.post('/v1/translations/groups')
+      .send({ name: 'Onboarding', identifier: 'onboarding', locales: ['en_US', 'de_DE'] })
+      .expect(201);
+
+    const created = await expectOneAuditEvent(session(), AuditActionEnum.TRANSLATION_GROUP_CREATED);
+    expectMemberFromDashboard(created, session());
+    expect(created._environmentId).to.equal(session().environment._id);
+    expect(created.resource).to.deep.include({
+      type: AuditResourceTypeEnum.TRANSLATION_GROUP,
+      identifier: 'onboarding',
+      name: 'Onboarding',
+    });
+    expect((created.details as { locales: string[] }).locales).to.have.members(['en_US', 'de_DE']);
+
+    await session()
+      .testAgent.patch('/v1/translations/groups/onboarding')
+      .send({ name: 'Onboarding emails', identifier: 'onboarding', locales: ['en_US'] })
+      .expect(200);
+
+    const updated = await expectOneAuditEvent(session(), AuditActionEnum.TRANSLATION_GROUP_UPDATED);
+    expect(updated.resource).to.deep.include({ identifier: 'onboarding', name: 'Onboarding emails' });
+    expect(changesByField(updated)).to.deep.include({
+      name: { field: 'name', before: 'Onboarding', after: 'Onboarding emails' },
+      locales: { field: 'locales', before: ['de_DE', 'en_US'], after: ['en_US'] },
+    });
+
+    await session().testAgent.delete('/v1/translations/groups/onboarding').expect(204);
+
+    const deleted = await expectOneAuditEvent(session(), AuditActionEnum.TRANSLATION_GROUP_DELETED);
+    expect(deleted.resource).to.deep.include({
+      type: AuditResourceTypeEnum.TRANSLATION_GROUP,
+      identifier: 'onboarding',
+    });
   });
 
   it('records a new default locale set through the older translations API', async () => {

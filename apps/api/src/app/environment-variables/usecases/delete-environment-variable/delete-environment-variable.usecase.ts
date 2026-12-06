@@ -3,9 +3,9 @@ import { AuditLogService } from '@novu/application-generic';
 import { EnvironmentRepository, EnvironmentVariableEntity, EnvironmentVariableRepository } from '@novu/dal';
 import { AuditActionEnum } from '@novu/shared';
 import {
-  environmentVariableAuditView,
+  environmentVariableEnvironments,
   environmentVariableResource,
-  environmentVariableSecretFields,
+  environmentVariableUpdate,
   findValueEnvironmentNames,
 } from '../environment-variable-audit';
 import { DeleteEnvironmentVariableCommand } from './delete-environment-variable.command';
@@ -115,17 +115,19 @@ export class DeleteEnvironmentVariable {
       return {
         action: AuditActionEnum.ENVIRONMENT_VARIABLE_UPDATED,
         resource: environmentVariableResource(existing),
-        before: environmentVariableAuditView(existing, environmentNames),
-        after: environmentVariableAuditView(remaining, environmentNames),
-        secretFields: environmentVariableSecretFields(existing),
+        ...environmentVariableUpdate(existing, remaining, environmentNames),
       };
     });
   }
 
   private async recordDeleted(command: DeleteEnvironmentVariableCommand, variable: DeletedVariable): Promise<void> {
-    await this.auditLogService.record(command.organizationId, () => ({
+    await this.auditLogService.record(command.organizationId, async () => ({
       action: AuditActionEnum.ENVIRONMENT_VARIABLE_DELETED,
       resource: environmentVariableResource(variable),
+      ...environmentVariableEnvironments(
+        variable,
+        await findValueEnvironmentNames(this.environmentRepository, command.organizationId, variable)
+      ),
     }));
   }
 }

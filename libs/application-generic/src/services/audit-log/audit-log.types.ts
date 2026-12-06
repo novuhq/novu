@@ -3,6 +3,7 @@ import type {
   AuditActorTypeEnum,
   AuditSourceEnum,
   IAuditEventResource,
+  MemberRoleEnum,
   UserSessionData,
 } from '@novu/shared';
 
@@ -10,10 +11,16 @@ import type {
 export type AuditActorInput = {
   type: AuditActorTypeEnum;
   id?: string;
+  /** A person's id in Clerk, kept beside `id` so the person stays one actor before and after Novu knows them. */
+  externalId?: string;
   name?: string;
   email?: string;
+  /** A person's role in the organization, when the code reporting the change knows it. */
+  role?: MemberRoleEnum;
+  /** A person's photo, when the code reporting the change knows it. */
+  imageUrl?: string;
   /** For Novu support: the member whose account the staff member was signed in as. */
-  actingAs?: { id: string; name?: string; email?: string };
+  actingAs?: { id: string; name?: string; email?: string; externalId?: string };
 };
 
 /** One change, reported to the audit log by the code that made it, after it succeeded. */
@@ -22,6 +29,11 @@ export type AuditReport = {
   organizationId: string;
   /** Missing for organization-wide changes, such as members, sign-ins and billing. */
   environmentId?: string;
+  /**
+   * The environments an organization-wide change touched, such as those whose value of a variable it changed, so the
+   * Environment filter finds it under each of them.
+   */
+  environmentIds?: string[];
   resource: IAuditEventResource;
   /** The resource before and after an update; only the fields that changed are kept. */
   before?: unknown;
