@@ -1,8 +1,11 @@
 import type { WebhookEndpointSettings, WebhookEndpointState } from '@novu/application-generic';
 import { AuditActionEnum } from '@novu/shared';
 
-/** An update with nothing else changed this soon after the endpoint was turned on or off belongs to that toggle. */
-export const TOGGLE_UPDATE_WINDOW_MS = 60 * 1000;
+/**
+ * How long one of the two events Svix sends for turning an endpoint on or off waits for the other: they arrive within
+ * milliseconds of each other, or seconds apart when Svix delivers one again.
+ */
+export const TOGGLE_UPDATE_WINDOW_MS = 10 * 1000;
 
 /** The settings an update is compared by: all but whether the endpoint is on, which Svix reports with events of its own. */
 export type ComparedEndpointSettings = Omit<WebhookEndpointSettings, 'disabled'>;
@@ -49,11 +52,20 @@ export function endpointUpdateChanges(
     return changes;
   }
 
-  const isToggle =
-    previous.settings.disabled !== current.settings.disabled ||
-    (previous.toggledAt !== undefined && now - previous.toggledAt < TOGGLE_UPDATE_WINDOW_MS);
+  return isToggleUpdate(previous, current, now) ? [] : [{ action: AuditActionEnum.WEBHOOK_ENDPOINT_UPDATED }];
+}
 
-  return isToggle ? [] : [{ action: AuditActionEnum.WEBHOOK_ENDPOINT_UPDATED }];
+/**
+ * Whether an update is the one Svix sends with turning the endpoint on or off: it shows the endpoint turned on or off
+ * when it comes before the toggle's own event, or it is the first update after that event. Each toggle is matched with
+ * one update, so an update made right after it, such as to the endpoint's headers, is still recorded.
+ */
+function isToggleUpdate(previous: WebhookEndpointState, current: WebhookEndpointState, now: number): boolean {
+  return previous.settings.disabled !== current.settings.disabled || isWithinToggleWindow(previous.toggledAt, now);
+}
+
+export function isWithinToggleWindow(at: number | undefined, now: number): boolean {
+  return at !== undefined && now - at < TOGGLE_UPDATE_WINDOW_MS;
 }
 
 /** The compared settings, always in the same key order, so two of them compare as text. */

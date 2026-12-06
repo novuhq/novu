@@ -79,7 +79,7 @@ describe('Audit log: Vercel #novu-v2', () => {
         url: string,
         ...args: unknown[]
       ) {
-        if (!url.startsWith(VERCEL_BASE_URL)) {
+        if (!isVercelApi(url)) {
           return (original as (...params: unknown[]) => unknown).call(this, url, ...args);
         }
 
@@ -89,6 +89,15 @@ describe('Audit log: Vercel #novu-v2', () => {
 
         return of({ data: vercelResponse(method, new URL(url).pathname) });
       });
+    }
+  }
+
+  /** Whether a request goes to the fake Vercel API, by its origin, so no other host passes for it. */
+  function isVercelApi(url: string): boolean {
+    try {
+      return new URL(url).origin === VERCEL_BASE_URL;
+    } catch {
+      return false;
     }
   }
 

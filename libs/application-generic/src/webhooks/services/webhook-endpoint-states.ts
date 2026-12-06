@@ -21,15 +21,23 @@ export type WebhookEndpointState = {
   settings: WebhookEndpointSettings;
   /** The first 16 hex characters of the signing secret's SHA-256: enough to see the secret change, never the secret. */
   secretFingerprint?: string;
-  /** When the endpoint was last turned on or off, in milliseconds since the epoch. */
+  /**
+   * When the endpoint was turned on or off, in milliseconds since the epoch, while the update Svix sends with that is
+   * still to come. That update takes it, so each toggle is matched with one update and no more.
+   */
   toggledAt?: number;
+  /** When the update Svix sends with turning the endpoint on or off came before the toggle's own event, which takes it. */
+  toggleUpdatedAt?: number;
 };
 
 /** An endpoint's state is kept this long after it was last written: a change, or its portal opening. */
 export const WEBHOOK_ENDPOINT_STATE_TTL_SECONDS = 30 * 24 * 60 * 60;
 
-/** How many of an app's endpoints are remembered when its portal opens: Svix's largest page. */
-const ENDPOINTS_PER_APP = 250;
+/** How many of an app's endpoints are listed from Svix at once when its portal opens: Svix's largest page. */
+const ENDPOINTS_PER_PAGE = 250;
+
+/** The most pages of an app's endpoints listed when its portal opens: far more endpoints than an app has. */
+const MAX_ENDPOINT_PAGES = 20;
 
 /** How many endpoints are read from Svix at once while remembering an app's endpoints. */
 const PARALLEL_ENDPOINTS = 10;
@@ -102,12 +110,29 @@ export class WebhookEndpointStates {
    * first change made there can be told apart too.
    */
   async rememberApp(appId: string): Promise<void> {
-    const { data: endpoints } = await this.svix.endpoint.list(appId, { limit: ENDPOINTS_PER_APP });
+    let iterator: string | undefined;
 
-    for (let index = 0; index < endpoints.length; index += PARALLEL_ENDPOINTS) {
-      await Promise.all(
-        endpoints.slice(index, index + PARALLEL_ENDPOINTS).map((endpoint) => this.remember(appId, endpoint))
-      );
+    for (let page = 0; page < MAX_ENDPOINT_PAGES; page += 1) {
+      const {
+        data: endpoints,
+        iterator: next,
+        done,
+      } = await this.svix.endpoint.list(appId, {
+        limit: ENDPOINTS_PER_PAGE,
+        ...(iterator ? { iterator } : {}),
+      });
+
+      for (let index = 0; index < endpoints.length; index += PARALLEL_ENDPOINTS) {
+        await Promise.all(
+          endpoints.slice(index, index + PARALLEL_ENDPOINTS).map((endpoint) => this.remember(appId, endpoint))
+        );
+      }
+
+      if (done || !next) {
+        return;
+      }
+
+      iterator = next;
     }
   }
 

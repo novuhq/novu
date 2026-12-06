@@ -129,4 +129,18 @@ describe('WebhookEndpointStates', () => {
     expect(stored.size).to.equal(23);
     expect(svix.endpoint.getSecret.callCount).to.equal(23);
   });
+
+  it('remembers the endpoints on every page Svix lists them on', async () => {
+    const later = { ...endpoint, id: 'ep_2', url: 'https://hooks.acme.com/later' };
+    svix.endpoint.list.onFirstCall().resolves({ data: [endpoint], done: false, iterator: 'iter_2' });
+    svix.endpoint.list.onSecondCall().resolves({ data: [later], done: true, iterator: null });
+
+    await build().rememberApp('app_1');
+
+    expect(svix.endpoint.list.secondCall.args).to.deep.equal(['app_1', { limit: 250, iterator: 'iter_2' }]);
+    expect(await build().load('ep_2')).to.deep.equal({
+      settings: webhookEndpointSettingsOf(later),
+      secretFingerprint: webhookSecretFingerprint(SECRET),
+    });
+  });
 });

@@ -12,7 +12,7 @@ import {
 import { EnvironmentRepository } from '@novu/dal';
 import { AuditActionEnum, AuditActorTypeEnum, AuditResourceTypeEnum, AuditSourceEnum } from '@novu/shared';
 import { Webhook, WebhookVerificationError } from 'svix';
-import { EndpointChange, endpointUpdateChanges } from './endpoint-update-changes';
+import { EndpointChange, endpointUpdateChanges, isWithinToggleWindow } from './endpoint-update-changes';
 
 /** The operational events Svix sends about an environment's webhook endpoints, and what each one records. */
 const ENDPOINT_ACTIONS: Record<string, AuditActionEnum> = {
@@ -29,6 +29,9 @@ const ENDPOINT_ACTIONS: Record<string, AuditActionEnum> = {
  * milliseconds of each other.
  */
 export const TOGGLE_WAIT_MS = 2 * 1000;
+
+/** How long what a message from Svix found is kept: Svix delivers a message again for about a day after a failure. */
+const SVIX_MESSAGE_TTL_SECONDS = 2 * 24 * 60 * 60;
 
 /** The Svix app of an environment is created with this id; see `generateWebhookAppId`. */
 const APP_UID_PATTERN = /^o-([a-f0-9]{24})-e-([a-f0-9]{24})$/;
@@ -100,7 +103,7 @@ export class RecordSvixEndpointEvent {
       return;
     }
 
-    const { changes, name } = await this.changesOf(event, action);
+    const { changes, name } = await this.changesOf(event, action, headers['svix-id']);
     const isAutomatic = event.type === 'endpoint.disabled' && event.data.trigger === 'automatic';
 
     for (const change of changes) {
@@ -129,7 +132,8 @@ export class RecordSvixEndpointEvent {
    */
   private async changesOf(
     event: SvixEndpointEvent,
-    action: AuditActionEnum
+    action: AuditActionEnum,
+    messageId: string
   ): Promise<{ changes: EndpointChange[]; name: string }> {
     const fallback = { changes: [{ action }], name: event.data.endpointUid ?? event.data.endpointId };
 
@@ -138,7 +142,18 @@ export class RecordSvixEndpointEvent {
     }
 
     try {
-      return await this.compare(new WebhookEndpointStates(this.svix, this.cacheService), event, fallback.name);
+      // Svix delivers a message again after a failed attempt. Comparing again would find the endpoint as the first
+      // delivery left it, so each delivery records what the first one found.
+      const delivered = await this.cacheService.get(svixMessageKey(messageId));
+
+      if (delivered) {
+        return JSON.parse(delivered) as { changes: EndpointChange[]; name: string };
+      }
+
+      const found = await this.compare(new WebhookEndpointStates(this.svix, this.cacheService), event, fallback.name);
+      await this.cacheService.set(svixMessageKey(messageId), JSON.stringify(found), { ttl: SVIX_MESSAGE_TTL_SECONDS });
+
+      return found;
     } catch (error) {
       this.logger.warn(
         { err: error, endpointId: event.data.endpointId, eventType: event.type },
@@ -169,12 +184,14 @@ export class RecordSvixEndpointEvent {
     if (event.type !== 'endpoint.updated') {
       // A new endpoint, or one turned on or off: recorded as it is. Its secret is read only when it isn't known yet.
       const current = await states.current(appId, endpointId, !previous?.secretFingerprint);
-      const isToggle = event.type !== 'endpoint.created';
+      const now = Date.now();
+      // A toggle leaves a mark for the update Svix sends with it, unless that update came first and left one here.
+      const awaitsUpdate = event.type !== 'endpoint.created' && !isWithinToggleWindow(previous?.toggleUpdatedAt, now);
 
       await states.save(endpointId, {
         ...current,
         secretFingerprint: current.secretFingerprint ?? previous?.secretFingerprint,
-        toggledAt: isToggle ? Date.now() : previous?.toggledAt,
+        ...(awaitsUpdate ? { toggledAt: now } : {}),
       });
 
       return { changes: [{ action: ENDPOINT_ACTIONS[event.type] }], name: current.settings.url };
@@ -185,10 +202,12 @@ export class RecordSvixEndpointEvent {
     const now = Date.now();
     const changes = endpointUpdateChanges(before, current, now);
 
+    // An update takes the mark its toggle left. One that shows the endpoint turned on or off before the toggle's event
+    // came leaves a mark for that event to take instead.
     await states.save(endpointId, {
       ...current,
       secretFingerprint: current.secretFingerprint ?? before?.secretFingerprint,
-      toggledAt: before && changes.length === 0 ? now : before?.toggledAt,
+      ...(before && before.settings.disabled !== current.settings.disabled ? { toggleUpdatedAt: now } : {}),
     });
 
     return { changes, name: current.settings.url };
@@ -243,6 +262,10 @@ export class RecordSvixEndpointEvent {
 }
 
 type AppOwner = { appUid: string; organizationId: string; environmentId?: string };
+
+function svixMessageKey(messageId: string): string {
+  return `audit_webhooks:svix_message:${messageId}`;
+}
 
 /**
  * Whose Svix app it is, from the id it was created with: an environment's (naming its organization and environment),

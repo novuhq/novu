@@ -105,8 +105,8 @@ describe('RecordSvixEndpointEvent', () => {
     usecase.toggleWaitMs = 40;
   });
 
-  /** Svix sending one operational webhook about the endpoint, signed as Svix signs it. */
-  function send(type: string, data: Record<string, string> = {}) {
+  /** One operational webhook Svix sends about the endpoint, signed as Svix signs it. */
+  function message(type: string, data: Record<string, string> = {}) {
     const id = `msg_${randomUUID()}`;
     const sentAt = new Date();
     const payload = JSON.stringify({
@@ -115,11 +115,22 @@ describe('RecordSvixEndpointEvent', () => {
       data: { appId: 'app_1', appUid, endpointId: 'ep_1', endpointUid: null, ...data },
     });
 
-    return usecase.execute(payload, {
-      'svix-id': id,
-      'svix-timestamp': String(Math.floor(sentAt.getTime() / 1000)),
-      'svix-signature': new Webhook(OPERATIONAL_SECRET).sign(id, sentAt, payload),
-    });
+    return {
+      payload,
+      headers: {
+        'svix-id': id,
+        'svix-timestamp': String(Math.floor(sentAt.getTime() / 1000)),
+        'svix-signature': new Webhook(OPERATIONAL_SECRET).sign(id, sentAt, payload),
+      },
+    };
+  }
+
+  function deliver({ payload, headers }: ReturnType<typeof message>) {
+    return usecase.execute(payload, headers);
+  }
+
+  function send(type: string, data: Record<string, string> = {}) {
+    return deliver(message(type, data));
   }
 
   function recorded(): AuditScopedReport[] {
@@ -181,6 +192,34 @@ describe('RecordSvixEndpointEvent', () => {
       ]);
 
       expect(actions()).to.deep.equal([AuditActionEnum.WEBHOOK_ENDPOINT_DISABLED]);
+    });
+
+    it('and records an update made right after it, such as to its headers', async () => {
+      await created();
+      endpoint.disabled = true;
+      await send('endpoint.disabled', { trigger: 'manual' });
+      await send('endpoint.updated');
+
+      await send('endpoint.updated');
+
+      expect(actions()).to.deep.equal([
+        AuditActionEnum.WEBHOOK_ENDPOINT_DISABLED,
+        AuditActionEnum.WEBHOOK_ENDPOINT_UPDATED,
+      ]);
+    });
+
+    it('and records an update made right after it when its update came first', async () => {
+      await created();
+      endpoint.disabled = true;
+      await send('endpoint.updated');
+      await send('endpoint.disabled', { trigger: 'manual' });
+
+      await send('endpoint.updated');
+
+      expect(actions()).to.deep.equal([
+        AuditActionEnum.WEBHOOK_ENDPOINT_DISABLED,
+        AuditActionEnum.WEBHOOK_ENDPOINT_UPDATED,
+      ]);
     });
 
     it("for the audit log's own endpoints too, apart from any environment", async () => {
@@ -308,7 +347,7 @@ describe('RecordSvixEndpointEvent', () => {
 
     expect(recorded()[0]).to.deep.include({ action: AuditActionEnum.WEBHOOK_ENDPOINT_DELETED });
     expect(recorded()[0].resource.name).to.equal('https://hooks.acme.com/novu');
-    expect(stored.size).to.equal(0);
+    expect(stored.has('audit_webhooks:endpoint_state:ep_1')).to.equal(false);
   });
 
   it('keeps the secret itself out of the cache', async () => {
@@ -324,6 +363,34 @@ describe('RecordSvixEndpointEvent', () => {
     await send('endpoint.updated');
 
     expect(recorded()[0].idempotencyKey).to.match(/^svix:msg_[a-f0-9-]+:webhook_endpoint\.secret_rotated$/);
+  });
+
+  it('records what the first delivery of a message found when Svix delivers it again', async () => {
+    await created();
+    signingSecret = ROTATED_SECRET;
+    const rotation = message('endpoint.updated');
+
+    await deliver(rotation);
+    await deliver(rotation);
+
+    // The same change with the same key, which the audit log keeps once.
+    expect(actions()).to.deep.equal([
+      AuditActionEnum.WEBHOOK_ENDPOINT_SECRET_ROTATED,
+      AuditActionEnum.WEBHOOK_ENDPOINT_SECRET_ROTATED,
+    ]);
+    expect(recorded()[1].idempotencyKey).to.equal(recorded()[0].idempotencyKey);
+  });
+
+  it("records nothing for a toggle's update when Svix delivers it again", async () => {
+    await created();
+    endpoint.disabled = true;
+    await send('endpoint.disabled', { trigger: 'manual' });
+    const update = message('endpoint.updated');
+
+    await deliver(update);
+    await deliver(update);
+
+    expect(actions()).to.deep.equal([AuditActionEnum.WEBHOOK_ENDPOINT_DISABLED]);
   });
 
   it('reads nothing from Svix or the cache while audit logs are off', async () => {

@@ -542,6 +542,47 @@ describe('Reading the audit log #novu-v2', () => {
     expect(await idsOf('?actorIds=user_clerk_anna')).to.deep.equal([updated._id, joined._id]);
   });
 
+  it("treats a member's rows that name them by Novu's id only as the same person as their rows with both ids", async () => {
+    // A row recorded without Anna's Clerk id names her by Novu's id only; her later row carries both.
+    await seed({
+      _environmentId: productionId,
+      environmentName: 'Production',
+      action: AuditActionEnum.WORKFLOW_CREATED,
+      actor: { type: AuditActorTypeEnum.MEMBER, id: 'novu-user-anna', name: 'Anna' },
+      source: AuditSourceEnum.DASHBOARD,
+      resource: { type: AuditResourceTypeEnum.WORKFLOW, id: 'wf-anna', name: 'Welcome' },
+      occurredAt: at(4),
+    });
+    await seed({
+      _environmentId: productionId,
+      environmentName: 'Production',
+      action: AuditActionEnum.WORKFLOW_UPDATED,
+      actor: { type: AuditActorTypeEnum.MEMBER, id: 'novu-user-anna', externalId: 'user_clerk_anna', name: 'Anna Lee' },
+      source: AuditSourceEnum.DASHBOARD,
+      resource: { type: AuditResourceTypeEnum.WORKFLOW, id: 'wf-anna', name: 'Welcome' },
+      occurredAt: at(3),
+    });
+
+    const { body } = await session.testAgent.get('/v2/audit-logs/actors');
+    const annas = body.data.filter((actor: IAuditActorSummary) => actor.id === 'novu-user-anna');
+
+    expect(annas).to.have.length(1);
+    expect(annas[0]).to.deep.include({ name: 'Anna Lee', lastSeenAt: at(3).toISOString() });
+  });
+
+  it("finds the Clerk ids of the actor asked for from an index, without reading the actor's history", async () => {
+    const distinct: sinon.SinonSpy = sinon.spy(AuditEvent, 'distinct');
+
+    expect(await idsOf(`?actorIds=${session.user._id}`)).to.deep.equal(idsFor('integration', 'wfUpdated'));
+
+    const [field, filter] = distinct.lastCall.args;
+    const explained = JSON.stringify(await AuditEvent.distinct(field, filter).explain('queryPlanner'));
+    const winningPlan = explained.slice(explained.indexOf('"winningPlan"'), explained.indexOf('"rejectedPlans"'));
+
+    expect(winningPlan).to.include('"stage":"DISTINCT_SCAN"');
+    expect(winningPlan).to.include('"indexName":"_organizationId_1_actor.id_1_actor.externalId_1"');
+  });
+
   it("lets any of the organization's secret keys read the whole log", async () => {
     // The session's key belongs to Development, yet it reads Production's and the organization-wide events too.
     const { body, statusCode } = await list('', `ApiKey ${session.apiKey}`);

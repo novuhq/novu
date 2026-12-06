@@ -25,25 +25,17 @@ import { cn } from '@/utils/ui';
 import { AuditEventDrawer } from './audit-event-drawer';
 import { parseAuditActorFilterValue } from './audit-log-format';
 import { AuditLogsFilters } from './audit-logs-filters';
-import { listStateOf } from './audit-logs-list-state';
+import { isCompleteIp, listEndLabelOf, listStateOf, pageCursorsOf } from './audit-logs-list-state';
 import { AuditLogsPagination } from './audit-logs-pagination';
 import {
   AuditLogsEmptyState,
   AuditLogsErrorState,
-  AuditLogsHistoryStart,
+  AuditLogsListEnd,
   AuditLogsNoAccessState,
   AuditLogsNoMatchState,
 } from './audit-logs-states';
 import { AuditLogsTable } from './audit-logs-table';
 import { AuditLogsUpgrade } from './audit-logs-upgrade';
-
-const IPV4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
-const IPV6 = /^[0-9a-f:.]+$/i;
-
-/** An IP filter matches exactly, so a half-typed address matches nothing and isn't sent. */
-function isCompleteIp(value: string): boolean {
-  return IPV4.test(value) || (value.includes(':') && IPV6.test(value));
-}
 
 const fade = {
   initial: { opacity: 0 },
@@ -113,7 +105,13 @@ function useAuditLogQuery(urlState: ReturnType<typeof useAuditLogsUrlState>) {
     [limit, cursor, occurredGte, filters, resourceId, ip]
   );
 
-  return { query, occurredGte, isIpIncomplete: Boolean(ip) && !isCompleteIp(ip) };
+  return {
+    query,
+    occurredGte,
+    isIpIncomplete: Boolean(ip) && !isCompleteIp(ip),
+    // The URL holds what is typed at once; the query takes it once typing stops.
+    isSettling: resourceId !== filters.resourceId || ip !== filters.ip,
+  };
 }
 
 /** The event open in the drawer: from the page when it is on it, or fetched when a link opened it. */
@@ -152,7 +150,7 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
     selectedEventId,
     selectEvent,
   } = urlState;
-  const { query, occurredGte, isIpIncomplete } = useAuditLogQuery(urlState);
+  const { query, occurredGte, isIpIncomplete, isSettling } = useAuditLogQuery(urlState);
   const {
     data: page,
     isPending,
@@ -230,9 +228,17 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
                   onSelect={(event) => selectEvent(event.id)}
                   onFilter={setFilters}
                 />
-                {!isLoading && events.length > 0 && !page?.next && <AuditLogsHistoryStart />}
+                {!isLoading && events.length > 0 && !page?.next && (
+                  <AuditLogsListEnd
+                    label={listEndLabelOf({
+                      rangeLabel,
+                      isLongestRange: filters.dateRange === LONGEST_AUDIT_LOG_DATE_RANGE,
+                      isNarrowed: hasNarrowingFilters,
+                    })}
+                  />
+                )}
               </div>
-              <AuditLogsFooter urlState={urlState} page={page} />
+              <AuditLogsFooter urlState={urlState} cursors={pageCursorsOf(page, isPlaceholderData || isSettling)} />
             </div>
           )}
         </motion.div>
@@ -259,19 +265,19 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
 
 function AuditLogsFooter({
   urlState,
-  page,
+  cursors,
 }: {
   urlState: ReturnType<typeof useAuditLogsUrlState>;
-  page: IAuditEventsPage | undefined;
+  cursors: Pick<IAuditEventsPage, 'previous' | 'next'>;
 }) {
   return (
     <AuditLogsPagination
       pageSize={urlState.limit}
       pageSizeOptions={AUDIT_LOG_PAGE_SIZES}
-      hasPreviousPage={Boolean(page?.previous)}
-      hasNextPage={Boolean(page?.next)}
-      onPreviousPage={() => urlState.setCursor(page?.previous ?? null)}
-      onNextPage={() => urlState.setCursor(page?.next ?? null)}
+      hasPreviousPage={Boolean(cursors.previous)}
+      hasNextPage={Boolean(cursors.next)}
+      onPreviousPage={() => urlState.setCursor(cursors.previous)}
+      onNextPage={() => urlState.setCursor(cursors.next)}
       onPageSizeChange={urlState.setLimit}
     />
   );

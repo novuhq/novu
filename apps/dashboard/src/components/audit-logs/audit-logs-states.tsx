@@ -243,14 +243,14 @@ export function AuditWebhooksUnavailableState({ backTo }: { backTo: string }) {
   );
 }
 
-/** The line under the oldest event: nothing older is kept. */
-export function AuditLogsHistoryStart() {
+/** The line under the oldest event shown: the start of the audit history, or no older events within the filters. */
+export function AuditLogsListEnd({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-3 px-10 py-5">
       <span className="bg-stroke-soft h-px flex-1" />
       <span className="text-paragraph-xs text-text-soft flex items-center gap-1.5">
         <RiHistoryLine className="text-icon-soft size-3.5" />
-        Start of your audit history · kept for 12 months
+        {label}
       </span>
       <span className="bg-stroke-soft h-px flex-1" />
     </div>

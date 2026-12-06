@@ -200,9 +200,9 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
 
   /**
    * Everyone who acted in an organization's audit log between `occurredGte` and `occurredLte`, most recently active
-   * first, named as in their latest event there. A person is grouped by their Clerk id when their rows have one, so
-   * rows recorded before Novu knew them count as the same person. Actors without an id, such as Unknown, are grouped
-   * by type and name.
+   * first, named as in their latest event there. A person's rows are joined by either of their ids: rows recorded
+   * before Novu knew them name them by their Clerk id, and rows recorded without it by Novu's id only. Actors without
+   * an id, such as Unknown, are told apart by type and name.
    */
   async findActors(params: {
     organizationId: string;
@@ -226,14 +226,17 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
       };
     }
 
-    const rows: Array<AuditActorRow & { _id: unknown }> = await this.aggregate([
+    // Each pair of ids the rows name someone by, latest first. Mongo can't join pairs that share either id, so they are
+    // joined into people below.
+    const groups: ActorGroup[] = await this.aggregate([
       { $match: match },
       { $sort: { occurredAt: -1, _id: -1 } },
       {
         $group: {
           _id: {
             type: '$actor.type',
-            key: { $ifNull: ['$actor.externalId', { $ifNull: ['$actor.id', '$actor.name'] }] },
+            key: { $ifNull: ['$actor.id', { $ifNull: ['$actor.externalId', '$actor.name'] }] },
+            externalId: '$actor.externalId',
           },
           type: { $first: '$actor.type' },
           id: { $first: '$actor.id' },
@@ -244,10 +247,9 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
         },
       },
       { $sort: { lastSeenAt: -1 } },
-      { $limit: params.limit },
     ]);
 
-    return rows.map(({ _id, ...actor }) => withoutEmpty(actor));
+    return joinActors(groups).slice(0, params.limit);
   }
 
   /** Every query is scoped to the organization, whatever the filters say. */
@@ -315,13 +317,14 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
    * reports before Novu has their user id is recorded by their Clerk id, so their Novu id finds those rows too.
    */
   private async actorIdsFor(organizationId: string, ids: string[]): Promise<string[]> {
-    const externalIds: string[] = await this.MongooseModel.distinct('actor.externalId', {
+    // Read from the index of both ids, which holds each actor's few distinct Clerk ids, so a member's history isn't
+    // read here. Rows without one come back as null.
+    const externalIds: Array<string | null> = await this.MongooseModel.distinct('actor.externalId', {
       _organizationId: organizationId,
       'actor.id': { $in: ids },
-      'actor.externalId': { $exists: true },
     });
 
-    return [...new Set([...ids, ...externalIds])];
+    return [...new Set([...ids, ...externalIds.filter((id): id is string => Boolean(id))])];
   }
 
   /**
@@ -377,6 +380,37 @@ function withTimeBound(
   const bound = towardsNewer ? { $gte: occurredAt } : { $lte: occurredAt };
 
   return { ...query, $and: [...(query.$and ?? []), { occurredAt: bound }] };
+}
+
+type ActorGroup = AuditActorRow & { _id: { type: string; key?: string; externalId?: string } };
+
+/**
+ * The actors the groups name, most recently active first, each named as in its latest group. Groups that share a Clerk
+ * id are one person, and so is a group with Novu's id only and the groups that carry that id beside a Clerk id.
+ */
+function joinActors(groups: ActorGroup[]): AuditActorRow[] {
+  const externalIdOf = new Map<string, string>();
+
+  for (const { _id } of groups) {
+    const idKey = `${_id.type}:${_id.key}`;
+
+    if (_id.externalId && !externalIdOf.has(idKey)) {
+      externalIdOf.set(idKey, _id.externalId);
+    }
+  }
+
+  const actors = new Map<string, AuditActorRow>();
+
+  for (const { _id, ...actor } of groups) {
+    const externalId = _id.externalId ?? externalIdOf.get(`${_id.type}:${_id.key}`);
+    const key = externalId ? `${_id.type}:external:${externalId}` : `${_id.type}:${_id.key}`;
+
+    if (!actors.has(key)) {
+      actors.set(key, withoutEmpty(actor));
+    }
+  }
+
+  return [...actors.values()];
 }
 
 function withoutEmpty<T extends Record<string, unknown>>(value: T): T {
