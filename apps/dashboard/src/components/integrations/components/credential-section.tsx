@@ -76,7 +76,9 @@ function useGroupSecretState(credential: IConfigCredential, savedValue: string |
     // Only a secret that was typed is checked; one left empty keeps its saved value.
     verifyingHint:
       group?.isVerifying && newValue
-        ? `Checking the new ${noun}${group.providerName ? ` with ${group.providerName}` : ''}…`
+        ? group.isSaving
+          ? `Saving the new ${noun}…`
+          : `Checking the new ${noun}${group.providerName ? ` with ${group.providerName}` : ''}…`
         : undefined,
   };
 }

@@ -4,6 +4,8 @@ type CredentialsReplacement = {
   isReplacing: boolean;
   /** The new credentials are being checked with the provider; the secrets being checked are locked meanwhile. */
   isVerifying?: boolean;
+  /** They passed the check and are being saved. */
+  isSaving?: boolean;
   /** The provider the credentials are checked with, e.g. "SendGrid". */
   providerName?: string;
 };

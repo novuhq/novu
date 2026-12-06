@@ -27,7 +27,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { LinkButton } from '@/components/primitives/button-link';
 import { Form, FormRoot } from '@/components/primitives/form/form';
 import { Label } from '@/components/primitives/label';
-import { showErrorToast, showSuccessToast, showWarningToast } from '@/components/primitives/sonner-helpers';
+import { showErrorToast, showWarningToast } from '@/components/primitives/sonner-helpers';
 import { useEnvironment } from '@/context/environment/hooks';
 import { Protect } from '@/utils/protect';
 import { ROUTES } from '@/utils/routes';
@@ -618,6 +618,9 @@ export function IntegrationSettings({
   });
   // Cancel during a check drops its result, so the answer for credentials that were thrown away never shows.
   const verificationRunRef = useRef(0);
+  // Credentials that passed the check are saved straight away; the section stays locked until that finishes.
+  const [isSavingVerifiedCredentials, setIsSavingVerifiedCredentials] = useState(false);
+  const isCheckingCredentials = isVerifyingCredentials || isSavingVerifiedCredentials;
 
   const startReplacingCredentials = () => {
     // A required secret has to be entered again; an optional one left empty keeps its saved value.
@@ -649,7 +652,9 @@ export function IntegrationSettings({
 
         switch (result.status) {
           case IntegrationConnectionStatusEnum.VALID:
-            showSuccessToast('Save changes to start using them.', 'Credentials verified');
+            // Saved as Save changes saves, so its checks, toast and closing the drawer all apply.
+            setIsSavingVerifiedCredentials(true);
+            void handleSubmit(onSubmit)().finally(() => setIsSavingVerifiedCredentials(false));
             break;
           case IntegrationConnectionStatusEnum.INVALID:
             showErrorToast(result.message, 'Verification failed');
@@ -673,10 +678,10 @@ export function IntegrationSettings({
         Cancel
       </LinkButton>
       {canVerifyCredentials &&
-        (isVerifyingCredentials ? (
+        (isCheckingCredentials ? (
           <output className="text-label-xs text-text-disabled inline-flex items-center gap-1">
             <VerifyingIndicator />
-            Verifying…
+            {isSavingVerifiedCredentials ? 'Saving…' : 'Verifying…'}
           </output>
         ) : (
           <LinkButton type="button" variant="black" size="sm" className="text-label-xs" onClick={onVerifyCredentials}>
@@ -724,7 +729,8 @@ export function IntegrationSettings({
                   <CredentialsReplacementProvider
                     value={{
                       isReplacing: isReplacingCredentials,
-                      isVerifying: isReplacingCredentials && isVerifyingCredentials,
+                      isVerifying: isReplacingCredentials && isCheckingCredentials,
+                      isSaving: isReplacingCredentials && isSavingVerifiedCredentials,
                       providerName: provider.displayName,
                     }}
                   >
