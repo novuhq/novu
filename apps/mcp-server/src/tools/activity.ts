@@ -38,6 +38,11 @@ const RUN_REQUESTS_LIMIT = 5;
 const RUN_REQUESTS_SCAN = 50;
 const REQUESTS_PAGE_SIZE = 100;
 const REQUESTS_SCAN_CAP = 500;
+/**
+ * Every secret-key API request is logged with source `http`, so the trigger routes are found by method and path.
+ * `endpoint` is a contains match on the route, so it also keeps the bulk and broadcast routes.
+ */
+const TRIGGER_ROUTES_FILTER = { endpoint: "/v1/events/trigger", method: "POST" } as const;
 
 const isoDate = (description: string) =>
 	z
@@ -343,11 +348,11 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 					createdGte: after ? Date.parse(after) : undefined,
 					limit: pageSize,
 					page,
-					// Request logs come from the trigger routes and inbound mail; `http` keeps the trigger routes.
-					source: input.urlPattern ? undefined : "http",
 					statusCodes: input.statusCodes,
 					transactionId: input.transactionId,
-					urlPattern: input.urlPattern,
+					...(input.urlPattern
+						? { urlPattern: input.urlPattern }
+						: TRIGGER_ROUTES_FILTER),
 				});
 
 				return ToolFactory.callApi(context, {

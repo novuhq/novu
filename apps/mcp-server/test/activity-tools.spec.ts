@@ -744,8 +744,11 @@ describe("get_trigger_requests", () => {
 		);
 
 		const query = api.urls[0].searchParams;
-		expect(query.get("source")).toBe("http");
-		expect(query.get("urlPattern")).toBeNull();
+		// Every secret-key API request is logged with source http, so the trigger routes are found by method and path.
+		expect(query.get("method")).toBe("POST");
+		expect(query.get("endpoint")).toBe("/v1/events/trigger");
+		expect(query.has("source")).toBe(false);
+		expect(query.has("urlPattern")).toBe(false);
 		expect(query.get("createdGte")).toBe(String(Date.parse("2026-11-20T00:00:00Z")));
 		expect(query.get("limit")).toBe("20");
 		expect(result.dashboardPath).toBe(
@@ -771,6 +774,29 @@ describe("get_trigger_requests", () => {
 		]);
 		expect(JSON.stringify(result)).not.toContain("s3cr3t");
 		expect(result).toMatchObject({ scanLimitReached: false, scanned: 3, total: 3 });
+	});
+
+	it("lists one trigger route by its exact urlPattern, without the method and path defaults", async () => {
+		const api = fakeApi(
+			path("/v1/activity/requests", {
+				data: [requestRow({ id: "bulk", urlPattern: "/v1/events/trigger/bulk" })],
+				total: 1,
+			}),
+		);
+
+		const result = output(
+			await callTool(await client(), "get_trigger_requests", {
+				urlPattern: "/v1/events/trigger/bulk",
+			}),
+		);
+
+		const query = api.urls[0].searchParams;
+		expect(query.get("urlPattern")).toBe("/v1/events/trigger/bulk");
+		expect(query.has("method")).toBe(false);
+		expect(query.has("endpoint")).toBe(false);
+		expect(query.has("source")).toBe(false);
+		expect(result.filters.urlPattern).toBe("/v1/events/trigger/bulk");
+		expect(result.requests.map((request: Json) => request.id)).toEqual(["bulk"]);
 	});
 
 	it("matches workflow and subscriber in single, object, array and bulk bodies", async () => {
@@ -998,6 +1024,7 @@ describe("get_trigger_requests", () => {
 		expect(api.urls[1].searchParams.has("createdGte")).toBe(false);
 		expect(api.urls[1].searchParams.get("page")).toBe("0");
 		expect(api.urls[1].searchParams.getAll("statusCodes")).toEqual(["201"]);
+		expect(api.urls[1].searchParams.get("endpoint")).toBe("/v1/events/trigger");
 	});
 
 	it("explains a refused list even after searching from the start of the retention window", async () => {
