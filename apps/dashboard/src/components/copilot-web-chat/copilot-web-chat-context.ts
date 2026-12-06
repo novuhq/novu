@@ -1,6 +1,7 @@
 import type { ListConversationsArgs, ListConversationsResult, UseWebChatResult } from '@novu/react';
 import type { CopilotWorkflowChangeEnum } from '@novu/shared';
 import { createContext, useContext, useEffect, useRef } from 'react';
+import type { CopilotOptInThread, CopilotOptInTurn } from './copilot-opt-in';
 import type { CopilotCardAction, CopilotPageContext } from './copilot-web-chat-utils';
 
 export type CopilotOpenOptions = { prefill?: string };
@@ -9,19 +10,37 @@ export type CopilotOpenOptions = { prefill?: string };
 export type CopilotSurface = 'sidebar' | 'popover';
 
 /**
- * Why the Copilot can't run for anyone in the organization, shown in place of the conversation: it only runs on Novu
- * Cloud (`cloud-only`), or an admin turned it off in Organization settings (`turned-off`).
+ * Why the Copilot is off in the organization: it only runs on Novu Cloud (`cloud-only`), or an admin turned it off in
+ * Organization settings (`turned-off`). `getCopilotOffState` says what each does to one Copilot.
  */
 export type CopilotBlockedReason = 'cloud-only' | 'turned-off';
 
 /** The user's answer to a change the Copilot wants to make outside the workflow editor. */
 export type CopilotApprovalDecision = 'approved' | 'denied';
 
+/** The questions asked on a page while Copilot is off, and the card's answers for the newest one. */
+export type CopilotOptInValue = {
+  thread: CopilotOptInThread;
+  /** "Enable Copilot": an admin opened the consent dialog for the held question. */
+  startEnabling: () => void;
+  /** Copilot is on now: the held question is sent once the chat has connected. The consent's `onEnabled`. */
+  release: () => void;
+  /** "Not now": the card closes and the question stays unanswered. */
+  dismiss: () => void;
+};
+
 export type CopilotWebChatContextValue = {
   /** False on self-hosted or while the tenant context is unavailable. */
   isAvailable: boolean;
-  /** Set when the Copilot can't run here at all; the panel explains why instead of connecting. */
-  blockedReason?: CopilotBlockedReason;
+  /** Set when the Copilot can't run anywhere; the panel explains why instead of connecting. */
+  blockedReason?: Extract<CopilotBlockedReason, 'cloud-only'>;
+  /**
+   * Set on a dashboard page while an admin has Copilot turned off. The chat does not connect; `sendMessage` holds the
+   * question instead, and a card under it asks to turn Copilot on.
+   */
+  optIn?: CopilotOptInValue;
+  /** The question sent once Copilot was turned on from its card; its turn shows the "Copilot enabled" step. */
+  optInTurn?: CopilotOptInTurn;
   /** True until the tenant context has been minted or failed to mint; false once it is known whether the Copilot is available. */
   isConnecting: boolean;
   /** `null` while the workflow editor does not run the Copilot on web chat. */
@@ -33,7 +52,10 @@ export type CopilotWebChatContextValue = {
   toggle: () => void;
   chat?: UseWebChatResult;
   pageContext?: CopilotPageContext;
-  /** Resolves false when the send was refused before reaching the conversation (empty, loading or mid-run). */
+  /**
+   * Resolves false when the send was refused before reaching the conversation (empty, loading or mid-run). While
+   * `optIn` is set, it holds the question instead and resolves true once held.
+   */
   sendMessage: (text: string) => Promise<boolean>;
   /** Resends the last message with the workflow/step it was originally sent for. */
   retry: () => Promise<void>;

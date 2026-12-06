@@ -76,8 +76,35 @@ function getLauncherLabel(state: LauncherState, blockedReason: CopilotBlockedRea
   return state === 'off' ? 'Copilot is off' : 'Ask Copilot';
 }
 
+function getLauncherClassName({
+  isOpen,
+  isOff,
+  isDisabled,
+  isRaised,
+  isHiddenWhileOpen,
+}: {
+  isOpen: boolean;
+  isOff: boolean;
+  isDisabled: boolean;
+  /** Over a sheet, above it, unless a modal dialog is open over the sheet. */
+  isRaised: boolean;
+  isHiddenWhileOpen: boolean;
+}): string {
+  return cn(
+    'fixed right-4 flex h-[38px] items-center rounded-full border border-stroke-soft py-2 pr-2.5 transition-[padding,background-color] duration-150 ease-out motion-reduce:transition-colors',
+    isRaised ? 'z-[51]' : 'z-40',
+    // Kept mounted, so closing the panel can still hand the focus back to it.
+    isOpen && isHiddenWhileOpen && 'invisible',
+    isOpen ? 'pl-2.5' : 'pl-3',
+    isOff && 'bg-bg-weak',
+    isDisabled && 'cursor-not-allowed',
+    !isOff && 'bg-bg-white shadow-[0_8px_12px_rgba(15,23,41,0.04),0_1px_1px_rgba(15,23,41,0.04)] hover:bg-bg-weak'
+  );
+}
+
 export function CopilotLauncher({ isHiddenWhileOpen }: { isHiddenWhileOpen: boolean }) {
-  const { isAvailable, blockedReason, isOpen, open, close, hasUnseenAnswer, hasRunError, isBusy } = useCopilotWebChat();
+  const { isAvailable, blockedReason, optIn, isOpen, open, close, hasUnseenAnswer, hasRunError, isBusy } =
+    useCopilotWebChat();
   // Over a sheet it stays visible above it, as the design shows, rising clear of the sheet's footer so its buttons stay usable.
   const isOverSheet = !!useCopilotPageView()?.overSheet;
   // Back under a modal dialog opened over the sheet, with the popover.
@@ -96,7 +123,8 @@ export function CopilotLauncher({ isHiddenWhileOpen }: { isHiddenWhileOpen: bool
   }, [isOpen]);
 
   const state = deriveLauncherState({
-    isAvailable,
+    // Members can type on a page while Copilot is off; their question waits under a card that asks to turn it on.
+    isAvailable: isAvailable || !!optIn,
     isRunning: isBusy,
     hasError: hasRunError,
     hasUnseenAnswer,
@@ -122,16 +150,13 @@ export function CopilotLauncher({ isHiddenWhileOpen }: { isHiddenWhileOpen: bool
       aria-haspopup="dialog"
       aria-expanded={isOpen}
       aria-keyshortcuts={isOpen || isOff ? undefined : 'Meta+J Control+J'}
-      className={cn(
-        'fixed right-4 flex h-[38px] items-center rounded-full border border-stroke-soft py-2 pr-2.5 transition-[padding,background-color] duration-150 ease-out motion-reduce:transition-colors',
-        isOverSheet && !isModalDialogOpen ? 'z-[51]' : 'z-40',
-        // Kept mounted, so closing the panel can still hand the focus back to it.
-        isOpen && isHiddenWhileOpen && 'invisible',
-        isOpen ? 'pl-2.5' : 'pl-3',
-        isOff && 'bg-bg-weak',
-        isDisabled && 'cursor-not-allowed',
-        !isOff && 'bg-bg-white shadow-[0_8px_12px_rgba(15,23,41,0.04),0_1px_1px_rgba(15,23,41,0.04)] hover:bg-bg-weak'
-      )}
+      className={getLauncherClassName({
+        isOpen,
+        isOff,
+        isDisabled,
+        isRaised: isOverSheet && !isModalDialogOpen,
+        isHiddenWhileOpen,
+      })}
     >
       {isOpen ? <RiArrowDownSLine className="size-4 text-text-sub" /> : <LauncherIcon state={state} />}
       <motion.span

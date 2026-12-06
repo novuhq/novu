@@ -3,6 +3,9 @@ import type { CopilotFollowUp } from '@novu/shared';
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { RiArrowRightSLine, RiCloseLine, RiCornerDownLeftLine, RiErrorWarningFill, RiStopFill } from 'react-icons/ri';
 import { CopilotSlackConnectBanner } from '@/components/agents/copilot-slack-connect-banner';
+import { getCopilotOrganizationName } from '@/components/settings/copilot-settings-utils';
+import { useCopilotOptIn } from '@/components/settings/use-copilot-opt-in';
+import { useAuth } from '@/context/auth/hooks';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { TelemetryEvent } from '@/utils/telemetry';
 import { cn } from '@/utils/ui';
@@ -11,9 +14,11 @@ import { type CopilotTurn, getSettledCopilotFollowUps, groupCopilotTurns } from 
 import { CopilotBlockedComposer, CopilotBlockedState } from './copilot-blocked-state';
 import { CopilotEmptyHero } from './copilot-empty-hero';
 import { CopilotHistoryPanel } from './copilot-history-panel';
+import { findOptInTurnPromptId, getCopilotEnabledStep, getOptInComposerLock } from './copilot-opt-in';
+import { CopilotOptInThreadView } from './copilot-opt-in-card';
 import { type CopilotPanelCopy, getCopilotPanelCopy } from './copilot-pages';
 import { CopilotErrorNotice, CopilotThinkingIndicator } from './copilot-thread-parts';
-import { useCopilotWebChat } from './copilot-web-chat-context';
+import { type CopilotOptInValue, useCopilotWebChat } from './copilot-web-chat-context';
 import {
   buildResumePrompt,
   COPILOT_RAISED_SURFACE_SHADOW,
@@ -104,20 +109,38 @@ function SendFailureStrip({
   );
 }
 
+/** What the next message is about: the open resource on a page, the workflow and step in the editor. */
+function ComposerChip({ chip }: { chip: CopilotPanelCopy['chip'] }) {
+  if (!chip) return <span />;
+
+  const ChipIcon = chip.icon;
+
+  return (
+    <span className="flex min-w-0 max-w-[260px] items-center gap-1 rounded-md bg-bg-weak py-1 pl-1.5 pr-2 text-label-xs text-text-sub">
+      {ChipIcon && <ChipIcon className="size-3 shrink-0" aria-hidden />}
+      <span className="truncate">{chip.label}</span>
+    </span>
+  );
+}
+
 function Composer({
   hasMessages,
   placeholder,
   chip,
   ghostFollowUp,
+  lock,
 }: {
   hasMessages: boolean;
   placeholder: string;
   chip: CopilotPanelCopy['chip'];
   /** The newest answer's top follow-up, shown in the empty input and filled in with Tab. */
   ghostFollowUp?: { followUp: CopilotFollowUp; index: number };
+  /** Takes no input, saying why in `placeholder` when there is something to say. */
+  lock?: { isLocked: boolean; placeholder?: string };
 }) {
   const {
     isAvailable,
+    optIn,
     chat,
     sendMessage,
     retry,
@@ -134,8 +157,9 @@ function Composer({
   const [dismissedFailureId, setDismissedFailureId] = useState<string>();
   // The failure stays until retried, dismissed or a new chat starts: the strip is the only place it can be retried.
   const showFailureStrip = !!failedSend && failedSend.id !== dismissedFailureId;
-  const canSend = isAvailable && value.trim().length > 0 && !isBusy && !chat?.isLoading;
-  const ChipIcon = chip?.icon;
+  const isLocked = !!lock?.isLocked;
+  // While Copilot is off on a page, a question is held instead of sent, so the composer takes it without a chat.
+  const canSend = (isAvailable || !!optIn) && !isLocked && value.trim().length > 0 && !isBusy && !chat?.isLoading;
   const ghost = value ? undefined : ghostFollowUp;
   const idlePlaceholder = hasMessages ? 'Ask a follow-up…' : placeholder;
 
@@ -184,20 +208,27 @@ function Composer({
           onDismiss={() => setDismissedFailureId(failedSend?.id)}
         />
       ) : (
-        <CopilotSlackConnectBanner />
+        // Slack follows the same switch, so there is nothing to connect while Copilot is off.
+        !optIn && <CopilotSlackConnectBanner />
       )}
-      <div className="relative flex flex-col rounded-md bg-bg-white shadow-[0_1px_3px_rgba(14,18,27,0.12)] ring-1 ring-stroke-soft">
+      <div
+        className={cn(
+          'relative flex flex-col rounded-md ring-1 ring-stroke-soft',
+          isLocked ? 'bg-bg-weak' : 'bg-bg-white shadow-[0_1px_3px_rgba(14,18,27,0.12)]'
+        )}
+      >
         <textarea
           ref={textareaRef}
           value={value}
           rows={2}
+          disabled={isLocked}
           aria-label="Message Copilot"
           aria-keyshortcuts={ghost ? 'Tab' : undefined}
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={ghost?.followUp.text ?? idlePlaceholder}
+          placeholder={lock?.placeholder ?? ghost?.followUp.text ?? idlePlaceholder}
           className={cn(
-            'w-full resize-none bg-transparent px-3 pt-3 text-label-xs text-text-strong outline-none placeholder:text-text-soft',
+            'w-full resize-none bg-transparent px-3 pt-3 text-label-xs text-text-strong outline-none placeholder:text-text-soft disabled:cursor-not-allowed',
             ghost && 'pr-12'
           )}
         />
@@ -210,14 +241,7 @@ function Composer({
           </kbd>
         )}
         <div className="flex items-center justify-between gap-2 p-1.5">
-          {chip ? (
-            <span className="flex min-w-0 max-w-[260px] items-center gap-1 rounded-md bg-bg-weak py-1 pl-1.5 pr-2 text-label-xs text-text-sub">
-              {ChipIcon && <ChipIcon className="size-3 shrink-0" aria-hidden />}
-              <span className="truncate">{chip.label}</span>
-            </span>
-          ) : (
-            <span />
-          )}
+          <ComposerChip chip={chip} />
           {isBusy ? (
             <button
               type="button"
@@ -250,10 +274,22 @@ function Composer({
   );
 }
 
+/** The "Copilot enabled" step and the prompt of the turn it heads: the question sent once Copilot was turned on for it. */
+function useOptInTurnStep(messages: AgentMessage[]) {
+  const { optInTurn } = useCopilotWebChat();
+  const { currentOrganization } = useAuth();
+  const promptId = optInTurn ? findOptInTurnPromptId(messages, optInTurn) : undefined;
+
+  return promptId
+    ? { promptId, step: getCopilotEnabledStep(getCopilotOrganizationName(currentOrganization?.name)) }
+    : undefined;
+}
+
 function Thread({ turns, followUps }: { turns: CopilotTurn[]; followUps: CopilotFollowUp[] }) {
   const { chat, retry, hasRunError, isBusy, pendingReviewMessageId, sendMessage } = useCopilotWebChat();
   const scrollRef = useRef<HTMLDivElement>(null);
   const messages = chat?.messages ?? [];
+  const optInTurnStep = useOptInTurnStep(messages);
   const lastPrompt = turns.at(-1)?.prompt;
   const isStopping = !!chat?.isStopping;
   const typingLabel = getCopilotTypingLabel(chat?.typing?.status);
@@ -350,6 +386,7 @@ function Thread({ turns, followUps }: { turns: CopilotTurn[]; followUps: Copilot
               isLatest={isLatest}
               isWorking={isLatest && isAnswering}
               activeLabel={isLatest ? activeLabel : undefined}
+              leadingStep={optInTurnStep && turn.prompt?.id === optInTurnStep.promptId ? optInTurnStep.step : undefined}
               followUps={isLatest ? followUps : undefined}
               onResume={
                 isLatest && !isBusy ? (stoppedMessageId) => void resume(turn.prompt, stoppedMessageId) : undefined
@@ -427,11 +464,53 @@ function ThreadBody({
 }
 
 /**
+ * A page while Copilot is off: the page's empty state, then the questions asked, each held instead of sent, with the
+ * card that asks to turn Copilot on under the newest one. Admins answer the card before asking more.
+ */
+function OptInPanel({ optIn, copy }: { optIn: CopilotOptInValue; copy: CopilotPanelCopy }) {
+  const { sendMessage, surface, pageContext } = useCopilotWebChat();
+  const { canChange, requestEnable, consentDialog } = useCopilotOptIn();
+  const track = useTelemetry();
+  const { thread, startEnabling, release, dismiss } = optIn;
+  const hasQuestions = thread.questions.length > 0;
+
+  const enable = () => {
+    startEnabling();
+    // Called once Copilot is on and the settings say so, even if this panel closed meanwhile.
+    requestEnable({ onEnabled: release });
+  };
+
+  return (
+    <>
+      {hasQuestions ? (
+        <CopilotOptInThreadView thread={thread} canChange={canChange} onEnable={enable} onDismiss={dismiss} />
+      ) : (
+        <EmptyState
+          copy={copy.emptyState}
+          suggestions={copy.suggestions}
+          onSuggestion={(text) => {
+            track(TelemetryEvent.COPILOT_SUGGESTION_CLICKED, { suggestion: text, surface, page: pageContext?.page });
+            void sendMessage(text);
+          }}
+        />
+      )}
+      <Composer
+        hasMessages={hasQuestions}
+        placeholder={copy.placeholder}
+        chip={copy.chip}
+        lock={getOptInComposerLock({ thread, canChange })}
+      />
+      {consentDialog}
+    </>
+  );
+}
+
+/**
  * The conversation, its empty state and the composer, shared by the popover and the sidebar, or the chat history in
  * their place. On a Copilot page the page's copy and suggestions replace the workflow editor's.
  */
 export function CopilotThreadPanel() {
-  const { chat, pageContext, blockedReason, isBusy, hasRunError, isHistoryOpen } = useCopilotWebChat();
+  const { chat, pageContext, blockedReason, optIn, isBusy, hasRunError, isHistoryOpen } = useCopilotWebChat();
   const messages = chat?.messages;
   const hasMessages = (messages?.length ?? 0) > 0;
   const copy = getCopilotPanelCopy(pageContext);
@@ -442,13 +521,15 @@ export function CopilotThreadPanel() {
   if (blockedReason) {
     return (
       <>
-        <CopilotBlockedState reason={blockedReason} />
-        <CopilotBlockedComposer reason={blockedReason} />
+        <CopilotBlockedState />
+        <CopilotBlockedComposer />
       </>
     );
   }
 
   if (isHistoryOpen) return <CopilotHistoryPanel />;
+
+  if (optIn) return <OptInPanel optIn={optIn} copy={copy} />;
 
   return (
     <>

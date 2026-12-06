@@ -23,6 +23,7 @@ import {
 } from './copilot-conversation-history';
 import { registerCopilotEntry } from './copilot-entry-store';
 import { type CopilotHandoff, clearCopilotHandoff, readCopilotHandoff } from './copilot-handoff';
+import { getCopilotOffState } from './copilot-opt-in';
 import { getCanvasChanges, openReviewReachesLoadedStart } from './copilot-steps';
 import {
   CopilotCanvasChangesContext,
@@ -49,6 +50,7 @@ import {
 } from './copilot-web-chat-utils';
 import { useCopilotBlockedReason } from './use-copilot-blocked-reason';
 import { useCopilotHotkey } from './use-copilot-hotkey';
+import { useCopilotOptInThread } from './use-copilot-opt-in-thread';
 import { useCopilotRefetch } from './use-copilot-refetch';
 
 type ShellState = {
@@ -165,20 +167,33 @@ export function CopilotWebChatProvider({
   children,
   surface,
   conversationScope,
+  isWorkflowEditor = false,
 }: {
   children: ReactNode;
   /** Where the conversation is shown, or `null` to not connect; picks the hotkeys and tags every Copilot telemetry event. */
   surface: CopilotSurface | null;
   /** Account, environment, and workflow (or the pages) the thread belongs to; it is resumed after a reload and reset when the scope changes. */
   conversationScope?: string;
+  /**
+   * The workflow editor's Copilot, whose turns name a workflow and no page: it keeps working while Copilot is turned
+   * off. The pages' Copilot holds questions then and asks to turn it on.
+   */
+  isWorkflowEditor?: boolean;
 }) {
   const shell = useShellState(surface);
   const [connected, setConnected] = useState<ConnectedState | null>(null);
   // The bridge mounts once the tenant context has been minted or failed to; failing leaves `connected` empty.
   const [isBridgeMounted, setIsBridgeMounted] = useState(false);
-  // A blocked Copilot never connects, so it opens no web-chat session for an organization that turned it off.
-  const { blockedReason, isLoading: isBlockedReasonLoading } = useCopilotBlockedReason();
-  const canConnect = !!surface && !blockedReason && !isBlockedReasonLoading;
+  // A page never connects while Copilot is turned off, so it opens no web-chat session for an organization that has it
+  // off, and a Copilot that only runs on Novu Cloud never connects anywhere.
+  const { blockedReason: organizationBlockedReason, isLoading: isBlockedReasonLoading } = useCopilotBlockedReason();
+  const offState = getCopilotOffState({
+    blockedReason: organizationBlockedReason,
+    isLoading: isBlockedReasonLoading,
+    isWorkflowEditor,
+  });
+  const blockedReason = offState === 'cloud-only' ? offState : undefined;
+  const canConnect = !!surface && offState === 'none';
   // A link into another environment renders once with the old one before `EnvironmentProvider` catches up. A bridge
   // under that stale scope would take the chat handoff the link left for the new one, so none renders until then.
   const { environmentSlug } = useParams<{ environmentSlug?: string }>();
@@ -209,31 +224,51 @@ export function CopilotWebChatProvider({
     () => ({ isOpen, open, close, toggle, hasSidebar, pageContext, onRefetchRef }),
     [isOpen, open, close, toggle, hasSidebar, pageContext, onRefetchRef]
   );
-  // The bridge owns the hotkeys and a blocked Copilot never mounts it, so the panel that says why gets them here: Escape
-  // closes it like the connected one.
+  // The bridge owns the hotkeys and the entry, and a Copilot that is off never mounts it, so the panel that says why or
+  // asks to turn it on gets them here: Escape closes it like the connected one. Members can type on a page while
+  // Copilot is off, so "Ask Copilot" opens it there too.
   const hasPageContext = !!pageContext?.workflowId || !!pageContext?.page;
+  const canReveal = !!surface && hasPageContext && (surface === 'popover' || hasSidebar);
   useCopilotHotkey({
     surface: surface ?? 'popover',
-    isEnabled: !!surface && !!blockedReason && hasPageContext && (surface === 'popover' || hasSidebar),
+    isEnabled: canReveal && (offState === 'cloud-only' || offState === 'opt-in'),
     isOpen,
     open,
     toggle,
     close,
   });
+  const isOptInEntryEnabled = canReveal && offState === 'opt-in';
+  useEffect(() => (isOptInEntryEnabled ? registerCopilotEntry(open) : undefined), [isOptInEntryEnabled, open]);
 
   const isBusy = !!connected?.isBusy;
+  const {
+    optIn,
+    optInTurn,
+    ask,
+    clear: clearOptIn,
+  } = useCopilotOptInThread({
+    offState,
+    scope: conversationScope,
+    chat: connected?.chat,
+    isBusy,
+    isConnectFailed: isBridgeMounted && !connected,
+    sendMessage: connected?.sendMessage,
+    setDraft,
+  });
   const startConnectedConversation = connected?.startNewConversation;
   const resumeConnectedConversation = connected?.resumeConversation;
   const startNewConversation = useCallback(() => {
     closeHistory();
+    clearOptIn();
     startConnectedConversation?.();
-  }, [closeHistory, startConnectedConversation]);
+  }, [closeHistory, clearOptIn, startConnectedConversation]);
   const resumeConversation = useCallback(
     (conversationId: string) => {
       closeHistory();
+      clearOptIn();
       resumeConnectedConversation?.(conversationId);
     },
-    [closeHistory, resumeConnectedConversation]
+    [closeHistory, clearOptIn, resumeConnectedConversation]
   );
   const sidebarControl = useMemo(
     () => ({ isGenerating: isBusy, isRevealPending, registerSidebar }),
@@ -258,7 +293,10 @@ export function CopilotWebChatProvider({
     () => ({
       isAvailable: !!connected,
       blockedReason,
-      isConnecting: surface !== null && !blockedReason && !isBridgeMounted,
+      optIn,
+      optInTurn,
+      // Until the settings say whether Copilot is on, a page waits like one that is connecting.
+      isConnecting: surface !== null && (offState === 'none' || offState === 'pending') && !isBridgeMounted,
       surface,
       isOpen,
       open,
@@ -266,7 +304,7 @@ export function CopilotWebChatProvider({
       toggle,
       chat: connected?.chat,
       pageContext,
-      sendMessage: connected?.sendMessage ?? (async () => false),
+      sendMessage: offState === 'opt-in' ? ask : (connected?.sendMessage ?? (async () => false)),
       retry: connected?.retry ?? (async () => {}),
       stop: connected?.stop ?? (async () => {}),
       sendCardAction: connected?.sendCardAction ?? (async () => {}),
@@ -291,6 +329,10 @@ export function CopilotWebChatProvider({
     [
       connected,
       blockedReason,
+      optIn,
+      optInTurn,
+      offState,
+      ask,
       isBridgeMounted,
       surface,
       isOpen,

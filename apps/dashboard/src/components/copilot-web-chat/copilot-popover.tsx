@@ -135,6 +135,7 @@ function CopilotPopover({
   const {
     isAvailable,
     blockedReason,
+    optIn,
     isOpen,
     close,
     chat,
@@ -168,7 +169,7 @@ function CopilotPopover({
         startNewConversation();
       }}
     >
-      {isOpen && (isAvailable || !!blockedReason) && (
+      {isOpen && (isAvailable || !!blockedReason || !!optIn) && (
         <motion.div
           ref={panelRef}
           id={COPILOT_POPOVER_ID}
@@ -285,7 +286,7 @@ function useRestoreFocusWhileLauncherHidden(isOpen: boolean, isLauncherHidden: b
 
 /** Shows the launcher/popover only once a page registered its context: the canvas or step editor, or a Copilot page. */
 export function CopilotPopoverMount() {
-  const { pageContext, isOpen, isAvailable, blockedReason } = useCopilotWebChat();
+  const { pageContext, isOpen, isAvailable, blockedReason, optIn } = useCopilotWebChat();
   const panelRef = useRef<HTMLDivElement>(null);
   const layout = useCopilotPanelLayout();
   const viewport = useCopilotViewport();
@@ -298,7 +299,8 @@ export function CopilotPopoverMount() {
   const sheetLift = isOverSheet ? COPILOT_SHEET_LIFT_PX : 0;
   const topLimit = useCopilotTopLimit();
   const frame = resolveCopilotPanelFrame({ layout, viewport, sheetLift, topLimit });
-  const isShown = isOpen && (isAvailable || !!blockedReason);
+  // A Copilot that is off still opens: to say it runs on Novu Cloud, or on a page to take questions while it is off.
+  const isShown = isOpen && (isAvailable || !!blockedReason || !!optIn);
   const drag = useCopilotPanelDrag({
     panelRef,
     isShown,

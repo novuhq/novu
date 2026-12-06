@@ -4,6 +4,7 @@ export { clearCopilotHandoff, readCopilotHandoff, writeCopilotHandoff } from './
 export type { EditorCopilotMode } from './copilot-mode';
 export { useCopilotWebChatActive, useWorkflowEditorCopilot } from './copilot-mode-context';
 export { CopilotModeProvider } from './copilot-mode-provider';
+export { isGuidedCreateAvailable } from './copilot-opt-in';
 export { CopilotPageMount } from './copilot-page-mount';
 export { useRegisterCopilotPageView } from './copilot-page-view-store';
 export { getWorkflowRunQuestion } from './copilot-pages';
