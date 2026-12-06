@@ -1,3 +1,45 @@
+## v2.15.0 (2026-12-06)
+
+### 🚀 Features
+
+- **api-service,dashboard,framework,shared:** forward unhandled platform events and proxy platform API calls fixes NV-9757 ([#13605](https://github.com/novuhq/novu/pull/13605))
+- **api-service,dashboard,js,react:** name Copilot chats and rename them when the topic changes fixes NV-9655 ([#13515](https://github.com/novuhq/novu/pull/13515))
+- **api-service,dashboard,dal,framework,shared:** agent access rules on every inbound event fixes NV-9430 ([#13341](https://github.com/novuhq/novu/pull/13341))
+- **dashboard:** run the workflow editor Copilot on the agent web-chat channel fixes NV-9137 ([#13010](https://github.com/novuhq/novu/pull/13010))
+- **api-service:** record every tool call and result in the conversation ledger fixes NV-8713 ([#13128](https://github.com/novuhq/novu/pull/13128))
+- **api-service,framework:** stream self-hosted agent replies fixes NV-8219 ([#12847](https://github.com/novuhq/novu/pull/12847))
+- **shared:** push provider content overrides with Expo schema fixes NV-8454 ([#12148](https://github.com/novuhq/novu/pull/12148))
+
+### 🩹 Fixes
+
+- **dashboard:** Copilot tells the truth about what it did, and a message never decides for the user fixes NV-9677 ([#13550](https://github.com/novuhq/novu/pull/13550))
+- **root:** align @sveltejs/kit devDependency with patched version fixes NV-9531 ([#13426](https://github.com/novuhq/novu/pull/13426))
+- **root:** move first-party code to zod 4.6.6 and support zod 4 in framework fixes NV-9162 ([#13389](https://github.com/novuhq/novu/pull/13389))
+- **framework:** harden liquid engine defaults fixes NV-9528 ([#13394](https://github.com/novuhq/novu/pull/13394))
+- **shared:** sign bridge requests with every active secret key fixes NV-9458 ([#13312](https://github.com/novuhq/novu/pull/13312))
+- **root:** fix type errors in five tsup packages and type-check them in build fixes NV-9324 ([#13218](https://github.com/novuhq/novu/pull/13218))
+- **framework:** key compiled JSON schemas by content and bound the cache fixes NV-9292 ([#13173](https://github.com/novuhq/novu/pull/13173))
+- **framework:** stream agent replies on Next.js Pages Router and other gzip-compressing servers fixes NV-9274 ([#13122](https://github.com/novuhq/novu/pull/13122))
+- **framework:** widen ai-sdk/langchain onMessage types for ReplyStream and fix dropped resume replies fixes NV-9197 fixes NV-9202 ([#13084](https://github.com/novuhq/novu/pull/13084))
+- **root:** resolve high Node.js Brotli RCE, markdown-it, vite, contextprotocol and moderate sanitize-html, hono vulnerabilities fixes NV-9117 ([#12990](https://github.com/novuhq/novu/pull/12990))
+- **framework:** record tool results and allow returning tool approvals in agent() fixes NV-9007 ([#12852](https://github.com/novuhq/novu/pull/12852))
+- **framework:** keep delivering agent events after a rejected batch fixes NV-9004 ([#12849](https://github.com/novuhq/novu/pull/12849))
+- **framework,application-generic:** show Liquid errors that break preview in the step editor fixes NV-9001 ([#12875](https://github.com/novuhq/novu/pull/12875))
+- **framework:** let Liquid dash tags trim newlines in compiled JSON controls fixes NV-9026 ([#12871](https://github.com/novuhq/novu/pull/12871))
+
+### ❤️ Thank You
+
+- Adam Chmara @ChmaraX
+- Claude Fable 5.2
+- Claude Opus 5.5
+- Cursor @cursoragent
+- Cursor Agent @cursoragent
+- Dima Grossman @scopsy
+- George Djabarov @djabarovgeorge
+- Himanshu Garg @merrcury
+- Nikita Grossman @nikitagrossman
+- Pawan Jain @jainpawan21
+
 ## v2.14.0 (2026-09-28)
 
 ### 🚀 Features
