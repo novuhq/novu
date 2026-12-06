@@ -40,7 +40,6 @@ describe('PlatformEventIngress', () => {
   let deliverPlatformEvent: sinon.SinonStub;
   let verifySlack: sinon.SinonStub;
   let resolveSubscriber: sinon.SinonStub;
-  let findConnection: sinon.SinonStub;
   let ingress: PlatformEventIngress;
 
   beforeEach(() => {
@@ -48,7 +47,6 @@ describe('PlatformEventIngress', () => {
     isEnabled = sinon.stub().resolves(true);
     deliverPlatformEvent = sinon.stub().resolves();
     resolveSubscriber = sinon.stub().resolves({ outcome: 'resolved', subscriberId: 'sub-1' });
-    findConnection = sinon.stub().resolves({ identifier: 'conn-t1' });
     const logger = { setContext: sinon.stub(), info: sinon.stub(), debug: sinon.stub(), warn: sinon.stub() };
 
     ingress = new PlatformEventIngress(
@@ -56,8 +54,7 @@ describe('PlatformEventIngress', () => {
       { setIfNotExist, cacheEnabled: () => true } as never,
       { isEnabled } as never,
       { deliverPlatformEvent } as never,
-      { resolveSubscriber } as never,
-      { findOne: findConnection } as never
+      { resolveSubscriber } as never
     );
     verifySlack = sinon.stub(ingress as never, 'verifySlack').callsFake(async () => JSON.stringify(linkShared));
   });
@@ -84,11 +81,10 @@ describe('PlatformEventIngress', () => {
       subscriberId: 'sub-1',
       integrationIdentifier: 'slack-1',
     });
-    expect(findConnection.firstCall.args[0]).to.include({ integrationIdentifier: 'slack-1', 'workspace.id': 'T1' });
     expect(resolveSubscriber.firstCall.args[0]).to.include({
       platformUserId: 'U1',
       integrationIdentifier: 'slack-1',
-      connectionScope: 'conn-t1',
+      platformWorkspaceId: 'T1',
     });
     expect(event.payload).to.deep.equal(linkShared.event);
   });
@@ -105,12 +101,13 @@ describe('PlatformEventIngress', () => {
     expect(deliverPlatformEvent.getCalls().map((call) => call.args[1].subscriberId)).to.deep.equal([null, null]);
   });
 
-  it('scopes the lookup to no connection when the workspace has none', async () => {
-    findConnection.resolves(null);
+  it('passes a null workspace when the event names none', async () => {
+    const { team_id: _teamId, ...withoutTeam } = linkShared;
+    verifySlack.callsFake(async () => JSON.stringify(withoutTeam));
 
-    await handle(buildConfig());
+    await handle(buildConfig(), withoutTeam);
 
-    expect(resolveSubscriber.firstCall.args[0]).to.include({ connectionScope: null });
+    expect(resolveSubscriber.firstCall.args[0]).to.include({ platformWorkspaceId: null });
   });
 
   it('drops a retry of an event already delivered', async () => {

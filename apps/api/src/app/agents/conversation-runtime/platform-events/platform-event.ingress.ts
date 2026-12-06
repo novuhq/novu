@@ -1,6 +1,5 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { CacheService, PinoLogger } from '@novu/application-generic';
-import { ChannelConnectionRepository } from '@novu/dal';
 import { isAgentPlatformEventForwarded } from '@novu/shared';
 import { Request as ExpressRequest } from 'express';
 import { ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
@@ -32,8 +31,7 @@ export class PlatformEventIngress {
     private readonly cacheService: CacheService,
     private readonly platformEventsAccess: PlatformEventsAccess,
     private readonly bridgeExecutor: BridgeExecutorService,
-    private readonly subscriberResolver: AgentSubscriberResolver,
-    private readonly channelConnectionRepository: ChannelConnectionRepository
+    private readonly subscriberResolver: AgentSubscriberResolver
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -112,29 +110,15 @@ export class PlatformEventIngress {
     }
 
     try {
-      /*
-       * One app can be installed in several workspaces, and a Slack Connect user keeps their home workspace's id. Only
-       * a link made in the event's own workspace (or one not tied to any workspace) identifies the user here.
-       */
-      const connection = workspaceId
-        ? await this.channelConnectionRepository.findOne(
-            {
-              _environmentId: config.environmentId,
-              _organizationId: config.organizationId,
-              integrationIdentifier: config.integrationIdentifier,
-              'workspace.id': workspaceId,
-            },
-            ['identifier']
-          )
-        : null;
-
+      // One app can be installed in several workspaces, and a Slack Connect user keeps their home workspace's id: only
+      // a link made in the event's own workspace (or one not tied to any workspace) identifies the user here.
       const resolution = await this.subscriberResolver.resolveSubscriber({
         environmentId: config.environmentId,
         organizationId: config.organizationId,
         platform: config.platform,
         platformUserId,
         integrationIdentifier: config.integrationIdentifier,
-        connectionScope: connection?.identifier ?? null,
+        platformWorkspaceId: workspaceId ?? null,
       });
 
       return resolution.outcome === 'resolved' ? resolution.subscriberId : null;
