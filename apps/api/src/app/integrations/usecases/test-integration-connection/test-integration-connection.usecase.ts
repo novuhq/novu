@@ -11,8 +11,10 @@ import { VERIFY_CREDENTIALS_MESSAGES } from '@novu/providers';
 import {
   ChatProviderIdEnum,
   EmailProviderIdEnum,
+  ICredentialsDto,
   IntegrationConnectionStatusEnum,
   ITestIntegrationConnectionResponse,
+  isMaskedSecret,
   SmsProviderIdEnum,
 } from '@novu/shared';
 import { IVerifyCredentialsResponse, VerifyCredentialsStatusEnum } from '@novu/stateless';
@@ -90,7 +92,10 @@ export class TestIntegrationConnection {
       };
     }
 
-    const integration = GetDecryptedIntegrations.getDecryptedCredentials(encryptedIntegration);
+    const integration = withCredentialOverrides(
+      GetDecryptedIntegrations.getDecryptedCredentials(encryptedIntegration),
+      command.credentials
+    );
     const statuses: VerifyCredentialsStatusEnum[] = [];
     let last: IVerifyCredentialsResponse | null = null;
 
@@ -237,4 +242,23 @@ async function withDeadline<T, F>(promise: Promise<T>, ms: number, fallback: F):
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * The saved credentials with the ones being checked laid over them. A masked value is the saved secret as the
+ * dashboard shows it, so the saved one stays; nothing here is written back.
+ */
+function withCredentialOverrides(
+  integration: IntegrationEntity,
+  overrides: ICredentialsDto | undefined
+): IntegrationEntity {
+  if (!overrides) return integration;
+
+  const credentials = { ...(integration.credentials ?? {}) } as Record<string, unknown>;
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value === undefined || isMaskedSecret(value)) continue;
+    credentials[key] = value;
+  }
+
+  return { ...integration, credentials } as IntegrationEntity;
 }

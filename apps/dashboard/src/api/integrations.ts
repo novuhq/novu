@@ -268,14 +268,18 @@ export async function getAzureSetupOauthUrl(
   return data;
 }
 
-/** Checks the integration's stored credentials against its provider. Read-only: it never pauses anything itself. */
+/**
+ * Checks the integration's stored credentials against its provider. Read-only: it never pauses anything itself.
+ * `credentials`, such as a replacement not saved yet, are checked in place of the stored ones; masked values keep them.
+ */
 export async function testIntegrationConnection(
   integrationId: string,
-  environment: IEnvironment
+  environment: IEnvironment,
+  credentials?: Record<string, unknown>
 ): Promise<ITestIntegrationConnectionResponse> {
   const { data } = await post<{ data: ITestIntegrationConnectionResponse }>(
     `/integrations/${integrationId}/test-connection`,
-    { environment }
+    { environment, ...(credentials ? { body: { credentials } } : {}) }
   );
 
   return data;

@@ -9,13 +9,20 @@ export function useSecretReplacement({
   value,
   savedValue,
   onChange,
+  isReplacing: controlledIsReplacing,
+  requireNewValue = false,
 }: {
   value: string | undefined;
   /** The mask of the secret on the server, when there is one. */
   savedValue?: string;
   onChange: (value: string) => void;
+  /** Set when the replacement is started for the whole group of credentials rather than by the field's own Replace. */
+  isReplacing?: boolean;
+  /** Clearing the input leaves it empty instead of going back to the saved secret, so a new value has to be entered. */
+  requireNewValue?: boolean;
 }) {
-  const [isReplacing, setIsReplacing] = useState(false);
+  const [ownIsReplacing, setOwnIsReplacing] = useState(false);
+  const isReplacing = controlledIsReplacing ?? ownIsReplacing;
 
   const isSaved = isMaskedSecret(value) && !isReplacing;
 
@@ -26,11 +33,11 @@ export function useSecretReplacement({
     /** The field holds, or is waiting for, a replacement of a saved secret, so there is something to cancel back to. */
     canCancel: !isSaved && !!savedValue,
     inputValue: value && !isMaskedSecret(value) ? value : '',
-    startReplacing: () => setIsReplacing(true),
+    startReplacing: () => setOwnIsReplacing(true),
     cancel: () => {
-      setIsReplacing(false);
+      setOwnIsReplacing(false);
       if (savedValue) onChange(savedValue);
     },
-    onInputChange: (next: string) => onChange(next === '' && savedValue ? savedValue : next),
+    onInputChange: (next: string) => onChange(next === '' && savedValue && !requireNewValue ? savedValue : next),
   };
 }

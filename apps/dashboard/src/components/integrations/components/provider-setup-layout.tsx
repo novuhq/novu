@@ -192,10 +192,13 @@ export function AdvancedSettings({ children }: { children: ReactNode }) {
 export function SettingsSection({
   title,
   defaultOpen = false,
+  action,
   children,
 }: {
   title: string;
   defaultOpen?: boolean;
+  /** Sits in the header next to the chevron, e.g. "Replace credentials"; clicking it doesn't collapse the section. */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -203,10 +206,22 @@ export function SettingsSection({
       defaultOpen={defaultOpen}
       className="bg-bg-weak border-stroke-weak group/section rounded-[10px] border p-1"
     >
-      <CollapsibleTrigger className="text-code-xs font-code text-text-sub flex w-full items-center px-2 py-1.5 text-left uppercase tracking-[-0.24px]">
-        <span className="flex-1">{title}</span>
-        <RiArrowRightSLine className="text-text-soft size-4 shrink-0 transition-transform group-data-[state=open]/section:rotate-90" />
-      </CollapsibleTrigger>
+      <div className="flex items-center gap-3">
+        <CollapsibleTrigger className="text-code-xs font-code text-text-sub flex flex-1 items-center px-2 py-1.5 text-left uppercase tracking-[-0.24px]">
+          <span className="flex-1">{title}</span>
+          {!action && (
+            <RiArrowRightSLine className="text-text-soft size-4 shrink-0 transition-transform group-data-[state=open]/section:rotate-90" />
+          )}
+        </CollapsibleTrigger>
+        {action && (
+          <div className="flex items-center gap-3 pr-2">
+            {action}
+            <CollapsibleTrigger aria-label={`Toggle ${title.toLowerCase()}`} className="flex items-center">
+              <RiArrowRightSLine className="text-text-soft size-4 shrink-0 transition-transform group-data-[state=open]/section:rotate-90" />
+            </CollapsibleTrigger>
+          </div>
+        )}
+      </div>
       <CollapsibleContent>
         <div className={cn('bg-bg-white mt-0.5 rounded-md p-3.5', CARD_SHADOW)}>{children}</div>
       </CollapsibleContent>

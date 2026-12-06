@@ -100,6 +100,27 @@ describe('TestIntegrationConnection', () => {
     expect(getHandler.firstCall.args[2]).to.deep.equal({ from: 'hello@example.com' });
   });
 
+  it('checks unsaved credentials in place of the saved ones, keeping saved secrets that arrive masked', async () => {
+    const { usecase, integrationRepository } = buildHarness({
+      credentials: { accessKeyId: 'AKIA_OLD', secretKey: 'old-secret', region: 'us-east-1' },
+    });
+    stubProviderAnswers(VALID);
+
+    await usecase.execute({
+      ...command,
+      credentials: { accessKeyId: 'AKIA_NEW', secretKey: `old${'•'.repeat(16)}cret`, region: 'eu-west-1' },
+    } as TestIntegrationConnectionCommand);
+
+    const getHandler = ChannelFactory.prototype.getHandler as sinon.SinonStub;
+    expect(getHandler.firstCall.args[0].credentials).to.deep.equal({
+      accessKeyId: 'AKIA_NEW',
+      secretKey: 'old-secret',
+      region: 'eu-west-1',
+    });
+    // Only checked: the stored integration is untouched.
+    expect((await integrationRepository.findOne.firstCall.returnValue).credentials.accessKeyId).to.equal('AKIA_OLD');
+  });
+
   it('treats an attempt that exceeds the deadline as unreachable', async () => {
     const { usecase } = buildHarness();
     sinon
