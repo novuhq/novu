@@ -56,9 +56,9 @@ export function buildLog(
 }
 
 /**
- * The row for any other request made with a secret API key: who called which route and how it ended, never what
- * was sent. No request body and no query string, which can carry subscriber data and tokens. A response body only
- * for an error, and only what failed (see `buildErrorBody`).
+ * The row for any other request made with a secret API key: who called which route and how it ended. No request
+ * body and no query string, which can carry subscriber data and tokens. A response body only for an error (see
+ * `buildErrorBody`).
  */
 export function buildApiKeyRequestLog(
   req: RequestWithReqId,
@@ -91,10 +91,10 @@ function isIntegrationsRoute(req: RequestWithReqId): boolean {
 }
 
 /**
- * A fixed shape that says what failed and never what was sent. A 4xx keeps the message, the path without its query
- * string, and each invalid field with its messages; the values go, because class-validator puts every value sent in
- * a 422. A 5xx keeps only the status's name and the error id, because the exception's own message can carry a
- * provider's reply.
+ * A fixed shape that says what failed. A 4xx keeps the message, the path without its query string, and each invalid
+ * field with its messages, but not the field values: class-validator puts every value sent in a 422. The message is
+ * kept as the exception wrote it, so it can still quote input. A 5xx keeps only the status's name and the error id,
+ * because the exception's own message can carry a provider's reply.
  */
 function buildErrorBody(errorDto: ErrorDto, statusCode: number): string {
   if (statusCode >= 500) {

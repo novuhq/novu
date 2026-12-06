@@ -34,10 +34,6 @@ type RequestLogRepositoryStub = {
   create: sinon.SinonStub;
 };
 
-type FeatureFlagsServiceStub = {
-  getFlag: sinon.SinonStub;
-};
-
 function buildHost({
   request,
   response,
@@ -59,7 +55,6 @@ function buildHost({
 describe('AllExceptionsFilter', () => {
   let logger: LoggerStub;
   let requestLogRepository: RequestLogRepositoryStub;
-  let featureFlagsService: FeatureFlagsServiceStub;
   let filter: AllExceptionsFilter;
   let unhandledRejections: unknown[];
   let unhandledRejectionListener: (reason: unknown) => void;
@@ -72,10 +67,7 @@ describe('AllExceptionsFilter', () => {
     requestLogRepository = {
       create: sinon.stub(),
     };
-    featureFlagsService = {
-      getFlag: sinon.stub().resolves(false),
-    };
-    filter = new AllExceptionsFilter(logger as never, requestLogRepository as never, featureFlagsService as never);
+    filter = new AllExceptionsFilter(logger as never, requestLogRepository as never);
 
     unhandledRejections = [];
     unhandledRejectionListener = (reason: unknown) => {

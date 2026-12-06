@@ -4,6 +4,7 @@ import {
   Body,
   CallHandler,
   CanActivate,
+  ConflictException,
   Controller,
   ExecutionContext,
   Get,
@@ -25,7 +26,7 @@ import bodyParser from 'body-parser';
 import { expect } from 'chai';
 import { Type } from 'class-transformer';
 import { IsEmail, IsString, MinLength, ValidateNested } from 'class-validator';
-import { Observable } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { map } from 'rxjs/operators';
 import sinon from 'sinon';
 import { z } from 'zod';
@@ -71,15 +72,21 @@ class SubscriberSessionGuard implements CanActivate {
   }
 }
 
-/** Stands in for an interceptor outside the analytics one that fails once the handler returned. */
+/**
+ * Stands in for the interceptors registered before the analytics one, such as idempotency: on `x-outer` it rejects
+ * the request before the handler, answers it from a cache without the handler, or fails once the handler returned.
+ */
 @Injectable()
-class FailAfterHandlerInterceptor implements NestInterceptor {
+class OuterTestInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    const shouldFail = Boolean(context.switchToHttp().getRequest().headers['x-fail-after-handler']);
+    const mode = context.switchToHttp().getRequest().headers['x-outer'];
+
+    if (mode === 'reject') throw new ConflictException('Request with the same idempotency key is being processed');
+    if (mode === 'replay') return of({ data: { subscriberId: 'sub-1' } });
 
     return next.handle().pipe(
       map((data) => {
-        if (shouldFail) throw new Error('Failed after the handler');
+        if (mode === 'fail-after-handler') throw new Error('Failed after the handler');
 
         return data;
       })
@@ -205,7 +212,7 @@ describe('Request logs in a Nest app', () => {
         SessionGuard,
         SubscriberSessionGuard,
         { provide: APP_GUARD, useClass: AnalyticsLogsGuard },
-        { provide: APP_INTERCEPTOR, useClass: FailAfterHandlerInterceptor },
+        { provide: APP_INTERCEPTOR, useClass: OuterTestInterceptor },
         { provide: APP_INTERCEPTOR, useClass: AnalyticsLogsInterceptor },
         { provide: RequestLogRepository, useValue: requestLogRepository },
         { provide: PinoLogger, useValue: logger },
@@ -218,9 +225,7 @@ describe('Request logs in a Nest app', () => {
     const requestIdMiddleware = new RequestIdMiddleware();
     app.use((req, res, next) => requestIdMiddleware.use(req, res, next));
     app.use(bodyParser.json());
-    app.useGlobalFilters(
-      new AllExceptionsFilter(logger as never, requestLogRepository as never, featureFlagsService as never)
-    );
+    app.useGlobalFilters(new AllExceptionsFilter(logger as never, requestLogRepository as never));
     await app.listen(0, '127.0.0.1');
 
     const { port } = app.getHttpServer().address() as AddressInfo;
@@ -250,9 +255,15 @@ describe('Request logs in a Nest app', () => {
     return response.status;
   }
 
-  /** The rows written so far. The interceptor writes after the handler's value is out, so give it a moment. */
-  async function storedRows(): Promise<Record<string, unknown>[]> {
-    await new Promise((resolve) => setTimeout(resolve, 20));
+  /**
+   * The rows written once `count` of them are in, and a moment more for one that shouldn't be there. An API key
+   * request's row is written when its response closes, after the caller has the response.
+   */
+  async function storedRows(count = 0): Promise<Record<string, unknown>[]> {
+    for (let attempt = 0; attempt < 400 && requestLogRepository.create.callCount < count; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
 
     return requestLogRepository.create.getCalls().map((createCall) => createCall.args[0]);
   }
@@ -288,22 +299,51 @@ describe('Request logs in a Nest app', () => {
 
     it('answers as usual and writes no row when the flag cannot be read', async () => {
       featureFlagsService.getFlag.rejects(new Error('LaunchDarkly is unavailable'));
+      logger.warn.resetHistory();
 
       expect(await call('GET', 'v1/subscribers/sub-1', { authorization: `ApiKey ${API_KEY}` })).to.equal(200);
       expect(await call('POST', 'v1/subscribers/sub-1/notify', { authorization: `ApiKey ${API_KEY}` })).to.equal(503);
+      expect(
+        await call('GET', 'v1/subscribers/sub-1', { authorization: `ApiKey ${API_KEY}`, 'x-outer': 'reject' })
+      ).to.equal(409);
 
       expect(await storedRows()).to.deep.equal([]);
+      expect(logger.warn.callCount).to.equal(3);
     });
 
-    it('writes one row and reads the flag once when the request fails after the handler returned', async () => {
+    it('writes one row, with the status the caller got, when the request fails after the handler returned', async () => {
       const status = await call('GET', 'v1/subscribers/sub-1', {
         authorization: `ApiKey ${API_KEY}`,
-        'x-fail-after-handler': '1',
+        'x-outer': 'fail-after-handler',
       });
+      const rows = await storedRows(1);
 
       expect(status).to.equal(500);
-      expect(await storedRows()).to.have.length(1);
+      expect(rows).to.have.length(1);
+      expect(rows[0]).to.include({ status_code: 500 });
       expect(featureFlagsService.getFlag.calledOnce).to.equal(true);
+    });
+
+    it('writes a row for a request rejected before the handler or answered without it', async () => {
+      expect(
+        await call('GET', 'v1/subscribers/sub-1', { authorization: `ApiKey ${API_KEY}`, 'x-outer': 'reject' })
+      ).to.equal(409);
+      expect(
+        await call('GET', 'v1/subscribers/sub-1', { authorization: `ApiKey ${API_KEY}`, 'x-outer': 'replay' })
+      ).to.equal(200);
+      const rows = await storedRows(2);
+
+      expect(rows.map((row) => [row.status_code, row.response_body])).to.deep.equal([
+        [
+          409,
+          JSON.stringify({
+            statusCode: 409,
+            message: 'Request with the same idempotency key is being processed',
+            path: '/v1/subscribers/sub-1',
+          }),
+        ],
+        [200, ''],
+      ]);
     });
 
     it('writes one row with the key ending and the route, but no bodies, transaction id or query string', async () => {
@@ -311,7 +351,7 @@ describe('Request logs in a Nest app', () => {
         authorization: `ApiKey ${API_KEY}`,
         'user-agent': 'novu-sdk',
       });
-      const rows = await storedRows();
+      const rows = await storedRows(1);
 
       expect(status).to.equal(200);
       expect(rows).to.have.length(1);
@@ -367,7 +407,7 @@ describe('Request logs in a Nest app', () => {
   describe('the stored error body of an API key request', () => {
     async function storedErrorBody(path: string, body: unknown) {
       const status = await call('POST', path, { authorization: `ApiKey ${API_KEY}` }, body);
-      const rows = await storedRows();
+      const rows = await storedRows(1);
 
       expect(rows).to.have.length(1);
       expect(rows[0].request_body).to.equal('');
@@ -412,7 +452,7 @@ describe('Request logs in a Nest app', () => {
           { credentials: { apiKey: 'SG.credential-secret' } }
         )
       ).to.equal(422);
-      const rows = await storedRows();
+      const rows = await storedRows(2);
 
       expect(rows.map((row) => [row.url_pattern, row.status_code, row.request_body, row.response_body])).to.deep.equal([
         ['/v1/integrations', 200, '', ''],
@@ -427,7 +467,7 @@ describe('Request logs in a Nest app', () => {
       });
       const { errorId } = await response.json();
       expect(await call('POST', 'v1/subscribers/sub-1/notify', { authorization: `ApiKey ${API_KEY}` })).to.equal(503);
-      const rows = await storedRows();
+      const rows = await storedRows(2);
 
       expect(response.status).to.equal(500);
       expect(errorId).to.be.a('string');
@@ -458,7 +498,7 @@ describe('Request logs in a Nest app', () => {
         { authorization: `ApiKey ${API_KEY}` },
         triggerBody
       );
-      const rows = await storedRows();
+      const rows = await storedRows(1);
 
       expect(status).to.equal(201);
       expect(rows).to.have.length(1);
@@ -483,7 +523,7 @@ describe('Request logs in a Nest app', () => {
           events: [triggerBody],
         }
       );
-      const rows = await storedRows();
+      const rows = await storedRows(1);
 
       expect(status).to.equal(400);
       expect(rows).to.have.length(1);
@@ -504,7 +544,7 @@ describe('Request logs in a Nest app', () => {
       expect(
         await call('POST', 'v1/events/trigger', { authorization: 'Bearer dashboard-session-token' }, triggerBody)
       ).to.equal(201);
-      const rows = await storedRows();
+      const rows = await storedRows(1);
 
       expect(rows).to.have.length(1);
       expect(rows[0]).to.include({ auth_type: ApiAuthSchemeEnum.BEARER, api_key_last4: '' });
@@ -520,7 +560,7 @@ describe('Request logs in a Nest app', () => {
     await call('GET', 'v1/integrations?token=query-secret', headers);
     await call('POST', 'v1/subscribers/sub-1/notify?token=query-secret', headers);
     await call('POST', 'v1/events/trigger', headers, { name: 'welcome', to: 'sub-1' });
-    const rows = await storedRows();
+    const rows = await storedRows(6);
     const stored = JSON.stringify(rows);
 
     expect(rows).to.have.length(6);
