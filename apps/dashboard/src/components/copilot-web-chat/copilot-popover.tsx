@@ -124,6 +124,7 @@ function CopilotPopover({
   drag,
   resize,
   isOverSheet,
+  isShown,
 }: {
   panelRef: RefObject<HTMLDivElement | null>;
   layout: CopilotPanelLayout;
@@ -131,20 +132,10 @@ function CopilotPopover({
   drag: CopilotPanelDrag;
   resize: CopilotPanelResize;
   isOverSheet: boolean;
+  isShown: boolean;
 }) {
-  const {
-    isAvailable,
-    blockedReason,
-    optIn,
-    isOpen,
-    close,
-    chat,
-    startNewConversation,
-    isBusy,
-    isHistoryOpen,
-    openHistory,
-    closeHistory,
-  } = useCopilotWebChat();
+  const { isAvailable, close, chat, startNewConversation, isBusy, isHistoryOpen, openHistory, closeHistory } =
+    useCopilotWebChat();
   const title = isHistoryOpen ? 'Chats' : getCopilotPopoverTitle(chat);
   // Back under a modal dialog opened over the sheet, which dims and blocks everything else.
   const isModalDialogOpen = useModalDialogOpen();
@@ -169,7 +160,7 @@ function CopilotPopover({
         startNewConversation();
       }}
     >
-      {isOpen && (isAvailable || !!blockedReason || !!optIn) && (
+      {isShown && (
         <motion.div
           ref={panelRef}
           id={COPILOT_POPOVER_ID}
@@ -327,6 +318,7 @@ export function CopilotPopoverMount() {
         drag={drag}
         resize={resize}
         isOverSheet={isOverSheet}
+        isShown={isShown}
       />
     </>
   );

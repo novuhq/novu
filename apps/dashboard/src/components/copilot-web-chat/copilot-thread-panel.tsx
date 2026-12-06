@@ -31,15 +31,22 @@ import {
 } from './copilot-web-chat-utils';
 import { useCopilotFollowUp } from './use-copilot-follow-up';
 
+/** The page's hero and its suggestions, each sent as a message (held instead while Copilot is off on a page). */
 function EmptyState({
   copy,
   suggestions,
-  onSuggestion,
 }: {
   copy: CopilotPanelCopy['emptyState'];
   suggestions: CopilotPanelCopy['suggestions'];
-  onSuggestion: (text: string) => void;
 }) {
+  const { sendMessage, surface, pageContext } = useCopilotWebChat();
+  const track = useTelemetry();
+
+  const onSuggestion = (text: string) => {
+    track(TelemetryEvent.COPILOT_SUGGESTION_CLICKED, { suggestion: text, surface, page: pageContext?.page });
+    void sendMessage(text);
+  };
+
   return (
     // `my-auto` rather than `justify-center`, which would push the top out of reach once a short panel scrolls.
     <div className="flex flex-1 flex-col overflow-y-auto px-4 pb-3 pt-4">
@@ -208,7 +215,7 @@ function Composer({
           onDismiss={() => setDismissedFailureId(failedSend?.id)}
         />
       ) : (
-        // Slack follows the same switch, so there is nothing to connect while Copilot is off.
+        // A page with Copilot off asks to turn it on first; offering Slack there would be a second, unrelated ask.
         !optIn && <CopilotSlackConnectBanner />
       )}
       <div
@@ -422,8 +429,7 @@ function ThreadBody({
   turns: CopilotTurn[];
   followUps: CopilotFollowUp[];
 }) {
-  const { isAvailable, isConnecting, chat, sendMessage, hasRunError, surface, pageContext } = useCopilotWebChat();
-  const track = useTelemetry();
+  const { isAvailable, isConnecting, chat, hasRunError } = useCopilotWebChat();
 
   if (hasMessages || hasRunError) return <Thread turns={turns} followUps={followUps} />;
 
@@ -451,16 +457,7 @@ function ThreadBody({
     );
   }
 
-  return (
-    <EmptyState
-      copy={emptyState}
-      suggestions={suggestions}
-      onSuggestion={(text) => {
-        track(TelemetryEvent.COPILOT_SUGGESTION_CLICKED, { suggestion: text, surface, page: pageContext?.page });
-        void sendMessage(text);
-      }}
-    />
-  );
+  return <EmptyState copy={emptyState} suggestions={suggestions} />;
 }
 
 /**
@@ -468,31 +465,22 @@ function ThreadBody({
  * card that asks to turn Copilot on under the newest one. Admins answer the card before asking more.
  */
 function OptInPanel({ optIn, copy }: { optIn: CopilotOptInValue; copy: CopilotPanelCopy }) {
-  const { sendMessage, surface, pageContext } = useCopilotWebChat();
   const { canChange, requestEnable, consentDialog } = useCopilotOptIn();
-  const track = useTelemetry();
-  const { thread, startEnabling, release, dismiss } = optIn;
+  const { thread, release, dismiss } = optIn;
   const hasQuestions = thread.questions.length > 0;
-
-  const enable = () => {
-    startEnabling();
-    // Called once Copilot is on and the settings say so, even if this panel closed meanwhile.
-    requestEnable({ onEnabled: release });
-  };
 
   return (
     <>
       {hasQuestions ? (
-        <CopilotOptInThreadView thread={thread} canChange={canChange} onEnable={enable} onDismiss={dismiss} />
-      ) : (
-        <EmptyState
-          copy={copy.emptyState}
-          suggestions={copy.suggestions}
-          onSuggestion={(text) => {
-            track(TelemetryEvent.COPILOT_SUGGESTION_CLICKED, { suggestion: text, surface, page: pageContext?.page });
-            void sendMessage(text);
-          }}
+        <CopilotOptInThreadView
+          thread={thread}
+          canChange={canChange}
+          // `onEnabled` runs once Copilot is on and the settings say so, even if this panel closed meanwhile.
+          onEnable={() => requestEnable({ onEnabled: release })}
+          onDismiss={dismiss}
         />
+      ) : (
+        <EmptyState copy={copy.emptyState} suggestions={copy.suggestions} />
       )}
       <Composer
         hasMessages={hasQuestions}

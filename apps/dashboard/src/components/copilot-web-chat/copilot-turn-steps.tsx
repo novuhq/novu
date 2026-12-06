@@ -133,10 +133,9 @@ export function CopilotTurnSteps({
   leadingStep?: CopilotStepEventData;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const leadingSteps = leadingStep ? [leadingStep] : [];
 
   if (isWorking) {
-    const items = buildItems([...leadingSteps, ...steps], activeLabel);
+    const items = buildItems(leadingStep ? [leadingStep, ...steps] : steps, activeLabel);
     if (items.length === 0) return null;
 
     return (
@@ -146,9 +145,9 @@ export function CopilotTurnSteps({
     );
   }
 
-  const leading = leadingSteps.length > 0 && <Checklist items={buildItems(leadingSteps, undefined)} />;
+  const leading = leadingStep && <Checklist items={buildItems([leadingStep], undefined)} />;
 
-  if (steps.length === 0) return leading || null;
+  if (steps.length === 0) return leading ?? null;
 
   const seconds = getThoughtSeconds(steps);
   const Triangle = isOpen ? RiArrowDownSFill : RiArrowRightSFill;

@@ -21,8 +21,6 @@ export type CopilotApprovalDecision = 'approved' | 'denied';
 /** The questions asked on a page while Copilot is off, and the card's answers for the newest one. */
 export type CopilotOptInValue = {
   thread: CopilotOptInThread;
-  /** "Enable Copilot": an admin opened the consent dialog for the held question. */
-  startEnabling: () => void;
   /** Copilot is on now: the held question is sent once the chat has connected. The consent's `onEnabled`. */
   release: () => void;
   /** "Not now": the card closes and the question stays unanswered. */
@@ -35,8 +33,9 @@ export type CopilotWebChatContextValue = {
   /** Set when the Copilot can't run anywhere; the panel explains why instead of connecting. */
   blockedReason?: Extract<CopilotBlockedReason, 'cloud-only'>;
   /**
-   * Set on a dashboard page while an admin has Copilot turned off. The chat does not connect; `sendMessage` holds the
-   * question instead, and a card under it asks to turn Copilot on.
+   * Set while a dashboard page shows the questions asked with Copilot turned off, in place of the conversation: while
+   * it is off (the chat does not connect, and `sendMessage` holds the question under a card that asks to turn Copilot
+   * on), and while it is being turned on for the held question, until the chat has it.
    */
   optIn?: CopilotOptInValue;
   /** The question sent once Copilot was turned on from its card; its turn shows the "Copilot enabled" step. */

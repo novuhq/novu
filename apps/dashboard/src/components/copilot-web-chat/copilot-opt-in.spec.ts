@@ -18,7 +18,6 @@ import {
   isOptInViewShown,
   markSending,
   releaseHeldQuestion,
-  startEnabling,
 } from './copilot-opt-in';
 
 const CREATED_AT = '2026-12-06T00:00:00.000Z';
@@ -82,15 +81,13 @@ describe('the question asked while Copilot is off', () => {
     expect(askWhileOff(EMPTY_OPT_IN_THREAD, '   ')).toBe(EMPTY_OPT_IN_THREAD);
   });
 
-  it('is not sent before Copilot is turned on, even once the chat could be', () => {
+  it('is not sent before Copilot is turned on from its card, even once the chat could be', () => {
+    // Copilot turned on some other way, or the save still in flight, connects the chat but releases nothing.
     expect(getHeldQuestionAction({ thread: asking, isReady: true, isConnectFailed: false })).toBe('wait');
-    expect(getHeldQuestionAction({ thread: startEnabling(asking), isReady: true, isConnectFailed: false })).toBe(
-      'wait'
-    );
   });
 
   it('is released once Copilot is on, and sent once the chat has connected', () => {
-    const released = releaseHeldQuestion(startEnabling(asking));
+    const released = releaseHeldQuestion(asking);
 
     expect(released.held).toBe('released');
     expect(getHeldQuestionAction({ thread: released, ...settled })).toBe('wait');
@@ -109,7 +106,7 @@ describe('the question asked while Copilot is off', () => {
 
   it('only sends a released question', () => {
     expect(markSending(asking)).toBe(asking);
-    expect(markSending(startEnabling(asking)).held).toBe('enabling');
+    expect(markSending(dismissHeldQuestion(asking)).held).toBeUndefined();
   });
 
   it('goes back to the composer when the chat fails to connect after Copilot was turned on', () => {
@@ -126,7 +123,7 @@ describe('the question asked while Copilot is off', () => {
   });
 
   it('is never sent after "Not now", even if Copilot is turned on afterwards', () => {
-    const dismissed = dismissHeldQuestion(startEnabling(asking));
+    const dismissed = dismissHeldQuestion(asking);
 
     expect(releaseHeldQuestion(dismissed)).toBe(dismissed);
     expect(
@@ -148,11 +145,9 @@ describe('the question asked while Copilot is off', () => {
     expect(getHeldQuestion(next)).toBe('Which subscribers did not get it?');
   });
 
-  it('takes no new question while Copilot is being turned on for it', () => {
-    const enabling = startEnabling(asking);
-    const released = releaseHeldQuestion(enabling);
+  it('takes no new question once Copilot was turned on for it', () => {
+    const released = releaseHeldQuestion(asking);
 
-    expect(askWhileOff(enabling, 'Another question')).toBe(enabling);
     expect(askWhileOff(released, 'Another question')).toBe(released);
   });
 
@@ -166,7 +161,7 @@ describe('the question asked while Copilot is off', () => {
     const released = releaseHeldQuestion(asking);
     const sending = markSending(released);
 
-    expect(clearOptInThread(startEnabling(asking))).toBe(EMPTY_OPT_IN_THREAD);
+    expect(clearOptInThread(asking)).toBe(EMPTY_OPT_IN_THREAD);
     expect(clearOptInThread(dismissHeldQuestion(asking))).toBe(EMPTY_OPT_IN_THREAD);
     expect(clearOptInThread(released)).toBe(released);
     expect(clearOptInThread(sending)).toBe(sending);
@@ -178,46 +173,46 @@ describe('the question asked while Copilot is off', () => {
     expect(dismissHeldQuestion(sending)).toBe(sending);
     expect(askWhileOff(sending, 'Another question')).toBe(sending);
   });
-
-  it('only starts enabling a held question', () => {
-    expect(startEnabling(EMPTY_OPT_IN_THREAD)).toBe(EMPTY_OPT_IN_THREAD);
-    expect(startEnabling(asking).held).toBe('enabling');
-  });
 });
 
 describe('isOptInViewShown', () => {
-  const enabling = startEnabling(asking);
-  const released = releaseHeldQuestion(enabling);
+  const released = releaseHeldQuestion(asking);
+  const idle = { isSavingSettings: false };
 
   it('shows on a page while Copilot is turned off', () => {
-    expect(isOptInViewShown({ offState: 'opt-in', thread: EMPTY_OPT_IN_THREAD })).toBe(true);
+    expect(isOptInViewShown({ offState: 'opt-in', thread: EMPTY_OPT_IN_THREAD, ...idle })).toBe(true);
   });
 
-  it('stays while Copilot is being turned on for the held question, until the chat has it', () => {
-    // The save turns the switch on before it lands, and the read after it before the question is released. The chat
-    // shows the question only once its session answers.
-    expect(isOptInViewShown({ offState: 'none', thread: enabling })).toBe(true);
-    expect(isOptInViewShown({ offState: 'none', thread: released })).toBe(true);
-    expect(isOptInViewShown({ offState: 'none', thread: markSending(released) })).toBe(true);
+  it('keeps the card while the save that turns Copilot on is in flight', () => {
+    // The save turns the switch on in the cache before it lands, and a cancelled or failed one leaves it off.
+    expect(isOptInViewShown({ offState: 'none', thread: asking, isSavingSettings: true })).toBe(true);
   });
 
-  it('gives way to the conversation once Copilot is on and nothing is being turned on', () => {
-    expect(isOptInViewShown({ offState: 'none', thread: EMPTY_OPT_IN_THREAD })).toBe(false);
-    expect(isOptInViewShown({ offState: 'none', thread: asking })).toBe(false);
+  it('stays once Copilot is on for the held question, until the chat has it', () => {
+    // The question is released after the settings were read again, and the chat shows it once its session answers.
+    expect(isOptInViewShown({ offState: 'none', thread: released, ...idle })).toBe(true);
+    expect(isOptInViewShown({ offState: 'none', thread: markSending(released), ...idle })).toBe(true);
+  });
+
+  it('gives way to the conversation once Copilot is on and nothing is on its way', () => {
+    expect(isOptInViewShown({ offState: 'none', thread: EMPTY_OPT_IN_THREAD, ...idle })).toBe(false);
+    // Turned on some other way: the card is moot.
+    expect(isOptInViewShown({ offState: 'none', thread: asking, ...idle })).toBe(false);
+    expect(isOptInViewShown({ offState: 'none', thread: EMPTY_OPT_IN_THREAD, isSavingSettings: true })).toBe(false);
   });
 
   it('never shows in place of the cloud-only state or while the settings load', () => {
-    expect(isOptInViewShown({ offState: 'cloud-only', thread: EMPTY_OPT_IN_THREAD })).toBe(false);
-    expect(isOptInViewShown({ offState: 'pending', thread: EMPTY_OPT_IN_THREAD })).toBe(false);
+    expect(isOptInViewShown({ offState: 'cloud-only', thread: EMPTY_OPT_IN_THREAD, ...idle })).toBe(false);
+    expect(isOptInViewShown({ offState: 'pending', thread: EMPTY_OPT_IN_THREAD, ...idle })).toBe(false);
   });
 });
 
 describe('getOptInComposerLock', () => {
   it('locks the composer for an admin until they answer the card', () => {
-    const lock = { isLocked: true, placeholder: 'Choose an option above to continue' };
-
-    expect(getOptInComposerLock({ thread: asking, canChange: true })).toEqual(lock);
-    expect(getOptInComposerLock({ thread: startEnabling(asking), canChange: true })).toEqual(lock);
+    expect(getOptInComposerLock({ thread: asking, canChange: true })).toEqual({
+      isLocked: true,
+      placeholder: 'Choose an option above to continue',
+    });
   });
 
   it('leaves the composer to members, who can only ask', () => {

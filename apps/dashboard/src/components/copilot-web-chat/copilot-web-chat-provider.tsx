@@ -6,6 +6,7 @@ import {
   type CopilotWorkflowChangeEnum,
   type CopilotWorkflowStepChange,
 } from '@novu/shared';
+import { useIsMutating } from '@tanstack/react-query';
 import { type ComponentProps, memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useCopilotConnectContext } from '@/components/connect/copilot-connect-context';
@@ -14,6 +15,7 @@ import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { NOVU_COPILOT_AGENT_ID } from '@/config';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useTelemetry } from '@/hooks/use-telemetry';
+import { QueryKeys } from '@/utils/query-keys';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { TelemetryEvent } from '@/utils/telemetry';
 import {
@@ -184,9 +186,13 @@ export function CopilotWebChatProvider({
   const [connected, setConnected] = useState<ConnectedState | null>(null);
   // The bridge mounts once the tenant context has been minted or failed to; failing leaves `connected` empty.
   const [isBridgeMounted, setIsBridgeMounted] = useState(false);
-  // A page never connects while Copilot is turned off, so it opens no web-chat session for an organization that has it
-  // off, and a Copilot that only runs on Novu Cloud never connects anywhere.
+  // A page doesn't connect while Copilot is turned off, so it opens no web-chat session for an organization that has
+  // it off, and a Copilot that only runs on Novu Cloud never connects anywhere. A save that turns Copilot on shows it on
+  // before it lands, so the page starts connecting then and the held question goes out sooner; the agent still checks
+  // the switch on every turn.
   const { blockedReason: organizationBlockedReason, isLoading: isBlockedReasonLoading } = useCopilotBlockedReason();
+  // Any save of the Copilot settings: on a page, only the card's Enable Copilot makes one.
+  const isSavingSettings = useIsMutating({ mutationKey: [QueryKeys.copilotSettings] }) > 0;
   const offState = getCopilotOffState({
     blockedReason: organizationBlockedReason,
     isLoading: isBlockedReasonLoading,
@@ -248,6 +254,7 @@ export function CopilotWebChatProvider({
     clear: clearOptIn,
   } = useCopilotOptInThread({
     offState,
+    isSavingSettings,
     scope: conversationScope,
     chat: connected?.chat,
     isBusy,

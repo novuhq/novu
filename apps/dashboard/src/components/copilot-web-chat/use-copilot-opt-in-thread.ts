@@ -13,18 +13,18 @@ import {
   isOptInViewShown,
   markSending,
   releaseHeldQuestion,
-  startEnabling,
 } from './copilot-opt-in';
 import type { CopilotOptInValue } from './copilot-web-chat-context';
 
 /**
- * Holds what a member asks on a page while Copilot is off, kept by the provider so closing the popover or a re-render
- * of the panel loses nothing. A question released by turning Copilot on from its card is sent once, as soon as the
- * chat has connected; the thread it is sent into is remembered for its "Copilot enabled" step. Both reset with the
- * conversation scope.
+ * Holds what a member asks on a page while Copilot is off, kept by the provider so minimizing the popover or a
+ * re-render of the panel loses nothing. A question released by turning Copilot on from its card is sent once, as soon
+ * as the chat has connected; the thread it is sent into is remembered for its "Copilot enabled" step. Both reset with
+ * the conversation scope.
  */
 export function useCopilotOptInThread({
   offState,
+  isSavingSettings,
   scope,
   chat,
   isBusy,
@@ -33,6 +33,8 @@ export function useCopilotOptInThread({
   setDraft,
 }: {
   offState: CopilotOffState;
+  /** A save of the Copilot settings is in flight; it shows Copilot on before it lands. */
+  isSavingSettings: boolean;
   scope?: string;
   /** The connected chat, or undefined while it isn't. */
   chat?: UseWebChatResult;
@@ -65,7 +67,6 @@ export function useCopilotOptInThread({
     return true;
   }, []);
   const dismiss = useCallback(() => setThread(dismissHeldQuestion), []);
-  const startEnablingHeld = useCallback(() => setThread(startEnabling), []);
   const release = useCallback(() => setThread(releaseHeldQuestion), []);
   const clear = useCallback(() => {
     setThread(clearOptInThread);
@@ -90,21 +91,22 @@ export function useCopilotOptInThread({
 
     // Kept on screen until the chat has the question, which it shows once its session answers.
     const sending = markSending(thread);
-    setThread(sending);
-    setOptInTurn({ text, afterMessageId: chatRef.current?.messages.at(-1)?.id });
-    void sendMessage(text).then((isSent) => {
+    const settle = (isSent: boolean) => {
       setThread((current) => (current === sending ? EMPTY_OPT_IN_THREAD : current));
       if (isSent) return;
 
       setOptInTurn(undefined);
       setDraft(text);
-    });
+    };
+    setThread(sending);
+    setOptInTurn({ text, afterMessageId: chatRef.current?.messages.at(-1)?.id });
+    void sendMessage(text).then(settle, () => settle(false));
   }, [thread, isReady, isConnectFailed, sendMessage, setDraft]);
 
-  const isShown = isOptInViewShown({ offState, thread });
+  const isShown = isOptInViewShown({ offState, thread, isSavingSettings });
   const optIn = useMemo<CopilotOptInValue | undefined>(
-    () => (isShown ? { thread, startEnabling: startEnablingHeld, release, dismiss } : undefined),
-    [isShown, thread, startEnablingHeld, release, dismiss]
+    () => (isShown ? { thread, release, dismiss } : undefined),
+    [isShown, thread, release, dismiss]
   );
 
   return { optIn, optInTurn, ask, clear };

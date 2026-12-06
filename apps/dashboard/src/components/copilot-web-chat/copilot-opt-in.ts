@@ -38,11 +38,11 @@ export function isGuidedCreateAvailable(blockedReason: CopilotBlockedReason | un
 }
 
 /**
- * Where the newest question asked while Copilot is off stands: under the card (`asking`), waiting on an admin's
- * consent (`enabling`), released to be sent once the chat connects (`released`), or handed to the chat, which shows
- * it once its session answers (`sending`).
+ * Where the newest question asked while Copilot is off stands: under the card (`asking`), released to be sent once
+ * the chat connects because Copilot was turned on from the card (`released`), or handed to the chat, which shows it
+ * once its session answers (`sending`).
  */
-export type CopilotHeldQuestionStatus = 'asking' | 'enabling' | 'released' | 'sending';
+export type CopilotHeldQuestionStatus = 'asking' | 'released' | 'sending';
 
 /** The questions a member asked on a page while Copilot was off, none of them sent. */
 export type CopilotOptInThread = {
@@ -54,36 +54,27 @@ export type CopilotOptInThread = {
 
 export const EMPTY_OPT_IN_THREAD: CopilotOptInThread = { questions: [] };
 
-function isUnderCard(held: CopilotHeldQuestionStatus | undefined): boolean {
-  return held === 'asking' || held === 'enabling';
-}
-
 /** Copilot was turned on for it, so it is no longer the member's to drop or follow with another question. */
 function isOnItsWay(held: CopilotHeldQuestionStatus | undefined): boolean {
   return held === 'released' || held === 'sending';
 }
 
-/** Holds the question under the card. The composer is locked while Copilot is being turned on for the last one. */
+/** Holds the question under the card. The composer is locked once Copilot was turned on for the last one. */
 export function askWhileOff(thread: CopilotOptInThread, text: string): CopilotOptInThread {
   const question = text.trim();
-  if (!question || thread.held === 'enabling' || isOnItsWay(thread.held)) return thread;
+  if (!question || isOnItsWay(thread.held)) return thread;
 
   return { questions: [...thread.questions, question], held: 'asking' };
 }
 
 /** "Not now": the card closes and the question stays unanswered. */
 export function dismissHeldQuestion(thread: CopilotOptInThread): CopilotOptInThread {
-  return isUnderCard(thread.held) ? { questions: thread.questions, held: undefined } : thread;
-}
-
-/** An admin chose "Enable Copilot"; the consent dialog is open. */
-export function startEnabling(thread: CopilotOptInThread): CopilotOptInThread {
-  return thread.held === 'asking' ? { ...thread, held: 'enabling' } : thread;
+  return thread.held === 'asking' ? { questions: thread.questions, held: undefined } : thread;
 }
 
 /** Copilot is on now: the held question goes out once the chat has connected. */
 export function releaseHeldQuestion(thread: CopilotOptInThread): CopilotOptInThread {
-  return isUnderCard(thread.held) ? { ...thread, held: 'released' } : thread;
+  return thread.held === 'asking' ? { ...thread, held: 'released' } : thread;
 }
 
 /** The released question was handed to the chat; it is never sent again. */
@@ -120,20 +111,24 @@ export function getHeldQuestionAction({
 }
 
 /**
- * The held questions and the card take the conversation's place on a page while Copilot is off. They stay while it is
- * being turned on for the held question, until the chat has it: the save turns the switch on before it lands, the
- * question is released only after the settings were read again, and the chat shows it once its session answers.
+ * The held questions and the card take the conversation's place on a page while Copilot is off. The card stays while
+ * a save of the settings is in flight, since the save turns the switch on in the cache before it lands, and a
+ * cancelled or failed one leaves Copilot off. A question Copilot was turned on for stays until the chat has it: it is
+ * released after the settings were read again, and the chat shows it once its session answers.
  */
 export function isOptInViewShown({
   offState,
   thread,
+  isSavingSettings,
 }: {
   offState: CopilotOffState;
   thread: CopilotOptInThread;
+  isSavingSettings: boolean;
 }): boolean {
   if (offState === 'opt-in') return true;
+  if (offState !== 'none') return false;
 
-  return offState === 'none' && (thread.held === 'enabling' || isOnItsWay(thread.held));
+  return isOnItsWay(thread.held) || (isSavingSettings && thread.held === 'asking');
 }
 
 const CHOOSE_AN_OPTION = 'Choose an option above to continue';
@@ -144,7 +139,7 @@ export function getOptInComposerLock({ thread, canChange }: { thread: CopilotOpt
   placeholder?: string;
 } {
   if (isOnItsWay(thread.held)) return { isLocked: true };
-  if (canChange && isUnderCard(thread.held)) return { isLocked: true, placeholder: CHOOSE_AN_OPTION };
+  if (canChange && thread.held === 'asking') return { isLocked: true, placeholder: CHOOSE_AN_OPTION };
 
   return { isLocked: false };
 }
