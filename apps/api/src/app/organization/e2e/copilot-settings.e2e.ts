@@ -82,6 +82,12 @@ describe('Copilot settings - /organizations/settings/copilot #novu-v2', () => {
       .expect(200);
 
     expect(body.data.enabledBy).to.deep.equal({ name: 'Novu support' });
+
+    const organization = await organizationRepository.findById(session.organization._id);
+    expect(organization?.copilotSettings?.enabledBy).to.deep.equal({
+      _userId: 'user_novu_staff',
+      name: 'Novu support',
+    });
   });
 
   it('keeps who turned the dashboard on while it stays on', async () => {

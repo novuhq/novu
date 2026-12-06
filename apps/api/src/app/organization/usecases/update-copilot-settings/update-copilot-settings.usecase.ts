@@ -49,7 +49,10 @@ export class UpdateCopilotSettings {
 
     // Only the switch from off to on records who did it, so re-sending `true` keeps the admin who turned it on.
     if (!before.dashboardEnabled && after.dashboardEnabled) {
-      $set['copilotSettings.enabledBy'] = { _userId: command.userId, name: getUserName(command.user) };
+      $set['copilotSettings.enabledBy'] = {
+        _userId: command.user.impersonatorId ?? command.userId,
+        name: getUserName(command.user),
+      };
       $set['copilotSettings.enabledAt'] = new Date();
     } else if (before.dashboardEnabled && !after.dashboardEnabled) {
       $unset = { 'copilotSettings.enabledBy': '', 'copilotSettings.enabledAt': '' };

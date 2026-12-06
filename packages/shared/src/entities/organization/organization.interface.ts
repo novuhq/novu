@@ -56,6 +56,7 @@ export interface IOrganizationUsageLimits {
 
 /** The admin who turned Copilot on, with their name as it was then. */
 export interface IOrganizationCopilotEnabledBy {
+  /** The admin's user id, or the Clerk id of the Novu staff member signed in as them. */
   _userId: string;
   name: string;
 }
