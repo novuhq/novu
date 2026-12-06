@@ -6,7 +6,6 @@ import { Button } from '@/components/primitives/button';
 import { CompactButton } from '@/components/primitives/button-compact';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/primitives/dialog';
 import { cn } from '@/utils/ui';
-import { getCopilotConsentCopy } from './copilot-settings-utils';
 
 const CONSENT_FACTS: { icon: IconType; title: string; detail: string }[] = [
   {
@@ -38,8 +37,6 @@ export function CopilotConsentDialog({
   onApprove,
   onCancel,
 }: CopilotConsentDialogProps) {
-  const copy = getCopilotConsentCopy(organizationName);
-
   // The save can't be taken back once sent, so the dialog stays until it settles.
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen && !isSaving) {
@@ -53,7 +50,7 @@ export function CopilotConsentDialog({
         <div className="flex items-center gap-2.5 border-b border-stroke-soft py-3 pl-5 pr-3">
           <BroomSparkle className="size-5 shrink-0" aria-hidden />
           <DialogTitle className="min-w-0 flex-1 text-label-md font-medium tracking-normal text-text-strong">
-            {copy.title}
+            Allow Copilot to use {organizationName}’s data
           </DialogTitle>
           <CompactButton size="lg" variant="ghost" icon={RiCloseLine} onClick={onCancel} disabled={isSaving}>
             <span className="sr-only">Close</span>
@@ -63,7 +60,10 @@ export function CopilotConsentDialog({
         <div className="flex flex-col gap-5 px-5 pb-5 pt-4">
           <DialogDescription asChild>
             <div className="flex flex-col gap-1.5 text-paragraph-sm text-text-strong">
-              <p>{copy.lead}</p>
+              <p>
+                Copilot needs your approval to process {organizationName}’s data, including subscribers’ personal data,
+                with AWS Bedrock.
+              </p>
               <p className="font-medium">Your data is never used to train models.</p>
             </div>
           </DialogDescription>
@@ -90,13 +90,13 @@ export function CopilotConsentDialog({
         <div className="flex items-center gap-2 border-t border-stroke-soft px-5 py-3.5">
           <span className="flex min-w-0 flex-1 items-center gap-1.5 text-paragraph-xs text-text-soft">
             <RiUser3Line className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate">{copy.approver}</span>
+            <span className="truncate">Approving as an Admin for all of {organizationName}</span>
           </span>
           <Button type="button" variant="secondary" mode="outline" size="2xs" onClick={onCancel} disabled={isSaving}>
             Cancel
           </Button>
           <Button type="button" variant="secondary" mode="filled" size="2xs" onClick={onApprove} isLoading={isSaving}>
-            {copy.confirm}
+            Allow for {organizationName}
           </Button>
         </div>
       </DialogContent>

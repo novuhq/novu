@@ -7,13 +7,17 @@ export function resolveCopilotSwitches(settings: Partial<CopilotSwitches> | null
 }
 
 /**
- * The settings to show while a save is in flight. Turning the dashboard switch off drops who turned it on. Turning it
- * on leaves that to the read after the save, since only the API knows who and when.
+ * The settings to show while a save is in flight, or `undefined` to wait for the API. Turning Copilot on records an
+ * admin's consent, so it shows only once the API confirms it. Turning it off drops who turned it on.
  */
-export function applyCopilotSettingsChanges(
+export function getOptimisticCopilotSettings(
   previous: CopilotSettings | undefined,
   changes: CopilotSettingsChanges
-): CopilotSettings {
+): CopilotSettings | undefined {
+  if (changes.dashboardEnabled) {
+    return undefined;
+  }
+
   const switches = resolveCopilotSwitches(previous);
   const next: CopilotSettings = {
     dashboardEnabled: changes.dashboardEnabled ?? switches.dashboardEnabled,
@@ -21,11 +25,5 @@ export function applyCopilotSettingsChanges(
     editsEnabled: changes.editsEnabled ?? switches.editsEnabled,
   };
 
-  if (!switches.dashboardEnabled || !next.dashboardEnabled) {
-    return next;
-  }
-
-  const { enabledBy, enabledAt } = previous ?? {};
-
-  return { ...next, ...(enabledBy && { enabledBy }), ...(enabledAt && { enabledAt }) };
+  return next.dashboardEnabled ? { ...previous, ...next } : next;
 }

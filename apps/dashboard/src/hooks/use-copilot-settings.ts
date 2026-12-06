@@ -11,7 +11,7 @@ import { IS_CLOUD } from '@/config';
 import { useAuth } from '@/context/auth/hooks';
 import { requireEnvironment, useEnvironment } from '@/context/environment/hooks';
 import { QueryKeys } from '@/utils/query-keys';
-import { applyCopilotSettingsChanges, resolveCopilotSwitches } from './copilot-settings-cache';
+import { getOptimisticCopilotSettings, resolveCopilotSwitches } from './copilot-settings-cache';
 
 function useCopilotSettingsQueryKey() {
   const { currentOrganization } = useAuth();
@@ -77,7 +77,12 @@ export function useUpdateCopilotSettings() {
   const queryKey = useCopilotSettingsQueryKey();
   const mutationKey = [...queryKey, 'update'];
 
-  return useMutation<CopilotSettings, Error, CopilotSettingsChanges, { previous?: CopilotSettings }>({
+  return useMutation<
+    CopilotSettings,
+    Error,
+    CopilotSettingsChanges,
+    { previous?: CopilotSettings; isOptimistic: boolean }
+  >({
     mutationKey,
     mutationFn: async (changes) => {
       const environment = requireEnvironment(currentEnvironment, 'No current environment selected');
@@ -89,19 +94,27 @@ export function useUpdateCopilotSettings() {
       // `exact`: the admin count lives under the same key and is not affected by a save.
       await queryClient.cancelQueries({ queryKey, exact: true });
       const previous = queryClient.getQueryData<CopilotSettings>(queryKey);
-      queryClient.setQueryData<CopilotSettings>(queryKey, applyCopilotSettingsChanges(previous, changes));
+      const optimistic = getOptimisticCopilotSettings(previous, changes);
 
-      return { previous };
+      if (optimistic) {
+        queryClient.setQueryData<CopilotSettings>(queryKey, optimistic);
+      }
+
+      return { previous, isOptimistic: !!optimistic };
     },
     onError: (error, _changes, context) => {
-      queryClient.setQueryData(queryKey, context?.previous);
+      if (context?.isOptimistic) {
+        queryClient.setQueryData(queryKey, context.previous);
+      }
+
       showErrorToast(error.message || 'There was an error updating the Copilot settings.', 'Failed to update settings');
     },
     // Each save replies with only what it saw, so overlapping saves can settle out of order. Read the settings again
-    // once the last one settles instead of trusting any single reply. The read also brings who turned Copilot on.
+    // once the last one settles instead of trusting any single reply. Returning the read keeps the save pending until
+    // it lands, so turning Copilot on resolves with the switch on and who turned it on.
     onSettled: () => {
       if (queryClient.isMutating({ mutationKey }) === 1) {
-        void queryClient.invalidateQueries({ queryKey, exact: true });
+        return queryClient.invalidateQueries({ queryKey, exact: true });
       }
     },
   });

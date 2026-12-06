@@ -8,82 +8,23 @@ import { formatShortDate } from '@/utils/format-date';
  */
 export const COPILOT_SETTINGS_ANCHOR = 'copilot-settings';
 
-const FALLBACK_ORGANIZATION_NAME = 'your organization';
-
 export function getCopilotOrganizationName(name: string | null | undefined): string {
-  return name?.trim() || FALLBACK_ORGANIZATION_NAME;
+  return name?.trim() || 'your organization';
 }
 
-function possessive(organizationName: string): string {
-  return `${organizationName}’s`;
-}
-
-export type CopilotConsentCopy = {
-  title: string;
-  lead: string;
-  approver: string;
-  confirm: string;
-};
-
-export function getCopilotConsentCopy(organizationName: string): CopilotConsentCopy {
-  return {
-    title: `Allow Copilot to use ${possessive(organizationName)} data`,
-    lead: `Copilot needs your approval to process ${possessive(organizationName)} data, including subscribers’ personal data, with AWS Bedrock.`,
-    approver: `Approving as an Admin for all of ${organizationName}`,
-    confirm: `Allow for ${organizationName}`,
-  };
-}
-
-export type CopilotToastKind = 'enabled' | 'turned-off';
-
-export function getCopilotToastCopy(kind: CopilotToastKind, organizationName: string): { title: string; body: string } {
-  switch (kind) {
-    case 'enabled':
-      return {
-        title: `Copilot enabled for ${organizationName}`,
-        body: 'Everyone can now ask about runs, workflows and subscribers.',
-      };
-    case 'turned-off':
-      return {
-        title: `Copilot turned off for ${organizationName}`,
-        body: 'It now only helps in the workflow editor.',
-      };
-    default: {
-      const unhandled: never = kind;
-
-      return unhandled;
-    }
-  }
-}
-
-function formatEnabledAt(enabledAt: string | undefined): string | undefined {
-  if (!enabledAt) {
-    return undefined;
-  }
-
-  const date = new Date(enabledAt);
-
-  return Number.isNaN(date.getTime()) ? undefined : formatShortDate(date);
-}
-
-/** "Enabled by Dima Grossman on Nov 30, 2026", while Copilot is on and the API recorded who turned it on. */
+/**
+ * "Enabled by Dima Grossman on Nov 30, 2026". The API sends who and when together, only while Copilot is on, and
+ * stores an empty name for a user with neither a name nor an email.
+ */
 export function formatCopilotEnabledBy(
-  settings: Pick<CopilotSettings, 'dashboardEnabled' | 'enabledBy' | 'enabledAt'> | undefined
+  settings: Pick<CopilotSettings, 'enabledBy' | 'enabledAt'> | undefined
 ): string | undefined {
-  if (!settings?.dashboardEnabled) {
+  if (!settings?.enabledBy || !settings.enabledAt) {
     return undefined;
   }
 
-  const name = settings.enabledBy?.name?.trim();
-  const date = formatEnabledAt(settings.enabledAt);
+  const date = formatShortDate(settings.enabledAt);
+  const name = settings.enabledBy.name.trim();
 
-  if (name && date) {
-    return `Enabled by ${name} on ${date}`;
-  }
-
-  if (name) {
-    return `Enabled by ${name}`;
-  }
-
-  return date ? `Enabled on ${date}` : undefined;
+  return name ? `Enabled by ${name} on ${date}` : `Enabled on ${date}`;
 }

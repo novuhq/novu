@@ -1,28 +1,24 @@
-import { PermissionsEnum } from '@novu/shared';
 import { type RefObject, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { COPILOT_RAISED_SURFACE_SHADOW } from '@/components/copilot-web-chat/copilot-web-chat-utils';
 import { Switch } from '@/components/primitives/switch';
 import { IS_CLOUD } from '@/config';
-import { useAuth } from '@/context/auth/hooks';
 import { useCopilotSettings, useUpdateCopilotSettings } from '@/hooks/use-copilot-settings';
-import { useHasPermission } from '@/hooks/use-has-permission';
 import { cn } from '@/utils/ui';
-import { showCopilotSwitchToast } from './copilot-settings-toasts';
-import { COPILOT_SETTINGS_ANCHOR, formatCopilotEnabledBy, getCopilotOrganizationName } from './copilot-settings-utils';
-import { useEnableCopilot } from './use-enable-copilot';
+import { COPILOT_SETTINGS_ANCHOR, formatCopilotEnabledBy } from './copilot-settings-utils';
+import { useCopilotOptIn } from './use-copilot-opt-in';
 
 const COPILOT_SWITCH_ID = 'copilot-setting-enabled';
 const EDITS_SWITCH_ID = 'copilot-setting-edits';
 
-/** Scrolls the section into view when the URL names it, once the settings have loaded and the section has its size. */
-function useScrollToCopilotSettings(sectionRef: RefObject<HTMLElement | null>, isLoading: boolean) {
+/** Scrolls the section into view when the URL names it. */
+function useScrollToCopilotSettings(sectionRef: RefObject<HTMLElement | null>) {
   const { hash, key } = useLocation();
   const isNamed = hash === `#${COPILOT_SETTINGS_ANCHOR}`;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` scrolls again when the same link is opened again.
   useEffect(() => {
-    if (!isNamed || isLoading) {
+    if (!isNamed) {
       return;
     }
 
@@ -31,7 +27,7 @@ function useScrollToCopilotSettings(sectionRef: RefObject<HTMLElement | null>, i
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [isNamed, isLoading, key, sectionRef]);
+  }, [isNamed, key, sectionRef]);
 }
 
 function CopilotSettingRow({
@@ -68,40 +64,16 @@ function CopilotSettingRow({
  * Turning Copilot on asks for the admin's consent first; turning it off doesn't.
  */
 export function CopilotSettingsSection() {
-  const { currentOrganization } = useAuth();
-  const has = useHasPermission();
   const { data, settings, isLoading } = useCopilotSettings();
   const updateCopilotSettings = useUpdateCopilotSettings();
-  const { requestEnable, consentDialog } = useEnableCopilot();
+  const { canChange, requestEnable, turnOff, consentDialog } = useCopilotOptIn();
   const sectionRef = useRef<HTMLDivElement>(null);
-  const canEdit = has({ permission: PermissionsEnum.ORG_SETTINGS_WRITE });
-  const organizationName = getCopilotOrganizationName(currentOrganization?.name);
-  const enabledBy = formatCopilotEnabledBy(data);
 
-  useScrollToCopilotSettings(sectionRef, isLoading);
+  useScrollToCopilotSettings(sectionRef);
 
   if (!IS_CLOUD) {
     return null;
   }
-
-  const turnOff = async () => {
-    try {
-      await updateCopilotSettings.mutateAsync({ dashboardEnabled: false, slackEnabled: false });
-    } catch {
-      // The save's own error toast explains it and the switch goes back to on.
-      return;
-    }
-
-    showCopilotSwitchToast('turned-off', organizationName);
-  };
-
-  const handleCopilotChange = (checked: boolean) => {
-    if (checked) {
-      requestEnable();
-    } else {
-      void turnOff();
-    }
-  };
 
   return (
     <div id={COPILOT_SETTINGS_ANCHOR} ref={sectionRef} className="scroll-mt-4">
@@ -116,22 +88,22 @@ export function CopilotSettingsSection() {
             switchId={COPILOT_SWITCH_ID}
             title="Novu Copilot"
             description="Ask Copilot to explain runs, fix failures and edit workflows. It reads your workflows, subscribers and activity with each person’s own role. Data is never used for training."
-            footnote={enabledBy}
+            footnote={formatCopilotEnabledBy(data)}
             checked={settings.dashboardEnabled}
-            disabled={!canEdit || isLoading}
-            onCheckedChange={handleCopilotChange}
+            disabled={!canChange || isLoading}
+            onCheckedChange={(checked) => (checked ? requestEnable() : turnOff())}
           />
           <CopilotSettingRow
             switchId={EDITS_SWITCH_ID}
             title="Edits from Copilot"
             description="Allow Copilot to change workflows, integrations and subscribers in Development."
             checked={settings.editsEnabled}
-            disabled={!canEdit || isLoading}
+            disabled={!canChange || isLoading}
             onCheckedChange={(checked) => updateCopilotSettings.mutate({ editsEnabled: checked })}
           />
         </div>
       </div>
-      {!canEdit && (
+      {!canChange && (
         <p className="text-paragraph-xs text-text-soft mt-2 pl-1">Only admins and owners can change these.</p>
       )}
       {consentDialog}
