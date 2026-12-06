@@ -61,6 +61,12 @@ export const TRIGGER_URL_PATTERNS = [
 	"/v1/events/trigger/broadcast",
 ] as const;
 
+/**
+ * Request logs can hold any secret-key API request, each with source `http`, so the trigger routes are found by
+ * method and path. `endpoint` is a contains match on the route, so it also keeps the bulk and broadcast routes.
+ */
+export const TRIGGER_ROUTES_FILTER = { endpoint: "/v1/events/trigger", method: "POST" } as const;
+
 export function asRecord(value: unknown): JsonRecord | undefined {
 	return value && typeof value === "object" && !Array.isArray(value)
 		? (value as JsonRecord)
@@ -283,7 +289,10 @@ export function workflowRunsDashboardPath(
 	]);
 }
 
-/** The dashboard's requests page with these filters; `createdGte` is in epoch milliseconds there. */
+/**
+ * The dashboard's requests page with these filters, as `get_trigger_requests` lists them: one exact route, or every
+ * trigger route. `createdGte` is in epoch milliseconds there.
+ */
 export function triggerRequestsDashboardPath(filters: {
 	createdAfter?: string;
 	statusCodes?: number[];
@@ -295,7 +304,9 @@ export function triggerRequestsDashboardPath(filters: {
 	return toDashboardPath(REQUESTS_PATH, [
 		...(filters.statusCodes ?? []).map((code): [string, string] => ["status", String(code)]),
 		["transactionId", filters.transactionId],
-		["urlPattern", filters.urlPattern],
+		...(filters.urlPattern
+			? [["urlPattern", filters.urlPattern] as [string, string]]
+			: Object.entries(TRIGGER_ROUTES_FILTER)),
 		["createdGte", createdAfter ? String(Date.parse(createdAfter)) : undefined],
 	]);
 }

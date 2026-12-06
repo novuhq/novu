@@ -751,7 +751,7 @@ describe("get_trigger_requests", () => {
 		expect(query.get("createdGte")).toBe(String(Date.parse("2026-11-20T00:00:00Z")));
 		expect(query.get("limit")).toBe("20");
 		expect(result.dashboardPath).toBe(
-			`/activity/requests?createdGte=${Date.parse("2026-11-20T00:00:00Z")}`,
+			`/activity/requests?endpoint=%2Fv1%2Fevents%2Ftrigger&method=POST&createdGte=${Date.parse("2026-11-20T00:00:00Z")}`,
 		);
 		expect(result.requests).toEqual([
 			{
@@ -795,6 +795,9 @@ describe("get_trigger_requests", () => {
 		expect(query.has("endpoint")).toBe(false);
 		expect(query.has("source")).toBe(false);
 		expect(result.filters.urlPattern).toBe("/v1/events/trigger/bulk");
+		expect(result.dashboardPath).toBe(
+			"/activity/requests?urlPattern=%2Fv1%2Fevents%2Ftrigger%2Fbulk",
+		);
 		expect(result.requests.map((request: Json) => request.id)).toEqual(["bulk"]);
 	});
 

@@ -7,6 +7,7 @@ import {
 	hasTransactionId,
 	listRows,
 	matchTriggerRequest,
+	TRIGGER_ROUTES_FILTER,
 	TRIGGER_URL_PATTERNS,
 	toRunDetail,
 	toRunSummary,
@@ -38,12 +39,6 @@ const RUN_REQUESTS_LIMIT = 5;
 const RUN_REQUESTS_SCAN = 50;
 const REQUESTS_PAGE_SIZE = 100;
 const REQUESTS_SCAN_CAP = 500;
-/**
- * Request logs can hold any secret-key API request, each with source `http`, so the trigger routes are found by
- * method and path.
- * `endpoint` is a contains match on the route, so it also keeps the bulk and broadcast routes.
- */
-const TRIGGER_ROUTES_FILTER = { endpoint: "/v1/events/trigger", method: "POST" } as const;
 
 const isoDate = (description: string) =>
 	z
