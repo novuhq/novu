@@ -6,8 +6,8 @@ import { Response } from 'express';
 import type { ErrorDto } from '../../../error-dto';
 import { RequestWithReqId } from '../middleware/request-id.middleware';
 import { buildApiKeyRequestLog } from '../utils/mappers';
+import { getAnalyticsStrategy } from './analytics-logs.interceptor';
 
-const LOG_ANALYTICS_KEY = 'logAnalytics';
 // What a row says when the caller hung up before the response went out: its status code isn't what they saw.
 const CLIENT_CLOSED_REQUEST = 499;
 
@@ -58,7 +58,7 @@ export class AnalyticsLogsGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<AnalyticsLogsRequest>();
 
-    if (this.shouldLogAnalytics(context)) {
+    if (getAnalyticsStrategy(this.reflector, context) !== undefined) {
       request._shouldLogAnalytics = true;
     } else if (process.env.IS_ANALYTICS_LOGS_ENABLED === 'true') {
       const response = context.switchToHttp().getResponse<Response>();
@@ -74,14 +74,6 @@ export class AnalyticsLogsGuard implements CanActivate {
 
     // Always return true - this guard never blocks requests, it only sets metadata
     return true;
-  }
-
-  private shouldLogAnalytics(context: ExecutionContext): boolean {
-    // Check if @LogAnalytics() decorator is present on the handler or controller
-    const handlerMetadata = this.reflector.get(LOG_ANALYTICS_KEY, context.getHandler());
-    const classMetadata = this.reflector.get(LOG_ANALYTICS_KEY, context.getClass());
-
-    return handlerMetadata !== undefined || classMetadata !== undefined;
   }
 
   /**

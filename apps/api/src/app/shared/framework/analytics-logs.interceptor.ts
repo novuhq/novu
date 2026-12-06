@@ -26,6 +26,14 @@ export function LogAnalytics(strategy: AnalyticsStrategyEnum = AnalyticsStrategy
   return applyDecorators(SetMetadata(LOG_ANALYTICS_KEY, strategy));
 }
 
+/** The strategy of a route decorated with @LogAnalytics (the triggers); undefined for any other route. */
+export function getAnalyticsStrategy(
+  reflector: Reflector,
+  context: ExecutionContext
+): AnalyticsStrategyEnum | undefined {
+  return reflector.get<AnalyticsStrategyEnum | undefined>(LOG_ANALYTICS_KEY, context.getHandler());
+}
+
 @Injectable()
 export class AnalyticsLogsInterceptor implements NestInterceptor {
   constructor(
@@ -37,15 +45,11 @@ export class AnalyticsLogsInterceptor implements NestInterceptor {
   }
 
   private shouldLogAnalytics(context: ExecutionContext): boolean {
-    const strategy = this.getAnalyticsStrategy(context);
+    const strategy = getAnalyticsStrategy(this.reflector, context);
 
     this.logger.debug(`Analytics logs should log strategy: ${strategy}`);
 
     return strategy !== undefined;
-  }
-
-  private getAnalyticsStrategy(context: ExecutionContext): AnalyticsStrategyEnum | undefined {
-    return this.reflector.get<AnalyticsStrategyEnum | undefined>(LOG_ANALYTICS_KEY, context.getHandler());
   }
 
   async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
@@ -108,7 +112,7 @@ export class AnalyticsLogsInterceptor implements NestInterceptor {
   }
 
   private buildLogByStrategy(context: ExecutionContext, analyticsLog: RequestLogRow, res: unknown): RequestLogRow {
-    const strategy = this.getAnalyticsStrategy(context);
+    const strategy = getAnalyticsStrategy(this.reflector, context);
 
     if (strategy === AnalyticsStrategyEnum.EVENTS) {
       const eventResponse = (res as { data?: TriggerEventResponseDto }).data;
