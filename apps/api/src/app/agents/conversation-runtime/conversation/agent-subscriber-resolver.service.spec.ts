@@ -25,6 +25,7 @@ describe('AgentSubscriberResolver', () => {
     overrides: {
       findByPlatformIdentity?: sinon.SinonStub;
       findEndpoints?: sinon.SinonStub;
+      findEndpoint?: sinon.SinonStub;
       findByPhone?: sinon.SinonStub;
       findByEmail?: sinon.SinonStub;
       find?: sinon.SinonStub;
@@ -40,6 +41,7 @@ describe('AgentSubscriberResolver', () => {
     const channelEndpointRepository = {
       findByPlatformIdentity: overrides.findByPlatformIdentity ?? sinon.stub().resolves(null),
       find: overrides.findEndpoints ?? sinon.stub().resolves([]),
+      findOne: overrides.findEndpoint ?? sinon.stub().resolves(null),
     };
     const subscriberRepository = {
       findByPhone: overrides.findByPhone ?? sinon.stub().resolves([]),
@@ -985,6 +987,56 @@ describe('AgentSubscriberResolver', () => {
 
       const trackedEvents = analyticsService.track.getCalls().map((call) => call.args[0]);
       expect(trackedEvents).to.deep.equal(['[Agent Platform] - Subscriber auto-provisioned']);
+    });
+  });
+
+  describe('resolveSubscriber — scoped to a Slack workspace', () => {
+    const slackLookup = { ...baseLookupParams, platform: AgentPlatformEnum.SLACK, platformUserId: 'U1' };
+
+    it('resolves a link made in the workspace', async () => {
+      const findByPlatformIdentity = sinon.stub().resolves({ subscriberId: 'sub-a', connectionIdentifier: 'conn-a' });
+      const { resolver, channelEndpointRepository } = makeResolver({ findByPlatformIdentity });
+
+      const result = await resolver.resolveSubscriber({ ...slackLookup, connectionScope: 'conn-a' });
+
+      expect(result).to.deep.equal({ outcome: 'resolved', subscriberId: 'sub-a' });
+      expect(findByPlatformIdentity.firstCall.args[0]).to.include({
+        connectionIdentifier: 'conn-a',
+        endpointValue: 'U1',
+      });
+      expect(channelEndpointRepository.findOne.called).to.equal(false);
+    });
+
+    it('falls back to a link not tied to any workspace, never to another workspace link', async () => {
+      const findEndpoint = sinon.stub().resolves({ subscriberId: 'sub-any' });
+      const { resolver } = makeResolver({ findEndpoint });
+
+      const result = await resolver.resolveSubscriber({ ...slackLookup, connectionScope: 'conn-b' });
+
+      expect(result).to.deep.equal({ outcome: 'resolved', subscriberId: 'sub-any' });
+      expect(findEndpoint.firstCall.args[0]).to.deep.include({
+        _environmentId: 'env-1',
+        _organizationId: 'org-1',
+        'endpoint.userId': 'U1',
+        connectionIdentifier: null,
+      });
+    });
+
+    it('finds nothing when the user is linked only in another workspace', async () => {
+      const { resolver } = makeResolver();
+
+      expect(await resolver.resolveSubscriber({ ...slackLookup, connectionScope: null })).to.deep.equal({
+        outcome: 'not_found',
+      });
+    });
+
+    it('keeps the integration-wide lookup when no scope is given', async () => {
+      const findByPlatformIdentity = sinon.stub().resolves({ subscriberId: 'sub-a' });
+      const { resolver } = makeResolver({ findByPlatformIdentity });
+
+      await resolver.resolveSubscriber(slackLookup);
+
+      expect(findByPlatformIdentity.firstCall.args[0]).to.not.have.property('connectionIdentifier');
     });
   });
 });

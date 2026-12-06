@@ -55,6 +55,12 @@ export interface ResolveSubscriberParams {
    * `Subscriber.phone`. Anyone else on WhatsApp is a stranger.
    */
   isHumanRelay?: boolean;
+  /**
+   * Limits Slack-style endpoint lookups to one workspace: the connection the event came through (its identifier), or
+   * `null` when that workspace has no connection. Endpoints linked to that connection or to none match; an endpoint
+   * linked to another workspace's connection never does. Omit for the integration-wide lookup.
+   */
+  connectionScope?: string | null;
 }
 
 export interface ResolveOrProvisionParams extends ResolveSubscriberParams {
@@ -181,14 +187,18 @@ export class AgentSubscriberResolver {
       return { outcome: 'not_found' };
     }
 
-    const endpoint = await this.channelEndpointRepository.findByPlatformIdentity({
+    const identity = {
       _environmentId: environmentId,
       _organizationId: organizationId,
       integrationIdentifier,
       type: endpointConfig.endpointType,
       endpointField: endpointConfig.identityField,
       endpointValue: platformUserId,
-    });
+    };
+    const endpoint =
+      params.connectionScope === undefined
+        ? await this.channelEndpointRepository.findByPlatformIdentity(identity)
+        : await this.findEndpointInWorkspace(identity, params.connectionScope);
 
     if (endpoint) {
       this.logger.debug(`Resolved platform user ${platform}:${platformUserId} → subscriber ${endpoint.subscriberId}`);
@@ -201,6 +211,28 @@ export class AgentSubscriberResolver {
     );
 
     return { outcome: 'not_found' };
+  }
+
+  /** The endpoint linked under the workspace's connection, else one linked to no connection. */
+  private async findEndpointInWorkspace(
+    identity: Parameters<ChannelEndpointRepository['findByPlatformIdentity']>[0],
+    connectionIdentifier: string | null
+  ) {
+    if (connectionIdentifier) {
+      const scoped = await this.channelEndpointRepository.findByPlatformIdentity({ ...identity, connectionIdentifier });
+      if (scoped) {
+        return scoped;
+      }
+    }
+
+    return this.channelEndpointRepository.findOne({
+      _environmentId: identity._environmentId,
+      _organizationId: identity._organizationId,
+      integrationIdentifier: identity.integrationIdentifier,
+      type: identity.type,
+      [`endpoint.${identity.endpointField}`]: identity.endpointValue,
+      connectionIdentifier: null,
+    });
   }
 
   /**

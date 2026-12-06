@@ -1,5 +1,6 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { CacheService, PinoLogger } from '@novu/application-generic';
+import { ChannelConnectionRepository } from '@novu/dal';
 import { isAgentPlatformEventForwarded } from '@novu/shared';
 import { Request as ExpressRequest } from 'express';
 import { ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
@@ -31,7 +32,8 @@ export class PlatformEventIngress {
     private readonly cacheService: CacheService,
     private readonly platformEventsAccess: PlatformEventsAccess,
     private readonly bridgeExecutor: BridgeExecutorService,
-    private readonly subscriberResolver: AgentSubscriberResolver
+    private readonly subscriberResolver: AgentSubscriberResolver,
+    private readonly channelConnectionRepository: ChannelConnectionRepository
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -81,7 +83,7 @@ export class PlatformEventIngress {
 
   /** After the ack: resolves who caused the event, then hands it to the bridge. */
   private async deliver(config: ResolvedAgentConfig, event: ExtractedPlatformEvent, receivedAt: string): Promise<void> {
-    const subscriberId = await this.subscriberIdOf(config, event.platformUserId);
+    const subscriberId = await this.subscriberIdOf(config, event.platformUserId, event.workspaceId);
 
     void this.bridgeExecutor.deliverPlatformEvent(config, {
       id: event.id,
@@ -102,19 +104,37 @@ export class PlatformEventIngress {
   /** The subscriber linked to the platform user, or `null` when there is no user, no link, or the lookup fails. */
   private async subscriberIdOf(
     config: ResolvedAgentConfig,
-    platformUserId: string | undefined
+    platformUserId: string | undefined,
+    workspaceId: string | undefined
   ): Promise<string | null> {
     if (!platformUserId) {
       return null;
     }
 
     try {
+      /*
+       * One app can be installed in several workspaces, and a Slack Connect user keeps their home workspace's id. Only
+       * a link made in the event's own workspace (or one not tied to any workspace) identifies the user here.
+       */
+      const connection = workspaceId
+        ? await this.channelConnectionRepository.findOne(
+            {
+              _environmentId: config.environmentId,
+              _organizationId: config.organizationId,
+              integrationIdentifier: config.integrationIdentifier,
+              'workspace.id': workspaceId,
+            },
+            ['identifier']
+          )
+        : null;
+
       const resolution = await this.subscriberResolver.resolveSubscriber({
         environmentId: config.environmentId,
         organizationId: config.organizationId,
         platform: config.platform,
         platformUserId,
         integrationIdentifier: config.integrationIdentifier,
+        connectionScope: connection?.identifier ?? null,
       });
 
       return resolution.outcome === 'resolved' ? resolution.subscriberId : null;
