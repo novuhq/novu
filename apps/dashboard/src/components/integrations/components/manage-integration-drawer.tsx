@@ -7,7 +7,7 @@ import {
 } from '@novu/shared';
 import type { ReactNode } from 'react';
 import {
-  RiAddLine,
+  RiAddFill,
   RiArrowRightUpLine,
   RiArrowRightWideFill,
   RiBarChartBoxLine,
@@ -376,7 +376,7 @@ function EnvironmentGroupLabel({ label, hint }: { label: string; hint: string })
 
 /**
  * The left-hand panel: details of the integration, and every environment. Where the integration is set up, its row
- * opens it; elsewhere the row is greyed out, with a + that copies the integration there when copying is allowed.
+ * opens it; elsewhere the row is dashed, and clicking it adds the integration there when that's allowed.
  */
 export function IntegrationDetailsPanel({
   integration,
@@ -389,7 +389,6 @@ export function IntegrationDetailsPanel({
   onSelect,
   onAddToEnvironment,
   canAddToEnvironment,
-  isAdding,
 }: {
   integration: IIntegration;
   provider: IProviderConfig;
@@ -401,12 +400,10 @@ export function IntegrationDetailsPanel({
   /** While a save or delete runs, the rows can't switch to another integration. */
   isSwitchDisabled?: boolean;
   onSelect: (integration: IIntegration) => void;
-  /** Copies the integration into an environment that doesn't have it. */
+  /** Opens an empty form to set the integration up in an environment that doesn't have it. */
   onAddToEnvironment?: (environment: IEnvironment) => void;
-  /** False where it can't be copied: read-only members, Inbox and Novu's demo providers. */
+  /** False where it can't be added: read-only members, Inbox and Novu's demo providers. */
   canAddToEnvironment?: boolean;
-  /** A copy is being made, so no other one can start. */
-  isAdding?: boolean;
 }) {
   const isLive = (environment: IEnvironment) => environment.type === EnvironmentTypeEnum.PROD;
   const isSetUp = (environment: IEnvironment) => matches.some((match) => match._environmentId === environment._id);
@@ -422,34 +419,53 @@ export function IntegrationDetailsPanel({
       </span>
     );
 
-  // A dashed row: the integration isn't set up in this environment. The + copies it there (env/list-item, Setup=Missing).
-  const renderMissingRow = (environment: IEnvironment) => (
-    <div key={environment._id} className="relative flex h-10 w-full items-center gap-1.5 rounded-lg px-3 py-2.5">
-      <DashedOutline />
-      <span className="flex shrink-0 opacity-50">
-        <EnvironmentBranchIcon environment={environment} size="sm" />
-      </span>
-      <span className="text-label-sm text-text-strong truncate opacity-50">{environment.name}</span>
-      {currentBadge(environment)}
-      <span className="flex-1" />
-      {canAddToEnvironment && onAddToEnvironment && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              disabled={isAdding || isSwitchDisabled}
-              aria-label={`Add ${integration.name} to ${environment.name}`}
-              onClick={() => onAddToEnvironment(environment)}
-              className="text-text-sub hover:text-text-strong flex size-4 shrink-0 items-center justify-center rounded-lg p-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <RiAddLine className="size-full" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>Add to {environment.name}</TooltipContent>
-        </Tooltip>
-      )}
-    </div>
-  );
+  // A dashed row: the integration isn't set up in this environment (env/list-item, Setup=Missing). The whole row opens
+  // an empty form to add it there; copying the open one's setup is "Copy to…" beside the environment's name.
+  const renderMissingRow = (environment: IEnvironment) => {
+    const canAdd = canAddToEnvironment && !!onAddToEnvironment;
+    const content = (
+      <>
+        <DashedOutline />
+        <span className="flex shrink-0 opacity-50">
+          <EnvironmentBranchIcon environment={environment} size="sm" />
+        </span>
+        <span className="text-label-sm text-text-strong truncate">{environment.name}</span>
+        {currentBadge(environment)}
+        <span className="flex-1" />
+        {canAdd && (
+          <span className="text-text-sub group-hover:text-text-strong flex shrink-0 items-center py-0.5 transition-colors">
+            <RiAddFill className="size-4" />
+            <span className="text-label-xs px-1">Add</span>
+          </span>
+        )}
+      </>
+    );
+    const rowClassName = 'relative flex h-10 w-full items-center gap-1.5 rounded-lg px-3 py-2.5';
+
+    if (!canAdd) {
+      return (
+        <div key={environment._id} className={rowClassName}>
+          {content}
+        </div>
+      );
+    }
+
+    return (
+      <button
+        key={environment._id}
+        type="button"
+        disabled={isSwitchDisabled}
+        aria-label={`Add ${integration.name} to ${environment.name}`}
+        onClick={() => onAddToEnvironment(environment)}
+        className={cn(
+          rowClassName,
+          'group hover:bg-bg-white/60 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60'
+        )}
+      >
+        {content}
+      </button>
+    );
+  };
 
   const renderEnvironment = (environment: IEnvironment) => {
     const item = matches.find((match) => match._environmentId === environment._id);
