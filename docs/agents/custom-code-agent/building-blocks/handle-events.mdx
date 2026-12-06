@@ -32,6 +32,7 @@ Event handlers are functions that respond to events in a conversation. Your agen
 | `onResolve` | The conversation is marked as resolved | Clean up state, log analytics, or send a summary |
 | `onToolApproval` | A user approves or denies a gated tool call | Run or skip the tool, audit the decision. See [Tool approval](/agents/custom-code-agent/building-blocks/tool-approval) |
 | `onError` | A turn fails (handler throw, promise rejection, delivery error) | Log, suppress, send custom copy, or rely on Novu's generic reply |
+| `onPlatformEvent` | The provider sends an event Novu doesn't handle and the integration forwards it (for example Slack `link_shared`) | Unfurl links, answer slash commands, react to workspace events. See [Platform events](/agents/custom-code-agent/building-blocks/platform-events) |
 
 Handlers are where the communication layer connects to your application logic. For example, an `onMessage` handler receives the user's message, passes conversation context to an LLM or custom function, and sends the response back through Novu.
 
