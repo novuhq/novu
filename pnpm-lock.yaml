@@ -15,7 +15,7 @@ overrides:
   file-type@>=17.0.0 <21.3.4: ^21.3.4
   get-func-name@<2.0.1: ^2.0.1
   glob-parent@<5.1.2: ^5.1.2
-  minimatch@<11.0.8: ^11.0.8
+  minimatch@<11.0.10: ^11.0.10
   nanoid@>=3.0.0 <3.3.17: ^3.3.17
   nth-check: ^2.1.1
   postcss@<8.5.23: ^8.5.23
@@ -24492,8 +24492,8 @@ packages:
   minimalistic-assert@1.0.1:
     resolution: {integrity: sha512-UtJcAD4yEaGtjPezWuO9wC4nwUnVH/8/Im3yEHQP4b67cXlD/Qr9hdITCU1xDbSEXg2XKNaP8jsReV7vQd00/A==}
 
-  minimatch@11.0.9:
-    resolution: {integrity: sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q==}
+  minimatch@11.0.10:
+    resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
     engines: {node: 20 || >=22}
 
   minimist-options@3.0.2:
@@ -35839,7 +35839,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 2.1.7
       debug: 4.4.3
-      minimatch: 11.0.9
+      minimatch: 11.0.10
 
   '@eslint/config-helpers@0.4.2':
     dependencies:
@@ -35858,7 +35858,7 @@ snapshots:
       ignore: 5.3.2
       import-fresh: 3.3.0
       js-yaml: 4.3.2
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       strip-json-comments: 3.1.1
 
   '@eslint/js@9.39.4': {}
@@ -38230,7 +38230,7 @@ snapshots:
       '@zkochan/js-yaml': 0.0.7
       ejs: 5.0.1
       enquirer: 2.3.6
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       nx: 22.7.12(@swc/core@1.16.21(@swc/helpers@0.5.23))
       semver: 7.8.5
       tslib: 2.8.1
@@ -38265,7 +38265,7 @@ snapshots:
       jest-config: 30.0.5(@types/node@22.15.13)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@swc/core@1.16.21(@swc/helpers@0.5.23))(@types/node@22.15.13)(typescript@6.0.3))
       jest-resolve: 30.0.5
       jest-util: 30.0.5
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       picocolors: 1.1.1
       resolve.exports: 2.0.3
       semver: 7.8.5
@@ -46372,7 +46372,7 @@ snapshots:
       jsonpath-plus: 10.3.0
       lodash: 4.18.1
       lodash.topath: 4.5.2
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       nimma: 0.2.3
       pony-cause: 1.1.1
       simple-eval: 1.0.1
@@ -46670,7 +46670,7 @@ snapshots:
       '@swc/counter': 0.1.3
       commander: 8.3.0
       fast-glob: 3.3.1
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       piscina: 4.9.4
       semver: 7.7.2
       slash: 3.0.0
@@ -46685,7 +46685,7 @@ snapshots:
       '@swc/counter': 0.1.3
       commander: 8.3.0
       fast-glob: 3.3.1
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       piscina: 4.9.4
       semver: 7.7.2
       slash: 3.0.0
@@ -47365,20 +47365,20 @@ snapshots:
   '@ts-morph/common@0.11.1':
     dependencies:
       fast-glob: 3.3.1
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       mkdirp: 1.0.4
       path-browserify: 1.0.1
 
   '@ts-morph/common@0.25.0':
     dependencies:
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       path-browserify: 1.0.1
       tinyglobby: 0.2.16
 
   '@ts-morph/common@0.27.0':
     dependencies:
       fast-glob: 3.3.3
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       path-browserify: 1.0.1
 
   '@tsconfig/node10@1.0.9': {}
@@ -48200,7 +48200,7 @@ snapshots:
       debug: 4.4.3
       globby: 11.1.0
       is-glob: 4.0.3
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       semver: 7.8.5
       ts-api-utils: 1.3.0(typescript@5.8.3)
     optionalDependencies:
@@ -48215,7 +48215,7 @@ snapshots:
       debug: 4.4.3
       fast-glob: 3.3.2
       is-glob: 4.0.3
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       semver: 7.8.5
       ts-api-utils: 2.1.0(typescript@5.8.3)
       typescript: 5.8.3
@@ -52165,7 +52165,7 @@ snapshots:
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
       lodash.merge: 4.6.2
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       natural-compare: 1.4.0
       optionator: 0.9.3
     optionalDependencies:
@@ -52664,7 +52664,7 @@ snapshots:
 
   filelist@1.0.4:
     dependencies:
-      minimatch: 11.0.9
+      minimatch: 11.0.10
 
   filename-reserved-regex@3.0.0: {}
 
@@ -52829,7 +52829,7 @@ snapshots:
       deepmerge: 4.3.1
       fs-extra: 10.1.0
       memfs: 3.5.0
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       node-abort-controller: 3.1.1
       schema-utils: 3.3.0
       semver: 7.8.5
@@ -53174,7 +53174,7 @@ snapshots:
 
   glob@14.0.6:
     dependencies:
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       minipass: 7.1.3
       path-scurry: 3.0.0
 
@@ -53183,7 +53183,7 @@ snapshots:
       fs.realpath: 1.0.0
       inflight: 1.0.6
       inherits: 2.0.4
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       once: 1.4.0
       path-is-absolute: 1.0.1
 
@@ -53192,7 +53192,7 @@ snapshots:
       fs.realpath: 1.0.0
       inflight: 1.0.6
       inherits: 2.0.4
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       once: 1.4.0
 
   glob@8.1.0:
@@ -53200,7 +53200,7 @@ snapshots:
       fs.realpath: 1.0.0
       inflight: 1.0.6
       inherits: 2.0.4
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       once: 1.4.0
 
   globals@11.12.0: {}
@@ -53921,11 +53921,11 @@ snapshots:
 
   ignore-walk@3.0.4:
     dependencies:
-      minimatch: 11.0.9
+      minimatch: 11.0.10
 
   ignore-walk@4.0.1:
     dependencies:
-      minimatch: 11.0.9
+      minimatch: 11.0.10
 
   ignore@3.3.10: {}
 
@@ -54434,7 +54434,7 @@ snapshots:
       async: 3.2.6
       chalk: 4.1.2
       filelist: 1.0.4
-      minimatch: 11.0.9
+      minimatch: 11.0.10
 
   java-properties@1.0.2: {}
 
@@ -56525,7 +56525,7 @@ snapshots:
       js-yaml: 4.3.2
       jsonc-parser: 3.2.0
       markdownlint: 0.27.0
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       run-con: 1.2.11
 
   markdownlint@0.27.0:
@@ -57142,7 +57142,7 @@ snapshots:
 
   minimalistic-assert@1.0.1: {}
 
-  minimatch@11.0.9:
+  minimatch@11.0.10:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
@@ -57223,7 +57223,7 @@ snapshots:
       he: 1.2.0
       js-yaml: 4.3.2
       log-symbols: 4.1.0
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       ms: 2.1.3
       serialize-javascript: 7.1.4
       strip-json-comments: 3.1.1
@@ -57246,7 +57246,7 @@ snapshots:
       is-path-inside: 3.0.3
       js-yaml: 4.3.2
       log-symbols: 4.1.0
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       ms: 2.1.3
       picocolors: 1.1.1
       serialize-javascript: 7.1.4
@@ -57813,7 +57813,7 @@ snapshots:
       chokidar: 3.5.3
       debug: 3.2.7
       ignore-by-default: 1.0.1
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       pstree.remy: 1.1.8
       semver: 7.5.4
       simple-update-notifier: 2.0.0
@@ -57855,7 +57855,7 @@ snapshots:
       chalk: 2.4.2
       cross-spawn: 6.0.10
       memorystream: 0.3.1
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       pidtree: 0.3.1
       read-pkg: 3.0.0
       shell-quote: 1.12.0
@@ -57995,7 +57995,7 @@ snapshots:
       mime-db: 1.52.0
       mime-types: 2.1.35
       mimic-fn: 2.1.0
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       minimist: 1.2.8
       ms: 2.1.3
       npm-run-path: 4.0.1
@@ -62259,7 +62259,7 @@ snapshots:
     dependencies:
       '@istanbuljs/schema': 0.1.3
       glob: 7.2.3
-      minimatch: 11.0.9
+      minimatch: 11.0.10
 
   text-decoder@1.1.1:
     dependencies:
@@ -62875,7 +62875,7 @@ snapshots:
     dependencies:
       lunr: 2.3.9
       marked: 4.3.0
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       shiki: 0.14.1
       typescript: 6.0.3
 

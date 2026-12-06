@@ -72,7 +72,9 @@ overrides:
   # (moderate): minimatch ReDoS / pattern-handling issues. Patched in 11.0.8
   # (patch bump within the 11.x line). Widen the previous `<11.0.1` floor so
   # transitive 11.0.3 resolutions pick up the fix.
-  minimatch@<11.0.8: ^11.0.8
+  # GHSA-3924-r96c-gp9w (low): proto key bypasses cache-key weighting in the
+  # shared matcher cache. Patched in 11.0.10.
+  minimatch@<11.0.10: ^11.0.10
   nanoid@>=3.0.0 <3.3.17: ^3.3.17
   nth-check: ^2.1.1
   postcss@<8.5.23: ^8.5.23
