@@ -14,11 +14,11 @@ import {
   ICredentialsDto,
   IntegrationConnectionStatusEnum,
   ITestIntegrationConnectionResponse,
-  isMaskedSecret,
   SmsProviderIdEnum,
 } from '@novu/shared';
 import { IVerifyCredentialsResponse, VerifyCredentialsStatusEnum } from '@novu/stateless';
 import axios from 'axios';
+import { restoreMaskedIntegrationCredentials } from '../../utils/restore-masked-integration-credentials';
 import { TestIntegrationConnectionCommand } from './test-integration-connection.command';
 
 /** The channels `ChannelFactory` has handlers for. */
@@ -92,7 +92,7 @@ export class TestIntegrationConnection {
       };
     }
 
-    const integration = withCredentialOverrides(
+    const integration = withCredentialsToCheck(
       GetDecryptedIntegrations.getDecryptedCredentials(encryptedIntegration),
       command.credentials
     );
@@ -245,20 +245,17 @@ async function withDeadline<T, F>(promise: Promise<T>, ms: number, fallback: F):
 }
 
 /**
- * The saved credentials with the ones being checked laid over them. A masked value is the saved secret as the
- * dashboard shows it, so the saved one stays; nothing here is written back.
+ * The credentials as saving them would store them, so Verify checks exactly what Save would keep: they replace the
+ * saved ones whole, as `UpdateIntegration` does, and a mask stands for the saved secret behind it. Nothing is written.
  */
-function withCredentialOverrides(
+function withCredentialsToCheck(
   integration: IntegrationEntity,
-  overrides: ICredentialsDto | undefined
+  credentials: ICredentialsDto | undefined
 ): IntegrationEntity {
-  if (!overrides) return integration;
+  if (!credentials) return integration;
 
-  const credentials = { ...(integration.credentials ?? {}) } as Record<string, unknown>;
-  for (const [key, value] of Object.entries(overrides)) {
-    if (value === undefined || isMaskedSecret(value)) continue;
-    credentials[key] = value;
-  }
-
-  return { ...integration, credentials } as IntegrationEntity;
+  return {
+    ...integration,
+    credentials: restoreMaskedIntegrationCredentials(integration.providerId, credentials, integration.credentials),
+  } as IntegrationEntity;
 }

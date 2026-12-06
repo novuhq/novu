@@ -66,6 +66,7 @@ import { useSlackCredentialsPasteFallback } from './use-slack-credentials-paste-
 import { useWhatsAppCredentialsPasteFallback } from './use-whatsapp-credentials-paste-fallback';
 import {
   ACTIVITY_TRACKING_ENABLER,
+  cleanCredentials,
   hasGuidedActivityTracking,
   isDemoIntegration,
   isGuidedSetupProvider,
@@ -592,9 +593,11 @@ export function IntegrationSettings({
 
   // Credentials that work together (an access key ID and its secret) must change together, so the section stays
   // read-only and is replaced as a whole rather than one field at a time.
-  // Held against the saved values it began on: saving brings new masks back, which ends the replacement.
-  const [replacingSavedValuesKey, setReplacingSavedValuesKey] = useState<string | null>(null);
-  const isReplacingCredentials = replacingSavedValuesKey !== null && replacingSavedValuesKey === (savedValuesKey ?? '');
+  // Held against the saved credentials it began on: saving brings new masks back, which ends the replacement.
+  // Only the saved credentials count: a Copilot change to another setting keeps the replacement going.
+  const savedCredentialsKey = JSON.stringify(integration?.credentials ?? {});
+  const [replacingSavedCredentialsKey, setReplacingSavedCredentialsKey] = useState<string | null>(null);
+  const isReplacingCredentials = replacingSavedCredentialsKey === savedCredentialsKey;
   const canReplaceCredentials =
     mode === 'update' && !!integration && !isToolWebhookProvider && !isReadOnly && providerCredentials.length > 0;
   const credentialPaths = providerCredentials.map((credential) => `credentials.${credential.key}` as const);
@@ -624,23 +627,23 @@ export function IntegrationSettings({
         setValue(`credentials.${credential.key}`, '', { shouldDirty: true, shouldValidate: false });
       }
     }
-    setReplacingSavedValuesKey(savedValuesKey ?? '');
+    setReplacingSavedCredentialsKey(savedCredentialsKey);
   };
 
   const cancelReplacingCredentials = () => {
     verificationRunRef.current += 1;
     resetVerification();
-    for (const path of credentialPaths) {
-      form.resetField(path);
-    }
-    setReplacingSavedValuesKey(null);
+    // Every credential, not only the visible ones: switching Twilio's auth method while replacing hides the token.
+    form.resetField('credentials');
+    setReplacingSavedCredentialsKey(null);
   };
 
   const onVerifyCredentials = async () => {
     if (!(await form.trigger(credentialPaths))) return;
 
     const run = ++verificationRunRef.current;
-    verifyCredentials(form.getValues('credentials') ?? {}, {
+    // Sent as Save sends them, so the check runs on what Save would store.
+    verifyCredentials(cleanCredentials(form.getValues('credentials') ?? {}), {
       onSuccess: (result) => {
         if (run !== verificationRunRef.current) return;
 

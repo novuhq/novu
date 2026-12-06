@@ -222,7 +222,9 @@ export function SettingsSection({
           </div>
         )}
       </div>
-      <CollapsibleContent>
+      {/* Kept mounted while collapsed: react-hook-form skips the rules of unmounted fields, so a collapsed section
+          could otherwise be saved with a required field left empty. Radix hides it while closed. */}
+      <CollapsibleContent forceMount className="data-[state=closed]:hidden">
         <div className={cn('bg-bg-white mt-0.5 rounded-md p-3.5', CARD_SHADOW)}>{children}</div>
       </CollapsibleContent>
     </Collapsible>

@@ -67,7 +67,14 @@ export function SavedSecretField({
  * group's "Replace credentials" rather than a Replace of its own.
  */
 export function MaskedSecretField({ id, maskedValue }: { id?: string; maskedValue: string }) {
+  // `maskSecret` keeps the last 4 characters of an 8+ character secret, and the first 3 too from 12 characters.
   const hasVisibleSuffix = !maskedValue.endsWith(MASKED_SECRET_FILL);
+  const hasVisiblePrefix = !maskedValue.startsWith(MASKED_SECRET_FILL);
+  const visibleNote = hasVisiblePrefix
+    ? ' Only the first 3 and last 4 characters are shown.'
+    : hasVisibleSuffix
+      ? ' Only the last 4 characters are shown.'
+      : '';
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -77,9 +84,7 @@ export function MaskedSecretField({ id, maskedValue }: { id?: string; maskedValu
       >
         <span className={cn('text-text-sub truncate', SIZES.md.value)}>{maskedValue}</span>
       </div>
-      <p className="text-paragraph-xs text-text-soft">
-        Stored encrypted.{hasVisibleSuffix && ' Only the last 4 characters are shown.'}
-      </p>
+      <p className="text-paragraph-xs text-text-soft">Stored encrypted.{visibleNote}</p>
     </div>
   );
 }

@@ -559,7 +559,8 @@ export function CredentialSection({
   const integrationEnvironmentId = useWatch({ control, name: 'environmentId' });
   // In a group replaced as one, every field stays read-only until "Replace credentials" is clicked.
   const group = useCredentialsReplacement();
-  const isLocked = isReadOnly || (!!group && !group.isReplacing);
+  // While new credentials are checked they stay as they were sent, so the answer matches what Save would store.
+  const isLocked = isReadOnly || (!!group && (!group.isReplacing || !!group.isVerifying));
 
   return (
     <FormField
@@ -591,7 +592,7 @@ export function CredentialSection({
               // A locked value is still read, so it shows in the same grey as a saved secret's mask, not the faded
               // disabled one; an empty field keeps its faded placeholder.
               group &&
-                !group.isReplacing &&
+                (!group.isReplacing || group.isVerifying) &&
                 '[&_input:disabled]:text-text-sub [&_textarea:disabled]:text-text-sub [&_[role=combobox]:disabled]:opacity-100 [&_[role=combobox]:disabled]:text-text-sub'
             )}
           >
