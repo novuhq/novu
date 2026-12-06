@@ -14,7 +14,6 @@ import { TableIntegration } from '../components/integrations/types';
 
 const INTEGRATION_STORE_TABS = [
   { value: 'channels', label: 'Channels' },
-  { value: 'agents-connectors', label: 'Agents & connectors' },
   { value: 'data-sources', label: 'Data sources' },
 ] as const;
 
@@ -22,7 +21,6 @@ type IntegrationStoreTab = (typeof INTEGRATION_STORE_TABS)[number]['value'];
 
 // The tabs sit 26px in (the row's px-3 plus the list's px-3.5); the content starts there too, under the tabs.
 const TAB_CONTENT_CLASS_NAME = 'mt-0! px-6.5 py-2.5';
-const TABS_WITH_CONTENT: readonly IntegrationStoreTab[] = ['channels', 'data-sources'];
 
 export function IntegrationsListPage() {
   const navigate = useNavigate();
@@ -79,13 +77,6 @@ export function IntegrationsListPage() {
           <TabsContent value="data-sources" className={TAB_CONTENT_CLASS_NAME}>
             <DataSourcesEmptyState />
           </TabsContent>
-          {INTEGRATION_STORE_TABS.filter((tab) => !TABS_WITH_CONTENT.includes(tab.value)).map((tab) => (
-            <TabsContent key={tab.value} value={tab.value} className={TAB_CONTENT_CLASS_NAME}>
-              <div className="text-text-soft text-paragraph-sm flex min-h-[200px] items-center justify-center">
-                {tab.label} are coming soon.
-              </div>
-            </TabsContent>
-          ))}
         </Tabs>
         <Outlet />
       </DashboardLayout>
