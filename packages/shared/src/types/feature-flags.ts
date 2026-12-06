@@ -327,6 +327,12 @@ export enum FeatureFlagsKeysEnum {
    * when self-hosted. Default off.
    */
   IS_API_KEY_REVOCATION_HMAC_BLOCK_ENABLED = 'IS_API_KEY_REVOCATION_HMAC_BLOCK_ENABLED',
+  /**
+   * Organization-scoped: logs every API request made with a secret key to ClickHouse and lists it in
+   * Activity → Requests, not only the trigger requests. Create the boolean in LaunchDarkly for cloud, or set
+   * `IS_API_KEY_REQUEST_LOGS_ENABLED=true` for the API when self-hosted. Default off.
+   */
+  IS_API_KEY_REQUEST_LOGS_ENABLED = 'IS_API_KEY_REQUEST_LOGS_ENABLED',
 
   // String flags
   USAGE_REPORT_TRIGGER_SECRET = 'USAGE_REPORT_TRIGGER_SECRET',
