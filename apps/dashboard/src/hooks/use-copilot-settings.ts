@@ -1,11 +1,17 @@
-import { type IOrganizationCopilotSettings, resolveCopilotSettings } from '@novu/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type CopilotSettings, getCopilotSettings, updateCopilotSettings } from '@/api/organization';
+import {
+  type CopilotSettings,
+  type CopilotSettingsChanges,
+  getCopilotAdminCount,
+  getCopilotSettings,
+  updateCopilotSettings,
+} from '@/api/organization';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { IS_CLOUD } from '@/config';
 import { useAuth } from '@/context/auth/hooks';
 import { requireEnvironment, useEnvironment } from '@/context/environment/hooks';
 import { QueryKeys } from '@/utils/query-keys';
+import { applyCopilotSettingsChanges, resolveCopilotSwitches } from './copilot-settings-cache';
 
 function useCopilotSettingsQueryKey() {
   const { currentOrganization } = useAuth();
@@ -13,14 +19,21 @@ function useCopilotSettingsQueryKey() {
   return [QueryKeys.copilotSettings, currentOrganization?._id];
 }
 
+function useCanReadCopilotSettings(): boolean {
+  const { currentEnvironment } = useEnvironment();
+  const { currentOrganization } = useAuth();
+
+  return IS_CLOUD && !!currentEnvironment?._id && !!currentOrganization?._id;
+}
+
 /**
- * The organization's Copilot switches. Each reads as on until the settings load, and when they fail to: the Copilot
- * enforces them itself, so a failed read only costs the "off" explanation.
+ * The organization's Copilot switches. The dashboard and Slack read as off until the settings load, and when they fail
+ * to. `data` also carries who turned Copilot on and when.
  */
 export function useCopilotSettings() {
   const { currentEnvironment } = useEnvironment();
-  const { currentOrganization } = useAuth();
   const queryKey = useCopilotSettingsQueryKey();
+  const canRead = useCanReadCopilotSettings();
 
   const query = useQuery({
     queryKey,
@@ -30,12 +43,32 @@ export function useCopilotSettings() {
 
       return data;
     },
-    enabled: IS_CLOUD && !!currentEnvironment?._id && !!currentOrganization?._id,
+    enabled: canRead,
     staleTime: 60 * 1000,
     meta: { showError: false },
   });
 
-  return { ...query, settings: resolveCopilotSettings(query.data) };
+  return { ...query, settings: resolveCopilotSwitches(query.data) };
+}
+
+/** How many members can turn Copilot on. Only fetched while `enabled`, for members who have to ask one of them. */
+export function useCopilotAdminCount({ enabled }: { enabled: boolean }) {
+  const { currentEnvironment } = useEnvironment();
+  const queryKey = useCopilotSettingsQueryKey();
+  const canRead = useCanReadCopilotSettings();
+
+  return useQuery({
+    queryKey: [...queryKey, 'admins'],
+    queryFn: async ({ signal }) => {
+      const environment = requireEnvironment(currentEnvironment, 'No current environment selected');
+      const { data } = await getCopilotAdminCount({ environment, signal });
+
+      return data.count;
+    },
+    enabled: enabled && canRead,
+    staleTime: 5 * 60 * 1000,
+    meta: { showError: false },
+  });
 }
 
 export function useUpdateCopilotSettings() {
@@ -44,7 +77,7 @@ export function useUpdateCopilotSettings() {
   const queryKey = useCopilotSettingsQueryKey();
   const mutationKey = [...queryKey, 'update'];
 
-  return useMutation<CopilotSettings, Error, IOrganizationCopilotSettings, { previous?: CopilotSettings }>({
+  return useMutation<CopilotSettings, Error, CopilotSettingsChanges, { previous?: CopilotSettings }>({
     mutationKey,
     mutationFn: async (changes) => {
       const environment = requireEnvironment(currentEnvironment, 'No current environment selected');
@@ -53,9 +86,10 @@ export function useUpdateCopilotSettings() {
       return data;
     },
     onMutate: async (changes) => {
-      await queryClient.cancelQueries({ queryKey });
+      // `exact`: the admin count lives under the same key and is not affected by a save.
+      await queryClient.cancelQueries({ queryKey, exact: true });
       const previous = queryClient.getQueryData<CopilotSettings>(queryKey);
-      queryClient.setQueryData<CopilotSettings>(queryKey, { ...resolveCopilotSettings(previous), ...changes });
+      queryClient.setQueryData<CopilotSettings>(queryKey, applyCopilotSettingsChanges(previous, changes));
 
       return { previous };
     },
@@ -64,10 +98,10 @@ export function useUpdateCopilotSettings() {
       showErrorToast(error.message || 'There was an error updating the Copilot settings.', 'Failed to update settings');
     },
     // Each save replies with only what it saw, so overlapping saves can settle out of order. Read the settings again
-    // once the last one settles instead of trusting any single reply.
+    // once the last one settles instead of trusting any single reply. The read also brings who turned Copilot on.
     onSettled: () => {
       if (queryClient.isMutating({ mutationKey }) === 1) {
-        void queryClient.invalidateQueries({ queryKey });
+        void queryClient.invalidateQueries({ queryKey, exact: true });
       }
     },
   });
