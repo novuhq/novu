@@ -6,6 +6,8 @@ export interface ExtractedPlatformEvent {
   type: string;
   payload: Record<string, unknown>;
   workspaceId?: string;
+  /** The platform user who caused the event (Slack `U…`), resolved to a subscriber before delivery. */
+  platformUserId?: string;
 }
 
 type SlackBody = Record<string, unknown>;
@@ -36,6 +38,15 @@ export function parseSlackBody(raw: string): SlackBody | undefined {
   return Object.fromEntries(new URLSearchParams(trimmed));
 }
 
+/** Slack names the acting user `user` (an id, or a user object in `team_join` and `user_change`) or `user_id`. */
+function userOf(record: Record<string, unknown> | undefined): string | undefined {
+  return asString(record?.user) ?? asString(asRecord(record?.user)?.id) ?? asString(record?.user_id);
+}
+
+function withUser(event: ExtractedPlatformEvent, platformUserId: string | undefined): ExtractedPlatformEvent {
+  return platformUserId ? { ...event, platformUserId } : event;
+}
+
 function fromEventCallback(body: SlackBody): ExtractedPlatformEvent | null {
   const event = asRecord(body.event);
   const type = asString(event?.type);
@@ -47,7 +58,7 @@ function fromEventCallback(body: SlackBody): ExtractedPlatformEvent | null {
   const authorizations = Array.isArray(body.authorizations) ? body.authorizations : [];
   const workspaceId = asString(asRecord(authorizations[0])?.team_id) ?? asString(body.team_id);
 
-  return { id, type, payload: event, ...(workspaceId ? { workspaceId } : {}) };
+  return withUser({ id, type, payload: event, ...(workspaceId ? { workspaceId } : {}) }, userOf(event));
 }
 
 /**
@@ -89,7 +100,7 @@ function fromInteraction(payloadJson: string): ExtractedPlatformEvent | null {
 
   const workspaceId = asString(asRecord(payload.team)?.id) ?? asString(asRecord(payload.user)?.team_id);
 
-  return { id: `${type}:${id}`, type, payload, ...(workspaceId ? { workspaceId } : {}) };
+  return withUser({ id: `${type}:${id}`, type, payload, ...(workspaceId ? { workspaceId } : {}) }, userOf(payload));
 }
 
 function fromSlashCommand(body: SlackBody): ExtractedPlatformEvent | null {
@@ -100,7 +111,10 @@ function fromSlashCommand(body: SlackBody): ExtractedPlatformEvent | null {
 
   const workspaceId = asString(body.team_id);
 
-  return { id: `slash_command:${id}`, type: 'slash_command', payload: body, ...(workspaceId ? { workspaceId } : {}) };
+  return withUser(
+    { id: `slash_command:${id}`, type: 'slash_command', payload: body, ...(workspaceId ? { workspaceId } : {}) },
+    userOf(body)
+  );
 }
 
 /**

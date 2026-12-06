@@ -118,6 +118,7 @@ export function parsePlatformEventBridgeRequest(body: unknown): AgentPlatformEve
   }
 
   const workspaceId = nonEmptyString(platformEvent.workspaceId);
+  const subscriberId = nonEmptyString(platformEvent.subscriberId) ?? null;
 
   return {
     version: typeof body.version === 'number' ? body.version : 1,
@@ -133,6 +134,7 @@ export function parsePlatformEventBridgeRequest(body: unknown): AgentPlatformEve
       type,
       payload,
       ...(workspaceId ? { workspaceId } : {}),
+      subscriberId,
       integrationIdentifier: nonEmptyString(platformEvent.integrationIdentifier) ?? integrationIdentifier,
       receivedAt: nonEmptyString(platformEvent.receivedAt) ?? new Date().toISOString(),
     },
@@ -153,7 +155,6 @@ function toPlatformEvent(data: AgentPlatformEventBridgeRequest['platformEvent'])
 }
 
 function createContext(bridge: AgentPlatformEventBridgeRequest, secretKey: string, fetchImpl?: FetchLike) {
-  const doFetch = fetchImpl ?? fetch;
   const base = bridge.apiUrl.replace(/\/$/, '');
   const ctx: PlatformEventContext = {
     agentId: bridge.agentId,
@@ -167,26 +168,6 @@ function createContext(bridge: AgentPlatformEventBridgeRequest, secretKey: strin
       workspaceId: bridge.platformEvent.workspaceId,
       fetch: fetchImpl,
     }),
-    async resolveSubscriber(platformUserId: string) {
-      const response = await doFetch(
-        `${base}/v1/agents/${encode(bridge.agentId)}/integrations/${encode(
-          bridge.integrationIdentifier
-        )}/platform-users/${encode(platformUserId)}/subscriber`,
-        { headers: { Authorization: `ApiKey ${secretKey}` } }
-      );
-
-      if (response.status === 404) {
-        return null;
-      }
-
-      if (!response.ok) {
-        throw new PlatformApiError(`Subscriber lookup failed with ${response.status}`, response.status);
-      }
-
-      const body = (await response.json()) as { data?: { subscriberId?: string } };
-
-      return body.data?.subscriberId ? { subscriberId: body.data.subscriberId } : null;
-    },
   };
 
   return ctx;
@@ -212,7 +193,10 @@ export async function dispatchPlatformEvent(options: DispatchPlatformEventOption
   const event = toPlatformEvent(bridge.platformEvent);
 
   try {
-    await handler(...([ctx.platform, event, ctx] as PlatformEventHandlerArgs));
+    // Every form accepts the full arguments; a handler that declares fewer ignores the rest.
+    await (handler as (...args: PlatformEventHandlerArgs) => void | Promise<void>)(
+      ...([ctx.platform, event, ctx] as PlatformEventHandlerArgs)
+    );
   } catch (err) {
     options.logger?.error(
       `[agent:${options.agent.id}] onPlatformEvent failed (${bridge.platform}/${bridge.platformEvent.type})`,

@@ -39,7 +39,7 @@ so checking `platform` narrows `event`.
 | # | Decision |
 |---|---|
 | 1 | One handler, `onPlatformEvent(platform, event, ctx)`. |
-| 2 | Platform events are conversation-less. `ctx` is thin: `platform`, `integrationIdentifier`, `agentId`, `platformApi`, `resolveSubscriber(platformUserId)`. No history, no `reply`. |
+| 2 | Platform events are conversation-less. `ctx` is thin: `platform`, `integrationIdentifier`, `agentId`, `platformApi`. No history, no `reply`. The event carries `subscriberId`: the subscriber linked to the platform user who caused it (resolved after the ack, one indexed lookup per forwarded event), or `null`. |
 | 3 | Opt-in allowlist per agent integration: `AgentIntegration.platformEvents.forward: string[]` (`'*'` allowed, alone). Set with `PATCH /v1/agents/:identifier/integrations/:agentIntegrationId`, edited on the integration's details page. Read from `ResolvedAgentConfig`, so no extra database read on the webhook path. |
 | 4 | `ctx.platformApi.request({ method, path, query, body })` for every platform, `ctx.platformApi.call(method, args)` for method-style platforms (Slack). Both go through `POST /v1/agents/:identifier/integrations/:integrationIdentifier/platform-api`. |
 | 5 | The proxy is our own `fetch` with one strategy per platform (`baseUrl` + `authorize`), not the Chat SDK clients: their raw clients differ per adapter and need a webhook request context. The platform's status and body come back unchanged. |
@@ -87,7 +87,7 @@ Teams, Telegram and WhatsApp strategies and envelope mappings; `raw` as an opt-i
 ## Touch points to call out in PRs
 
 - MongoDB model change: new optional `AgentIntegration.platformEvents` (no migration).
-- New public route `POST /v1/agents/:identifier/integrations/:integrationIdentifier/platform-api` and
-  `GET …/platform-users/:platformUserId/subscriber` (secret key, `AGENT_WRITE` / `AGENT_READ`, environment-scoped).
+- New public route `POST /v1/agents/:identifier/integrations/:integrationIdentifier/platform-api` (secret key,
+  `AGENT_WRITE`, environment-scoped).
 - Secrets: bot tokens never leave Novu; proxy bodies are never logged.
-- Hot path: the webhook path reads only the already-loaded config; the flag is read only when an allowlist is set.
+- Hot path: the webhook path reads only the already-loaded config; the flag is read only when an allowlist is set. A forwarded event adds one indexed channel-endpoint read to resolve `subscriberId`, after the ack.

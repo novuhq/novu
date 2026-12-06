@@ -281,10 +281,8 @@ function genericUnfurl(url: URL): SlackUnfurl {
 }
 
 /** The richest card the link's path allows, falling back to a plain Novu card when the API can't say more. */
-/** `detailed: false` always returns the plain card, which shows nothing but the link's path. */
-export async function buildNovuLinkUnfurl(link: string, { detailed }: { detailed: boolean }): Promise<SlackUnfurl> {
+export async function buildNovuLinkUnfurl(link: string): Promise<SlackUnfurl> {
   const url = new URL(link);
-  if (!detailed) return genericUnfurl(url);
   const [envSegment, environmentSlug, section, id] = url.pathname.split('/').filter(Boolean);
 
   // The API answers only for the key's own environment: a link to another one, or to none, gets the plain card, so a

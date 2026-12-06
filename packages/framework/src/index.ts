@@ -48,6 +48,7 @@ export type {
   PlatformEvent,
   PlatformEventContext,
   PlatformEventData,
+  PlatformEventHandler,
   PlatformEventPayloads,
   ReplyHandle,
   ReplyStream,

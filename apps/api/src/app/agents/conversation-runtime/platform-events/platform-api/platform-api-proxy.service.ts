@@ -11,7 +11,6 @@ import { isKeylessOrganization } from '../../../../keyless/keyless-organization.
 import { AgentConfigResolver } from '../../../channels/agent-config-resolver.service';
 import { AgentPlatformEnum } from '../../../shared/enums/agent-platform.enum';
 import { resolveAgentPlatform } from '../../../shared/util/provider-to-platform';
-import { AgentSubscriberResolver } from '../../conversation/agent-subscriber-resolver.service';
 import { PlatformEventsAccess, platformEventsIneligibleReason } from '../platform-events-access.service';
 import type { PlatformApiProxyRequestDto, PlatformApiProxyResponseDto } from './platform-api.dto';
 import { type PlatformApiTarget, platformApiStrategyFor, resolvePlatformApiUrl } from './platform-api.strategies';
@@ -92,7 +91,6 @@ export class PlatformApiProxyService {
     private readonly integrationRepository: IntegrationRepository,
     private readonly agentIntegrationRepository: AgentIntegrationRepository,
     private readonly agentConfigResolver: AgentConfigResolver,
-    private readonly subscriberResolver: AgentSubscriberResolver,
     private readonly platformEventsAccess: PlatformEventsAccess
   ) {
     this.logger.setContext(this.constructor.name);
@@ -194,23 +192,6 @@ export class PlatformApiProxyService {
     );
 
     return { status: response.status, headers: pickResponseHeaders(response.headers), body: parsed };
-  }
-
-  async resolveSubscriber(scope: PlatformApiScope, platformUserId: string): Promise<{ subscriberId: string }> {
-    const { platform } = await this.resolveScope(scope);
-    const resolution = await this.subscriberResolver.resolveSubscriber({
-      environmentId: scope.environmentId,
-      organizationId: scope.organizationId,
-      platform,
-      platformUserId,
-      integrationIdentifier: scope.integrationIdentifier,
-    });
-
-    if (resolution.outcome !== 'resolved' || !('subscriberId' in resolution) || !resolution.subscriberId) {
-      throw new NotFoundException('No subscriber is linked to this platform user.');
-    }
-
-    return { subscriberId: resolution.subscriberId };
   }
 
   /** The agent, its link to the integration, and whether this integration may use the proxy. */

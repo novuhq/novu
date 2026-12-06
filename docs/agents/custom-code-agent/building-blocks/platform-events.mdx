@@ -36,7 +36,7 @@ sequenceDiagram
 
 1. The provider sends the event to the same endpoint it already uses for your agent.
 2. Novu verifies the request signature and checks the event type against the allowlist on the agent's integration. Events that aren't on the list keep the existing behavior.
-3. Novu acknowledges the provider at once and delivers the event to `onPlatformEvent` in your bridge.
+3. Novu acknowledges the provider at once, looks up the subscriber linked to the user who caused the event, and delivers the event to `onPlatformEvent` in your bridge.
 4. Your handler calls the provider's API through `ctx.platformApi`. Novu adds the integration's credentials, so your bridge never holds a provider token.
 
 ## Choose which events to forward
@@ -74,7 +74,7 @@ You also have to subscribe your provider app to these events and grant the scope
 
 ## Handle events
 
-Add `onPlatformEvent` to your agent. It receives three arguments: the platform the event came from, the event, and a context.
+Add `onPlatformEvent` to your agent. It receives three arguments: the platform the event came from, the event, and a context. Declare `ctx` only when you call the provider's API: `(platform, event) => …` works too.
 
 ```typescript
 import { agent } from '@novu/framework';
@@ -104,13 +104,14 @@ Checking `platform` first tells TypeScript which provider's events you're handli
 | `type` | `string` | The provider's event type, as listed in the allowlist. |
 | `payload` | `Record<string, unknown>` | The event exactly as the provider sent it. |
 | `workspaceId` | `string \| undefined` | The workspace the event came from (Slack `team_id`). |
+| `subscriberId` | `string \| null` | The Novu subscriber linked to the provider user who caused the event, such as the Slack user who shared the link or clicked the button. `null` when the event has no user or no subscriber is linked to them. |
 | `integrationIdentifier` | `string` | The integration that received the event. |
 | `receivedAt` | `string` | When Novu received the event (ISO 8601). |
 | `is(type)` | `(type: string) => boolean` | Checks the type and narrows `payload`. |
 
 ### The context object
 
-Platform events aren't part of a conversation, so the context has no `reply`, history or subscriber. It has:
+Platform events aren't part of a conversation, so the context has no `reply` or history. It has:
 
 | Field | Description |
 | --- | --- |
@@ -118,7 +119,6 @@ Platform events aren't part of a conversation, so the context has no `reply`, hi
 | `ctx.agentId` | The agent identifier. |
 | `ctx.integrationIdentifier` | The integration that received the event. |
 | `ctx.platformApi` | Calls the provider's API with the integration's credentials. See [Call the provider's API](#call-the-providers-api). |
-| `ctx.resolveSubscriber(platformUserId)` | Returns `{ subscriberId }` for the Novu subscriber linked to a provider user ID, or `null` when none is linked. |
 
 ## Call the provider's API
 

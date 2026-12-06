@@ -1,7 +1,16 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { agent } from './agent.resource';
-import { createPlatformApi, dispatchPlatformEvent, PlatformApiError } from './platform-event';
-import type { AgentPlatformEventBridgeRequest, SlackLinkSharedPayload } from './platform-event.types';
+import {
+  createPlatformApi,
+  dispatchPlatformEvent,
+  PlatformApiError,
+  parsePlatformEventBridgeRequest,
+} from './platform-event';
+import type {
+  AgentPlatformEventBridgeRequest,
+  PlatformEventContext,
+  SlackLinkSharedPayload,
+} from './platform-event.types';
 
 const bridge: AgentPlatformEventBridgeRequest = {
   version: 1,
@@ -22,6 +31,7 @@ const bridge: AgentPlatformEventBridgeRequest = {
       links: [{ domain: 'a.com', url: 'https://a.com/1' }],
     },
     workspaceId: 'T1',
+    subscriberId: 'sub-1',
     integrationIdentifier: 'slack-prod',
     receivedAt: '2026-12-03T00:00:00.000Z',
   },
@@ -96,25 +106,52 @@ describe('onPlatformEvent', () => {
     });
   });
 
-  it('resolves a subscriber and returns null when none is linked', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(jsonResponse({ data: { subscriberId: 'sub-1' } }))
-      .mockResolvedValueOnce(new Response('', { status: 404 }));
-    const results: unknown[] = [];
+  it('passes the resolved subscriber on the event, and null when none is linked', async () => {
+    const seen: Array<string | null> = [];
     const support = agent('support', {
       onMessage: () => undefined,
-      onPlatformEvent: async (_platform, _event, ctx) => {
-        results.push(await ctx.resolveSubscriber('U1'), await ctx.resolveSubscriber('U2'));
+      // ctx is optional to declare
+      onPlatformEvent: async (_platform, event) => {
+        seen.push(event.subscriberId);
       },
     });
 
-    await dispatchPlatformEvent({ agent: support, bridge, secretKey: 'sk', fetch: fetchMock });
+    await dispatchPlatformEvent({ agent: support, bridge, secretKey: 'sk' });
+    const unlinked = parsePlatformEventBridgeRequest({
+      ...bridge,
+      platformEvent: { ...bridge.platformEvent, subscriberId: undefined },
+    });
+    expect(unlinked).not.toBeNull();
+    await dispatchPlatformEvent({
+      agent: support,
+      bridge: unlinked as AgentPlatformEventBridgeRequest,
+      secretKey: 'sk',
+    });
 
-    expect(results).toEqual([{ subscriberId: 'sub-1' }, null]);
-    expect(fetchMock.mock.calls[0][0]).toBe(
-      'https://api.novu.test/v1/agents/support/integrations/slack-prod/platform-users/U1/subscriber'
-    );
+    expect(seen).toEqual(['sub-1', null]);
+  });
+});
+
+describe('onPlatformEvent types', () => {
+  it('narrows with or without ctx, and ctx is never undefined when declared', () => {
+    agent('typed', {
+      onMessage: () => undefined,
+      onPlatformEvent: (platform, event) => {
+        if (platform === 'slack' && event.is('link_shared')) {
+          expectTypeOf(event.payload).toEqualTypeOf<SlackLinkSharedPayload>();
+        }
+        expectTypeOf(event.subscriberId).toEqualTypeOf<string | null>();
+      },
+    });
+    agent('typed-ctx', {
+      onMessage: () => undefined,
+      onPlatformEvent: async (platform, event, ctx) => {
+        if (platform === 'slack' && event.is('link_shared')) {
+          expectTypeOf(event.payload).toEqualTypeOf<SlackLinkSharedPayload>();
+        }
+        expectTypeOf(ctx).toEqualTypeOf<PlatformEventContext>();
+      },
+    });
   });
 });
 

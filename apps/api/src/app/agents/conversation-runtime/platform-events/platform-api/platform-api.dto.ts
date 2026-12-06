@@ -53,8 +53,3 @@ export class PlatformApiProxyResponseDto {
   @ApiProperty({ description: "The platform's response body, unchanged (parsed when it is JSON)." })
   body: unknown;
 }
-
-export class PlatformUserSubscriberResponseDto {
-  @ApiProperty({ description: 'The subscriber linked to the platform user.' })
-  subscriberId: string;
-}

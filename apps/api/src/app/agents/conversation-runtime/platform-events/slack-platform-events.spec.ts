@@ -26,6 +26,7 @@ describe('extractSlackPlatformEvent', () => {
       type: 'link_shared',
       payload: linkShared.event,
       workspaceId: 'T123',
+      platformUserId: 'U1',
     });
   });
 
@@ -40,6 +41,7 @@ describe('extractSlackPlatformEvent', () => {
       type: 'block_actions',
       trigger_id: 'TR1',
       team: { id: 'T1' },
+      user: { id: 'U7' },
       container: { type: 'message_attachment', is_app_unfurl: true },
       actions: [{ action_id: 'done' }],
     });
@@ -47,6 +49,7 @@ describe('extractSlackPlatformEvent', () => {
       id: 'block_actions:TR1',
       type: 'block_actions',
       workspaceId: 'T1',
+      platformUserId: 'U7',
     });
 
     const modal = interaction({ type: 'block_actions', trigger_id: 'TR2', container: { type: 'view' }, actions: [] });
@@ -71,7 +74,15 @@ describe('extractSlackPlatformEvent', () => {
   it('reads slash commands', () => {
     expect(
       extractSlackPlatformEvent({ command: '/deploy', text: 'prod', trigger_id: 'TR6', team_id: 'T9', user_id: 'U1' })
-    ).to.include({ id: 'slash_command:TR6', type: 'slash_command', workspaceId: 'T9' });
+    ).to.include({ id: 'slash_command:TR6', type: 'slash_command', workspaceId: 'T9', platformUserId: 'U1' });
+  });
+
+  it('reads the user from a user object, and leaves it out when there is none', () => {
+    const teamJoin = { type: 'event_callback', event_id: 'Ev9', event: { type: 'team_join', user: { id: 'U9' } } };
+    expect(extractSlackPlatformEvent(teamJoin)?.platformUserId).to.equal('U9');
+
+    const channelCreated = { type: 'event_callback', event_id: 'Ev10', event: { type: 'channel_created' } };
+    expect(extractSlackPlatformEvent(channelCreated)).to.not.have.property('platformUserId');
   });
 });
 

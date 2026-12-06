@@ -1,18 +1,14 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { RequirePermissions } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../../../../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../../../../auth/framework/external-api.decorator';
 import { ThrottlerCategory } from '../../../../rate-limiting/guards';
-import { ApiCommonResponses, ApiNotFoundResponse, ApiResponse } from '../../../../shared/framework/response.decorator';
+import { ApiCommonResponses, ApiResponse } from '../../../../shared/framework/response.decorator';
 import { SdkGroupName, SdkMethodName } from '../../../../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../../../../shared/framework/user.decorator';
-import {
-  PlatformApiProxyRequestDto,
-  PlatformApiProxyResponseDto,
-  PlatformUserSubscriberResponseDto,
-} from './platform-api.dto';
+import { PlatformApiProxyRequestDto, PlatformApiProxyResponseDto } from './platform-api.dto';
 import { PlatformApiProxyService } from './platform-api-proxy.service';
 
 @ThrottlerCategory(ApiRateLimitCategoryEnum.GLOBAL)
@@ -53,33 +49,6 @@ export class PlatformApiController {
         integrationIdentifier,
       },
       body
-    );
-  }
-
-  @Get('/:identifier/integrations/:integrationIdentifier/platform-users/:platformUserId/subscriber')
-  @ExternalApiAccessible()
-  @SdkMethodName('resolvePlatformUserSubscriber')
-  @ApiResponse(PlatformUserSubscriberResponseDto)
-  @ApiNotFoundResponse({ description: 'No subscriber is linked to the platform user.' })
-  @ApiOperation({
-    summary: 'Find the subscriber linked to a platform user',
-    description: 'Returns the subscriber linked to a platform user id (e.g. Slack `U123`) on an agent integration.',
-  })
-  @RequirePermissions(PermissionsEnum.AGENT_READ)
-  resolvePlatformUserSubscriber(
-    @UserSession() user: UserSessionData,
-    @Param('identifier') identifier: string,
-    @Param('integrationIdentifier') integrationIdentifier: string,
-    @Param('platformUserId') platformUserId: string
-  ): Promise<PlatformUserSubscriberResponseDto> {
-    return this.platformApiProxy.resolveSubscriber(
-      {
-        environmentId: user.environmentId,
-        organizationId: user.organizationId,
-        agentIdentifier: identifier,
-        integrationIdentifier,
-      },
-      platformUserId
     );
   }
 }

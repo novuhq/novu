@@ -78,6 +78,11 @@ export interface PlatformEventData {
   payload: Record<string, unknown>;
   /** The workspace or tenant the event came from (Slack `team_id`), when the platform has one. */
   workspaceId?: string;
+  /**
+   * The Novu subscriber linked to the platform user who caused the event (the Slack user who shared the link,
+   * clicked or ran the command). `null` when the event has no user or no subscriber is linked to them.
+   */
+  subscriberId: string | null;
   integrationIdentifier: string;
   /** When Novu received the event (ISO 8601). */
   receivedAt: string;
@@ -142,14 +147,26 @@ export interface PlatformEventContext {
   readonly integrationIdentifier: string;
   /** Bound to this event's integration and workspace. */
   readonly platformApi: PlatformApi;
-  /** Looks up the Novu subscriber linked to a platform user (e.g. Slack `U123`). `null` when none is linked. */
-  resolveSubscriber(platformUserId: string): Promise<{ subscriberId: string } | null>;
 }
 
 /** The arguments of `onPlatformEvent`: checking `platform` narrows `event`. */
 export type PlatformEventHandlerArgs = {
   [P in AgentPlatformName]: [platform: P, event: PlatformEvent<PlatformEventPayloads[P]>, ctx: PlatformEventContext];
 }[AgentPlatformName];
+
+/** The same, without the context: for handlers that only read the event. */
+export type PlatformEventHandlerArgsWithoutContext = {
+  [P in AgentPlatformName]: [platform: P, event: PlatformEvent<PlatformEventPayloads[P]>];
+}[AgentPlatformName];
+
+/**
+ * `onPlatformEvent`. `ctx` is optional to declare: `(platform, event) => …` and `(platform, event, ctx) => …` both
+ * type-check, and checking `platform` narrows `event` in either. (A single signature with an optional `ctx` would
+ * make `ctx` possibly undefined in handlers that use it.)
+ */
+export type PlatformEventHandler =
+  | ((...args: PlatformEventHandlerArgs) => void | Promise<void>)
+  | ((...args: PlatformEventHandlerArgsWithoutContext) => void | Promise<void>);
 
 /** Bridge request for `onPlatformEvent` (internal wire format). */
 export interface AgentPlatformEventBridgeRequest {
@@ -160,7 +177,7 @@ export interface AgentPlatformEventBridgeRequest {
   agentId: string;
   integrationIdentifier: string;
   platform: string;
-  /** Novu API origin the bridge calls back for `platformApi` and `resolveSubscriber`. */
+  /** Novu API origin the bridge calls back for `platformApi`. */
   apiUrl: string;
   platformEvent: PlatformEventData;
 }

@@ -6,6 +6,7 @@ import { ResolvedAgentConfig } from '../../channels/agent-config-resolver.servic
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import { esmImport } from '../../shared/util/esm-import';
 import { toWebRequest } from '../../shared/util/express-to-web-request';
+import { AgentSubscriberResolver } from '../conversation/agent-subscriber-resolver.service';
 import { BridgeExecutorService } from '../runtime/bridge-executor.service';
 import { PlatformEventsAccess, platformEventsIneligibleReason } from './platform-events-access.service';
 import { type ExtractedPlatformEvent, extractSlackPlatformEvent, parseSlackBody } from './slack-platform-events';
@@ -29,7 +30,8 @@ export class PlatformEventIngress {
     private readonly logger: PinoLogger,
     private readonly cacheService: CacheService,
     private readonly platformEventsAccess: PlatformEventsAccess,
-    private readonly bridgeExecutor: BridgeExecutorService
+    private readonly bridgeExecutor: BridgeExecutorService,
+    private readonly subscriberResolver: AgentSubscriberResolver
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -72,21 +74,58 @@ export class PlatformEventIngress {
       return true;
     }
 
+    void this.deliver(config, verified, new Date().toISOString());
+
+    return true;
+  }
+
+  /** After the ack: resolves who caused the event, then hands it to the bridge. */
+  private async deliver(config: ResolvedAgentConfig, event: ExtractedPlatformEvent, receivedAt: string): Promise<void> {
+    const subscriberId = await this.subscriberIdOf(config, event.platformUserId);
+
     void this.bridgeExecutor.deliverPlatformEvent(config, {
-      id: verified.id,
-      type: verified.type,
-      payload: verified.payload,
-      ...(verified.workspaceId ? { workspaceId: verified.workspaceId } : {}),
+      id: event.id,
+      type: event.type,
+      payload: event.payload,
+      ...(event.workspaceId ? { workspaceId: event.workspaceId } : {}),
+      subscriberId,
       integrationIdentifier: config.integrationIdentifier,
-      receivedAt: new Date().toISOString(),
+      receivedAt,
     });
 
     this.logger.info(
-      { agentId: config.agentId, platform: config.platform, eventType: verified.type },
+      { agentId: config.agentId, platform: config.platform, eventType: event.type, resolved: subscriberId !== null },
       'Forwarded platform event to the bridge'
     );
+  }
 
-    return true;
+  /** The subscriber linked to the platform user, or `null` when there is no user, no link, or the lookup fails. */
+  private async subscriberIdOf(
+    config: ResolvedAgentConfig,
+    platformUserId: string | undefined
+  ): Promise<string | null> {
+    if (!platformUserId) {
+      return null;
+    }
+
+    try {
+      const resolution = await this.subscriberResolver.resolveSubscriber({
+        environmentId: config.environmentId,
+        organizationId: config.organizationId,
+        platform: config.platform,
+        platformUserId,
+        integrationIdentifier: config.integrationIdentifier,
+      });
+
+      return resolution.outcome === 'resolved' ? resolution.subscriberId : null;
+    } catch (err) {
+      this.logger.warn(
+        { err, agentId: config.agentId },
+        'Platform event subscriber lookup failed; delivering without one'
+      );
+
+      return null;
+    }
   }
 
   /** First delivery wins. A cache outage lets the event through: one duplicate beats a lost event. */

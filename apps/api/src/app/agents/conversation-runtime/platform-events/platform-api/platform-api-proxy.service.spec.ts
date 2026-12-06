@@ -23,7 +23,6 @@ describe('PlatformApiProxyService', () => {
       { findOne: sinon.stub().resolves({ _id: 'int-1', providerId: 'slack' }) } as never,
       { findOne: sinon.stub().resolves({ _id: 'link-1' }) } as never,
       { resolveSlackBotToken: sinon.stub().resolves('xoxb-1') } as never,
-      {} as never,
       { isEnabled: sinon.stub().resolves(true) } as never
     );
   });
