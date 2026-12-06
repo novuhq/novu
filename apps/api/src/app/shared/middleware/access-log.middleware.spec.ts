@@ -330,6 +330,19 @@ describe('accessLogMiddleware', () => {
     });
   }
 
+  for (const [method, routePath] of [
+    ['POST', '/v1/bridge/novu'],
+    ['GET', '/v1/bridge/novu'],
+    ['POST', '/api/v1/bridge/novu'],
+    ['POST', '/v1/novu/bridge'],
+  ]) {
+    it(`writes no line for the internal bridge ${method} ${routePath}`, () => {
+      handle(buildRequest({ method, url: `${routePath}?action=execute` })).close(routePath);
+
+      expect(info.called).to.equal(false);
+    });
+  }
+
   it('writes a line for a POST to the health-check path, which no route answers', () => {
     handle(buildRequest({ method: 'POST', url: '/v1/health-check' })).close(undefined, 404);
 
