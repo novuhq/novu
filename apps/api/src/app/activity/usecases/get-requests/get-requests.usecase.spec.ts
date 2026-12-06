@@ -35,6 +35,97 @@ describe('GetRequests', () => {
     return where.conditions.find((condition) => condition.field === 'created_at');
   }
 
+  function findConditions(requestLogRepository: { find: SinonStub }) {
+    return requestLogRepository.find.firstCall.args[0].where.conditions;
+  }
+
+  it('scopes the list and the count to the organization and the environment', async () => {
+    const { usecase, requestLogRepository } = buildUsecase();
+
+    await usecase.execute(buildCommand());
+
+    for (const query of [requestLogRepository.find, requestLogRepository.count]) {
+      const { where } = query.firstCall.args[0];
+
+      expect(where.enforced).to.deep.equal({ environmentId: 'environment-id' });
+      expect(where.conditions).to.deep.include({ field: 'organization_id', operator: '=', value: 'organization-id' });
+    }
+  });
+
+  it('matches the endpoint anywhere in the URL pattern, taking LIKE wildcards in it literally', async () => {
+    const { usecase, requestLogRepository } = buildUsecase();
+
+    await usecase.execute(buildCommand({ endpoint: 'events_%\\x' }));
+
+    expect(findConditions(requestLogRepository)).to.deep.include({
+      field: 'url_pattern',
+      operator: 'LIKE',
+      value: '%events\\_\\%\\\\x%',
+    });
+  });
+
+  it('matches the method, the API key ending and the URL pattern exactly', async () => {
+    const { usecase, requestLogRepository } = buildUsecase();
+
+    await usecase.execute(buildCommand({ method: 'POST', apiKeyLast4: 'c4f2', urlPattern: '/v1/events/trigger' }));
+
+    expect(findConditions(requestLogRepository)).to.deep.include.members([
+      { field: 'method', operator: '=', value: 'POST' },
+      { field: 'api_key_last4', operator: '=', value: 'c4f2' },
+      { field: 'url_pattern', operator: '=', value: '/v1/events/trigger' },
+    ]);
+  });
+
+  it('finds a transaction id, single or one of a bulk trigger, among the split transaction ids', async () => {
+    const { usecase, requestLogRepository } = buildUsecase();
+    requestLogRepository.count.resolves(1);
+
+    const result = await usecase.execute(buildCommand({ transactionId: 'txn_1' }));
+
+    expect(requestLogRepository.find.callCount).to.equal(1);
+    expect(requestLogRepository.count.callCount).to.equal(1);
+    const conditions = findConditions(requestLogRepository);
+    expect(conditions).to.deep.include({ field: 'transaction_ids', operator: 'has', value: 'txn_1' });
+    expect(conditions.map((condition) => condition.field)).not.to.include('transaction_id');
+    expect(result.total).to.equal(1);
+  });
+
+  it('falls back to a partial transaction id match only when no split transaction id equals it', async () => {
+    const { usecase, requestLogRepository } = buildUsecase();
+    requestLogRepository.count.onSecondCall().resolves(1);
+
+    const result = await usecase.execute(buildCommand({ transactionId: 'txn_%' }));
+
+    expect(requestLogRepository.find.callCount).to.equal(2);
+    for (const query of [requestLogRepository.find, requestLogRepository.count]) {
+      const { conditions } = query.secondCall.args[0].where;
+
+      expect(conditions).to.deep.include({ field: 'transaction_id', operator: 'LIKE', value: '%txn\\_\\%%' });
+      expect(conditions).to.deep.include({ field: 'organization_id', operator: '=', value: 'organization-id' });
+      expect(conditions.map((condition) => condition.field)).not.to.include('transaction_ids');
+    }
+    expect(result.total).to.equal(1);
+  });
+
+  it('returns the secret key ending, and null for an empty transaction id or key ending', async () => {
+    const { usecase, requestLogRepository } = buildUsecase();
+    const row = { id: 'request-id', created_at: '2026-11-26 08:30:00.000', source: 'http' };
+    requestLogRepository.find.resolves({
+      data: [
+        { ...row, transaction_id: '', api_key_last4: 'c4f2' },
+        { ...row, transaction_id: 'txn_1,txn_2', api_key_last4: '' },
+      ],
+    });
+
+    const { data } = await usecase.execute(buildCommand());
+
+    expect(requestLogRepository.find.firstCall.args[0].select).to.include('api_key_last4');
+    expect(data.map(({ transactionId, apiKeyLast4 }) => ({ transactionId, apiKeyLast4 }))).to.deep.equal([
+      { transactionId: null, apiKeyLast4: 'c4f2' },
+      { transactionId: 'txn_1,txn_2', apiKeyLast4: null },
+    ]);
+  });
+
   it('limits the logs to the retention window when createdGte is missing', async () => {
     const { usecase, requestLogRepository, resolveAfter } = buildUsecase();
 

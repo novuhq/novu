@@ -40,6 +40,8 @@ describe('GetRequest', () => {
           method: 'POST',
           status_code: 201,
           path: '/v1/events/trigger',
+          transaction_id: '',
+          api_key_last4: 'c4f2',
         },
       }),
     };
@@ -52,10 +54,33 @@ describe('GetRequest', () => {
         traceLogRepository as never,
         activityRetentionService as never
       ),
+      requestLogRepository,
       traceLogRepository,
       assertWithinRetention,
     };
   }
+
+  it('scopes the request and its traces to the organization and the environment', async () => {
+    const { usecase, requestLogRepository, traceLogRepository } = buildUsecase();
+
+    await usecase.execute(command);
+
+    for (const query of [requestLogRepository.findOne, traceLogRepository.find]) {
+      const { where } = query.firstCall.args[0];
+
+      expect(where.enforced).to.deep.equal({ environmentId: 'environment-id' });
+      expect(where.conditions).to.deep.include({ field: 'organization_id', operator: '=', value: 'organization-id' });
+    }
+  });
+
+  it('returns the secret key ending, and null for an empty transaction id', async () => {
+    const { usecase, requestLogRepository } = buildUsecase();
+
+    const { request } = await usecase.execute(command);
+
+    expect(requestLogRepository.findOne.firstCall.args[0].select).to.include('api_key_last4');
+    expect(request).to.include({ apiKeyLast4: 'c4f2', transactionId: null });
+  });
 
   it('keeps raw trace data only when the caller may read it', async () => {
     const { usecase } = buildUsecase();

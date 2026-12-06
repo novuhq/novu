@@ -41,6 +41,14 @@ export class RequestLogResponseDto {
   @IsString()
   transactionId: string | null;
 
+  @ApiPropertyOptional({
+    description: 'Last 4 characters of the secret key that made the request; null for other requests',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsString()
+  apiKeyLast4: string | null;
+
   @ApiProperty({ description: 'Client IP address' })
   @IsString()
   ip: string;
@@ -78,7 +86,7 @@ export class RequestLogResponseDto {
   durationMs: number;
 
   @ApiProperty({
-    description: "Origin of the request: 'http' for API triggers or 'inbound_email' for inbound mail",
+    description: "Origin of the request: 'http' for API requests or 'inbound_email' for inbound mail",
     enum: Object.values(RequestLogSourceEnum),
   })
   @IsString()
