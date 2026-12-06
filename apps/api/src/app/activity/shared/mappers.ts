@@ -38,7 +38,7 @@ export function mapRequestLogToResponseDto(request: GetRequestLogFetchResult): R
     statusCode: request.status_code,
     path: request.path,
     hostname: request.hostname,
-    // ClickHouse stores '' for none: a request that starts no workflow has no transaction id, only secret keys an ending.
+    // ClickHouse stores '' for a request without a transaction or a secret key; the response says null.
     transactionId: request.transaction_id || null,
     apiKeyLast4: request.api_key_last4 || null,
     ip: request.ip,

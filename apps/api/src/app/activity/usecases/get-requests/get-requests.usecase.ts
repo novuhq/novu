@@ -42,24 +42,22 @@ export class GetRequests {
 
     const { transactionId } = command;
 
+    const query = this.buildQuery(command, createdAfter);
+
     // transaction_ids is indexed and holds each id of a bulk trigger, so a whole id is looked up there first.
-    let result = await this.findPage(
-      transactionId
-        ? this.buildQuery(command, createdAfter).whereHas('transaction_ids', transactionId).build()
-        : this.buildQuery(command, createdAfter).build(),
-      limit,
-      offset
-    );
+    if (transactionId) {
+      query.whereHas('transaction_ids', transactionId);
+    }
+
+    let result = await this.findPage(query.build(), limit, offset);
 
     // A partial id equals no element of transaction_ids; only then scan the stored ids for it.
     if (transactionId && result.total === 0) {
-      result = await this.findPage(
-        this.buildQuery(command, createdAfter)
-          .whereLike('transaction_id', `%${escapeLikePattern(transactionId)}%`)
-          .build(),
-        limit,
-        offset
+      const partialIdQuery = this.buildQuery(command, createdAfter).whereLike(
+        'transaction_id',
+        `%${escapeLikePattern(transactionId)}%`
       );
+      result = await this.findPage(partialIdQuery.build(), limit, offset);
     }
 
     return {

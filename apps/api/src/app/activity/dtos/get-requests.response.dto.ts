@@ -41,8 +41,9 @@ export class RequestLogResponseDto {
   @IsString()
   transactionId: string | null;
 
-  @ApiPropertyOptional({
+  @ApiProperty({
     description: 'Last 4 characters of the secret key that made the request; null for other requests',
+    type: String,
     nullable: true,
   })
   @IsOptional()

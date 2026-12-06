@@ -29,14 +29,12 @@ describe('GetRequests', () => {
     };
   }
 
-  function createdAtCondition(requestLogRepository: { find: SinonStub }) {
-    const { where } = requestLogRepository.find.firstCall.args[0];
-
-    return where.conditions.find((condition) => condition.field === 'created_at');
-  }
-
   function findConditions(requestLogRepository: { find: SinonStub }) {
     return requestLogRepository.find.firstCall.args[0].where.conditions;
+  }
+
+  function createdAtCondition(requestLogRepository: { find: SinonStub }) {
+    return findConditions(requestLogRepository).find((condition) => condition.field === 'created_at');
   }
 
   it('scopes the list and the count to the organization and the environment', async () => {
