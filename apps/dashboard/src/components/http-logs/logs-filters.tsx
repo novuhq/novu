@@ -1,7 +1,6 @@
 import { useOrganization } from '@clerk/react';
 import { CalendarIcon } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
-import { useForm } from 'react-hook-form';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge } from '@/components/primitives/badge';
 import { FacetedFormFilter } from '@/components/primitives/form/faceted-filter/facated-form-filter';
@@ -11,6 +10,8 @@ import type { LogsFilters } from '@/hooks/use-logs-url-state';
 import { buildLogsDateFilters } from '@/utils/logs-filters.utils';
 import { ROUTES } from '@/utils/routes';
 import { IS_CLOUD } from '../../config';
+import { toApiKeyLast4 } from './api-key-ending';
+import { LogsTextFilter } from './logs-text-filter';
 
 interface RequestsFiltersProps {
   filters: LogsFilters;
@@ -40,11 +41,7 @@ const STATUS_OPTIONS = [
   { label: '503 Service Unavailable', value: '503' },
 ];
 
-const URL_PATTERN_OPTIONS = [
-  { label: '/v1/events/trigger', value: '/v1/events/trigger' },
-  { label: '/v1/events/trigger/bulk', value: '/v1/events/trigger/bulk' },
-  { label: '/v1/events/trigger/broadcast', value: '/v1/events/trigger/broadcast' },
-];
+const METHOD_OPTIONS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((method) => ({ label: method, value: method }));
 
 const UpgradeCtaIcon: React.ComponentType<{ className?: string }> = () => {
   return (
@@ -76,14 +73,6 @@ export function RequestsFilters({
   const { organization } = useOrganization();
   const { subscription } = useFetchSubscription();
 
-  const form = useForm<LogsFilters>({
-    defaultValues: filters,
-  });
-
-  useEffect(() => {
-    form.reset(filters);
-  }, [filters, form]);
-
   const maxLogsRetentionOptions = useMemo(() => {
     const missingSubscription = !subscription && IS_CLOUD;
 
@@ -100,66 +89,12 @@ export function RequestsFilters({
     }));
   }, [organization, subscription]);
 
-  const handleStatusChange = (values: string[]) => {
-    form.setValue('status', values);
-    onFiltersChange({
-      status: values,
-      transactionId: form.getValues('transactionId'),
-      urlPattern: form.getValues('urlPattern'),
-      dateRange: form.getValues('dateRange'),
-      source: form.getValues('source'),
-    });
-  };
-
-  const handleTransactionIdChange = (value: string) => {
-    form.setValue('transactionId', value);
-    onFiltersChange({
-      status: form.getValues('status'),
-      transactionId: value,
-      urlPattern: form.getValues('urlPattern'),
-      dateRange: form.getValues('dateRange'),
-      source: form.getValues('source'),
-    });
-  };
-
-  const handleDateRangeChange = (values: string[]) => {
-    const selectedDateRange = values[0]; // Single selection
-    form.setValue('dateRange', selectedDateRange);
-    onFiltersChange({
-      status: form.getValues('status'),
-      transactionId: form.getValues('transactionId'),
-      urlPattern: form.getValues('urlPattern'),
-      dateRange: selectedDateRange,
-      source: form.getValues('source'),
-    });
-  };
-
-  const handleUrlPatternChange = (values: string[]) => {
-    const selectedUrlPattern = values[0]; // Single selection
-    form.setValue('urlPattern', selectedUrlPattern || '');
-    onFiltersChange({
-      status: form.getValues('status'),
-      transactionId: form.getValues('transactionId'),
-      urlPattern: selectedUrlPattern || '',
-      dateRange: form.getValues('dateRange'),
-      source: form.getValues('source'),
-    });
-  };
-
-  const handleSourceChange = (values: string[]) => {
-    const selectedSource = values[0] || ''; // Single selection
-    form.setValue('source', selectedSource);
-    onFiltersChange({
-      status: form.getValues('status'),
-      transactionId: form.getValues('transactionId'),
-      urlPattern: form.getValues('urlPattern'),
-      dateRange: form.getValues('dateRange'),
-      source: selectedSource,
-    });
+  const updateFilters = (changes: Partial<LogsFilters>) => {
+    onFiltersChange({ ...filters, ...changes });
   };
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <FacetedFormFilter
         size="small"
         type="single"
@@ -169,15 +104,13 @@ export function RequestsFilters({
         title="Time period"
         options={maxLogsRetentionOptions}
         selected={filters.dateRange ? [filters.dateRange] : []}
-        onSelect={handleDateRangeChange}
+        onSelect={([dateRange]) => updateFilters({ dateRange })}
         icon={CalendarIcon}
       />
-      <FacetedFormFilter
-        type="text"
-        size="small"
+      <LogsTextFilter
         title="Transaction ID"
         value={filters.transactionId}
-        onChange={handleTransactionIdChange}
+        onChange={(transactionId) => updateFilters({ transactionId })}
         placeholder="Search by transaction ID..."
       />
       <FacetedFormFilter
@@ -187,16 +120,30 @@ export function RequestsFilters({
         placeholder="Filter by status"
         options={STATUS_OPTIONS}
         selected={filters.status}
-        onSelect={handleStatusChange}
+        onSelect={(status) => updateFilters({ status })}
+      />
+      <LogsTextFilter
+        title="Endpoint"
+        // A link's exact route shows here until the user edits it.
+        value={filters.endpoint || filters.urlPattern}
+        onChange={(endpoint) => updateFilters({ endpoint, urlPattern: '' })}
+        placeholder="Search by endpoint, e.g. /v1/subscribers"
       />
       <FacetedFormFilter
         size="small"
         type="single"
-        title="API Endpoint"
-        placeholder="Filter by API endpoint"
-        options={URL_PATTERN_OPTIONS}
-        selected={filters.urlPattern ? [filters.urlPattern] : []}
-        onSelect={handleUrlPatternChange}
+        title="Method"
+        hideSearch
+        options={METHOD_OPTIONS}
+        selected={filters.method ? [filters.method] : []}
+        onSelect={([method = '']) => updateFilters({ method })}
+      />
+      <LogsTextFilter
+        title="Key ending"
+        value={filters.apiKeyLast4}
+        normalize={toApiKeyLast4}
+        onChange={(apiKeyLast4) => updateFilters({ apiKeyLast4 })}
+        placeholder="Last 4 characters of the secret key"
       />
       {showSourceFilter && (
         <FacetedFormFilter
@@ -206,7 +153,7 @@ export function RequestsFilters({
           placeholder="Filter by type"
           options={SOURCE_OPTIONS}
           selected={filters.source ? [filters.source] : []}
-          onSelect={handleSourceChange}
+          onSelect={([source = '']) => updateFilters({ source })}
         />
       )}
       {hasActiveFilters && (

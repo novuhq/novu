@@ -23,6 +23,7 @@ import { useLogsUrlState } from '@/hooks/use-logs-url-state';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { TelemetryEvent } from '@/utils/telemetry';
 import type { RequestLog } from '../../types/logs';
+import { isApiKeyLast4 } from './api-key-ending';
 import { LogsDetailPanel } from './logs-detail-panel';
 import { RequestLogsEmptyState } from './logs-empty-state';
 import { RequestsFilters } from './logs-filters';
@@ -60,7 +61,10 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
     limit: limit,
     status: filters.status,
     transactionId: filters.transactionId || undefined,
+    endpoint: filters.endpoint.trim() || undefined,
     urlPattern: filters.urlPattern || undefined,
+    method: filters.method || undefined,
+    apiKeyLast4: isApiKeyLast4(filters.apiKeyLast4) ? filters.apiKeyLast4 : undefined,
     dateRange: filters.dateRange,
     // When inbound logs are disabled, only HTTP rows are requested so the
     // existing experience is unchanged. When enabled, an empty source means

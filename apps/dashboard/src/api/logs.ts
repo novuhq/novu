@@ -8,7 +8,14 @@ export interface GetRequestLogsParams {
   limit?: number;
   statusCodes?: string;
   url?: string;
+  /** An exact route pattern, such as `/v1/events/trigger`. */
   urlPattern?: string;
+  /** Part of the route pattern, such as `/v1/subscribers`. */
+  endpoint?: string;
+  /** An HTTP method, such as `GET`. */
+  method?: string;
+  /** The last 4 characters of the secret key that made the request. */
+  apiKeyLast4?: string;
   transactionId?: string;
   search?: string;
   createdGte?: number;

@@ -10,10 +10,30 @@ const LOGS_TABLE_ID = 'logs-table';
 export interface LogsFilters {
   status: string[];
   transactionId: string;
+  endpoint: string; // Part of the route pattern, such as '/v1/subscribers'
+  /**
+   * One exact route pattern. Only links set it, such as the Copilot's Activity results (`get_trigger_requests`); the
+   * endpoint filter shows it and replaces it once edited.
+   */
   urlPattern: string;
+  method: string; // One HTTP method, such as 'GET'
+  apiKeyLast4: string; // The last 4 characters of the secret key that made the request
   dateRange: string; // Period such as '7d'; the URL's when the plan allows it, otherwise the longest one it allows
   source: string; // Request origin filter ('http' | 'inbound_email'); empty means all sources
 }
+
+/** The filters kept in the URL as one value under their own name; an empty one is left out. */
+const VALUE_FILTER_PARAMS = [
+  'transactionId',
+  'endpoint',
+  'urlPattern',
+  'method',
+  'apiKeyLast4',
+  'source',
+] as const satisfies readonly (keyof LogsFilters)[];
+
+/** Every filter param, and `createdGte`: a timestamp the period replaced, which older links still carry. */
+const FILTER_PARAMS = ['status', ...VALUE_FILTER_PARAMS, 'dateRange', 'createdGte'];
 
 export interface LogsUrlState {
   selectedLogId: string | null;
@@ -113,7 +133,10 @@ export function useLogsUrlState({ isSourceFilterEnabled = true }: UseLogsUrlStat
     (): LogsFilters => ({
       status: searchParams.getAll('status'),
       transactionId: searchParams.get('transactionId') || '',
+      endpoint: searchParams.get('endpoint') || '',
       urlPattern: searchParams.get('urlPattern') || '',
+      method: searchParams.get('method') || '',
+      apiKeyLast4: searchParams.get('apiKeyLast4') || '',
       dateRange: resolveLogsDateRange({ dateRange: searchParams.get('dateRange'), organization, subscription }),
       source: searchParams.get('source') || '',
     }),
@@ -123,35 +146,22 @@ export function useLogsUrlState({ isSourceFilterEnabled = true }: UseLogsUrlStat
   const handleFiltersChange = useCallback(
     (newFilters: LogsFilters) => {
       setSearchParams((prev) => {
-        // Clear existing filter params
-        prev.delete('status');
-        prev.delete('transactionId');
-        prev.delete('urlPattern');
-        prev.delete('dateRange');
-        prev.delete('createdGte'); // Links from before the period replaced the timestamp
-        prev.delete('source');
-
-        // Set new filter params
-        if (newFilters.status.length > 0) {
-          for (const status of newFilters.status) {
-            prev.append('status', status);
-          }
+        for (const param of FILTER_PARAMS) {
+          prev.delete(param);
         }
 
-        if (newFilters.transactionId.trim()) {
-          prev.set('transactionId', newFilters.transactionId);
+        for (const status of newFilters.status) {
+          prev.append('status', status);
+        }
+
+        for (const param of VALUE_FILTER_PARAMS) {
+          if (newFilters[param].trim()) {
+            prev.set(param, newFilters[param]);
+          }
         }
 
         if (newFilters.dateRange) {
           prev.set('dateRange', newFilters.dateRange);
-        }
-
-        if (newFilters.urlPattern.trim()) {
-          prev.set('urlPattern', newFilters.urlPattern);
-        }
-
-        if (newFilters.source?.trim()) {
-          prev.set('source', newFilters.source);
         }
 
         // Reset to first page when filters change
@@ -165,13 +175,13 @@ export function useLogsUrlState({ isSourceFilterEnabled = true }: UseLogsUrlStat
 
   const clearFilters = useCallback(() => {
     setSearchParams((prev) => {
-      prev.delete('status');
-      prev.delete('transactionId');
-      prev.delete('urlPattern');
-      prev.delete('dateRange'); // Remove from URL so it uses default date range
-      prev.delete('createdGte');
-      prev.delete('source');
+      // Without `dateRange` the table shows the default period.
+      for (const param of FILTER_PARAMS) {
+        prev.delete(param);
+      }
+
       prev.delete('page');
+
       return prev;
     });
   }, [setSearchParams]);
@@ -191,10 +201,8 @@ export function useLogsUrlState({ isSourceFilterEnabled = true }: UseLogsUrlStat
   const hasActiveFilters = useMemo(() => {
     return (
       filters.status.length > 0 ||
-      filters.transactionId.trim() !== '' ||
       filters.dateRange !== maxAvailableLogsDateRange ||
-      filters.urlPattern.trim() !== '' ||
-      (isSourceFilterEnabled && filters.source.trim() !== '')
+      VALUE_FILTER_PARAMS.some((param) => (param !== 'source' || isSourceFilterEnabled) && filters[param].trim() !== '')
     );
   }, [filters, maxAvailableLogsDateRange, isSourceFilterEnabled]);
 

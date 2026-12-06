@@ -23,11 +23,17 @@ const WORKFLOW_RUNS_FILTER_PARAMS: Record<string, FilterParamFormat> = {
   contextKeys: 'contexts',
 };
 
-/** The requests tab's filter params, as `use-logs-url-state.ts` writes them. */
+/**
+ * The requests tab's filter params, as `use-logs-url-state.ts` writes them. `urlPattern`, one exact route, comes only from
+ * links such as the Copilot's own `dashboardPath`.
+ */
 const REQUESTS_FILTER_PARAMS: Record<string, FilterParamFormat> = {
   status: 'value',
   transactionId: 'value',
+  endpoint: 'value',
   urlPattern: 'value',
+  method: 'value',
+  apiKeyLast4: 'value',
   dateRange: 'value',
   source: 'value',
 };
