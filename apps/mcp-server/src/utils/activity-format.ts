@@ -305,7 +305,7 @@ export function triggerRequestsDashboardPath(filters: {
 		...(filters.statusCodes ?? []).map((code): [string, string] => ["status", String(code)]),
 		["transactionId", filters.transactionId],
 		...(filters.urlPattern
-			? [["urlPattern", filters.urlPattern] as [string, string]]
+			? [["urlPattern", filters.urlPattern] satisfies [string, string]]
 			: Object.entries(TRIGGER_ROUTES_FILTER)),
 		["createdGte", createdAfter ? String(Date.parse(createdAfter)) : undefined],
 	]);
