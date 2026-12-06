@@ -1,9 +1,9 @@
 import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
-import { createHash } from '@novu/application-generic';
-import { EnvironmentRepository, IntegrationRepository } from '@novu/dal';
+import { IntegrationRepository } from '@novu/dal';
 import { ChatProviderIdEnum } from '@novu/shared';
 import { buildAgentApiRootUrl } from '../../../agents/shared/util/agent-api-root-url';
-import { encodeOAuthState } from '../generate-chat-oath-url/chat-oauth-state.util';
+import { NovuTokens } from '../../../shared/services/novu-tokens.service';
+import { signAzureSetupState } from './azure-setup-oauth-state';
 import { GenerateAzureSetupOauthUrlCommand } from './generate-azure-setup-oauth-url.command';
 
 /**
@@ -24,21 +24,13 @@ export const AZURE_SETUP_OAUTH_SCOPES = [
   'https://management.azure.com/user_impersonation',
 ] as const;
 
-export type AzureSetupStateData = {
-  integrationId: string;
-  environmentId: string;
-  organizationId: string;
-  userId: string;
-  timestamp: number;
-};
-
 @Injectable()
 export class GenerateAzureSetupOauthUrl {
   private readonly AZURE_AUTHORIZE_URL = 'https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize';
 
   constructor(
     private integrationRepository: IntegrationRepository,
-    private environmentRepository: EnvironmentRepository
+    private novuTokens: NovuTokens
   ) {}
 
   async execute(command: GenerateAzureSetupOauthUrlCommand): Promise<string> {
@@ -56,24 +48,12 @@ export class GenerateAzureSetupOauthUrl {
       throw new UnauthorizedException('Azure setup OAuth is only supported for MS Teams integrations');
     }
 
-    const signingKey = await this.getEnvironmentApiKey(command.environmentId);
-
-    const stateData: AzureSetupStateData = {
+    const secureState = signAzureSetupState(this.novuTokens, {
       integrationId: command.integrationId,
       environmentId: command.environmentId,
       organizationId: command.organizationId,
       userId: command.userId,
-      timestamp: Date.now(),
-    };
-
-    const payload = JSON.stringify(stateData);
-    const signature = createHash(signingKey, payload);
-
-    if (!signature) {
-      throw new Error('Failed to create OAuth state signature');
-    }
-
-    const secureState = encodeOAuthState(payload, signature);
+    });
 
     const params = new URLSearchParams({
       client_id: this.getNovuAzureClientId(),
@@ -102,15 +82,5 @@ export class GenerateAzureSetupOauthUrl {
     }
 
     return clientId;
-  }
-
-  private async getEnvironmentApiKey(environmentId: string): Promise<string> {
-    const apiKeys = await this.environmentRepository.getApiKeys(environmentId);
-
-    if (!apiKeys.length) {
-      throw new NotFoundException(`Environment ${environmentId} not found`);
-    }
-
-    return apiKeys[0].key;
   }
 }

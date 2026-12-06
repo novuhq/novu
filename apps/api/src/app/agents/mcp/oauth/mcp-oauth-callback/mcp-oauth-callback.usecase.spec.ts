@@ -202,7 +202,6 @@ describe('McpOAuthCallback managed chat resume', () => {
       subscriberId: 'subscriber-mongo-id',
       mcpId: 'example-mcp',
       scope: 'subscriber',
-      timestamp: Date.now(),
       conversationId: 'conversation-id',
       agentIdentifier: 'agent-identifier',
       integrationIdentifier: 'integration-identifier',

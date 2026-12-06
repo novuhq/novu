@@ -2,8 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ApiContextPayload, IsValidContextPayload } from '@novu/application-generic';
 import { ConnectionMode, ContextPayload } from '@novu/shared';
 import { IsArray, IsBoolean, IsDefined, IsIn, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import type { OAuthMode } from '../usecases/generate-chat-oath-url/chat-oauth-state';
 import {
-  OAuthMode,
   SLACK_DEFAULT_OAUTH_SCOPES,
   SLACK_LINK_USER_OAUTH_SCOPES,
 } from '../usecases/generate-chat-oath-url/generate-slack-oath-url/generate-slack-oauth-url.usecase';
