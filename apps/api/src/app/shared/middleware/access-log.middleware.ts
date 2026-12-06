@@ -34,6 +34,12 @@ const DISABLED_VALUES: ReadonlySet<string> = new Set(['false', 'f', 'no', 'off',
  */
 const HEALTH_CHECK_PATH = '/v1/health-check';
 
+/*
+ * The internal bridge that serves Novu's own workflows and agents, and its deprecated alias. Novu's worker calls it
+ * itself, so its lines would only add volume. Decided on the matched route when the response closes.
+ */
+const INTERNAL_BRIDGE_ROUTES: ReadonlySet<string> = new Set(['/v1/bridge/novu', '/v1/novu/bridge']);
+
 /**
  * What one access line says about a request: who called which route, from where, and how it ended. Only the fields
  * listed here are logged. The path, query string, body and every other header stay out, because they carry tokens,
@@ -105,10 +111,13 @@ export function accessLogMiddleware(req: AccessLogRequest, res: ServerResponse, 
         return;
       }
 
-      PinoLogger.root.info(
-        buildAccessLog(req, res, { clientIp, responseTime: Date.now() - startedAt }),
-        ACCESS_LOG_MESSAGE
-      );
+      const line = buildAccessLog(req, res, { clientIp, responseTime: Date.now() - startedAt });
+
+      if (line.route !== undefined && INTERNAL_BRIDGE_ROUTES.has(line.route)) {
+        return;
+      }
+
+      PinoLogger.root.info(line, ACCESS_LOG_MESSAGE);
     } catch {
       // swallow – an error thrown from this listener would take the process down
     }
