@@ -20,8 +20,8 @@ const INTEGRATION_STORE_TABS = [
 
 type IntegrationStoreTab = (typeof INTEGRATION_STORE_TABS)[number]['value'];
 
-// The tabs sit 26px in (the row's px-3 plus the list's px-3.5); the content starts there too, under the tabs.
-const TAB_CONTENT_CLASS_NAME = 'mt-0! px-6.5 py-2.5';
+// Tabs and content sit 10px in, the content 24px under the tabs, as in the Integration store Figma.
+const TAB_CONTENT_CLASS_NAME = 'mt-0! px-2.5 pt-6 pb-2.5';
 const TABS_WITH_CONTENT: readonly IntegrationStoreTab[] = ['channels', 'data-sources'];
 
 export function IntegrationsListPage() {
@@ -50,8 +50,8 @@ export function IntegrationsListPage() {
           onValueChange={(value) => setActiveTab(value as IntegrationStoreTab)}
           className="-mx-2 -mt-2"
         >
-          <div className="border-stroke-soft flex items-center gap-3 border-b px-3">
-            <TabsList variant="regular" className="w-auto gap-6 border-0! px-3.5!">
+          <div className="border-stroke-soft flex items-center gap-3 border-b px-2.5">
+            <TabsList variant="regular" className="w-auto gap-6 border-0! px-0!">
               {INTEGRATION_STORE_TABS.map((tab) => (
                 <TabsTrigger key={tab.value} value={tab.value} variant="regular" size="lg" className="px-0! py-3!">
                   {tab.label}
