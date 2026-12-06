@@ -4,21 +4,30 @@ import {
   CredentialsKeyEnum,
   EmailProviderIdEnum,
   IIntegration,
+  IntegrationConnectionStatusEnum,
   IProviderConfig,
+  isMaskedSecret,
   PermissionsEnum,
   PushProviderIdEnum,
   SmsProviderIdEnum,
   ToolProviderIdEnum,
 } from '@novu/shared';
+import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { RiInputField } from 'react-icons/ri';
+import { RiInputField, RiRefreshLine } from 'react-icons/ri';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import type { MsTeamsHealthCheckResult, WhatsAppEmbeddedSignupResult } from '@/api/integrations';
+import {
+  type MsTeamsHealthCheckResult,
+  testIntegrationConnection,
+  type WhatsAppEmbeddedSignupResult,
+} from '@/api/integrations';
 import type { EmbeddedSignupCompletion } from '@/components/agents/whatsapp-embedded-signup-button';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/primitives/accordion';
+import { LinkButton } from '@/components/primitives/button-link';
 import { Form, FormRoot } from '@/components/primitives/form/form';
 import { Label } from '@/components/primitives/label';
+import { showErrorToast, showSuccessToast, showWarningToast } from '@/components/primitives/sonner-helpers';
 import { useEnvironment } from '@/context/environment/hooks';
 import { Protect } from '@/utils/protect';
 import { ROUTES } from '@/utils/routes';
@@ -27,8 +36,10 @@ import { InlineToast } from '../../primitives/inline-toast';
 import { EnvironmentDropdown } from '../../side-navigation/environment-dropdown';
 import { IntegrationFormData } from '../types';
 import { CredentialSection } from './credential-section';
+import { CredentialsReplacementProvider } from './credentials-replacement-context';
 import { CustomSmtpSetup } from './custom-smtp-setup';
 import { GuidedCredentialsSetup } from './guided-credentials-setup';
+import { canVerifyIntegration } from './hooks/use-integration-verification';
 import { useIsActivityTrackingAvailable } from './hooks/use-is-activity-tracking-available';
 import { useVisibleProviderCredentials } from './hooks/use-visible-provider-credentials';
 import { IntegrationConditionsDrawer } from './integration-conditions-drawer';
@@ -55,6 +66,7 @@ import { useSlackCredentialsPasteFallback } from './use-slack-credentials-paste-
 import { useWhatsAppCredentialsPasteFallback } from './use-whatsapp-credentials-paste-fallback';
 import {
   ACTIVITY_TRACKING_ENABLER,
+  cleanCredentials,
   hasGuidedActivityTracking,
   isDemoIntegration,
   isGuidedSetupProvider,
@@ -63,6 +75,7 @@ import {
 } from './utils/helpers';
 import { mergeSavedValues } from './utils/merge-saved-values';
 import { CUSTOM_SMTP_DEFAULT_CREDENTIALS } from './utils/smtp-encryption';
+import { VerifyingIndicator } from './verifying-indicator';
 import { WhatsAppCredentialsPaste } from './whatsapp-credentials-paste';
 import { WhatsAppCredentialsValidator } from './whatsapp-credentials-validator';
 import { WhatsAppManualSetup } from './whatsapp-manual-setup';
@@ -578,6 +591,140 @@ export function IntegrationSettings({
 
   const hasCredentialFields = !isDemo && (isToolWebhookProvider || providerCredentials.length > 0);
 
+  // Credentials that work together (an access key ID and its secret) must change together, so the section stays
+  // read-only and is replaced as a whole rather than one field at a time.
+  // Held against the saved credentials it began on: saving brings new masks back, which ends the replacement.
+  // Only the saved credentials count: a Copilot change to another setting keeps the replacement going.
+  const savedCredentialsKey = JSON.stringify(integration?.credentials ?? {});
+  const [replacingSavedCredentialsKey, setReplacingSavedCredentialsKey] = useState<string | null>(null);
+  const isReplacingCredentials = replacingSavedCredentialsKey === savedCredentialsKey;
+  const canReplaceCredentials =
+    mode === 'update' && !!integration && !isToolWebhookProvider && !isReadOnly && providerCredentials.length > 0;
+  const credentialPaths = providerCredentials.map((credential) => `credentials.${credential.key}` as const);
+  const integrationEnvironment = environments?.find((env) => env._id === integration?._environmentId);
+  const canVerifyCredentials = !!integration && !!integrationEnvironment && canVerifyIntegration(integration);
+
+  const {
+    mutate: verifyCredentials,
+    isPending: isVerifyingCredentials,
+    reset: resetVerification,
+  } = useMutation({
+    mutationFn: (credentials: Record<string, unknown>) => {
+      if (!integration || !integrationEnvironment) throw new Error('The integration has no environment.');
+
+      return testIntegrationConnection(integration._id, integrationEnvironment, credentials);
+    },
+    meta: { showError: false },
+  });
+  // Cancel during a check drops its result, so the answer for credentials that were thrown away never shows.
+  const verificationRunRef = useRef(0);
+  // Credentials that passed the check are saved straight away; the section stays locked until that finishes.
+  const [isSavingVerifiedCredentials, setIsSavingVerifiedCredentials] = useState(false);
+  const isCheckingCredentials = isVerifyingCredentials || isSavingVerifiedCredentials;
+
+  const startReplacingCredentials = () => {
+    // A required secret has to be entered again; an optional one left empty keeps its saved value.
+    for (const credential of providerCredentials) {
+      const savedValue = integration?.credentials?.[credential.key as keyof IIntegration['credentials']];
+      if (credential.required && isMaskedSecret(savedValue)) {
+        setValue(`credentials.${credential.key}`, '', { shouldDirty: true, shouldValidate: false });
+      }
+    }
+    setReplacingSavedCredentialsKey(savedCredentialsKey);
+  };
+
+  const cancelReplacingCredentials = () => {
+    verificationRunRef.current += 1;
+    resetVerification();
+    // Every credential, not only the visible ones: switching Twilio's auth method while replacing hides the token.
+    form.resetField('credentials');
+    setReplacingSavedCredentialsKey(null);
+  };
+
+  /** Compares values rather than dirty fields, which some inputs don't mark; a difference only means no auto-save. */
+  const hasPendingChangesBesidesCredentials = () => {
+    if (!integration) return false;
+    const saved = toFormValues(integration);
+    const current = form.getValues();
+
+    return (Object.keys(saved) as Array<keyof typeof saved>).some(
+      (key) => key !== 'credentials' && JSON.stringify(current[key] ?? null) !== JSON.stringify(saved[key] ?? null)
+    );
+  };
+
+  const onVerifyCredentials = async () => {
+    if (!(await form.trigger(credentialPaths))) return;
+
+    const run = ++verificationRunRef.current;
+    // Sent as Save sends them, so the check runs on what Save would store.
+    verifyCredentials(cleanCredentials(form.getValues('credentials') ?? {}), {
+      onSuccess: (result) => {
+        if (run !== verificationRunRef.current) return;
+
+        switch (result.status) {
+          case IntegrationConnectionStatusEnum.VALID:
+            // Saving goes through the whole form, so it only runs on its own when the credentials are all that changed:
+            // other edits (pausing it, its routing rules) are saved only when Save changes is clicked.
+            if (hasPendingChangesBesidesCredentials()) {
+              showSuccessToast('Save changes to apply them with your other changes.', 'Credentials verified');
+              break;
+            }
+            // Saved as Save changes saves, so its checks, toast and closing the drawer all apply.
+            setIsSavingVerifiedCredentials(true);
+            void handleSubmit(onSubmit)().finally(() => setIsSavingVerifiedCredentials(false));
+            break;
+          case IntegrationConnectionStatusEnum.INVALID:
+            showErrorToast(result.message, 'Verification failed');
+            break;
+          case IntegrationConnectionStatusEnum.UNREACHABLE:
+            showWarningToast(result.message, 'Provider unreachable');
+            break;
+          case IntegrationConnectionStatusEnum.UNSUPPORTED:
+            showWarningToast(
+              `${provider.displayName} credentials can't be checked yet. Save changes to use them without a check.`,
+              'Verification not available'
+            );
+            break;
+          default:
+            showWarningToast(result.message, "Couldn't verify these credentials");
+        }
+      },
+      onError: () => {
+        if (run === verificationRunRef.current) showErrorToast("Couldn't verify the credentials. Try again.");
+      },
+    });
+  };
+
+  const replaceCredentialsAction = !canReplaceCredentials ? undefined : isReplacingCredentials ? (
+    <>
+      <LinkButton type="button" variant="gray" size="sm" className="text-label-xs" onClick={cancelReplacingCredentials}>
+        Cancel
+      </LinkButton>
+      {canVerifyCredentials &&
+        (isCheckingCredentials ? (
+          <output className="text-label-xs text-text-disabled inline-flex items-center gap-1">
+            <VerifyingIndicator />
+            {isSavingVerifiedCredentials ? 'Saving…' : 'Verifying…'}
+          </output>
+        ) : (
+          <LinkButton type="button" variant="black" size="sm" className="text-label-xs" onClick={onVerifyCredentials}>
+            Verify
+          </LinkButton>
+        ))}
+    </>
+  ) : (
+    <LinkButton
+      type="button"
+      variant="black"
+      size="sm"
+      className="text-label-xs"
+      leadingIcon={RiRefreshLine}
+      onClick={startReplacingCredentials}
+    >
+      Replace credentials
+    </LinkButton>
+  );
+
   if (layout === 'manage') {
     return (
       <Form {...form}>
@@ -596,8 +743,25 @@ export function IntegrationSettings({
           )}
           {hasCredentialFields && (
             <Protect permission={PermissionsEnum.INTEGRATION_WRITE}>
-              <SettingsSection title={`${provider.displayName} credentials`} defaultOpen>
-                {credentialFields}
+              <SettingsSection
+                title={`${provider.displayName} credentials`}
+                defaultOpen
+                action={replaceCredentialsAction}
+              >
+                {canReplaceCredentials ? (
+                  <CredentialsReplacementProvider
+                    value={{
+                      isReplacing: isReplacingCredentials,
+                      isVerifying: isReplacingCredentials && isCheckingCredentials,
+                      isSaving: isReplacingCredentials && isSavingVerifiedCredentials,
+                      providerName: provider.displayName,
+                    }}
+                  >
+                    {credentialFields}
+                  </CredentialsReplacementProvider>
+                ) : (
+                  credentialFields
+                )}
               </SettingsSection>
             </Protect>
           )}

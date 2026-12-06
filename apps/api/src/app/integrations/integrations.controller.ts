@@ -87,6 +87,7 @@ import { LinkChannelEndpointResponseDto } from './dtos/link-channel-endpoint-res
 import { ListMailgunDomainsRequestDto, ListMailgunDomainsResponseDto } from './dtos/list-mailgun-domains.dto';
 import { SendIntegrationTestMessageRequestDto } from './dtos/send-integration-test-message-request.dto';
 import { SlackQuickSetupRequestDto, SlackQuickSetupResponseDto } from './dtos/slack-quick-setup.dto';
+import { TestIntegrationConnectionRequestDto } from './dtos/test-integration-connection-request.dto';
 import { TestIntegrationConnectionResponseDto } from './dtos/test-integration-connection-response.dto';
 import { UpdateIntegrationRequestDto } from './dtos/update-integration.dto';
 import {
@@ -639,6 +640,7 @@ export class IntegrationsController {
   /**
    * "Verify integration" from the integration store: checks the stored credentials against the provider
    * with a read-only call (retrying transient failures) and reports the outcome. It changes nothing itself.
+   * Credentials in the body, such as a replacement not saved yet, are checked in place of the stored ones.
    */
   @Post('/:integrationId/test-connection')
   @HttpCode(HttpStatus.OK)
@@ -647,13 +649,15 @@ export class IntegrationsController {
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   async testIntegrationConnection(
     @UserSession() user: UserSessionData,
-    @Param('integrationId') integrationId: string
+    @Param('integrationId') integrationId: string,
+    @Body() body: TestIntegrationConnectionRequestDto
   ): Promise<TestIntegrationConnectionResponseDto> {
     return this.testIntegrationConnectionUsecase.execute(
       TestIntegrationConnectionCommand.create({
         environmentId: user.environmentId,
         organizationId: user.organizationId,
         integrationId,
+        credentials: body?.credentials,
       })
     );
   }
