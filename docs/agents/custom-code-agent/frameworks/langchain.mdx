@@ -126,7 +126,7 @@ const messages = await hydrateUnreachableAttachmentUrls(toLangChainMessages(ctx)
 
 - `ctx.history` already includes the current inbound message - do not append the `message` argument on top of it.
 - When `ctx.notification` is set, it includes `body` (capped outbound notification text) plus `payload`, `workflowId`, and ids.
-- Pass `system` only when you are **not** setting `system` on `LangChainAgentConfig` - Novu forwards that field to `createAgent({ prompt })` for you.
+- Pass `system` only when you are **not** setting `system` on `LangChainAgentConfig` - Novu forwards that field to `createAgent({ systemPrompt })` for you.
 - Tool approval cycles in history are mapped automatically, so auto-resume (below) works.
 - Returning a `LangChainAgentConfig` already hydrates unreachable attachment URLs (http/localhost) before invoke. If you call `invoke()` yourself, wrap `toLangChainMessages()` in `hydrateUnreachableAttachmentUrls`. Public HTTPS signed URLs stay as URLs; local or HTTP URLs are fetched and inlined as base64 so hosted providers can read the file.
 - Pass `ctx.history` instead of `ctx` to skip automatic origin injection when handling typed fields with `isFromWorkflow`; prepend your own `AIMessage` instead.

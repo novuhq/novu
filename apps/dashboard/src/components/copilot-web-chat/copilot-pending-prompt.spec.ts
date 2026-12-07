@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   getPendingPromptAction,
+  isPendingPromptHeld,
   type PendingCopilotPrompt,
   readStoredPendingPrompt,
   writeStoredPendingPrompt,
@@ -51,6 +52,17 @@ describe('getPendingPromptAction', () => {
   it('drops the prompt when the user left the workflow it was created for', () => {
     expect(getPendingPromptAction({ ...ready, workflowId: 'wf-2' })).toBe('drop');
     expect(getPendingPromptAction({ ...ready, workflowId: 'wf-2', isReady: false, draft: '' })).toBe('drop');
+  });
+});
+
+describe('isPendingPromptHeld', () => {
+  it('is held while the card holds the prompt, so a reload under the card does not lose it', () => {
+    expect(isPendingPromptHeld({ text: ` ${prompt.text}\n`, heldQuestion: prompt.text })).toBe(true);
+  });
+
+  it('is let go once the card no longer holds it: sent, back in the composer, or "Not now"', () => {
+    expect(isPendingPromptHeld({ text: prompt.text, heldQuestion: undefined })).toBe(false);
+    expect(isPendingPromptHeld({ text: prompt.text, heldQuestion: 'Which runs failed today?' })).toBe(false);
   });
 });
 
