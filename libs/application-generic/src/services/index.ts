@@ -59,6 +59,7 @@ export {
   toLeanStep,
 } from './step-template-hydration.service';
 export * from './storage';
+export * from './subscriber-tokens';
 export { SupportService } from './support.service';
 export * from './throttle';
 export * from './tls';

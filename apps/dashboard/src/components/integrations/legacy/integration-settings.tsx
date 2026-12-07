@@ -2,18 +2,16 @@ import {
   ChannelTypeEnum,
   ChatProviderIdEnum,
   CredentialsKeyEnum,
-  getUnusedTwilioAuthCredentialKeys,
   IIntegration,
   IProviderConfig,
   PermissionsEnum,
-  SmsProviderIdEnum,
-  slackConfig,
   ToolProviderIdEnum,
 } from '@novu/shared';
 import { useEffect, useMemo, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { RiInputField } from 'react-icons/ri';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useVisibleProviderCredentials } from '@/components/integrations/components/hooks/use-visible-provider-credentials';
 import { IntegrationConditionsDrawer } from '@/components/integrations/components/integration-conditions-drawer';
 import { ProviderDeprecationNotice } from '@/components/integrations/components/provider-deprecation';
 import { SlackCredentialsPaste } from '@/components/integrations/components/slack-credentials-paste';
@@ -160,10 +158,6 @@ export function IntegrationSettings({
   const name = useWatch({ control, name: 'name' });
   const environmentId = useWatch({ control, name: 'environmentId' });
   const authMethod = useWatch({ control, name: `credentials.${CredentialsKeyEnum.AuthMethod}` });
-  const unusedCredentialKeys = useMemo(
-    () => (provider.id === SmsProviderIdEnum.Twilio ? getUnusedTwilioAuthCredentialKeys(authMethod) : []),
-    [provider.id, authMethod]
-  );
 
   useEffect(() => {
     if (mode === 'create') {
@@ -213,29 +207,14 @@ export function IntegrationSettings({
     ? handleWhatsAppCredentialsPaste
     : handleSlackCredentialsPaste;
 
-  const providerCredentials = useMemo(() => {
-    let credentials = provider.credentials;
-
-    if (provider.id === ChatProviderIdEnum.Slack) {
-      // For existing integrations (update mode), show HMAC if it is true in credentials
-      if (mode === 'update' && integration?.credentials?.hmac === true) {
-        credentials = provider.credentials;
-      } else {
-        // For new integrations (create mode), use config without HMAC
-        credentials = slackConfig;
-      }
-    }
-
-    const visibleCredentials = credentials.filter(
-      (credential) => credential.hidden !== true && !unusedCredentialKeys.includes(credential.key)
-    );
-
-    if (isAgentOnboarding) {
-      return visibleCredentials.filter((credential) => credential.key !== CredentialsKeyEnum.RedirectUrl);
-    }
-
-    return visibleCredentials;
-  }, [provider.id, provider.credentials, mode, integration?.credentials, isAgentOnboarding, unusedCredentialKeys]);
+  const providerCredentials = useVisibleProviderCredentials({
+    provider,
+    integration,
+    mode,
+    environmentId,
+    authMethod,
+    isAgentOnboarding,
+  });
 
   return (
     <Form {...form}>

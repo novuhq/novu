@@ -49,7 +49,8 @@ describe('ConfigurePhotonWebhook usecase', () => {
       agentRepository as any,
       integrationRepository as any,
       agentIntegrationRepository as any,
-      logger as any
+      logger as any,
+      { record: stub().resolves() } as any
     );
   }
 

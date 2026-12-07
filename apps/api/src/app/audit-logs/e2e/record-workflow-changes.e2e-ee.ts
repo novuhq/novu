@@ -1,0 +1,297 @@
+import { MessageTemplateRepository } from '@novu/dal';
+import { workflow } from '@novu/framework';
+import { AuditActionEnum, AuditResourceTypeEnum, StepTypeEnum, WorkflowCreationSourceEnum } from '@novu/shared';
+import { NotificationTemplateService } from '@novu/testing';
+import { expect } from 'chai';
+import getPort from 'get-port';
+import { TestBridgeServer } from '../../../../e2e/test-bridge-server';
+import {
+  changesByField,
+  expectMemberFromDashboard,
+  expectNoAuditEvent,
+  expectOneAuditEvent,
+  findAuditEvents,
+  useAuditedSession,
+} from './audit-e2e.helpers';
+
+type SavedStep = { _id: string; stepId: string; name: string; type: string; controls: { values: unknown } };
+type SavedWorkflow = { _id: string; steps: SavedStep[] };
+type WorkflowChanges = { name?: string; description?: string; active?: boolean };
+type StepChanges = { controlValues?: Record<string, string> };
+type NewWorkflow = { steps?: Array<{ name: string; type: StepTypeEnum; controlValues: Record<string, string> }> };
+
+const WORKFLOW_ACTIONS = [
+  AuditActionEnum.WORKFLOW_CREATED,
+  AuditActionEnum.WORKFLOW_UPDATED,
+  AuditActionEnum.WORKFLOW_DELETED,
+  AuditActionEnum.WORKFLOW_STATUS_CHANGED,
+  AuditActionEnum.WORKFLOW_PUBLISHED,
+];
+
+describe('Audit log: workflows #novu-v2', () => {
+  const session = useAuditedSession();
+
+  async function createWorkflow(overrides: NewWorkflow = {}): Promise<SavedWorkflow> {
+    const { body } = await session()
+      .testAgent.post('/v2/workflows')
+      .send({
+        name: 'Welcome email',
+        workflowId: 'welcome-email',
+        source: WorkflowCreationSourceEnum.EDITOR,
+        active: true,
+        steps: [{ name: 'In-App Step', type: StepTypeEnum.IN_APP, controlValues: { body: 'Hello' } }],
+        ...overrides,
+      })
+      .expect(201);
+
+    return body.data;
+  }
+
+  /** A save as the editor sends it: the whole workflow, with `changes` and each step's `stepChanges`. */
+  function saveWorkflow(saved: SavedWorkflow, changes: WorkflowChanges = {}, stepChanges: StepChanges = {}) {
+    return session()
+      .testAgent.put(`/v2/workflows/${saved._id}`)
+      .send({
+        ...saved,
+        steps: saved.steps.map((step) => ({
+          _id: step._id,
+          stepId: step.stepId,
+          name: step.name,
+          type: step.type,
+          controlValues: step.controls.values,
+          ...stepChanges,
+        })),
+        ...changes,
+      })
+      .expect(200);
+  }
+
+  it('records a workflow created in the dashboard once', async () => {
+    await createWorkflow();
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_CREATED);
+    expectMemberFromDashboard(event, session());
+    expect(event.resource).to.deep.include({
+      type: AuditResourceTypeEnum.WORKFLOW,
+      identifier: 'welcome-email',
+      name: 'Welcome email',
+    });
+    await expectNoAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+  });
+
+  it("records a save with the settings and the steps' content it changed", async () => {
+    const saved = await createWorkflow();
+
+    await saveWorkflow(saved, { name: 'Welcome' }, { controlValues: { body: 'Hello there' } });
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+    expectMemberFromDashboard(event, session());
+    const changes = changesByField(event);
+    expect(changes.name).to.deep.include({ before: 'Welcome email', after: 'Welcome' });
+    expect(Object.keys(changes).some((field) => field.includes('controlValues.body'))).to.equal(true);
+  });
+
+  it('merges saves in a row by the same member into one row', async () => {
+    const saved = await createWorkflow();
+
+    await saveWorkflow(saved, { description: 'First' });
+    await saveWorkflow(saved, { description: 'Second' });
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+    expect(event.run?.saves).to.equal(2);
+  });
+
+  it('records turning a workflow off as a status change, without an update', async () => {
+    const saved = await createWorkflow();
+
+    await session().testAgent.patch(`/v2/workflows/${saved._id}`).send({ active: false }).expect(200);
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_STATUS_CHANGED);
+    expectMemberFromDashboard(event, session());
+    expect(changesByField(event).active).to.deep.include({ before: true, after: false });
+    await expectNoAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+  });
+
+  it('records a save that renames a workflow and turns it off as an update and a status change', async () => {
+    const saved = await createWorkflow();
+
+    await saveWorkflow(saved, { name: 'Welcome', active: false });
+
+    const update = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+    expect(Object.keys(changesByField(update))).to.deep.equal(['name']);
+    await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_STATUS_CHANGED);
+  });
+
+  it('records the older status route as a status change', async () => {
+    const saved = await createWorkflow();
+
+    await session().testAgent.put(`/v1/workflows/${saved._id}/status`).send({ active: false }).expect(200);
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_STATUS_CHANGED);
+    expect(changesByField(event).active).to.deep.include({ before: true, after: false });
+  });
+
+  it("records a step's message edited through the older workflows API", async () => {
+    const workflow = await new NotificationTemplateService(
+      session().user._id,
+      session().organization._id,
+      session().environment._id
+    ).createTemplate({ steps: [{ type: StepTypeEnum.EMAIL, subject: 'Welcome', content: 'Hello' }] });
+    const [step] = workflow.steps;
+
+    await session()
+      .testAgent.put(`/v1/workflows/${workflow._id}`)
+      .send({
+        steps: [
+          {
+            _id: step._id,
+            _templateId: step._templateId,
+            template: { type: StepTypeEnum.EMAIL, subject: 'Welcome aboard', content: 'Hello' },
+          },
+        ],
+      })
+      .expect(200);
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+    expectMemberFromDashboard(event, session());
+    const subject = Object.entries(changesByField(event)).find(([field]) => field.endsWith('message.subject'));
+    expect(subject?.[1]).to.deep.include({ before: 'Welcome', after: 'Welcome aboard' });
+  });
+
+  it('records a deleted workflow', async () => {
+    const saved = await createWorkflow();
+
+    await session().testAgent.delete(`/v2/workflows/${saved._id}`).expect(204);
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_DELETED);
+    expectMemberFromDashboard(event, session());
+    expect(event.resource).to.deep.include({ identifier: 'welcome-email', name: 'Welcome email' });
+  });
+
+  it('records a publish once, in the environment it went to, and nothing for the copy it saves there', async () => {
+    const saved = await createWorkflow();
+    const devEnvironmentId = session().environment._id;
+    await session().switchToProdEnvironment();
+    const prodEnvironmentId = session().environment._id;
+    await session().switchToDevEnvironment();
+
+    await session()
+      .testAgent.put(`/v2/workflows/${saved._id}/sync`)
+      .send({ targetEnvironmentId: prodEnvironmentId })
+      .expect(200);
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_PUBLISHED);
+    expectMemberFromDashboard(event, session());
+    expect(String(event._environmentId)).to.equal(prodEnvironmentId);
+    expect(event.details).to.deep.include({ fromEnvironment: 'Development' });
+    const created = await findAuditEvents(session(), AuditActionEnum.WORKFLOW_CREATED);
+    expect(created.map((createdEvent) => String(createdEvent._environmentId))).to.deep.equal([devEnvironmentId]);
+    await expectNoAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+  });
+
+  it('records preferences set through the older preferences route', async () => {
+    const saved = await createWorkflow();
+
+    await session()
+      .testAgent.post('/v1/preferences')
+      .send({
+        workflowId: saved._id,
+        preferences: {
+          all: { enabled: true, readOnly: false },
+          channels: {
+            email: { enabled: true },
+            sms: { enabled: true },
+            in_app: { enabled: false },
+            chat: { enabled: true },
+            push: { enabled: true },
+            tool: { enabled: true },
+          },
+        },
+      })
+      .expect(201);
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_PREFERENCES_UPDATED);
+    expectMemberFromDashboard(event, session());
+    expect(event.resource).to.deep.include({ identifier: 'welcome-email' });
+    expect(event.changes.length).to.be.greaterThan(0);
+  });
+
+  it('records disconnecting a step resolver, named by its step', async () => {
+    const saved = await createWorkflow({
+      steps: [{ name: 'Email Step', type: StepTypeEnum.EMAIL, controlValues: { subject: 'Hi', body: 'Hello' } }],
+    });
+    const stepInternalId = saved.steps[0]._id;
+    await new MessageTemplateRepository().update(
+      { _id: stepInternalId, _environmentId: session().environment._id },
+      { $set: { stepResolverHash: 'abc123' } }
+    );
+
+    await session()
+      .testAgent.delete(`/v2/step-resolvers/${stepInternalId}/disconnect`)
+      .send({ stepType: StepTypeEnum.EMAIL })
+      .expect(200);
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.STEP_RESOLVER_DISCONNECTED);
+    expect(event.resource).to.deep.include({ type: AuditResourceTypeEnum.STEP_RESOLVER, id: stepInternalId });
+    expect(event.details).to.deep.include({ workflow: 'welcome-email' });
+  });
+
+  it('records nothing while audit logs are off', async () => {
+    delete process.env.IS_AUDIT_LOGS_ENABLED;
+
+    const saved = await createWorkflow();
+    await saveWorkflow(saved, { name: 'Welcome' });
+    await session().testAgent.delete(`/v2/workflows/${saved._id}`).expect(204);
+
+    for (const action of WORKFLOW_ACTIONS) {
+      await expectNoAuditEvent(session(), action);
+    }
+  });
+
+  describe('a code sync', () => {
+    let bridgeServer: TestBridgeServer;
+
+    afterEach(async () => {
+      await bridgeServer?.stop();
+    });
+
+    function emailWorkflow(workflowId: string, subjectDefault: string) {
+      return workflow(workflowId, async ({ step }) => {
+        await step.email('send-email', async (controls) => ({ subject: controls.subject, body: 'Body' }), {
+          controlSchema: {
+            type: 'object',
+            properties: { subject: { type: 'string', default: subjectDefault } },
+          } as const,
+        });
+      });
+    }
+
+    async function syncCode(workflows: ReturnType<typeof emailWorkflow>[]) {
+      await bridgeServer?.stop();
+      bridgeServer = new TestBridgeServer(await getPort());
+      await bridgeServer.start({ workflows });
+      await session().testAgent.post('/v1/bridge/sync').send({ bridgeUrl: bridgeServer.serverPath }).expect(201);
+    }
+
+    it('records each workflow it creates, changes and removes, and nothing for what it leaves as it was', async () => {
+      await syncCode([emailWorkflow('welcome', 'Hi'), emailWorkflow('farewell', 'Bye')]);
+
+      expect(await findAuditEvents(session(), AuditActionEnum.WORKFLOW_CREATED)).to.have.length(2);
+
+      await syncCode([emailWorkflow('welcome', 'Hello'), emailWorkflow('reminder', 'Remember')]);
+
+      const updated = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+      expect(updated.resource).to.deep.include({ identifier: 'welcome' });
+      expect(Object.keys(changesByField(updated)).every((field) => field.includes('code'))).to.equal(true);
+      const deleted = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_DELETED);
+      expect(deleted.resource).to.deep.include({ identifier: 'farewell' });
+      expect(await findAuditEvents(session(), AuditActionEnum.WORKFLOW_CREATED)).to.have.length(3);
+
+      await syncCode([emailWorkflow('welcome', 'Hello'), emailWorkflow('reminder', 'Remember')]);
+
+      expect(await findAuditEvents(session(), AuditActionEnum.WORKFLOW_UPDATED)).to.have.length(1);
+      expect(await findAuditEvents(session(), AuditActionEnum.WORKFLOW_CREATED)).to.have.length(3);
+      expect(await findAuditEvents(session(), AuditActionEnum.WORKFLOW_DELETED)).to.have.length(1);
+    });
+  });
+});

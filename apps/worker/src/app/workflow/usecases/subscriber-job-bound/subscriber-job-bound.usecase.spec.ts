@@ -30,6 +30,7 @@ describe('SubscriberJobBound', () => {
       }),
     };
     const logger = { setContext: sinon.stub(), assign: sinon.stub(), error: sinon.stub(), warn: sinon.stub() };
+    const triggerAttachmentsService = { releaseReader: sinon.stub().resolves() };
 
     const usecase = new SubscriberJobBound(
       storeSubscriberJobs as never,
@@ -44,10 +45,11 @@ describe('SubscriberJobBound', () => {
       {} as never,
       {} as never,
       inMemoryLRUCacheService as never,
-      {} as never
+      {} as never,
+      triggerAttachmentsService as never
     );
 
-    return { usecase, createNotificationJobs };
+    return { usecase, createNotificationJobs, createOrUpdateSubscriberUsecase, triggerAttachmentsService };
   }
 
   function buildCommand(overrides: Partial<SubscriberJobBoundCommand> = {}): SubscriberJobBoundCommand {
@@ -87,6 +89,30 @@ describe('SubscriberJobBound', () => {
 
     expect(createNotificationJobs.execute.calledOnce).to.equal(true);
     expect(createNotificationJobs.execute.firstCall.args[0].incrementUsageInWorker).to.equal(undefined);
+  });
+
+  it('reports a subscriber that gets no workflow chain as done with the trigger attachments', async () => {
+    const { usecase, createNotificationJobs, createOrUpdateSubscriberUsecase, triggerAttachmentsService } =
+      buildUsecase();
+    createOrUpdateSubscriberUsecase.execute.resolves(null);
+    const attachments = [{ name: 'logo.png', storagePath: `${ORGANIZATION_ID}/${ENVIRONMENT_ID}/random-id/logo.png` }];
+
+    await usecase.execute(buildCommand({ payload: { attachments } }));
+
+    expect(createNotificationJobs.execute.called).to.equal(false);
+    sinon.assert.calledOnceWithExactly(
+      triggerAttachmentsService.releaseReader,
+      { organizationId: ORGANIZATION_ID, environmentId: ENVIRONMENT_ID, transactionId: 'tx_1', attachments },
+      'external-subscriber-1'
+    );
+  });
+
+  it('leaves the trigger attachments to the workflow chain when one is created', async () => {
+    const { usecase, triggerAttachmentsService } = buildUsecase();
+
+    await usecase.execute(buildCommand());
+
+    sinon.assert.notCalled(triggerAttachmentsService.releaseReader);
   });
 
   it('attributes the email job to the primary provider when Novu Email is also active', async () => {

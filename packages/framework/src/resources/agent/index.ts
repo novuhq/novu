@@ -70,3 +70,21 @@ export type {
   ToolApprovalRequestOptions,
 } from './agent.types';
 export { isFromWorkflow } from './guards';
+export { createPlatformApi, PlatformApiError } from './platform-event';
+export type {
+  AgentPlatformName,
+  PlatformApi,
+  PlatformApiMethod,
+  PlatformApiRequest,
+  PlatformApiResponse,
+  PlatformEvent,
+  PlatformEventContext,
+  PlatformEventData,
+  PlatformEventHandler,
+  PlatformEventHandlerArgs,
+  PlatformEventHandlerArgsWithoutContext,
+  PlatformEventPayloads,
+  SlackBlockActionsPayload,
+  SlackLinkSharedPayload,
+  SlackSlashCommandPayload,
+} from './platform-event.types';

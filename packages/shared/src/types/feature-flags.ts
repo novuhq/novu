@@ -147,6 +147,12 @@ export enum FeatureFlagsKeysEnum {
    */
   IS_AGENT_HUMAN_HITL_ENABLED = 'IS_AGENT_HUMAN_HITL_ENABLED',
   /**
+   * Forward platform events Novu does not handle to the agent bridge (`onPlatformEvent`) and enable the platform API
+   * proxy (`ctx.platformApi`). Create the boolean in LaunchDarkly for cloud, or set `IS_AGENT_PLATFORM_EVENTS_ENABLED`
+   * when self-hosted (`VITE_IS_AGENT_PLATFORM_EVENTS_ENABLED` for the dashboard).
+   */
+  IS_AGENT_PLATFORM_EVENTS_ENABLED = 'IS_AGENT_PLATFORM_EVENTS_ENABLED',
+  /**
    * Offer WhatsApp as an Agent Inbox channel (the `whatsapp` human via). Off means absent from
    * channel lists, invite pages and via validation. Create the boolean in LaunchDarkly for cloud,
    * or set `IS_AGENT_INBOX_WHATSAPP_ENABLED` when self-hosted.

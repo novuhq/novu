@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException, Scope } from '@nestjs/common';
-import { PinoLogger } from '@novu/application-generic';
+import { AuditLogService, PinoLogger } from '@novu/application-generic';
 import {
   AgentIntegrationRepository,
   ChannelConnectionRepository,
@@ -7,9 +7,10 @@ import {
   DalException,
   IntegrationRepository,
 } from '@novu/dal';
-import { CHANNELS_WITH_PRIMARY } from '@novu/shared';
+import { AuditActionEnum, CHANNELS_WITH_PRIMARY } from '@novu/shared';
 
 import { assertIntegrationEnvironmentScope } from '../../utils/assert-integration-environment-scope';
+import { integrationResource } from '../../utils/integration-audit';
 import { RemoveIntegrationCommand } from './remove-integration.command';
 
 @Injectable({
@@ -21,7 +22,8 @@ export class RemoveIntegration {
     private agentIntegrationRepository: AgentIntegrationRepository,
     private channelEndpointRepository: ChannelEndpointRepository,
     private channelConnectionRepository: ChannelConnectionRepository,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(RemoveIntegration.name);
   }
@@ -76,6 +78,17 @@ export class RemoveIntegration {
         );
       });
 
+      const { channel } = existingIntegration;
+
+      // Its channel connections and agent links go with it: one deleted integration. Recorded once the delete is
+      // committed, so the priority update below can't hide it by failing.
+      await this.auditLogService.record(existingIntegration._organizationId, () => ({
+        action: AuditActionEnum.INTEGRATION_DELETED,
+        environmentId: existingIntegration._environmentId,
+        resource: integrationResource(existingIntegration),
+        details: { providerId: existingIntegration.providerId, ...(channel ? { channel } : {}) },
+      }));
+
       void this.channelEndpointRepository
         .delete({
           integrationIdentifier: existingIntegration.identifier,
@@ -89,7 +102,6 @@ export class RemoveIntegration {
           );
         });
 
-      const { channel } = existingIntegration;
       const isChannelSupportsPrimary = !!channel && CHANNELS_WITH_PRIMARY.includes(channel);
       if (isChannelSupportsPrimary) {
         await this.integrationRepository.recalculatePriorityForAllActive({

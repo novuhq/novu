@@ -9,6 +9,7 @@ import {
   NotificationTemplateRepository,
 } from '@novu/dal';
 import {
+  AuditActionEnum,
   ChangeEntityTypeEnum,
   DEFAULT_WORKFLOW_PREFERENCES,
   INotificationTemplateStep,
@@ -23,6 +24,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { WorkflowWithPreferencesResponseDto } from '../../dtos/get-workflow-with-preferences.dto';
 import { Instrument, InstrumentUsecase } from '../../instrumentation';
 import { AnalyticsService, ContentService } from '../../services';
+import { AuditLogService } from '../../services/audit-log/audit-log.service';
 import { ResourceValidatorService } from '../../services/resource-validator.service';
 import { isVariantEmpty, PlatformException, shortId, slugifyOrRandom } from '../../utils';
 import { MANAGE_TRANSLATIONS, TRANSLATIONS_SERVICE } from '../../utils/constants';
@@ -36,6 +38,7 @@ import {
   UpsertUserWorkflowPreferencesCommand,
   UpsertWorkflowPreferencesCommand,
 } from '../upsert-preferences';
+import { workflowResource } from '../workflow/workflow-audit';
 import { CreateWorkflowCommandV0 } from './create-workflow.command';
 
 /**
@@ -53,7 +56,8 @@ export class CreateWorkflowV0 {
     protected moduleRef: ModuleRef,
     private upsertPreferences: UpsertPreferences,
     private getWorkflowWithPreferencesUseCase: GetWorkflowWithPreferencesUseCase,
-    private resourceValidatorService: ResourceValidatorService
+    private resourceValidatorService: ResourceValidatorService,
+    private auditLogService: AuditLogService
   ) {}
 
   @InstrumentUsecase()
@@ -100,6 +104,12 @@ export class CreateWorkflowV0 {
         await workflowCreation(session);
       });
     }
+
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.WORKFLOW_CREATED,
+      environmentId: command.environmentId,
+      resource: workflowResource(storedWorkflow),
+    }));
 
     try {
       if (

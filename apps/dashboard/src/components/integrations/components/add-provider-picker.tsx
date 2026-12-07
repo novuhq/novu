@@ -30,7 +30,7 @@ const SUGGESTION_COUNT = 4;
 const HTTP_STEP_DOCS_URL =
   'https://docs.novu.co/platform/workflow/add-and-configure-steps/configure-action-steps/http-step';
 
-type ChannelFilter = 'all' | ChannelTypeEnum;
+export type ChannelFilter = 'all' | ChannelTypeEnum;
 
 /** The design's compact 28px buttons: 13px label, 6px corners. */
 const COMPACT_BUTTON = 'text-text-strong shrink-0 rounded-md text-[13px] leading-[1.1]';
@@ -69,8 +69,9 @@ type AddProviderPickerProps = {
   onSearchChange: (value: string) => void;
   searchInputRef: RefObject<HTMLInputElement | null>;
   onProviderSelect: (providerId: string) => void;
-  /** Channel chip to open on; anything that isn't a chip falls back to "All". */
-  defaultChannel?: string | null;
+  /** Selected channel chip; anything that isn't a chip shows "All". Kept by the drawer so it survives going back. */
+  channel?: string | null;
+  onChannelChange: (channel: ChannelFilter) => void;
 };
 
 /** Provider catalog in the "Add a provider" drawer: search, channel chips, suggestions and one section per channel. */
@@ -79,7 +80,8 @@ export function AddProviderPicker({
   onSearchChange,
   searchInputRef,
   onProviderSelect,
-  defaultChannel,
+  channel: selectedChannel,
+  onChannelChange: setChannelFilter,
 }: AddProviderPickerProps) {
   const isToolChannelEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_TOOL_CHANNEL_ENABLED);
   const { currentEnvironment } = useEnvironment();
@@ -96,9 +98,7 @@ export function AddProviderPicker({
     [isToolChannelEnabled, allProvidersByChannel]
   );
 
-  const [channelFilter, setChannelFilter] = useState<ChannelFilter>(
-    () => channels.find((channel) => channel === defaultChannel) ?? 'all'
-  );
+  const channelFilter: ChannelFilter = channels.find((channel) => channel === selectedChannel) ?? 'all';
 
   const installedProviderIds = useMemo(
     () =>

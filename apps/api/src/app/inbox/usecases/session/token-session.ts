@@ -7,7 +7,6 @@ import {
   SubscriberTokenScopeEnum,
   TokenVerification,
 } from '../../../shared/services/novu-tokens.service';
-import { invalidHmacHashError } from '../../utils/encryption';
 
 export type SubscriberLoginGrant =
   | { isExpired: true; environmentId: string }
@@ -31,9 +30,20 @@ export function subscriberTokenExpiredError(): UnauthorizedException {
   });
 }
 
+const SUBSCRIBER_TOKEN_INVALID_MESSAGE =
+  'The subscriber token is invalid. Create one with POST /v2/subscribers/{subscriberId}/tokens.';
+
+export function subscriberTokenInvalidError(message = SUBSCRIBER_TOKEN_INVALID_MESSAGE): UnauthorizedException {
+  return new UnauthorizedException({
+    statusCode: 401,
+    message,
+    error: 'subscriber_token_invalid',
+  });
+}
+
 export function parseSubscriberLoginGrant(verification: TokenVerification): SubscriberLoginGrant {
   if (!verification.ok && verification.reason === 'invalid') {
-    throw invalidHmacHashError();
+    throw subscriberTokenInvalidError();
   }
 
   const { claims } = verification;
@@ -46,7 +56,7 @@ export function parseSubscriberLoginGrant(verification: TokenVerification): Subs
     'topic' in claims ||
     !isValidScope(claims.scope)
   ) {
-    throw invalidHmacHashError();
+    throw subscriberTokenInvalidError();
   }
 
   if (!verification.ok) {

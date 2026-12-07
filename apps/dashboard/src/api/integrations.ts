@@ -208,6 +208,30 @@ export async function sendSlackTestMessage(integrationId: string, environment: I
   await post(`/integrations/${integrationId}/slack-test-message`, { environment });
 }
 
+export type IntegrationTestMessageResult = {
+  sent: true;
+  /** Where the test went: the signed-in user's own address, or the phone number they typed. */
+  to?: string;
+};
+
+/**
+ * Sends Novu's fixed test message through the integration: to the signed-in user, or to the integration's own
+ * endpoint for the webhook providers, or to a typed phone number for SMS and WhatsApp.
+ */
+export async function sendIntegrationTestMessage(
+  integrationId: string,
+  environment: IEnvironment,
+  /** A phone number in E.164, for the providers whose test goes to a number the user types. */
+  to?: string
+): Promise<IntegrationTestMessageResult> {
+  const { data } = await post<{ data: IntegrationTestMessageResult }>(`/integrations/${integrationId}/test-message`, {
+    environment,
+    body: to ? { to } : undefined,
+  });
+
+  return data;
+}
+
 export async function completeWhatsAppEmbeddedSignup(
   params: WhatsAppEmbeddedSignupParams,
   environment: IEnvironment
@@ -244,14 +268,18 @@ export async function getAzureSetupOauthUrl(
   return data;
 }
 
-/** Checks the integration's stored credentials against its provider. Read-only: it never pauses anything itself. */
+/**
+ * Checks the integration's stored credentials against its provider. Read-only: it never pauses anything itself.
+ * `credentials`, such as a replacement not saved yet, are checked in place of the stored ones; masked values keep them.
+ */
 export async function testIntegrationConnection(
   integrationId: string,
-  environment: IEnvironment
+  environment: IEnvironment,
+  credentials?: Record<string, unknown>
 ): Promise<ITestIntegrationConnectionResponse> {
   const { data } = await post<{ data: ITestIntegrationConnectionResponse }>(
     `/integrations/${integrationId}/test-connection`,
-    { environment }
+    { environment, ...(credentials ? { body: { credentials } } : {}) }
   );
 
   return data;

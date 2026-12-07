@@ -114,6 +114,8 @@ export interface ResolvedAgentConfig {
   devBridgeActive?: boolean;
   /** Where the agent was created from; drives CLI vs dashboard no-bridge replies. */
   creationSource?: AgentAnalyticsSource;
+  /** Platform event types forwarded to the bridge as `onPlatformEvent` (`AgentIntegration.platformEvents.forward`). */
+  platformEventsForward?: string[];
 }
 
 const DEFAULT_REACTION_ON_RESOLVED: WellKnownEmoji = 'check';
@@ -389,6 +391,9 @@ export class AgentConfigResolver {
       devBridgeUrl: agent.devBridgeUrl,
       devBridgeActive: agent.devBridgeActive,
       creationSource: agent.creationSource,
+      ...(agentIntegration.platformEvents?.forward?.length
+        ? { platformEventsForward: agentIntegration.platformEvents.forward }
+        : {}),
     };
   }
 

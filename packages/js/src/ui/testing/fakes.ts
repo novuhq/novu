@@ -41,6 +41,7 @@ export const createFakeNotificationsApi = (overrides: Partial<Notifications> = {
 export const createFakeSocket = (): Novu['socket'] => ({
   connect: vi.fn(async () => ({})),
   disconnect: vi.fn(async () => ({})),
+  reconnect: vi.fn(async () => ({})),
   isSocketEvent: (eventName: string): eventName is SocketEventNames => false,
 });
 
@@ -56,6 +57,44 @@ export const createFakeNovu = (overrides: Partial<Novu> = {}): Novu => {
 
   return novu as Novu;
 };
+
+export class FakeWebSocket extends EventTarget {
+  static CONNECTING = 0;
+  static OPEN = 1;
+  static CLOSING = 2;
+  static CLOSED = 3;
+  static instances: FakeWebSocket[] = [];
+
+  CONNECTING = 0;
+  OPEN = 1;
+  CLOSING = 2;
+  CLOSED = 3;
+  readyState = FakeWebSocket.CONNECTING;
+  binaryType = 'blob';
+  url: string;
+
+  constructor(url: string) {
+    super();
+    this.url = url;
+    FakeWebSocket.instances.push(this);
+    setTimeout(() => {
+      if (this.readyState !== FakeWebSocket.CONNECTING) return;
+      this.readyState = FakeWebSocket.OPEN;
+      this.dispatchEvent(new Event('open'));
+    }, 0);
+  }
+
+  send() {}
+
+  close() {
+    this.readyState = FakeWebSocket.CLOSED;
+  }
+
+  drop() {
+    this.readyState = FakeWebSocket.CLOSED;
+    this.dispatchEvent(Object.assign(new Event('close'), { code: 1006, reason: '', wasClean: false }));
+  }
+}
 
 export const createFakeNotification = (overrides: Partial<Notification> = {}): Notification => {
   const notification: Partial<Notification> = {

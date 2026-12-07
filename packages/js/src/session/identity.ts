@@ -1,6 +1,6 @@
-import type { Context, NovuOptions, Subscriber } from '../types';
+import type { Context, ContextValue, NovuOptions, Subscriber } from '../types';
 import { buildSubscriber } from '../utils/build-subscriber';
-import { fromTokenEndpoint, type GetToken } from './token-source';
+import { type ContextIds, fromTokenEndpoint, type GetToken } from './token-source';
 
 export type SubscriberIdentity = {
   kind: 'subscriber';
@@ -16,6 +16,7 @@ export type TokenIdentity = {
   applicationIdentifier: string;
   getToken: GetToken;
   initialToken?: string;
+  context?: ContextIds;
 };
 
 export type SessionIdentity = SubscriberIdentity | TokenIdentity;
@@ -23,7 +24,6 @@ export type SessionIdentity = SubscriberIdentity | TokenIdentity;
 function ignoredIdentityWarning(options: NovuOptions, subscriber: Subscriber): string[] {
   const ignored = [
     subscriber.subscriberId && (options.subscriber ? 'subscriber' : 'subscriberId'),
-    options.context && 'context',
     options.subscriberHash && 'subscriberHash',
     options.contextHash && 'contextHash',
   ].filter((prop): prop is string => Boolean(prop));
@@ -39,6 +39,33 @@ function ignoredIdentityWarning(options: NovuOptions, subscriber: Subscriber): s
     `[Novu] ${ignored.join(', ')} ${ignored.length > 1 ? 'are' : 'is'} ignored because a token source ` +
       `(tokenEndpoint or getToken) is set: the token decides who the user is.${hashNote}`,
   ];
+}
+
+/** A context value's id: the string itself or its `id`. Null values and empty ids have none. */
+function contextIdOf(value: ContextValue | null | undefined): string | undefined {
+  return (typeof value === 'string' ? value : value?.id) || undefined;
+}
+
+function toContextIds(context: Context | undefined): ContextIds | undefined {
+  const entries = Object.entries(context ?? {}).flatMap(([type, value]) => {
+    const id = contextIdOf(value);
+
+    return id ? [[type, id] as const] : [];
+  });
+
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+function contextDataWarning(context: Context | undefined): string[] {
+  const withData = Object.values(context ?? {}).some(
+    (value) => contextIdOf(value) && typeof value === 'object' && value?.data
+  );
+
+  return withData
+    ? [
+        '[Novu] context data is ignored with a token source: only the ids are sent, and your token route signs the data.',
+      ]
+    : [];
 }
 
 function unsignedSubscriberWarning(options: NovuOptions, subscriber: Subscriber): string[] {
@@ -60,8 +87,14 @@ export function resolveSessionIdentity(options: NovuOptions): { identity: Sessio
 
   if (getToken) {
     return {
-      identity: { kind: 'token', applicationIdentifier, getToken, initialToken: options.initialToken },
-      warnings: ignoredIdentityWarning(options, subscriber),
+      identity: {
+        kind: 'token',
+        applicationIdentifier,
+        getToken,
+        initialToken: options.initialToken,
+        context: toContextIds(options.context),
+      },
+      warnings: [...ignoredIdentityWarning(options, subscriber), ...contextDataWarning(options.context)],
     };
   }
 

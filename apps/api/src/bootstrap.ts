@@ -135,6 +135,8 @@ export async function bootstrap(
   app.use(extendedBodySizeRoutes, bodyParser.urlencoded({ limit: '30mb', extended: true }));
 
   app.use('/v1/agents', bodyParser.json({ limit: '8mb', verify: agentRawBodyBuffer }));
+  // Slack sends interactions and slash commands form-encoded; their signature covers the raw bytes in every edition.
+  app.use('/v1/agents', bodyParser.urlencoded({ limit: '8mb', extended: true, verify: agentRawBodyBuffer }));
 
   // Add text/plain parser specifically for inbound webhooks (SNS confirmations)
   app.use(
