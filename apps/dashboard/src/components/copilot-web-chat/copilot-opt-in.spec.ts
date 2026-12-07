@@ -92,9 +92,9 @@ describe('getCopilotOffNotice', () => {
     });
   });
 
-  it('tells an admin the first question enables it', () => {
+  it('tells an admin to enable it for everyone', () => {
     expect(getCopilotOffNotice({ organizationName, canChange: true, hasUsedPreviousCopilot: false })).toEqual({
-      body: 'Copilot is off for Acme. Ask your first question to enable it for everyone.',
+      body: 'Copilot is off for Acme. Enable it once for everyone in Acme.',
     });
     expect(getCopilotOffNotice({ organizationName, canChange: true, hasUsedPreviousCopilot: true }).title).toBe(
       'Novu Copilot has a new experience'

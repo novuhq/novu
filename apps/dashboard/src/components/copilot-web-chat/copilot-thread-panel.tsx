@@ -464,7 +464,8 @@ function ThreadBody({
 /**
  * A page or the workflow editor while Copilot is off: the empty state, then the questions asked, each held instead of
  * sent, with the card that asks to turn Copilot on under the newest one. Admins answer the card before asking more. The
- * editor's empty state also says Copilot is off, since its Copilot used to answer right away.
+ * editor's empty state also shows the card before any question, since its Copilot used to answer right away: admins can
+ * enable it from there.
  */
 function OptInPanel({ optIn, copy }: { optIn: CopilotOptInValue; copy: CopilotPanelCopy }) {
   const { canChange, requestEnable, consentDialog } = useCopilotOptIn();
@@ -486,7 +487,7 @@ function OptInPanel({ optIn, copy }: { optIn: CopilotOptInValue; copy: CopilotPa
         <EmptyState
           copy={copy.emptyState}
           suggestions={copy.suggestions}
-          notice={isWorkflowEditor && <CopilotOffNotice canChange={canChange} />}
+          notice={isWorkflowEditor && <CopilotOffNotice canChange={canChange} onEnable={() => requestEnable()} />}
         />
       )}
       <Composer

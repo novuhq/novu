@@ -55,13 +55,16 @@ function CopyRequestLinkButton() {
   );
 }
 
-function AdminFooter({ onEnable, onDismiss }: { onEnable: () => void; onDismiss: () => void }) {
+/** "Not now" only shows under a held question, which it leaves unanswered. */
+function AdminFooter({ onEnable, onDismiss }: { onEnable: () => void; onDismiss?: () => void }) {
   return (
     <>
       <span className="min-w-0 flex-1 truncate text-label-xs text-text-soft">Admins and Owners</span>
-      <Button type="button" size="2xs" variant="secondary" mode="outline" onClick={onDismiss}>
-        Not now
-      </Button>
+      {onDismiss && (
+        <Button type="button" size="2xs" variant="secondary" mode="outline" onClick={onDismiss}>
+          Not now
+        </Button>
+      )}
       <Button type="button" size="2xs" variant="secondary" mode="filled" onClick={onEnable}>
         Enable Copilot
       </Button>
@@ -80,6 +83,43 @@ function MemberFooter() {
       </span>
       <CopyRequestLinkButton />
     </>
+  );
+}
+
+/** The card's frame: who it's off for, what it says, and the footer for admins or for other members. */
+function CopilotOffCardFrame({
+  organizationName,
+  title,
+  body,
+  canChange,
+  onEnable,
+  onDismiss,
+}: {
+  organizationName: string;
+  title?: string;
+  body: string;
+  canChange: boolean;
+  onEnable: () => void;
+  onDismiss?: () => void;
+}) {
+  return (
+    <section
+      aria-label="Copilot is off"
+      className="flex flex-col rounded-[10px] border border-stroke-white bg-bg-weak p-1"
+    >
+      <div className="flex items-center gap-1.5 px-2 py-1.5 font-code text-code-xs uppercase">
+        <BroomSparkle className="size-3.5 shrink-0" aria-hidden />
+        <span className="shrink-0 text-text-sub">Novu Copilot</span>
+        <span className="min-w-0 flex-1 truncate text-right text-text-soft">Off for {organizationName}</span>
+      </div>
+      <div className={cn('flex flex-col gap-1 rounded-md bg-bg-white p-3', COPILOT_RAISED_SURFACE_SHADOW)}>
+        {title && <p className="text-xs font-medium leading-4 text-text-strong">{title}</p>}
+        <p className="text-xs leading-4 text-text-strong">{body}</p>
+      </div>
+      <div className="flex items-center gap-1.5 px-2 py-1.5">
+        {canChange ? <AdminFooter onEnable={onEnable} onDismiss={onDismiss} /> : <MemberFooter />}
+      </div>
+    </section>
   );
 }
 
@@ -103,49 +143,42 @@ function CopilotOptInCard({
     : `Copilot is off for ${organizationName}. An Admin or Owner can enable it for everyone.`;
 
   return (
-    <section
-      aria-label="Copilot is off"
-      className="flex flex-col rounded-[10px] border border-stroke-white bg-bg-weak p-1"
-    >
-      <div className="flex items-center gap-1.5 px-2 py-1.5 font-code text-code-xs uppercase">
-        <BroomSparkle className="size-3.5 shrink-0" aria-hidden />
-        <span className="shrink-0 text-text-sub">Novu Copilot</span>
-        <span className="min-w-0 flex-1 truncate text-right text-text-soft">Off for {organizationName}</span>
-      </div>
-      <div className={cn('rounded-md bg-bg-white p-3', COPILOT_RAISED_SURFACE_SHADOW)}>
-        <p className="text-xs leading-4 text-text-strong">{body}</p>
-      </div>
-      <div className="flex items-center gap-1.5 px-2 py-1.5">
-        {canChange ? <AdminFooter onEnable={onEnable} onDismiss={onDismiss} /> : <MemberFooter />}
-      </div>
-    </section>
+    <CopilotOffCardFrame
+      organizationName={organizationName}
+      body={body}
+      canChange={canChange}
+      onEnable={onEnable}
+      onDismiss={onDismiss}
+    />
   );
 }
 
 /**
- * The workflow editor's empty Copilot while Copilot is off says so before the first question, and tells members who
- * chatted with the previous Copilot that it changed. It waits for that answer, so the heading never appears late.
+ * The workflow editor's empty Copilot while Copilot is off: the same card before any question, so Admins and Owners
+ * can enable Copilot right away and other members can ask one of them. Members who chatted with the previous Copilot
+ * are told it changed. It waits for that answer, so the heading never appears late.
  */
-export function CopilotOffNotice({ canChange }: { canChange: boolean }) {
+export function CopilotOffNotice({ canChange, onEnable }: { canChange: boolean; onEnable: () => void }) {
   const { currentOrganization } = useAuth();
   const { data: hasUsedPreviousCopilot, isLoading } = useCopilotPreviousUse({ enabled: true });
+  const organizationName = getCopilotOrganizationName(currentOrganization?.name);
 
   if (isLoading) return null;
 
   const { title, body } = getCopilotOffNotice({
-    organizationName: getCopilotOrganizationName(currentOrganization?.name),
+    organizationName,
     canChange,
     hasUsedPreviousCopilot: !!hasUsedPreviousCopilot,
   });
 
   return (
-    <div role="note" className="flex items-start gap-2 rounded-lg border border-stroke-soft bg-bg-weak p-3">
-      <BroomSparkle className="mt-0.5 size-3.5 shrink-0 text-text-sub" aria-hidden />
-      <div className="flex flex-col gap-0.5">
-        {title && <span className="text-label-xs font-medium text-text-strong">{title}</span>}
-        <span className="text-label-xs text-text-sub">{body}</span>
-      </div>
-    </div>
+    <CopilotOffCardFrame
+      organizationName={organizationName}
+      title={title}
+      body={body}
+      canChange={canChange}
+      onEnable={onEnable}
+    />
   );
 }
 
