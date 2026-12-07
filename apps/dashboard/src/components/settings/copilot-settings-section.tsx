@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useCopilotWebChatFlag } from '@/components/copilot-web-chat/copilot-mode-context';
 import { COPILOT_RAISED_SURFACE_SHADOW } from '@/components/copilot-web-chat/copilot-web-chat-utils';
 import { Switch } from '@/components/primitives/switch';
 import { IS_CLOUD } from '@/config';
@@ -61,11 +62,12 @@ function CopilotSettingRow({
 }
 
 /**
- * The organization's Novu Copilot switches. Every member sees them; changing one needs the org settings permission.
- * The dashboard and Slack turn on and off on their own. Turning the first one on asks for the admin's consent; turning
- * one off doesn't.
+ * The organization's Novu Copilot switches, shown once the flags give it the web-chat Copilot. Every member sees them;
+ * changing one needs the org settings permission. The dashboard and Slack turn on and off on their own. Turning the
+ * first one on asks for the admin's consent; turning one off doesn't.
  */
 export function CopilotSettingsSection() {
+  const webChatFlag = useCopilotWebChatFlag();
   const { data, settings, isLoading } = useCopilotSettings();
   const updateCopilotSettings = useUpdateCopilotSettings();
   const { canChange, requestEnable, turnOff, consentDialog } = useCopilotOptIn();
@@ -75,7 +77,7 @@ export function CopilotSettingsSection() {
 
   useScrollToCopilotSettings(sectionRef);
 
-  if (!IS_CLOUD) {
+  if (!IS_CLOUD || !webChatFlag.isOn) {
     return null;
   }
 

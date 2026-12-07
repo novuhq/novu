@@ -75,6 +75,7 @@ export function DeleteIntegrationModal({
             key={`${isOpen}-${pickedPrimaryId}`}
             integration={integration}
             channel={channel}
+            environmentName={environmentName}
             newPrimary={handsOverPrimary ? (pickedPrimary ?? activeCandidates[0]) : undefined}
             leavesChannelEmpty={activeCandidates.length === 0}
             isLoading={isLoading}
@@ -98,12 +99,13 @@ type StepProps = {
 function ConfirmDeleteStep({
   integration,
   channel,
+  environmentName,
   newPrimary,
   leavesChannelEmpty,
   isLoading,
   onCancel,
   onConfirm,
-}: StepProps & { newPrimary?: IIntegration; leavesChannelEmpty: boolean }) {
+}: StepProps & { environmentName: string; newPrimary?: IIntegration; leavesChannelEmpty: boolean }) {
   const fieldId = useId();
   const [typedName, setTypedName] = useState('');
   const isConfirmed = typedName.trim().toLowerCase() === integration.name.trim().toLowerCase();
@@ -135,9 +137,13 @@ function ConfirmDeleteStep({
           <RiDeleteBin2Line className="size-[18px]" />
         </span>
         <div className="flex flex-col gap-1">
-          <DialogTitle className="text-label-md text-text-strong">Delete {integration.name}?</DialogTitle>
+          <DialogTitle className="text-label-md text-text-strong">
+            Delete {integration.name}
+            {environmentName ? ` from ${environmentName}` : ''}?
+          </DialogTitle>
           <DialogDescription className="text-paragraph-xs text-text-sub">
-            It’s removed from this environment only. Other environments keep their own setup. This can’t be undone.
+            It’s removed from {environmentName || 'this environment'} only. Other environments keep their own setup.
+            This can’t be undone.
           </DialogDescription>
         </div>
 
@@ -178,11 +184,12 @@ function ConfirmDeleteStep({
           variant="error"
           mode="gradient"
           size="2xs"
-          className={COMPACT_BUTTON}
+          // Environment names have no length limit, so a long one truncates instead of pushing Cancel out.
+          className={cn(COMPACT_BUTTON, 'max-w-[280px]')}
           disabled={!isConfirmed}
           isLoading={isLoading}
         >
-          Delete provider
+          <span className="truncate">{environmentName ? `Delete from ${environmentName}` : 'Delete provider'}</span>
         </Button>
       </DialogFooter>
     </form>
