@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IOrganizationCopilotSettings } from '../entities/organization/organization.interface';
-import { resolveCopilotSettings } from './copilot-settings';
+import { isCopilotEditorTurn, resolveCopilotSettings } from './copilot-settings';
 
 describe('resolveCopilotSettings', () => {
   it('keeps the dashboard and Slack off and edits on for an organization that never set them', () => {
@@ -34,5 +34,20 @@ describe('resolveCopilotSettings', () => {
     };
 
     expect(resolveCopilotSettings(stored)).toEqual({ dashboardEnabled: true, slackEnabled: true, editsEnabled: true });
+  });
+});
+
+describe('isCopilotEditorTurn', () => {
+  it('is a workflow without a page', () => {
+    expect(isCopilotEditorTurn({ workflowId: 'wf-1' })).toBe(true);
+  });
+
+  it('is not a page, even one that created a workflow', () => {
+    expect(isCopilotEditorTurn({ page: 'workflows', workflowId: 'wf-1' })).toBe(false);
+    expect(isCopilotEditorTurn({ page: 'activity' })).toBe(false);
+  });
+
+  it('is not a turn without metadata', () => {
+    expect(isCopilotEditorTurn({})).toBe(false);
   });
 });

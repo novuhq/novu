@@ -161,8 +161,8 @@ export function getOptInComposerLock({ thread, canChange }: { thread: CopilotOpt
 }
 
 /**
- * What an empty Copilot says while Copilot is off, before the first question; admins can enable it from there. Members
- * who chatted with the previous Copilot are told it changed; everyone else only learns it's off.
+ * What the workflow editor's empty Copilot says while Copilot is off, before the first question; admins can enable it
+ * from there. Members who chatted with the previous Copilot are told it changed; everyone else only learns it's off.
  */
 export function getCopilotOffNotice({
   organizationName,
