@@ -17,11 +17,3 @@ export function resolveCopilotSettings(settings: Partial<CopilotSwitches> | null
     editsEnabled: settings?.editsEnabled ?? true,
   };
 }
-
-/**
- * Whether a web-chat turn comes from the workflow editor: it names a workflow and no page. While the dashboard switch
- * is off, the editor's empty Copilot says so, as members used its previous Copilot without turning anything on.
- */
-export function isCopilotEditorTurn(metadata: { page?: string; workflowId?: string }): boolean {
-  return !!metadata.workflowId && !metadata.page;
-}

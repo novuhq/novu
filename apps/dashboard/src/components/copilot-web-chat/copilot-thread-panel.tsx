@@ -1,5 +1,5 @@
 import type { AgentMessage } from '@novu/js';
-import { type CopilotFollowUp, isCopilotEditorTurn } from '@novu/shared';
+import type { CopilotFollowUp } from '@novu/shared';
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { RiArrowRightSLine, RiCloseLine, RiCornerDownLeftLine, RiErrorWarningFill, RiStopFill } from 'react-icons/ri';
 import { CopilotSlackConnectBanner } from '@/components/agents/copilot-slack-connect-banner';
@@ -39,7 +39,7 @@ function EmptyState({
 }: {
   copy: CopilotPanelCopy['emptyState'];
   suggestions: CopilotPanelCopy['suggestions'];
-  /** Shown under the hero, as the workflow editor says Copilot is off. */
+  /** Shown under the hero: the card that asks to turn Copilot on while it is off. */
   notice?: ReactNode;
 }) {
   const { sendMessage, surface, pageContext } = useCopilotWebChat();
@@ -462,17 +462,14 @@ function ThreadBody({
 }
 
 /**
- * A page or the workflow editor while Copilot is off: the empty state, then the questions asked, each held instead of
- * sent, with the card that asks to turn Copilot on under the newest one. Admins answer the card before asking more. The
- * editor's empty state also shows the card before any question, since its Copilot used to answer right away: admins can
- * enable it from there.
+ * A page or the workflow editor while Copilot is off: the empty state with the card that asks to turn Copilot on, so
+ * admins can enable it before asking anything, then the questions asked, each held instead of sent, with the card under
+ * the newest one. Admins answer the card before asking more.
  */
 function OptInPanel({ optIn, copy }: { optIn: CopilotOptInValue; copy: CopilotPanelCopy }) {
   const { canChange, requestEnable, consentDialog } = useCopilotOptIn();
-  const { pageContext } = useCopilotWebChat();
   const { thread, release, cancelRelease, dismiss } = optIn;
   const hasQuestions = thread.questions.length > 0;
-  const isWorkflowEditor = !!pageContext && isCopilotEditorTurn(pageContext);
 
   return (
     <>
@@ -487,7 +484,7 @@ function OptInPanel({ optIn, copy }: { optIn: CopilotOptInValue; copy: CopilotPa
         <EmptyState
           copy={copy.emptyState}
           suggestions={copy.suggestions}
-          notice={isWorkflowEditor && <CopilotOffNotice canChange={canChange} onEnable={() => requestEnable()} />}
+          notice={<CopilotOffNotice canChange={canChange} onEnable={() => requestEnable()} />}
         />
       )}
       <Composer

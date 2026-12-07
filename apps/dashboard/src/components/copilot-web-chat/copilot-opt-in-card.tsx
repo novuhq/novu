@@ -154,9 +154,9 @@ function CopilotOptInCard({
 }
 
 /**
- * The workflow editor's empty Copilot while Copilot is off: the same card before any question, so Admins and Owners
- * can enable Copilot right away and other members can ask one of them. Members who chatted with the previous Copilot
- * are told it changed. It waits for that answer, so the heading never appears late.
+ * An empty Copilot while Copilot is off, on a page or in the workflow editor: the same card before any question, so
+ * Admins and Owners can enable Copilot right away and other members can ask one of them. Members who chatted with the
+ * previous Copilot are told it changed. It waits for that answer, so the heading never appears late.
  */
 export function CopilotOffNotice({ canChange, onEnable }: { canChange: boolean; onEnable: () => void }) {
   const { currentOrganization } = useAuth();
