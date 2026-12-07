@@ -5,9 +5,12 @@ import {
   AuditLogService,
   analyticsService,
   CacheServiceHealthIndicator,
+  ClickHouseBatchService,
+  ClickHouseService,
   ComputeJobWaitDurationService,
   CreateExecutionDetails,
   cacheService,
+  clickHouseBatchService,
   clickHouseService,
   createNestLoggingModuleOptions,
   DalServiceHealthIndicator,
@@ -15,6 +18,7 @@ import {
   ExecuteBridgeRequest,
   ExecuteFrameworkRequest,
   ExecuteStepResolverRequest,
+  FeatureFlagsService,
   featureFlagsService,
   GetDecryptedSecretKey,
   HttpClientService,
@@ -23,6 +27,7 @@ import {
   LoggerModule,
   MetricsModule,
   NotificationPayloadService,
+  PinoLogger,
   QueuesModule,
   RequestLogRepository,
   SafeOutboundHttpService,
@@ -145,9 +150,27 @@ const dalService = {
   },
 };
 
+/*
+ * Every secret-key API request writes a request log, so request logs get their own ClickHouse batch service.
+ * Its token is private: the other analytics repositories take the batch service by class and keep writing
+ * directly from the API.
+ */
+const REQUEST_LOG_BATCH_SERVICE = 'REQUEST_LOG_BATCH_SERVICE';
+
+const requestLogRepository = {
+  provide: RequestLogRepository,
+  useFactory: (
+    clickhouse: ClickHouseService,
+    logger: PinoLogger,
+    featureFlags: FeatureFlagsService,
+    batchService: ClickHouseBatchService
+  ) => new RequestLogRepository(clickhouse, logger, featureFlags, batchService),
+  inject: [ClickHouseService, PinoLogger, FeatureFlagsService, REQUEST_LOG_BATCH_SERVICE],
+};
+
 const ANALYTICS_PROVIDERS = [
   // Repositories
-  RequestLogRepository,
+  requestLogRepository,
   TraceLogRepository,
   StepRunRepository,
   StepRunV2Repository,
@@ -158,6 +181,7 @@ const ANALYTICS_PROVIDERS = [
 
   // Services
   clickHouseService,
+  { ...clickHouseBatchService, provide: REQUEST_LOG_BATCH_SERVICE },
   StepRunV2Writer,
 ];
 
