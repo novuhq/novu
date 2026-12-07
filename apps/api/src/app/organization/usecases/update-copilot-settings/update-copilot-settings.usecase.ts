@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { AnalyticsService, AuditLogService } from '@novu/application-generic';
 import { CommunityOrganizationRepository } from '@novu/dal';
 import { AuditActionEnum, AuditResourceTypeEnum, type CopilotSwitches, resolveCopilotSettings } from '@novu/shared';
@@ -7,6 +7,7 @@ import { mapCopilotSettingsToDto } from '../../dtos/dto.mapper';
 import { UpdateCopilotSettingsCommand } from './update-copilot-settings.command';
 
 const COPILOT_SETTING_KEYS = ['dashboardEnabled', 'slackEnabled', 'editsEnabled'] as const;
+const MAX_SAVE_ATTEMPTS = 3;
 
 @Injectable()
 export class UpdateCopilotSettings {
@@ -17,6 +18,31 @@ export class UpdateCopilotSettings {
   ) {}
 
   async execute(command: UpdateCopilotSettingsCommand): Promise<CopilotSettingsDto> {
+    const changes: Partial<CopilotSwitches> = {};
+    for (const key of COPILOT_SETTING_KEYS) {
+      const value = command[key];
+      if (value !== undefined) {
+        changes[key] = value;
+      }
+    }
+
+    // Another admin's save can land between reading the switch and writing it, so each write only applies over the
+    // switch it was worked out from. Otherwise it starts again from what that save stored.
+    for (let attempt = 0; attempt < MAX_SAVE_ATTEMPTS; attempt += 1) {
+      const saved = await this.save(command, changes);
+      if (saved) {
+        return saved;
+      }
+    }
+
+    throw new ConflictException('The Copilot settings changed while saving. Try again.');
+  }
+
+  /** The saved settings, or undefined when the dashboard switch changed since it was read. */
+  private async save(
+    command: UpdateCopilotSettingsCommand,
+    changes: Partial<CopilotSwitches>
+  ): Promise<CopilotSettingsDto | undefined> {
     // From the primary: the switches are merged into what's stored, and the audit log shows what they replaced.
     const organization = await this.organizationRepository.findOne(
       { _id: command.organizationId },
@@ -26,14 +52,6 @@ export class UpdateCopilotSettings {
 
     if (!organization) {
       throw new NotFoundException('Organization not found');
-    }
-
-    const changes: Partial<CopilotSwitches> = {};
-    for (const key of COPILOT_SETTING_KEYS) {
-      const value = command[key];
-      if (value !== undefined) {
-        changes[key] = value;
-      }
     }
 
     if (Object.keys(changes).length === 0) {
@@ -59,10 +77,17 @@ export class UpdateCopilotSettings {
     }
 
     const saved = await this.organizationRepository.findOneAndUpdate(
-      { _id: command.organizationId },
+      {
+        _id: command.organizationId,
+        'copilotSettings.dashboardEnabled': before.dashboardEnabled ? true : { $ne: true },
+      },
       { $set, ...($unset && { $unset }) },
       { new: true, projection: 'copilotSettings' }
     );
+
+    if (!saved) {
+      return undefined;
+    }
 
     await this.auditLogService.record(command.organizationId, () => ({
       action: AuditActionEnum.ORGANIZATION_UPDATED,
@@ -76,7 +101,7 @@ export class UpdateCopilotSettings {
       ...changes,
     });
 
-    return mapCopilotSettingsToDto(saved?.copilotSettings);
+    return mapCopilotSettingsToDto(saved.copilotSettings);
   }
 }
 

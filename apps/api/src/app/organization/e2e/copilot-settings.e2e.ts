@@ -1,6 +1,7 @@
 import { CommunityOrganizationRepository } from '@novu/dal';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
+import sinon from 'sinon';
 
 describe('Copilot settings - /organizations/settings/copilot #novu-v2', () => {
   let session: UserSession;
@@ -114,6 +115,35 @@ describe('Copilot settings - /organizations/settings/copilot #novu-v2', () => {
 
     const { body } = await session.testAgent.get('/v1/organizations/settings/copilot').expect(200);
     expect(body.data).to.deep.include(enabledRecord);
+  });
+
+  it('records who turned the dashboard on when another admin turned it off after the switch was read', async () => {
+    await session.testAgent.patch('/v1/organizations/settings/copilot').send({ dashboardEnabled: true }).expect(200);
+    await session.testAgent.patch('/v1/organizations/settings/copilot').send({ dashboardEnabled: false }).expect(200);
+    await session.updateEETokenClaims({ firstName: 'Grace', lastName: 'Hopper' });
+
+    // The save's first read still sees the dashboard on, as if the other admin's "off" landed right after it.
+    const { findOne } = CommunityOrganizationRepository.prototype;
+    let isStale = true;
+    sinon.stub(CommunityOrganizationRepository.prototype, 'findOne').callsFake(async function (
+      this: CommunityOrganizationRepository,
+      ...args
+    ) {
+      const organization = await findOne.apply(this, args);
+      if (!isStale || !organization || args[1] !== 'name copilotSettings') return organization;
+
+      isStale = false;
+
+      return { ...organization, copilotSettings: { dashboardEnabled: true } };
+    });
+
+    const { body } = await session.testAgent
+      .patch('/v1/organizations/settings/copilot')
+      .send({ dashboardEnabled: true })
+      .expect(200);
+
+    expect(isStale).to.equal(false);
+    expect(body.data).to.deep.include({ dashboardEnabled: true, enabledBy: { name: 'Grace Hopper' } });
   });
 
   it('forgets who turned the dashboard on once it is turned off', async () => {

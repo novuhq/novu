@@ -9,7 +9,11 @@ export class GetCopilotSettings {
   constructor(private organizationRepository: CommunityOrganizationRepository) {}
 
   async execute(command: GetCopilotSettingsCommand): Promise<CopilotSettingsDto> {
-    const organization = await this.organizationRepository.findById(command.organizationId, 'copilotSettings');
+    // From the primary: the dashboard reads the settings again right after a save, and a secondary still behind it
+    // would turn Copilot back off on the page that just turned it on.
+    const organization = await this.organizationRepository.findOne({ _id: command.organizationId }, 'copilotSettings', {
+      readPreference: 'primary',
+    });
 
     if (!organization) {
       throw new NotFoundException('Organization not found');
