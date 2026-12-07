@@ -239,6 +239,10 @@ export function CopilotWebChatProvider({
   });
   const isOptInEntryEnabled = canReveal && offState === 'opt-in';
   useEffect(() => (isOptInEntryEnabled ? registerCopilotEntry(open) : undefined), [isOptInEntryEnabled, open]);
+  // Turned off while the chat history is open, the chat and the history's buttons are gone, so the card takes its place.
+  useEffect(() => {
+    if (offState === 'opt-in') closeHistory();
+  }, [offState, closeHistory]);
 
   const isBusy = !!connected?.isBusy;
   const {
