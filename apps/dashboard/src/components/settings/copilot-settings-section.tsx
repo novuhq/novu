@@ -13,14 +13,17 @@ const COPILOT_SWITCH_ID = 'copilot-setting-enabled';
 const SLACK_SWITCH_ID = 'copilot-setting-slack';
 const EDITS_SWITCH_ID = 'copilot-setting-edits';
 
-/** Scrolls the section into view when the URL names it. */
-function useScrollToCopilotSettings(sectionRef: RefObject<HTMLElement | null>) {
+/**
+ * Scrolls the section into view when the URL names it, once it shows: on a fresh visit the flags that show it may load
+ * after the page.
+ */
+function useScrollToCopilotSettings(sectionRef: RefObject<HTMLElement | null>, isShown: boolean) {
   const { hash, key } = useLocation();
   const isNamed = hash === `#${COPILOT_SETTINGS_ANCHOR}`;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` scrolls again when the same link is opened again.
   useEffect(() => {
-    if (!isNamed) {
+    if (!isNamed || !isShown) {
       return;
     }
 
@@ -29,7 +32,7 @@ function useScrollToCopilotSettings(sectionRef: RefObject<HTMLElement | null>) {
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [isNamed, key, sectionRef]);
+  }, [isNamed, isShown, key, sectionRef]);
 }
 
 function CopilotSettingRow({
@@ -74,10 +77,11 @@ export function CopilotSettingsSection() {
   const sectionRef = useRef<HTMLDivElement>(null);
   // Who consented covers both switches: it shows under the dashboard's while that one is on, else under Slack's.
   const enabledBy = formatCopilotEnabledBy(data);
+  const isShown = IS_CLOUD && webChatFlag.isOn;
 
-  useScrollToCopilotSettings(sectionRef);
+  useScrollToCopilotSettings(sectionRef, isShown);
 
-  if (!IS_CLOUD || !webChatFlag.isOn) {
+  if (!isShown) {
     return null;
   }
 
