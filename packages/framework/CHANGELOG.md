@@ -1,3 +1,14 @@
+## v2.15.1 (2026-12-07)
+
+### 🩹 Fixes
+
+- **framework:** load without zod installed fixes NV-9779 ([#13643](https://github.com/novuhq/novu/pull/13643))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Dima Grossman @scopsy
+
 ## v2.15.0 (2026-12-07)
 
 ### 🚀 Features

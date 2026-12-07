@@ -1,3 +1,14 @@
+## v2.15.1 (2026-12-07)
+
+### 🩹 Fixes
+
+- **dashboard:** create the IAM policy before the user in the SNS and SES guides fixes NV-9737 ([#13641](https://github.com/novuhq/novu/pull/13641))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Nikita Grossman @nikitagrossman
+
 ## v3.21.1 (2026-11-30)
 
 ### 🚀 Features
