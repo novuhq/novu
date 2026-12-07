@@ -1,6 +1,5 @@
 import {
   CHANNELS_WITH_PRIMARY,
-  ChannelTypeEnum,
   EnvironmentTypeEnum,
   type IEnvironment,
   type IIntegration,
@@ -144,7 +143,10 @@ function DuplicateToMenu({ targets, ...props }: DuplicateMenuProps) {
   );
 }
 
-/** The drawer's top bar: the integration's provider, name and channel. Its actions sit with the environment. */
+/**
+ * The drawer's top bar: the integration's provider, name and channel, and a link to the provider's docs. Its actions
+ * sit with the environment.
+ */
 export function ManageIntegrationHeader({
   integration,
   provider,
@@ -161,7 +163,21 @@ export function ManageIntegrationHeader({
       <Badge variant="stroke" color="gray" size="sm" className="shrink-0">
         {CHANNEL_LABELS[provider.channel]}
       </Badge>
-      <span className="bg-stroke-soft ml-auto h-4 w-px shrink-0" aria-hidden="true" />
+      {provider.docReference && (
+        <a
+          href={provider.docReference}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-label-xs text-text-sub hover:text-text-strong ml-auto flex shrink-0 items-center gap-1 underline"
+        >
+          Docs
+          <RiArrowRightUpLine className="size-4" />
+        </a>
+      )}
+      <span
+        className={cn('bg-stroke-soft h-4 w-px shrink-0', !provider.docReference && 'ml-auto')}
+        aria-hidden="true"
+      />
     </SheetHeader>
   );
 }
@@ -304,26 +320,6 @@ export function VerificationBanner({ verification }: { verification: Integration
         {nextStep}
       </p>
     </div>
-  );
-}
-
-/** Link to the provider's setup guide, under the settings. */
-export function ProviderGuideLink({ provider }: { provider: IProviderConfig }) {
-  if (!provider.docReference) return null;
-
-  return (
-    <a
-      href={provider.docReference}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="bg-bg-weak border-stroke-weak text-label-xs text-text-strong hover:bg-bg-white flex items-stretch gap-3 rounded-lg border px-3 py-2.5 transition-colors"
-    >
-      <span className="w-1 shrink-0 rounded-full bg-[#717784]" aria-hidden="true" />
-      {/* Chat providers connect through an app installed in the workspace; the rest are set up with credentials. */}
-      {provider.channel === ChannelTypeEnum.CHAT
-        ? `How to reinstall the Novu app in ${provider.displayName}`
-        : `How to set up ${provider.displayName}`}
-    </a>
   );
 }
 

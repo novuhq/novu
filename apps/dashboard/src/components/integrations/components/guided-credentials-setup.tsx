@@ -30,6 +30,7 @@ import { ServiceAccountPaste, ServiceAccountUpload } from './service-account-fie
 import { SigningSecretField } from './signing-secret-field';
 import { UpcomingTestSendStep } from './test-send-step';
 import { ACTIVITY_TRACKING_ENABLER, configurationToCredential, type GuidedSetupProviderId } from './utils/helpers';
+import { PROVIDER_KEY_PAGES } from './utils/provider-api-key-links';
 import { GeneratedWebhookSecret } from './webhook-secret-fields';
 
 const SIGNING_KEY = 'inboundWebhookSigningKey';
@@ -231,7 +232,7 @@ function dedicatedApiKeyStep(providerName: string, keyAccess: string, url: strin
 
 const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
   [EmailProviderIdEnum.Resend]: {
-    sourceStep: dedicatedApiKeyStep('Resend', 'Sending', 'https://resend.com/api-keys'),
+    sourceStep: dedicatedApiKeyStep('Resend', 'Sending', PROVIDER_KEY_PAGES[EmailProviderIdEnum.Resend].url),
     credentialsDescription: 'The From address must use a domain you’ve verified in Resend.',
     tracking: {
       description:
@@ -243,7 +244,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     pasted: RESEND_PASTED,
   },
   [EmailProviderIdEnum.SendGrid]: {
-    sourceStep: dedicatedApiKeyStep('SendGrid', 'Mail Send', 'https://app.sendgrid.com/settings/api_keys'),
+    sourceStep: dedicatedApiKeyStep('SendGrid', 'Mail Send', PROVIDER_KEY_PAGES[EmailProviderIdEnum.SendGrid].url),
     credentialsDescription: 'Use EU only if your SendGrid account is on the EU region.',
     tracking: {
       description:
@@ -270,7 +271,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       description: (keyName) =>
         `In Mailgun, open API Security and create an API key named “${keyName}”. An account key lets Novu list your domains and set up delivery tracking; a domain’s sending key can only send.`,
       buttonLabel: 'Open Mailgun API keys',
-      url: 'https://app.mailgun.com/settings/api_security',
+      url: PROVIDER_KEY_PAGES[EmailProviderIdEnum.Mailgun].url,
     },
     credentialsDescription:
       'Paste the key and pick the domain to send from. The From address should be on that domain.',
@@ -331,7 +332,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       description: () =>
         'Open the server you send transactional email from, then API Tokens. A server holds up to three tokens, so generate one for Novu to rotate on its own. An Account API token can’t send.',
       buttonLabel: 'Open Postmark servers',
-      url: 'https://account.postmarkapp.com/servers',
+      url: PROVIDER_KEY_PAGES[EmailProviderIdEnum.Postmark].url,
     },
     credentialsTitle: 'Paste the token',
     credentialsDescription:
@@ -369,7 +370,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       description: () =>
         'In Mailjet, open Account settings, then API key management, and copy the API key and its Secret key.',
       buttonLabel: 'Open Mailjet API keys',
-      url: 'https://app.mailjet.com/account/apikeys',
+      url: PROVIDER_KEY_PAGES[EmailProviderIdEnum.Mailjet].url,
     },
     credentialsTitle: 'Paste the API key and secret',
     credentialsDescription: 'The From address must be a sender or domain you’ve validated in Mailjet.',
@@ -390,7 +391,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       description: (keyName) =>
         `In Mandrill, open Settings, then SMTP & API Info, and add an API key with the description “${keyName}”. Leave test mode off: a test key accepts messages but never delivers them.`,
       buttonLabel: 'Open Mandrill settings',
-      url: 'https://mandrillapp.com/settings',
+      url: PROVIDER_KEY_PAGES[EmailProviderIdEnum.Mandrill].url,
     },
     credentialsTitle: 'Paste the API key',
     credentialsDescription:
@@ -404,7 +405,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       description: (keyName) =>
         `In Brevo, open SMTP & API, then API keys, and generate a key named “${keyName}”. Use an API key, not an SMTP key. A separate key can be revoked without touching your app.`,
       buttonLabel: 'Open Brevo API keys',
-      url: 'https://app.brevo.com/settings/keys/api',
+      url: PROVIDER_KEY_PAGES[EmailProviderIdEnum.Sendinblue].url,
     },
     credentialsTitle: 'Paste the API key',
     credentialsDescription: 'Novu checks the key with Brevo and offers the account’s active senders.',
@@ -427,7 +428,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       description: () =>
         'In the Microsoft 365 admin center, open Active users and pick the mailbox Novu sends from. Under Mail, choose Manage email apps and check Authenticated SMTP. In the Exchange admin center, SMTP AUTH must also stay on for the organization.',
       buttonLabel: 'Open Microsoft 365 admin center',
-      url: 'https://admin.microsoft.com/#/users',
+      url: PROVIDER_KEY_PAGES[EmailProviderIdEnum.Outlook365].url,
     },
     credentialsTitle: 'Sign in as the mailbox',
     credentialsDescription:
@@ -589,7 +590,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       description: (keyName) =>
         `Create an API key named “${keyName}” in the Twilio Console instead of reusing your Auth token. Use an SMS-capable number as From.`,
       buttonLabel: 'Open Twilio Console',
-      url: 'https://console.twilio.com/us1/account/keys-credentials/api-keys',
+      url: PROVIDER_KEY_PAGES[SmsProviderIdEnum.Twilio].url,
     },
     credentialsDescription: 'Choose API key as the method, then paste the API key SID and secret you created for Novu.',
     fieldOverrides: {
@@ -606,7 +607,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       description: () =>
         'In Project settings, open Service accounts and click Generate new private key. A JSON file downloads.',
       buttonLabel: 'Open Firebase console',
-      url: 'https://console.firebase.google.com/project/_/settings/serviceaccounts/adminsdk',
+      url: PROVIDER_KEY_PAGES[PushProviderIdEnum.FCM].url,
     },
     credentialsTitle: 'Paste the service account JSON',
     credentialsDescription: 'Paste the entire file, including the private key.',
@@ -624,7 +625,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       description: () =>
         'In Apple Developer, open Keys and create a key with Apple Push Notifications service. Apple lets you download it once.',
       buttonLabel: 'Open Apple Developer',
-      url: 'https://developer.apple.com/account/resources/authkeys/list',
+      url: PROVIDER_KEY_PAGES[PushProviderIdEnum.APNS].url,
     },
     credentialsDescription: 'Paste the contents of the .p8 file, including the BEGIN and END lines.',
     fileUpload: {
@@ -677,7 +678,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       description: (keyName) =>
         `In your Expo account’s access tokens, create a token named “${keyName}”. A separate token can be revoked without touching your builds.`,
       buttonLabel: 'Open Expo access tokens',
-      url: 'https://expo.dev/settings/access-tokens',
+      url: PROVIDER_KEY_PAGES[PushProviderIdEnum.EXPO].url,
     },
     credentialsTitle: 'Paste the access token',
     credentialsDescription:
@@ -690,7 +691,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       description: (keyName) =>
         `Open your app in OneSignal, then Settings and Keys & IDs. Copy the App ID and add an App API key named “${keyName}”. OneSignal shows the key once, and an Organization API key can’t send.`,
       buttonLabel: 'Open OneSignal apps',
-      url: 'https://dashboard.onesignal.com/apps',
+      url: PROVIDER_KEY_PAGES[PushProviderIdEnum.OneSignal].url,
     },
     credentialsTitle: 'Paste the App ID and key',
     credentialsDescription:

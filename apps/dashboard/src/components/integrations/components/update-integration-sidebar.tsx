@@ -40,7 +40,6 @@ import {
   IntegrationDetailsPanel,
   ManageIntegrationFooter,
   ManageIntegrationHeader,
-  ProviderGuideLink,
   VerificationBanner,
 } from './manage-integration-drawer';
 import { DeleteIntegrationModal } from './modals/delete-integration-modal';
@@ -410,7 +409,6 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
               isReadOnly={isReadOnly}
               onFormStateChange={setFormState}
             />
-            <ProviderGuideLink provider={provider} />
           </div>
         </div>
 
