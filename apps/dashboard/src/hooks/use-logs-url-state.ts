@@ -1,71 +1,18 @@
 import { useOrganization } from '@clerk/react';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import {
+  FILTER_PARAMS,
+  type LogsFilters,
+  readLogsFilters,
+  VALUE_FILTER_PARAMS,
+  writeFilterChanges,
+} from '@/components/http-logs/logs-url-params';
 import { useFetchSubscription } from '@/hooks/use-fetch-subscription';
 import { getPersistedPageSize, usePersistedPageSize } from '@/hooks/use-persisted-page-size';
 import { getMaxAvailableLogsDateRange, resolveLogsDateRange } from '@/utils/logs-filters.utils';
 
 const LOGS_TABLE_ID = 'logs-table';
-
-export interface LogsFilters {
-  status: string[];
-  transactionId: string;
-  endpoint: string; // Part of the route pattern, such as '/v1/subscribers'
-  /**
-   * One exact route pattern. Only links set it, such as the Copilot's Activity results (`get_trigger_requests`); the
-   * endpoint filter shows it, and a typed endpoint replaces it.
-   */
-  urlPattern: string;
-  method: string; // One HTTP method, such as 'GET'
-  apiKeyLast4: string; // The last 4 characters of the secret key that made the request
-  dateRange: string; // Period such as '7d'; the URL's when the plan allows it, otherwise the longest one it allows
-  source: string; // Request origin ('http' | 'inbound_email'); empty means all sources, as when the filter is off
-}
-
-/** The filters kept in the URL as one trimmed value under their own name; an empty one is left out. */
-const VALUE_FILTER_PARAMS = [
-  'transactionId',
-  'endpoint',
-  'urlPattern',
-  'method',
-  'apiKeyLast4',
-  'source',
-] as const satisfies readonly (keyof LogsFilters)[];
-
-/** Every filter param, and `createdGte`: a timestamp the period replaced, which older links still carry. */
-const FILTER_PARAMS = ['status', ...VALUE_FILTER_PARAMS, 'dateRange', 'createdGte'];
-
-/** Writes the filters given into the URL params and keeps the others. */
-function writeFilterChanges(params: URLSearchParams, changes: Partial<LogsFilters>): void {
-  if (changes.status) {
-    params.delete('status');
-
-    for (const status of changes.status) {
-      params.append('status', status);
-    }
-  }
-
-  for (const param of VALUE_FILTER_PARAMS) {
-    const value = changes[param]?.trim();
-
-    if (value) {
-      params.set(param, value);
-    } else if (value === '') {
-      params.delete(param);
-    }
-  }
-
-  // A typed endpoint replaces the exact route a link set.
-  if (changes.endpoint !== undefined) {
-    params.delete('urlPattern');
-  }
-
-  if (changes.dateRange) {
-    params.set('dateRange', changes.dateRange);
-  }
-
-  params.delete('createdGte');
-}
 
 export interface LogsUrlState {
   selectedLogId: string | null;
@@ -161,20 +108,13 @@ export function useLogsUrlState({ isSourceFilterEnabled = true }: UseLogsUrlStat
     [setSearchParams, setPersistedPageSize]
   );
 
-  const filters = useMemo((): LogsFilters => {
-    const readValue = (param: (typeof VALUE_FILTER_PARAMS)[number]) => searchParams.get(param)?.trim() ?? '';
-
-    return {
-      status: searchParams.getAll('status'),
-      transactionId: readValue('transactionId'),
-      endpoint: readValue('endpoint'),
-      urlPattern: readValue('urlPattern'),
-      method: readValue('method'),
-      apiKeyLast4: readValue('apiKeyLast4'),
+  const filters = useMemo(
+    (): LogsFilters => ({
+      ...readLogsFilters(searchParams, { isSourceFilterEnabled }),
       dateRange: resolveLogsDateRange({ dateRange: searchParams.get('dateRange'), organization, subscription }),
-      source: isSourceFilterEnabled ? readValue('source') : '',
-    };
-  }, [searchParams, organization, subscription, isSourceFilterEnabled]);
+    }),
+    [searchParams, organization, subscription, isSourceFilterEnabled]
+  );
 
   const handleFiltersChange = useCallback(
     (changes: Partial<LogsFilters>) => {

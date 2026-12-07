@@ -6,12 +6,12 @@ import { Badge } from '@/components/primitives/badge';
 import { FacetedFormFilter } from '@/components/primitives/form/faceted-filter/facated-form-filter';
 import { Tooltip, TooltipContent, TooltipPortal, TooltipTrigger } from '@/components/primitives/tooltip';
 import { useFetchSubscription } from '@/hooks/use-fetch-subscription';
-import type { LogsFilters } from '@/hooks/use-logs-url-state';
 import { buildLogsDateFilters } from '@/utils/logs-filters.utils';
 import { ROUTES } from '@/utils/routes';
 import { IS_CLOUD } from '../../config';
 import { toApiKeyLast4, toApiKeyLast4Filter } from './api-key-ending';
 import { LogsTextFilter } from './logs-text-filter';
+import { type LogsFilters, REQUEST_METHODS, toRouteFilter } from './logs-url-params';
 
 interface RequestsFiltersProps {
   filters: LogsFilters;
@@ -41,7 +41,7 @@ const STATUS_OPTIONS = [
   { label: '503 Service Unavailable', value: '503' },
 ];
 
-const METHOD_OPTIONS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((method) => ({ label: method, value: method }));
+const METHOD_OPTIONS = REQUEST_METHODS.map((method) => ({ label: method, value: method }));
 
 const UpgradeCtaIcon: React.ComponentType<{ className?: string }> = () => {
   return (
@@ -122,6 +122,7 @@ export function RequestsFilters({
         title="Endpoint"
         // A link's exact route shows here until the user types an endpoint.
         value={filters.endpoint || filters.urlPattern}
+        toValue={toRouteFilter}
         onChange={(endpoint) => onFiltersChange({ endpoint })}
         placeholder="Search by endpoint, e.g. /v1/subscribers"
       />

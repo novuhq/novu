@@ -71,6 +71,13 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
     source: isInboundLogsEnabled ? filters.source || undefined : 'http',
   });
 
+  // Remounting the filters on Clear filters drops a text report still waiting for its typing pause.
+  const [filtersKey, setFiltersKey] = useState(0);
+  const handleClearFilters = () => {
+    clearFilters();
+    setFiltersKey((key) => key + 1);
+  };
+
   const logsData = logsResponse?.data || [];
   const totalCount = logsResponse?.total || 0;
 
@@ -125,9 +132,10 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
     <div className="flex h-full flex-col p-2.5">
       <div className="flex items-center justify-between">
         <RequestsFilters
+          key={filtersKey}
           filters={filters}
           onFiltersChange={handleFiltersChange}
-          onClearFilters={clearFilters}
+          onClearFilters={handleClearFilters}
           hasActiveFilters={hasActiveFilters}
           showSourceFilter={isInboundLogsEnabled}
         />
@@ -187,7 +195,7 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
                   <div className="text-center">
                     <p className="text-foreground-600 mb-2">No requests found matching your filters</p>
                     <button
-                      onClick={clearFilters}
+                      onClick={handleClearFilters}
                       className="text-foreground-950 hover:text-foreground-600 text-sm font-medium underline"
                     >
                       Clear filters

@@ -24,8 +24,8 @@ const WORKFLOW_RUNS_FILTER_PARAMS: Record<string, FilterParamFormat> = {
 };
 
 /**
- * The requests tab's filter params, as `use-logs-url-state.ts` writes them. `urlPattern`, one exact route, comes only
- * from links such as the Copilot's own `dashboardPath`.
+ * The requests tab's filter params, as `http-logs/logs-url-params.ts` writes them. `urlPattern`, one exact route, comes
+ * only from links such as the Copilot's own `dashboardPath`.
  */
 const REQUESTS_FILTER_PARAMS: Record<string, FilterParamFormat> = {
   status: 'value',
