@@ -363,6 +363,27 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       },
     },
   },
+  [EmailProviderIdEnum.Mailjet]: {
+    sourceStep: {
+      title: 'Copy your API key and secret',
+      description: () =>
+        'In Mailjet, open Account settings, then API key management, and copy the API key and its Secret key.',
+      buttonLabel: 'Open Mailjet API keys',
+      url: 'https://app.mailjet.com/account/apikeys',
+    },
+    credentialsTitle: 'Paste the API key and secret',
+    credentialsDescription: 'The From address must be a sender or domain you’ve validated in Mailjet.',
+    fieldOrder: [
+      CredentialsKeyEnum.ApiKey,
+      CredentialsKeyEnum.SecretKey,
+      CredentialsKeyEnum.From,
+      CredentialsKeyEnum.SenderName,
+    ],
+    fieldOverrides: {
+      ...SENDER_OVERRIDES,
+      [CredentialsKeyEnum.SecretKey]: { displayName: 'Secret key' },
+    },
+  },
   [EmailProviderIdEnum.Mandrill]: {
     sourceStep: {
       title: 'Create an API key for Novu',

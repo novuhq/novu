@@ -137,6 +137,7 @@ const GUIDED_SETUP_PROVIDERS = [
   EmailProviderIdEnum.Resend,
   EmailProviderIdEnum.Mandrill,
   EmailProviderIdEnum.SendGrid,
+  EmailProviderIdEnum.Mailjet,
   EmailProviderIdEnum.SES,
   EmailProviderIdEnum.Mailgun,
   EmailProviderIdEnum.Postmark,
