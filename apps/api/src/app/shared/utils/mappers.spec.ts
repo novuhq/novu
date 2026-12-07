@@ -27,4 +27,14 @@ describe('buildApiKeyRequestLog', () => {
     expect(stored.message[0]).to.equal('topic key 0 is not valid');
     expect(stored.message.length).to.be.within(1, 99);
   });
+
+  it('caps the stored error body at 2 KB of bytes, not characters, for a non-ASCII message', () => {
+    const message = `Topic name ${'€'.repeat(1500)} is too long`;
+    const errorDto = { statusCode: 400, timestamp: '2026-12-06T00:00:00.000Z', path: '/v1/topics', message };
+    const row = buildApiKeyRequestLog(req, 400, user, { startedAt: Date.now(), duration: 1 }, errorDto);
+    const body = row?.response_body ?? '';
+
+    expect(Buffer.byteLength(body)).to.be.at.most(2048);
+    expect(JSON.parse(body).message).to.match(/^Topic name €+…$/);
+  });
 });

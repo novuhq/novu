@@ -24,7 +24,7 @@ type StoredErrorBody = {
 
 // Integration routes take and return provider credentials, so their rows keep no body at all.
 const INTEGRATIONS_ROUTE = '/v1/integrations';
-const MAX_ERROR_BODY_LENGTH = 2048;
+const MAX_ERROR_BODY_BYTES = 2048;
 const ELLIPSIS = '…';
 
 function extractTransactionIdFromBody(body: unknown): string | undefined {
@@ -122,7 +122,7 @@ function buildErrorBody(errorDto: ErrorDto, statusCode: number): string {
 }
 
 /**
- * The body as JSON of at most MAX_ERROR_BODY_LENGTH characters that still parses. Over the limit it keeps the first
+ * The body as JSON of at most MAX_ERROR_BODY_BYTES (UTF-8) that still parses. Over the limit it keeps the first
  * field messages that fit, and drops them all only if none does; then it cuts the message, then the path.
  */
 function toCappedJson(body: StoredErrorBody): string {
@@ -146,7 +146,7 @@ function toCappedJson(body: StoredErrorBody): string {
 }
 
 function fits(body: StoredErrorBody): boolean {
-  return JSON.stringify(body).length <= MAX_ERROR_BODY_LENGTH;
+  return Buffer.byteLength(JSON.stringify(body)) <= MAX_ERROR_BODY_BYTES;
 }
 
 /** The largest count from 0 to `max` that fits, given that a smaller count never makes the body longer. */
@@ -180,21 +180,14 @@ function shortenMessage(body: StoredErrorBody): StoredErrorBody['message'] {
   return first === undefined ? undefined : [first];
 }
 
-/** `text` cut from its end, with an ellipsis, until the body `build` makes of it fits; undefined if nothing does. */
+/** `text` cut from its end, with an ellipsis, so the body `build` makes of it fits; undefined if nothing does. */
 function shortenToFit(text: string, build: (text: string) => StoredErrorBody): string | undefined {
-  let current = text;
-  let overflow = JSON.stringify(build(current)).length - MAX_ERROR_BODY_LENGTH;
+  if (fits(build(text))) return text;
 
-  while (overflow > 0) {
-    const keep = current.length - overflow - ELLIPSIS.length;
+  const cut = (kept: number) => `${text.slice(0, kept)}${ELLIPSIS}`;
+  const kept = largestFitting(text.length - 1, (count) => fits(build(cut(count))));
 
-    if (keep <= 0) return undefined;
-
-    current = `${current.slice(0, keep)}${ELLIPSIS}`;
-    overflow = JSON.stringify(build(current)).length - MAX_ERROR_BODY_LENGTH;
-  }
-
-  return current;
+  return kept > 0 ? cut(kept) : undefined;
 }
 
 function isMessage(message: unknown): message is string | string[] {
