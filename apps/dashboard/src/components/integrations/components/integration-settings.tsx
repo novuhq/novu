@@ -66,6 +66,7 @@ import { useSlackCredentialsPasteFallback } from './use-slack-credentials-paste-
 import { useWhatsAppCredentialsPasteFallback } from './use-whatsapp-credentials-paste-fallback';
 import {
   ACTIVITY_TRACKING_ENABLER,
+  channelNoun,
   cleanCredentials,
   hasGuidedActivityTracking,
   isDemoIntegration,
@@ -224,6 +225,23 @@ function resolveSetupMode({
   if (isLocked) return 'quick';
 
   return selected;
+}
+
+/**
+ * Why Primary can't be switched off, or undefined when it can: a channel keeps a primary, so the only provider on it
+ * in its environment stays primary.
+ */
+function getPrimaryLockReason(
+  integration: IIntegration | undefined,
+  hasOtherProviders: boolean | undefined,
+  environmentName: string | undefined
+): string | undefined {
+  if (!integration?.primary || hasOtherProviders) return undefined;
+
+  const noun = channelNoun(integration.channel);
+  const where = environmentName ? ` in ${environmentName}` : '';
+
+  return `${integration.name} is the only ${noun} provider${where}, so it stays primary. Add another ${noun} provider${where} to make that one primary instead.`;
 }
 
 function generateSlug(name: string): string {
@@ -603,6 +621,7 @@ export function IntegrationSettings({
   const credentialPaths = providerCredentials.map((credential) => `credentials.${credential.key}` as const);
   const integrationEnvironment = environments?.find((env) => env._id === integration?._environmentId);
   const canVerifyCredentials = !!integration && !!integrationEnvironment && canVerifyIntegration(integration);
+  const primaryLockReason = getPrimaryLockReason(integration, hasOtherProviders, integrationEnvironment?.name);
 
   const {
     mutate: verifyCredentials,
@@ -774,7 +793,7 @@ export function IntegrationSettings({
                 mode={mode}
                 isReadOnly={isReadOnly}
                 hidePrimarySelector={!isChannelSupportPrimary}
-                disabledPrimary={!hasOtherProviders && integration?.primary}
+                disabledPrimaryReason={primaryLockReason}
                 configurations={provider.configurations}
                 integrationId={integration?._id}
                 isDemo={isDemo}
@@ -817,7 +836,7 @@ export function IntegrationSettings({
         mode={mode}
         isReadOnly={isReadOnly}
         hidePrimarySelector={!isChannelSupportPrimary}
-        disabledPrimary={!hasOtherProviders && integration?.primary}
+        disabledPrimaryReason={primaryLockReason}
         // Activity tracking is step 3 of the guided setups, so it isn't repeated here; the rest stays.
         configurations={
           guidedSetupProviderId
@@ -1144,7 +1163,7 @@ export function IntegrationSettings({
                   mode={mode}
                   isReadOnly={isReadOnly}
                   hidePrimarySelector={!isChannelSupportPrimary}
-                  disabledPrimary={!hasOtherProviders && integration?.primary}
+                  disabledPrimaryReason={primaryLockReason}
                   configurations={provider.configurations}
                   integrationId={integration?._id}
                   isDemo={isDemo}
