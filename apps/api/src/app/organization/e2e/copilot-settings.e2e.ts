@@ -24,15 +24,74 @@ describe('Copilot settings - /organizations/settings/copilot #novu-v2', () => {
       .patch('/v1/organizations/settings/copilot')
       .send({ slackEnabled: true })
       .expect(200);
-    expect(slackOn.data).to.deep.equal({ dashboardEnabled: false, slackEnabled: true, editsEnabled: true });
+    expect(slackOn.data).to.deep.include({ dashboardEnabled: false, slackEnabled: true, editsEnabled: true });
 
     await session.testAgent.patch('/v1/organizations/settings/copilot').send({ editsEnabled: false }).expect(200);
 
     const organization = await organizationRepository.findById(session.organization._id);
-    expect(organization?.copilotSettings).to.deep.equal({ slackEnabled: true, editsEnabled: false });
+    expect(organization?.copilotSettings).to.deep.include({ slackEnabled: true, editsEnabled: false });
+    expect(organization?.copilotSettings).to.not.have.property('dashboardEnabled');
 
     const { body } = await session.testAgent.get('/v1/organizations/settings/copilot').expect(200);
-    expect(body.data).to.deep.equal({ dashboardEnabled: false, slackEnabled: true, editsEnabled: false });
+    expect(body.data).to.deep.include({ dashboardEnabled: false, slackEnabled: true, editsEnabled: false });
+  });
+
+  it('turns the dashboard and Slack on and off on their own', async () => {
+    await session.updateEETokenClaims({ firstName: 'Ada', lastName: 'Lovelace' });
+    const { body: dashboardOn } = await session.testAgent
+      .patch('/v1/organizations/settings/copilot')
+      .send({ dashboardEnabled: true })
+      .expect(200);
+    expect(dashboardOn.data).to.deep.include({ dashboardEnabled: true, slackEnabled: false });
+    const enabledRecord = { enabledBy: { name: 'Ada Lovelace' }, enabledAt: dashboardOn.data.enabledAt };
+
+    await session.updateEETokenClaims({ firstName: 'Grace', lastName: 'Hopper' });
+    const { body: slackOn } = await session.testAgent
+      .patch('/v1/organizations/settings/copilot')
+      .send({ slackEnabled: true })
+      .expect(200);
+    expect(slackOn.data).to.deep.include({ dashboardEnabled: true, slackEnabled: true, ...enabledRecord });
+
+    const { body: dashboardOff } = await session.testAgent
+      .patch('/v1/organizations/settings/copilot')
+      .send({ dashboardEnabled: false })
+      .expect(200);
+    expect(dashboardOff.data).to.deep.include({ dashboardEnabled: false, slackEnabled: true, ...enabledRecord });
+
+    const { body: allOff } = await session.testAgent
+      .patch('/v1/organizations/settings/copilot')
+      .send({ slackEnabled: false })
+      .expect(200);
+    expect(allOff.data).to.deep.equal({ dashboardEnabled: false, slackEnabled: false, editsEnabled: true });
+  });
+
+  it('records who turned Copilot on from Slack while it was off everywhere', async () => {
+    await session.updateEETokenClaims({ firstName: 'Ada', lastName: 'Lovelace' });
+
+    const { body } = await session.testAgent
+      .patch('/v1/organizations/settings/copilot')
+      .send({ slackEnabled: true })
+      .expect(200);
+
+    expect(body.data).to.deep.include({
+      dashboardEnabled: false,
+      slackEnabled: true,
+      enabledBy: { name: 'Ada Lovelace' },
+    });
+  });
+
+  it('keeps Slack on when the dashboard is turned off for an organization that saved only the dashboard', async () => {
+    await organizationRepository.update(
+      { _id: session.organization._id },
+      { $set: { copilotSettings: { dashboardEnabled: true } } }
+    );
+
+    const { body } = await session.testAgent
+      .patch('/v1/organizations/settings/copilot')
+      .send({ dashboardEnabled: false })
+      .expect(200);
+
+    expect(body.data).to.deep.include({ dashboardEnabled: false, slackEnabled: true });
   });
 
   it('records who turned the dashboard on, and when', async () => {

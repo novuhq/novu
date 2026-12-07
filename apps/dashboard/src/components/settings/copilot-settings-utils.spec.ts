@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { COPILOT_SETTINGS_ANCHOR, formatCopilotEnabledBy, getCopilotOrganizationName } from './copilot-settings-utils';
+import {
+  COPILOT_SETTINGS_ANCHOR,
+  formatCopilotEnabledBy,
+  getCopilotOrganizationName,
+  getCopilotSwitchChange,
+} from './copilot-settings-utils';
 
 const ENABLED_AT = '2026-11-30T12:00:00.000Z';
+
+describe('getCopilotSwitchChange', () => {
+  it('changes only the switch turned on or off, so the dashboard and Slack stay apart', () => {
+    expect(getCopilotSwitchChange('dashboard', true)).toEqual({ dashboardEnabled: true });
+    expect(getCopilotSwitchChange('slack', false)).toEqual({ slackEnabled: false });
+  });
+});
 
 describe('COPILOT_SETTINGS_ANCHOR', () => {
   it('is not a Clerk route, so the organization profile keeps its general page', () => {

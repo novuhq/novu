@@ -41,6 +41,14 @@ describe('getOptimisticCopilotSettings', () => {
     expect(getOptimisticCopilotSettings(ENABLED, { editsEnabled: false })).toEqual({ ...ENABLED, editsEnabled: false });
   });
 
+  it('waits for the API to turn Slack on, and keeps who turned Copilot on while Slack stays on', () => {
+    expect(getOptimisticCopilotSettings(ENABLED, { slackEnabled: true })).toBeUndefined();
+    expect(getOptimisticCopilotSettings(ENABLED, { dashboardEnabled: false })).toEqual({
+      ...ENABLED,
+      dashboardEnabled: false,
+    });
+  });
+
   it('ignores a change left undefined', () => {
     expect(getOptimisticCopilotSettings(ENABLED, { slackEnabled: undefined })).toEqual(ENABLED);
   });

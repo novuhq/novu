@@ -9,6 +9,7 @@ import { COPILOT_SETTINGS_ANCHOR, formatCopilotEnabledBy } from './copilot-setti
 import { useCopilotOptIn } from './use-copilot-opt-in';
 
 const COPILOT_SWITCH_ID = 'copilot-setting-enabled';
+const SLACK_SWITCH_ID = 'copilot-setting-slack';
 const EDITS_SWITCH_ID = 'copilot-setting-edits';
 
 /** Scrolls the section into view when the URL names it. */
@@ -61,13 +62,16 @@ function CopilotSettingRow({
 
 /**
  * The organization's Novu Copilot switches. Every member sees them; changing one needs the org settings permission.
- * Turning Copilot on asks for the admin's consent first; turning it off doesn't.
+ * The dashboard and Slack turn on and off on their own. Turning the first one on asks for the admin's consent; turning
+ * one off doesn't.
  */
 export function CopilotSettingsSection() {
   const { data, settings, isLoading } = useCopilotSettings();
   const updateCopilotSettings = useUpdateCopilotSettings();
   const { canChange, requestEnable, turnOff, consentDialog } = useCopilotOptIn();
   const sectionRef = useRef<HTMLDivElement>(null);
+  // Who consented covers both switches: it shows under the dashboard's while that one is on, else under Slack's.
+  const enabledBy = formatCopilotEnabledBy(data);
 
   useScrollToCopilotSettings(sectionRef);
 
@@ -88,10 +92,19 @@ export function CopilotSettingsSection() {
             switchId={COPILOT_SWITCH_ID}
             title="Novu Copilot"
             description="Ask Copilot to explain runs, fix failures and edit workflows. It reads your workflows, subscribers and activity with each person’s own role. Data is never used for training."
-            footnote={formatCopilotEnabledBy(data)}
+            footnote={settings.dashboardEnabled ? enabledBy : undefined}
             checked={settings.dashboardEnabled}
             disabled={!canChange || isLoading}
             onCheckedChange={(checked) => (checked ? requestEnable() : turnOff())}
+          />
+          <CopilotSettingRow
+            switchId={SLACK_SWITCH_ID}
+            title="Copilot in Slack"
+            description="Members can @Novu in channels where the app is installed. Replies link back to the dashboard."
+            footnote={settings.dashboardEnabled ? undefined : enabledBy}
+            checked={settings.slackEnabled}
+            disabled={!canChange || isLoading}
+            onCheckedChange={(checked) => (checked ? requestEnable({ copilotSwitch: 'slack' }) : turnOff('slack'))}
           />
           <CopilotSettingRow
             switchId={EDITS_SWITCH_ID}

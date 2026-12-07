@@ -18,12 +18,13 @@ export class CopilotSettingsDto {
 
   @ApiPropertyOptional({
     type: CopilotEnabledByDto,
-    description: 'The admin who turned Copilot on. Present while the dashboard switch is on.',
+    description: 'The admin who turned Copilot on. Present while Copilot is on in the dashboard or in Slack.',
   })
   enabledBy?: CopilotEnabledByDto;
 
   @ApiPropertyOptional({
-    description: 'When the admin turned Copilot on, as an ISO 8601 date. Present while the dashboard switch is on.',
+    description:
+      'When the admin turned Copilot on, as an ISO 8601 date. Present while Copilot is on in the dashboard or in Slack.',
   })
   enabledAt?: string;
 }

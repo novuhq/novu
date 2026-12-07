@@ -12,6 +12,17 @@ export function getCopilotOrganizationName(name: string | null | undefined): str
   return name?.trim() || 'your organization';
 }
 
+/** Where an admin turns Copilot on or off, each with its own switch. */
+export type CopilotSwitch = 'dashboard' | 'slack';
+
+/** The change that turns `copilotSwitch` on or off. */
+export function getCopilotSwitchChange(
+  copilotSwitch: CopilotSwitch,
+  isEnabled: boolean
+): Pick<CopilotSettings, 'dashboardEnabled'> | Pick<CopilotSettings, 'slackEnabled'> {
+  return copilotSwitch === 'slack' ? { slackEnabled: isEnabled } : { dashboardEnabled: isEnabled };
+}
+
 /**
  * "Enabled by Dima Grossman on Nov 30, 2026". The API sends who and when together, only while Copilot is on, and
  * stores an empty name for a user with neither a name nor an email.
