@@ -1,7 +1,7 @@
 {
   "name": "@novu/dashboard",
   "private": true,
-  "version": "3.21.1",
+  "version": "2.15.0",
   "type": "module",
   "portless": {
     "name": "dashboard.novu"
