@@ -1,4 +1,5 @@
 import {
+  CHANNELS_WITH_PRIMARY,
   ChannelTypeEnum,
   EnvironmentTypeEnum,
   type IEnvironment,
@@ -17,10 +18,10 @@ import {
   RiInformationLine,
   RiMoreFill,
   RiStackLine,
+  RiStarFill,
 } from 'react-icons/ri';
-import { Badge } from '@/components/primitives/badge';
+import { Badge, BadgeIcon } from '@/components/primitives/badge';
 import { Button } from '@/components/primitives/button';
-import { CompactButton } from '@/components/primitives/button-compact';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -96,8 +97,17 @@ function DuplicateTargetItems({ targets, note, isDuplicating, onDuplicate }: Dup
 
 const DUPLICATE_MENU_CLASS = cn('bg-bg-white flex w-64 flex-col gap-0.5 rounded-xl border-0 p-1.5', POPOVER_SHADOW);
 
-/** "Copy to…" beside the environment's name: only the environments it isn't set up in yet. */
-function CopyToMenu({ targets, ...props }: DuplicateMenuProps) {
+/**
+ * The environment header's 28px buttons: white, with the design's neutral ring and drop (Light/Buttons/neutral),
+ * 13px label and 15px icon.
+ */
+const ENV_HEADER_BUTTON_CLASS = cn(
+  'text-text-strong h-7 shrink-0 gap-1.5 rounded-md border-0 px-2 text-[13px] font-medium leading-[1.1] [&>svg]:size-[15px]',
+  'shadow-[0_1px_2px_0_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.08)] hover:shadow-[0_1px_2px_0_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.08)]'
+);
+
+/** "Duplicate to…" beside the environment's name: only the environments it isn't set up in yet. */
+function DuplicateToMenu({ targets, ...props }: DuplicateMenuProps) {
   const copyable = targets.filter((target) => !target.existing);
   const button = (
     <Button
@@ -107,9 +117,9 @@ function CopyToMenu({ targets, ...props }: DuplicateMenuProps) {
       size="2xs"
       leadingIcon={RiFileCopyLine}
       disabled={copyable.length === 0 || props.isDuplicating}
-      className="text-text-strong h-7 shrink-0 rounded-md px-2 text-[13px] leading-[1.1]"
+      className={ENV_HEADER_BUTTON_CLASS}
     >
-      {props.isDuplicating ? 'Copying…' : 'Copy to…'}
+      {props.isDuplicating ? 'Duplicating…' : 'Duplicate to…'}
     </Button>
   );
 
@@ -172,12 +182,13 @@ function EnvironmentActionsMenu({
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <CompactButton
-          icon={RiMoreFill}
-          variant="stroke"
-          size="md"
-          // Matches the 28px "Copy to…" button beside it.
-          className="size-7 shrink-0"
+        <Button
+          type="button"
+          variant="secondary"
+          mode="outline"
+          size="2xs"
+          leadingIcon={RiMoreFill}
+          className={cn(ENV_HEADER_BUTTON_CLASS, 'w-7 px-0')}
           aria-label={`${environment?.name ?? 'Environment'} actions`}
         />
       </DropdownMenuTrigger>
@@ -226,11 +237,12 @@ type EnvironmentActionsProps = {
 };
 
 /**
- * The open environment's name, with "Copy to…" for the environments it can be copied into and the ⋯ menu of actions
- * on the integration in this environment (env title).
+ * The open environment's name, a Primary badge when it's the channel's primary here, "Duplicate to…" for the
+ * environments it can be copied into, and the ⋯ menu of actions on the integration in this environment (env title).
  */
 export function EnvironmentTitle({
   environment,
+  integration,
   duplicateTargets,
   duplicateNote,
   isDuplicating,
@@ -238,18 +250,29 @@ export function EnvironmentTitle({
   ...actions
 }: EnvironmentActionsProps & {
   environment?: IEnvironment;
-  /** Empty where it can't be copied, which hides "Copy to…". */
+  integration: IIntegration;
+  /** Empty where it can't be copied, which hides "Duplicate to…". */
   duplicateTargets: DuplicateTarget[];
   duplicateNote: string;
   isDuplicating: boolean;
   onDuplicate: (environment: IEnvironment) => void;
 }) {
+  const isPrimary =
+    !!integration.primary && !!integration.channel && CHANNELS_WITH_PRIMARY.includes(integration.channel);
+
   return (
     <div className="flex items-center gap-2">
       <EnvironmentBranchIcon environment={environment} size="sm" />
-      <h3 className="text-label-sm text-text-strong flex-1 truncate">{environment?.name ?? 'Environment'}</h3>
+      <h3 className="text-label-sm text-text-strong min-w-0 truncate">{environment?.name ?? 'Environment'}</h3>
+      {isPrimary && (
+        <Badge variant="lighter" color="orange" size="md" className="shrink-0 gap-0.5 pl-1 pr-2">
+          <BadgeIcon as={RiStarFill} className="mx-0" />
+          Primary
+        </Badge>
+      )}
+      <span className="flex-1" aria-hidden="true" />
       {duplicateTargets.length > 0 && (
-        <CopyToMenu
+        <DuplicateToMenu
           targets={duplicateTargets}
           note={duplicateNote}
           isDuplicating={isDuplicating}
