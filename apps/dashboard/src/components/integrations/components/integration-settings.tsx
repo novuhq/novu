@@ -35,6 +35,7 @@ import { cn } from '../../../utils/ui';
 import { InlineToast } from '../../primitives/inline-toast';
 import { EnvironmentDropdown } from '../../side-navigation/environment-dropdown';
 import { IntegrationFormData } from '../types';
+import { CredentialLinkProvider } from './credential-link-context';
 import { CredentialSection } from './credential-section';
 import { CredentialsReplacementProvider } from './credentials-replacement-context';
 import { CustomSmtpSetup } from './custom-smtp-setup';
@@ -75,6 +76,7 @@ import {
   usesProviderSetupLayout,
 } from './utils/helpers';
 import { mergeSavedValues } from './utils/merge-saved-values';
+import { getApiKeyLink } from './utils/provider-api-key-links';
 import { CUSTOM_SMTP_DEFAULT_CREDENTIALS } from './utils/smtp-encryption';
 import { VerifyingIndicator } from './verifying-indicator';
 import { WhatsAppCredentialsPaste } from './whatsapp-credentials-paste';
@@ -545,8 +547,11 @@ export function IntegrationSettings({
     isAgentOnboarding,
   });
 
+  // The key field links to the provider's page for it; the guided and chat setups have their own steps for that.
+  const apiKeyLink = getApiKeyLink(provider);
+
   const credentialFields = (
-    <>
+    <CredentialLinkProvider value={apiKeyLink}>
       {provider?.id === ChatProviderIdEnum.MsTeams && (
         <InlineToast
           variant="tip"
@@ -610,7 +615,7 @@ export function IntegrationSettings({
           </div>
         )}
       </div>
-    </>
+    </CredentialLinkProvider>
   );
 
   const hasCredentialFields = !isDemo && (isToolWebhookProvider || providerCredentials.length > 0);
