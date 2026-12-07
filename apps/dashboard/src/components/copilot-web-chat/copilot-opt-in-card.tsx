@@ -5,12 +5,13 @@ import { Button } from '@/components/primitives/button';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { getCopilotOrganizationName } from '@/components/settings/copilot-settings-utils';
 import { useAuth } from '@/context/auth/hooks';
-import { useCopilotAdminCount } from '@/hooks/use-copilot-settings';
+import { useCopilotAdminCount, useCopilotPreviousUse } from '@/hooks/use-copilot-settings';
 import { cn } from '@/utils/ui';
 import {
   type CopilotOptInThread,
   formatCopilotAdminCount,
   getCopilotEnabledStep,
+  getCopilotOffNotice,
   getCopilotRequestLink,
 } from './copilot-opt-in';
 import { CopilotUserBubble } from './copilot-thread-parts';
@@ -118,6 +119,33 @@ function CopilotOptInCard({
         {canChange ? <AdminFooter onEnable={onEnable} onDismiss={onDismiss} /> : <MemberFooter />}
       </div>
     </section>
+  );
+}
+
+/**
+ * The workflow editor's empty Copilot while Copilot is off says so before the first question, and tells members who
+ * chatted with the previous Copilot that it changed. It waits for that answer, so the heading never appears late.
+ */
+export function CopilotOffNotice({ canChange }: { canChange: boolean }) {
+  const { currentOrganization } = useAuth();
+  const { data: hasUsedPreviousCopilot, isLoading } = useCopilotPreviousUse({ enabled: true });
+
+  if (isLoading) return null;
+
+  const { title, body } = getCopilotOffNotice({
+    organizationName: getCopilotOrganizationName(currentOrganization?.name),
+    canChange,
+    hasUsedPreviousCopilot: !!hasUsedPreviousCopilot,
+  });
+
+  return (
+    <div role="note" className="flex items-start gap-2 rounded-lg border border-stroke-soft bg-bg-weak p-3">
+      <BroomSparkle className="mt-0.5 size-3.5 shrink-0 text-text-sub" aria-hidden />
+      <div className="flex flex-col gap-0.5">
+        {title && <span className="text-label-xs font-medium text-text-strong">{title}</span>}
+        <span className="text-label-xs text-text-sub">{body}</span>
+      </div>
+    </div>
   );
 }
 

@@ -255,7 +255,8 @@ export function CreateWorkflowModal({ mode, workflowId }: { mode: 'create' | 'du
   };
 
   const isDuplicateMode = mode === 'duplicate';
-  // Guided generation is the workflow editor's Copilot, which keeps working while an admin has Copilot turned off.
+  // Guided generation hands the prompt to the workflow editor's Copilot, which holds it while Copilot is turned off
+  // and asks to turn it on.
   const showTabs = IS_AI_FEATURES_ENABLED && !isDuplicateMode;
   const showGuidedContent = showTabs && tab === 'guided';
   const showManualContent = !showGuidedContent;

@@ -103,7 +103,7 @@ function useVisitCopilotMode(workflowSlug: string | undefined, visitKey: string)
   }
 
   // On self-hosted Novu the popover says the Copilot only runs on Novu Cloud, whichever Copilot the flags pick. Copilot
-  // turned off in Organization settings leaves the editor's Copilot as it is.
+  // turned off in Organization settings leaves the previous Copilot as it is; the new one asks to turn it on.
   if (IS_SELF_HOSTED) {
     return { mode: 'web-chat-popover', isLegacyMigrationPending: false };
   }
@@ -169,7 +169,7 @@ export function CopilotModeProvider({ workflowSlug, children }: { workflowSlug?:
   return (
     <CopilotModeContext.Provider value={mode}>
       <LegacyCopilotMigrationContext.Provider value={isLegacyMigrationPending}>
-        <CopilotWebChatProvider surface={surface} conversationScope={conversationScope} isWorkflowEditor>
+        <CopilotWebChatProvider surface={surface} conversationScope={conversationScope}>
           {children}
           {surface && !IS_SELF_HOSTED && <CopilotPendingPrompt />}
           {surface === 'popover' && <CopilotPopoverMount />}

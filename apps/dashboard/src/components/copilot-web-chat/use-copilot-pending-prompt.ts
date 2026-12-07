@@ -14,7 +14,8 @@ export type CopilotPromptLocationState = { copilotPrompt: string };
 
 /**
  * Puts the prompt from the navigation state in the revealed composer right away, so it stays visible if the Copilot
- * never connects, and sends it as the first message once connected unless it was edited or sent meanwhile.
+ * never connects, and sends it as the first message once connected unless it was edited or sent meanwhile. While
+ * Copilot is off it is held under the card that asks to turn Copilot on instead, and goes out once an admin does.
  * A copy in session storage brings it back after a reload; it is then sent only into an empty thread.
  * Leaving the workflow it was created for before then drops it, so it never builds onto another workflow.
  */
@@ -23,12 +24,14 @@ export function useCopilotPendingPrompt() {
   const navigate = useNavigate();
   const { workflowSlug = '' } = useParams<{ workflowSlug?: string }>();
   const workflowId = getIdFromSlug({ slug: workflowSlug, divider: WORKFLOW_DIVIDER });
-  const { chat, pageContext, draft, setDraft, open, sendMessage } = useCopilotWebChat();
+  const { chat, optIn, pageContext, draft, setDraft, open, sendMessage } = useCopilotWebChat();
   const locationPrompt = (location.state as Partial<CopilotPromptLocationState> | null)?.copilotPrompt;
   const [pendingPrompt, setPendingPrompt] = useState<PendingCopilotPrompt>();
-  const isReady = !!chat && !chat.isLoading && !!pageContext?.workflowId;
+  const isReady = (!!optIn || (!!chat && !chat.isLoading)) && !!pageContext?.workflowId;
   // A failed history load shows no messages, so it does not count as empty.
-  const isThreadEmpty = !!chat && chat.messages.length === 0 && !chat.error;
+  const isThreadEmpty = optIn
+    ? optIn.thread.questions.length === 0
+    : !!chat && chat.messages.length === 0 && !chat.error;
 
   // Runs before the router-state effect below, so a fresh prompt is not restored a second time from its own copy.
   useEffect(() => {

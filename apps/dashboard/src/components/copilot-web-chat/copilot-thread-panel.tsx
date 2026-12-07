@@ -1,5 +1,5 @@
 import type { AgentMessage } from '@novu/js';
-import type { CopilotFollowUp } from '@novu/shared';
+import { type CopilotFollowUp, isCopilotEditorTurn } from '@novu/shared';
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { RiArrowRightSLine, RiCloseLine, RiCornerDownLeftLine, RiErrorWarningFill, RiStopFill } from 'react-icons/ri';
 import { CopilotSlackConnectBanner } from '@/components/agents/copilot-slack-connect-banner';
@@ -15,7 +15,7 @@ import { CopilotBlockedComposer, CopilotBlockedState } from './copilot-blocked-s
 import { CopilotEmptyHero } from './copilot-empty-hero';
 import { CopilotHistoryPanel } from './copilot-history-panel';
 import { findOptInTurnPromptId, getCopilotEnabledStep, getOptInComposerLock } from './copilot-opt-in';
-import { CopilotOptInThreadView } from './copilot-opt-in-card';
+import { CopilotOffNotice, CopilotOptInThreadView } from './copilot-opt-in-card';
 import { type CopilotPanelCopy, getCopilotPanelCopy } from './copilot-pages';
 import { CopilotErrorNotice, CopilotThinkingIndicator } from './copilot-thread-parts';
 import { type CopilotOptInValue, useCopilotWebChat } from './copilot-web-chat-context';
@@ -31,13 +31,16 @@ import {
 } from './copilot-web-chat-utils';
 import { useCopilotFollowUp } from './use-copilot-follow-up';
 
-/** The page's hero and its suggestions, each sent as a message (held instead while Copilot is off on a page). */
+/** The page's hero and its suggestions, each sent as a message (held instead while Copilot is off). */
 function EmptyState({
   copy,
   suggestions,
+  notice,
 }: {
   copy: CopilotPanelCopy['emptyState'];
   suggestions: CopilotPanelCopy['suggestions'];
+  /** Shown under the hero, as the workflow editor says Copilot is off. */
+  notice?: ReactNode;
 }) {
   const { sendMessage, surface, pageContext } = useCopilotWebChat();
   const track = useTelemetry();
@@ -52,6 +55,7 @@ function EmptyState({
     <div className="flex flex-1 flex-col overflow-y-auto px-4 pb-3 pt-4">
       <div className="my-auto flex flex-col gap-4">
         <CopilotEmptyHero title={copy.title} body={copy.body} />
+        {notice}
         {suggestions.length > 0 && (
           <div className="relative flex flex-col rounded-[10px] border border-stroke-white bg-bg-weak p-1">
             <div className="px-2 py-1.5 font-code text-code-xs uppercase text-text-sub">Try asking</div>
@@ -458,13 +462,16 @@ function ThreadBody({
 }
 
 /**
- * A page while Copilot is off: the page's empty state, then the questions asked, each held instead of sent, with the
- * card that asks to turn Copilot on under the newest one. Admins answer the card before asking more.
+ * A page or the workflow editor while Copilot is off: the empty state, then the questions asked, each held instead of
+ * sent, with the card that asks to turn Copilot on under the newest one. Admins answer the card before asking more. The
+ * editor's empty state also says Copilot is off, since its Copilot used to answer right away.
  */
 function OptInPanel({ optIn, copy }: { optIn: CopilotOptInValue; copy: CopilotPanelCopy }) {
   const { canChange, requestEnable, consentDialog } = useCopilotOptIn();
+  const { pageContext } = useCopilotWebChat();
   const { thread, release, cancelRelease, dismiss } = optIn;
   const hasQuestions = thread.questions.length > 0;
+  const isWorkflowEditor = !!pageContext && isCopilotEditorTurn(pageContext);
 
   return (
     <>
@@ -476,7 +483,11 @@ function OptInPanel({ optIn, copy }: { optIn: CopilotOptInValue; copy: CopilotPa
           onDismiss={dismiss}
         />
       ) : (
-        <EmptyState copy={copy.emptyState} suggestions={copy.suggestions} />
+        <EmptyState
+          copy={copy.emptyState}
+          suggestions={copy.suggestions}
+          notice={isWorkflowEditor && <CopilotOffNotice canChange={canChange} />}
+        />
       )}
       <Composer
         hasMessages={hasQuestions}

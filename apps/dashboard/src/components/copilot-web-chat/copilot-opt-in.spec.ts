@@ -10,6 +10,7 @@ import {
   findOptInTurnPromptId,
   formatCopilotAdminCount,
   getCopilotEnabledStep,
+  getCopilotOffNotice,
   getCopilotOffState,
   getCopilotRequestLink,
   getHeldQuestion,
@@ -42,56 +43,63 @@ describe('getCopilotOffState', () => {
   const on = { data: { dashboardEnabled: true }, isLoading: false, isError: false };
   const loading = { data: undefined, isLoading: true, isError: false };
 
-  it('blocks nothing in the workflow editor while an admin has Copilot turned off', () => {
-    expect(getCopilotOffState({ ...cloud, isWorkflowEditor: true, settings: off })).toBe('none');
+  it('asks to turn Copilot on while it is turned off, in the workflow editor too', () => {
+    expect(getCopilotOffState({ ...cloud, settings: off })).toBe('opt-in');
   });
 
-  it('does not wait for the organization settings in the workflow editor', () => {
-    expect(getCopilotOffState({ ...cloud, isWorkflowEditor: true, settings: loading })).toBe('none');
+  it('reads Copilot as off while it was never turned on', () => {
+    expect(getCopilotOffState({ ...cloud, settings: { data: {}, isLoading: false, isError: false } })).toBe('opt-in');
   });
 
-  it('asks to turn Copilot on from a dashboard page while it is turned off', () => {
-    expect(getCopilotOffState({ ...cloud, isWorkflowEditor: false, settings: off })).toBe('opt-in');
+  it('waits for the organization settings', () => {
+    expect(getCopilotOffState({ ...cloud, settings: loading })).toBe('pending');
   });
 
-  it('reads Copilot as off on a dashboard page while it was never turned on', () => {
-    expect(
-      getCopilotOffState({
-        ...cloud,
-        isWorkflowEditor: false,
-        settings: { data: {}, isLoading: false, isError: false },
-      })
-    ).toBe('opt-in');
+  it('runs once Copilot is on', () => {
+    expect(getCopilotOffState({ ...cloud, settings: on })).toBe('none');
   });
 
-  it('waits for the organization settings on a dashboard page', () => {
-    expect(getCopilotOffState({ ...cloud, isWorkflowEditor: false, settings: loading })).toBe('pending');
-  });
-
-  it('runs on a dashboard page once Copilot is on', () => {
-    expect(getCopilotOffState({ ...cloud, isWorkflowEditor: false, settings: on })).toBe('none');
-  });
-
-  it('runs on a dashboard page when the settings fail to load, since the agent checks the switch on every turn', () => {
+  it('runs when the settings fail to load, since the agent checks the switch on every turn', () => {
     // Read as off, an organization that has Copilot on would show its members the card and ask its admins again.
     const failed = { data: undefined, isLoading: false, isError: true };
 
-    expect(getCopilotOffState({ ...cloud, isWorkflowEditor: false, settings: failed })).toBe('none');
+    expect(getCopilotOffState({ ...cloud, settings: failed })).toBe('none');
   });
 
   it('keeps the last read when reading the settings again fails', () => {
-    expect(getCopilotOffState({ ...cloud, isWorkflowEditor: false, settings: { ...off, isError: true } })).toBe(
-      'opt-in'
-    );
+    expect(getCopilotOffState({ ...cloud, settings: { ...off, isError: true } })).toBe('opt-in');
   });
 
-  it.each([true, false])(
-    'keeps the cloud-only state everywhere on self-hosted Novu (workflow editor: %s)',
-    (isWorkflowEditor) => {
-      expect(getCopilotOffState({ isCloudOnly: true, isWorkflowEditor, settings: on })).toBe('cloud-only');
-      expect(getCopilotOffState({ isCloudOnly: true, isWorkflowEditor, settings: loading })).toBe('cloud-only');
-    }
-  );
+  it('keeps the cloud-only state on self-hosted Novu', () => {
+    expect(getCopilotOffState({ isCloudOnly: true, settings: on })).toBe('cloud-only');
+    expect(getCopilotOffState({ isCloudOnly: true, settings: loading })).toBe('cloud-only');
+  });
+});
+
+describe('getCopilotOffNotice', () => {
+  const organizationName = 'Acme';
+
+  it('tells a member who used the previous Copilot that it has a new experience', () => {
+    expect(getCopilotOffNotice({ organizationName, canChange: false, hasUsedPreviousCopilot: true })).toEqual({
+      title: 'Novu Copilot has a new experience',
+      body: 'Copilot is off for Acme. An Admin or Owner can enable it for everyone.',
+    });
+  });
+
+  it('only says Copilot is off to a member who never used the previous one', () => {
+    expect(getCopilotOffNotice({ organizationName, canChange: false, hasUsedPreviousCopilot: false })).toEqual({
+      body: 'Copilot is off for Acme. An Admin or Owner can enable it for everyone.',
+    });
+  });
+
+  it('tells an admin the first question enables it', () => {
+    expect(getCopilotOffNotice({ organizationName, canChange: true, hasUsedPreviousCopilot: false })).toEqual({
+      body: 'Copilot is off for Acme. Ask your first question to enable it for everyone.',
+    });
+    expect(getCopilotOffNotice({ organizationName, canChange: true, hasUsedPreviousCopilot: true }).title).toBe(
+      'Novu Copilot has a new experience'
+    );
+  });
 });
 
 describe('the question asked while Copilot is off', () => {

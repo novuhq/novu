@@ -5,31 +5,28 @@ import { ROUTES } from '@/utils/routes';
 import { type CopilotPageContext, getUserMessageText } from './copilot-web-chat-utils';
 
 /**
- * What the organization's Copilot switch does to one Copilot. `none`: it runs. `opt-in`: a dashboard page while an
- * admin has Copilot turned off takes questions but holds them, and asks to turn Copilot on. `pending`: a page waits for
- * the settings to know which. `cloud-only`: self-hosted Novu, where it can't run at all and says why.
+ * What the organization's Copilot switch does to one Copilot. `none`: it runs. `opt-in`: a page or the workflow editor
+ * while an admin has Copilot turned off takes questions but holds them, and asks to turn Copilot on. `pending`: it waits
+ * for the settings to know which. `cloud-only`: self-hosted Novu, where it can't run at all and says why.
  */
 export type CopilotOffState = 'none' | 'opt-in' | 'pending' | 'cloud-only';
 
 /**
- * The workflow editor keeps its Copilot while Copilot is turned off: its turns name a workflow and no page, which the
- * agent lets through (`isCopilotEditorTurn`). Only the cloud-only state reaches it, and that one never loads.
+ * The workflow editor waits for the opt-in like every page. Its previous Copilot doesn't read the switch, so an
+ * organization still on that one keeps it.
  *
- * A page whose settings failed to load runs: read as off, an organization that has Copilot on would show its members
+ * A Copilot whose settings failed to load runs: read as off, an organization that has Copilot on would show its members
  * the card and ask its admins to turn it on again, and the agent checks the switch on every turn anyway.
  */
 export function getCopilotOffState({
   isCloudOnly,
-  isWorkflowEditor,
   settings,
 }: {
   isCloudOnly: boolean;
-  isWorkflowEditor: boolean;
   /** The read of the organization's Copilot settings; `data` stays from the last read when reading again fails. */
   settings: { data?: Partial<CopilotSwitches>; isLoading: boolean; isError: boolean };
 }): CopilotOffState {
   if (isCloudOnly) return 'cloud-only';
-  if (isWorkflowEditor) return 'none';
   if (settings.isLoading) return 'pending';
   if (!settings.data && settings.isError) return 'none';
 
@@ -161,6 +158,26 @@ export function getOptInComposerLock({ thread, canChange }: { thread: CopilotOpt
   if (canChange && thread.held === 'asking') return { isLocked: true, placeholder: CHOOSE_AN_OPTION };
 
   return { isLocked: false };
+}
+
+/**
+ * What the workflow editor's empty Copilot says while Copilot is off, before the first question. Members who chatted
+ * with the previous Copilot are told it changed; everyone else only learns it's off and who can enable it.
+ */
+export function getCopilotOffNotice({
+  organizationName,
+  canChange,
+  hasUsedPreviousCopilot,
+}: {
+  organizationName: string;
+  canChange: boolean;
+  hasUsedPreviousCopilot: boolean;
+}): { title?: string; body: string } {
+  const body = canChange
+    ? `Copilot is off for ${organizationName}. Ask your first question to enable it for everyone.`
+    : `Copilot is off for ${organizationName}. An Admin or Owner can enable it for everyone.`;
+
+  return hasUsedPreviousCopilot ? { title: 'Novu Copilot has a new experience', body } : { body };
 }
 
 /** How many members can turn Copilot on; without a count to trust, it only says who can. */

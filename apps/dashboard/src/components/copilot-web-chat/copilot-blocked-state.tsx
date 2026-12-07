@@ -6,7 +6,7 @@ const BOOK_A_CALL_URL = 'https://cal.com/team/novu/intro?utm_campaign=copilot_cl
 
 /**
  * Takes the conversation's place when the Copilot can't run at all, which is only on self-hosted Novu, and says why.
- * Copilot turned off in Organization settings blocks nothing: the editor keeps it and pages ask to turn it on.
+ * Copilot turned off in Organization settings blocks nothing: the workflow editor and the pages ask to turn it on.
  */
 export function CopilotBlockedState() {
   const { root, icon } = linkButtonVariants({ variant: 'black', size: 'sm' });

@@ -177,27 +177,22 @@ export function CopilotWebChatProvider({
   children,
   surface,
   conversationScope,
-  isWorkflowEditor = false,
 }: {
   children: ReactNode;
   /** Where the conversation is shown, or `null` to not connect; picks the hotkeys and tags every Copilot telemetry event. */
   surface: CopilotSurface | null;
   /** Account, environment, and workflow (or the pages) the thread belongs to; it is resumed after a reload and reset when the scope changes. */
   conversationScope?: string;
-  /**
-   * The workflow editor's Copilot, whose turns name a workflow and no page: it keeps working while Copilot is turned
-   * off. The pages' Copilot holds questions then and asks to turn it on.
-   */
-  isWorkflowEditor?: boolean;
 }) {
   const shell = useShellState(surface);
   const [connected, setConnected] = useState<ConnectedState | null>(null);
   // The bridge mounts once the tenant context has been minted or failed to; failing leaves `connected` empty.
   const [isBridgeMounted, setIsBridgeMounted] = useState(false);
-  // A page doesn't connect while Copilot is turned off, so it opens no web-chat session for an organization that has
-  // it off, and a Copilot that only runs on Novu Cloud never connects anywhere. A save that turns Copilot on writes its
-  // reply into the settings, so the page starts connecting once it lands; the agent still checks the switch on every turn.
-  const offState = useCopilotOffState({ isWorkflowEditor });
+  // No Copilot connects while Copilot is turned off, the workflow editor's included, so it opens no web-chat session for
+  // an organization that has it off, and a Copilot that only runs on Novu Cloud never connects anywhere. A save that
+  // turns Copilot on writes its reply into the settings, so it starts connecting once it lands; the agent still checks
+  // the switch on every turn.
+  const offState = useCopilotOffState();
   const canConnect = !!surface && offState === 'none';
   // A link into another environment renders once with the old one before `EnvironmentProvider` catches up. A bridge
   // under that stale scope would take the chat handoff the link left for the new one, so none renders until then.

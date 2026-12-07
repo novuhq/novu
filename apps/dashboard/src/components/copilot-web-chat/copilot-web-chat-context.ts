@@ -28,12 +28,12 @@ export type CopilotWebChatContextValue = {
   isAvailable: boolean;
   /** Self-hosted Novu, where the Copilot never runs: the panel says it runs on Novu Cloud instead of connecting. */
   isCloudOnly: boolean;
-  /** The composer takes a question: the chat is connected, or a page holds it while Copilot is off (`optIn`). */
+  /** The composer takes a question: the chat is connected, or it is held while Copilot is off (`optIn`). */
   canAsk: boolean;
   /**
-   * Set while a dashboard page shows the questions asked with Copilot turned off, in place of the conversation: while
-   * it is off (the chat does not connect, and `sendMessage` holds the question under a card that asks to turn Copilot
-   * on), and while it is being turned on for the held question, until the chat has it.
+   * Set while a dashboard page or the workflow editor shows the questions asked with Copilot turned off, in place of the
+   * conversation: while it is off (the chat does not connect, and `sendMessage` holds the question under a card that
+   * asks to turn Copilot on), and while it is being turned on for the held question, until the chat has it.
    */
   optIn?: CopilotOptInValue;
   /** The question sent once Copilot was turned on from its card; its turn shows the "Copilot enabled" step. */

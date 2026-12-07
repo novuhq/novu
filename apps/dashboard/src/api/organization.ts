@@ -72,6 +72,17 @@ export async function getCopilotAdminCount({
   return get('/organizations/settings/copilot/admins', { environment, signal });
 }
 
+/** Whether the signed-in member chatted with the previous Copilot, the workflow editor's, in this organization. */
+export async function getCopilotPreviousUse({
+  environment,
+  signal,
+}: {
+  environment: IEnvironment;
+  signal?: AbortSignal;
+}): Promise<{ data: { hasUsedPreviousCopilot: boolean } }> {
+  return get('/organizations/settings/copilot/previous-use', { environment, signal });
+}
+
 // Writes onboarding metadata (e.g. productUseCases) onto the external (Clerk) organization
 // and the internal Mongo organization. Org context is resolved server-side from the session.
 export async function updateExternalOrganization(data: UpdateExternalOrganizationDto): Promise<void> {

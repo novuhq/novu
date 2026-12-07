@@ -4,6 +4,7 @@ import {
   type CopilotSettings,
   type CopilotSettingsChanges,
   getCopilotAdminCount,
+  getCopilotPreviousUse,
   getCopilotSettings,
   updateCopilotSettings,
 } from '@/api/organization';
@@ -68,6 +69,30 @@ export function useCopilotAdminCount() {
     },
     enabled: canRead,
     staleTime: 5 * 60 * 1000,
+    meta: { showError: false },
+  });
+}
+
+/**
+ * Whether the signed-in member chatted with the previous Copilot, so the workflow editor tells them the Copilot has a
+ * new experience while it is off. Read only where that notice shows.
+ */
+export function useCopilotPreviousUse({ enabled }: { enabled: boolean }) {
+  const { currentEnvironment } = useEnvironment();
+  const { currentOrganization, currentUser } = useAuth();
+  const canRead = useCanReadCopilotSettings();
+
+  return useQuery({
+    queryKey: [QueryKeys.copilotPreviousUse, currentOrganization?._id, currentUser?._id],
+    queryFn: async ({ signal }) => {
+      const environment = requireEnvironment(currentEnvironment, 'No current environment selected');
+      const { data } = await getCopilotPreviousUse({ environment, signal });
+
+      return data.hasUsedPreviousCopilot;
+    },
+    enabled: enabled && canRead,
+    // Using the previous Copilot is in the past, so the answer doesn't change.
+    staleTime: Number.POSITIVE_INFINITY,
     meta: { showError: false },
   });
 }

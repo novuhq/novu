@@ -41,9 +41,6 @@ export function showCopilotTurnedOffToast(organizationName: string, copilotSwitc
     icon: <RiInformationFill className="size-5 min-w-5 fill-icon-sub p-[2px]" aria-hidden />,
     ...(copilotSwitch === 'slack'
       ? { title: `Copilot turned off in Slack for ${organizationName}`, body: 'It no longer answers @Novu in Slack.' }
-      : {
-          title: `Copilot turned off for ${organizationName}`,
-          body: 'In the dashboard, it now only helps in the workflow editor.',
-        }),
+      : { title: `Copilot turned off for ${organizationName}`, body: 'It no longer answers in the dashboard.' }),
   });
 }
