@@ -113,6 +113,7 @@ function useCopilotProviderView(isOpened: boolean, providerId: string | undefine
  */
 function useConnectDrawerSearch() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { state } = useLocation();
   const linkedEnvironmentId = searchParams.get('environmentId');
   const channel = searchParams.get('channel');
   const linkedName = searchParams.get('name');
@@ -135,7 +136,8 @@ function useConnectDrawerSearch() {
 
         return params;
       },
-      { replace: true }
+      // Keep the router state, which holds where the back arrow returns to.
+      { replace: true, state }
     );
   };
 
