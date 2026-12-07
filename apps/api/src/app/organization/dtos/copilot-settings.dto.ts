@@ -50,3 +50,8 @@ export class CopilotAdminsDto {
   @ApiProperty({ description: 'How many Owners and Admins the organization has: the members who can turn Copilot on.' })
   count: number;
 }
+
+export class CopilotPreviousUseDto {
+  @ApiProperty({ description: 'Whether the member chatted with the previous Copilot in the workflow editor.' })
+  hasUsedPreviousCopilot: boolean;
+}

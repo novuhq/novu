@@ -5,7 +5,12 @@ import { PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.decorator';
 import { UserSession } from '../shared/framework/user.decorator';
-import { CopilotAdminsDto, CopilotSettingsDto, UpdateCopilotSettingsDto } from './dtos/copilot-settings.dto';
+import {
+  CopilotAdminsDto,
+  CopilotPreviousUseDto,
+  CopilotSettingsDto,
+  UpdateCopilotSettingsDto,
+} from './dtos/copilot-settings.dto';
 import { IGetMyOrganizationDto } from './dtos/get-my-organization.dto';
 import { GetOrganizationSettingsDto } from './dtos/get-organization-settings.dto';
 import { OrganizationBrandingResponseDto, OrganizationResponseDto } from './dtos/organization-response.dto';
@@ -14,6 +19,8 @@ import { UpdateBrandingDetailsDto } from './dtos/update-branding-details.dto';
 import { UpdateOrganizationSettingsDto } from './dtos/update-organization-settings.dto';
 import { GetCopilotAdminsCommand } from './usecases/get-copilot-admins/get-copilot-admins.command';
 import { GetCopilotAdmins } from './usecases/get-copilot-admins/get-copilot-admins.usecase';
+import { GetCopilotPreviousUseCommand } from './usecases/get-copilot-previous-use/get-copilot-previous-use.command';
+import { GetCopilotPreviousUse } from './usecases/get-copilot-previous-use/get-copilot-previous-use.usecase';
 import { GetCopilotSettingsCommand } from './usecases/get-copilot-settings/get-copilot-settings.command';
 import { GetCopilotSettings } from './usecases/get-copilot-settings/get-copilot-settings.usecase';
 import { GetMyOrganizationCommand } from './usecases/get-my-organization/get-my-organization.command';
@@ -44,7 +51,8 @@ export class EEOrganizationController {
     private updateOrganizationSettingsUsecase: UpdateOrganizationSettings,
     private getCopilotSettingsUsecase: GetCopilotSettings,
     private updateCopilotSettingsUsecase: UpdateCopilotSettings,
-    private getCopilotAdminsUsecase: GetCopilotAdmins
+    private getCopilotAdminsUsecase: GetCopilotAdmins,
+    private getCopilotPreviousUseUsecase: GetCopilotPreviousUse
   ) {}
 
   /**
@@ -168,6 +176,23 @@ export class EEOrganizationController {
     return await this.getCopilotAdminsUsecase.execute(
       GetCopilotAdminsCommand.create({
         organizationId: user.organizationId,
+      })
+    );
+  }
+
+  @Get('/settings/copilot/previous-use')
+  @ApiResponse(CopilotPreviousUseDto)
+  @ApiOperation({
+    summary: 'Check whether the member used the previous Copilot',
+    description:
+      'While Copilot is off, members who chatted with the previous Copilot are told it has a new experience.',
+  })
+  @SkipPermissionsCheck()
+  async getCopilotPreviousUse(@UserSession() user: UserSessionData): Promise<CopilotPreviousUseDto> {
+    return await this.getCopilotPreviousUseUsecase.execute(
+      GetCopilotPreviousUseCommand.create({
+        organizationId: user.organizationId,
+        userId: user._id,
       })
     );
   }
