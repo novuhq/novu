@@ -27,7 +27,8 @@ export class UpdateCopilotSettings {
     }
 
     // Another admin's save can land between reading the switches and writing them, so each write only applies while
-    // Copilot is still on, or still off, as it was worked out from. Otherwise it starts again from what that save stored.
+    // Copilot is still on, or still off, and Slack still unsaved when the write pins it, as it was worked out from.
+    // Otherwise it starts again from what that save stored.
     for (let attempt = 0; attempt < MAX_SAVE_ATTEMPTS; attempt += 1) {
       const saved = await this.save(command, changes);
       if (saved) {
@@ -61,12 +62,11 @@ export class UpdateCopilotSettings {
     const before = resolveCopilotSettings(organization.copilotSettings);
     // Slack reads as the dashboard switch until it is saved itself (`resolveCopilotSettings`), so the first save of the
     // dashboard switch keeps Slack as it reads: from then on, each changes only on its own.
-    const writes: Partial<CopilotSwitches> =
+    const pinsSlack =
       changes.dashboardEnabled !== undefined &&
       changes.slackEnabled === undefined &&
-      organization.copilotSettings?.slackEnabled === undefined
-        ? { ...changes, slackEnabled: before.slackEnabled }
-        : changes;
+      organization.copilotSettings?.slackEnabled === undefined;
+    const writes: Partial<CopilotSwitches> = pinsSlack ? { ...changes, slackEnabled: before.slackEnabled } : changes;
     const after = resolveCopilotSettings({ ...organization.copilotSettings, ...writes });
     const $set: Record<string, unknown> = Object.fromEntries(
       Object.entries(writes).map(([key, value]) => [`copilotSettings.${key}`, value])
@@ -95,6 +95,8 @@ export class UpdateCopilotSettings {
         ...(wasOn
           ? { $or: storedOn }
           : { 'copilotSettings.dashboardEnabled': { $ne: true }, 'copilotSettings.slackEnabled': { $ne: true } }),
+        // Replaces the "off" check on Slack above, which an unsaved Slack always passes.
+        ...(pinsSlack && { 'copilotSettings.slackEnabled': { $exists: false } }),
       },
       { $set, ...($unset && { $unset }) },
       { new: true, projection: 'copilotSettings' }

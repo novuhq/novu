@@ -205,6 +205,36 @@ describe('Copilot settings - /organizations/settings/copilot #novu-v2', () => {
     expect(body.data).to.deep.include({ dashboardEnabled: true, enabledBy: { name: 'Grace Hopper' } });
   });
 
+  it('keeps Slack off when another admin turned it off after a dashboard save read it as unsaved', async () => {
+    await organizationRepository.update(
+      { _id: session.organization._id },
+      { $set: { copilotSettings: { dashboardEnabled: true, slackEnabled: false } } }
+    );
+
+    // The save's first read still sees Slack unsaved, as if the other admin's "off" landed right after it.
+    const { findOne } = CommunityOrganizationRepository.prototype;
+    let isStale = true;
+    sinon.stub(CommunityOrganizationRepository.prototype, 'findOne').callsFake(async function (
+      this: CommunityOrganizationRepository,
+      ...args
+    ) {
+      const organization = await findOne.apply(this, args);
+      if (!isStale || !organization || args[1] !== 'name copilotSettings') return organization;
+
+      isStale = false;
+
+      return { ...organization, copilotSettings: { dashboardEnabled: true } };
+    });
+
+    const { body } = await session.testAgent
+      .patch('/v1/organizations/settings/copilot')
+      .send({ dashboardEnabled: false })
+      .expect(200);
+
+    expect(isStale).to.equal(false);
+    expect(body.data).to.deep.include({ dashboardEnabled: false, slackEnabled: false });
+  });
+
   it('forgets who turned the dashboard on once it is turned off', async () => {
     await session.testAgent
       .patch('/v1/organizations/settings/copilot')
