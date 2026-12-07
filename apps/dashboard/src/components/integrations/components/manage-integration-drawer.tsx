@@ -1,4 +1,5 @@
 import {
+  CHANNELS_WITH_PRIMARY,
   ChannelTypeEnum,
   EnvironmentTypeEnum,
   type IEnvironment,
@@ -11,26 +12,21 @@ import {
   RiArrowRightUpLine,
   RiArrowRightWideFill,
   RiBarChartBoxLine,
-  RiClipboardLine,
   RiDeleteBin2Line,
   RiFileCopyLine,
   RiFlashlightLine,
   RiInformationLine,
   RiMoreFill,
   RiStackLine,
-  RiStarLine,
+  RiStarFill,
 } from 'react-icons/ri';
-import { Badge } from '@/components/primitives/badge';
+import { Badge, BadgeIcon } from '@/components/primitives/badge';
 import { Button } from '@/components/primitives/button';
-import { CompactButton } from '@/components/primitives/button-compact';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/primitives/dropdown-menu';
 import { EnvironmentBranchIcon } from '@/components/primitives/environment-branch-icon';
@@ -101,17 +97,17 @@ function DuplicateTargetItems({ targets, note, isDuplicating, onDuplicate }: Dup
 
 const DUPLICATE_MENU_CLASS = cn('bg-bg-white flex w-64 flex-col gap-0.5 rounded-xl border-0 p-1.5', POPOVER_SHADOW);
 
-/** "Duplicate to…" in the ⋯ menu: every other environment, with the ones that have it greyed out. */
-function DuplicateSubmenu(props: DuplicateMenuProps) {
-  return (
-    <DropdownMenuSubContent sideOffset={6} className={DUPLICATE_MENU_CLASS}>
-      <DuplicateTargetItems {...props} />
-    </DropdownMenuSubContent>
-  );
-}
+/**
+ * The environment header's 28px buttons: white, with the design's neutral ring and drop (Light/Buttons/neutral),
+ * 13px label and 15px icon.
+ */
+const ENV_HEADER_BUTTON_CLASS = cn(
+  'text-text-strong h-7 shrink-0 gap-1.5 rounded-md border-0 px-2 text-[13px] font-medium leading-[1.1] [&>svg]:size-[15px]',
+  'shadow-[0_1px_2px_0_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.08)] hover:shadow-[0_1px_2px_0_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.08)]'
+);
 
-/** "Copy to…" beside the environment's name: only the environments it isn't set up in yet. */
-function CopyToMenu({ targets, ...props }: DuplicateMenuProps) {
+/** "Duplicate to…" beside the environment's name: only the environments it isn't set up in yet. */
+function DuplicateToMenu({ targets, ...props }: DuplicateMenuProps) {
   const copyable = targets.filter((target) => !target.existing);
   const button = (
     <Button
@@ -121,9 +117,9 @@ function CopyToMenu({ targets, ...props }: DuplicateMenuProps) {
       size="2xs"
       leadingIcon={RiFileCopyLine}
       disabled={copyable.length === 0 || props.isDuplicating}
-      className="text-text-strong h-7 shrink-0 rounded-md px-2 text-[13px] leading-[1.1]"
+      className={ENV_HEADER_BUTTON_CLASS}
     >
-      {props.isDuplicating ? 'Copying…' : 'Copy to…'}
+      {props.isDuplicating ? 'Duplicating…' : 'Duplicate to…'}
     </Button>
   );
 
@@ -148,37 +144,13 @@ function CopyToMenu({ targets, ...props }: DuplicateMenuProps) {
   );
 }
 
+/** The drawer's top bar: the integration's provider, name and channel. Its actions sit with the environment. */
 export function ManageIntegrationHeader({
   integration,
   provider,
-  canVerify,
-  canDelete,
-  duplicateTargets,
-  duplicateNote,
-  isDuplicating,
-  onVerify,
-  onDuplicate,
-  onCopyIdentifier,
-  onMakePrimary,
-  onViewActivity,
-  onDelete,
 }: {
   integration: IIntegration;
   provider: IProviderConfig;
-  canVerify: boolean;
-  canDelete: boolean;
-  /** The environments it can be copied into; empty hides "Duplicate to…". */
-  duplicateTargets: DuplicateTarget[];
-  duplicateNote: string;
-  isDuplicating: boolean;
-  onVerify: () => void;
-  onDuplicate: (environment: IEnvironment) => void;
-  onCopyIdentifier: () => void;
-  /** Hidden when it's already primary, paused, or the member can't edit it. */
-  onMakePrimary?: () => void;
-  /** Hidden when the member can't read the activity feed. */
-  onViewActivity?: () => void;
-  onDelete: () => void;
 }) {
   return (
     <SheetHeader className="border-stroke-soft flex-row items-center gap-2 space-y-0 border-b py-3 pl-4 pr-12">
@@ -189,101 +161,125 @@ export function ManageIntegrationHeader({
       <Badge variant="stroke" color="gray" size="sm" className="shrink-0">
         {CHANNEL_LABELS[provider.channel]}
       </Badge>
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <CompactButton icon={RiMoreFill} variant="ghost" size="md" className="ml-auto" aria-label="More actions" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className={cn(MENU_CLASS, 'min-w-[200px]')}>
-          {canVerify && (
-            <DropdownMenuItem className={MENU_ITEM_CLASS} onSelect={onVerify}>
-              <RiFlashlightLine />
-              Verify integration
-            </DropdownMenuItem>
-          )}
-          {duplicateTargets.length > 0 && (
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger
-                className={cn(
-                  MENU_ITEM_CLASS,
-                  // The design has no submenu chevron.
-                  'data-[state=open]:text-text-strong data-[state=open]:bg-[#f4f4f5] [&>svg:last-child]:hidden'
-                )}
-                disabled={isDuplicating}
-              >
-                <RiClipboardLine />
-                {isDuplicating ? 'Duplicating…' : 'Duplicate to…'}
-              </DropdownMenuSubTrigger>
-              <DuplicateSubmenu
-                targets={duplicateTargets}
-                note={duplicateNote}
-                isDuplicating={isDuplicating}
-                onDuplicate={onDuplicate}
-              />
-            </DropdownMenuSub>
-          )}
-          <DropdownMenuItem className={MENU_ITEM_CLASS} onSelect={onCopyIdentifier}>
-            <RiStackLine />
-            Copy identifier
-          </DropdownMenuItem>
-          {onMakePrimary && (
-            <DropdownMenuItem className={MENU_ITEM_CLASS} onSelect={onMakePrimary}>
-              <RiStarLine />
-              Make primary
-            </DropdownMenuItem>
-          )}
-          {onViewActivity && (
-            <DropdownMenuItem className={MENU_ITEM_CLASS} onSelect={onViewActivity}>
-              <RiBarChartBoxLine />
-              View activity
-            </DropdownMenuItem>
-          )}
-          {canDelete && (
-            <>
-              <DropdownMenuSeparator className="bg-stroke-soft -mx-1 my-[3.5px]" />
-              <DropdownMenuItem
-                className={cn(MENU_ITEM_CLASS, 'text-error-base focus:text-error-base')}
-                onSelect={onDelete}
-              >
-                <RiDeleteBin2Line />
-                Delete
-              </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <span className="bg-stroke-soft h-4 w-px shrink-0" aria-hidden="true" />
+      <span className="bg-stroke-soft ml-auto h-4 w-px shrink-0" aria-hidden="true" />
     </SheetHeader>
   );
 }
 
-/** Environment name on the left and the last "Verify integration" result on the right. */
-/** The open environment's name, with "Copy to…" for the environments it can be copied into (env title). */
+/**
+ * The ⋯ menu beside the environment's name. Every action applies to the integration in this environment only, so
+ * Delete names the environment.
+ */
+function EnvironmentActionsMenu({
+  environment,
+  canVerify,
+  canDelete,
+  onVerify,
+  onCopyIdentifier,
+  onViewActivity,
+  onDelete,
+}: EnvironmentActionsProps & { environment?: IEnvironment }) {
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="secondary"
+          mode="outline"
+          size="2xs"
+          leadingIcon={RiMoreFill}
+          className={cn(ENV_HEADER_BUTTON_CLASS, 'w-7 px-0')}
+          aria-label={`${environment?.name ?? 'Environment'} actions`}
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className={cn(MENU_CLASS, 'min-w-[220px]')}>
+        {canVerify && (
+          <DropdownMenuItem className={MENU_ITEM_CLASS} onSelect={onVerify}>
+            <RiFlashlightLine />
+            Verify integration
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem className={MENU_ITEM_CLASS} onSelect={onCopyIdentifier}>
+          <RiStackLine />
+          Copy identifier
+        </DropdownMenuItem>
+        {onViewActivity && (
+          <DropdownMenuItem className={MENU_ITEM_CLASS} onSelect={onViewActivity}>
+            <RiBarChartBoxLine />
+            View activity
+          </DropdownMenuItem>
+        )}
+        {canDelete && (
+          <>
+            <DropdownMenuSeparator className="bg-stroke-soft -mx-1 my-[3.5px]" />
+            <DropdownMenuItem
+              className={cn(MENU_ITEM_CLASS, 'text-error-base focus:text-error-base')}
+              onSelect={onDelete}
+            >
+              <RiDeleteBin2Line />
+              <span className="truncate">{environment ? `Delete from ${environment.name}` : 'Delete'}</span>
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+type EnvironmentActionsProps = {
+  canVerify: boolean;
+  canDelete: boolean;
+  onVerify: () => void;
+  onCopyIdentifier: () => void;
+  /** Hidden when the member can't read the activity feed. */
+  onViewActivity?: () => void;
+  onDelete: () => void;
+};
+
+/**
+ * The open environment's name, a Primary badge when it's the channel's primary here, "Duplicate to…" for the
+ * environments it can be copied into, and the ⋯ menu of actions on the integration in this environment (env title).
+ */
 export function EnvironmentTitle({
   environment,
+  integration,
   duplicateTargets,
   duplicateNote,
   isDuplicating,
   onDuplicate,
-}: {
+  ...actions
+}: EnvironmentActionsProps & {
   environment?: IEnvironment;
-  /** Empty where it can't be copied, which hides "Copy to…". */
+  integration: IIntegration;
+  /** Empty where it can't be copied, which hides "Duplicate to…". */
   duplicateTargets: DuplicateTarget[];
   duplicateNote: string;
   isDuplicating: boolean;
   onDuplicate: (environment: IEnvironment) => void;
 }) {
+  const isPrimary =
+    !!integration.primary && !!integration.channel && CHANNELS_WITH_PRIMARY.includes(integration.channel);
+
   return (
     <div className="flex items-center gap-2">
       <EnvironmentBranchIcon environment={environment} size="sm" />
-      <h3 className="text-label-sm text-text-strong flex-1 truncate">{environment?.name ?? 'Environment'}</h3>
+      <h3 className="text-label-sm text-text-strong min-w-0 truncate">{environment?.name ?? 'Environment'}</h3>
+      {isPrimary && (
+        <Badge variant="lighter" color="orange" size="md" className="shrink-0 gap-0.5 pl-1 pr-2">
+          <BadgeIcon as={RiStarFill} className="mx-0" />
+          Primary
+        </Badge>
+      )}
+      <span className="flex-1" aria-hidden="true" />
       {duplicateTargets.length > 0 && (
-        <CopyToMenu
+        <DuplicateToMenu
           targets={duplicateTargets}
           note={duplicateNote}
           isDuplicating={isDuplicating}
           onDuplicate={onDuplicate}
         />
       )}
+      <EnvironmentActionsMenu environment={environment} {...actions} />
     </div>
   );
 }

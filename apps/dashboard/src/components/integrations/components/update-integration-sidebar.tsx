@@ -26,7 +26,7 @@ import { IntegrationFormData } from '../types';
 import { getDuplicateTargets, shouldCopySecrets, useDuplicateIntegration } from './hooks/use-duplicate-integration';
 import { useIntegrationPrimaryModal } from './hooks/use-integration-primary-modal';
 import {
-  canVerifyIntegration,
+  canOfferVerifyIntegration,
   getIntegrationVerificationQueryKey,
   useIntegrationVerification,
 } from './hooks/use-integration-verification';
@@ -340,26 +340,7 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
         provider={provider}
         mode="update"
         isManageLayout
-        header={
-          <ManageIntegrationHeader
-            integration={integration}
-            provider={provider}
-            // Verifying needs write access, so read-only members don't get an action that can only fail.
-            canVerify={!isReadOnly && integration.active && canVerifyIntegration(integration)}
-            canDelete={isIntegrationDeletionAllowed}
-            duplicateTargets={duplicateTargets}
-            duplicateNote={duplicateNote}
-            isDuplicating={isDuplicating}
-            onVerify={() =>
-              verify(integration).catch(() => showErrorToast(`Couldn't verify ${integration.name}. Try again.`))
-            }
-            onDuplicate={handleDuplicate}
-            onCopyIdentifier={copyIdentifier}
-            onMakePrimary={onMakePrimary}
-            onViewActivity={viewActivity}
-            onDelete={() => setIsDeleteDialogOpen(true)}
-          />
-        }
+        header={<ManageIntegrationHeader integration={integration} provider={provider} />}
       >
         <div className="flex min-h-0 flex-1">
           <IntegrationDetailsPanel
@@ -379,10 +360,20 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
           <div className="scrollbar-custom flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
             <EnvironmentTitle
               environment={environment}
+              integration={integration}
               duplicateTargets={duplicateTargets}
               duplicateNote={duplicateNote}
               isDuplicating={isDuplicating}
               onDuplicate={handleDuplicate}
+              // Verifying needs write access, so read-only members don't get an action that can only fail.
+              canVerify={!isReadOnly && integration.active && canOfferVerifyIntegration(integration)}
+              canDelete={isIntegrationDeletionAllowed}
+              onVerify={() =>
+                verify(integration).catch(() => showErrorToast(`Couldn't verify ${integration.name}. Try again.`))
+              }
+              onCopyIdentifier={copyIdentifier}
+              onViewActivity={viewActivity}
+              onDelete={() => setIsDeleteDialogOpen(true)}
             />
             <VerificationBanner verification={verification} />
             <IntegrationSettings
