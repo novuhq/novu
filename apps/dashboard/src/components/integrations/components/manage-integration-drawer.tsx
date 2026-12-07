@@ -37,7 +37,7 @@ import type { DuplicateTarget } from './hooks/use-duplicate-integration';
 import type { IntegrationVerification } from './hooks/use-integration-verification';
 import { ProviderIcon } from './provider-icon';
 import { StatusDot } from './status-dot';
-import { CHANNEL_LABELS, getIntegrationTimestamp } from './utils/helpers';
+import { CHANNEL_LABELS, channelNoun, getIntegrationTimestamp } from './utils/helpers';
 import { CARD_SHADOW, MENU_CLASS, MENU_ITEM_CLASS, POPOVER_SHADOW } from './utils/store-styles';
 
 /** The API returns the stored timestamps, but the shared type doesn't declare them. */
@@ -472,6 +472,7 @@ export function IntegrationDetailsPanel({
   const renderRow = (item: IIntegration, environment: IEnvironment) => {
     const isSelected = item._id === integration._id;
     const verification = verificationById.get(item._id);
+    const isPrimary = !!item.primary && !!item.channel && CHANNELS_WITH_PRIMARY.includes(item.channel);
 
     return (
       <button
@@ -490,6 +491,23 @@ export function IntegrationDetailsPanel({
         <span className="text-label-sm text-text-strong truncate">{environment.name}</span>
         {currentBadge(environment)}
         <span className="flex-1" />
+        {/* Primary is set per environment, so each row says whether it's the primary there. */}
+        {isPrimary && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                role="img"
+                aria-label={`Primary in ${environment.name}`}
+                className="flex size-4 shrink-0 items-center justify-center"
+              >
+                <RiStarFill className="size-4 text-[#f6b51e]" />
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              Primary {channelNoun(item.channel)} integration in {environment.name}
+            </TooltipContent>
+          </Tooltip>
+        )}
         {verification && <StatusDot tone={verification.tone} />}
         <span className="flex size-4 shrink-0 items-center justify-center p-0.5">
           <RiArrowRightWideFill className="text-text-soft size-full" />
