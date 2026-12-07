@@ -17,6 +17,7 @@ import {
   releaseHeldQuestion,
 } from './copilot-opt-in';
 import type { CopilotOptInValue } from './copilot-web-chat-context';
+import type { CopilotPageContext } from './copilot-web-chat-utils';
 
 /**
  * Holds what a member asks on a page while Copilot is off, kept by the provider so minimizing the popover or a
@@ -27,6 +28,7 @@ import type { CopilotOptInValue } from './copilot-web-chat-context';
 export function useCopilotOptInThread({
   offState,
   scope,
+  pageContext,
   chat,
   isBusy,
   isConnectFailed,
@@ -35,13 +37,15 @@ export function useCopilotOptInThread({
 }: {
   offState: CopilotOffState;
   scope?: string;
+  /** The open page, kept with each question so a released one is sent about the page it was asked on. */
+  pageContext?: CopilotPageContext;
   /** The connected chat, or undefined while it isn't. */
   chat?: UseWebChatResult;
   isBusy: boolean;
   /** The chat was set up but couldn't connect. */
   isConnectFailed: boolean;
   /** The connected chat's send. */
-  sendMessage?: (text: string) => Promise<boolean>;
+  sendMessage?: (text: string, context?: CopilotPageContext) => Promise<boolean>;
   setDraft: Dispatch<SetStateAction<string>>;
 }) {
   const [thread, setThread] = useState<CopilotOptInThread>(EMPTY_OPT_IN_THREAD);
@@ -49,6 +53,10 @@ export function useCopilotOptInThread({
   const [threadScope, setThreadScope] = useState(scope);
   const threadRef = useRef(thread);
   threadRef.current = thread;
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
+  const pageContextRef = useRef(pageContext);
+  pageContextRef.current = pageContext;
 
   if (threadScope !== scope) {
     setThreadScope(scope);
@@ -57,7 +65,7 @@ export function useCopilotOptInThread({
   }
 
   const ask = useCallback(async (text: string) => {
-    const next = askWhileOff(threadRef.current, text);
+    const next = askWhileOff(threadRef.current, text, pageContextRef.current);
     if (next === threadRef.current) return false;
 
     threadRef.current = next;
@@ -91,7 +99,11 @@ export function useCopilotOptInThread({
 
     // Kept on screen until the chat has the question, which it shows once its session answers.
     const sending = markSending(thread);
+    const sentScope = scopeRef.current;
     const settle = (isSent: boolean) => {
+      // Another account or environment since: its thread and composer are not this question's.
+      if (scopeRef.current !== sentScope) return;
+
       setThread((current) => (current === sending ? EMPTY_OPT_IN_THREAD : current));
       if (isSent) return;
 
@@ -100,7 +112,7 @@ export function useCopilotOptInThread({
     };
     setThread(sending);
     setOptInTurn({ text, afterMessageId: chatRef.current?.messages.at(-1)?.id });
-    void sendMessage(text).then(settle, () => settle(false));
+    void sendMessage(text, thread.context).then(settle, () => settle(false));
   }, [thread, offState, isReady, isConnectFailed, sendMessage, setDraft]);
 
   const isShown = isOptInViewShown({ offState, thread });

@@ -2,7 +2,7 @@ import type { AgentMessage } from '@novu/js';
 import { type CopilotStepEventData, type CopilotSwitches, resolveCopilotSettings } from '@novu/shared';
 import { COPILOT_SETTINGS_ANCHOR } from '@/components/settings/copilot-settings-utils';
 import { ROUTES } from '@/utils/routes';
-import { getUserMessageText } from './copilot-web-chat-utils';
+import { type CopilotPageContext, getUserMessageText } from './copilot-web-chat-utils';
 
 /**
  * What the organization's Copilot switch does to one Copilot. `none`: it runs. `opt-in`: a dashboard page while an
@@ -49,6 +49,8 @@ export type CopilotOptInThread = {
   questions: string[];
   /** The newest question's status while it is held; none after "Not now". */
   held?: CopilotHeldQuestionStatus;
+  /** The page the newest question was asked on: it is sent about what was open then, not the page open when it goes out. */
+  context?: CopilotPageContext;
 };
 
 export const EMPTY_OPT_IN_THREAD: CopilotOptInThread = { questions: [] };
@@ -59,11 +61,15 @@ function isOnItsWay(held: CopilotHeldQuestionStatus | undefined): boolean {
 }
 
 /** Holds the question under the card. The composer is locked once Copilot was turned on for the last one. */
-export function askWhileOff(thread: CopilotOptInThread, text: string): CopilotOptInThread {
+export function askWhileOff(
+  thread: CopilotOptInThread,
+  text: string,
+  context?: CopilotPageContext
+): CopilotOptInThread {
   const question = text.trim();
   if (!question || isOnItsWay(thread.held)) return thread;
 
-  return { questions: [...thread.questions, question], held: 'asking' };
+  return { questions: [...thread.questions, question], held: 'asking', context };
 }
 
 /** "Not now": the card closes and the question stays unanswered. */

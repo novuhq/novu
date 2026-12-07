@@ -254,6 +254,7 @@ export function CopilotWebChatProvider({
   } = useCopilotOptInThread({
     offState,
     scope: conversationScope,
+    pageContext,
     chat: connected?.chat,
     isBusy,
     isConnectFailed: isBridgeMounted && !connected,
@@ -601,7 +602,7 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
   const lastSentRef = useRef<{ text: string; metadata: ReturnType<typeof buildCopilotMetadata> } | null>(null);
 
   const sendMessage = useCallback(
-    async (text: string) => {
+    async (text: string, context?: CopilotPageContext) => {
       const trimmed = text.trim();
       // The client rejects sends during a run, so refuse up front and let the composer keep the text.
       if (!trimmed || chatRef.current.isLoading || isBusyRef.current) return false;
@@ -612,7 +613,8 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
       isReviewAnswerRunRef.current = false;
 
       const isNewChat = chatRef.current.messages.length === 0;
-      const page = pageContextRef.current?.page;
+      const sentContext = context ?? pageContextRef.current;
+      const page = sentContext?.page;
       track(TelemetryEvent.COPILOT_MESSAGE_SENT, {
         agentId: NOVU_COPILOT_AGENT_ID,
         isNewChat,
@@ -622,11 +624,11 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
       });
       if (isNewChat) track(TelemetryEvent.COPILOT_CHAT_CREATED, { agentId: NOVU_COPILOT_AGENT_ID, surface, page });
       if (isNewChat && !chatRef.current.conversationId) {
-        newChatOriginRef.current = getConversationOrigin(pageContextRef.current);
+        newChatOriginRef.current = getConversationOrigin(sentContext);
       }
 
       setRunError(false);
-      const metadata = buildCopilotMetadata(pageContextRef.current, environmentIdRef.current);
+      const metadata = buildCopilotMetadata(sentContext, environmentIdRef.current);
       const userMessageIndex = chatRef.current.messages.filter((message) => message.role === 'user').length;
       lastSentRef.current = { text: trimmed, metadata };
       setAwaitingReply(true);

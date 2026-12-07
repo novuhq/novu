@@ -1,4 +1,5 @@
 import type { AgentMessage } from '@novu/js';
+import { CopilotPageEnum, CopilotViewingResourceEnum } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
 import {
   askWhileOff,
@@ -99,6 +100,18 @@ describe('the question asked while Copilot is off', () => {
 
     expect(thread).toEqual({ questions: [QUESTION], held: 'asking' });
     expect(getHeldQuestion(thread)).toBe(QUESTION);
+  });
+
+  it('keeps the page it was asked on until it is sent, wherever the admin goes before approving', () => {
+    const runA = {
+      page: CopilotPageEnum.ACTIVITY,
+      viewing: { resource: { type: CopilotViewingResourceEnum.WORKFLOW_RUN, id: 'run-a' } },
+    };
+    const thread = askWhileOff(EMPTY_OPT_IN_THREAD, QUESTION, runA);
+
+    expect(markSending(releaseHeldQuestion(thread)).context).toBe(runA);
+    // A newer question takes its own page.
+    expect(askWhileOff(dismissHeldQuestion(thread), 'And this one?').context).toBeUndefined();
   });
 
   it('ignores an empty question', () => {

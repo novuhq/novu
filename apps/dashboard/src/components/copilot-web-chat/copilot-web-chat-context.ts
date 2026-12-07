@@ -51,9 +51,10 @@ export type CopilotWebChatContextValue = {
   pageContext?: CopilotPageContext;
   /**
    * Resolves false when the send was refused before reaching the conversation (empty, loading or mid-run). While
-   * `optIn` is set, it holds the question instead and resolves true once held.
+   * `optIn` is set, it holds the question instead and resolves true once held. `context` sends it about another page
+   * than the open one: a question held while Copilot was off goes out about the page it was asked on.
    */
-  sendMessage: (text: string) => Promise<boolean>;
+  sendMessage: (text: string, context?: CopilotPageContext) => Promise<boolean>;
   /** Resends the last message with the workflow/step it was originally sent for. */
   retry: () => Promise<void>;
   /** Stops the running reply. The partial answer stays in the thread, marked as stopped. */
