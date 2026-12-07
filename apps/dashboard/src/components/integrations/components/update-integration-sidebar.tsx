@@ -26,7 +26,7 @@ import { IntegrationFormData } from '../types';
 import { getDuplicateTargets, shouldCopySecrets, useDuplicateIntegration } from './hooks/use-duplicate-integration';
 import { useIntegrationPrimaryModal } from './hooks/use-integration-primary-modal';
 import {
-  canVerifyIntegration,
+  canOfferVerifyIntegration,
   getIntegrationVerificationQueryKey,
   useIntegrationVerification,
 } from './hooks/use-integration-verification';
@@ -366,7 +366,7 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
               isDuplicating={isDuplicating}
               onDuplicate={handleDuplicate}
               // Verifying needs write access, so read-only members don't get an action that can only fail.
-              canVerify={!isReadOnly && integration.active && canVerifyIntegration(integration)}
+              canVerify={!isReadOnly && integration.active && canOfferVerifyIntegration(integration)}
               canDelete={isIntegrationDeletionAllowed}
               onVerify={() =>
                 verify(integration).catch(() => showErrorToast(`Couldn't verify ${integration.name}. Try again.`))
