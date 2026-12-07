@@ -184,11 +184,12 @@ function ConfirmDeleteStep({
           variant="error"
           mode="gradient"
           size="2xs"
-          className={COMPACT_BUTTON}
+          // Environment names have no length limit, so a long one truncates instead of pushing Cancel out.
+          className={cn(COMPACT_BUTTON, 'max-w-[280px]')}
           disabled={!isConfirmed}
           isLoading={isLoading}
         >
-          {environmentName ? `Delete from ${environmentName}` : 'Delete provider'}
+          <span className="truncate">{environmentName ? `Delete from ${environmentName}` : 'Delete provider'}</span>
         </Button>
       </DialogFooter>
     </form>
