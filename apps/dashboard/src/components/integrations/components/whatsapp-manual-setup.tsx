@@ -1,7 +1,5 @@
-import { ChatProviderIdEnum } from '@novu/shared';
 import type { ReactNode } from 'react';
 import { SetupButton, SetupStep, SetupStepperRail } from '@/components/agents/setup-guide-primitives';
-import { UpcomingTestSendStep } from './test-send-step';
 
 const META_APPS_URL = 'https://developers.facebook.com/apps';
 const META_SYSTEM_USERS_URL = 'https://business.facebook.com/settings/system-users';
@@ -36,7 +34,6 @@ export function WhatsAppManualSetup({ credentialFields }: WhatsAppManualSetupPro
         description="Temporary tokens expire after 24 hours. Create a System User token in Meta Business Settings before you go live."
         extraContent={<SetupButton href={META_SYSTEM_USERS_URL}>Open Business Settings</SetupButton>}
       />
-      <UpcomingTestSendStep providerId={ChatProviderIdEnum.WhatsAppBusiness} index={4} />
     </SetupStepperRail>
   );
 }

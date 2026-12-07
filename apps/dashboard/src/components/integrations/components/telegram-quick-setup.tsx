@@ -16,7 +16,6 @@ import { parseBotFatherMessage } from '@/utils/telegram-bot-token';
 import { cn } from '@/utils/ui';
 import type { IntegrationFormData } from '../types';
 import { ProviderIcon } from './provider-icon';
-import { UpcomingTestSendStep } from './test-send-step';
 
 const BOTFATHER_URL = 'https://t.me/BotFather';
 const TOKEN_FIELD = `credentials.${CredentialsKeyEnum.ApiToken}` as const;
@@ -104,7 +103,6 @@ export function TelegramQuickSetup({
           </div>
         }
       />
-      <UpcomingTestSendStep providerId={ChatProviderIdEnum.Telegram} index={3} />
     </SetupStepperRail>
   );
 }

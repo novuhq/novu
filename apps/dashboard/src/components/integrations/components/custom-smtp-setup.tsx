@@ -1,4 +1,4 @@
-import { CredentialsKeyEnum, EmailProviderIdEnum, type IConfigCredential } from '@novu/shared';
+import { CredentialsKeyEnum, type IConfigCredential } from '@novu/shared';
 import { type ClipboardEvent, type FocusEvent, useEffect, useId, useRef, useState } from 'react';
 import { type Control, type UseFormSetValue, useWatch } from 'react-hook-form';
 import { RiAddLine, RiInformationFill } from 'react-icons/ri';
@@ -8,7 +8,6 @@ import type { IntegrationFormData } from '../types';
 import { CredentialSection } from './credential-section';
 import { parseSmtpCredentials } from './parse-smtp-credentials';
 import { SetupSegmentedControl } from './provider-setup-layout';
-import { UpcomingTestSendStep } from './test-send-step';
 import { SMTP_ENCRYPTION_FLAGS, SMTP_ENCRYPTION_PORTS, type SmtpEncryption } from './utils/smtp-encryption';
 
 const ENCRYPTION_OPTIONS: { value: SmtpEncryption; label: string }[] = [
@@ -343,7 +342,6 @@ export function CustomSmtpSetup({ credentials, control, setValue, isReadOnly }: 
           )
         }
       />
-      <UpcomingTestSendStep providerId={EmailProviderIdEnum.CustomSMTP} index={4} />
     </SetupStepperRail>
   );
 }

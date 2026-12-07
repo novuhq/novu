@@ -1,45 +1,19 @@
 import { TelegramConnectButton } from '@novu/react';
-import { type IEnvironment, IntegrationConnectionStatusEnum } from '@novu/shared';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useId, useState } from 'react';
-import { RiCheckboxCircleFill, RiErrorWarningFill, RiLoader4Line } from 'react-icons/ri';
-import { useNavigate } from 'react-router-dom';
-import {
-  type IntegrationTestMessageResult,
-  sendIntegrationTestMessage,
-  testIntegrationConnection,
-} from '@/api/integrations';
-import { SetupButton, SetupStep, SetupStepperRail } from '@/components/agents/setup-guide-primitives';
+import type { IIntegration } from '@novu/shared';
+import { useMutation } from '@tanstack/react-query';
+import { useEffect, useId, useRef, useState } from 'react';
+import { RiCheckboxCircleFill, RiErrorWarningFill } from 'react-icons/ri';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { type IntegrationTestMessageResult, sendIntegrationTestMessage } from '@/api/integrations';
+import { SetupButton } from '@/components/agents/setup-guide-primitives';
 import { ConnectSubscriberProvider, useConnectSubscriber } from '@/components/connect/connect-subscriber-provider';
-import { Button } from '@/components/primitives/button';
 import { InlineToast } from '@/components/primitives/inline-toast';
 import { InputPure, InputRoot, InputWrapper } from '@/components/primitives/input';
 import { useEnvironment } from '@/context/environment/hooks';
-import { buildRoute, ROUTES } from '@/utils/routes';
-import { getIntegrationVerificationQueryKey } from './hooks/use-integration-verification';
-import { getTestSendKind, isTypedPhoneTestSend, TEST_SEND_STEP_COPY, type TestSendKind } from './utils/helpers';
-
-/** The integration the connect sheet just created, which the test goes through. */
-export type CreatedIntegration = {
-  integrationId: string;
-  integrationIdentifier: string;
-  environmentId: string;
-};
-
-type ConnectedTestSendProps = {
-  kind: TestSendKind;
-  providerName: string;
-  integration: CreatedIntegration;
-  /** The environment the integration was created in. */
-  environment?: IEnvironment;
-  /** The dashboard's Novu session runs in the current environment, so it can only link a chat app there. */
-  isInCurrentEnvironment: boolean;
-  /**
-   * Leaves the test step for the integration's settings. The sheet decides how, so what Done would have handed over
-   * (a generated webhook secret, how tracking went) goes along.
-   */
-  onOpenSettings: () => void;
-};
+import { cn } from '@/utils/ui';
+import type { JustConnectedState } from '../types';
+import { SettingsSection } from './provider-setup-layout';
+import { getTestSendKind, isTypedPhoneTestSend, type TestSendKind } from './utils/helpers';
 
 const SEND_LABELS: Record<TestSendKind, string> = {
   'self-email': 'Send test email',
@@ -60,29 +34,23 @@ const PHONE_NOTES: Partial<Record<TestSendKind, string>> = {
     'Novu sends a template, so you don’t have to message the number first. While your Meta app is in development mode, the number has to be on its test recipient list.',
 };
 
-const SEND_STEP: Record<TestSendKind, { title: string; description: (providerName: string) => string }> = {
-  'self-email': {
-    title: 'Send yourself a test email',
-    description: (providerName) =>
-      `Novu sends one email through ${providerName} to the address you’re signed in with. Nobody else gets it.`,
-  },
-  'own-endpoint': {
-    title: 'Send a test request',
-    description: () =>
-      'Novu sends your endpoint one sample request, signed like a real one. No notification goes to anyone.',
-  },
-  'linked-chat': {
-    title: 'Send yourself a test message',
-    description: () => 'Novu messages you from the bot, in the chat you just started with it.',
-  },
-  'typed-sms': {
-    title: 'Text yourself a test',
-    description: (providerName) => `Novu sends one SMS through ${providerName} to the number you enter.`,
-  },
-  'typed-whatsapp': {
-    title: 'Send yourself a test message',
-    description: () => 'Novu sends one WhatsApp template message from your business number to the number you enter.',
-  },
+const SECTION_TITLES: Record<TestSendKind, string> = {
+  'self-email': 'Send a test email',
+  'own-endpoint': 'Send a test request',
+  'linked-chat': 'Send a test message',
+  'typed-sms': 'Send a test SMS',
+  'typed-whatsapp': 'Send a test message',
+};
+
+const DESCRIPTIONS: Record<TestSendKind, (providerName: string) => string> = {
+  'self-email': (providerName) =>
+    `Novu sends one email through ${providerName} to the address you’re signed in with. Nobody else gets it.`,
+  'own-endpoint': () =>
+    'Novu sends your endpoint one sample request, signed like a real one. No notification goes to anyone.',
+  'linked-chat': () =>
+    'Telegram bots can only message people who started them. Open the bot and press Start; Novu then messages you from it.',
+  'typed-sms': (providerName) => `Novu sends one SMS through ${providerName} to the number you enter.`,
+  'typed-whatsapp': () => 'Novu sends one WhatsApp template message from your business number to the number you enter.',
 };
 
 function describeSent(kind: TestSendKind, result: IntegrationTestMessageResult): string {
@@ -96,134 +64,84 @@ function describeSent(kind: TestSendKind, result: IntegrationTestMessageResult):
     : 'Sent. Check your inbox; it can take a minute.';
 }
 
-type CredentialsCheck = {
-  /**
-   * "checking" while the provider is asked; "verified" and "refused" are its answer; "unknown" when it has no check,
-   * couldn't be reached or didn't say, which leaves the test send to find out.
-   */
-  state: 'checking' | 'verified' | 'refused' | 'unknown';
-  /** What the provider said, when it refused or couldn't be reached. */
-  message?: string;
-  recheck: () => void;
+/** How long the section stays highlighted when the drawer opens right after connecting. */
+const HIGHLIGHT_MS = 2400;
+
+type IntegrationTestSendSectionProps = {
+  integration: IIntegration;
+  providerName: string;
+  /** The test goes through the saved integration, so edits are saved before they can be tried. */
+  hasUnsavedChanges: boolean;
+  /** Sending through the integration needs write access, like the API that sends it. */
+  isReadOnly: boolean;
 };
 
 /**
- * Checks the saved credentials with the provider as soon as the integration exists, with the read-only call "Verify
- * integration" makes, so a wrong key is caught before the test send. The result lands where the integration's card
- * and drawer read it.
+ * "Send a test" in the integration's drawer: one message through the saved integration to the signed-in user, their
+ * linked chat, the integration's own endpoint or a number they type. Nothing for a provider without a test send.
  */
-function useCredentialsCheck(integrationId: string, environment?: IEnvironment): CredentialsCheck {
-  const { data, isFetching, refetch } = useQuery({
-    queryKey: getIntegrationVerificationQueryKey(integrationId),
-    queryFn: () => {
-      if (!environment) throw new Error('The integration has no environment.');
+export function IntegrationTestSendSection({ isReadOnly, ...props }: IntegrationTestSendSectionProps) {
+  const isJustConnected = useJustConnected();
+  const kind = getTestSendKind(props.integration.providerId);
+  if (!kind || isReadOnly) return null;
 
-      return testIntegrationConnection(integrationId, environment);
-    },
-    enabled: !!environment,
-    retry: false,
-    refetchOnWindowFocus: false,
-    meta: { showError: false },
-  });
-  const recheck = () => void refetch();
-
-  if (isFetching) return { state: 'checking', recheck };
-  if (data?.status === IntegrationConnectionStatusEnum.VALID) return { state: 'verified', recheck };
-  if (data?.status === IntegrationConnectionStatusEnum.INVALID) {
-    return { state: 'refused', message: data.message, recheck };
-  }
-
-  return {
-    state: 'unknown',
-    message: data?.status === IntegrationConnectionStatusEnum.UNREACHABLE ? data.message : undefined,
-    recheck,
-  };
-}
-
-/** Says the integration is saved and how the provider took its credentials. */
-function CredentialsCheckHeader({
-  providerName,
-  credentials,
-  onOpenSettings,
-}: {
-  providerName: string;
-  credentials: CredentialsCheck;
-  onOpenSettings: () => void;
-}) {
-  if (credentials.state === 'checking') {
-    return (
-      <div className="flex items-center gap-2" aria-live="polite">
-        <RiLoader4Line className="text-text-soft size-5 shrink-0 animate-spin" />
-        <div className="flex flex-col">
-          <p className="text-label-sm text-text-strong">Checking the credentials with {providerName}…</p>
-          <p className="text-paragraph-xs text-text-sub">The integration is saved. This takes a few seconds.</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (credentials.state === 'refused') {
-    return (
-      <div className="flex items-start gap-2" role="alert">
-        <RiErrorWarningFill className="text-error-base mt-0.5 size-5 shrink-0" />
-        <div className="flex min-w-0 flex-col gap-1">
-          <p className="text-label-sm text-text-strong">{providerName} refused the credentials</p>
-          <p className="text-paragraph-xs text-text-sub break-words">
-            {credentials.message} The integration is saved, but it can’t send until they are fixed.
-          </p>
-          <p className="text-paragraph-xs text-text-sub flex gap-3">
-            <button type="button" className="hover:text-text-strong underline" onClick={onOpenSettings}>
-              Open it to fix the credentials
-            </button>
-            <button type="button" className="hover:text-text-strong underline" onClick={credentials.recheck}>
-              Check again
-            </button>
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-start gap-2" aria-live="polite">
-      <RiCheckboxCircleFill className="text-success mt-0.5 size-5 shrink-0" />
-      <div className="flex min-w-0 flex-col">
-        <p className="text-label-sm text-text-strong">{providerName} is connected</p>
-        <p className="text-paragraph-xs text-text-sub break-words">
-          {credentials.state === 'verified'
-            ? `${providerName} accepted the credentials. Try it before you leave.`
-            : (credentials.message ?? 'The integration is saved. Try it before you leave.')}
-        </p>
-      </div>
-    </div>
-  );
+  return <TestSendSection {...props} kind={kind} isJustConnected={isJustConnected} />;
 }
 
 /**
- * What the connect sheet shows once the integration exists: it is connected, and the user can get a message through
- * it right away. A chat app that only messages people who acted first has that action as its own step before the
- * send.
+ * Whether the connect sheet opened the drawer right after connecting, so the test is opened, brought into view and
+ * pointed out. Read once: the flag is then dropped from the history entry, so a reload or coming back doesn't repeat it.
  */
-function ConnectedTestSend({
-  kind,
-  providerName,
+function useJustConnected() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [isJustConnected] = useState(() => !!(location.state as JustConnectedState | null)?.justConnected);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: drop the flag once, on mount.
+  useEffect(() => {
+    if (!isJustConnected) return;
+
+    // Keeps the rest of the state, such as a generated webhook secret the drawer shows.
+    const { justConnected: _, ...rest } = location.state as JustConnectedState & Record<string, unknown>;
+    void navigate(`${location.pathname}${location.search}`, { replace: true, state: rest });
+  }, []);
+
+  return isJustConnected;
+}
+
+function TestSendSection({
   integration,
-  environment,
-  isInCurrentEnvironment,
-  onOpenSettings,
-}: ConnectedTestSendProps) {
-  const [isLinked, setIsLinked] = useState(false);
+  providerName,
+  hasUnsavedChanges,
+  isJustConnected,
+  kind,
+}: Omit<IntegrationTestSendSectionProps, 'isReadOnly'> & { kind: TestSendKind; isJustConnected: boolean }) {
+  const { environments, currentEnvironment } = useEnvironment();
+  const environment = environments?.find((env) => env._id === integration._environmentId);
+  const isInCurrentEnvironment = integration._environmentId === currentEnvironment?._id;
   const [result, setResult] = useState<IntegrationTestMessageResult>();
   const [failure, setFailure] = useState<string>();
   const [phone, setPhone] = useState('');
+  const [isHighlighted, setIsHighlighted] = useState(!!isJustConnected);
   const phoneInputId = useId();
+  const sectionRef = useRef<HTMLDivElement>(null);
   const needsPhone = isTypedPhoneTestSend(kind);
+  const needsLink = kind === 'linked-chat';
+
+  useEffect(() => {
+    if (!isJustConnected) return;
+
+    sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const timeoutId = setTimeout(() => setIsHighlighted(false), HIGHLIGHT_MS);
+
+    return () => clearTimeout(timeoutId);
+  }, [isJustConnected]);
 
   const { mutate: sendTest, isPending: isSending } = useMutation({
     mutationFn: () => {
       if (!environment) throw new Error('The integration has no environment.');
 
-      return sendIntegrationTestMessage(integration.integrationId, environment, needsPhone ? phone.trim() : undefined);
+      return sendIntegrationTestMessage(integration._id, environment, needsPhone ? phone.trim() : undefined);
     },
     onMutate: () => {
       setFailure(undefined);
@@ -234,161 +152,88 @@ function ConnectedTestSend({
       setFailure(error instanceof Error ? error.message : 'Couldn’t send the test. Try again.'),
   });
 
-  const credentials = useCredentialsCheck(integration.integrationId, environment);
-  const needsLink = kind === 'linked-chat';
   const isPhoneValid = PHONE_PATTERN.test(phone.trim());
   const hasRecipient = needsPhone ? isPhoneValid : !needsLink || isInCurrentEnvironment;
-  // A test through credentials the provider just refused can only fail, with a less direct error.
-  const canSend = hasRecipient && credentials.state !== 'checking' && credentials.state !== 'refused';
-  const sendStep = SEND_STEP[kind];
+  const canSend = hasRecipient && !hasUnsavedChanges && integration.active;
+  let hint: string | undefined;
+  if (hasUnsavedChanges) hint = 'Save your changes to test them.';
+  else if (!integration.active) hint = 'Turn the integration on to test it.';
 
   return (
-    <div className="flex flex-col gap-4 px-5 py-4">
-      <CredentialsCheckHeader providerName={providerName} credentials={credentials} onOpenSettings={onOpenSettings} />
-
-      <SetupStepperRail className="-ml-3 pb-2">
-        {needsLink && (
-          <SetupStep
-            index={1}
-            status={isLinked ? 'completed' : 'current'}
-            title="Start the bot in Telegram"
-            description="Telegram bots can only message people who started them. Open the bot and press Start; that also links the chat to you."
-            extraContent={
-              <div className="flex flex-col gap-3">
-                <InlineToast
-                  variant="warning"
-                  title="This points the bot at Novu."
-                  description="Novu registers its webhook on the bot to see the Start, replacing a webhook the bot already has. Skip the test for a bot another app listens to."
-                />
-                <TelegramStartButton
-                  integrationIdentifier={integration.integrationIdentifier}
-                  isInCurrentEnvironment={isInCurrentEnvironment}
-                  onLinked={() => setIsLinked(true)}
-                  onError={setFailure}
-                />
-              </div>
-            }
-          />
-        )}
-        <SetupStep
-          index={needsLink ? 2 : 1}
-          status={result ? 'completed' : 'current'}
-          title={sendStep.title}
-          description={sendStep.description(providerName)}
-          extraContent={
-            <div className="flex flex-col gap-2">
-              {needsPhone && (
-                <div className="flex flex-col gap-1">
-                  <label htmlFor={phoneInputId} className="text-label-xs text-text-sub">
-                    Your phone number
-                  </label>
-                  <InputRoot size="xs" hasError={phone.trim() !== '' && !isPhoneValid} className="max-w-60">
-                    <InputWrapper>
-                      <InputPure
-                        id={phoneInputId}
-                        value={phone}
-                        onChange={(event) => setPhone(event.target.value)}
-                        type="tel"
-                        inputMode="tel"
-                        autoComplete="tel"
-                        placeholder="+14155550123"
-                      />
-                    </InputWrapper>
-                  </InputRoot>
-                  <p className="text-paragraph-xs text-text-soft">
-                    With the country code, like +14155550123. {PHONE_NOTES[kind]}
-                  </p>
-                </div>
-              )}
-              <div>
-                <SetupButton onClick={() => sendTest()} disabled={!canSend || isSending}>
-                  {isSending ? 'Sending…' : result ? 'Send again' : SEND_LABELS[kind]}
-                </SetupButton>
-              </div>
-              {result && (
-                <p className="text-paragraph-xs text-text-sub flex items-start gap-1" aria-live="polite">
-                  <RiCheckboxCircleFill className="text-success mt-0.5 size-3.5 shrink-0" />
-                  {describeSent(kind, result)}
-                </p>
-              )}
-              {failure && (
-                <div className="flex flex-col gap-1" role="alert">
-                  <p className="text-paragraph-xs text-error-base flex items-start gap-1 break-words">
-                    <RiErrorWarningFill className="mt-0.5 size-3.5 shrink-0" />
-                    <span className="min-w-0">{failure}</span>
-                  </p>
-                  <p className="text-paragraph-xs text-text-soft">
-                    The integration is saved either way.{' '}
-                    <button
-                      type="button"
-                      className="text-text-sub hover:text-text-strong underline"
-                      onClick={onOpenSettings}
-                    >
-                      Open it to change its settings
-                    </button>
-                  </p>
-                </div>
-              )}
+    <div
+      ref={sectionRef}
+      className={cn(
+        'scroll-my-4 rounded-[10px] transition-shadow duration-700',
+        isHighlighted && 'shadow-[0_0_0_3px_rgba(221,36,99,0.18)]'
+      )}
+    >
+      {/* Collapsed until asked for, except right after connecting, when trying it is the next step. */}
+      <SettingsSection title={SECTION_TITLES[kind]} defaultOpen={isJustConnected}>
+        <div className="flex flex-col gap-3">
+          <p className="text-paragraph-xs text-text-sub">{DESCRIPTIONS[kind](providerName)}</p>
+          {needsLink && (
+            <div className="flex flex-col gap-3">
+              <InlineToast
+                variant="warning"
+                title="This points the bot at Novu."
+                description="Novu registers its webhook on the bot to see the Start, replacing a webhook the bot already has. Skip the test for a bot another app listens to."
+              />
+              <TelegramStartButton
+                integrationIdentifier={integration.identifier}
+                isInCurrentEnvironment={isInCurrentEnvironment}
+                onLinked={() => setFailure(undefined)}
+                onError={setFailure}
+              />
             </div>
-          }
-        />
-      </SetupStepperRail>
+          )}
+          {needsPhone && (
+            <div className="flex flex-col gap-1">
+              <label htmlFor={phoneInputId} className="text-label-xs text-text-sub">
+                Your phone number
+              </label>
+              <InputRoot size="xs" hasError={phone.trim() !== '' && !isPhoneValid} className="max-w-60">
+                <InputWrapper>
+                  <InputPure
+                    id={phoneInputId}
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && canSend && !isSending) sendTest();
+                    }}
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    placeholder="+14155550123"
+                  />
+                </InputWrapper>
+              </InputRoot>
+              <p className="text-paragraph-xs text-text-soft">
+                With the country code, like +14155550123. {PHONE_NOTES[kind]}
+              </p>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <SetupButton onClick={() => sendTest()} disabled={!canSend || isSending}>
+              {isSending ? 'Sending…' : result ? 'Send again' : SEND_LABELS[kind]}
+            </SetupButton>
+            {hint && <span className="text-paragraph-xs text-text-soft">{hint}</span>}
+          </div>
+          {result && (
+            <p className="text-paragraph-xs text-text-sub flex items-start gap-1" aria-live="polite">
+              <RiCheckboxCircleFill className="text-success mt-0.5 size-3.5 shrink-0" />
+              {describeSent(kind, result)}
+            </p>
+          )}
+          {failure && (
+            <p className="text-paragraph-xs text-error-base flex items-start gap-1 break-words" role="alert">
+              <RiErrorWarningFill className="mt-0.5 size-3.5 shrink-0" />
+              <span className="min-w-0">{failure}</span>
+            </p>
+          )}
+        </div>
+      </SettingsSection>
     </div>
   );
-}
-
-/** The connect sheet's body and footer once the integration exists: the test send, and Done. */
-export function ConnectedTestSendView({
-  kind,
-  providerName,
-  integration,
-  onDone,
-  onOpenSettings,
-}: Pick<ConnectedTestSendProps, 'kind' | 'providerName' | 'integration'> & {
-  onDone: () => void;
-  /** Left out, the integration's settings just open: there is nothing of Done's to take along. */
-  onOpenSettings?: () => void;
-}) {
-  const { environments, currentEnvironment } = useEnvironment();
-  const navigate = useNavigate();
-  const openSettings =
-    onOpenSettings ??
-    (() => navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId: integration.integrationId })));
-
-  return (
-    <>
-      <div className="scrollbar-custom flex-1 overflow-y-auto">
-        <ConnectedTestSend
-          kind={kind}
-          providerName={providerName}
-          integration={integration}
-          environment={environments?.find((env) => env._id === integration.environmentId)}
-          isInCurrentEnvironment={integration.environmentId === currentEnvironment?._id}
-          onOpenSettings={openSettings}
-        />
-      </div>
-      <div className="bg-bg-weak border-stroke-soft flex items-center justify-end gap-2 border-t px-5 py-3">
-        <Button
-          type="button"
-          variant="primary"
-          mode="gradient"
-          size="2xs"
-          className="h-7 rounded-md px-2 text-[13px] leading-[1.1]"
-          onClick={onDone}
-        >
-          Done
-        </Button>
-      </div>
-    </>
-  );
-}
-
-/** The test step as the setup steps announce it before the integration exists; nothing for a provider without one. */
-export function UpcomingTestSendStep({ providerId, index }: { providerId?: string; index: number }) {
-  const kind = getTestSendKind(providerId);
-  if (!kind) return null;
-
-  return <SetupStep index={index} status="upcoming" {...TEST_SEND_STEP_COPY[kind]} />;
 }
 
 type TelegramStartButtonProps = {

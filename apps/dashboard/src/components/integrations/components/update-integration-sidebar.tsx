@@ -46,6 +46,7 @@ import { DeleteIntegrationModal } from './modals/delete-integration-modal';
 import { DiscardChangesModal } from './modals/discard-changes-modal';
 import { MakePrimaryModal } from './modals/make-primary-modal';
 import { SelectPrimaryIntegrationModal } from './modals/select-primary-integration-modal';
+import { IntegrationTestSendSection } from './test-send-step';
 import { handleIntegrationError } from './utils/handle-integration-error';
 import { cleanCredentials, hasRoutingConditions, isDemoIntegration } from './utils/helpers';
 
@@ -408,6 +409,14 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
               hasOtherProviders={!!hasOtherProviders}
               isReadOnly={isReadOnly}
               onFormStateChange={setFormState}
+            />
+            <IntegrationTestSendSection
+              // Switching environments shows another integration, so its test starts again too.
+              key={`test-send-${integration._id}`}
+              integration={integration}
+              providerName={provider.displayName}
+              hasUnsavedChanges={formState.isDirty}
+              isReadOnly={isReadOnly}
             />
           </div>
         </div>
