@@ -246,6 +246,23 @@ describe('handleLangChainResult', () => {
       expect(ctx.sent).not.toHaveBeenCalled();
     });
 
+    it('addresses the approval card to approvalTo, so only the sender in a shared thread can answer it', async () => {
+      const ctx = fakeRuntimeCtx();
+      streams([], {
+        error: new NovuToolApprovalRequired({ toolCallId: 'tc_9', toolName: 'issueRefund', input: { amount: 300 } }),
+      });
+
+      await handleLangChainResult(config({ needsApproval: () => true, approvalTo: 'sub_jane' }), ctx, undefined);
+
+      expect(ctx.emitToolApprovalRequest).toHaveBeenCalledWith({
+        approvalId: 'tc_9',
+        toolCallId: 'tc_9',
+        name: 'issueRefund',
+        input: { amount: 300 },
+        to: 'sub_jane',
+      });
+    });
+
     it('posts the card even when LangChain/LangGraph wraps the pause error in a cause chain', async () => {
       const ctx = fakeRuntimeCtx();
       const inner = new NovuToolApprovalRequired({

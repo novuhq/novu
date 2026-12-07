@@ -47,6 +47,12 @@ export interface LangChainAgentConfig {
    * a call that will fail anyway, so the user isn't asked to approve it and the tool's own error reaches the model.
    */
   needsApproval?: (toolCall: LangChainToolCall) => boolean | Promise<boolean>;
+  /**
+   * Subscriber ID(s) who may answer this turn's approval card. Omit to address the conversation's first subscriber
+   * participant. Where several people share a thread, pass the sender (`ctx.subscriber?.subscriberId`) so only the
+   * person who asked approves what their message triggered.
+   */
+  approvalTo?: string | string[];
   /** Extra LangChain middleware, appended after Novu's approval middleware. */
   middleware?: AgentMiddleware[];
   /**

@@ -187,7 +187,12 @@ async function replyAgentText(
   }
 
   if (outcome.approval) {
-    await postApprovalCard(ctx, outcome.approval, approvalConfig);
+    await postApprovalCard(
+      ctx,
+      outcome.approval,
+      approvalConfig,
+      config.approvalTo === undefined ? undefined : { to: config.approvalTo }
+    );
 
     return;
   }
