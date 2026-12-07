@@ -340,26 +340,7 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
         provider={provider}
         mode="update"
         isManageLayout
-        header={
-          <ManageIntegrationHeader
-            integration={integration}
-            provider={provider}
-            // Verifying needs write access, so read-only members don't get an action that can only fail.
-            canVerify={!isReadOnly && integration.active && canVerifyIntegration(integration)}
-            canDelete={isIntegrationDeletionAllowed}
-            duplicateTargets={duplicateTargets}
-            duplicateNote={duplicateNote}
-            isDuplicating={isDuplicating}
-            onVerify={() =>
-              verify(integration).catch(() => showErrorToast(`Couldn't verify ${integration.name}. Try again.`))
-            }
-            onDuplicate={handleDuplicate}
-            onCopyIdentifier={copyIdentifier}
-            onMakePrimary={onMakePrimary}
-            onViewActivity={viewActivity}
-            onDelete={() => setIsDeleteDialogOpen(true)}
-          />
-        }
+        header={<ManageIntegrationHeader integration={integration} provider={provider} />}
       >
         <div className="flex min-h-0 flex-1">
           <IntegrationDetailsPanel
@@ -383,6 +364,15 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
               duplicateNote={duplicateNote}
               isDuplicating={isDuplicating}
               onDuplicate={handleDuplicate}
+              // Verifying needs write access, so read-only members don't get an action that can only fail.
+              canVerify={!isReadOnly && integration.active && canVerifyIntegration(integration)}
+              canDelete={isIntegrationDeletionAllowed}
+              onVerify={() =>
+                verify(integration).catch(() => showErrorToast(`Couldn't verify ${integration.name}. Try again.`))
+              }
+              onCopyIdentifier={copyIdentifier}
+              onViewActivity={viewActivity}
+              onDelete={() => setIsDeleteDialogOpen(true)}
             />
             <VerificationBanner verification={verification} />
             <IntegrationSettings
