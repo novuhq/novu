@@ -1,5 +1,6 @@
 import { IProviderConfig } from '@novu/shared';
 import { RiArrowLeftLine, RiArrowLeftSLine, RiShareBoxLine } from 'react-icons/ri';
+import { useSearchParams } from 'react-router-dom';
 import { Badge } from '@/components/primitives/badge';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/components/primitives/sheet';
 import { useEnvironment } from '@/context/environment/hooks';
@@ -16,15 +17,20 @@ type IntegrationSheetHeaderProps = {
 };
 
 export function IntegrationSheetHeader({ provider, mode, onBack, step }: IntegrationSheetHeaderProps) {
-  const { currentEnvironment } = useEnvironment();
+  const { currentEnvironment, environments } = useEnvironment();
+  const [searchParams] = useSearchParams();
+  // Adding an integration to another environment (or a Copilot setup link) names its environment in the URL, and the
+  // form connects there, so the picker says so too.
+  const linkedEnvironmentId = searchParams.get('environmentId');
+  const targetEnvironment = environments?.find((env) => env._id === linkedEnvironmentId) ?? currentEnvironment;
 
   if (mode === 'create' && step === 'select') {
     return (
       <SheetHeader className="border-stroke-soft space-y-0.5 border-b py-3 pl-5 pr-12">
         <SheetTitle className="text-label-md text-text-strong">Add a provider</SheetTitle>
         <SheetDescription className="text-paragraph-xs text-text-sub">
-          {currentEnvironment?.name
-            ? `Connects to ${currentEnvironment.name}. You can add it to other environments after.`
+          {targetEnvironment?.name
+            ? `Connects to ${targetEnvironment.name}. You can add it to other environments after.`
             : 'You can add it to other environments after.'}
         </SheetDescription>
       </SheetHeader>

@@ -353,6 +353,9 @@ export function IntegrationSettings({
   const defaultEnvironmentId = environments?.some((env) => env._id === linkedEnvironmentId)
     ? linkedEnvironmentId
     : currentEnvironment?._id;
+  // Adding an integration to another environment from its drawer keeps its name and identifier, so the two match up.
+  const linkedName = searchParams.get('name');
+  const linkedIdentifier = searchParams.get('identifier');
 
   const isTrackingAvailable = useIsActivityTrackingAvailable();
   const form = useForm<IntegrationFormData>({
@@ -361,8 +364,8 @@ export function IntegrationSettings({
     defaultValues: integration
       ? toFormValues(integration)
       : {
-          name: provider?.displayName ?? '',
-          identifier: generateSlug(provider?.displayName ?? ''),
+          name: linkedName ?? provider?.displayName ?? '',
+          identifier: linkedIdentifier ?? generateSlug(provider?.displayName ?? ''),
           active: true,
           primary: true,
           // Only the setup layout reads these; agent onboarding shows the plain form, which starts empty.
@@ -483,10 +486,12 @@ export function IntegrationSettings({
   }, [isTrackingAvailable, shouldDefaultTrackingOn]);
 
   useEffect(() => {
-    if (mode === 'create') {
-      setValue('identifier', generateSlug(name));
-    }
-  }, [name, mode, setValue]);
+    if (mode !== 'create') return;
+    // A linked identifier stays until the name is changed, so it still matches the other environments.
+    if (linkedIdentifier && name === linkedName) return;
+
+    setValue('identifier', generateSlug(name));
+  }, [name, mode, setValue, linkedIdentifier, linkedName]);
 
   const isDemo = integration && isDemoIntegration(integration.providerId);
   const isAgentOnboarding = agentOnboarding || searchParams.get('agent_onboarding') === 'true';
@@ -512,10 +517,11 @@ export function IntegrationSettings({
       return { kind: 'agent', integrationIdentifier: integration.identifier, testSubscriberId };
     }
 
-    if (mode === 'create') return { kind: 'integration-store' };
+    // The phone path creates the integration with its own identifier, so it's off when one was passed in.
+    if (mode === 'create' && !linkedIdentifier) return { kind: 'integration-store' };
 
     return undefined;
-  }, [showTelegramPaste, isAgentOnboarding, integration?.identifier, mode, testSubscriberId]);
+  }, [showTelegramPaste, isAgentOnboarding, integration?.identifier, mode, testSubscriberId, linkedIdentifier]);
   const handleSlackCredentialsPaste = useSlackCredentialsPasteFallback({
     control,
     setValue,
@@ -991,6 +997,7 @@ export function IntegrationSettings({
                   setValue={setValue}
                   environment={environments?.find((environment) => environment._id === environmentId)}
                   isReadOnly={isReadOnly}
+                  allowPhoneSetup={!linkedIdentifier}
                 />
               </Protect>
             )}
