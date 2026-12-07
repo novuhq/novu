@@ -11,7 +11,7 @@ import {
   type CopilotOptInThread,
   formatCopilotAdminCount,
   getCopilotEnabledStep,
-  getCopilotOffNotice,
+  getCopilotOptInCardCopy,
   getCopilotRequestLink,
 } from './copilot-opt-in';
 import { CopilotUserBubble } from './copilot-thread-parts';
@@ -55,16 +55,13 @@ function CopyRequestLinkButton() {
   );
 }
 
-/** "Not now" only shows under a held question, which it leaves unanswered. */
-function AdminFooter({ onEnable, onDismiss }: { onEnable: () => void; onDismiss?: () => void }) {
+function AdminFooter({ onEnable, onDismiss }: { onEnable: () => void; onDismiss: () => void }) {
   return (
     <>
       <span className="min-w-0 flex-1 truncate text-label-xs text-text-soft">Admins and Owners</span>
-      {onDismiss && (
-        <Button type="button" size="2xs" variant="secondary" mode="outline" onClick={onDismiss}>
-          Not now
-        </Button>
-      )}
+      <Button type="button" size="2xs" variant="secondary" mode="outline" onClick={onDismiss}>
+        Not now
+      </Button>
       <Button type="button" size="2xs" variant="secondary" mode="filled" onClick={onEnable}>
         Enable Copilot
       </Button>
@@ -86,22 +83,29 @@ function MemberFooter() {
   );
 }
 
-/** The card's frame: who it's off for, what it says, and the footer for admins or for other members. */
-function CopilotOffCardFrame({
+/**
+ * Asks to turn Copilot on, under a question asked while it is off. Admins and Owners enable it from here; other members
+ * copy a link to send one of them. Members who chatted with the previous Copilot are told it has a new experience.
+ */
+function CopilotOptInCard({
   organizationName,
-  title,
-  body,
   canChange,
   onEnable,
   onDismiss,
 }: {
   organizationName: string;
-  title?: string;
-  body: string;
   canChange: boolean;
   onEnable: () => void;
-  onDismiss?: () => void;
+  onDismiss: () => void;
 }) {
+  // Already read while Copilot reads as off (`OptInPanel`), so the heading is there when the card shows.
+  const { data: hasUsedPreviousCopilot } = useCopilotPreviousUse({ enabled: true });
+  const { title, body } = getCopilotOptInCardCopy({
+    organizationName,
+    canChange,
+    hasUsedPreviousCopilot: !!hasUsedPreviousCopilot,
+  });
+
   return (
     <section
       aria-label="Copilot is off"
@@ -120,65 +124,6 @@ function CopilotOffCardFrame({
         {canChange ? <AdminFooter onEnable={onEnable} onDismiss={onDismiss} /> : <MemberFooter />}
       </div>
     </section>
-  );
-}
-
-/**
- * Asks to turn Copilot on, under a question asked on a page while it is off. Admins and Owners enable it from here;
- * other members copy a link to send one of them.
- */
-function CopilotOptInCard({
-  organizationName,
-  canChange,
-  onEnable,
-  onDismiss,
-}: {
-  organizationName: string;
-  canChange: boolean;
-  onEnable: () => void;
-  onDismiss: () => void;
-}) {
-  const body = canChange
-    ? `Copilot needs to read ${organizationName}’s data to answer this. Enable it once for everyone in ${organizationName}.`
-    : `Copilot is off for ${organizationName}. An Admin or Owner can enable it for everyone.`;
-
-  return (
-    <CopilotOffCardFrame
-      organizationName={organizationName}
-      body={body}
-      canChange={canChange}
-      onEnable={onEnable}
-      onDismiss={onDismiss}
-    />
-  );
-}
-
-/**
- * The workflow editor's empty Copilot while Copilot is off: the same card before any question, so Admins and Owners
- * can enable Copilot right away and other members can ask one of them. Members who chatted with the previous Copilot
- * are told it changed. It waits for that answer, so the heading never appears late.
- */
-export function CopilotOffNotice({ canChange, onEnable }: { canChange: boolean; onEnable: () => void }) {
-  const { currentOrganization } = useAuth();
-  const { data: hasUsedPreviousCopilot, isLoading } = useCopilotPreviousUse({ enabled: true });
-  const organizationName = getCopilotOrganizationName(currentOrganization?.name);
-
-  if (isLoading) return null;
-
-  const { title, body } = getCopilotOffNotice({
-    organizationName,
-    canChange,
-    hasUsedPreviousCopilot: !!hasUsedPreviousCopilot,
-  });
-
-  return (
-    <CopilotOffCardFrame
-      organizationName={organizationName}
-      title={title}
-      body={body}
-      canChange={canChange}
-      onEnable={onEnable}
-    />
   );
 }
 

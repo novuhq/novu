@@ -161,10 +161,10 @@ export function getOptInComposerLock({ thread, canChange }: { thread: CopilotOpt
 }
 
 /**
- * What the workflow editor's empty Copilot says while Copilot is off, before the first question; admins can enable it
- * from there. Members who chatted with the previous Copilot are told it changed; everyone else only learns it's off.
+ * What the card under a question asked while Copilot is off says. Members who chatted with the previous Copilot are
+ * told it has a new experience; everyone else only learns why the question waits.
  */
-export function getCopilotOffNotice({
+export function getCopilotOptInCardCopy({
   organizationName,
   canChange,
   hasUsedPreviousCopilot,
@@ -174,7 +174,7 @@ export function getCopilotOffNotice({
   hasUsedPreviousCopilot: boolean;
 }): { title?: string; body: string } {
   const body = canChange
-    ? `Copilot is off for ${organizationName}. Enable it once for everyone in ${organizationName}.`
+    ? `Copilot needs to read ${organizationName}’s data to answer this. Enable it once for everyone in ${organizationName}.`
     : `Copilot is off for ${organizationName}. An Admin or Owner can enable it for everyone.`;
 
   return hasUsedPreviousCopilot ? { title: 'Novu Copilot has a new experience', body } : { body };

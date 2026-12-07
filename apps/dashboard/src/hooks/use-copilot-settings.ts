@@ -74,8 +74,8 @@ export function useCopilotAdminCount() {
 }
 
 /**
- * Whether the signed-in member chatted with the previous Copilot, so the workflow editor tells them the Copilot has a
- * new experience while it is off. Read only where that notice shows.
+ * Whether the signed-in member chatted with the previous Copilot, so the card under a question asked while Copilot is
+ * off tells them it has a new experience. Read only while Copilot is off.
  */
 export function useCopilotPreviousUse({ enabled }: { enabled: boolean }) {
   const { currentEnvironment } = useEnvironment();

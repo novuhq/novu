@@ -10,8 +10,8 @@ import {
   findOptInTurnPromptId,
   formatCopilotAdminCount,
   getCopilotEnabledStep,
-  getCopilotOffNotice,
   getCopilotOffState,
+  getCopilotOptInCardCopy,
   getCopilotRequestLink,
   getHeldQuestion,
   getHeldQuestionAction,
@@ -76,27 +76,27 @@ describe('getCopilotOffState', () => {
   });
 });
 
-describe('getCopilotOffNotice', () => {
+describe('getCopilotOptInCardCopy', () => {
   const organizationName = 'Acme';
 
   it('tells a member who used the previous Copilot that it has a new experience', () => {
-    expect(getCopilotOffNotice({ organizationName, canChange: false, hasUsedPreviousCopilot: true })).toEqual({
+    expect(getCopilotOptInCardCopy({ organizationName, canChange: false, hasUsedPreviousCopilot: true })).toEqual({
       title: 'Novu Copilot has a new experience',
       body: 'Copilot is off for Acme. An Admin or Owner can enable it for everyone.',
     });
   });
 
-  it('only says Copilot is off to a member who never used the previous one', () => {
-    expect(getCopilotOffNotice({ organizationName, canChange: false, hasUsedPreviousCopilot: false })).toEqual({
+  it('only says why the question waits to a member who never used the previous one', () => {
+    expect(getCopilotOptInCardCopy({ organizationName, canChange: false, hasUsedPreviousCopilot: false })).toEqual({
       body: 'Copilot is off for Acme. An Admin or Owner can enable it for everyone.',
     });
   });
 
-  it('tells an admin to enable it for everyone', () => {
-    expect(getCopilotOffNotice({ organizationName, canChange: true, hasUsedPreviousCopilot: false })).toEqual({
-      body: 'Copilot is off for Acme. Enable it once for everyone in Acme.',
+  it('asks an admin to enable it for everyone to answer this', () => {
+    expect(getCopilotOptInCardCopy({ organizationName, canChange: true, hasUsedPreviousCopilot: false })).toEqual({
+      body: 'Copilot needs to read Acme’s data to answer this. Enable it once for everyone in Acme.',
     });
-    expect(getCopilotOffNotice({ organizationName, canChange: true, hasUsedPreviousCopilot: true }).title).toBe(
+    expect(getCopilotOptInCardCopy({ organizationName, canChange: true, hasUsedPreviousCopilot: true }).title).toBe(
       'Novu Copilot has a new experience'
     );
   });

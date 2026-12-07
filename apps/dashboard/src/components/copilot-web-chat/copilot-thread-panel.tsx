@@ -1,11 +1,12 @@
 import type { AgentMessage } from '@novu/js';
-import { type CopilotFollowUp, isCopilotEditorTurn } from '@novu/shared';
+import type { CopilotFollowUp } from '@novu/shared';
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { RiArrowRightSLine, RiCloseLine, RiCornerDownLeftLine, RiErrorWarningFill, RiStopFill } from 'react-icons/ri';
 import { CopilotSlackConnectBanner } from '@/components/agents/copilot-slack-connect-banner';
 import { getCopilotOrganizationName } from '@/components/settings/copilot-settings-utils';
 import { useCopilotOptIn } from '@/components/settings/use-copilot-opt-in';
 import { useAuth } from '@/context/auth/hooks';
+import { useCopilotPreviousUse } from '@/hooks/use-copilot-settings';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { TelemetryEvent } from '@/utils/telemetry';
 import { cn } from '@/utils/ui';
@@ -15,7 +16,7 @@ import { CopilotBlockedComposer, CopilotBlockedState } from './copilot-blocked-s
 import { CopilotEmptyHero } from './copilot-empty-hero';
 import { CopilotHistoryPanel } from './copilot-history-panel';
 import { findOptInTurnPromptId, getCopilotEnabledStep, getOptInComposerLock } from './copilot-opt-in';
-import { CopilotOffNotice, CopilotOptInThreadView } from './copilot-opt-in-card';
+import { CopilotOptInThreadView } from './copilot-opt-in-card';
 import { type CopilotPanelCopy, getCopilotPanelCopy } from './copilot-pages';
 import { CopilotErrorNotice, CopilotThinkingIndicator } from './copilot-thread-parts';
 import { type CopilotOptInValue, useCopilotWebChat } from './copilot-web-chat-context';
@@ -35,12 +36,9 @@ import { useCopilotFollowUp } from './use-copilot-follow-up';
 function EmptyState({
   copy,
   suggestions,
-  notice,
 }: {
   copy: CopilotPanelCopy['emptyState'];
   suggestions: CopilotPanelCopy['suggestions'];
-  /** Shown under the hero, as the workflow editor says Copilot is off. */
-  notice?: ReactNode;
 }) {
   const { sendMessage, surface, pageContext } = useCopilotWebChat();
   const track = useTelemetry();
@@ -55,7 +53,6 @@ function EmptyState({
     <div className="flex flex-1 flex-col overflow-y-auto px-4 pb-3 pt-4">
       <div className="my-auto flex flex-col gap-4">
         <CopilotEmptyHero title={copy.title} body={copy.body} />
-        {notice}
         {suggestions.length > 0 && (
           <div className="relative flex flex-col rounded-[10px] border border-stroke-white bg-bg-weak p-1">
             <div className="px-2 py-1.5 font-code text-code-xs uppercase text-text-sub">Try asking</div>
@@ -463,16 +460,14 @@ function ThreadBody({
 
 /**
  * A page or the workflow editor while Copilot is off: the empty state, then the questions asked, each held instead of
- * sent, with the card that asks to turn Copilot on under the newest one. Admins answer the card before asking more. The
- * editor's empty state also shows the card before any question, since its Copilot used to answer right away: admins can
- * enable it from there.
+ * sent, with the card that asks to turn Copilot on under the newest one. Admins answer the card before asking more.
  */
 function OptInPanel({ optIn, copy }: { optIn: CopilotOptInValue; copy: CopilotPanelCopy }) {
   const { canChange, requestEnable, consentDialog } = useCopilotOptIn();
-  const { pageContext } = useCopilotWebChat();
   const { thread, release, cancelRelease, dismiss } = optIn;
   const hasQuestions = thread.questions.length > 0;
-  const isWorkflowEditor = !!pageContext && isCopilotEditorTurn(pageContext);
+  // Read before the first question, so the card says "new experience" from the start to those who used the old one.
+  useCopilotPreviousUse({ enabled: true });
 
   return (
     <>
@@ -484,11 +479,7 @@ function OptInPanel({ optIn, copy }: { optIn: CopilotOptInValue; copy: CopilotPa
           onDismiss={dismiss}
         />
       ) : (
-        <EmptyState
-          copy={copy.emptyState}
-          suggestions={copy.suggestions}
-          notice={isWorkflowEditor && <CopilotOffNotice canChange={canChange} onEnable={() => requestEnable()} />}
-        />
+        <EmptyState copy={copy.emptyState} suggestions={copy.suggestions} />
       )}
       <Composer
         hasMessages={hasQuestions}
