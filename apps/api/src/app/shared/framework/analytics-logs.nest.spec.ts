@@ -16,6 +16,8 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
   UseGuards,
+  UsePipes,
+  ValidationPipe,
   VersioningType,
 } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
@@ -96,6 +98,23 @@ class OuterTestInterceptor implements NestInterceptor {
 
 const heldRequest = { markEntered: () => {}, release: () => {} };
 
+class SubscriberEmailTestDto {
+  @IsEmail()
+  email: string;
+}
+
+class CreateSubscribersBatchTestCommand extends BaseCommand {
+  @ValidateNested({ each: true })
+  @Type(() => SubscriberEmailTestDto)
+  subscribers: SubscriberEmailTestDto[];
+}
+
+class ImportSubscribersTestDto {
+  @ValidateNested({ each: true })
+  @Type(() => SubscriberEmailTestDto)
+  subscribers: SubscriberEmailTestDto[];
+}
+
 class CreateSubscriberTestCommand extends BaseCommand {
   @IsEmail()
   email: string;
@@ -139,14 +158,35 @@ class SubscribersTestController {
     throw new ServiceUnavailableException('Provider replied: token sk_provider_secret is invalid');
   }
 
-  @Post('/:subscriberId/credentials')
-  updateCredentials(): never {
-    throw new BadRequestException(`Invalid device tokens: ${'x'.repeat(5000)}`);
+  @Post('/:subscriberId/topics')
+  updateTopics(): never {
+    throw new BadRequestException(`Invalid topic keys: ${'x'.repeat(5000)}`);
+  }
+
+  // Validates the body with the API's global ValidationPipe settings: a failure lists its messages as `general`.
+  @Post('/import')
+  @UsePipes(new ValidationPipe({ transform: true, forbidUnknownValues: false }))
+  importSubscribers(@Body() body: ImportSubscribersTestDto) {
+    return { data: body };
+  }
+
+  @Post('/batch')
+  createSubscribersBatch(@Body() body: CreateSubscribersBatchTestCommand) {
+    CreateSubscribersBatchTestCommand.create(body);
+
+    return { data: body };
   }
 
   @Post('/bulk')
   bulkCreateSubscribers(@Body() body: unknown) {
     z.object({ subscriberId: z.string().min(3) }).parse(body);
+
+    return { data: body };
+  }
+
+  @Post('/bulk/batch')
+  bulkCreateSubscribersBatch(@Body() body: unknown) {
+    z.object({ subscribers: z.array(z.object({ subscriberId: z.string().min(3) })) }).parse(body);
 
     return { data: body };
   }
@@ -359,6 +399,24 @@ describe('Request logs in a Nest app', () => {
       expect(await storedRows(2)).to.have.length(1);
     });
 
+    it('stores the time the request started, not the time its response closed', async () => {
+      const entered = new Promise<void>((resolve) => {
+        heldRequest.markEntered = resolve;
+      });
+      const sentAt = Date.now();
+      const request = call('GET', 'v1/subscribers/sub-1/held', { authorization: `ApiKey ${API_KEY}` });
+
+      await entered;
+      const enteredAt = Date.now();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      heldRequest.release();
+      expect(await request).to.equal(500);
+      const [row] = await storedRows(1);
+
+      expect(new Date(`${String(row.created_at)}Z`).getTime()).to.be.within(sentAt, enteredAt);
+      expect(row.duration_ms).to.be.at.least(300);
+    });
+
     it('writes a row for a request rejected before the handler or answered without it', async () => {
       expect(
         await call('GET', 'v1/subscribers/sub-1', { authorization: `ApiKey ${API_KEY}`, 'x-outer': 'reject' })
@@ -512,12 +570,55 @@ describe('Request logs in a Nest app', () => {
       ]);
     });
 
-    it('cuts a body over 2 KB', async () => {
-      const { status, responseBody } = await storedErrorBody('v1/subscribers/sub-1/credentials', {});
+    it('keeps the first field errors that fit within 2 KB of a command 422 with many fields', async () => {
+      const subscribers = Array.from({ length: 30 }, (_, index) => ({ email: `value-sent-${index}` }));
+      const { status, responseBody } = await storedErrorBody('v1/subscribers/batch', { subscribers });
+      const stored = JSON.parse(responseBody);
+      const fields = Object.keys(stored.errors);
+
+      expect(status).to.equal(422);
+      expect(responseBody.length).to.be.at.most(2048);
+      expect(stored.message).to.include('subscribers.29.email: email must be an email');
+      expect(fields[0]).to.equal('subscribers.0.email');
+      expect(fields.length).to.be.within(1, 29);
+      expect(responseBody).not.to.include('value-sent');
+    });
+
+    it('keeps the first messages that fit within 2 KB of a DTO validation 422 with many fields', async () => {
+      const subscribers = Array.from({ length: 60 }, (_, index) => ({ email: `value-sent-${index}` }));
+      const { status, responseBody } = await storedErrorBody('v1/subscribers/import', { subscribers });
+      const stored = JSON.parse(responseBody);
+
+      expect(status).to.equal(422);
+      expect(responseBody.length).to.be.at.most(2048);
+      expect(stored.message).to.equal('Validation Error');
+      expect(stored.errors.general.messages[0]).to.equal('subscribers.0.email must be an email');
+      expect(stored.errors.general.messages.length).to.be.within(1, 59);
+      expect(responseBody).not.to.include('value-sent');
+    });
+
+    it('keeps the first field errors that fit within 2 KB of a Zod 400 with many fields', async () => {
+      const subscribers = Array.from({ length: 60 }, () => ({ subscriberId: 'ab' }));
+      const { status, responseBody } = await storedErrorBody('v1/subscribers/bulk/batch', { subscribers });
+      const stored = JSON.parse(responseBody);
+      const fields = Object.keys(stored.errors);
 
       expect(status).to.equal(400);
-      expect(responseBody).to.have.length(2048 + '...'.length);
-      expect(responseBody.endsWith('...')).to.equal(true);
+      expect(responseBody.length).to.be.at.most(2048);
+      expect(stored.message).to.equal('Zod Validation Failed');
+      expect(fields[0]).to.equal('subscribers.0.subscriberId');
+      expect(fields.length).to.be.within(1, 59);
+      expect(responseBody).not.to.include('"ab"');
+    });
+
+    it('shortens a long message, so the body stays valid JSON within 2 KB', async () => {
+      const { status, responseBody } = await storedErrorBody('v1/subscribers/sub-1/topics', {});
+      const stored = JSON.parse(responseBody);
+
+      expect(status).to.equal(400);
+      expect(responseBody.length).to.be.within(2000, 2048);
+      expect(stored).to.include({ statusCode: 400, path: '/v1/subscribers/sub-1/topics' });
+      expect(stored.message).to.match(/^Invalid topic keys: x+…$/);
     });
   });
 

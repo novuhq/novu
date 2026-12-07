@@ -42,7 +42,8 @@ export type AnalyticsLogsRequest = RequestWithReqId & {
  *
  * Every other request gets its row, if it was made with a secret API key, when its response closes: by then the
  * session and the final status are known, whichever guard, interceptor or filter answered it. That covers an
- * idempotent replay, which never reaches AnalyticsLogsInterceptor, and an error raised after the handler returned.
+ * idempotent replay, which never reaches AnalyticsLogsInterceptor (a replayed trigger still gets no row), and an
+ * error raised after the handler returned.
  */
 @Injectable()
 export class AnalyticsLogsGuard implements CanActivate {
@@ -66,7 +67,7 @@ export class AnalyticsLogsGuard implements CanActivate {
 
       response.once('close', () => {
         // Caught here: a rejection escaping this listener would take the process down
-        this.logApiKeyRequest(request, response, Date.now() - startedAt).catch((err) => {
+        this.logApiKeyRequest(request, response, { startedAt, duration: Date.now() - startedAt }).catch((err) => {
           this.logger.warn({ err }, 'Failed to log the API key request to ClickHouse');
         });
       });
@@ -80,7 +81,11 @@ export class AnalyticsLogsGuard implements CanActivate {
    * Dashboard sessions, Inbox subscribers, keyless calls and keys that never resolved to an environment have no
    * API key session, so the flag is read only for a request that has one.
    */
-  private async logApiKeyRequest(req: AnalyticsLogsRequest, res: Response, duration: number): Promise<void> {
+  private async logApiKeyRequest(
+    req: AnalyticsLogsRequest,
+    res: Response,
+    timing: { startedAt: number; duration: number }
+  ): Promise<void> {
     const { user } = req;
 
     if (user?.scheme !== ApiAuthSchemeEnum.API_KEY) return;
@@ -95,7 +100,7 @@ export class AnalyticsLogsGuard implements CanActivate {
     if (!isEnabled) return;
 
     const statusCode = res.writableEnded ? res.statusCode : CLIENT_CLOSED_REQUEST;
-    const log = buildApiKeyRequestLog(req, statusCode, user, duration, req._requestLogErrorDto);
+    const log = buildApiKeyRequestLog(req, statusCode, user, timing, req._requestLogErrorDto);
 
     if (!log) return;
 
