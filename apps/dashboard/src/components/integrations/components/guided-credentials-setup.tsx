@@ -192,7 +192,7 @@ function awsPolicyGuide({
   return {
     prepStep: {
       title: `Create a ${access} policy`,
-      description: `In IAM, create a policy, switch the editor to JSON and paste the ${access} policy. Name it “${policyName}”. It lets Novu use ${service} and nothing else in your account.`,
+      description: `In IAM, create a policy, switch the editor to JSON and paste the ${access} policy. Name it “${policyName}”. It lets Novu use ${service} and nothing else in your account. Made it already for another environment? Skip this step.`,
       buttonLabel: 'Open IAM policies',
       url: 'https://console.aws.amazon.com/iam/home#/policies/create',
       copyable: { label: `Copy ${access} policy`, value: policy },
