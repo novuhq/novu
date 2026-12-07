@@ -2,7 +2,7 @@ import { EnvironmentTypeEnum, FeatureFlagsKeysEnum } from '@novu/shared';
 import { createContext, useContext } from 'react';
 import { IS_AI_FEATURES_ENABLED } from '@/config';
 import { useEnvironment } from '@/context/environment/hooks';
-import { useFeatureFlag } from '@/hooks/use-feature-flag';
+import { useFeatureFlag, useLaunchDarklyIdentified } from '@/hooks/use-feature-flag';
 import { type CopilotMode, type EditorCopilotMode, isWebChatMode } from './copilot-mode';
 import { useRegisterCopilotContext } from './copilot-web-chat-context';
 import type { CopilotPageContext } from './copilot-web-chat-utils';
@@ -28,6 +28,17 @@ export function useLiveCopilotMode(): CopilotMode {
   }
 
   return isPopoverEnabled ? 'web-chat-popover' : 'web-chat-sidebar';
+}
+
+/**
+ * Whether the flags give the organization the web-chat Copilot, `isLoading` until LaunchDarkly has identified it. The
+ * Copilot switches in Organization settings ship with it: they show and apply only while it is on.
+ */
+export function useCopilotWebChatFlag(): { isOn: boolean; isLoading: boolean } {
+  const liveMode = useLiveCopilotMode();
+  const isLaunchDarklyIdentified = useLaunchDarklyIdentified();
+
+  return { isOn: isLaunchDarklyIdentified && isWebChatMode(liveMode), isLoading: !isLaunchDarklyIdentified };
 }
 
 /**

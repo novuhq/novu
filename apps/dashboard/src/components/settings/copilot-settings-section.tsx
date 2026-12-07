@@ -1,4 +1,5 @@
 import { type IOrganizationCopilotSettings, PermissionsEnum } from '@novu/shared';
+import { useCopilotWebChatFlag } from '@/components/copilot-web-chat/copilot-mode-context';
 import { COPILOT_RAISED_SURFACE_SHADOW } from '@/components/copilot-web-chat/copilot-web-chat-utils';
 import { Switch } from '@/components/primitives/switch';
 import { IS_CLOUD } from '@/config';
@@ -34,16 +35,20 @@ const COPILOT_SETTING_ROWS: CopilotSettingRow[] = [
   },
 ];
 
-/** The organization's Novu Copilot switches. Every member sees them; changing one needs the org settings permission. */
+/**
+ * The organization's Novu Copilot switches, shown once the flags give it the web-chat Copilot. Every member sees them;
+ * changing one needs the org settings permission.
+ */
 export function CopilotSettingsSection() {
   const { currentOrganization } = useAuth();
   const has = useHasPermission();
+  const webChatFlag = useCopilotWebChatFlag();
   const { settings, isLoading } = useCopilotSettings();
   const updateCopilotSettings = useUpdateCopilotSettings();
   const canEdit = has({ permission: PermissionsEnum.ORG_SETTINGS_WRITE });
   const organizationName = currentOrganization?.name || 'your organization';
 
-  if (!IS_CLOUD) {
+  if (!IS_CLOUD || !webChatFlag.isOn) {
     return null;
   }
 
