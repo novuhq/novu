@@ -5,6 +5,7 @@ import {
   decryptCredentials,
   FeatureFlagsService,
   PinoLogger,
+  SubscriberTokensRequirement,
 } from '@novu/application-generic';
 import {
   ChannelTypeEnum,
@@ -19,6 +20,8 @@ import axios from 'axios';
 import { ApiKeyRevocationService } from '../../../auth/api-key-revocation/api-key-revocation.service';
 import { CreateChannelEndpointCommand } from '../../../channel-endpoints/usecases/create-channel-endpoint/create-channel-endpoint.command';
 import { CreateChannelEndpoint } from '../../../channel-endpoints/usecases/create-channel-endpoint/create-channel-endpoint.usecase';
+import { NovuTokens } from '../../../shared/services/novu-tokens.service';
+import { subscriberTokenRequiredForSession } from '../../../shared/utils/subscriber-token-required.error';
 import { assertLegacyChatOauthHmac } from '../chat-oauth/chat-oauth.usecase';
 import {
   assertLegacyChatOauthIntegrationHmacEnabled,
@@ -28,26 +31,17 @@ import {
   resolveLegacyChatOauthHmacRequired,
   resolveLegacyChatOauthOrganization,
 } from '../chat-oauth/legacy-chat-oauth.config';
-import {
-  decodeLegacyChatOauthState,
-  peekLegacyChatOauthStateEnvironmentId,
-} from '../chat-oauth/legacy-chat-oauth-state';
+import { verifyLegacyChatOauthState } from '../chat-oauth/legacy-chat-oauth-state';
 import { ChatOauthCallbackCommand } from './chat-oauth-callback.command';
 import { ChatOauthCallbackResult, ResponseTypeEnum } from './chat-oauth-callback.result';
 
-/**
- * Routing fields the callback acts on. When the provider echoes back a `state`
- * minted by `ChatOauth`, they come from that signed payload; otherwise they fall
- * back to the query string, which is the pre-`state` behavior kept alive for
- * authorization URLs that were built by hand rather than by our own endpoint.
- */
 type ResolvedCallbackRouting = {
   environmentId: string;
   subscriberId: string;
   providerId: ChatProviderIdEnum;
   integrationIdentifier?: string;
+  subscriberVerified: boolean;
   hmacHash?: string;
-  isStateVerified: boolean;
 };
 
 /**
@@ -67,23 +61,31 @@ export class ChatOauthCallback {
     private createSubscriberUsecase: CreateOrUpdateSubscriberUseCase,
     private createChannelEndpoint: CreateChannelEndpoint,
     private logger: PinoLogger,
-    private apiKeyRevocationService: ApiKeyRevocationService
+    private apiKeyRevocationService: ApiKeyRevocationService,
+    private subscriberTokensRequirement: SubscriberTokensRequirement,
+    private novuTokens: NovuTokens
   ) {
     this.logger.setContext(ChatOauthCallback.name);
   }
 
   async execute(command: ChatOauthCallbackCommand): Promise<ChatOauthCallbackResult> {
-    const routingEnvironmentId = command.state
-      ? peekLegacyChatOauthStateEnvironmentId(command.state)
-      : command.environmentId;
+    const routing = this.resolveRouting(command);
     const organization = await resolveLegacyChatOauthOrganization(
       this.environmentRepository,
       this.organizationRepository,
-      routingEnvironmentId
+      routing.environmentId
     );
+    if (
+      await this.subscriberTokensRequirement.isRequired({
+        organizationId: organization._id,
+        environmentId: routing.environmentId,
+      })
+    ) {
+      throw subscriberTokenRequiredForSession();
+    }
+
     const hmacRequiredEnabled = await isLegacySubscriberChatOauthHmacRequired(this.featureFlagsService, organization);
 
-    const routing = await this.resolveRouting(command);
     const integration = await this.getIntegration(routing);
     const integrationCredentials = integration.credentials;
     const integrationHmacEnabled = integrationCredentials.hmac === true;
@@ -93,7 +95,8 @@ export class ChatOauthCallback {
     const { _organizationId, apiKeys } = await this.getEnvironment(routing.environmentId);
 
     assertLegacyChatOauthHmac({
-      isHmacRequired: resolveLegacyChatOauthHmacRequired(hmacRequiredEnabled, integrationHmacEnabled),
+      isHmacRequired:
+        !routing.subscriberVerified && resolveLegacyChatOauthHmacRequired(hmacRequiredEnabled, integrationHmacEnabled),
       apiKeys: await this.apiKeyRevocationService.getSigningKeys({
         organizationId: _organizationId,
         environmentId: routing.environmentId,
@@ -118,7 +121,7 @@ export class ChatOauthCallback {
    * A signed `state` is the only thing that ties this callback to an OAuth URL
    * this API actually minted, so whatever it carries wins over the query string.
    */
-  private async resolveRouting(command: ChatOauthCallbackCommand): Promise<ResolvedCallbackRouting> {
+  private resolveRouting(command: ChatOauthCallbackCommand): ResolvedCallbackRouting {
     if (!command.state) {
       this.logger.warn(
         {
@@ -134,14 +137,12 @@ export class ChatOauthCallback {
         subscriberId: command.subscriberId,
         providerId: command.providerId,
         integrationIdentifier: command.integrationIdentifier,
+        subscriberVerified: false,
         hmacHash: command.hmacHash,
-        isStateVerified: false,
       };
     }
 
-    const stateEnvironmentId = peekLegacyChatOauthStateEnvironmentId(command.state);
-    const apiKey = await this.getEnvironmentApiKey(stateEnvironmentId);
-    const state = decodeLegacyChatOauthState(command.state, apiKey);
+    const state = verifyLegacyChatOauthState(this.novuTokens, command.state);
 
     if (state.subscriberId !== command.subscriberId || state.providerId !== command.providerId) {
       throw new BadRequestException('OAuth state does not match the requested subscriber');
@@ -152,8 +153,7 @@ export class ChatOauthCallback {
       subscriberId: state.subscriberId,
       providerId: state.providerId,
       integrationIdentifier: state.integrationIdentifier,
-      hmacHash: state.hmacHash,
-      isStateVerified: true,
+      subscriberVerified: state.subscriberVerified,
     };
   }
 
@@ -193,16 +193,6 @@ export class ChatOauthCallback {
     }
 
     return environment;
-  }
-
-  private async getEnvironmentApiKey(environmentId: string): Promise<string> {
-    const apiKeys = await this.environmentRepository.getApiKeys(environmentId);
-
-    if (!apiKeys.length) {
-      throw new NotFoundException(CHAT_INTEGRATION_NOT_FOUND_MESSAGE);
-    }
-
-    return apiKeys[0].key;
   }
 
   private async getWebhook(

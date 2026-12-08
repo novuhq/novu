@@ -1,13 +1,20 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   AnalyticsService,
+  AuditLogService,
   decryptCredentials,
   getAgentRuntimeProvider,
   getNovuManagedClaudeApiKey,
   resolveAgentRuntime,
 } from '@novu/application-generic';
 import { AgentRepository, ConversationRepository, IntegrationRepository } from '@novu/dal';
-import { AGENT_MANAGED_DEFINITION_VERSION, AgentRuntimeProviderIdEnum, IntegrationKindEnum } from '@novu/shared';
+import {
+  AGENT_MANAGED_DEFINITION_VERSION,
+  AgentRuntimeProviderIdEnum,
+  AuditActionEnum,
+  IntegrationKindEnum,
+} from '@novu/shared';
+import { agentResource } from '../../../shared/util/agent-audit';
 import { MigrateAgentRuntimeCommand } from './migrate-agent-runtime.command';
 
 @Injectable()
@@ -16,7 +23,8 @@ export class MigrateAgentRuntime {
     private readonly agentRepository: AgentRepository,
     private readonly integrationRepository: IntegrationRepository,
     private readonly conversationRepository: ConversationRepository,
-    private readonly analyticsService: AnalyticsService
+    private readonly analyticsService: AnalyticsService,
+    private readonly auditLogService: AuditLogService
   ) {}
 
   async execute(command: MigrateAgentRuntimeCommand): Promise<{ integrationId: string; externalAgentId: string }> {
@@ -26,7 +34,7 @@ export class MigrateAgentRuntime {
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       },
-      ['_id', 'name', 'runtime', 'managedRuntime']
+      ['_id', 'identifier', 'name', 'runtime', 'managedRuntime']
     );
 
     if (!agent) {
@@ -43,7 +51,7 @@ export class MigrateAgentRuntime {
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       },
-      ['_id', 'providerId', 'kind', 'credentials']
+      ['_id', 'identifier', 'name', 'providerId', 'kind', 'credentials']
     );
 
     if (!sourceIntegration || sourceIntegration.providerId !== AgentRuntimeProviderIdEnum.NovuAnthropic) {
@@ -56,7 +64,7 @@ export class MigrateAgentRuntime {
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       },
-      ['_id', 'providerId', 'kind', 'active', 'credentials']
+      ['_id', 'identifier', 'name', 'providerId', 'kind', 'active', 'credentials']
     );
 
     if (!targetIntegration) {
@@ -100,6 +108,8 @@ export class MigrateAgentRuntime {
       skills: config.skills,
     });
 
+    let removedDemoIntegration = false;
+
     try {
       await this.agentRepository.withTransaction(async (session) => {
         await this.agentRepository.update(
@@ -138,7 +148,9 @@ export class MigrateAgentRuntime {
           session ? { session } : {}
         );
 
-        if (remainingDemoAgents.length === 0) {
+        removedDemoIntegration = remainingDemoAgents.length === 0;
+
+        if (removedDemoIntegration) {
           await this.integrationRepository.delete(
             {
               _id: sourceIntegration._id,
@@ -154,6 +166,16 @@ export class MigrateAgentRuntime {
 
       throw error;
     }
+
+    // The agent moves to the organization's own runtime integration; the demo one goes once no agent uses it.
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.AGENT_RUNTIME_UPDATED,
+      environmentId: command.environmentId,
+      resource: agentResource(agent),
+      before: { runtimeIntegration: sourceIntegration.identifier, providerId: agent.managedRuntime?.providerId },
+      after: { runtimeIntegration: targetIntegration.identifier, providerId: AgentRuntimeProviderIdEnum.Anthropic },
+      ...(removedDemoIntegration ? { details: { removedIntegration: sourceIntegration.identifier } } : {}),
+    }));
 
     this.analyticsService.track('[Novu Managed Claude] - Upgraded to own key', command.userId, {
       environmentId: command.environmentId,

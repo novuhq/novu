@@ -2,26 +2,29 @@ import {
   buildDefaultSubscriptionIdentifier,
   createContextHash,
   createHash,
-  peekOAuthStatePayload,
+  encryptCredentials,
 } from '@novu/application-generic';
 import { IntegrationRepository, SubscriberRepository } from '@novu/dal';
 import {
   ChannelTypeEnum,
   ChatProviderIdEnum,
   ContextPayload,
+  ICredentialsDto,
   InAppProviderIdEnum,
   SubscriberSessionAuthMethodEnum,
 } from '@novu/shared';
 import { testServer, UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import jwt, { JwtPayload } from 'jsonwebtoken';
+import { startTelegramApiStub } from '../../agents/e2e/helpers/telegram-api-stub';
 import { NovuTokens } from '../../shared/services/novu-tokens.service';
 import { SubscriberSessionAuthStatsService } from '../../shared/services/subscriber-session-auth-stats.service';
+import { integrationTelegramLinkScope } from '../../telegram-linking/telegram-link-scope';
+import { TelegramStartCodeService } from '../../telegram-linking/telegram-start-code.service';
 
 const integrationRepository = new IntegrationRepository();
 const subscriberRepository = new SubscriberRepository();
 
-const INVALID_HASH = { statusCode: 400, message: 'Please provide a valid HMAC hash' };
 const CONTEXT: ContextPayload = { tenant: { id: 'acme', data: { plan: 'pro' } }, project: 'apollo' };
 const CONTEXT_KEYS = ['tenant:acme', 'project:apollo'];
 
@@ -93,6 +96,9 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
     expect(claims.subscriberId).to.equal('sub-new');
     expect(claims.environmentId).to.equal(session.environment._id);
     expect(claims.contextKeys).to.have.members(CONTEXT_KEYS);
+    expect(claims, 'the session token rides in the socket URL, so it carries keys, not data').not.to.have.property(
+      'context'
+    );
     expect(contextKeys).to.have.members(CONTEXT_KEYS);
     expect(applicationIdentifier).to.equal(session.environment.identifier);
 
@@ -184,20 +190,29 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
     expect(res.body).to.include({ error: 'subscriber_token_expired', message: 'The subscriber token has expired.' });
   });
 
-  describe('should refuse an invalid token exactly like a bad hash', () => {
-    async function expectInvalidHash(body: Record<string, unknown>) {
+  describe('should refuse an unusable token with a token-specific error', () => {
+    async function expectRefusal(body: Record<string, unknown>, status: number, error: string) {
       const res = await exchange(body);
 
-      expect(res.status, JSON.stringify(res.body)).to.equal(400);
-      expect(res.body).to.include(INVALID_HASH);
+      expect(res.status, JSON.stringify(res.body)).to.equal(status);
+      expect(res.body).to.include({ error });
+
+      return res;
     }
+
+    const expectInvalid = (body: Record<string, unknown>) => expectRefusal(body, 401, 'subscriber_token_invalid');
+    const expectDisabled = (body: Record<string, unknown>) => expectRefusal(body, 403, 'subscriber_tokens_disabled');
+
+    it('with a string that is not a token', async () => {
+      await expectInvalid({ subscriberToken: 'x' });
+    });
 
     it('with a tampered payload', async () => {
       const [header, payload, signature] = (await mint('sub-tamper')).split('.');
       const claims = JSON.parse(Buffer.from(payload, 'base64url').toString());
       const forged = Buffer.from(JSON.stringify({ ...claims, sub: 'sub-victim' })).toString('base64url');
 
-      await expectInvalidHash({ subscriberToken: `${header}.${forged}.${signature}` });
+      await expectInvalid({ subscriberToken: `${header}.${forged}.${signature}` });
     });
 
     it("with another environment's token sent with this environment's identifier", async () => {
@@ -205,7 +220,19 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
       await other.initialize();
       const subscriberToken = await mint('sub-elsewhere', {}, other);
 
-      await expectInvalidHash({ subscriberToken, applicationIdentifier: session.environment.identifier });
+      const res = await expectInvalid({ subscriberToken, applicationIdentifier: session.environment.identifier });
+
+      expect(res.body.message).to.include('different environment than the applicationIdentifier');
+    });
+
+    it('with a token issued for an environment that does not exist', async () => {
+      const { token } = new NovuTokens().sign(
+        'subscriberLogin',
+        { iss: '000000000000000000000000', aud: 'novu', sub: 'sub-no-env', scope: [], jti: 'jti-no-env' },
+        60
+      );
+
+      await expectInvalid({ subscriberToken: token });
     });
 
     it('with a topic claim', async () => {
@@ -222,7 +249,23 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
         60
       );
 
-      await expectInvalidHash({ subscriberToken: token });
+      await expectInvalid({ subscriberToken: token });
+    });
+
+    it('with an unknown scope', async () => {
+      const { token } = new NovuTokens().sign(
+        'subscriberLogin',
+        {
+          iss: session.environment._id,
+          aud: 'novu',
+          sub: 'sub-scope',
+          scope: ['inbox:admin'],
+          jti: 'jti-scope',
+        } as never,
+        60
+      );
+
+      await expectInvalid({ subscriberToken: token });
     });
 
     it('with an HS256 token signed with JWT_SECRET', async () => {
@@ -232,14 +275,14 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
         { algorithm: 'HS256', expiresIn: 60, header: { alg: 'HS256', typ: 'novu-subscriber-login+jwt' } }
       );
 
-      await expectInvalidHash({ subscriberToken });
+      await expectInvalid({ subscriberToken });
     });
 
     it('when subscriber tokens are turned off', async () => {
       const subscriberToken = await mint('sub-flag-off');
       setEnv('IS_SUBSCRIBER_TOKENS_ENABLED', 'false');
 
-      await expectInvalidHash({ subscriberToken });
+      await expectDisabled({ subscriberToken });
     });
 
     it('with an expired token when subscriber tokens are turned off', async () => {
@@ -247,7 +290,7 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
       setEnv('IS_SUBSCRIBER_TOKENS_ENABLED', 'false');
       await new Promise((resolve) => setTimeout(resolve, 2100));
 
-      await expectInvalidHash({ subscriberToken });
+      await expectDisabled({ subscriberToken });
     });
   });
 
@@ -255,23 +298,26 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
     const BROWSER_CONTEXT: ContextPayload = { tenant: 'globex' };
     let slackIdentifier: string;
 
-    async function createChatIntegration(providerId: ChatProviderIdEnum) {
+    async function createChatIntegration(
+      providerId: ChatProviderIdEnum,
+      credentials: ICredentialsDto = { clientId: 'test-client-id' }
+    ) {
       const identifier = `${providerId}-token-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      await integrationRepository.create({
+      const integration = await integrationRepository.create({
         _environmentId: session.environment._id,
         _organizationId: session.organization._id,
         providerId,
         channel: ChannelTypeEnum.CHAT,
-        credentials: { clientId: 'test-client-id' },
+        credentials,
         active: true,
         identifier,
       });
 
-      return identifier;
+      return { identifier, integrationId: String(integration._id) };
     }
 
     beforeEach(async () => {
-      slackIdentifier = await createChatIntegration(ChatProviderIdEnum.Slack);
+      ({ identifier: slackIdentifier } = await createChatIntegration(ChatProviderIdEnum.Slack));
     });
 
     async function oauthState(path: string, sessionToken: string, body: Record<string, unknown>) {
@@ -282,7 +328,11 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
       expect(res.status, JSON.stringify(res.body)).to.equal(201);
       const state = new URL(res.body.data.url).searchParams.get('state') as string;
 
-      return peekOAuthStatePayload<{ subscriberId: string; context?: ContextPayload; contextKeys?: string[] }>(state);
+      return jwt.decode(state) as {
+        subscriberId: string;
+        context?: ContextPayload;
+        contextKeys?: string[];
+      } & Record<string, unknown>;
     }
 
     async function tokenSession(subscriberId: string, mintBody: Record<string, unknown> = {}) {
@@ -319,7 +369,7 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
 
     it("should carry the token's context into a Webex link-user state", async () => {
       const token = await tokenSession('sub-webex', { context: CONTEXT });
-      const webexIdentifier = await createChatIntegration(ChatProviderIdEnum.WebexMessaging);
+      const { identifier: webexIdentifier } = await createChatIntegration(ChatProviderIdEnum.WebexMessaging);
 
       const state = await oauthState('/v1/inbox/channel-endpoints/oauth', token, {
         integrationIdentifier: webexIdentifier,
@@ -330,6 +380,84 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
 
       expect(state.context).to.equal(undefined);
       expect(state.contextKeys).to.have.members(CONTEXT_KEYS);
+    });
+
+    describe('when the chat integration requires a contextHash', () => {
+      let hmacSlackIdentifier: string;
+
+      beforeEach(async () => {
+        ({ identifier: hmacSlackIdentifier } = await createChatIntegration(ChatProviderIdEnum.Slack, {
+          clientId: 'test-client-id',
+          hmac: true,
+        }));
+      });
+
+      it('should accept a token session without a contextHash on connect and link-user', async () => {
+        const token = await tokenSession('sub-connect-hmac', { context: CONTEXT });
+
+        const connect = await oauthState('/v1/inbox/channel-connections/oauth', token, {
+          integrationIdentifier: hmacSlackIdentifier,
+        });
+        const linkUser = await oauthState('/v1/inbox/channel-endpoints/oauth', token, {
+          integrationIdentifier: hmacSlackIdentifier,
+          subscriberId: 'sub-connect-hmac',
+        });
+
+        for (const state of [connect, linkUser]) {
+          expect(state.subscriberId).to.equal('sub-connect-hmac');
+          expect(state.contextKeys).to.have.members(CONTEXT_KEYS);
+          expect(state).to.not.have.any.keys('context', 'contextHash', 'subscriberHash', 'hmacHash');
+        }
+      });
+
+      it('should accept a token session without a contextHash on the Telegram link', async () => {
+        await startTelegramApiStub();
+        const { identifier, integrationId } = await createChatIntegration(
+          ChatProviderIdEnum.Telegram,
+          encryptCredentials({
+            apiToken: '12345678:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+            token: 'session-token-telegram-secret',
+            hmac: true,
+          })
+        );
+        const token = await tokenSession('sub-telegram-hmac', { context: CONTEXT });
+
+        const res = await session.testAgent
+          .post('/v1/inbox/channel-endpoints/link')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ integrationIdentifier: identifier });
+
+        expect(res.status, JSON.stringify(res.body)).to.equal(200);
+        const code = new URL(res.body.data.url).searchParams.get('start') as string;
+        const consumed = await testServer.getService(TelegramStartCodeService).consumeIfMatches(code, {
+          environmentId: session.environment._id,
+          organizationId: session.organization._id,
+          integrationId,
+          linkScope: integrationTelegramLinkScope(),
+        });
+        expect(consumed.status).to.equal('consumed');
+        if (consumed.status !== 'consumed') return;
+        expect(consumed.payload.subscriberId).to.equal('sub-telegram-hmac');
+        expect(consumed.payload.contextKeys).to.have.members(CONTEXT_KEYS);
+        expect(consumed.payload.context).to.equal(undefined);
+      });
+
+      it('should refuse a hash session that sends a context without a contextHash', async () => {
+        await setHmac(session, false);
+        const hashSession = await exchange({
+          applicationIdentifier: session.environment.identifier,
+          subscriberId: 'sub-connect-hmac-hash',
+        });
+        expect(hashSession.status).to.equal(201);
+
+        const res = await session.testAgent
+          .post('/v1/inbox/channel-connections/oauth')
+          .set('Authorization', `Bearer ${hashSession.body.data.token}`)
+          .send({ integrationIdentifier: hmacSlackIdentifier, context: BROWSER_CONTEXT });
+
+        expect(res.status, JSON.stringify(res.body)).to.equal(400);
+        expect(res.body.message).to.include('contextHash');
+      });
     });
 
     it('should keep using the browser context for a session without a token', async () => {

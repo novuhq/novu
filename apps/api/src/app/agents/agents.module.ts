@@ -62,9 +62,14 @@ import { InboundConnectionContextResolver } from './conversation-runtime/ingress
 import { AgentInboundHandler } from './conversation-runtime/ingress/inbound-turn.handler';
 import { PlanLimitGateService } from './conversation-runtime/ingress/plan-limit-gate.service';
 import { ReplyApprovalInterceptor } from './conversation-runtime/ingress/reply-approval-interceptor.service';
+import { SlackAppHomeOpenedIngress } from './conversation-runtime/ingress/slack-app-home-opened.ingress';
 import { SlackAppUninstallIngress } from './conversation-runtime/ingress/slack-app-uninstall.ingress';
 import { WorkflowOriginService } from './conversation-runtime/ingress/workflow-origin.service';
 import { ConfirmLinkedAuthCards } from './conversation-runtime/link/confirm-linked-auth-cards.usecase';
+import { PlatformApiController } from './conversation-runtime/platform-events/platform-api/platform-api.controller';
+import { PlatformApiProxyService } from './conversation-runtime/platform-events/platform-api/platform-api-proxy.service';
+import { PlatformEventIngress } from './conversation-runtime/platform-events/platform-event.ingress';
+import { PlatformEventsAccess } from './conversation-runtime/platform-events/platform-events-access.service';
 import { AgentReplyController } from './conversation-runtime/reply/agent-reply.controller';
 import { AgentTurnAbortStore } from './conversation-runtime/runtime/agent-turn-abort.store';
 import { BridgeRuntime } from './conversation-runtime/runtime/bridge.runtime';
@@ -143,6 +148,7 @@ import { WebChatSessionVerifier } from './web-chat/web-chat-session.verifier';
   controllers: [
     AgentsController,
     AgentIntegrationsController,
+    PlatformApiController,
     AgentRuntimeController,
     AgentsPublicController,
     AgentInboundController,
@@ -243,6 +249,10 @@ import { WebChatSessionVerifier } from './web-chat/web-chat-session.verifier';
     ChatInstanceRegistry,
     InboundDispatcher,
     SlackAppUninstallIngress,
+    SlackAppHomeOpenedIngress,
+    PlatformEventIngress,
+    PlatformEventsAccess,
+    PlatformApiProxyService,
     InboundConnectionContextResolver,
     FileMaterializer,
     AgentEmailSender,

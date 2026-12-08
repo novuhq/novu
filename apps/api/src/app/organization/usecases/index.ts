@@ -4,16 +4,18 @@ import { CreateOrganization } from './create-organization/create-organization.us
 import { SyncExternalOrganization } from './create-organization/sync-external-organization/sync-external-organization.usecase';
 import { BrandRetrievalService } from './enrich-organization-brand/brand-retrieval.service';
 import { EnrichOrganizationBrand } from './enrich-organization-brand/enrich-organization-brand.usecase';
+import { GetCopilotAdmins } from './get-copilot-admins/get-copilot-admins.usecase';
+import { GetCopilotPreviousUse } from './get-copilot-previous-use/get-copilot-previous-use.usecase';
+import { GetCopilotSettings } from './get-copilot-settings/get-copilot-settings.usecase';
 import { GetMyOrganization } from './get-my-organization/get-my-organization.usecase';
 import { GetOrganization } from './get-organization/get-organization.usecase';
 import { GetOrganizationSettings } from './get-organization-settings/get-organization-settings.usecase';
 import { GetOrganizations } from './get-organizations/get-organizations.usecase';
 import { AddMember } from './membership/add-member/add-member.usecase';
-import { ChangeMemberRole } from './membership/change-member-role/change-member-role.usecase';
 import { GetMembers } from './membership/get-members/get-members.usecase';
-import { RemoveMember } from './membership/remove-member/remove-member.usecase';
 import { RenameOrganization } from './rename-organization/rename-organization.usecase';
 import { UpdateBrandingDetails } from './update-branding-details/update-branding-details.usecase';
+import { UpdateCopilotSettings } from './update-copilot-settings/update-copilot-settings.usecase';
 import { UpdateOrganizationSettings } from './update-organization-settings/update-organization-settings.usecase';
 
 // TODO: move ee.organization.controller.ts to EE package
@@ -52,13 +54,15 @@ export const USE_CASES = [
   },
   GetOrganization,
   GetMembers,
-  RemoveMember,
-  ChangeMemberRole,
   UpdateBrandingDetails,
   GetOrganizations,
   GetMyOrganization,
   RenameOrganization,
   GetOrganizationSettings,
   UpdateOrganizationSettings,
+  GetCopilotSettings,
+  UpdateCopilotSettings,
+  GetCopilotAdmins,
+  GetCopilotPreviousUse,
   ...getEnterpriseUsecases(),
 ];

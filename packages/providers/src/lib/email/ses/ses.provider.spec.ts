@@ -1,5 +1,5 @@
-import { SESv2Client } from '@aws-sdk/client-sesv2';
-import { EmailEventStatusEnum } from '@novu/stateless';
+import { GetAccountCommand, SESv2Client } from '@aws-sdk/client-sesv2';
+import { EmailEventStatusEnum, VerifyCredentialsStatusEnum } from '@novu/stateless';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { SESEmailProvider } from './ses.provider';
 
@@ -500,5 +500,36 @@ describe('Certificate URL Security Validation', () => {
 
     expect(result.success).toBe(false);
     expect(result.message).toContain('Unsupported signature version');
+  });
+});
+
+describe('verifyCredentials', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test('reads the SES account instead of sending an email', async () => {
+    const send = vi.spyOn(SESv2Client.prototype, 'send').mockResolvedValue({} as never);
+    const provider = new SESEmailProvider(mockConfig);
+
+    expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.VALID);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toBeInstanceOf(GetAccountCommand);
+  });
+
+  test.each([
+    ['UnrecognizedClientException', 403, VerifyCredentialsStatusEnum.INVALID],
+    ['SignatureDoesNotMatch', 403, VerifyCredentialsStatusEnum.INVALID],
+    // A send-only IAM policy can't read the account, but AWS only says so once it knows the key.
+    ['AccessDeniedException', 403, VerifyCredentialsStatusEnum.VALID],
+    ['TooManyRequestsException', 429, VerifyCredentialsStatusEnum.UNREACHABLE],
+    ['BadRequestException', 400, VerifyCredentialsStatusEnum.INCONCLUSIVE],
+  ])('reports %s as %s', async (name, httpStatusCode, expected) => {
+    vi.spyOn(SESv2Client.prototype, 'send').mockRejectedValue(
+      Object.assign(new Error(name), { name, $metadata: { httpStatusCode } }) as never
+    );
+    const provider = new SESEmailProvider(mockConfig);
+
+    expect((await provider.verifyCredentials()).status).toBe(expected);
   });
 });

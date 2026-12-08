@@ -147,6 +147,12 @@ export enum FeatureFlagsKeysEnum {
    */
   IS_AGENT_HUMAN_HITL_ENABLED = 'IS_AGENT_HUMAN_HITL_ENABLED',
   /**
+   * Forward platform events Novu does not handle to the agent bridge (`onPlatformEvent`) and enable the platform API
+   * proxy (`ctx.platformApi`). Create the boolean in LaunchDarkly for cloud, or set `IS_AGENT_PLATFORM_EVENTS_ENABLED`
+   * when self-hosted (`VITE_IS_AGENT_PLATFORM_EVENTS_ENABLED` for the dashboard).
+   */
+  IS_AGENT_PLATFORM_EVENTS_ENABLED = 'IS_AGENT_PLATFORM_EVENTS_ENABLED',
+  /**
    * Offer WhatsApp as an Agent Inbox channel (the `whatsapp` human via). Off means absent from
    * channel lists, invite pages and via validation. Create the boolean in LaunchDarkly for cloud,
    * or set `IS_AGENT_INBOX_WHATSAPP_ENABLED` when self-hosted.
@@ -375,6 +381,20 @@ export enum FeatureFlagsKeysEnum {
   USAGE_ALERTS_ALLOWANCE_OVERRIDE_NUMBER = 'USAGE_ALERTS_ALLOWANCE_OVERRIDE_NUMBER',
   IS_ANALYTICS_PAGE_ENABLED = 'IS_ANALYTICS_PAGE_ENABLED',
   IS_LEGACY_SELECTOR_BUTTON_VISIBLE = 'IS_LEGACY_SELECTOR_BUTTON_VISIBLE',
+  /**
+   * Shows the redesigned Integration Store (tabs, new cards, the manage drawer, connection tests) in place of the
+   * previous one, on the same routes, and has the API return saved secrets masked to dashboard members instead of
+   * decrypted. Create the boolean in LaunchDarkly for cloud. Self-hosted, set both
+   * `VITE_IS_INTEGRATION_STORE_V_2_ENABLED=true` (dashboard) and `IS_INTEGRATION_STORE_V_2_ENABLED=true` (API).
+   * Default off.
+   */
+  IS_INTEGRATION_STORE_V_2_ENABLED = 'IS_INTEGRATION_STORE_V_2_ENABLED',
+  /**
+   * Records config and access changes in the audit log, for an organization whose plan includes audit logs.
+   * Organization-scoped. Create the boolean in LaunchDarkly for cloud. Self-hosted Enterprise, set
+   * `IS_AUDIT_LOGS_ENABLED=true` (API). Default off.
+   */
+  IS_AUDIT_LOGS_ENABLED = 'IS_AUDIT_LOGS_ENABLED',
 }
 
 export type FeatureFlags = {

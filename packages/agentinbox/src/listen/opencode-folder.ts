@@ -2,7 +2,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import {
-  chainParts,
   commandLeadsTo,
   commandReachesKey,
   type Decision,
@@ -16,7 +15,7 @@ import { CONVERSATION_TOOLS_SERVER } from './conversation-tools';
 import type { HostProgram } from './host-adapter';
 import { isRecord, stringOf } from './host-program';
 import type { Rule } from './opencode';
-import { realPathOf, simpleCommandWords } from './own-replies';
+import { realPathOf } from './own-replies';
 
 /**
  * What a contact's run may do in OpenCode: what the folder's own OpenCode settings allow, and nothing else.
@@ -30,8 +29,8 @@ import { realPathOf, simpleCommandWords } from './own-replies';
  * - What the folder's rules allow of reading, editing, searching and commands, OpenCode asks the listener about
  *   (`decideOpenCodeCall`), which lets it through unless it could reach the key: OpenCode only sees the words of a
  *   command or a path, never where links lead or what the shell makes of quotes and patterns. As for Claude Code,
- *   what the shell works out for itself (pipes, variables, command substitution) only a rule for every command
- *   covers.
+ *   what the shell works out for itself (pipes, variables, command substitution) is refused, a rule for every
+ *   command notwithstanding: a path to the key need never show in its words.
  * - The folder's skills need no rule, unless one of its rules names them; the person can always be asked a question,
  *   and the run's own conversation tools (`conversation-tools.ts`) always work.
  * - Agent Inbox's key (`~/.agentinbox`, or the file `INBOX_CONFIG` points at) stays closed, whatever a rule says
@@ -195,8 +194,8 @@ export interface OpenCodeCall {
 /**
  * What the listener answers for a contact's session about a tool that reaches files or commands: what the folder's
  * own rules say (`folderSessionRules`), unless the call could reach the key, writes or names what decides a run
- * through a link (the rules only see the name it is given), or is a command the shell works out for itself that no
- * rule for every command covers. Undefined for other tools, which OpenCode decides by the rules alone.
+ * through a link (the rules only see the name it is given). A command the shell works out for itself could reach the
+ * key, so it is refused. Undefined for other tools, which OpenCode decides by the rules alone.
  */
 export function decideOpenCodeCall(
   major: 1 | 2,
@@ -231,16 +230,8 @@ export function decideOpenCodeCall(
   if (effect === 'deny') {
     return { decision: 'deny', why: 'the folder’s OpenCode settings don’t allow it' };
   }
-  if (!isShell || (chainParts(command)?.every((part) => simpleCommandWords(part) !== null) ?? false)) {
-    return { decision: effect };
-  }
 
-  // What the shell works out for itself, as for Claude Code: only a rule for every command covers it.
-  const every = effectOf(rules, call.name, [EVERY_COMMAND]);
-
-  return every === 'deny'
-    ? { decision: 'deny', why: 'only a rule for every command covers what the shell works out for itself' }
-    : { decision: every === 'ask' || effect === 'ask' ? 'ask' : 'allow' };
+  return { decision: effect };
 }
 
 /**
@@ -274,9 +265,6 @@ export function effectOf(rules: readonly Rule[], name: string, patterns: readonl
 
   return effects.includes('deny') ? 'deny' : effects.includes('ask') ? 'ask' : 'allow';
 }
-
-/** A command no rule names: only a rule for every command fits it. */
-const EVERY_COMMAND = '\u0000';
 
 /** The tools that search a folder: everything under it counts as read. */
 const SEARCHES = ['glob', 'grep', 'list'];

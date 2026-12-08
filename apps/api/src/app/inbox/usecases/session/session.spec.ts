@@ -154,7 +154,8 @@ describe('Session', () => {
       keylessAbuseGuard as any,
       subscriberSessionAuthStatsService as any,
       apiKeyRevocationService as any,
-      sinon.createStubInstance(NovuTokens) as any
+      sinon.createStubInstance(NovuTokens) as any,
+      { isRequired: async () => false } as any
     );
 
     messageRepository.getCountBySeverity.resolves(mockSeverityCounts);

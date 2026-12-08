@@ -1,6 +1,8 @@
-import { Novu, NovuOptions } from '@novu/js';
+import { GetToken, Novu, NovuError, NovuOptions, StandardNovuOptions, TokenNovuOptions } from '@novu/js';
 import { buildSubscriber } from '@novu/js/internal';
-import { createContext, ReactNode, useContext, useMemo } from 'react';
+import { createContext, ReactNode, useContext, useEffect, useMemo, useRef } from 'react';
+import type { IdentityProps } from '../utils/types';
+import { useDataRef } from './internal/useDataRef';
 import { useDisconnectReleasedNovu } from './internal/useDisconnectReleasedNovu';
 import { useStableValue } from './internal/useStableValue';
 
@@ -20,34 +22,35 @@ export type NovuProviderProps = NovuOptions & {
 
 const NovuContext = createContext<{ novu: Novu | undefined; realtime: boolean }>({ novu: undefined, realtime: true });
 
-export const NovuProvider = (props: NovuProviderProps) => {
-  const { subscriberId, realtime = true, ...propsWithoutSubscriberId } = props;
-  const subscriberObj = useMemo(
-    () => buildSubscriber({ subscriberId, subscriber: props.subscriber }),
-    [subscriberId, props.subscriber]
-  );
-  const applicationIdentifier = propsWithoutSubscriberId.applicationIdentifier
-    ? propsWithoutSubscriberId.applicationIdentifier
-    : '';
+/**
+ * Opens one Novu client for its children. The hooks below it show the data of whoever is signed in, and refetch when
+ * another subscriber or context signs in.
+ *
+ * On logout call `useNovu().signOut()`. When a user logs in or switches account without a reload, call
+ * `useNovu().signIn()` (or remount `NovuProvider` or change its `key`). A token route that answers 401 or 403, or a `getToken` that returns
+ * `null`, signs the client out the same way: the hooks and the Inbox show no data, the socket closes, and the token
+ * route is not called again. The client stays signed out until `signIn()`.
+ *
+ * When the user switches organization, change `context`; no `key` is needed. With a token source, the new context's
+ * ids are sent to the token route, and the client signs in again with a new session and socket.
+ */
+export const NovuProvider = (props: NovuProviderProps) => <InternalNovuProvider {...props} />;
 
-  const providerProps: NovuProviderProps = {
-    ...propsWithoutSubscriberId,
-    applicationIdentifier,
-    subscriber: subscriberObj,
-    realtime,
+type InternalNovuProviderProps = IdentityProps &
+  Pick<
+    StandardNovuOptions,
+    'backendUrl' | 'apiUrl' | 'socketUrl' | 'socketOptions' | 'useCache' | 'defaultSchedule'
+  > & {
+    realtime?: boolean;
+    children: ReactNode;
   };
 
-  return (
-    <InternalNovuProvider {...providerProps} applicationIdentifier={applicationIdentifier}>
-      {props.children}
-    </InternalNovuProvider>
-  );
-};
+type TokenSource = { getToken: GetToken; tokenEndpoint?: never } | { tokenEndpoint: string; getToken?: never };
 
 /**
  * @internal Should be used internally not to be exposed outside of the library
  */
-export const InternalNovuProvider = (props: NovuProviderProps) => {
+export const InternalNovuProvider = (props: InternalNovuProviderProps) => {
   const applicationIdentifier = props.applicationIdentifier || '';
   // Compared by value: inline objects would otherwise create a new Novu instance, session and socket on every render
   const subscriberObj = useStableValue(
@@ -66,39 +69,68 @@ export const InternalNovuProvider = (props: NovuProviderProps) => {
     useCache,
     defaultSchedule,
     realtime = true,
+    tokenEndpoint,
   } = props;
+  const getTokenRef = useDataRef(props.getToken);
+  const hasGetToken = Boolean(props.getToken);
+  // A server-rendered token is only good for the first session, so only the first Novu instance gets it.
+  const initialToken = useRef(props.initialToken).current;
+  const firstNovuCommitted = useRef(false);
+  useEffect(() => {
+    firstNovuCommitted.current = true;
+  }, []);
+  const tokenSource = useMemo((): TokenSource | undefined => {
+    if (hasGetToken) {
+      const getToken: GetToken = async (request) => {
+        const latest = getTokenRef.current;
+        if (!latest) {
+          throw new NovuError('getToken was removed from the Novu provider', undefined);
+        }
 
-  const value = useMemo(
-    () => ({
-      novu: new Novu({
-        applicationIdentifier,
-        subscriberHash,
-        contextHash,
-        backendUrl,
-        apiUrl,
-        socketUrl,
-        socketOptions,
-        useCache,
-        subscriber: subscriberObj,
-        defaultSchedule,
-        context,
-      }),
+        return latest(request);
+      };
+
+      return { getToken };
+    }
+
+    return tokenEndpoint ? { tokenEndpoint } : undefined;
+  }, [hasGetToken, tokenEndpoint]);
+
+  const value = useMemo(() => {
+    const common = { applicationIdentifier, backendUrl, apiUrl, socketUrl, socketOptions, useCache, defaultSchedule };
+    const identityProps = { subscriber: subscriberObj, subscriberHash, contextHash };
+
+    if (!tokenSource) {
+      return { novu: new Novu({ ...common, ...identityProps, context } satisfies StandardNovuOptions), realtime };
+    }
+
+    const tokenOptions: TokenNovuOptions = {
+      ...common,
+      ...tokenSource,
+      // Typed callers cannot pass context data with a token source; Novu drops and warns about it for the rest.
+      context: context as TokenNovuOptions['context'],
+      initialToken: firstNovuCommitted.current ? undefined : initialToken,
+    };
+
+    return {
+      novu: new Novu({ ...tokenOptions, ...(identityProps as Record<keyof typeof identityProps, never>) }),
       realtime,
-    }),
-    [
-      applicationIdentifier,
-      subscriberHash,
-      subscriberObj,
-      context,
-      contextHash,
-      backendUrl,
-      apiUrl,
-      socketUrl,
-      socketOptions,
-      useCache,
-      realtime,
-    ]
-  );
+    };
+  }, [
+    tokenSource,
+    initialToken,
+    applicationIdentifier,
+    subscriberHash,
+    subscriberObj,
+    context,
+    contextHash,
+    backendUrl,
+    apiUrl,
+    socketUrl,
+    socketOptions,
+    useCache,
+    realtime,
+  ]);
 
   useDisconnectReleasedNovu(value.novu);
 

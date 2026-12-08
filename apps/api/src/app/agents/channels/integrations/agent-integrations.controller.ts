@@ -25,7 +25,7 @@ import {
   UserSessionData,
 } from '@novu/shared';
 import { RequireAuthentication } from '../../../auth/framework/auth.decorator';
-import { ExternalApiAccessible } from '../../../auth/framework/external-api.decorator';
+import { ExternalApiAccessible, OAuthAccessible } from '../../../auth/framework/external-api.decorator';
 import { ThrottlerCategory } from '../../../rate-limiting/guards';
 import {
   ApiCommonResponses,
@@ -189,6 +189,7 @@ export class AgentIntegrationsController {
   }
 
   @Get('/:identifier/integrations')
+  @OAuthAccessible()
   @ExternalApiAccessible()
   @KeylessAccessible()
   @SdkGroupName('Agents.Integrations')
@@ -232,7 +233,9 @@ export class AgentIntegrationsController {
   @ApiResponse(AgentIntegrationResponseDto)
   @ApiOperation({
     summary: 'Update an agent integration',
-    description: 'Update which integration a link points to (by integration **identifier**, not the internal _id).',
+    description:
+      'Update which integration a link points to (by integration **identifier**, not the internal _id), and which ' +
+      'platform events Novu forwards to the agent bridge as `onPlatformEvent`.',
   })
   @ApiNotFoundResponse({
     description: 'The agent, integration, or link was not found.',
@@ -252,6 +255,7 @@ export class AgentIntegrationsController {
         agentIdentifier: identifier,
         agentIntegrationId,
         integrationIdentifier: body.integrationIdentifier,
+        platformEventsForward: body.platformEvents?.forward,
       })
     );
   }

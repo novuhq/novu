@@ -34,7 +34,8 @@ describe('AddAgentIntegration Agent Email Inbox', () => {
       findOrCreateNovuEmail as never,
       {} as never,
       { track: sinon.stub() } as never,
-      {} as never
+      {} as never,
+      { record: sinon.stub().resolves() } as never
     );
 
     return { usecase, findOrCreateNovuEmail };
@@ -117,7 +118,8 @@ describe('AddAgentIntegration Agent Inbox analytics', () => {
       findOrCreateNovuEmail as never,
       {} as never,
       analyticsService as never,
-      {} as never
+      {} as never,
+      { record: sinon.stub().resolves() } as never
     );
 
     return { usecase, analyticsService };

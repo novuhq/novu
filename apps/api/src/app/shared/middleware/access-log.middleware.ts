@@ -29,24 +29,16 @@ const MIN_API_KEY_LENGTH = 16;
 const DISABLED_VALUES: ReadonlySet<string> = new Set(['false', 'f', 'no', 'off', '0']);
 
 /*
- * Requests that get no access line, all of which still get the New Relic attributes. The socket service's presence
- * calls say nothing about a caller. A trigger and every Inbox and widget call run once per notification or per Inbox
- * render, and the worker calls the bridge of a dashboard workflow once per subscriber and step, so a line per call
- * would be most of the API's traffic. Cancelling a trigger and a broadcast are rare and keep their line.
- */
-const REQUESTS_WITHOUT_ACCESS_LOG: ReadonlySet<string> = new Set([
-  'POST /v1/internal/subscriber-online-state',
-  'POST /v1/events/trigger',
-  'POST /v1/events/trigger/bulk',
-  'POST /v1/environments/:environmentId/bridge',
-]);
-const ROUTE_PREFIXES_WITHOUT_ACCESS_LOG: readonly string[] = ['/v1/inbox/', '/v1/widgets/'];
-
-/*
  * Load balancer and uptime probes, which the middleware leaves alone: no line and no New Relic attributes. They name
  * no caller, and Terminus logs a failed check itself.
  */
 const HEALTH_CHECK_PATH = '/v1/health-check';
+
+/*
+ * The internal bridge that serves Novu's own workflows and agents, and its deprecated alias. Novu's worker calls it
+ * itself, so its lines would only add volume. Decided on the matched route when the response closes.
+ */
+const INTERNAL_BRIDGE_ROUTES: ReadonlySet<string> = new Set(['/v1/bridge/novu', '/v1/novu/bridge']);
 
 /**
  * What one access line says about a request: who called which route, from where, and how it ended. Only the fields
@@ -73,6 +65,10 @@ export function buildAccessLog(
     country: getHeader(req, 'cf-ipcountry'),
     userAgent: getHeader(req, 'user-agent'),
     origin: getHeader(req, 'origin'),
+    // Joins this line to a retried call, the caller's Sentry span, and the AWS load balancer trace.
+    idempotencyKey: getHeader(req, 'idempotency-key'),
+    sentryTrace: getHeader(req, 'sentry-trace'),
+    amznTraceId: getHeader(req, 'x-amzn-trace-id'),
     // The guards keep the first word of the header, which is the whole key when a client leaves out `ApiKey `.
     authScheme: authScheme && (KNOWN_AUTH_SCHEMES.has(authScheme) ? authScheme : UNKNOWN_AUTH_SCHEME),
     organizationId: user?.organizationId,
@@ -111,14 +107,17 @@ export function accessLogMiddleware(req: AccessLogRequest, res: ServerResponse, 
 
   res.once('close', () => {
     try {
-      if (DISABLED_VALUES.has(process.env.IS_API_ACCESS_LOG_ENABLED ?? '') || !hasAccessLog(req)) {
+      if (DISABLED_VALUES.has(process.env.IS_API_ACCESS_LOG_ENABLED ?? '')) {
         return;
       }
 
-      PinoLogger.root.info(
-        buildAccessLog(req, res, { clientIp, responseTime: Date.now() - startedAt }),
-        ACCESS_LOG_MESSAGE
-      );
+      const line = buildAccessLog(req, res, { clientIp, responseTime: Date.now() - startedAt });
+
+      if (line.route !== undefined && INTERNAL_BRIDGE_ROUTES.has(line.route)) {
+        return;
+      }
+
+      PinoLogger.root.info(line, ACCESS_LOG_MESSAGE);
     } catch {
       // swallow – an error thrown from this listener would take the process down
     }
@@ -132,20 +131,6 @@ function getRoute(req: AccessLogRequest): string | undefined {
   const path = req.route?.path;
 
   return typeof path === 'string' ? normalizeRoutePath(path) : undefined;
-}
-
-/** Decided on the matched route and not on the URL, so no path or query string can hide a request. */
-function hasAccessLog(req: AccessLogRequest): boolean {
-  const route = getRoute(req);
-
-  if (!route) {
-    return true;
-  }
-
-  return (
-    !REQUESTS_WITHOUT_ACCESS_LOG.has(`${req.method} ${route}`) &&
-    !ROUTE_PREFIXES_WITHOUT_ACCESS_LOG.some((prefix) => route.startsWith(prefix))
-  );
 }
 
 /**

@@ -6,6 +6,9 @@ type Route = (url: URL) => { status?: number; body: unknown } | undefined;
 
 const WORKFLOW_DB_ID = "64b7f0c2a1b2c3d4e5f60718";
 
+const RANGE_EXCEEDS_RETENTION =
+	"Requested date range exceeds your plan's retention period. The earliest accessible date for your plan is 2026-10-23. Please upgrade your plan to access older activities.";
+
 /** Stubs fetch with the first route that answers; records every requested URL. */
 function fakeApi(...routes: Route[]) {
 	const urls: URL[] = [];
@@ -158,8 +161,10 @@ describe("get_workflow_runs", () => {
 					id: "run-1",
 					status: "completed",
 					steps: [{ status: "skipped", stepId: "email-step", stepType: "email" }],
+					subscriberDashboardPath: "/subscribers/user_123",
 					subscriberId: "user_123",
 					transactionId: "txn-1",
+					workflowDashboardPath: `/workflows/${WORKFLOW_DB_ID}`,
 					workflowIdentifier: "password-reset",
 					workflowName: "Password reset",
 				},
@@ -283,27 +288,101 @@ describe("get_workflow_runs", () => {
 		expect(api.urls).toHaveLength(1);
 	});
 
-	it("explains a date range outside the plan's retention and what to send instead", async () => {
+	it("searches from the start of the retention window when createdAfter is before it, and says so", async () => {
+		const api = fakeApi(
+			(url) =>
+				url.pathname === "/v1/activity/workflow-runs" && url.searchParams.has("createdGte")
+					? { body: { message: RANGE_EXCEEDS_RETENTION, statusCode: 402 }, status: 402 }
+					: undefined,
+			path("/v1/activity/workflow-runs", { data: [run()], next: null }),
+		);
+
+		const result = output(
+			await callTool(await client(), "get_workflow_runs", {
+				createdAfter: "2025-01-01",
+				createdBefore: "2026-11-30",
+				subscriberId: "user_123",
+			}),
+		);
+
+		expect(result.runs).toHaveLength(1);
+		expect(result.filters.createdAfter).toBeUndefined();
+		expect(result.filters.createdBefore).toBe("2026-11-30");
+		expect(result.note).toBe(
+			`createdAfter 2025-01-01 is before your plan's activity retention window, so this searched from the start of the window instead. ${RANGE_EXCEEDS_RETENTION}`,
+		);
+		expect(api.urls).toHaveLength(2);
+		expect(api.urls[1].searchParams.has("createdGte")).toBe(false);
+		expect(api.urls[1].searchParams.get("createdLte")).toBe("2026-11-30");
+		expect(api.urls[1].searchParams.get("subscriberIds")).toBe("user_123");
+	});
+
+	it("says no runs matched in the window it searched instead of a createdAfter before it", async () => {
 		fakeApi(
+			(url) =>
+				url.pathname === "/v1/activity/workflow-runs" && url.searchParams.has("createdGte")
+					? { body: { message: RANGE_EXCEEDS_RETENTION, statusCode: 402 }, status: 402 }
+					: undefined,
+			path("/v1/activity/workflow-runs", { data: [], next: null }),
+		);
+
+		const result = output(
+			await callTool(await client(), "get_workflow_runs", { createdAfter: "2025-01-01" }),
+		);
+
+		expect(result.note).toContain("so this searched from the start of the window instead");
+		expect(result.note).toContain(
+			"No workflow runs matched these filters within your plan's activity retention window.",
+		);
+	});
+
+	it("explains a date range wholly outside the plan's retention and what to send instead", async () => {
+		// Without createdGte the API starts at the window's start, after createdBefore, and refuses the range as reversed.
+		const api = fakeApi(
+			(url) =>
+				url.pathname === "/v1/activity/workflow-runs" && url.searchParams.has("createdGte")
+					? { body: { message: RANGE_EXCEEDS_RETENTION, statusCode: 402 }, status: 402 }
+					: undefined,
 			path(
 				"/v1/activity/workflow-runs",
 				{
 					message:
-						"Requested date range exceeds your plan's retention period. The earliest accessible date for your plan is 2026-10-23. Please upgrade your plan to access older activities.",
-					statusCode: 402,
+						"Invalid date range: start date (after) must be earlier than end date (before)",
+					statusCode: 400,
 				},
-				402,
+				400,
 			),
 		);
 
 		const result = await callTool(await client(), "get_workflow_runs", {
 			createdAfter: "2025-01-01",
+			createdBefore: "2025-02-01",
 		});
 
 		expect(result.isError).toBe(true);
 		expect(result.structuredContent?.error).toMatchObject({ status: 402 });
 		expect(textOf(result)).toContain("2026-10-23");
-		expect(textOf(result)).toContain("Send a later createdAfter");
+		expect(textOf(result)).toContain(
+			"Omit the date filters to search the whole retention window.",
+		);
+		expect(api.urls).toHaveLength(2);
+	});
+
+	it("doesn't list again when the date range outside retention has no createdAfter", async () => {
+		const api = fakeApi(
+			path(
+				"/v1/activity/workflow-runs",
+				{ message: RANGE_EXCEEDS_RETENTION, statusCode: 402 },
+				402,
+			),
+		);
+
+		const result = await callTool(await client(), "get_workflow_runs", {
+			createdBefore: "2025-02-01",
+		});
+
+		expect(result.isError).toBe(true);
+		expect(api.urls).toHaveLength(1);
 	});
 
 	it("rejects a date that is not ISO 8601 before calling the API", async () => {
@@ -440,8 +519,10 @@ describe("get_workflow_run", () => {
 			deliveryLifecycleStatus: "errored",
 			id: "run-1",
 			status: "completed",
+			subscriberDashboardPath: "/subscribers/user_123",
 			subscriberId: "user_123",
 			transactionId: "txn-1",
+			workflowDashboardPath: `/workflows/${WORKFLOW_DB_ID}`,
 			workflowId: WORKFLOW_DB_ID,
 			workflowIdentifier: "password-reset",
 			workflowName: "Password reset",
@@ -534,7 +615,7 @@ describe("get_workflow_run", () => {
 									detail: "HTTP request returned a non-object response",
 									raw: JSON.stringify({
 										message:
-											"Expected an object from https://user:pw@api.example.com/hooks/T0123456789ABCDEFG/handle?token=short-secret-123",
+											"Expected an object from https://user:pw@api.example.com/hooks/T0123456789ABCDEFG/bot123456:AAHdqTcv/AbCdEfGhIjKlMnOpQrStUvWx/handle?token=short-secret-123",
 									}),
 									status: "Warning",
 								},
@@ -555,9 +636,15 @@ describe("get_workflow_run", () => {
 
 		expect(result.steps[0].executionDetails[0].providerResponse).toEqual({
 			message:
-				"Expected an object from https://api.example.com/hooks/[redacted]/handle?[redacted]",
+				"Expected an object from https://api.example.com/hooks/[redacted]/[redacted]/[redacted]/handle?[redacted]",
 		});
-		for (const secret of ["short-secret-123", "user:pw", "T0123456789ABCDEFG"]) {
+		for (const secret of [
+			"short-secret-123",
+			"user:pw",
+			"T0123456789ABCDEFG",
+			"AAHdqTcv",
+			"AbCdEfGhIjKlMnOpQrStUvWx",
+		]) {
 			expect(JSON.stringify(result), secret).not.toContain(secret);
 		}
 	});
@@ -591,6 +678,29 @@ describe("get_workflow_run", () => {
 		expect(result.isError).toBe(true);
 		expect(result.structuredContent?.error).toMatchObject({ status: 404 });
 		expect(textOf(result)).toContain("Workflow run not found");
+	});
+
+	it("reports a run older than the plan's retention without a date range to change", async () => {
+		fakeApi(
+			path(
+				"/v1/activity/workflow-runs/old-run",
+				{
+					message:
+						"This activity is older than your plan's retention period. The earliest accessible date for your plan is 2026-11-25. Please upgrade your plan to access older activities.",
+					statusCode: 402,
+				},
+				402,
+			),
+		);
+
+		const result = await callTool(await client(), "get_workflow_run", {
+			workflowRunId: "old-run",
+		});
+
+		expect(result.isError).toBe(true);
+		expect(result.structuredContent?.error).toMatchObject({ status: 402 });
+		expect(textOf(result)).toContain("older than your plan's retention period");
+		expect(textOf(result)).not.toContain("createdAfter");
 	});
 });
 
@@ -859,6 +969,81 @@ describe("get_trigger_requests", () => {
 
 		expect(result.isError).toBe(true);
 		expect(result.structuredContent?.error).toMatchObject({ status: 403 });
+	});
+
+	it("searches from the start of the retention window when createdAfter is before it, and says so", async () => {
+		const api = fakeApi(
+			(url) =>
+				url.pathname === "/v1/activity/requests" && url.searchParams.has("createdGte")
+					? { body: { message: RANGE_EXCEEDS_RETENTION, statusCode: 402 }, status: 402 }
+					: undefined,
+			path("/v1/activity/requests", { data: [requestRow()], total: 1 }),
+		);
+
+		const result = output(
+			await callTool(await client(), "get_trigger_requests", {
+				createdAfter: "2025-01-01",
+				statusCodes: [201],
+			}),
+		);
+
+		expect(result.requests).toHaveLength(1);
+		expect(result.filters.createdAfter).toBeUndefined();
+		expect(result.dashboardPath).not.toContain("createdGte");
+		expect(result.note).toBe(
+			`createdAfter 2025-01-01 is before your plan's activity retention window, so this searched from the start of the window instead. ${RANGE_EXCEEDS_RETENTION}`,
+		);
+		expect(api.urls).toHaveLength(2);
+		expect(api.urls[0].searchParams.get("createdGte")).toBe(String(Date.parse("2025-01-01")));
+		expect(api.urls[1].searchParams.has("createdGte")).toBe(false);
+		expect(api.urls[1].searchParams.get("page")).toBe("0");
+		expect(api.urls[1].searchParams.getAll("statusCodes")).toEqual(["201"]);
+	});
+
+	it("explains a refused list even after searching from the start of the retention window", async () => {
+		// The API never refuses a list without createdGte today; this pins one retry, never a loop, if it starts to.
+		const api = fakeApi(
+			path(
+				"/v1/activity/requests",
+				{ message: RANGE_EXCEEDS_RETENTION, statusCode: 402 },
+				402,
+			),
+		);
+
+		const result = await callTool(await client(), "get_trigger_requests", {
+			createdAfter: "2025-01-01",
+		});
+
+		expect(result.isError).toBe(true);
+		expect(result.structuredContent?.error).toMatchObject({ status: 402 });
+		expect(textOf(result)).toContain("2026-10-23");
+		expect(textOf(result)).toContain(
+			"Omit the date filters to search the whole retention window.",
+		);
+		expect(api.urls).toHaveLength(2);
+	});
+
+	it("reports a request older than the plan's retention without a date range to change", async () => {
+		fakeApi(
+			path(
+				"/v1/activity/requests/old-req",
+				{
+					message:
+						"This activity is older than your plan's retention period. The earliest accessible date for your plan is 2026-11-25. Please upgrade your plan to access older activities.",
+					statusCode: 402,
+				},
+				402,
+			),
+		);
+
+		const result = await callTool(await client(), "get_trigger_requests", {
+			requestId: "old-req",
+		});
+
+		expect(result.isError).toBe(true);
+		expect(result.structuredContent?.error).toMatchObject({ status: 402 });
+		expect(textOf(result)).toContain("older than your plan's retention period");
+		expect(textOf(result)).not.toContain("createdAfter");
 	});
 });
 

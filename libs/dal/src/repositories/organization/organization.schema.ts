@@ -140,6 +140,22 @@ const organizationSchema = new Schema<OrganizationDBModel>(
       type: usageLimitsSchema,
       required: false,
     },
+    copilotSettings: {
+      type: new Schema(
+        {
+          dashboardEnabled: Schema.Types.Boolean,
+          slackEnabled: Schema.Types.Boolean,
+          editsEnabled: Schema.Types.Boolean,
+          enabledBy: {
+            type: new Schema({ _userId: Schema.Types.String, name: Schema.Types.String }, { _id: false }),
+            required: false,
+          },
+          enabledAt: Schema.Types.Date,
+        },
+        { _id: false }
+      ),
+      required: false,
+    },
   },
   schemaOptions
 );

@@ -10,6 +10,9 @@ import {
 } from "../utils/conversation-schemas";
 import type { ToolAccessors } from "../utils/tool-accessors";
 import { ToolFactory } from "../utils/tool-factory";
+import { CONVERSATION_TOOL_NAMES } from "./tool-names";
+
+const [GET_CONVERSATIONS, GET_CONVERSATION_ACTIVITIES] = CONVERSATION_TOOL_NAMES;
 
 const LIST_CONVERSATIONS_DESCRIPTION = [
 	"List agent conversations in the current environment (Cloud / self-hosted Enterprise; not Community Edition).",
@@ -22,7 +25,7 @@ const LIST_CONVERSATIONS_DESCRIPTION = [
 const GET_ACTIVITIES_DESCRIPTION = [
 	"List the activity timeline for a conversation (messages, approvals, MCP connection rows).",
 	"Default output is a compact debug digest with a diagnosis header for the current page.",
-	"Pass verbose:true for raw JSON. Use after get_conversations.",
+	"Pass verbose:true for each activity's fields as JSON. Use after get_conversations.",
 	"A 404 means the conversation was not found or Conversations is unavailable (Community Edition / flag off).",
 ].join(" ");
 
@@ -52,7 +55,7 @@ export function registerConversationTools(server: McpServer, accessors: ToolAcce
 	ToolFactory.createQueryGetTool(
 		server,
 		accessors,
-		"get_conversations",
+		GET_CONVERSATIONS,
 		LIST_CONVERSATIONS_DESCRIPTION,
 		"fetched conversations",
 		listConversationsInputSchema,
@@ -81,7 +84,7 @@ export function registerConversationTools(server: McpServer, accessors: ToolAcce
 	ToolFactory.createQueryGetTool(
 		server,
 		accessors,
-		"get_conversation_activities",
+		GET_CONVERSATION_ACTIVITIES,
 		GET_ACTIVITIES_DESCRIPTION,
 		"fetched conversation activities",
 		getConversationActivitiesInputSchema,

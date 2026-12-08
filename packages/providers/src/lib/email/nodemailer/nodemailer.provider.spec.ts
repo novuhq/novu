@@ -1,17 +1,19 @@
+import { VerifyCredentialsStatusEnum } from '@novu/stateless';
 import { fail } from 'assert';
-
 import nodemailer from 'nodemailer';
 import { ConnectionOptions } from 'tls';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { NodemailerProvider } from './nodemailer.provider';
 
 const sendMailMock = vi.fn().mockResolvedValue({ messageId: 'test-id' });
+const verifyMock = vi.fn().mockResolvedValue(true);
 
 vi.mock(import('nodemailer'), async (importOriginal) => {
   const actual = await importOriginal();
   const createTransport = vi.fn().mockImplementation(() => {
     return {
       sendMail: sendMailMock,
+      verify: verifyMock,
       close: vi.fn(),
     };
   });
@@ -73,6 +75,8 @@ describe.skip('NodemailerProvider', () => {
         dkim: undefined,
         ignoreTls: undefined,
         requireTls: undefined,
+        disableFileAccess: true,
+        disableUrlAccess: true,
       });
     });
   });
@@ -129,6 +133,8 @@ describe.skip('NodemailerProvider', () => {
         },
         dkim: undefined,
         tls: undefined,
+        disableFileAccess: true,
+        disableUrlAccess: true,
       });
     });
   });
@@ -232,6 +238,27 @@ describe('NodemailerProvider header forwarding', () => {
     sendMailMock.mockClear();
   });
 
+  test('disables local file and URL access on the transport so passthrough paths cannot be read', async () => {
+    const provider = new NodemailerProvider(mockConfig);
+
+    // Attacker-style payload: an attachment pointing at a local file / URL supplied via _passthrough.
+    await provider.sendMessage(mockNovuMessage, {
+      _passthrough: {
+        body: {
+          attachments: [{ filename: 'leak.txt', path: '/etc/passwd' }],
+        },
+      },
+    });
+
+    // nodemailer only reads `path`/`href` when these flags are absent; both must be true.
+    expect(nodemailer.createTransport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        disableFileAccess: true,
+        disableUrlAccess: true,
+      })
+    );
+  });
+
   test('should forward custom headers to sendMail', async () => {
     const provider = new NodemailerProvider(mockConfig);
 
@@ -297,5 +324,36 @@ describe('NodemailerProvider header forwarding', () => {
     const payload = sendMailMock.mock.calls[0][0] as Record<string, unknown>;
 
     expect(payload).not.toHaveProperty('headers');
+  });
+});
+
+describe('NodemailerProvider.verifyCredentials', () => {
+  const config = {
+    host: 'smtp.example.com',
+    port: 587,
+    secure: false,
+    from: 'test@test.com',
+    user: 'user',
+    password: 'password',
+    senderName: 'Test',
+  };
+
+  test('logs in to the SMTP server without sending an email', async () => {
+    verifyMock.mockResolvedValueOnce(true);
+    sendMailMock.mockClear();
+
+    const result = await new NodemailerProvider(config).verifyCredentials();
+
+    expect(result.status).toBe(VerifyCredentialsStatusEnum.VALID);
+    expect(verifyMock).toHaveBeenCalled();
+    expect(sendMailMock).not.toHaveBeenCalled();
+  });
+
+  test('reports a refused login as invalid', async () => {
+    verifyMock.mockRejectedValueOnce(
+      Object.assign(new Error('Invalid login: 535 Authentication failed'), { code: 'EAUTH', responseCode: 535 })
+    );
+
+    expect((await new NodemailerProvider(config).verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.INVALID);
   });
 });

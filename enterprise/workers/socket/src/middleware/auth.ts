@@ -1,8 +1,30 @@
 import jwt from '@tsndr/cloudflare-worker-jwt';
 import type { Context, Next } from 'hono';
+import {
+  checkSession,
+  SUBSCRIBER_TOKEN_REQUIRED,
+  SUBSCRIBER_TOKENS_REQUIREMENT_UNAVAILABLE,
+  type TOKEN_AUTH_METHOD,
+} from '../subscriber-tokens';
 
 // Other tokens signed with JWT_SECRET, such as Community dashboard user tokens, carry no audience
 const SUBSCRIBER_SESSION_AUDIENCE = 'widget_user';
+
+let cachedKey: { secret: string; key: Promise<CryptoKey> } | undefined;
+
+// The library imports a string secret byte-per-char, which breaks for a non-ASCII JWT_SECRET the API encodes as UTF-8
+function getVerifyKey(secret: string): Promise<CryptoKey> {
+  if (cachedKey?.secret !== secret) {
+    cachedKey = {
+      secret,
+      key: crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
+        'verify',
+      ]),
+    };
+  }
+
+  return cachedKey.key;
+}
 
 interface ISubscriberSessionPayload {
   _id?: string;
@@ -10,6 +32,7 @@ interface ISubscriberSessionPayload {
   organizationId?: string;
   environmentId?: string;
   contextKeys?: string[];
+  authMethod?: typeof TOKEN_AUTH_METHOD;
 }
 
 export async function authenticateJWT(context: Context, next: Next) {
@@ -21,7 +44,9 @@ export async function authenticateJWT(context: Context, next: Next) {
 
   try {
     // verify() throws instead of returning undefined when the token cannot be decoded
-    const verified = await jwt.verify<ISubscriberSessionPayload>(token, context.env.JWT_SECRET).catch(() => undefined);
+    const verified = await jwt
+      .verify<ISubscriberSessionPayload>(token, await getVerifyKey(context.env.JWT_SECRET))
+      .catch(() => undefined);
     if (!verified) {
       return context.json({ error: 'Unauthorized: Invalid JWT token' }, 401);
     }
@@ -35,6 +60,16 @@ export async function authenticateJWT(context: Context, next: Next) {
 
     if (!userId || !subscriberId || !organizationId || !environmentId) {
       return context.json({ error: 'Unauthorized: Missing required user information in JWT' }, 401);
+    }
+
+    const check = await checkSession(context.env, { authMethod: userPayload.authMethod, environmentId, token });
+
+    if (check === 'token_required') {
+      return context.json(SUBSCRIBER_TOKEN_REQUIRED, 401);
+    }
+
+    if (check === 'requirement_unavailable') {
+      return context.json(SUBSCRIBER_TOKENS_REQUIREMENT_UNAVAILABLE, 503, { 'Retry-After': '5' });
     }
 
     // Store user info in context

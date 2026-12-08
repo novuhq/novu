@@ -53,7 +53,9 @@ export class RemoveAllMessages {
       if (feed) {
         deleteMessageQuery._feedId = feed._id;
       }
-      const deletedMessages = await this.messageRepository.delete(deleteMessageQuery);
+      const deletedMessages = await this.messageRepository.delete(
+        this.messageRepository.withContextKeysFilter(deleteMessageQuery, command.contextKeys)
+      );
 
       if (deletedMessages.deletedCount > 0) {
         await Promise.all([
@@ -95,6 +97,7 @@ export class RemoveAllMessages {
         event: eventMessage,
         userId: subscriber._id,
         _environmentId: subscriber._environmentId,
+        _organizationId: subscriber._organizationId,
         contextKeys: [],
       },
       groupId: subscriber._organizationId,

@@ -26,7 +26,7 @@ type SetupLink = { token: string; expiresAt: string };
 
 type StartLink = { url: string; providerMetadata: { botUsername: string; expiresAt: string } };
 
-/** Slack's link carries no expiry of its own. The API stops accepting it after this long (`validateAndDecodeState`). */
+/** Slack's link carries no expiry of its own. The API stops accepting it after this long (the `chatOAuthState` lifetime). */
 const SLACK_INSTALL_LINK_MINUTES = 5;
 
 /**

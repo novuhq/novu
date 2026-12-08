@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import {
   AgentEmailInboxQuotaService,
+  AuditLogService,
   analyticsService,
   CacheServiceHealthIndicator,
   ComputeJobWaitDurationService,
@@ -28,6 +29,7 @@ import {
   StepRunRepository,
   StepRunV2Repository,
   StepRunV2Writer,
+  SubscriberTokensRequirement,
   storageService,
   TraceLogRepository,
   TraceRollupRepository,
@@ -37,6 +39,7 @@ import {
 import {
   AgentIntegrationRepository,
   AgentRepository,
+  AuditEventRepository,
   ChangeRepository,
   CommunityMemberRepository,
   CommunityOrganizationRepository,
@@ -129,6 +132,7 @@ const DAL_MODELS = [
   AgentIntegrationRepository,
   DomainRepository,
   DomainRouteRepository,
+  AuditEventRepository,
 ];
 
 const dalService = {
@@ -162,7 +166,10 @@ const PROVIDERS = [
   // Here rather than in one module: every module that provides `GetApiKeys` needs it.
   ApiKeyRevocationService,
   AgentEmailInboxQuotaService,
+  // The hook every config or access change calls; it does nothing unless @novu/ee-audit-logs is loaded.
+  AuditLogService,
   SubscriberSessionAuthStatsService,
+  SubscriberTokensRequirement,
   analyticsService,
   cacheService,
   CacheServiceHealthIndicator,

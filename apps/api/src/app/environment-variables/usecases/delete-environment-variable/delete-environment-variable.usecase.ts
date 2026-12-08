@@ -1,15 +1,29 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { EnvironmentVariableRepository } from '@novu/dal';
+import { AuditLogService } from '@novu/application-generic';
+import { EnvironmentRepository, EnvironmentVariableEntity, EnvironmentVariableRepository } from '@novu/dal';
+import { AuditActionEnum } from '@novu/shared';
+import {
+  environmentVariableAuditView,
+  environmentVariableResource,
+  environmentVariableSecretFields,
+  findValueEnvironmentNames,
+} from '../environment-variable-audit';
 import { DeleteEnvironmentVariableCommand } from './delete-environment-variable.command';
+
+type DeletedVariable = Pick<EnvironmentVariableEntity, '_id' | 'key' | 'type' | 'isSecret' | 'values'>;
 
 @Injectable()
 export class DeleteEnvironmentVariable {
-  constructor(private environmentVariableRepository: EnvironmentVariableRepository) {}
+  constructor(
+    private environmentVariableRepository: EnvironmentVariableRepository,
+    private environmentRepository: EnvironmentRepository,
+    private auditLogService: AuditLogService
+  ) {}
 
   async execute(command: DeleteEnvironmentVariableCommand): Promise<void> {
     const existing = await this.environmentVariableRepository.findOne(
       { key: command.variableKey, _organizationId: command.organizationId },
-      ['_id', 'values']
+      ['_id', 'key', 'type', 'isSecret', 'values']
     );
 
     if (!existing) {
@@ -17,7 +31,7 @@ export class DeleteEnvironmentVariable {
     }
 
     if (command.restrictToUserEnvironment) {
-      await this.deleteScopedEnvironmentValue(command, existing._id, existing.values);
+      await this.deleteScopedEnvironmentValue(command, existing);
 
       return;
     }
@@ -26,12 +40,13 @@ export class DeleteEnvironmentVariable {
       _id: existing._id,
       _organizationId: command.organizationId,
     });
+
+    await this.recordDeleted(command, existing);
   }
 
   private async deleteScopedEnvironmentValue(
     command: DeleteEnvironmentVariableCommand,
-    variableId: string,
-    values: Array<{ _environmentId: string }>
+    existing: DeletedVariable
   ): Promise<void> {
     const callerEnvironmentId = command.environmentId;
 
@@ -41,7 +56,7 @@ export class DeleteEnvironmentVariable {
       );
     }
 
-    const hasCallerValue = values.some((value) => value._environmentId === callerEnvironmentId);
+    const hasCallerValue = existing.values.some((value) => value._environmentId === callerEnvironmentId);
 
     if (!hasCallerValue) {
       throw new NotFoundException(
@@ -50,16 +65,67 @@ export class DeleteEnvironmentVariable {
     }
 
     await this.environmentVariableRepository.update(
-      { _id: variableId, _organizationId: command.organizationId },
+      { _id: existing._id, _organizationId: command.organizationId },
       { $pull: { values: { _environmentId: callerEnvironmentId } } }
     );
 
     // Remove the org-level record when no per-environment values remain.
     // Scoped to empty values so a concurrent sibling-env write cannot be wiped.
-    await this.environmentVariableRepository.delete({
-      _id: variableId,
-      _organizationId: command.organizationId,
-      values: { $size: 0 },
+    let deletedCount: number;
+
+    try {
+      ({ deletedCount } = await this.environmentVariableRepository.delete({
+        _id: existing._id,
+        _organizationId: command.organizationId,
+        values: { $size: 0 },
+      }));
+    } catch (error) {
+      // The caller's value is gone already: that records even when removing the then-empty variable fails.
+      await this.recordValueRemoved(command, existing, callerEnvironmentId);
+
+      throw error;
+    }
+
+    if (deletedCount > 0) {
+      await this.recordDeleted(command, existing);
+
+      return;
+    }
+
+    await this.recordValueRemoved(command, existing, callerEnvironmentId);
+  }
+
+  /** Only the caller's environment lost its value: the variable stays, so this is an update. */
+  private async recordValueRemoved(
+    command: DeleteEnvironmentVariableCommand,
+    existing: DeletedVariable,
+    callerEnvironmentId: string
+  ): Promise<void> {
+    await this.auditLogService.record(command.organizationId, async () => {
+      const remaining = {
+        ...existing,
+        values: existing.values.filter((value) => value._environmentId !== callerEnvironmentId),
+      };
+      const environmentNames = await findValueEnvironmentNames(
+        this.environmentRepository,
+        command.organizationId,
+        existing
+      );
+
+      return {
+        action: AuditActionEnum.ENVIRONMENT_VARIABLE_UPDATED,
+        resource: environmentVariableResource(existing),
+        before: environmentVariableAuditView(existing, environmentNames),
+        after: environmentVariableAuditView(remaining, environmentNames),
+        secretFields: environmentVariableSecretFields(existing),
+      };
     });
+  }
+
+  private async recordDeleted(command: DeleteEnvironmentVariableCommand, variable: DeletedVariable): Promise<void> {
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.ENVIRONMENT_VARIABLE_DELETED,
+      resource: environmentVariableResource(variable),
+    }));
   }
 }

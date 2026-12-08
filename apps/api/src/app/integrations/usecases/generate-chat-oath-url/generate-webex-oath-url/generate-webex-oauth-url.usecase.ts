@@ -1,30 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { CreateOrUpdateSubscriberUseCase, createHash } from '@novu/application-generic';
-import { EnvironmentRepository, ICredentialsEntity, IntegrationEntity, SubscriberRepository } from '@novu/dal';
-import { ChatProviderIdEnum, ConnectionMode, ContextPayload } from '@novu/shared';
+import { CreateOrUpdateSubscriberUseCase } from '@novu/application-generic';
+import { ICredentialsEntity, IntegrationEntity, SubscriberRepository } from '@novu/dal';
+import { ChatProviderIdEnum } from '@novu/shared';
 import { validateConnectionMode } from '../../../../channel-connections/usecases/channel-connection.utils';
 import { ensureSubscriberProvisioned } from '../../../../channel-connections/usecases/ensure-connect-dashboard-subscriber';
-import { areHexDigestsEqual } from '../../../../shared/helpers/timing-safe-equal';
+import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
 import { CHAT_OAUTH_CALLBACK_PATH } from '../chat-oauth.constants';
-import { encodeOAuthState, splitOAuthState } from '../chat-oauth-state.util';
+import { ChatOAuthState, signChatOAuthState } from '../chat-oauth-state';
 import { GenerateWebexOauthUrlCommand } from './generate-webex-oauth-url.command';
-
-export type OAuthMode = 'connect' | 'link_user';
-
-export interface StateData {
-  identifier?: string;
-  subscriberId?: string;
-  context?: ContextPayload;
-  contextKeys?: string[];
-  environmentId: string;
-  organizationId: string;
-  integrationIdentifier: string;
-  providerId: ChatProviderIdEnum;
-  timestamp: number;
-  mode?: OAuthMode;
-  connectionMode?: ConnectionMode;
-  autoLinkUser?: boolean;
-}
 
 export const WEBEX_DEFAULT_OAUTH_SCOPES = [
   'spark:messages_write',
@@ -42,7 +25,7 @@ export class GenerateWebexOauthUrl {
   private readonly WEBEX_OAUTH_URL = 'https://webexapis.com/v1/authorize?';
 
   constructor(
-    private environmentRepository: EnvironmentRepository,
+    private novuTokens: NovuTokens,
     private subscriberRepository: SubscriberRepository,
     private createOrUpdateSubscriber: CreateOrUpdateSubscriberUseCase
   ) {}
@@ -57,16 +40,7 @@ export class GenerateWebexOauthUrl {
       throw new NotFoundException('Webex Messaging integration missing required OAuth credentials (clientId)');
     }
 
-    const secureState = await this.createSecureState(
-      command.integration,
-      command.subscriberId,
-      command.context,
-      command.connectionIdentifier,
-      command.mode,
-      command.connectionMode,
-      command.autoLinkUser,
-      command.contextKeys
-    );
+    const secureState = this.createSecureState(command);
 
     return this.getOAuthUrl(clientId, secureState, this.resolveScopes(command));
   }
@@ -128,23 +102,15 @@ export class GenerateWebexOauthUrl {
     return `${this.WEBEX_OAUTH_URL}${oauthParams.toString()}`;
   }
 
-  private async createSecureState(
-    integration: IntegrationEntity,
-    subscriberId?: string,
-    context?: ContextPayload,
-    connectionIdentifier?: string,
-    mode?: OAuthMode,
-    connectionMode?: ConnectionMode,
-    autoLinkUser?: boolean,
-    contextKeys?: string[]
-  ): Promise<string> {
-    const { _environmentId, _organizationId, identifier, providerId } = integration;
+  private createSecureState(command: GenerateWebexOauthUrlCommand): string {
+    const { subscriberId, context, connectionIdentifier, mode, connectionMode, autoLinkUser, contextKeys } = command;
+    const { _environmentId, _organizationId, identifier, providerId } = command.integration;
 
     // A session-validated context is carried as trusted keys; drop the raw payload
     // so a mismatched body.context can never ride along in the signed state.
     const hasContextKeys = Boolean(contextKeys?.length);
 
-    const stateData: StateData = {
+    const stateData: ChatOAuthState = {
       identifier: connectionIdentifier,
       subscriberId,
       context: hasContextKeys ? undefined : context,
@@ -153,48 +119,13 @@ export class GenerateWebexOauthUrl {
       organizationId: _organizationId,
       integrationIdentifier: identifier,
       providerId: providerId as ChatProviderIdEnum,
-      timestamp: Date.now(),
       mode,
       connectionMode,
       autoLinkUser,
+      canManageSharedConnections: command.canManageSharedConnections,
     };
 
-    const payload = JSON.stringify(stateData);
-    const secret = await this.getEnvironmentApiKey(_environmentId);
-    const signature = createHash(secret, payload);
-
-    if (!signature) {
-      throw new BadRequestException('Failed to create OAuth state signature');
-    }
-
-    return encodeOAuthState(payload, signature);
-  }
-
-  static async validateAndDecodeState(state: string, environmentApiKey: string): Promise<StateData> {
-    try {
-      const { payload, signature } = splitOAuthState(state);
-
-      const expectedSignature = createHash(environmentApiKey, payload);
-      if (!areHexDigestsEqual(expectedSignature, signature)) {
-        throw new Error('Invalid state signature');
-      }
-
-      const data = JSON.parse(payload);
-
-      const FIVE_MINUTES = 5 * 60 * 1000;
-      const now = Date.now();
-      if (typeof data.timestamp !== 'number' || !Number.isFinite(data.timestamp) || data.timestamp > now) {
-        throw new Error('Invalid OAuth state timestamp');
-      }
-
-      if (now - data.timestamp > FIVE_MINUTES) {
-        throw new Error('OAuth state expired');
-      }
-
-      return data;
-    } catch {
-      throw new BadRequestException('Invalid OAuth state parameter');
-    }
+    return signChatOAuthState(this.novuTokens, stateData);
   }
 
   static buildRedirectUri(): string {
@@ -218,15 +149,5 @@ export class GenerateWebexOauthUrl {
     }
 
     return integration.credentials;
-  }
-
-  private async getEnvironmentApiKey(environmentId: string): Promise<string> {
-    const apiKeys = await this.environmentRepository.getApiKeys(environmentId);
-
-    if (!apiKeys.length) {
-      throw new NotFoundException(`Environment ID: ${environmentId} not found`);
-    }
-
-    return apiKeys[0].key;
   }
 }

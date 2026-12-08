@@ -1,6 +1,7 @@
 export * from './agent';
 export * from './ai';
 export * from './anthropic-aws';
+export * from './audit-log';
 export * from './auth';
 export * from './billing';
 export * from './builder';

@@ -128,6 +128,25 @@ const SUPPORTED_TYPES_BY_PROVIDER: Partial<Record<string, ChatEndpointTypeOption
   [ChatProviderIdEnum.ChatWebhook]: [WEBHOOK],
 };
 
+/** Chat providers that deliver to the subscriber's phone number rather than a webhook/channel endpoint. */
+const PHONE_BASED_CHAT_PROVIDERS = new Set<string>([
+  ChatProviderIdEnum.WhatsAppBusiness,
+  ChatProviderIdEnum.Sendblue,
+  ChatProviderIdEnum.PhotonImessage,
+]);
+
+export function isPhoneBasedChatProvider(providerId: string): boolean {
+  return PHONE_BASED_CHAT_PROVIDERS.has(providerId);
+}
+
+/**
+ * Whether a webhook URL alone reaches this chat provider: not Mattermost or Rocket.Chat, which also need a channel,
+ * and not the providers that deliver to a phone number.
+ */
+export function takesWebhookUrlAlone(providerId: string): boolean {
+  return !isPhoneBasedChatProvider(providerId) && getAddableEndpointTypes(providerId, false).includes(WEBHOOK);
+}
+
 /**
  * Resolves the endpoint types a user may manually add for a chat integration.
  * Only types the provider actually supports are offered; connection-based types

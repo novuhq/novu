@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { FeatureFlagsService, PinoLogger } from '@novu/application-generic';
+import { FeatureFlagsService, PinoLogger, SubscriberTokensRequirement } from '@novu/application-generic';
 import {
   CommunityOrganizationRepository,
   EnvironmentRepository,
@@ -11,6 +11,8 @@ import { ChannelTypeEnum } from '@novu/stateless';
 
 import { ApiKeyRevocationService } from '../../../auth/api-key-revocation/api-key-revocation.service';
 import { isHmacValidForAnyKey } from '../../../shared/helpers/is-valid-hmac';
+import { NovuTokens } from '../../../shared/services/novu-tokens.service';
+import { subscriberTokenRequiredForSession } from '../../../shared/utils/subscriber-token-required.error';
 import { ChatOauthCommand } from './chat-oauth.command';
 import {
   assertLegacyChatOauthIntegrationHmacEnabled,
@@ -20,10 +22,10 @@ import {
   resolveLegacyChatOauthHmacRequired,
   resolveLegacyChatOauthOrganization,
 } from './legacy-chat-oauth.config';
-import { encodeLegacyChatOauthState } from './legacy-chat-oauth-state';
+import { signLegacyChatOauthState } from './legacy-chat-oauth-state';
 
 /**
- * @deprecated Use `POST /v1/integrations/chat/oauth`.
+ * @deprecated See {@link LEGACY_CHAT_OAUTH_MIGRATION_HINT}.
  * @see apps/api/src/app/integrations/usecases/generate-chat-oath-url
  */
 @Injectable()
@@ -36,7 +38,9 @@ export class ChatOauth {
     private organizationRepository: CommunityOrganizationRepository,
     private featureFlagsService: FeatureFlagsService,
     private logger: PinoLogger,
-    private apiKeyRevocationService: ApiKeyRevocationService
+    private apiKeyRevocationService: ApiKeyRevocationService,
+    private subscriberTokensRequirement: SubscriberTokensRequirement,
+    private novuTokens: NovuTokens
   ) {
     this.logger.setContext(ChatOauth.name);
   }
@@ -47,6 +51,15 @@ export class ChatOauth {
       this.organizationRepository,
       command.environmentId
     );
+    if (
+      await this.subscriberTokensRequirement.isRequired({
+        organizationId: organization._id,
+        environmentId: command.environmentId,
+      })
+    ) {
+      throw subscriberTokenRequiredForSession();
+    }
+
     const hmacRequiredEnabled = await isLegacySubscriberChatOauthHmacRequired(this.featureFlagsService, organization);
 
     const integration = await this.getIntegration(command);
@@ -59,15 +72,16 @@ export class ChatOauth {
 
     assertLegacyChatOauthIntegrationHmacEnabled(hmacRequiredEnabled, integrationHmacEnabled);
 
-    const apiKeys = await this.getEnvironmentApiKeys(command.environmentId);
+    const signingKeys = await this.apiKeyRevocationService.getSigningKeys({
+      organizationId: integration._organizationId,
+      environmentId: command.environmentId,
+      apiKeys: await this.getEnvironmentApiKeys(command.environmentId),
+    });
+    const isHmacRequired = resolveLegacyChatOauthHmacRequired(hmacRequiredEnabled, integrationHmacEnabled);
 
     assertLegacyChatOauthHmac({
-      isHmacRequired: resolveLegacyChatOauthHmacRequired(hmacRequiredEnabled, integrationHmacEnabled),
-      apiKeys: await this.apiKeyRevocationService.getSigningKeys({
-        organizationId: integration._organizationId,
-        environmentId: command.environmentId,
-        apiKeys,
-      }),
+      isHmacRequired,
+      apiKeys: signingKeys,
       subscriberId: command.subscriberId,
       externalHmacHash: command.hmacHash,
     });
@@ -84,17 +98,13 @@ export class ChatOauth {
       `Deprecated per-subscriber chat OAuth URL requested. ${LEGACY_CHAT_OAUTH_MIGRATION_HINT}`
     );
 
-    const state = encodeLegacyChatOauthState(
-      {
-        environmentId: command.environmentId,
-        subscriberId: command.subscriberId,
-        providerId: command.providerId,
-        integrationIdentifier: command.integrationIdentifier,
-        hmacHash: command.hmacHash,
-        timestamp: Date.now(),
-      },
-      apiKeys[0].key
-    );
+    const state = signLegacyChatOauthState(this.novuTokens, {
+      environmentId: command.environmentId,
+      subscriberId: command.subscriberId,
+      providerId: command.providerId,
+      integrationIdentifier: command.integrationIdentifier,
+      subscriberVerified: isHmacRequired,
+    });
 
     return this.getOAuthUrl(
       command.subscriberId,

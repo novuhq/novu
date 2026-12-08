@@ -1,8 +1,10 @@
-import { createEffect, createMemo, createSignal, onCleanup, Show } from 'solid-js';
+import { createSignal, onCleanup, Show } from 'solid-js';
 import type { ConnectionMode } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
 import { useChannelConnection } from '../../api/hooks/useChannelConnection';
 import { useNovu } from '../../context';
+import { createIdentitySwitchEffect } from '../../core/stores/events';
+import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
 import { Loader } from '../../icons/Loader';
@@ -12,11 +14,16 @@ import { buildDefaultConnectionIdentifier, DEFAULT_MSTEAMS_CONNECTION_IDENTIFIER
 import { Button, Motion } from '../primitives';
 import { Tooltip } from '../primitives/Tooltip';
 import { IconRendererWrapper } from '../shared/IconRendererWrapper';
+import { MissingSharedContextHint } from '../shared/MissingSharedContextHint';
 
 export type MsTeamsConnectButtonProps = {
   integrationIdentifier: string;
   connectionIdentifier?: string;
   subscriberId?: string;
+  /**
+   * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token decides the
+   * context.
+   */
   context?: Context;
   scope?: string[];
   connectionMode?: ConnectionMode;
@@ -43,53 +50,50 @@ const POLL_TIMEOUT_MS = 300_000; // 5 minutes
 export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
   const style = useStyle();
   const novuAccessor = useNovu();
+  const { identity, context, isMisconfigured } = useConnectContext('MsTeamsConnectButton', props);
   const integrationIdentifier = () => props.integrationIdentifier;
   const connectionMode = () => props.connectionMode ?? 'subscriber';
-  const resolvedContext = () => props.context ?? novuAccessor().context;
   const resolvedSubscriberId = () =>
-    connectionMode() === 'subscriber' ? (props.subscriberId ?? novuAccessor().subscriberId) : undefined;
+    connectionMode() === 'subscriber' ? (props.subscriberId ?? identity().subscriberId) : undefined;
   const connectionIdentifier = () =>
     props.connectionIdentifier ??
-    buildDefaultConnectionIdentifier(DEFAULT_MSTEAMS_CONNECTION_IDENTIFIER, resolvedSubscriberId());
+    buildDefaultConnectionIdentifier(
+      DEFAULT_MSTEAMS_CONNECTION_IDENTIFIER,
+      connectionMode(),
+      props.subscriberId ?? identity().subscriberId
+    );
 
-  const { connection, loading, disconnect, mutate, generateConnectOAuthUrl } = useChannelConnection({
-    integrationIdentifier: integrationIdentifier(),
-    connectionIdentifier: connectionIdentifier(),
-    subscriberId: props.subscriberId,
-  });
+  const { connection, loading, disconnect, mutate, generateConnectOAuthUrl } =
+    useChannelConnection(connectionIdentifier);
 
   const [actionLoading, setActionLoading] = createSignal(false);
 
-  const isMisconfigured = createMemo(() => connectionMode() === 'shared' && !resolvedContext());
-
-  createEffect(() => {
-    if (isMisconfigured()) {
-      console.warn(
-        '[Novu] MsTeamsConnectButton: "context" is required when connectionMode is "shared". ' +
-          'Provide it via the context prop on MsTeamsConnectButton or on NovuProvider.'
-      );
-    }
-  });
-
   const isConnected = () => !!connection();
   const isLoading = () => loading() || actionLoading();
+  const isIdentityPending = () => connectionIdentifier() === undefined;
 
   const timeoutIdRef: { current: ReturnType<typeof setTimeout> | null } = { current: null };
 
-  onCleanup(() => {
+  const stopPolling = () => {
     if (timeoutIdRef.current !== null) {
       clearTimeout(timeoutIdRef.current);
       timeoutIdRef.current = null;
     }
+  };
+
+  onCleanup(stopPolling);
+
+  // A connect started by the user before a sign-out or a switch must not finish as the next one.
+  const begin = createIdentitySwitchEffect(novuAccessor, {
+    reset: () => {
+      stopPolling();
+      setActionLoading(false);
+    },
+    refetch: () => {},
   });
 
-  const startPolling = () => {
-    const connId = connectionIdentifier();
-
-    if (timeoutIdRef.current !== null) {
-      clearTimeout(timeoutIdRef.current);
-      timeoutIdRef.current = null;
-    }
+  const startPolling = (connId: string, isCurrent: () => boolean) => {
+    stopPolling();
 
     const startedAt = Date.now();
 
@@ -99,6 +103,9 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
           const response = await novuAccessor().channelConnections.get({
             identifier: connId,
           });
+          if (!isCurrent()) {
+            return;
+          }
 
           if (response.data) {
             timeoutIdRef.current = null;
@@ -128,34 +135,41 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
     schedulePoll(POLL_INITIAL_INTERVAL_MS);
   };
 
+  const handleDisconnect = async () => {
+    const identifier = connection()?.identifier;
+    if (!identifier) return;
+
+    const result = await disconnect(identifier);
+    if (result.error) {
+      props.onDisconnectError?.(result.error);
+    } else {
+      props.onDisconnectSuccess?.();
+    }
+  };
+
   const handleClick = async () => {
     if (isConnected()) {
-      const identifier = connection()?.identifier;
-      if (!identifier) return;
-
-      const result = await disconnect(identifier);
-      if (result.error) {
-        props.onDisconnectError?.(result.error);
-      } else {
-        props.onDisconnectSuccess?.();
-      }
+      await handleDisconnect();
     } else {
+      const connId = connectionIdentifier();
+      if (!connId) return;
+
       setActionLoading(true);
+      const isCurrent = begin();
 
       const mode = connectionMode();
-      const ctx = resolvedContext();
-      const resolvedSubscriberId =
-        mode === 'subscriber' ? (props.subscriberId ?? novuAccessor().subscriberId) : undefined;
-
       const result = await generateConnectOAuthUrl({
         integrationIdentifier: integrationIdentifier(),
-        connectionIdentifier: connectionIdentifier(),
-        subscriberId: resolvedSubscriberId,
-        context: ctx,
+        connectionIdentifier: connId,
+        subscriberId: resolvedSubscriberId(),
+        context: context(),
         scope: props.scope,
         connectionMode: mode,
         autoLinkUser: mode === 'subscriber' ? (props.autoLinkUser ?? true) : false,
       });
+      if (!isCurrent()) {
+        return;
+      }
 
       if (result.error) {
         setActionLoading(false);
@@ -166,7 +180,7 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
 
       if (result.data?.url) {
         window.open(result.data.url, '_blank', 'noopener,noreferrer');
-        startPolling();
+        startPolling(connId, isCurrent);
       } else {
         setActionLoading(false);
         props.onConnectError?.(new Error('OAuth URL was not returned. Please try again.'));
@@ -267,7 +281,10 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
   );
 
   return (
-    <Show when={!loading()} fallback={<Loader class="nt-text-foreground-alpha-600 nt-size-4 nt-animate-spin" />}>
+    <Show
+      when={!loading() && !isIdentityPending()}
+      fallback={<Loader class="nt-text-foreground-alpha-600 nt-size-4 nt-animate-spin" />}
+    >
       <div
         class={style({
           key: 'channelConnectButtonContainer',
@@ -306,8 +323,7 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
                     'nt-bg-foreground nt-p-2 nt-shadow-tooltip nt-rounded-lg nt-text-background nt-text-xs nt-max-w-[220px]',
                 })}
               >
-                Missing context — provide a <code>context</code> prop on <code>MsTeamsConnectButton</code> or{' '}
-                <code>NovuProvider</code> when using <code>connectionMode="shared"</code>
+                <MissingSharedContextHint component="MsTeamsConnectButton" kind={identity().kind} />
               </Tooltip.Content>
             </Tooltip.Root>
           }

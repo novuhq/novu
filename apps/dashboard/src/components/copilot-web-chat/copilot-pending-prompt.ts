@@ -35,6 +35,14 @@ export function getPendingPromptAction({
   return isThreadEmpty ? 'send' : 'keep';
 }
 
+/**
+ * Sent while Copilot is off, the prompt is only held under the card, in memory, so its stored copy is kept while the card
+ * holds it: until the chat took it, it went back to the composer, or the user chose "Not now".
+ */
+export function isPendingPromptHeld({ text, heldQuestion }: { text: string; heldQuestion?: string }): boolean {
+  return heldQuestion !== undefined && heldQuestion === text.trim();
+}
+
 /** The router state that carries the prompt is gone after a reload, so a copy is kept for this tab until it is used. */
 export function readStoredPendingPrompt(getStorage = getSessionStorage): PendingCopilotPrompt | undefined {
   try {

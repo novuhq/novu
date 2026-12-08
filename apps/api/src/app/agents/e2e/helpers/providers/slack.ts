@@ -23,7 +23,7 @@ export function buildSlackAppMention(opts: {
   return {
     type: 'event_callback',
     token: 'deprecated-token',
-    team_id: 'T_TEAM',
+    team_id: 'W_TEAM',
     event: {
       type: 'app_mention',
       user: opts.userId,
@@ -69,7 +69,7 @@ export function buildSlackSubscribedMessage(opts: {
   return {
     type: 'event_callback',
     token: 'deprecated-token',
-    team_id: 'T_TEAM',
+    team_id: 'W_TEAM',
     event: {
       type: 'message',
       user: opts.userId,

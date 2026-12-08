@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ParseEnumPipe, Post } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { ApiExcludeController } from '@nestjs/swagger';
 import {
@@ -8,14 +8,19 @@ import {
   CompileInAppTemplateCommand,
   CompileStepTemplate,
   CompileStepTemplateCommand,
+  createLegacyI18nInstance,
   PinoLogger,
 } from '@novu/application-generic';
 import { IEmailBlock, IMessageCTA, MessageTemplateContentType, UserSessionData } from '@novu/shared';
-import { format } from 'date-fns';
-import i18next from 'i18next';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { TRANSLATIONS_SERVICE } from '../shared/constants';
 import { UserSession } from '../shared/framework/user.decorator';
+import { ParseEmailContentPipe } from './pipes/parse-email-content.pipe';
+
+const EMAIL_CONTENT_TYPES: Record<MessageTemplateContentType, MessageTemplateContentType> = {
+  editor: 'editor',
+  customHtml: 'customHtml',
+};
 
 @Controller('/content-templates')
 @RequireAuthentication()
@@ -34,9 +39,9 @@ export class ContentTemplatesController {
   @Post('/preview/email')
   public async previewEmail(
     @UserSession() user: UserSessionData,
-    @Body('content') content: string | IEmailBlock[],
-    @Body('contentType') contentType: MessageTemplateContentType,
-    @Body('payload') payload: any,
+    @Body('content', ParseEmailContentPipe) content: string | IEmailBlock[],
+    @Body('contentType', new ParseEnumPipe(EMAIL_CONTENT_TYPES)) contentType: MessageTemplateContentType,
+    @Body('payload') payload: Record<string, unknown>,
     @Body('subject') subject: string,
     @Body('layoutId') layoutId: string,
     @Body('locale') locale?: string
@@ -63,7 +68,7 @@ export class ContentTemplatesController {
   public async previewInApp(
     @UserSession() user: UserSessionData,
     @Body('content') content: string,
-    @Body('payload') payload: any,
+    @Body('payload') payload: Record<string, unknown>,
     @Body('cta') cta: IMessageCTA,
     @Body('locale') locale?: string
   ) {
@@ -87,7 +92,7 @@ export class ContentTemplatesController {
   public async previewSms(
     @UserSession() user: UserSessionData,
     @Body('content') content: string,
-    @Body('payload') payload: any,
+    @Body('payload') payload: Record<string, unknown>,
     @Body('locale') locale?: string
   ) {
     const i18nInstance = await this.initiateTranslations(user.environmentId, user.organizationId, locale);
@@ -109,7 +114,7 @@ export class ContentTemplatesController {
   public async previewChat(
     @UserSession() user: UserSessionData,
     @Body('content') content: string,
-    @Body('payload') payload: any,
+    @Body('payload') payload: Record<string, unknown>,
     @Body('locale') locale?: string
   ) {
     const i18nInstance = await this.initiateTranslations(user.environmentId, user.organizationId, locale);
@@ -132,7 +137,7 @@ export class ContentTemplatesController {
     @UserSession() user: UserSessionData,
     @Body('content') content: string,
     @Body('title') title: string,
-    @Body('payload') payload: any,
+    @Body('payload') payload: Record<string, unknown>,
     @Body('locale') locale?: string
   ) {
     const i18nInstance = await this.initiateTranslations(user.environmentId, user.organizationId, locale);
@@ -162,28 +167,12 @@ export class ContentTemplatesController {
           environmentId,
           organizationId
         );
-        const instance = i18next.createInstance();
-        await instance.init({
+        return await createLegacyI18nInstance({
           resources,
-          ns: namespaces,
-          defaultNS: false,
-          nsSeparator: '.',
-          lng: locale || 'en',
-          compatibilityJSON: 'v2',
+          namespaces,
+          locale: locale || 'en',
           fallbackLng: defaultLocale,
-          interpolation: {
-            formatSeparator: ',',
-            format(value, formatting, lng) {
-              if (value && formatting && !Number.isNaN(Date.parse(value))) {
-                return format(new Date(value), formatting);
-              }
-
-              return String(value ?? '');
-            },
-          },
         });
-
-        return instance;
       }
     } catch (e) {
       this.logger.error({ err: e }, `Unexpected error while importing enterprise modules`);

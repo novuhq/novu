@@ -1,6 +1,6 @@
 ---
 title: "Slack"
-description: "Connect your agent to Slack: threading, typing indicators, plan cards, Block Kit, and tool approval."
+description: "Connect your agent to Slack: threading, typing indicators, plan cards, Block Kit, tool approval, and platform events such as link unfurling and slash commands."
 sidebarTitle: Slack
 ---
 
@@ -25,6 +25,7 @@ Use Slack as a messaging channel for your agent. Users can DM the bot or @mentio
 | File sharing | Yes |
 | Streaming word-by-word | Yes |
 | Quote reply | Plain post |
+| Link unfurling, slash commands, other Slack events | Yes, with [platform events](#platform-events) |
 
 Full matrix: [Channels overview](/agents/channels/overview).
 
@@ -142,6 +143,206 @@ export function SlackConnect({ userId }: { userId: string }) {
 
 Props and appearance options: [Connect components](/agents/custom-code-agent/connect-components#slack-connect-button).
 
+## Platform events
+
+Slack sends many events Novu doesn't turn into agent events, such as `link_shared`, `team_join` or slash commands. [Platform events](/agents/custom-code-agent/building-blocks/platform-events) forward the ones you choose to `onPlatformEvent`, where you answer with Slack's own API through `ctx.platformApi`. Novu adds the bot token, so your code never handles it.
+
+Platform events need an agent connected with your own Slack app.
+
+### Set up your Slack app
+
+<Steps>
+  <Step title="Forward the events in Novu">
+    In the Novu Dashboard, open the agent, select its Slack integration and add the event types under **Platform events**.
+  </Step>
+  <Step title="Subscribe the Slack app to them">
+    Open your app in [Slack API apps](https://api.slack.com/apps):
+
+    - **Events API events** (`link_shared`, `team_join`, `channel_created`): add them under **Event Subscriptions** → **Subscribe to bot events**. The request URL already points to Novu.
+    - **Interactions** (`block_actions`, `view_submission`, `shortcut`): **Interactivity & Shortcuts** already points to Novu.
+    - **Slash commands**: under **Slash Commands**, create the command and use the same request URL as **Event Subscriptions**.
+    - **Link unfurling**: under **Event Subscriptions** → **App unfurl domains**, add the domains you want to unfurl, such as `app.example.com`.
+  </Step>
+  <Step title="Add the scopes and reinstall">
+    Add the scopes the events need under **OAuth & Permissions**, then reinstall the app through Novu so Slack grants them. Novu's install asks for the scopes that forwarded events need on top of the agent's own:
+
+    | Forwarded event | Scopes added on install |
+    | --- | --- |
+    | `link_shared` | `links:read`, `links:write` |
+    | `slash_command`, `shortcut`, `message_action` | `commands` |
+    | `pin_added`, `pin_removed` | `pins:read` |
+    | `star_added`, `star_removed` | `stars:read` |
+
+    Other events, such as `team_join`, `channel_created` and `member_joined_channel`, are covered by the agent's default scopes.
+  </Step>
+</Steps>
+
+<Warning>
+  Slack sends `link_shared` only to an installation that granted `links:read`. If links in Slack still show Slack's own preview, reinstall the app so the new scopes take effect.
+</Warning>
+
+Only `block_actions` from your own unfurls (`container.is_app_unfurl`) and from modals are forwarded. Clicks on buttons Novu posted for the agent still go to [`onAction`](/agents/custom-code-agent/building-blocks/handle-events).
+
+### Unfurl links
+
+When someone posts a link on one of your unfurl domains, Slack sends `link_shared`. Answer with `chat.unfurl` and a preview for each link:
+
+```typescript
+import { agent } from '@novu/framework';
+
+export const supportAgent = agent('support-agent', {
+  onMessage: async (message, ctx) => {
+    // ...
+  },
+  onPlatformEvent: async (platform, event, ctx) => {
+    if (platform !== 'slack' || !event.is('link_shared')) return;
+
+    const { channel, message_ts, unfurl_id, source, links } = event.payload;
+
+    const unfurls = Object.fromEntries(
+      links.map((link) => [
+        link.url,
+        {
+          blocks: [
+            { type: 'section', text: { type: 'mrkdwn', text: `*Preview from Acme:* <${link.url}>` } },
+          ],
+        },
+      ])
+    );
+
+    // unfurl_id + source also cover previews while the user is still typing the message
+    const target = unfurl_id && source ? { unfurl_id, source } : { channel, ts: message_ts };
+    const result = await ctx.platformApi.call('chat.unfurl', { ...target, unfurls });
+
+    if (!result.ok) console.warn('chat.unfurl failed:', result.error);
+  },
+});
+```
+
+### Rich unfurl cards
+
+An unfurl takes any [Block Kit](https://api.slack.com/block-kit) blocks, so you can render the linked record from your own data: a title with an image, a grid of fields, a footer and buttons. This example unfurls links to orders in your product:
+
+```typescript
+type Order = { id: string; customer: string; status: string; total: string; items: number; updatedAt: string };
+
+async function orderUnfurl(url: string, order: Order) {
+  const updated = Math.floor(new Date(order.updatedAt).getTime() / 1000);
+
+  return {
+    color: '#DD2450',
+    blocks: [
+      {
+        type: 'section',
+        text: { type: 'mrkdwn', text: `*<${url}|📦 Order ${order.id}>*\nPlaced by ${order.customer}` },
+        accessory: { type: 'image', image_url: 'https://app.example.com/logo.png', alt_text: 'Acme' },
+      },
+      {
+        type: 'section',
+        fields: [
+          { type: 'mrkdwn', text: `*Status*\n${order.status === 'shipped' ? '🟢 Shipped' : '🟡 Processing'}` },
+          { type: 'mrkdwn', text: `*Total*\n${order.total}` },
+          { type: 'mrkdwn', text: `*Items*\n${order.items}` },
+          // Slack shows the date in each reader's own time zone
+          { type: 'mrkdwn', text: `*Updated*\n<!date^${updated}^{date_short_pretty} at {time}|${order.updatedAt}>` },
+        ],
+      },
+      { type: 'context', elements: [{ type: 'mrkdwn', text: 'Acme · Orders' }] },
+      {
+        type: 'actions',
+        elements: [
+          { type: 'button', text: { type: 'plain_text', text: 'Open order' }, url, style: 'primary', action_id: 'open_order' },
+          { type: 'button', text: { type: 'plain_text', text: 'Notify me on delivery' }, action_id: 'notify_on_delivery', value: order.id },
+        ],
+      },
+    ],
+  };
+}
+
+// In onPlatformEvent, for each link:
+// unfurls[link.url] = await orderUnfurl(link.url, await getOrder(orderIdFrom(link.url)));
+```
+
+Fetch your data in parallel for messages with several links, and fall back to a plain preview when a lookup fails, so every link still gets a card.
+
+<Warning>
+  Everyone in the channel sees an unfurl, and your bridge reads the data with its own credentials, not the access of the person who posted the link. Before you show record details, check that the sharer may see the record, for example by looking up `event.subscriberId` (the Novu subscriber linked to the Slack user who posted it, or `null`) in your own permissions, and show a plain preview otherwise.
+</Warning>
+
+### Handle buttons in your unfurls
+
+Buttons in an unfurl send `block_actions`. Forward `block_actions` and handle the ones whose container is your unfurl. `event.subscriberId` is the Novu subscriber linked to the Slack user who clicked, or `null`:
+
+```typescript
+onPlatformEvent: async (platform, event, ctx) => {
+  if (platform !== 'slack' || !event.is('block_actions')) return;
+  if (!event.payload.container.is_app_unfurl) return;
+
+  const action = event.payload.actions[0];
+  if (action?.action_id !== 'notify_on_delivery') return;
+
+  if (event.subscriberId) {
+    await subscribeToDeliveryUpdates(event.subscriberId, action.value);
+  }
+
+  await ctx.platformApi.call('chat.postEphemeral', {
+    channel: event.payload.container.channel_id,
+    user: event.payload.user.id,
+    text: event.subscriberId ? "You'll get a notification when it's delivered." : 'Connect your Acme account first.',
+  });
+},
+```
+
+A button with a `url` only opens the link, but Slack still sends `block_actions` for it; ignore the action IDs you don't handle.
+
+### Slash commands
+
+Forward `slash_command` to answer your app's commands. Novu acknowledges Slack at once, so answer through the command's `response_url` (visible only to the user, for up to 30 minutes) or with `chat.postMessage`:
+
+```typescript
+onPlatformEvent: async (platform, event, ctx) => {
+  if (platform !== 'slack' || !event.is('slash_command')) return;
+  if (event.payload.command !== '/orders') return;
+
+  const orders = await listOpenOrders(event.payload.text);
+
+  await fetch(event.payload.response_url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      response_type: 'ephemeral',
+      text: orders.length ? orders.map((order) => `• ${order.id}: ${order.status}`).join('\n') : 'No open orders.',
+    }),
+  });
+},
+```
+
+### Welcome new members
+
+Forward `team_join` to greet people when they join the workspace. The payload is Slack's event, untyped, so read the fields you need:
+
+```typescript
+onPlatformEvent: async (platform, event, ctx) => {
+  if (platform !== 'slack' || event.type !== 'team_join') return;
+
+  const user = event.payload.user as { id: string; is_bot?: boolean };
+  if (user.is_bot) return;
+
+  const dm = await ctx.platformApi.call<{ ok: boolean; channel?: { id: string } }>('conversations.open', {
+    users: user.id,
+  });
+
+  if (dm.ok && dm.channel) {
+    await ctx.platformApi.call('chat.postMessage', {
+      channel: dm.channel.id,
+      text: "Welcome! Mention me in any channel or message me here if you need help.",
+    });
+  }
+},
+```
+
+The same pattern works for `channel_created`, `member_joined_channel` or any other event your app subscribes to.
+
 ## Related
 
 <Columns cols={2}>
@@ -156,6 +357,9 @@ Props and appearance options: [Connect components](/agents/custom-code-agent/con
   </Card>
   <Card href="/agents/custom-code-agent/building-blocks/edit-sent-messages" title="Edit sent messages" icon="pencil">
     Update a sent message in place.
+  </Card>
+  <Card href="/agents/custom-code-agent/building-blocks/platform-events" title="Platform events" icon="radio">
+    Forward any Slack event and call Slack's API through Novu.
   </Card>
   <Card href="/agents/custom-code-agent/connect-components" title="Connect components" icon="plug">
     SlackConnectButton props and appearance.

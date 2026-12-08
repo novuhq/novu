@@ -70,8 +70,40 @@ function LauncherIcon({ state }: { state: LauncherState }) {
   }
 }
 
-export function CopilotLauncher() {
-  const { isAvailable, isOpen, open, close, hasUnseenAnswer, hasRunError, isBusy } = useCopilotWebChat();
+function getLauncherLabel(state: LauncherState, isCloudOnly: boolean): string {
+  if (isCloudOnly) return 'Ask Copilot';
+
+  return state === 'off' ? 'Copilot is off' : 'Ask Copilot';
+}
+
+function getLauncherClassName({
+  isOpen,
+  isOff,
+  isDisabled,
+  isRaised,
+  isHiddenWhileOpen,
+}: {
+  isOpen: boolean;
+  isOff: boolean;
+  isDisabled: boolean;
+  /** Over a sheet, above it, unless a modal dialog is open over the sheet. */
+  isRaised: boolean;
+  isHiddenWhileOpen: boolean;
+}): string {
+  return cn(
+    'fixed right-4 flex h-[38px] items-center rounded-full border border-stroke-soft py-2 pr-2.5 transition-[padding,background-color] duration-150 ease-out motion-reduce:transition-colors',
+    isRaised ? 'z-[51]' : 'z-40',
+    // Kept mounted, so closing the panel can still hand the focus back to it.
+    isOpen && isHiddenWhileOpen && 'invisible',
+    isOpen ? 'pl-2.5' : 'pl-3',
+    isOff && 'bg-bg-weak',
+    isDisabled && 'cursor-not-allowed',
+    !isOff && 'bg-bg-white shadow-[0_8px_12px_rgba(15,23,41,0.04),0_1px_1px_rgba(15,23,41,0.04)] hover:bg-bg-weak'
+  );
+}
+
+export function CopilotLauncher({ isHiddenWhileOpen }: { isHiddenWhileOpen: boolean }) {
+  const { isCloudOnly, canAsk, isOpen, open, close, hasUnseenAnswer, hasRunError, isBusy } = useCopilotWebChat();
   // Over a sheet it stays visible above it, as the design shows, rising clear of the sheet's footer so its buttons stay usable.
   const isOverSheet = !!useCopilotPageView()?.overSheet;
   // Back under a modal dialog opened over the sheet, with the popover.
@@ -90,16 +122,18 @@ export function CopilotLauncher() {
   }, [isOpen]);
 
   const state = deriveLauncherState({
-    isAvailable,
+    isAvailable: canAsk,
     isRunning: isBusy,
     hasError: hasRunError,
     hasUnseenAnswer,
   });
   const isOff = !isOpen && state === 'off';
+  // A cloud-only Copilot still opens, to say it runs on Novu Cloud; one that failed to connect has nothing to show.
+  const isDisabled = isOff && !isCloudOnly;
 
   return (
     // Closed, it is named by its visible text, so the status (Working…, Answer ready, Couldn’t finish) is read out with it.
-    // One button for both states, so opening folds the label away and leaves a chevron-down close circle.
+    // One button for both states, so opening folds the label away and leaves a chevron-down minimize circle.
     <motion.button
       ref={buttonRef}
       type="button"
@@ -107,21 +141,20 @@ export function CopilotLauncher() {
       initial={false}
       animate={{ bottom: 16 + (isOverSheet ? COPILOT_SHEET_LIFT_PX : 0) }}
       transition={shouldReduceMotion ? { duration: 0 } : COPILOT_SHEET_LIFT_TRANSITION}
-      disabled={isOff}
+      disabled={isDisabled}
       onClick={isOpen ? close : () => open()}
-      aria-label={isOpen ? 'Close Copilot' : undefined}
-      title={isOpen ? 'Close Copilot' : undefined}
+      aria-label={isOpen ? 'Minimize Copilot' : undefined}
+      title={isOpen ? 'Minimize Copilot' : undefined}
       aria-haspopup="dialog"
       aria-expanded={isOpen}
       aria-keyshortcuts={isOpen || isOff ? undefined : 'Meta+J Control+J'}
-      className={cn(
-        'fixed right-4 flex h-[38px] items-center rounded-full border border-stroke-soft py-2 pr-2.5 transition-[padding,background-color] duration-150 ease-out motion-reduce:transition-colors',
-        isOverSheet && !isModalDialogOpen ? 'z-[51]' : 'z-40',
-        isOpen ? 'pl-2.5' : 'pl-3',
-        isOff
-          ? 'cursor-not-allowed bg-bg-weak'
-          : 'bg-bg-white shadow-[0_8px_12px_rgba(15,23,41,0.04),0_1px_1px_rgba(15,23,41,0.04)] hover:bg-bg-weak'
-      )}
+      className={getLauncherClassName({
+        isOpen,
+        isOff,
+        isDisabled,
+        isRaised: isOverSheet && !isModalDialogOpen,
+        isHiddenWhileOpen,
+      })}
     >
       {isOpen ? <RiArrowDownSLine className="size-4 text-text-sub" /> : <LauncherIcon state={state} />}
       <motion.span
@@ -132,7 +165,7 @@ export function CopilotLauncher() {
       >
         <span className="flex items-center gap-2 whitespace-nowrap pl-2">
           <span className={cn('text-label-sm', isOff ? 'text-text-soft' : 'text-text-strong')}>
-            {isOff ? 'Copilot is off' : 'Ask Copilot'}
+            {getLauncherLabel(state, isCloudOnly)}
           </span>
           <LauncherStatus state={state} />
         </span>

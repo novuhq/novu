@@ -19,8 +19,10 @@ import type {
   WebChatPlanLimitError,
 } from '@novu/js';
 import { NovuError } from '@novu/js';
+import { getIdentityKey } from '@novu/js/internal';
 import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useDataRef } from './internal/useDataRef';
+import { useIdentitySwitch } from './internal/useIdentitySwitch';
 import { useNovu } from './NovuProvider';
 
 type UseWebChatCallbacks = {
@@ -92,6 +94,11 @@ export type UseWebChatResult = {
   typing?: AgentConversationRunSnapshot['typing'];
   /** `'active'` or `'resolved'`. The agent sets `resolved` with `ctx.resolve()`. Not a loading flag. */
   conversationStatus: AgentConversationStatus;
+  /**
+   * Conversation title. Novu starts it from the first message and the agent can change it with `ctx.setTitle()`;
+   * a change arrives live. Absent until history loads or the agent sets one, so a new chat has none at first.
+   */
+  title?: string;
   /** Current agent-run snapshot. */
   run: AgentConversationRunSnapshot;
   /** Older-history control. Not a top-level `hasMore` or `fetchMore`. */
@@ -356,9 +363,15 @@ export const useWebChat = (props: UseWebChatProps): UseWebChatResult => {
   const createdConversationRef = useRef<{ key: string; identity: string; conversationId: string } | null>(null);
   const [managedRuntime, setManagedRuntime] = useState<ManagedRuntimeEntry | null>(null);
   const [createEpoch, setCreateEpoch] = useState(0);
+  // Another subscriber signed in on the same client: its runtime must not show the previous one's conversation.
+  const [identityEpoch, setIdentityEpoch] = useState(0);
+  useIdentitySwitch(novu, {
+    reset: () => setManagedRuntime(null),
+    refetch: () => setIdentityEpoch((epoch) => epoch + 1),
+  });
   const managedRuntimeKey = sharedRuntime
     ? null
-    : getManagedRuntimeKey(agentId, agentHash, conversationIdProp, createEpoch);
+    : `${getManagedRuntimeKey(agentId, agentHash, conversationIdProp, createEpoch)}\0${identityEpoch}`;
 
   useEffect(() => {
     if (sharedRuntime) {
@@ -377,7 +390,7 @@ export const useWebChat = (props: UseWebChatProps): UseWebChatResult => {
 
     const key = managedRuntimeKey;
     // Only a client for the same app, subscriber and context may resume the saved conversation.
-    const identity = `${novu.applicationIdentifier}\0${novu.subscriberId}\0${novu.contextKey}`;
+    const identity = getIdentityKey(novu);
     const current = ownedRuntimeRef.current;
 
     let runtime: AgentConversationRuntime;
@@ -387,7 +400,9 @@ export const useWebChat = (props: UseWebChatProps): UseWebChatResult => {
       current?.runtime.dispose();
       const resumeConversationId =
         conversationIdProp ??
-        (createdConversationRef.current?.key === key && createdConversationRef.current.identity === identity
+        (identity !== undefined &&
+        createdConversationRef.current?.key === key &&
+        createdConversationRef.current.identity === identity
           ? createdConversationRef.current.conversationId
           : undefined);
       runtime = resumeConversationId
@@ -400,7 +415,10 @@ export const useWebChat = (props: UseWebChatProps): UseWebChatResult => {
 
     return () => {
       const conversationId = ownedRuntimeRef.current?.runtime.getSnapshot().conversationId;
-      if (conversationId) createdConversationRef.current = { key, identity, conversationId };
+      const createdBy = identity ?? getIdentityKey(novu);
+      if (conversationId && createdBy !== undefined) {
+        createdConversationRef.current = { key, identity: createdBy, conversationId };
+      }
       ownedRuntimeRef.current?.runtime.dispose();
       ownedRuntimeRef.current = null;
       setManagedRuntime(null);
@@ -560,6 +578,7 @@ export const useWebChat = (props: UseWebChatProps): UseWebChatResult => {
     isStopping: snapshot.run.isStopping,
     typing: snapshot.run.typing,
     conversationStatus: snapshot.conversationStatus,
+    title: snapshot.title,
     run: snapshot.run,
     pagination: paginationWithFetch,
     isRecovering: snapshot.isRecovering,

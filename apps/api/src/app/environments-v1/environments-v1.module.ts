@@ -5,6 +5,7 @@ import { IntegrationModule } from '../integrations/integrations.module';
 import { LayoutsV1Module } from '../layouts-v1/layouts-v1.module';
 import { NotificationGroupsModule } from '../notification-groups/notification-groups.module';
 import { SharedModule } from '../shared/shared.module';
+import { SubscriberTokensModule } from '../subscribers-v2/subscriber-tokens.module';
 import { EnvironmentsControllerV1 } from './environments-v1.controller';
 import { NovuBridgeModule } from './novu-bridge.module';
 import { USE_CASES } from './usecases';
@@ -12,6 +13,7 @@ import { USE_CASES } from './usecases';
 @Module({
   imports: [
     SharedModule,
+    SubscriberTokensModule,
     NotificationGroupsModule,
     forwardRef(() => AuthModule),
     forwardRef(() => LayoutsV1Module),

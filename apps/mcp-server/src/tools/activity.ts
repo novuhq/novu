@@ -17,7 +17,14 @@ import {
 } from "../utils/activity-format";
 import { NovuApiUtils } from "../utils/api";
 import type { ToolAccessors } from "../utils/tool-accessors";
-import { type ApiCallResult, type ToolContext, ToolFactory } from "../utils/tool-factory";
+import {
+	type ApiCallResult,
+	apiMessage,
+	type FailedApiCall,
+	type ToolContext,
+	ToolFactory,
+} from "../utils/tool-factory";
+import { resolveWorkflow } from "../utils/workflow-lookup";
 import { ACTIVITY_TOOL_NAMES } from "./tool-names";
 
 const [GET_WORKFLOW_RUNS, GET_WORKFLOW_RUN, GET_TRIGGER_REQUESTS] = ACTIVITY_TOOL_NAMES;
@@ -31,7 +38,6 @@ const RUN_REQUESTS_LIMIT = 5;
 const RUN_REQUESTS_SCAN = 50;
 const REQUESTS_PAGE_SIZE = 100;
 const REQUESTS_SCAN_CAP = 500;
-const OBJECT_ID = /^[a-f\d]{24}$/i;
 
 const isoDate = (description: string) =>
 	z
@@ -116,82 +122,54 @@ const getTriggerRequestsSchema = z.object({
 		.describe("Workflow trigger identifier, matched against the body's name"),
 });
 
-type FailedCall = Extract<ApiCallResult, { ok: false }>;
-
-function apiMessage(result: FailedCall): string {
-	const body = asRecord(safeParse(result.errorText));
-	const message = Array.isArray(body?.message)
-		? body.message.join("; ")
-		: asString(body?.message);
-
-	return message ?? result.errorText;
-}
-
-function safeParse(text: string): unknown {
-	try {
-		return JSON.parse(text);
-	} catch {
-		return undefined;
-	}
-}
-
-/** Any non-2xx is an error result; a 402 says how to stay inside the plan's retention window. */
-function activityError(operation: string, result: FailedCall): ApiResponse {
-	const message =
-		result.status === 402
-			? `Error: The requested date range is outside your plan's activity retention period. ${apiMessage(result)} Send a later createdAfter, or omit createdAfter and createdBefore to search the whole retention window.`
-			: `Error: Failed to ${operation}. Status: ${result.status}, Message: ${apiMessage(result)}`;
-
+/** Any non-2xx is an error result. */
+function activityError(operation: string, result: FailedApiCall, message?: string): ApiResponse {
 	return ToolFactory.errorResult({
-		message,
+		message:
+			message ??
+			`Error: Failed to ${operation}. Status: ${result.status}, Message: ${apiMessage(result)}`,
 		retryAfter: result.retryAfter,
 		status: result.status,
 	});
 }
 
-function json(value: unknown): ApiResponse {
-	return { content: [{ text: JSON.stringify(value), type: "text" }] };
+/**
+ * A 402 on a list says how to stay inside the plan's retention window. A createdAfter before the window is already
+ * searched from its start, so a 402 here means nothing in the range is kept.
+ */
+function activityListError(operation: string, result: FailedApiCall): ApiResponse {
+	if (result.status !== 402) return activityError(operation, result);
+
+	return activityError(
+		operation,
+		result,
+		`Error: The requested date range is outside your plan's activity retention period. ${apiMessage(result)} Omit the date filters to search the whole retention window.`,
+	);
 }
 
 /**
- * The Activity API filters by the workflow's database _id. A trigger identifier
- * is resolved through `GET /v2/workflows/{workflowId}`, which accepts either.
- * An _id is used as is, so runs of a deleted workflow can still be listed.
+ * Lists from `createdAfter`, or, when that is before the plan's retention window, again from the window's start (the
+ * API's default) with a note saying so. `createdAfter` in the answer is the start it searched from.
  */
-async function resolveWorkflow(
-	context: ToolContext,
-	workflowId: string,
-): Promise<{ id: string; identifier?: string } | { error: ApiResponse }> {
-	if (OBJECT_ID.test(workflowId)) return { id: workflowId };
+async function listInsideRetention(
+	createdAfter: string | undefined,
+	list: (createdAfter: string | undefined) => Promise<ApiCallResult>,
+): Promise<{ createdAfter?: string; note?: string; result: ApiCallResult }> {
+	const result = await list(createdAfter);
+	if (!createdAfter || result.ok || result.status !== 402) return { createdAfter, result };
 
-	const result = await ToolFactory.callApi(context, {
-		endpoint: `/v2/workflows/${encodeURIComponent(workflowId)}`,
-		method: "GET",
-	});
-	if (!result.ok) {
-		if (result.status === 404) {
-			return {
-				error: ToolFactory.errorResult({
-					message: `Error: Workflow "${workflowId}" was not found. Pass its trigger identifier (workflowId) or _id from get_workflows.`,
-					status: 404,
-				}),
-			};
-		}
+	const fromWindowStart = await list(undefined);
+	// The API refuses a window start after createdBefore as a reversed range: nothing in the range is kept, so the 402 stands.
+	if (!fromWindowStart.ok && fromWindowStart.status === 400) return { createdAfter, result };
 
-		return { error: activityError(`look up workflow ${workflowId}`, result) };
-	}
+	return {
+		note: `createdAfter ${createdAfter} is before your plan's activity retention window, so this searched from the start of the window instead. ${apiMessage(result)}`,
+		result: fromWindowStart,
+	};
+}
 
-	const workflow = asRecord(result.data);
-	const id = asString(workflow?._id);
-	if (!id) {
-		return {
-			error: ToolFactory.errorResult({
-				message: `Error: The workflow lookup for "${workflowId}" returned no _id.`,
-			}),
-		};
-	}
-
-	return { id, identifier: asString(workflow?.workflowId) ?? workflowId };
+function json(value: unknown): ApiResponse {
+	return { content: [{ text: JSON.stringify(value), type: "text" }] };
 }
 
 function emptyRunsNote(input: z.infer<typeof getWorkflowRunsSchema>): string {
@@ -257,36 +235,44 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 				: undefined;
 			if (workflow && "error" in workflow) return workflow.error;
 
-			const query = NovuApiUtils.buildQueryParams({
-				channels: input.channels,
-				contextKeys: input.contextKeys,
-				createdGte: input.createdAfter,
-				createdLte: input.createdBefore,
-				cursor: input.cursor,
-				limit: input.limit ?? DEFAULT_RUNS_LIMIT,
-				severity: input.severity,
-				statuses: input.statuses,
-				subscriberIds: input.subscriberId,
-				subscriptionId: input.subscriptionId,
-				topicKey: input.topicKey,
-				transactionIds: input.transactionId,
-				workflowIds: workflow?.id,
-			});
-			const result = await ToolFactory.callApi(context, {
-				endpoint: `/v1/activity/workflow-runs?${query}`,
-				method: "GET",
-				unwrapData: false,
-			});
-			if (!result.ok) return activityError("list workflow runs", result);
+			const listRuns = (createdAfter: string | undefined) => {
+				const query = NovuApiUtils.buildQueryParams({
+					channels: input.channels,
+					contextKeys: input.contextKeys,
+					createdGte: createdAfter,
+					createdLte: input.createdBefore,
+					cursor: input.cursor,
+					limit: input.limit ?? DEFAULT_RUNS_LIMIT,
+					severity: input.severity,
+					statuses: input.statuses,
+					subscriberIds: input.subscriberId,
+					subscriptionId: input.subscriptionId,
+					topicKey: input.topicKey,
+					transactionIds: input.transactionId,
+					workflowIds: workflow?.id,
+				});
 
+				return ToolFactory.callApi(context, {
+					endpoint: `/v1/activity/workflow-runs?${query}`,
+					method: "GET",
+					unwrapData: false,
+				});
+			};
+			const { createdAfter, note, result } = await listInsideRetention(
+				input.createdAfter,
+				listRuns,
+			);
+			if (!result.ok) return activityListError("list workflow runs", result);
+
+			const searched = { ...input, createdAfter };
 			const runs = listRows(result.data).map(toRunSummary);
 
 			return json({
-				dashboardPath: workflowRunsDashboardPath({ ...input, workflowId: workflow?.id }),
+				dashboardPath: workflowRunsDashboardPath({ ...searched, workflowId: workflow?.id }),
 				filters: {
 					channels: input.channels,
 					contextKeys: input.contextKeys,
-					createdAfter: input.createdAfter,
+					createdAfter: searched.createdAfter,
 					createdBefore: input.createdBefore,
 					severity: input.severity,
 					statuses: input.statuses,
@@ -298,7 +284,10 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 					workflowIdentifier: workflow?.identifier,
 				},
 				next: asString(asRecord(result.data)?.next) ?? null,
-				note: runs.length === 0 ? emptyRunsNote(input) : undefined,
+				note:
+					[note, runs.length === 0 ? emptyRunsNote(searched) : undefined]
+						.filter(Boolean)
+						.join(" ") || undefined,
 				runs,
 			});
 		},
@@ -341,16 +330,17 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 			const limit = input.limit ?? DEFAULT_REQUESTS_LIMIT;
 			const matchBody = Boolean(input.workflowId || input.subscriberId);
 			const pageSize = matchBody ? REQUESTS_PAGE_SIZE : limit;
-			const createdGte = input.createdAfter ? Date.parse(input.createdAfter) : undefined;
+			let createdAfter = input.createdAfter;
+			let retentionNote: string | undefined;
 			const matches: Record<string, unknown>[] = [];
 			let scanned = 0;
 			let unchecked = 0;
 			let total: number | undefined;
 			let exhausted = false;
 
-			for (let page = 0; matches.length < limit && scanned < REQUESTS_SCAN_CAP; page++) {
+			const listPage = (page: number, after: string | undefined) => {
 				const query = NovuApiUtils.buildQueryParams({
-					createdGte,
+					createdGte: after ? Date.parse(after) : undefined,
 					limit: pageSize,
 					page,
 					// Request logs come from the trigger routes and inbound mail; `http` keeps the trigger routes.
@@ -359,12 +349,23 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 					transactionId: input.transactionId,
 					urlPattern: input.urlPattern,
 				});
-				const result = await ToolFactory.callApi(context, {
+
+				return ToolFactory.callApi(context, {
 					endpoint: `/v1/activity/requests?${query}`,
 					method: "GET",
 					unwrapData: false,
 				});
-				if (!result.ok) return activityError("list trigger requests", result);
+			};
+
+			for (let page = 0; matches.length < limit && scanned < REQUESTS_SCAN_CAP; page++) {
+				// Once a page falls back to the window's start, later pages search from there too.
+				const listed = await listInsideRetention(createdAfter, (after) =>
+					listPage(page, after),
+				);
+				createdAfter = listed.createdAfter;
+				retentionNote ??= listed.note;
+				const { result } = listed;
+				if (!result.ok) return activityListError("list trigger requests", result);
 
 				const rows = listRows(result.data);
 				const reportedTotal = asRecord(result.data)?.total;
@@ -392,11 +393,12 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 				scanned >= REQUESTS_SCAN_CAP &&
 				(total === undefined || total > scanned);
 			const requests = matches.map(toTriggerRequestSummary);
+			const searched = { ...input, createdAfter };
 
 			return json({
-				dashboardPath: triggerRequestsDashboardPath(input),
+				dashboardPath: triggerRequestsDashboardPath(searched),
 				filters: {
-					createdAfter: input.createdAfter,
+					createdAfter: searched.createdAfter,
 					statusCodes: input.statusCodes,
 					subscriberId: input.subscriberId,
 					transactionId: input.transactionId,
@@ -405,6 +407,7 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 				},
 				note:
 					[
+						retentionNote,
 						requests.length > 0
 							? undefined
 							: scanLimitReached

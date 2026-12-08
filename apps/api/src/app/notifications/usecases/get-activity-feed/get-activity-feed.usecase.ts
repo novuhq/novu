@@ -72,7 +72,7 @@ export class GetActivityFeed {
     const data = notifications.reduce<ActivityNotificationResponseDto[]>((memo, notification) => {
       // TODO: Identify why mongo returns an array of undefined or null values. Is it a data issue?
       if (notification) {
-        memo.push(mapFeedItemToDto(notification));
+        memo.push(mapFeedItemToDto(notification, { includeRawTraces: command.includeRawTraces }));
       }
 
       return memo;

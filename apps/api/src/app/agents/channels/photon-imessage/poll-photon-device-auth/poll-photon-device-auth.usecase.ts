@@ -1,8 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { encryptSecret, InstrumentUsecase, PinoLogger } from '@novu/application-generic';
+import {
+  AuditLogService,
+  encryptSecret,
+  InstrumentUsecase,
+  PinoLogger,
+  runWithoutAuditRecording,
+} from '@novu/application-generic';
 import { AgentIntegrationRepository, AgentRepository, IntegrationRepository } from '@novu/dal';
-import { ChatProviderIdEnum } from '@novu/shared';
+import { AuditActionEnum, ChatProviderIdEnum } from '@novu/shared';
 import type { AxiosError } from 'axios';
+import { integrationResource } from '../../../../integrations/utils/integration-audit';
 
 import { resolveAgentIntegrationForWebhook } from '../../shared/resolve-agent-integration-webhook.util';
 import { ConfigurePhotonWebhookCommand } from '../configure-photon-webhook/configure-photon-webhook.command';
@@ -33,7 +40,8 @@ export class PollPhotonDeviceAuth {
     private readonly agentIntegrationRepository: AgentIntegrationRepository,
     private readonly configurePhotonWebhookUsecase: ConfigurePhotonWebhook,
     private readonly deviceAuthBindingService: PhotonDeviceAuthBindingService,
-    private readonly logger: PinoLogger
+    private readonly logger: PinoLogger,
+    private readonly auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -185,6 +193,10 @@ export class PollPhotonDeviceAuth {
         `Novu – ${command.environmentId}`
       );
       const credentials = await getPhotonProjectCredentials(poll.accessToken, projectId);
+      const savedCredentials = {
+        apiKey: encryptSecret(credentials.projectId),
+        secretKey: encryptSecret(credentials.projectSecret),
+      };
 
       const { matched } = await this.integrationRepository.update(
         {
@@ -194,8 +206,8 @@ export class PollPhotonDeviceAuth {
         },
         {
           $set: {
-            'credentials.apiKey': encryptSecret(credentials.projectId),
-            'credentials.secretKey': encryptSecret(credentials.projectSecret),
+            'credentials.apiKey': savedCredentials.apiKey,
+            'credentials.secretKey': savedCredentials.secretKey,
           },
         }
       );
@@ -213,15 +225,51 @@ export class PollPhotonDeviceAuth {
       // Enables the iMessage platform, registers the inbound webhook, and
       // stores the Photon-issued signing secret — same path as the manual
       // "Configure webhook" button, so a failure here degrades to that step.
-      const webhookResult = await this.configurePhotonWebhookUsecase.execute(
-        ConfigurePhotonWebhookCommand.create({
-          userId: command.userId,
-          environmentId: command.environmentId,
-          organizationId: command.organizationId,
-          agentIdentifier: command.agentIdentifier,
-          integrationIdentifier: command.integrationIdentifier,
-        })
-      );
+      let webhookResult: Awaited<ReturnType<ConfigurePhotonWebhook['execute']>>;
+
+      try {
+        webhookResult = await runWithoutAuditRecording(() =>
+          this.configurePhotonWebhookUsecase.execute(
+            ConfigurePhotonWebhookCommand.create({
+              userId: command.userId,
+              environmentId: command.environmentId,
+              organizationId: command.organizationId,
+              agentIdentifier: command.agentIdentifier,
+              integrationIdentifier: command.integrationIdentifier,
+            })
+          )
+        );
+      } finally {
+        /*
+         * Set outside the integration update, so recorded here: secrets, shown only as changed. The webhook signing
+         * secret stored (or cleared) above belongs to the same connect, so the row comes after it, and still comes
+         * when that step fails.
+         */
+        await this.auditLogService.record(command.organizationId, async () => {
+          const saved = await this.integrationRepository.findOne(
+            {
+              _id: integration._id,
+              _environmentId: command.environmentId,
+              _organizationId: command.organizationId,
+            },
+            'credentials'
+          );
+
+          return {
+            action: AuditActionEnum.INTEGRATION_UPDATED,
+            environmentId: command.environmentId,
+            resource: integrationResource(boundIntegration),
+            before: {
+              credentials: {
+                apiKey: boundIntegration.credentials?.apiKey,
+                secretKey: boundIntegration.credentials?.secretKey,
+                token: boundIntegration.credentials?.token,
+              },
+            },
+            after: { credentials: { ...savedCredentials, token: saved?.credentials?.token } },
+          };
+        });
+      }
 
       const warnings = [
         createWarning,

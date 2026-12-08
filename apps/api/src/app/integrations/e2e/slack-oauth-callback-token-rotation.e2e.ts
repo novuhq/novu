@@ -1,19 +1,14 @@
-import { decryptChannelConnectionAuth, encodeOAuthState, encryptCredentials } from '@novu/application-generic';
-import {
-  ChannelConnectionRepository,
-  EnvironmentRepository,
-  IntegrationRepository,
-  SubscriberRepository,
-} from '@novu/dal';
+import { createHash, decryptChannelConnectionAuth, encryptCredentials } from '@novu/application-generic';
+import { ChannelConnectionRepository, IntegrationRepository, SubscriberRepository } from '@novu/dal';
 import { ChannelTypeEnum, ChatProviderIdEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import axios from 'axios';
 import { expect } from 'chai';
-import { createHmac } from 'crypto';
 import sinon from 'sinon';
+import { NovuTokens } from '../../shared/services/novu-tokens.service';
+import { signChatOAuthState } from '../usecases/generate-chat-oath-url/chat-oauth-state';
 
 const integrationRepository = new IntegrationRepository();
-const environmentRepository = new EnvironmentRepository();
 const channelConnectionRepository = new ChannelConnectionRepository();
 const subscriberRepository = new SubscriberRepository();
 
@@ -27,7 +22,8 @@ const SLACK_TEAM = { id: 'T0E2E', name: 'Rotation E2E Workspace' };
  * Coverage for Slack apps with token rotation enabled (NV-8121): the OAuth
  * callback must persist the `refresh_token` and computed `expiresAt` returned
  * by Slack's `oauth.v2.access`, while legacy apps (no rotation) keep storing
- * only the long-lived access token.
+ * only the long-lived access token. Also covers NV-9471: the OAuth `state` is a
+ * NovuTokens JWT, so rotating the environment API key mid-flow does not break it.
  */
 describe('Slack OAuth callback token rotation - /integrations/chat/oauth/callback (GET) #novu-v2', () => {
   let session: UserSession;
@@ -63,24 +59,14 @@ describe('Slack OAuth callback token rotation - /integrations/chat/oauth/callbac
     });
   }
 
-  async function buildSignedState(integrationIdentifier: string): Promise<string> {
-    const environment = await environmentRepository.findOne({ _id: session.environment._id });
-    const environmentApiKey = environment?.apiKeys?.[0]?.key;
-    expect(environmentApiKey, 'environment api key must exist to sign OAuth state').to.exist;
-
-    const payloadStr = JSON.stringify({
+  function buildSignedState(integrationIdentifier: string): string {
+    return signChatOAuthState(new NovuTokens(), {
       environmentId: session.environment._id,
       organizationId: session.organization._id,
       integrationIdentifier,
       providerId: ChatProviderIdEnum.Slack,
       subscriberId: SUBSCRIBER_ID,
-      timestamp: Date.now(),
     });
-    const signature = createHmac('sha256', environmentApiKey as string)
-      .update(payloadStr)
-      .digest('hex');
-
-    return encodeOAuthState(payloadStr, signature);
   }
 
   function stubSlackOauthAccess(response: Record<string, unknown>) {
@@ -101,7 +87,7 @@ describe('Slack OAuth callback token rotation - /integrations/chat/oauth/callbac
 
   it('persists refreshToken and expiresAt when Slack returns rotation credentials', async () => {
     const integration = await seedSlackIntegration();
-    const state = await buildSignedState(integration.identifier);
+    const state = buildSignedState(integration.identifier);
 
     stubSlackOauthAccess({
       ok: true,
@@ -138,7 +124,7 @@ describe('Slack OAuth callback token rotation - /integrations/chat/oauth/callbac
 
   it('stores only the access token for legacy apps without token rotation', async () => {
     const integration = await seedSlackIntegration();
-    const state = await buildSignedState(integration.identifier);
+    const state = buildSignedState(integration.identifier);
 
     stubSlackOauthAccess({
       ok: true,
@@ -160,5 +146,60 @@ describe('Slack OAuth callback token rotation - /integrations/chat/oauth/callbac
     expect(decrypted.accessToken).to.equal(SLACK_ACCESS_TOKEN);
     expect(decrypted.refreshToken).to.equal(undefined);
     expect(decrypted.expiresAt).to.equal(undefined);
+  });
+
+  it('completes an OAuth flow started before the environment API key was rotated', async () => {
+    const integration = await seedSlackIntegration();
+    const minted = await session.testAgent
+      .post('/v1/integrations/chat/oauth')
+      .send({ integrationIdentifier: integration.identifier, subscriberId: SUBSCRIBER_ID });
+    expect(minted.status, JSON.stringify(minted.body)).to.equal(201);
+    const state = new URL(minted.body.data.url).searchParams.get('state') as string;
+
+    const rotated = await session.testAgent.post('/v1/environments/api-keys/regenerate').send({});
+    expect(rotated.status, JSON.stringify(rotated.body)).to.equal(201);
+    expect(rotated.body.data[0].key).to.not.equal(session.apiKey);
+
+    stubSlackOauthAccess({ ok: true, access_token: SLACK_ACCESS_TOKEN, team: SLACK_TEAM });
+    const { status, text } = await invokeCallback(state);
+
+    expect(status, text).to.equal(200);
+    expect(await findConnection(integration.identifier), 'workspace connection should be created').to.exist;
+  });
+
+  it('refuses a subscriber login token presented as the OAuth state', async () => {
+    const integration = await seedSlackIntegration();
+    const { token } = new NovuTokens().sign(
+      'subscriberLogin',
+      { iss: session.environment._id, aud: 'novu', sub: SUBSCRIBER_ID, scope: [], jti: 'e2e-login-as-state' },
+      60
+    );
+    const tokenExchange = stubSlackOauthAccess({ ok: true, access_token: SLACK_ACCESS_TOKEN, team: SLACK_TEAM });
+
+    const { status } = await invokeCallback(token);
+
+    expect(status).to.equal(400);
+    expect(tokenExchange.called).to.equal(false);
+    expect(await findConnection(integration.identifier)).to.equal(null);
+  });
+
+  it('refuses a state signed with the environment API key, as minted before NovuTokens', async () => {
+    const integration = await seedSlackIntegration();
+    const payload = JSON.stringify({
+      environmentId: session.environment._id,
+      organizationId: session.organization._id,
+      integrationIdentifier: integration.identifier,
+      providerId: ChatProviderIdEnum.Slack,
+      subscriberId: SUBSCRIBER_ID,
+      timestamp: Date.now(),
+    });
+    const apiKeyState = Buffer.from(`${payload}.${createHash(session.apiKey, payload)}`).toString('base64url');
+    const tokenExchange = stubSlackOauthAccess({ ok: true, access_token: SLACK_ACCESS_TOKEN, team: SLACK_TEAM });
+
+    const { status } = await invokeCallback(apiKeyState);
+
+    expect(status).to.equal(400);
+    expect(tokenExchange.called).to.equal(false);
+    expect(await findConnection(integration.identifier)).to.equal(null);
   });
 });

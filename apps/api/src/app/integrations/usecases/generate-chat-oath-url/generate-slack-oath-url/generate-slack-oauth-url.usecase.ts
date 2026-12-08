@@ -1,49 +1,24 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   CreateOrUpdateSubscriberUseCase,
-  createHash,
   GetNovuProviderCredentials,
   GetNovuProviderCredentialsCommand,
   PinoLogger,
 } from '@novu/application-generic';
+import { AgentIntegrationRepository, ICredentialsEntity, IntegrationEntity, SubscriberRepository } from '@novu/dal';
 import {
-  AgentIntegrationRepository,
-  EnvironmentRepository,
-  ICredentialsEntity,
-  IntegrationEntity,
-  SubscriberRepository,
-} from '@novu/dal';
-import {
+  AgentPlatformEnum,
+  agentPlatformEventScopes,
   ChannelTypeEnum,
   ChatProviderIdEnum,
-  ConnectionMode,
-  ContextPayload,
   SLACK_AGENT_OAUTH_SCOPES,
 } from '@novu/shared';
 import { validateConnectionMode } from '../../../../channel-connections/usecases/channel-connection.utils';
 import { ensureSubscriberProvisioned } from '../../../../channel-connections/usecases/ensure-connect-dashboard-subscriber';
-import { areHexDigestsEqual } from '../../../../shared/helpers/timing-safe-equal';
+import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
 import { CHAT_OAUTH_CALLBACK_PATH } from '../chat-oauth.constants';
-import { encodeOAuthState, splitOAuthState } from '../chat-oauth-state.util';
+import { ChatOAuthState, OAuthMode, signChatOAuthState } from '../chat-oauth-state';
 import { GenerateSlackOauthUrlCommand } from './generate-slack-oauth-url.command';
-
-export type OAuthMode = 'connect' | 'link_user';
-
-export type StateData = {
-  identifier?: string;
-  subscriberId?: string;
-  context?: ContextPayload;
-  /** Trusted, session-validated context keys. When present the callback persists these directly. */
-  contextKeys?: string[];
-  environmentId: string;
-  organizationId: string;
-  integrationIdentifier: string;
-  providerId: ChatProviderIdEnum;
-  timestamp: number;
-  mode?: OAuthMode;
-  connectionMode?: ConnectionMode;
-  autoLinkUser?: boolean;
-};
 
 export const SLACK_DEFAULT_OAUTH_SCOPES = [
   'chat:write',
@@ -62,7 +37,7 @@ export class GenerateSlackOauthUrl {
   private readonly SLACK_OAUTH_URL = 'https://slack.com/oauth/v2/authorize?';
 
   constructor(
-    private environmentRepository: EnvironmentRepository,
+    private novuTokens: NovuTokens,
     private getNovuProviderCredentials: GetNovuProviderCredentials,
     private subscriberRepository: SubscriberRepository,
     private agentIntegrationRepository: AgentIntegrationRepository,
@@ -77,16 +52,7 @@ export class GenerateSlackOauthUrl {
     await this.assertResourceExists(command);
 
     const { clientId } = await this.getIntegrationCredentials(command.integration);
-    const secureState = await this.createSecureState(
-      command.integration,
-      command.subscriberId,
-      command.context,
-      command.connectionIdentifier,
-      command.mode,
-      command.connectionMode,
-      command.autoLinkUser,
-      command.contextKeys
-    );
+    const secureState = this.createSecureState(command);
 
     const resolvedScope = command.mode === 'link_user' ? undefined : await this.resolveBotScopes(command);
 
@@ -99,26 +65,23 @@ export class GenerateSlackOauthUrl {
       return command.scope;
     }
 
-    const isAgentLinked = await this.isIntegrationLinkedToAgent(command.integration);
-
-    if (isAgentLinked) {
-      return [...SLACK_AGENT_OAUTH_SCOPES];
-    }
-
-    return undefined;
-  }
-
-  private async isIntegrationLinkedToAgent(integration: IntegrationEntity): Promise<boolean> {
-    const link = await this.agentIntegrationRepository.findOne(
+    const links = await this.agentIntegrationRepository.find(
       {
-        _integrationId: integration._id,
-        _environmentId: integration._environmentId,
-        _organizationId: integration._organizationId,
+        _integrationId: command.integration._id,
+        _environmentId: command.integration._environmentId,
+        _organizationId: command.integration._organizationId,
       },
-      ['_id']
+      ['_id', 'platformEvents']
     );
 
-    return link != null;
+    if (!links.length) {
+      return undefined;
+    }
+
+    // Forwarded platform events can need more than the agent scopes, e.g. Slack sends `link_shared` only with links:read.
+    const forwarded = links.flatMap((link) => link.platformEvents?.forward ?? []);
+
+    return [...new Set([...SLACK_AGENT_OAUTH_SCOPES, ...agentPlatformEventScopes(AgentPlatformEnum.SLACK, forwarded)])];
   }
 
   private validateSubscriberIdOrContext(command: GenerateSlackOauthUrlCommand): void {
@@ -172,23 +135,15 @@ export class GenerateSlackOauthUrl {
     return `${this.SLACK_OAUTH_URL}${oauthParams.toString()}`;
   }
 
-  private async createSecureState(
-    integration: IntegrationEntity,
-    subscriberId?: string,
-    context?: ContextPayload,
-    connectionIdentifier?: string,
-    mode?: OAuthMode,
-    connectionMode?: ConnectionMode,
-    autoLinkUser?: boolean,
-    contextKeys?: string[]
-  ): Promise<string> {
-    const { _environmentId, _organizationId, identifier, providerId } = integration;
+  private createSecureState(command: GenerateSlackOauthUrlCommand): string {
+    const { subscriberId, context, connectionIdentifier, mode, connectionMode, autoLinkUser, contextKeys } = command;
+    const { _environmentId, _organizationId, identifier, providerId } = command.integration;
 
     // A session-validated context is carried as trusted keys; drop the raw payload
     // so a mismatched body.context can never ride along in the signed state.
     const hasContextKeys = Boolean(contextKeys?.length);
 
-    const stateData: StateData = {
+    const stateData: ChatOAuthState = {
       identifier: connectionIdentifier,
       subscriberId,
       context: hasContextKeys ? undefined : context,
@@ -197,24 +152,16 @@ export class GenerateSlackOauthUrl {
       organizationId: _organizationId,
       integrationIdentifier: identifier,
       providerId: providerId as ChatProviderIdEnum,
-      timestamp: Date.now(),
       mode,
       connectionMode,
       autoLinkUser,
+      canManageSharedConnections: command.canManageSharedConnections,
     };
 
-    const payload = JSON.stringify(stateData);
-    const secret = await this.getEnvironmentApiKey(_environmentId);
-    const signature = createHash(secret, payload);
+    const secureState = signChatOAuthState(this.novuTokens, stateData);
 
-    if (!signature) {
-      throw new BadRequestException('Failed to create OAuth state signature');
-    }
-
-    const base64EncodedState = encodeOAuthState(payload, signature);
-
-    // Never log the full state or context — it can carry tenant identifiers and
-    // is signing material. Log only non-sensitive routing fields for tracing.
+    // Never log the full state or context — it carries tenant identifiers.
+    // Log only non-sensitive routing fields for tracing.
     this.logger.info(
       {
         integrationIdentifier: stateData.integrationIdentifier,
@@ -228,30 +175,7 @@ export class GenerateSlackOauthUrl {
       'Slack OAuth secure state generated'
     );
 
-    return base64EncodedState;
-  }
-
-  static async validateAndDecodeState(state: string, environmentApiKey: string): Promise<StateData> {
-    try {
-      const { payload, signature } = splitOAuthState(state);
-
-      const expectedSignature = createHash(environmentApiKey, payload);
-      if (!areHexDigestsEqual(expectedSignature, signature)) {
-        throw new Error('Invalid state signature');
-      }
-
-      const data = JSON.parse(payload);
-
-      // Validate timestamp (5 minutes expiry)
-      const FIVE_MINUTES = 5 * 60 * 1000;
-      if (Date.now() - data.timestamp > FIVE_MINUTES) {
-        throw new Error('OAuth state expired');
-      }
-
-      return data;
-    } catch (error) {
-      throw new BadRequestException('Invalid OAuth state parameter');
-    }
+    return secureState;
   }
 
   static buildRedirectUri(): string {
@@ -295,15 +219,5 @@ export class GenerateSlackOauthUrl {
         userId: 'system',
       })
     );
-  }
-
-  private async getEnvironmentApiKey(environmentId: string): Promise<string> {
-    const apiKeys = await this.environmentRepository.getApiKeys(environmentId);
-
-    if (!apiKeys.length) {
-      throw new NotFoundException(`Environment ID: ${environmentId} not found`);
-    }
-
-    return apiKeys[0].key;
   }
 }
