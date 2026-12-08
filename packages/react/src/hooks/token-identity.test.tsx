@@ -1073,7 +1073,7 @@ describe('loading notifications', () => {
         return null;
       };
       render(
-        <NovuProvider applicationIdentifier="app" getToken={async () => 'login:alice'} useCache={false}>
+        <NovuProvider applicationIdentifier="app" getToken={async () => 'login:alice'} useCache={useCache}>
           <Probe />
         </NovuProvider>
       );
