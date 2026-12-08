@@ -45,6 +45,9 @@ const POPOVER_TRANSITION = { duration: 0.15, ease: 'easeOut' } as const;
 // of the sheet's footer, with the sheet's 500ms slide-in. Off while the pointer moves it, so it never lags behind.
 const FRAME_TRANSITION =
   '[transition:right_200ms_ease-out,bottom_500ms_ease-in-out,width_200ms_ease-out,height_200ms_ease-out] motion-reduce:transition-none';
+// A moved panel doesn't rise with the launcher, so it slides both ways at once, as when a drop pulls it against an edge.
+const MOVED_FRAME_TRANSITION =
+  '[transition:right_200ms_ease-out,bottom_200ms_ease-out,width_200ms_ease-out,height_200ms_ease-out] motion-reduce:transition-none';
 
 // Where the handles sit, as in Linear's chat panel: 11px strips centered on the top and left borders, and an 18px
 // square on the top-left corner above both.
@@ -174,7 +177,7 @@ function CopilotPopover({
           style={getPanelStyle({ frame, drag, resize })}
           className={cn(
             'fixed origin-bottom-right rounded-xl border border-stroke-soft bg-bg-white shadow-[0_2px_4px_rgba(15,18,26,0.04),0_12px_32px_-8px_rgba(15,18,26,0.08)]',
-            !isMoving && FRAME_TRANSITION,
+            !isMoving && (layout.offset ? MOVED_FRAME_TRANSITION : FRAME_TRANSITION),
             isOverSheet && !isModalDialogOpen ? 'z-[51]' : 'z-40'
           )}
         >
@@ -296,7 +299,7 @@ export function CopilotPopoverMount() {
     panelRef,
     isShown,
     onDrop: ({ left, top }) =>
-      setCopilotPanelLayout(getCopilotDroppedLayout({ layout, frame, left, top, viewport, sheetLift })),
+      setCopilotPanelLayout(getCopilotDroppedLayout({ layout, frame, left, top, viewport, sheetLift, topLimit })),
   });
   // Resizing sets a size of its own, so an expanded panel stops being expanded.
   const resize = useCopilotPanelResize({

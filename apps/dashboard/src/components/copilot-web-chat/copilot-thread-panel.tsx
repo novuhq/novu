@@ -65,7 +65,8 @@ function EmptyState({
                   onClick={() => onSuggestion(label)}
                   className="flex items-center gap-2.5 border-t border-stroke-weak py-2 pl-3 pr-2.5 text-left outline-none first:border-t-0 hover:bg-bg-weak focus-visible:bg-bg-weak focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-stroke-strong"
                 >
-                  {Icon && <Icon className="size-5 shrink-0 text-text-sub" />}
+                  {/* Figma's 20px slot holds a 15px glyph, the size of a Remix icon drawn at 18px. */}
+                  {Icon && <Icon className="m-px size-[18px] shrink-0 text-text-sub" />}
                   <span className="min-w-0 flex-1 truncate text-label-xs text-text-strong">{label}</span>
                   <RiArrowRightSLine className="size-3.5 shrink-0 text-text-sub" />
                 </button>
