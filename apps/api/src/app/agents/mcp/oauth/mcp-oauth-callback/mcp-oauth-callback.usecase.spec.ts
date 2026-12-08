@@ -1,9 +1,12 @@
+import { BadRequestException } from '@nestjs/common';
 import type { McpConnectionEntity, McpConnectionOAuthClient } from '@novu/dal';
+import { McpConnectionStatusEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
-
+import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
 import { AgentPlatformEnum } from '../../../shared/enums/agent-platform.enum';
-import type { McpOAuthState } from '../generate-mcp-oauth-url/mcp-oauth-state';
+import { type McpOAuthState, signMcpOAuthState } from '../generate-mcp-oauth-url/mcp-oauth-state';
+import { McpOAuthCallbackCommand } from './mcp-oauth-callback.command';
 import {
   buildTokenExchangeAuth,
   McpOAuthCallback,
@@ -175,6 +178,7 @@ describe('McpOAuthCallback managed chat resume', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
       subscriberRepository as never,
       {} as never,
       {} as never,
@@ -255,5 +259,72 @@ describe('McpOAuthCallback managed chat resume', () => {
         'Failed to record MCP connection result; continuing session resume'
       )
     ).to.equal(true);
+  });
+});
+
+describe('McpOAuthCallback after the environment is deleted', () => {
+  it('refuses the callback before claiming the connection or calling the provider', async () => {
+    const novuTokens = new NovuTokens();
+    const connection = {
+      _id: 'connection-id',
+      _environmentId: 'environment-id',
+      _organizationId: 'organization-id',
+      _agentMcpServerId: 'enablement-id',
+      _subscriberId: 'subscriber-id',
+      mcpId: 'linear',
+      scope: 'subscriber',
+      status: McpConnectionStatusEnum.PendingOAuth,
+      oauthState: {
+        stateNonce: 'nonce',
+        callbackContext: {
+          agentId: 'agent-id',
+          agentMcpServerId: 'enablement-id',
+          subscriberId: 'subscriber-id',
+          mcpId: 'linear',
+          scope: 'subscriber',
+        },
+      },
+    };
+    const mcpConnectionRepository = {
+      findOne: sinon.stub().resolves(connection),
+      findOneAndUpdate: sinon.stub().resolves(connection),
+      update: sinon.stub().resolves(undefined),
+    };
+    const environmentRepository = { findOne: sinon.stub().resolves(null) };
+    const agentMcpServerRepository = {
+      findOne: sinon.stub().resolves({ _id: 'enablement-id', _agentId: 'agent-id', enabled: true }),
+    };
+    const callback = new McpOAuthCallback(
+      novuTokens,
+      environmentRepository as never,
+      {} as never,
+      agentMcpServerRepository as never,
+      {} as never,
+      mcpConnectionRepository as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { setContext: sinon.stub(), warn: sinon.stub(), info: sinon.stub() } as never
+    );
+    const state = signMcpOAuthState(novuTokens, {
+      environmentId: 'environment-id',
+      connectionId: 'connection-id',
+      nonce: 'nonce',
+    });
+
+    const error = await callback.execute(McpOAuthCallbackCommand.create({ state, providerCode: 'consent-code' })).then(
+      () => null,
+      (err: unknown) => err
+    );
+
+    expect(error).to.be.instanceOf(BadRequestException);
+    expect(mcpConnectionRepository.findOneAndUpdate.called).to.equal(false);
+    expect(mcpConnectionRepository.update.called).to.equal(false);
   });
 });

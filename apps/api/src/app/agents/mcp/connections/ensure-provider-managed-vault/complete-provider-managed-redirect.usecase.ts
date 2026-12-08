@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from '@novu/application-generic';
-import { McpConnectionEntity, McpConnectionRepository } from '@novu/dal';
+import { EnvironmentRepository, McpConnectionEntity, McpConnectionRepository } from '@novu/dal';
 import { buildClaudePlatformVaultUrl, MCP_SERVERS, McpConnectionStatusEnum } from '@novu/shared';
 
 import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
@@ -38,6 +38,7 @@ export interface CompleteProviderManagedRedirectResult {
 export class CompleteProviderManagedRedirect {
   constructor(
     private readonly mcpConnectionRepository: McpConnectionRepository,
+    private readonly environmentRepository: EnvironmentRepository,
     private readonly novuTokens: NovuTokens,
     private readonly managedAgentService: ManagedAgentService,
     private readonly outboundGateway: OutboundGateway,
@@ -48,6 +49,15 @@ export class CompleteProviderManagedRedirect {
 
   async execute(state: string): Promise<CompleteProviderManagedRedirectResult> {
     const payload = verifyProviderManagedRedirectState(this.novuTokens, state);
+
+    // Deleting an environment leaves its MCP connections behind; a link signed for it must not revive them.
+    const environment = await this.environmentRepository.findOne(
+      { _id: payload.environmentId, _organizationId: payload.organizationId },
+      '_id'
+    );
+    if (!environment) {
+      throw new NotFoundException('Environment for redirect state not found.');
+    }
 
     const connection = await this.mcpConnectionRepository.findOne(
       {

@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { McpConnectionStatusEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
@@ -47,7 +48,8 @@ async function flush(times = 6): Promise<void> {
   }
 }
 
-function makeDeps(oauthState: Record<string, unknown>) {
+function makeDeps(oauthState: Record<string, unknown>, environment: unknown = { _id: 'env_1' }) {
+  const environmentRepository = { findOne: sinon.stub().resolves(environment) };
   const mcpConnectionRepository = {
     findOne: sinon.stub().resolves({ _id: 'conn_1', oauthState }),
     update: sinon.stub().resolves({ matched: 1, modified: 1 }),
@@ -60,6 +62,7 @@ function makeDeps(oauthState: Record<string, unknown>) {
 
   const usecase = new CompleteProviderManagedRedirect(
     mcpConnectionRepository as never,
+    environmentRepository as never,
     novuTokens,
     managedAgentService as never,
     outboundGateway as never,
@@ -157,6 +160,21 @@ describe('CompleteProviderManagedRedirect', () => {
       clock.restore();
     }
     expect(mcpConnectionRepository.update.called).to.equal(false);
+  });
+
+  it('refuses a link whose environment was deleted without touching the connection', async () => {
+    const { usecase, mcpConnectionRepository, managedAgentService } = makeDeps({}, null);
+    const state = signProviderManagedRedirectState(novuTokens, BASE_PAYLOAD);
+
+    const error = await usecase.execute(state).then(
+      () => null,
+      (err: unknown) => err
+    );
+    await flush();
+
+    expect(error).to.be.instanceOf(NotFoundException);
+    expect(mcpConnectionRepository.update.called).to.equal(false);
+    expect(managedAgentService.sendToolResult.called).to.equal(false);
   });
 
   it('refuses a link this API did not sign without touching the connection', async () => {

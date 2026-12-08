@@ -88,6 +88,7 @@ describe('AgentsMcpOAuthController provider-managed redirect', () => {
     const logger = { setContext: sinon.stub(), warn: sinon.stub(), info: sinon.stub() };
     const usecase = new CompleteProviderManagedRedirect(
       mcpConnectionRepository as any,
+      { findOne: sinon.stub().resolves({ _id: 'env_1' }) } as any,
       novuTokens,
       {} as any,
       {} as any,

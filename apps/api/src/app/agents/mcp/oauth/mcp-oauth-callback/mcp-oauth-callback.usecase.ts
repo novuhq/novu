@@ -11,6 +11,7 @@ import {
   AgentMcpServerRepository,
   AgentRepository,
   AgentToolTrustRepository,
+  EnvironmentRepository,
   IntegrationRepository,
   McpConnectionEntity,
   McpConnectionOAuthClient,
@@ -90,6 +91,7 @@ interface TokenResponse {
 export class McpOAuthCallback {
   constructor(
     private readonly novuTokens: NovuTokens,
+    private readonly environmentRepository: EnvironmentRepository,
     private readonly agentRepository: AgentRepository,
     private readonly agentMcpServerRepository: AgentMcpServerRepository,
     private readonly integrationRepository: IntegrationRepository,
@@ -1033,6 +1035,17 @@ export class McpOAuthCallback {
     }
 
     const organizationId = connection._organizationId;
+
+    // Deleting an environment leaves its MCP connections behind; a state signed for it must not complete them.
+    const environment = await this.environmentRepository.findOne(
+      { _id: stateRef.environmentId, _organizationId: organizationId },
+      '_id'
+    );
+    if (!environment) {
+      throw new BadRequestException(
+        'OAuth callback rejected: the environment for this connection no longer exists. Restart the authorisation flow.'
+      );
+    }
 
     const callbackContext = connection.oauthState?.callbackContext;
     const storedNonce = connection.oauthState?.stateNonce;
