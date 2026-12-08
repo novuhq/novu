@@ -253,6 +253,37 @@ describe('mapFeedItemToDto', () => {
   });
 });
 
+describe('mapFeedItemToDto raw execution details', () => {
+  const entity = {
+    _id: 'notification-id',
+    jobs: [
+      {
+        _id: 'job-id',
+        type: StepTypeEnum.EMAIL,
+        step: { _id: 'step-id' },
+        executionDetails: [
+          {
+            _id: 'detail-id',
+            detail: 'Message sending failed',
+            raw: '{"config":{"headers":{"api-key":"provider-secret"}}}',
+          },
+        ],
+      },
+    ],
+  } as unknown as NotificationFeedItemEntity;
+
+  it('leaves raw data out unless asked, since it can hold provider credentials', () => {
+    expect(mapFeedItemToDto(entity).jobs?.[0].executionDetails[0].raw).to.equal(undefined);
+    expect(mapFeedItemToDto(entity, { includeRawTraces: false }).jobs?.[0].executionDetails[0].raw).to.equal(undefined);
+  });
+
+  it('keeps raw data when asked', () => {
+    expect(mapFeedItemToDto(entity, { includeRawTraces: true }).jobs?.[0].executionDetails[0].raw).to.equal(
+      '{"config":{"headers":{"api-key":"provider-secret"}}}'
+    );
+  });
+});
+
 describe('notifications.list subscriber validation', () => {
   function parseActivityList(subscriber: Record<string, unknown>) {
     return ActivitiesResponseDto$inboundSchema.safeParse({

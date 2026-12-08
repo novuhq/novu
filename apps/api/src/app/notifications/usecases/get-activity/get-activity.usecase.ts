@@ -119,7 +119,7 @@ export class GetActivity {
 
       await this.assertWithinRetention(feedItemV2, command);
 
-      return mapFeedItemToDto(feedItemV2);
+      return mapFeedItemToDto(feedItemV2, { includeRawTraces: command.includeRawTraces });
     }
 
     const [tracesEnabled, stepRunsEnabled, workflowRunsEnabled] = await Promise.all([
@@ -177,7 +177,7 @@ export class GetActivity {
 
     await this.assertWithinRetention(feedItem, command);
 
-    return mapFeedItemToDto(feedItem);
+    return mapFeedItemToDto(feedItem, { includeRawTraces: command.includeRawTraces });
   }
 
   private async assertWithinRetention(feedItem: NotificationFeedItemEntity, command: GetActivityCommand) {
