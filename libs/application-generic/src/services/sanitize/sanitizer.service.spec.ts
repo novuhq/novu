@@ -182,5 +182,20 @@ describe('HTML Sanitizer - XSS Prevention', () => {
       expect(sanitized.boolean).to.equal(true);
       expect(sanitized.nullValue).to.equal(null);
     });
+
+    it('should keep null items and nested arrays intact while sanitizing strings in them', () => {
+      const obj = {
+        list: ['<img src="x" onerror="alert(1)" />', null, 42, true, { property: '<i>ok</i>' }],
+        nested: [['<img src="x" onerror="alert(2)" />', '<b>bold</b>']],
+      };
+
+      const sanitized = sanitizeHtmlInObject(obj);
+
+      expect(sanitized.list[0]).to.not.include('onerror');
+      expect(sanitized.list.slice(1)).to.deep.equal([null, 42, true, { property: '<i>ok</i>' }]);
+      expect(Array.isArray(sanitized.nested[0])).to.equal(true);
+      expect(sanitized.nested[0][0]).to.not.include('onerror');
+      expect(sanitized.nested[0][1]).to.equal('<b>bold</b>');
+    });
   });
 });
