@@ -98,7 +98,10 @@ const requests: Array<{ url: string; subscriberId?: string }> = [];
 const signedOut = new Set<string>();
 /** The token endpoint answers 403 for these tenants. */
 const refusedTenants = new Set<string>();
-/** A notifications list request of this subscriber (`dana@globex` with a tenant) waits for the test to release it. */
+/**
+ * A notifications list request of this subscriber (`dana@globex` with a tenant) waits for the test to release it.
+ * A list with `read` or `after` is held under `<subscriber>?read=<value>` or `<subscriber>?after=<id>`.
+ */
 const heldLists = new Map<string, () => void>();
 const listPages = new Map<string, string[][]>();
 const newNotifications = new Map<string, string[]>();
@@ -276,14 +279,16 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     const params = new URL(url, 'http://localhost').searchParams;
     const read = params.get('read');
     const subscriberKey = tenant ? `${caller}@${tenant}` : caller;
-    const heldKey = read ? `${subscriberKey}?read=${read}` : subscriberKey;
+    const after = params.get('after');
+    const query = [read && `read=${read}`, after && `after=${after}`].filter(Boolean).join('&');
+    const heldKey = query ? `${subscriberKey}?${query}` : subscriberKey;
     if (heldKey && heldLists.get(heldKey)) {
       await new Promise<void>((resolve) => heldLists.set(heldKey, resolve));
     }
     const pages = listPages.get(caller ?? '');
     if (pages) {
-      const after = params.get('after');
       const page = after ? pages.findIndex((ids) => ids.at(-1) === after) + 1 : 0;
+      if (page < 0 || page >= pages.length) throw new Error(`no page after ${after}`);
 
       return json({ data: pages[page].map((id) => ({ id })), hasMore: page < pages.length - 1, filter: {} });
     }
@@ -1068,7 +1073,7 @@ describe('loading notifications', () => {
         return null;
       };
       render(
-        <NovuProvider applicationIdentifier="app" getToken={async () => 'login:alice'} useCache={useCache}>
+        <NovuProvider applicationIdentifier="app" getToken={async () => 'login:alice'} useCache={false}>
           <Probe />
         </NovuProvider>
       );
@@ -1091,6 +1096,57 @@ describe('loading notifications', () => {
       });
     }
   );
+
+  it('shows only the reloaded first page when a next page requested before the reload answers after it (useCache false)', async () => {
+    listPages.set('alice', [['alice_1', 'alice_2'], ['alice_3', 'alice_4'], ['alice_5']]);
+    let state: {
+      notifications?: string[];
+      hasMore?: boolean;
+      fetchMore?: () => Promise<void>;
+      refetch?: () => Promise<void>;
+    } = {};
+    const Probe = () => {
+      const { notifications, hasMore, fetchMore, refetch } = useNotifications({ limit: 2 });
+      state = { notifications: notifications?.map((notification) => notification.id), hasMore, fetchMore, refetch };
+
+      return null;
+    };
+    render(
+      <NovuProvider applicationIdentifier="app" getToken={async () => 'login:alice'} useCache={false}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush();
+    expect(state).toMatchObject({ notifications: ['alice_1', 'alice_2'], hasMore: true });
+
+    heldLists.set('alice?after=alice_2', () => {});
+    heldLists.set('alice', () => {});
+    act(() => {
+      void state.fetchMore?.();
+    });
+    await flush();
+    act(() => {
+      void state.refetch?.();
+    });
+    await flush();
+    await act(async () => {
+      heldLists.get('alice')?.();
+      heldLists.delete('alice');
+    });
+    await flush();
+    await act(async () => {
+      heldLists.get('alice?after=alice_2')?.();
+      heldLists.delete('alice?after=alice_2');
+    });
+    await flush();
+    expect(state).toMatchObject({ notifications: ['alice_1', 'alice_2'], hasMore: true });
+
+    await act(async () => {
+      await state.fetchMore?.();
+    });
+    await flush();
+    expect(state).toMatchObject({ notifications: ['alice_1', 'alice_2', 'alice_3', 'alice_4'], hasMore: true });
+  });
 
   it('shows the list of the filter chosen last when a reload started before the filter change answers after it', async () => {
     let state: { notifications?: string[]; refetch?: () => Promise<void> } = {};

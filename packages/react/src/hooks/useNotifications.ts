@@ -93,6 +93,7 @@ export type UseNotificationsResult = {
   fetchMore: () => Promise<void>;
 };
 
+// With the cache, `list` returns every cached page of the filter; without it, only the requested page.
 const appendPage = (shown: Notification[], page: Notification[]): Notification[] => {
   const pageIds = new Set(page.map((notification) => notification.id));
 
@@ -138,7 +139,7 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
   const length = data?.length;
   const after = length ? data[length - 1].id : undefined;
   const afterRef = useDataRef<string | undefined>(after);
-  const firstPageLoadRef = useRef(0);
+  const loadGenerationRef = useRef(0);
 
   useEffect(() => {
     const listener = ({
@@ -195,18 +196,18 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
         return;
       }
       if (options?.refetch) {
-        firstPageLoadRef.current += 1;
+        loadGenerationRef.current += 1;
         setError(undefined);
         setIsLoading(true);
         setIsFetching(false);
       }
       setIsFetching(true);
-      const firstPageLoad = firstPageLoadRef.current;
-      const after = options?.refetch ? undefined : afterRef.current;
+      const loadGeneration = loadGenerationRef.current;
+      const cursor = options?.refetch ? undefined : afterRef.current;
 
-      const response = await novu.notifications.list({ ...filterRef.current, limit, after });
+      const response = await novu.notifications.list({ ...filterRef.current, limit, after: cursor });
 
-      if (!isCurrent() || firstPageLoad !== firstPageLoadRef.current) {
+      if (!isCurrent() || loadGeneration !== loadGenerationRef.current) {
         return;
       }
 
@@ -219,7 +220,7 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
         const responseData = response.data;
         onSuccess?.(responseData.notifications);
         setData((shown) =>
-          after && shown ? appendPage(shown, responseData.notifications) : responseData.notifications
+          cursor && shown ? appendPage(shown, responseData.notifications) : responseData.notifications
         );
         setHasMore(responseData.hasMore);
         setIsLoading(false);
