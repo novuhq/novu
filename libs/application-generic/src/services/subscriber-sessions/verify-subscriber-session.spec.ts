@@ -77,6 +77,7 @@ class FakeJwks {
   keys: unknown[] = [];
   failing = false;
   fetches = 0;
+  delayMs = 0;
   private server: Server = createServer((req, res) => {
     if (req.url !== '/.well-known/jwks.json') {
       res.writeHead(404).end();
@@ -89,7 +90,10 @@ class FakeJwks {
 
       return;
     }
-    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ keys: this.keys }));
+    setTimeout(
+      () => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ keys: this.keys })),
+      this.delayMs
+    );
   });
 
   publish(...jwks: unknown[]) {
@@ -131,6 +135,7 @@ describe('verifySubscriberSession with public keys from a JWKS endpoint', () => 
     clock = Date.now();
     jwks.failing = false;
     jwks.fetches = 0;
+    jwks.delayMs = 0;
   });
 
   afterAll(async () => {
@@ -292,6 +297,22 @@ describe('verifySubscriberSession with public keys from a JWKS endpoint', () => 
     clock += JWKS_REFETCH_INTERVAL_MS;
     expect(await verify('added key after the window', tokenSession(added))).toBeDefined();
     expect(jwks.fetches).toBe(2);
+  });
+
+  it('verifies a session whose key is cached at once while an unknown kid waits on a slow JWKS download', async () => {
+    const key = newSigningKey();
+    jwks.publish(key.jwk);
+    const verify = verifier();
+    expect(await verify('key loaded', tokenSession(key))).toBeDefined();
+
+    clock += JWKS_REFETCH_INTERVAL_MS;
+    jwks.delayMs = 2000;
+    const refetching = verify('unknown kid starts a slow download', tokenSession(key, {}, { kid: 'rotated-in' }));
+    const startedAt = performance.now();
+
+    expect(await verify('cached kid during the download', tokenSession(key))).toBeDefined();
+    expect(performance.now() - startedAt).toBeLessThan(500);
+    expect(await refetching).toBeUndefined();
   });
 
   it('reads an API root URL with a long run of slashes quickly', () => {

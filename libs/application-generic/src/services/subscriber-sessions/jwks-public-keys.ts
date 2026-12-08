@@ -68,7 +68,7 @@ export function createJwksPublicKeys(apiRootUrl: string, { now = Date.now } = {}
     if (isStale(kid) && mayFetch()) {
       lastFetchAt = now();
       await refresh();
-    } else if (inFlight) {
+    } else if (isStale(kid) && inFlight) {
       await inFlight;
     }
 
