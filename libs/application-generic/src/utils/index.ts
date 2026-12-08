@@ -44,6 +44,7 @@ export * from './provider-overrides';
 export * from './resolve-chat-editor-type';
 export * from './safe-set-path';
 export * from './sanitize-control-values';
+export * from './secret-list';
 export * from './shorten-environment-name';
 export * from './slugify-or-random';
 export * from './step-overrides';

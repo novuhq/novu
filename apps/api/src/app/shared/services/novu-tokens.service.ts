@@ -1,5 +1,6 @@
 import { createECDH, createHash, createPrivateKey, createPublicKey, hkdfSync, KeyObject } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { parseSecretList } from '@novu/application-generic';
 import {
   ChatProviderIdEnum,
   ConnectionMode,
@@ -197,7 +198,7 @@ function thumbprint(publicKey: KeyObject): string {
 }
 
 function loadKeys(configured: string | undefined, jwtSecret: string): TokenKeys {
-  const entries = configured?.split(/[\s,]+/).filter(Boolean) ?? [];
+  const entries = parseSecretList(configured);
   const privateKeys = entries.length
     ? entries.map((entry, index) => parseConfiguredKey(entry, index + 1))
     : [deriveKeyFromSecret(jwtSecret)];
