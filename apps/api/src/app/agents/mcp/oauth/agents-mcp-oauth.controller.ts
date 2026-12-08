@@ -5,6 +5,7 @@ import { Response } from 'express';
 
 import { ThrottlerCategory } from '../../../rate-limiting/guards';
 import { renderConnectionResultPage } from '../../../shared/html/connection-result-page';
+import { OAuthStateRejectedException } from '../../../shared/services/oauth-state-token';
 import { CompleteProviderManagedRedirect } from '../connections/ensure-provider-managed-vault/complete-provider-managed-redirect.usecase';
 import { PROVIDER_MANAGED_REDIRECT_PATH } from '../connections/ensure-provider-managed-vault/provider-managed-redirect-state';
 import { McpConnectRedirectService } from '../connections/mcp-connect-redirect.service';
@@ -107,18 +108,12 @@ export class AgentsMcpOAuthController {
 
       res.redirect(HttpStatus.FOUND, result.redirectUrl);
     } catch (err) {
-      const isExpired =
-        err instanceof BadRequestException &&
-        typeof err.message === 'string' &&
-        err.message.includes('redirect state expired');
-      const isNotFound = err instanceof NotFoundException;
-
       const title = 'Connection failed';
       const heading = "We couldn't connect";
       let message =
         'Something went wrong while opening the provider connection. Send a new message to your agent and try again.';
 
-      if (isExpired) {
+      if (err instanceof OAuthStateRejectedException) {
         sendMcpOAuthResultPage(
           res,
           renderExpiredMcpSetupLinkPage(
@@ -127,7 +122,7 @@ export class AgentsMcpOAuthController {
         );
 
         return;
-      } else if (isNotFound) {
+      } else if (err instanceof NotFoundException) {
         message =
           'The connection or environment for this link no longer exists. Send a new message to your agent to restart setup.';
       }

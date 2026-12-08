@@ -3,7 +3,6 @@ import {
   createContextHash,
   createHash,
   encryptCredentials,
-  peekOAuthStatePayload,
 } from '@novu/application-generic';
 import { IntegrationRepository, SubscriberRepository } from '@novu/dal';
 import {
@@ -329,9 +328,11 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
       expect(res.status, JSON.stringify(res.body)).to.equal(201);
       const state = new URL(res.body.data.url).searchParams.get('state') as string;
 
-      return peekOAuthStatePayload<
-        { subscriberId: string; context?: ContextPayload; contextKeys?: string[] } & Record<string, unknown>
-      >(state);
+      return jwt.decode(state) as {
+        subscriberId: string;
+        context?: ContextPayload;
+        contextKeys?: string[];
+      } & Record<string, unknown>;
     }
 
     async function tokenSession(subscriberId: string, mintBody: Record<string, unknown> = {}) {
