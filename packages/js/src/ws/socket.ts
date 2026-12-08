@@ -90,9 +90,17 @@ export class Socket extends BaseModule implements BaseSocketInterface {
 
   /** socket.io asks for this on every connection attempt, so each one carries the newest session. */
   #sendCurrentToken = (send: (auth: Record<string, unknown>) => void): void => {
-    this.#handshakeToken = this.#token;
     const callerAuth = this.#socketOptions?.auth;
-    send({ ...(typeof callerAuth === 'object' && callerAuth !== null ? callerAuth : {}), token: this.#token });
+    const sendWithSession = (fields: unknown = {}) => {
+      this.#handshakeToken = this.#token;
+      send({ ...(typeof fields === 'object' && fields !== null ? fields : {}), token: this.#token });
+    };
+
+    if (typeof callerAuth === 'function') {
+      callerAuth(sendWithSession);
+    } else {
+      sendWithSession(callerAuth);
+    }
   };
 
   /**

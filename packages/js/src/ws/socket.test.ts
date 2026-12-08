@@ -198,6 +198,26 @@ describe('Socket (socket.io)', () => {
     expect(socket.handshakeAuth).toEqual({ tenant: 'acme', token: newToken });
   });
 
+  it("calls a caller's auth callback on each attempt and sends its fields with the session, the session last", async () => {
+    let attempt = 0;
+    const auth = (send: (data: Record<string, unknown>) => void) => {
+      attempt += 1;
+      send({ tenant: 'acme', attempt, token: 'caller-token' });
+    };
+    const { client } = createClient({ auth });
+    await client.connect();
+    const socket = fakeSocketIo.current!;
+
+    expect(socket.handshakeAuth).toEqual({ tenant: 'acme', attempt: 1, token: oldToken });
+
+    now += 2 * HOUR_MS;
+    socket.reattempt();
+    await flush();
+    socket.reattempt();
+
+    expect(socket.handshakeAuth).toEqual({ tenant: 'acme', attempt: 3, token: newToken });
+  });
+
   it('keeps trying to get a token when the refresh fails after a server disconnect', async () => {
     const { client, refreshSession } = createClient();
     const refreshesThenRecovers = refreshSession.getMockImplementation()!;
