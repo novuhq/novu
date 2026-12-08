@@ -13,6 +13,14 @@ const DEFAULT_PREAMBLE = [
   'Read any relevant fixture files in the workspace before acting.',
 ].join('\n');
 
+const DEFAULT_MODEL = 'claude-sonnet-5-5';
+
+/**
+ * Set explicitly: the provider only knows output limits for older model ids and falls back to
+ * 4096 for anything else, which truncates agent turns (thinking counts toward the limit).
+ */
+const MAX_OUTPUT_TOKENS = 64_000;
+
 const docCache = new Map<string, string>();
 
 async function resolveSystemPrompt(suite: Suite): Promise<string> {
@@ -91,22 +99,22 @@ function resolveMaxSteps(explicit?: number): number {
 }
 
 /**
- * Default to 0 for deterministic, reproducible grading. A non-zero default would make
- * run-to-run results depend on sampling noise, so a flaky prompt and a real regression
- * become indistinguishable. Override via NOVU_EVAL_TEMPERATURE only for robustness sampling.
+ * Sampling parameters are left to the model unless explicitly overridden. Current Claude models
+ * reject a non-default temperature with a 400, so set NOVU_EVAL_TEMPERATURE only together with a
+ * NOVU_EVAL_MODEL that still accepts it. Temperature 0 never guaranteed identical runs anyway.
  */
-function resolveTemperature(explicit?: number): number {
+function resolveTemperature(explicit?: number): number | undefined {
   if (explicit !== undefined) {
     return explicit;
   }
 
   const fromEnv = Number.parseFloat(process.env.NOVU_EVAL_TEMPERATURE ?? '');
 
-  return Number.isFinite(fromEnv) && fromEnv >= 0 ? fromEnv : 0;
+  return Number.isFinite(fromEnv) && fromEnv >= 0 ? fromEnv : undefined;
 }
 
 export function scenarioHarness<TParsed = ParsedCommand>(options: ScenarioHarnessOptions<TParsed>) {
-  const modelName = options.model ?? process.env.NOVU_EVAL_MODEL ?? 'claude-sonnet-4-5';
+  const modelName = options.model ?? process.env.NOVU_EVAL_MODEL ?? DEFAULT_MODEL;
   const maxSteps = resolveMaxSteps(options.maxSteps);
   const temperature = resolveTemperature(options.temperature);
 
@@ -127,7 +135,8 @@ export function scenarioHarness<TParsed = ParsedCommand>(options: ScenarioHarnes
           system: options.system,
           messages,
           tools,
-          temperature,
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          ...(temperature !== undefined && { temperature }),
           stopWhen: stepCountIs(maxSteps),
         });
 
