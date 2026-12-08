@@ -47,7 +47,9 @@ CREATE TABLE IF NOT EXISTS requests_v2
   INDEX idx_transaction_ids transaction_ids TYPE bloom_filter(0.01) GRANULARITY 1
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(created_at)
+-- By expiry month, not creation month: rows that expire together share a part, so a part is dropped
+-- soon after its rows expire, even when organizations keep rows for different numbers of days.
+PARTITION BY toYYYYMM(expires_at)
 ORDER BY (organization_id, environment_id, created_at)
 TTL toDateTime(expires_at)
 SETTINGS ttl_only_drop_parts = 1;
