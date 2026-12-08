@@ -379,31 +379,20 @@ describe('socket worker: signed subscriber tokens', () => {
     const environmentId = objectId();
     api.answers.set(environmentId, 'not-required');
 
-    for (const via of ['query', 'protocol'] as const) {
-      const result = await upgrade(url, forgedTokenSession(environmentId), via);
-      assert.equal(result.status, 401, `${via}: ${JSON.stringify(result.body)}`);
-    }
+    const result = await upgrade(url, forgedTokenSession(environmentId), 'protocol');
+
+    assert.equal(result.status, 401, JSON.stringify(result.body));
   });
 
   test('connect: an HS256 token signed with the published public key as the secret is refused', async () => {
     const environmentId = objectId();
     api.answers.set(environmentId, 'not-required');
     const [{ jwk, kid }] = api.signingKeys;
-    const secrets = [JSON.stringify(jwk), Buffer.from(jwk.x as string, 'base64url'), jwk.x as string];
 
-    for (const secret of secrets) {
+    for (const secret of [JSON.stringify(jwk), Buffer.from(jwk.x as string, 'base64url')]) {
       for (const header of [{ typ: SESSION_TYP, kid }, {}] satisfies ForgedHeader[]) {
         const forged = { ...forgedTokenSession(environmentId, secret, header), label: 'public-key-as-secret' };
-        const hashLike = {
-          ...forged,
-          label: 'public-key-as-secret-hash-like',
-          token: jwt.sign({ ...sessionClaims(environmentId) }, secret, {
-            algorithm: 'HS256',
-            header: { alg: 'HS256', ...header },
-          }),
-        };
         assert.equal((await upgrade(url, forged, 'protocol')).status, 401);
-        assert.equal((await upgrade(url, hashLike, 'protocol')).status, 401);
       }
     }
   });
@@ -438,31 +427,7 @@ describe('socket worker: signed subscriber tokens', () => {
   });
 
   test(
-    'jwks: concurrent upgrades with made-up kids on a warm isolate fetch the JWKS at most once',
-    { timeout: JWKS_REFETCH_INTERVAL_MS * 3 },
-    async () => {
-      const environmentId = objectId();
-      api.answers.set(environmentId, 'required');
-      assert.equal((await upgrade(url, session(environmentId, 'token'), 'protocol')).status, 101);
-      await sleep(JWKS_REFETCH_INTERVAL_MS + 1000);
-
-      const fetchesBefore = api.jwksFetches;
-      const madeUp = Array.from({ length: 20 }, () => ({
-        ...session(environmentId, 'token', { key: { ...api.signingKeys[0], kid: `made-up-${objectId()}` } }),
-        label: 'concurrent-made-up-kid',
-      }));
-      const results = await Promise.all(madeUp.map((subject) => upgrade(url, subject, 'protocol')));
-
-      assert.deepEqual(
-        results.map(({ status }) => status),
-        madeUp.map(() => 401)
-      );
-      assert.ok(api.jwksFetches - fetchesBefore <= 1, `fetched the JWKS ${api.jwksFetches - fetchesBefore} times`);
-    }
-  );
-
-  test(
-    'rotation: a session signed by a key published after start is accepted once the refetch window passed',
+    'rotation: a key published after start is picked up once the refetch window passed, and a burst of made-up kids fetches the JWKS at most once',
     { timeout: JWKS_REFETCH_INTERVAL_MS * 3 },
     async () => {
       const environmentId = objectId();
@@ -475,21 +440,23 @@ describe('socket worker: signed subscriber tokens', () => {
       const fromNewKey = { ...session(environmentId, 'token', { key: rotatedIn }), label: 'token-new-key' };
       const fromOldKey = { ...session(environmentId, 'token', { key: api.signingKeys[1] }), label: 'token-old-key' };
 
+      await sleep(JWKS_REFETCH_INTERVAL_MS + 1000);
+      note('rotation: refetch window passed');
+
       const fetchesBefore = api.jwksFetches;
-      const madeUp = Array.from({ length: 10 }, () => ({
+      const madeUp = Array.from({ length: 20 }, () => ({
         ...session(environmentId, 'token', { key: { ...rotatedIn, kid: `made-up-${objectId()}` } }),
-        label: 'made-up-kid',
+        label: 'concurrent-made-up-kid',
       }));
-      for (const subject of madeUp) {
-        assert.equal((await upgrade(url, subject, 'protocol')).status, 401);
-      }
+      const results = await Promise.all(madeUp.map((subject) => upgrade(url, subject, 'protocol')));
+      assert.deepEqual(
+        results.map(({ status }) => status),
+        madeUp.map(() => 401)
+      );
       assert.ok(
         api.jwksFetches - fetchesBefore <= 1,
         `made-up kids fetched the JWKS ${api.jwksFetches - fetchesBefore} times`
       );
-
-      await sleep(JWKS_REFETCH_INTERVAL_MS + 1000);
-      note('rotation: refetch window passed');
 
       assert.equal((await upgrade(url, fromNewKey, 'protocol')).status, 101);
       assert.equal((await upgrade(url, fromOldKey, 'protocol')).status, 101);

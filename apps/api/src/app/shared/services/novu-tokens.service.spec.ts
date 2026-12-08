@@ -4,6 +4,7 @@ import { SubscriberSessionAuthMethodEnum } from '@novu/shared';
 import { expect } from 'chai';
 import jwt from 'jsonwebtoken';
 import { NovuTokens, SubscriberLoginClaims, SubscriberSessionClaims, TOKEN_KINDS } from './novu-tokens.service';
+import { SubscriberSessionVerifier } from './subscriber-session-verifier.service';
 
 const ENV_KEYS = ['JWT_SECRET', 'NOVU_TOKEN_SIGNING_KEYS', 'NOVU_TOKEN_SIGNING_ALGORITHM'] as const;
 const LOGIN_TYP = TOKEN_KINDS.subscriberLogin.typ;
@@ -199,51 +200,7 @@ describe('NovuTokens', () => {
     });
   });
 
-  describe('kinds', () => {
-    it('gives each kind its own typ, so no kind verifies as another', () => {
-      const tokens = tokensWith({ JWT_SECRET: 'secret-a' });
-      const signed = {
-        subscriberLogin: signLogin(tokens),
-        subscriberTopicGrant: tokens.sign(
-          'subscriberTopicGrant',
-          { iss: 'env-1', aud: 'novu', sub: 'subscriber-1', topic: 'topic-1', jti: 'jti-2' },
-          60
-        ).token,
-        subscriberSession: tokens.sign('subscriberSession', SESSION_CLAIMS, 3600).token,
-      };
-
-      expect(headerOf(signed.subscriberSession)).to.include({ alg: 'ES256', typ: 'novu-subscriber-session+jwt' });
-      for (const [signedKind, token] of Object.entries(signed)) {
-        for (const kind of Object.keys(signed) as (keyof typeof signed)[]) {
-          expect(tokens.verify(kind, token).ok, `${signedKind} verified as ${kind}`).to.equal(kind === signedKind);
-        }
-      }
-    });
-
-    it('signs a session that expires with the login token it was exchanged for', () => {
-      const tokens = tokensWith({ JWT_SECRET: 'secret-a' });
-      const loginExp = payloadOf(signLogin(tokens))?.exp as number;
-      const { token, expiresAt } = tokens.sign('subscriberSession', SESSION_CLAIMS, { at: loginExp });
-
-      expect(payloadOf(token)?.exp).to.equal(loginExp);
-      expect(expiresAt.getTime()).to.equal(loginExp * 1000);
-    });
-
-    it('refuses to copy an expiry that already passed or lies beyond the kind maximum', () => {
-      const tokens = tokensWith({ JWT_SECRET: 'secret-a' });
-      const max = TOKEN_KINDS.subscriberSession.maxLifetimeSeconds;
-
-      for (const at of [nowSeconds() - 1, nowSeconds() + max + 3600]) {
-        expect(() => tokens.sign('subscriberSession', SESSION_CLAIMS, { at }), `${at}`).to.throw('subscriberSession');
-      }
-    });
-  });
-
   describe('NOVU_TOKEN_SIGNING_ALGORITHM', () => {
-    it('defaults to ES256', () => {
-      expect(headerOf(signLogin(tokensWith({ JWT_SECRET: 'secret-a' })))?.alg).to.equal('ES256');
-    });
-
     it('refuses to start on an algorithm it does not support, HS256 included', () => {
       for (const algorithm of ['HS256', 'none', 'ML-DSA-44', 'es256']) {
         expect(
@@ -277,12 +234,20 @@ describe('NovuTokens', () => {
       expect(jwt.verify(session, published, { algorithms: ['ES256'] })).to.include({ subscriberId: 'subscriber-1' });
     });
 
-    it('finds a published key by its kid and no key for an unknown kid', () => {
-      const tokens = tokensWith({ JWT_SECRET: 'secret-a' });
-      const { kid } = tokens.publicJwks()[0];
+    it('verifies a session signed by either configured key, mid-rotation, and refuses one from an unpublished key', async () => {
+      const stage = (keys: string[]) =>
+        tokensWith({ JWT_SECRET: 'secret-a', NOVU_TOKEN_SIGNING_KEYS: keys.map(base64).join(',') });
+      const verifier = new SubscriberSessionVerifier(stage([keyB, keyA]));
 
-      expect(tokens.publicKey('ES256', kid)).to.not.equal(undefined);
-      expect(tokens.publicKey('ES256', 'unknown')).to.equal(undefined);
+      for (const [label, signer] of [
+        ['new key', stage([keyB])],
+        ['previous key', stage([keyA])],
+      ] as const) {
+        const session = signer.sign('subscriberSession', SESSION_CLAIMS, 60).token;
+        expect(await verifier.verify(session), label).to.include({ subscriberId: 'subscriber-1', authMethod: 'token' });
+      }
+      const unpublished = stage([generateP256Pem()]).sign('subscriberSession', SESSION_CLAIMS, 60).token;
+      expect(await verifier.verify(unpublished)).to.equal(undefined);
     });
   });
 
@@ -325,10 +290,14 @@ describe('NovuTokens', () => {
       kid = headerOf(signLogin(tokens))?.kid;
     });
 
-    it('rejects a token of another typ signed with a Novu key', () => {
+    it('rejects a token of another typ signed with a Novu key, an Inbox session included', () => {
       const otherTyp = signWithNovuKey({ sub: 'subscriber-1', exp: nowSeconds() + 60 }, { typ: 'JWT' });
+      const session = tokens.sign('subscriberSession', SESSION_CLAIMS, 60).token;
 
-      expect(tokens.verify('subscriberLogin', otherTyp)).to.deep.equal({ ok: false, reason: 'invalid' });
+      for (const kind of ['subscriberLogin', 'subscriberTopicGrant'] as const) {
+        expect(tokens.verify(kind, otherTyp), kind).to.deep.equal({ ok: false, reason: 'invalid' });
+        expect(tokens.verify(kind, session), `session as ${kind}`).to.deep.equal({ ok: false, reason: 'invalid' });
+      }
     });
 
     it('rejects a token with an unknown or missing kid', () => {

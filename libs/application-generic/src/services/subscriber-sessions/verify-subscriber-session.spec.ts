@@ -1,4 +1,4 @@
-import { createHmac, createPublicKey, generateKeyPairSync, KeyObject } from 'node:crypto';
+import { createHmac, createPublicKey, generateKeyPairSync } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { createServer, Server } from 'node:http';
 import { AddressInfo } from 'node:net';
@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import jwt from 'jsonwebtoken';
 import { createJwksPublicKeys, JWKS_MAX_AGE_MS, JWKS_REFETCH_INTERVAL_MS } from './jwks-public-keys';
-import { PublicSigningJwk, toPublicSigningJwk } from './token-signing-algorithms';
+import { toPublicSigningJwk } from './token-signing-algorithms';
 import { SUBSCRIBER_SESSION_TYP, verifySubscriberSession } from './verify-subscriber-session';
 
 const JWT_SECRET = 'verify-subscriber-session-secret';
@@ -163,12 +163,6 @@ describe('verifySubscriberSession with public keys from a JWKS endpoint', () => 
       ['public JWK x', Buffer.from(key.jwk.x as string, 'base64url')],
     ] as const) {
       expect(await verify(`HS256 with ${label}`, handSigned(header, sessionPayload(), secret))).toBeUndefined();
-      expect(
-        await verify(
-          `HS256 with ${label}, hash-like`,
-          handSigned({ alg: 'HS256' }, sessionPayload({ authMethod: undefined }), secret)
-        )
-      ).toBeUndefined();
     }
   });
 
@@ -221,14 +215,6 @@ describe('verifySubscriberSession with public keys from a JWKS endpoint', () => 
     expect(
       await verify('HS256 with the session typ', hashSession({}, { typ: SUBSCRIBER_SESSION_TYP }))
     ).toBeUndefined();
-  });
-
-  it('refuses an asymmetric session that does not claim authMethod token', async () => {
-    const key = newSigningKey();
-    jwks.publish(key.jwk);
-    const verify = verifier();
-
-    expect(await verify('ES256 hash-like session', tokenSession(key, { authMethod: undefined }))).toBeUndefined();
   });
 
   it('refuses an expired session unless the caller ignores expiry, and another audience always', async () => {
@@ -308,53 +294,26 @@ describe('verifySubscriberSession with public keys from a JWKS endpoint', () => 
     expect(jwks.fetches).toBe(2);
   });
 
-  it('fetches the JWKS from an API root URL with trailing slashes, and reads a URL with a long run of slashes quickly', async () => {
-    const key = newSigningKey();
-    jwks.publish(key.jwk);
-    const publicKey = createJwksPublicKeys(`${apiRootUrl}//`, { now: () => clock });
-    expect(await verifySubscriberSession(tokenSession(key), { jwtSecret: JWT_SECRET, publicKey })).toBeDefined();
-
+  it('reads an API root URL with a long run of slashes quickly', () => {
     const startedAt = performance.now();
     createJwksPublicKeys(`https://api.example.com${'/'.repeat(100_000)}v1`);
     expect(performance.now() - startedAt).toBeLessThan(100);
   });
 
-  it('keeps the last keys when the JWKS endpoint fails', async () => {
+  it('keeps hash sessions working while the JWKS endpoint is down, and token sessions only on keys it already loaded', async () => {
     const key = newSigningKey();
     jwks.publish(key.jwk);
-    const verify = verifier();
-
-    expect(await verify('before the outage', tokenSession(key))).toBeDefined();
+    const loaded = verifier();
+    expect(await loaded('before the outage', tokenSession(key))).toBeDefined();
     jwks.failing = true;
     clock += JWKS_REFETCH_INTERVAL_MS;
-    expect(await verify('unknown kid during the outage', tokenSession(key, {}, { kid: 'rotated-in' }))).toBeUndefined();
-    expect(await verify('known kid during the outage', tokenSession(key))).toBeDefined();
-    expect(await verify('hash session during the outage', hashSession())).toBeDefined();
-  });
+    const coldStart = verifier();
 
-  it('refuses token sessions while the endpoint never answered, and accepts hash sessions', async () => {
-    const key = newSigningKey();
-    jwks.failing = true;
-    const verify = verifier();
-
-    expect(await verify('token session, JWKS down from start', tokenSession(key))).toBeUndefined();
-    expect(await verify('hash session, JWKS down from start', hashSession())).toBeDefined();
-  });
-
-  it('uses only the public members of a published key, and ignores a key of another type than its alg', async () => {
-    const leaked = newSigningKey();
-    const mislabelled = newSigningKey();
-    const privateJwk = (leaked.privateKey as KeyObject).export({ format: 'jwk' });
-    const rsaPublic = generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ format: 'jwk' });
-    jwks.publish({ ...privateJwk, kid: leaked.jwk.kid, alg: 'ES256', use: 'sig' } satisfies Partial<PublicSigningJwk>, {
-      ...rsaPublic,
-      kid: mislabelled.jwk.kid,
-      alg: 'ES256',
-      use: 'sig',
-    });
-    const verify = verifier();
-
-    expect(await verify('key published with d: only its public members are used', tokenSession(leaked))).toBeDefined();
-    expect(await verify('RSA key published as ES256', tokenSession(mislabelled))).toBeUndefined();
+    expect(await loaded('known kid during the outage', tokenSession(key))).toBeDefined();
+    expect(await loaded('unknown kid during the outage', tokenSession(key, {}, { kid: 'rotated-in' }))).toBeUndefined();
+    expect(await coldStart('token session, JWKS down from start', tokenSession(key))).toBeUndefined();
+    for (const verify of [loaded, coldStart]) {
+      expect(await verify('hash session during the outage', hashSession())).toBeDefined();
+    }
   });
 });

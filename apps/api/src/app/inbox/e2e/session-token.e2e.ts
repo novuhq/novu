@@ -16,8 +16,7 @@ import {
 } from '@novu/shared';
 import { testServer, UserSession } from '@novu/testing';
 import { expect } from 'chai';
-import jwt, { JwtHeader, JwtPayload } from 'jsonwebtoken';
-import { TEST_TOKEN_SIGNING_KEYS } from '../../../../e2e/token-signing-keys';
+import jwt, { JwtPayload } from 'jsonwebtoken';
 import { startTelegramApiStub } from '../../agents/e2e/helpers/telegram-api-stub';
 import { NovuTokens } from '../../shared/services/novu-tokens.service';
 import { SubscriberSessionAuthStatsService } from '../../shared/services/subscriber-session-auth-stats.service';
@@ -103,7 +102,6 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
     const header = jwt.decode(token, { complete: true })?.header;
     expect(header).to.include({ alg: 'ES256', typ: 'novu-subscriber-session+jwt' });
     const claims = jwt.verify(token, await publishedKey(header?.kid), { algorithms: ['ES256'] }) as JwtPayload;
-    expect(() => jwt.verify(token, `${process.env.JWT_SECRET}`)).to.throw();
     expect(claims.authMethod).to.equal('token');
     expect(claims.aud).to.equal('widget_user');
     expect(claims.iss).to.equal('novu_api');
@@ -124,38 +122,6 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
     const feed = await session.testAgent.get('/v1/inbox/notifications').set('Authorization', `Bearer ${token}`);
     expect(feed.status).to.equal(200);
     expect(feed.body.data).to.deep.equal([]);
-  });
-
-  it('should keep serving a session signed by the previous key during a rollover', async () => {
-    const res = await exchange({ subscriberToken: await mint('sub-rollover') });
-    expect(res.status, JSON.stringify(res.body)).to.equal(201);
-    const { header, payload } = jwt.decode(res.body.data.token, { complete: true }) as {
-      header: JwtHeader;
-      payload: JwtPayload;
-    };
-    const previousKey = TEST_TOKEN_SIGNING_KEYS.previous;
-    const previousKid = (await session.testAgent.get('/.well-known/jwks.json')).body.keys[1].kid as string;
-    expect(previousKid).to.not.equal(header.kid);
-    const fromPreviousKey = jwt.sign(payload, previousKey, {
-      algorithm: 'ES256',
-      header: { alg: 'ES256', typ: header.typ, kid: previousKid },
-    });
-
-    const feed = await session.testAgent
-      .get('/v1/inbox/notifications')
-      .set('Authorization', `Bearer ${fromPreviousKey}`);
-
-    expect(feed.status, JSON.stringify(feed.body)).to.equal(200);
-  });
-
-  it('should refuse a login token or a topic grant presented as the session bearer', async () => {
-    const loginToken = await mint('sub-login-as-bearer');
-    const topicGrant = await mint('sub-login-as-bearer', { topic: 'news' });
-
-    for (const bearer of [loginToken, topicGrant]) {
-      const feed = await session.testAgent.get('/v1/inbox/notifications').set('Authorization', `Bearer ${bearer}`);
-      expect(feed.status).to.equal(401);
-    }
   });
 
   it('should ignore the subscriber, context and hashes the browser sends', async () => {

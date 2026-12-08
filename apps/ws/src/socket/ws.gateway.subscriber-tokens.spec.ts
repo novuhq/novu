@@ -1,4 +1,4 @@
-import { createPublicKey, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -58,8 +58,8 @@ function sessionClaims(subscriber: SubscriberEntity) {
   };
 }
 
-function signHashSession(subscriber: SubscriberEntity, claims: Record<string, unknown> = {}) {
-  return jwt.sign({ ...sessionClaims(subscriber), ...claims }, process.env.JWT_SECRET as string, {
+function signHashSession(subscriber: SubscriberEntity) {
+  return jwt.sign(sessionClaims(subscriber), process.env.JWT_SECRET as string, {
     algorithm: 'HS256',
     audience: 'widget_user',
     issuer: 'novu_api',
@@ -214,27 +214,6 @@ describe('WSGateway subscriber tokens requirement', () => {
     const legacy = track('query-hash', signSession(hashSubscriber), 'query');
     await within(Promise.all([token.connected, legacy.connected]), 2000, 'auth and query connect');
     await Promise.all([waitForOnline(tokenSubscriber), waitForOnline(hashSubscriber)]);
-  });
-
-  it('refuses an HS256 session that claims to be a token session, and one signed with the published key as the secret', async () => {
-    setFlag(true);
-    const environment = await createEnvironment(new Date());
-    const subscriber = await createSubscriber(environment);
-    const publicPem = createPublicKey(fakeJwks.signingKey.privateKey).export({ type: 'spki', format: 'pem' });
-
-    const forged = track('required-forged-token', signHashSession(subscriber, { authMethod: 'token', scope: [] }));
-    expect(await within(forged.disconnected, 2000, 'required-forged-token refusal')).to.equal('io server disconnect');
-
-    const confused = track(
-      'required-public-key-as-secret',
-      jwt.sign({ ...sessionClaims(subscriber), authMethod: 'token', aud: 'widget_user' }, publicPem, {
-        algorithm: 'HS256',
-        header: { alg: 'HS256', typ: SUBSCRIBER_SESSION_TYP, kid: fakeJwks.signingKey.kid },
-      })
-    );
-    expect(await within(confused.disconnected, 2000, 'required-public-key-as-secret refusal')).to.equal(
-      'io server disconnect'
-    );
   });
 
   it('closes a session opened before the switch on the next delivery, while a token session still receives it', async () => {

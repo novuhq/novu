@@ -7,7 +7,6 @@ import sinon from 'sinon';
 // The generated API SDK validates responses with `zod/v3`, so its validation errors are v3 `ZodError`s.
 import { ZodError } from 'zod/v3';
 import { bootstrap } from '../src/bootstrap';
-import { TEST_TOKEN_SIGNING_KEYS_ENV } from './token-signing-keys';
 
 let databaseConnection: Connection;
 const dalService = new DalService();
@@ -318,8 +317,6 @@ function logE2EFailure(error: unknown): void {
 }
 
 before(async () => {
-  process.env.NOVU_TOKEN_SIGNING_KEYS = TEST_TOKEN_SIGNING_KEYS_ENV;
-
   /**
    * disable truncating for better error messages - https://www.chaijs.com/guide/styles/#configtruncatethreshold
    */
