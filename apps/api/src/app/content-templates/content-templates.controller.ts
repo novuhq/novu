@@ -8,11 +8,10 @@ import {
   CompileInAppTemplateCommand,
   CompileStepTemplate,
   CompileStepTemplateCommand,
+  createLegacyI18nInstance,
   PinoLogger,
 } from '@novu/application-generic';
 import { IEmailBlock, IMessageCTA, MessageTemplateContentType, UserSessionData } from '@novu/shared';
-import { format } from 'date-fns';
-import i18next from 'i18next';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { TRANSLATIONS_SERVICE } from '../shared/constants';
 import { UserSession } from '../shared/framework/user.decorator';
@@ -168,28 +167,12 @@ export class ContentTemplatesController {
           environmentId,
           organizationId
         );
-        const instance = i18next.createInstance();
-        await instance.init({
+        return await createLegacyI18nInstance({
           resources,
-          ns: namespaces,
-          defaultNS: false,
-          nsSeparator: '.',
-          lng: locale || 'en',
-          compatibilityJSON: 'v2',
+          namespaces,
+          locale: locale || 'en',
           fallbackLng: defaultLocale,
-          interpolation: {
-            formatSeparator: ',',
-            format(value, formatting, lng) {
-              if (value && formatting && !Number.isNaN(Date.parse(value))) {
-                return format(new Date(value), formatting);
-              }
-
-              return String(value ?? '');
-            },
-          },
         });
-
-        return instance;
       }
     } catch (e) {
       this.logger.error({ err: e }, `Unexpected error while importing enterprise modules`);

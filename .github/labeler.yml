@@ -14,6 +14,8 @@
   - enterprise/workers/thalamus-observer/**/*
 '@novu/socket-worker':
   - enterprise/workers/socket/**/*
+'@novu/mcp-server':
+  - apps/mcp-server/**/*
 '@novu/dal':
   - libs/dal/**/*
 '@novu/shared':
