@@ -99,7 +99,7 @@ export class ManagedAgentService implements OnModuleInit {
 
   onModuleInit() {
     this.webhookHandlers = parseSecretList(process.env.THALAMUS_WEBHOOK_SECRET).map((secret) =>
-      this.createWebhookHandler(secret)
+      this.buildWebhookHandler(secret)
     );
   }
 
@@ -366,7 +366,7 @@ export class ManagedAgentService implements OnModuleInit {
     return undefined;
   }
 
-  private createWebhookHandler(secret: string): WebhookHandler {
+  private buildWebhookHandler(secret: string): WebhookHandler {
     return createWebhookHandler({
       secret,
       onSessionEvents: (context) => this.eventHandler.createHandlers(context),

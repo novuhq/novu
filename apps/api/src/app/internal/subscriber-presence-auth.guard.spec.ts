@@ -42,6 +42,7 @@ describe('SubscriberPresenceAuthGuard: INTERNAL_SERVICES_API_KEY holds a list', 
   before(() => {
     process.env.JWT_SECRET = 'presence-guard-test-secret';
     process.env.INTERNAL_SERVICES_API_KEY = 'old,new';
+    // Registers the passport strategy the guard falls back to
     new SubscriberJwtStatelessStrategy();
   });
 

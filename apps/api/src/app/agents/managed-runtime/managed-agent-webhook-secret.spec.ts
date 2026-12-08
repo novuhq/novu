@@ -94,12 +94,14 @@ describe('ManagedAgentService.handleWebhook: THALAMUS_WEBHOOK_SECRET holds a lis
     });
   }
 
-  it('returns a non-401 result from the matching secret as is', async () => {
-    onFinish.rejects(new Error('handler failed'));
+  for (const secret of ['old', 'new']) {
+    it(`returns the failure of an event signed with "${secret}" as is, handled once`, async () => {
+      onFinish.rejects(new Error('handler failed'));
 
-    expect(await deliver(signed('new', body))).to.equal(500);
-    expect(onFinish.callCount).to.equal(1);
-  });
+      expect(await deliver(signed(secret, body))).to.equal(500);
+      expect(onFinish.callCount).to.equal(1);
+    });
+  }
 });
 
 describe('ManagedAgentProviderFactory observer: THALAMUS_WEBHOOK_SECRET holds a list', () => {
