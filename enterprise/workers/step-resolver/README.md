@@ -211,6 +211,16 @@ The EU `apps/api` and `apps/worker` stacks (GitHub environment `production-eu`, 
 
 `apps/api` uses all six deploy/runtime variables above. `apps/worker` uses `STEP_RESOLVER_DISPATCH_URL` and `STEP_RESOLVER_HMAC_SECRET` (runtime only).
 
+### Rotating `STEP_RESOLVER_HMAC_SECRET`
+
+`STEP_RESOLVER_HMAC_SECRET` takes a list separated by commas, spaces or newlines. The API and the worker sign with the first value. This dispatch worker accepts a signature made with any value. One value works as before.
+
+The secret lives in `apps/api`, `apps/worker` and this worker (per wrangler environment). Roll each step out to all three before starting the next:
+
+1. Set `old,new` everywhere. Requests are still signed with `old`, and every service now accepts `new`.
+2. Set `new,old` everywhere. Requests are signed with `new`, and `old` is still accepted from services that have not switched yet.
+3. Set `new` everywhere.
+
 ### LaunchDarkly feature flags
 
 Step resolver is gated by `IS_STEP_RESOLVER_ENABLED` and `IS_ACTION_STEP_RESOLVER_ENABLED`. The API already sends `region` context from `NOVU_REGION` to LaunchDarkly. Extend existing US targeting to include `region = eu` before enabling step resolver for EU customers.

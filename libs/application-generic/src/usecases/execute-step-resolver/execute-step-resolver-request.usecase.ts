@@ -12,6 +12,7 @@ import { InstrumentUsecase } from '../../instrumentation';
 import { PinoLogger } from '../../logging';
 import { RETRYABLE_ERROR_CODES } from '../../services/http-client';
 import { sanitizeHtmlInObject } from '../../services/sanitize/sanitizer.service';
+import { parseSecretList } from '../../utils/secret-list';
 import {
   BridgeError,
   ExecuteBridgeRequestCommand,
@@ -104,7 +105,7 @@ export class ExecuteStepResolverRequest {
   async execute(command: ExecuteBridgeRequestCommand): Promise<ExecuteOutput> {
     const startTime = performance.now();
     const dispatchUrl = process.env.STEP_RESOLVER_DISPATCH_URL;
-    const hmacSecret = process.env.STEP_RESOLVER_HMAC_SECRET;
+    const [hmacSecret] = parseSecretList(process.env.STEP_RESOLVER_HMAC_SECRET);
 
     if (!dispatchUrl) {
       throw new NotFoundException('Step resolver dispatch URL is not configured');

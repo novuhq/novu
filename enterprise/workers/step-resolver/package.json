@@ -17,7 +17,8 @@
     "deploy:staging": "wrangler deploy --env staging",
     "deploy:production": "wrangler deploy --env production",
     "deploy:production-eu": "wrangler deploy --env production-eu",
-    "regional-services:production-eu": "bash scripts/configure-eu-regional-hostname.sh"
+    "regional-services:production-eu": "bash scripts/configure-eu-regional-hostname.sh",
+    "test": "node --test --test-reporter=spec test/*.test.mts"
   },
   "devDependencies": {
     "typescript": "^5.5.2",

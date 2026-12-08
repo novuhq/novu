@@ -1,3 +1,4 @@
+import { parseSecretList } from '../../../../libs/application-generic/src/utils/secret-list';
 import { validateHmacSignature } from './auth/hmac';
 import type { Env } from './types';
 import { generateStepResolverWorkerId } from './utils/worker-id';
@@ -137,7 +138,8 @@ export default {
       );
     }
 
-    if (!env.STEP_RESOLVER_HMAC_SECRET) {
+    const hmacSecrets = parseSecretList(env.STEP_RESOLVER_HMAC_SECRET);
+    if (hmacSecrets.length === 0) {
       logError('Dispatch worker configuration missing HMAC secret', {
         requestId,
         organizationId,
@@ -171,7 +173,7 @@ export default {
 
     const bodyString = new TextDecoder().decode(bodyBytes);
 
-    const hmacValidation = await validateHmacSignature(signatureHeader, env.STEP_RESOLVER_HMAC_SECRET, bodyString);
+    const hmacValidation = await validateHmacSignature(signatureHeader, hmacSecrets, bodyString);
 
     if (!hmacValidation.valid) {
       logWarn('Rejected request due to invalid HMAC signature', {

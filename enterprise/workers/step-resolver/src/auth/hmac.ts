@@ -44,12 +44,12 @@ async function createHmacSubtle(secretKey: string, data: string): Promise<string
 }
 
 /**
- * Validate HMAC signature from X-Novu-Signature header.
+ * Validate HMAC signature from X-Novu-Signature header against any of the configured keys.
  * Uses the same format as Framework Bridge: t={timestamp},v1={hmac}
  */
 export async function validateHmacSignature(
   signatureHeader: string,
-  secretKey: string,
+  secretKeys: readonly string[],
   payloadString: string,
   toleranceMs: number = DEFAULT_TIMESTAMP_TOLERANCE_MS
 ): Promise<{ valid: boolean; error?: string }> {
@@ -72,20 +72,25 @@ export async function validateHmacSignature(
     return { valid: false, error: 'Signature expired' };
   }
 
-  const expectedSignature = await createHmacSubtle(secretKey, `${timestamp}.${payloadString}`);
+  for (const secretKey of secretKeys) {
+    if (await signatureMatches(secretKey, `${timestamp}.${payloadString}`, providedSignature)) {
+      return { valid: true };
+    }
+  }
+
+  return { valid: false, error: 'Signature mismatch' };
+}
+
+async function signatureMatches(secretKey: string, signedPayload: string, providedSignature: string): Promise<boolean> {
+  const expectedSignature = await createHmacSubtle(secretKey, signedPayload);
 
   const encoder = new TextEncoder();
   const expectedBuffer = encoder.encode(expectedSignature);
   const providedBuffer = encoder.encode(providedSignature);
 
   const lengthsMatch = expectedBuffer.byteLength === providedBuffer.byteLength;
-  const isEqual = lengthsMatch
+
+  return lengthsMatch
     ? crypto.subtle.timingSafeEqual(expectedBuffer, providedBuffer)
     : !crypto.subtle.timingSafeEqual(providedBuffer, providedBuffer);
-
-  if (!isEqual) {
-    return { valid: false, error: 'Signature mismatch' };
-  }
-
-  return { valid: true };
 }
