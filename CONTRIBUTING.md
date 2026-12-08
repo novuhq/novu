@@ -19,28 +19,28 @@ You can open a new issue with this [issue form](https://github.com/novuhq/novu/i
 
 ### Requirements
 
-- Node.js v22.23.0 (LTS)
+- Node.js v24.23.0 (LTS)
 
-  - To install Node.js v22.23.0 (LTS) through NVM (Node Version Manager), follow these steps:
+  - To install Node.js v24.23.0 (LTS) through NVM (Node Version Manager), follow these steps:
 
     1. Open your terminal.
 
     2. Install NVM if you haven't already. You can install NVM by following the instructions at [NVM GitHub](https://github.com/nvm-sh/nvm).
 
-    3. Once NVM is installed, run the following command to install and use Node.js v22.23.0:
+    3. Once NVM is installed, run the following command to install and use Node.js v24.23.0:
 
        ```bash
-       nvm install 22.23.0
+       nvm install 24.23.0
 
-       nvm use 22.23.0
+       nvm use 24.23.0
 
-       node -v # output: v22.23.0
+       node -v # output: v24.23.0
        ```
 
-    4. You can set Node.js v22.23.0 as your default version with the following command:
+    4. You can set Node.js v24.23.0 as your default version with the following command:
 
        ```bash
-       nvm alias default 22.23.0
+       nvm alias default 24.23.0
 
        ```
 

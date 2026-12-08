@@ -686,7 +686,7 @@ overrides:
   # preserves backward-compatible subpath exports (`./lib/*` → `./dist/cjs/*`)
   # so consumers that `require('nodemailer/lib/addressparser')` and
   # `require('nodemailer/lib/shared')` keep resolving. Repo-wide `engines`
-  # already requires Node >=22, satisfying nodemailer 10's `>=20` floor.
+  # already requires Node >=24, satisfying nodemailer 10's `>=20` floor.
   nodemailer@<10.1.4: ^10.1.4
   # GHSA-pqg4-j6r4-53mv (critical): shell-quote `quote()` command injection via a
   # line terminator in a token following a `{ comment }` token. Patched in 1.11.0
