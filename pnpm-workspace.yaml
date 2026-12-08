@@ -789,6 +789,13 @@ overrides:
   # 21.x line keeps compatibility; 21.0 removed only legacy registry APIs
   # that vitest's happy-dom-environment does not depend on.
   happy-dom@>=17.0.0 <21.0.4: ^21.0.4
+  # GHSA-6jcc-5g8w-32mx (moderate): i18next `deepExtend` recurses into
+  # inherited built-ins, allowing corruption of shared built-in objects (DoS).
+  # Patched in 26.3.4. apps/api, apps/worker and libs/application-generic depend on
+  # ^26.3.4 directly; this override also lifts enterprise/packages/translation.
+  # The v1 translation path keeps its i18next 23 behaviour (v2 plural keys, date-fns
+  # formatting) through createLegacyI18nInstance in libs/application-generic.
+  i18next@<26.3.4: ^26.3.4
 
 # allowBuilds replaces onlyBuiltDependencies (and other build-dependency settings) in pnpm v11.
 # Values map package names to `true` (always allow scripts) or `false` (always deny).

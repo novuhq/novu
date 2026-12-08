@@ -137,7 +137,8 @@ export class WorkflowController {
   @ApiBody({ type: SyncWorkflowDto, description: 'Sync workflow details' })
   @ApiResponse(WorkflowResponseDto)
   @SdkMethodName('sync')
-  @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
+  // Writes into another environment, like publishing one, so it also needs ENVIRONMENT_WRITE.
+  @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE, PermissionsEnum.ENVIRONMENT_WRITE)
   async sync(
     @UserSession() user: UserSessionData,
     @Param('workflowId', ParseSlugIdPipe) workflowIdOrInternalId: string,

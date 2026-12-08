@@ -4,18 +4,16 @@ import {
   AgentIntegrationRepository,
   AgentRepository,
   ChannelConnectionRepository,
-  EnvironmentRepository,
   IntegrationRepository,
 } from '@novu/dal';
 import { ChannelEndpointByType, ChatProviderIdEnum, ENDPOINT_TYPES } from '@novu/shared';
 import axios from 'axios';
 import { expect } from 'chai';
-import { createHmac } from 'crypto';
 import sinon from 'sinon';
 import { CreateChannelConnection } from '../../../../channel-connections/usecases/create-channel-connection/create-channel-connection.usecase';
 import { UpdateChannelConnection } from '../../../../channel-connections/usecases/update-channel-connection/update-channel-connection.usecase';
 import { CreateChannelEndpoint } from '../../../../channel-endpoints/usecases/create-channel-endpoint/create-channel-endpoint.usecase';
-import { encodeOAuthState } from '../../generate-chat-oath-url/chat-oauth-state.util';
+import type { ChatOAuthState } from '../../generate-chat-oath-url/chat-oauth-state';
 import { ResponseTypeEnum } from '../chat-oauth-callback.response';
 import { SlackOauthCallbackCommand } from './slack-oauth-callback.command';
 import { SlackOauthCallback } from './slack-oauth-callback.usecase';
@@ -24,7 +22,6 @@ type SlackUserEndpoint = ChannelEndpointByType[typeof ENDPOINT_TYPES.SLACK_USER]
 
 const MOCK_ENVIRONMENT_ID = 'env-id-123';
 const MOCK_ORGANIZATION_ID = 'org-id-456';
-const MOCK_API_KEY = 'test-api-key-for-hmac';
 const MOCK_CLIENT_ID = 'slack-client-id';
 const MOCK_SECRET_KEY = 'slack-secret-key';
 const MOCK_INTEGRATION_IDENTIFIER = 'slack-integration';
@@ -53,13 +50,6 @@ function buildMockIntegration(overrides: Record<string, unknown> = {}) {
   } as any;
 }
 
-function buildEncodedState(payload: Record<string, unknown>): string {
-  const payloadStr = JSON.stringify({ ...payload, timestamp: Date.now() });
-  const signature = createHmac('sha256', MOCK_API_KEY).update(payloadStr).digest('hex');
-
-  return encodeOAuthState(payloadStr, signature);
-}
-
 function buildSlackAuthResponse(overrides: Record<string, unknown> = {}) {
   return {
     ok: true,
@@ -72,7 +62,6 @@ function buildSlackAuthResponse(overrides: Record<string, unknown> = {}) {
 
 function createSlackOauthCallbackHarness() {
   const integrationRepository = sinon.createStubInstance(IntegrationRepository);
-  const environmentRepository = sinon.createStubInstance(EnvironmentRepository);
   const channelConnectionRepository = sinon.createStubInstance(ChannelConnectionRepository);
   const createChannelConnection = sinon.createStubInstance(CreateChannelConnection);
   const updateChannelConnection = sinon.createStubInstance(UpdateChannelConnection);
@@ -85,7 +74,6 @@ function createSlackOauthCallbackHarness() {
 
   const usecase = new SlackOauthCallback(
     integrationRepository as any,
-    environmentRepository as any,
     getNovuProviderCredentials as any,
     channelConnectionRepository as any,
     createChannelConnection as any,
@@ -99,7 +87,6 @@ function createSlackOauthCallbackHarness() {
   return {
     usecase,
     integrationRepository,
-    environmentRepository,
     channelConnectionRepository,
     createChannelConnection,
     updateChannelConnection,
@@ -122,13 +109,6 @@ describe('SlackOauthCallback — autoLinkUser', () => {
     originalApiRootUrl = process.env.API_ROOT_URL;
     process.env.API_ROOT_URL = MOCK_API_ROOT_URL;
 
-    harness.environmentRepository.findOne.resolves({
-      _id: MOCK_ENVIRONMENT_ID,
-      apiKeys: [{ key: MOCK_API_KEY }],
-    } as any);
-
-    harness.environmentRepository.getApiKeys.resolves([{ key: MOCK_API_KEY }] as any);
-
     harness.integrationRepository.findOne.resolves(buildMockIntegration());
     harness.channelConnectionRepository.findOne.resolves(null);
     harness.channelConnectionRepository.buildContextExactMatchQuery.returns({});
@@ -145,21 +125,20 @@ describe('SlackOauthCallback — autoLinkUser', () => {
   });
 
   it('should create connection AND endpoint when autoLinkUser=true, subscriberId, and authed_user.id are present', async () => {
-    const state = buildEncodedState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.Slack,
       subscriberId: MOCK_SUBSCRIBER_ID,
       autoLinkUser: true,
-    });
+    } satisfies ChatOAuthState;
 
     const command = SlackOauthCallbackCommand.create({
       providerCode: 'slack-code',
-      state,
     });
 
-    await harness.usecase.execute(command);
+    await harness.usecase.execute(command, state);
 
     expect(harness.createChannelConnection.execute.calledOnce).to.be.true;
     expect(harness.createChannelEndpoint.execute.calledOnce).to.be.true;
@@ -175,82 +154,78 @@ describe('SlackOauthCallback — autoLinkUser', () => {
       data: buildSlackAuthResponse({ authed_user: undefined }),
     });
 
-    const state = buildEncodedState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.Slack,
       subscriberId: MOCK_SUBSCRIBER_ID,
       autoLinkUser: true,
-    });
+    } satisfies ChatOAuthState;
 
     const command = SlackOauthCallbackCommand.create({
       providerCode: 'slack-code',
-      state,
     });
 
-    await harness.usecase.execute(command);
+    await harness.usecase.execute(command, state);
 
     expect(harness.createChannelConnection.execute.calledOnce).to.be.true;
     expect(harness.createChannelEndpoint.execute.called).to.be.false;
   });
 
   it('should create connection but skip endpoint when autoLinkUser=false even if subscriberId and authed_user.id are present', async () => {
-    const state = buildEncodedState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.Slack,
       subscriberId: MOCK_SUBSCRIBER_ID,
       autoLinkUser: false,
-    });
+    } satisfies ChatOAuthState;
 
     const command = SlackOauthCallbackCommand.create({
       providerCode: 'slack-code',
-      state,
     });
 
-    await harness.usecase.execute(command);
+    await harness.usecase.execute(command, state);
 
     expect(harness.createChannelConnection.execute.calledOnce).to.be.true;
     expect(harness.createChannelEndpoint.execute.called).to.be.false;
   });
 
   it('should create connection but skip endpoint when autoLinkUser is absent (raw API callers default to false)', async () => {
-    const state = buildEncodedState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.Slack,
       subscriberId: MOCK_SUBSCRIBER_ID,
-    });
+    } satisfies ChatOAuthState;
 
     const command = SlackOauthCallbackCommand.create({
       providerCode: 'slack-code',
-      state,
     });
 
-    await harness.usecase.execute(command);
+    await harness.usecase.execute(command, state);
 
     expect(harness.createChannelConnection.execute.calledOnce).to.be.true;
     expect(harness.createChannelEndpoint.execute.called).to.be.false;
   });
 
   it('should create connection but skip endpoint when autoLinkUser=true but subscriberId is absent', async () => {
-    const state = buildEncodedState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.Slack,
       autoLinkUser: true,
-    });
+    } satisfies ChatOAuthState;
 
     const command = SlackOauthCallbackCommand.create({
       providerCode: 'slack-code',
-      state,
     });
 
-    await harness.usecase.execute(command);
+    await harness.usecase.execute(command, state);
 
     expect(harness.createChannelConnection.execute.calledOnce).to.be.true;
     expect(harness.createChannelEndpoint.execute.called).to.be.false;
@@ -266,11 +241,6 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
 
     originalApiRootUrl = process.env.API_ROOT_URL;
     process.env.API_ROOT_URL = MOCK_API_ROOT_URL;
-
-    harness.environmentRepository.findOne.resolves({
-      _id: MOCK_ENVIRONMENT_ID,
-      apiKeys: [{ key: MOCK_API_KEY }],
-    } as any);
 
     harness.integrationRepository.findOne.resolves(buildMockIntegration());
     harness.channelConnectionRepository.buildContextExactMatchQuery.returns({});
@@ -297,21 +267,20 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
       contextKeys: [],
     } as any);
 
-    const state = buildEncodedState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.Slack,
       identifier: MOCK_CONNECTION_IDENTIFIER,
       subscriberId: MOCK_SUBSCRIBER_ID,
-    });
+    } satisfies ChatOAuthState;
 
     const command = SlackOauthCallbackCommand.create({
       providerCode: 'slack-code',
-      state,
     });
 
-    await harness.usecase.execute(command);
+    await harness.usecase.execute(command, state);
 
     expect(harness.createChannelConnection.execute.called).to.be.false;
     expect(harness.updateChannelConnection.execute.calledOnce).to.be.true;
@@ -342,7 +311,7 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
       caller: { subscriberId: MOCK_SUBSCRIBER_ID, connectionMode: 'subscriber', context: { tenant: 'acme' } },
       allowed: true,
     },
-  ];
+  ] satisfies { name: string; connection: object; caller: Partial<ChatOAuthState>; allowed: boolean }[];
 
   for (const { name, connection, caller, allowed } of ownershipCases) {
     it(`reconnect by identifier ${name}`, async () => {
@@ -350,18 +319,18 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
         .onFirstCall()
         .resolves({ identifier: MOCK_CONNECTION_IDENTIFIER, ...connection } as any);
 
-      const state = buildEncodedState({
+      const state = {
         environmentId: MOCK_ENVIRONMENT_ID,
         organizationId: MOCK_ORGANIZATION_ID,
         integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
         providerId: ChatProviderIdEnum.Slack,
         identifier: MOCK_CONNECTION_IDENTIFIER,
         ...caller,
-      });
+      } satisfies ChatOAuthState;
 
       let error: unknown;
       try {
-        await harness.usecase.execute(SlackOauthCallbackCommand.create({ providerCode: 'slack-code', state }));
+        await harness.usecase.execute(SlackOauthCallbackCommand.create({ providerCode: 'slack-code' }), state);
       } catch (err) {
         error = err;
       }
@@ -387,7 +356,7 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
       identifier: MOCK_CONNECTION_IDENTIFIER,
     } as any);
 
-    const state = buildEncodedState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
@@ -395,14 +364,13 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
       identifier: MOCK_CONNECTION_IDENTIFIER,
       subscriberId: MOCK_SUBSCRIBER_ID,
       autoLinkUser: true,
-    });
+    } satisfies ChatOAuthState;
 
     const command = SlackOauthCallbackCommand.create({
       providerCode: 'slack-code',
-      state,
     });
 
-    await harness.usecase.execute(command);
+    await harness.usecase.execute(command, state);
 
     expect(harness.createChannelConnection.execute.called).to.be.false;
     expect(harness.updateChannelConnection.execute.calledOnce).to.be.true;
@@ -419,20 +387,19 @@ describe('SlackOauthCallback — reconnect token refresh', () => {
       identifier: 'existing-generated-identifier',
     } as any);
 
-    const state = buildEncodedState({
+    const state = {
       environmentId: MOCK_ENVIRONMENT_ID,
       organizationId: MOCK_ORGANIZATION_ID,
       integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
       providerId: ChatProviderIdEnum.Slack,
       subscriberId: MOCK_SUBSCRIBER_ID,
-    });
+    } satisfies ChatOAuthState;
 
     const command = SlackOauthCallbackCommand.create({
       providerCode: 'slack-code',
-      state,
     });
 
-    await harness.usecase.execute(command);
+    await harness.usecase.execute(command, state);
 
     expect(harness.createChannelConnection.execute.called).to.be.false;
     expect(harness.updateChannelConnection.execute.calledOnce).to.be.true;
@@ -456,10 +423,6 @@ describe('SlackOauthCallback — Agent Inbox result page', () => {
     process.env.API_ROOT_URL = MOCK_API_ROOT_URL;
     process.env.HUMAN_DASHBOARD_URL = 'https://agentinbox.md';
 
-    harness.environmentRepository.findOne.resolves({
-      _id: MOCK_ENVIRONMENT_ID,
-      apiKeys: [{ key: MOCK_API_KEY }],
-    } as any);
     harness.integrationRepository.findOne.resolves(buildMockIntegration());
     harness.channelConnectionRepository.findOne.resolves(null);
     harness.channelConnectionRepository.buildContextExactMatchQuery.returns({});
@@ -479,17 +442,16 @@ describe('SlackOauthCallback — Agent Inbox result page', () => {
     }
   });
 
-  function connectCommand(overrides: Record<string, unknown> = {}) {
-    const state = buildEncodedState({
-      environmentId: MOCK_ENVIRONMENT_ID,
-      organizationId: MOCK_ORGANIZATION_ID,
-      integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
-      providerId: ChatProviderIdEnum.Slack,
-      subscriberId: MOCK_SUBSCRIBER_ID,
-      ...overrides,
-    });
+  const connectState = {
+    environmentId: MOCK_ENVIRONMENT_ID,
+    organizationId: MOCK_ORGANIZATION_ID,
+    integrationIdentifier: MOCK_INTEGRATION_IDENTIFIER,
+    providerId: ChatProviderIdEnum.Slack,
+    subscriberId: MOCK_SUBSCRIBER_ID,
+  } satisfies ChatOAuthState;
 
-    return SlackOauthCallbackCommand.create({ providerCode: 'slack-code', state });
+  function connect() {
+    return harness.usecase.execute(SlackOauthCallbackCommand.create({ providerCode: 'slack-code' }), connectState);
   }
 
   it('sends an Agent Inbox Slack app to the public result page', async () => {
@@ -505,7 +467,7 @@ describe('SlackOauthCallback — Agent Inbox result page', () => {
       })
     );
 
-    const result = await harness.usecase.execute(connectCommand());
+    const result = await connect();
 
     expect(result.type).to.equal(ResponseTypeEnum.URL);
     expect(result.result).to.equal('https://agentinbox.md/connect/slack/result?status=connected');
@@ -519,7 +481,7 @@ describe('SlackOauthCallback — Agent Inbox result page', () => {
       buildMockIntegration({ credentials: { clientId: MOCK_CLIENT_ID, secretKey: MOCK_SECRET_KEY } })
     );
 
-    const result = await harness.usecase.execute(connectCommand());
+    const result = await connect();
 
     expect(result.result).to.equal(
       'https://agentinbox.md/connect/slack/result?status=connected&shape=drop&color=coral'
@@ -527,7 +489,7 @@ describe('SlackOauthCallback — Agent Inbox result page', () => {
   });
 
   it('keeps the API page for a Slack app that is not an Agent Inbox agent', async () => {
-    const result = await harness.usecase.execute(connectCommand());
+    const result = await connect();
 
     expect(result.type).to.equal(ResponseTypeEnum.HTML);
     expect(result.result).to.contain('Connection complete');
@@ -540,7 +502,7 @@ describe('SlackOauthCallback — Agent Inbox result page', () => {
       })
     );
 
-    const result = await harness.usecase.execute(connectCommand());
+    const result = await connect();
 
     expect(result.type).to.equal(ResponseTypeEnum.URL);
     expect(result.result).to.equal('https://example.com/done');
@@ -562,7 +524,7 @@ describe('SlackOauthCallback — Agent Inbox result page', () => {
       })
     );
 
-    const result = await harness.usecase.execute(connectCommand());
+    const result = await connect();
 
     expect(result.type).to.equal(ResponseTypeEnum.URL);
     expect(result.result).to.equal('https://agentinbox.md/connect/slack/result?status=connected');
@@ -574,17 +536,13 @@ describe('SlackOauthCallback — Agent Inbox result page', () => {
   it('sends a failed Agent Inbox install to the error result page', async () => {
     harness.agentIntegrationRepository.find.resolves([{ _agentId: 'agent-1' }] as any);
     harness.agentRepository.findOne.resolves({ _id: 'agent-1' } as any);
-    const command = connectCommand();
-
-    const redirectUrl = await harness.usecase.resolveHumanRelayErrorRedirect(command.state);
+    const redirectUrl = await harness.usecase.resolveHumanRelayErrorRedirect(connectState);
 
     expect(redirectUrl).to.equal('https://agentinbox.md/connect/slack/result?status=error');
   });
 
   it('leaves a failed non-Agent-Inbox install on the existing error path', async () => {
-    const command = connectCommand();
-
-    const redirectUrl = await harness.usecase.resolveHumanRelayErrorRedirect(command.state);
+    const redirectUrl = await harness.usecase.resolveHumanRelayErrorRedirect(connectState);
 
     expect(redirectUrl).to.equal(null);
   });

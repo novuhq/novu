@@ -90,7 +90,9 @@ function ChecklistRow({ item, hasLine }: { item: ChecklistItem; hasLine: boolean
       return (
         <li className="flex gap-2">
           <Rail dot={<RiLoader4Line className="size-2.5 animate-spin text-text-sub" />} hasLine={false} />
-          <div className="min-w-0 flex-1 pb-2 pt-0.5">
+          {/* A flex column, as in a step row: the inline-block label would otherwise sit on the thread's 24px line,
+              below the spinner. */}
+          <div className="flex min-w-0 flex-1 flex-col items-start pb-2 pt-0.5">
             <Shimmer key={item.label} as="span" className="text-label-xs">
               {item.label}
             </Shimmer>

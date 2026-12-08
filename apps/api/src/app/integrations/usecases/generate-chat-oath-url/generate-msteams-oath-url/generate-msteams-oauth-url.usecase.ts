@@ -1,31 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { createHash } from '@novu/application-generic';
-import { EnvironmentRepository, ICredentialsEntity, IntegrationEntity, SubscriberRepository } from '@novu/dal';
+import { ICredentialsEntity, IntegrationEntity, SubscriberRepository } from '@novu/dal';
 import { ChatProviderIdEnum, ContextPayload } from '@novu/shared';
 import { buildAgentApiRootUrl } from '../../../../agents/shared/util/agent-api-root-url';
-import { areHexDigestsEqual } from '../../../../shared/helpers/timing-safe-equal';
+import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
 import { CHAT_OAUTH_CALLBACK_PATH } from '../chat-oauth.constants';
-import { encodeOAuthState, splitOAuthState } from '../chat-oauth-state.util';
+import { ChatOAuthState, OAuthMode, signChatOAuthState } from '../chat-oauth-state';
 import { GenerateMsTeamsOauthUrlCommand } from './generate-msteams-oauth-url.command';
 
-export type OAuthMode = 'connect' | 'link_user';
-
 export const MS_TEAMS_LINK_USER_OAUTH_SCOPES = ['openid', 'profile', 'User.Read'] as const;
-
-export type StateData = {
-  identifier?: string;
-  subscriberId?: string;
-  context?: ContextPayload;
-  /** Trusted, session-validated context keys. When present the callback persists these directly. */
-  contextKeys?: string[];
-  environmentId: string;
-  organizationId: string;
-  integrationIdentifier: string;
-  providerId: ChatProviderIdEnum;
-  timestamp: number;
-  mode?: OAuthMode;
-  autoLinkUser?: boolean;
-};
 
 @Injectable()
 export class GenerateMsTeamsOauthUrl {
@@ -42,7 +24,7 @@ export class GenerateMsTeamsOauthUrl {
   private readonly MS_TEAMS_ADMIN_CONSENT_URL = 'https://login.microsoftonline.com/organizations/v2.0/adminconsent?';
 
   constructor(
-    private environmentRepository: EnvironmentRepository,
+    private novuTokens: NovuTokens,
     private subscriberRepository: SubscriberRepository
   ) {}
 
@@ -57,7 +39,7 @@ export class GenerateMsTeamsOauthUrl {
       throw new NotFoundException('MS Teams integration missing clientId');
     }
 
-    const secureState = await this.createSecureState(
+    const secureState = this.createSecureState(
       command.integration,
       command.subscriberId,
       command.context,
@@ -135,7 +117,7 @@ export class GenerateMsTeamsOauthUrl {
     return `https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize?${oauthParams.toString()}`;
   }
 
-  private async createSecureState(
+  private createSecureState(
     integration: IntegrationEntity,
     subscriberId?: string,
     context?: ContextPayload,
@@ -143,14 +125,14 @@ export class GenerateMsTeamsOauthUrl {
     mode?: OAuthMode,
     autoLinkUser?: boolean,
     contextKeys?: string[]
-  ): Promise<string> {
+  ): string {
     const { _environmentId, _organizationId, identifier, providerId } = integration;
 
     // A session-validated context is carried as trusted keys; drop the raw payload
     // so a mismatched body.context can never ride along in the signed state.
     const hasContextKeys = Boolean(contextKeys?.length);
 
-    const stateData: StateData = {
+    const stateData: ChatOAuthState = {
       identifier: connectionIdentifier,
       subscriberId,
       context: hasContextKeys ? undefined : context,
@@ -159,43 +141,11 @@ export class GenerateMsTeamsOauthUrl {
       organizationId: _organizationId,
       integrationIdentifier: identifier,
       providerId: providerId as ChatProviderIdEnum,
-      timestamp: Date.now(),
       mode,
       autoLinkUser,
     };
 
-    const payload = JSON.stringify(stateData);
-    const secret = await this.getEnvironmentApiKey(_environmentId);
-    const signature = createHash(secret, payload);
-
-    if (!signature) {
-      throw new BadRequestException('Failed to create OAuth state signature');
-    }
-
-    return encodeOAuthState(payload, signature);
-  }
-
-  static async validateAndDecodeState(state: string, environmentApiKey: string): Promise<StateData> {
-    try {
-      const { payload, signature } = splitOAuthState(state);
-
-      const expectedSignature = createHash(environmentApiKey, payload);
-      if (!areHexDigestsEqual(expectedSignature, signature)) {
-        throw new Error('Invalid state signature');
-      }
-
-      const data = JSON.parse(payload);
-
-      // Validate timestamp (5 minutes expiry)
-      const FIVE_MINUTES = 5 * 60 * 1000;
-      if (Date.now() - data.timestamp > FIVE_MINUTES) {
-        throw new Error('OAuth state expired');
-      }
-
-      return data;
-    } catch {
-      throw new BadRequestException('Invalid OAuth state parameter');
-    }
+    return signChatOAuthState(this.novuTokens, stateData);
   }
 
   static buildRedirectUri(): string {
@@ -212,15 +162,5 @@ export class GenerateMsTeamsOauthUrl {
     }
 
     return integration.credentials;
-  }
-
-  private async getEnvironmentApiKey(environmentId: string): Promise<string> {
-    const apiKeys = await this.environmentRepository.getApiKeys(environmentId);
-
-    if (!apiKeys.length) {
-      throw new NotFoundException(`Environment ID: ${environmentId} not found`);
-    }
-
-    return apiKeys[0].key;
   }
 }

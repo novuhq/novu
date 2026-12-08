@@ -203,6 +203,7 @@ overrides:
   moment@>=2.29.2 <2.31.0: ^2.31.0
   zod@>=4.0.0 <4.6.6: ^4.6.6
   happy-dom@>=17.0.0 <21.0.4: ^21.0.4
+  i18next@<26.3.4: ^26.3.4
 
 packageExtensionsChecksum: sha256-K7efP6uJ8xzECMUv4MBhVNrJwJl/Tzb5xsaDF0KK4Xw=
 
@@ -612,8 +613,8 @@ importers:
         specifier: ^8.2.0
         version: 8.2.0
       i18next:
-        specifier: ^23.7.6
-        version: 23.7.11
+        specifier: ^26.3.4
+        version: 26.7.2(typescript@6.0.3)
       ioredis:
         specifier: 5.11.1
         version: 5.11.1
@@ -1777,8 +1778,8 @@ importers:
         specifier: ^8.2.0
         version: 8.2.0
       i18next:
-        specifier: ^23.7.6
-        version: 23.7.11
+        specifier: ^26.3.4
+        version: 26.7.2(typescript@6.0.3)
       inline-css:
         specifier: ^4.0.3
         version: 4.0.3(debug@4.4.3)
@@ -2645,8 +2646,8 @@ importers:
         specifier: ^1.1.9
         version: 1.1.9
       i18next:
-        specifier: ^23.7.11
-        version: 23.7.11
+        specifier: ^26.3.4
+        version: 26.7.2(typescript@6.0.3)
       lodash:
         specifier: ^4.18.0
         version: 4.18.1
@@ -2967,8 +2968,8 @@ importers:
         specifier: ^4.7.10
         version: 4.7.10
       i18next:
-        specifier: ^23.7.6
-        version: 23.7.11
+        specifier: ^26.3.4
+        version: 26.7.2(typescript@6.0.3)
       ioredis:
         specifier: ^5.11.1
         version: 5.11.1
@@ -21975,8 +21976,13 @@ packages:
     resolution: {integrity: sha512-t6/zLI2XozP5gvV74nnl8LZSbwpVNFUkUs/O9DwuOdiiBbws5k4AQNVwKZ9FGzcKjdJ5EBBYkVzlcUHkLyY0FQ==}
     hasBin: true
 
-  i18next@23.7.11:
-    resolution: {integrity: sha512-A/vOkw8vY99YHU9A1Td3I1dcTiYaPnwBWzrpVzfXUXSYgogK3cmBcmop/0cnXPc6QpUWIyqaugKNxRUEZVk9Nw==}
+  i18next@26.7.2:
+    resolution: {integrity: sha512-RsOY3BeaCDdkk52NeJSFAXELQ2rQXBO/tOub6L8ue2ICPfR/FRDWDOfEDg4xMPd1SqO5goVYQ6i72qWEUB/PPw==}
+    peerDependencies:
+      typescript: ^5 || ^6 || ^7
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
   iconv-lite@0.4.24:
     resolution: {integrity: sha512-v3MXnZAcvnywkTUEZomIActle7RXXeedOR31wwl7VlyoXO4Qi9arvSenNQWne1TcRwhCL1HwLI21bEqdpj8/rA==}
@@ -53824,9 +53830,9 @@ snapshots:
       ora: 5.4.1
       yargs-parser: 21.1.1
 
-  i18next@23.7.11:
-    dependencies:
-      '@babel/runtime': 7.28.3
+  i18next@26.7.2(typescript@6.0.3):
+    optionalDependencies:
+      typescript: 6.0.3
 
   iconv-lite@0.4.24:
     dependencies:
