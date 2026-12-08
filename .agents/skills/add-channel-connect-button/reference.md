@@ -127,24 +127,15 @@ export const DiscordConnectButton = (props: DiscordConnectButtonProps) => {
 
 ```tsx
 const connectionMode = () => props.connectionMode ?? 'subscriber';
-const defaultConnectionIdentifiers = () =>
-  buildDefaultConnectionIdentifiers(
-    DISCORD_CONNECTION_IDENTIFIER_PREFIX,
-    integrationIdentifier(),
-    connectionMode(),
-    props.subscriberId ?? identity().subscriberId
-  );
-// The name a new connection gets: the given one, or `chconn-discord-<integration>[-<subscriberId>]`.
-const connectionIdentifier = () => props.connectionIdentifier ?? defaultConnectionIdentifiers()?.[0];
-// Shows the connection on this integration: by the given or default names first, then any the subscriber has on it.
-const connectionLookup = (): ChannelConnectionLookup | undefined => {
-  const identifiers = props.connectionIdentifier ? [props.connectionIdentifier] : defaultConnectionIdentifiers();
+const connectionIdentifier = () =>
+  props.connectionIdentifier ??
+  buildDefaultConnectionIdentifier(DEFAULT_DISCORD_CONNECTION_IDENTIFIER, resolvedSubscriberId());
 
-  return identifiers && { integrationIdentifier: integrationIdentifier(), connectionMode: connectionMode(), identifiers };
-};
-
-const { connection, loading, disconnect, findConnection, generateConnectOAuthUrl } =
-  useChannelConnection(connectionLookup);
+const { connection, loading, disconnect, mutate, generateConnectOAuthUrl } = useChannelConnection({
+  integrationIdentifier: integrationIdentifier(),
+  connectionIdentifier: connectionIdentifier(),
+  subscriberId: props.subscriberId,
+});
 // on click:
 const result = await generateConnectOAuthUrl({
   integrationIdentifier: integrationIdentifier(),
@@ -154,15 +145,14 @@ const result = await generateConnectOAuthUrl({
 });
 if (result.data?.url) {
   window.open(result.data.url, '_blank', 'noopener,noreferrer');
-  startPolling(); // polls findConnection(connectionIdentifier()) until it returns the connection
+  startPolling(); // polls channelConnections.get(connectionIdentifier) until data exists
 }
 ```
 
-Add a prefix to `packages/js/src/ui/components/constants.ts` for the connection model. Keep the integration in the
-default name: two buttons for two integrations of one provider must not share a connection.
+Add a constant to `packages/js/src/ui/components/constants.ts` for the connection model:
 
 ```ts
-export const DISCORD_CONNECTION_IDENTIFIER_PREFIX = 'chconn-discord';
+export const DEFAULT_DISCORD_CONNECTION_IDENTIFIER = 'chconn-discord-default';
 ```
 
 ---
@@ -307,5 +297,5 @@ Then: pnpm build → wire into playground/nextjs → connect/disconnect test.
 
 For a Discord **OAuth/app-install** flow instead, switch to the connection model: drop the
 custom hook, reuse `useChannelConnection`, add `connectionIdentifier`/`context`/`scope`/
-`connectionMode`/`autoLinkUser` props, add `DISCORD_CONNECTION_IDENTIFIER_PREFIX` to
-`constants.ts`, and poll `findConnection(...)`.
+`connectionMode`/`autoLinkUser` props, add `DEFAULT_DISCORD_CONNECTION_IDENTIFIER` to
+`constants.ts`, and poll `channelConnections.get(...)`.

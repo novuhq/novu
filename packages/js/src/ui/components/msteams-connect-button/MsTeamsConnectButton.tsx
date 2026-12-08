@@ -1,7 +1,7 @@
 import { createSignal, onCleanup, Show } from 'solid-js';
 import type { ConnectionMode } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
-import { type ChannelConnectionLookup, useChannelConnection } from '../../api/hooks/useChannelConnection';
+import { isConnectionOnIntegration, useChannelConnection } from '../../api/hooks/useChannelConnection';
 import { useNovu } from '../../context';
 import { createIdentitySwitchEffect } from '../../core/stores/events';
 import { useConnectContext } from '../../helpers/useConnectContext';
@@ -10,7 +10,7 @@ import { CheckCircleFill } from '../../icons/CheckCircleFill';
 import { Loader } from '../../icons/Loader';
 import { MsTeamsColored } from '../../icons/MsTeamsColored';
 import type { ChannelConnectButtonAppearanceCallback } from '../../types';
-import { buildDefaultConnectionIdentifiers, MSTEAMS_CONNECTION_IDENTIFIER_PREFIX } from '../constants';
+import { buildDefaultConnectionIdentifier, DEFAULT_MSTEAMS_CONNECTION_IDENTIFIER } from '../constants';
 import { Button, Motion } from '../primitives';
 import { Tooltip } from '../primitives/Tooltip';
 import { IconRendererWrapper } from '../shared/IconRendererWrapper';
@@ -55,31 +55,24 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
   const connectionMode = () => props.connectionMode ?? 'subscriber';
   const resolvedSubscriberId = () =>
     connectionMode() === 'subscriber' ? (props.subscriberId ?? identity().subscriberId) : undefined;
-  const defaultConnectionIdentifiers = () =>
-    buildDefaultConnectionIdentifiers(
-      MSTEAMS_CONNECTION_IDENTIFIER_PREFIX,
-      integrationIdentifier(),
+  const connectionIdentifier = () =>
+    props.connectionIdentifier ??
+    buildDefaultConnectionIdentifier(
+      DEFAULT_MSTEAMS_CONNECTION_IDENTIFIER,
       connectionMode(),
       props.subscriberId ?? identity().subscriberId
     );
-  // The name a new connection gets.
-  const connectionIdentifier = () => props.connectionIdentifier ?? defaultConnectionIdentifiers()?.[0];
-  const connectionLookup = (): ChannelConnectionLookup | undefined => {
-    const identifiers = props.connectionIdentifier ? [props.connectionIdentifier] : defaultConnectionIdentifiers();
 
-    return (
-      identifiers && { integrationIdentifier: integrationIdentifier(), connectionMode: connectionMode(), identifiers }
-    );
-  };
-
-  const { connection, loading, disconnect, findConnection, generateConnectOAuthUrl } =
-    useChannelConnection(connectionLookup);
+  const { connection, loading, disconnect, mutate, generateConnectOAuthUrl } = useChannelConnection(
+    connectionIdentifier,
+    integrationIdentifier
+  );
 
   const [actionLoading, setActionLoading] = createSignal(false);
 
   const isConnected = () => !!connection();
   const isLoading = () => loading() || actionLoading();
-  const isIdentityPending = () => connectionLookup() === undefined;
+  const isIdentityPending = () => connectionIdentifier() === undefined;
 
   const timeoutIdRef: { current: ReturnType<typeof setTimeout> | null } = { current: null };
 
@@ -109,14 +102,17 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
     const schedulePoll = (intervalMs: number) => {
       timeoutIdRef.current = setTimeout(async () => {
         try {
-          const found = await findConnection(connId);
+          const response = await novuAccessor().channelConnections.get({
+            identifier: connId,
+          });
           if (!isCurrent()) {
             return;
           }
 
-          if (found) {
+          if (isConnectionOnIntegration(response.data, integrationIdentifier())) {
             timeoutIdRef.current = null;
             setActionLoading(false);
+            mutate(response.data);
             props.onConnectSuccess?.(connId);
 
             return;

@@ -29,18 +29,17 @@ export type ConnectChatProps = {
 export const ConnectChat = (props: ConnectChatProps) => {
   const style = useStyle();
   const { identity, context, isMisconfigured } = useConnectContext('ConnectChat', props);
-  const connectionMode = () => props.connectionMode ?? 'subscriber';
   const {
     connection,
     loading,
     generateConnectOAuthUrl: connect,
     disconnect,
-  } = useChannelConnection(() => ({
-    integrationIdentifier: props.integrationIdentifier,
-    connectionMode: connectionMode(),
-    identifiers: props.connectionIdentifier ? [props.connectionIdentifier] : [],
-  }));
+  } = useChannelConnection(
+    () => props.connectionIdentifier,
+    () => props.integrationIdentifier
+  );
 
+  const connectionMode = () => props.connectionMode ?? 'subscriber';
   const isConnected = () => !!connection();
 
   const handleClick = async () => {

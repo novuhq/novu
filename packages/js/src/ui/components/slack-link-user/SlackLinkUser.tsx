@@ -1,7 +1,6 @@
 import { createResource, createSignal, onCleanup, onMount, Show } from 'solid-js';
 import type { ChannelEndpointResponse } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
-import { type ChannelConnectionLookup, resolveChannelConnection } from '../../api/hooks/useChannelConnection';
 import { useNovu } from '../../context';
 import { createIdentitySwitchEffect } from '../../core/stores/events';
 import { useConnectContext } from '../../helpers/useConnectContext';
@@ -10,7 +9,7 @@ import { CheckCircleFill } from '../../icons/CheckCircleFill';
 import { Loader } from '../../icons/Loader';
 import { SlackColored } from '../../icons/SlackColored';
 import type { SlackLinkUserAppearanceCallback } from '../../types';
-import { buildDefaultConnectionIdentifiers, SLACK_CONNECTION_IDENTIFIER_PREFIX } from '../constants';
+import { buildDefaultConnectionIdentifier, DEFAULT_SLACK_CONNECTION_IDENTIFIER } from '../constants';
 import { Button, Motion } from '../primitives';
 import { IconRendererWrapper } from '../shared/IconRendererWrapper';
 
@@ -40,30 +39,9 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
   const { identity, context } = useConnectContext('SlackLinkUser', props);
   const integrationIdentifier = () => props.integrationIdentifier;
   const resolvedSubscriberId = () => props.subscriberId ?? identity().subscriberId;
-  const defaultConnectionIdentifiers = () =>
-    buildDefaultConnectionIdentifiers(
-      SLACK_CONNECTION_IDENTIFIER_PREFIX,
-      integrationIdentifier(),
-      'subscriber',
-      resolvedSubscriberId()
-    );
-  const [subscriberConnection] = createResource(
-    (): ChannelConnectionLookup | undefined => {
-      const identifiers = props.connectionIdentifier ? undefined : defaultConnectionIdentifiers();
-
-      return (
-        identifiers && { integrationIdentifier: integrationIdentifier(), connectionMode: 'subscriber', identifiers }
-      );
-    },
-    (lookup) => resolveChannelConnection(novuAccessor(), lookup).catch(() => null)
-  );
-  // The workspace connection the link belongs to: the given one, the subscriber's on this integration, or the name
-  // SlackConnectButton gives a new one.
   const connectionIdentifier = () =>
     props.connectionIdentifier ??
-    (subscriberConnection.loading
-      ? undefined
-      : (subscriberConnection()?.identifier ?? defaultConnectionIdentifiers()?.[0]));
+    buildDefaultConnectionIdentifier(DEFAULT_SLACK_CONNECTION_IDENTIFIER, 'subscriber', resolvedSubscriberId());
 
   const [endpoint, setEndpoint] = createSignal<ChannelEndpointResponse | null>(null);
   const [loading, setLoading] = createSignal(true);
