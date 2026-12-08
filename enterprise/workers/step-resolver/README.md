@@ -213,10 +213,11 @@ The EU `apps/api` and `apps/worker` stacks (GitHub environment `production-eu`, 
 
 ### Rotating `STEP_RESOLVER_HMAC_SECRET`
 
-`STEP_RESOLVER_HMAC_SECRET` takes a list separated by commas, spaces or newlines. The API and the worker sign with the first value. This dispatch worker accepts a signature made with any value. One value works as before.
+`STEP_RESOLVER_HMAC_SECRET` takes a list separated by commas, spaces or newlines, so a value must not contain any of them. The API and the worker sign with the first value. This dispatch worker accepts a signature made with any value. One value without commas or whitespace works as before.
 
 The secret lives in `apps/api`, `apps/worker` and this worker (per wrangler environment). Roll each step out to all three before starting the next:
 
+0. Deploy code that reads the list (NV-9474 or later) to all three, still with the single current value. This worker ships by hand (`pnpm deploy:production`, `deploy:production-eu`, `deploy:staging`), so check each environment.
 1. Set `old,new` everywhere. Requests are still signed with `old`, and every service now accepts `new`.
 2. Set `new,old` everywhere. Requests are signed with `new`, and `old` is still accepted from services that have not switched yet.
 3. Set `new` everywhere.

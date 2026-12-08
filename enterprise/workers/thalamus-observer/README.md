@@ -49,13 +49,14 @@ API_KEY=local-dev-key
 
 ## Rotating `THALAMUS_WEBHOOK_SECRET`
 
-This Worker does not hold the webhook secret. `apps/api` sends it with each `/enqueue` and `/observe`, and the Worker signs that turn's webhooks (retries included) with it. `THALAMUS_WEBHOOK_SECRET` in `apps/api` takes a list separated by commas, spaces or newlines: the first value goes to the Worker, and the API's `/v1/agents/events` accepts a signature made with any value. One value works as before.
+This Worker does not hold the webhook secret. `apps/api` sends it with each `/enqueue` and `/observe`, and the Worker signs that turn's webhooks (retries included) with it. `THALAMUS_WEBHOOK_SECRET` in `apps/api` takes a list separated by commas, spaces or newlines (so a value must not contain any of them): the first value goes to the Worker, and the API's `/v1/agents/events` accepts a signature made with any value. One value without commas or whitespace works as before.
 
 Roll each step out to every `apps/api` deployment before starting the next:
 
+0. Deploy code that reads the list (NV-9474 or later) to every `apps/api`, still with the single current value.
 1. Set `old,new`. Turns are still signed with `old`, and every API now accepts `new`.
 2. Set `new,old`. New turns are signed with `new`, and `old` is still accepted.
-3. Wait until the managed-agent turns started before step 2 have finished, including webhook retries, then set `new`.
+3. Wait until the managed-agent turns started or queued before step 2 have finished, including webhook retries, then set `new`.
 
 ## Deploy
 
