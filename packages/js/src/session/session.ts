@@ -30,6 +30,8 @@ type SignedInAs =
   | { kind: 'signedOut' }
   | { kind: 'signedIn'; subscriberId: string | undefined; contextKey: string };
 
+export type SessionState = 'signingIn' | SessionStatus['kind'];
+
 type SessionStatus =
   | { kind: 'active' }
   | { kind: 'unavailable'; failedAt: number; error: unknown }
@@ -310,6 +312,18 @@ export class Session {
 
   public isCurrentToken(token: string): boolean {
     return this.#tokens.has(token);
+  }
+
+  /**
+   * `signingIn` while a session request runs (calls made now wait for its answer), `unavailable` after one failed
+   * with an outage, until the next succeeds.
+   */
+  public get state(): SessionState {
+    if (this.#status.kind === 'signedOut') {
+      return 'signedOut';
+    }
+
+    return this.#inFlight ? 'signingIn' : this.#status.kind;
   }
 
   /** True after `signOut()` or a refused sign-in, until `signIn()` or a change of subscriber or context. */
@@ -632,7 +646,7 @@ export class Session {
       token = await identity.getToken(identity.context ? { context: identity.context } : {});
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      warnOnce(`[Novu] ${reason}. The Inbox stays signed out until getting a token succeeds.`);
+      warnOnce(`[Novu] ${reason}. Calls fail until getting a token succeeds; the next call after 10 s tries again.`);
       throw error;
     }
     if (token === null) {

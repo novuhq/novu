@@ -119,12 +119,19 @@ const heldChannelDeletes = new Map<string, () => void>();
 const heldChannelGets = new Map<string, () => void>();
 /** A token route the test controls: who it signs in, its status, and how long it takes to answer. */
 const AUTH_ROUTE = '/api/auth-token';
-const authRoute = { user: 'alice', status: 200, delayMs: 0 };
+const authRoute = { user: 'alice', status: 200, delayMs: 0, hangs: false };
 
 const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
   const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
   if (url === AUTH_ROUTE) {
+    if (authRoute.hangs) {
+      const signal = init?.signal;
+
+      return new Promise((_resolve, reject) =>
+        signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      );
+    }
     await new Promise((resolve) => setTimeout(resolve, authRoute.delayMs));
 
     return authRoute.status === 200
@@ -328,7 +335,7 @@ beforeEach(() => {
   heldTabCounts.clear();
   heldChannelDeletes.clear();
   heldChannelGets.clear();
-  Object.assign(authRoute, { user: 'alice', status: 200, delayMs: 0 });
+  Object.assign(authRoute, { user: 'alice', status: 200, delayMs: 0, hangs: false });
   vi.stubGlobal('WebSocket', FakeWebSocket);
   vi.stubGlobal('fetch', fakeFetch);
   vi.stubGlobal(
@@ -1516,5 +1523,210 @@ describe('signing out, a failed sign-in, and the next user, end to end', () => {
     expect(bob.inboxShowsAlice).toBe(false);
     expect(bob.openSockets).toEqual(['bob']);
     expect(bob.socketsOpenedSinceFirstSignOut).not.toContain('alice');
+  });
+});
+
+describe('a token route that never answers', () => {
+  const ARTIFACT = resolve('test-artifacts/token-timeout-timeline.json');
+  const TIMEOUT_MS = 10_000;
+
+  it('shows the loading Inbox for 10 s, then what a refused sign-in shows while staying signed in, and recovers', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    try {
+      const timeline: Array<Record<string, unknown>> = [];
+      const elapse = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+      const renderInbox = () => {
+        let novu: ReturnType<typeof useNovu> | undefined;
+        let hooks: { notifications?: string[]; unread?: number; loading?: boolean[]; errors?: unknown[] } = {};
+        let refetch: () => Promise<void> = async () => {};
+        let late: string[] | undefined;
+        let mountLate: () => void = () => {};
+        const LateProbe = () => {
+          const { notifications } = useNotifications();
+          late = notifications?.map((notification) => notification.id);
+
+          return null;
+        };
+        const LateMount = () => {
+          const [shown, setShown] = React.useState(false);
+          mountLate = () => setShown(true);
+
+          return shown ? <LateProbe /> : null;
+        };
+        const Probe = () => {
+          novu = useNovu();
+          const notifications = useNotifications();
+          const counts = useCounts({ filters: [{ read: false }] });
+          hooks = {
+            notifications: notifications.notifications?.map((notification) => notification.id),
+            unread: counts.counts?.[0]?.count,
+            loading: [notifications.isLoading, counts.isLoading],
+            errors: [notifications.error, counts.error].flatMap((error) =>
+              error instanceof Error ? [error.message] : []
+            ),
+          };
+          refetch = async () => {
+            await Promise.all([notifications.refetch(), counts.refetch()]);
+          };
+
+          return null;
+        };
+        const view = render(
+          <NovuProvider applicationIdentifier="app" tokenEndpoint={AUTH_ROUTE}>
+            <Probe />
+            <LateMount />
+            <Inbox
+              open
+              renderBell={(unreadCount) => <span data-testid="bell">{unreadCount.total}</span>}
+              renderNotification={(notification) => <span>{notification.id}</span>}
+            />
+          </NovuProvider>
+        );
+
+        return (stage: string) => {
+          const entry = {
+            stage,
+            isSignedOut: novu?.isSignedOut,
+            subscriberId: novu?.subscriberId,
+            hooks,
+            lateHook: late,
+            bell: view.getByTestId('bell').textContent,
+            skeleton: document.querySelector('.nv-notificationList__skeleton') !== null,
+            emptyNotice: document.querySelector('[data-localization="notifications.emptyNotice"]')?.textContent,
+            inboxText: document.body.textContent,
+          };
+          timeline.push(entry);
+          mkdirSync(dirname(ARTIFACT), { recursive: true });
+          writeFileSync(ARTIFACT, `${JSON.stringify(timeline, null, 2)}\n`);
+
+          return { ...entry, novu, refetch, mountLate };
+        };
+      };
+      const shownState = ({
+        hooks,
+        bell,
+        skeleton,
+        emptyNotice,
+        inboxText,
+      }: ReturnType<ReturnType<typeof renderInbox>>) => ({
+        notifications: hooks.notifications,
+        unread: hooks.unread,
+        loading: hooks.loading,
+        hasErrors: Boolean(hooks.errors?.length),
+        bell,
+        skeleton,
+        emptyNotice,
+        inboxText,
+      });
+
+      authRoute.status = 401;
+      const refusedRecord = renderInbox();
+      await elapse(TIMEOUT_MS + 1000);
+      const refused = refusedRecord('refused: the route answered 401');
+      cleanup();
+
+      authRoute.status = 200;
+      authRoute.hangs = true;
+      const record = renderInbox();
+      await elapse(TIMEOUT_MS - 500);
+      const waiting = record('hung: 9.5 s, the route has not answered');
+      expect(waiting.hooks).toMatchObject({ notifications: undefined, loading: [true, true], errors: [] });
+      expect([waiting.skeleton, waiting.emptyNotice]).toEqual([true, undefined]);
+      expect(waiting.isSignedOut).toBe(false);
+
+      await elapse(1500);
+      const timedOut = record('hung: 11 s, the token fetch timed out');
+      expect(shownState(timedOut)).toEqual(shownState(refused));
+      expect(timedOut.hooks.loading).toEqual([false, false]);
+      expect(timedOut.isSignedOut).toBe(false);
+      expect(refused.isSignedOut).toBe(true);
+
+      act(() => timedOut.mountLate());
+      await elapse(500);
+      record('hung: 11.5 s, a hook mounts during the cooldown');
+      authRoute.hangs = false;
+      await elapse(TIMEOUT_MS);
+      act(() => {
+        void timedOut.refetch();
+      });
+      await elapse(500);
+      const recovered = record('recovered: the route answers, a refetch after the cooldown signs in');
+      expect(recovered.subscriberId).toBe('alice');
+      expect(recovered.inboxText).toContain('alice_notification');
+      expect(recovered.lateHook).toEqual(['alice_notification']);
+      expect(recovered.hooks).toMatchObject({
+        notifications: ['alice_notification'],
+        unread: 0,
+        loading: [false, false],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('a renewal that times out', () => {
+  it('loads a hook that mounted during the cooldown once another call renews the same user', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    try {
+      const elapse = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+      let novu: ReturnType<typeof useNovu> | undefined;
+      let late: { notifications?: string[]; error?: unknown } = {};
+      let mountLate: () => void = () => {};
+      const Grab = () => {
+        novu = useNovu();
+
+        return null;
+      };
+      const LateProbe = () => {
+        const { notifications, error } = useNotifications({ realtime: false });
+        late = { notifications: notifications?.map((notification) => notification.id), error };
+
+        return null;
+      };
+      const LateMount = () => {
+        const [shown, setShown] = React.useState(false);
+        mountLate = () => setShown(true);
+
+        return shown ? <LateProbe /> : null;
+      };
+      render(
+        <NovuProvider applicationIdentifier="app" tokenEndpoint={AUTH_ROUTE}>
+          <Grab />
+          <LateMount />
+        </NovuProvider>
+      );
+      const settle = async <T,>(call: Promise<T> | undefined) => {
+        let result: T | undefined;
+        void call?.then((value) => {
+          result = value;
+        });
+        await elapse(100);
+
+        return result;
+      };
+      await elapse(100);
+      const signedIn = await settle(novu?.notifications.list());
+      expect(signedIn?.data?.notifications.map(({ id }) => id)).toEqual(['alice_notification']);
+
+      authRoute.hangs = true;
+      await elapse(11 * 60 * 1000);
+      void novu?.notifications.count({ filters: [{ read: false }] });
+      await elapse(10_000);
+      expect(novu?.subscriberId).toBe('alice');
+
+      act(() => mountLate());
+      await elapse(100);
+      expect(late.error).toBeDefined();
+
+      authRoute.hangs = false;
+      await elapse(10_000);
+      const renewed = await settle(novu?.notifications.count({ filters: [{ read: false }] }));
+      expect(renewed?.error).toBeUndefined();
+
+      expect(late).toEqual({ notifications: ['alice_notification'], error: undefined });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
