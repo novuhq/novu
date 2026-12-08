@@ -37,3 +37,44 @@ describe('Subscription when subscribing is refused', () => {
     novuUI.unmount();
   });
 });
+
+describe('Subscription button appearance callback', () => {
+  it('styles the subscribe button and the preferences trigger from the current subscription', async () => {
+    const subscription = { id: 'sub-1', identifier: 'billing:acme:subscriber', topicKey: 'billing:acme' };
+    const create = vi.fn(async () => ({ data: subscription }));
+    const novu = createFakeNovu({
+      subscriptions: { get: vi.fn(async () => ({ data: null })), create } as unknown as Novu['subscriptions'],
+    });
+    const novuUI = new NovuUI({
+      options: { applicationIdentifier: 'app', subscriberId: 'subscriber' },
+      novu,
+      appearance: {
+        elements: {
+          subscriptionButton__button: ({ subscription }) => (subscription ? 'is-subscribed' : 'is-not-subscribed'),
+          subscription__popoverTrigger: ({ subscription }) => (subscription ? 'trigger-subscribed' : ''),
+        },
+      },
+    });
+    const mountPoint = document.createElement('div');
+    document.body.appendChild(mountPoint);
+    novuUI.mountComponent({
+      name: 'Subscription',
+      element: mountPoint,
+      props: { topicKey: 'billing:acme', preferences: [{ workflowId: 'invoice-paid' }] },
+    });
+    const button = () => mountPoint.querySelector<HTMLButtonElement>('.nv-subscriptionButton__button');
+    await vi.waitFor(() => expect(button()?.disabled).toBe(false));
+    expect(button()?.classList.contains('is-not-subscribed')).toBe(true);
+
+    button()?.click();
+
+    await vi.waitFor(() => expect(button()?.classList.contains('is-subscribed')).toBe(true));
+    expect(button()?.classList.contains('is-not-subscribed')).toBe(false);
+    await vi.waitFor(() =>
+      expect(
+        mountPoint.querySelector('.nv-subscription__popoverTrigger')?.classList.contains('trigger-subscribed')
+      ).toBe(true)
+    );
+    novuUI.unmount();
+  });
+});
