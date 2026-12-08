@@ -312,6 +312,11 @@ export class Session {
     return this.#tokens.has(token);
   }
 
+  /** True while a session request runs: calls made now wait for its answer. */
+  public get isSigningIn(): boolean {
+    return this.#inFlight !== undefined;
+  }
+
   /** True after `signOut()` or a refused sign-in, until `signIn()` or a change of subscriber or context. */
   public get isSignedOut(): boolean {
     return this.#status.kind === 'signedOut';

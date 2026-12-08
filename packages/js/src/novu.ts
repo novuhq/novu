@@ -56,6 +56,11 @@ export class Novu {
     return this.#session.isSignedOut;
   }
 
+  /** @internal */
+  public get isSigningIn(): boolean {
+    return this.#session.isSigningIn;
+  }
+
   public get contextHash() {
     return this.#session.contextHash;
   }

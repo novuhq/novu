@@ -22,20 +22,27 @@ export type IdentitySwitchHandlers = {
   refetch: () => void;
 };
 
-type ShownIdentity = { kind: 'none' } | { kind: 'signedIn'; key: string } | { kind: 'signedOut' };
-
 /**
- * Keeps a view in step with who is signed in on `novu`. The first sign-in is not a switch: the view's own mount fetch
- * covers it. A sign-out only resets, as nobody's data can be fetched. Another subscriber or context, or any sign-in
- * after a sign-out (the same user included), resets and refetches.
+ * What a view shows. `mounting`: its mount fetch waits on the sign-in that is running, so that sign-in needs no
+ * refetch. `cleared`: a sign-out or a failed sign-in left it empty, so the next sign-in refetches, the same user
+ * included.
  */
+type ShownIdentity = { kind: 'mounting' } | { kind: 'signedIn'; key: string } | { kind: 'cleared' };
+
+function shownAtMount(novu: Novu): ShownIdentity {
+  if (novu.isSignedOut) {
+    return { kind: 'cleared' };
+  }
+  const key = getIdentityKey(novu);
+  if (key !== undefined) {
+    return { kind: 'signedIn', key };
+  }
+
+  return novu.isSigningIn ? { kind: 'mounting' } : { kind: 'cleared' };
+}
+
 export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: IdentitySwitchHandlers): () => void {
-  const initialKey = getIdentityKey(novu);
-  let shown: ShownIdentity = novu.isSignedOut
-    ? { kind: 'signedOut' }
-    : initialKey === undefined
-      ? { kind: 'none' }
-      : { kind: 'signedIn', key: initialKey };
+  let shown = shownAtMount(novu);
 
   return subscribeToIdentity(novu, () => {
     const key = getIdentityKey(novu);
@@ -43,9 +50,7 @@ export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: Identi
       if (shown.kind === 'signedIn') {
         reset();
       }
-      if (shown.kind === 'signedIn' || novu.isSignedOut) {
-        shown = { kind: 'signedOut' };
-      }
+      shown = { kind: 'cleared' };
 
       return;
     }
@@ -54,7 +59,7 @@ export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: Identi
     }
     const previous = shown;
     shown = { kind: 'signedIn', key };
-    if (previous.kind !== 'none') {
+    if (previous.kind !== 'mounting') {
       reset();
       refetch();
     }

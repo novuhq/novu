@@ -1387,7 +1387,6 @@ describe('signing out, a failed sign-in, and the next user, end to end', () => {
 });
 
 describe('a token route that never answers', () => {
-  // Vitest runs from packages/react.
   const ARTIFACT = resolve('test-artifacts/token-timeout-timeline.json');
   const TIMEOUT_MS = 10_000;
 
@@ -1400,6 +1399,20 @@ describe('a token route that never answers', () => {
         let novu: ReturnType<typeof useNovu> | undefined;
         let hooks: { notifications?: string[]; unread?: number; loading?: boolean[]; errors?: unknown[] } = {};
         let refetch: () => Promise<void> = async () => {};
+        let late: string[] | undefined;
+        let mountLate: () => void = () => {};
+        const LateProbe = () => {
+          const { notifications } = useNotifications();
+          late = notifications?.map((notification) => notification.id);
+
+          return null;
+        };
+        const LateMount = () => {
+          const [shown, setShown] = React.useState(false);
+          mountLate = () => setShown(true);
+
+          return shown ? <LateProbe /> : null;
+        };
         const Probe = () => {
           novu = useNovu();
           const notifications = useNotifications();
@@ -1408,7 +1421,9 @@ describe('a token route that never answers', () => {
             notifications: notifications.notifications?.map((notification) => notification.id),
             unread: counts.counts?.[0]?.count,
             loading: [notifications.isLoading, counts.isLoading],
-            errors: [notifications.error, counts.error].filter(Boolean).map((error) => (error as Error).message),
+            errors: [notifications.error, counts.error].flatMap((error) =>
+              error instanceof Error ? [error.message] : []
+            ),
           };
           refetch = async () => {
             await Promise.all([notifications.refetch(), counts.refetch()]);
@@ -1419,6 +1434,7 @@ describe('a token route that never answers', () => {
         const view = render(
           <NovuProvider applicationIdentifier="app" tokenEndpoint={AUTH_ROUTE}>
             <Probe />
+            <LateMount />
             <Inbox
               open
               renderBell={(unreadCount) => <span data-testid="bell">{unreadCount.total}</span>}
@@ -1433,6 +1449,7 @@ describe('a token route that never answers', () => {
             isSignedOut: novu?.isSignedOut,
             subscriberId: novu?.subscriberId,
             hooks,
+            lateHook: late,
             bell: view.getByTestId('bell').textContent,
             skeleton: document.querySelector('.nv-notificationList__skeleton') !== null,
             emptyNotice: document.querySelector('[data-localization="notifications.emptyNotice"]')?.textContent,
@@ -1442,7 +1459,7 @@ describe('a token route that never answers', () => {
           mkdirSync(dirname(ARTIFACT), { recursive: true });
           writeFileSync(ARTIFACT, `${JSON.stringify(timeline, null, 2)}\n`);
 
-          return { ...entry, novu, refetch };
+          return { ...entry, novu, refetch, mountLate };
         };
       };
       const shownState = ({
@@ -1484,6 +1501,9 @@ describe('a token route that never answers', () => {
       expect(timedOut.isSignedOut).toBe(false);
       expect(refused.isSignedOut).toBe(true);
 
+      act(() => timedOut.mountLate());
+      await elapse(500);
+      record('hung: 11.5 s, a hook mounts during the cooldown');
       authRoute.hangs = false;
       await elapse(TIMEOUT_MS);
       act(() => {
@@ -1492,6 +1512,8 @@ describe('a token route that never answers', () => {
       await elapse(500);
       const recovered = record('recovered: the route answers, a refetch after the cooldown signs in');
       expect(recovered.subscriberId).toBe('alice');
+      expect(recovered.inboxText).toContain('alice_notification');
+      expect(recovered.lateHook).toEqual(['alice_notification']);
       expect(recovered.hooks).toMatchObject({
         notifications: ['alice_notification'],
         unread: 0,
