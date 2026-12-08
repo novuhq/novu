@@ -10,7 +10,7 @@
 #     is installed by the org, but some relay text written elsewhere (Linear
 #     tickets, deploy previews), so only review and CI bots count.
 # Text from anyone else never reaches the output. They appear under `skipped`
-# (people) or `skippedBots` with a link only, for a person to read.
+# with a link only (`bot: true` for an App), for a person to read.
 #
 # Resolved threads and minimized comments are left out. Lists stop at 100 items
 # (50 comments per thread). `truncated` names any list that was cut.
@@ -89,8 +89,7 @@ ${TRUSTED_ASSOCIATIONS} as \$associations
       }],
       comments: [\$pr.comments.nodes[] | select(visible and trusted) | who + {body, url}],
       reviews: [\$pr.reviews.nodes[] | select(.body != "" and trusted) | who + {state, body, url}],
-      skipped: [\$untrusted[] | select(.bot | not) | del(.bot)],
-      skippedBots: ([\$untrusted[] | select(.bot) | .author] | unique),
+      skipped: \$untrusted,
       truncated: [
         (if \$pr.comments.pageInfo.hasNextPage then "comments" else empty end),
         (if \$pr.reviews.pageInfo.hasNextPage then "reviews" else empty end),
