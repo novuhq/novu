@@ -632,7 +632,7 @@ export class Session {
       token = await identity.getToken(identity.context ? { context: identity.context } : {});
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      warnOnce(`[Novu] ${reason}. The Inbox stays signed out until getting a token succeeds.`);
+      warnOnce(`[Novu] ${reason}. Calls fail until getting a token succeeds; the next call after 10 s tries again.`);
       throw error;
     }
     if (token === null) {
