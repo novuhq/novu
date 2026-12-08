@@ -14,11 +14,18 @@ export interface SafeOutboundRequestOptions {
   /** Original request URL. Will be re-validated on every redirect. */
   url: string | URL;
   method?: SafeOutboundMethod;
-  /** Headers attached to the original request. Forwarded across redirects only when the host matches. */
+  /**
+   * Headers attached to the original request. Forwarded across redirects only when the host matches;
+   * a redirect to another host keeps only a small allowlist of non-credential headers.
+   */
   headers?: Record<string, string | undefined>;
   /** Body for the request. Strings, Buffers, and Readables are supported. Objects are JSON-stringified. */
   body?: string | Buffer | Readable | object;
-  /** Per-request timeout in ms (applies to each redirect hop). Default {@link DEFAULT_TIMEOUT_MS}. */
+  /**
+   * Timeout in ms for each redirect hop. It caps both socket inactivity and the hop's total duration
+   * (connect, headers and the whole body), so a slow-drip response cannot outlive it.
+   * Default {@link DEFAULT_TIMEOUT_MS}.
+   */
   timeoutMs?: number;
   /** Maximum number of redirects to follow. Default {@link DEFAULT_MAX_REDIRECTS}. Set to 0 to disable redirects. */
   maxRedirects?: number;
@@ -36,7 +43,10 @@ export interface SafeOutboundResponse {
 }
 
 export interface SafeOutboundStreamRequestOptions extends Omit<SafeOutboundRequestOptions, 'maxResponseBytes'> {
-  /** Socket idle timeout once the response headers arrived. `timeoutMs` applies until then. */
+  /**
+   * Socket idle timeout once the response headers arrived. `timeoutMs` applies until then, as both an
+   * idle and a total deadline; after the headers only this idle timeout applies to the streamed body.
+   */
   idleTimeoutMs?: number;
 }
 
@@ -92,7 +102,7 @@ export async function safeOutboundRequest(options: SafeOutboundRequestOptions): 
     const parsed = assertSafeOutboundUrl(currentUrl);
 
     if (redirect > 0 && initialOriginHost && parsed.host.toLowerCase() !== initialOriginHost) {
-      stripSensitiveHeaders(currentHeaders);
+      keepOnlyCrossOriginSafeHeaders(currentHeaders);
       currentBody = undefined;
     }
 
@@ -116,7 +126,7 @@ export async function safeOutboundRequest(options: SafeOutboundRequestOptions): 
       }
 
       const nextUrl = new URL(location, parsed.toString());
-      assertNoCrossOriginMethodPreservingRedirect(status, parsed, nextUrl, initialOriginHost);
+      assertNoCrossOriginMethodPreservingRedirect(status, currentMethod, parsed, nextUrl, initialOriginHost);
       currentUrl = nextUrl;
 
       if (redirectsToGet(status, currentMethod)) {
@@ -149,7 +159,7 @@ export async function safeOutboundStreamRequest(
     const parsed = assertSafeOutboundUrl(currentUrl);
 
     if (redirect > 0 && initialOriginHost && parsed.host.toLowerCase() !== initialOriginHost) {
-      stripSensitiveHeaders(currentHeaders);
+      keepOnlyCrossOriginSafeHeaders(currentHeaders);
       currentBody = undefined;
     }
 
@@ -180,7 +190,7 @@ export async function safeOutboundStreamRequest(
 
       res.destroy();
       const nextUrl = new URL(location, parsed.toString());
-      assertNoCrossOriginMethodPreservingRedirect(status, parsed, nextUrl, initialOriginHost);
+      assertNoCrossOriginMethodPreservingRedirect(status, currentMethod, parsed, nextUrl, initialOriginHost);
       currentUrl = nextUrl;
 
       if (redirectsToGet(status, currentMethod)) {
@@ -269,7 +279,17 @@ function performPinnedRequest(params: PinnedRequestParams): Promise<SafeOutbound
 
   const requestHeaders = buildOutboundHeaders(headers, parsed, body);
 
-  return new Promise<SafeOutboundResponse>((resolve, reject) => {
+  return new Promise<SafeOutboundResponse>((resolvePromise, rejectPromise) => {
+    let deadline: NodeJS.Timeout | undefined;
+    const resolve = (value: SafeOutboundResponse) => {
+      clearTimeout(deadline);
+      resolvePromise(value);
+    };
+    const reject = (error: unknown) => {
+      clearTimeout(deadline);
+      rejectPromise(error);
+    };
+
     const requestOptions: http.RequestOptions & { servername?: string; rejectUnauthorized?: boolean } = {
       protocol: parsed.protocol,
       hostname: address.address,
@@ -286,7 +306,9 @@ function performPinnedRequest(params: PinnedRequestParams): Promise<SafeOutbound
       requestOptions.rejectUnauthorized = rejectUnauthorized;
     }
 
+    let response: http.IncomingMessage | undefined;
     const req = transport.request(requestOptions, (res) => {
+      response = res;
       const chunks: Buffer[] = [];
       let total = 0;
       let aborted = false;
@@ -319,15 +341,17 @@ function performPinnedRequest(params: PinnedRequestParams): Promise<SafeOutbound
 
     stripTracePropagationHeaders(req);
 
-    req.on('timeout', () => {
-      const timeoutError: NodeJS.ErrnoException = new Error(
-        `Request to ${parsed.hostname} timed out after ${timeoutMs}ms.`
-      );
-      // Tag the error so callers (e.g. HttpClientService retry logic) can treat
-      // socket timeouts as a retryable transport failure, matching the `got` path.
-      timeoutError.code = 'ETIMEDOUT';
+    const abortOnTimeout = () => {
+      const timeoutError = createTimeoutError(parsed.hostname, timeoutMs);
+      response?.destroy(timeoutError);
       req.destroy(timeoutError);
-    });
+      reject(timeoutError);
+    };
+
+    // The socket `timeout` only fires after inactivity, so a server that sends a byte just before it
+    // would keep the request open indefinitely. The deadline caps the whole hop, body included.
+    deadline = setTimeout(abortOnTimeout, timeoutMs);
+    req.on('timeout', abortOnTimeout);
     req.on('error', reject);
 
     if (body === undefined || body === null) {
@@ -388,7 +412,14 @@ function openPinnedRequest(params: OpenPinnedRequestParams): Promise<http.Incomi
 
     let activeTimeoutMs = timeoutMs;
     let response: http.IncomingMessage | undefined;
+    // Until the response headers arrive, `timeoutMs` is a total deadline as well as an idle timeout,
+    // so a server dripping its headers cannot hold the request open. The streamed body is the caller's.
+    const headersDeadline = setTimeout(() => {
+      const timeoutError = createTimeoutError(parsed.hostname, timeoutMs);
+      req.destroy(timeoutError);
+    }, timeoutMs);
     const req = transport.request(requestOptions, (res) => {
+      clearTimeout(headersDeadline);
       response = res;
       if (idleTimeoutMs !== undefined) {
         activeTimeoutMs = idleTimeoutMs;
@@ -400,14 +431,14 @@ function openPinnedRequest(params: OpenPinnedRequestParams): Promise<http.Incomi
     stripTracePropagationHeaders(req);
 
     req.on('timeout', () => {
-      const timeoutError: NodeJS.ErrnoException = new Error(
-        `Request to ${parsed.hostname} timed out after ${activeTimeoutMs}ms.`
-      );
-      timeoutError.code = 'ETIMEDOUT';
+      const timeoutError = createTimeoutError(parsed.hostname, activeTimeoutMs);
       response?.destroy(timeoutError);
       req.destroy(timeoutError);
     });
-    req.on('error', reject);
+    req.on('error', (error) => {
+      clearTimeout(headersDeadline);
+      reject(error);
+    });
 
     if (body === undefined || body === null) {
       req.end();
@@ -431,6 +462,15 @@ function openPinnedRequest(params: OpenPinnedRequestParams): Promise<http.Incomi
   });
 }
 
+function createTimeoutError(hostname: string, timeoutMs: number): NodeJS.ErrnoException {
+  const timeoutError: NodeJS.ErrnoException = new Error(`Request to ${hostname} timed out after ${timeoutMs}ms.`);
+  // Tag the error so callers (e.g. HttpClientService retry logic) can treat
+  // timeouts as a retryable transport failure, matching the `got` path.
+  timeoutError.code = 'ETIMEDOUT';
+
+  return timeoutError;
+}
+
 async function resolvePinnedAddress(hostname: string) {
   const [chosen] = await resolvePublicAddresses(hostname);
   if (!chosen) {
@@ -448,20 +488,31 @@ function originHost(url: string | URL): string | null {
   }
 }
 
+/**
+ * A redirect to another host may only continue as a GET or HEAD. 307/308 always replay the method and
+ * body, and 301/302 keep any method except POST, so a PUT, PATCH or DELETE would otherwise be replayed
+ * against a host the caller never chose.
+ */
 function assertNoCrossOriginMethodPreservingRedirect(
   status: number,
+  method: SafeOutboundMethod,
   current: URL,
   nextUrl: URL,
   initialOriginHost: string | null
 ): void {
-  const preservesMethod = status === 307 || status === 308;
-  if (!preservesMethod || !initialOriginHost || nextUrl.host.toLowerCase() === initialOriginHost) {
+  if (!initialOriginHost || nextUrl.host.toLowerCase() === initialOriginHost) {
+    return;
+  }
+
+  const nextMethod = redirectsToGet(status, method) ? 'GET' : method;
+  const preservesMethod = status === 307 || status === 308 || (nextMethod !== 'GET' && nextMethod !== 'HEAD');
+  if (!preservesMethod) {
     return;
   }
 
   throw new SsrfBlockedError(
     'CROSS_ORIGIN_METHOD_PRESERVING_REDIRECT',
-    `Refusing to follow ${status} redirect from ${current.host} to ${nextUrl.host}: method-preserving redirects across origin boundaries are not allowed.`,
+    `Refusing to follow ${status} redirect of a ${method} request from ${current.host} to ${nextUrl.host}: method-preserving redirects across origin boundaries are not allowed.`,
     { hostname: nextUrl.hostname }
   );
 }
@@ -509,14 +560,22 @@ function buildOutboundHeaders(
   return out;
 }
 
-const SENSITIVE_HEADER_PATTERNS = [
-  /^authorization$/i,
-  /^cookie$/i,
-  /^proxy-authorization$/i,
-  /^novu-signature$/i,
-  /-signature$/i,
-  /-hmac/i,
-];
+/**
+ * Caller headers that may follow a redirect to another host. Everything else is dropped: callers put
+ * credentials under arbitrary names (X-Api-Key, X-Webhook-Secret, a user-chosen Generic SMS header),
+ * so a blocklist cannot catch them all. Host and body headers go too, since the body is dropped.
+ */
+const CROSS_ORIGIN_SAFE_HEADERS = new Set([
+  'accept',
+  'accept-language',
+  'accept-encoding',
+  'cache-control',
+  'pragma',
+  'user-agent',
+  'x-request-id',
+  'x-correlation-id',
+  'x-trace-id',
+]);
 
 const TRACE_PROPAGATION_HEADER_PATTERNS = [
   /^traceparent$/i,
@@ -529,9 +588,9 @@ const TRACE_PROPAGATION_HEADER_PATTERNS = [
   /^sentry-trace$/i,
 ];
 
-function stripSensitiveHeaders(headers: Record<string, string | undefined>): void {
+function keepOnlyCrossOriginSafeHeaders(headers: Record<string, string | undefined>): void {
   for (const key of Object.keys(headers)) {
-    if (SENSITIVE_HEADER_PATTERNS.some((re) => re.test(key))) {
+    if (!CROSS_ORIGIN_SAFE_HEADERS.has(key.toLowerCase())) {
       delete headers[key];
     }
   }

@@ -389,6 +389,97 @@ describe('safe-outbound-http', () => {
       }
     });
 
+    it('drops every non-allowlisted header when a redirect crosses origin boundaries', async () => {
+      const secondUpstream = http.createServer((req, res) => {
+        upstreamHits.push({ url: req.url ?? '', method: req.method ?? 'GET', headers: req.headers, bodyChunks: [] });
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end('{}');
+      });
+
+      await new Promise<void>((resolve) => secondUpstream.listen(0, '127.0.0.1', () => resolve()));
+      const addr = secondUpstream.address();
+      if (!addr || typeof addr === 'string') throw new Error('listen failed');
+      const redirectTargetUrl = `http://other-host.invalid:${addr.port}/elsewhere`;
+
+      respond = (_req, res) => {
+        res.writeHead(302, { location: redirectTargetUrl });
+        res.end();
+      };
+      dnsLocalhost();
+
+      try {
+        await safeOutboundRequest({
+          url: `${upstreamUrl}/start`,
+          method: 'GET',
+          headers: {
+            'X-Api-Key': 'api-key-secret',
+            'X-Webhook-Secret': 'webhook-secret',
+            'x-custom-sms-key': 'user-chosen-header',
+            Host: 'pinned-host.invalid',
+            Accept: 'application/json',
+            'x-request-id': 'keep-me',
+          },
+        });
+
+        expect(upstreamHits).toHaveLength(2);
+        const [initialHit, redirectHit] = upstreamHits as [
+          (typeof upstreamHits)[number],
+          (typeof upstreamHits)[number],
+        ];
+
+        expect(initialHit.headers['x-api-key']).toBe('api-key-secret');
+        expect(redirectHit.headers['x-api-key']).toBeUndefined();
+        expect(redirectHit.headers['x-webhook-secret']).toBeUndefined();
+        expect(redirectHit.headers['x-custom-sms-key']).toBeUndefined();
+        expect(redirectHit.headers.host).toBe(`other-host.invalid:${addr.port}`);
+        expect(redirectHit.headers.accept).toBe('application/json');
+        expect(redirectHit.headers['x-request-id']).toBe('keep-me');
+      } finally {
+        await new Promise<void>((resolve) => secondUpstream.close(() => resolve()));
+      }
+    });
+
+    it.each(['DELETE', 'PUT', 'PATCH'] as const)(
+      'refuses to follow a cross-origin 301/302 that would replay %s',
+      async (method) => {
+        respond = (_req, res) => {
+          res.writeHead(302, { location: 'http://other-host.invalid:9999/elsewhere' });
+          res.end();
+        };
+        dnsLocalhost();
+
+        await expect(
+          safeOutboundRequest({ url: `${upstreamUrl}/start`, method, headers: { 'X-Api-Key': 'secret' } })
+        ).rejects.toMatchObject({
+          name: 'SsrfBlockedError',
+          reason: 'CROSS_ORIGIN_METHOD_PRESERVING_REDIRECT',
+        });
+        expect(upstreamHits).toHaveLength(1);
+      }
+    );
+
+    it('still follows a same-origin 302 for DELETE', async () => {
+      respond = (req, res) => {
+        if (req.url === '/start') {
+          res.writeHead(302, { location: '/moved' });
+          res.end();
+
+          return;
+        }
+        res.writeHead(204);
+        res.end();
+      };
+      dnsLocalhost();
+
+      const response = await safeOutboundRequest({ url: `${upstreamUrl}/start`, method: 'DELETE' });
+
+      expect(response.statusCode).toBe(204);
+      expect(upstreamHits.map((hit) => [hit.method, hit.url])).toEqual([
+        ['DELETE', '/start'],
+        ['DELETE', '/moved'],
+      ]);
+    });
+
     it('refuses to follow redirects to non-http(s) schemes', async () => {
       respond = (_req, res) => {
         res.writeHead(302, { location: 'file:///etc/passwd' });
@@ -530,6 +621,58 @@ describe('safe-outbound-http', () => {
       expect(response.statusCode).toBe(200);
       expect(response.isJson).toBe(false);
       expect(response.body).toBe('not-json');
+    });
+  });
+
+  describe('timeouts', () => {
+    function slowDrip(intervalMs: number, chunks: number) {
+      respond = (_req, res) => {
+        res.writeHead(200, { 'content-type': 'text/plain' });
+        let sent = 0;
+        const timer = setInterval(() => {
+          if (res.destroyed || sent >= chunks) {
+            clearInterval(timer);
+            if (!res.destroyed) res.end();
+
+            return;
+          }
+          sent += 1;
+          res.write('x');
+        }, intervalMs);
+        res.on('close', () => clearInterval(timer));
+      };
+    }
+
+    it('aborts a slow-drip response at timeoutMs even though the socket never goes idle', async () => {
+      slowDrip(30, 50);
+      dnsLocalhost();
+
+      const startedAt = Date.now();
+      await expect(safeOutboundRequest({ url: `${upstreamUrl}/drip`, timeoutMs: 150 })).rejects.toMatchObject({
+        code: 'ETIMEDOUT',
+      });
+      const elapsed = Date.now() - startedAt;
+
+      expect(elapsed).toBeGreaterThanOrEqual(140);
+      expect(elapsed).toBeLessThan(600);
+    });
+
+    it('does not cap a streamed body by timeoutMs once headers arrived', async () => {
+      slowDrip(30, 10);
+      dnsLocalhost();
+
+      const response = await safeOutboundStreamRequest({
+        url: `${upstreamUrl}/drip`,
+        timeoutMs: 100,
+        idleTimeoutMs: 500,
+      });
+      const chunks: Buffer[] = [];
+
+      for await (const chunk of response.body) {
+        chunks.push(Buffer.from(chunk));
+      }
+
+      expect(Buffer.concat(chunks).toString('utf8')).toBe('x'.repeat(10));
     });
   });
 
