@@ -1,22 +1,7 @@
-import { ChatProviderIdEnum, EnvironmentId, SubscriberId } from '@novu/shared';
 import { JwtPayload } from 'jsonwebtoken';
 import { CHAT_PROVIDER_IDS } from '../../../integrations/usecases/generate-chat-oath-url/chat-oauth-state';
-import { NovuTokens } from '../../../shared/services/novu-tokens.service';
+import { LegacyChatOAuthStateClaims, NovuTokens } from '../../../shared/services/novu-tokens.service';
 import { OAuthState, readOAuthState, signOAuthState } from '../../../shared/services/oauth-state-token';
-
-export type LegacyChatOAuthStateClaims = {
-  iss: EnvironmentId;
-  subscriberId: SubscriberId;
-  providerId: ChatProviderIdEnum;
-  integrationIdentifier?: string;
-  subscriberVerified: boolean;
-};
-
-declare module '../../../shared/services/novu-tokens.service' {
-  interface TokenClaims {
-    legacyChatOAuthState: LegacyChatOAuthStateClaims;
-  }
-}
 
 export type LegacyChatOauthState = OAuthState<'legacyChatOAuthState'>;
 

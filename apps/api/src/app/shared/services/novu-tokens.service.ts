@@ -1,6 +1,13 @@
 import { createECDH, createHash, createPrivateKey, createPublicKey, hkdfSync, KeyObject } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { ContextPayload, EnvironmentId, ISubscriberPayload, SubscriberId } from '@novu/shared';
+import {
+  ChatProviderIdEnum,
+  ConnectionMode,
+  ContextPayload,
+  EnvironmentId,
+  ISubscriberPayload,
+  SubscriberId,
+} from '@novu/shared';
 import jwt, { JwtPayload, TokenExpiredError } from 'jsonwebtoken';
 
 type TokenTyp = `novu-${string}-${string}+jwt`;
@@ -47,11 +54,71 @@ export type SubscriberTopicGrantClaims = {
   jti: string;
 };
 
-/** Claims per kind. Each OAuth state module adds its own kind's claims through declaration merging. */
-export interface TokenClaims {
+export type ChatOAuthStateClaims = {
+  iss: EnvironmentId;
+  organizationId: string;
+  integrationIdentifier: string;
+  providerId: ChatProviderIdEnum;
+  identifier?: string;
+  subscriberId?: SubscriberId;
+  context?: ContextPayload;
+  contextKeys?: string[];
+  mode?: 'connect' | 'link_user';
+  connectionMode?: ConnectionMode;
+  autoLinkUser?: boolean;
+  canManageSharedConnections?: boolean;
+};
+
+export type LegacyChatOAuthStateClaims = {
+  iss: EnvironmentId;
+  subscriberId: SubscriberId;
+  providerId: ChatProviderIdEnum;
+  integrationIdentifier?: string;
+  subscriberVerified: boolean;
+};
+
+export type AzureSetupOAuthStateClaims = {
+  iss: EnvironmentId;
+  organizationId: string;
+  integrationId: string;
+  userId: string;
+};
+
+/** Some authorization servers (Campfire) refuse a `state` over 512 characters. */
+export type McpOAuthStateClaims = {
+  iss: EnvironmentId;
+  sub: string;
+  nonce: string;
+  trustToolsOnConnect?: true;
+};
+
+export type McpProviderRedirectClaims = {
+  iss: EnvironmentId;
+  organizationId: string;
+  connectionId: string;
+  agentId: string;
+  agentMcpServerId: string;
+  subscriberId: string;
+  mcpId: string;
+  externalVaultId: string;
+  externalWorkspaceId?: string;
+  conversationId?: string;
+  toolUseId?: string;
+  agentIdentifier?: string;
+  integrationIdentifier?: string;
+  platform?: string;
+  platformThreadId?: string;
+};
+
+export type TokenClaims = {
   subscriberLogin: SubscriberLoginClaims;
   subscriberTopicGrant: SubscriberTopicGrantClaims;
-}
+  chatOAuthState: ChatOAuthStateClaims;
+  legacyChatOAuthState: LegacyChatOAuthStateClaims;
+  azureSetupOAuthState: AzureSetupOAuthStateClaims;
+  mcpOAuthState: McpOAuthStateClaims;
+  mcpProviderRedirect: McpProviderRedirectClaims;
+};
 
 export type TokenVerification =
   | { ok: true; claims: JwtPayload }

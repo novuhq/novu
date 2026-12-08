@@ -1,20 +1,6 @@
-import { EnvironmentId } from '@novu/shared';
 import { JwtPayload } from 'jsonwebtoken';
-import { NovuTokens } from '../../../shared/services/novu-tokens.service';
+import { AzureSetupOAuthStateClaims, NovuTokens } from '../../../shared/services/novu-tokens.service';
 import { OAuthState, readOAuthState, signOAuthState } from '../../../shared/services/oauth-state-token';
-
-export type AzureSetupOAuthStateClaims = {
-  iss: EnvironmentId;
-  organizationId: string;
-  integrationId: string;
-  userId: string;
-};
-
-declare module '../../../shared/services/novu-tokens.service' {
-  interface TokenClaims {
-    azureSetupOAuthState: AzureSetupOAuthStateClaims;
-  }
-}
 
 export type AzureSetupState = OAuthState<'azureSetupOAuthState'>;
 

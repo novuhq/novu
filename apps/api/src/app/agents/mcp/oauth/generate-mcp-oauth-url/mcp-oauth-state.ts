@@ -1,8 +1,8 @@
 import type { McpConnectionOAuthCallbackContext } from '@novu/dal';
-import { EnvironmentId, McpConnectionScopeEnum } from '@novu/shared';
+import { McpConnectionScopeEnum } from '@novu/shared';
 import { JwtPayload } from 'jsonwebtoken';
 
-import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
+import { McpOAuthStateClaims, NovuTokens } from '../../../../shared/services/novu-tokens.service';
 import { readOAuthState, signOAuthState } from '../../../../shared/services/oauth-state-token';
 import { buildAgentApiRootUrl } from '../../../shared/util/agent-api-root-url';
 import { MCP_OAUTH_CALLBACK_PATH } from './mcp-oauth.constants';
@@ -40,20 +40,6 @@ export interface McpOAuthStateRef {
   connectionId: string;
   nonce: string;
   trustToolsOnConnect?: boolean;
-}
-
-/** Some authorization servers (Campfire) refuse a `state` over 512 characters. */
-export type McpOAuthStateClaims = {
-  iss: EnvironmentId;
-  sub: string;
-  nonce: string;
-  trustToolsOnConnect?: true;
-};
-
-declare module '../../../../shared/services/novu-tokens.service' {
-  interface TokenClaims {
-    mcpOAuthState: McpOAuthStateClaims;
-  }
 }
 
 export function signMcpOAuthState(novuTokens: NovuTokens, ref: McpOAuthStateRef): string {

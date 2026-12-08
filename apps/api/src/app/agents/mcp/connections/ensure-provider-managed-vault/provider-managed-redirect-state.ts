@@ -1,7 +1,6 @@
-import { EnvironmentId } from '@novu/shared';
 import { JwtPayload } from 'jsonwebtoken';
 
-import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
+import { McpProviderRedirectClaims, NovuTokens } from '../../../../shared/services/novu-tokens.service';
 import { OAuthState, readOAuthState, signOAuthState } from '../../../../shared/services/oauth-state-token';
 import { buildAgentApiRootUrl } from '../../../shared/util/agent-api-root-url';
 
@@ -25,30 +24,6 @@ export const PROVIDER_MANAGED_REDIRECT_PATH = '/v1/agents/mcp/provider-managed/r
  * signed payload itself stays compact because we re-derive the Claude URL
  * from the state at click time, instead of round-tripping a full URL.
  */
-export type McpProviderRedirectClaims = {
-  iss: EnvironmentId;
-  organizationId: string;
-  connectionId: string;
-  agentId: string;
-  agentMcpServerId: string;
-  subscriberId: string;
-  mcpId: string;
-  externalVaultId: string;
-  externalWorkspaceId?: string;
-  conversationId?: string;
-  toolUseId?: string;
-  agentIdentifier?: string;
-  integrationIdentifier?: string;
-  platform?: string;
-  platformThreadId?: string;
-};
-
-declare module '../../../../shared/services/novu-tokens.service' {
-  interface TokenClaims {
-    mcpProviderRedirect: McpProviderRedirectClaims;
-  }
-}
-
 export type ProviderManagedRedirectState = OAuthState<'mcpProviderRedirect'>;
 
 const REQUIRED_STRING_CLAIMS = [
