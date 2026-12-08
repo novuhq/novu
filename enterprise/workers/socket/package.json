@@ -25,5 +25,10 @@
     "hono": "^4.8.2",
     "jsonwebtoken": "9.0.3",
     "ws": "^8.18.0"
+  },
+  "nx": {
+    "implicitDependencies": [
+      "@novu/application-generic"
+    ]
   }
 }

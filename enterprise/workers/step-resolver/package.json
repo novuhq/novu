@@ -23,5 +23,10 @@
   "devDependencies": {
     "typescript": "^5.5.2",
     "wrangler": "^4.49.0"
+  },
+  "nx": {
+    "implicitDependencies": [
+      "@novu/application-generic"
+    ]
   }
 }

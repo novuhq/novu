@@ -505,6 +505,26 @@
           }
         }
       }
+    },
+    {
+      "includes": ["libs/application-generic/src/utils/secret-list.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["*", "**/*"],
+                    "message": "The Cloudflare workers in enterprise/workers import this file by relative path, so it must import nothing."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "assist": {
