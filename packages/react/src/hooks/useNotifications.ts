@@ -1,5 +1,5 @@
 import { checkNotificationMatchesFilter, isSameFilter, Notification, NotificationFilter, NovuError } from '@novu/js';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDataRef } from './internal/useDataRef';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
 import { useSocketReconnect } from './internal/useSocketReconnect';
@@ -93,6 +93,13 @@ export type UseNotificationsResult = {
   fetchMore: () => Promise<void>;
 };
 
+// Without the cache a next page holds only its own notifications; with it, every cached page, so it replaces them all.
+const appendPage = (shown: Notification[], page: Notification[]): Notification[] => {
+  const pageIds = new Set(page.map((notification) => notification.id));
+
+  return [...shown.filter((notification) => !pageIds.has(notification.id)), ...page];
+};
+
 export const useNotifications = (props?: UseNotificationsProps): UseNotificationsResult => {
   const {
     tags,
@@ -132,6 +139,7 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
   const length = data?.length;
   const after = length ? data[length - 1].id : undefined;
   const afterRef = useDataRef<string | undefined>(after);
+  const firstPageLoadRef = useRef(0);
 
   useEffect(() => {
     const listener = ({
@@ -188,19 +196,18 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
         return;
       }
       if (options?.refetch) {
+        firstPageLoadRef.current += 1;
         setError(undefined);
         setIsLoading(true);
         setIsFetching(false);
       }
       setIsFetching(true);
+      const firstPageLoad = firstPageLoadRef.current;
+      const after = options?.refetch ? undefined : afterRef.current;
 
-      const response = await novu.notifications.list({
-        ...filterRef.current,
-        limit,
-        after: options?.refetch ? undefined : afterRef.current,
-      });
+      const response = await novu.notifications.list({ ...filterRef.current, limit, after });
 
-      if (!isCurrent()) {
+      if (!isCurrent() || firstPageLoad !== firstPageLoadRef.current) {
         return;
       }
 
@@ -212,7 +219,9 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
       } else if (response.data) {
         const responseData = response.data;
         onSuccess?.(responseData.notifications);
-        setData(responseData.notifications);
+        setData((shown) =>
+          after && shown ? appendPage(shown, responseData.notifications) : responseData.notifications
+        );
         setHasMore(responseData.hasMore);
         setIsLoading(false);
         setIsFetching(false);
