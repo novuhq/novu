@@ -290,7 +290,9 @@ export class Session {
       grant = await identity.getToken({ topicKey });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      warnOnce(`[Novu] ${reason}. Subscribing to ${topicKey} is shown as not allowed.`);
+      warnOnce(
+        `[Novu] ${reason}. Could not get a grant for ${topicKey} from the token source, so the subscription was not created.`
+      );
       throw new SubscriptionNotAllowedError(topicKey, error);
     }
     if (grant === null) {
