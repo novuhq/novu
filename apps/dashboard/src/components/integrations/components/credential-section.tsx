@@ -1,6 +1,7 @@
 import { IConfigCredential, isMaskedSecret } from '@novu/shared';
 import { ReactNode } from 'react';
 import { Control, ControllerFieldState, ControllerRenderProps, useWatch } from 'react-hook-form';
+import { RiArrowRightUpLine } from 'react-icons/ri';
 import { Button } from '@/components/primitives/button';
 import { CopyButton } from '@/components/primitives/copy-button';
 import { Input } from '@/components/primitives/input';
@@ -20,6 +21,7 @@ import {
 } from '../../primitives/form/form';
 import { InlineToast } from '../../primitives/inline-toast';
 import { IntegrationFormData } from '../types';
+import { useCredentialLink } from './credential-link-context';
 import { credentialNoun, useCredentialsReplacement } from './credentials-replacement-context';
 import { DescriptionWithLinks } from './description-with-links';
 import { useSecretReplacement } from './hooks/use-secret-replacement';
@@ -50,7 +52,8 @@ function FormLabel({
   /** In place of the credential's name, e.g. "New API key" while a saved secret is replaced. */
   label?: string;
 }) {
-  return (
+  const link = useCredentialLink(credential.key);
+  const formLabel = (
     <PrimitiveFormLabel
       htmlFor={credential.key}
       required={credential.required}
@@ -59,6 +62,23 @@ function FormLabel({
     >
       {label ?? credential.displayName}
     </PrimitiveFormLabel>
+  );
+
+  if (!link) return formLabel;
+
+  return (
+    <div className="flex items-center justify-between gap-2">
+      {formLabel}
+      <a
+        href={link.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-label-xs text-text-soft hover:text-text-sub inline-flex shrink-0 items-center gap-1"
+      >
+        {link.label}
+        <RiArrowRightUpLine className="size-3.5" />
+      </a>
+    </div>
   );
 }
 

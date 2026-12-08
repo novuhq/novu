@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getIdFromSlug, WORKFLOW_DIVIDER } from '@/utils/id-utils';
+import { getHeldQuestion } from './copilot-opt-in';
 import {
   getPendingPromptAction,
+  isPendingPromptHeld,
   type PendingCopilotPrompt,
   readStoredPendingPrompt,
   writeStoredPendingPrompt,
@@ -14,8 +16,10 @@ export type CopilotPromptLocationState = { copilotPrompt: string };
 
 /**
  * Puts the prompt from the navigation state in the revealed composer right away, so it stays visible if the Copilot
- * never connects, and sends it as the first message once connected unless it was edited or sent meanwhile.
- * A copy in session storage brings it back after a reload; it is then sent only into an empty thread.
+ * never connects, and sends it as the first message once connected unless it was edited or sent meanwhile. While
+ * Copilot is off it is held under the card that asks to turn Copilot on instead, and goes out once an admin does.
+ * A copy in session storage brings it back after a reload, also while the card holds it; it is then sent only into an
+ * empty thread.
  * Leaving the workflow it was created for before then drops it, so it never builds onto another workflow.
  */
 export function useCopilotPendingPrompt() {
@@ -23,12 +27,18 @@ export function useCopilotPendingPrompt() {
   const navigate = useNavigate();
   const { workflowSlug = '' } = useParams<{ workflowSlug?: string }>();
   const workflowId = getIdFromSlug({ slug: workflowSlug, divider: WORKFLOW_DIVIDER });
-  const { chat, pageContext, draft, setDraft, open, sendMessage } = useCopilotWebChat();
+  const { chat, optIn, pageContext, draft, setDraft, open, sendMessage } = useCopilotWebChat();
   const locationPrompt = (location.state as Partial<CopilotPromptLocationState> | null)?.copilotPrompt;
   const [pendingPrompt, setPendingPrompt] = useState<PendingCopilotPrompt>();
-  const isReady = !!chat && !chat.isLoading && !!pageContext?.workflowId;
+  // A prompt sent while Copilot is off, whose stored copy stays until the card lets go of it.
+  const [heldPromptText, setHeldPromptText] = useState<string>();
+  const heldQuestion = optIn ? getHeldQuestion(optIn.thread) : undefined;
+  const isOptInShown = !!optIn;
+  const isReady = (isOptInShown || (!!chat && !chat.isLoading)) && !!pageContext?.workflowId;
   // A failed history load shows no messages, so it does not count as empty.
-  const isThreadEmpty = !!chat && chat.messages.length === 0 && !chat.error;
+  const isThreadEmpty = optIn
+    ? optIn.thread.questions.length === 0
+    : !!chat && chat.messages.length === 0 && !chat.error;
 
   // Runs before the router-state effect below, so a fresh prompt is not restored a second time from its own copy.
   useEffect(() => {
@@ -62,7 +72,8 @@ export function useCopilotPendingPrompt() {
     if (action === 'wait') return;
 
     setPendingPrompt(undefined);
-    writeStoredPendingPrompt(undefined);
+    if (action === 'send' && isOptInShown) setHeldPromptText(pendingPrompt.text);
+    else writeStoredPendingPrompt(undefined);
 
     if (action === 'drop') {
       if (draft === pendingPrompt.text) setDraft('');
@@ -76,5 +87,12 @@ export function useCopilotPendingPrompt() {
     void sendMessage(pendingPrompt.text).then((isSent) => {
       if (!isSent) setDraft(pendingPrompt.text);
     });
-  }, [pendingPrompt, workflowId, isReady, isThreadEmpty, draft, setDraft, sendMessage]);
+  }, [pendingPrompt, workflowId, isReady, isThreadEmpty, isOptInShown, draft, setDraft, sendMessage]);
+
+  useEffect(() => {
+    if (heldPromptText === undefined || isPendingPromptHeld({ text: heldPromptText, heldQuestion })) return;
+
+    setHeldPromptText(undefined);
+    writeStoredPendingPrompt(undefined);
+  }, [heldPromptText, heldQuestion]);
 }
