@@ -412,12 +412,7 @@ function openPinnedRequest(params: OpenPinnedRequestParams): Promise<http.Incomi
 
     let activeTimeoutMs = timeoutMs;
     let response: http.IncomingMessage | undefined;
-    // Until the response headers arrive, `timeoutMs` is a total deadline as well as an idle timeout,
-    // so a server dripping its headers cannot hold the request open. The streamed body is the caller's.
-    const headersDeadline = setTimeout(() => {
-      const timeoutError = createTimeoutError(parsed.hostname, timeoutMs);
-      req.destroy(timeoutError);
-    }, timeoutMs);
+    let headersDeadline: NodeJS.Timeout | undefined;
     const req = transport.request(requestOptions, (res) => {
       clearTimeout(headersDeadline);
       response = res;
@@ -427,6 +422,14 @@ function openPinnedRequest(params: OpenPinnedRequestParams): Promise<http.Incomi
       }
       resolve(res);
     });
+
+    // Started only once the request exists: `transport.request` throws synchronously on an invalid
+    // header, and a timer scheduled before that would fire later against an uninitialized `req`.
+    // Until the response headers arrive, `timeoutMs` is a total deadline as well as an idle timeout,
+    // so a server dripping its headers cannot hold the request open. The streamed body is the caller's.
+    headersDeadline = setTimeout(() => {
+      req.destroy(createTimeoutError(parsed.hostname, timeoutMs));
+    }, timeoutMs);
 
     stripTracePropagationHeaders(req);
 

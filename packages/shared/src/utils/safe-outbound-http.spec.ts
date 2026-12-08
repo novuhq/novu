@@ -1,5 +1,6 @@
 import * as dns from 'node:dns';
 import * as http from 'node:http';
+import * as net from 'node:net';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetOutboundSsrfAllowListCacheForTests } from './outbound-ssrf-allow-list';
 import { safeOutboundJsonRequest, safeOutboundRequest, safeOutboundStreamRequest } from './safe-outbound-http';
@@ -673,6 +674,59 @@ describe('safe-outbound-http', () => {
       }
 
       expect(Buffer.concat(chunks).toString('utf8')).toBe('x'.repeat(10));
+    });
+
+    it('aborts a streamed request whose response headers drip in past timeoutMs', async () => {
+      // Raw socket: send the status line, then one header line every 30ms so the socket never idles.
+      const dripServer = net.createServer((socket) => {
+        socket.once('data', () => {
+          socket.write('HTTP/1.1 200 OK\r\n');
+          let sent = 0;
+          const timer = setInterval(() => {
+            if (socket.destroyed || sent >= 100) {
+              clearInterval(timer);
+
+              return;
+            }
+            sent += 1;
+            socket.write(`x-drip-${sent}: 1\r\n`);
+          }, 30);
+          socket.on('close', () => clearInterval(timer));
+        });
+        socket.on('error', () => {});
+      });
+      await new Promise<void>((resolve) => dripServer.listen(0, '127.0.0.1', () => resolve()));
+      const addr = dripServer.address();
+      if (!addr || typeof addr === 'string') throw new Error('listen failed');
+      dnsLocalhost();
+
+      try {
+        const startedAt = Date.now();
+        await expect(
+          safeOutboundStreamRequest({ url: `http://drip-host.invalid:${addr.port}/`, timeoutMs: 150 })
+        ).rejects.toMatchObject({ code: 'ETIMEDOUT' });
+        const elapsed = Date.now() - startedAt;
+
+        expect(elapsed).toBeGreaterThanOrEqual(140);
+        expect(elapsed).toBeLessThan(600);
+      } finally {
+        await new Promise<void>((resolve) => dripServer.close(() => resolve()));
+      }
+    });
+
+    it('leaves no deadline running when the request cannot be created', async () => {
+      dnsLocalhost();
+
+      await expect(
+        safeOutboundStreamRequest({
+          url: `${upstreamUrl}/start`,
+          timeoutMs: 50,
+          headers: { 'bad header': 'value' },
+        })
+      ).rejects.toMatchObject({ code: 'ERR_INVALID_HTTP_TOKEN' });
+
+      // A leftover timer would fire here and surface as an unhandled error, failing the run.
+      await new Promise((resolve) => setTimeout(resolve, 120));
     });
   });
 
