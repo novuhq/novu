@@ -1524,3 +1524,69 @@ describe('a token route that never answers', () => {
     }
   });
 });
+
+describe('a renewal that times out', () => {
+  it('loads a hook that mounted during the cooldown once another call renews the same user', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    try {
+      const elapse = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+      let novu: ReturnType<typeof useNovu> | undefined;
+      let late: { notifications?: string[]; error?: unknown } = {};
+      let mountLate: () => void = () => {};
+      const Grab = () => {
+        novu = useNovu();
+
+        return null;
+      };
+      const LateProbe = () => {
+        const { notifications, error } = useNotifications({ realtime: false });
+        late = { notifications: notifications?.map((notification) => notification.id), error };
+
+        return null;
+      };
+      const LateMount = () => {
+        const [shown, setShown] = React.useState(false);
+        mountLate = () => setShown(true);
+
+        return shown ? <LateProbe /> : null;
+      };
+      render(
+        <NovuProvider applicationIdentifier="app" tokenEndpoint={AUTH_ROUTE}>
+          <Grab />
+          <LateMount />
+        </NovuProvider>
+      );
+      const settle = async <T,>(call: Promise<T> | undefined) => {
+        let result: T | undefined;
+        void call?.then((value) => {
+          result = value;
+        });
+        await elapse(100);
+
+        return result;
+      };
+      await elapse(100);
+      const signedIn = await settle(novu?.notifications.list());
+      expect(signedIn?.data?.notifications.map(({ id }) => id)).toEqual(['alice_notification']);
+
+      authRoute.hangs = true;
+      await elapse(11 * 60 * 1000);
+      void novu?.notifications.count({ filters: [{ read: false }] });
+      await elapse(10_000);
+      expect(novu?.subscriberId).toBe('alice');
+
+      act(() => mountLate());
+      await elapse(100);
+      expect(late.error).toBeDefined();
+
+      authRoute.hangs = false;
+      await elapse(10_000);
+      const renewed = await settle(novu?.notifications.count({ filters: [{ read: false }] }));
+      expect(renewed?.error).toBeUndefined();
+
+      expect(late).toEqual({ notifications: ['alice_notification'], error: undefined });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -30,6 +30,8 @@ type SignedInAs =
   | { kind: 'signedOut' }
   | { kind: 'signedIn'; subscriberId: string | undefined; contextKey: string };
 
+export type SessionState = 'signingIn' | SessionStatus['kind'];
+
 type SessionStatus =
   | { kind: 'active' }
   | { kind: 'unavailable'; failedAt: number; error: unknown }
@@ -312,9 +314,16 @@ export class Session {
     return this.#tokens.has(token);
   }
 
-  /** True while a session request runs: calls made now wait for its answer. */
-  public get isSigningIn(): boolean {
-    return this.#inFlight !== undefined;
+  /**
+   * `signingIn` while a session request runs (calls made now wait for its answer), `unavailable` after one failed
+   * with an outage, until the next succeeds.
+   */
+  public get state(): SessionState {
+    if (this.#status.kind === 'signedOut') {
+      return 'signedOut';
+    }
+
+    return this.#inFlight ? 'signingIn' : this.#status.kind;
   }
 
   /** True after `signOut()` or a refused sign-in, until `signIn()` or a change of subscriber or context. */

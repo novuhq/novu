@@ -25,20 +25,22 @@ export type IdentitySwitchHandlers = {
 /**
  * What a view shows. `mounting`: its mount fetch waits on the sign-in that is running, so that sign-in needs no
  * refetch. `cleared`: a sign-out or a failed sign-in left it empty, so the next sign-in refetches, the same user
- * included.
+ * included. `stale`: a renewal failed while it showed the user, so its loads may have failed; the next sign-in of the
+ * same user refetches without clearing it.
  */
-type ShownIdentity = { kind: 'mounting' } | { kind: 'signedIn'; key: string } | { kind: 'cleared' };
+type ShownIdentity = { kind: 'mounting' } | { kind: 'signedIn'; key: string; stale: boolean } | { kind: 'cleared' };
 
 function shownAtMount(novu: Novu): ShownIdentity {
-  if (novu.isSignedOut) {
+  const state = novu.sessionState;
+  const key = getIdentityKey(novu);
+  if (state === 'signedOut') {
     return { kind: 'cleared' };
   }
-  const key = getIdentityKey(novu);
   if (key !== undefined) {
-    return { kind: 'signedIn', key };
+    return { kind: 'signedIn', key, stale: state === 'unavailable' };
   }
 
-  return novu.isSigningIn ? { kind: 'mounting' } : { kind: 'cleared' };
+  return state === 'signingIn' ? { kind: 'mounting' } : { kind: 'cleared' };
 }
 
 export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: IdentitySwitchHandlers): () => void {
@@ -54,14 +56,26 @@ export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: Identi
 
       return;
     }
-    if (shown.kind === 'signedIn' && shown.key === key) {
+    if (novu.sessionState === 'unavailable') {
+      if (shown.kind === 'signedIn') {
+        shown = { ...shown, stale: true };
+      }
+
       return;
     }
     const previous = shown;
-    shown = { kind: 'signedIn', key };
-    if (previous.kind !== 'mounting') {
-      reset();
-      refetch();
+    shown = { kind: 'signedIn', key, stale: false };
+    if (previous.kind === 'mounting') {
+      return;
     }
+    if (previous.kind === 'signedIn' && previous.key === key) {
+      if (previous.stale) {
+        refetch();
+      }
+
+      return;
+    }
+    reset();
+    refetch();
   });
 }
