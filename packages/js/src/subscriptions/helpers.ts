@@ -104,7 +104,11 @@ const TOPIC_GRANT_REFUSALS = ['topic_grant_invalid', 'topic_grant_expired', 'top
 const isTopicGrantRefusal = (error: unknown) =>
   error instanceof HttpError &&
   error.status === 403 &&
-  TOPIC_GRANT_REFUSALS.includes((error.body as { error?: unknown } | undefined)?.error as string);
+  typeof error.body === 'object' &&
+  error.body !== null &&
+  'error' in error.body &&
+  typeof error.body.error === 'string' &&
+  TOPIC_GRANT_REFUSALS.includes(error.body.error);
 
 const toCreateSubscriptionError = (error: unknown, topicKey: string): NovuError => {
   if (error instanceof SubscriptionNotAllowedError) {
