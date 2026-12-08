@@ -22,6 +22,7 @@ import { ExternalApiAccessible } from '../auth/framework/external-api.decorator'
 import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.decorator';
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
+import { isEnvironmentScopedListScheme } from '../shared/utils/auth.utils';
 import {
   DiffEnvironmentRequestDto,
   DiffEnvironmentResponseDto,
@@ -71,6 +72,7 @@ export class EnvironmentsController {
         environmentIdOrIdentifier,
         userId: user._id,
         organizationId: user.organizationId,
+        scopedToEnvironmentId: isEnvironmentScopedListScheme(user.scheme) ? user.environmentId : undefined,
       })
     );
   }
