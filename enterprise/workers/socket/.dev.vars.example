@@ -3,6 +3,7 @@
 #
 # JWT_SECRET       = apps/api/src/.env → JWT_SECRET
 # INTERNAL_API_KEY = apps/api/src/.env → INTERNAL_SERVICES_API_KEY
+#   (a list like `old,new` during rotation: the first value sends, every value is accepted; see README)
 
 JWT_SECRET=
 INTERNAL_API_KEY=

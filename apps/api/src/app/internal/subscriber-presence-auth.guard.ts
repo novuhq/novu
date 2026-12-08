@@ -1,5 +1,6 @@
 import { ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
+import { parseSecretList } from '@novu/application-generic';
 import { ISubscriberJwt } from '@novu/shared';
 import jwt from 'jsonwebtoken';
 import { getRequestHeaderValue } from '../shared/helpers/get-request-header-value';
@@ -41,8 +42,7 @@ export class SubscriberPresenceAuthGuard extends AuthGuard(SUBSCRIBER_JWT_STATEL
 }
 
 function carriesInternalServicesKey(headers: Record<string, string | string[] | undefined>): boolean {
-  return areSecretsEqual(
-    process.env.INTERNAL_SERVICES_API_KEY,
-    getRequestHeaderValue(headers[INTERNAL_SERVICES_KEY_HEADER])
-  );
+  const provided = getRequestHeaderValue(headers[INTERNAL_SERVICES_KEY_HEADER]);
+
+  return parseSecretList(process.env.INTERNAL_SERVICES_API_KEY).some((key) => areSecretsEqual(key, provided));
 }

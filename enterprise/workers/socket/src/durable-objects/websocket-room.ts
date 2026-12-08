@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import jwt, { type JwtPayload } from '@tsndr/cloudflare-worker-jwt';
+import { parseSecretList } from '../../../../../libs/application-generic/src/utils/secret-list';
 import { TOKEN_AUTH_METHOD } from '../subscriber-tokens';
 import type { IConnectionMetadata, IEnv } from '../types';
 
@@ -300,7 +301,7 @@ export class WebSocketRoom extends DurableObject<IEnv> {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${jwtToken}`,
           // Lets the API accept the session after it expired: sockets are closed at expiry and reported offline later
-          'X-Novu-Internal-Key': this.env.INTERNAL_API_KEY,
+          'X-Novu-Internal-Key': parseSecretList(this.env.INTERNAL_API_KEY)[0],
         },
         body: JSON.stringify({
           subscriberId,

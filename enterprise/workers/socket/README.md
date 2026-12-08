@@ -54,3 +54,13 @@ Playground (`playground/web-chat`):
 NEXT_PUBLIC_NOVU_SOCKET_URL=http://127.0.0.1:8787
 NEXT_PUBLIC_NOVU_SOCKET_TYPE=cloud
 ```
+
+## Rotating `INTERNAL_SERVICES_API_KEY`
+
+This worker's `INTERNAL_API_KEY` holds the same value as `INTERNAL_SERVICES_API_KEY` in `apps/api` and `apps/worker`. Each takes a list separated by commas, spaces or newlines. Senders use the first value: the API and worker as the `/send` bearer, this worker as `X-Novu-Internal-Key` on presence reports. Receivers (this worker's `/send`, the API's presence endpoint) accept any value. One value works as before.
+
+Roll each step out to `apps/api`, `apps/worker` and this worker (every wrangler environment) before starting the next:
+
+1. Set `old,new` everywhere. Services still send `old`, and every service now accepts `new`.
+2. Set `new,old` everywhere. Services send `new`, and `old` is still accepted from services that have not switched yet.
+3. Set `new` everywhere.

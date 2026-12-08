@@ -1,4 +1,5 @@
 import type { Context, Next } from 'hono';
+import { parseSecretList } from '../../../../../libs/application-generic/src/utils/secret-list';
 
 export async function authenticateInternalAPI(context: Context, next: Next) {
   const authHeader = context.req.header('Authorization');
@@ -9,15 +10,15 @@ export async function authenticateInternalAPI(context: Context, next: Next) {
     return context.json({ error: 'Unauthorized: Missing API key' }, 401);
   }
 
-  const validApiKey = context.env.INTERNAL_API_KEY;
-  if (!validApiKey) {
+  const validApiKeys = parseSecretList(context.env.INTERNAL_API_KEY);
+  if (validApiKeys.length === 0) {
     console.error('INTERNAL_API_KEY environment variable not configured');
 
     return context.json({ error: 'Server configuration error' }, 500);
   }
 
   // Use constant-time comparison to prevent timing attacks
-  if (!constantTimeEquals(providedKey, validApiKey)) {
+  if (!validApiKeys.some((validApiKey) => constantTimeEquals(providedKey, validApiKey))) {
     return context.json({ error: 'Unauthorized: Invalid API key' }, 401);
   }
 
