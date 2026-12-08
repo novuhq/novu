@@ -1,4 +1,6 @@
+import { PassThrough } from 'node:stream';
 import { ArgumentsHost, BadRequestException, HttpStatus } from '@nestjs/common';
+import bodyParser from 'body-parser';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { AllExceptionsFilter } from './exception-filter';
@@ -190,6 +192,76 @@ describe('AllExceptionsFilter', () => {
 
     it('should still return 500 for unrelated errors', async () => {
       const { status } = await catchError(new Error('boom'));
+
+      expect(status).to.equal(HttpStatus.INTERNAL_SERVER_ERROR);
+    });
+  });
+
+  describe('body-parser errors', () => {
+    /**
+     * Runs a real body-parser JSON middleware against a fake request stream and returns
+     * the error it passes to `next`, so the tests exercise the actual error objects.
+     */
+    function captureBodyParserError(drive: (req: PassThrough) => void, body = '{"a":1}'): Promise<unknown> {
+      const req = Object.assign(new PassThrough(), {
+        headers: { 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(body)) },
+        method: 'POST',
+        url: '/v1/inbox/session',
+      });
+
+      return new Promise((resolve) => {
+        bodyParser.json()(req as never, {} as never, (err?: unknown) => resolve(err));
+        drive(req);
+      });
+    }
+
+    async function catchError(exception: unknown) {
+      const status = sinon.stub().returnsThis();
+      const json = sinon.stub().returnsThis();
+      const host = buildHost({ request: buildLogRequest({ _shouldLogAnalytics: false }), response: { status, json } });
+
+      await filter.catch(exception, host);
+
+      return { status: status.firstCall.args[0], body: json.firstCall.args[0] };
+    }
+
+    it('should return 400 without logging an error when the client aborts the request', async () => {
+      const exception = await captureBodyParserError((req) => {
+        req.write('{"a"');
+        req.emit('aborted');
+      });
+
+      const { status, body } = await catchError(exception);
+
+      expect(status).to.equal(HttpStatus.BAD_REQUEST);
+      expect(body.message).to.equal('request aborted');
+      expect(body.errorId).to.equal(undefined);
+      expect(logger.error.called).to.equal(false);
+    });
+
+    it('should return 400 for a malformed JSON body', async () => {
+      const malformed = '{"a":';
+      const exception = await captureBodyParserError((req) => req.end(malformed), malformed);
+
+      const { status } = await catchError(exception);
+
+      expect(status).to.equal(HttpStatus.BAD_REQUEST);
+      expect(logger.error.called).to.equal(false);
+    });
+
+    it('should still return 500 for errors with a 5xx status', async () => {
+      const exception = Object.assign(new Error('internal'), { status: 503, expose: false });
+
+      const { status } = await catchError(exception);
+
+      expect(status).to.equal(HttpStatus.INTERNAL_SERVER_ERROR);
+      expect(logger.error.calledOnce).to.equal(true);
+    });
+
+    it('should still return 500 for 4xx-like errors that are not marked safe to expose', async () => {
+      const exception = Object.assign(new Error('upstream said 404'), { status: 404 });
+
+      const { status } = await catchError(exception);
 
       expect(status).to.equal(HttpStatus.INTERNAL_SERVER_ERROR);
     });
