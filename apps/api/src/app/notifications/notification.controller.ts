@@ -7,6 +7,7 @@ import { ExternalApiAccessible, OAuthAccessible } from '../auth/framework/extern
 import { ApiCommonResponses, ApiOkResponse, ApiResponse } from '../shared/framework/response.decorator';
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
+import { canReadRawTraces } from '../shared/utils/auth.utils';
 import { ActivitiesRequestDto } from './dtos/activities-request.dto';
 import { ActivitiesResponseDto, ActivityNotificationResponseDto } from './dtos/activities-response.dto';
 import { ActivityGraphStatesResponse } from './dtos/activity-graph-states-response.dto';
@@ -98,6 +99,7 @@ export class NotificationsController {
         after: query.after,
         before: query.before,
         contextKeys: query.contextKeys,
+        includeRawTraces: canReadRawTraces(user.scheme),
       })
     );
   }
@@ -176,6 +178,7 @@ export class NotificationsController {
         organizationId: user.organizationId,
         environmentId: user.environmentId,
         userId: user._id,
+        includeRawTraces: canReadRawTraces(user.scheme),
       })
     );
   }

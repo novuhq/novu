@@ -98,8 +98,12 @@ const requests: Array<{ url: string; subscriberId?: string }> = [];
 const signedOut = new Set<string>();
 /** The token endpoint answers 403 for these tenants. */
 const refusedTenants = new Set<string>();
-/** A notifications list request of this subscriber (`dana@globex` with a tenant) waits for the test to release it. */
+/**
+ * A notifications list request of this subscriber (`dana@globex` with a tenant) waits for the test to release it.
+ * A list with `read` or `after` is held under `<subscriber>?read=<value>` or `<subscriber>?after=<id>`.
+ */
 const heldLists = new Map<string, () => void>();
+const listPages = new Map<string, string[][]>();
 const newNotifications = new Map<string, string[]>();
 const newNotificationsOf = (subscriberId?: string) => (subscriberId && newNotifications.get(subscriberId)) || [];
 /** A preferences request with a token for this tenant waits for the test to release it. */
@@ -272,11 +276,24 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
   }
   if (url.includes('/inbox/notifications') && !url.includes('/count')) {
     const tenant = tenantOf(bearer);
-    const heldKey = tenant ? `${caller}@${tenant}` : caller;
+    const params = new URL(url, 'http://localhost').searchParams;
+    const read = params.get('read');
+    const subscriberKey = tenant ? `${caller}@${tenant}` : caller;
+    const after = params.get('after');
+    const query = [read && `read=${read}`, after && `after=${after}`].filter(Boolean).join('&');
+    const heldKey = query ? `${subscriberKey}?${query}` : subscriberKey;
     if (heldKey && heldLists.get(heldKey)) {
       await new Promise<void>((resolve) => heldLists.set(heldKey, resolve));
     }
-    const ids = [...newNotificationsOf(caller), `${tenant ? `${tenant}_` : ''}${caller}_notification`];
+    const pages = listPages.get(caller ?? '');
+    if (pages) {
+      const page = after ? pages.findIndex((ids) => ids.at(-1) === after) + 1 : 0;
+      if (page < 0 || page >= pages.length) throw new Error(`no page after ${after}`);
+
+      return json({ data: pages[page].map((id) => ({ id })), hasMore: page < pages.length - 1, filter: {} });
+    }
+    const prefix = `${tenant ? `${tenant}_` : ''}${caller}${read === 'true' ? '_read' : ''}`;
+    const ids = [...newNotificationsOf(caller), `${prefix}_notification`];
 
     return json({ data: ids.map((id) => ({ id })), hasMore: false, filter: {} });
   }
@@ -303,6 +320,7 @@ beforeEach(() => {
   signedOut.clear();
   refusedTenants.clear();
   heldLists.clear();
+  listPages.clear();
   newNotifications.clear();
   heldPreferences.clear();
   heldSubscriptions.clear();
@@ -1039,6 +1057,128 @@ describe('hooks after the socket was down', () => {
 
     expect(FakeWebSocket.instances.filter((ws) => ws.readyState === FakeWebSocket.OPEN)).toHaveLength(1);
     expect(state).toEqual({ notifications: ['alice_sent_while_down', 'alice_notification'], unread: 1 });
+  });
+});
+
+describe('loading notifications', () => {
+  it.each([true, false])(
+    'keeps the pages shown before when fetchMore loads the next page (useCache %s)',
+    async (useCache) => {
+      listPages.set('alice', [['alice_1', 'alice_2'], ['alice_3', 'alice_4'], ['alice_5']]);
+      let state: { notifications?: string[]; hasMore?: boolean; fetchMore?: () => Promise<void> } = {};
+      const Probe = () => {
+        const { notifications, hasMore, fetchMore } = useNotifications({ limit: 2 });
+        state = { notifications: notifications?.map((notification) => notification.id), hasMore, fetchMore };
+
+        return null;
+      };
+      render(
+        <NovuProvider applicationIdentifier="app" getToken={async () => 'login:alice'} useCache={useCache}>
+          <Probe />
+        </NovuProvider>
+      );
+      await flush();
+      expect(state).toMatchObject({ notifications: ['alice_1', 'alice_2'], hasMore: true });
+
+      await act(async () => {
+        await state.fetchMore?.();
+      });
+      await flush();
+      expect(state).toMatchObject({ notifications: ['alice_1', 'alice_2', 'alice_3', 'alice_4'], hasMore: true });
+
+      await act(async () => {
+        await state.fetchMore?.();
+      });
+      await flush();
+      expect(state).toMatchObject({
+        notifications: ['alice_1', 'alice_2', 'alice_3', 'alice_4', 'alice_5'],
+        hasMore: false,
+      });
+    }
+  );
+
+  it('shows only the reloaded first page when a next page requested before the reload answers after it (useCache false)', async () => {
+    listPages.set('alice', [['alice_1', 'alice_2'], ['alice_3', 'alice_4'], ['alice_5']]);
+    let state: {
+      notifications?: string[];
+      hasMore?: boolean;
+      fetchMore?: () => Promise<void>;
+      refetch?: () => Promise<void>;
+    } = {};
+    const Probe = () => {
+      const { notifications, hasMore, fetchMore, refetch } = useNotifications({ limit: 2 });
+      state = { notifications: notifications?.map((notification) => notification.id), hasMore, fetchMore, refetch };
+
+      return null;
+    };
+    render(
+      <NovuProvider applicationIdentifier="app" getToken={async () => 'login:alice'} useCache={false}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush();
+    expect(state).toMatchObject({ notifications: ['alice_1', 'alice_2'], hasMore: true });
+
+    heldLists.set('alice?after=alice_2', () => {});
+    heldLists.set('alice', () => {});
+    act(() => {
+      void state.fetchMore?.();
+    });
+    await flush();
+    act(() => {
+      void state.refetch?.();
+    });
+    await flush();
+    await act(async () => {
+      heldLists.get('alice')?.();
+      heldLists.delete('alice');
+    });
+    await flush();
+    await act(async () => {
+      heldLists.get('alice?after=alice_2')?.();
+      heldLists.delete('alice?after=alice_2');
+    });
+    await flush();
+    expect(state).toMatchObject({ notifications: ['alice_1', 'alice_2'], hasMore: true });
+
+    await act(async () => {
+      await state.fetchMore?.();
+    });
+    await flush();
+    expect(state).toMatchObject({ notifications: ['alice_1', 'alice_2', 'alice_3', 'alice_4'], hasMore: true });
+  });
+
+  it('shows the list of the filter chosen last when a reload started before the filter change answers after it', async () => {
+    let state: { notifications?: string[]; refetch?: () => Promise<void> } = {};
+    const Probe = ({ read }: { read?: boolean }) => {
+      const { notifications, refetch } = useNotifications({ read });
+      state = { notifications: notifications?.map((notification) => notification.id), refetch };
+
+      return null;
+    };
+    const App = ({ read }: { read?: boolean }) => (
+      <NovuProvider applicationIdentifier="app" getToken={async () => 'login:alice'}>
+        <Probe read={read} />
+      </NovuProvider>
+    );
+    const { rerender } = render(<App />);
+    await flush();
+    expect(state.notifications).toEqual(['alice_notification']);
+
+    heldLists.set('alice', () => {});
+    act(() => {
+      void state.refetch?.();
+    });
+    await flush();
+    rerender(<App read />);
+    await flush();
+    expect(state.notifications).toEqual(['alice_read_notification']);
+
+    await act(async () => {
+      heldLists.get('alice')?.();
+    });
+    await flush();
+    expect(state.notifications).toEqual(['alice_read_notification']);
   });
 });
 

@@ -4,6 +4,7 @@
 interface __BaseEnv_Env {
 	NOVU_API_URL: string;
 	NOVU_REGION: string;
+	OPENAI_APPS_CHALLENGE?: string;
 	CLERK_PUBLISHABLE_KEY?: string;
 	CLERK_SECRET_KEY?: string;
 	MCP_OBJECT: DurableObjectNamespace<import("./src/index").NovuMCP>;
@@ -16,6 +17,7 @@ declare namespace Cloudflare {
 	interface UsEnv {
 		NOVU_API_URL: string;
 		NOVU_REGION: string;
+		OPENAI_APPS_CHALLENGE: string;
 		CLERK_PUBLISHABLE_KEY?: string;
 		CLERK_SECRET_KEY?: string;
 		MCP_OBJECT: DurableObjectNamespace<import("./src/index").NovuMCP>;
@@ -23,6 +25,7 @@ declare namespace Cloudflare {
 	interface EuEnv {
 		NOVU_API_URL: string;
 		NOVU_REGION: string;
+		OPENAI_APPS_CHALLENGE: string;
 		CLERK_PUBLISHABLE_KEY?: string;
 		CLERK_SECRET_KEY?: string;
 		MCP_OBJECT: DurableObjectNamespace<import("./src/index").NovuMCP>;
@@ -30,6 +33,7 @@ declare namespace Cloudflare {
 	interface StagingEnv {
 		NOVU_API_URL: string;
 		NOVU_REGION: string;
+		OPENAI_APPS_CHALLENGE: string;
 		CLERK_PUBLISHABLE_KEY?: string;
 		CLERK_SECRET_KEY?: string;
 		MCP_OBJECT: DurableObjectNamespace<import("./src/index").NovuMCP>;

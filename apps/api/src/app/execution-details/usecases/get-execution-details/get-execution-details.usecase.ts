@@ -19,11 +19,17 @@ export class GetExecutionDetails {
       throw new NotFoundException(`Subscriber not found for id ${command.subscriberId}`);
     }
 
-    return this.executionDetailsRepository.find({
+    const executionDetails = await this.executionDetailsRepository.find({
       _notificationId: command.notificationId,
       _environmentId: command.environmentId,
       _subscriberId: subscriber?._id,
     });
+
+    if (command.includeRawTraces) {
+      return executionDetails;
+    }
+
+    return executionDetails.map(({ raw: _raw, ...executionDetail }) => executionDetail as ExecutionDetailsEntity);
   }
 
   @CachedResponse({

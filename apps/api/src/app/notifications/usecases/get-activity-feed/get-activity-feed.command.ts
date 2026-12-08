@@ -1,5 +1,5 @@
 import { ChannelTypeEnum, SeverityLevelEnum } from '@novu/shared';
-import { IsArray, IsEnum, IsMongoId, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsBoolean, IsEnum, IsMongoId, IsNumber, IsOptional, IsString } from 'class-validator';
 import { EnvironmentWithUserCommand } from '../../../shared/commands/project.command';
 
 export class GetActivityFeedCommand extends EnvironmentWithUserCommand {
@@ -62,4 +62,8 @@ export class GetActivityFeedCommand extends EnvironmentWithUserCommand {
   @IsOptional()
   @IsString()
   before?: string;
+
+  /** Whether execution details keep their raw data, which can hold the provider's credentials. */
+  @IsBoolean()
+  includeRawTraces: boolean;
 }
