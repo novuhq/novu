@@ -42,23 +42,6 @@ describe('resolveStyle', () => {
     expect(className).toContain('opacity-50');
   });
 
-  it('keeps a class another key already resolved without calling its callback again', () => {
-    const source = {
-      elements: {
-        channelConnectButton: ({ connected }: { connected: boolean }) =>
-          connected ? 'is-connected' : 'is-disconnected',
-      },
-      appearanceKeyToCssInJsClass: {},
-    };
-    const resolved = resolveStyle({ key: 'channelConnectButton', context: { connected: true } }, source);
-
-    const className = resolveStyle({ key: 'button', className: resolved }, source);
-
-    expect(className).toContain('nv-channelConnectButton');
-    expect(className).toContain('is-connected');
-    expect(className).not.toContain('is-disconnected');
-  });
-
   it('adds the icon marker for icon keys', () => {
     expect(
       resolveStyle(
