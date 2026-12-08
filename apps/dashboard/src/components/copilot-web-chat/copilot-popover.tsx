@@ -124,6 +124,7 @@ function CopilotPopover({
   drag,
   resize,
   isOverSheet,
+  isShown,
 }: {
   panelRef: RefObject<HTMLDivElement | null>;
   layout: CopilotPanelLayout;
@@ -131,19 +132,10 @@ function CopilotPopover({
   drag: CopilotPanelDrag;
   resize: CopilotPanelResize;
   isOverSheet: boolean;
+  isShown: boolean;
 }) {
-  const {
-    isAvailable,
-    blockedReason,
-    isOpen,
-    close,
-    chat,
-    startNewConversation,
-    isBusy,
-    isHistoryOpen,
-    openHistory,
-    closeHistory,
-  } = useCopilotWebChat();
+  const { isAvailable, close, chat, startNewConversation, isBusy, isHistoryOpen, openHistory, closeHistory } =
+    useCopilotWebChat();
   const title = isHistoryOpen ? 'Chats' : getCopilotPopoverTitle(chat);
   // Back under a modal dialog opened over the sheet, which dims and blocks everything else.
   const isModalDialogOpen = useModalDialogOpen();
@@ -168,7 +160,7 @@ function CopilotPopover({
         startNewConversation();
       }}
     >
-      {isOpen && (isAvailable || !!blockedReason) && (
+      {isShown && (
         <motion.div
           ref={panelRef}
           id={COPILOT_POPOVER_ID}
@@ -285,7 +277,7 @@ function useRestoreFocusWhileLauncherHidden(isOpen: boolean, isLauncherHidden: b
 
 /** Shows the launcher/popover only once a page registered its context: the canvas or step editor, or a Copilot page. */
 export function CopilotPopoverMount() {
-  const { pageContext, isOpen, isAvailable, blockedReason } = useCopilotWebChat();
+  const { pageContext, isOpen, isCloudOnly, canAsk } = useCopilotWebChat();
   const panelRef = useRef<HTMLDivElement>(null);
   const layout = useCopilotPanelLayout();
   const viewport = useCopilotViewport();
@@ -298,7 +290,8 @@ export function CopilotPopoverMount() {
   const sheetLift = isOverSheet ? COPILOT_SHEET_LIFT_PX : 0;
   const topLimit = useCopilotTopLimit();
   const frame = resolveCopilotPanelFrame({ layout, viewport, sheetLift, topLimit });
-  const isShown = isOpen && (isAvailable || !!blockedReason);
+  // A Copilot that is off still opens: to say it runs on Novu Cloud, or on a page to take questions while it is off.
+  const isShown = isOpen && (canAsk || isCloudOnly);
   const drag = useCopilotPanelDrag({
     panelRef,
     isShown,
@@ -325,6 +318,7 @@ export function CopilotPopoverMount() {
         drag={drag}
         resize={resize}
         isOverSheet={isOverSheet}
+        isShown={isShown}
       />
     </>
   );

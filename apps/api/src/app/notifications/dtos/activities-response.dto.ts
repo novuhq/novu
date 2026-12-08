@@ -212,7 +212,11 @@ export class ActivityNotificationExecutionDetailResponseDto {
   @IsEnum(ProvidersIdEnumConst)
   providerId?: ProvidersIdEnum;
 
-  @ApiPropertyOptional({ description: 'Raw data of the execution', type: String })
+  @ApiPropertyOptional({
+    description:
+      'Raw data of the execution. Left out for API key and OAuth requests, since it can hold provider credentials.',
+    type: String,
+  })
   raw?: string | null;
 
   @ApiProperty({

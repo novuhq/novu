@@ -11,12 +11,14 @@ import { VERIFY_CREDENTIALS_MESSAGES } from '@novu/providers';
 import {
   ChatProviderIdEnum,
   EmailProviderIdEnum,
+  ICredentialsDto,
   IntegrationConnectionStatusEnum,
   ITestIntegrationConnectionResponse,
   SmsProviderIdEnum,
 } from '@novu/shared';
 import { IVerifyCredentialsResponse, VerifyCredentialsStatusEnum } from '@novu/stateless';
 import axios from 'axios';
+import { restoreMaskedIntegrationCredentials } from '../../utils/restore-masked-integration-credentials';
 import { TestIntegrationConnectionCommand } from './test-integration-connection.command';
 
 /** The channels `ChannelFactory` has handlers for. */
@@ -90,7 +92,10 @@ export class TestIntegrationConnection {
       };
     }
 
-    const integration = GetDecryptedIntegrations.getDecryptedCredentials(encryptedIntegration);
+    const integration = withCredentialsToCheck(
+      GetDecryptedIntegrations.getDecryptedCredentials(encryptedIntegration),
+      command.credentials
+    );
     const statuses: VerifyCredentialsStatusEnum[] = [];
     let last: IVerifyCredentialsResponse | null = null;
 
@@ -237,4 +242,20 @@ async function withDeadline<T, F>(promise: Promise<T>, ms: number, fallback: F):
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * The credentials as saving them would store them, so Verify checks exactly what Save would keep: they replace the
+ * saved ones whole, as `UpdateIntegration` does, and a mask stands for the saved secret behind it. Nothing is written.
+ */
+function withCredentialsToCheck(
+  integration: IntegrationEntity,
+  credentials: ICredentialsDto | undefined
+): IntegrationEntity {
+  if (!credentials) return integration;
+
+  return {
+    ...integration,
+    credentials: restoreMaskedIntegrationCredentials(integration.providerId, credentials, integration.credentials),
+  } as IntegrationEntity;
 }

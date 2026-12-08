@@ -81,7 +81,11 @@ describe('PlatformEventIngress', () => {
       subscriberId: 'sub-1',
       integrationIdentifier: 'slack-1',
     });
-    expect(resolveSubscriber.firstCall.args[0]).to.include({ platformUserId: 'U1', integrationIdentifier: 'slack-1' });
+    expect(resolveSubscriber.firstCall.args[0]).to.include({
+      platformUserId: 'U1',
+      integrationIdentifier: 'slack-1',
+      platformWorkspaceId: 'T1',
+    });
     expect(event.payload).to.deep.equal(linkShared.event);
   });
 
@@ -95,6 +99,15 @@ describe('PlatformEventIngress', () => {
     await handle(buildConfig(), { ...linkShared, event_id: 'Ev2' });
 
     expect(deliverPlatformEvent.getCalls().map((call) => call.args[1].subscriberId)).to.deep.equal([null, null]);
+  });
+
+  it('passes a null workspace when the event names none', async () => {
+    const { team_id: _teamId, ...withoutTeam } = linkShared;
+    verifySlack.callsFake(async () => JSON.stringify(withoutTeam));
+
+    await handle(buildConfig(), withoutTeam);
+
+    expect(resolveSubscriber.firstCall.args[0]).to.include({ platformWorkspaceId: null });
   });
 
   it('drops a retry of an event already delivered', async () => {

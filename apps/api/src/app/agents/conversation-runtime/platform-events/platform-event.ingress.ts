@@ -81,7 +81,7 @@ export class PlatformEventIngress {
 
   /** After the ack: resolves who caused the event, then hands it to the bridge. */
   private async deliver(config: ResolvedAgentConfig, event: ExtractedPlatformEvent, receivedAt: string): Promise<void> {
-    const subscriberId = await this.subscriberIdOf(config, event.platformUserId);
+    const subscriberId = await this.subscriberIdOf(config, event.platformUserId, event.workspaceId);
 
     void this.bridgeExecutor.deliverPlatformEvent(config, {
       id: event.id,
@@ -102,19 +102,23 @@ export class PlatformEventIngress {
   /** The subscriber linked to the platform user, or `null` when there is no user, no link, or the lookup fails. */
   private async subscriberIdOf(
     config: ResolvedAgentConfig,
-    platformUserId: string | undefined
+    platformUserId: string | undefined,
+    workspaceId: string | undefined
   ): Promise<string | null> {
     if (!platformUserId) {
       return null;
     }
 
     try {
+      // One app can be installed in several workspaces, and a Slack Connect user keeps their home workspace's id: only
+      // a link made in the event's own workspace (or one not tied to any workspace) identifies the user here.
       const resolution = await this.subscriberResolver.resolveSubscriber({
         environmentId: config.environmentId,
         organizationId: config.organizationId,
         platform: config.platform,
         platformUserId,
         integrationIdentifier: config.integrationIdentifier,
+        platformWorkspaceId: workspaceId ?? null,
       });
 
       return resolution.outcome === 'resolved' ? resolution.subscriberId : null;

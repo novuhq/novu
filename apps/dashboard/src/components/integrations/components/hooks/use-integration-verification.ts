@@ -1,9 +1,13 @@
 import {
   ChannelTypeEnum,
+  ChatProviderIdEnum,
+  EmailProviderIdEnum,
   type IEnvironment,
   type IIntegration,
   IntegrationConnectionStatusEnum,
   type ITestIntegrationConnectionResponse,
+  PushProviderIdEnum,
+  SmsProviderIdEnum,
 } from '@novu/shared';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { testIntegrationConnection } from '@/api/integrations';
@@ -27,6 +31,51 @@ export function getIntegrationVerificationQueryKey(integrationId: string) {
 /** Inbox has no provider credentials, and Novu owns the demo providers' credentials, so neither can be verified. */
 export function canVerifyIntegration(integration: IIntegration) {
   return integration.channel !== ChannelTypeEnum.IN_APP && !isDemoIntegration(integration.providerId);
+}
+
+/**
+ * The providers whose connection the API can test: those implementing `verifyCredentials` in `@novu/providers`, plus
+ * MS Teams, which the API checks through Microsoft Graph. For any other provider "Verify integration" can only answer
+ * that it isn't supported. Add a provider here when it gains `verifyCredentials`.
+ */
+const PROVIDERS_WITH_CONNECTION_TEST: ReadonlySet<string> = new Set<string>([
+  EmailProviderIdEnum.Anypost,
+  EmailProviderIdEnum.Braze,
+  EmailProviderIdEnum.CustomSMTP,
+  EmailProviderIdEnum.Infobip,
+  EmailProviderIdEnum.MailerSend,
+  EmailProviderIdEnum.Mailjet,
+  EmailProviderIdEnum.Mailtrap,
+  EmailProviderIdEnum.Mandrill,
+  EmailProviderIdEnum.Outlook365,
+  EmailProviderIdEnum.Plunk,
+  EmailProviderIdEnum.Postmark,
+  EmailProviderIdEnum.Resend,
+  EmailProviderIdEnum.SES,
+  EmailProviderIdEnum.SendGrid,
+  EmailProviderIdEnum.SparkPost,
+  SmsProviderIdEnum.AfricasTalking,
+  SmsProviderIdEnum.BrevoSms,
+  SmsProviderIdEnum.Clicksend,
+  SmsProviderIdEnum.Infobip,
+  SmsProviderIdEnum.MessageBird,
+  SmsProviderIdEnum.Nexmo,
+  SmsProviderIdEnum.Plivo,
+  SmsProviderIdEnum.Sinch,
+  SmsProviderIdEnum.Telnyx,
+  SmsProviderIdEnum.Twilio,
+  PushProviderIdEnum.FCM,
+  PushProviderIdEnum.OneSignal,
+  PushProviderIdEnum.Pushpad,
+  ChatProviderIdEnum.Line,
+  ChatProviderIdEnum.MsTeams,
+  ChatProviderIdEnum.Telegram,
+  ChatProviderIdEnum.WhatsAppBusiness,
+]);
+
+/** Whether to offer "Verify integration" for it: it can be verified and its provider supports the check. */
+export function canOfferVerifyIntegration(integration: IIntegration) {
+  return canVerifyIntegration(integration) && PROVIDERS_WITH_CONNECTION_TEST.has(integration.providerId);
 }
 
 function toVerification(
