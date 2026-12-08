@@ -201,6 +201,19 @@ describe('NovuTokens', () => {
   });
 
   describe('NOVU_TOKEN_SIGNING_ALGORITHM', () => {
+    it('signs every kind, OAuth states included, with the configured algorithm and a published kid', () => {
+      const tokens = tokensWith({ JWT_SECRET: 'secret-a', NOVU_TOKEN_SIGNING_ALGORITHM: 'ES256' });
+      const publishedKids = tokens.publicJwks().map((jwk) => jwk.kid);
+      const claims = { iss: 'env-1' } as never;
+
+      for (const kind of Object.keys(TOKEN_KINDS) as (keyof typeof TOKEN_KINDS)[]) {
+        const header = headerOf(tokens.sign(kind, claims, 60).token);
+
+        expect(header, kind).to.include({ alg: 'ES256', typ: TOKEN_KINDS[kind].typ });
+        expect(publishedKids, kind).to.include(header?.kid);
+      }
+    });
+
     it('refuses to start on an algorithm it does not support, HS256 included', () => {
       for (const algorithm of ['HS256', 'none', 'ML-DSA-44', 'es256']) {
         expect(
