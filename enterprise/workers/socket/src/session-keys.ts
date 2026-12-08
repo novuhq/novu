@@ -14,6 +14,8 @@ const JWKS_PATH = '/.well-known/jwks.json';
 const FETCH_TIMEOUT_MS = 5_000;
 const REFETCH_INTERVAL_MS = 30_000;
 const MAX_AGE_MS = 5 * 60_000;
+// Without a successful refresh for this long, loaded keys stop verifying: a key removed meanwhile must not stay trusted
+const TRUST_WINDOW_MS = 60 * 60_000;
 
 type PublicKeys = ReadonlyMap<string, { alg: TokenSigningAlgorithm; key: CryptoKey }>;
 
@@ -124,6 +126,10 @@ export async function getPublicKey(env: IEnv, alg: TokenSigningAlgorithm, kid: s
     await refresh(current);
   } else if (isStale && current.inFlight) {
     await settled(current.inFlight);
+  }
+
+  if (current.fetchedAt === undefined || Date.now() - current.fetchedAt >= TRUST_WINDOW_MS) {
+    return undefined;
   }
 
   const found = current.keys.get(kid);

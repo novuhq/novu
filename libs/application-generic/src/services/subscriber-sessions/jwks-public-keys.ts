@@ -7,6 +7,8 @@ const LOG_CONTEXT = 'JwksPublicKeys';
 const FETCH_TIMEOUT_MS = 5_000;
 export const JWKS_REFETCH_INTERVAL_MS = 30_000;
 export const JWKS_MAX_AGE_MS = 5 * 60_000;
+/** Without a successful refresh for this long, loaded keys stop verifying: a key removed meanwhile must not stay trusted. */
+export const JWKS_TRUST_WINDOW_MS = 60 * 60_000;
 export const JWKS_PATH = '/.well-known/jwks.json';
 
 type KeysByKid = ReadonlyMap<string, { alg: TokenSigningAlgorithm; key: KeyObject }>;
@@ -70,6 +72,10 @@ export function createJwksPublicKeys(apiRootUrl: string, { now = Date.now } = {}
       await refresh();
     } else if (isStale(kid) && inFlight) {
       await inFlight;
+    }
+
+    if (fetchedAt === undefined || now() - fetchedAt >= JWKS_TRUST_WINDOW_MS) {
+      return undefined;
     }
 
     const found = keys.get(kid);

@@ -337,4 +337,22 @@ describe('verifySubscriberSession with public keys from a JWKS endpoint', () => 
       expect(await verify('hash session during the outage', hashSession())).toBeDefined();
     }
   });
+
+  it('stops trusting loaded keys once no refresh has succeeded for an hour, until one succeeds again', async () => {
+    const key = newSigningKey();
+    jwks.publish(key.jwk);
+    const verify = verifier();
+    expect(await verify('before the outage', tokenSession(key))).toBeDefined();
+    jwks.failing = true;
+
+    clock += 59 * 60_000;
+    expect(await verify('outage for 59 min', tokenSession(key))).toBeDefined();
+    clock += 2 * 60_000;
+    expect(await verify('outage for 61 min', tokenSession(key))).toBeUndefined();
+    expect(await verify('hash session after 61 min of outage', hashSession())).toBeDefined();
+
+    jwks.failing = false;
+    clock += JWKS_REFETCH_INTERVAL_MS;
+    expect(await verify('endpoint back', tokenSession(key))).toBeDefined();
+  });
 });

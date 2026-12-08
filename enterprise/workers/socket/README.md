@@ -47,7 +47,9 @@ worker answers with `Sec-WebSocket-Protocol: novu.v1`.
 - **Hash sessions** (HMAC or keyless Inbox) are HS256, verified with `JWT_SECRET`.
 - **Token sessions** (started with a subscriber token) are signed by the API's token keyring (ES256 by default) and
   verified with the public keys at `API_URL/.well-known/jwks.json`. The worker caches them per isolate and fetches
-  again for an unknown `kid` at most every 30 seconds, and once they are 5 minutes old. It needs no private keys.
+  again for an unknown `kid` at most every 30 seconds, and once they are 5 minutes old. If no fetch has succeeded
+  for an hour, it refuses token sessions until one does, so a removed key can't stay trusted through an API outage.
+  Hash sessions don't depend on the JWKS. It needs no private keys.
 
 The token's `alg` picks the verifier; its `kid` only picks a key. An HS256 session that claims `authMethod: token` is
 refused: only the keyring signs token sessions.
