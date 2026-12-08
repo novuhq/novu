@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   type IAgentRuntimeProvider,
   PinoLogger,
+  parseSecretList,
   type ResolvedAwsAnthropicCredentials,
   resolveAgentRuntime,
   toThalamusAwsAnthropicCredentials,
@@ -189,7 +190,7 @@ export class ManagedAgentProviderFactory {
       throw new Error('THALAMUS_CF_URL is required for managed agents');
     }
 
-    const webhookSecret = process.env.THALAMUS_WEBHOOK_SECRET;
+    const [webhookSecret] = parseSecretList(process.env.THALAMUS_WEBHOOK_SECRET);
     if (!webhookSecret) {
       throw new Error('THALAMUS_WEBHOOK_SECRET is required for managed agents');
     }

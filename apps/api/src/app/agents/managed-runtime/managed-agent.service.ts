@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { type IAgentRuntimeProvider, PinoLogger } from '@novu/application-generic';
+import { type IAgentRuntimeProvider, PinoLogger, parseSecretList } from '@novu/application-generic';
 import {
   type AgentEntity,
   AgentRepository,
@@ -78,7 +78,7 @@ export interface ManagedAgentDispatchResult {
 
 @Injectable()
 export class ManagedAgentService implements OnModuleInit {
-  private webhookHandler: WebhookHandler | undefined;
+  private webhookHandlers: WebhookHandler[] = [];
 
   constructor(
     private readonly agentRepository: AgentRepository,
@@ -98,7 +98,9 @@ export class ManagedAgentService implements OnModuleInit {
   }
 
   onModuleInit() {
-    this.webhookHandler = this.initWebhookHandler();
+    this.webhookHandlers = parseSecretList(process.env.THALAMUS_WEBHOOK_SECRET).map((secret) =>
+      this.createWebhookHandler(secret)
+    );
   }
 
   async dispatch(
@@ -309,7 +311,7 @@ export class ManagedAgentService implements OnModuleInit {
   }
 
   async handleWebhook(req: Request, res: Response): Promise<void> {
-    if (!this.webhookHandler) {
+    if (this.webhookHandlers.length === 0) {
       res.status(503).json({ error: 'Webhook handler not configured' });
 
       return;
@@ -318,7 +320,13 @@ export class ManagedAgentService implements OnModuleInit {
     const rawBody = (req as Request & { rawBody?: Buffer }).rawBody?.toString('utf-8') ?? JSON.stringify(req.body);
     const signature = req.headers['x-thalamus-signature'] as string | undefined;
 
-    const result = await this.webhookHandler.handleRaw(rawBody, signature ?? null);
+    // Thalamus returns 401 only for a missing or invalid signature, before any side effect, so the next secret
+    // can be tried. Remove once @novu/thalamus accepts a list of secrets.
+    let result = await this.webhookHandlers[0].handleRaw(rawBody, signature ?? null);
+    for (const handler of this.webhookHandlers.slice(1)) {
+      if (result.status !== 401) break;
+      result = await handler.handleRaw(rawBody, signature ?? null);
+    }
 
     res.status(result.status);
     if (result.body) {
@@ -358,10 +366,7 @@ export class ManagedAgentService implements OnModuleInit {
     return undefined;
   }
 
-  private initWebhookHandler(): WebhookHandler | undefined {
-    const secret = process.env.THALAMUS_WEBHOOK_SECRET;
-    if (!secret) return undefined;
-
+  private createWebhookHandler(secret: string): WebhookHandler {
     return createWebhookHandler({
       secret,
       onSessionEvents: (context) => this.eventHandler.createHandlers(context),
