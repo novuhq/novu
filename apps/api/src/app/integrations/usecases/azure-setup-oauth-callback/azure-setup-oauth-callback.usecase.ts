@@ -76,13 +76,23 @@ export class AzureSetupOauthCallback {
 
     const stateData = verifyAzureSetupState(this.novuTokens, command.state);
 
+    // The state outlives its integration: deleting it, or its environment, during consent must not create Azure resources.
+    const integration = await this.integrationRepository.findOne({
+      _id: stateData.integrationId,
+      _environmentId: stateData.environmentId,
+      _organizationId: stateData.organizationId,
+    });
+    if (!integration) {
+      throw new NotFoundException(`Integration ${stateData.integrationId} not found`);
+    }
+
     this.logger.info(
       `Azure setup OAuth callback: creating app registration for integrationId=${stateData.integrationId} organizationId=${stateData.organizationId}`
     );
 
     const { accessToken, refreshToken } = await this.exchangeCodeForToken(command.code);
 
-    const { appId, secretValue, tenantId, integration } = await this.createAppRegistration(accessToken, stateData);
+    const { appId, secretValue, tenantId } = await this.createAppRegistration(accessToken, integration.name);
 
     this.logger.info(
       `Azure setup: app registration created appId=${appId} tenantId=${tenantId} integrationId=${stateData.integrationId}`
@@ -90,23 +100,21 @@ export class AzureSetupOauthCallback {
 
     const credentials = await this.saveCredentials(stateData, appId, secretValue, tenantId);
 
-    if (integration) {
-      // The browser coming back from Microsoft belongs to the member who started the setup; the signed state says who.
-      await runAsAuditActor(
-        { type: AuditActorTypeEnum.MEMBER, id: stateData.userId },
-        AuditSourceEnum.DASHBOARD,
-        () =>
-          this.auditLogService.record(stateData.organizationId, () => ({
-            action: AuditActionEnum.INTEGRATION_UPDATED,
-            environmentId: stateData.environmentId,
-            resource: integrationResource(integration),
-            before: integrationAuditView(integration),
-            after: integrationAuditView({ ...integration, credentials }),
-            secretFields: integrationSecretFields(integration.providerId),
-          })),
-        { keepRequestOrigin: true }
-      );
-    }
+    // The browser coming back from Microsoft belongs to the member who started the setup; the signed state says who.
+    await runAsAuditActor(
+      { type: AuditActorTypeEnum.MEMBER, id: stateData.userId },
+      AuditSourceEnum.DASHBOARD,
+      () =>
+        this.auditLogService.record(stateData.organizationId, () => ({
+          action: AuditActionEnum.INTEGRATION_UPDATED,
+          environmentId: stateData.environmentId,
+          resource: integrationResource(integration),
+          before: integrationAuditView(integration),
+          after: integrationAuditView({ ...integration, credentials }),
+          secretFields: integrationSecretFields(integration.providerId),
+        })),
+      { keepRequestOrigin: true }
+    );
 
     this.logger.info(`Azure setup: credentials saved for integrationId=${stateData.integrationId}`);
 
@@ -204,16 +212,8 @@ export class AzureSetupOauthCallback {
 
   private async createAppRegistration(
     accessToken: string,
-    stateData: AzureSetupState
-  ): Promise<{ appId: string; secretValue: string; tenantId: string; integration: IntegrationEntity | null }> {
-    const integration = await this.integrationRepository.findOne({
-      _id: stateData.integrationId,
-      _environmentId: stateData.environmentId,
-      _organizationId: stateData.organizationId,
-    });
-
-    const appName = integration?.name ?? 'Novu Bot';
-
+    appName: string
+  ): Promise<{ appId: string; secretValue: string; tenantId: string }> {
     const appBody = {
       displayName: appName,
       /*
@@ -295,7 +295,7 @@ export class AzureSetupOauthCallback {
       throw new BadRequestException(`Failed to create client secret: ${this.axiosErrorMessage(error)}`);
     }
 
-    return { appId, secretValue, tenantId, integration };
+    return { appId, secretValue, tenantId };
   }
 
   /**
