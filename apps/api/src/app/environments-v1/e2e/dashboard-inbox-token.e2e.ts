@@ -65,6 +65,26 @@ describe('Dashboard Inbox token - /environments/me/dashboard-inbox-token (POST) 
     expect(feed.status).to.equal(200);
   });
 
+  it("should sign the session user's Web Chat tester into an HMAC-protected Inbox", async () => {
+    const sessionUser = jwt.decode(session.token.split(' ')[1]) as UserSessionData;
+    const testerId = `novu-dashboard-web-chat:${session.user._id}`;
+
+    const res = await openInbox({ identity: 'webChatTester' });
+
+    expect(res.status, JSON.stringify(res.body)).to.equal(201);
+    expect((jwt.decode(res.body.data.token) as JwtPayload).subscriberId).to.equal(testerId);
+    const tester = await subscriberRepository.findOne({
+      _environmentId: session.environment._id,
+      subscriberId: testerId,
+    });
+    expect(tester?.email).to.equal(sessionUser.email);
+
+    const feed = await session.testAgent
+      .get('/v1/inbox/notifications')
+      .set('Authorization', `Bearer ${res.body.data.token}`);
+    expect(feed.status).to.equal(200);
+  });
+
   it('should keep opening the Inbox after the environment API keys are regenerated', async () => {
     const before = await openInbox();
     expect(before.status, JSON.stringify(before.body)).to.equal(201);
@@ -116,12 +136,13 @@ describe('Dashboard Inbox token - /environments/me/dashboard-inbox-token (POST) 
     expect(stored?.timezone).to.equal('Europe/Berlin');
   });
 
-  it('should return 404 when subscriber tokens are disabled', async () => {
+  it('should return 403 subscriber_tokens_disabled when subscriber tokens are disabled', async () => {
     process.env.IS_SUBSCRIBER_TOKENS_ENABLED = 'false';
 
     const res = await requestToken();
 
-    expect(res.status).to.equal(404);
+    expect(res.status).to.equal(403);
+    expect(res.body).to.include({ error: 'subscriber_tokens_disabled' });
   });
 });
 

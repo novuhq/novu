@@ -8,6 +8,7 @@ import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { NOVU_COPILOT_SLACK_INTEGRATION_IDENTIFIER } from '@/config';
 import { useAuth } from '@/context/auth/hooks';
 import { useEnvironment } from '@/context/environment/hooks';
+import { useCopilotSettings } from '@/hooks/use-copilot-settings';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import { cn } from '@/utils/ui';
 
@@ -20,12 +21,14 @@ function getDismissStorageKey(organizationId: string): string {
 
 /**
  * Dismissible "Connect Slack" prompt shown above the workflow-editor copilot input, inviting the
- * org to connect the Novu-hosted NovuCopilot Slack agent. Rendered only when the flag is on, the
- * hosted Slack integration is configured, the environment is Development, the workspace is not yet
- * connected, and the user hasn't dismissed it. Dismissal persists per organization.
+ * org to connect the Novu-hosted NovuCopilot Slack agent. Rendered only when the flag is on, an admin
+ * turned Copilot on for Slack, the hosted Slack integration is configured, the environment is
+ * Development, the workspace is not yet connected, and the user hasn't dismissed it. Dismissal
+ * persists per organization.
  */
 export function CopilotSlackConnectBanner() {
   const isEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_NOVU_COPILOT_SLACK_ENABLED, false);
+  const { settings: copilotSettings } = useCopilotSettings();
   const { currentUser, currentOrganization } = useAuth();
   const { currentEnvironment } = useEnvironment();
 
@@ -45,7 +48,7 @@ export function CopilotSlackConnectBanner() {
     return window.localStorage.getItem(getDismissStorageKey(currentOrganization._id)) === 'true';
   });
 
-  if (!isEnabled || !isConfigured || !isDevelopmentEnvironment || isDismissed) {
+  if (!isEnabled || !copilotSettings.slackEnabled || !isConfigured || !isDevelopmentEnvironment || isDismissed) {
     return null;
   }
 

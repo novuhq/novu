@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   AnalyticsService,
+  AuditLogService,
   areNovuEmailCredentialsSet,
   areNovuManagedClaudeCredentialsSet,
   areNovuSlackCredentialsSet,
@@ -20,6 +21,7 @@ import {
 } from '@novu/dal';
 import {
   AgentRuntimeProviderIdEnum,
+  AuditActionEnum,
   CHANNELS_WITH_PRIMARY,
   ChannelTypeEnum,
   ChatProviderIdEnum,
@@ -35,6 +37,7 @@ import {
 } from '@novu/shared';
 import shortid from 'shortid';
 import { assertValidIntegrationRules } from '../../utils/assert-integration-rules';
+import { integrationResource } from '../../utils/integration-audit';
 import {
   restoreMaskedIntegrationConfigurations,
   restoreMaskedIntegrationCredentials,
@@ -53,7 +56,8 @@ export class CreateIntegration {
     private integrationRepository: IntegrationRepository,
     private analyticsService: AnalyticsService,
     private environmentRepository: EnvironmentRepository,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(CreateIntegration.name);
   }
@@ -337,6 +341,13 @@ export class CreateIntegration {
       if (shouldProvisionAgentRuntime) {
         await this.provisionAgentRuntimeIntegration(integrationEntity._id, identifier, command);
       }
+
+      await this.auditLogService.record(command.organizationId, () => ({
+        action: AuditActionEnum.INTEGRATION_CREATED,
+        environmentId: command.environmentId,
+        resource: integrationResource(integrationEntity),
+        details: { providerId: command.providerId, ...(query.channel ? { channel: query.channel } : {}) },
+      }));
 
       return integrationEntity;
     } catch (e) {

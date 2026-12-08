@@ -53,6 +53,11 @@ const agentIntegrationSchema = new Schema<AgentIntegrationDBModel>(
       required: false,
       default: null,
     },
+    platformEvents: {
+      type: new Schema({ forward: { type: [String], default: [] } }, { _id: false }),
+      required: false,
+      default: undefined,
+    },
   },
   schemaOptions
 );

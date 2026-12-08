@@ -8,6 +8,7 @@ import {
 } from '@novu/application-generic';
 import {
   AgentRepository,
+  ChannelConnectionRepository,
   ChannelEndpointRepository,
   HumanContactRepository,
   isDuplicateKeyError,
@@ -55,6 +56,12 @@ export interface ResolveSubscriberParams {
    * `Subscriber.phone`. Anyone else on WhatsApp is a stranger.
    */
   isHumanRelay?: boolean;
+  /**
+   * Limits Slack-style endpoint lookups to one workspace (Slack `team_id`), or `null` when the event named none. An
+   * endpoint linked under any connection of that workspace matches, then one linked to no connection; an endpoint
+   * linked under another workspace's connection never does. Omit for the integration-wide lookup.
+   */
+  platformWorkspaceId?: string | null;
 }
 
 export interface ResolveOrProvisionParams extends ResolveSubscriberParams {
@@ -116,7 +123,8 @@ export class AgentSubscriberResolver {
     private readonly adoptionService: AgentSubscriberAdoptionService,
     private readonly logger: PinoLogger,
     private readonly humanContactRepository: HumanContactRepository,
-    private readonly agentRepository: AgentRepository
+    private readonly agentRepository: AgentRepository,
+    private readonly channelConnectionRepository: ChannelConnectionRepository
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -181,14 +189,18 @@ export class AgentSubscriberResolver {
       return { outcome: 'not_found' };
     }
 
-    const endpoint = await this.channelEndpointRepository.findByPlatformIdentity({
+    const identity = {
       _environmentId: environmentId,
       _organizationId: organizationId,
       integrationIdentifier,
       type: endpointConfig.endpointType,
       endpointField: endpointConfig.identityField,
       endpointValue: platformUserId,
-    });
+    };
+    const endpoint =
+      params.platformWorkspaceId === undefined
+        ? await this.channelEndpointRepository.findByPlatformIdentity(identity)
+        : await this.findEndpointInWorkspace(identity, params.platformWorkspaceId);
 
     if (endpoint) {
       this.logger.debug(`Resolved platform user ${platform}:${platformUserId} → subscriber ${endpoint.subscriberId}`);
@@ -201,6 +213,54 @@ export class AgentSubscriberResolver {
     );
 
     return { outcome: 'not_found' };
+  }
+
+  /**
+   * The platform user's endpoint linked under a connection of the workspace, else one linked to no connection. Starts
+   * from the user's own endpoints, so a workspace with many connections (one per subscriber) costs nothing extra.
+   */
+  private async findEndpointInWorkspace(
+    identity: Parameters<ChannelEndpointRepository['findByPlatformIdentity']>[0],
+    platformWorkspaceId: string | null
+  ) {
+    const endpoints = await this.channelEndpointRepository.find(
+      {
+        _environmentId: identity._environmentId,
+        _organizationId: identity._organizationId,
+        integrationIdentifier: identity.integrationIdentifier,
+        type: identity.type,
+        [`endpoint.${identity.endpointField}`]: identity.endpointValue,
+      },
+      ['subscriberId', 'connectionIdentifier'],
+      { limit: 50 }
+    );
+
+    const connectionIds = [
+      ...new Set(
+        endpoints.flatMap((endpoint) => (endpoint.connectionIdentifier ? [endpoint.connectionIdentifier] : []))
+      ),
+    ];
+    if (platformWorkspaceId && connectionIds.length) {
+      const inWorkspace = await this.channelConnectionRepository.find(
+        {
+          _environmentId: identity._environmentId,
+          _organizationId: identity._organizationId,
+          integrationIdentifier: identity.integrationIdentifier,
+          identifier: { $in: connectionIds },
+          'workspace.id': platformWorkspaceId,
+        },
+        ['identifier']
+      );
+      const workspaceConnections = new Set(inWorkspace.map((connection) => connection.identifier));
+      const linked = endpoints.find(
+        (endpoint) => endpoint.connectionIdentifier && workspaceConnections.has(endpoint.connectionIdentifier)
+      );
+      if (linked) {
+        return linked;
+      }
+    }
+
+    return endpoints.find((endpoint) => !endpoint.connectionIdentifier) ?? null;
   }
 
   /**

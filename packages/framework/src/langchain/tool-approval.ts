@@ -2,7 +2,7 @@ import { type BaseMessage, isBaseMessage } from '@langchain/core/messages';
 import type { StructuredToolInterface } from '@langchain/core/tools';
 import { type AgentMiddleware, createMiddleware } from 'langchain';
 import type { AgentRuntimeContext } from '../resources/agent/agent.runtime';
-import type { AgentToolCall, ToolApprovalConfig } from '../resources/agent/agent.types';
+import type { AgentToolCall, ToolApprovalConfig, ToolApprovalRequestOptions } from '../resources/agent/agent.types';
 import { postToolApprovalCard } from '../resources/agent/tool-approval/post-card';
 import {
   type ApprovedToolCall,
@@ -79,14 +79,15 @@ export function createApprovalMiddleware(
   }) as unknown as AgentMiddleware;
 }
 
-/** Post the Novu approval card for a paused gated tool call. */
+/** Post the Novu approval card for a paused gated tool call, addressed to `opts.to` when set. */
 export async function postApprovalCard(
   ctx: AgentRuntimeContext,
   request: NovuToolApprovalRequired,
-  config: ToolApprovalConfig | undefined
+  config: ToolApprovalConfig | undefined,
+  opts?: ToolApprovalRequestOptions
 ): Promise<void> {
   const toolCall: AgentToolCall = { id: request.toolCallId, name: request.toolName, input: request.input };
-  await postToolApprovalCard(ctx, toolCall, config);
+  await postToolApprovalCard(ctx, toolCall, config, undefined, opts);
 }
 
 // biome-ignore lint/plugin: a tool's output is whatever the tool returns; the history mapper replays it as is

@@ -1,11 +1,12 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import {
+  AuditLogService,
   getConfiguredSharedInboxDomains,
   isAgentSharedInboxEnabled,
   ResourceValidatorService,
 } from '@novu/application-generic';
 import { DomainEntity, DomainRepository } from '@novu/dal';
-import { DomainStatusEnum } from '@novu/shared';
+import { AuditActionEnum, AuditResourceTypeEnum, DomainStatusEnum } from '@novu/shared';
 
 import { DomainResponseDto } from '../../dtos/domain-response.dto';
 import { toDomainResponse } from '../../mappers/domain-response.mapper';
@@ -21,7 +22,8 @@ function isDuplicateKeyError(err: unknown): boolean {
 export class CreateDomain {
   constructor(
     private readonly domainRepository: DomainRepository,
-    private readonly resourceValidatorService: ResourceValidatorService
+    private readonly resourceValidatorService: ResourceValidatorService,
+    private readonly auditLogService: AuditLogService
   ) {}
 
   async execute(command: CreateDomainCommand): Promise<DomainResponseDto> {
@@ -64,6 +66,12 @@ export class CreateDomain {
 
       throw err;
     }
+
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.DOMAIN_CREATED,
+      environmentId: command.environmentId,
+      resource: { type: AuditResourceTypeEnum.DOMAIN, id: domain._id, name: domain.name },
+    }));
 
     return {
       ...toDomainResponse(domain),

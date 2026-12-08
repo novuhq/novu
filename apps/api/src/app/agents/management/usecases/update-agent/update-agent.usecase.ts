@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { FeatureFlagsService, PinoLogger } from '@novu/application-generic';
+import { AuditLogService, FeatureFlagsService, PinoLogger } from '@novu/application-generic';
 import { AgentEntity, AgentRepository, EnvironmentRepository } from '@novu/dal';
-import { AgentSubscriberAccessEnum, EnvironmentTypeEnum } from '@novu/shared';
+import { AgentSubscriberAccessEnum, AuditActionEnum, EnvironmentTypeEnum } from '@novu/shared';
 import {
   assertSafeOutboundUrl,
   resolvePublicAddresses,
@@ -12,6 +12,7 @@ import { SyncAgentEmailSenderName } from '../../../email/sync-agent-email-sender
 import type { AgentResponseDto, AgentRuntimeConfigResponseDto } from '../../../shared/dtos';
 import { toAgentResponse } from '../../../shared/mappers/agent-response.mapper';
 import { getAgentAccessRuleIssues } from '../../../shared/util/agent-access-rule';
+import { agentBridgeView, agentResource, agentSettingsView } from '../../../shared/util/agent-audit';
 import { normalizeWelcomeMessage } from '../../../shared/util/agent-welcome-message';
 import { GetAgentRuntimeConfigCommand } from '../get-agent-runtime-config/get-agent-runtime-config.command';
 import { GetAgentRuntimeConfig } from '../get-agent-runtime-config/get-agent-runtime-config.usecase';
@@ -25,7 +26,8 @@ export class UpdateAgent {
     private readonly syncAgentEmailSenderName: SyncAgentEmailSenderName,
     private readonly getAgentRuntimeConfigUsecase: GetAgentRuntimeConfig,
     private readonly featureFlagsService: FeatureFlagsService,
-    private readonly logger: PinoLogger
+    private readonly logger: PinoLogger,
+    private readonly auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -135,6 +137,22 @@ export class UpdateAgent {
     if (!updated) {
       throw new NotFoundException(`Agent with identifier "${command.identifier}" was not found.`);
     }
+
+    // The settings and the bridge are separate actions; each records only what this save changed.
+    const audit = await this.auditLogService.forOrganization(command.organizationId);
+    const report = () => ({ environmentId: command.environmentId, resource: agentResource(updated) });
+    await audit.record(() => ({
+      ...report(),
+      action: AuditActionEnum.AGENT_UPDATED,
+      before: agentSettingsView(existing),
+      after: agentSettingsView(updated),
+    }));
+    await audit.record(() => ({
+      ...report(),
+      action: AuditActionEnum.AGENT_BRIDGE_UPDATED,
+      before: agentBridgeView(existing),
+      after: agentBridgeView(updated),
+    }));
 
     const runtimeConfig = await this.loadRuntimeConfig(updated, command);
 

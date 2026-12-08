@@ -3,7 +3,8 @@ import type { ChannelEndpointResponse } from '../../../channel-connections/types
 import type { Context } from '../../../types';
 import { type ChannelConnectionLookup, resolveChannelConnection } from '../../api/hooks/useChannelConnection';
 import { useNovu } from '../../context';
-import { useSignedInIdentity } from '../../helpers/useSignedInIdentity';
+import { createIdentitySwitchEffect } from '../../core/stores/events';
+import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
 import { Loader } from '../../icons/Loader';
@@ -17,6 +18,10 @@ export type SlackLinkUserProps = {
   integrationIdentifier: string;
   connectionIdentifier?: string;
   subscriberId?: string;
+  /**
+   * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token decides the
+   * context.
+   */
   context?: Context;
   onLinkSuccess?: (endpoint: { identifier: string }) => void;
   onLinkError?: (error: unknown) => void;
@@ -32,7 +37,7 @@ const POLL_TIMEOUT_MS = 120_000;
 export const SlackLinkUser = (props: SlackLinkUserProps) => {
   const style = useStyle();
   const novuAccessor = useNovu();
-  const identity = useSignedInIdentity();
+  const { identity, context } = useConnectContext('SlackLinkUser', props);
   const integrationIdentifier = () => props.integrationIdentifier;
   const resolvedSubscriberId = () => props.subscriberId ?? identity().subscriberId;
   const defaultConnectionIdentifiers = () =>
@@ -65,15 +70,14 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
   const [actionLoading, setActionLoading] = createSignal(false);
 
   let pollingIntervalId: ReturnType<typeof setInterval> | undefined;
+  const stopPolling = () => clearInterval(pollingIntervalId);
 
-  onCleanup(() => {
-    clearInterval(pollingIntervalId);
-  });
+  onCleanup(stopPolling);
 
   const isLinked = () => !!endpoint();
   const isLoading = () => loading() || actionLoading();
 
-  createResource(
+  const [, { refetch }] = createResource(
     () => {
       const connId = connectionIdentifier();
 
@@ -97,6 +101,16 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
     }
   );
 
+  // A link started by the user before a sign-out or a switch must not finish as the next one.
+  const begin = createIdentitySwitchEffect(novuAccessor, {
+    reset: () => {
+      stopPolling();
+      setActionLoading(false);
+      setEndpoint(null);
+    },
+    refetch: () => void refetch(),
+  });
+
   onMount(() => {
     const currentNovu = novuAccessor();
 
@@ -111,7 +125,7 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
     });
   });
 
-  const startPolling = () => {
+  const startPolling = (isCurrent: () => boolean) => {
     const startedAt = Date.now();
 
     pollingIntervalId = setInterval(async () => {
@@ -120,6 +134,9 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
           integrationIdentifier: integrationIdentifier(),
           connectionIdentifier: connectionIdentifier(),
         });
+        if (!isCurrent()) {
+          return;
+        }
         const found = response.data?.find((ep) => ep.type === 'slack_user') ?? null;
 
         if (found) {
@@ -167,14 +184,18 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
       }
 
       setActionLoading(true);
+      const isCurrent = begin();
 
       const result = await novuAccessor().channelEndpoints.generateLinkUserOAuthUrl({
         integrationIdentifier: integrationIdentifier(),
         connectionIdentifier: connId,
         subscriberId,
-        context: props.context,
+        context: context(),
         userScope: ['identity.basic'],
       });
+      if (!isCurrent()) {
+        return;
+      }
 
       if (result.error) {
         setActionLoading(false);
@@ -185,7 +206,7 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
 
       if (result.data?.url) {
         window.open(result.data.url, '_blank', 'noopener,noreferrer');
-        startPolling();
+        startPolling(isCurrent);
       } else {
         setActionLoading(false);
         props.onLinkError?.(new Error('OAuth URL was not returned. Please try again.'));

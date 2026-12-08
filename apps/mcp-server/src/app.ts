@@ -19,6 +19,7 @@ const AS_METADATA_PATHS = [
 	"/.well-known/oauth-authorization-server",
 	"/.well-known/openid-configuration",
 ];
+const OPENAI_APPS_CHALLENGE_PATH = "/.well-known/openai-apps-challenge";
 const DOCS_URL = "https://docs.novu.co/platform/additional-resources/mcp";
 
 function resolveRegion(env: Env): string {
@@ -83,6 +84,11 @@ export function createApp(serveMcp: ServeMcp): Hono<AppEnv> {
 
 	app.on("GET", [PRM_PATH, `${PRM_PATH}/*`], requireOAuth, protectedResourceMetadata);
 	app.on("GET", AS_METADATA_PATHS, requireOAuth, authorizationServerMetadata);
+	// OpenAI's apps domain verification needs the bare token as plain text.
+	app.get(OPENAI_APPS_CHALLENGE_PATH, (c) => {
+		const token = c.env.OPENAI_APPS_CHALLENGE?.trim();
+		return token ? c.text(token) : c.notFound();
+	});
 
 	app.all("/", authenticate, handleMcpRequest(serveMcp));
 

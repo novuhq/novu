@@ -99,7 +99,7 @@ export const getSubscription = async ({
   }
 };
 
-const TOPIC_GRANT_REFUSALS = ['topic_grant_invalid', 'topic_grant_expired'];
+const TOPIC_GRANT_REFUSALS = ['topic_grant_invalid', 'topic_grant_expired', 'topic_grant_required'];
 
 const isTopicGrantRefusal = (error: unknown) =>
   error instanceof HttpError &&

@@ -26,7 +26,6 @@ import { TelegramStartCodeService } from '../../telegram-linking/telegram-start-
 const integrationRepository = new IntegrationRepository();
 const subscriberRepository = new SubscriberRepository();
 
-const INVALID_HASH = { statusCode: 400, message: 'Please provide a valid HMAC hash' };
 const CONTEXT: ContextPayload = { tenant: { id: 'acme', data: { plan: 'pro' } }, project: 'apollo' };
 const CONTEXT_KEYS = ['tenant:acme', 'project:apollo'];
 
@@ -192,20 +191,29 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
     expect(res.body).to.include({ error: 'subscriber_token_expired', message: 'The subscriber token has expired.' });
   });
 
-  describe('should refuse an invalid token exactly like a bad hash', () => {
-    async function expectInvalidHash(body: Record<string, unknown>) {
+  describe('should refuse an unusable token with a token-specific error', () => {
+    async function expectRefusal(body: Record<string, unknown>, status: number, error: string) {
       const res = await exchange(body);
 
-      expect(res.status, JSON.stringify(res.body)).to.equal(400);
-      expect(res.body).to.include(INVALID_HASH);
+      expect(res.status, JSON.stringify(res.body)).to.equal(status);
+      expect(res.body).to.include({ error });
+
+      return res;
     }
+
+    const expectInvalid = (body: Record<string, unknown>) => expectRefusal(body, 401, 'subscriber_token_invalid');
+    const expectDisabled = (body: Record<string, unknown>) => expectRefusal(body, 403, 'subscriber_tokens_disabled');
+
+    it('with a string that is not a token', async () => {
+      await expectInvalid({ subscriberToken: 'x' });
+    });
 
     it('with a tampered payload', async () => {
       const [header, payload, signature] = (await mint('sub-tamper')).split('.');
       const claims = JSON.parse(Buffer.from(payload, 'base64url').toString());
       const forged = Buffer.from(JSON.stringify({ ...claims, sub: 'sub-victim' })).toString('base64url');
 
-      await expectInvalidHash({ subscriberToken: `${header}.${forged}.${signature}` });
+      await expectInvalid({ subscriberToken: `${header}.${forged}.${signature}` });
     });
 
     it("with another environment's token sent with this environment's identifier", async () => {
@@ -213,7 +221,19 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
       await other.initialize();
       const subscriberToken = await mint('sub-elsewhere', {}, other);
 
-      await expectInvalidHash({ subscriberToken, applicationIdentifier: session.environment.identifier });
+      const res = await expectInvalid({ subscriberToken, applicationIdentifier: session.environment.identifier });
+
+      expect(res.body.message).to.include('different environment than the applicationIdentifier');
+    });
+
+    it('with a token issued for an environment that does not exist', async () => {
+      const { token } = new NovuTokens().sign(
+        'subscriberLogin',
+        { iss: '000000000000000000000000', aud: 'novu', sub: 'sub-no-env', scope: [], jti: 'jti-no-env' },
+        60
+      );
+
+      await expectInvalid({ subscriberToken: token });
     });
 
     it('with a topic claim', async () => {
@@ -230,7 +250,7 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
         60
       );
 
-      await expectInvalidHash({ subscriberToken: token });
+      await expectInvalid({ subscriberToken: token });
     });
 
     it('with an unknown scope', async () => {
@@ -246,7 +266,7 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
         60
       );
 
-      await expectInvalidHash({ subscriberToken: token });
+      await expectInvalid({ subscriberToken: token });
     });
 
     it('with an HS256 token signed with JWT_SECRET', async () => {
@@ -256,14 +276,14 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
         { algorithm: 'HS256', expiresIn: 60, header: { alg: 'HS256', typ: 'novu-subscriber-login+jwt' } }
       );
 
-      await expectInvalidHash({ subscriberToken });
+      await expectInvalid({ subscriberToken });
     });
 
     it('when subscriber tokens are turned off', async () => {
       const subscriberToken = await mint('sub-flag-off');
       setEnv('IS_SUBSCRIBER_TOKENS_ENABLED', 'false');
 
-      await expectInvalidHash({ subscriberToken });
+      await expectDisabled({ subscriberToken });
     });
 
     it('with an expired token when subscriber tokens are turned off', async () => {
@@ -271,7 +291,7 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
       setEnv('IS_SUBSCRIBER_TOKENS_ENABLED', 'false');
       await new Promise((resolve) => setTimeout(resolve, 2100));
 
-      await expectInvalidHash({ subscriberToken });
+      await expectDisabled({ subscriberToken });
     });
   });
 

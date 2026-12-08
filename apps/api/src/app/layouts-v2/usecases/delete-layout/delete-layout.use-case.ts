@@ -2,13 +2,16 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import {
   AnalyticsService,
+  AuditLogService,
   GetLayoutCommand,
   GetLayoutUseCase,
   LayoutResponseDto,
   PinoLogger,
+  runWithoutAuditRecording,
 } from '@novu/application-generic';
 import { ControlValuesRepository, LayoutRepository, LocalizationResourceEnum } from '@novu/dal';
-import { ControlValuesLevelEnum } from '@novu/shared';
+import { AuditActionEnum, ControlValuesLevelEnum } from '@novu/shared';
+import { layoutResource } from '../../../layouts-v1/usecases/layout-audit';
 import { DeleteLayoutCommand } from './delete-layout.command';
 
 @Injectable()
@@ -19,7 +22,8 @@ export class DeleteLayoutUseCase {
     private controlValuesRepository: ControlValuesRepository,
     private analyticsService: AnalyticsService,
     private moduleRef: ModuleRef,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -42,19 +46,31 @@ export class DeleteLayoutUseCase {
       );
     }
 
-    await this.removeLayoutReferencesFromStepControls({
+    const removedFromSteps = await this.removeLayoutReferencesFromStepControls({
+      // biome-ignore lint/style/noNonNullAssertion: existing layout id assertion is outside this change
       layoutId: layout.layoutId!,
       environmentId,
       organizationId,
     });
 
-    await this.deleteTranslationGroup(layout, command);
+    // Its translations go with it: one deleted layout.
+    await runWithoutAuditRecording(() => this.deleteTranslationGroup(layout, command));
 
+    // biome-ignore lint/style/noNonNullAssertion: existing layout id assertion is outside this change
     await this.layoutRepository.deleteLayout(layout._id!, environmentId, organizationId);
+
+    // The steps that used it lose it with it: counted here rather than recorded as changes of their own.
+    await this.auditLogService.record(organizationId, () => ({
+      action: AuditActionEnum.LAYOUT_DELETED,
+      environmentId,
+      resource: layoutResource(layout),
+      ...(removedFromSteps > 0 ? { details: { removedFromSteps } } : {}),
+    }));
 
     await this.controlValuesRepository.delete({
       _environmentId: environmentId,
       _organizationId: organizationId,
+      // biome-ignore lint/style/noNonNullAssertion: existing layout id assertion is outside this change
       _layoutId: layout._id!,
       level: ControlValuesLevelEnum.LAYOUT_CONTROLS,
     });
@@ -62,6 +78,7 @@ export class DeleteLayoutUseCase {
     this.analyticsService.track('Delete layout - [Layouts]', userId, {
       _organizationId: organizationId,
       _environmentId: environmentId,
+      // biome-ignore lint/style/noNonNullAssertion: existing layout id assertion is outside this change
       layoutId: layout._id!,
     });
   }
@@ -74,8 +91,8 @@ export class DeleteLayoutUseCase {
     layoutId: string;
     environmentId: string;
     organizationId: string;
-  }): Promise<void> {
-    await this.controlValuesRepository.update(
+  }): Promise<number> {
+    const { modified } = await this.controlValuesRepository.update(
       {
         level: ControlValuesLevelEnum.STEP_CONTROLS,
         _environmentId: environmentId,
@@ -84,6 +101,8 @@ export class DeleteLayoutUseCase {
       },
       { $unset: { 'controls.layoutId': '' } }
     );
+
+    return modified;
   }
 
   private async deleteTranslationGroup(layout: LayoutResponseDto, command: DeleteLayoutCommand) {

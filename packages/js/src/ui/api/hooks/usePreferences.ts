@@ -1,4 +1,4 @@
-import { createEffect, createResource, createSignal, onCleanup } from 'solid-js';
+import { createEffect, createResource, createSignal, on, onCleanup } from 'solid-js';
 import { Preference } from '../../../preferences/preference';
 import { FetchPreferencesArgs } from '../../../preferences/types';
 import { useNovu } from '../../context';
@@ -22,6 +22,8 @@ export const usePreferences = (options?: FetchPreferencesArgs) => {
     }
   );
 
+  createEffect(on(novuAccessor, () => mutate(undefined), { defer: true }));
+
   createEffect(() => {
     const listener = ({ data }: { data: Preference[] }) => {
       if (!data) {
@@ -36,10 +38,7 @@ export const usePreferences = (options?: FetchPreferencesArgs) => {
     onCleanup(() => cleanup());
   });
 
-  createIdentitySwitchEffect(novuAccessor, () => {
-    mutate(undefined);
-    void refetch();
-  });
+  createIdentitySwitchEffect(novuAccessor, { reset: () => mutate(undefined), refetch: () => void refetch() });
 
   createEffect(() => {
     setLoading(preferences.loading);

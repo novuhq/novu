@@ -1,6 +1,7 @@
 import { BadRequestException, HttpException, Injectable } from '@nestjs/common';
 import {
   AnalyticsService,
+  AuditLogService,
   BuildStepIssuesUsecase,
   BuildVariableSchemaUsecase,
   CreateWorkflowCommandV0,
@@ -28,6 +29,7 @@ import {
 } from '@novu/dal';
 import { DiscoverOutput, DiscoverStepOutput, DiscoverWorkflowOutput, GetActionEnum } from '@novu/framework/internal';
 import {
+  AuditActionEnum,
   ResourceOriginEnum,
   ResourceTypeEnum,
   SeverityLevelEnum,
@@ -37,6 +39,7 @@ import {
 } from '@novu/shared';
 import { assertSafeOutboundUrl, SsrfBlockedError } from '@novu/shared/utils/ssrf-url-validation';
 import { isEqual } from 'es-toolkit';
+import { environmentResource } from '../../../environments-v1/usecases/environment-audit';
 import { DeleteWorkflowCommand } from '../../../workflows-v1/usecases/delete-workflow/delete-workflow.command';
 import { DeleteWorkflowUseCase } from '../../../workflows-v1/usecases/delete-workflow/delete-workflow.usecase';
 import { CreateBridgeResponseDto } from '../../dtos/create-bridge-response.dto';
@@ -70,7 +73,8 @@ export class Sync {
     private buildVariableSchemaUsecase: BuildVariableSchemaUsecase,
     private analyticsService: AnalyticsService,
     private controlValuesRepository: ControlValuesRepository,
-    private getWorkflowWithPreferencesUseCase: GetWorkflowWithPreferencesUseCase
+    private getWorkflowWithPreferencesUseCase: GetWorkflowWithPreferencesUseCase,
+    private auditLogService: AuditLogService
   ) {}
   async execute(command: SyncCommand): Promise<CreateBridgeResponseDto> {
     this.assertSafeBridgeUrl(command.bridgeUrl);
@@ -81,7 +85,7 @@ export class Sync {
     const persistedWorkflowsInBridge = await this.processWorkflows(command, discover.workflows);
 
     await this.disposeOldWorkflows(command, persistedWorkflowsInBridge);
-    await this.updateBridgeUrl(command);
+    await this.updateBridgeUrl(command, environment);
 
     return persistedWorkflowsInBridge;
   }
@@ -159,7 +163,7 @@ export class Sync {
     return environment;
   }
 
-  private async updateBridgeUrl(command: SyncCommand): Promise<void> {
+  private async updateBridgeUrl(command: SyncCommand, environment: EnvironmentEntity): Promise<void> {
     await this.environmentRepository.update(
       { _id: command.environmentId },
       {
@@ -173,6 +177,15 @@ export class Sync {
         },
       }
     );
+
+    // Every sync writes the URL again; only a new one is recorded.
+    await this.auditLogService.record(environment._organizationId, () => ({
+      action: AuditActionEnum.ENVIRONMENT_BRIDGE_URL_UPDATED,
+      environmentId: environment._id,
+      resource: environmentResource(environment),
+      before: { bridgeUrl: environment.bridge?.url },
+      after: { bridgeUrl: command.bridgeUrl },
+    }));
   }
 
   private async disposeOldWorkflows(

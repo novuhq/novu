@@ -145,8 +145,11 @@ export function AwsAccessKeyUpload({
   );
 }
 
-/** The regions Amazon SES sends from. A region outside this list, pasted, typed or read from a file, is added to it. */
-const SES_REGIONS: { value: string; name: string }[] = [
+/**
+ * The AWS regions to pick from, where SES sends email and SNS sends text messages. A region outside this list, pasted,
+ * typed or read from a file, is added to it.
+ */
+const AWS_REGIONS: { value: string; name: string }[] = [
   { value: 'us-east-1', name: 'US East (N. Virginia)' },
   { value: 'us-east-2', name: 'US East (Ohio)' },
   { value: 'us-west-1', name: 'US West (N. California)' },
@@ -176,16 +179,19 @@ const SES_REGIONS: { value: string; name: string }[] = [
 const OTHER_REGION = '__other__';
 
 /**
- * The SES region, picked from a list: a key works in every region, so the region can't be read from it. "Other
- * region" swaps the list for a text field, for a region the list doesn't have yet.
+ * The region the key sends from (SES, SNS), picked from a list: a key works in every region, so the region can't be
+ * read from it. "Other region" swaps the list for a text field, for a region the list doesn't have yet.
  */
 export function AwsRegionField({
   control,
   label,
+  placeholder = 'Where your SES identity is verified',
   isReadOnly,
 }: {
   control: Control<IntegrationFormData>;
   label: string;
+  /** What the list asks for while empty. */
+  placeholder?: string;
   isReadOnly?: boolean;
 }) {
   const labelId = useId();
@@ -198,7 +204,7 @@ export function AwsRegionField({
       rules={{ validate: (value) => (value?.trim() ? true : 'Choose the region') }}
       render={({ field, fieldState }) => {
         const value = typeof field.value === 'string' ? field.value : '';
-        const isListed = SES_REGIONS.some((region) => region.value === value);
+        const isListed = AWS_REGIONS.some((region) => region.value === value);
 
         return (
           <FormItem className="flex flex-col gap-1">
@@ -236,11 +242,11 @@ export function AwsRegionField({
                   disabled={isReadOnly}
                 >
                   <SelectTrigger aria-labelledby={labelId}>
-                    <SelectValue placeholder="Where your SES identity is verified" />
+                    <SelectValue placeholder={placeholder} />
                   </SelectTrigger>
                   <SelectContent>
                     {value && !isListed && <SelectItem value={value}>{value}</SelectItem>}
-                    {SES_REGIONS.map((region) => (
+                    {AWS_REGIONS.map((region) => (
                       <SelectItem key={region.value} value={region.value}>
                         {region.name} <span className="text-text-soft font-code">{region.value}</span>
                       </SelectItem>

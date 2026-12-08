@@ -12,6 +12,7 @@ import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/comp
 import { Input } from '@/components/primitives/input';
 import { Separator } from '@/components/primitives/separator';
 import { Switch } from '@/components/primitives/switch';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import { Protect } from '@/utils/protect';
 import { IntegrationFormData } from '../types';
@@ -23,7 +24,8 @@ type GeneralSettingsProps = {
   mode: 'create' | 'update';
   isReadOnly?: boolean;
   hidePrimarySelector?: boolean;
-  disabledPrimary?: boolean;
+  /** Why Primary can't be changed; when set, the switch is locked and explains this on hover. */
+  disabledPrimaryReason?: string;
   configurations?: ConfigConfigurationGroup[];
   integrationId?: string;
   isDemo?: boolean;
@@ -40,7 +42,7 @@ export function GeneralSettings({
   mode,
   isReadOnly,
   hidePrimarySelector,
-  disabledPrimary,
+  disabledPrimaryReason,
   configurations,
   integrationId,
   isDemo,
@@ -82,15 +84,8 @@ export function GeneralSettings({
         <FormField
           control={control}
           name="primary"
-          render={({ field }) => (
-            <FormItem className="flex items-center justify-between gap-2">
-              <FormLabel
-                className="text-xs"
-                htmlFor="primary"
-                tooltip="Primary integration will be used for all notifications by default, there can be only one primary integration per channel"
-              >
-                Primary Integration
-              </FormLabel>
+          render={({ field }) => {
+            const primarySwitch = (
               <FormControl>
                 <Switch
                   id={field.name}
@@ -110,11 +105,37 @@ export function GeneralSettings({
 
                     field.onChange(checked);
                   }}
-                  disabled={disabledPrimary || isReadOnly}
+                  disabled={!!disabledPrimaryReason || isReadOnly}
                 />
               </FormControl>
-            </FormItem>
-          )}
+            );
+
+            return (
+              <FormItem className="flex items-center justify-between gap-2">
+                <FormLabel
+                  className="text-xs"
+                  htmlFor="primary"
+                  tooltip={
+                    disabledPrimaryReason ??
+                    'Primary integration will be used for all notifications by default, there can be only one primary integration per channel'
+                  }
+                >
+                  Primary Integration
+                </FormLabel>
+                {disabledPrimaryReason ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      {/* A disabled switch gets no pointer events, so the span carries the hover. */}
+                      <span>{primarySwitch}</span>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-56">{disabledPrimaryReason}</TooltipContent>
+                  </Tooltip>
+                ) : (
+                  primarySwitch
+                )}
+              </FormItem>
+            );
+          }}
         />
       )}
 

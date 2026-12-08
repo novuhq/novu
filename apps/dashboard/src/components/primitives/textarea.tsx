@@ -55,8 +55,8 @@ const Textarea = React.forwardRef<
             'focus:placeholder:text-text-sub',
           ],
           disabled && [
-            // disabled
-            'text-text-disabled placeholder:text-text-disabled',
+            // disabled: no text cursor either, so a click doesn't look like the value can still be edited
+            'text-text-disabled placeholder:text-text-disabled caret-transparent',
           ],
         ],
         className

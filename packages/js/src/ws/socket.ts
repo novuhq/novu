@@ -15,6 +15,7 @@ import { Result, Session, WebSocketEvent } from '../types';
 import { NovuError } from '../utils/errors';
 import type { BaseSocketInterface, SocketSession } from './base-socket';
 import { mapToNotification, type SocketMessage, subscriberIdOfToken } from './map-to-notification';
+import { type CancelHandover, scheduleSessionHandover } from './session-handover';
 
 const PRODUCTION_SOCKET_URL = 'https://ws.novu.co';
 const NOTIFICATION_RECEIVED: NotificationReceivedEvent = 'notifications.notification_received';
@@ -33,6 +34,7 @@ export class Socket extends BaseModule implements BaseSocketInterface {
   /** The token sent with the latest connection attempt. */
   #handshakeToken: string | undefined;
   #tokenRetryTimeout: ReturnType<typeof setTimeout> | undefined;
+  #cancelHandover: CancelHandover = () => {};
 
   constructor({
     socketUrl,
@@ -88,7 +90,7 @@ export class Socket extends BaseModule implements BaseSocketInterface {
 
   /** Sends the current token with the next connection attempt. */
   #useCurrentToken(socket: SocketIO): void {
-    socket.io.opts.query = { ...socket.io.opts.query, token: `${this.#token}` };
+    socket.io.opts.query = { ...socket.io.opts.query, token: this.#token };
     this.#handshakeToken = this.#token;
   }
 
@@ -98,35 +100,40 @@ export class Socket extends BaseModule implements BaseSocketInterface {
    */
   async #reconnectWithFreshToken(socket: SocketIO): Promise<void> {
     this.#tokenRetryTimeout = undefined;
-    const session = this.#session;
-    if (!session || socket !== this.#socketIo) {
+    if (!this.#session || socket !== this.#socketIo) {
       return;
     }
 
-    // socket.io stopped retrying after the server disconnect, so keep checking here. The browser's estimate of the
-    // expiry can trail the server's by a moment, so a token that still looks valid is checked again later.
-    const retryLater = () => {
-      this.#tokenRetryTimeout = setTimeout(
-        () => void this.#reconnectWithFreshToken(socket),
-        socket.io.reconnectionDelayMax()
-      );
-    };
-
-    if (!session.isExpired(this.#handshakeToken)) {
-      retryLater();
+    // The browser's estimate of the expiry can trail the server's by a moment, so a token that still looks valid
+    // is checked again later.
+    if (!this.#session.isExpired(this.#handshakeToken)) {
+      this.#retryWithFreshTokenLater(socket);
 
       return;
     }
 
+    await this.#connectWithFreshToken(socket);
+  }
+
+  /** socket.io stopped retrying after the server disconnect, so keep checking here. */
+  #retryWithFreshTokenLater(socket: SocketIO): void {
+    this.#tokenRetryTimeout = setTimeout(
+      () => void this.#reconnectWithFreshToken(socket),
+      socket.io.reconnectionDelayMax()
+    );
+  }
+
+  /** Renews an expired token, then connects. Without a fresh token it tries again later. */
+  async #connectWithFreshToken(socket: SocketIO): Promise<void> {
     const hasFreshToken =
-      !session.isExpired(this.#token) || (await session.refresh().catch(() => undefined)) !== undefined;
+      !this.#session?.isExpired(this.#token) || (await this.#session.refresh().catch(() => undefined)) !== undefined;
 
     if (socket !== this.#socketIo) {
       return;
     }
 
     if (!hasFreshToken) {
-      retryLater();
+      this.#retryWithFreshTokenLater(socket);
 
       return;
     }
@@ -147,7 +154,7 @@ export class Socket extends BaseModule implements BaseSocketInterface {
       reconnectionDelayMax: 10000,
       transports: ['websocket'],
       query: {
-        token: `${this.#token}`,
+        token: this.#token,
       },
       ...(this.#socketOptions ?? {}),
     });
@@ -164,21 +171,50 @@ export class Socket extends BaseModule implements BaseSocketInterface {
       }
     });
 
+    let hadOutage = false;
+    let handingOver = false;
+
     this.#socketIo.on('connect', () => {
       clearTimeout(this.#tokenRetryTimeout);
       this.#tokenRetryTimeout = undefined;
+      this.#cancelHandover();
+      this.#cancelHandover = scheduleSessionHandover({
+        session: this.#session,
+        handshakeToken: this.#handshakeToken,
+        currentToken: () => this.#token,
+        reconnect: () => {
+          handingOver = true;
+          socket.disconnect();
+          this.#useCurrentToken(socket);
+          socket.connect();
+        },
+      });
       this.#emitter.emit('socket.connect.resolved', { args });
+      if (hadOutage) {
+        hadOutage = false;
+        this.#emitter.emit('socket.reconnect.resolved', { args });
+      }
     });
 
     this.#socketIo.on('connect_error', (error) => {
+      hadOutage = true;
       this.#emitter.emit('socket.connect.resolved', { args, error });
     });
 
     this.#socketIo.on('disconnect', (reason) => {
       if (this.#socketIo !== undefined && socket !== this.#socketIo) {
+        hadOutage = true;
+
         return;
       }
 
+      this.#cancelHandover();
+      hadOutage = true;
+      if (handingOver) {
+        handingOver = false;
+
+        return;
+      }
       this.#emitter.emit('socket.disconnect.resolved', { args });
 
       if (reason === 'io server disconnect') {
@@ -206,6 +242,7 @@ export class Socket extends BaseModule implements BaseSocketInterface {
     try {
       clearTimeout(this.#tokenRetryTimeout);
       this.#tokenRetryTimeout = undefined;
+      this.#cancelHandover();
       this.#socketIo?.disconnect();
       this.#socketIo = undefined;
 
@@ -225,16 +262,38 @@ export class Socket extends BaseModule implements BaseSocketInterface {
   }
 
   async connect(): Result<void> {
-    if (this.#token) {
+    if (this.#token && (this.#session?.isCurrentToken(this.#token) ?? true)) {
       return this.#handleConnectSocket();
     }
 
     return this.callWithSession(this.#handleConnectSocket.bind(this));
   }
 
+  async reconnect(): Result<void> {
+    const socket = this.#socketIo;
+    if (!socket) {
+      return {};
+    }
+
+    try {
+      clearTimeout(this.#tokenRetryTimeout);
+      this.#tokenRetryTimeout = undefined;
+      socket.disconnect();
+      await this.#connectWithFreshToken(socket);
+
+      return {};
+    } catch (error) {
+      return { error: new NovuError('Failed to reconnect the socket', error) };
+    }
+  }
+
   async disconnect(): Result<void> {
     if (this.#socketIo) {
       return this.#handleDisconnectSocket();
+    }
+    // NovuProvider unmount disconnects; that must not sign anyone in.
+    if (this.#session?.isSignedOut) {
+      return {};
     }
 
     return this.callWithSession(this.#handleDisconnectSocket.bind(this));

@@ -1,9 +1,23 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { buildZip, createHash, encryptCredentials, PinoLogger } from '@novu/application-generic';
-import { AgentIntegrationRepository, EnvironmentRepository, IntegrationRepository } from '@novu/dal';
+import {
+  AuditLogService,
+  buildZip,
+  createHash,
+  encryptCredentials,
+  PinoLogger,
+  runAsAuditActor,
+} from '@novu/application-generic';
+import {
+  AgentIntegrationRepository,
+  EnvironmentRepository,
+  type IntegrationEntity,
+  IntegrationRepository,
+} from '@novu/dal';
+import { AuditActionEnum, AuditActorTypeEnum, AuditSourceEnum } from '@novu/shared';
 import axios, { AxiosError } from 'axios';
 import { buildAgentApiRootUrl } from '../../../agents/shared/util/agent-api-root-url';
 import { areHexDigestsEqual } from '../../../shared/helpers/timing-safe-equal';
+import { integrationAuditView, integrationResource, integrationSecretFields } from '../../utils/integration-audit';
 import { buildMsTeamsManifest } from '../../utils/msteams-manifest';
 import {
   AZURE_SETUP_OAUTH_SCOPES,
@@ -53,7 +67,8 @@ export class AzureSetupOauthCallback {
     private integrationRepository: IntegrationRepository,
     private environmentRepository: EnvironmentRepository,
     private agentIntegrationRepository: AgentIntegrationRepository,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(AzureSetupOauthCallback.name);
   }
@@ -80,13 +95,31 @@ export class AzureSetupOauthCallback {
 
     const { accessToken, refreshToken } = await this.exchangeCodeForToken(command.code);
 
-    const { appId, secretValue, tenantId } = await this.createAppRegistration(accessToken, stateData);
+    const { appId, secretValue, tenantId, integration } = await this.createAppRegistration(accessToken, stateData);
 
     this.logger.info(
       `Azure setup: app registration created appId=${appId} tenantId=${tenantId} integrationId=${stateData.integrationId}`
     );
 
-    await this.saveCredentials(stateData, appId, secretValue, tenantId);
+    const credentials = await this.saveCredentials(stateData, appId, secretValue, tenantId);
+
+    if (integration) {
+      // The browser coming back from Microsoft belongs to the member who started the setup; the signed state says who.
+      await runAsAuditActor(
+        { type: AuditActorTypeEnum.MEMBER, id: stateData.userId },
+        AuditSourceEnum.DASHBOARD,
+        () =>
+          this.auditLogService.record(stateData.organizationId, () => ({
+            action: AuditActionEnum.INTEGRATION_UPDATED,
+            environmentId: stateData.environmentId,
+            resource: integrationResource(integration),
+            before: integrationAuditView(integration),
+            after: integrationAuditView({ ...integration, credentials }),
+            secretFields: integrationSecretFields(integration.providerId),
+          })),
+        { keepRequestOrigin: true }
+      );
+    }
 
     this.logger.info(`Azure setup: credentials saved for integrationId=${stateData.integrationId}`);
 
@@ -231,7 +264,7 @@ export class AzureSetupOauthCallback {
   private async createAppRegistration(
     accessToken: string,
     stateData: AzureSetupStateData
-  ): Promise<{ appId: string; secretValue: string; tenantId: string }> {
+  ): Promise<{ appId: string; secretValue: string; tenantId: string; integration: IntegrationEntity | null }> {
     const integration = await this.integrationRepository.findOne({
       _id: stateData.integrationId,
       _environmentId: stateData.environmentId,
@@ -321,7 +354,7 @@ export class AzureSetupOauthCallback {
       throw new BadRequestException(`Failed to create client secret: ${this.axiosErrorMessage(error)}`);
     }
 
-    return { appId, secretValue, tenantId };
+    return { appId, secretValue, tenantId, integration };
   }
 
   /**
@@ -396,7 +429,7 @@ export class AzureSetupOauthCallback {
     appId: string,
     secretValue: string,
     tenantId: string
-  ): Promise<void> {
+  ): Promise<IntegrationEntity['credentials']> {
     const credentials = encryptCredentials({
       clientId: appId,
       secretKey: secretValue,
@@ -411,6 +444,8 @@ export class AzureSetupOauthCallback {
       },
       { $set: { credentials } }
     );
+
+    return credentials;
   }
 
   // ---------------------------------------------------------------------------

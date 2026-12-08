@@ -1,9 +1,10 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { decryptApiKey, encryptApiKey, FeatureFlagsService } from '@novu/application-generic';
+import { AuditLogService, decryptApiKey, encryptApiKey, FeatureFlagsService } from '@novu/application-generic';
 import { EnvironmentRepository } from '@novu/dal';
-import { FeatureFlagsKeysEnum } from '@novu/shared';
+import { AuditActionEnum, FeatureFlagsKeysEnum } from '@novu/shared';
 import { createHash } from 'crypto';
 import { ApiKeyDto } from '../../dtos/api-key.dto';
+import { apiKeyResource } from '../api-key-audit';
 import { GenerateUniqueApiKey } from '../generate-unique-api-key/generate-unique-api-key.usecase';
 import { GetApiKeysCommand } from '../get-api-keys/get-api-keys.command';
 
@@ -14,7 +15,8 @@ export class CreateApiKey {
   constructor(
     private environmentRepository: EnvironmentRepository,
     private generateUniqueApiKey: GenerateUniqueApiKey,
-    private featureFlagsService: FeatureFlagsService
+    private featureFlagsService: FeatureFlagsService,
+    private auditLogService: AuditLogService
   ) {}
 
   async execute(command: GetApiKeysCommand): Promise<ApiKeyDto[]> {
@@ -57,6 +59,12 @@ export class CreateApiKey {
         `Environment can have a maximum of ${MAX_API_KEYS_PER_ENVIRONMENT} API keys. Delete an existing key before creating a new one.`
       );
     }
+
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.API_KEY_CREATED,
+      environmentId: command.environmentId,
+      resource: apiKeyResource(hashedApiKey, key),
+    }));
 
     return apiKeys.map((item) => {
       const decryptedKey = decryptApiKey(item.key);

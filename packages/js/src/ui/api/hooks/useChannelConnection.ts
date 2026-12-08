@@ -8,7 +8,7 @@ import type {
 } from '../../../channel-connections/types';
 import type { Novu } from '../../../novu';
 import { useNovu } from '../../context';
-import { createIdentityKey } from '../../core/stores/events';
+import { createIdentityKey, createIdentitySwitchEffect } from '../../core/stores/events';
 
 /** Whether a connection belongs to this integration. Older Novu APIs don't return the integration, so they count as yes. */
 export const isConnectionOnIntegration = (
@@ -83,15 +83,19 @@ export const useChannelConnection = (lookup: Accessor<ChannelConnectionLookup | 
     }
   });
 
+  // The lookup holds the identity key, so a switch already looks again; a sign-out only has to clear what was shown.
+  createIdentitySwitchEffect(novuAccessor, { reset: () => mutate(null), refetch: () => {} });
+
   /** Loads a connection by name, as while an OAuth flow finishes, and shows it once it is on this integration. */
   const findConnection = async (identifier: string): Promise<ChannelConnectionResponse | null> => {
-    const integrationIdentifier = currentLookup()?.integrationIdentifier;
-    if (!integrationIdentifier) {
+    const lookupAtStart = currentLookup();
+    if (!lookupAtStart) {
       return null;
     }
 
     const { data } = await novuAccessor().channelConnections.get({ identifier });
-    if (!isConnectionOnIntegration(data, integrationIdentifier)) {
+    // Someone else signed in, or the lookup changed, while this ran: the answer is not this component's anymore.
+    if (currentLookup() !== lookupAtStart || !isConnectionOnIntegration(data, lookupAtStart.integrationIdentifier)) {
       return null;
     }
 

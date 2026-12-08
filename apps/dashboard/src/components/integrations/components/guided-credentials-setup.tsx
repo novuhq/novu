@@ -28,7 +28,9 @@ import { PostmarkServerFields } from './postmark-server-fields';
 import { type ProviderSetupMode, SetupSegmentedControl } from './provider-setup-layout';
 import { ServiceAccountPaste, ServiceAccountUpload } from './service-account-fields';
 import { SigningSecretField } from './signing-secret-field';
+import { UpcomingTestSendStep } from './test-send-step';
 import { ACTIVITY_TRACKING_ENABLER, configurationToCredential, type GuidedSetupProviderId } from './utils/helpers';
+import { PROVIDER_KEY_PAGES } from './utils/provider-api-key-links';
 import { GeneratedWebhookSecret } from './webhook-secret-fields';
 
 const SIGNING_KEY = 'inboundWebhookSigningKey';
@@ -36,7 +38,15 @@ const SIGNING_KEY = 'inboundWebhookSigningKey';
 const NO_VALUE = '__none__';
 
 type CredentialsGuide = {
-  /** Step 1: where the user gets the credentials for Novu. */
+  /** A step before the source step, for what must exist first, such as the IAM policy to give Novu's user. */
+  prepStep?: {
+    title: string;
+    description: string;
+    buttonLabel: string;
+    url: string;
+    copyable?: { label: string; value: string };
+  };
+  /** Where the user gets the credentials for Novu: step 1, or step 2 after a prep step. */
   sourceStep: {
     title: string;
     /** Takes the environment's name, which the key is named after. */
@@ -60,6 +70,8 @@ type CredentialsGuide = {
     title: string;
     description: string;
     fileKeys: CredentialsKeyEnum[];
+    /** What the region list asks for while empty, for an AWS key; it says where the SES identity is otherwise. */
+    regionPlaceholder?: string;
   };
   /** Step 3, for providers whose delivery webhook Novu can track. */
   tracking?: {
@@ -138,6 +150,16 @@ const ONESIGNAL_PASTED: PastedCredentials = {
   },
 };
 
+/** What the IAM user Novu texts with may do: publish through SNS, which a text to a phone number needs on "*". */
+const SNS_SEND_POLICY = JSON.stringify(
+  {
+    Version: '2012-10-17',
+    Statement: [{ Effect: 'Allow', Action: ['sns:Publish'], Resource: '*' }],
+  },
+  null,
+  2
+);
+
 /** What the IAM user Novu sends with may do: send email, and nothing else in the account. */
 const SES_SEND_POLICY = JSON.stringify(
   {
@@ -147,6 +169,44 @@ const SES_SEND_POLICY = JSON.stringify(
   null,
   2
 );
+
+/** IAM user names take no spaces or dashes other than the hyphen, so "Novu – Development" is "Novu-Development". */
+function toIamName(keyName: string): string {
+  return keyName.replace(/[^A-Za-z0-9+=,.@_]+/g, '-');
+}
+
+/**
+ * The AWS guides create the policy first, so the create-user wizard can attach it: the wizard attaches only existing
+ * policies, not inline ones. One policy serves the user of every environment.
+ */
+function awsPolicyGuide({
+  service,
+  policyName,
+  access,
+  policy,
+}: {
+  service: string;
+  policyName: string;
+  access: string;
+  policy: string;
+}): Pick<CredentialsGuide, 'prepStep' | 'sourceStep'> {
+  return {
+    prepStep: {
+      title: `Create a ${access} policy`,
+      description: `In IAM, create a policy, switch the editor to JSON and paste the ${access} policy. Name it “${policyName}”. It lets Novu use ${service} and nothing else in your account. Made it already for another environment? Skip this step.`,
+      buttonLabel: 'Open IAM policies',
+      url: 'https://console.aws.amazon.com/iam/home#/policies/create',
+      copyable: { label: `Copy ${access} policy`, value: policy },
+    },
+    sourceStep: {
+      title: 'Create an IAM user for Novu',
+      description: (keyName) =>
+        `Create a user named “${toIamName(keyName)}”. Under Set permissions, choose Attach policies directly and select “${policyName}”. Then, on the user’s Security credentials tab, create an access key for an application running outside AWS and download the .csv file.`,
+      buttonLabel: 'Open IAM users',
+      url: 'https://console.aws.amazon.com/iam/home#/users/create',
+    },
+  };
+}
 
 const SENDER_OVERRIDES: Partial<Record<string, Partial<IConfigCredential>>> = {
   [CredentialsKeyEnum.From]: { placeholder: 'hello@acme.com', description: undefined },
@@ -172,7 +232,7 @@ function dedicatedApiKeyStep(providerName: string, keyAccess: string, url: strin
 
 const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
   [EmailProviderIdEnum.Resend]: {
-    sourceStep: dedicatedApiKeyStep('Resend', 'Sending', 'https://resend.com/api-keys'),
+    sourceStep: dedicatedApiKeyStep('Resend', 'Sending', PROVIDER_KEY_PAGES[EmailProviderIdEnum.Resend].url),
     credentialsDescription: 'The From address must use a domain you’ve verified in Resend.',
     tracking: {
       description:
@@ -184,7 +244,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     pasted: RESEND_PASTED,
   },
   [EmailProviderIdEnum.SendGrid]: {
-    sourceStep: dedicatedApiKeyStep('SendGrid', 'Mail Send', 'https://app.sendgrid.com/settings/api_keys'),
+    sourceStep: dedicatedApiKeyStep('SendGrid', 'Mail Send', PROVIDER_KEY_PAGES[EmailProviderIdEnum.SendGrid].url),
     credentialsDescription: 'Use EU only if your SendGrid account is on the EU region.',
     tracking: {
       description:
@@ -211,7 +271,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       description: (keyName) =>
         `In Mailgun, open API Security and create an API key named “${keyName}”. An account key lets Novu list your domains and set up delivery tracking; a domain’s sending key can only send.`,
       buttonLabel: 'Open Mailgun API keys',
-      url: 'https://app.mailgun.com/settings/api_security',
+      url: PROVIDER_KEY_PAGES[EmailProviderIdEnum.Mailgun].url,
     },
     credentialsDescription:
       'Paste the key and pick the domain to send from. The From address should be on that domain.',
@@ -233,15 +293,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     managedFields: [CredentialsKeyEnum.BaseUrl, CredentialsKeyEnum.User],
   },
   [EmailProviderIdEnum.SES]: {
-    sourceStep: {
-      title: 'Create an IAM user for Novu',
-      // IAM user names take no spaces or dashes other than the hyphen, so "Novu – Development" is "Novu-Development".
-      description: (keyName) =>
-        `In IAM, create a user named “${keyName.replace(/[^A-Za-z0-9+=,.@_]+/g, '-')}” and attach the send-only policy as an inline policy. Then, under Security credentials, create an access key and download the .csv file.`,
-      buttonLabel: 'Open AWS IAM',
-      url: 'https://console.aws.amazon.com/iam/home#/users/create',
-      copyable: { label: 'Copy send-only policy', value: SES_SEND_POLICY },
-    },
+    ...awsPolicyGuide({ service: 'SES', policyName: 'Novu-SES-Send', access: 'send-only', policy: SES_SEND_POLICY }),
     credentialsDescription: 'The From address must be an identity verified in SES in the region you choose.',
     fileUpload: {
       kind: 'awsAccessKey',
@@ -280,7 +332,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       description: () =>
         'Open the server you send transactional email from, then API Tokens. A server holds up to three tokens, so generate one for Novu to rotate on its own. An Account API token can’t send.',
       buttonLabel: 'Open Postmark servers',
-      url: 'https://account.postmarkapp.com/servers',
+      url: PROVIDER_KEY_PAGES[EmailProviderIdEnum.Postmark].url,
     },
     credentialsTitle: 'Paste the token',
     credentialsDescription:
@@ -312,13 +364,48 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       },
     },
   },
+  [EmailProviderIdEnum.Mailjet]: {
+    sourceStep: {
+      title: 'Copy your API key and secret',
+      description: () =>
+        'In Mailjet, open Account settings, then API key management, and copy the API key and its Secret key.',
+      buttonLabel: 'Open Mailjet API keys',
+      url: PROVIDER_KEY_PAGES[EmailProviderIdEnum.Mailjet].url,
+    },
+    credentialsTitle: 'Paste the API key and secret',
+    credentialsDescription: 'The From address must be a sender or domain you’ve validated in Mailjet.',
+    fieldOrder: [
+      CredentialsKeyEnum.ApiKey,
+      CredentialsKeyEnum.SecretKey,
+      CredentialsKeyEnum.From,
+      CredentialsKeyEnum.SenderName,
+    ],
+    fieldOverrides: {
+      ...SENDER_OVERRIDES,
+      [CredentialsKeyEnum.SecretKey]: { displayName: 'Secret key' },
+    },
+  },
+  [EmailProviderIdEnum.Mandrill]: {
+    sourceStep: {
+      title: 'Create an API key for Novu',
+      description: (keyName) =>
+        `In Mandrill, open Settings, then SMTP & API Info, and add an API key with the description “${keyName}”. Leave test mode off: a test key accepts messages but never delivers them.`,
+      buttonLabel: 'Open Mandrill settings',
+      url: PROVIDER_KEY_PAGES[EmailProviderIdEnum.Mandrill].url,
+    },
+    credentialsTitle: 'Paste the API key',
+    credentialsDescription:
+      'The From address must be on a sending domain you’ve verified in Mandrill, under Settings and Domains.',
+    fieldOrder: [CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.From, CredentialsKeyEnum.SenderName],
+    fieldOverrides: SENDER_OVERRIDES,
+  },
   [EmailProviderIdEnum.Sendinblue]: {
     sourceStep: {
       title: 'Create an API key for Novu',
       description: (keyName) =>
         `In Brevo, open SMTP & API, then API keys, and generate a key named “${keyName}”. Use an API key, not an SMTP key. A separate key can be revoked without touching your app.`,
       buttonLabel: 'Open Brevo API keys',
-      url: 'https://app.brevo.com/settings/keys/api',
+      url: PROVIDER_KEY_PAGES[EmailProviderIdEnum.Sendinblue].url,
     },
     credentialsTitle: 'Paste the API key',
     credentialsDescription: 'Novu checks the key with Brevo and offers the account’s active senders.',
@@ -333,6 +420,27 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     fieldOverrides: {
       ...SENDER_OVERRIDES,
       [CredentialsKeyEnum.ApiKey]: { placeholder: 'xkeysib-…' },
+    },
+  },
+  [EmailProviderIdEnum.Outlook365]: {
+    sourceStep: {
+      title: 'Turn on Authenticated SMTP for the mailbox',
+      description: () =>
+        'In the Microsoft 365 admin center, open Active users and pick the mailbox Novu sends from. Under Mail, choose Manage email apps and check Authenticated SMTP. In the Exchange admin center, SMTP AUTH must also stay on for the organization.',
+      buttonLabel: 'Open Microsoft 365 admin center',
+      url: PROVIDER_KEY_PAGES[EmailProviderIdEnum.Outlook365].url,
+    },
+    credentialsTitle: 'Sign in as the mailbox',
+    credentialsDescription:
+      'Novu signs in to smtp.office365.com as the From address, so use that mailbox’s password, or an app password if it has MFA. Microsoft turns password sign-in for SMTP off by default at the end of December 2026; an admin can turn it back on until Microsoft removes it for good.',
+    fieldOrder: [CredentialsKeyEnum.From, CredentialsKeyEnum.Password, CredentialsKeyEnum.SenderName],
+    fieldOverrides: {
+      ...SENDER_OVERRIDES,
+      [CredentialsKeyEnum.From]: {
+        displayName: 'Mailbox address',
+        placeholder: 'notifications@acme.com',
+        description: undefined,
+      },
     },
   },
   [EmailProviderIdEnum.EmailWebhook]: {
@@ -452,13 +560,37 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       [CredentialsKeyEnum.AuthenticationTokenKey]: CredentialsKeyEnum.AuthenticateByToken,
     },
   },
+  [SmsProviderIdEnum.SNS]: {
+    ...awsPolicyGuide({
+      service: 'SNS',
+      policyName: 'Novu-SNS-Publish',
+      access: 'publish-only',
+      policy: SNS_SEND_POLICY,
+    }),
+    credentialsDescription: 'Choose the region you send text messages from.',
+    fileUpload: {
+      kind: 'awsAccessKey',
+      isOnlyMode: true,
+      title: 'Add the access key',
+      description:
+        'Drop the .csv file AWS downloaded; Novu reads it in your browser. A new account is in the SMS sandbox: it texts only verified numbers, under a USD 1 monthly spend limit, until you request production access in the region you choose.',
+      fileKeys: [CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.SecretKey],
+      regionPlaceholder: 'Where you send text messages from',
+    },
+    fieldOrder: [CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.SecretKey, CredentialsKeyEnum.Region],
+    fieldOverrides: {
+      [CredentialsKeyEnum.ApiKey]: { placeholder: 'AKIA…' },
+      [CredentialsKeyEnum.Region]: { displayName: 'Region', placeholder: 'us-east-1' },
+    },
+    pasted: AWS_PASTED,
+  },
   [SmsProviderIdEnum.Twilio]: {
     sourceStep: {
       title: 'Copy your credentials from Twilio',
       description: (keyName) =>
         `Create an API key named “${keyName}” in the Twilio Console instead of reusing your Auth token. Use an SMS-capable number as From.`,
       buttonLabel: 'Open Twilio Console',
-      url: 'https://console.twilio.com/us1/account/keys-credentials/api-keys',
+      url: PROVIDER_KEY_PAGES[SmsProviderIdEnum.Twilio].url,
     },
     credentialsDescription: 'Choose API key as the method, then paste the API key SID and secret you created for Novu.',
     fieldOverrides: {
@@ -475,7 +607,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       description: () =>
         'In Project settings, open Service accounts and click Generate new private key. A JSON file downloads.',
       buttonLabel: 'Open Firebase console',
-      url: 'https://console.firebase.google.com/project/_/settings/serviceaccounts/adminsdk',
+      url: PROVIDER_KEY_PAGES[PushProviderIdEnum.FCM].url,
     },
     credentialsTitle: 'Paste the service account JSON',
     credentialsDescription: 'Paste the entire file, including the private key.',
@@ -493,7 +625,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       description: () =>
         'In Apple Developer, open Keys and create a key with Apple Push Notifications service. Apple lets you download it once.',
       buttonLabel: 'Open Apple Developer',
-      url: 'https://developer.apple.com/account/resources/authkeys/list',
+      url: PROVIDER_KEY_PAGES[PushProviderIdEnum.APNS].url,
     },
     credentialsDescription: 'Paste the contents of the .p8 file, including the BEGIN and END lines.',
     fileUpload: {
@@ -546,7 +678,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       description: (keyName) =>
         `In your Expo account’s access tokens, create a token named “${keyName}”. A separate token can be revoked without touching your builds.`,
       buttonLabel: 'Open Expo access tokens',
-      url: 'https://expo.dev/settings/access-tokens',
+      url: PROVIDER_KEY_PAGES[PushProviderIdEnum.EXPO].url,
     },
     credentialsTitle: 'Paste the access token',
     credentialsDescription:
@@ -559,7 +691,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       description: (keyName) =>
         `Open your app in OneSignal, then Settings and Keys & IDs. Copy the App ID and add an App API key named “${keyName}”. OneSignal shows the key once, and an Organization API key can’t send.`,
       buttonLabel: 'Open OneSignal apps',
-      url: 'https://dashboard.onesignal.com/apps',
+      url: PROVIDER_KEY_PAGES[PushProviderIdEnum.OneSignal].url,
     },
     credentialsTitle: 'Paste the App ID and key',
     credentialsDescription:
@@ -706,6 +838,9 @@ export function GuidedCredentialsSetup({
       : undefined;
   const signingKeyConfig = trackingGroup?.configurations.find((config) => config.key === SIGNING_KEY);
   const { fileUpload } = guide;
+  // Source and credentials, then tracking where the provider has it.
+  const prepSteps = Number(Boolean(guide.prepStep));
+  const shownSteps = prepSteps + 2 + Number(Boolean(trackingGroup));
   const isQuickSetup = !!fileUpload && (setupMode === 'quick' || !!fileUpload.isOnlyMode);
   const shownCredentials = orderCredentials(credentials, guide.fieldOrder)
     .filter((credential) => !guide.managedFields?.includes(credential.key as CredentialsKeyEnum))
@@ -751,7 +886,13 @@ export function GuidedCredentialsSetup({
 
     if (isQuickSetup && fileUpload.kind === 'awsAccessKey' && credential.key === CredentialsKeyEnum.Region) {
       return (
-        <AwsRegionField key={credential.key} control={control} label={credential.displayName} isReadOnly={isReadOnly} />
+        <AwsRegionField
+          key={credential.key}
+          control={control}
+          label={credential.displayName}
+          placeholder={fileUpload.regionPlaceholder}
+          isReadOnly={isReadOnly}
+        />
       );
     }
 
@@ -780,21 +921,17 @@ export function GuidedCredentialsSetup({
 
   return (
     <SetupStepperRail className="-ml-3 pb-4">
-      <SetupStep
-        index={1}
-        status="current"
-        title={guide.sourceStep.title}
-        description={guide.sourceStep.description(`Novu – ${environmentName ?? 'Development'}`)}
-        extraContent={
-          <div className="flex flex-wrap gap-2">
-            <SetupButton href={guide.sourceStep.url}>{guide.sourceStep.buttonLabel}</SetupButton>
-            {guide.sourceStep.copyable && <CopyTextButton {...guide.sourceStep.copyable} />}
-          </div>
-        }
+      {guide.prepStep && <ProviderLinkStep index={1} step={guide.prepStep} />}
+      <ProviderLinkStep
+        index={prepSteps + 1}
+        step={{
+          ...guide.sourceStep,
+          description: guide.sourceStep.description(`Novu – ${environmentName ?? 'Development'}`),
+        }}
       />
       {isQuickSetup ? (
         <SetupStep
-          index={2}
+          index={prepSteps + 2}
           status="current"
           title={fileUpload.title}
           description={fileUpload.description}
@@ -833,7 +970,7 @@ export function GuidedCredentialsSetup({
         />
       ) : (
         <SetupStep
-          index={2}
+          index={prepSteps + 2}
           status="current"
           title={guide.credentialsTitle ?? 'Enter your credentials'}
           description={guide.credentialsDescription}
@@ -853,7 +990,7 @@ export function GuidedCredentialsSetup({
       )}
       {guide.tracking && trackingGroup && (
         <SetupStep
-          index={3}
+          index={prepSteps + 3}
           status="current"
           title="Track delivery and opens (optional)"
           description={guide.tracking.description}
@@ -888,6 +1025,7 @@ export function GuidedCredentialsSetup({
           }
         />
       )}
+      <UpcomingTestSendStep providerId={providerId} index={shownSteps + 1} />
     </SetupStepperRail>
   );
 }
@@ -1076,6 +1214,24 @@ function ChoiceField({
 }
 
 /** Copies text the user pastes into the provider, and says so for a moment. */
+/** A step done in the provider's console: a link there, and text to copy into it when the step needs some. */
+function ProviderLinkStep({ index, step }: { index: number; step: NonNullable<CredentialsGuide['prepStep']> }) {
+  return (
+    <SetupStep
+      index={index}
+      status="current"
+      title={step.title}
+      description={step.description}
+      extraContent={
+        <div className="flex flex-wrap gap-2">
+          <SetupButton href={step.url}>{step.buttonLabel}</SetupButton>
+          {step.copyable && <CopyTextButton {...step.copyable} />}
+        </div>
+      }
+    />
+  );
+}
+
 function CopyTextButton({ label, value }: { label: string; value: string }) {
   const [isCopied, setIsCopied] = useState(false);
 

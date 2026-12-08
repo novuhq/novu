@@ -1,7 +1,7 @@
 import { ChatProviderIdEnum, CopilotPageEnum, EmailProviderIdEnum } from '@novu/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { autoConfigureIntegration, getIntegrations, slackQuickSetup, updateIntegration } from '@/api/integrations';
 import { useRegisterCopilotPageView } from '@/components/copilot-web-chat';
 import { useEnvironment } from '@/context/environment/hooks';
@@ -14,7 +14,7 @@ import { buildRoute, ROUTES } from '../../../utils/routes';
 import { Button } from '../../primitives/button';
 import { UnsavedChangesAlertDialog } from '../../unsaved-changes-alert-dialog';
 import { IntegrationFormData, type NewWebhookSecretState, type QuickSetupResult } from '../types';
-import { AddProviderPicker } from './add-provider-picker';
+import { AddProviderPicker, type ChannelFilter } from './add-provider-picker';
 import { useCustomSmtpCreated } from './hooks/use-custom-smtp-created';
 import { useIntegrationList } from './hooks/use-integration-list';
 import { useIntegrationPrimaryModal } from './hooks/use-integration-primary-modal';
@@ -26,10 +26,13 @@ import { IntegrationSettings } from './integration-settings';
 import { IntegrationSheet } from './integration-sheet';
 import { SelectPrimaryIntegrationModal } from './modals/select-primary-integration-modal';
 import { ProviderSetupFooter } from './provider-setup-layout';
+import { ConnectedTestSendView, type CreatedIntegration } from './test-send-step';
 import { handleIntegrationError } from './utils/handle-integration-error';
 import {
   ACTIVITY_TRACKING_ENABLER,
   cleanCredentials,
+  getTestSendKind,
+  type TestSendKind,
   tracksDeliveryAfterCreate,
   usesProviderSetupLayout,
 } from './utils/helpers';
@@ -50,6 +53,41 @@ function getTrackingWarning(outcome: DeliveryWebhookOutcome, providerName: strin
     : `Copy the webhook URL from the integration and add it in ${providerName} to track delivery.`;
 }
 
+/** The integration the form just created, and what creating would otherwise have done right away. */
+type CreatedState = {
+  integration: CreatedIntegration;
+  finish: () => void;
+  /**
+   * Opens the integration from the test step with whatever `finish` would have handed over, such as a generated
+   * webhook secret the integration only returns masked. Left out, the integration just opens.
+   */
+  openSettings?: () => void;
+};
+
+/** Runs `finish` now, or keeps it for Done when the sheet stays open on the provider's test send. */
+function finishOrHold(
+  created: CreatedState,
+  testSendKind: TestSendKind | undefined,
+  hold: (created: CreatedState) => void
+) {
+  if (testSendKind) hold(created);
+  else created.finish();
+}
+
+/** What the sheet shows instead of the form once the integration exists, for a provider with a test send. */
+function getConnectedTestSend(provider: { id: string; displayName: string } | undefined, created?: CreatedState) {
+  const kind = getTestSendKind(provider?.id);
+  if (!provider || !created || !kind) return undefined;
+
+  return {
+    kind,
+    providerName: provider.displayName,
+    integration: created.integration,
+    onDone: created.finish,
+    onOpenSettings: created.openSettings,
+  };
+}
+
 function isTrackingOn(data: IntegrationFormData) {
   const value = data.configurations?.[ACTIVITY_TRACKING_ENABLER];
 
@@ -68,17 +106,57 @@ function useCopilotProviderView(isOpened: boolean, providerId: string | undefine
   });
 }
 
+/**
+ * A Copilot setup link's environment, the picker's channel chip, and the name and identifier an integration's drawer
+ * passes to add it to another environment, kept in the URL so they survive opening a provider and going back.
+ * `search` is the query string to carry onto those navigations.
+ */
+function useConnectDrawerSearch() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { state } = useLocation();
+  const linkedEnvironmentId = searchParams.get('environmentId');
+  const channel = searchParams.get('channel');
+  const linkedName = searchParams.get('name');
+  const linkedIdentifier = searchParams.get('identifier');
+  const keptParams = new URLSearchParams({
+    ...(linkedEnvironmentId && { environmentId: linkedEnvironmentId }),
+    ...(channel && { channel }),
+    ...(linkedName && { name: linkedName }),
+    ...(linkedIdentifier && { identifier: linkedIdentifier }),
+  }).toString();
+
+  const onChannelChange = (nextChannel: ChannelFilter) => {
+    setSearchParams(
+      (params) => {
+        if (nextChannel === 'all') {
+          params.delete('channel');
+        } else {
+          params.set('channel', nextChannel);
+        }
+
+        return params;
+      },
+      // Keep the router state, which holds where the back arrow returns to.
+      { replace: true, state }
+    );
+  };
+
+  return { search: keptParams ? `?${keptParams}` : '', channel, onChannelChange };
+}
+
 export type CreateIntegrationSidebarProps = {
   isOpened: boolean;
 };
 
+/** Router state for opening the form from an integration's drawer, so the back arrow returns to it. */
+export type ConnectReturnState = { returnToIntegrationId?: string };
+
 export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarProps) {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const returnToIntegrationId = (state as ConnectReturnState | null)?.returnToIntegrationId;
   const { providerId } = useParams();
-  // A Copilot setup link's environment stays while the user goes back and picks another provider.
-  const [searchParams] = useSearchParams();
-  const linkedEnvironmentId = searchParams.get('environmentId');
-  const search = linkedEnvironmentId ? `?${new URLSearchParams({ environmentId: linkedEnvironmentId })}` : '';
+  const { search, channel, onChannelChange: handleChannelChange } = useConnectDrawerSearch();
 
   const { mutateAsync: createIntegration, isPending } = useCreateIntegration();
   const { mutateAsync: setPrimaryIntegration, isPending: isSettingPrimary } = useSetPrimaryIntegration();
@@ -88,13 +166,15 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
   const [isAddingWebhook, setIsAddingWebhook] = useState(false);
 
   const handleIntegrationSelect = (integrationId: string) => {
+    // The router state carries where the back arrow returns to, so it survives picking another provider.
     navigate(buildRoute(ROUTES.INTEGRATIONS_CONNECT_PROVIDER, { providerId: integrationId }) + search, {
       replace: true,
+      state,
     });
   };
 
   const handleBack = () => {
-    navigate(ROUTES.INTEGRATIONS_CONNECT + search, { replace: true });
+    navigate(ROUTES.INTEGRATIONS_CONNECT + search, { replace: true, state });
   };
 
   const { selectedIntegration, step, searchQuery, setSearchQuery, onIntegrationSelect, onBack } =
@@ -104,6 +184,13 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
       onIntegrationSelect: handleIntegrationSelect,
       onBack: handleBack,
     });
+
+  // Opened from an integration's drawer to add it to another environment: the back arrow returns to that integration.
+  // "Pick a different provider" still opens the picker.
+  const handleHeaderBack = returnToIntegrationId
+    ? () =>
+        navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId: returnToIntegrationId }), { replace: true })
+    : onBack;
 
   const { catalogProviders } = useIntegrationList();
   const provider = catalogProviders.find((providerItem) => providerItem.id === (selectedIntegration || providerId));
@@ -125,11 +212,19 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
   /** Bumped on every reset, so a reply from an abandoned setup can tell it is stale and do nothing. */
   const setupAttemptRef = useRef(0);
 
+  /**
+   * The integration the form just created, for providers with a test send: the sheet stays open on the test step,
+   * and `finish` is what creating would otherwise have done right away (close, say how it went, go on).
+   */
+  const [created, setCreated] = useState<CreatedState>();
+  const testSendKind = getTestSendKind(provider?.id);
+
   // A new provider, or going back to the list, starts a fresh setup.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the provider or step changes.
   useEffect(() => {
     setupAttemptRef.current += 1;
     setQuickSetupResult(undefined);
+    setCreated(undefined);
   }, [provider?.id, step]);
 
   const refreshIntegrations = () => {
@@ -242,11 +337,25 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
         environment
       );
     },
-    onSuccess: () => {
+    onSuccess: (_updated, { integrationId, data }) => {
       refreshIntegrations();
       showSuccessToast(`${provider?.displayName ?? 'Integration'} connected`);
-      setIsSheetOpen(false);
-      navigate(ROUTES.INTEGRATIONS);
+      // A quick setup with a test send (WhatsApp) stays open on it, like a provider the form creates.
+      finishOrHold(
+        {
+          integration: {
+            integrationId,
+            integrationIdentifier: data.identifier ?? quickSetupResult?.integrationIdentifier ?? '',
+            environmentId: quickSetupResult?.environmentId ?? data.environmentId,
+          },
+          finish: () => {
+            setIsSheetOpen(false);
+            navigate(ROUTES.INTEGRATIONS);
+          },
+        },
+        testSendKind,
+        setCreated
+      );
     },
     onError: (error: unknown) => handleIntegrationError(error, 'update'),
   });
@@ -311,10 +420,26 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
       showSuccessToast('Telegram bot connected from your phone');
       // Direct close (skip `useUnsavedChangesAlertDialog`) — the user explicitly
       // opted into the mobile flow, so confirming "discard changes" is noisy.
-      setIsSheetOpen(false);
-      navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId: newOne._id }));
+      const finish = () => {
+        setIsSheetOpen(false);
+        navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId: newOne._id }));
+      };
+
+      // The sheet stays on the test step for the bot the phone connected; Done then opens it as before.
+      finishOrHold(
+        {
+          integration: {
+            integrationId: newOne._id,
+            integrationIdentifier: newOne.identifier,
+            environmentId: newOne._environmentId,
+          },
+          finish,
+        },
+        testSendKind,
+        setCreated
+      );
     }
-  }, [isTelegramCreateStep, integrations, navigate]);
+  }, [isTelegramCreateStep, integrations, navigate, testSendKind]);
   const {
     isPrimaryModalOpen,
     setIsPrimaryModalOpen,
@@ -356,11 +481,29 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
         await setPrimaryIntegration({ integrationId: integration.data._id });
       }
 
+      // With a test send the sheet stays open on it, and closing waits for Done.
+      // The form made this one, so the watch for a bot connected from a phone leaves it alone.
+      hasHandledAutoConnectRef.current = true;
+      const createdIntegration: CreatedIntegration = {
+        integrationId: integration.data._id,
+        integrationIdentifier: integration.data.identifier,
+        environmentId: data.environmentId,
+      };
+      const finishWith = (finish: () => void, openSettings?: () => void) =>
+        finishOrHold({ integration: createdIntegration, finish, openSettings }, testSendKind, setCreated);
+
       if (usesSetupLayout && tracksDeliveryAfterCreate(provider.id) && isTrackingAvailable && isTrackingOn(data)) {
         const webhook =
           data.setupMode === 'manual' ? 'manual' : await addDeliveryWebhook(integration.data._id, data.environmentId);
-        setIsSheetOpen(false);
-        reportDeliveryTracking(webhook, integration.data._id, data.configurations?.[SIGNING_KEY]);
+        const reportTracking = (opensIntegration: boolean) => {
+          setIsSheetOpen(false);
+          reportDeliveryTracking(webhook, integration.data._id, data.configurations?.[SIGNING_KEY], opensIntegration);
+        };
+        // Leaving the test step for the integration's settings still says how tracking went and hands over the secret.
+        finishWith(
+          () => reportTracking(false),
+          () => reportTracking(true)
+        );
 
         return;
       }
@@ -368,8 +511,10 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
       showSuccessToast(customSmtpCreated.createdMessage);
       void customSmtpCreated.reportLogin(integration.data);
 
-      setIsSheetOpen(false);
-      navigate(ROUTES.INTEGRATIONS);
+      finishWith(() => {
+        setIsSheetOpen(false);
+        navigate(ROUTES.INTEGRATIONS);
+      });
     } catch (error: unknown) {
       handleIntegrationError(error, 'create');
     }
@@ -379,12 +524,24 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
    * Says how delivery tracking ended up and opens the integration where there is a webhook URL left to add. A Manual
    * setup's generated secret goes along, since the integration only returns it masked.
    */
-  function reportDeliveryTracking(webhook: DeliveryWebhookOutcome, integrationId: string, generatedSecret?: string) {
+  function reportDeliveryTracking(
+    webhook: DeliveryWebhookOutcome,
+    integrationId: string,
+    generatedSecret?: string,
+    /** Open the integration even when nothing is left to do there: the user asked for its settings. */
+    opensIntegration = false
+  ) {
     const providerName = provider?.displayName ?? 'Provider';
+    const state: NewWebhookSecretState | undefined =
+      webhook === 'manual' && generatedSecret
+        ? { newWebhookSecret: { integrationId, value: generatedSecret } }
+        : undefined;
+    const openIntegration = () => navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId }), { state });
 
     if (webhook === 'added') {
       showSuccessToast(`${providerName} connected. Delivery tracking is on.`);
-      navigate(ROUTES.INTEGRATIONS);
+      if (opensIntegration) openIntegration();
+      else navigate(ROUTES.INTEGRATIONS);
 
       return;
     }
@@ -392,11 +549,7 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
     // The integration's drawer shows the URL to add in the provider: by choice, or because Novu couldn't.
     const show = webhook === 'manual' ? showSuccessToast : showWarningToast;
     show(getTrackingWarning(webhook, providerName), `${providerName} connected`);
-    const state: NewWebhookSecretState | undefined =
-      webhook === 'manual' && generatedSecret
-        ? { newWebhookSecret: { integrationId, value: generatedSecret } }
-        : undefined;
-    navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId }), { state });
+    openIntegration();
   }
 
   /**
@@ -452,6 +605,26 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
     setShowUnsavedDialog(false);
   };
 
+  // The integration exists: the sheet is on its test send, and closing it is the same as Done.
+  const connected = getConnectedTestSend(provider, created);
+  if (connected) {
+    return (
+      // biome-ignore lint/complexity/noUselessFragments: a fragment like the form below, so the sheet itself stays mounted across the switch.
+      <>
+        <IntegrationSheet
+          isOpened={isSheetOpen}
+          onClose={connected.onDone}
+          provider={provider}
+          mode="create"
+          step={step}
+          // No Back: the integration exists, and going back would drop what Done still has to hand over.
+        >
+          <ConnectedTestSendView {...connected} />
+        </IntegrationSheet>
+      </>
+    );
+  }
+
   return (
     <>
       <IntegrationSheet
@@ -460,7 +633,7 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
         provider={provider}
         mode="create"
         step={step}
-        onBack={onBack}
+        onBack={handleHeaderBack}
       >
         {step === 'select' ? (
           <AddProviderPicker
@@ -468,7 +641,8 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
             onSearchChange={setSearchQuery}
             searchInputRef={searchInputRef}
             onProviderSelect={onIntegrationSelect}
-            defaultChannel={searchParams.get('channel')}
+            channel={channel}
+            onChannelChange={handleChannelChange}
           />
         ) : provider ? (
           <>

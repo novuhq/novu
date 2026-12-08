@@ -1,5 +1,5 @@
 import { NovuError, TopicSubscription } from '@novu/js';
-import { buildSubscriptionIdentifier } from '@novu/js/internal';
+import { buildSubscriptionIdentifier, ReplacedSessionError } from '@novu/js/internal';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
 import { useNovu } from './NovuProvider';
@@ -39,8 +39,22 @@ export const useSubscription = (props: UseSubscriptionProps): UseSubscriptionRes
   const [isLoading, setIsLoading] = useState(true);
   const [isFetching, setIsFetching] = useState(false);
 
+  const { begin } = useIdentitySwitch(novu, {
+    reset: () => {
+      setSubscription(undefined);
+      setError(undefined);
+      setIsLoading(!novu.isSignedOut);
+      setIsFetching(false);
+    },
+    refetch: () => void refetch(),
+  });
+
   const fetchSubscription = useCallback(
     async (options?: { refetch: boolean }) => {
+      const isCurrent = begin();
+      if (!isCurrent) {
+        return;
+      }
       const { topicKey, identifier, onSuccess, onError } = propsRef.current;
       if (options?.refetch) {
         setError(undefined);
@@ -60,6 +74,10 @@ export const useSubscription = (props: UseSubscriptionProps): UseSubscriptionRes
         )
       );
 
+      if (!isCurrent()) {
+        return;
+      }
+
       if (response.error) {
         setError(response.error);
         onError?.(response.error);
@@ -70,7 +88,7 @@ export const useSubscription = (props: UseSubscriptionProps): UseSubscriptionRes
       setIsLoading(false);
       setIsFetching(false);
     },
-    [novu, currentIdentifier]
+    [novu, currentIdentifier, begin]
   );
 
   useEffect(() => {
@@ -94,7 +112,12 @@ export const useSubscription = (props: UseSubscriptionProps): UseSubscriptionRes
 
     const cleanupGetResolved = novu.on('subscription.get.resolved', ({ args, data, error }) => {
       const { topicKey, onSuccess, onError } = propsRef.current;
-      if (!args || args.topicKey !== topicKey || args.identifier !== currentIdentifier()) {
+      if (
+        !args ||
+        args.topicKey !== topicKey ||
+        args.identifier !== currentIdentifier() ||
+        error instanceof ReplacedSessionError
+      ) {
         return;
       }
       if (error) {
@@ -172,11 +195,6 @@ export const useSubscription = (props: UseSubscriptionProps): UseSubscriptionRes
   }, [novu, fetchSubscription, currentIdentifier]);
 
   const refetch = useCallback(() => fetchSubscription({ refetch: true }), [fetchSubscription]);
-
-  useIdentitySwitch(novu, () => {
-    setSubscription(undefined);
-    void refetch();
-  });
 
   return {
     subscription,

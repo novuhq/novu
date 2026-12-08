@@ -4,6 +4,7 @@ import {
   ChatProviderIdEnum,
   EmailProviderIdEnum,
   IntegrationConnectionStatusEnum,
+  maskSecret,
   SmsProviderIdEnum,
 } from '@novu/shared';
 import { VerifyCredentialsStatusEnum } from '@novu/stateless';
@@ -98,6 +99,47 @@ describe('TestIntegrationConnection', () => {
 
     const getHandler = ChannelFactory.prototype.getHandler as sinon.SinonStub;
     expect(getHandler.firstCall.args[2]).to.deep.equal({ from: 'hello@example.com' });
+  });
+
+  it('checks unsaved credentials as saving would store them, keeping saved secrets that arrive masked', async () => {
+    const { usecase, integrationRepository } = buildHarness({
+      credentials: {
+        accessKeyId: 'AKIA_OLD',
+        secretKey: 'old-secret-value',
+        region: 'us-east-1',
+        tlsOptions: { a: 1 },
+      },
+    });
+    stubProviderAnswers(VALID);
+
+    await usecase.execute({
+      ...command,
+      // tlsOptions was cleared, so it isn't sent: like Save, the check runs without it.
+      credentials: { accessKeyId: 'AKIA_NEW', secretKey: maskSecret('old-secret-value'), region: 'eu-west-1' },
+    } as TestIntegrationConnectionCommand);
+
+    const getHandler = ChannelFactory.prototype.getHandler as sinon.SinonStub;
+    expect(getHandler.firstCall.args[0].credentials).to.deep.equal({
+      accessKeyId: 'AKIA_NEW',
+      secretKey: 'old-secret-value',
+      region: 'eu-west-1',
+    });
+    // Only checked: the stored integration is untouched.
+    expect((await integrationRepository.findOne.firstCall.returnValue).credentials.accessKeyId).to.equal('AKIA_OLD');
+  });
+
+  it('rejects a mask that does not match a saved secret', async () => {
+    const { usecase } = buildHarness({ credentials: { accessKeyId: 'AKIA_OLD' } });
+    stubProviderAnswers(VALID);
+
+    const error = await usecase
+      .execute({
+        ...command,
+        credentials: { secretKey: maskSecret('some-other-secret') },
+      } as TestIntegrationConnectionCommand)
+      .catch((err) => err);
+
+    expect(error?.status).to.equal(400);
   });
 
   it('treats an attempt that exceeds the deadline as unreachable', async () => {

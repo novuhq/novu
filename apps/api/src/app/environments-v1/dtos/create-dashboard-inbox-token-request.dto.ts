@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { DASHBOARD_SUBSCRIBER_IDENTITIES, type DashboardSubscriberIdentity } from '@novu/shared';
 import { Transform } from 'class-transformer';
-import { IsOptional, isTimeZone } from 'class-validator';
+import { IsIn, IsOptional, isTimeZone } from 'class-validator';
 
 export class CreateDashboardInboxTokenRequestDto {
   @ApiPropertyOptional({
@@ -13,4 +14,13 @@ export class CreateDashboardInboxTokenRequestDto {
   @IsOptional()
   @Transform(({ value }) => (typeof value === 'string' && isTimeZone(value) ? value : undefined))
   timezone?: string;
+
+  @ApiPropertyOptional({
+    enum: DASHBOARD_SUBSCRIBER_IDENTITIES,
+    description: 'Which subscriber of the session user to sign: the user, or their Web Chat tester.',
+    default: 'user',
+  })
+  @IsOptional()
+  @IsIn(DASHBOARD_SUBSCRIBER_IDENTITIES)
+  identity?: DashboardSubscriberIdentity;
 }

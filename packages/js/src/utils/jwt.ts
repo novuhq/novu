@@ -4,13 +4,15 @@
  */
 export const EXPIRY_SKEW_MS = 60_000;
 
+/** Decodes to a UTF-8 string without TextDecoder, which React Native's Hermes lacks before 0.88. */
 function decodeBase64Url(value: string): string {
   const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
   const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
 
   const binary = atob(padded);
+  const percentEncoded = Array.from(binary, (char) => `%${char.charCodeAt(0).toString(16).padStart(2, '0')}`);
 
-  return new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
+  return decodeURIComponent(percentEncoded.join(''));
 }
 
 function decodeJwtPart(token: string | undefined, index: 0 | 1): Record<string, unknown> | undefined {

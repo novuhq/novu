@@ -1,6 +1,5 @@
-import type { FeatureFlagsService, PinoLogger } from '@novu/application-generic';
+import { type FeatureFlagsService, isSubscriberTokensEnabled, type PinoLogger } from '@novu/application-generic';
 import { AgentSubscriberAccessEnum } from '@novu/shared';
-import { isSubscriberTokensEnabled } from '../../../shared/utils/assert-subscriber-tokens-enabled';
 import type { ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
 import { AgentEventEnum } from '../../shared/enums/agent-event.enum';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
@@ -170,6 +169,8 @@ function refusalSpeaks(event: AgentEventEnum): boolean {
     case AgentEventEnum.ON_REACTION:
     case AgentEventEnum.ON_RESOLVE:
     case AgentEventEnum.ON_ABORT:
+    // Platform events never pass the access gate; listed so the switch stays exhaustive.
+    case AgentEventEnum.ON_PLATFORM_EVENT:
       return false;
     default: {
       const exhaustiveCheck: never = event;

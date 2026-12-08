@@ -1,6 +1,7 @@
 import axios from 'axios';
 import FormData from 'form-data';
 import { createReadStream } from 'fs';
+import { NOVU_USER_AGENT_HEADERS } from '../shared/novu-user-agent';
 import { MasterJsonResponse, OrganizationSettingsResponse, UploadResponse } from './types';
 
 export class TranslationClient {
@@ -13,6 +14,7 @@ export class TranslationClient {
     return {
       'Content-Type': 'application/json',
       Authorization: `ApiKey ${this.secretKey}`,
+      ...NOVU_USER_AGENT_HEADERS,
     };
   }
 
@@ -38,6 +40,7 @@ export class TranslationClient {
     }
   }
 
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: existing upload error handling is outside this change
   async uploadMasterJson(filePath: string): Promise<UploadResponse> {
     try {
       const formData = new FormData();
@@ -47,6 +50,7 @@ export class TranslationClient {
         headers: {
           ...formData.getHeaders(),
           Authorization: `ApiKey ${this.secretKey}`,
+          ...NOVU_USER_AGENT_HEADERS,
         },
       });
 
@@ -87,6 +91,7 @@ export class TranslationClient {
       await axios.get(`${this.apiUrl}/v1/users/me`, {
         headers: {
           Authorization: `ApiKey ${this.secretKey}`,
+          ...NOVU_USER_AGENT_HEADERS,
         },
       });
     } catch (error) {

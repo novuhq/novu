@@ -1,4 +1,4 @@
-import { NovuError } from '../utils/errors';
+import { ReplacedSessionError } from '../utils/errors';
 
 export type HttpClientOptions = {
   apiVersion?: string;
@@ -12,6 +12,8 @@ export type SessionGuard = {
   tokenForRequest: (currentToken: string | undefined) => Promise<string | undefined>;
   refresh: SessionRefresher;
   isCurrentToken: (token: string) => boolean;
+  throwIfSignedOut: () => void;
+  isSignedOut: boolean;
   retrySignIn: () => boolean;
 };
 
@@ -70,12 +72,20 @@ export class HttpClient {
     return this.headers.Authorization?.replace(/^Bearer /, '');
   }
 
-  setAuthorizationToken(token: string) {
-    this.headers.Authorization = `Bearer ${token}`;
+  setAuthorizationToken(token: string | undefined) {
+    if (token === undefined) {
+      delete this.headers.Authorization;
+    } else {
+      this.headers.Authorization = `Bearer ${token}`;
+    }
   }
 
   setSession(session: SessionGuard) {
     this.session = session;
+  }
+
+  get isSignedOut(): boolean {
+    return this.session?.isSignedOut ?? false;
   }
 
   retrySignIn(): boolean {
@@ -191,9 +201,9 @@ export class HttpClient {
     // The subscriber or context can change until the body has been read; a response for the replaced one is dropped
     const dropIfReplaced = () => {
       if (allowSessionRefresh && token && this.session && !this.session.isCurrentToken(token)) {
-        throw new NovuError(
-          'The subscriber or context changed while the request was running, so its response was dropped',
-          undefined
+        this.session.throwIfSignedOut();
+        throw new ReplacedSessionError(
+          'The subscriber or context changed while the request was running, so its response was dropped'
         );
       }
     };

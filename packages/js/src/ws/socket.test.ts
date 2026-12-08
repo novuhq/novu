@@ -68,7 +68,13 @@ const createClient = () => {
     socketUrl: 'https://ws.example.com',
     inboxServiceInstance: new InboxService(),
     eventEmitterInstance: emitter,
-    session: { isExpired: (token) => isJwtExpired(token), refresh: refreshSession },
+    session: {
+      isExpired: (token) => isJwtExpired(token),
+      renewAt: () => undefined,
+      refresh: refreshSession,
+      isCurrentToken: () => true,
+      isSignedOut: false,
+    },
   });
   emitSession(emitter, oldToken);
 
