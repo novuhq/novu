@@ -35,6 +35,7 @@ import { cn } from '../../../utils/ui';
 import { InlineToast } from '../../primitives/inline-toast';
 import { EnvironmentDropdown } from '../../side-navigation/environment-dropdown';
 import { IntegrationFormData } from '../types';
+import { CredentialLinkProvider } from './credential-link-context';
 import { CredentialSection } from './credential-section';
 import { CredentialsReplacementProvider } from './credentials-replacement-context';
 import { CustomSmtpSetup } from './custom-smtp-setup';
@@ -66,6 +67,7 @@ import { useSlackCredentialsPasteFallback } from './use-slack-credentials-paste-
 import { useWhatsAppCredentialsPasteFallback } from './use-whatsapp-credentials-paste-fallback';
 import {
   ACTIVITY_TRACKING_ENABLER,
+  channelNoun,
   cleanCredentials,
   hasGuidedActivityTracking,
   isDemoIntegration,
@@ -74,6 +76,7 @@ import {
   usesProviderSetupLayout,
 } from './utils/helpers';
 import { mergeSavedValues } from './utils/merge-saved-values';
+import { getApiKeyLink } from './utils/provider-api-key-links';
 import { CUSTOM_SMTP_DEFAULT_CREDENTIALS } from './utils/smtp-encryption';
 import { VerifyingIndicator } from './verifying-indicator';
 import { WhatsAppCredentialsPaste } from './whatsapp-credentials-paste';
@@ -226,6 +229,23 @@ function resolveSetupMode({
   return selected;
 }
 
+/**
+ * Why Primary can't be switched off, or undefined when it can: a channel keeps a primary, so the only provider on it
+ * in its environment stays primary.
+ */
+function getPrimaryLockReason(
+  integration: IIntegration | undefined,
+  hasOtherProviders: boolean | undefined,
+  environmentName: string | undefined
+): string | undefined {
+  if (!integration?.primary || hasOtherProviders) return undefined;
+
+  const noun = channelNoun(integration.channel);
+  const where = environmentName ? ` in ${environmentName}` : '';
+
+  return `${integration.name} is the only ${noun} provider${where}, so it stays primary. Add another ${noun} provider${where} to make that one primary instead.`;
+}
+
 function generateSlug(name: string): string {
   return name
     ?.toLowerCase()
@@ -335,6 +355,9 @@ export function IntegrationSettings({
   const defaultEnvironmentId = environments?.some((env) => env._id === linkedEnvironmentId)
     ? linkedEnvironmentId
     : currentEnvironment?._id;
+  // Adding an integration to another environment from its drawer keeps its name and identifier, so the two match up.
+  const linkedName = searchParams.get('name');
+  const linkedIdentifier = searchParams.get('identifier');
 
   const isTrackingAvailable = useIsActivityTrackingAvailable();
   const form = useForm<IntegrationFormData>({
@@ -343,8 +366,8 @@ export function IntegrationSettings({
     defaultValues: integration
       ? toFormValues(integration)
       : {
-          name: provider?.displayName ?? '',
-          identifier: generateSlug(provider?.displayName ?? ''),
+          name: linkedName ?? provider?.displayName ?? '',
+          identifier: linkedIdentifier ?? generateSlug(provider?.displayName ?? ''),
           active: true,
           primary: true,
           // Only the setup layout reads these; agent onboarding shows the plain form, which starts empty.
@@ -465,10 +488,12 @@ export function IntegrationSettings({
   }, [isTrackingAvailable, shouldDefaultTrackingOn]);
 
   useEffect(() => {
-    if (mode === 'create') {
-      setValue('identifier', generateSlug(name));
-    }
-  }, [name, mode, setValue]);
+    if (mode !== 'create') return;
+    // A linked identifier stays until the name is changed, so it still matches the other environments.
+    if (linkedIdentifier && name === linkedName) return;
+
+    setValue('identifier', generateSlug(name));
+  }, [name, mode, setValue, linkedIdentifier, linkedName]);
 
   const isDemo = integration && isDemoIntegration(integration.providerId);
   const isAgentOnboarding = agentOnboarding || searchParams.get('agent_onboarding') === 'true';
@@ -494,10 +519,11 @@ export function IntegrationSettings({
       return { kind: 'agent', integrationIdentifier: integration.identifier, testSubscriberId };
     }
 
-    if (mode === 'create') return { kind: 'integration-store' };
+    // The phone path creates the integration with its own identifier, so it's off when one was passed in.
+    if (mode === 'create' && !linkedIdentifier) return { kind: 'integration-store' };
 
     return undefined;
-  }, [showTelegramPaste, isAgentOnboarding, integration?.identifier, mode, testSubscriberId]);
+  }, [showTelegramPaste, isAgentOnboarding, integration?.identifier, mode, testSubscriberId, linkedIdentifier]);
   const handleSlackCredentialsPaste = useSlackCredentialsPasteFallback({
     control,
     setValue,
@@ -521,8 +547,11 @@ export function IntegrationSettings({
     isAgentOnboarding,
   });
 
+  // The key field links to the provider's page for it; the guided and chat setups have their own steps for that.
+  const apiKeyLink = getApiKeyLink(provider);
+
   const credentialFields = (
-    <>
+    <CredentialLinkProvider value={apiKeyLink}>
       {provider?.id === ChatProviderIdEnum.MsTeams && (
         <InlineToast
           variant="tip"
@@ -586,7 +615,7 @@ export function IntegrationSettings({
           </div>
         )}
       </div>
-    </>
+    </CredentialLinkProvider>
   );
 
   const hasCredentialFields = !isDemo && (isToolWebhookProvider || providerCredentials.length > 0);
@@ -603,6 +632,7 @@ export function IntegrationSettings({
   const credentialPaths = providerCredentials.map((credential) => `credentials.${credential.key}` as const);
   const integrationEnvironment = environments?.find((env) => env._id === integration?._environmentId);
   const canVerifyCredentials = !!integration && !!integrationEnvironment && canVerifyIntegration(integration);
+  const primaryLockReason = getPrimaryLockReason(integration, hasOtherProviders, integrationEnvironment?.name);
 
   const {
     mutate: verifyCredentials,
@@ -774,7 +804,7 @@ export function IntegrationSettings({
                 mode={mode}
                 isReadOnly={isReadOnly}
                 hidePrimarySelector={!isChannelSupportPrimary}
-                disabledPrimary={!hasOtherProviders && integration?.primary}
+                disabledPrimaryReason={primaryLockReason}
                 configurations={provider.configurations}
                 integrationId={integration?._id}
                 isDemo={isDemo}
@@ -817,7 +847,7 @@ export function IntegrationSettings({
         mode={mode}
         isReadOnly={isReadOnly}
         hidePrimarySelector={!isChannelSupportPrimary}
-        disabledPrimary={!hasOtherProviders && integration?.primary}
+        disabledPrimaryReason={primaryLockReason}
         // Activity tracking is step 3 of the guided setups, so it isn't repeated here; the rest stays.
         configurations={
           guidedSetupProviderId
@@ -972,6 +1002,7 @@ export function IntegrationSettings({
                   setValue={setValue}
                   environment={environments?.find((environment) => environment._id === environmentId)}
                   isReadOnly={isReadOnly}
+                  allowPhoneSetup={!linkedIdentifier}
                 />
               </Protect>
             )}
@@ -1144,7 +1175,7 @@ export function IntegrationSettings({
                   mode={mode}
                   isReadOnly={isReadOnly}
                   hidePrimarySelector={!isChannelSupportPrimary}
-                  disabledPrimary={!hasOtherProviders && integration?.primary}
+                  disabledPrimaryReason={primaryLockReason}
                   configurations={provider.configurations}
                   integrationId={integration?._id}
                   isDemo={isDemo}

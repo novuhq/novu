@@ -23,10 +23,11 @@ import { showErrorToast, showSuccessToast } from '../../../components/primitives
 import { useDeleteIntegration } from '../../../hooks/use-delete-integration';
 import { ROUTES } from '../../../utils/routes';
 import { IntegrationFormData } from '../types';
+import type { ConnectReturnState } from './create-integration-sidebar';
 import { getDuplicateTargets, shouldCopySecrets, useDuplicateIntegration } from './hooks/use-duplicate-integration';
 import { useIntegrationPrimaryModal } from './hooks/use-integration-primary-modal';
 import {
-  canVerifyIntegration,
+  canOfferVerifyIntegration,
   getIntegrationVerificationQueryKey,
   useIntegrationVerification,
 } from './hooks/use-integration-verification';
@@ -39,7 +40,6 @@ import {
   IntegrationDetailsPanel,
   ManageIntegrationFooter,
   ManageIntegrationHeader,
-  ProviderGuideLink,
   VerificationBanner,
 } from './manage-integration-drawer';
 import { DeleteIntegrationModal } from './modals/delete-integration-modal';
@@ -282,16 +282,16 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
 
     duplicate(target, {
       onSuccess: ({ integration: copy, needsSecrets }) => {
-        if (!needsSecrets) {
+        if (needsSecrets) {
+          showSuccessToast(
+            `Its secrets weren't copied, so it's paused. Paste them in ${target.name} and resume it.`,
+            `${integration.name} added to ${target.name}`
+          );
+        } else {
           showSuccessToast(`${integration.name} is set up in ${target.name}.`);
-
-          return;
         }
 
-        showSuccessToast(
-          `Its secrets weren't copied, so it's paused. Paste them in ${target.name} and resume it.`,
-          `${integration.name} added to ${target.name}`
-        );
+        // Opens the copy right away, so it doesn't take another click to get there.
         requestNavigation(() => openIntegration(copy._id), `open the copy in ${target.name}`);
       },
       onError: (error) =>
@@ -303,6 +303,25 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
   };
 
   if (!integration || !provider) return null;
+
+  /** Opens an empty form for the environment, keeping the name and identifier so it matches this one. */
+  const handleAddToEnvironment = (target: IEnvironment) => {
+    const search = new URLSearchParams({
+      environmentId: target._id,
+      name: integration.name,
+      identifier: integration.identifier,
+    });
+
+    requestNavigation(
+      () =>
+        navigate(
+          `${buildRoute(ROUTES.INTEGRATIONS_CONNECT_PROVIDER, { providerId: integration.providerId })}?${search}`,
+          // The connect form's back arrow returns here.
+          { state: { returnToIntegrationId: integration._id } satisfies ConnectReturnState }
+        ),
+      `add it to ${target.name}`
+    );
+  };
 
   const isIntegrationDeletionAllowed =
     !isDemoIntegration(integration?.providerId) && integration?.channel !== ChannelTypeEnum.IN_APP && !isReadOnly;
@@ -340,26 +359,7 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
         provider={provider}
         mode="update"
         isManageLayout
-        header={
-          <ManageIntegrationHeader
-            integration={integration}
-            provider={provider}
-            // Verifying needs write access, so read-only members don't get an action that can only fail.
-            canVerify={!isReadOnly && integration.active && canVerifyIntegration(integration)}
-            canDelete={isIntegrationDeletionAllowed}
-            duplicateTargets={duplicateTargets}
-            duplicateNote={duplicateNote}
-            isDuplicating={isDuplicating}
-            onVerify={() =>
-              verify(integration).catch(() => showErrorToast(`Couldn't verify ${integration.name}. Try again.`))
-            }
-            onDuplicate={handleDuplicate}
-            onCopyIdentifier={copyIdentifier}
-            onMakePrimary={onMakePrimary}
-            onViewActivity={viewActivity}
-            onDelete={() => setIsDeleteDialogOpen(true)}
-          />
-        }
+        header={<ManageIntegrationHeader integration={integration} provider={provider} />}
       >
         <div className="flex min-h-0 flex-1">
           <IntegrationDetailsPanel
@@ -371,18 +371,27 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
             verificationById={verificationById}
             isSwitchDisabled={isWriting}
             onSelect={handleSelectEnvironment}
-            // The + copies it like "Duplicate to…", so it shows only where duplicating is allowed.
-            onAddToEnvironment={handleDuplicate}
+            // A missing row opens an empty form to add it there, only where it could be copied there too.
+            onAddToEnvironment={handleAddToEnvironment}
             canAddToEnvironment={duplicateTargets.length > 0}
-            isAdding={isDuplicating}
           />
           <div className="scrollbar-custom flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
             <EnvironmentTitle
               environment={environment}
+              integration={integration}
               duplicateTargets={duplicateTargets}
               duplicateNote={duplicateNote}
               isDuplicating={isDuplicating}
               onDuplicate={handleDuplicate}
+              // Verifying needs write access, so read-only members don't get an action that can only fail.
+              canVerify={!isReadOnly && integration.active && canOfferVerifyIntegration(integration)}
+              canDelete={isIntegrationDeletionAllowed}
+              onVerify={() =>
+                verify(integration).catch(() => showErrorToast(`Couldn't verify ${integration.name}. Try again.`))
+              }
+              onCopyIdentifier={copyIdentifier}
+              onViewActivity={viewActivity}
+              onDelete={() => setIsDeleteDialogOpen(true)}
             />
             <VerificationBanner verification={verification} />
             <IntegrationSettings
@@ -400,7 +409,6 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
               isReadOnly={isReadOnly}
               onFormStateChange={setFormState}
             />
-            <ProviderGuideLink provider={provider} />
           </div>
         </div>
 

@@ -1,7 +1,7 @@
 import { ChatProviderIdEnum, CopilotPageEnum, EmailProviderIdEnum } from '@novu/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { autoConfigureIntegration, getIntegrations, slackQuickSetup, updateIntegration } from '@/api/integrations';
 import { useRegisterCopilotPageView } from '@/components/copilot-web-chat';
 import { useEnvironment } from '@/context/environment/hooks';
@@ -107,16 +107,22 @@ function useCopilotProviderView(isOpened: boolean, providerId: string | undefine
 }
 
 /**
- * A Copilot setup link's environment and the picker's channel chip, kept in the URL so they survive opening a
- * provider and going back. `search` is the query string to carry onto those navigations.
+ * A Copilot setup link's environment, the picker's channel chip, and the name and identifier an integration's drawer
+ * passes to add it to another environment, kept in the URL so they survive opening a provider and going back.
+ * `search` is the query string to carry onto those navigations.
  */
 function useConnectDrawerSearch() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { state } = useLocation();
   const linkedEnvironmentId = searchParams.get('environmentId');
   const channel = searchParams.get('channel');
+  const linkedName = searchParams.get('name');
+  const linkedIdentifier = searchParams.get('identifier');
   const keptParams = new URLSearchParams({
     ...(linkedEnvironmentId && { environmentId: linkedEnvironmentId }),
     ...(channel && { channel }),
+    ...(linkedName && { name: linkedName }),
+    ...(linkedIdentifier && { identifier: linkedIdentifier }),
   }).toString();
 
   const onChannelChange = (nextChannel: ChannelFilter) => {
@@ -130,7 +136,8 @@ function useConnectDrawerSearch() {
 
         return params;
       },
-      { replace: true }
+      // Keep the router state, which holds where the back arrow returns to.
+      { replace: true, state }
     );
   };
 
@@ -141,8 +148,13 @@ export type CreateIntegrationSidebarProps = {
   isOpened: boolean;
 };
 
+/** Router state for opening the form from an integration's drawer, so the back arrow returns to it. */
+export type ConnectReturnState = { returnToIntegrationId?: string };
+
 export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarProps) {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const returnToIntegrationId = (state as ConnectReturnState | null)?.returnToIntegrationId;
   const { providerId } = useParams();
   const { search, channel, onChannelChange: handleChannelChange } = useConnectDrawerSearch();
 
@@ -154,13 +166,15 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
   const [isAddingWebhook, setIsAddingWebhook] = useState(false);
 
   const handleIntegrationSelect = (integrationId: string) => {
+    // The router state carries where the back arrow returns to, so it survives picking another provider.
     navigate(buildRoute(ROUTES.INTEGRATIONS_CONNECT_PROVIDER, { providerId: integrationId }) + search, {
       replace: true,
+      state,
     });
   };
 
   const handleBack = () => {
-    navigate(ROUTES.INTEGRATIONS_CONNECT + search, { replace: true });
+    navigate(ROUTES.INTEGRATIONS_CONNECT + search, { replace: true, state });
   };
 
   const { selectedIntegration, step, searchQuery, setSearchQuery, onIntegrationSelect, onBack } =
@@ -170,6 +184,13 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
       onIntegrationSelect: handleIntegrationSelect,
       onBack: handleBack,
     });
+
+  // Opened from an integration's drawer to add it to another environment: the back arrow returns to that integration.
+  // "Pick a different provider" still opens the picker.
+  const handleHeaderBack = returnToIntegrationId
+    ? () =>
+        navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId: returnToIntegrationId }), { replace: true })
+    : onBack;
 
   const { catalogProviders } = useIntegrationList();
   const provider = catalogProviders.find((providerItem) => providerItem.id === (selectedIntegration || providerId));
@@ -612,7 +633,7 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
         provider={provider}
         mode="create"
         step={step}
-        onBack={onBack}
+        onBack={handleHeaderBack}
       >
         {step === 'select' ? (
           <AddProviderPicker

@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { Type } from '@nestjs/common/interfaces/type.interface';
 import { AuthGuard } from '@nestjs/passport';
+import { AiChatRepository } from '@novu/dal';
 import { isBetterAuthEnabled, isClerkEnabled } from '@novu/shared';
 import { AuthModule } from '../auth/auth.module';
 import { EnvironmentsModuleV1 } from '../environments-v1/environments-v1.module';
@@ -50,7 +51,8 @@ function getControllers() {
     ...enterpriseImports(),
   ],
   controllers: [...getControllers()],
-  providers: [...USE_CASES],
+  // The previous Copilot's chats, for whether a member used it.
+  providers: [...USE_CASES, AiChatRepository],
   exports: [...USE_CASES],
 })
 export class OrganizationModule implements NestModule {

@@ -26,6 +26,7 @@ const CE_EXCLUDED_FILES = new Set([
   'src/app/environments-v1/e2e/api-key-environments-exposure.e2e.ts',
   'src/app/environments-v2/e2e/environments-v2-diff.e2e.ts',
   'src/app/events/e2e/trigger-event-ssrf.e2e.ts',
+  'src/app/organization/e2e/copilot-settings.e2e.ts',
   'src/app/organization/e2e/update-organization-settings.e2e.ts',
   'src/app/workflows-v2/e2e/test-http-endpoint.e2e.ts',
 ]);

@@ -35,7 +35,7 @@ import { useFetchIntegrations } from '@/hooks/use-fetch-integrations';
 import { useHasPermission } from '@/hooks/use-has-permission';
 import { QueryKeys } from '@/utils/query-keys';
 import { cn } from '@/utils/ui';
-import { canVerifyIntegration, useVerifyIntegration } from './hooks/use-integration-verification';
+import { canOfferVerifyIntegration, useVerifyIntegration } from './hooks/use-integration-verification';
 import { useMakePrimary } from './hooks/use-make-primary';
 import { showIntegrationDeletedToast } from './integration-deleted-toast';
 import { DeleteIntegrationModal } from './modals/delete-integration-modal';
@@ -71,8 +71,8 @@ export function IntegrationCardActions({ integration, onEdit }: IntegrationCardA
   const supportsPrimary = !!integration.channel && CHANNELS_WITH_PRIMARY.includes(integration.channel);
   // Same rule as the settings sheet: Inbox and Novu's demo providers can't be deleted.
   const canDelete = integration.channel !== ChannelTypeEnum.IN_APP && !isDemoIntegration(integration.providerId);
-  // Same rule as the drawer: only an active integration with provider credentials of its own.
-  const canVerify = canWrite && integration.active && canVerifyIntegration(integration);
+  // Same rule as the drawer: only an active integration with credentials of its own, on a provider the check supports.
+  const canVerify = canWrite && integration.active && canOfferVerifyIntegration(integration);
   // One toast per card, so the "Verifying…" toast is replaced by its result instead of stacking.
   const verifyToastId = `verify-integration-${useId()}`;
 
