@@ -112,10 +112,11 @@ jobs:
               echo "Found @novu/mcp-server label"
             fi
 
-            # If no service labels found, deploy api and worker by default
+            # If no service labels found, deploy api and worker by default.
+            # The MCP server label doesn't count, so a PR that also changes shared code still deploys them.
             if [ "$DEPLOY_API" = "false" ] && [ "$DEPLOY_WORKER" = "false" ] && [ "$DEPLOY_WS" = "false" ] && \
                [ "$DEPLOY_WEBHOOK" = "false" ] && [ "$DEPLOY_INBOUND_MAIL" = "false" ] && \
-               [ "$DEPLOY_THALAMUS_OBSERVER" = "false" ] && [ "$DEPLOY_MCP_SERVER" = "false" ]; then
+               [ "$DEPLOY_THALAMUS_OBSERVER" = "false" ]; then
               echo "No service labels found, deploying api and worker by default"
               DEPLOY_API=true
               DEPLOY_WORKER=true
