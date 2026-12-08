@@ -93,7 +93,6 @@ export type UseNotificationsResult = {
   fetchMore: () => Promise<void>;
 };
 
-// Without the cache a next page holds only its own notifications; with it, every cached page, so it replaces them all.
 const appendPage = (shown: Notification[], page: Notification[]): Notification[] => {
   const pageIds = new Set(page.map((notification) => notification.id));
 

@@ -98,12 +98,8 @@ const requests: Array<{ url: string; subscriberId?: string }> = [];
 const signedOut = new Set<string>();
 /** The token endpoint answers 403 for these tenants. */
 const refusedTenants = new Set<string>();
-/**
- * A notifications list request of this subscriber (`dana@globex` with a tenant) waits for the test to release it.
- * A list filtered by `read` is held under `<subscriber>?read=<value>`.
- */
+/** A notifications list request of this subscriber (`dana@globex` with a tenant) waits for the test to release it. */
 const heldLists = new Map<string, () => void>();
-/** The notification ids of a subscriber, page by page, for lists that page with `after`. */
 const listPages = new Map<string, string[][]>();
 const newNotifications = new Map<string, string[]>();
 const newNotificationsOf = (subscriberId?: string) => (subscriberId && newNotifications.get(subscriberId)) || [];
