@@ -17,6 +17,16 @@ export function subscribeToIdentity(novu: Novu, onChange: () => void): () => voi
   return novu.on('session.initialize.resolved', onChange);
 }
 
+export function subscribeToSignIn(novu: Novu, onChange: () => void): () => void {
+  const offPending = novu.on('session.initialize.pending', onChange);
+  const offResolved = subscribeToIdentity(novu, onChange);
+
+  return () => {
+    offPending();
+    offResolved();
+  };
+}
+
 export type IdentitySwitchHandlers = {
   reset: () => void;
   refetch: () => void;
@@ -31,7 +41,7 @@ export type IdentitySwitchHandlers = {
 type ShownIdentity = { kind: 'mounting' } | { kind: 'signedIn'; key: string; stale: boolean } | { kind: 'cleared' };
 
 function shownAtMount(novu: Novu): ShownIdentity {
-  const state = novu.sessionState;
+  const state = novu.sessionState.kind;
   const key = getIdentityKey(novu);
   if (state === 'signedOut') {
     return { kind: 'cleared' };
@@ -56,7 +66,7 @@ export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: Identi
 
       return;
     }
-    if (novu.sessionState === 'unavailable') {
+    if (novu.sessionState.kind === 'unavailable') {
       if (shown.kind === 'signedIn') {
         shown = { ...shown, stale: true };
       }

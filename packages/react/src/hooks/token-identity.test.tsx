@@ -1361,6 +1361,49 @@ describe('a channel request in flight at signOut', () => {
   });
 });
 
+describe('a token route that fails on mount', () => {
+  it('shows the error in the channel hooks, and their data once a sign-in succeeds', async () => {
+    let novu: ReturnType<typeof useNovu> | undefined;
+    let hooks: Record<string, unknown> = {};
+    const Probe = () => {
+      novu = useNovu();
+      const connection = useChannelConnection({ identifier: 'conn' });
+      const connections = useChannelConnections();
+      const endpoint = useChannelEndpoint({ identifier: 'ep' });
+      const endpoints = useChannelEndpoints();
+      hooks = {
+        connection: connection.error ? 'error' : connection.connection?.identifier,
+        connections: connections.error ? 'error' : connections.connections.map((item) => item.identifier),
+        endpoint: endpoint.error ? 'error' : endpoint.endpoint?.identifier,
+        endpoints: endpoints.error ? 'error' : endpoints.endpoints.map((item) => item.identifier),
+      };
+
+      return null;
+    };
+    authRoute.status = 500;
+    render(
+      <NovuProvider applicationIdentifier="app" tokenEndpoint={AUTH_ROUTE}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush(200);
+    expect(hooks).toEqual({ connection: 'error', connections: 'error', endpoint: 'error', endpoints: 'error' });
+
+    authRoute.status = 200;
+    await act(async () => {
+      await novu?.signIn();
+    });
+    await flush(200);
+
+    expect(hooks).toEqual({
+      connection: 'conn_alice',
+      connections: ['conn_alice'],
+      endpoint: 'ep_alice',
+      endpoints: ['ep_alice'],
+    });
+  });
+});
+
 describe('signing out, a failed sign-in, and the next user, end to end', () => {
   // Vitest runs from packages/react.
   const ARTIFACT = resolve('test-artifacts/sign-out-timeline.json');

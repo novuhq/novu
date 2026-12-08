@@ -30,7 +30,11 @@ type SignedInAs =
   | { kind: 'signedOut' }
   | { kind: 'signedIn'; subscriberId: string | undefined; contextKey: string };
 
-export type SessionState = 'signingIn' | SessionStatus['kind'];
+export type SessionState =
+  | { kind: 'signingIn' }
+  | { kind: 'active' }
+  | { kind: 'unavailable'; error: unknown }
+  | { kind: 'signedOut' };
 
 type SessionStatus =
   | { kind: 'active' }
@@ -321,11 +325,15 @@ export class Session {
    * with an outage, until the next succeeds.
    */
   public get state(): SessionState {
-    if (this.#status.kind === 'signedOut') {
-      return 'signedOut';
+    const status = this.#status;
+    if (status.kind === 'signedOut') {
+      return { kind: 'signedOut' };
+    }
+    if (this.#inFlight) {
+      return { kind: 'signingIn' };
     }
 
-    return this.#inFlight ? 'signingIn' : this.#status.kind;
+    return status.kind === 'unavailable' ? { kind: 'unavailable', error: status.error } : { kind: 'active' };
   }
 
   /** True after `signOut()` or a refused sign-in, until `signIn()` or a change of subscriber or context. */
@@ -446,6 +454,8 @@ export class Session {
       }
     });
     this.#inFlight = request;
+    // After `#inFlight` is set, so a listener reads `state` as signing in.
+    this.#emitter.emit('session.initialize.pending', { args: this.#eventArgs(this.#identity) });
 
     return request;
   }
@@ -454,8 +464,6 @@ export class Session {
     const identity = this.#identity;
     const args = this.#eventArgs(identity);
     try {
-      this.#emitter.emit('session.initialize.pending', { args });
-
       const response =
         identity.kind === 'token'
           ? await this.#exchangeLoginToken(identity, renew)
