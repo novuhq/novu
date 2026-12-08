@@ -66,7 +66,7 @@ New agents default to **Smart**. Agents created before this setting existed use 
 
 ### Reply from your code
 
-Your handler does not need to know which kind of conversation it is in. `ctx.reply()` posts to the conversation that triggered the handler. To reply from another backend, call the [Send an agent reply](/api-reference/agents/send-an-agent-reply) API with the `conversationId`. Either way, Novu posts the reply in that conversation's Slack thread.
+Your handler does not need to know which kind of conversation it is in. `ctx.reply()` posts to the conversation that triggered the handler, in that conversation's Slack thread. The call is the same for a DM, a channel, and a group DM.
 
 ## Create a Slack app
 
