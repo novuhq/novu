@@ -104,4 +104,51 @@ describe('Get Environment Tags - /v2/environments/:environmentIdOrIdentifier/tag
     expect(error?.statusCode).to.equal(404);
     expect(error?.message).to.equal(`Environment ${fakeIdentifier} not found`);
   });
+  describe('API key environment scope', () => {
+    let prodEnvironment: { _id: string; identifier: string };
+
+    before(async () => {
+      const prod = await environmentRepository.findOne({
+        _parentId: session.environment._id,
+        _organizationId: session.organization._id,
+      });
+
+      if (!prod) {
+        throw new Error('Production environment not found for test session');
+      }
+
+      prodEnvironment = { _id: prod._id, identifier: prod.identifier };
+    });
+
+    it('should allow an API key to read tags of its own environment', async () => {
+      const { body } = await session.testAgent
+        .get(`/v2/environments/${session.environment._id}/tags`)
+        .set('authorization', `ApiKey ${session.apiKey}`);
+
+      expect(body.data).to.be.an('array');
+    });
+
+    it('should forbid an API key from reading tags of another environment by ID', async () => {
+      const { body } = await session.testAgent
+        .get(`/v2/environments/${prodEnvironment._id}/tags`)
+        .set('authorization', `ApiKey ${session.apiKey}`);
+
+      expect(body.statusCode).to.equal(403);
+      expect(body.message).to.contain('is scoped to a single environment');
+    });
+
+    it('should forbid an API key from reading tags of another environment by identifier', async () => {
+      const { body } = await session.testAgent
+        .get(`/v2/environments/${prodEnvironment.identifier}/tags`)
+        .set('authorization', `ApiKey ${session.apiKey}`);
+
+      expect(body.statusCode).to.equal(403);
+    });
+
+    it('should allow bearer auth to read tags of another environment', async () => {
+      const response = await novuClient.environments.getTags(prodEnvironment._id);
+
+      expect(response.result).to.be.an('array');
+    });
+  });
 });

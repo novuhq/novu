@@ -44,6 +44,7 @@ export class GetEnvironmentVariableUsage {
       {
         _organizationId: command.organizationId,
         level: ControlValuesLevelEnum.STEP_CONTROLS,
+        ...(command.scopeToEnvironment ? { _environmentId: command.environmentId } : {}),
       },
       CONTROL_VALUES_SELECT.join(' ')
     );

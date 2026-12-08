@@ -28,7 +28,7 @@ import {
 } from '../shared/framework/response.decorator';
 import { SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
-import { isEnvironmentScopedAuthScheme } from '../shared/utils/auth.utils';
+import { isEnvironmentScopedAuthScheme, isEnvironmentScopedListScheme } from '../shared/utils/auth.utils';
 import {
   CreateEnvironmentVariableRequestDto,
   EnvironmentVariableResponseDto,
@@ -114,8 +114,10 @@ export class EnvironmentVariablesController {
     return this.getEnvironmentVariableUsageUsecase.execute(
       GetEnvironmentVariableUsageCommand.create({
         organizationId: user.organizationId,
+        environmentId: user.environmentId,
         userId: user._id,
         variableKey,
+        scopeToEnvironment: isEnvironmentScopedListScheme(user.scheme),
       })
     );
   }
