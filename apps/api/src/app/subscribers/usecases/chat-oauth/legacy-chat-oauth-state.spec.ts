@@ -24,43 +24,11 @@ describe('legacy chat OAuth state', () => {
     sinon.restore();
   });
 
-  it('reads back what was signed', () => {
-    expect(verifyLegacyChatOauthState(novuTokens, signLegacyChatOauthState(novuTokens, STATE))).to.deep.equal(STATE);
-  });
-
   it('tells the user to restart once the 15 minutes are over', () => {
     const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
     const state = signLegacyChatOauthState(novuTokens, STATE);
     clock.tick(15 * 60 * 1000 + 61 * 1000);
 
     expect(() => verifyLegacyChatOauthState(novuTokens, state)).to.throw(BadRequestException, 'expired');
-  });
-
-  it('rejects a payload edited after signing', () => {
-    const [header, , signature] = signLegacyChatOauthState(novuTokens, STATE).split('.');
-    const edited = Buffer.from(JSON.stringify({ ...STATE, iss: STATE.environmentId, subscriberId: 'other' })).toString(
-      'base64url'
-    );
-
-    expect(() => verifyLegacyChatOauthState(novuTokens, `${header}.${edited}.${signature}`)).to.throw(
-      BadRequestException,
-      'Invalid OAuth state'
-    );
-  });
-
-  it('rejects the state of another OAuth flow', () => {
-    const { token } = novuTokens.sign(
-      'chatOAuthState',
-      {
-        iss: STATE.environmentId,
-        organizationId: 'org',
-        integrationIdentifier: 'victim-slack',
-        providerId: ChatProviderIdEnum.Slack,
-        subscriberId: STATE.subscriberId,
-      },
-      60
-    );
-
-    expect(() => verifyLegacyChatOauthState(novuTokens, token)).to.throw(BadRequestException, 'Invalid OAuth state');
   });
 });

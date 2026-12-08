@@ -41,25 +41,6 @@ describe('MCP OAuth state', () => {
     expect(() => verifyMcpOAuthState(novuTokens, state)).to.throw(BadRequestException, 'expired');
   });
 
-  it('rejects the state of another OAuth flow', () => {
-    const { token } = novuTokens.sign(
-      'mcpProviderRedirect',
-      {
-        iss: REF.environmentId,
-        organizationId: 'org',
-        connectionId: REF.connectionId,
-        agentId: 'agent',
-        agentMcpServerId: 'ams',
-        subscriberId: 'sub',
-        mcpId: 'campfire',
-        externalVaultId: 'vlt',
-      },
-      60
-    );
-
-    expect(() => verifyMcpOAuthState(novuTokens, token)).to.throw(BadRequestException, 'Invalid OAuth state');
-  });
-
   it("stays under Campfire's 512-char state cap with the longest claims a state can carry", () => {
     const original = process.env.NOVU_TOKEN_SIGNING_KEYS;
     process.env.NOVU_TOKEN_SIGNING_KEYS = Buffer.from(

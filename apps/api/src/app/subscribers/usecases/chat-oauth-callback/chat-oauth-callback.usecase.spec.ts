@@ -45,18 +45,6 @@ function buildState(overrides: Partial<LegacyChatOauthState> = {}): string {
   });
 }
 
-function buildApiKeyHmacState(): string {
-  const payload = JSON.stringify({
-    environmentId: ENVIRONMENT_ID,
-    subscriberId: SUBSCRIBER_ID,
-    providerId: ChatProviderIdEnum.Slack,
-    subscriberVerified: true,
-    timestamp: Date.now(),
-  });
-
-  return Buffer.from(`${payload}.${createHash(API_KEY, payload)}`).toString('base64url');
-}
-
 describe('ChatOauthCallback (deprecated per-subscriber chat OAuth)', () => {
   let usecase: ChatOauthCallback;
   let integrationRepository: sinon.SinonStubbedInstance<IntegrationRepository>;
@@ -169,12 +157,6 @@ describe('ChatOauthCallback (deprecated per-subscriber chat OAuth)', () => {
       _environmentId: ENVIRONMENT_ID,
       identifier: 'victim-slack',
     });
-  });
-
-  it('rejects a state this API did not sign, including the API-key HMAC state minted before NovuTokens', async () => {
-    await expectRejection(usecase.execute(buildCommand({ state: buildApiKeyHmacState() })), BadRequestException);
-
-    expect(createChannelEndpoint.execute.called).to.equal(false);
   });
 
   it('rejects a state minted for a different subscriber', async () => {

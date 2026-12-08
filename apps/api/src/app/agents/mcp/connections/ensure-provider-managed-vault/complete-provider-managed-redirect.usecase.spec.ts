@@ -137,12 +137,17 @@ describe('CompleteProviderManagedRedirect', () => {
     expect(managedAgentService.sendToolResult.calledOnce).to.equal(true);
   });
 
-  it('rejects a link older than 24 hours without touching the connection', async () => {
+  it('opens a link for 24 hours and refuses it after without touching the connection', async () => {
     const { usecase, mcpConnectionRepository } = makeDeps({});
     const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
     const state = signProviderManagedRedirectState(novuTokens, BASE_PAYLOAD);
-    clock.tick(24 * 60 * 60 * 1000 + 61 * 1000);
 
+    clock.tick(23 * 60 * 60 * 1000);
+    expect((await usecase.execute(state)).redirectUrl).to.be.a('string');
+    await flush();
+    mcpConnectionRepository.update.resetHistory();
+
+    clock.tick(60 * 60 * 1000 + 61 * 1000);
     try {
       await usecase.execute(state);
       expect.fail('Expected OAuthStateRejectedException');
