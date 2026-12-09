@@ -493,7 +493,7 @@ if (body.topicKey) {
 ```
 
 <Note>
-  Topic grants need `@novu/api` 3.22.0 or later. Older versions don't send `topic` and return a login token instead, so Novu refuses the subscription with `topic_grant_invalid`.
+  Topic grants need `@novu/api` 3.22.0 or later. Older versions drop `topic` and return a login token instead. The browser SDK then refuses that token before it sends the subscribe request: it logs `[Novu] The token source answered the request for a grant to <topicKey> with another kind of token`, and the subscribe fails with a `NovuError` whose message is `Failed to create subscription`, not with a `SubscriptionNotAllowedError`. `onCreateError` and the `error` result get that `NovuError`. Its `originalError` holds the warning text. If you see that warning, upgrade `@novu/api` to 3.22.0 or later.
 </Note>
 
 A topic request never carries a context. A topic grant lives at most 60 seconds, and the SDK uses it at once.
