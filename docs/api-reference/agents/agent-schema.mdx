@@ -19,10 +19,23 @@ An agent is a conversational assistant scoped to an environment. Agents receive 
 | `bridgeUrl` | string | Production bridge URL registered for self-hosted agents. |
 | `devBridgeUrl` | string | Development bridge URL set by `npx novu dev`. |
 | `devBridgeActive` | boolean | Whether the development bridge override is active. |
-| `behavior` | object | Optional delivery behavior such as acknowledgement and reaction settings. |
+| `behavior` | object | Delivery and access behavior. See [Agent behavior](#agent-behavior). |
 | `managedRuntime` | object | Present when `runtime` is `managed`. Contains provider identifiers, tools, MCP servers, and system prompt metadata. |
 | `integrations` | array | Summary of channel integrations linked to the agent. |
 | `_environmentId` | string | Environment the agent belongs to. |
 | `_organizationId` | string | Organization that owns the agent. |
 | `createdAt` | string | ISO timestamp when the agent was created. |
 | `updatedAt` | string | ISO timestamp when the agent was last updated. |
+
+### Agent behavior
+
+The `behavior` object. On update, send only the fields you want to change.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `acknowledgeOnReceived` | boolean | Show a typing indicator while the agent works. On platforms without one, react to the first message with an "eyes" emoji. Default `true`. |
+| `reactionOnResolved` | `string \| null` | Emoji name added to the first message when the conversation is resolved, for example `check`. `null` turns it off. Default `check`. |
+| `subscriberAccess` | `'open' \| 'restricted' \| 'rule'` | Who can message the agent, on every channel. `open`: anyone. `restricted`: only existing subscribers. `rule`: existing subscribers that match `accessRule`. New managed agents start as `open`, new custom code agents as `restricted`. See [Control who can message an agent](/agents/channels/access). |
+| `accessRule` | `Record<string, unknown>` | JSON Logic rule over `subscriber.*`, `context.*`, and `channel.platform`. Present only when `subscriberAccess` is `rule`. `==` and `!=` compare strictly. At most 16 KB, nested at most 32 levels. |
+| `replyPolicy` | `'mention_only' \| 'auto_reply' \| 'smart'` | How the agent replies in shared rooms. DMs always get a reply. |
+| `welcomeMessage` | `string \| null` | Markdown message sent the first time someone opens the agent on a channel that reports it (today, the Slack Messages tab). `null` turns it off. |
