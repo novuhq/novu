@@ -105,7 +105,7 @@ export const Footer = (props: { name?: string }) => {
               class="nt-underline"
               onClick={(e) => {
                 e.preventDefault();
-                handleTriggerHelloWorld();
+                void handleTriggerHelloWorld();
               }}
             >
               Send notification
@@ -133,7 +133,8 @@ function getCurlCommand() {
     return '';
   }
   const DEFAULT_BACKEND_URL =
-    (typeof window !== 'undefined' && (window as any).NOVU_LOCAL_BACKEND_URL) || 'https://api.novu.co';
+    (typeof window !== 'undefined' && (window as { NOVU_LOCAL_BACKEND_URL?: string }).NOVU_LOCAL_BACKEND_URL) ||
+    'https://api.novu.co';
 
   return `curl -X POST \
   ${DEFAULT_BACKEND_URL}/${DEFAULT_API_VERSION}/events/trigger \
