@@ -1,5 +1,5 @@
 import type { IEnvironment } from '@novu/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   type AuditActorsQuery,
   type AuditEventsQuery,
@@ -27,16 +27,20 @@ export function requireEnvironment(environment: IEnvironment | undefined): IEnvi
  */
 const IN_PLACE_ERRORS = { showError: false };
 
-/** One page of the organization's audit log; the previous page stays on screen while the next one loads. */
+/** One page of the organization's audit log; its previous page stays on screen while the next one loads. */
 export function useFetchAuditEvents(query: AuditEventsQuery, { enabled = true }: { enabled?: boolean } = {}) {
   const { currentEnvironment } = useEnvironment();
   const { currentOrganization } = useAuth();
+  const organizationId = currentOrganization?._id;
 
   return useQuery({
-    queryKey: [QueryKeys.fetchAuditEvents, currentOrganization?._id, query],
+    queryKey: [QueryKeys.fetchAuditEvents, organizationId, query],
     queryFn: ({ signal }) => getAuditEvents(requireEnvironment(currentEnvironment), query, signal),
     enabled: enabled && Boolean(currentEnvironment && currentOrganization),
-    placeholderData: keepPreviousData,
+    // Another organization's page never stands in: after a switch the list waits for the new organization's page.
+    // A new function each render, so a page that is already standing in is checked again after a switch.
+    placeholderData: (previousPage, previousQuery) =>
+      previousQuery?.queryKey[1] === organizationId ? previousPage : undefined,
     refetchOnWindowFocus: false,
     meta: IN_PLACE_ERRORS,
   });
