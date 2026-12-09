@@ -11,6 +11,7 @@ import {
   TriggerContextTypeEnum,
 } from '@novu/shared';
 import { expect } from 'chai';
+import Handlebars from 'handlebars';
 
 describe('ContentService', () => {
   describe('replaceVariables', () => {
@@ -97,6 +98,13 @@ describe('ContentService', () => {
       expect(extractVariables[0].name).to.include('array');
       expect(extractVariables[0].type).to.eq('Array');
       expect(extractVariables[1].name).to.include('name');
+    });
+
+    it('should refuse a pre-parsed Handlebars AST instead of a string', () => {
+      const contentService = new ContentService();
+      const ast = JSON.parse(JSON.stringify(Handlebars.parse('{{name}}')));
+
+      expect(() => contentService.extractVariables(ast)).to.throw('Failed to extract variables');
     });
   });
 

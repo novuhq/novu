@@ -1,5 +1,10 @@
 import { reportFatalErrorAndExit } from '../../tracing/fatal-exit';
 import { AwsSecretsManagerService } from './aws-secrets-manager.service';
+import {
+  hasConsumedInjectedSecrets,
+  INJECTED_SECRETS_VARIABLE,
+  InjectedJsonSecretsService,
+} from './injected-json-secrets.service';
 import { ProcessEnvSecretsService } from './process-env.service';
 import type { ISecretsManagerService } from './types';
 
@@ -23,17 +28,26 @@ export class SecretsManagerService {
   }
 
   /**
-   * Picks the secret provider from the environment. Remote fetch is an
-   * enterprise feature (cloud and self-hosted alike) that is opted into by
-   * setting `SECRET_NAME`:
-   *   - `SECRET_NAME` set  -> the operator wants a remote secret store, so we
-   *     use it and require `NOVU_REGION`. A missing region is a misconfiguration
-   *     and throws rather than silently falling back to `process.env`.
-   *   - `SECRET_NAME` unset -> boot from `process.env` (committed `.env`
-   *     defaults / task-definition vars). This is how enterprise cloud opts out
-   *     of the remote store.
+   * Picks the secret provider from the environment. There are three cases, in
+   * this order:
+   *   - `NOVU_SECRETS_JSON` set -> the platform injected the whole secret bundle
+   *     as one variable, so it is parsed in-process and no remote store is
+   *     called. It wins over `SECRET_NAME` and does not depend on
+   *     `NOVU_ENTERPRISE`. The variable is deleted once read, so a later
+   *     hydrate in the same process resolves to the same provider, which then
+   *     has nothing left to load, instead of falling through to a remote fetch.
+   *   - `SECRET_NAME` set (enterprise, cloud and self-hosted alike) -> the
+   *     operator wants a remote secret store, so we use it and require
+   *     `NOVU_REGION`. A missing region is a misconfiguration and throws rather
+   *     than silently falling back to `process.env`.
+   *   - neither -> boot from `process.env` (committed `.env` defaults /
+   *     task-definition vars).
    */
   private static resolveProvider(): ISecretsManagerService {
+    if (process.env[INJECTED_SECRETS_VARIABLE] !== undefined || hasConsumedInjectedSecrets()) {
+      return new InjectedJsonSecretsService();
+    }
+
     const isEnterprise = parseBooleanString(process.env.NOVU_ENTERPRISE);
     const secretName = process.env.SECRET_NAME;
     const region = process.env.NOVU_REGION;

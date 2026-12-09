@@ -60,7 +60,15 @@ function buildTemplate(template: TemplateFeedItem): ActivityNotificationTemplate
   };
 }
 
-export function mapFeedItemToDto(entity: NotificationFeedItemEntity): ActivityNotificationResponseDto {
+export type MapFeedItemOptions = {
+  /** Keep the raw data of execution details. It can hold the provider's credentials, so it is left out unless asked. */
+  includeRawTraces?: boolean;
+};
+
+export function mapFeedItemToDto(
+  entity: NotificationFeedItemEntity,
+  { includeRawTraces = false }: MapFeedItemOptions = {}
+): ActivityNotificationResponseDto {
   return {
     _digestedNotificationId: entity._digestedNotificationId,
     _environmentId: entity._environmentId,
@@ -74,7 +82,7 @@ export function mapFeedItemToDto(entity: NotificationFeedItemEntity): ActivityNo
     })),
     channels: entity.channels,
     createdAt: entity.createdAt,
-    jobs: entity.jobs.map((job) => mapJobToDto(job, entity)),
+    jobs: entity.jobs.map((job) => mapJobToDto(job, entity, includeRawTraces)),
     tags: entity.tags,
     transactionId: entity.transactionId,
     updatedAt: entity.updatedAt,
@@ -296,12 +304,16 @@ function mapDigest(
   return undefined;
 }
 
-function mapJobToDto(item: JobFeedItem, notification: NotificationFeedItemEntity): ActivityNotificationJobResponseDto {
+function mapJobToDto(
+  item: JobFeedItem,
+  notification: NotificationFeedItemEntity,
+  includeRawTraces: boolean
+): ActivityNotificationJobResponseDto {
   return {
     _id: item._id,
     type: item.type as StepTypeEnum,
     digest: mapDigest(item.digest),
-    executionDetails: item.executionDetails.map(convertExecutionDetail),
+    executionDetails: item.executionDetails.map((detail) => convertExecutionDetail(detail, includeRawTraces)),
     step: convertStepToResponse(item.step),
     overrides: getEffectiveJobOverrides(item, notification),
     payload: item.payload,
@@ -312,7 +324,10 @@ function mapJobToDto(item: JobFeedItem, notification: NotificationFeedItemEntity
   };
 }
 
-function convertExecutionDetail(entity: ExecutionDetailFeedItem): ActivityNotificationExecutionDetailResponseDto {
+function convertExecutionDetail(
+  entity: ExecutionDetailFeedItem,
+  includeRawTraces: boolean
+): ActivityNotificationExecutionDetailResponseDto {
   return {
     _id: entity._id,
     detail: entity.detail,
@@ -321,7 +336,7 @@ function convertExecutionDetail(entity: ExecutionDetailFeedItem): ActivityNotifi
     providerId: entity.providerId as ProvidersIdEnum,
     source: entity.source,
     status: entity.status,
-    raw: entity.raw || undefined,
+    raw: includeRawTraces ? entity.raw || undefined : undefined,
     createdAt: entity.createdAt,
   };
 }

@@ -24,7 +24,8 @@ describe('DeleteApiKey', () => {
     const useCase = new DeleteApiKey(
       environmentRepository as never,
       featureFlagsService as never,
-      inMemoryLRUCacheService as never
+      inMemoryLRUCacheService as never,
+      { record: sinon.stub().resolves() } as never
     );
 
     return { useCase, inMemoryLRUCacheService, environmentRepository };

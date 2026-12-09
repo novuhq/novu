@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { AgentReplyPolicyEnum, AgentSubscriberAccessEnum } from '@novu/shared';
-import { IsBoolean, IsEnum, IsObject, IsOptional, ValidateIf } from 'class-validator';
+import { AGENT_PLATFORMS, AgentReplyPolicyEnum, AgentSubscriberAccessEnum } from '@novu/shared';
+import { IsBoolean, IsEnum, IsObject, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
+import { AGENT_WELCOME_MESSAGE_MAX_LENGTH } from '../util/agent-welcome-message';
 import { IsWellKnownEmoji } from '../validators/is-well-known-emoji.validator';
 
 export class AgentBehaviorDto {
@@ -49,7 +50,8 @@ export class AgentBehaviorDto {
     type: 'object',
     additionalProperties: true,
     description:
-      'JSON Logic rule evaluated over subscriber.* and context.* when subscriberAccess is "rule". ' +
+      'JSON Logic rule evaluated over subscriber.*, context.* and channel.platform when subscriberAccess is "rule". ' +
+      `channel.platform is the platform the message arrives on: ${AGENT_PLATFORMS.join(', ')}. ` +
       'Present only when subscriberAccess is "rule". A missing field evaluates as JSON Logic says, ' +
       'so `null` is less than any positive number. "==" and "!=" compare strictly, without type coercion. ' +
       'At most 16 KB, with objects and arrays nested at most 32 levels deep.',
@@ -73,4 +75,20 @@ export class AgentBehaviorDto {
   @IsOptional()
   @IsEnum(AgentReplyPolicyEnum)
   replyPolicy?: AgentReplyPolicyEnum;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: AGENT_WELCOME_MESSAGE_MAX_LENGTH,
+    description:
+      'Message sent the first time someone opens the agent on a channel that reports it ' +
+      '(today: the Slack Messages tab, which Slack Marketplace review requires to respond). ' +
+      'Markdown. Omit to keep the current value. Unset (or set to an empty string to go back to it) sends a ' +
+      'default built from the agent name. Set to null to turn it off.',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(AGENT_WELCOME_MESSAGE_MAX_LENGTH)
+  welcomeMessage?: string | null;
 }

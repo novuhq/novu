@@ -1,17 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { AgentEventEnvelope } from '@novu/agent-event-protocol';
 import { AgentRepository, ConversationParticipantTypeEnum, ConversationRepository } from '@novu/dal';
 import { AgentConversationService } from '../../../conversation-runtime/conversation/agent-conversation.service';
 import { AgentPlatformEnum } from '../../../shared/enums/agent-platform.enum';
 import { type EventMapContext, mapNewestFirstEventActivities } from '../../activity-to-events';
+import type { ListWebChatConversationEventsResponseDto } from '../../dtos/list-web-chat-conversation-events.dto';
 import { withWebChatContextFilter } from '../../web-chat-context-query.util';
 import { ListWebChatConversationEventsCommand } from './list-web-chat-conversation-events.command';
-
-interface EventPageResult {
-  events: AgentEventEnvelope[];
-  /** Cursor toward older history. Send it as `before`. Null when the beginning is reached. */
-  olderCursor: string | null;
-}
 
 @Injectable()
 export class ListWebChatConversationEvents {
@@ -21,7 +15,7 @@ export class ListWebChatConversationEvents {
     private readonly agentRepository: AgentRepository
   ) {}
 
-  async execute(command: ListWebChatConversationEventsCommand): Promise<EventPageResult> {
+  async execute(command: ListWebChatConversationEventsCommand): Promise<ListWebChatConversationEventsResponseDto> {
     const conversation = await this.conversationRepository.findOne(
       withWebChatContextFilter(
         this.conversationRepository,
@@ -80,6 +74,13 @@ export class ListWebChatConversationEvents {
       limit: command.limit,
     });
 
+    // Read after the events: a rename that landed before any event on this page is then in the response, so the
+    // client's lastSequence never moves past a rename it has not seen.
+    const titled = await this.conversationRepository.findOne(
+      { _id: conversation._id, _environmentId: command.environmentId, _organizationId: command.organizationId },
+      ['title']
+    );
+
     // Repo returns newest-first; mapper flips to chronological for the client.
     const events = mapNewestFirstEventActivities(page.data, mapContext);
     const oldestInPage = page.data[page.data.length - 1];
@@ -87,6 +88,7 @@ export class ListWebChatConversationEvents {
     return {
       events,
       olderCursor: page.hasMore && oldestInPage ? oldestInPage._id : null,
+      conversation: { title: titled?.title ?? conversation.title },
     };
   }
 }

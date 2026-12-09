@@ -2,11 +2,15 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import {
   AgentEmailInboxQuotaService,
+  AuditLogService,
   analyticsService,
   CacheServiceHealthIndicator,
+  ClickHouseBatchService,
+  ClickHouseService,
   ComputeJobWaitDurationService,
   CreateExecutionDetails,
   cacheService,
+  clickHouseBatchService,
   clickHouseService,
   createNestLoggingModuleOptions,
   DalServiceHealthIndicator,
@@ -14,6 +18,7 @@ import {
   ExecuteBridgeRequest,
   ExecuteFrameworkRequest,
   ExecuteStepResolverRequest,
+  FeatureFlagsService,
   featureFlagsService,
   GetDecryptedSecretKey,
   HttpClientService,
@@ -22,12 +27,14 @@ import {
   LoggerModule,
   MetricsModule,
   NotificationPayloadService,
+  PinoLogger,
   QueuesModule,
   RequestLogRepository,
   SafeOutboundHttpService,
   StepRunRepository,
   StepRunV2Repository,
   StepRunV2Writer,
+  SubscriberTokensRequirement,
   storageService,
   TraceLogRepository,
   TraceRollupRepository,
@@ -37,6 +44,7 @@ import {
 import {
   AgentIntegrationRepository,
   AgentRepository,
+  AuditEventRepository,
   ChangeRepository,
   CommunityMemberRepository,
   CommunityOrganizationRepository,
@@ -73,6 +81,7 @@ import { ApiKeyRevocationService } from '../auth/api-key-revocation/api-key-revo
 import { ActivityRetentionService } from './services/activity-retention.service';
 import { NovuTokens } from './services/novu-tokens.service';
 import { SubscriberSessionAuthStatsService } from './services/subscriber-session-auth-stats.service';
+import { SubscriberSessionVerifier } from './services/subscriber-session-verifier.service';
 import { getClientIp } from './utils/client-ip';
 
 function getDynamicAuthProviders() {
@@ -129,6 +138,7 @@ const DAL_MODELS = [
   AgentIntegrationRepository,
   DomainRepository,
   DomainRouteRepository,
+  AuditEventRepository,
 ];
 
 const dalService = {
@@ -141,9 +151,27 @@ const dalService = {
   },
 };
 
+/*
+ * Every secret-key API request writes a request log, so request logs get their own ClickHouse batch service.
+ * Its token is private: the other analytics repositories take the batch service by class and keep writing
+ * directly from the API.
+ */
+const REQUEST_LOG_BATCH_SERVICE = 'REQUEST_LOG_BATCH_SERVICE';
+
+const requestLogRepository = {
+  provide: RequestLogRepository,
+  useFactory: (
+    clickhouse: ClickHouseService,
+    logger: PinoLogger,
+    featureFlags: FeatureFlagsService,
+    batchService: ClickHouseBatchService
+  ) => new RequestLogRepository(clickhouse, logger, featureFlags, batchService),
+  inject: [ClickHouseService, PinoLogger, FeatureFlagsService, REQUEST_LOG_BATCH_SERVICE],
+};
+
 const ANALYTICS_PROVIDERS = [
   // Repositories
-  RequestLogRepository,
+  requestLogRepository,
   TraceLogRepository,
   StepRunRepository,
   StepRunV2Repository,
@@ -154,6 +182,7 @@ const ANALYTICS_PROVIDERS = [
 
   // Services
   clickHouseService,
+  { ...clickHouseBatchService, provide: REQUEST_LOG_BATCH_SERVICE },
   StepRunV2Writer,
 ];
 
@@ -162,7 +191,10 @@ const PROVIDERS = [
   // Here rather than in one module: every module that provides `GetApiKeys` needs it.
   ApiKeyRevocationService,
   AgentEmailInboxQuotaService,
+  // The hook every config or access change calls; it does nothing unless @novu/ee-audit-logs is loaded.
+  AuditLogService,
   SubscriberSessionAuthStatsService,
+  SubscriberTokensRequirement,
   analyticsService,
   cacheService,
   CacheServiceHealthIndicator,
@@ -175,6 +207,7 @@ const PROVIDERS = [
   NotificationPayloadService,
   storageService,
   NovuTokens,
+  SubscriberSessionVerifier,
   ...DAL_MODELS,
   CreateExecutionDetails,
   ExecuteBridgeRequest,

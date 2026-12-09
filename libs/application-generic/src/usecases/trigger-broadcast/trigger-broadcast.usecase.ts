@@ -29,7 +29,7 @@ export class TriggerBroadcast extends TriggerBase {
   }
 
   @InstrumentUsecase()
-  async execute(command: TriggerBroadcastCommand) {
+  async execute(command: TriggerBroadcastCommand): Promise<number> {
     try {
       const subscriberFetchBatchSize = 500;
       let subscribers: SubscriberEntity[] = [];
@@ -72,6 +72,8 @@ export class TriggerBroadcast extends TriggerBase {
         await this.sendToProcessSubscriberService(command, subscribers, SubscriberSourceEnum.BROADCAST);
         totalProcessed += subscribers.length;
       }
+
+      return totalProcessed;
     } catch (e) {
       const error = e as Error;
       await this.createBroadcastTrace(

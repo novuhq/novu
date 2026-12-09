@@ -39,6 +39,8 @@ export type WebChatGetEventsResponse = {
   events: AgentEventEnvelope[];
   /** Cursor for older history. */
   olderCursor: string | null;
+  /** The conversation's title when the page was read. Absent on servers that do not send it. */
+  title?: string;
 };
 
 export type WebChatRespondToActionArgs = AgentHashFields & {
@@ -164,19 +166,19 @@ export class WebChatService {
   async listConversations(args: ListConversationsArgs = {}): Promise<ListConversationsResult> {
     const params = new URLSearchParams();
     if (args.limit != null) {
-      params.set('limit', String(args.limit));
+      params.append('limit', String(args.limit));
     }
     if (args.after) {
-      params.set('after', args.after);
+      params.append('after', args.after);
     }
     if (args.before) {
-      params.set('before', args.before);
+      params.append('before', args.before);
     }
     if (args.orderBy) {
-      params.set('orderBy', args.orderBy);
+      params.append('orderBy', args.orderBy);
     }
     if (args.orderDirection) {
-      params.set('orderDirection', args.orderDirection);
+      params.append('orderDirection', args.orderDirection);
     }
 
     const raw = await this.#httpClient.get<{
@@ -195,10 +197,10 @@ export class WebChatService {
   async getEvents(args: WebChatGetEventsArgs): Promise<WebChatGetEventsResponse> {
     const params = new URLSearchParams();
     if (args.before) {
-      params.set('before', args.before);
+      params.append('before', args.before);
     }
     if (args.limit != null) {
-      params.set('limit', String(args.limit));
+      params.append('limit', String(args.limit));
     }
 
     const query = params.toString();
@@ -216,6 +218,7 @@ export class WebChatService {
     return {
       events: validated.events,
       olderCursor: validated.olderCursor,
+      title: validated.title,
     };
   }
 }

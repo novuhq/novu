@@ -69,6 +69,7 @@ Provider delivery webhook events are normalized into a consistent set of Novu ev
 | `opened`       | The recipient opened the message (tracked via the provider’s open logic).             |
 | `rejected`     | The provider could not send the message (for example, invalid address, failed policy check). |
 | `sent`         | The provider has accepted the message for delivery.                                   |
+| `spam`         | The recipient marked the message as spam.                                             |
 | `unsubscribed` | The recipient unsubscribed from further messages.                                     |
 
 ## Supported providers and events
@@ -124,6 +125,33 @@ Events not listed in the tables below are ignored.
 | `Open`                             | `opened`                           |
 | `Reject`                           | `rejected`                         |
 | `Send`                             | `sent`                             |
+
+### Postmark
+
+| Provider event (`<native_status>`) | Novu event (`<novu_event_status>`) |
+| ---------------------------------- | ---------------------------------- |
+| `Bounce`                           | `bounced`                          |
+| `Click`                            | `clicked`                          |
+| `Delivery`                         | `delivered`                        |
+| `Open`                             | `opened`                           |
+| `SpamComplaint`                    | `spam`                             |
+| `SubscriptionChange`               | `unsubscribed`                     |
+
+Novu auto-configures the Postmark webhook with your API key and adds an `X-Novu-Webhook-Secret` header that it verifies on each event. If you add the webhook by hand in Postmark, set the same header value in the integration's **Webhook secret** field.
+
+### Brevo
+
+Brevo names events in camelCase while a webhook is being configured and in snake_case in the events it sends. Novu reads both; the events Brevo delivers use the snake_case names below.
+
+| Provider event (`<native_status>`)                              | Novu event (`<novu_event_status>`) |
+| --------------------------------------------------------------- | ---------------------------------- |
+| `request`, `delivered`, `complaint`                             | `delivered`                        |
+| `opened`, `unique_opened`, `proxy_open`, `unique_proxy_open`    | `opened`                           |
+| `click`                                                         | `clicked`                          |
+| `hard_bounce`, `soft_bounce`, `blocked`, `unsubscribed`         | `bounced`                          |
+| `invalid_email`, `error`                                        | `dropped`                          |
+
+Novu auto-configures the Brevo webhook with your API key and sends a bearer token in the `Authorization` header that it verifies on each event. If you add the webhook by hand in Brevo without a token, leave the integration's **Webhook bearer token** field empty.
 
 ## Viewing event data
 

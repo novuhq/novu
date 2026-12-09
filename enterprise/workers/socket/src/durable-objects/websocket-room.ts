@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
-import jwt from '@tsndr/cloudflare-worker-jwt';
+import jwt, { type JwtPayload } from '@tsndr/cloudflare-worker-jwt';
+import { TOKEN_AUTH_METHOD } from '../subscriber-tokens';
 import type { IConnectionMetadata, IEnv } from '../types';
 
 type ReportedPresence = 'online' | 'offline';
@@ -39,6 +40,7 @@ export class WebSocketRoom extends DurableObject<IEnv> {
   private static readonly MAX_OFFLINE_ATTEMPTS = 6;
   // The SDK recognises this close to refresh the session before reconnecting
   private static readonly SESSION_EXPIRED_CLOSE = { code: 4001, reason: 'session_expired' };
+  private static readonly SUBSCRIBER_TOKEN_REQUIRED_CLOSE = { code: 4003, reason: 'subscriber_token_required' };
 
   /**
    * Constructor - called when DO is instantiated or wakes from hibernation
@@ -110,9 +112,13 @@ export class WebSocketRoom extends DurableObject<IEnv> {
       )
     );
 
+    // Browsers fail the handshake unless the 101 names one of the subprotocols they offered
+    const protocol = request.headers.get('Sec-WebSocket-Protocol')?.split(',')[0]?.trim();
+
     return new Response(null, {
       status: 101,
       webSocket: client,
+      ...(protocol && { headers: { 'Sec-WebSocket-Protocol': protocol } }),
     });
   }
 
@@ -170,10 +176,19 @@ export class WebSocketRoom extends DurableObject<IEnv> {
   }
 
   /**
-   * Send message to a specific user
+   * Send message to a specific user. While the environment requires subscriber tokens, sessions without one are
+   * closed instead, including those opened before the requirement was switched on.
    */
-  async sendToUser(userId: string, event: string, data: unknown, contextKeys: string[]): Promise<void> {
-    const userConnections = this.ctx.getWebSockets(`user:${userId}`);
+  async sendToUser(
+    userId: string,
+    event: string,
+    data: unknown,
+    contextKeys: string[],
+    subscriberTokensRequired = false
+  ): Promise<void> {
+    const userConnections = subscriberTokensRequired
+      ? await this.closeSessionsWithoutSubscriberToken(userId)
+      : this.ctx.getWebSockets(`user:${userId}`);
 
     if (userConnections.length === 0) {
       return;
@@ -382,20 +397,50 @@ export class WebSocketRoom extends DurableObject<IEnv> {
 
   private async closeExpiredSockets(): Promise<void> {
     const now = Date.now();
-    let lastExpired: IConnectionMetadata | null = null;
 
-    for (const ws of this.getOpenSockets()) {
-      const expiresAt = this.getSessionExpiresAt(ws);
+    await this.closeSockets(
+      this.getOpenSockets(),
+      (ws) => {
+        const expiresAt = this.getSessionExpiresAt(ws);
 
-      if (expiresAt !== undefined && expiresAt <= now) {
-        lastExpired = this.getConnectionMetadata(ws);
-        ws.close(WebSocketRoom.SESSION_EXPIRED_CLOSE.code, WebSocketRoom.SESSION_EXPIRED_CLOSE.reason);
+        return expiresAt !== undefined && expiresAt <= now;
+      },
+      WebSocketRoom.SESSION_EXPIRED_CLOSE
+    );
+  }
+
+  private closeSessionsWithoutSubscriberToken(userId: string): Promise<WebSocket[]> {
+    return this.closeSockets(
+      this.getOpenSockets(userId),
+      (ws) => this.getSession(ws)?.authMethod !== TOKEN_AUTH_METHOD,
+      WebSocketRoom.SUBSCRIBER_TOKEN_REQUIRED_CLOSE
+    );
+  }
+
+  private async closeSockets(
+    sockets: WebSocket[],
+    shouldClose: (ws: WebSocket) => boolean,
+    { code, reason }: { code: number; reason: string }
+  ): Promise<WebSocket[]> {
+    const kept: WebSocket[] = [];
+    let lastClosed: IConnectionMetadata | null = null;
+
+    for (const ws of sockets) {
+      if (!shouldClose(ws)) {
+        kept.push(ws);
+        continue;
       }
+
+      lastClosed = this.getConnectionMetadata(ws);
+      ws.close(code, reason);
     }
 
-    if (lastExpired && this.getOpenSockets(lastExpired.userId).length === 0) {
-      await this.recordPendingOffline(lastExpired);
+    if (lastClosed && this.getOpenSockets(lastClosed.userId).length === 0) {
+      await this.recordPendingOffline(lastClosed);
+      await this.#scheduleNextAlarm();
     }
+
+    return kept;
   }
 
   private async flushPendingOffline(): Promise<void> {
@@ -485,8 +530,7 @@ export class WebSocketRoom extends DurableObject<IEnv> {
       .filter((ws) => ws.readyState === WebSocket.READY_STATE_OPEN);
   }
 
-  // The token was verified at connect, so its exp is trusted here
-  private getSessionExpiresAt(ws: WebSocket): number | undefined {
+  private getSession(ws: WebSocket): JwtPayload<{ authMethod?: string }> | undefined {
     const metadata = this.getConnectionMetadata(ws);
 
     if (!metadata) {
@@ -494,12 +538,16 @@ export class WebSocketRoom extends DurableObject<IEnv> {
     }
 
     try {
-      const { exp } = jwt.decode(metadata.jwtToken).payload ?? {};
-
-      return typeof exp === 'number' ? exp * 1000 : undefined;
+      return jwt.decode<{ authMethod?: string }>(metadata.jwtToken).payload;
     } catch {
       return undefined;
     }
+  }
+
+  private getSessionExpiresAt(ws: WebSocket): number | undefined {
+    const exp = this.getSession(ws)?.exp;
+
+    return typeof exp === 'number' ? exp * 1000 : undefined;
   }
 
   private extractContextKeysFromHeader(request: Request): string[] {

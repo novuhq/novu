@@ -8,6 +8,7 @@ import {
   IEmailEventBody,
   IEmailProvider,
   ISendMessageSuccessResponse,
+  IVerifyCredentialsResponse,
 } from '@novu/stateless';
 import { Client } from '@sendgrid/client';
 // cspell:disable-next-line
@@ -15,6 +16,7 @@ import { EventWebhook } from '@sendgrid/eventwebhook';
 import { MailDataRequired, MailService } from '@sendgrid/mail';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
 import { WithPassthrough } from '../../../utils/types';
+import { verifyCredentialsWith } from '../../../utils/verify-credentials';
 
 type AttachmentJSON = MailDataRequired['attachments'][0];
 type SendGridContent = NonNullable<MailDataRequired['content']>;
@@ -62,6 +64,11 @@ export class SendgridEmailProvider extends BaseProvider implements IEmailProvide
       id: options.id || response[0]?.headers['x-message-id'],
       date: response[0]?.headers?.date,
     };
+  }
+
+  /** Lists the key's scopes: a read-only call every API key may make, so it never sends an email. */
+  async verifyCredentials(): Promise<IVerifyCredentialsResponse> {
+    return verifyCredentialsWith(() => this.client.request({ url: '/v3/scopes', method: 'GET' }));
   }
 
   async checkIntegration(options: IEmailOptions): Promise<ICheckIntegrationResponse> {

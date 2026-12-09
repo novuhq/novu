@@ -44,7 +44,8 @@ export class GetFeedCount {
         seen: command.seen,
         read: command.read,
       },
-      { limit: command.limit }
+      { limit: command.limit },
+      command.contextKeys
     );
 
     return { count };

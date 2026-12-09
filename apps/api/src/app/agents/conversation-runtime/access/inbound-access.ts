@@ -1,7 +1,6 @@
-import type { FeatureFlagsService, PinoLogger } from '@novu/application-generic';
+import { type FeatureFlagsService, isSubscriberTokensEnabled, type PinoLogger } from '@novu/application-generic';
 import { AgentSubscriberAccessEnum } from '@novu/shared';
 import type { ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
-import { isSubscriberTokensEnabled } from '../../shared/assert-subscriber-tokens-enabled';
 import { AgentEventEnum } from '../../shared/enums/agent-event.enum';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import type { SubscriberResolution } from '../../shared/types/subscriber-resolution';
@@ -93,6 +92,7 @@ async function findRuleRefusal(
   const verdict = evaluateAgentAccessRule(config.accessRule, {
     subscriber: sender.subscriber,
     context: sender.context,
+    channel: { platform: config.platform },
   });
 
   switch (verdict.outcome) {
@@ -169,6 +169,8 @@ function refusalSpeaks(event: AgentEventEnum): boolean {
     case AgentEventEnum.ON_REACTION:
     case AgentEventEnum.ON_RESOLVE:
     case AgentEventEnum.ON_ABORT:
+    // Platform events never pass the access gate; listed so the switch stays exhaustive.
+    case AgentEventEnum.ON_PLATFORM_EVENT:
       return false;
     default: {
       const exhaustiveCheck: never = event;

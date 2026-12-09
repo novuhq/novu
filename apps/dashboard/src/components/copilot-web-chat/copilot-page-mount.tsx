@@ -13,6 +13,15 @@ import { useActiveCopilotPage } from './use-copilot-pages';
 /** What each page shows that the Copilot can change, refetched after every run so the page and its open sheet catch up. */
 const REFETCHED_QUERIES: Partial<Record<CopilotPageEnum, string[]>> = {
   [CopilotPageEnum.INTEGRATIONS]: [QueryKeys.fetchIntegrations],
+  // The list, the open subscriber's drawer and its Preferences and Credentials tabs.
+  [CopilotPageEnum.SUBSCRIBERS]: [
+    QueryKeys.fetchSubscribers,
+    QueryKeys.fetchSubscriber,
+    QueryKeys.fetchSubscriberPreferences,
+    QueryKeys.fetchChannelEndpoints,
+  ],
+  // In Development, the Copilot can still create a workflow from the list.
+  [CopilotPageEnum.WORKFLOWS]: [QueryKeys.fetchWorkflows],
 };
 
 /** Hands the provider the page and what its tab or panel registered in the page-view store. */

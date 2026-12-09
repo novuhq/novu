@@ -1,7 +1,7 @@
 {
   "name": "@novu/dashboard",
   "private": true,
-  "version": "3.21.0",
+  "version": "3.21.1",
   "type": "module",
   "portless": {
     "name": "dashboard.novu"
@@ -137,7 +137,7 @@
     "react-qr-code": "^2.0.21",
     "react-querybuilder": "^8.3.0",
     "react-resizable-panels": "^4.7.6",
-    "react-router-dom": "^7.18.2",
+    "react-router-dom": "^7.18.5",
     "react-timezone-select": "^3.2.8",
     "recharts": "2.15.4",
     "remark-gfm": "^4.0.1",
@@ -176,7 +176,7 @@
     "@vitejs/plugin-react": "^6.1.2",
     "cross-fetch": "^4.0.0",
     "globals": "^15.9.0",
-    "http-proxy-middleware": "^3.0.7",
+    "http-proxy-middleware": "^3.0.11",
     "http-server": "^0.13.0",
     "postcss": "^8.5.10",
     "rimraf": "^3.0.2",

@@ -1,17 +1,22 @@
-import { createEffect, createMemo, Show } from 'solid-js';
+import { Show } from 'solid-js';
 import type { ConnectionMode } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
 import { useChannelConnection } from '../../api/hooks/useChannelConnection';
-import { useNovu } from '../../context';
+import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { Loader } from '../../icons/Loader';
 import { Button, Motion } from '../primitives';
 import { Tooltip } from '../primitives/Tooltip';
+import { MissingSharedContextHint } from '../shared/MissingSharedContextHint';
 
 export type ConnectChatProps = {
   integrationIdentifier: string;
   connectionIdentifier?: string;
   subscriberId?: string;
+  /**
+   * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token decides the
+   * context.
+   */
   context?: Context;
   scope?: string[];
   connectionMode?: ConnectionMode;
@@ -23,69 +28,57 @@ export type ConnectChatProps = {
 
 export const ConnectChat = (props: ConnectChatProps) => {
   const style = useStyle();
-  const novuAccessor = useNovu();
+  const { identity, connectionMode, subscriberId, context, isMisconfigured, isSigningIn, ensureSignedIn } =
+    useConnectContext('ConnectChat', props, {
+      onError: (error) => props.onConnectError?.(error),
+    });
   const {
     connection,
-    loading,
+    loading: connectionLoading,
     generateConnectOAuthUrl: connect,
     disconnect,
-  } = useChannelConnection({
-    integrationIdentifier: props.integrationIdentifier,
-    connectionIdentifier: props.connectionIdentifier,
-    subscriberId: props.subscriberId,
-  });
+  } = useChannelConnection(() => props.connectionIdentifier);
 
-  const connectionMode = () => props.connectionMode ?? 'subscriber';
-  const resolvedContext = () => props.context ?? novuAccessor().context;
-  const isMisconfigured = createMemo(() => connectionMode() === 'shared' && !resolvedContext());
-
-  createEffect(() => {
-    if (isMisconfigured()) {
-      console.warn(
-        '[Novu] ConnectChat: "context" is required when connectionMode is "shared". ' +
-          'Provide it via the context prop on ConnectChat or on NovuProvider.'
-      );
-    }
-  });
-
+  const loading = () => isSigningIn() || connectionLoading();
   const isConnected = () => !!connection();
 
-  const handleClick = async () => {
-    if (isConnected()) {
-      const identifier = connection()?.identifier;
-      if (!identifier) return;
+  const handleDisconnect = async () => {
+    const identifier = connection()?.identifier;
+    if (!identifier) return;
 
-      const result = await disconnect(identifier);
-      if (result.error) {
-        props.onDisconnectError?.(result.error);
-      } else {
-        props.onDisconnectSuccess?.();
-      }
+    const result = await disconnect(identifier);
+    if (result.error) {
+      props.onDisconnectError?.(result.error);
     } else {
-      const mode = connectionMode();
-      const ctx = resolvedContext();
-      const resolvedSubscriberId =
-        mode === 'subscriber' ? (props.subscriberId ?? novuAccessor().subscriberId) : undefined;
+      props.onDisconnectSuccess?.();
+    }
+  };
 
-      const result = await connect({
-        integrationIdentifier: props.integrationIdentifier,
-        connectionIdentifier: props.connectionIdentifier,
-        subscriberId: resolvedSubscriberId,
-        context: ctx,
-        scope: props.scope,
-        connectionMode: mode,
-      });
+  const handleConnect = async () => {
+    if (!ensureSignedIn()) return;
+    const mode = connectionMode();
+    const resolvedSubscriberId = mode === 'subscriber' ? subscriberId() : undefined;
 
-      if (result.error) {
-        props.onConnectError?.(result.error);
-      } else if (result.data?.url) {
-        window.open(result.data.url, '_blank', 'noopener,noreferrer');
-        if (props.connectionIdentifier) {
-          props.onConnectSuccess?.(props.connectionIdentifier);
-        }
+    const result = await connect({
+      integrationIdentifier: props.integrationIdentifier,
+      connectionIdentifier: props.connectionIdentifier,
+      subscriberId: resolvedSubscriberId,
+      context: context(),
+      scope: props.scope,
+      connectionMode: mode,
+    });
+
+    if (result.error) {
+      props.onConnectError?.(result.error);
+    } else if (result.data?.url) {
+      window.open(result.data.url, '_blank', 'noopener,noreferrer');
+      if (props.connectionIdentifier) {
+        props.onConnectSuccess?.(props.connectionIdentifier);
       }
     }
   };
+
+  const handleClick = () => (isConnected() ? handleDisconnect() : handleConnect());
 
   const buttonContent = () => (
     <span
@@ -153,8 +146,7 @@ export const ConnectChat = (props: ConnectChatProps) => {
                   'nt-bg-foreground nt-p-2 nt-shadow-tooltip nt-rounded-lg nt-text-background nt-text-xs nt-max-w-[220px]',
               })}
             >
-              Missing context — provide a <code>context</code> prop on <code>ConnectChat</code> or{' '}
-              <code>NovuProvider</code> when using <code>connectionMode="shared"</code>
+              <MissingSharedContextHint component="ConnectChat" kind={identity().kind} />
             </Tooltip.Content>
           </Tooltip.Root>
         }

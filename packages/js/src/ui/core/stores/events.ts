@@ -1,6 +1,15 @@
-import { Accessor, createEffect, onCleanup } from 'solid-js';
+import { Accessor, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
 import type { EventHandler, EventNames, Events, SocketEventNames } from '../../../event-emitter';
 import type { Novu } from '../../../novu';
+import type { SessionState } from '../../../session';
+import {
+  getIdentityKey,
+  type IdentitySwitchHandlers,
+  subscribeToIdentity,
+  subscribeToIdentitySwitch,
+  subscribeToSignIn,
+} from '../../internal/identity';
+import { subscribeToSocketReconnect } from '../../internal/socketReconnect';
 import { isWebLocksSupported, requestLock } from '../browser';
 
 /** Subscribes to a client event for as long as the owning reactive scope lives, following the current `Novu` instance. */
@@ -19,6 +28,76 @@ export const createNovuEventEffect = <E extends EventNames>(
 };
 
 /**
+ * Returns `begin`: the `isCurrent` it returns stays true until the next reset, so work started before a sign-out or a
+ * switch (a poll, a request) can drop its result.
+ */
+export const createIdentitySwitchEffect = (novu: Accessor<Novu>, handlers: IdentitySwitchHandlers) => {
+  let generation = 0;
+  createEffect(() => {
+    onCleanup(
+      subscribeToIdentitySwitch(novu(), {
+        reset: () => {
+          generation += 1;
+          handlers.reset();
+        },
+        refetch: handlers.refetch,
+      })
+    );
+  });
+
+  return () => {
+    const started = generation;
+
+    return () => generation === started;
+  };
+};
+
+const createNovuReading = <T>(
+  novu: Accessor<Novu>,
+  subscribe: (novu: Novu, onChange: () => void) => () => void,
+  read: (novu: Novu) => T,
+  equals?: (a: T, b: T) => boolean
+) => {
+  const [version, setVersion] = createSignal(0);
+  createEffect(() => {
+    onCleanup(subscribe(novu(), () => setVersion((value) => value + 1)));
+  });
+
+  return createMemo(
+    () => {
+      version();
+
+      return read(novu());
+    },
+    undefined,
+    equals ? { equals } : undefined
+  );
+};
+
+/** The current identity key (`getIdentityKey`), re-read on every sign-in; a renewal for the same identity does not notify. */
+export const createIdentityKey = (novu: Accessor<Novu>) => createNovuReading(novu, subscribeToIdentity, getIdentityKey);
+
+/** A renewal that runs or failed while the subscriber is known does not stop the user from acting. */
+const readSignIn = (current: Novu): SessionState =>
+  current.subscriberId === undefined ? current.sessionState : { kind: 'active' };
+
+export const createSignInState = (novu: Accessor<Novu>) =>
+  createNovuReading(
+    novu,
+    subscribeToSignIn,
+    readSignIn,
+    (a, b) => a.kind === b.kind && (a.kind !== 'unavailable' || (b.kind === 'unavailable' && a.error === b.error))
+  );
+
+export const createSocketReconnectEffect = (novu: Accessor<Novu>, onReconnect: () => void) => {
+  const identityKey = createIdentityKey(novu);
+  createEffect(() => {
+    identityKey();
+    onCleanup(subscribeToSocketReconnect(novu(), onReconnect));
+  });
+};
+
+/**
  * Subscribes to a websocket event once per browser, not once per tab: the tab holding the web lock listens and
  * fans the event out to the others over a `BroadcastChannel`.
  */
@@ -27,9 +106,14 @@ export const createWebSocketEventEffect = <E extends SocketEventNames>(
   webSocketEvent: E,
   onMessage: (args: Events[E]) => void
 ) => {
+  const identityKey = createIdentityKey(novu);
   createEffect(() => {
     const currentNovu = novu();
-    const channelName = `nv_ws_connection:a=${currentNovu.applicationIdentifier}:s=${currentNovu.subscriberId}:c=${currentNovu.contextKey}:e=${webSocketEvent}`;
+    const currentIdentityKey = identityKey();
+    if (currentIdentityKey === undefined) {
+      return;
+    }
+    const channelName = `nv_ws_connection:${currentIdentityKey}:e=${webSocketEvent}`;
 
     const tabsChannel = new BroadcastChannel(channelName);
     const listener = (event: MessageEvent<Events[E]>) => {

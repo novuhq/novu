@@ -1,9 +1,9 @@
-import { timingSafeEqual } from 'node:crypto';
 import { ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ISubscriberJwt } from '@novu/shared';
-import jwt from 'jsonwebtoken';
+import type { Request } from 'express';
 import { getRequestHeaderValue } from '../shared/helpers/get-request-header-value';
+import { areSecretsEqual } from '../shared/helpers/timing-safe-equal';
+import { SubscriberSessionVerifier } from '../shared/services/subscriber-session-verifier.service';
 import { SUBSCRIBER_JWT_STATELESS_STRATEGY, toStatelessSubscriberSession } from './subscriber-jwt-stateless.strategy';
 
 export const INTERNAL_SERVICES_KEY_HEADER = 'x-novu-internal-key';
@@ -15,6 +15,10 @@ export const INTERNAL_SERVICES_KEY_HEADER = 'x-novu-internal-key';
  */
 @Injectable()
 export class SubscriberPresenceAuthGuard extends AuthGuard(SUBSCRIBER_JWT_STATELESS_STRATEGY) {
+  constructor(private readonly sessionVerifier: SubscriberSessionVerifier) {
+    super();
+  }
+
   canActivate(context: ExecutionContext) {
     const request = context.switchToHttp().getRequest();
 
@@ -22,33 +26,24 @@ export class SubscriberPresenceAuthGuard extends AuthGuard(SUBSCRIBER_JWT_STATEL
       return super.canActivate(context);
     }
 
+    return this.authenticateInternalCaller(request);
+  }
+
+  private async authenticateInternalCaller(request: Request): Promise<boolean> {
     const [scheme, token] = (getRequestHeaderValue(request.headers.authorization) ?? '').split(' ');
     if (scheme !== 'Bearer' || !token) {
       throw new UnauthorizedException();
     }
 
-    let payload: ISubscriberJwt;
-    try {
-      payload = jwt.verify(token, `${process.env.JWT_SECRET}`, { ignoreExpiration: true }) as ISubscriberJwt;
-    } catch {
-      throw new UnauthorizedException();
-    }
-
-    request.user = toStatelessSubscriberSession(payload);
+    request.user = toStatelessSubscriberSession(await this.sessionVerifier.verify(token, { ignoreExpiration: true }));
 
     return true;
   }
 }
 
 function carriesInternalServicesKey(headers: Record<string, string | string[] | undefined>): boolean {
-  const expected = process.env.INTERNAL_SERVICES_API_KEY;
-  const provided = getRequestHeaderValue(headers[INTERNAL_SERVICES_KEY_HEADER]);
-  if (!expected || !provided) {
-    return false;
-  }
-
-  const expectedBuffer = Buffer.from(expected);
-  const providedBuffer = Buffer.from(provided);
-
-  return expectedBuffer.length === providedBuffer.length && timingSafeEqual(expectedBuffer, providedBuffer);
+  return areSecretsEqual(
+    process.env.INTERNAL_SERVICES_API_KEY,
+    getRequestHeaderValue(headers[INTERNAL_SERVICES_KEY_HEADER])
+  );
 }

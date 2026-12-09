@@ -54,6 +54,31 @@ export interface IOrganizationUsageLimits {
   alerts: IUsageAlertSettings;
 }
 
+/** The admin who turned Copilot on, with their name as it was then. */
+export interface IOrganizationCopilotEnabledBy {
+  /** The admin's user id, or the Clerk id of the Novu staff member signed in as them. */
+  _userId: string;
+  name: string;
+}
+
+/**
+ * Organization-wide Novu Copilot switches, set by an admin in Organization settings, and who turned Copilot on. Copilot
+ * is opt-in: the dashboard and Slack switches are off until an admin turns them on, edits are on. Read the switches
+ * through `resolveCopilotSettings`.
+ */
+export interface IOrganizationCopilotSettings {
+  /** Members can ask Copilot on dashboard pages; it acts with each member's own role. */
+  dashboardEnabled?: boolean;
+  /** Members can @mention the Novu Copilot in Slack channels where the app is installed. */
+  slackEnabled?: boolean;
+  /** Copilot may change workflows, integrations and subscribers in Development; off, it only answers. */
+  editsEnabled?: boolean;
+  /** Set when an admin turns the dashboard switch on, cleared when it is turned off. */
+  enabledBy?: IOrganizationCopilotEnabledBy;
+  /** When `enabledBy` turned the dashboard switch on. */
+  enabledAt?: string;
+}
+
 export interface IOrganizationEntity {
   _id: string;
   name: string;
@@ -80,6 +105,7 @@ export interface IOrganizationEntity {
   /** Lifecycle of AI-generated onboarding workflow templates (snapshots). */
   onboardingWorkflowsStatus?: OnboardingWorkflowsStatus;
   usageLimits?: IOrganizationUsageLimits;
+  copilotSettings?: IOrganizationCopilotSettings;
   createdAt: string;
   updatedAt: string;
   externalId?: string;

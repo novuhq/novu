@@ -3,6 +3,7 @@ import { PinoLogger } from '@novu/application-generic';
 import { ApiAuthSchemeEnum, NONE_AUTH_SCHEME } from '@novu/shared';
 import { normalizeRoutePath } from '../../auth/api-key-revocation/api-key-revocation.policy';
 import { addNewRelicRequestAttributes } from '../../auth/services/passport/newrelic.util';
+import { getApiKeyLast4 } from '../utils/api-key-last4';
 import { getClientIp } from '../utils/client-ip';
 
 /** The request as the guards leave it: the session on `user`, and the first word of `Authorization` on `authScheme`. */
@@ -20,33 +21,23 @@ type AccessLogRequest = IncomingMessage & {
 
 export const ACCESS_LOG_MESSAGE = 'request completed';
 
-const API_KEY_HEADER_PREFIX = `${ApiAuthSchemeEnum.API_KEY} `;
 const KNOWN_AUTH_SCHEMES: ReadonlySet<string> = new Set([...Object.values(ApiAuthSchemeEnum), NONE_AUTH_SCHEME]);
 const UNKNOWN_AUTH_SCHEME = 'unknown';
 const MAX_HEADER_LENGTH = 256;
-const MIN_API_KEY_LENGTH = 16;
 // Every value the environment validation reads as false.
 const DISABLED_VALUES: ReadonlySet<string> = new Set(['false', 'f', 'no', 'off', '0']);
-
-/*
- * Requests that get no access line, all of which still get the New Relic attributes. The socket service's presence
- * calls say nothing about a caller. A trigger and every Inbox and widget call run once per notification or per Inbox
- * render, and the worker calls the bridge of a dashboard workflow once per subscriber and step, so a line per call
- * would be most of the API's traffic. Cancelling a trigger and a broadcast are rare and keep their line.
- */
-const REQUESTS_WITHOUT_ACCESS_LOG: ReadonlySet<string> = new Set([
-  'POST /v1/internal/subscriber-online-state',
-  'POST /v1/events/trigger',
-  'POST /v1/events/trigger/bulk',
-  'POST /v1/environments/:environmentId/bridge',
-]);
-const ROUTE_PREFIXES_WITHOUT_ACCESS_LOG: readonly string[] = ['/v1/inbox/', '/v1/widgets/'];
 
 /*
  * Load balancer and uptime probes, which the middleware leaves alone: no line and no New Relic attributes. They name
  * no caller, and Terminus logs a failed check itself.
  */
 const HEALTH_CHECK_PATH = '/v1/health-check';
+
+/*
+ * The internal bridge that serves Novu's own workflows and agents, and its deprecated alias. Novu's worker calls it
+ * itself, so its lines would only add volume. Decided on the matched route when the response closes.
+ */
+const INTERNAL_BRIDGE_ROUTES: ReadonlySet<string> = new Set(['/v1/bridge/novu', '/v1/novu/bridge']);
 
 /**
  * What one access line says about a request: who called which route, from where, and how it ended. Only the fields
@@ -115,14 +106,17 @@ export function accessLogMiddleware(req: AccessLogRequest, res: ServerResponse, 
 
   res.once('close', () => {
     try {
-      if (DISABLED_VALUES.has(process.env.IS_API_ACCESS_LOG_ENABLED ?? '') || !hasAccessLog(req)) {
+      if (DISABLED_VALUES.has(process.env.IS_API_ACCESS_LOG_ENABLED ?? '')) {
         return;
       }
 
-      PinoLogger.root.info(
-        buildAccessLog(req, res, { clientIp, responseTime: Date.now() - startedAt }),
-        ACCESS_LOG_MESSAGE
-      );
+      const line = buildAccessLog(req, res, { clientIp, responseTime: Date.now() - startedAt });
+
+      if (line.route !== undefined && INTERNAL_BRIDGE_ROUTES.has(line.route)) {
+        return;
+      }
+
+      PinoLogger.root.info(line, ACCESS_LOG_MESSAGE);
     } catch {
       // swallow – an error thrown from this listener would take the process down
     }
@@ -136,20 +130,6 @@ function getRoute(req: AccessLogRequest): string | undefined {
   const path = req.route?.path;
 
   return typeof path === 'string' ? normalizeRoutePath(path) : undefined;
-}
-
-/** Decided on the matched route and not on the URL, so no path or query string can hide a request. */
-function hasAccessLog(req: AccessLogRequest): boolean {
-  const route = getRoute(req);
-
-  if (!route) {
-    return true;
-  }
-
-  return (
-    !REQUESTS_WITHOUT_ACCESS_LOG.has(`${req.method} ${route}`) &&
-    !ROUTE_PREFIXES_WITHOUT_ACCESS_LOG.some((prefix) => route.startsWith(prefix))
-  );
 }
 
 /**
@@ -171,21 +151,4 @@ function getHeader(req: IncomingMessage, name: string): string | undefined {
   const value = req.headers[name];
 
   return typeof value === 'string' ? value.slice(0, MAX_HEADER_LENGTH) : undefined;
-}
-
-/**
- * The ending of the secret key the request was sent with, the way the API Keys page shows a key. Read from the
- * header and not from the session, so a rejected key is identified too. Nothing for a value too short to be a key,
- * which its last characters would mostly give away.
- */
-function getApiKeyLast4(req: IncomingMessage): string | undefined {
-  const { authorization } = req.headers;
-
-  if (typeof authorization !== 'string' || !authorization.startsWith(API_KEY_HEADER_PREFIX)) {
-    return undefined;
-  }
-
-  const apiKey = authorization.slice(API_KEY_HEADER_PREFIX.length);
-
-  return apiKey.length >= MIN_API_KEY_LENGTH ? apiKey.slice(-4) : undefined;
 }

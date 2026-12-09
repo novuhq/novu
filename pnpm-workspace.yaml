@@ -68,7 +68,13 @@ overrides:
   # 7.4.8, 8.0.6, 9.0.7) since no fix was backported. Both ESM and CJS
   # consumers (@nx/jest, jest, verdaccio, eslint, auto-it, @puppeteer/*)
   # resolve to the dual-published 11.x build.
-  minimatch@<11.0.1: ^11.0.1
+  # GHSA-cf2h-pxjq-68xw (high) plus GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75
+  # (moderate): minimatch ReDoS / pattern-handling issues. Patched in 11.0.8
+  # (patch bump within the 11.x line). Widen the previous `<11.0.1` floor so
+  # transitive 11.0.3 resolutions pick up the fix.
+  # GHSA-3924-r96c-gp9w (low): proto key bypasses cache-key weighting in the
+  # shared matcher cache. Patched in 11.0.10.
+  minimatch@<11.0.10: ^11.0.10
   nanoid@>=3.0.0 <3.3.17: ^3.3.17
   nth-check: ^2.1.1
   postcss@<8.5.23: ^8.5.23
@@ -76,6 +82,8 @@ overrides:
   # source-map section offsets. Patched in 1.2.2 (patch bump within the 1.x line).
   # Transitive via postcss and css-tree across apps/api and apps/dashboard.
   source-map-js@>=1.0.0 <1.2.2: ^1.2.2
+  # A peer of @novu/react-native that the app installs; autoInstallPeers would pull React Native into the monorepo.
+  react-native: '-'
   proxy-agent@<6.3.1: ^6.3.1
   # GHSA-jqcg-44mw-7w3h (critical): proxy-addr trusts IPv4-mapped IPv6 addresses
   # (`::ffff:a.b.c.d`) against IPv4 trust subnets, enabling X-Forwarded-For
@@ -92,7 +100,14 @@ overrides:
   # nestjs-otel, @dotenvx/dotenvx > shadcn) pick up the fix. 5.33.17 and
   # 5.33.18 land past the 72h minimumReleaseAge gate on the next run.
   systeminformation@<5.33.16: ^5.33.16
-  tar: 7.5.21
+  # node-tar 7.x has many high advisories (PAX header injection, symlink
+  # extraction escapes, path-reservation memory exhaustion: GHSA-7c32-79xj-j3jp,
+  # GHSA-3wwj-8j6r-q339, GHSA-mpg7-vg3p-wc3m and others) fixed only in 8.x,
+  # with GHSA-7c32-79xj-j3jp needing 8.0.2. 8.x is a new promise/web-stream
+  # API, so the old consumers were moved off tar (nx-cloud was dropped for the
+  # client built into nx, bcrypt 6 drops node-pre-gyp) and our own call sites
+  # migrated.
+  tar: ^8.0.5
   tar-fs: '>=3.1.1'
   tough-cookie@<4.1.3: ^4.1.3
   trim-newlines@<3.0.1: ^3.0.1
@@ -132,6 +147,11 @@ overrides:
   '@babel/core@>7.0.0 <8.0.0': 7.29.7
   prismjs@<=1.29.0: 1.30.0
   mongodb@>=4.0.0 <5.0.0: 5.9.2
+  # GHSA-77w5-j825-v4qm (high): MongoDB Node.js driver timeout can expose
+  # other users' database replies. Patched in 6.22.0 (minor bump within the
+  # 6.x line, keeping bson ^6 compatibility with mongoose 8.x, better-auth,
+  # and @langchain/langgraph-checkpoint-mongodb).
+  mongodb@>=6.11.0 <6.22.0: ^6.22.0
   form-data@<2.5.6: ^2.5.6
   form-data@>=3.0.0 <3.0.5: ^3.0.5
   form-data@>=4.0.0 <4.0.6: ^4.0.6
@@ -190,10 +210,26 @@ overrides:
   # received without a session. All four are patched in 1.4.3 (patch bump
   # within the 1.4.x line). Widen the previous `<1.4.1` floor so transitive
   # consumers pick up the fix.
-  node-forge@<1.4.3: ^1.4.3
-  ws@>=8.0.0 <8.21.0: ^8.21.0
-  ws@>=7.0.0 <7.5.11: ^7.5.11
-  websocket-driver@<0.7.5: ^0.7.5
+  # GHSA-w73w-hhm4-q25p (low): forge reads RSA multi-prime private keys as
+  # two-prime keys and signatures leak a factor of the modulus. Patched in
+  # 1.4.4 (patch bump within the 1.4.x line). Widen the previous `<1.4.3` floor.
+  node-forge@<1.4.4: ^1.4.4
+  # GHSA-37g9-w4hg-h9qr (high): ws denial of service. Patched in 8.23.0 and
+  # 7.5.14 (minor/patch bumps within the existing 8.x and 7.x lines).
+  ws@>=8.0.0 <8.23.0: ^8.23.0
+  ws@>=7.0.0 <7.5.14: ^7.5.14
+  # GHSA-v36f-rjg3-3v46 (critical) plus several high advisories (GHSA-c4gv-fww2-jp3r,
+  # GHSA-9g4r-f5gq-qjrr, GHSA-7487-9gcw-9w8w, GHSA-v674-7268-hvqh): websocket-driver
+  # vulnerabilities. Patched in 0.8.1. Transitive via
+  # firebase-admin > @firebase/database > faye-websocket.
+  # GHSA-mxfr-rg9v-vp3c / GHSA-pgmr-8h6h-x8vv (high): server crash when a client
+  # sends message data in the same TCP chunk as the request headers. Patched in
+  # 0.8.3 (patch bump within the 0.8.x line). Widen the previous `<0.8.1` floor.
+  websocket-driver@<0.8.3: ^0.8.3
+  # GHSA-6jpm-p5cq-9q44 (moderate): terser input sourcemap `sourcesContent`
+  # leaks input source code. Patched in 5.51.3 (minor bump within the 5.x line).
+  # Transitive via vite, webpack's terser-webpack-plugin and @nestjs/cli.
+  terser@>=5.0.0 <5.51.3: ^5.51.3
   # Pin playground `nextjs` package's `next` to the patched 15.5.x release.
   # GHSA-2464-fhr4-w9xw (critical): Next.js unauthenticated RCE in the Image
   # Optimization API when SVG files are used. Patched in 15.5.28 for the 15.x
@@ -231,7 +267,10 @@ overrides:
   # and `>=5.9.3 <5.10.1` overrides into a single blanket floor since no fix
   # was backported to earlier majors and transitive 5.10.x / 5.11.x
   # resolutions (via @aws-sdk/*, @smithy/*, mailparser) need the bump.
-  fast-xml-parser@<5.12.0: ^5.12.0
+  # GHSA-7cfw-w2rf-f3jc (moderate): fast-xml-parser vulnerability patched in
+  # 5.12.1 (patch bump within the 5.12.x line). Widen the previous `<5.12.0`
+  # floor so transitive 5.12.0 resolutions pick up the fix.
+  fast-xml-parser@<5.12.1: ^5.12.1
   # GHSA-c475-qrg2-pj4r: basic-ftp SSRF via `./` prefixed paths in list()
   # bypassing the loopback / private-IP guard. Patched in 6.2.1. Widen the
   # override from the previous 5.3.1 floor so the transitive `get-uri` >
@@ -304,10 +343,12 @@ overrides:
   rollup@<2.80.0: ^2.80.0
   # GHSA-3g3m-2fjr-6pw4 (moderate): glob AbortSignal cancellation bypass
   # allows post-timeout filesystem traversal. Patched in 14.0.2 (patch bump
-  # within the 14.x line). Supersedes the previous `>=10.2.0 <10.5.0` floor
+  # within the 14.x line). GHSA-qxr8-q827-836c (moderate): affects glob
+  # 13.0.5 - 14.0.5, patched in 14.0.6; widen the floor so 14.0.3 resolutions
+  # (jest, @nx/jest) pick up the fix. Supersedes the previous `>=10.2.0 <10.5.0` floor
   # since no fix was backported to 9.x–13.x; glob 14 is dual-published
   # (ESM/CJS) so transitive consumers (jest, @nx/jest, @auto-it/npm) work.
-  glob@>=9.0.0 <14.0.2: ^14.0.2
+  glob@>=9.0.0 <14.0.6: ^14.0.6
   # GHSA-* (undici): several DoS / cache-key / request-smuggling / cookie
   # forwarding issues in undici 6.x, 7.x, and 8.x. Previous rollups patched in
   # 6.28.1 / 7.29.1 / 8.10.2. GHSA-xjj6-f33q-929c (high), GHSA-4qv8-2p9j-2685
@@ -392,7 +433,12 @@ overrides:
   # (`@streamdown/mermaid > mermaid`) in apps/dashboard and playground/nextjs
   # pick up the fix. GHSA-p98j-92pf-mc4p (low) in 3.4.13-3.4.15 also stays
   # covered.
-  dompurify@>=3.1.3 <3.4.17: ^3.4.17
+  # GHSA-hrxw-jjj6-2g2j (high): SAFE_FOR_TEMPLATES bypass via a nested <form>
+  # that reassembles a template expression when the sanitized output is
+  # reparsed. Patched in 3.5.0 (minor bump within the 3.x line). GHSA-qm7q-q8h9-jg8q
+  # (moderate) is patched in 3.4.18 and is covered as well. Widen the previous
+  # `<3.4.17` floor so the same mermaid consumers pick up the fix.
+  dompurify@>=3.1.3 <3.5.0: ^3.5.0
   '@octokit/endpoint@>=9.0.5 <9.0.6': ^9.0.6
   '@octokit/request-error@<5.1.1': ^5.1.1
   '@octokit/plugin-paginate-rest@<9.2.2': ^9.2.2
@@ -408,6 +454,11 @@ overrides:
   # and markdownlint) pick up the fix.
   markdown-it@>=13.0.0 <14.3.3: ^14.3.3
   mdast-util-to-hast@>=13.0.0 <13.2.1: ^13.2.1
+  # GHSA-cp6q-959q-f8rh (moderate): Tiptap mergeAttributes() turns an own
+  # `__proto__` key into inherited executable DOM attributes. Patched in 2.27.3
+  # (minor bump within the 2.x line). Direct dep of apps/dashboard, libs/maily-core
+  # and libs/maily-render, and pulled by every @tiptap/extension-* package.
+  '@tiptap/core@>=2.0.0-alpha.0 <2.27.3': ^2.27.3
   webpack@>=5.49.0 <5.104.1: ^5.104.1
   micromatch@>=4.0.0 <4.0.8: ^4.0.8
   # GHSA-238p-pmpm-9mq7 (low): KaTeX pre-existing prototype pollution can bypass
@@ -447,9 +498,14 @@ overrides:
   tmp@<0.2.7: ^0.2.7
   socket.io-parser@>=4.0.0 <4.2.7: ^4.2.7
   # GHSA-2gc4-cqfq-p2gv (high): engine.io protocol revision mismatch DoS.
-  # Patched in 6.6.10. Transitive via @nestjs/platform-socket.io > socket.io.
-  engine.io@>=6.0.0 <6.6.10: ^6.6.10
-  cross-spawn@<6.0.6: ^6.0.6
+  # Patched in 6.6.10. GHSA-v775-f652-7rv6 (high): engine.io 6.6.11 and
+  # earlier, patched in 6.6.12 (patch bump within the 6.6.x line). Transitive
+  # via @nestjs/platform-socket.io > socket.io.
+  engine.io@>=6.0.0 <6.6.12: ^6.6.12
+  # GHSA-ghv9-86vm-4v8m (critical): cross-spawn vulnerability. Patched in 6.0.7
+  # and 7.1.0 (patch/minor bumps within the 6.x and 7.x lines).
+  cross-spawn@<6.0.7: ^6.0.7
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
   path-to-regexp@>=0.2.0 <1.9.0: ^1.9.0
   path-to-regexp@>=3.0.0 <3.3.0: ^3.3.0
   path-to-regexp@>=6.0.0 <6.3.0: ^6.3.0
@@ -555,7 +611,12 @@ overrides:
   # (@nestjs/terminus across apps/api, apps/worker, apps/webhook, apps/ws)
   # and the enterprise auth package pick up the fix. enterprise/packages/auth
   # declares `mongoose: ^8.22.1`, which semver-allows 8.24.x.
-  mongoose@>=8.0.0 <8.24.8: ^8.24.8
+  # GHSA-xfcm-rmv3-crmq (high): sanitizeProjection can be bypassed to include
+  # fields deselected with `select: false`. GHSA-25v4-hrwm-qj9f (moderate) is
+  # fixed in the same release. Patched in 8.24.10 (patch bump within the 8.24.x
+  # line). Widen the previous `<8.24.8` floor so libs/dal, the enterprise
+  # auth/billing packages and @nestjs/terminus consumers pick up the fix.
+  mongoose@>=8.0.0 <8.24.10: ^8.24.10
   newrelic: 14.13.0
   # GHSA-5jgf-p345-68v8 / GHSA-f65p-4m7j-42xc / GHSA-fph4-wmhf-6fwf /
   # GHSA-jqff-g426-hqxp: fast-uri vulnerable to host confusion and SSRF via
@@ -655,7 +716,10 @@ overrides:
   # widen both overrides so vitest and @vitest/mocker land on 4.1.12.
   vitest@<4.1.12: ^4.1.12
   '@vitest/mocker@<4.1.12': ^4.1.12
-  react-router@>=6.0.0 <7.18.0: ^7.18.0
+  # GHSA-2rq8-3rm6-2w8f / GHSA-qhgm-jj2j-75wj (high) and GHSA-mjj8-rxh9-q8f5
+  # (moderate): react-router 7.x issues patched in 7.18.5 (patch bump within
+  # the 7.18.x line).
+  react-router@>=6.0.0 <7.18.5: ^7.18.5
   js-cookie@<3.0.7: ^3.0.7
   # GHSA-77c7-pq4r-6mcq: degit command injection via unsanitised git repo name.
   # Transitive dev-only dep via hygen. Stay on the 2.x patch (^2.8.6) since
@@ -730,6 +794,13 @@ overrides:
   # 21.x line keeps compatibility; 21.0 removed only legacy registry APIs
   # that vitest's happy-dom-environment does not depend on.
   happy-dom@>=17.0.0 <21.0.4: ^21.0.4
+  # GHSA-6jcc-5g8w-32mx (moderate): i18next `deepExtend` recurses into
+  # inherited built-ins, allowing corruption of shared built-in objects (DoS).
+  # Patched in 26.3.4. apps/api, apps/worker and libs/application-generic depend on
+  # ^26.3.4 directly; this override also lifts enterprise/packages/translation.
+  # The v1 translation path keeps its i18next 23 behaviour (v2 plural keys, date-fns
+  # formatting) through createLegacyI18nInstance in libs/application-generic.
+  i18next@<26.3.4: ^26.3.4
 
 # allowBuilds replaces onlyBuiltDependencies (and other build-dependency settings) in pnpm v11.
 # Values map package names to `true` (always allow scripts) or `false` (always deny).

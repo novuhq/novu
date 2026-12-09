@@ -15,3 +15,13 @@ export function isInCopilotSurface(target: EventTarget | null): boolean {
 
   return typeof closest === 'function' && closest.call(target, COPILOT_SURFACE_SELECTOR) != null;
 }
+
+/** Marks the dashboard's top bar, which the Copilot panel never covers. */
+export const COPILOT_TOP_BAR_PROPS = { 'data-copilot-top-bar': '' } as const;
+
+/** The top bar's bottom edge, or `undefined` on a page without one. */
+export function readCopilotTopBarBottom(): number | undefined {
+  const topBar = document.querySelector('[data-copilot-top-bar]');
+
+  return topBar ? Math.max(0, Math.round(topBar.getBoundingClientRect().bottom)) : undefined;
+}

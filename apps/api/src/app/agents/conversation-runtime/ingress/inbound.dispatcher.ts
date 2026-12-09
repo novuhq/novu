@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from '@novu/application-generic';
 import type { Chat } from 'chat';
 import { Request as ExpressRequest, Response as ExpressResponse } from 'express';
@@ -7,7 +7,9 @@ import type { AgentEmailActionClaims } from '../../email/agent-email-action-toke
 import { WhatsAppFirstMessageStatus } from '../../human-relay/whatsapp-first-message-status.service';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import { sendWebResponse, toWebRequest } from '../../shared/util/express-to-web-request';
+import { PlatformEventIngress } from '../platform-events/platform-event.ingress';
 import { ChatInstanceRegistry, InboundCallbacks, platformAdapterKey } from './chat-instance.registry';
+import { isSlackAppHomeMessagesOpenedBody, SlackAppHomeOpenedIngress } from './slack-app-home-opened.ingress';
 import { isSlackAppUninstalledBody, SlackAppUninstallIngress } from './slack-app-uninstall.ingress';
 
 /**
@@ -36,7 +38,9 @@ export class InboundDispatcher {
     private readonly registry: ChatInstanceRegistry,
     private readonly agentConfigResolver: AgentConfigResolver,
     private readonly whatsAppFirstMessageStatus: WhatsAppFirstMessageStatus,
-    private readonly slackAppUninstall: SlackAppUninstallIngress
+    private readonly slackAppUninstall: SlackAppUninstallIngress,
+    private readonly slackAppHomeOpened: SlackAppHomeOpenedIngress,
+    private readonly platformEventIngress: PlatformEventIngress
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -45,12 +49,26 @@ export class InboundDispatcher {
     this.registry.registerInboundCallbacks(callbacks);
   }
 
-  async handleWebhook(
+  handleWebhook(
     agentId: string,
     integrationIdentifier: string,
     req: ExpressRequest,
     res: ExpressResponse,
     options: { source: AgentConfigResolveSource }
+  ) {
+    return this.dispatch(agentId, integrationIdentifier, req, res, { ...options, webChat: false });
+  }
+
+  handleWebChat(agentId: string, integrationIdentifier: string, req: ExpressRequest, res: ExpressResponse) {
+    return this.dispatch(agentId, integrationIdentifier, req, res, { source: 'webhook_message', webChat: true });
+  }
+
+  private async dispatch(
+    agentId: string,
+    integrationIdentifier: string,
+    req: ExpressRequest,
+    res: ExpressResponse,
+    options: { source: AgentConfigResolveSource; webChat: boolean }
   ) {
     // Resolving needs an active agent and a usable bot token, and an uninstalled workspace has neither.
     if (options.source === 'webhook_message' && isSlackAppUninstalledBody(req.body)) {
@@ -65,6 +83,30 @@ export class InboundDispatcher {
       source: options.source,
     });
     const { platform } = config;
+
+    if (platform === AgentPlatformEnum.WEB_CHAT && !options.webChat) {
+      throw new NotFoundException('Web Chat messages are accepted only at POST /v1/web-chat/conversations');
+    }
+
+    // Events the integration forwards to `onPlatformEvent` (e.g. Slack `link_shared`); the Chat SDK drops them.
+    if (options.source === 'webhook_message' && (await this.platformEventIngress.tryHandle(config, req))) {
+      res.status(200).send('');
+
+      return;
+    }
+
+    // The Chat SDK drops Messages-tab opens unless `agentView` is on, so the welcome message is sent here.
+    if (
+      options.source === 'webhook_message' &&
+      platform === AgentPlatformEnum.SLACK &&
+      isSlackAppHomeMessagesOpenedBody(req.body)
+    ) {
+      await this.slackAppHomeOpened.handle(config, req);
+      res.status(200).json({});
+
+      return;
+    }
+
     const instanceKey = `${agentId}:${integrationIdentifier}`;
 
     const chat = await this.registry.getOrCreate(instanceKey, agentId, platform, config);

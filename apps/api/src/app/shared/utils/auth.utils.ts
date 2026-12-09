@@ -8,6 +8,22 @@ export function isInternalAuthScheme(scheme: string | undefined): boolean {
   return scheme === ApiAuthSchemeEnum.INTERNAL;
 }
 
+/**
+ * Callers that never get raw traces: a failed send's trace can hold the provider's request headers, credentials
+ * included, which API keys and OAuth never get. The dashboard keeps them, and so does the Copilot's internal token,
+ * whose tools trim them.
+ */
+const RAW_TRACE_EXCLUDED_SCHEMES = new Set<string>([
+  ApiAuthSchemeEnum.API_KEY,
+  ApiAuthSchemeEnum.KEYLESS,
+  ApiAuthSchemeEnum.OAUTH2,
+]);
+
+/** Whether a response may carry the raw data of traces and execution details. */
+export function canReadRawTraces(scheme: string | undefined): boolean {
+  return !RAW_TRACE_EXCLUDED_SCHEMES.has(scheme ?? '');
+}
+
 export function isEnvironmentScopedAuthScheme(scheme: ApiAuthSchemeEnum): boolean {
   // An `Internal` token is minted for one environment, so it cannot be pointed at another.
   return scheme === ApiAuthSchemeEnum.API_KEY || scheme === ApiAuthSchemeEnum.KEYLESS || isInternalAuthScheme(scheme);

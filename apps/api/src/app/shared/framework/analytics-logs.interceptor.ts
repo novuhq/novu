@@ -7,12 +7,12 @@ import {
   SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { PinoLogger, RequestLog, RequestLogRepository } from '@novu/application-generic';
+import { PinoLogger, RequestLogRepository } from '@novu/application-generic';
 import { UserSessionData } from '@novu/shared';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { TriggerEventResponseDto } from '../../events/dtos/trigger-event-response.dto';
-import { buildLog } from '../utils/mappers';
+import { buildLog, RequestLogRow } from '../utils/mappers';
 
 const LOG_ANALYTICS_KEY = 'logAnalytics';
 
@@ -26,6 +26,14 @@ export function LogAnalytics(strategy: AnalyticsStrategyEnum = AnalyticsStrategy
   return applyDecorators(SetMetadata(LOG_ANALYTICS_KEY, strategy));
 }
 
+/** The strategy of a route decorated with @LogAnalytics (the triggers); undefined for any other route. */
+export function getAnalyticsStrategy(
+  reflector: Reflector,
+  context: ExecutionContext
+): AnalyticsStrategyEnum | undefined {
+  return reflector.get<AnalyticsStrategyEnum | undefined>(LOG_ANALYTICS_KEY, context.getHandler());
+}
+
 @Injectable()
 export class AnalyticsLogsInterceptor implements NestInterceptor {
   constructor(
@@ -37,27 +45,14 @@ export class AnalyticsLogsInterceptor implements NestInterceptor {
   }
 
   private shouldLogAnalytics(context: ExecutionContext): boolean {
-    const strategy = this.getAnalyticsStrategy(context);
+    const strategy = getAnalyticsStrategy(this.reflector, context);
 
     this.logger.debug(`Analytics logs should log strategy: ${strategy}`);
 
     return strategy !== undefined;
   }
 
-  private getAnalyticsStrategy(context: ExecutionContext): AnalyticsStrategyEnum {
-    const globalHandler = context.getHandler && Reflect.getMetadata(LOG_ANALYTICS_KEY, context.getHandler());
-    const handlerMetadata = this.reflector.get(LOG_ANALYTICS_KEY, context.getHandler());
-    const handler = context.getHandler();
-    const customDecorator = handler && (handler as any)._analyticsStrategy;
-
-    this.logger.debug(`Analytics logs globalHandler strategy: ${globalHandler}`);
-    this.logger.debug(`Analytics logs handlerMetadata strategy: ${handlerMetadata}`);
-    this.logger.debug(`Analytics logs customDecorator strategy: ${customDecorator}`);
-
-    return globalHandler || handlerMetadata || customDecorator;
-  }
-
-  async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<any>> {
+  async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
     const shouldRun = await this.shouldRun(context);
 
     this.logger.debug(`Analytics logs should run LOG_ANALYTICS_KEY: ${shouldRun}`);
@@ -116,17 +111,13 @@ export class AnalyticsLogsInterceptor implements NestInterceptor {
     return true;
   }
 
-  private buildLogByStrategy(
-    context: ExecutionContext,
-    analyticsLog: Omit<RequestLog, 'expires_at'>,
-    res: unknown
-  ): Omit<RequestLog, 'expires_at'> {
-    const strategy = this.getAnalyticsStrategy(context);
+  private buildLogByStrategy(context: ExecutionContext, analyticsLog: RequestLogRow, res: unknown): RequestLogRow {
+    const strategy = getAnalyticsStrategy(this.reflector, context);
 
     if (strategy === AnalyticsStrategyEnum.EVENTS) {
-      const eventResponse = (res as any).data as TriggerEventResponseDto;
+      const eventResponse = (res as { data?: TriggerEventResponseDto }).data;
 
-      if (eventResponse.transactionId) {
+      if (eventResponse?.transactionId) {
         return {
           ...analyticsLog,
           transaction_id: eventResponse.transactionId,
@@ -135,7 +126,7 @@ export class AnalyticsLogsInterceptor implements NestInterceptor {
     }
 
     if (strategy === AnalyticsStrategyEnum.EVENTS_BULK) {
-      const bulkEventResponse = (res as any).data as TriggerEventResponseDto[];
+      const bulkEventResponse = (res as { data?: TriggerEventResponseDto[] }).data;
 
       if (Array.isArray(bulkEventResponse)) {
         const transactionIds = bulkEventResponse

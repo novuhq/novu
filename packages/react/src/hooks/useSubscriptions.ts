@@ -1,5 +1,6 @@
 import { NovuError, TopicSubscription } from '@novu/js';
 import { useCallback, useEffect, useState } from 'react';
+import { useIdentitySwitch } from './internal/useIdentitySwitch';
 import { useNovu } from './NovuProvider';
 
 /**
@@ -42,8 +43,22 @@ export const useSubscriptions = ({ topicKey, onSuccess, onError }: UseSubscripti
   const [isLoading, setIsLoading] = useState(true);
   const [isFetching, setIsFetching] = useState(false);
 
+  const { begin } = useIdentitySwitch(novu, {
+    reset: () => {
+      setData(undefined);
+      setError(undefined);
+      setIsLoading(!novu.isSignedOut);
+      setIsFetching(false);
+    },
+    refetch: () => void fetchSubscriptions({ refetch: true }),
+  });
+
   const fetchSubscriptions = useCallback(
     async (options?: { refetch: boolean }) => {
+      const isCurrent = begin();
+      if (!isCurrent) {
+        return;
+      }
       if (options?.refetch) {
         setError(undefined);
         setIsLoading(true);
@@ -52,6 +67,9 @@ export const useSubscriptions = ({ topicKey, onSuccess, onError }: UseSubscripti
       setIsFetching(true);
 
       const response = await novu.subscriptions.list({ topicKey }, { refetch: options?.refetch });
+      if (!isCurrent()) {
+        return;
+      }
 
       if (response.error) {
         setError(response.error);
@@ -63,7 +81,7 @@ export const useSubscriptions = ({ topicKey, onSuccess, onError }: UseSubscripti
       setIsLoading(false);
       setIsFetching(false);
     },
-    [novu, topicKey, onError, onSuccess]
+    [novu, topicKey, onError, onSuccess, begin]
   );
 
   useEffect(() => {

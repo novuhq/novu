@@ -26,7 +26,7 @@ import type {
   AgentReaction,
   AgentSubscriber,
 } from '@novu/framework';
-import type { AgentBridgeRequest } from '@novu/framework/internal';
+import type { AgentBridgeRequest, AgentPlatformEventBridgeRequest } from '@novu/framework/internal';
 import { AgentEventEnum, HttpHeaderKeysEnum } from '@novu/framework/internal';
 import { type SafeOutboundStreamResponse, safeOutboundStreamRequest } from '@novu/shared/utils/safe-outbound-http';
 import {
@@ -331,20 +331,84 @@ export class BridgeExecutorService {
     }
   }
 
+  /**
+   * Sends one platform event to the bridge as `onPlatformEvent`. At most once: a failed delivery is logged, not
+   * retried, because a late unfurl or a repeated side effect is worse than a missed one.
+   */
+  async deliverPlatformEvent(
+    config: ResolvedAgentConfig,
+    platformEvent: AgentPlatformEventBridgeRequest['platformEvent']
+  ): Promise<void> {
+    const agentIdentifier = config.agentIdentifier;
+    const bridgeUrl = this.resolveBridgeUrl(config, agentIdentifier, AgentEventEnum.ON_PLATFORM_EVENT);
+    if (!bridgeUrl) {
+      return;
+    }
+
+    try {
+      const secretKeys = await this.getDecryptedSecretKey.executeAll(
+        GetDecryptedSecretKeyCommand.create({
+          environmentId: config.environmentId,
+          organizationId: config.organizationId,
+        })
+      );
+
+      const payload: AgentPlatformEventBridgeRequest = {
+        version: 1,
+        timestamp: new Date().toISOString(),
+        deliveryId: `${config.agentId}:${config.integrationIdentifier}:${AgentEventEnum.ON_PLATFORM_EVENT}:${platformEvent.id}`,
+        event: AgentEventEnum.ON_PLATFORM_EVENT,
+        agentId: agentIdentifier,
+        integrationIdentifier: config.integrationIdentifier,
+        platform: config.platform,
+        apiUrl: resolveAgentReplyApiOrigin(),
+        platformEvent,
+      };
+
+      const response = await this.fireWithRetries(
+        bridgeUrl,
+        payload,
+        secretKeys,
+        bridgeSigningScope(config.environmentId, bridgeUrl),
+        agentIdentifier,
+        false,
+        0
+      );
+      response.body.resume();
+    } catch (err) {
+      this.logger.warn(
+        {
+          err,
+          agentIdentifier,
+          platform: config.platform,
+          platformEventType: platformEvent.type,
+          platformEventId: platformEvent.id,
+        },
+        `[agent:${agentIdentifier}] Bridge did not take the platform event`
+      );
+      captureAgentWarning(err, {
+        component: 'bridge-executor',
+        operation: 'platform-event-delivery',
+        agentIdentifier,
+      });
+    }
+  }
+
   private async fireWithRetries(
     url: string,
-    payload: AgentBridgeRequest,
+    payload: AgentBridgeRequest | AgentPlatformEventBridgeRequest,
     secretKeys: readonly string[],
     signingScope: string,
     agentIdentifier: string,
-    streamReply: boolean
+    streamReply: boolean,
+    maxRetries = MAX_RETRIES
   ): Promise<SafeOutboundStreamResponse> {
     let lastError: Error | undefined;
     const accept = streamReply ? 'text/event-stream, application/json' : 'application/json';
     let signingKeys = orderSigningKeys(signingScope, secretKeys);
     let keyOrderChanged = false;
 
-    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
       await this.assertBridgeUrlIsSafe(url);
 
       // HMAC is computed and attached only after the destination has been
@@ -400,7 +464,7 @@ export class BridgeExecutorService {
         );
       }
 
-      if (attempt < MAX_RETRIES) {
+      if (attempt < maxRetries) {
         await this.delay(RETRY_BASE_DELAY_MS * 2 ** attempt);
       }
     }
@@ -688,6 +752,7 @@ export class BridgeExecutorService {
     return {
       identifier: conversation.identifier,
       status: conversation.status,
+      title: conversation.title,
       metadata: conversation.metadata ?? {},
       messageCount: conversation.messageCount ?? 0,
       createdAt: conversation.createdAt,

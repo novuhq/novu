@@ -50,6 +50,7 @@ describe("the Novu MCP server tools", () => {
 			  "find_subscribers",
 			  "get_active_integrations",
 			  "get_agent",
+			  "get_agent_readiness",
 			  "get_agents",
 			  "get_conversation_activities",
 			  "get_conversations",
@@ -147,6 +148,17 @@ describe("the Novu MCP server tools", () => {
 		const [url, init] = fetchMock.mock.calls[0];
 		expect(url).toBe(`${API_URL}/v2/workflows`);
 		expect(new Headers(init?.headers).get("Authorization")).toBe("ApiKey api-key");
+	});
+
+	it("names itself to the API, so the audit log can tell its changes from other API calls", async () => {
+		const fetchMock = stubFetch();
+		const client = await connectAllTools(tokenAccessors("api-key"));
+
+		await callTool(client, "get_workflows");
+
+		expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get("Novu-User-Agent")).toMatch(
+			/^novu-mcp\/\d+\.\d+\.\d+$/,
+		);
 	});
 
 	it("sends an OAuth token as Bearer and targets the chosen environment", async () => {

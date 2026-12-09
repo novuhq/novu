@@ -96,6 +96,7 @@ export class UpdateAllNotifications {
         event: WebSocketEventEnum.UNREAD,
         userId: subscriber._id,
         _environmentId: command.environmentId,
+        _organizationId: subscriber._organizationId,
         contextKeys: command.contextKeys ?? [],
       },
       groupId: subscriber._organizationId,

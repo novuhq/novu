@@ -4,6 +4,7 @@ import {
   buildWorkflowVariablesForJob,
   CreateExecutionDetails,
   CreateExecutionDetailsCommand,
+  createLegacyI18nInstance,
   createProviderSelectedMessage,
   DetailEnum,
   GetNovuProviderCredentials,
@@ -32,8 +33,6 @@ import {
   TriggerOverrides,
   unpackProviderOverrideOutput,
 } from '@novu/shared';
-import { format } from 'date-fns';
-import i18next from 'i18next';
 import { cloneDeep, isPlainObject, mergeWith } from 'lodash';
 import { PlatformException, TRANSLATIONS_SERVICE } from '../../../shared/utils';
 import { SendMessageChannelCommand } from './send-message-channel.command';
@@ -107,6 +106,16 @@ function resolveExclusiveKeyGroups(providerId: string): readonly (readonly strin
 }
 
 /**
+ * Novu's demo email/SMS providers send with Novu-owned credentials (our SendGrid / Twilio accounts).
+ * Tenant overrides and `_passthrough` would let a caller rewrite the provider request
+ * (`personalizations`, `to`/`cc`/`bcc`, `from`, `statusCallback`, …) and bypass the shared-provider
+ * recipient restriction, turning our accounts into an open relay. Never forward overrides to them.
+ */
+export function isNovuSharedProvider(providerId: string | undefined): boolean {
+  return providerId === EmailProviderIdEnum.Novu || providerId === SmsProviderIdEnum.Novu;
+}
+
+/**
  * Resolves one provider's overrides from lowest to highest precedence: what the bridge or the
  * dashboard persisted for the provider, then for the sending integration, then the workflow-global
  * trigger override, then the step-scoped one.
@@ -124,6 +133,10 @@ export function combineProviderOverrides(
   providerId: string,
   integrationIdentifier?: string
 ): Record<string, unknown> {
+  if (isNovuSharedProvider(providerId)) {
+    return {};
+  }
+
   const [providerLayer, integrationLayer, workflowLayer, stepLayer] = resolveOverrideLayers(
     bridgeData,
     overrides,
@@ -214,6 +227,10 @@ export function mergeTriggerProviderOverrides(
   providerId: string | undefined,
   stepId: string | undefined
 ): Record<string, unknown> {
+  if (isNovuSharedProvider(providerId)) {
+    return {};
+  }
+
   const legacyOverrides = overrides as Record<string, Record<string, unknown> | undefined> | undefined;
 
   return {
@@ -484,29 +501,12 @@ export abstract class SendMessageBase extends SendMessageType {
           organizationId
         );
 
-        const instance = i18next.createInstance({
+        return await createLegacyI18nInstance({
           resources,
-          ns: namespaces,
-          defaultNS: false,
-          nsSeparator: '.',
-          lng: locale || 'en',
-          compatibilityJSON: 'v2',
+          namespaces,
+          locale: locale || 'en',
           fallbackLng: defaultLocale || 'en',
-          interpolation: {
-            formatSeparator: ',',
-            format(value, formatting, _lng) {
-              if (value && formatting && !Number.isNaN(Date.parse(value))) {
-                return format(new Date(value), formatting);
-              }
-
-              return String(value ?? '');
-            },
-          },
         });
-
-        await instance.init();
-
-        return instance;
       }
     } catch (e) {
       Logger.error(e, `Unexpected error while importing enterprise modules`, 'TranslationsService');

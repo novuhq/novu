@@ -53,20 +53,30 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
 
   const {
     data: logsResponse,
-    isLoading,
+    isPending,
     refetch,
   } = useFetchRequestLogs({
     page: currentPage - 1,
     limit: limit,
     status: filters.status,
     transactionId: filters.transactionId || undefined,
+    endpoint: filters.endpoint || undefined,
     urlPattern: filters.urlPattern || undefined,
-    createdGte: filters.createdGte ? Number(filters.createdGte) : undefined,
+    method: filters.method || undefined,
+    apiKeyLast4: filters.apiKeyLast4 || undefined,
+    dateRange: filters.dateRange,
     // When inbound logs are disabled, only HTTP rows are requested so the
     // existing experience is unchanged. When enabled, an empty source means
     // "all sources" and a chosen value narrows the list.
     source: isInboundLogsEnabled ? filters.source || undefined : 'http',
   });
+
+  // Remounting the filters on Clear filters drops a text report still waiting for its typing pause.
+  const [filtersKey, setFiltersKey] = useState(0);
+  const handleClearFilters = () => {
+    clearFilters();
+    setFiltersKey((key) => key + 1);
+  };
 
   const logsData = logsResponse?.data || [];
   const totalCount = logsResponse?.total || 0;
@@ -93,7 +103,8 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
   useRegisterCopilotPageView(CopilotPageEnum.ACTIVITY, {
     viewing: buildRequestsViewing(
       searchParams,
-      selectedLogId ? { id: selectedLogId, method: selectedLog?.method, path: selectedLog?.path } : undefined
+      selectedLogId ? { id: selectedLogId, method: selectedLog?.method, path: selectedLog?.path } : undefined,
+      filters.dateRange
     ),
   });
 
@@ -113,7 +124,7 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
     setLastUpdated(new Date());
   };
 
-  if (!isLoading && logsData.length === 0 && !hasActiveFilters) {
+  if (!isPending && logsData.length === 0 && !hasActiveFilters) {
     return <RequestLogsEmptyState />;
   }
 
@@ -121,9 +132,10 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
     <div className="flex h-full flex-col p-2.5">
       <div className="flex items-center justify-between">
         <RequestsFilters
+          key={filtersKey}
           filters={filters}
           onFiltersChange={handleFiltersChange}
-          onClearFilters={clearFilters}
+          onClearFilters={handleClearFilters}
           hasActiveFilters={hasActiveFilters}
           showSourceFilter={isInboundLogsEnabled}
         />
@@ -135,7 +147,7 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
           <ResizablePanel defaultSize="50%" minSize="50%" id="logs-table-panel">
             <div className="flex h-full flex-col overflow-hidden">
               <div className="flex-1 overflow-auto">
-                <Table isLoading={isLoading} loadingRow={<LogsTableSkeletonRow />} loadingRowsCount={8}>
+                <Table isLoading={isPending} loadingRow={<LogsTableSkeletonRow />} loadingRowsCount={8}>
                   <TableHeader>
                     <TableRow>
                       <TableHead className="text-text-strong h-8 px-2 py-0">Requests</TableHead>
@@ -178,12 +190,12 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
                 </Table>
               </div>
 
-              {!isLoading && logsData.length === 0 && hasActiveFilters && (
+              {!isPending && logsData.length === 0 && hasActiveFilters && (
                 <div className="flex flex-1 items-center justify-center">
                   <div className="text-center">
                     <p className="text-foreground-600 mb-2">No requests found matching your filters</p>
                     <button
-                      onClick={clearFilters}
+                      onClick={handleClearFilters}
                       className="text-foreground-950 hover:text-foreground-600 text-sm font-medium underline"
                     >
                       Clear filters

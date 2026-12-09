@@ -7,14 +7,20 @@ import { UserSessionData } from '@novu/shared';
 import { captureException } from '@sentry/node';
 import { Response } from 'express';
 import { ZodError } from 'zod';
+import { AnalyticsLogsRequest } from './app/shared/framework/analytics-logs.guard';
 import { RequestWithReqId } from './app/shared/middleware/request-id.middleware';
-import { buildLog } from './app/shared/utils/mappers';
+import { buildLog, stripQuery } from './app/shared/utils/mappers';
 import { ErrorDto, ValidationErrorDto } from './error-dto';
 
 const ERROR_MSG_500 = `Internal server error, contact support and provide them with the errorId`;
 
 class ValidationPipeError {
   response: { message: string[] | string };
+}
+
+interface HttpErrorLike extends Error {
+  status: number;
+  expose: boolean;
 }
 
 interface MulterErrorLike extends Error {
@@ -30,7 +36,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
   async catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
-    const request = ctx.getRequest<RequestWithReqId>();
+    const request = ctx.getRequest<AnalyticsLogsRequest>();
     const errorDto = this.buildErrorResponse(exception, request);
 
     // TODO: In same cases the statusCode is a string. We should investigate why this is happening.
@@ -58,6 +64,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return;
     }
 
+    // For the row AnalyticsLogsGuard writes when the response closes, if the request was made with a secret API key
+    request._requestLogErrorDto = errorDto;
     response.status(statusCode).json(finalResponse);
   }
 
@@ -165,7 +173,25 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return this.handleMulterError(exception, request);
     }
 
+    if (this.isExposedClientHttpError(exception)) {
+      return this.buildErrorDto(request, exception.status, exception.message);
+    }
+
     return this.buildA5xxError(request, exception);
+  }
+
+  /**
+   * Errors created with `http-errors`, as thrown by body-parser/raw-body before a request
+   * reaches a controller: `request.aborted` when the client disconnects mid-body,
+   * `entity.parse.failed` for malformed JSON, unsupported charset/encoding, and so on.
+   * They aren't Nest HttpExceptions, so without this they would be reported as 500s.
+   * `expose` is set by http-errors only for 4xx errors whose message is safe to return.
+   */
+  private isExposedClientHttpError(exception: unknown): exception is HttpErrorLike {
+    if (!(exception instanceof Error)) return false;
+    const { status, expose } = exception as Partial<HttpErrorLike>;
+
+    return expose === true && typeof status === 'number' && status >= 400 && status < 500;
   }
 
   private isPayloadTooLargeError(exception: unknown) {
@@ -283,11 +309,4 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
 function safeHasProperty(obj: unknown, property: string): boolean {
   return typeof obj === 'object' && obj !== null && property in obj;
-}
-
-function stripQuery(url: string | undefined): string {
-  if (!url) return '';
-  const questionMark = url.indexOf('?');
-
-  return questionMark === -1 ? url : url.slice(0, questionMark);
 }

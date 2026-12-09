@@ -1,12 +1,16 @@
 import { Logger, OnModuleDestroy } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { OnGatewayConnection, OnGatewayDisconnect, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
-import { IDestroy } from '@novu/application-generic';
-import { ISubscriberJwt, ObservabilityBackgroundTransactionEnum, WebSocketEventEnum } from '@novu/shared';
+import { IDestroy, SubscriberTokensRequirement, VerifiedSubscriberSession } from '@novu/application-generic';
+import {
+  ObservabilityBackgroundTransactionEnum,
+  SubscriberSessionAuthMethodEnum,
+  WebSocketEventEnum,
+} from '@novu/shared';
 import { instrument } from '@socket.io/admin-ui';
-import { DefaultEventsMap, Server, Socket } from 'socket.io';
+import { DefaultEventsMap, RemoteSocket, Server, Socket } from 'socket.io';
 
 import { SubscriberOnlineService } from '../shared/subscriber-online';
+import { SubscriberSessionVerifier } from '../shared/subscriber-sessions';
 
 const nr = require('newrelic');
 
@@ -15,23 +19,23 @@ const LOG_CONTEXT = 'WSGateway';
 // Longer delays overflow setTimeout's 32-bit signed int and fire at once.
 const MAX_TIMEOUT_DELAY_MS = 2 ** 31 - 1;
 
-type SubscriberSession = ISubscriberJwt & { exp?: number };
-
 // socket.io's Redis adapter serializes this across instances, so it must stay plain JSON.
 type ConnectionData = {
   contextKeys?: string[];
-  session?: SubscriberSession;
+  session?: VerifiedSubscriberSession;
 };
 
 type Connection = Socket<DefaultEventsMap, DefaultEventsMap, DefaultEventsMap, ConnectionData>;
+type RemoteConnection = RemoteSocket<DefaultEventsMap, ConnectionData>;
 
 @WebSocketGateway()
 export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDestroy, OnModuleDestroy {
   private isShutdown = false;
 
   constructor(
-    private jwtService: JwtService,
-    private subscriberOnlineService: SubscriberOnlineService
+    private sessionVerifier: SubscriberSessionVerifier,
+    private subscriberOnlineService: SubscriberOnlineService,
+    private subscriberTokensRequirement: SubscriberTokensRequirement
   ) {}
 
   @WebSocketServer()
@@ -89,21 +93,6 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
     return connection.handshake.auth?.token || connection.handshake.query?.token;
   }
 
-  private async getSubscriber(token: string): Promise<SubscriberSession | undefined> {
-    let subscriber: SubscriberSession;
-
-    try {
-      subscriber = await this.jwtService.verify(token as string);
-      if (subscriber.aud !== 'widget_user') {
-        return;
-      }
-
-      return subscriber;
-    } catch (e) {
-      /* empty */
-    }
-  }
-
   /*
    * This method is called when a client disconnects from the server.
    * * When a shutdown is in progress, we opt out of updating the subscriber status,
@@ -147,10 +136,14 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
       return this.disconnect(connection);
     }
 
-    const subscriber = await this.getSubscriber(token);
+    const subscriber = await this.sessionVerifier.verify(token);
     if (!subscriber) {
       Logger.warn(`No subscriber was found for specified token ${connection.id}`, LOG_CONTEXT);
 
+      return this.disconnect(connection);
+    }
+
+    if (await this.refusesSession(subscriber)) {
       return this.disconnect(connection);
     }
 
@@ -188,7 +181,7 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
     }
 
     const safeContextKeys = contextKeys ?? [];
-    const sockets = await this.server.in(userId).fetchSockets();
+    const sockets = await this.closeRefusedSessions(await this.server.in(userId).fetchSockets());
 
     Logger.log(
       `Sending event ${event} to ${userId} with message contexts: ${safeContextKeys.length === 0 ? 'none' : safeContextKeys.join(', ')} (${sockets.length} socket(s))`,
@@ -211,6 +204,50 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
         );
       }
     }
+  }
+
+  // Connect only: a session without a token is refused when the requirement cannot be read
+  private async refusesSession({
+    authMethod,
+    organizationId,
+    environmentId,
+  }: VerifiedSubscriberSession): Promise<boolean> {
+    try {
+      if (!(await this.subscriberTokensRequirement.refusesSession({ authMethod, organizationId, environmentId }))) {
+        return false;
+      }
+      Logger.warn(`Refused a session in ${environmentId}: the environment requires a subscriber token`, LOG_CONTEXT);
+    } catch (error) {
+      Logger.error(error, `Refused a session in ${environmentId}: the requirement could not be read`, LOG_CONTEXT);
+    }
+
+    return true;
+  }
+
+  private async closeRefusedSessions(sockets: RemoteConnection[]): Promise<RemoteConnection[]> {
+    const nonTokenSession = sockets
+      .map((socket) => socket.data.session)
+      .find((session) => session && session.authMethod !== SubscriberSessionAuthMethodEnum.TOKEN);
+
+    if (
+      !nonTokenSession ||
+      !(await this.subscriberTokensRequirement.isRequiredForDelivery({
+        organizationId: nonTokenSession.organizationId,
+        environmentId: nonTokenSession.environmentId,
+      }))
+    ) {
+      return sockets;
+    }
+
+    return sockets.filter((socket) => {
+      if (socket.data.session?.authMethod === SubscriberSessionAuthMethodEnum.TOKEN) {
+        return true;
+      }
+
+      socket.disconnect();
+
+      return false;
+    });
   }
 
   private isExactMatch(messageContextKeys: string[], inboxContextKeys: string[]): boolean {

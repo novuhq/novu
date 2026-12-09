@@ -1,6 +1,8 @@
 import { checkNotificationMatchesFilter, isSameFilter, Notification, NotificationFilter, NovuError } from '@novu/js';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDataRef } from './internal/useDataRef';
+import { useIdentitySwitch } from './internal/useIdentitySwitch';
+import { useSocketReconnect } from './internal/useSocketReconnect';
 import { useWebSocketEvent } from './internal/useWebsocketEvent';
 import { useNovu, useRealtime } from './NovuProvider';
 
@@ -91,6 +93,13 @@ export type UseNotificationsResult = {
   fetchMore: () => Promise<void>;
 };
 
+// With the cache, `list` returns every cached page of the filter; without it, only the requested page.
+const appendPage = (shown: Notification[], page: Notification[]): Notification[] => {
+  const pageIds = new Set(page.map((notification) => notification.id));
+
+  return [...shown.filter((notification) => !pageIds.has(notification.id)), ...page];
+};
+
 export const useNotifications = (props?: UseNotificationsProps): UseNotificationsResult => {
   const {
     tags,
@@ -130,6 +139,7 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
   const length = data?.length;
   const after = length ? data[length - 1].id : undefined;
   const afterRef = useDataRef<string | undefined>(after);
+  const loadGenerationRef = useRef(0);
 
   useEffect(() => {
     const listener = ({
@@ -168,20 +178,38 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
     },
   });
 
+  const { begin } = useIdentitySwitch(novu, {
+    reset: () => {
+      setData(undefined);
+      setHasMore(false);
+      setError(undefined);
+      setIsLoading(!novu.isSignedOut);
+      setIsFetching(false);
+    },
+    refetch: () => void refetch(),
+  });
+
   const fetchNotifications = useCallback(
     async (options?: { refetch: boolean }) => {
+      const isCurrent = begin();
+      if (!isCurrent) {
+        return;
+      }
       if (options?.refetch) {
+        loadGenerationRef.current += 1;
         setError(undefined);
         setIsLoading(true);
         setIsFetching(false);
       }
       setIsFetching(true);
+      const loadGeneration = loadGenerationRef.current;
+      const cursor = options?.refetch ? undefined : afterRef.current;
 
-      const response = await novu.notifications.list({
-        ...filterRef.current,
-        limit,
-        after: options?.refetch ? undefined : afterRef.current,
-      });
+      const response = await novu.notifications.list({ ...filterRef.current, limit, after: cursor });
+
+      if (!isCurrent() || loadGeneration !== loadGenerationRef.current) {
+        return;
+      }
 
       if (response.error) {
         setError(response.error);
@@ -191,24 +219,28 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
       } else if (response.data) {
         const responseData = response.data;
         onSuccess?.(responseData.notifications);
-        setData(responseData.notifications);
+        setData((shown) =>
+          cursor && shown ? appendPage(shown, responseData.notifications) : responseData.notifications
+        );
         setHasMore(responseData.hasMore);
         setIsLoading(false);
         setIsFetching(false);
       }
     },
-    [novu, filterRef, afterRef, limit, onError, onSuccess]
+    [novu, filterRef, afterRef, limit, onError, onSuccess, begin]
   );
 
   useEffect(() => {
     novu.notifications.clearCache({ filter: filterRef.current });
-    fetchNotifications({ refetch: true });
+    void fetchNotifications({ refetch: true });
   }, [filterRef, novu, JSON.stringify(filterRef.current), fetchNotifications]);
 
   const refetch = useCallback(() => {
     novu.notifications.clearCache({ filter: filterRef.current });
     return fetchNotifications({ refetch: true });
   }, [filterRef, novu, fetchNotifications]);
+
+  useSocketReconnect(novu, () => void refetch(), realtime);
 
   const fetchMore = useCallback(async () => {
     if (!hasMore || isFetching) return;

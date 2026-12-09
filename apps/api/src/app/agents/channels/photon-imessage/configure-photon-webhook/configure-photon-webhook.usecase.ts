@@ -1,12 +1,20 @@
 import { Injectable } from '@nestjs/common';
-import { decryptCredentials, encryptSecret, InstrumentUsecase, PinoLogger } from '@novu/application-generic';
-import { AgentIntegrationRepository, AgentRepository, IntegrationRepository } from '@novu/dal';
-import { ChatProviderIdEnum } from '@novu/shared';
+import {
+  AuditLogService,
+  decryptCredentials,
+  encryptSecret,
+  InstrumentUsecase,
+  PinoLogger,
+} from '@novu/application-generic';
+import { AgentIntegrationRepository, AgentRepository, type IntegrationEntity, IntegrationRepository } from '@novu/dal';
+import { AuditActionEnum, ChatProviderIdEnum } from '@novu/shared';
+import { integrationResource } from '../../../../integrations/utils/integration-audit';
 
 import {
   isAgentWebhookUrl,
   resolveAgentIntegrationForWebhook,
 } from '../../shared/resolve-agent-integration-webhook.util';
+import { toLoggablePhotonError } from '../shared/photon-log-error';
 import {
   createPhotonWebhook,
   deletePhotonWebhooks,
@@ -40,7 +48,8 @@ export class ConfigurePhotonWebhook {
     private readonly agentRepository: AgentRepository,
     private readonly integrationRepository: IntegrationRepository,
     private readonly agentIntegrationRepository: AgentIntegrationRepository,
-    private readonly logger: PinoLogger
+    private readonly logger: PinoLogger,
+    private readonly auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -123,6 +132,7 @@ export class ConfigurePhotonWebhook {
       const createdWebhook = await createPhotonWebhook(photonCredentials, callbackUrl);
 
       // Photon-issued, returned once — persist immediately or the registration is unverifiable.
+      const savedSecret = encryptSecret(createdWebhook.signingSecret);
       try {
         await this.integrationRepository.update(
           {
@@ -133,7 +143,7 @@ export class ConfigurePhotonWebhook {
           // The v0 secret: Spectrum production signs deliveries with the native
           // X-Spectrum-Signature scheme only (Standard Webhooks is a future
           // Spectrum refactor; standardSigningSecret is returned but unused).
-          { $set: { 'credentials.token': encryptSecret(createdWebhook.signingSecret) } }
+          { $set: { 'credentials.token': savedSecret } }
         );
       } catch (persistError) {
         /*
@@ -144,28 +154,30 @@ export class ConfigurePhotonWebhook {
          */
         await deletePhotonWebhooks(photonCredentials, [createdWebhook.id]).catch((cleanupError) => {
           this.logger.error(
-            { err: cleanupError, integrationId: integration._id, webhookId: createdWebhook.id },
+            { err: toLoggablePhotonError(cleanupError), integrationId: integration._id, webhookId: createdWebhook.id },
             'Photon auto-configure: failed to clean up webhook after secret persistence failed — delete it in the Photon dashboard before reconfiguring'
           );
         });
         throw persistError;
       }
+
+      // Set outside the integration update, so recorded here: a secret, shown only as changed.
+      await this.auditLogService.record(command.organizationId, () => ({
+        action: AuditActionEnum.INTEGRATION_UPDATED,
+        environmentId: command.environmentId,
+        resource: integrationResource(integration),
+        before: { credentials: { token: integration.credentials?.token } },
+        after: { credentials: { token: savedSecret } },
+      }));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.warn(
-        { err, agentId: agent._id, integrationId: integration._id },
+        { err: toLoggablePhotonError(err), agentId: agent._id, integrationId: integration._id },
         'Photon auto-configure: webhook registration failed'
       );
 
       if (deletedOwnRegistration) {
-        // The old registration (and its secret) is gone; clearing the stored token
-        // keeps the UI showing unconfigured instead of a green state with no webhook.
-        await this.integrationRepository
-          .update(
-            { _id: integration._id, _environmentId: command.environmentId, _organizationId: command.organizationId },
-            { $unset: { 'credentials.token': '' } }
-          )
-          .catch(() => {});
+        await this.clearStoredSecret(command, integration);
       }
 
       return {
@@ -184,5 +196,30 @@ export class ConfigurePhotonWebhook {
       callbackUrl,
       ...(existingNovuWebhookUrls.length > 0 ? { existingNovuWebhookUrls } : {}),
     };
+  }
+
+  /**
+   * The old registration (and its secret) is gone; clearing the stored token keeps the UI showing unconfigured
+   * instead of a green state with no webhook. Clearing it is a change too: recorded as one, the secret shown only as
+   * changed.
+   */
+  private async clearStoredSecret(command: ConfigurePhotonWebhookCommand, integration: IntegrationEntity) {
+    const cleared = await this.integrationRepository
+      .update(
+        { _id: integration._id, _environmentId: command.environmentId, _organizationId: command.organizationId },
+        { $unset: { 'credentials.token': '' } }
+      )
+      .then(() => true)
+      .catch(() => false);
+
+    if (cleared) {
+      await this.auditLogService.record(command.organizationId, () => ({
+        action: AuditActionEnum.INTEGRATION_UPDATED,
+        environmentId: command.environmentId,
+        resource: integrationResource(integration),
+        before: { credentials: { token: integration.credentials?.token } },
+        after: { credentials: { token: undefined } },
+      }));
+    }
   }
 }

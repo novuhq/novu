@@ -1,6 +1,8 @@
-import { CredentialsKeyEnum, IConfigCredential } from '@novu/shared';
+import { IConfigCredential, isMaskedSecret } from '@novu/shared';
 import { ReactNode } from 'react';
 import { Control, ControllerFieldState, ControllerRenderProps, useWatch } from 'react-hook-form';
+import { RiArrowRightUpLine } from 'react-icons/ri';
+import { Button } from '@/components/primitives/button';
 import { CopyButton } from '@/components/primitives/copy-button';
 import { Input } from '@/components/primitives/input';
 import { SecretInput } from '@/components/primitives/secret-input';
@@ -8,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/primitives/switch';
 import { Textarea } from '@/components/primitives/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
+import { cn } from '@/utils/ui';
 import { useEnvironment } from '../../../context/environment/hooks';
 import {
   FormControl,
@@ -18,30 +21,86 @@ import {
 } from '../../primitives/form/form';
 import { InlineToast } from '../../primitives/inline-toast';
 import { IntegrationFormData } from '../types';
+import { useCredentialLink } from './credential-link-context';
+import { credentialNoun, useCredentialsReplacement } from './credentials-replacement-context';
 import { DescriptionWithLinks } from './description-with-links';
-import { credentialValueToInputString } from './utils/helpers';
+import { useSecretReplacement } from './hooks/use-secret-replacement';
+import { MaskedSecretField, SavedSecretField, VerifyingSecretField } from './saved-secret-field';
+import { credentialValueToInputString, isSecureCredential } from './utils/helpers';
 
-const SECURE_CREDENTIALS = [
-  CredentialsKeyEnum.ApiKey,
-  CredentialsKeyEnum.ApiToken,
-  CredentialsKeyEnum.SecretKey,
-  CredentialsKeyEnum.Token,
-  CredentialsKeyEnum.Password,
-  CredentialsKeyEnum.ServiceAccount,
-  CredentialsKeyEnum.SigningSecret,
-];
+/** The field's explanation for the "i" next to its label: its tooltip and its description, when it has them. */
+function getCredentialTooltip(credential: IConfigCredential): ReactNode {
+  const parts = [credential.tooltip?.text, credential.description].filter((part): part is string => !!part);
+  if (parts.length === 0) return undefined;
 
-function FormLabel({ credential, tooltip }: { credential: IConfigCredential; tooltip?: ReactNode }) {
   return (
+    <div className="flex max-w-[280px] flex-col gap-1">
+      {parts.map((part) => (
+        <DescriptionWithLinks key={part} description={part} links={credential.links} />
+      ))}
+    </div>
+  );
+}
+
+function FormLabel({
+  credential,
+  tooltip,
+  label,
+}: {
+  credential: IConfigCredential;
+  tooltip?: ReactNode;
+  /** In place of the credential's name, e.g. "New API key" while a saved secret is replaced. */
+  label?: string;
+}) {
+  const link = useCredentialLink(credential.key);
+  const formLabel = (
     <PrimitiveFormLabel
       htmlFor={credential.key}
       required={credential.required}
       optional={!credential.required}
       tooltip={tooltip}
     >
-      {credential.displayName}
+      {label ?? credential.displayName}
     </PrimitiveFormLabel>
   );
+
+  if (!link) return formLabel;
+
+  return (
+    <div className="flex items-center justify-between gap-2">
+      {formLabel}
+      <a
+        href={link.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-label-xs text-text-soft hover:text-text-sub inline-flex shrink-0 items-center gap-1"
+      >
+        {link.label}
+        <RiArrowRightUpLine className="size-3.5" />
+      </a>
+    </div>
+  );
+}
+
+/**
+ * How a saved secret in a group replaced as one reads while it is replaced: "New API key", and while the new one is
+ * checked, what it is checked with.
+ */
+function useGroupSecretState(credential: IConfigCredential, savedValue: string | undefined, newValue: string) {
+  const group = useCredentialsReplacement();
+  const isNew = !!group?.isReplacing && !!savedValue;
+  const noun = credentialNoun(credential.displayName);
+
+  return {
+    label: isNew ? `New ${noun}` : undefined,
+    // Only a secret that was typed is checked; one left empty keeps its saved value.
+    verifyingHint:
+      group?.isVerifying && newValue
+        ? group.isSaving
+          ? `Saving the new ${noun}…`
+          : `Checking the new ${noun}${group.providerName ? ` with ${group.providerName}` : ''}…`
+        : undefined,
+  };
 }
 
 function SwitchInput({
@@ -142,28 +201,88 @@ function DropdownInput({
   );
 }
 
+function CancelReplaceButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button type="button" variant="secondary" mode="ghost" size="sm" onClick={onClick}>
+      Cancel
+    </Button>
+  );
+}
+
 function TextareaInput({
   credential,
   field,
   isReadOnly,
+  tooltip,
+  savedValue,
 }: {
   credential: IConfigCredential;
   field: ControllerRenderProps<IntegrationFormData>;
   isReadOnly?: boolean;
+  tooltip?: ReactNode;
+  /** The mask of the secret on the server, for a multi-line secret such as a service account file. */
+  savedValue?: string;
 }) {
+  const stringValue = typeof field.value === 'string' ? field.value : undefined;
+  const group = useCredentialsReplacement();
+  const secret = useSecretReplacement({
+    value: stringValue,
+    savedValue,
+    onChange: field.onChange,
+    isReplacing: group?.isReplacing,
+    requireNewValue: !!group && credential.required,
+  });
+  // The group's "Replace credentials" makes the field editable, so it has no Replace or Cancel of its own.
+  const canCancel = secret.canCancel && !group;
+  const groupSecret = useGroupSecretState(credential, savedValue, secret.inputValue);
+
+  if (groupSecret.verifyingHint) {
+    return (
+      <>
+        <FormLabel credential={credential} tooltip={tooltip} label={groupSecret.label} />
+        <VerifyingSecretField id={credential.key} hint={groupSecret.verifyingHint} />
+      </>
+    );
+  }
+
+  if (secret.isSaved) {
+    return (
+      <>
+        <FormLabel credential={credential} tooltip={tooltip} label={groupSecret.label} />
+        {group ? (
+          <MaskedSecretField id={credential.key} maskedValue={stringValue ?? ''} />
+        ) : (
+          <SavedSecretField
+            id={credential.key}
+            label={credential.displayName}
+            maskedValue={stringValue ?? ''}
+            isReadOnly={isReadOnly}
+            onReplace={secret.startReplacing}
+          />
+        )}
+      </>
+    );
+  }
+
   return (
     <>
-      <FormLabel credential={credential} />
+      <FormLabel credential={credential} tooltip={tooltip} label={groupSecret.label} />
       <FormControl>
         <Textarea
           id={credential.key}
           placeholder={credential.placeholder ?? `Enter ${credential.displayName.toLowerCase()}`}
-          value={credentialValueToInputString(field.value)}
-          onChange={field.onChange}
+          value={secret.canCancel ? secret.inputValue : credentialValueToInputString(field.value)}
+          onChange={(event) => secret.onInputChange(event.target.value)}
           rows={7}
           disabled={isReadOnly}
+          autoFocus={secret.isReplacing && !group}
         />
       </FormControl>
+      {canCancel && !isReadOnly && (
+        <div className="flex justify-end">
+          <CancelReplaceButton onClick={secret.cancel} />
+        </div>
+      )}
     </>
   );
 }
@@ -172,25 +291,77 @@ function SecretInputControl({
   credential,
   field,
   isReadOnly,
+  tooltip,
+  hasError,
+  savedValue,
 }: {
   credential: IConfigCredential;
   field: ControllerRenderProps<IntegrationFormData>;
   isReadOnly?: boolean;
+  tooltip?: ReactNode;
+  hasError?: boolean;
+  /** The mask of the secret on the server, when there is one. */
+  savedValue?: string;
 }) {
-  const stringValue = typeof field.value === 'string' ? field.value : '';
+  const stringValue = typeof field.value === 'string' ? field.value : undefined;
+  const group = useCredentialsReplacement();
+  const secret = useSecretReplacement({
+    value: stringValue,
+    savedValue,
+    onChange: field.onChange,
+    isReplacing: group?.isReplacing,
+    requireNewValue: !!group && credential.required,
+  });
+  // The group's "Replace credentials" makes the field editable, so it has no Replace or Cancel of its own.
+  const canCancel = secret.canCancel && !group;
+  const groupSecret = useGroupSecretState(credential, savedValue, secret.inputValue);
+
+  if (groupSecret.verifyingHint) {
+    return (
+      <>
+        <FormLabel credential={credential} tooltip={tooltip} label={groupSecret.label} />
+        <VerifyingSecretField id={credential.key} hint={groupSecret.verifyingHint} />
+      </>
+    );
+  }
+
+  if (secret.isSaved) {
+    return (
+      <>
+        <FormLabel credential={credential} tooltip={tooltip} label={groupSecret.label} />
+        {group ? (
+          <MaskedSecretField id={credential.key} maskedValue={stringValue ?? ''} />
+        ) : (
+          <SavedSecretField
+            id={credential.key}
+            label={credential.displayName}
+            maskedValue={stringValue ?? ''}
+            isReadOnly={isReadOnly}
+            onReplace={secret.startReplacing}
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <>
-      <FormLabel credential={credential} />
-      <FormControl>
-        <SecretInput
-          id={credential.key}
-          placeholder={`Enter ${credential.displayName.toLowerCase()}`}
-          value={stringValue}
-          onChange={field.onChange}
-          disabled={isReadOnly}
-        />
-      </FormControl>
+      <FormLabel credential={credential} tooltip={tooltip} label={groupSecret.label} />
+      <div className="flex items-center gap-1.5">
+        <FormControl>
+          <SecretInput
+            id={credential.key}
+            placeholder={`Enter ${credential.displayName.toLowerCase()}`}
+            value={secret.inputValue}
+            onChange={secret.onInputChange}
+            disabled={isReadOnly}
+            hasError={hasError}
+            // Replace swaps the saved secret for this input, so typing can start right away.
+            autoFocus={secret.isReplacing && !group}
+          />
+        </FormControl>
+        {canCancel && !isReadOnly && <CancelReplaceButton onClick={secret.cancel} />}
+      </div>
     </>
   );
 }
@@ -200,23 +371,25 @@ function TextInputControl({
   field,
   fieldState,
   isReadOnly,
+  tooltip,
 }: {
   credential: IConfigCredential;
   field: ControllerRenderProps<IntegrationFormData>;
   fieldState: ControllerFieldState;
   isReadOnly?: boolean;
+  tooltip?: ReactNode;
 }) {
   const stringValue = typeof field.value === 'string' ? field.value : '';
 
   return (
     <>
-      <FormLabel credential={credential} />
+      <FormLabel credential={credential} tooltip={tooltip} />
       <FormControl>
         <Input
           size={'md'}
           id={credential.key}
           type="text"
-          placeholder={`Enter ${credential.displayName.toLowerCase()}`}
+          placeholder={credential.placeholder ?? `Enter ${credential.displayName.toLowerCase()}`}
           value={stringValue}
           onChange={field.onChange}
           onBlur={field.onBlur}
@@ -311,6 +484,7 @@ function InputControl({
   integrationId,
   integrationEnvironmentId,
   tooltip,
+  savedValue,
 }: {
   credential: IConfigCredential;
   field: ControllerRenderProps<IntegrationFormData>;
@@ -321,6 +495,7 @@ function InputControl({
   integrationId?: string;
   integrationEnvironmentId?: string;
   tooltip?: ReactNode;
+  savedValue?: string;
 }) {
   if (credential.type === 'pushResources') {
     return (
@@ -350,14 +525,40 @@ function InputControl({
   }
 
   if (credential.type === 'textarea') {
-    return <TextareaInput credential={credential} field={field} isReadOnly={isReadOnly} />;
+    return (
+      <TextareaInput
+        credential={credential}
+        field={field}
+        isReadOnly={isReadOnly}
+        tooltip={tooltip}
+        savedValue={savedValue}
+      />
+    );
   }
 
-  if (SECURE_CREDENTIALS.includes(credential.key as CredentialsKeyEnum)) {
-    return <SecretInputControl credential={credential} field={field} isReadOnly={isReadOnly} />;
+  // A setting the API returns masked (the webhook signing key) is a saved secret too.
+  if (isSecureCredential(credential) || !!savedValue || isMaskedSecret(field.value)) {
+    return (
+      <SecretInputControl
+        credential={credential}
+        field={field}
+        isReadOnly={isReadOnly}
+        tooltip={tooltip}
+        hasError={!!fieldState.error}
+        savedValue={savedValue}
+      />
+    );
   }
 
-  return <TextInputControl credential={credential} field={field} fieldState={fieldState} isReadOnly={isReadOnly} />;
+  return (
+    <TextInputControl
+      credential={credential}
+      field={field}
+      fieldState={fieldState}
+      isReadOnly={isReadOnly}
+      tooltip={tooltip}
+    />
+  );
 }
 
 export function CredentialSection({
@@ -378,6 +579,10 @@ export function CredentialSection({
   integrationId?: string;
 }) {
   const integrationEnvironmentId = useWatch({ control, name: 'environmentId' });
+  // In a group replaced as one, every field stays read-only until "Replace credentials" is clicked.
+  const group = useCredentialsReplacement();
+  // While new credentials are checked they stay as they were sent, so the answer matches what Save would store.
+  const isLocked = isReadOnly || (!!group && (!group.isReplacing || !!group.isVerifying));
 
   return (
     <FormField
@@ -386,40 +591,51 @@ export function CredentialSection({
       name={`${name}.${credential.key}`}
       rules={{
         required: credential.required ? `${credential.displayName} is required` : false,
-        validate: credential.validation?.validate,
-        pattern: credential.validation?.pattern
-          ? {
-              value: credential.validation.pattern,
-              message: credential.validation.message || 'Invalid format',
-            }
-          : undefined,
-      }}
-      render={({ field, fieldState }) => (
-        <FormItem className="mb-2">
-          <InputControl
-            credential={credential}
-            field={field}
-            fieldState={fieldState}
-            isReadOnly={isReadOnly}
-            isDisabledWithSwitch={isDisabledWithSwitch}
-            disabledSwitchMessage={disabledSwitchMessage}
-            integrationId={integrationId}
-            integrationEnvironmentId={integrationEnvironmentId}
-            tooltip={
-              credential.tooltip?.text ? (
-                <DescriptionWithLinks description={credential.tooltip?.text} links={credential.links} />
-              ) : undefined
-            }
-          />
+        // A saved secret arrives masked, so there is no value to check until it is replaced.
+        validate: (value) => {
+          if (isMaskedSecret(value)) return true;
 
-          <FormMessage>
-            {fieldState.error?.message ||
-              (credential.description && (
-                <DescriptionWithLinks description={credential.description} links={credential.links} />
-              ))}
-          </FormMessage>
-        </FormItem>
-      )}
+          const pattern = credential.validation?.pattern;
+          if (pattern && typeof value === 'string' && value !== '' && !pattern.test(value)) {
+            return credential.validation?.message || 'Invalid format';
+          }
+
+          return credential.validation?.validate?.(value) ?? true;
+        },
+      }}
+      render={({ field, fieldState, formState }) => {
+        const defaultValue = formState.defaultValues?.[name]?.[credential.key];
+        const savedValue = isMaskedSecret(defaultValue) ? defaultValue : undefined;
+
+        return (
+          <FormItem
+            className={cn(
+              'mb-2',
+              // A locked value is still read, so it shows in the same grey as a saved secret's mask, not the faded
+              // disabled one; an empty field keeps its faded placeholder.
+              group &&
+                (!group.isReplacing || group.isVerifying) &&
+                '[&_input:disabled]:text-text-sub [&_textarea:disabled]:text-text-sub [&_[role=combobox]:disabled]:opacity-100 [&_[role=combobox]:disabled]:text-text-sub'
+            )}
+          >
+            <InputControl
+              credential={credential}
+              field={field}
+              fieldState={fieldState}
+              isReadOnly={isLocked}
+              isDisabledWithSwitch={isDisabledWithSwitch}
+              disabledSwitchMessage={disabledSwitchMessage}
+              integrationId={integrationId}
+              integrationEnvironmentId={integrationEnvironmentId}
+              tooltip={getCredentialTooltip(credential)}
+              savedValue={savedValue}
+            />
+
+            {/* The explanation sits behind the label's "i"; only a validation error shows under the field. */}
+            {fieldState.error?.message && <FormMessage>{fieldState.error.message}</FormMessage>}
+          </FormItem>
+        );
+      }}
     />
   );
 }

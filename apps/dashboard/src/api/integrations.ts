@@ -3,6 +3,7 @@ import {
   IEnvironment,
   IIntegration,
   IntegrationKindEnum,
+  type ITestIntegrationConnectionResponse,
   type WhatsAppSignupLinkStatus,
 } from '@novu/shared';
 
@@ -25,6 +26,8 @@ export type CreateIntegrationData = {
   channel?: ChannelTypeEnum;
   kind?: IntegrationKindEnum;
   credentials: Record<string, unknown>;
+  /** Duplicating: the integration whose stored secrets replace the masked values in `credentials`. */
+  secretsSourceIntegrationId?: string;
   configurations?: Record<string, string>;
   name: string;
   identifier?: string;
@@ -32,6 +35,8 @@ export type CreateIntegrationData = {
   primary?: boolean;
   _environmentId?: string;
   rules?: Record<string, unknown> | null;
+  /** Legacy routing filters; the API ignores them when `rules` is set. */
+  conditions?: IIntegration['conditions'];
 };
 
 export enum CheckIntegrationResponseEnum {
@@ -136,7 +141,12 @@ export async function autoConfigureIntegration(integrationId: string, environmen
   return response.data;
 }
 
-export async function updateIntegration(integrationId: string, data: UpdateIntegrationData, environment: IEnvironment) {
+/** Updates only the fields given; the rest of the integration stays as it is. */
+export async function updateIntegration(
+  integrationId: string,
+  data: Partial<UpdateIntegrationData>,
+  environment: IEnvironment
+) {
   return await put<IIntegration>(`/integrations/${integrationId}`, {
     body: data,
     environment: environment,
@@ -145,7 +155,10 @@ export async function updateIntegration(integrationId: string, data: UpdateInteg
 
 export type SlackQuickSetupParams = {
   configToken: string;
-  agentId: string;
+  /** The Slack app's name; defaults to the integration name. */
+  appName?: string;
+  /** Leave out to create a notifications app, which only sends messages. */
+  agentId?: string;
   subscriberId?: string;
   connectionIdentifier?: string;
 };
@@ -154,11 +167,13 @@ export async function slackQuickSetup(
   integrationId: string,
   params: SlackQuickSetupParams,
   environment: IEnvironment
-): Promise<void> {
-  await post(`/integrations/${integrationId}/slack-quick-setup`, {
+): Promise<{ appId?: string }> {
+  const response = await post<{ data: { appId?: string } }>(`/integrations/${integrationId}/slack-quick-setup`, {
     body: params,
     environment,
   });
+
+  return response.data ?? {};
 }
 
 export type WhatsAppEmbeddedSignupParams = {
@@ -166,7 +181,8 @@ export type WhatsAppEmbeddedSignupParams = {
   wabaId: string;
   phoneNumberId: string;
   integrationIdentifier: string;
-  agentIdentifier: string;
+  /** Leave out to only save the credentials, with no agent webhook, as the integration store does. */
+  agentIdentifier?: string;
 };
 
 export type WhatsAppEmbeddedSignupResult = {
@@ -186,6 +202,35 @@ export type WhatsAppEmbeddedSignupResult = {
     message: string;
   };
 };
+
+/** DMs the signed-in user a test message from the Slack integration they added to their workspace. */
+export async function sendSlackTestMessage(integrationId: string, environment: IEnvironment): Promise<void> {
+  await post(`/integrations/${integrationId}/slack-test-message`, { environment });
+}
+
+export type IntegrationTestMessageResult = {
+  sent: true;
+  /** Where the test went: the signed-in user's own address, or the phone number they typed. */
+  to?: string;
+};
+
+/**
+ * Sends Novu's fixed test message through the integration: to the signed-in user, or to the integration's own
+ * endpoint for the webhook providers, or to a typed phone number for SMS and WhatsApp.
+ */
+export async function sendIntegrationTestMessage(
+  integrationId: string,
+  environment: IEnvironment,
+  /** A phone number in E.164, for the providers whose test goes to a number the user types. */
+  to?: string
+): Promise<IntegrationTestMessageResult> {
+  const { data } = await post<{ data: IntegrationTestMessageResult }>(`/integrations/${integrationId}/test-message`, {
+    environment,
+    body: to ? { to } : undefined,
+  });
+
+  return data;
+}
 
 export async function completeWhatsAppEmbeddedSignup(
   params: WhatsAppEmbeddedSignupParams,
@@ -218,6 +263,23 @@ export async function getAzureSetupOauthUrl(
   const { data } = await get<{ data: { url: string } }>(
     `/integrations/${integrationId}/msteams-azure-setup/oauth-url`,
     { environment }
+  );
+
+  return data;
+}
+
+/**
+ * Checks the integration's stored credentials against its provider. Read-only: it never pauses anything itself.
+ * `credentials`, such as a replacement not saved yet, are checked in place of the stored ones; masked values keep them.
+ */
+export async function testIntegrationConnection(
+  integrationId: string,
+  environment: IEnvironment,
+  credentials?: Record<string, unknown>
+): Promise<ITestIntegrationConnectionResponse> {
+  const { data } = await post<{ data: ITestIntegrationConnectionResponse }>(
+    `/integrations/${integrationId}/test-connection`,
+    { environment, ...(credentials ? { body: { credentials } } : {}) }
   );
 
   return data;
@@ -401,6 +463,7 @@ export async function completeWhatsAppSignupPublic(
   return unwrapEnvelope(data) as WhatsAppEmbeddedSignupResult;
 }
 
+// biome-ignore lint/plugin: pre-existing; raw response bodies are parsed by each caller
 async function safeJson(response: Response): Promise<unknown> {
   try {
     return await response.json();
@@ -414,6 +477,7 @@ async function safeJson(response: Response): Promise<unknown> {
  * `{ data: ... }` envelope from the API's `ResponseInterceptor` must be
  * unwrapped manually.
  */
+// biome-ignore lint/plugin: pre-existing; raw response bodies are parsed by each caller
 function unwrapEnvelope(data: unknown): unknown {
   if (data && typeof data === 'object' && 'data' in (data as Record<string, unknown>)) {
     return (data as { data: unknown }).data;
@@ -450,4 +514,104 @@ function extractErrorCode(data: unknown): SubmitIntegrationStoreTelegramMobileCr
   }
 
   return 'unknown';
+}
+
+export type MailgunDomain = {
+  name: string;
+  /** Mailgun's verification state, e.g. "active" or "unverified". */
+  state: string;
+  isSandbox: boolean;
+  region: 'us' | 'eu';
+};
+
+export type ListMailgunDomainsResult = {
+  /** "unauthorized": Mailgun refused the key, or it is a domain's sending key, which can't list domains. */
+  status: 'ok' | 'unauthorized' | 'unreachable';
+  domains: MailgunDomain[];
+};
+
+/** The sending domains a Mailgun API key can see, for the connect form. The key is not stored. */
+export async function listMailgunDomains(
+  apiKey: string,
+  environment: IEnvironment,
+  signal?: AbortSignal
+): Promise<ListMailgunDomainsResult> {
+  const { data } = await post<{ data: ListMailgunDomainsResult }>('/integrations/mailgun/domains', {
+    environment,
+    body: { apiKey },
+    signal,
+  });
+
+  return data;
+}
+
+export type PostmarkServer = {
+  name: string;
+  /** "Sandbox" servers accept mail but never deliver it. */
+  deliveryType: 'Live' | 'Sandbox';
+  /** The server's page in Postmark. */
+  serverLink?: string;
+  trackOpens: boolean;
+  /** None, HtmlAndText, HtmlOnly or TextOnly. */
+  trackLinks: string;
+};
+
+export type PostmarkSender = { email: string; name?: string };
+
+export type GetPostmarkServerResult = {
+  /** "unauthorized": Postmark refused the token: a wrong one, or an account token, which can't send. */
+  status: 'ok' | 'unauthorized' | 'unreachable';
+  server?: PostmarkServer;
+  /** The From addresses the server sent from lately, most used first. */
+  senders: PostmarkSender[];
+};
+
+/** The server a Postmark server token belongs to and its recent senders, for the connect form. The token is not stored. */
+export async function getPostmarkServer(
+  apiKey: string,
+  environment: IEnvironment,
+  signal?: AbortSignal
+): Promise<GetPostmarkServerResult> {
+  const { data } = await post<{ data: GetPostmarkServerResult }>('/integrations/postmark/server', {
+    environment,
+    body: { apiKey },
+    signal,
+  });
+
+  return data;
+}
+
+export type BrevoAccount = {
+  companyName?: string;
+  email?: string;
+  /** free, payAsYouGo or subscription. */
+  planType?: string;
+};
+
+export type GetBrevoAccountResult = {
+  /**
+   * "unauthorized": Brevo refused the key: a wrong one, or an SMTP key. "ipBlocked": the key is valid, but the account
+   * only accepts API calls from its Authorised IPs, which Novu's servers aren't.
+   */
+  status: 'ok' | 'unauthorized' | 'ipBlocked' | 'unreachable';
+  account?: BrevoAccount;
+  /** The account's active senders. */
+  senders: { email: string; name?: string }[];
+  /** False when Brevo didn't list the senders, so an empty list says nothing about the account. */
+  areSendersListed: boolean;
+};
+
+/** The account a Brevo API key belongs to and its active senders, for the connect form. The key is not stored. */
+export async function getBrevoAccount(
+  apiKey: string,
+  environment: IEnvironment,
+  signal?: AbortSignal
+): Promise<GetBrevoAccountResult> {
+  const { data } = await post<{ data: GetBrevoAccountResult }>('/integrations/brevo/account', {
+    environment,
+    body: { apiKey },
+    signal,
+  });
+
+  return data;
 }

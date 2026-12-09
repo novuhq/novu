@@ -1,5 +1,6 @@
 import type { ChannelEndpointResponse, ListChannelEndpointsArgs, NovuError } from '@novu/js';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useIdentitySwitch } from './internal/useIdentitySwitch';
 import { useNovu } from './NovuProvider';
 
 export type UseChannelEndpointsProps = ListChannelEndpointsArgs & {
@@ -33,8 +34,22 @@ export const useChannelEndpoints = (props: UseChannelEndpointsProps = {}): UseCh
   const [isLoading, setIsLoading] = useState(true);
   const [isFetching, setIsFetching] = useState(false);
 
+  const { begin } = useIdentitySwitch(novu, {
+    reset: () => {
+      setEndpoints([]);
+      setError(undefined);
+      setIsLoading(!novu.isSignedOut);
+      setIsFetching(false);
+    },
+    refetch: () => void fetchEndpoints({ refetch: true }),
+  });
+
   const fetchEndpoints = useCallback(
     async (options?: { refetch: boolean }) => {
+      const isCurrent = begin();
+      if (!isCurrent) {
+        return;
+      }
       const { onSuccess, onError, ...listArgs } = propsRef.current;
 
       if (options?.refetch) {
@@ -46,6 +61,9 @@ export const useChannelEndpoints = (props: UseChannelEndpointsProps = {}): UseCh
 
       try {
         const response = await novu.channelEndpoints.list(listArgs);
+        if (!isCurrent()) {
+          return;
+        }
 
         if (response.error) {
           setError(response.error as NovuError);
@@ -55,14 +73,16 @@ export const useChannelEndpoints = (props: UseChannelEndpointsProps = {}): UseCh
           onSuccess?.(response.data);
         }
       } catch (err) {
+        if (!isCurrent()) {
+          return;
+        }
         setError(err as NovuError);
         onError?.(err as NovuError);
-      } finally {
-        setIsLoading(false);
-        setIsFetching(false);
       }
+      setIsLoading(false);
+      setIsFetching(false);
     },
-    [novu]
+    [novu, begin]
   );
 
   useEffect(() => {
@@ -73,8 +93,11 @@ export const useChannelEndpoints = (props: UseChannelEndpointsProps = {}): UseCh
         'channel-endpoint.link.resolved',
       ] as const
     ).map((event) =>
-      novu.on(event, () => {
-        void fetchEndpoints({ refetch: true });
+      novu.on(event, ({ error }) => {
+        // A change that failed changed nothing. While signed out, a refetch would only show SignedOutError.
+        if (!error) {
+          void fetchEndpoints({ refetch: true });
+        }
       })
     );
 

@@ -5,7 +5,7 @@ import {
   requiresStandaloneRedis,
 } from '@novu/application-generic';
 import { JobTopicNameEnum, QueueBackend, StringifyEnv } from '@novu/shared';
-import { bool, CleanedEnv, cleanEnv, makeValidator, num, port, str, ValidatorSpec } from 'envalid';
+import { bool, CleanedEnv, cleanEnv, makeValidator, num, port, str, url, ValidatorSpec } from 'envalid';
 
 // Accepts the same values the Redis providers parse (true/false, 1/0, yes/no, on/off).
 const tlsFlag = makeValidator(parseTlsFlagEnvValue);
@@ -24,6 +24,7 @@ export type ValidatedEnv = StringifyEnv<CleanedEnv<typeof envValidators>>;
 
 export const envValidators = {
   JWT_SECRET: str(),
+  API_ROOT_URL: url({ default: undefined }),
   MONGO_AUTO_CREATE_INDEXES: bool({ default: false }),
   MONGO_MAX_IDLE_TIME_IN_MS: num({ default: 1000 * 30 }),
   MONGO_MAX_POOL_SIZE: num({ default: 50 }),

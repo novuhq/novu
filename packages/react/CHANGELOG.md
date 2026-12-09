@@ -1,3 +1,20 @@
+## v3.21.1 (2026-11-30)
+
+### 🚀 Features
+
+- **api-service,dashboard,js,react:** name Copilot chats and rename them when the topic changes fixes NV-9655 ([#13515](https://github.com/novuhq/novu/pull/13515))
+
+### 🩹 Fixes
+
+- **js,react:** close leaked Inbox realtime sockets fixes NV-7172 ([#13448](https://github.com/novuhq/novu/pull/13448))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Cursor Agent @cursoragent
+- Dima Grossman @scopsy
+- George Djabarov @djabarovgeorge
+
 ## v3.21.0 (2026-11-23)
 
 This was a version bump only for @novu/react to align it with other projects, there were no code changes.

@@ -1,4 +1,4 @@
-import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
+import { GetAccountCommand, SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { EmailProviderIdEnum } from '@novu/shared';
 import {
   ChannelTypeEnum,
@@ -9,12 +9,36 @@ import {
   IEmailOptions,
   IEmailProvider,
   ISendMessageSuccessResponse,
+  IVerifyCredentialsResponse,
+  VerifyCredentialsStatusEnum,
 } from '@novu/stateless';
 import nodemailer, { SendMailOptions } from 'nodemailer';
 import MessageValidator from 'sns-validator';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
 import { WithPassthrough } from '../../../utils/types';
+import { classifyHttpStatus, verifyCredentialsWith } from '../../../utils/verify-credentials';
 import { SESConfig } from './ses.config';
+
+/** AWS error names for an access key it doesn't know or a secret that doesn't match it. */
+const SES_REJECTED_CREDENTIAL_ERRORS = new Set([
+  'InvalidClientTokenId',
+  'UnrecognizedClientException',
+  'SignatureDoesNotMatch',
+  'InvalidSignatureException',
+]);
+
+/**
+ * Reads the error of `GetAccount`. AWS authenticates the key before it checks permissions, so `AccessDenied`
+ * means the key is known and only lacks `ses:GetAccount`, which a send-only IAM policy leaves out.
+ */
+function classifySesVerification(_httpStatus: number | undefined, error: unknown): VerifyCredentialsStatusEnum {
+  const { name, $metadata } = (error ?? {}) as { name?: string; $metadata?: { httpStatusCode?: number } };
+
+  if (name && SES_REJECTED_CREDENTIAL_ERRORS.has(name)) return VerifyCredentialsStatusEnum.INVALID;
+  if (name === 'AccessDeniedException' || name === 'AccessDenied') return VerifyCredentialsStatusEnum.VALID;
+
+  return classifyHttpStatus($metadata?.httpStatusCode);
+}
 
 export class SESEmailProvider extends BaseProvider implements IEmailProvider {
   id = EmailProviderIdEnum.SES;
@@ -39,6 +63,9 @@ export class SESEmailProvider extends BaseProvider implements IEmailProvider {
   ) {
     const transporter = nodemailer.createTransport({
       SES: { sesClient: this.sesClient, SendEmailCommand },
+      // Block local file reads / URL fetches from passthrough-supplied mail fields. See NodemailerProvider.
+      disableFileAccess: true,
+      disableUrlAccess: true,
     });
 
     const mailOptions = this.transform(bridgeProviderData, {
@@ -191,6 +218,11 @@ export class SESEmailProvider extends BaseProvider implements IEmailProvider {
       default:
         return undefined;
     }
+  }
+
+  /** Reads the SES account: a read-only call that never sends an email. */
+  async verifyCredentials(): Promise<IVerifyCredentialsResponse> {
+    return verifyCredentialsWith(() => this.sesClient.send(new GetAccountCommand({})), classifySesVerification);
   }
 
   async checkIntegration(): Promise<ICheckIntegrationResponse> {

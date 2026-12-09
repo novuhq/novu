@@ -6,12 +6,13 @@ import {
   PermissionsEnum,
 } from '@novu/shared';
 import { useState } from 'react';
-import { Control, useWatch, UseFormSetValue } from 'react-hook-form';
+import { Control, UseFormSetValue, useWatch } from 'react-hook-form';
 import { ConfirmationModal } from '@/components/confirmation-modal';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/primitives/form/form';
 import { Input } from '@/components/primitives/input';
 import { Separator } from '@/components/primitives/separator';
 import { Switch } from '@/components/primitives/switch';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import { Protect } from '@/utils/protect';
 import { IntegrationFormData } from '../types';
@@ -23,13 +24,16 @@ type GeneralSettingsProps = {
   mode: 'create' | 'update';
   isReadOnly?: boolean;
   hidePrimarySelector?: boolean;
-  disabledPrimary?: boolean;
+  /** Why Primary can't be changed; when set, the switch is locked and explains this on hover. */
+  disabledPrimaryReason?: string;
   configurations?: ConfigConfigurationGroup[];
   integrationId?: string;
   isDemo?: boolean;
   provider?: IProviderConfig;
   formData?: IntegrationFormData;
   onAutoConfigureSuccess?: (integration: IIntegration) => void;
+  /** When set, turning Primary on asks for confirmation and applies it right away instead of on save. */
+  onRequestPrimary?: () => void;
 };
 
 export function GeneralSettings({
@@ -38,13 +42,14 @@ export function GeneralSettings({
   mode,
   isReadOnly,
   hidePrimarySelector,
-  disabledPrimary,
+  disabledPrimaryReason,
   configurations,
   integrationId,
   isDemo,
   provider,
   formData,
   onAutoConfigureSuccess,
+  onRequestPrimary,
 }: GeneralSettingsProps) {
   const isInboundWebhooksEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_INBOUND_WEBHOOKS_ENABLED, true);
   const isInboundWebhooksConfigurationEnabled = useFeatureFlag(
@@ -79,20 +84,19 @@ export function GeneralSettings({
         <FormField
           control={control}
           name="primary"
-          render={({ field }) => (
-            <FormItem className="flex items-center justify-between gap-2">
-              <FormLabel
-                className="text-xs"
-                htmlFor="primary"
-                tooltip="Primary integration will be used for all notifications by default, there can be only one primary integration per channel"
-              >
-                Primary Integration
-              </FormLabel>
+          render={({ field }) => {
+            const primarySwitch = (
               <FormControl>
                 <Switch
                   id={field.name}
                   checked={field.value}
                   onCheckedChange={(checked) => {
+                    if (checked && onRequestPrimary) {
+                      onRequestPrimary();
+
+                      return;
+                    }
+
                     if (checked && rules) {
                       setShowPrimaryConfirm(true);
 
@@ -101,11 +105,37 @@ export function GeneralSettings({
 
                     field.onChange(checked);
                   }}
-                  disabled={disabledPrimary || isReadOnly}
+                  disabled={!!disabledPrimaryReason || isReadOnly}
                 />
               </FormControl>
-            </FormItem>
-          )}
+            );
+
+            return (
+              <FormItem className="flex items-center justify-between gap-2">
+                <FormLabel
+                  className="text-xs"
+                  htmlFor="primary"
+                  tooltip={
+                    disabledPrimaryReason ??
+                    'Primary integration will be used for all notifications by default, there can be only one primary integration per channel'
+                  }
+                >
+                  Primary Integration
+                </FormLabel>
+                {disabledPrimaryReason ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      {/* A disabled switch gets no pointer events, so the span carries the hover. */}
+                      <span>{primarySwitch}</span>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-56">{disabledPrimaryReason}</TooltipContent>
+                  </Tooltip>
+                ) : (
+                  primarySwitch
+                )}
+              </FormItem>
+            );
+          }}
         />
       )}
 

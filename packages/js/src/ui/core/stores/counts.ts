@@ -4,7 +4,12 @@ import type { Novu } from '../../../novu';
 import { Notification, NotificationFilter, SeverityLevelEnum } from '../../../types';
 import { checkNotificationMatchesFilter } from '../../../utils/notification-utils';
 import type { Tab } from '../../types';
-import { createNovuEventEffect, createWebSocketEventEffect } from './events';
+import {
+  createIdentitySwitchEffect,
+  createNovuEventEffect,
+  createSocketReconnectEffect,
+  createWebSocketEventEffect,
+} from './events';
 import { getTagsFromTab, type InboxStore } from './inbox';
 
 const MIN_AMOUNT_OF_NOTIFICATIONS = 1;
@@ -145,6 +150,17 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
     }
   };
 
+  /**
+   * Drops the counts of the subscriber or context before, so a refresh that fails leaves nothing of theirs, and so
+   * does a refresh of theirs still running.
+   */
+  const clearCounts = () => {
+    refreshGeneration += 1;
+    setUnreadCount({ total: 0, severity: emptySeverityCounts() });
+    setUnreadCounts(new Map());
+    setNewNotificationCounts(new Map());
+  };
+
   const updateNewNotificationCountsOrCache = (
     tabLabel: string,
     notification: Notification,
@@ -194,11 +210,15 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
 
   const start = () =>
     createRoot((disposeRoot) => {
-      createEffect(() => {
-        // read the novu instance to trigger the effect
-        novu();
-        refreshCounts();
-      });
+      createEffect((previous: Novu | undefined) => {
+        const client = novu();
+        if (previous && previous !== client) {
+          clearCounts();
+        }
+        void refreshCounts();
+
+        return client;
+      }, undefined);
 
       createWebSocketEventEffect(novu, 'notifications.unread_count_changed', (data) => {
         setUnreadCount(data.result);
@@ -219,6 +239,13 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
 
         onCleanup(() => cleanups.forEach((cleanup) => cleanup()));
       });
+
+      const resetCounts = () => {
+        setNewNotificationCounts(new Map());
+        void refreshCounts();
+      };
+      createIdentitySwitchEffect(novu, { reset: clearCounts, refetch: resetCounts });
+      createSocketReconnectEffect(novu, resetCounts);
 
       createNovuEventEffect(novu, 'session.initialize.resolved', ({ data }) => {
         if (!data) {

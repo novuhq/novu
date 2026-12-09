@@ -1,8 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { ChannelFactory, GetDecryptedIntegrations, PinoLogger } from '@novu/application-generic';
+import { AuditLogService, ChannelFactory, GetDecryptedIntegrations, PinoLogger } from '@novu/application-generic';
 import { IntegrationRepository } from '@novu/dal';
+import { AuditActionEnum } from '@novu/shared';
 import { AutoConfigureIntegrationResponseDto } from '../../dtos/auto-configure-integration-response.dto';
 import { assertIntegrationEnvironmentScope } from '../../utils/assert-integration-environment-scope';
+import { integrationResource, integrationSecretFields } from '../../utils/integration-audit';
 import { AutoConfigureIntegrationCommand } from './auto-configure-integration.command';
 
 @Injectable()
@@ -10,7 +12,8 @@ export class AutoConfigureIntegration {
   constructor(
     private integrationRepository: IntegrationRepository,
     private channelFactory: ChannelFactory,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -64,6 +67,15 @@ export class AutoConfigureIntegration {
             },
           }
         );
+
+        await this.auditLogService.record(integration._organizationId, () => ({
+          action: AuditActionEnum.INTEGRATION_UPDATED,
+          environmentId: integration._environmentId,
+          resource: integrationResource(integration),
+          before: { configurations: encryptedIntegration.configurations },
+          after: { configurations: updatedConfigurations },
+          secretFields: integrationSecretFields(integration.providerId),
+        }));
 
         this.logger.trace(
           {
