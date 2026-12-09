@@ -2,6 +2,8 @@ import { createSignal } from 'solid-js';
 
 export const commonLocalization = {
   locale: 'en-US',
+  'signInFailed.notice': "Can't load right now.",
+  'signInFailed.retry': 'Try again',
 } as const;
 
 export const defaultInboxLocalization = {
@@ -15,8 +17,6 @@ export const defaultInboxLocalization = {
   'inbox.filters.labels.archived': 'Archived',
   'inbox.filters.labels.snoozed': 'Snoozed',
   'notifications.emptyNotice': 'Quiet for now. Check back later.',
-  'inbox.signInFailed.notice': "Notifications can't load right now.",
-  'inbox.signInFailed.retry': 'Try again',
   'notifications.actions.readAll': 'Mark all as read',
   'notifications.actions.archiveAll': 'Archive all',
   'notifications.actions.archiveRead': 'Archive read',

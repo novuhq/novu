@@ -9,8 +9,7 @@ const toBase64Url = (value: object) =>
 const sessionJwt = () =>
   `${toBase64Url({ alg: 'HS256', typ: 'JWT' })}.${toBase64Url({ subscriberId: 'user_1', exp: Math.floor(Date.now() / 1000) + 600 })}.sig`;
 
-const respond = (status: number, body: unknown) =>
-  ({ ok: status < 400, status, json: async () => body }) as unknown as Response;
+const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
 const notification = {
   id: 'n1',
@@ -26,15 +25,21 @@ const notification = {
   tags: [],
 };
 
-/** The customer's token route (its answer switchable) and Novu's API, recording what the Inbox asked for. */
+/**
+ * The customer's token route and Novu's API, recording what the components asked for. The token route answers
+ * `tokenRoute`; while `holdTokenRoute` is set it answers only when released, like a slow route.
+ */
 const createBackend = () => {
   let tokenRouteStatus = 200;
+  let held: Promise<void> | undefined;
+  let release = () => {};
   const calls: string[] = [];
 
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.startsWith(TOKEN_ENDPOINT)) {
       calls.push('token-route');
+      await held;
 
       return tokenRouteStatus === 200
         ? respond(200, { token: 'login-token' })
@@ -60,6 +65,9 @@ const createBackend = () => {
     if (path === '/inbox/preferences') {
       return respond(200, { data: [{ level: 'global', enabled: true, channels: { in_app: true } }] });
     }
+    if (path.startsWith('/inbox/topics/')) {
+      return new Response(null, { status: 204 });
+    }
 
     return respond(200, { data: [] });
   });
@@ -70,24 +78,43 @@ const createBackend = () => {
     setTokenRouteStatus: (status: number) => {
       tokenRouteStatus = status;
     },
+    holdTokenRoute: () => {
+      held = new Promise((resolve) => {
+        release = () => {
+          held = undefined;
+          resolve();
+        };
+      });
+    },
+    releaseTokenRoute: () => release(),
   };
 };
 
-const flush = (ms = 50) => new Promise((resolve) => setTimeout(resolve, ms));
+const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
-const mount = (name: 'Notifications' | 'Preferences') => {
+const mount = (name: 'Notifications' | 'Preferences' | 'SubscriptionPreferences') => {
   const novuUI = new NovuUI({ options: { applicationIdentifier: 'app', tokenEndpoint: TOKEN_ENDPOINT } });
   const element = document.createElement('div');
   document.body.appendChild(element);
-  novuUI.mountComponent({ name, element, props: {} });
+  const props = name === 'SubscriptionPreferences' ? { topicKey: 'release-notes' } : {};
+  novuUI.mountComponent({ name, element, props: props as never });
 
   return { novuUI, element };
 };
 
-const retryButton = (element: HTMLElement) =>
-  [...element.querySelectorAll('button')].find((button) => button.textContent === 'Try again');
+const EMPTY_STATES = [
+  'notifications.emptyNotice',
+  'preferences.emptyNotice',
+  'subscription.preferences.notSubscribed.header',
+  'subscription.preferences.empty.header',
+];
 
-describe('Inbox on a token session whose sign-in failed', () => {
+const shown = (element: HTMLElement, key: string) => element.querySelector(`[data-localization="${key}"]`) !== null;
+const showsAnEmptyState = (element: HTMLElement) => EMPTY_STATES.some((key) => shown(element, key));
+const retryButton = (element: HTMLElement) =>
+  element.querySelector<HTMLButtonElement>('[data-localization="signInFailed.retry"]');
+
+describe('Inbox components on a token session whose sign-in failed', () => {
   beforeEach(() => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     // jsdom has neither; the list observes its end and a preference row its height.
@@ -109,31 +136,52 @@ describe('Inbox on a token session whose sign-in failed', () => {
   it.each([
     ['Notifications', 'Your order shipped'],
     ['Preferences', 'Global Preferences'],
+    ['SubscriptionPreferences', 'Subscribe'],
   ] as const)(
-    '%s shows an error instead of its empty state, and "Try again" signs in and loads it once the token route works',
+    '%s shows an error instead of its empty state, and "Try again" signs in at once and loads it',
     async (name, loadedText) => {
       const backend = createBackend();
       backend.setTokenRouteStatus(500);
       vi.stubGlobal('fetch', backend.fetchMock);
       const { novuUI, element } = mount(name);
 
-      await flush();
-      expect(element.textContent).not.toContain('Quiet for now');
-      expect(element.textContent).not.toContain('No notification specific preferences yet');
-      expect(element.textContent).toContain("Notifications can't load right now.");
+      await vi.waitFor(() => expect(retryButton(element)).not.toBeNull());
+      expect(shown(element, 'signInFailed.notice')).toBe(true);
+      expect(showsAnEmptyState(element)).toBe(false);
       expect(backend.calls).toEqual(['token-route']);
 
+      // Within the cooldown: the click itself signs in, instead of waiting for the next call after 10 s.
       backend.setTokenRouteStatus(200);
       retryButton(element)?.click();
-      await flush();
 
+      await vi.waitFor(() => expect(element.textContent).toContain(loadedText));
       expect(backend.calls.slice(0, 3)).toEqual(['token-route', 'token-route', '/inbox/session']);
-      expect(element.textContent).toContain(loadedText);
-      expect(retryButton(element)).toBeUndefined();
+      expect(retryButton(element)).toBeNull();
 
       novuUI.unmount();
     }
   );
+
+  it('shows neither the empty state nor the error while the retried sign-in runs', async () => {
+    const backend = createBackend();
+    backend.setTokenRouteStatus(500);
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const { novuUI, element } = mount('Notifications');
+    await vi.waitFor(() => expect(retryButton(element)).not.toBeNull());
+
+    backend.setTokenRouteStatus(200);
+    backend.holdTokenRoute();
+    retryButton(element)?.click();
+    await settle();
+
+    expect(showsAnEmptyState(element)).toBe(false);
+    expect(retryButton(element)).toBeNull();
+
+    backend.releaseTokenRoute();
+    await vi.waitFor(() => expect(element.textContent).toContain('Your order shipped'));
+
+    novuUI.unmount();
+  });
 
   it('stays signed out, with no error and no retry, when the token route refuses the user', async () => {
     const backend = createBackend();
@@ -141,9 +189,8 @@ describe('Inbox on a token session whose sign-in failed', () => {
     vi.stubGlobal('fetch', backend.fetchMock);
     const { novuUI, element } = mount('Notifications');
 
-    await flush();
-    expect(element.textContent).not.toContain("Notifications can't load right now.");
-    expect(retryButton(element)).toBeUndefined();
+    await vi.waitFor(() => expect(shown(element, 'notifications.emptyNotice')).toBe(true));
+    expect(retryButton(element)).toBeNull();
     expect(backend.calls).toEqual(['token-route']);
 
     novuUI.unmount();

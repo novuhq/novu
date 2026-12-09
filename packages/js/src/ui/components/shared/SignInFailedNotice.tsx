@@ -6,8 +6,8 @@ import { useStyle } from '../../helpers/useStyle';
 import { Button } from '../primitives/Button';
 
 /**
- * Shown in place of an empty list's notice: a list is empty after a failed sign-in because nothing could load, not
- * because the subscriber has nothing. "Try again" signs in at once, without waiting for the cooldown. While that sign-in
+ * Shown in place of an empty state: after a failed sign-in a view is empty because nothing could load, not because the
+ * subscriber has nothing. "Try again" signs in at once, without waiting for the cooldown. While that sign-in
  * runs, neither notice shows, so the empty one doesn't flash before the list loads.
  */
 export const SignInFailedNotice = (props: { children: JSX.Element }) => {
@@ -20,14 +20,14 @@ export const SignInFailedNotice = (props: { children: JSX.Element }) => {
     <Switch fallback={props.children}>
       <Match when={signIn().kind === 'unavailable'}>
         <div class={style({ key: 'signInFailedNotice', className: 'nt-flex nt-flex-col nt-items-center nt-gap-2' })}>
-          <p data-localization="inbox.signInFailed.notice">{t('inbox.signInFailed.notice')}</p>
+          <p data-localization="signInFailed.notice">{t('signInFailed.notice')}</p>
           <Button
             appearanceKey="signInFailedNotice__retry"
             variant="secondary"
             onClick={() => void novu().signIn()}
-            data-localization="inbox.signInFailed.retry"
+            data-localization="signInFailed.retry"
           >
-            {t('inbox.signInFailed.retry')}
+            {t('signInFailed.retry')}
           </Button>
         </div>
       </Match>

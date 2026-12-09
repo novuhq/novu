@@ -16,6 +16,10 @@ export const commonAppearanceKeys = [
   'collapsible',
   'tooltipContent',
   'tooltipTrigger',
+
+  // Shown in place of an empty state after a failed sign-in
+  'signInFailedNotice',
+  'signInFailedNotice__retry',
 ] as const;
 
 export const inboxAppearanceKeys = [
@@ -94,8 +98,6 @@ export const inboxAppearanceKeys = [
   'inboxPage',
   'inbox__popoverTrigger',
   'inbox__popoverContent',
-  'signInFailedNotice',
-  'signInFailedNotice__retry',
 
   // Notifications
   'notificationListContainer',

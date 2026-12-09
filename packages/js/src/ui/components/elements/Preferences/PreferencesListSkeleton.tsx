@@ -92,7 +92,7 @@ export const PreferencesListSkeleton = (props: PreferencesListSkeletonProps) => 
         />
       </Motion.div>
       <Show when={!props.loading}>
-        <Motion.p
+        <Motion.div
           initial={{ opacity: 0, y: -4, filter: 'blur(4px)' }}
           animate={{ opacity: props.loading ? 0 : 1, y: 0, filter: 'blur(0px)' }}
           transition={{ duration: 0.7, easing: [0.39, 0.24, 0.3, 1], delay: 0.6 }}
@@ -104,7 +104,7 @@ export const PreferencesListSkeleton = (props: PreferencesListSkeletonProps) => 
           <SignInFailedNotice>
             <span data-localization="preferences.emptyNotice">{t('preferences.emptyNotice')}</span>
           </SignInFailedNotice>
-        </Motion.p>
+        </Motion.div>
       </Show>
     </div>
   );
