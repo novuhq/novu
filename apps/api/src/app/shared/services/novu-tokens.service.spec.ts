@@ -1,8 +1,10 @@
 import { createPublicKey, generateKeyPairSync } from 'node:crypto';
 import { inspect } from 'node:util';
+import { SubscriberEntity } from '@novu/dal';
 import { SubscriberSessionAuthMethodEnum } from '@novu/shared';
 import { expect } from 'chai';
 import jwt from 'jsonwebtoken';
+import { signTokenSession } from '../../inbox/usecases/session/token-session';
 import { NovuTokens, SubscriberLoginClaims, SubscriberSessionClaims, TOKEN_KINDS } from './novu-tokens.service';
 import { SubscriberSessionVerifier } from './subscriber-session-verifier.service';
 
@@ -197,6 +199,33 @@ describe('NovuTokens', () => {
 
       expect(inspect(tokens, { depth: Infinity })).to.not.contain(keyBody);
       expect(JSON.stringify(tokens)).to.not.contain(keyBody);
+    });
+  });
+
+  describe('token sessions', () => {
+    it('carries the routing claims but never the subscriber profile', () => {
+      const tokens = tokensWith({ JWT_SECRET: 'secret-a' });
+      const subscriber = {
+        _id: 'subscriber-object-id',
+        _organizationId: 'org-1',
+        _environmentId: 'env-1',
+        subscriberId: 'subscriber-1',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        email: 'ada@example.com',
+      } as SubscriberEntity;
+
+      const session = signTokenSession(tokens, subscriber, {
+        contextKeys: ['tenant:acme'],
+        expiresAt: nowSeconds() + 600,
+        scope: [],
+      });
+      const claims = payloadOf(session);
+
+      expect(claims).to.include({ subscriberId: 'subscriber-1', environmentId: 'env-1', organizationId: 'org-1' });
+      for (const profileField of ['firstName', 'lastName', 'email']) {
+        expect(claims, profileField).not.to.have.property(profileField);
+      }
     });
   });
 

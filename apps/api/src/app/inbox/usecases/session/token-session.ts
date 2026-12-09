@@ -91,9 +91,6 @@ export function signTokenSession(
     'subscriberSession',
     {
       _id: subscriber._id,
-      firstName: subscriber.firstName,
-      lastName: subscriber.lastName,
-      email: subscriber.email,
       organizationId: subscriber._organizationId,
       environmentId: subscriber._environmentId,
       subscriberId: subscriber.subscriberId,

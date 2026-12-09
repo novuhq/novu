@@ -112,6 +112,9 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
     expect(claims, 'the session token rides in the socket URL, so it carries keys, not data').not.to.have.property(
       'context'
     );
+    for (const profileField of ['firstName', 'lastName', 'email']) {
+      expect(claims, 'the session never carries the subscriber profile').not.to.have.property(profileField);
+    }
     expect(contextKeys).to.have.members(CONTEXT_KEYS);
     expect(applicationIdentifier).to.equal(session.environment.identifier);
 

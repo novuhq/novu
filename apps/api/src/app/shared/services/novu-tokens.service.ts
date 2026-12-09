@@ -70,9 +70,6 @@ export type SubscriberTopicGrantClaims = {
 
 export interface SubscriberSessionClaims {
   _id: string;
-  firstName?: string;
-  lastName?: string;
-  email?: string;
   organizationId: string;
   environmentId: string;
   subscriberId: SubscriberId;
