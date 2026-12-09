@@ -1,9 +1,35 @@
+import { type GuideIdentity, TOKEN_ENDPOINT_JSX_PROP, tokenPromptStep } from '@/utils/subscriber-token-setup';
 import { PromptConfig, replaceConfigVariables } from './types';
 
-const KITCHEN_SINK_INBOX_SNIPPET = `'use client';
+type IdentityParts = { props: string; prop: string; step: string };
+
+const PARTS: Record<GuideIdentity['kind'], IdentityParts> = {
+  subscriberId: {
+    props: '{ subscriberId }: { subscriberId: string }',
+    prop: 'subscriberId={subscriberId}',
+    step: `### Step 3: Subscriber ID Detection
+**Objective**: Extract subscriber ID from authentication system or provide fallback
+
+**Actions**:
+1. **Primary Method**: Extract from auth hooks (Clerk, NextAuth, Firebase, Supabase, custom)
+2. **Fallback**: Use the provided subscriberId prop
+\`\`\`typescript
+subscriberId="YOUR_SUBSCRIBER_ID"
+\`\`\`
+
+**Validation**:
+- [ ] Subscriber ID is properly extracted from auth system
+- [ ] Fallback placeholder is used when auth is not available
+- [ ] No undefined or null values passed to component`,
+  },
+  token: { props: '', prop: TOKEN_ENDPOINT_JSX_PROP, step: tokenPromptStep(3) },
+};
+
+function kitchenSinkInboxSnippet({ props, prop }: IdentityParts): string {
+  return `'use client';
 import { Inbox } from '@novu/nextjs';
 
-export default function NotificationInbox({ subscriberId }: { subscriberId: string }) {
+export default function NotificationInbox(${props}) {
   // Ensure the environment variable is available
   const applicationIdentifier = process.env.NEXT_PUBLIC_NOVU_APPLICATION_IDENTIFIER;
 
@@ -11,7 +37,7 @@ export default function NotificationInbox({ subscriberId }: { subscriberId: stri
     <Inbox
       // Required core configuration
       applicationIdentifier={applicationIdentifier}
-      subscriberId={subscriberId}
+      ${prop}
 
       // Backend configuration (for EU region use https://eu.api.novu.co and wss://eu.ws.novu.co)
       backendUrl="https://eu.api.novu.co"
@@ -53,8 +79,12 @@ export default function NotificationInbox({ subscriberId }: { subscriberId: stri
   );
 }
 `;
+}
 
-const NEXTJS_PROMPT = `You are an AI agent specialized in integrating the Novu Inbox component into Next.js applications. Your primary goal is to seamlessly embed the Inbox component into existing UI structures while maintaining the host application's design patterns and functionality.
+function nextJsPrompt(identity: GuideIdentity): string {
+  const parts = PARTS[identity.kind];
+
+  return `You are an AI agent specialized in integrating the Novu Inbox component into Next.js applications. Your primary goal is to seamlessly embed the Inbox component into existing UI structures while maintaining the host application's design patterns and functionality.
 
 ### Primary Objectives:
 - **Inline Integration**: Place <Inbox /> directly in existing UI elements (header, navbar, user menu, sidebar)
@@ -90,7 +120,7 @@ Potential common places where the inbox could be integrated in the UI:
 ### Always Do:
 - **Automate Execution**: Ensure all processes are executed automatically without manual intervention.
 - **Inline Appearance**: Use variables and elements to define appearance directly within the code. Avoid external styling.
-- **Subscriber ID Management**: Extract subscriber IDs using authentication hooks for seamless integration.
+- ${identity.rule('Extract subscriber IDs using authentication hooks for seamless integration.')}
 - **Environment Variables**: Verify the presence of .env.local or .env files with correct configurations to support the application environment.
 - **TypeScript Compliance**: Adhere to Novu Inbox props and follow TypeScript best practices to ensure type safety and maintainable code.
 - **Backend and Socket URL**: Only override 'backendUrl'/'socketUrl' when targeting a non-default region (e.g., EU) based on workspace/tenant configuration: not end-user location. Read from 'NEXT_PUBLIC_NOVU_BACKEND_URL' and 'NEXT_PUBLIC_NOVU_SOCKET_URL' when set; otherwise omit these props to use defaults.   
@@ -134,20 +164,7 @@ Potential common places where the inbox could be integrated in the UI:
 NEXT_PUBLIC_NOVU_APPLICATION_IDENTIFIER=YOUR_APP_IDENTIFIER
 \`\`\`
 
-### Step 3: Subscriber ID Detection
-**Objective**: Extract subscriber ID from authentication system or provide fallback
-
-**Actions**:
-1. **Primary Method**: Extract from auth hooks (Clerk, NextAuth, Firebase, Supabase, custom)
-2. **Fallback**: Use the provided subscriberId prop
-\`\`\`typescript
-subscriberId="YOUR_SUBSCRIBER_ID"
-\`\`\`
-
-**Validation**:
-- [ ] Subscriber ID is properly extracted from auth system
-- [ ] Fallback placeholder is used when auth is not available
-- [ ] No undefined or null values passed to component
+${parts.step}
 
 ### Step 4: Inline Appearance Configuration
 **Objective**: Embed empty appearance objects to demonstrate customization capabilities
@@ -258,13 +275,13 @@ Integrate the extracted variables into <Inbox />.
 
 **Requirements**:
 - Create a standalone component (e.g. NotificationInbox.tsx)
-- Include inline subscriber detection and appearance configuration
+- ${identity.componentRequirement}
 - Use only documented Novu Inbox props
 - Place directly in JSX where <Inbox /> is expected
 
 **Component Structure**:
 \`\`\`typescript
-${KITCHEN_SINK_INBOX_SNIPPET}
+${kitchenSinkInboxSnippet(parts)}
 \`\`\`
 
 ### Step 6: UI Placement Strategy
@@ -303,7 +320,7 @@ ${KITCHEN_SINK_INBOX_SNIPPET}
 
 **Refinement Areas**:
 - Adjust inline appearance properties
-- Optimize subscriber detection logic
+- ${identity.refinement}
 - Improve placement positioning
 - Preserve validated design tokens and placement
 
@@ -313,15 +330,16 @@ ${KITCHEN_SINK_INBOX_SNIPPET}
 **Required Deliverables**:
 - Self-contained NotificationInbox.tsx component
 - Inline appearance prop with empty placeholders
-- Subscriber detection with fallback mechanism
+- ${identity.deliverable}
 - Environment variable reference via .env.local
 - TypeScript compliance with proper typing
 - Dark mode support (if any)
-`;
+${identity.promptSuffix('web')}`;
+}
 
 /**
  * Gets the Next.js prompt with configuration
  */
 export function getNextJsPromptString(config: PromptConfig): string {
-  return replaceConfigVariables(NEXTJS_PROMPT, config);
+  return replaceConfigVariables(nextJsPrompt(config.identity), config);
 }

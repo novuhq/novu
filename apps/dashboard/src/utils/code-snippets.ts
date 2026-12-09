@@ -50,15 +50,18 @@ const safeParsePayload = (payload: string) => {
   }
 };
 
+/** The `new Novu({ … })` option after `secretKey` that points `@novu/api` at this dashboard's region or server. */
+export function novuServerOption(): string {
+  if (IS_EU) {
+    return `,\n  serverIdx: 1`;
+  }
+
+  return IS_SELF_HOSTED ? `,\n  serverURL: '${API_HOSTNAME}'` : '';
+}
+
 export const createNodeJsSnippet = ({ identifier, to, payload, secretKey }: CodeSnippet) => {
   const renderedSecretKey = secretKey ? `'${secretKey}'` : `process.env.${SECRET_KEY_ENV_KEY}`;
-  let serverConfig = '';
-
-  if (IS_EU) {
-    serverConfig = `,\n  serverIdx: 1`;
-  } else if (IS_SELF_HOSTED) {
-    serverConfig = `,\n  serverURL: '${API_HOSTNAME}'`;
-  }
+  const serverConfig = novuServerOption();
 
   return `import { Novu } from '@novu/api'; 
 

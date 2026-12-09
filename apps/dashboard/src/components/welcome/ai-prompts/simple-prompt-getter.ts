@@ -1,4 +1,5 @@
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
+import { type InboxAuth, tokenSetupPromptSection } from '@/utils/subscriber-token-setup';
 import { API_HOSTNAME } from '../../../config';
 import {
   getAngularPromptString,
@@ -51,11 +52,24 @@ function getRegionConfig(region: 'us' | 'eu'): RegionConfig | null {
 /**
  * Gets the appropriate prompt for a given framework with configuration
  */
+/** The framework's prompt; with subscriber tokens, followed by the token setup that replaces its subscriber id. */
 export function getFrameworkPrompt(
   frameworkName: string,
-  applicationIdentifier?: string,
-  region: 'us' | 'eu' = 'us',
-  subscriberId?: string
+  applicationIdentifier: string | undefined,
+  region: 'us' | 'eu',
+  subscriberId: string | undefined,
+  auth: InboxAuth
+): string {
+  const prompt = getFrameworkOnlyPrompt(frameworkName, applicationIdentifier, region, subscriberId);
+
+  return auth === 'token' ? `${prompt}\n\n${tokenSetupPromptSection()}\n` : prompt;
+}
+
+function getFrameworkOnlyPrompt(
+  frameworkName: string,
+  applicationIdentifier: string | undefined,
+  region: 'us' | 'eu',
+  subscriberId: string | undefined
 ): string {
   // Get region configuration
   const regionConfig = getRegionConfig(region);

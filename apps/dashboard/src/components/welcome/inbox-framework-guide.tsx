@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { IS_AI_FEATURES_ENABLED } from '@/config';
+import { useInboxAuth } from '../../hooks/use-inbox-auth';
 import { useTelemetry } from '../../hooks/use-telemetry';
 import { buildRoute, ROUTES } from '../../utils/routes';
 import { TelemetryEvent } from '../../utils/telemetry';
@@ -45,7 +46,14 @@ export function InboxFrameworkGuide({
   const navigate = useNavigate();
 
   const defaultInstallationMethod: InstallationMethod = IS_AI_FEATURES_ENABLED ? 'ai-assist' : 'manual';
-  const frameworks = getFrameworks(defaultInstallationMethod, currentEnvironment?.identifier, subscriberId) || [];
+  const auth = useInboxAuth(currentEnvironment);
+  const frameworks =
+    getFrameworks({
+      installationMethod: defaultInstallationMethod,
+      applicationIdentifier: currentEnvironment?.identifier,
+      subscriberId,
+      auth,
+    }) || [];
 
   const [selectedFrameworkName, setSelectedFrameworkName] = useState<string>(() => {
     return frameworks.find((f) => f.selected)?.name ?? frameworks[0]?.name ?? '';
@@ -58,8 +66,14 @@ export function InboxFrameworkGuide({
   );
 
   const currentFrameworks = useMemo(
-    () => getFrameworks(effectiveInstallationMethod, currentEnvironment?.identifier, subscriberId),
-    [effectiveInstallationMethod, currentEnvironment?.identifier, subscriberId]
+    () =>
+      getFrameworks({
+        installationMethod: effectiveInstallationMethod,
+        applicationIdentifier: currentEnvironment?.identifier,
+        subscriberId,
+        auth,
+      }),
+    [effectiveInstallationMethod, currentEnvironment?.identifier, subscriberId, auth]
   );
   const updatedFrameworks = useMemo(() => {
     if (!currentEnvironment?.identifier || !subscriberId) return currentFrameworks;

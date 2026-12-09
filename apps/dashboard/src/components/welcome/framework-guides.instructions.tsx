@@ -1,6 +1,7 @@
 import { RiAngularjsFill, RiJavascriptFill, RiNextjsFill, RiReactjsFill, RiRemixRunFill } from 'react-icons/ri';
 import { API_HOSTNAME, IS_EU } from '@/config';
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
+import { type InboxAuth, TOKEN_ENDPOINT_PATH, tokenRouteSnippet } from '@/utils/subscriber-token-setup';
 import { Language } from '../primitives/code-block';
 import { getFrameworkPrompt } from './ai-prompts/simple-prompt-getter';
 
@@ -26,6 +27,7 @@ export interface InstallationStep {
   copyText?: string;
   applicationIdentifier?: string;
   subscriberId?: string;
+  auth?: InboxAuth;
 }
 
 const isDefaultApi = API_HOSTNAME === 'https://api.novu.co';
@@ -51,24 +53,48 @@ function optionalObjectProps(indent: string): string {
   return `${!isDefaultApi ? `\n${indent}${`backendUrl: '${API_HOSTNAME}',`}` : ''}${!isDefaultWs ? `\n${indent}${`socketUrl: '${websocketUrl}',`}` : ''}`;
 }
 
+/** The props that say who the user is: the token route's path with subscriber tokens, else the subscriber id. */
+function identityAttrProp(auth: InboxAuth): string {
+  return auth === 'token' ? `tokenEndpoint="${TOKEN_ENDPOINT_PATH}"` : 'subscriberId="YOUR_SUBSCRIBER_ID"';
+}
+
+function identityObjectProp(auth: InboxAuth): string {
+  return auth === 'token' ? `tokenEndpoint: '${TOKEN_ENDPOINT_PATH}',` : "subscriber: 'YOUR_SUBSCRIBER_ID',";
+}
+
+const tokenRouteStep = (): InstallationStep => ({
+  title: 'Add the token route to your backend',
+  description:
+    'The Inbox gets a subscriber token for the signed-in user from this route. Production requires signed subscriber tokens, so the same code works in Development and Production.',
+  code: tokenRouteSnippet(),
+  codeLanguage: 'typescript',
+  codeTitle: 'novu-token.ts',
+});
+
 function stepsByMethod(
   installationMethod: 'cli' | 'manual' | 'ai-assist',
   manualSteps: InstallationStep[],
-  frameworkName?: string,
-  applicationIdentifier?: string,
-  subscriberId?: string
+  frameworkName: string,
+  applicationIdentifier: string | undefined,
+  subscriberId: string | undefined,
+  auth: InboxAuth
 ): InstallationStep[] {
   if (installationMethod === 'cli') return [commonCLIInstallStep()];
   if (installationMethod === 'ai-assist') {
     return [
       commonAIAssistInstallStep(
-        frameworkName || '',
+        frameworkName,
         applicationIdentifier || 'YOUR_APPLICATION_IDENTIFIER',
-        subscriberId || 'YOUR_SUBSCRIBER_ID'
+        subscriberId || 'YOUR_SUBSCRIBER_ID',
+        auth
       ),
     ];
   }
-  return manualSteps;
+  if (auth !== 'token') return manualSteps;
+
+  const [install, ...rest] = manualSteps;
+
+  return [install, tokenRouteStep(), ...rest];
 }
 
 const customizationTip = {
@@ -108,21 +134,24 @@ const commonCLIInstallStep = (): InstallationStep => ({
 const commonAIAssistInstallStep = (
   frameworkName: string,
   applicationIdentifier: string,
-  subscriberId: string
+  subscriberId: string,
+  auth: InboxAuth
 ): InstallationStep => ({
   title: 'Let your AI do the setup',
   description: `Copy this quick-start guide as a prompt for LLMs inside your IDE to implement Novu in your application.`,
   buttonText: 'Copy AI prompt',
-  copyText: getFrameworkPrompt(frameworkName, applicationIdentifier, IS_EU ? 'eu' : 'us', subscriberId),
+  copyText: getFrameworkPrompt(frameworkName, applicationIdentifier, IS_EU ? 'eu' : 'us', subscriberId, auth),
   codeLanguage: 'shell',
   applicationIdentifier,
   subscriberId,
+  auth,
 });
 
 export const getFrameworks = (
   installationMethod: 'cli' | 'manual' | 'ai-assist',
-  applicationIdentifier?: string,
-  subscriberId?: string
+  applicationIdentifier: string | undefined,
+  subscriberId: string | undefined,
+  auth: InboxAuth
 ): Framework[] => [
   {
     name: 'Next.js',
@@ -141,7 +170,7 @@ function Novu() {
   return (
     <Inbox
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      subscriberId="YOUR_SUBSCRIBER_ID"${optionalAttrProps('      ')}
+      ${identityAttrProp(auth)}${optionalAttrProps('      ')}
       appearance={{
         variables: {
           colorPrimary: "YOUR_PRIMARY_COLOR",
@@ -158,7 +187,8 @@ function Novu() {
       ],
       'Next.js',
       applicationIdentifier,
-      subscriberId
+      subscriberId,
+      auth
     ),
   },
   {
@@ -181,7 +211,7 @@ function Novu() {
   return (
     <Inbox
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      subscriberId="YOUR_SUBSCRIBER_ID"${optionalAttrProps('      ')}
+      ${identityAttrProp(auth)}${optionalAttrProps('      ')}
       routerPush={(path: string) => navigate(path)}
       appearance={{
         variables: {
@@ -199,7 +229,8 @@ function Novu() {
       ],
       'React',
       applicationIdentifier,
-      subscriberId
+      subscriberId,
+      auth
     ),
   },
   {
@@ -221,7 +252,7 @@ function Novu() {
   return (
     <Inbox
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      subscriberId="YOUR_SUBSCRIBER_ID"${optionalAttrProps('      ')}
+      ${identityAttrProp(auth)}${optionalAttrProps('      ')}
       routerPush={(path: string) => navigate(path)}
       appearance={{
         variables: {
@@ -239,7 +270,8 @@ function Novu() {
       ],
       'Remix',
       applicationIdentifier,
-      subscriberId
+      subscriberId,
+      auth
     ),
   },
   {
@@ -259,7 +291,7 @@ function Layout() {
   return (
      <NovuProvider
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      subscriberId="YOUR_SUBSCRIBER_ID"${optionalAttrProps('      ')}
+      ${identityAttrProp(auth)}${optionalAttrProps('      ')}
     >
       <YourCustomInbox />
     </NovuProvider>
@@ -339,7 +371,8 @@ export function YourCustomInbox() {
       ],
       'Native',
       applicationIdentifier,
-      subscriberId
+      subscriberId,
+      auth
     ),
   },
   {
@@ -371,7 +404,7 @@ export class AppComponent implements AfterViewInit {
     const novu = new NovuUI({
       options: {
         applicationIdentifier: 'YOUR_APPLICATION_IDENTIFIER',
-        subscriber: 'YOUR_SUBSCRIBER_ID',${optionalObjectProps('        ')}
+        ${identityObjectProp(auth)}${optionalObjectProps('        ')}
       },
     });
 
@@ -389,7 +422,8 @@ export class AppComponent implements AfterViewInit {
       ],
       'Angular',
       applicationIdentifier,
-      subscriberId
+      subscriberId,
+      auth
     ),
   },
   {
@@ -408,7 +442,7 @@ export class AppComponent implements AfterViewInit {
     const novu = new NovuUI({
     options: {
       applicationIdentifier: 'YOUR_APPLICATION_IDENTIFIER',
-      subscriber: 'YOUR_SUBSCRIBER_ID',${optionalObjectProps('    ')}
+      ${identityObjectProp(auth)}${optionalObjectProps('    ')}
     },
   });
 
@@ -424,7 +458,8 @@ novu.mountComponent({
       ],
       'JavaScript',
       applicationIdentifier,
-      subscriberId
+      subscriberId,
+      auth
     ),
   },
 ];
