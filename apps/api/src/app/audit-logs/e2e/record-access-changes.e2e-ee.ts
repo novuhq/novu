@@ -412,20 +412,45 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
     });
 
     it('still records a deleted account by Novu id when Clerk reports the account deleted before its memberships', async () => {
+      // An account of its own: every test session shares Emma's Novu user, which other tests still need.
+      const leavingClerkUserId = `user_${randomUUID().replace(/-/g, '')}`;
+      const leavingEmail = `leo-${randomUUID()}@acme.com`;
+      const leaving = await userRepository.create({ externalId: leavingClerkUserId, email: leavingEmail });
+      const leavingUserData = {
+        user_id: leavingClerkUserId,
+        first_name: 'Leo',
+        last_name: 'Park',
+        identifier: leavingEmail,
+      };
       clerk.users.getUser.rejects(Object.assign(new Error('Not Found'), { status: 404 }));
 
-      await sendClerkEvent('user.deleted', { id: clerkUserId, object: 'user', deleted: true });
-      expect(await userRepository.findOne({ externalId: clerkUserId }), 'Novu user deleted first').to.equal(null);
+      await sendClerkEvent('user.deleted', { id: leavingClerkUserId, object: 'user', deleted: true });
+      expect(await userRepository.findOne({ externalId: leavingClerkUserId }), 'Novu user deleted first').to.equal(
+        null
+      );
 
-      await sendClerkEvent('organizationMembership.deleted', membershipData(enterprise));
-      await sendClerkEvent('organizationMembership.deleted', membershipData(secondEnterprise));
-      await sendClerkEvent('organizationMembership.deleted', membershipData(free));
+      for (const organization of [enterprise, secondEnterprise, free]) {
+        await sendClerkEvent('organizationMembership.deleted', {
+          ...membershipData(organization),
+          public_user_data: leavingUserData,
+        });
+      }
 
       const events = await eventsOf(AuditActionEnum.USER_DELETED);
 
       expectOncePerEnterpriseOrganization(events);
-      expect(events[0].actor).to.deep.equal(person('org:viewer'));
-      expect(events[0].resource).to.deep.equal(account());
+      expect(events[0].actor).to.deep.equal({
+        type: AuditActorTypeEnum.MEMBER,
+        id: String(leaving._id),
+        name: 'Leo Park',
+        email: leavingEmail,
+        role: 'org:viewer',
+      });
+      expect(events[0].resource).to.deep.equal({
+        type: AuditResourceTypeEnum.ACCOUNT,
+        id: String(leaving._id),
+        name: 'Leo Park',
+      });
     });
   });
 
