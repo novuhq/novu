@@ -54,8 +54,6 @@ export const TOKEN_SIGNING_ALGORITHMS = {
 
 export type TokenSigningAlgorithm = keyof typeof TOKEN_SIGNING_ALGORITHMS;
 
-export const DEFAULT_TOKEN_SIGNING_ALGORITHM: TokenSigningAlgorithm = 'ES256';
-
 export function isTokenSigningAlgorithm(value: unknown): value is TokenSigningAlgorithm {
   return typeof value === 'string' && Object.hasOwn(TOKEN_SIGNING_ALGORITHMS, value);
 }

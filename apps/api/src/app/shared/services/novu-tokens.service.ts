@@ -2,7 +2,6 @@ import { createPrivateKey, createPublicKey, KeyObject } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   algorithmOfKey,
-  DEFAULT_TOKEN_SIGNING_ALGORITHM,
   isTokenSigningAlgorithm,
   PublicSigningJwk,
   SUBSCRIBER_SESSION_AUDIENCE,
@@ -196,27 +195,19 @@ function parseConfiguredKey(entry: string, position: number): { alg: TokenSignin
   return { alg, privateKey };
 }
 
-function parseAlgorithm(configured: string | undefined): TokenSigningAlgorithm {
-  if (!configured) {
-    return DEFAULT_TOKEN_SIGNING_ALGORITHM;
-  }
-  if (!isTokenSigningAlgorithm(configured)) {
-    throw new Error(`NOVU_TOKEN_SIGNING_ALGORITHM must be one of ${Object.keys(TOKEN_SIGNING_ALGORITHMS).join(', ')}.`);
-  }
+// The algorithm of the key derived from JWT_SECRET when NOVU_TOKEN_SIGNING_KEYS is empty
+const DERIVED_KEY_ALGORITHM: TokenSigningAlgorithm = 'ES256';
 
-  return configured;
-}
-
-function loadKeys(configured: string | undefined, jwtSecret: string, algorithm: TokenSigningAlgorithm): TokenKeys {
+function loadKeys(configured: string | undefined, jwtSecret: string): TokenKeys {
   const entries = configured?.split(/[\s,]+/).filter(Boolean) ?? [];
   const privateKeys = entries.length
     ? entries.map((entry, index) => parseConfiguredKey(entry, index + 1))
-    : [{ alg: algorithm, privateKey: TOKEN_SIGNING_ALGORITHMS[algorithm].deriveFromSecret(jwtSecret) }];
-  if (privateKeys[0].alg !== algorithm) {
-    throw new Error(
-      `NOVU_TOKEN_SIGNING_KEYS entry 1 signs, so it must be an ${algorithm} key (NOVU_TOKEN_SIGNING_ALGORITHM).`
-    );
-  }
+    : [
+        {
+          alg: DERIVED_KEY_ALGORITHM,
+          privateKey: TOKEN_SIGNING_ALGORITHMS[DERIVED_KEY_ALGORITHM].deriveFromSecret(jwtSecret),
+        },
+      ];
 
   const keys = privateKeys.map(({ alg, privateKey }) => ({
     alg,
@@ -234,11 +225,7 @@ function loadKeys(configured: string | undefined, jwtSecret: string, algorithm: 
 
 @Injectable()
 export class NovuTokens {
-  private readonly keys = loadKeys(
-    process.env.NOVU_TOKEN_SIGNING_KEYS,
-    `${process.env.JWT_SECRET}`,
-    parseAlgorithm(process.env.NOVU_TOKEN_SIGNING_ALGORITHM)
-  );
+  private readonly keys = loadKeys(process.env.NOVU_TOKEN_SIGNING_KEYS, `${process.env.JWT_SECRET}`);
 
   sign<K extends TokenKind>(
     kind: K,

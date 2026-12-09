@@ -8,7 +8,7 @@ import { signTokenSession } from '../../inbox/usecases/session/token-session';
 import { NovuTokens, SubscriberLoginClaims, SubscriberSessionClaims, TOKEN_KINDS } from './novu-tokens.service';
 import { SubscriberSessionVerifier } from './subscriber-session-verifier.service';
 
-const ENV_KEYS = ['JWT_SECRET', 'NOVU_TOKEN_SIGNING_KEYS', 'NOVU_TOKEN_SIGNING_ALGORITHM'] as const;
+const ENV_KEYS = ['JWT_SECRET', 'NOVU_TOKEN_SIGNING_KEYS'] as const;
 const LOGIN_TYP = TOKEN_KINDS.subscriberLogin.typ;
 const YEAR_SECONDS = 365 * 24 * 60 * 60;
 const LOGIN_CLAIMS: SubscriberLoginClaims = { iss: 'env-1', aud: 'novu', sub: 'subscriber-1', scope: [], jti: 'jti-1' };
@@ -229,9 +229,9 @@ describe('NovuTokens', () => {
     });
   });
 
-  describe('NOVU_TOKEN_SIGNING_ALGORITHM', () => {
-    it('signs every kind, OAuth states included, with the configured algorithm and a published kid', () => {
-      const tokens = tokensWith({ JWT_SECRET: 'secret-a', NOVU_TOKEN_SIGNING_ALGORITHM: 'ES256' });
+  describe('token kinds', () => {
+    it('signs every kind, OAuth states included, with ES256 and a published kid', () => {
+      const tokens = tokensWith({ JWT_SECRET: 'secret-a' });
       const publishedKids = tokens.publicJwks().map((jwk) => jwk.kid);
       const claims = { iss: 'env-1' } as never;
 
@@ -240,15 +240,6 @@ describe('NovuTokens', () => {
 
         expect(header, kind).to.include({ alg: 'ES256', typ: TOKEN_KINDS[kind].typ });
         expect(publishedKids, kind).to.include(header?.kid);
-      }
-    });
-
-    it('refuses to start on an algorithm it does not support, HS256 included', () => {
-      for (const algorithm of ['HS256', 'none', 'ML-DSA-44', 'es256']) {
-        expect(
-          () => tokensWith({ JWT_SECRET: 'secret-a', NOVU_TOKEN_SIGNING_ALGORITHM: algorithm }),
-          algorithm
-        ).to.throw('NOVU_TOKEN_SIGNING_ALGORITHM');
       }
     });
   });
