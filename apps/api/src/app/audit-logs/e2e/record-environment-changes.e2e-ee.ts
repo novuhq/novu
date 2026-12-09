@@ -99,6 +99,48 @@ describe('Audit log: environments, variables, API keys and CLI logins #novu-v2',
       const layoutsCreated = await findAuditEvents(session(), AuditActionEnum.LAYOUT_CREATED);
       expect(layoutsCreated.map((created) => created._environmentId)).to.deep.equal([session().environment._id]);
     });
+
+    describe('a Production environment locked to signed subscriber tokens', () => {
+      const savedFlag = process.env.IS_SUBSCRIBER_TOKENS_ENABLED;
+
+      beforeEach(() => {
+        process.env.IS_SUBSCRIBER_TOKENS_ENABLED = 'true';
+      });
+
+      afterEach(() => {
+        if (savedFlag === undefined) {
+          delete process.env.IS_SUBSCRIBER_TOKENS_ENABLED;
+        } else {
+          process.env.IS_SUBSCRIBER_TOKENS_ENABLED = savedFlag;
+        }
+      });
+
+      it('records Novu support, acting as the member, unlocking it', async () => {
+        const id = await createEnvironment();
+        await session().updateEETokenClaims({ act: { sub: 'user_novu_staff' } });
+
+        await session().testAgent.put(`/v1/environments/${id}/subscriber-tokens`).send({ required: false }).expect(200);
+
+        const [event] = (await findAuditEvents(session(), AuditActionEnum.ENVIRONMENT_UPDATED)).filter(
+          (updated) => updated._environmentId === id
+        );
+        expect(event.actor).to.deep.include({ type: AuditActorTypeEnum.NOVU_SUPPORT, id: 'user_novu_staff' });
+        expect(event.actor.actingAs).to.deep.include({ id: session().user._id });
+        expect(changesByField(event)).to.deep.equal({
+          subscriberTokensRequired: { field: 'subscriberTokensRequired', before: true, after: false },
+          subscriberTokensLocked: { field: 'subscriberTokensLocked', before: true, after: false },
+        });
+      });
+
+      it('records nothing when a member is refused', async () => {
+        const id = await createEnvironment();
+
+        await session().testAgent.put(`/v1/environments/${id}/subscriber-tokens`).send({ required: false }).expect(403);
+
+        const updates = await findAuditEvents(session(), AuditActionEnum.ENVIRONMENT_UPDATED);
+        expect(updates.filter((updated) => updated._environmentId === id)).to.have.length(0);
+      });
+    });
   });
 
   describe('environment variables', () => {

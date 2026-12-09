@@ -1,6 +1,9 @@
 import { EnvironmentRepository } from '@novu/dal';
-import { UserSession } from '@novu/testing';
+import { EnvironmentEnum } from '@novu/shared';
+import { testServer, UserSession } from '@novu/testing';
 import { expect } from 'chai';
+import { CreateEnvironmentCommand } from '../create-environment/create-environment.command';
+import { CreateEnvironment } from '../create-environment/create-environment.usecase';
 
 describe('Require signed subscriber tokens - PUT /v1/environments/:environmentId/subscriber-tokens #novu-v2', () => {
   let session: UserSession;
@@ -112,6 +115,115 @@ describe('Require signed subscriber tokens - PUT /v1/environments/:environmentId
 
     expect(status).to.equal(404);
     expect(stored).to.not.have.property('subscriberTokens');
+  });
+
+  describe('Production environments created with tokens required', () => {
+    /** The environments every new organization starts with, made the way both organization sign-up paths make them. */
+    async function createOrganization(): Promise<{ development: string; production: string }> {
+      const owner = new UserSession();
+      await owner.initialize({ noEnvironment: true });
+      const createEnvironment = testServer.getService(CreateEnvironment);
+      const base = { userId: owner.user._id, organizationId: owner.organization._id, system: true };
+      const development = await createEnvironment.execute(
+        CreateEnvironmentCommand.create({ ...base, name: EnvironmentEnum.DEVELOPMENT })
+      );
+      const production = await createEnvironment.execute(
+        CreateEnvironmentCommand.create({
+          ...base,
+          name: EnvironmentEnum.PRODUCTION,
+          parentEnvironmentId: development._id,
+        })
+      );
+
+      return { development: development._id, production: production._id };
+    }
+
+    function settingOf(environmentId: string) {
+      return environmentRepository.findOne({ _id: environmentId }, 'subscriberTokens');
+    }
+
+    async function createProduction(name = 'Staging'): Promise<string> {
+      const { body } = await session.testAgent.post('/v1/environments').send({ name, color: '#2a9d8f' }).expect(201);
+
+      return body.data._id;
+    }
+
+    it("should require and lock a new organization's Production environment, and leave Development off", async () => {
+      const { development, production } = await createOrganization();
+      const stored = await settingOf(production);
+
+      expect(stored?.subscriberTokens?.requiredAt).to.be.instanceOf(Date);
+      expect(stored?.subscriberTokens?.lockedAt).to.be.instanceOf(Date);
+      expect(await settingOf(development)).to.not.have.property('subscriberTokens');
+    });
+
+    it('should require and lock a Production environment added to an existing organization', async () => {
+      const id = await createProduction();
+
+      const { body } = await session.testAgent.get('/v1/environments').expect(200);
+      const created = body.data.find((env: { _id: string }) => env._id === id);
+
+      expect(created.subscriberTokens.requiredAt).to.be.a('string');
+      expect(created.subscriberTokens.lockedAt).to.be.a('string');
+    });
+
+    it('should store nothing on a new environment when the flag is off', async () => {
+      setFlag(false);
+      const { development, production } = await createOrganization();
+
+      expect(await settingOf(production)).to.not.have.property('subscriberTokens');
+      expect(await settingOf(development)).to.not.have.property('subscriberTokens');
+    });
+
+    it('should refuse to turn a locked environment off and keep it required', async () => {
+      const id = await createProduction();
+
+      const { body } = await setRequired(false, id).expect(403);
+      const stored = await settingOf(id);
+
+      expect(body.error).to.equal('subscriber_tokens_locked');
+      expect(stored?.subscriberTokens?.requiredAt).to.be.instanceOf(Date);
+      expect(stored?.subscriberTokens?.lockedAt).to.be.instanceOf(Date);
+    });
+
+    it('should keep the lock when a locked environment is turned on again', async () => {
+      const id = await createProduction();
+      const before = await settingOf(id);
+
+      const { body } = await setRequired(true, id).expect(200);
+      const after = await settingOf(id);
+
+      expect(body.data.required).to.equal(true);
+      expect(new Date(body.data.lockedAt).getTime()).to.equal(before?.subscriberTokens?.lockedAt?.getTime());
+      expect(after?.subscriberTokens).to.deep.equal(before?.subscriberTokens);
+    });
+
+    it('should let Novu support signed in as a member turn a locked environment off, lock included', async () => {
+      const id = await createProduction();
+      await session.updateEETokenClaims({ act: { sub: 'user_novu_staff' } });
+
+      const { body } = await setRequired(false, id).expect(200);
+
+      expect(body.data).to.deep.equal({ required: false });
+      expect(await settingOf(id)).to.not.have.property('subscriberTokens');
+    });
+
+    it('should still turn off a Production environment that was turned on by hand', async () => {
+      await session.switchToProdEnvironment();
+      await setRequired(true).expect(200);
+
+      await setRequired(false).expect(200);
+
+      expect(await findStored()).to.not.have.property('subscriberTokens');
+    });
+
+    it('should keep the lock when the environment is renamed', async () => {
+      const id = await createProduction();
+
+      await session.testAgent.put(`/v1/environments/${id}`).send({ name: 'QA', color: '#e76f51' }).expect(200);
+
+      expect((await settingOf(id))?.subscriberTokens?.lockedAt).to.be.instanceOf(Date);
+    });
   });
 
   describe('GET /v1/internal/subscriber-tokens-requirement', () => {

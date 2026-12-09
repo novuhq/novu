@@ -12,15 +12,20 @@ export const SUBSCRIBER_TOKEN_REQUIRED = {
     'This environment requires signed subscriber tokens. Sign the session with a subscriber token (tokenEndpoint or getToken).',
 } as const;
 
+/** `environmentId` is left out only for an environment that doesn't exist yet. */
 export function isSubscriberTokensEnabled({
   featureFlagsService,
   organizationId,
   environmentId,
-}: EnvironmentScope & { featureFlagsService: Pick<FeatureFlagsService, 'getFlag'> }): Promise<boolean> {
+}: {
+  organizationId: string;
+  environmentId?: string;
+  featureFlagsService: Pick<FeatureFlagsService, 'getFlag'>;
+}): Promise<boolean> {
   return featureFlagsService.getFlag({
     key: FeatureFlagsKeysEnum.IS_SUBSCRIBER_TOKENS_ENABLED,
     defaultValue: false,
-    environment: { _id: environmentId },
+    ...(environmentId && { environment: { _id: environmentId } }),
     organization: { _id: organizationId },
   });
 }

@@ -3,6 +3,7 @@ import {
   AuditLogService,
   encryptApiKey,
   FeatureFlagsService,
+  isSubscriberTokensEnabled,
   runWithoutAuditRecording,
   SYSTEM_LIMITS,
 } from '@novu/application-generic';
@@ -108,6 +109,7 @@ export class CreateEnvironment {
     }
 
     const type = await this.getEnvironmentType(command.name, command.type);
+    const subscriberTokens = await this.lockedSubscriberTokens(command.organizationId, type);
 
     const environment = await this.environmentRepository.create({
       _organizationId: command.organizationId,
@@ -116,6 +118,7 @@ export class CreateEnvironment {
       _parentId: command.parentEnvironmentId,
       color,
       type,
+      ...(subscriberTokens && { subscriberTokens }),
       apiKeys: [
         {
           key: encryptedApiKey,
@@ -206,6 +209,25 @@ export class CreateEnvironment {
     if (name === EnvironmentEnum.PRODUCTION) return EnvironmentTypeEnum.PROD;
 
     return EnvironmentTypeEnum.PROD;
+  }
+
+  /**
+   * A Production environment created while signed subscriber tokens are on for the organization requires them from the
+   * start, and only Novu support can turn that off. The flag is the general-availability switch.
+   */
+  private async lockedSubscriberTokens(
+    organizationId: string,
+    type: EnvironmentTypeEnum
+  ): Promise<EnvironmentEntity['subscriberTokens']> {
+    if (type !== EnvironmentTypeEnum.PROD) {
+      return undefined;
+    }
+    if (!(await isSubscriberTokensEnabled({ featureFlagsService: this.featureFlagsService, organizationId }))) {
+      return undefined;
+    }
+    const now = new Date();
+
+    return { requiredAt: now, lockedAt: now };
   }
 
   private async getMaxEnvironmentCount(organizationId: string): Promise<number> {
