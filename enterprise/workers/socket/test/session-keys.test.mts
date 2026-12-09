@@ -73,3 +73,30 @@ test('a download whose request was canceled does not block lookups after the ref
   assert.notEqual(result, 'timed out', 'the next lookup waited on the canceled download');
   assert.ok(result, 'the next lookup downloaded the keys itself');
 });
+
+test('an older download finishing after a newer one does not restore a removed key', async (t) => {
+  const removed = generateKeyPairSync('ec', { namedCurve: 'P-256' }).publicKey.export({ format: 'jwk' });
+  const removedKid = 'removed-kid';
+  const published = { crv, kty, x, y, kid, alg: 'ES256', use: 'sig' };
+  const jwks = (keys: object[]) => Response.json({ keys });
+  let answerOlder: (response: Response) => void = () => {};
+  const olderResponse = new Promise<Response>((resolve) => {
+    answerOlder = resolve;
+  });
+  const fetchMock = t.mock.method(globalThis, 'fetch', () => olderResponse);
+  const slowCacheEnv = { API_URL: `${env.API_URL}/slow-older-download` };
+
+  const olderLookup = getPublicKey(slowCacheEnv, 'ES256', removedKid);
+  mock.timers.tick(REFETCH_INTERVAL_MS);
+  fetchMock.mock.mockImplementation(async () => jwks([published]));
+  assert.ok(await getPublicKey(slowCacheEnv, 'ES256', kid), 'the newer download, without the removed key, is loaded');
+
+  answerOlder(jwks([published, { ...removed, kid: removedKid, alg: 'ES256', use: 'sig' }]));
+  await olderLookup;
+
+  assert.equal(
+    await getPublicKey(slowCacheEnv, 'ES256', removedKid),
+    undefined,
+    'the older download restored the removed key'
+  );
+});
