@@ -324,6 +324,18 @@ describe('Reading the audit log #novu-v2', () => {
     expect(await idsOf(`?sources=${AuditSourceEnum.CLI}&ip=192.0.2.10`)).to.deep.equal([]);
   });
 
+  it('finds the addresses that hold part of one anywhere, and a whole address only exactly', async () => {
+    expect(await idsOf('?ip=203.0')).to.deep.equal(idsFor('wfDeleted', 'keyRegenerated'));
+    expect(await idsOf('?ip=113.4')).to.deep.equal(idsFor('wfDeleted', 'keyRegenerated'));
+    expect(await idsOf('?ip=.42')).to.deep.equal(idsFor('wfDeleted', 'keyRegenerated'));
+    expect(await idsOf('?ip=2.10')).to.deep.equal(idsFor('wfUpdated'));
+    expect(await idsOf('?ip=19')).to.deep.equal(idsFor('roleChanged', 'wfUpdated'));
+    // 192.0.2.10 holds this whole address, which matches only itself.
+    expect(await idsOf('?ip=192.0.2.1')).to.deep.equal([]);
+    // A dot is only a dot: 198.51.100.7 doesn't hold this.
+    expect(await idsOf('?ip=1.8')).to.deep.equal([]);
+  });
+
   it('takes up to 100 values in each list filter, however the query repeats them, and refuses 101', async () => {
     // Past 20 values the query parser hands a repeated key over as an object keyed by position.
     const repeat = (key: string, values: string[], count: number) =>

@@ -1,10 +1,10 @@
 import { AUDIT_ACTION_GROUPS, AuditActionGroupEnum, AuditSourceEnum, type IEnvironment } from '@novu/shared';
-import { CalendarIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { RiStackLine } from 'react-icons/ri';
+import type { AuditActorsQuery } from '@/api/audit-logs';
 import type { FilterOption } from '@/components/primitives/form/faceted-filter/facated-form-filter';
 import { FacetedFormFilter } from '@/components/primitives/form/faceted-filter/facated-form-filter';
-import { AUDIT_LOG_DATE_RANGES, type AuditLogFilters } from '@/hooks/use-audit-logs-url-state';
+import type { AuditLogFilters } from '@/hooks/use-audit-logs-url-state';
 import { useFetchAuditActors } from '@/hooks/use-fetch-audit-events';
 import {
   AUDIT_ACTION_GROUP_LABELS,
@@ -13,10 +13,9 @@ import {
   formatAuditActorFilterLabel,
   formatAuditActorName,
 } from './audit-log-format';
+import { AuditLogsTimeRangeFilter } from './audit-logs-time-range-filter';
 
 const ALL_ENVIRONMENTS = 'all';
-
-const DATE_RANGE_OPTIONS: FilterOption[] = AUDIT_LOG_DATE_RANGES.map(({ value, label }) => ({ value, label }));
 
 const EVENT_OPTIONS: FilterOption[] = (Object.keys(AUDIT_ACTION_GROUPS) as AuditActionGroupEnum[]).flatMap((group) =>
   AUDIT_ACTION_GROUPS[group].map((action) => ({
@@ -37,8 +36,8 @@ type AuditLogsFiltersProps = {
   onReset: () => void;
   showReset: boolean;
   environments: IEnvironment[];
-  /** Start of the chosen time range, so the Actor filter lists who acted in it. */
-  occurredGte: string;
+  /** The chosen time range, so the Actor filter lists who acted in it. */
+  occurredRange: Pick<AuditActorsQuery, 'occurredGte' | 'occurredLte'>;
 };
 
 export function AuditLogsFilters({
@@ -47,7 +46,7 @@ export function AuditLogsFilters({
   onReset,
   showReset,
   environments,
-  occurredGte,
+  occurredRange,
 }: AuditLogsFiltersProps) {
   const environmentIds = filters.environmentId ? [filters.environmentId] : undefined;
   const {
@@ -56,7 +55,7 @@ export function AuditLogsFilters({
     isError: hasActorsError,
     isFetching: isFetchingActors,
     refetch: refetchActors,
-  } = useFetchAuditActors({ occurredGte, environmentIds });
+  } = useFetchAuditActors({ ...occurredRange, environmentIds });
 
   const environmentOptions = useMemo<FilterOption[]>(
     () => [
@@ -83,17 +82,9 @@ export function AuditLogsFilters({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div className="flex items-center">
-        <FacetedFormFilter
-          size="small"
-          type="single"
-          hideClear
-          hideSearch
-          hideTitle
-          title="Time period"
-          options={DATE_RANGE_OPTIONS}
-          selected={[filters.dateRange]}
-          onSelect={([value]) => onFiltersChange({ dateRange: value })}
-          icon={CalendarIcon}
+        <AuditLogsTimeRangeFilter
+          value={{ dateRange: filters.dateRange, from: filters.from, to: filters.to }}
+          onChange={onFiltersChange}
           className="rounded-r-none"
         />
         <FacetedFormFilter
@@ -156,7 +147,7 @@ export function AuditLogsFilters({
         size="small"
         type="text"
         title="IP address"
-        placeholder="The exact IP address"
+        placeholder="An IP address, or part of one"
         value={filters.ip}
         onChange={(ip) => onFiltersChange({ ip: ip.trim() })}
       />

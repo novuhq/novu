@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isCompleteIp, listEndLabelOf, listStateOf, pageCursorsOf } from './audit-logs-list-state';
+import { isIpSearch, listEndLabelOf, listStateOf, pageCursorsOf } from './audit-logs-list-state';
 
 /** An error as the API client throws it, with the status the API answered. */
 function answered(status: number): Error {
@@ -42,31 +42,38 @@ describe('audit log pages', () => {
 
 describe('audit log list end', () => {
   it('is the start of the audit history only when all of it is shown', () => {
-    expect(listEndLabelOf({ rangeLabel: 'Last 12 months', isLongestRange: true, isNarrowed: false })).toBe(
+    expect(listEndLabelOf({ rangePhrase: 'in the last 12 months', isLongestRange: true, isNarrowed: false })).toBe(
       'Start of your audit history · kept for 12 months'
     );
   });
 
   it('says no older events in a shorter range, or matching other filters', () => {
-    expect(listEndLabelOf({ rangeLabel: 'Last 30 days', isLongestRange: false, isNarrowed: false })).toBe(
+    expect(listEndLabelOf({ rangePhrase: 'in the last 30 days', isLongestRange: false, isNarrowed: false })).toBe(
       'No older events in the last 30 days'
     );
-    expect(listEndLabelOf({ rangeLabel: 'Last 12 months', isLongestRange: true, isNarrowed: true })).toBe(
+    expect(
+      listEndLabelOf({
+        rangePhrase: 'between Nov 09, 13:47 and Dec 09, 13:47',
+        isLongestRange: false,
+        isNarrowed: false,
+      })
+    ).toBe('No older events between Nov 09, 13:47 and Dec 09, 13:47');
+    expect(listEndLabelOf({ rangePhrase: 'in the last 12 months', isLongestRange: true, isNarrowed: true })).toBe(
       'No older events match these filters'
     );
   });
 });
 
 describe('audit log IP filter', () => {
-  it('sends whole IPv4 and IPv6 addresses', () => {
-    for (const ip of ['192.0.2.10', '::1', '2001:db8::1', '2001:db8:0:0:0:0:2:1', '::ffff:192.0.2.1']) {
-      expect(isCompleteIp(ip), ip).toBe(true);
+  it('sends whole IPv4 and IPv6 addresses, and part of one', () => {
+    for (const ip of ['192.0.2.10', '::1', '2001:DB8::1', '::ffff:192.0.2.1', '89', '89.64.', '74.', '.189', 'db8']) {
+      expect(isIpSearch(ip), ip).toBe(true);
     }
   });
 
-  it('holds back an address still being typed, or no address at all', () => {
-    for (const ip of ['192.0.2', '2001:', '2001:db8:', '::1::', '1:2:3:4:5:6:7:8:9', '::1]:80/[', 'db8']) {
-      expect(isCompleteIp(ip), ip).toBe(false);
+  it('holds back what no IP address starts with', () => {
+    for (const ip of ['::1]:80/[', '192.0.2.0/24', '10.0.0.1 ', 'not-an-ip', '1'.repeat(46)]) {
+      expect(isIpSearch(ip), ip).toBe(false);
     }
   });
 });

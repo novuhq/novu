@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useState } from 'react';
 import { RiArrowLeftLine, RiArrowRightSLine, RiLoaderLine, RiWebhookLine } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
@@ -18,6 +17,7 @@ import { useAuditLogsGate } from '@/hooks/use-audit-logs-gate';
 import { requireEnvironment } from '@/hooks/use-fetch-audit-events';
 import { QueryKeys } from '@/utils/query-keys';
 import { buildRoute, ROUTES } from '@/utils/routes';
+import { cn } from '@/utils/ui';
 import { AuditLogsNoAccessState, AuditWebhooksUnavailableState } from './audit-logs-states';
 import { AuditLogsUpgrade } from './audit-logs-upgrade';
 import { type GateState, type PortalState, portalStateOf } from './audit-webhooks-state';
@@ -169,18 +169,16 @@ function AuditWebhooksPage({
         {actions}
       </div>
 
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={state}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15, ease: 'easeOut' }}
-          className="border-stroke-soft bg-bg-white flex min-h-[calc(100vh-240px)] flex-1 flex-col overflow-hidden rounded-lg border"
-        >
-          {children}
-        </motion.div>
-      </AnimatePresence>
+      {/* A CSS fade, as on the Audit logs tab: Motion's opacity fades end on a frame that blinks. */}
+      <div
+        key={state}
+        className={cn(
+          'border-stroke-soft bg-bg-white flex min-h-[calc(100vh-240px)] flex-1 flex-col overflow-hidden rounded-lg border',
+          'animate-in fade-in-0 duration-150 ease-out motion-reduce:animate-none'
+        )}
+      >
+        {children}
+      </div>
     </div>
   );
 }

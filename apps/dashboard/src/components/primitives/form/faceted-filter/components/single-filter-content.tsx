@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { cn } from '../../../../../utils/ui';
 import { Label } from '../../../label';
 import { RadioGroup, RadioGroupItem } from '../../../radio-group';
@@ -38,11 +39,13 @@ export function SingleFilterContent({
   loadError,
 }: SingleFilterContentProps) {
   const currentValue = Array.from(selectedValues)[0] || '';
+  const listRef = useRef<HTMLDivElement>(null);
   const { focusedIndex, setFocusedIndex } = useKeyboardNavigation({
     options,
     onSelect,
     initialSelectedValue: currentValue,
     enabled: !isLoading && !loadError,
+    listRef,
   });
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -73,7 +76,12 @@ export function SingleFilterContent({
           <span className="text-xs text-neutral-400">No results found</span>
         </div>
       ) : (
-        <RadioGroup value={currentValue} onValueChange={onSelect} className={cn('flex flex-col gap-1 p-1')}>
+        <RadioGroup
+          ref={listRef}
+          value={currentValue}
+          onValueChange={onSelect}
+          className={cn('flex flex-col gap-1 p-1')}
+        >
           {options.map((option, index) => {
             const isFocused = index === focusedIndex;
             const isDisabled = option.disabled;
@@ -81,6 +89,7 @@ export function SingleFilterContent({
             return (
               <div
                 key={option.value}
+                data-option-index={index}
                 className={cn(
                   'flex items-center justify-between rounded-[4px] p-1.5',
                   isFocused && 'bg-neutral-50 ring-1 ring-neutral-200',

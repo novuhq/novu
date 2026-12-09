@@ -7,7 +7,6 @@ import {
   type IEnvironment,
 } from '@novu/shared';
 import { formatDistanceToNow } from 'date-fns';
-import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { IconType } from 'react-icons';
 import {
@@ -170,18 +169,13 @@ function CopyKeyButton({ value }: { value: string }) {
 
   return (
     <Button variant="secondary" mode="outline" size="2xs" className={CARD_BUTTON} onClick={() => void copy()}>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={isCopied ? 'copied' : 'copy'}
-          initial={{ opacity: 0, scale: 0.6 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.6 }}
-          transition={{ duration: 0.12, ease: 'easeOut' }}
-          className="flex size-4 items-center justify-center"
-        >
-          {isCopied ? <RiCheckboxCircleFill className="text-success size-4" /> : <RiFileCopyLine className="size-4" />}
-        </motion.span>
-      </AnimatePresence>
+      {/* The icon zooms in as it swaps, by CSS: Motion's fades end on a frame that blinks. */}
+      <span
+        key={isCopied ? 'copied' : 'copy'}
+        className="flex size-4 items-center justify-center animate-in fade-in-0 zoom-in-50 duration-150 ease-out motion-reduce:animate-none"
+      >
+        {isCopied ? <RiCheckboxCircleFill className="text-success size-4" /> : <RiFileCopyLine className="size-4" />}
+      </span>
       <span className="px-1">Copy key</span>
     </Button>
   );

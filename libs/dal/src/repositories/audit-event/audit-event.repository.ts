@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { Injectable } from '@nestjs/common';
 import type { AuditActionEnum, AuditActorTypeEnum, AuditSourceEnum, IAuditEventActor } from '@novu/shared';
 import { FilterQuery } from 'mongoose';
@@ -28,7 +29,7 @@ export type AuditEventFilters = {
    * about a member made before Novu had its copy of them name them by that id.
    */
   resourceAliases?: string[];
-  /** The exact IP address. */
+  /** An IP address, matched exactly, or part of one such as `74.` or `189`, which matches the addresses holding it. */
   ip?: string;
   occurredGte?: Date;
   occurredLte?: Date;
@@ -293,7 +294,9 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
     }
 
     if (filters.ip) {
-      query.ip = filters.ip;
+      // A whole address matches only itself: `1.2.3.4` is also part of `11.2.3.45`. Part of one can be anywhere in it,
+      // so the IP index can't narrow it; the organization and time range bound what is read.
+      query.ip = isIP(filters.ip) ? filters.ip : { $regex: escapeRegExp(filters.ip) };
     }
 
     if (filters.occurredGte || filters.occurredLte) {
@@ -416,4 +419,8 @@ function joinActors(groups: ActorGroup[]): AuditActorRow[] {
 
 function withoutEmpty<T extends Record<string, unknown>>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined && field !== null)) as T;
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

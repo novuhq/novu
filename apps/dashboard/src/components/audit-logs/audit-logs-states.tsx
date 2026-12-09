@@ -143,13 +143,20 @@ const LINK_ARROW = <RiArrowRightUpLine className="text-icon-sub size-3.5 shrink-
 
 /**
  * No events in the chosen time range, with no other filter on. The log may hold older events, so the state names the
- * range and offers the longest one; at the longest range it says what gets recorded instead.
+ * range and offers the longest one; at the longest range it says what gets recorded instead. `rangePhrase` names it
+ * in a sentence, such as "in the last 30 days".
  */
-export function AuditLogsEmptyState({ rangeLabel, onShowLongest }: { rangeLabel: string; onShowLongest?: () => void }) {
+export function AuditLogsEmptyState({
+  rangePhrase,
+  onShowLongest,
+}: {
+  rangePhrase: string;
+  onShowLongest?: () => void;
+}) {
   return (
     <StateLayout
       variant="empty"
-      title={`No events in the ${rangeLabel.charAt(0).toLowerCase()}${rangeLabel.slice(1)}`}
+      title={`No events ${rangePhrase}`}
       description={
         onShowLongest
           ? 'Try a longer time range.'

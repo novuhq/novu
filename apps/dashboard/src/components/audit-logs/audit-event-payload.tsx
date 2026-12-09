@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RiCheckboxCircleFill, RiFileCopyLine } from 'react-icons/ri';
 import { Button } from '@/components/primitives/button';
@@ -69,22 +68,17 @@ export function CopyPayloadButton({ payload }: { payload: string }) {
       aria-label="Copy payload"
       onClick={() => void copy()}
     >
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={isCopied ? 'copied' : 'copy'}
-          initial={{ opacity: 0, scale: 0.6 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.6 }}
-          transition={{ duration: 0.12, ease: 'easeOut' }}
-          className="flex"
-        >
-          {isCopied ? (
-            <RiCheckboxCircleFill className="text-success size-3.5" />
-          ) : (
-            <RiFileCopyLine className="text-icon-sub size-3.5" />
-          )}
-        </motion.span>
-      </AnimatePresence>
+      {/* The icon zooms in as it swaps, by CSS: Motion's fades end on a frame that blinks. */}
+      <span
+        key={isCopied ? 'copied' : 'copy'}
+        className="flex animate-in fade-in-0 zoom-in-50 duration-150 ease-out motion-reduce:animate-none"
+      >
+        {isCopied ? (
+          <RiCheckboxCircleFill className="text-success size-3.5" />
+        ) : (
+          <RiFileCopyLine className="text-icon-sub size-3.5" />
+        )}
+      </span>
       Copy
     </Button>
   );

@@ -1,5 +1,4 @@
 import { AuditActorTypeEnum, AuditResourceTypeEnum, type IAuditEvent, type IEnvironment } from '@novu/shared';
-import { AnimatePresence, motion } from 'motion/react';
 import { RiArrowDownSLine, RiArrowUpSLine, RiCloseLine } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/primitives/button';
@@ -115,30 +114,25 @@ export function AuditEventDrawer({
         <CompactButton variant="ghost" size="md" icon={RiCloseLine} onClick={onClose} aria-label="Close" />
       </header>
       <div className="flex-1 overflow-y-auto">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={event?.id ?? state}
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.15, ease: 'easeOut' }}
-            className="flex flex-col gap-5 px-5 pb-6 pt-5 motion-reduce:transform-none motion-reduce:transition-none"
-          >
-            {event && <AuditEventDetail event={event} environments={environments} />}
-            {state === 'loading' && <AuditEventDetailSkeleton />}
-            {state === 'missing' && (
-              <p className="text-paragraph-xs text-text-soft">This event is no longer in the audit log.</p>
-            )}
-            {state === 'error' && (
-              <div className="flex flex-col items-start gap-2" role="alert">
-                <p className="text-paragraph-xs text-text-soft">Couldn’t load this event.</p>
-                <Button variant="secondary" mode="outline" size="2xs" onClick={onRetry}>
-                  Try again
-                </Button>
-              </div>
-            )}
-          </motion.div>
-        </AnimatePresence>
+        {/* Each event rises in by CSS as it replaces the last: Motion's fades end on a frame that blinks. */}
+        <div
+          key={event?.id ?? state}
+          className="flex flex-col gap-5 px-5 pb-6 pt-5 animate-in fade-in-0 slide-in-from-bottom-1 duration-150 ease-out motion-reduce:animate-none"
+        >
+          {event && <AuditEventDetail event={event} environments={environments} />}
+          {state === 'loading' && <AuditEventDetailSkeleton />}
+          {state === 'missing' && (
+            <p className="text-paragraph-xs text-text-soft">This event is no longer in the audit log.</p>
+          )}
+          {state === 'error' && (
+            <div className="flex flex-col items-start gap-2" role="alert">
+              <p className="text-paragraph-xs text-text-soft">Couldn’t load this event.</p>
+              <Button variant="secondary" mode="outline" size="2xs" onClick={onRetry}>
+                Try again
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
     </NonModalSheet>
   );

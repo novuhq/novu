@@ -55,11 +55,12 @@ export function pageCursorsOf(
  * of it is shown, over the longest range with no other filter; otherwise older events may exist beyond them.
  */
 export function listEndLabelOf({
-  rangeLabel,
+  rangePhrase,
   isLongestRange,
   isNarrowed,
 }: {
-  rangeLabel: string;
+  /** The range in a sentence, such as "in the last 30 days". */
+  rangePhrase: string;
   isLongestRange: boolean;
   isNarrowed: boolean;
 }): string {
@@ -68,29 +69,21 @@ export function listEndLabelOf({
   }
 
   if (!isLongestRange) {
-    return `No older events in the ${rangeLabel.charAt(0).toLowerCase()}${rangeLabel.slice(1)}`;
+    return `No older events ${rangePhrase}`;
   }
 
   return 'Start of your audit history · kept for 12 months';
 }
 
-const IPV4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
-const IPV6_CHARACTERS = /^[0-9a-f:.]+$/i;
+/** The characters IP addresses are written with: digits and dots, and for IPv6 also hex digits and colons. */
+const IP_CHARACTERS = /^[0-9a-f:.]+$/i;
+/** The longest way an IP address is written: IPv6 ending in an IPv4 address. */
+const MAX_IP_LENGTH = 45;
 
-/** An IP filter matches exactly, so a half-typed address matches nothing and isn't sent. */
-export function isCompleteIp(value: string): boolean {
-  return IPV4.test(value) || isIpv6(value);
-}
-
-/** A whole IPv6 address, as a URL's host takes one: `2001:` is still being typed, and `::1::` is no address. */
-function isIpv6(value: string): boolean {
-  if (!value.includes(':') || !IPV6_CHARACTERS.test(value)) {
-    return false;
-  }
-
-  try {
-    return new URL(`http://[${value}]/`).hostname.length > 0;
-  } catch {
-    return false;
-  }
+/**
+ * Whether the IP filter can look for this: an address, or part of one such as `74.` or `189`, which finds the addresses
+ * that hold it. Anything else matches no address, so it isn't sent.
+ */
+export function isIpSearch(value: string): boolean {
+  return value.length <= MAX_IP_LENGTH && IP_CHARACTERS.test(value);
 }

@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { Fragment } from 'react';
+import { useRef } from 'react';
 import { cn } from '../../../../../utils/ui';
 import { useKeyboardNavigation } from '../hooks/use-keyboard-navigation';
 import { FilterLoadError as FilterLoadErrorType, FilterOption, SizeType } from '../types';
@@ -39,10 +39,12 @@ export function MultiFilterContent({
   loadError,
   optionLabelClassName,
 }: MultiFilterContentProps) {
+  const listRef = useRef<HTMLDivElement>(null);
   const { focusedIndex, setFocusedIndex } = useKeyboardNavigation({
     options,
     onSelect,
     enabled: !isLoading && !loadError,
+    listRef,
   });
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -62,7 +64,7 @@ export function MultiFilterContent({
       searchPlaceholder={`Search ${title}...`}
       showNavigationFooter={true}
     >
-      <div className={cn('flex flex-col gap-1 p-1')}>
+      <div ref={listRef} className={cn('flex flex-col gap-1 p-1')}>
         {isLoading ? (
           <div className="flex items-center justify-center p-4">
             <span className="text-xs text-neutral-400">Loading...</span>
@@ -79,8 +81,9 @@ export function MultiFilterContent({
             const isFocused = index === focusedIndex;
             const startsGroup = Boolean(option.group) && option.group !== options[index - 1]?.group;
 
+            // An option keeps its group's heading with it, so scrolling up to it shows the heading too.
             return (
-              <Fragment key={option.value}>
+              <div key={option.value} data-option-index={index} className="flex flex-col gap-1">
                 {startsGroup && (
                   <div className="px-1 pb-0.5 pt-1.5 text-[11px] font-medium uppercase leading-4 text-neutral-400">
                     {option.group}
@@ -103,7 +106,7 @@ export function MultiFilterContent({
                     </div>
                   )}
                 </div>
-              </Fragment>
+              </div>
             );
           })
         )}
