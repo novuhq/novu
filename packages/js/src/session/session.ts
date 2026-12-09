@@ -30,6 +30,12 @@ type SignedInAs =
   | { kind: 'signedOut' }
   | { kind: 'signedIn'; subscriberId: string | undefined; contextKey: string };
 
+export type SessionState =
+  | { kind: 'signingIn' }
+  | { kind: 'active' }
+  | { kind: 'unavailable'; error: unknown }
+  | { kind: 'signedOut' };
+
 type SessionStatus =
   | { kind: 'active' }
   | { kind: 'unavailable'; failedAt: number; error: unknown }
@@ -290,7 +296,9 @@ export class Session {
       grant = await identity.getToken({ topicKey });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      warnOnce(`[Novu] ${reason}. Subscribing to ${topicKey} is shown as not allowed.`);
+      warnOnce(
+        `[Novu] ${reason}. Could not get a grant for ${topicKey} from the token source, so the subscription was not created.`
+      );
       throw new SubscriptionNotAllowedError(topicKey, error);
     }
     if (grant === null) {
@@ -310,6 +318,22 @@ export class Session {
 
   public isCurrentToken(token: string): boolean {
     return this.#tokens.has(token);
+  }
+
+  /**
+   * `signingIn` while a session request runs (calls made now wait for its answer), `unavailable` after one failed
+   * with an outage, until the next succeeds.
+   */
+  public get state(): SessionState {
+    const status = this.#status;
+    if (status.kind === 'signedOut') {
+      return { kind: 'signedOut' };
+    }
+    if (this.#inFlight) {
+      return { kind: 'signingIn' };
+    }
+
+    return status.kind === 'unavailable' ? { kind: 'unavailable', error: status.error } : { kind: 'active' };
   }
 
   /** True after `signOut()` or a refused sign-in, until `signIn()` or a change of subscriber or context. */
@@ -430,6 +454,8 @@ export class Session {
       }
     });
     this.#inFlight = request;
+    // After `#inFlight` is set, so a listener reads `state` as signing in.
+    this.#emitter.emit('session.initialize.pending', { args: this.#eventArgs(this.#identity) });
 
     return request;
   }
@@ -438,8 +464,6 @@ export class Session {
     const identity = this.#identity;
     const args = this.#eventArgs(identity);
     try {
-      this.#emitter.emit('session.initialize.pending', { args });
-
       const response =
         identity.kind === 'token'
           ? await this.#exchangeLoginToken(identity, renew)
@@ -632,7 +656,7 @@ export class Session {
       token = await identity.getToken(identity.context ? { context: identity.context } : {});
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      warnOnce(`[Novu] ${reason}. The Inbox stays signed out until getting a token succeeds.`);
+      warnOnce(`[Novu] ${reason}. Calls fail until getting a token succeeds; the next call after 10 s tries again.`);
       throw error;
     }
     if (token === null) {

@@ -1,4 +1,5 @@
-import { EnvironmentRepository } from '@novu/dal';
+import { ControlValuesRepository, EnvironmentRepository, NotificationTemplateRepository } from '@novu/dal';
+import { ControlValuesLevelEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 
@@ -7,6 +8,8 @@ describe('Environment Variables API key environment scope - /environment-variabl
   let devEnvironmentId: string;
   let prodEnvironmentId: string;
   const environmentRepository = new EnvironmentRepository();
+  const controlValuesRepository = new ControlValuesRepository();
+  const notificationTemplateRepository = new NotificationTemplateRepository();
 
   beforeEach(async () => {
     session = new UserSession();
@@ -260,6 +263,60 @@ describe('Environment Variables API key environment scope - /environment-variabl
       const { body } = await session.testAgent.get('/v1/environment-variables/BEARER_FULL_DELETE');
 
       expect(body.statusCode).to.equal(404);
+    });
+  });
+  describe('Variable usage is scoped to the key environment', () => {
+    async function seedWorkflowReferencingVariable(environmentId: string, name: string, key: string) {
+      const workflow = await notificationTemplateRepository.create({
+        _environmentId: environmentId,
+        _organizationId: session.organization._id,
+        _creatorId: session.user._id,
+        name,
+        steps: [],
+        triggers: [{ identifier: name, type: 'event' }],
+      });
+
+      await controlValuesRepository.create({
+        _organizationId: session.organization._id,
+        _environmentId: environmentId,
+        _workflowId: workflow._id,
+        _stepId: workflow._id,
+        level: ControlValuesLevelEnum.STEP_CONTROLS,
+        priority: 0,
+        controls: { body: `Hello {{env.${key}}}` },
+      });
+    }
+
+    beforeEach(async () => {
+      await session.testAgent.post('/v1/environment-variables').send({
+        key: 'USAGE_SCOPE_KEY',
+        values: [
+          { _environmentId: devEnvironmentId, value: 'dev-value' },
+          { _environmentId: prodEnvironmentId, value: 'prod-value' },
+        ],
+      });
+
+      await seedWorkflowReferencingVariable(devEnvironmentId, 'dev-usage-workflow', 'USAGE_SCOPE_KEY');
+      await seedWorkflowReferencingVariable(prodEnvironmentId, 'prod-usage-workflow', 'USAGE_SCOPE_KEY');
+    });
+
+    it('should return only workflows from the API key environment', async () => {
+      const {
+        body: { data },
+      } = await session.testAgent
+        .get('/v1/environment-variables/USAGE_SCOPE_KEY/usage')
+        .set('authorization', `ApiKey ${session.apiKey}`);
+
+      expect(data.workflows).to.deep.equal([{ name: 'dev-usage-workflow', workflowId: 'dev-usage-workflow' }]);
+    });
+
+    it('should allow bearer auth to see usage across environments', async () => {
+      const {
+        body: { data },
+      } = await session.testAgent.get('/v1/environment-variables/USAGE_SCOPE_KEY/usage');
+
+      const workflowIds = data.workflows.map((workflow: { workflowId: string }) => workflow.workflowId);
+      expect(workflowIds).to.have.members(['dev-usage-workflow', 'prod-usage-workflow']);
     });
   });
 });

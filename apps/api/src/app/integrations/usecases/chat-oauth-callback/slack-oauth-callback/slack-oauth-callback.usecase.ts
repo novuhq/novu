@@ -13,7 +13,6 @@ import {
   ChannelConnectionRepository,
   ChannelEndpointRepository,
   ChannelTypeEnum,
-  EnvironmentRepository,
   ICredentialsEntity,
   IntegrationEntity,
   IntegrationRepository,
@@ -35,11 +34,8 @@ import { CreateChannelEndpoint } from '../../../../channel-endpoints/usecases/cr
 import { AgentInboxFeaturesService } from '../../../../human/services/agent-inbox-features.service';
 import { buildHumanDashboardUrl } from '../../../../shared/helpers/resolve-human-dashboard-base-url';
 import { renderConnectionResultPage } from '../../../../shared/html/connection-result-page';
-import { peekOAuthStatePayload } from '../../generate-chat-oath-url/chat-oauth-state.util';
-import {
-  GenerateSlackOauthUrl,
-  StateData,
-} from '../../generate-chat-oath-url/generate-slack-oath-url/generate-slack-oauth-url.usecase';
+import type { ChatOAuthState } from '../../generate-chat-oath-url/chat-oauth-state';
+import { GenerateSlackOauthUrl } from '../../generate-chat-oath-url/generate-slack-oath-url/generate-slack-oauth-url.usecase';
 import { ChatOauthCallbackResult, ResponseTypeEnum } from '../chat-oauth-callback.response';
 import { SlackOauthCallbackCommand } from './slack-oauth-callback.command';
 
@@ -54,7 +50,6 @@ type SlackOAuthAuthData = {
 export class SlackOauthCallback {
   constructor(
     private integrationRepository: IntegrationRepository,
-    private environmentRepository: EnvironmentRepository,
     private getNovuProviderCredentials: GetNovuProviderCredentials,
     private channelConnectionRepository: ChannelConnectionRepository,
     private createChannelConnection: CreateChannelConnection,
@@ -66,8 +61,7 @@ export class SlackOauthCallback {
     private agentInboxFeatures: AgentInboxFeaturesService
   ) {}
 
-  async execute(command: SlackOauthCallbackCommand): Promise<ChatOauthCallbackResult> {
-    const stateData = await this.decodeSlackState(command.state);
+  async execute(command: SlackOauthCallbackCommand, stateData: ChatOAuthState): Promise<ChatOauthCallbackResult> {
     const integration = await this.getIntegration(stateData);
     const credentials = await this.getIntegrationCredentials(integration);
     const target = stateData.mode === 'link_user' ? null : await this.resolveWorkspaceTarget(stateData, integration);
@@ -122,17 +116,14 @@ export class SlackOauthCallback {
 
   /**
    * Where an Agent Inbox Slack install should land when the callback cannot finish.
-   * Returns null for every other Slack app, and for a state we cannot read, so those
-   * callers keep their existing error response.
+   * Returns null for every other Slack app, so those callers keep their existing error response.
    */
-  async resolveHumanRelayErrorRedirect(state: string): Promise<string | null> {
-    try {
-      const preliminary = peekOAuthStatePayload<{ providerId?: ChatProviderIdEnum }>(state);
-      if (!preliminary.providerId || !SLACK_PROVIDER_IDS.includes(preliminary.providerId)) {
-        return null;
-      }
+  async resolveHumanRelayErrorRedirect(stateData: ChatOAuthState): Promise<string | null> {
+    if (!stateData.providerId || !SLACK_PROVIDER_IDS.includes(stateData.providerId)) {
+      return null;
+    }
 
-      const stateData = await this.decodeSlackState(state);
+    try {
       const integration = await this.getIntegration(stateData);
 
       return await this.humanRelayResultUrl(integration, 'error');
@@ -186,7 +177,10 @@ export class SlackOauthCallback {
   }
 
   /** Finds the connection a connect flow would write and checks the caller may write it, before any provider call. */
-  private async resolveWorkspaceTarget(stateData: StateData, integration: IntegrationEntity): Promise<WorkspaceTarget> {
+  private async resolveWorkspaceTarget(
+    stateData: ChatOAuthState,
+    integration: IntegrationEntity
+  ): Promise<WorkspaceTarget> {
     const subscriberId = stateData.connectionMode === 'shared' ? undefined : stateData.subscriberId;
     const existingConnection = await this.findExistingConnection(stateData, integration, subscriberId);
     assertCanWriteConnection(stateData, existingConnection);
@@ -202,7 +196,7 @@ export class SlackOauthCallback {
   }
 
   private async upsertWorkspaceConnection(
-    stateData: StateData,
+    stateData: ChatOAuthState,
     integration: IntegrationEntity,
     { subscriberId, existingConnection }: WorkspaceTarget,
     authData: {
@@ -250,7 +244,7 @@ export class SlackOauthCallback {
   }
 
   private async findExistingConnection(
-    stateData: StateData,
+    stateData: ChatOAuthState,
     integration: IntegrationEntity,
     subscriberId: string | undefined
   ): Promise<ChannelConnectionEntity | null> {
@@ -289,7 +283,7 @@ export class SlackOauthCallback {
    * another integration moves the connection's links along with it, so a link made earlier counts.
    */
   private async autoLinkUser(
-    stateData: StateData,
+    stateData: ChatOAuthState,
     integration: IntegrationEntity,
     connection: ChannelConnectionEntity,
     { subscriberId, slackUserId }: { subscriberId: string; slackUserId: string }
@@ -326,7 +320,7 @@ export class SlackOauthCallback {
   }
 
   private async linkUserEndpoint(
-    stateData: StateData,
+    stateData: ChatOAuthState,
     integration: IntegrationEntity,
     authData: SlackOAuthAuthData
   ): Promise<void> {
@@ -358,7 +352,7 @@ export class SlackOauthCallback {
   }
 
   private async createIncomingWebhookEndpoint(
-    stateData: StateData,
+    stateData: ChatOAuthState,
     integration: IntegrationEntity,
     authData: SlackOAuthAuthData & { incoming_webhook: { url: string } }
   ): Promise<void> {
@@ -382,7 +376,7 @@ export class SlackOauthCallback {
     );
   }
 
-  private async getIntegration(stateData: StateData): Promise<IntegrationEntity> {
+  private async getIntegration(stateData: ChatOAuthState): Promise<IntegrationEntity> {
     const integration = await this.integrationRepository.findOne({
       _environmentId: stateData.environmentId,
       _organizationId: stateData.organizationId,
@@ -453,37 +447,5 @@ export class SlackOauthCallback {
     }
 
     return res.data;
-  }
-
-  private async decodeSlackState(state: string): Promise<StateData> {
-    try {
-      const preliminaryData = peekOAuthStatePayload<Partial<StateData>>(state);
-
-      if (!preliminaryData.environmentId) {
-        throw new BadRequestException('Invalid Slack state: missing environmentId');
-      }
-
-      const environment = await this.environmentRepository.findOne({
-        _id: preliminaryData.environmentId,
-        _organizationId: preliminaryData.organizationId,
-      });
-
-      if (!environment) {
-        throw new NotFoundException(`Environment not found: ${preliminaryData.environmentId}`);
-      }
-
-      if (!environment.apiKeys?.length) {
-        throw new NotFoundException(`Environment ${preliminaryData.environmentId} has no API keys`);
-      }
-
-      const environmentApiKey = environment.apiKeys[0].key;
-
-      return await GenerateSlackOauthUrl.validateAndDecodeState(state, environmentApiKey);
-    } catch (error) {
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
-        throw error;
-      }
-      throw new BadRequestException('Invalid or expired Slack OAuth state parameter');
-    }
   }
 }

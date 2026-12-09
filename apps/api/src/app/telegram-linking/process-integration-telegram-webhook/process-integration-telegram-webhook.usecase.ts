@@ -4,6 +4,7 @@ import { ChannelEndpointRepository, IntegrationRepository } from '@novu/dal';
 import { ChatProviderIdEnum, ENDPOINT_TYPES } from '@novu/shared';
 import Axios from 'axios';
 
+import { areSecretsEqual } from '../../shared/helpers/timing-safe-equal';
 import { LinkTelegramChatToSubscriberCommand } from '../link-telegram-chat-to-subscriber/link-telegram-chat-to-subscriber.command';
 import { LinkTelegramChatToSubscriber } from '../link-telegram-chat-to-subscriber/link-telegram-chat-to-subscriber.usecase';
 import { integrationTelegramLinkScope } from '../telegram-link-scope';
@@ -57,7 +58,7 @@ export class ProcessIntegrationTelegramWebhook {
       throw new NotFoundException();
     }
 
-    if (!command.secretToken || command.secretToken !== configuredSecret) {
+    if (!areSecretsEqual(configuredSecret, command.secretToken)) {
       throw new UnauthorizedException();
     }
 

@@ -30,6 +30,7 @@ export * from './issues';
 export * from './json-schema-mock';
 export * from './json-schema-utils';
 export * from './jsonToSchema';
+export * from './legacy-translations';
 export * from './maily-to-card';
 export * from './maily-utils';
 export * from './map-step-type-to-result.mapper';

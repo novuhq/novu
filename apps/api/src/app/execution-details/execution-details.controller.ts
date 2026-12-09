@@ -1,11 +1,12 @@
 import { ClassSerializerInterceptor, Controller, Get, Query, UseInterceptors } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ExecutionDetailsResponseDto } from '@novu/application-generic';
-import { UserSessionData } from '@novu/shared';
+import { ExecutionDetailsResponseDto, RequirePermissions } from '@novu/application-generic';
+import { PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../auth/framework/external-api.decorator';
 import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.decorator';
 import { UserSession } from '../shared/framework/user.decorator';
+import { canReadRawTraces } from '../shared/utils/auth.utils';
 import { ExecutionDetailsRequestDto } from './dtos/execution-details-request.dto';
 import { GetExecutionDetails, GetExecutionDetailsCommand } from './usecases/get-execution-details';
 
@@ -24,6 +25,7 @@ export class ExecutionDetailsController {
   })
   @ApiResponse(ExecutionDetailsResponseDto, 200, true)
   @ExternalApiAccessible()
+  @RequirePermissions(PermissionsEnum.NOTIFICATION_READ)
   async getExecutionDetailsForNotification(
     @UserSession() user: UserSessionData,
     @Query() query: ExecutionDetailsRequestDto
@@ -35,6 +37,7 @@ export class ExecutionDetailsController {
         userId: user._id,
         notificationId: query.notificationId,
         subscriberId: query.subscriberId,
+        includeRawTraces: canReadRawTraces(user.scheme),
       })
     );
   }

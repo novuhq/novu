@@ -13,7 +13,12 @@ import { AgentPlatformEnum } from '../../../shared/enums/agent-platform.enum';
 import { resolveAgentPlatform } from '../../../shared/util/provider-to-platform';
 import { PlatformEventsAccess, platformEventsIneligibleReason } from '../platform-events-access.service';
 import type { PlatformApiProxyRequestDto, PlatformApiProxyResponseDto } from './platform-api.dto';
-import { type PlatformApiTarget, platformApiStrategyFor, resolvePlatformApiUrl } from './platform-api.strategies';
+import {
+  type PlatformApiOutcome,
+  type PlatformApiTarget,
+  platformApiStrategyFor,
+  resolvePlatformApiUrl,
+} from './platform-api.strategies';
 
 const MAX_REQUEST_BYTES = 1024 * 1024;
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
@@ -177,21 +182,45 @@ export class PlatformApiProxyService {
       }
     }
 
-    this.logger.info(
+    this.logCall(scope, {
+      agentId,
+      platform,
+      method: request.method,
+      path: url.pathname,
+      status: response.status,
+      outcome: strategy.outcomeOf(parsed),
+      latencyMs: Date.now() - startedAt,
+    });
+
+    return { status: response.status, headers: pickResponseHeaders(response.headers), body: parsed };
+  }
+
+  /** A call the platform rejected (`ok: false`, often inside an HTTP 200) is a warning. */
+  private logCall(
+    scope: PlatformApiScope,
+    call: {
+      agentId: string;
+      platform: AgentPlatformEnum;
+      method: string;
+      path: string;
+      status: number;
+      outcome: PlatformApiOutcome;
+      latencyMs: number;
+    }
+  ): void {
+    const { outcome, ...fields } = call;
+
+    this.logger[outcome.ok === false ? 'warn' : 'info'](
       {
-        agentId,
+        ...fields,
         integrationIdentifier: scope.integrationIdentifier,
         environmentId: scope.environmentId,
-        platform,
-        method: request.method,
-        path: url.pathname,
-        status: response.status,
-        latencyMs: Date.now() - startedAt,
+        platformOk: outcome.ok,
+        platformError: outcome.error,
+        platformWarning: outcome.warning,
       },
       'Platform API call'
     );
-
-    return { status: response.status, headers: pickResponseHeaders(response.headers), body: parsed };
   }
 
   /** The agent, its link to the integration, and whether this integration may use the proxy. */

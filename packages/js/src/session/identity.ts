@@ -1,6 +1,6 @@
 import type { Context, ContextValue, NovuOptions, Subscriber } from '../types';
 import { buildSubscriber } from '../utils/build-subscriber';
-import { type ContextIds, fromTokenEndpoint, type GetToken } from './token-source';
+import { type ContextIds, fromTokenEndpoint, type GetToken, withTimeout } from './token-source';
 
 export type SubscriberIdentity = {
   kind: 'subscriber';
@@ -80,10 +80,20 @@ function unsignedSubscriberWarning(options: NovuOptions, subscriber: Subscriber)
   ];
 }
 
+function resolveTokenSource({ getToken, tokenEndpoint }: NovuOptions): GetToken | undefined {
+  if (getToken) {
+    return withTimeout(async (request) => getToken(request), 'getToken');
+  }
+
+  return tokenEndpoint
+    ? withTimeout(fromTokenEndpoint(tokenEndpoint), `The token endpoint ${tokenEndpoint}`)
+    : undefined;
+}
+
 export function resolveSessionIdentity(options: NovuOptions): { identity: SessionIdentity; warnings: string[] } {
   const subscriber = buildSubscriber({ subscriberId: options.subscriberId, subscriber: options.subscriber });
   const applicationIdentifier = options.applicationIdentifier ?? '';
-  const getToken = options.getToken ?? (options.tokenEndpoint ? fromTokenEndpoint(options.tokenEndpoint) : undefined);
+  const getToken = resolveTokenSource(options);
 
   if (getToken) {
     return {
