@@ -5,9 +5,9 @@ import { useStyle } from '../../helpers/useStyle';
 import { Bell } from '../../icons';
 import { Key } from '../../icons/Key';
 import { Button } from '../primitives/Button';
-import { SignInFailedNotice } from '../shared/SignInFailedNotice';
 import { Motion } from '../primitives/Motion';
 import { SkeletonAvatar, SkeletonText } from '../primitives/Skeleton';
+import { SignInFailedNotice } from '../shared/SignInFailedNotice';
 
 type NotificationListSkeletonProps = {
   loading?: boolean;

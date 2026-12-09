@@ -7,7 +7,8 @@ import { Button } from '../primitives/Button';
 
 /**
  * Shown in place of an empty list's notice: a list is empty after a failed sign-in because nothing could load, not
- * because the subscriber has nothing. "Try again" signs in at once, without waiting for the cooldown.
+ * because the subscriber has nothing. "Try again" signs in at once, without waiting for the cooldown. While that sign-in
+ * runs, neither notice shows, so the empty one doesn't flash before the list loads.
  */
 export const SignInFailedNotice = (props: { children: JSX.Element }) => {
   const novu = useNovu();
