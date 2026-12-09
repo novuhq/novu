@@ -138,6 +138,16 @@
             "icon": "bell-ring"
           },
           {
+            "group": "Subscriber tokens",
+            "root": "platform/subscriber-tokens",
+            "pages": [
+              "platform/subscriber-tokens/quickstart",
+              "platform/subscriber-tokens/token-route",
+              "platform/subscriber-tokens/migrate-from-hmac"
+            ],
+            "icon": "key-round"
+          },
+          {
             "group": "Build a Workflow",
             "pages": [
               "platform/workflow",
@@ -499,6 +509,7 @@
               "agents/channels/whatsapp",
               "agents/channels/telegram",
               "agents/channels/email",
+              "agents/channels/access",
               {
                 "group": "Web Chat",
                 "tag": "Beta",
@@ -672,7 +683,8 @@
                       "api-reference/subscribers/update-a-subscriber",
                       "api-reference/subscribers/delete-a-subscriber",
                       "api-reference/subscribers/search-subscribers",
-                      "api-reference/subscribers/bulk-create-subscribers"
+                      "api-reference/subscribers/bulk-create-subscribers",
+                      "api-reference/subscribers/create-a-subscriber-token"
                     ]
                   },
                   {
@@ -1182,6 +1194,7 @@
                       "community/self-hosting-novu/deploy-with-docker",
                       "community/self-hosting-novu/telemetry",
                       "community/self-hosting-novu/data-migrations",
+                      "community/self-hosting-novu/subscriber-tokens",
                       "community/self-hosting-novu/v0-to-v2-migration"
                     ]
                   },

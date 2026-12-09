@@ -1,0 +1,110 @@
+---
+title: "Subscriber tokens"
+description: "Learn how subscriber tokens prove who is signed in to the Novu Inbox and other frontend components, how they replace HMAC hashes, and when Novu requires them."
+---
+
+A subscriber token is a short-lived token that your backend gets from Novu for the user who is signed in to your app. The Novu frontend SDKs send it to Novu to prove who the user is. Novu then shows that user's notifications and nobody else's.
+
+Every Novu frontend component signs in this way:
+
+- The [`<Inbox />`](/platform/inbox) and the headless hooks
+- [`<Subscription />`](/platform/subscription)
+- The Slack, Microsoft Teams, and Telegram [connect buttons](/agents/custom-code-agent/connect-components)
+- [Web Chat](/agents/channels/web-chat) through `useWebChat`
+- The real-time WebSocket
+- [`@novu/react-native`](/platform/sdks/react-native)
+
+## Why you need a token
+
+The browser knows your public `applicationIdentifier`, and anyone can guess a subscriber ID. Without a proof, someone could open the Inbox of another user. A token is that proof. Only your backend can get one, because getting one needs your secret key.
+
+Subscriber tokens replace the older HMAC hashes: `subscriberHash`, `contextHash`, and `agentHash`. A hash is a signature of an ID with your secret key. It has three problems:
+
+- A hash never expires. Someone who copies it can use it for as long as you keep the same secret key.
+- The only way to revoke a hash is to rotate your API key, which breaks every hash at once.
+- A hash carries no permissions. It says who the user is, and nothing about what they may do.
+
+A subscriber token expires after at most one hour. The SDK gets a new one before the old one ends. A token also carries the context the user may see (for example, their organization) and any extra permissions you grant. If you use HMAC today, read [Migrate from HMAC to subscriber tokens](/platform/subscriber-tokens/migrate-from-hmac).
+
+## How it works
+
+You add one route to your backend, the token route. The SDK calls it whenever it needs a token. The route checks your own session, asks Novu for a token, and returns it.
+
+```mermaid
+sequenceDiagram
+  participant Browser as Browser (Novu SDK)
+  participant Route as Your token route
+  participant Novu as Novu API
+  Browser->>Route: POST {} with your session cookie
+  Route->>Route: Find the signed-in user in your session
+  Route->>Novu: POST /v2/subscribers/{subscriberId}/tokens with your secret key
+  Novu-->>Route: { token, expiresAt }
+  Route-->>Browser: { token }
+  Browser->>Novu: Start an Inbox session with the token
+  Novu-->>Browser: Notifications and a WebSocket for this subscriber
+  Note over Browser,Novu: 60 seconds before the token expires, the SDK calls your route again
+```
+
+1. The SDK sends a `POST` request to your token route. On the web, the request carries your app's cookies.
+2. Your route finds the signed-in user in your own session. It never trusts a subscriber ID from the browser.
+3. Your route calls `POST /v2/subscribers/{subscriberId}/tokens` with your secret key. The generated server SDKs call this `subscribers.tokens.create`.
+4. Your route returns `{ "token": "..." }`.
+5. The SDK exchanges the token for an Inbox session and opens the WebSocket.
+6. Before the token expires, the SDK calls your route again and moves the session to the new token. The user sees no interruption.
+
+Your secret key stays on your server. The browser only ever holds a token for one user that ends within an hour.
+
+## Two kinds of token
+
+Your route returns one of two kinds of token. The SDK tells your route which kind it needs in the request body.
+
+| Kind | When the SDK asks for it | What it allows |
+| --- | --- | --- |
+| Login token | When a component signs in, and before the current token expires | Sign in as one subscriber, optionally in one context and with extra permissions. Lives up to one hour. |
+| Topic grant | When the user clicks **Subscribe** in `<Subscription />` | Subscribe the signed-in subscriber to one topic. Lives up to 60 seconds. |
+
+A topic grant exists so that the browser can't subscribe a user to any topic it names. Your route decides which topics each user may join. See [Topic grants](/platform/subscriber-tokens/token-route#subscribe-to-a-topic-with-a-topic-grant).
+
+## Context comes from the token
+
+If your app has organizations, workspaces, or other tenants, you scope the Inbox with a [context](/platform/inbox/configuration/inbox-with-context). With a token, the browser only asks for a context by its IDs, for example `{ tenant: 'acme' }`. Your route checks that the user belongs to `acme` and signs that context into the token. The browser can't change it.
+
+Context data, such as a tenant's plan or region, also comes from your server. The browser can't send context data with a token. See [Context data](/platform/subscriber-tokens/token-route#set-context-data).
+
+## The Require signed subscriber tokens setting
+
+Each environment has a setting called **Require signed subscriber tokens**. You find it in the dashboard on the **API Keys** page, in the **Signed subscriber tokens** card.
+
+- **Off:** Novu accepts tokens, HMAC hashes, and (if HMAC is off for your In-App integration) a plain subscriber ID.
+- **On:** Novu accepts only tokens. A browser without a token can't sign in, can't create subscribers, and can't write context data.
+
+Turning the setting on asks you to confirm. Turning it off takes effect at once.
+
+Environments behave differently:
+
+- **Development environments** don't require tokens by default. Turn the setting on in Development to test your token route before you deploy.
+- **Existing Production environments** keep the setting off until you turn it on. You can turn it off again at any time. Production shows how many Inbox logins already use a token, so you can see when your app is ready.
+- **New Production environments** require signed subscriber tokens from the moment they're created, and you can't turn the requirement off.
+
+For the full list of what changes when the setting is on, see [Errors](/platform/subscriber-tokens/token-route#errors).
+
+## Self-hosted Novu
+
+On a self-hosted deployment, you enable subscriber tokens with environment variables, and the API signs tokens with its own key. See [Subscriber tokens on self-hosted Novu](/community/self-hosting-novu/subscriber-tokens).
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Quickstart" href="/platform/subscriber-tokens/quickstart">
+    Add a token route and sign in an Inbox with it.
+  </Card>
+  <Card title="Build your token route" href="/platform/subscriber-tokens/token-route">
+    Contexts, topic grants, sign-out, renewal, and examples in every server language.
+  </Card>
+  <Card title="Migrate from HMAC" href="/platform/subscriber-tokens/migrate-from-hmac">
+    Move an app that uses `subscriberHash` to tokens without downtime.
+  </Card>
+  <Card title="Self-hosted Novu" href="/community/self-hosting-novu/subscriber-tokens">
+    Enable tokens and manage signing keys on your own deployment.
+  </Card>
+</Columns>
