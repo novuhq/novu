@@ -6,7 +6,18 @@ import {
   type CopilotWorkflowChangeEnum,
   type CopilotWorkflowStepChange,
 } from '@novu/shared';
-import { type ComponentProps, memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ComponentProps,
+  type Dispatch,
+  memo,
+  type ReactNode,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useCopilotConnectContext } from '@/components/connect/copilot-connect-context';
 import { CopilotConnectProvider } from '@/components/connect/copilot-connect-provider';
@@ -47,8 +58,9 @@ import {
   readStoredConversationId,
   writeStoredConversationId,
 } from './copilot-web-chat-utils';
-import { useCopilotBlockedReason } from './use-copilot-blocked-reason';
 import { useCopilotHotkey } from './use-copilot-hotkey';
+import { useCopilotOffState } from './use-copilot-off-state';
+import { useCopilotOptInThread } from './use-copilot-opt-in-thread';
 import { useCopilotRefetch } from './use-copilot-refetch';
 
 type ShellState = {
@@ -57,7 +69,7 @@ type ShellState = {
   close: () => void;
   toggle: () => void;
   draft: string;
-  setDraft: (value: string) => void;
+  setDraft: Dispatch<SetStateAction<string>>;
   isRevealPending: boolean;
   completeReveal: () => void;
   hasSidebar: boolean;
@@ -176,9 +188,12 @@ export function CopilotWebChatProvider({
   const [connected, setConnected] = useState<ConnectedState | null>(null);
   // The bridge mounts once the tenant context has been minted or failed to; failing leaves `connected` empty.
   const [isBridgeMounted, setIsBridgeMounted] = useState(false);
-  // A blocked Copilot never connects, so it opens no web-chat session for an organization that turned it off.
-  const { blockedReason, isLoading: isBlockedReasonLoading } = useCopilotBlockedReason();
-  const canConnect = !!surface && !blockedReason && !isBlockedReasonLoading;
+  // No Copilot connects while Copilot is turned off, the workflow editor's included, so it opens no web-chat session for
+  // an organization that has it off, and a Copilot that only runs on Novu Cloud never connects anywhere. A save that
+  // turns Copilot on writes its reply into the settings, so it starts connecting once it lands; the agent still checks
+  // the switch on every turn.
+  const offState = useCopilotOffState();
+  const canConnect = !!surface && offState === 'none';
   // A link into another environment renders once with the old one before `EnvironmentProvider` catches up. A bridge
   // under that stale scope would take the chat handoff the link left for the new one, so none renders until then.
   const { environmentSlug } = useParams<{ environmentSlug?: string }>();
@@ -209,31 +224,56 @@ export function CopilotWebChatProvider({
     () => ({ isOpen, open, close, toggle, hasSidebar, pageContext, onRefetchRef }),
     [isOpen, open, close, toggle, hasSidebar, pageContext, onRefetchRef]
   );
-  // The bridge owns the hotkeys and a blocked Copilot never mounts it, so the panel that says why gets them here: Escape
-  // closes it like the connected one.
+  // The bridge owns the hotkeys and the entry, and a Copilot that is off never mounts it, so the panel that says why or
+  // asks to turn it on gets them here: Escape closes it like the connected one. Members can type on a page while
+  // Copilot is off, so "Ask Copilot" opens it there too.
   const hasPageContext = !!pageContext?.workflowId || !!pageContext?.page;
+  const canReveal = !!surface && hasPageContext && (surface === 'popover' || hasSidebar);
   useCopilotHotkey({
     surface: surface ?? 'popover',
-    isEnabled: !!surface && !!blockedReason && hasPageContext && (surface === 'popover' || hasSidebar),
+    isEnabled: canReveal && (offState === 'cloud-only' || offState === 'opt-in'),
     isOpen,
     open,
     toggle,
     close,
   });
+  const isOptInEntryEnabled = canReveal && offState === 'opt-in';
+  useEffect(() => (isOptInEntryEnabled ? registerCopilotEntry(open) : undefined), [isOptInEntryEnabled, open]);
+  // Turned off while the chat history is open, the chat and the history's buttons are gone, so the card takes its place.
+  useEffect(() => {
+    if (offState === 'opt-in') closeHistory();
+  }, [offState, closeHistory]);
 
   const isBusy = !!connected?.isBusy;
+  const {
+    optIn,
+    optInTurn,
+    ask,
+    clear: clearOptIn,
+  } = useCopilotOptInThread({
+    offState,
+    scope: conversationScope,
+    pageContext,
+    chat: connected?.chat,
+    isBusy,
+    isConnectFailed: isBridgeMounted && !connected,
+    sendMessage: connected?.sendMessage,
+    setDraft,
+  });
   const startConnectedConversation = connected?.startNewConversation;
   const resumeConnectedConversation = connected?.resumeConversation;
   const startNewConversation = useCallback(() => {
     closeHistory();
+    clearOptIn();
     startConnectedConversation?.();
-  }, [closeHistory, startConnectedConversation]);
+  }, [closeHistory, clearOptIn, startConnectedConversation]);
   const resumeConversation = useCallback(
     (conversationId: string) => {
       closeHistory();
+      clearOptIn();
       resumeConnectedConversation?.(conversationId);
     },
-    [closeHistory, resumeConnectedConversation]
+    [closeHistory, clearOptIn, resumeConnectedConversation]
   );
   const sidebarControl = useMemo(
     () => ({ isGenerating: isBusy, isRevealPending, registerSidebar }),
@@ -257,8 +297,12 @@ export function CopilotWebChatProvider({
   const value = useMemo<CopilotWebChatContextValue>(
     () => ({
       isAvailable: !!connected,
-      blockedReason,
-      isConnecting: surface !== null && !blockedReason && !isBridgeMounted,
+      isCloudOnly: offState === 'cloud-only',
+      canAsk: !!connected || !!optIn,
+      optIn,
+      optInTurn,
+      // Until the settings say whether Copilot is on, a page waits like one that is connecting.
+      isConnecting: surface !== null && (offState === 'none' || offState === 'pending') && !isBridgeMounted,
       surface,
       isOpen,
       open,
@@ -266,7 +310,7 @@ export function CopilotWebChatProvider({
       toggle,
       chat: connected?.chat,
       pageContext,
-      sendMessage: connected?.sendMessage ?? (async () => false),
+      sendMessage: offState === 'opt-in' ? ask : (connected?.sendMessage ?? (async () => false)),
       retry: connected?.retry ?? (async () => {}),
       stop: connected?.stop ?? (async () => {}),
       sendCardAction: connected?.sendCardAction ?? (async () => {}),
@@ -290,7 +334,10 @@ export function CopilotWebChatProvider({
     }),
     [
       connected,
-      blockedReason,
+      optIn,
+      optInTurn,
+      offState,
+      ask,
       isBridgeMounted,
       surface,
       isOpen,
@@ -554,7 +601,7 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
   const lastSentRef = useRef<{ text: string; metadata: ReturnType<typeof buildCopilotMetadata> } | null>(null);
 
   const sendMessage = useCallback(
-    async (text: string) => {
+    async (text: string, context?: CopilotPageContext) => {
       const trimmed = text.trim();
       // The client rejects sends during a run, so refuse up front and let the composer keep the text.
       if (!trimmed || chatRef.current.isLoading || isBusyRef.current) return false;
@@ -565,7 +612,8 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
       isReviewAnswerRunRef.current = false;
 
       const isNewChat = chatRef.current.messages.length === 0;
-      const page = pageContextRef.current?.page;
+      const sentContext = context ?? pageContextRef.current;
+      const page = sentContext?.page;
       track(TelemetryEvent.COPILOT_MESSAGE_SENT, {
         agentId: NOVU_COPILOT_AGENT_ID,
         isNewChat,
@@ -575,11 +623,11 @@ const CopilotWebChatBridge = memo(function CopilotWebChatBridge({
       });
       if (isNewChat) track(TelemetryEvent.COPILOT_CHAT_CREATED, { agentId: NOVU_COPILOT_AGENT_ID, surface, page });
       if (isNewChat && !chatRef.current.conversationId) {
-        newChatOriginRef.current = getConversationOrigin(pageContextRef.current);
+        newChatOriginRef.current = getConversationOrigin(sentContext);
       }
 
       setRunError(false);
-      const metadata = buildCopilotMetadata(pageContextRef.current, environmentIdRef.current);
+      const metadata = buildCopilotMetadata(sentContext, environmentIdRef.current);
       const userMessageIndex = chatRef.current.messages.filter((message) => message.role === 'user').length;
       lastSentRef.current = { text: trimmed, metadata };
       setAwaitingReply(true);

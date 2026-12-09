@@ -5,7 +5,7 @@ import type { EventHandler, EventNames, Events } from './event-emitter';
 import { NovuEventEmitter } from './event-emitter';
 import { Notifications } from './notifications';
 import { Preferences } from './preferences';
-import { Session } from './session';
+import { Session, type SessionState } from './session';
 import { resolveSessionIdentity, warnOnce } from './session/identity';
 import { Subscriptions } from './subscriptions';
 import type { Context, NovuOptions, Session as SessionData, Subscriber } from './types';
@@ -46,6 +46,19 @@ export class Novu {
 
   public get context() {
     return this.#session.context;
+  }
+
+  /**
+   * True after `signOut()`, or after the token source answered that nobody is signed in, until `signIn()`.
+   * While it is true, calls fail with a `NovuError` whose `originalError` is a `SignedOutError`.
+   */
+  public get isSignedOut(): boolean {
+    return this.#session.isSignedOut;
+  }
+
+  /** @internal */
+  public get sessionState(): SessionState {
+    return this.#session.state;
   }
 
   public get contextHash() {
@@ -137,6 +150,10 @@ export class Novu {
         identity,
         defaultSchedule: options.defaultSchedule,
         onSubscriberChange: () => void this.#resetForNewSubscriber(),
+        onSignOut: () => {
+          this.clearCache();
+          void this.socket.disconnect();
+        },
       },
       this.#inboxService,
       this.#emitter
@@ -211,6 +228,27 @@ export class Novu {
     if (!disconnectResult.error) {
       await this.socket.connect();
     }
+  }
+
+  /**
+   * Signs the user out: drops their session and cached data, closes the socket and stops renewing in the background.
+   * Calls made meanwhile fail with a `NovuError` whose `originalError` is a `SignedOutError` and ask nobody for a
+   * token, and `session.initialize.resolved` fires with a `SignedOutError`. The client stays signed out until
+   * `signIn()`. When the next user logs in, call it. A subscriber signed in with a hash also signs in again on
+   * `changeSubscriber` or `changeContext`.
+   */
+  public async signOut(): Promise<void> {
+    this.#session.signOut();
+  }
+
+  /**
+   * Call it when your app's login changes: after a login, or a switch to another account. With a token source it asks
+   * for a token at once, even within the 10 seconds after an outage, and shows whoever the token is for: the same user
+   * keeps their data, another user replaces it, and nobody signs the client out. With a hash it signs the same
+   * subscriber in again after `signOut()`. It resolves after `session.initialize.resolved` and does not throw.
+   */
+  public signIn(): Promise<void> {
+    return this.#session.signIn();
   }
 
   /**

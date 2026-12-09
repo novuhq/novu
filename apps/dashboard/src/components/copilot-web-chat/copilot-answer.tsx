@@ -1,4 +1,4 @@
-import type { CopilotAnswerDetails, CopilotFollowUp } from '@novu/shared';
+import type { CopilotAnswerDetails, CopilotFollowUp, CopilotStepEventData } from '@novu/shared';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   RiArrowDownSLine,
@@ -161,14 +161,15 @@ function CopilotFollowUps({
  * One turn of the thread: the user's message, then the answer with how long the Copilot thought, its result cards,
  * the copy / retry row (none while its review card is open, whose Keep all · Discard · Try again row is the turn's
  * actions) and, under the newest answer, its follow-ups. Rendered as siblings, so the thread's gap spaces them.
- * `isWorking` and `activeLabel` keep the turn's checklist open with the step it is on; `onResume` offers to pick a
- * stopped reply back up.
+ * `isWorking` and `activeLabel` keep the turn's checklist open with the step it is on; `leadingStep` heads it with one
+ * the dashboard adds; `onResume` offers to pick a stopped reply back up.
  */
 export function CopilotTurnView({
   turn,
   isLatest,
   isWorking,
   activeLabel,
+  leadingStep,
   followUps = [],
   onResume,
 }: {
@@ -176,6 +177,7 @@ export function CopilotTurnView({
   isLatest: boolean;
   isWorking: boolean;
   activeLabel?: string;
+  leadingStep?: CopilotStepEventData;
   followUps?: CopilotFollowUp[];
   onResume?: (stoppedMessageId: string) => void;
 }) {
@@ -194,7 +196,7 @@ export function CopilotTurnView({
   return (
     <>
       {turn.prompt && <CopilotUserMessage message={turn.prompt} />}
-      <CopilotTurnSteps steps={steps} isWorking={isWorking} activeLabel={activeLabel} />
+      <CopilotTurnSteps steps={steps} isWorking={isWorking} activeLabel={activeLabel} leadingStep={leadingStep} />
       {/* A turn with a checklist folds it into its own "Thought for Xs", with the plans as reasoning rows. */}
       {turn.details && steps.length === 0 && !hasThinkingParts && <ThoughtFor details={turn.details} />}
       {turn.replies.map((reply) => (

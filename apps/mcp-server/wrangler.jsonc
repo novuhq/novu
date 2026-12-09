@@ -43,7 +43,10 @@
 	 * `CLERK_SECRET_KEY`), both from the Clerk instance that issues this
 	 * deployment's OAuth tokens. When either is unset, OAuth is disabled and the
 	 * deployment is API-key only (the self-hosted story). Local dev overrides
-	 * all of these via `.dev.vars`.
+	 * all of these via `.dev.vars`. `OPENAI_APPS_CHALLENGE` is the token
+	 * OpenAI's apps domain verification reads from
+	 * `/.well-known/openai-apps-challenge`; it is public by design. When unset,
+	 * that path is a 404.
 	 */
 	"vars": {
 		"NOVU_API_URL": "https://api.novu.co",
@@ -78,7 +81,8 @@
 			],
 			"vars": {
 				"NOVU_API_URL": "https://api.novu.co",
-				"NOVU_REGION": "us"
+				"NOVU_REGION": "us",
+				"OPENAI_APPS_CHALLENGE": "Ouu4sezb_mGVZ2UwrDbpBCPDEirxxkBuMGqtjOQOEgk"
 			}
 		},
 		"eu": {
@@ -109,7 +113,8 @@
 			],
 			"vars": {
 				"NOVU_API_URL": "https://eu.api.novu.co",
-				"NOVU_REGION": "eu"
+				"NOVU_REGION": "eu",
+				"OPENAI_APPS_CHALLENGE": "Ouu4sezb_mGVZ2UwrDbpBCPDEirxxkBuMGqtjOQOEgk"
 			}
 		},
 		/**
@@ -147,7 +152,8 @@
 			],
 			"vars": {
 				"NOVU_API_URL": "https://api.novu-staging.co",
-				"NOVU_REGION": "staging"
+				"NOVU_REGION": "staging",
+				"OPENAI_APPS_CHALLENGE": "Ouu4sezb_mGVZ2UwrDbpBCPDEirxxkBuMGqtjOQOEgk"
 			}
 		}
 	}

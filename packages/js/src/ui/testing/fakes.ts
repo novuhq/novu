@@ -50,6 +50,7 @@ export const createFakeNovu = (overrides: Partial<Novu> = {}): Novu => {
     applicationIdentifier: 'app',
     subscriberId: 'subscriber',
     contextKey: undefined,
+    sessionState: { kind: 'active' },
     on: vi.fn(() => () => {}),
     notifications: createFakeNotificationsApi(),
     ...overrides,

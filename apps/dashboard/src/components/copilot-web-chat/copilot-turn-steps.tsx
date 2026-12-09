@@ -90,7 +90,9 @@ function ChecklistRow({ item, hasLine }: { item: ChecklistItem; hasLine: boolean
       return (
         <li className="flex gap-2">
           <Rail dot={<RiLoader4Line className="size-2.5 animate-spin text-text-sub" />} hasLine={false} />
-          <div className="min-w-0 flex-1 pb-2 pt-0.5">
+          {/* A flex column, as in a step row: the inline-block label would otherwise sit on the thread's 24px line,
+              below the spinner. */}
+          <div className="flex min-w-0 flex-1 flex-col items-start pb-2 pt-0.5">
             <Shimmer key={item.label} as="span" className="text-label-xs">
               {item.label}
             </Shimmer>
@@ -118,21 +120,24 @@ function Checklist({ items }: { items: ChecklistItem[] }) {
 /**
  * What a turn did, from the `copilot.step` events of its replies: open while the Copilot works on the turn (`isWorking`),
  * with the step it is on (`activeLabel`) last while there is one, then folded into "Thought for Xs" once the turn is
- * done. The reply streaming in does not fold it: the turn can still call tools after it.
+ * done. The reply streaming in does not fold it: the turn can still call tools after it. `leadingStep` is one the
+ * dashboard adds itself (Copilot enabled for the turn): it comes first and stays in sight when the rest folds.
  */
 export function CopilotTurnSteps({
   steps,
   isWorking,
   activeLabel,
+  leadingStep,
 }: {
   steps: readonly CopilotStepEventData[];
   isWorking: boolean;
   activeLabel?: string;
+  leadingStep?: CopilotStepEventData;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const items = buildItems(steps, activeLabel);
 
   if (isWorking) {
+    const items = buildItems(leadingStep ? [leadingStep, ...steps] : steps, activeLabel);
     if (items.length === 0) return null;
 
     return (
@@ -142,13 +147,16 @@ export function CopilotTurnSteps({
     );
   }
 
-  if (steps.length === 0) return null;
+  const leading = leadingStep && <Checklist items={buildItems([leadingStep], undefined)} />;
+
+  if (steps.length === 0) return leading ?? null;
 
   const seconds = getThoughtSeconds(steps);
   const Triangle = isOpen ? RiArrowDownSFill : RiArrowRightSFill;
 
   return (
     <div className="flex flex-col">
+      {leading}
       <button
         type="button"
         onClick={() => setIsOpen((value) => !value)}
@@ -158,7 +166,7 @@ export function CopilotTurnSteps({
         <Triangle className="size-[15px] text-text-soft" />
         {`Thought for ${seconds}s`}
       </button>
-      {isOpen && <Checklist items={items} />}
+      {isOpen && <Checklist items={buildItems(steps, undefined)} />}
     </div>
   );
 }

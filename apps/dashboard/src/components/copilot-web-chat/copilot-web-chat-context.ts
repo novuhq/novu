@@ -1,6 +1,7 @@
 import type { ListConversationsArgs, ListConversationsResult, UseWebChatResult } from '@novu/react';
 import type { CopilotWorkflowChangeEnum } from '@novu/shared';
 import { createContext, useContext, useEffect, useRef } from 'react';
+import type { CopilotOptInThread, CopilotOptInTurn } from './copilot-opt-in';
 import type { CopilotCardAction, CopilotPageContext } from './copilot-web-chat-utils';
 
 export type CopilotOpenOptions = { prefill?: string };
@@ -8,20 +9,35 @@ export type CopilotOpenOptions = { prefill?: string };
 /** Where the workflow editor shows the conversation: inside its sidebar, or in the floating popover. */
 export type CopilotSurface = 'sidebar' | 'popover';
 
-/**
- * Why the Copilot can't run for anyone in the organization, shown in place of the conversation: it only runs on Novu
- * Cloud (`cloud-only`), or an admin turned it off in Organization settings (`turned-off`).
- */
-export type CopilotBlockedReason = 'cloud-only' | 'turned-off';
-
 /** The user's answer to a change the Copilot wants to make outside the workflow editor. */
 export type CopilotApprovalDecision = 'approved' | 'denied';
+
+/** The questions asked on a page while Copilot is off, and the card's answers for the newest one. */
+export type CopilotOptInValue = {
+  thread: CopilotOptInThread;
+  /** An admin approved turning Copilot on: the held question is sent once the chat has connected. */
+  release: () => void;
+  /** The save that turns Copilot on failed: the released question goes back under the card. */
+  cancelRelease: () => void;
+  /** "Not now": the card closes and the question stays unanswered. */
+  dismiss: () => void;
+};
 
 export type CopilotWebChatContextValue = {
   /** False on self-hosted or while the tenant context is unavailable. */
   isAvailable: boolean;
-  /** Set when the Copilot can't run here at all; the panel explains why instead of connecting. */
-  blockedReason?: CopilotBlockedReason;
+  /** Self-hosted Novu, where the Copilot never runs: the panel says it runs on Novu Cloud instead of connecting. */
+  isCloudOnly: boolean;
+  /** The composer takes a question: the chat is connected, or it is held while Copilot is off (`optIn`). */
+  canAsk: boolean;
+  /**
+   * Set while a dashboard page or the workflow editor shows the questions asked with Copilot turned off, in place of the
+   * conversation: while it is off (the chat does not connect, and `sendMessage` holds the question under a card that
+   * asks to turn Copilot on), and while it is being turned on for the held question, until the chat has it.
+   */
+  optIn?: CopilotOptInValue;
+  /** The question sent once Copilot was turned on from its card; its turn shows the "Copilot enabled" step. */
+  optInTurn?: CopilotOptInTurn;
   /** True until the tenant context has been minted or failed to mint; false once it is known whether the Copilot is available. */
   isConnecting: boolean;
   /** `null` while the workflow editor does not run the Copilot on web chat. */
@@ -33,8 +49,12 @@ export type CopilotWebChatContextValue = {
   toggle: () => void;
   chat?: UseWebChatResult;
   pageContext?: CopilotPageContext;
-  /** Resolves false when the send was refused before reaching the conversation (empty, loading or mid-run). */
-  sendMessage: (text: string) => Promise<boolean>;
+  /**
+   * Resolves false when the send was refused before reaching the conversation (empty, loading or mid-run). While
+   * `optIn` is set, it holds the question instead and resolves true once held. `context` sends it about another page
+   * than the open one: a question held while Copilot was off goes out about the page it was asked on.
+   */
+  sendMessage: (text: string, context?: CopilotPageContext) => Promise<boolean>;
   /** Resends the last message with the workflow/step it was originally sent for. */
   retry: () => Promise<void>;
   /** Stops the running reply. The partial answer stays in the thread, marked as stopped. */
@@ -74,6 +94,8 @@ const noop = () => {};
 
 export const CopilotWebChatContext = createContext<CopilotWebChatContextValue>({
   isAvailable: false,
+  isCloudOnly: false,
+  canAsk: false,
   isConnecting: false,
   surface: null,
   isOpen: false,

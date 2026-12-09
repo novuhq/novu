@@ -25,3 +25,15 @@ export class ReplacedSessionError extends NovuError {
     this.name = 'ReplacedSessionError';
   }
 }
+
+/**
+ * Nobody is signed in: `novu.signOut()` was called, or the token source answered that nobody is signed in (a token
+ * route that answered 401 or 403, a `getToken` that returned `null`). The client stays signed out until
+ * `novu.signIn()`.
+ */
+export class SignedOutError extends NovuError {
+  constructor(originalError?: unknown) {
+    super('Nobody is signed in, so the request was not sent', originalError);
+    this.name = 'SignedOutError';
+  }
+}

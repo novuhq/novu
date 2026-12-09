@@ -43,7 +43,7 @@ export const useSubscription = (props: UseSubscriptionProps): UseSubscriptionRes
     reset: () => {
       setSubscription(undefined);
       setError(undefined);
-      setIsLoading(true);
+      setIsLoading(!novu.isSignedOut);
       setIsFetching(false);
     },
     refetch: () => void refetch(),

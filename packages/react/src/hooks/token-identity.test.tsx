@@ -1,14 +1,23 @@
+/// <reference types="node" />
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { act, cleanup, render } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Inbox } from '../components/Inbox';
 import { Preferences } from '../components/Preferences';
 import { NovuProvider, useNovu } from './NovuProvider';
+import { useChannelConnection } from './useChannelConnection';
+import { useChannelConnections } from './useChannelConnections';
+import { useChannelEndpoint } from './useChannelEndpoint';
+import { useChannelEndpoints } from './useChannelEndpoints';
 import { useCounts } from './useCounts';
 import { useCreateSubscription } from './useCreateSubscription';
 import { useNotifications } from './useNotifications';
 import { usePreferences } from './usePreferences';
+import { useSchedule } from './useSchedule';
 import { useSubscription } from './useSubscription';
+import { useSubscriptions } from './useSubscriptions';
 import { useWebChat } from './useWebChat';
 
 class FakeWebSocket extends EventTarget {
@@ -89,18 +98,46 @@ const requests: Array<{ url: string; subscriberId?: string }> = [];
 const signedOut = new Set<string>();
 /** The token endpoint answers 403 for these tenants. */
 const refusedTenants = new Set<string>();
-/** A notifications list request of this subscriber (`dana@globex` with a tenant) waits for the test to release it. */
+/**
+ * A notifications list request of this subscriber (`dana@globex` with a tenant) waits for the test to release it.
+ * A list with `read` or `after` is held under `<subscriber>?read=<value>` or `<subscriber>?after=<id>`.
+ */
 const heldLists = new Map<string, () => void>();
+const listPages = new Map<string, string[][]>();
 const newNotifications = new Map<string, string[]>();
 const newNotificationsOf = (subscriberId?: string) => (subscriberId && newNotifications.get(subscriberId)) || [];
 /** A preferences request with a token for this tenant waits for the test to release it. */
 const heldPreferences = new Map<string, () => void>();
 /** A subscription request of this subscriber (`dana@acme` with a tenant) waits for the test to release it. */
 const heldSubscriptions = new Map<string, () => void>();
+/** Unread counts on top of the built-in ones, per subscriber. */
+const extraUnread = new Map<string, number>();
+/** Tab count requests (filters with tags) of these subscribers wait until the test calls the release function. */
+const heldTabCounts = new Map<string, () => void>();
+/** A channel endpoint or connection delete waits until the test calls the release function. */
+const heldChannelDeletes = new Map<string, () => void>();
+const heldChannelGets = new Map<string, () => void>();
+/** A token route the test controls: who it signs in, its status, and how long it takes to answer. */
+const AUTH_ROUTE = '/api/auth-token';
+const authRoute = { user: 'alice', status: 200, delayMs: 0, hangs: false };
 
 const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
   const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
+  if (url === AUTH_ROUTE) {
+    if (authRoute.hangs) {
+      const signal = init?.signal;
+
+      return new Promise((_resolve, reject) =>
+        signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, authRoute.delayMs));
+
+    return authRoute.status === 200
+      ? json({ token: `login:${authRoute.user}` })
+      : { ok: false, status: authRoute.status, json: async () => ({ message: 'route failed' }) };
+  }
   if (url === TOKEN_ENDPOINT) {
     const body = JSON.parse(String(init?.body)) as { context?: { tenant?: string } };
     tokenEndpointBodies.push(body);
@@ -137,15 +174,60 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
   if (url.includes('/notifications/count')) {
     const counts: Record<string, number> = { 'dana@acme': 5, bob: 2 };
     const tenant = tenantOf(bearer);
-    const count = (counts[tenant ? `${caller}@${tenant}` : (caller ?? '')] ?? 0) + newNotificationsOf(caller).length;
+    const count =
+      (counts[tenant ? `${caller}@${tenant}` : (caller ?? '')] ?? 0) +
+      (extraUnread.get(caller ?? '') ?? 0) +
+      newNotificationsOf(caller).length;
     const filters = JSON.parse(new URL(url, 'http://localhost').searchParams.get('filters') ?? '[]') as Array<{
       severity?: string;
+      tags?: string[];
     }>;
+    if (caller && heldTabCounts.has(caller) && filters.some((filter) => filter.tags?.length)) {
+      await new Promise<void>((resolve) => heldTabCounts.set(caller, resolve));
+    }
 
     // The Inbox bell asks once per severity; the whole count is in `none`.
     return json({
       data: filters.map((filter) => ({ count: !filter.severity || filter.severity === 'none' ? count : 0, filter })),
     });
+  }
+  const path = new URL(url, 'http://localhost').pathname;
+  if (init?.method === 'DELETE' && path.includes('/inbox/channel-')) {
+    const kind = path.includes('/inbox/channel-endpoints/') ? 'endpoint' : 'connection';
+    if (heldChannelDeletes.has(kind)) {
+      await new Promise<void>((resolve) => heldChannelDeletes.set(kind, resolve));
+    }
+
+    return { ok: true, status: 204, json: async () => undefined };
+  }
+  if (path.endsWith('/topics/news/subscriptions') && (init?.method ?? 'GET') === 'GET') {
+    return json({ data: [{ id: `sub_${caller}`, identifier: `tk_news:si_${caller}` }] });
+  }
+  if (path.endsWith('/inbox/preferences/global')) {
+    const hours = [{ start: '09:00 AM', end: `05:00 PM ${caller}` }];
+
+    return json({
+      data: {
+        level: 'global',
+        channels: {},
+        schedule: { isEnabled: true, weeklySchedule: { monday: { isEnabled: true, hours } } },
+      },
+    });
+  }
+  if (path.endsWith('/inbox/channel-connections')) {
+    return json({ data: [{ identifier: `conn_${caller}` }] });
+  }
+  if (path.includes('/inbox/channel-') && !path.endsWith('s') && heldChannelGets.has(path)) {
+    await new Promise<void>((resolve) => heldChannelGets.set(path, resolve));
+  }
+  if (path.includes('/inbox/channel-connections/')) {
+    return json({ identifier: `conn_${caller}` });
+  }
+  if (path.endsWith('/inbox/channel-endpoints')) {
+    return json({ data: [{ identifier: `ep_${caller}` }] });
+  }
+  if (path.includes('/inbox/channel-endpoints/')) {
+    return json({ data: { identifier: `ep_${caller}` } });
   }
   if (url.includes('/subscriptions/')) {
     if (callerKey && heldSubscriptions.get(callerKey)) {
@@ -201,11 +283,24 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
   }
   if (url.includes('/inbox/notifications') && !url.includes('/count')) {
     const tenant = tenantOf(bearer);
-    const heldKey = tenant ? `${caller}@${tenant}` : caller;
+    const params = new URL(url, 'http://localhost').searchParams;
+    const read = params.get('read');
+    const subscriberKey = tenant ? `${caller}@${tenant}` : caller;
+    const after = params.get('after');
+    const query = [read && `read=${read}`, after && `after=${after}`].filter(Boolean).join('&');
+    const heldKey = query ? `${subscriberKey}?${query}` : subscriberKey;
     if (heldKey && heldLists.get(heldKey)) {
       await new Promise<void>((resolve) => heldLists.set(heldKey, resolve));
     }
-    const ids = [...newNotificationsOf(caller), `${tenant ? `${tenant}_` : ''}${caller}_notification`];
+    const pages = listPages.get(caller ?? '');
+    if (pages) {
+      const page = after ? pages.findIndex((ids) => ids.at(-1) === after) + 1 : 0;
+      if (page < 0 || page >= pages.length) throw new Error(`no page after ${after}`);
+
+      return json({ data: pages[page].map((id) => ({ id })), hasMore: page < pages.length - 1, filter: {} });
+    }
+    const prefix = `${tenant ? `${tenant}_` : ''}${caller}${read === 'true' ? '_read' : ''}`;
+    const ids = [...newNotificationsOf(caller), `${prefix}_notification`];
 
     return json({ data: ids.map((id) => ({ id })), hasMore: false, filter: {} });
   }
@@ -232,9 +327,15 @@ beforeEach(() => {
   signedOut.clear();
   refusedTenants.clear();
   heldLists.clear();
+  listPages.clear();
   newNotifications.clear();
   heldPreferences.clear();
   heldSubscriptions.clear();
+  extraUnread.clear();
+  heldTabCounts.clear();
+  heldChannelDeletes.clear();
+  heldChannelGets.clear();
+  Object.assign(authRoute, { user: 'alice', status: 200, delayMs: 0, hangs: false });
   vi.stubGlobal('WebSocket', FakeWebSocket);
   vi.stubGlobal('fetch', fakeFetch);
   vi.stubGlobal(
@@ -258,6 +359,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, 'locks');
 });
@@ -962,5 +1064,712 @@ describe('hooks after the socket was down', () => {
 
     expect(FakeWebSocket.instances.filter((ws) => ws.readyState === FakeWebSocket.OPEN)).toHaveLength(1);
     expect(state).toEqual({ notifications: ['alice_sent_while_down', 'alice_notification'], unread: 1 });
+  });
+});
+
+describe('loading notifications', () => {
+  it.each([true, false])(
+    'keeps the pages shown before when fetchMore loads the next page (useCache %s)',
+    async (useCache) => {
+      listPages.set('alice', [['alice_1', 'alice_2'], ['alice_3', 'alice_4'], ['alice_5']]);
+      let state: { notifications?: string[]; hasMore?: boolean; fetchMore?: () => Promise<void> } = {};
+      const Probe = () => {
+        const { notifications, hasMore, fetchMore } = useNotifications({ limit: 2 });
+        state = { notifications: notifications?.map((notification) => notification.id), hasMore, fetchMore };
+
+        return null;
+      };
+      render(
+        <NovuProvider applicationIdentifier="app" getToken={async () => 'login:alice'} useCache={useCache}>
+          <Probe />
+        </NovuProvider>
+      );
+      await flush();
+      expect(state).toMatchObject({ notifications: ['alice_1', 'alice_2'], hasMore: true });
+
+      await act(async () => {
+        await state.fetchMore?.();
+      });
+      await flush();
+      expect(state).toMatchObject({ notifications: ['alice_1', 'alice_2', 'alice_3', 'alice_4'], hasMore: true });
+
+      await act(async () => {
+        await state.fetchMore?.();
+      });
+      await flush();
+      expect(state).toMatchObject({
+        notifications: ['alice_1', 'alice_2', 'alice_3', 'alice_4', 'alice_5'],
+        hasMore: false,
+      });
+    }
+  );
+
+  it('shows only the reloaded first page when a next page requested before the reload answers after it (useCache false)', async () => {
+    listPages.set('alice', [['alice_1', 'alice_2'], ['alice_3', 'alice_4'], ['alice_5']]);
+    let state: {
+      notifications?: string[];
+      hasMore?: boolean;
+      fetchMore?: () => Promise<void>;
+      refetch?: () => Promise<void>;
+    } = {};
+    const Probe = () => {
+      const { notifications, hasMore, fetchMore, refetch } = useNotifications({ limit: 2 });
+      state = { notifications: notifications?.map((notification) => notification.id), hasMore, fetchMore, refetch };
+
+      return null;
+    };
+    render(
+      <NovuProvider applicationIdentifier="app" getToken={async () => 'login:alice'} useCache={false}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush();
+    expect(state).toMatchObject({ notifications: ['alice_1', 'alice_2'], hasMore: true });
+
+    heldLists.set('alice?after=alice_2', () => {});
+    heldLists.set('alice', () => {});
+    act(() => {
+      void state.fetchMore?.();
+    });
+    await flush();
+    act(() => {
+      void state.refetch?.();
+    });
+    await flush();
+    await act(async () => {
+      heldLists.get('alice')?.();
+      heldLists.delete('alice');
+    });
+    await flush();
+    await act(async () => {
+      heldLists.get('alice?after=alice_2')?.();
+      heldLists.delete('alice?after=alice_2');
+    });
+    await flush();
+    expect(state).toMatchObject({ notifications: ['alice_1', 'alice_2'], hasMore: true });
+
+    await act(async () => {
+      await state.fetchMore?.();
+    });
+    await flush();
+    expect(state).toMatchObject({ notifications: ['alice_1', 'alice_2', 'alice_3', 'alice_4'], hasMore: true });
+  });
+
+  it('shows the list of the filter chosen last when a reload started before the filter change answers after it', async () => {
+    let state: { notifications?: string[]; refetch?: () => Promise<void> } = {};
+    const Probe = ({ read }: { read?: boolean }) => {
+      const { notifications, refetch } = useNotifications({ read });
+      state = { notifications: notifications?.map((notification) => notification.id), refetch };
+
+      return null;
+    };
+    const App = ({ read }: { read?: boolean }) => (
+      <NovuProvider applicationIdentifier="app" getToken={async () => 'login:alice'}>
+        <Probe read={read} />
+      </NovuProvider>
+    );
+    const { rerender } = render(<App />);
+    await flush();
+    expect(state.notifications).toEqual(['alice_notification']);
+
+    heldLists.set('alice', () => {});
+    act(() => {
+      void state.refetch?.();
+    });
+    await flush();
+    rerender(<App read />);
+    await flush();
+    expect(state.notifications).toEqual(['alice_read_notification']);
+
+    await act(async () => {
+      heldLists.get('alice')?.();
+    });
+    await flush();
+    expect(state.notifications).toEqual(['alice_read_notification']);
+  });
+});
+
+describe('signing out', () => {
+  type State = {
+    novu?: ReturnType<typeof useNovu>;
+    notifications?: string[];
+    unread?: number;
+    loading?: Record<string, boolean>;
+    errors?: unknown[];
+  };
+  const renderSignedIn = (user: string | null = 'alice') => {
+    const source = { user, calls: 0 };
+    let state: State = {};
+    const Probe = () => {
+      const novu = useNovu();
+      const notifications = useNotifications();
+      const counts = useCounts({ filters: [{ read: false }] });
+      const preferences = usePreferences();
+      const subscription = useSubscription({ topicKey: 'news' });
+      state = {
+        novu,
+        notifications: notifications.notifications?.map((notification) => notification.id),
+        unread: counts.counts?.[0]?.count,
+        loading: {
+          notifications: notifications.isLoading,
+          counts: counts.isLoading,
+          preferences: preferences.isLoading,
+          subscription: subscription.isLoading,
+        },
+        errors: [notifications.error, counts.error, preferences.error, subscription.error].filter(Boolean),
+      };
+
+      return null;
+    };
+    const getToken = async () => {
+      source.calls += 1;
+
+      return source.user === null ? null : `login:${source.user}`;
+    };
+    const view = render(
+      <NovuProvider applicationIdentifier="app" getToken={getToken}>
+        <Probe />
+        <Inbox
+          open
+          renderBell={(unreadCount) => <span data-testid="bell">{unreadCount.total}</span>}
+          renderNotification={(notification) => <span>{notification.id}</span>}
+        />
+      </NovuProvider>
+    );
+
+    return { source, view, state: () => state };
+  };
+  const countUnread = async (state: State) => {
+    await act(async () => {
+      await state.novu?.notifications.count({ filters: [{ read: false }] });
+    });
+    await flush(200);
+  };
+
+  it.each([
+    {
+      how: 'useNovu().signOut()',
+      signOut: async (state: State) => {
+        await act(async () => {
+          await state.novu?.signOut();
+        });
+      },
+    },
+    {
+      how: 'a token source that refuses the renewal',
+      signOut: async (state: State, source: { user: string | null }) => {
+        source.user = null;
+        signedOut.add('alice');
+        await countUnread(state);
+      },
+    },
+  ])(
+    'clears the Inbox and the hooks on $how, calls the token source no more, even from a later call, and shows the next user on signIn',
+    async ({ signOut }) => {
+      const { source, view, state } = renderSignedIn();
+      await flush(200);
+      expect(state()).toMatchObject({ notifications: ['alice_notification'], unread: 0 });
+      expect(document.body.textContent).toContain('alice_notification');
+
+      await signOut(state(), source);
+      await flush(200);
+      const callsAfterSignOut = source.calls;
+      await flush(500);
+
+      expect(state().novu?.subscriberId).toBeUndefined();
+      expect(state().notifications).toBeUndefined();
+      expect(state().unread).toBeUndefined();
+      expect(state().loading).toEqual({ notifications: false, counts: false, preferences: false, subscription: false });
+      expect(state().errors).toEqual([]);
+      expect(document.body.textContent).not.toContain('alice_notification');
+      expect(view.getByTestId('bell').textContent).toBe('0');
+      expect(source.calls).toBe(callsAfterSignOut);
+      expect(FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED)).toEqual([]);
+
+      source.user = 'bob';
+      const now = Date.now();
+      vi.spyOn(Date, 'now').mockReturnValue(now + 60_000);
+      await countUnread(state());
+
+      expect(state().novu?.subscriberId).toBeUndefined();
+      expect(state().notifications).toBeUndefined();
+      expect(source.calls).toBe(callsAfterSignOut);
+
+      await act(async () => {
+        await state().novu?.signIn();
+      });
+      await flush(200);
+
+      expect(state().novu?.subscriberId).toBe('bob');
+      expect(state()).toMatchObject({ notifications: ['bob_notification'], unread: 2 });
+      expect(document.body.textContent).toContain('bob_notification');
+      expect(view.getByTestId('bell').textContent).toBe('2');
+    }
+  );
+});
+
+describe('a channel request in flight at signOut', () => {
+  it.each([
+    { kind: 'endpoint', path: '/v1/inbox/channel-endpoints/ep' },
+    { kind: 'connection', path: '/v1/inbox/channel-connections/conn' },
+  ])('does not bring back an error into the $kind hook, nor into the next user', async ({ kind, path }) => {
+    let user: string | null = 'alice';
+    let shown: { identifier?: string; error?: unknown } = {};
+    const onError = vi.fn();
+    let novu: ReturnType<typeof useNovu> | undefined;
+    const Probe = () => {
+      novu = useNovu();
+      const result =
+        kind === 'endpoint'
+          ? (() => {
+              const { endpoint, error } = useChannelEndpoint({ identifier: 'ep', onError });
+
+              return { identifier: endpoint?.identifier, error };
+            })()
+          : (() => {
+              const { connection, error } = useChannelConnection({ identifier: 'conn', onError });
+
+              return { identifier: connection?.identifier, error };
+            })();
+      shown = result;
+
+      return null;
+    };
+    heldChannelGets.set(path, () => {});
+    render(
+      <NovuProvider applicationIdentifier="app" getToken={async () => (user ? `login:${user}` : null)}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush(200);
+
+    await act(async () => {
+      await novu?.signOut();
+    });
+    heldChannelGets.get(path)?.();
+    await flush(200);
+    expect(shown).toEqual({ identifier: undefined, error: undefined });
+
+    user = 'bob';
+    await act(async () => {
+      await novu?.signIn();
+    });
+    await flush(200);
+
+    expect(shown.error).toBeUndefined();
+    expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+describe('a token route that fails on mount', () => {
+  it('shows the error in the channel hooks, and their data once a sign-in succeeds', async () => {
+    let novu: ReturnType<typeof useNovu> | undefined;
+    let hooks: Record<string, unknown> = {};
+    const Probe = () => {
+      novu = useNovu();
+      const connection = useChannelConnection({ identifier: 'conn' });
+      const connections = useChannelConnections();
+      const endpoint = useChannelEndpoint({ identifier: 'ep' });
+      const endpoints = useChannelEndpoints();
+      hooks = {
+        connection: connection.error ? 'error' : connection.connection?.identifier,
+        connections: connections.error ? 'error' : connections.connections.map((item) => item.identifier),
+        endpoint: endpoint.error ? 'error' : endpoint.endpoint?.identifier,
+        endpoints: endpoints.error ? 'error' : endpoints.endpoints.map((item) => item.identifier),
+      };
+
+      return null;
+    };
+    authRoute.status = 500;
+    render(
+      <NovuProvider applicationIdentifier="app" tokenEndpoint={AUTH_ROUTE}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush(200);
+    expect(hooks).toEqual({ connection: 'error', connections: 'error', endpoint: 'error', endpoints: 'error' });
+
+    authRoute.status = 200;
+    await act(async () => {
+      await novu?.signIn();
+    });
+    await flush(200);
+
+    expect(hooks).toEqual({
+      connection: 'conn_alice',
+      connections: ['conn_alice'],
+      endpoint: 'ep_alice',
+      endpoints: ['ep_alice'],
+    });
+  });
+});
+
+describe('signing out, a failed sign-in, and the next user, end to end', () => {
+  // Vitest runs from packages/react.
+  const ARTIFACT = resolve('test-artifacts/sign-out-timeline.json');
+
+  it("never shows the user before, nor opens a socket as them, from signOut until the next user's data", async () => {
+    let novu: ReturnType<typeof useNovu> | undefined;
+    let hooks: Record<string, unknown> = {};
+    const Probe = () => {
+      novu = useNovu();
+      const notifications = useNotifications();
+      const counts = useCounts({ filters: [{ read: false }] });
+      const preferences = usePreferences();
+      const subscriptions = useSubscriptions({ topicKey: 'news' });
+      const schedule = useSchedule();
+      const connections = useChannelConnections();
+      hooks = {
+        notifications: notifications.notifications?.map((notification) => notification.id),
+        unread: counts.counts?.[0]?.count,
+        emailEnabled: preferences.preferences?.[0]?.channels.email,
+        subscriptions: subscriptions.subscriptions?.map((subscription) => subscription.id),
+        schedule: schedule.schedule?.weeklySchedule?.monday?.hours?.[0]?.end,
+        connections: connections.connections.map((connection) => connection.identifier),
+      };
+
+      return null;
+    };
+    extraUnread.set('alice', 4);
+    const view = render(
+      <NovuProvider applicationIdentifier="app" tokenEndpoint={AUTH_ROUTE}>
+        <Probe />
+        <Inbox
+          open
+          tabs={[
+            { label: 'All', filter: { tags: [] } },
+            { label: 'Alerts', filter: { tags: ['alerts'] } },
+          ]}
+          renderBell={(unreadCount) => <span data-testid="bell">{unreadCount.total}</span>}
+          renderNotification={(notification) => <span>{notification.id}</span>}
+        />
+      </NovuProvider>
+    );
+    const subscriberOfSocket = (ws: FakeWebSocket) => subscriberOf(new URL(ws.url).searchParams.get('token') ?? '');
+    let socketsBeforeSignOut = Number.POSITIVE_INFINITY;
+    const timeline: Array<Record<string, unknown>> = [];
+    const record = (stage: string) => {
+      const entry = {
+        stage,
+        subscriberId: novu?.subscriberId,
+        isSignedOut: novu?.isSignedOut,
+        hooks,
+        bell: view.getByTestId('bell').textContent,
+        inboxShowsAlice: document.body.textContent?.includes('alice') ?? false,
+        openSockets: FakeWebSocket.instances
+          .filter((ws) => ws.readyState !== FakeWebSocket.CLOSED)
+          .map(subscriberOfSocket),
+        socketsOpenedSinceFirstSignOut: FakeWebSocket.instances.slice(socketsBeforeSignOut).map(subscriberOfSocket),
+      };
+      timeline.push(entry);
+      mkdirSync(dirname(ARTIFACT), { recursive: true });
+      writeFileSync(ARTIFACT, `${JSON.stringify(timeline, null, 2)}\n`);
+
+      return entry;
+    };
+    const expectNoAlice = (entry: ReturnType<typeof record>) => {
+      expect(JSON.stringify(entry.hooks)).not.toContain('alice');
+      expect(entry.hooks.unread).toBeUndefined();
+      expect(entry.bell).toBe('0');
+      expect(entry.inboxShowsAlice).toBe(false);
+      expect(entry.openSockets).not.toContain('alice');
+      expect(entry.socketsOpenedSinceFirstSignOut).not.toContain('alice');
+    };
+    const signIn = async () => {
+      await act(async () => {
+        await novu?.signIn();
+      });
+      await flush(200);
+    };
+    const signOut = async () => {
+      await act(async () => {
+        await novu?.signOut();
+      });
+      await flush(200);
+    };
+    await flush(300);
+
+    const alice = record('1. alice signed in');
+    expect(alice.hooks).toMatchObject({
+      notifications: ['alice_notification'],
+      unread: 4,
+      subscriptions: ['sub_alice'],
+    });
+    expect(alice.bell).toBe('4');
+    expect(alice.openSockets).toEqual(['alice']);
+
+    // A count refresh of alice's is running at signOut: the bell count is in, the tab counts are not.
+    heldTabCounts.set('alice', () => {});
+    await act(async () => {
+      FakeWebSocket.instances
+        .find((ws) => ws.readyState === FakeWebSocket.OPEN)
+        ?.dispatchEvent(
+          new MessageEvent('message', {
+            data: JSON.stringify({ event: 'unread_count_changed', data: { counts: { total: 4, severity: {} } } }),
+          })
+        );
+    });
+    await flush();
+    socketsBeforeSignOut = FakeWebSocket.instances.length;
+    await signOut();
+    await act(async () => {
+      heldTabCounts.get('alice')?.();
+    });
+    await flush(200);
+    expectNoAlice(record('2. signOut, then a count refresh of alice answers'));
+
+    authRoute.status = 500;
+    authRoute.delayMs = 100;
+    await signIn();
+    await act(async () => {
+      await novu?.socket.connect();
+      novu?.on('notifications.unseen_count_changed', () => {});
+    });
+    await flush(200);
+    const failed = record('3. slow signIn fails with 500, then socket.connect() and a socket listener');
+    expect(failed.isSignedOut).toBe(false);
+    expectNoAlice(failed);
+
+    await signOut();
+    expectNoAlice(record('4. signOut again'));
+
+    authRoute.status = 200;
+    authRoute.delayMs = 150;
+    let signingIn: Promise<void> | undefined;
+    act(() => {
+      signingIn = novu?.signIn();
+    });
+    await flush(30);
+    await signOut();
+    await act(async () => {
+      await signingIn;
+    });
+    await flush(200);
+    const cancelled = record('5. slow signIn as alice, cancelled by a signOut before it answers');
+    expect(cancelled.isSignedOut).toBe(true);
+    expectNoAlice(cancelled);
+
+    authRoute.user = 'bob';
+    authRoute.delayMs = 0;
+    await signIn();
+    const bob = record('6. bob signs in');
+    expect(bob.subscriberId).toBe('bob');
+    expect(bob.hooks).toEqual({
+      notifications: ['bob_notification'],
+      unread: 2,
+      emailEnabled: true,
+      subscriptions: ['sub_bob'],
+      schedule: '05:00 PM bob',
+      connections: ['conn_bob'],
+    });
+    expect(bob.bell).toBe('2');
+    expect(bob.inboxShowsAlice).toBe(false);
+    expect(bob.openSockets).toEqual(['bob']);
+    expect(bob.socketsOpenedSinceFirstSignOut).not.toContain('alice');
+  });
+});
+
+describe('a token route that never answers', () => {
+  const ARTIFACT = resolve('test-artifacts/token-timeout-timeline.json');
+  const TIMEOUT_MS = 10_000;
+
+  it('shows the loading Inbox for 10 s, then what a refused sign-in shows while staying signed in, and recovers', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    try {
+      const timeline: Array<Record<string, unknown>> = [];
+      const elapse = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+      const renderInbox = () => {
+        let novu: ReturnType<typeof useNovu> | undefined;
+        let hooks: { notifications?: string[]; unread?: number; loading?: boolean[]; errors?: unknown[] } = {};
+        let refetch: () => Promise<void> = async () => {};
+        let late: string[] | undefined;
+        let mountLate: () => void = () => {};
+        const LateProbe = () => {
+          const { notifications } = useNotifications();
+          late = notifications?.map((notification) => notification.id);
+
+          return null;
+        };
+        const LateMount = () => {
+          const [shown, setShown] = React.useState(false);
+          mountLate = () => setShown(true);
+
+          return shown ? <LateProbe /> : null;
+        };
+        const Probe = () => {
+          novu = useNovu();
+          const notifications = useNotifications();
+          const counts = useCounts({ filters: [{ read: false }] });
+          hooks = {
+            notifications: notifications.notifications?.map((notification) => notification.id),
+            unread: counts.counts?.[0]?.count,
+            loading: [notifications.isLoading, counts.isLoading],
+            errors: [notifications.error, counts.error].flatMap((error) =>
+              error instanceof Error ? [error.message] : []
+            ),
+          };
+          refetch = async () => {
+            await Promise.all([notifications.refetch(), counts.refetch()]);
+          };
+
+          return null;
+        };
+        const view = render(
+          <NovuProvider applicationIdentifier="app" tokenEndpoint={AUTH_ROUTE}>
+            <Probe />
+            <LateMount />
+            <Inbox
+              open
+              renderBell={(unreadCount) => <span data-testid="bell">{unreadCount.total}</span>}
+              renderNotification={(notification) => <span>{notification.id}</span>}
+            />
+          </NovuProvider>
+        );
+
+        return (stage: string) => {
+          const entry = {
+            stage,
+            isSignedOut: novu?.isSignedOut,
+            subscriberId: novu?.subscriberId,
+            hooks,
+            lateHook: late,
+            bell: view.getByTestId('bell').textContent,
+            skeleton: document.querySelector('.nv-notificationList__skeleton') !== null,
+            emptyNotice: document.querySelector('[data-localization="notifications.emptyNotice"]')?.textContent,
+            inboxText: document.body.textContent,
+          };
+          timeline.push(entry);
+          mkdirSync(dirname(ARTIFACT), { recursive: true });
+          writeFileSync(ARTIFACT, `${JSON.stringify(timeline, null, 2)}\n`);
+
+          return { ...entry, novu, refetch, mountLate };
+        };
+      };
+      const shownState = ({
+        hooks,
+        bell,
+        skeleton,
+        emptyNotice,
+        inboxText,
+      }: ReturnType<ReturnType<typeof renderInbox>>) => ({
+        notifications: hooks.notifications,
+        unread: hooks.unread,
+        loading: hooks.loading,
+        hasErrors: Boolean(hooks.errors?.length),
+        bell,
+        skeleton,
+        emptyNotice,
+        inboxText,
+      });
+
+      authRoute.status = 401;
+      const refusedRecord = renderInbox();
+      await elapse(TIMEOUT_MS + 1000);
+      const refused = refusedRecord('refused: the route answered 401');
+      cleanup();
+
+      authRoute.status = 200;
+      authRoute.hangs = true;
+      const record = renderInbox();
+      await elapse(TIMEOUT_MS - 500);
+      const waiting = record('hung: 9.5 s, the route has not answered');
+      expect(waiting.hooks).toMatchObject({ notifications: undefined, loading: [true, true], errors: [] });
+      expect([waiting.skeleton, waiting.emptyNotice]).toEqual([true, undefined]);
+      expect(waiting.isSignedOut).toBe(false);
+
+      await elapse(1500);
+      const timedOut = record('hung: 11 s, the token fetch timed out');
+      expect(shownState(timedOut)).toEqual(shownState(refused));
+      expect(timedOut.hooks.loading).toEqual([false, false]);
+      expect(timedOut.isSignedOut).toBe(false);
+      expect(refused.isSignedOut).toBe(true);
+
+      act(() => timedOut.mountLate());
+      await elapse(500);
+      record('hung: 11.5 s, a hook mounts during the cooldown');
+      authRoute.hangs = false;
+      await elapse(TIMEOUT_MS);
+      act(() => {
+        void timedOut.refetch();
+      });
+      await elapse(500);
+      const recovered = record('recovered: the route answers, a refetch after the cooldown signs in');
+      expect(recovered.subscriberId).toBe('alice');
+      expect(recovered.inboxText).toContain('alice_notification');
+      expect(recovered.lateHook).toEqual(['alice_notification']);
+      expect(recovered.hooks).toMatchObject({
+        notifications: ['alice_notification'],
+        unread: 0,
+        loading: [false, false],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('a renewal that times out', () => {
+  it('loads a hook that mounted during the cooldown once another call renews the same user', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    try {
+      const elapse = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+      let novu: ReturnType<typeof useNovu> | undefined;
+      let late: { notifications?: string[]; error?: unknown } = {};
+      let mountLate: () => void = () => {};
+      const Grab = () => {
+        novu = useNovu();
+
+        return null;
+      };
+      const LateProbe = () => {
+        const { notifications, error } = useNotifications({ realtime: false });
+        late = { notifications: notifications?.map((notification) => notification.id), error };
+
+        return null;
+      };
+      const LateMount = () => {
+        const [shown, setShown] = React.useState(false);
+        mountLate = () => setShown(true);
+
+        return shown ? <LateProbe /> : null;
+      };
+      render(
+        <NovuProvider applicationIdentifier="app" tokenEndpoint={AUTH_ROUTE}>
+          <Grab />
+          <LateMount />
+        </NovuProvider>
+      );
+      const settle = async <T,>(call: Promise<T> | undefined) => {
+        let result: T | undefined;
+        void call?.then((value) => {
+          result = value;
+        });
+        await elapse(100);
+
+        return result;
+      };
+      await elapse(100);
+      const signedIn = await settle(novu?.notifications.list());
+      expect(signedIn?.data?.notifications.map(({ id }) => id)).toEqual(['alice_notification']);
+
+      authRoute.hangs = true;
+      await elapse(11 * 60 * 1000);
+      void novu?.notifications.count({ filters: [{ read: false }] });
+      await elapse(10_000);
+      expect(novu?.subscriberId).toBe('alice');
+
+      act(() => mountLate());
+      await elapse(100);
+      expect(late.error).toBeDefined();
+
+      authRoute.hangs = false;
+      await elapse(10_000);
+      const renewed = await settle(novu?.notifications.count({ filters: [{ read: false }] }));
+      expect(renewed?.error).toBeUndefined();
+
+      expect(late).toEqual({ notifications: ['alice_notification'], error: undefined });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

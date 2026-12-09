@@ -2,6 +2,7 @@ import { createSignal, onCleanup, Show } from 'solid-js';
 import type { Context } from '../../../types';
 import { useTelegramConnection } from '../../api/hooks/useTelegramConnection';
 import { useNovu } from '../../context';
+import { createIdentitySwitchEffect } from '../../core/stores/events';
 import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
@@ -46,14 +47,17 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
   const style = useStyle();
   const novuAccessor = useNovu();
   const integrationIdentifier = () => props.integrationIdentifier;
-  const { identity, context, contextHash } = useConnectContext('TelegramConnectButton', props);
-  const resolvedSubscriberId = () => props.subscriberId ?? identity().subscriberId;
+  const { subscriberId, context, contextHash, isSigningIn, ensureSignedIn } = useConnectContext(
+    'TelegramConnectButton',
+    props,
+    { onError: (error) => props.onConnectError?.(error) }
+  );
 
   const { endpoint, loading, disconnect, mutate, link } = useTelegramConnection(() => {
-    const subscriberId = resolvedSubscriberId();
+    const id = subscriberId();
 
-    return integrationIdentifier() && subscriberId !== undefined
-      ? { integrationIdentifier: integrationIdentifier(), subscriberId: subscriberId || undefined }
+    return integrationIdentifier() && id !== undefined
+      ? { integrationIdentifier: integrationIdentifier(), subscriberId: id || undefined }
       : undefined;
   });
 
@@ -73,7 +77,16 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
 
   onCleanup(stopPolling);
 
-  const startPolling = () => {
+  // A connect started by the user before a sign-out or a switch must not finish as the next one.
+  const begin = createIdentitySwitchEffect(novuAccessor, {
+    reset: () => {
+      stopPolling();
+      setActionLoading(false);
+    },
+    refetch: () => {},
+  });
+
+  const startPolling = (isCurrent: () => boolean) => {
     stopPolling();
 
     const startedAt = Date.now();
@@ -91,11 +104,11 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
         const response = await novuAccessor().channelEndpoints.list({
           integrationIdentifier: integrationIdentifier(),
           providerId: TELEGRAM_PROVIDER_ID,
-          subscriberId: resolvedSubscriberId(),
+          subscriberId: subscriberId(),
           limit: 1,
         });
 
-        if (committed) {
+        if (committed || !isCurrent()) {
           return;
         }
 
@@ -126,42 +139,49 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
     }, POLL_INTERVAL_MS);
   };
 
-  const handleClick = async () => {
-    if (isConnected()) {
-      const identifier = endpoint()?.identifier;
-      if (!identifier) return;
+  const handleDisconnect = async () => {
+    const identifier = endpoint()?.identifier;
+    if (!identifier) return;
 
-      const result = await disconnect(identifier);
-      if (result.error) {
-        props.onDisconnectError?.(result.error);
-      } else {
-        props.onDisconnectSuccess?.();
-      }
+    const result = await disconnect(identifier);
+    if (result.error) {
+      props.onDisconnectError?.(result.error);
     } else {
-      setActionLoading(true);
-
-      const result = await link({
-        integrationIdentifier: integrationIdentifier(),
-        context: context(),
-        contextHash: contextHash(),
-      });
-
-      if (result.error) {
-        setActionLoading(false);
-        props.onConnectError?.(result.error);
-
-        return;
-      }
-
-      if (result.data?.url) {
-        window.open(result.data.url, '_blank', 'noopener,noreferrer');
-        startPolling();
-      } else {
-        setActionLoading(false);
-        props.onConnectError?.(new Error('Telegram link URL was not returned. Please try again.'));
-      }
+      props.onDisconnectSuccess?.();
     }
   };
+
+  const handleConnect = async () => {
+    if (!ensureSignedIn()) return;
+    setActionLoading(true);
+    const isCurrent = begin();
+
+    const result = await link({
+      integrationIdentifier: integrationIdentifier(),
+      context: context(),
+      contextHash: contextHash(),
+    });
+    if (!isCurrent()) {
+      return;
+    }
+
+    if (result.error) {
+      setActionLoading(false);
+      props.onConnectError?.(result.error);
+
+      return;
+    }
+
+    if (result.data?.url) {
+      window.open(result.data.url, '_blank', 'noopener,noreferrer');
+      startPolling(isCurrent);
+    } else {
+      setActionLoading(false);
+      props.onConnectError?.(new Error('Telegram link URL was not returned. Please try again.'));
+    }
+  };
+
+  const handleClick = () => (isConnected() ? handleDisconnect() : handleConnect());
 
   const buttonContent = () => (
     <span
@@ -259,7 +279,7 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
 
   return (
     <Show
-      when={!loading() && resolvedSubscriberId() !== undefined}
+      when={!loading() && !isSigningIn()}
       fallback={<Loader class="nt-text-foreground-alpha-600 nt-size-4 nt-animate-spin" />}
     >
       <div

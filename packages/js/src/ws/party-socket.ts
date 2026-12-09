@@ -339,7 +339,7 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
   }
 
   async connect(): Result<void> {
-    if (this.#token) {
+    if (this.#token && (this.#session?.isCurrentToken(this.#token) ?? true)) {
       return this.#handleConnectSocket();
     }
 
@@ -372,6 +372,10 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
   async disconnect(): Result<void> {
     if (this.#partySocket) {
       return this.#handleDisconnectSocket();
+    }
+    // NovuProvider unmount disconnects; that must not sign anyone in.
+    if (this.#session?.isSignedOut) {
+      return {};
     }
 
     return this.callWithSession(this.#handleDisconnectSocket.bind(this));

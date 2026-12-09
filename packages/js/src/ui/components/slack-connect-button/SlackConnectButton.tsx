@@ -3,13 +3,14 @@ import type { ConnectionMode } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
 import { useChannelConnection } from '../../api/hooks/useChannelConnection';
 import { useNovu } from '../../context';
+import { createIdentitySwitchEffect } from '../../core/stores/events';
 import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
 import { Loader } from '../../icons/Loader';
 import { SlackColored } from '../../icons/SlackColored';
 import type { ChannelConnectButtonAppearanceCallback } from '../../types';
-import { buildDefaultConnectionIdentifier, DEFAULT_SLACK_CONNECTION_IDENTIFIER } from '../constants';
+import { DEFAULT_SLACK_CONNECTION_IDENTIFIER } from '../constants';
 import { Button, Motion } from '../primitives';
 import { Tooltip } from '../primitives/Tooltip';
 import { IconRendererWrapper } from '../shared/IconRendererWrapper';
@@ -59,18 +60,22 @@ const POLL_TIMEOUT_MS = 120_000;
 export const SlackConnectButton = (props: SlackConnectButtonProps) => {
   const style = useStyle();
   const novuAccessor = useNovu();
-  const { identity, context, contextHash, isMisconfigured } = useConnectContext('SlackConnectButton', props);
+  const {
+    identity,
+    connectionMode,
+    subscriberId,
+    connectionIdentifier,
+    context,
+    contextHash,
+    isMisconfigured,
+    isSigningIn,
+    ensureSignedIn,
+  } = useConnectContext('SlackConnectButton', props, {
+    defaultConnectionIdentifierPrefix: DEFAULT_SLACK_CONNECTION_IDENTIFIER,
+    onError: (error) => props.onConnectError?.(error),
+  });
   const integrationIdentifier = () => props.integrationIdentifier;
-  const connectionMode = () => props.connectionMode ?? 'subscriber';
-  const resolvedSubscriberId = () =>
-    connectionMode() === 'subscriber' ? (props.subscriberId ?? identity().subscriberId) : undefined;
-  const connectionIdentifier = () =>
-    props.connectionIdentifier ??
-    buildDefaultConnectionIdentifier(
-      DEFAULT_SLACK_CONNECTION_IDENTIFIER,
-      connectionMode(),
-      props.subscriberId ?? identity().subscriberId
-    );
+  const resolvedSubscriberId = () => (connectionMode() === 'subscriber' ? subscriberId() : undefined);
 
   const { connection, loading, disconnect, mutate, generateConnectOAuthUrl } =
     useChannelConnection(connectionIdentifier);
@@ -78,22 +83,29 @@ export const SlackConnectButton = (props: SlackConnectButtonProps) => {
   const [actionLoading, setActionLoading] = createSignal(false);
   const isConnected = () => !!connection();
   const isLoading = () => loading() || actionLoading();
-  const isIdentityPending = () => connectionIdentifier() === undefined;
 
   const intervalIdRef: { current: ReturnType<typeof setInterval> | null } = { current: null };
 
-  onCleanup(() => {
+  const stopPolling = () => {
     if (intervalIdRef.current !== null) {
       clearInterval(intervalIdRef.current);
       intervalIdRef.current = null;
     }
+  };
+
+  onCleanup(stopPolling);
+
+  // A connect started by the user before a sign-out or a switch must not finish as the next one.
+  const begin = createIdentitySwitchEffect(novuAccessor, {
+    reset: () => {
+      stopPolling();
+      setActionLoading(false);
+    },
+    refetch: () => {},
   });
 
-  const startPolling = (connId: string) => {
-    if (intervalIdRef.current !== null) {
-      clearInterval(intervalIdRef.current);
-      intervalIdRef.current = null;
-    }
+  const startPolling = (connId: string, isCurrent: () => boolean) => {
+    stopPolling();
 
     const startedAt = Date.now();
 
@@ -102,13 +114,12 @@ export const SlackConnectButton = (props: SlackConnectButtonProps) => {
         const response = await novuAccessor().channelConnections.get({
           identifier: connId,
         });
+        if (!isCurrent()) {
+          return;
+        }
 
         if (response.data) {
-          if (intervalIdRef.current !== null) {
-            clearInterval(intervalIdRef.current);
-            intervalIdRef.current = null;
-          }
-
+          stopPolling();
           setActionLoading(false);
           mutate(response.data);
           props.onConnectSuccess?.(connId);
@@ -120,62 +131,65 @@ export const SlackConnectButton = (props: SlackConnectButtonProps) => {
       }
 
       if (Date.now() - startedAt >= POLL_TIMEOUT_MS) {
-        if (intervalIdRef.current !== null) {
-          clearInterval(intervalIdRef.current);
-          intervalIdRef.current = null;
-        }
-
+        stopPolling();
         setActionLoading(false);
         props.onConnectError?.(new Error('Slack OAuth timed out. Please try again.'));
       }
     }, POLL_INTERVAL_MS);
   };
 
-  const handleClick = async () => {
-    if (isConnected()) {
-      const identifier = connection()?.identifier;
-      if (!identifier) return;
+  const handleDisconnect = async () => {
+    const identifier = connection()?.identifier;
+    if (!identifier) return;
 
-      const result = await disconnect(identifier);
-      if (result.error) {
-        props.onDisconnectError?.(result.error);
-      } else {
-        props.onDisconnectSuccess?.();
-      }
+    const result = await disconnect(identifier);
+    if (result.error) {
+      props.onDisconnectError?.(result.error);
     } else {
-      const connId = connectionIdentifier();
-      if (!connId) return;
-
-      setActionLoading(true);
-
-      const mode = connectionMode();
-      const result = await generateConnectOAuthUrl({
-        integrationIdentifier: integrationIdentifier(),
-        connectionIdentifier: connId,
-        subscriberId: resolvedSubscriberId(),
-        context: context(),
-        contextHash: contextHash(),
-        scope: props.scope,
-        connectionMode: mode,
-        autoLinkUser: mode === 'subscriber' ? (props.autoLinkUser ?? true) : false,
-      });
-
-      if (result.error) {
-        setActionLoading(false);
-        props.onConnectError?.(result.error);
-
-        return;
-      }
-
-      if (result.data?.url) {
-        window.open(result.data.url, '_blank', 'noopener,noreferrer');
-        startPolling(connId);
-      } else {
-        setActionLoading(false);
-        props.onConnectError?.(new Error('OAuth URL was not returned. Please try again.'));
-      }
+      props.onDisconnectSuccess?.();
     }
   };
+
+  const handleConnect = async () => {
+    if (!ensureSignedIn()) return;
+    const connId = connectionIdentifier();
+    if (!connId) return;
+
+    setActionLoading(true);
+    const isCurrent = begin();
+
+    const mode = connectionMode();
+    const result = await generateConnectOAuthUrl({
+      integrationIdentifier: integrationIdentifier(),
+      connectionIdentifier: connId,
+      subscriberId: resolvedSubscriberId(),
+      context: context(),
+      contextHash: contextHash(),
+      scope: props.scope,
+      connectionMode: mode,
+      autoLinkUser: mode === 'subscriber' ? (props.autoLinkUser ?? true) : false,
+    });
+    if (!isCurrent()) {
+      return;
+    }
+
+    if (result.error) {
+      setActionLoading(false);
+      props.onConnectError?.(result.error);
+
+      return;
+    }
+
+    if (result.data?.url) {
+      window.open(result.data.url, '_blank', 'noopener,noreferrer');
+      startPolling(connId, isCurrent);
+    } else {
+      setActionLoading(false);
+      props.onConnectError?.(new Error('OAuth URL was not returned. Please try again.'));
+    }
+  };
+
+  const handleClick = () => (isConnected() ? handleDisconnect() : handleConnect());
 
   const buttonContent = () => (
     <span
@@ -271,7 +285,7 @@ export const SlackConnectButton = (props: SlackConnectButtonProps) => {
 
   return (
     <Show
-      when={!loading() && !isIdentityPending()}
+      when={!loading() && !isSigningIn()}
       fallback={<Loader class="nt-text-foreground-alpha-600 nt-size-4 nt-animate-spin" />}
     >
       <div

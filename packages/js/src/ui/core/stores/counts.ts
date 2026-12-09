@@ -150,8 +150,12 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
     }
   };
 
-  /** Drops the counts of the subscriber or context before, so a refresh that fails leaves nothing of theirs. */
+  /**
+   * Drops the counts of the subscriber or context before, so a refresh that fails leaves nothing of theirs, and so
+   * does a refresh of theirs still running.
+   */
   const clearCounts = () => {
+    refreshGeneration += 1;
     setUnreadCount({ total: 0, severity: emptySeverityCounts() });
     setUnreadCounts(new Map());
     setNewNotificationCounts(new Map());
@@ -240,10 +244,7 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
         setNewNotificationCounts(new Map());
         void refreshCounts();
       };
-      createIdentitySwitchEffect(novu, () => {
-        clearCounts();
-        resetCounts();
-      });
+      createIdentitySwitchEffect(novu, { reset: clearCounts, refetch: resetCounts });
       createSocketReconnectEffect(novu, resetCounts);
 
       createNovuEventEffect(novu, 'session.initialize.resolved', ({ data }) => {

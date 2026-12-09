@@ -218,4 +218,17 @@ describe('sanitize util', () => {
     expect(result.input).toContain('body { color: red; }');
     expect(result.input).toContain('</style>');
   });
+
+  it('should keep null items and nested arrays intact while sanitizing strings in them', () => {
+    const myTestObject = {
+      list: ['<script>alert(1)</script>', null, 42, true, { property: '<i>ok</i>' }],
+      nested: [['<script>alert(2)</script>', '<b>bold</b>']],
+    };
+    const result = sanitizeHtmlInObject(myTestObject);
+
+    expect(result).toEqual({
+      list: ['', null, 42, true, { property: '<i>ok</i>' }],
+      nested: [['', '<b>bold</b>']],
+    });
+  });
 });

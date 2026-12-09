@@ -2,6 +2,7 @@ import type { CardElement, ChatElement, Emoji } from 'chat';
 import type { TriggerRecipientsPayload } from '../../shared';
 import type { Awaitable } from '../../types/util.types';
 import type { AgentError } from './agent.errors';
+import type { PlatformEventHandler } from './platform-event.types';
 import type { ToolApprovalRequestPayload } from './tool-approval/action-id';
 export type { TriggerRecipientsPayload };
 
@@ -13,6 +14,7 @@ export enum AgentEventEnum {
   ON_RESOLVE = 'onResolve',
   ON_REACTION = 'onReaction',
   ON_ABORT = 'onAbort',
+  ON_PLATFORM_EVENT = 'onPlatformEvent',
 }
 
 export type HumanInteractionKind = 'ask' | 'approve' | 'choose' | 'tell';
@@ -1003,6 +1005,17 @@ export interface AgentHandlers {
       | AgentResolveContext
       | AgentAbortContext
   ) => Awaitable<AgentErrorResult>;
+  /**
+   * Fires for platform events Novu does not handle itself (e.g. Slack `link_shared` for link unfurling), when the
+   * integration lists the event type under its forwarded platform events.
+   *
+   * @param platform - Which platform sent the event. Checking it narrows `event`.
+   * @param event - The event: `type`, `payload`, `workspaceId`, and `subscriberId` (the subscriber linked to the user
+   *   who caused it, or `null`). `event.is('link_shared')` narrows `payload`.
+   * @param ctx - `ctx.platformApi` calls the platform's API with the integration's credentials. Platform events are not
+   *   part of a conversation, so there is no `reply`.
+   */
+  onPlatformEvent?: PlatformEventHandler;
   /**
    * Customize how approval messages look. Omit to use the built-in Approve/Deny card.
    */

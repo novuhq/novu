@@ -14,6 +14,7 @@ import {
   isAgentWebhookUrl,
   resolveAgentIntegrationForWebhook,
 } from '../../shared/resolve-agent-integration-webhook.util';
+import { toLoggablePhotonError } from '../shared/photon-log-error';
 import {
   createPhotonWebhook,
   deletePhotonWebhooks,
@@ -153,7 +154,7 @@ export class ConfigurePhotonWebhook {
          */
         await deletePhotonWebhooks(photonCredentials, [createdWebhook.id]).catch((cleanupError) => {
           this.logger.error(
-            { err: cleanupError, integrationId: integration._id, webhookId: createdWebhook.id },
+            { err: toLoggablePhotonError(cleanupError), integrationId: integration._id, webhookId: createdWebhook.id },
             'Photon auto-configure: failed to clean up webhook after secret persistence failed — delete it in the Photon dashboard before reconfiguring'
           );
         });
@@ -171,7 +172,7 @@ export class ConfigurePhotonWebhook {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.warn(
-        { err, agentId: agent._id, integrationId: integration._id },
+        { err: toLoggablePhotonError(err), agentId: agent._id, integrationId: integration._id },
         'Photon auto-configure: webhook registration failed'
       );
 

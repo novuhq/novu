@@ -17,6 +17,11 @@ class ValidationPipeError {
   response: { message: string[] | string };
 }
 
+interface HttpErrorLike extends Error {
+  status: number;
+  expose: boolean;
+}
+
 interface MulterErrorLike extends Error {
   code: string;
   field?: string;
@@ -165,7 +170,25 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return this.handleMulterError(exception, request);
     }
 
+    if (this.isExposedClientHttpError(exception)) {
+      return this.buildErrorDto(request, exception.status, exception.message);
+    }
+
     return this.buildA5xxError(request, exception);
+  }
+
+  /**
+   * Errors created with `http-errors`, as thrown by body-parser/raw-body before a request
+   * reaches a controller: `request.aborted` when the client disconnects mid-body,
+   * `entity.parse.failed` for malformed JSON, unsupported charset/encoding, and so on.
+   * They aren't Nest HttpExceptions, so without this they would be reported as 500s.
+   * `expose` is set by http-errors only for 4xx errors whose message is safe to return.
+   */
+  private isExposedClientHttpError(exception: unknown): exception is HttpErrorLike {
+    if (!(exception instanceof Error)) return false;
+    const { status, expose } = exception as Partial<HttpErrorLike>;
+
+    return expose === true && typeof status === 'number' && status >= 400 && status < 500;
   }
 
   private isPayloadTooLargeError(exception: unknown) {

@@ -28,51 +28,57 @@ export type ConnectChatProps = {
 
 export const ConnectChat = (props: ConnectChatProps) => {
   const style = useStyle();
-  const { identity, context, isMisconfigured } = useConnectContext('ConnectChat', props);
+  const { identity, connectionMode, subscriberId, context, isMisconfigured, isSigningIn, ensureSignedIn } =
+    useConnectContext('ConnectChat', props, {
+      onError: (error) => props.onConnectError?.(error),
+    });
   const {
     connection,
-    loading,
+    loading: connectionLoading,
     generateConnectOAuthUrl: connect,
     disconnect,
   } = useChannelConnection(() => props.connectionIdentifier);
 
-  const connectionMode = () => props.connectionMode ?? 'subscriber';
+  const loading = () => isSigningIn() || connectionLoading();
   const isConnected = () => !!connection();
 
-  const handleClick = async () => {
-    if (isConnected()) {
-      const identifier = connection()?.identifier;
-      if (!identifier) return;
+  const handleDisconnect = async () => {
+    const identifier = connection()?.identifier;
+    if (!identifier) return;
 
-      const result = await disconnect(identifier);
-      if (result.error) {
-        props.onDisconnectError?.(result.error);
-      } else {
-        props.onDisconnectSuccess?.();
-      }
+    const result = await disconnect(identifier);
+    if (result.error) {
+      props.onDisconnectError?.(result.error);
     } else {
-      const mode = connectionMode();
-      const resolvedSubscriberId = mode === 'subscriber' ? (props.subscriberId ?? identity().subscriberId) : undefined;
+      props.onDisconnectSuccess?.();
+    }
+  };
 
-      const result = await connect({
-        integrationIdentifier: props.integrationIdentifier,
-        connectionIdentifier: props.connectionIdentifier,
-        subscriberId: resolvedSubscriberId,
-        context: context(),
-        scope: props.scope,
-        connectionMode: mode,
-      });
+  const handleConnect = async () => {
+    if (!ensureSignedIn()) return;
+    const mode = connectionMode();
+    const resolvedSubscriberId = mode === 'subscriber' ? subscriberId() : undefined;
 
-      if (result.error) {
-        props.onConnectError?.(result.error);
-      } else if (result.data?.url) {
-        window.open(result.data.url, '_blank', 'noopener,noreferrer');
-        if (props.connectionIdentifier) {
-          props.onConnectSuccess?.(props.connectionIdentifier);
-        }
+    const result = await connect({
+      integrationIdentifier: props.integrationIdentifier,
+      connectionIdentifier: props.connectionIdentifier,
+      subscriberId: resolvedSubscriberId,
+      context: context(),
+      scope: props.scope,
+      connectionMode: mode,
+    });
+
+    if (result.error) {
+      props.onConnectError?.(result.error);
+    } else if (result.data?.url) {
+      window.open(result.data.url, '_blank', 'noopener,noreferrer');
+      if (props.connectionIdentifier) {
+        props.onConnectSuccess?.(props.connectionIdentifier);
       }
     }
   };
+
+  const handleClick = () => (isConnected() ? handleDisconnect() : handleConnect());
 
   const buttonContent = () => (
     <span

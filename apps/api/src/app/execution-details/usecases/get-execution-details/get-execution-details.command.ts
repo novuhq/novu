@@ -1,5 +1,5 @@
 import { EnvironmentWithUserCommand } from '@novu/application-generic';
-import { IsDefined } from 'class-validator';
+import { IsBoolean, IsDefined } from 'class-validator';
 
 export class GetExecutionDetailsCommand extends EnvironmentWithUserCommand {
   @IsDefined()
@@ -7,4 +7,8 @@ export class GetExecutionDetailsCommand extends EnvironmentWithUserCommand {
 
   @IsDefined()
   subscriberId: string;
+
+  /** Whether execution details keep their raw data, which can hold the provider's credentials. */
+  @IsBoolean()
+  includeRawTraces: boolean;
 }

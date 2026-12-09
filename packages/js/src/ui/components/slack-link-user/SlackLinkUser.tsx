@@ -2,13 +2,14 @@ import { createResource, createSignal, onCleanup, onMount, Show } from 'solid-js
 import type { ChannelEndpointResponse } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
 import { useNovu } from '../../context';
+import { createIdentitySwitchEffect } from '../../core/stores/events';
 import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
 import { Loader } from '../../icons/Loader';
 import { SlackColored } from '../../icons/SlackColored';
 import type { SlackLinkUserAppearanceCallback } from '../../types';
-import { buildDefaultConnectionIdentifier, DEFAULT_SLACK_CONNECTION_IDENTIFIER } from '../constants';
+import { DEFAULT_SLACK_CONNECTION_IDENTIFIER } from '../constants';
 import { Button, Motion } from '../primitives';
 import { IconRendererWrapper } from '../shared/IconRendererWrapper';
 
@@ -35,27 +36,29 @@ const POLL_TIMEOUT_MS = 120_000;
 export const SlackLinkUser = (props: SlackLinkUserProps) => {
   const style = useStyle();
   const novuAccessor = useNovu();
-  const { identity, context } = useConnectContext('SlackLinkUser', props);
+  const { subscriberId, connectionIdentifier, context, isSigningIn, ensureSignedIn } = useConnectContext(
+    'SlackLinkUser',
+    props,
+    {
+      defaultConnectionIdentifierPrefix: DEFAULT_SLACK_CONNECTION_IDENTIFIER,
+      onError: (error) => props.onLinkError?.(error),
+    }
+  );
   const integrationIdentifier = () => props.integrationIdentifier;
-  const resolvedSubscriberId = () => props.subscriberId ?? identity().subscriberId;
-  const connectionIdentifier = () =>
-    props.connectionIdentifier ??
-    buildDefaultConnectionIdentifier(DEFAULT_SLACK_CONNECTION_IDENTIFIER, 'subscriber', resolvedSubscriberId());
 
   const [endpoint, setEndpoint] = createSignal<ChannelEndpointResponse | null>(null);
-  const [loading, setLoading] = createSignal(true);
+  const [loading, setLoading] = createSignal(false);
   const [actionLoading, setActionLoading] = createSignal(false);
 
   let pollingIntervalId: ReturnType<typeof setInterval> | undefined;
+  const stopPolling = () => clearInterval(pollingIntervalId);
 
-  onCleanup(() => {
-    clearInterval(pollingIntervalId);
-  });
+  onCleanup(stopPolling);
 
   const isLinked = () => !!endpoint();
-  const isLoading = () => loading() || actionLoading();
+  const isLoading = () => isSigningIn() || loading() || actionLoading();
 
-  createResource(
+  const [, { refetch }] = createResource(
     () => {
       const connId = connectionIdentifier();
 
@@ -79,6 +82,16 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
     }
   );
 
+  // A link started by the user before a sign-out or a switch must not finish as the next one.
+  const begin = createIdentitySwitchEffect(novuAccessor, {
+    reset: () => {
+      stopPolling();
+      setActionLoading(false);
+      setEndpoint(null);
+    },
+    refetch: () => void refetch(),
+  });
+
   onMount(() => {
     const currentNovu = novuAccessor();
 
@@ -93,7 +106,7 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
     });
   });
 
-  const startPolling = () => {
+  const startPolling = (isCurrent: () => boolean) => {
     const startedAt = Date.now();
 
     pollingIntervalId = setInterval(async () => {
@@ -102,6 +115,9 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
           integrationIdentifier: integrationIdentifier(),
           connectionIdentifier: connectionIdentifier(),
         });
+        if (!isCurrent()) {
+          return;
+        }
         const found = response.data?.find((ep) => ep.type === 'slack_user') ?? null;
 
         if (found) {
@@ -124,56 +140,63 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
     }, POLL_INTERVAL_MS);
   };
 
-  const handleClick = async () => {
-    if (isLinked()) {
-      const identifier = endpoint()?.identifier;
-      if (!identifier) return;
+  const handleDisconnect = async () => {
+    const identifier = endpoint()?.identifier;
+    if (!identifier) return;
 
-      setActionLoading(true);
-      const result = await novuAccessor().channelEndpoints.delete({ identifier });
-      setActionLoading(false);
+    setActionLoading(true);
+    const result = await novuAccessor().channelEndpoints.delete({ identifier });
+    setActionLoading(false);
 
-      if (result.error) {
-        props.onUnlinkError?.(result.error);
-      } else {
-        setEndpoint(null);
-        props.onUnlinkSuccess?.();
-      }
+    if (result.error) {
+      props.onUnlinkError?.(result.error);
     } else {
-      const subscriberId = resolvedSubscriberId();
-      const connId = connectionIdentifier();
-      if (!subscriberId || !connId) {
-        props.onLinkError?.(new Error('subscriberId is required to link a Slack user'));
-
-        return;
-      }
-
-      setActionLoading(true);
-
-      const result = await novuAccessor().channelEndpoints.generateLinkUserOAuthUrl({
-        integrationIdentifier: integrationIdentifier(),
-        connectionIdentifier: connId,
-        subscriberId,
-        context: context(),
-        userScope: ['identity.basic'],
-      });
-
-      if (result.error) {
-        setActionLoading(false);
-        props.onLinkError?.(result.error);
-
-        return;
-      }
-
-      if (result.data?.url) {
-        window.open(result.data.url, '_blank', 'noopener,noreferrer');
-        startPolling();
-      } else {
-        setActionLoading(false);
-        props.onLinkError?.(new Error('OAuth URL was not returned. Please try again.'));
-      }
+      setEndpoint(null);
+      props.onUnlinkSuccess?.();
     }
   };
+
+  const handleConnect = async () => {
+    if (!ensureSignedIn()) return;
+    const signedInSubscriberId = subscriberId();
+    const connId = connectionIdentifier();
+    if (!signedInSubscriberId || !connId) {
+      props.onLinkError?.(new Error('subscriberId is required to link a Slack user'));
+
+      return;
+    }
+
+    setActionLoading(true);
+    const isCurrent = begin();
+
+    const result = await novuAccessor().channelEndpoints.generateLinkUserOAuthUrl({
+      integrationIdentifier: integrationIdentifier(),
+      connectionIdentifier: connId,
+      subscriberId: signedInSubscriberId,
+      context: context(),
+      userScope: ['identity.basic'],
+    });
+    if (!isCurrent()) {
+      return;
+    }
+
+    if (result.error) {
+      setActionLoading(false);
+      props.onLinkError?.(result.error);
+
+      return;
+    }
+
+    if (result.data?.url) {
+      window.open(result.data.url, '_blank', 'noopener,noreferrer');
+      startPolling(isCurrent);
+    } else {
+      setActionLoading(false);
+      props.onLinkError?.(new Error('OAuth URL was not returned. Please try again.'));
+    }
+  };
+
+  const handleClick = () => (isLinked() ? handleDisconnect() : handleConnect());
 
   return (
     <div
