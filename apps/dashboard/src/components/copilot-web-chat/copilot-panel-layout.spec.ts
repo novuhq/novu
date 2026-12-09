@@ -184,21 +184,78 @@ describe('clampCopilotPanelPosition', () => {
 describe('getCopilotDroppedOffset', () => {
   const size = { width: 400, height: 600 };
 
-  it('measures where a dropped panel is from the bottom-right corner', () => {
-    expect(getCopilotDroppedOffset({ left: 200, top: 100, size, viewport: wide, sheetLift: 0 })).toEqual({
-      right: 840,
-      bottom: 200,
-    });
+  // On the wide window the panel's left edge moves between 8 and 1440 - 400 - 8 = 1032, and its top edge between 56 and
+  // 900 - 600 - 8 = 292. A panel that starts outside an edge's zone, 20% of that (204.8px and 47.2px), lands against the
+  // edge anywhere in it; one that starts inside, within 24px.
+  const middle = { left: 500, top: 150 };
+  const home = { left: 1024, top: 234 };
+  const drop = (left: number, top: number, { start = middle, sheetLift = 0, limit = topLimit, viewport = wide } = {}) =>
+    getCopilotDroppedOffset({ left, top, start, size, viewport, sheetLift, topLimit: limit });
+
+  it('measures where a panel dropped away from the edges is from the bottom-right corner', () => {
+    expect(drop(500, 150)).toEqual({ right: 540, bottom: 150 });
+  });
+
+  it('pulls a panel let go most of the way to an edge against it', () => {
+    expect(drop(150, 150)).toEqual({ right: 1032, bottom: 150 });
+    expect(drop(500, 90)).toEqual({ right: 540, bottom: 244 });
+    expect(drop(500, 270)).toEqual({ right: 540, bottom: 8 });
+  });
+
+  it('pulls a panel let go near a corner into it', () => {
+    expect(drop(100, 80)).toEqual({ right: 1032, bottom: 244 });
+    expect(drop(950, 80)).toEqual({ right: 8, bottom: 244 });
+    expect(drop(100, 270)).toEqual({ right: 1032, bottom: 8 });
+  });
+
+  it('lets a panel be nudged off the edge it sits on', () => {
+    // 132px off the right edge, inside the 204.8px a panel moving toward it would snap from.
+    expect(drop(900, 234, { start: home })).toEqual({ right: 140, bottom: 66 });
+    expect(drop(120, 150, { start: { left: 8, top: 150 } })).toEqual({ right: 920, bottom: 150 });
+  });
+
+  it('keeps a nudged panel where it is when a later drag drifts toward that edge', () => {
+    // It starts 100px off the left edge, inside its zone, so 1px toward it does not pull it back.
+    expect(drop(107, 200, { start: { left: 108, top: 150 } })).toEqual({ right: 933, bottom: 100 });
+  });
+
+  it('keeps a panel moved along an edge against it', () => {
+    expect(drop(20, 200, { start: { left: 8, top: 150 } })).toEqual({ right: 1032, bottom: 100 });
+  });
+
+  it('pulls a panel with little room toward the nearer edge', () => {
+    // 700px tall, the top edge moves between 56 and 92: let go 12px from the bottom, it lands there, not back on top.
+    const shortWide = { width: 1440, height: 700 };
+    expect(drop(500, 80, { start: { left: 500, top: 56 }, viewport: shortWide })).toEqual({ right: 540, bottom: 8 });
+  });
+
+  it('leaves a panel wider than the window where the drag put it', () => {
+    // 380px wide, the drag holds the panel's left edge at 380 - 400 - 8 = -28; the window resize clamp takes it from there.
+    expect(drop(-28, 150, { viewport: { width: 380, height: 900 } })).toEqual({ right: 8, bottom: 150 });
+  });
+
+  it('measures against a top bar that a banner pushed down', () => {
+    // The top edge moves between 96 and 292, so 130 is within 39.2px of the top.
+    expect(drop(500, 130, { limit: belowBanner })).toEqual({ right: 540, bottom: 204 });
+  });
+
+  it('keeps a panel pulled against the bottom over a sheet clear of its footer', () => {
+    // The bottom edge rises 57px with the launcher: 900 - 600 - 8 - 57 = 235 is the lowest top edge.
+    expect(drop(500, 270, { sheetLift: 57 })).toEqual({ right: 540, bottom: 65 });
+  });
+
+  it('puts a panel dropped into the bottom-right corner back above the launcher', () => {
+    expect(drop(950, 270)).toBeUndefined();
+    // Over a sheet too, where that spot is 57px higher.
+    expect(drop(950, 270, { sheetLift: 57 })).toBeUndefined();
   });
 
   it('puts a panel dropped near its spot above the launcher back there', () => {
-    // 1440 - 1010 - 400 = 30 from the right, 900 - 220 - 600 = 80 from the bottom: within 24px of 16 and 66.
-    expect(getCopilotDroppedOffset({ left: 1010, top: 220, size, viewport: wide, sheetLift: 0 })).toBeUndefined();
-    // Over a sheet that spot is 57px higher.
-    expect(getCopilotDroppedOffset({ left: 1010, top: 220, size, viewport: wide, sheetLift: 57 })).toEqual({
-      right: 30,
-      bottom: 80,
-    });
+    // Pulled against the right edge, 8 from the right; 900 - 220 - 600 = 80 from the bottom: within 24px of 16 and 66.
+    expect(drop(1010, 220)).toBeUndefined();
+    // Over a sheet that spot is 57px higher, 123 from the bottom.
+    expect(drop(1010, 180, { sheetLift: 57 })).toBeUndefined();
+    expect(drop(1010, 180)).toEqual({ right: 8, bottom: 120 });
   });
 });
 
@@ -212,16 +269,17 @@ describe('getCopilotDroppedLayout', () => {
       layout: defaultLayout,
       frame,
       left: 200,
-      top: 80,
+      top: 85,
       viewport: short,
       sheetLift: 57,
+      topLimit,
     });
 
-    expect(dropped).toEqual({ size: { width: 400, height: 521 }, offset: { right: 424, bottom: 99 } });
-    // Its top edge stays at 700 - 99 - 521 = 80 instead of growing to 560px and jumping up under the top bar.
+    expect(dropped).toEqual({ size: { width: 400, height: 521 }, offset: { right: 424, bottom: 94 } });
+    // Its top edge stays at 700 - 94 - 521 = 85 instead of growing to 560px and jumping up under the top bar.
     expect(resolveCopilotPanelFrame({ layout: dropped, viewport: short, sheetLift: 57, topLimit })).toEqual({
       right: 424,
-      bottom: 99,
+      bottom: 94,
       width: 400,
       height: 521,
     });
@@ -231,10 +289,12 @@ describe('getCopilotDroppedLayout', () => {
     const layout = { size: COPILOT_PANEL_DEFAULT_SIZE, isExpanded: true };
     const frame = resolveCopilotPanelFrame({ layout, viewport: short, sheetLift: 57, topLimit });
 
-    expect(getCopilotDroppedLayout({ layout, frame, left: 200, top: 80, viewport: short, sheetLift: 57 })).toEqual({
+    expect(
+      getCopilotDroppedLayout({ layout, frame, left: 200, top: 85, viewport: short, sheetLift: 57, topLimit })
+    ).toEqual({
       size: COPILOT_PANEL_DEFAULT_SIZE,
       isExpanded: true,
-      offset: { right: 224, bottom: 99 },
+      offset: { right: 224, bottom: 94 },
     });
   });
 });

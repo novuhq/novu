@@ -25,6 +25,24 @@ export interface PlatformApiStrategy {
     target: PlatformApiTarget,
     resolveToken: PlatformTokenResolver
   ): Promise<Record<string, string> | undefined>;
+  /**
+   * The platform's own success flag and error code from a response body, for the log. Never content: the body can
+   * hold message text and user data.
+   */
+  outcomeOf(body: unknown): PlatformApiOutcome;
+}
+
+export interface PlatformApiOutcome {
+  ok?: boolean;
+  error?: string;
+  warning?: string;
+}
+
+/** Slack error and warning codes are short snake_case words; anything else is not logged. */
+const SLACK_CODE_PATTERN = /^[a-z0-9_,]{1,100}$/;
+
+function slackCode(value: unknown): string | undefined {
+  return typeof value === 'string' && SLACK_CODE_PATTERN.test(value) ? value : undefined;
 }
 
 const SLACK_BLOCKED_METHODS = ['apps.uninstall', 'auth.revoke'];
@@ -52,6 +70,22 @@ const slackStrategy: PlatformApiStrategy = {
     const token = await resolveToken(target);
 
     return token ? { Authorization: `Bearer ${token}` } : undefined;
+  },
+  // Slack answers HTTP 200 for most failures and reports them as `{ ok: false, error }` in the body.
+  outcomeOf(body) {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return {};
+    }
+
+    const record = body as Record<string, unknown>;
+    const error = slackCode(record.error);
+    const warning = slackCode(record.warning);
+
+    return {
+      ...(typeof record.ok === 'boolean' ? { ok: record.ok } : {}),
+      ...(error ? { error } : {}),
+      ...(warning ? { warning } : {}),
+    };
   },
 };
 

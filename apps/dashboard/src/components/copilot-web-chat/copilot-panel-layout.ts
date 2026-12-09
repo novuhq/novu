@@ -28,6 +28,10 @@ const ANCHORED_RIGHT = 16;
 const ANCHORED_BOTTOM = 66;
 /** Dropping a dragged panel this close to its spot above the launcher puts it back there. */
 const SNAP_HOME_DISTANCE = 24;
+/** An edge's zone, as a share of the room the panel moves in: let go 80% of the way across, it lands against the edge. */
+const SNAP_EDGE_RATIO = 0.2;
+/** How close a panel that started inside an edge's zone, such as one nudged off the edge, must be let go to land on it. */
+const SNAP_EDGE_DISTANCE = 24;
 
 const DEFAULT_LAYOUT: CopilotPanelLayout = { size: COPILOT_PANEL_DEFAULT_SIZE };
 
@@ -155,30 +159,64 @@ export function clampCopilotPanelPosition(
   };
 }
 
-/** Where a dragged panel was dropped, or no offset when it was dropped back on its spot above the launcher. */
+/**
+ * `position` moved onto `min` or `max`. A panel that started outside an edge's zone lands against the edge anywhere in
+ * it; one that started inside only within `SNAP_EDGE_DISTANCE`, so a nudge off an edge holds. Near both edges it takes
+ * the nearer, and with no room to move it stays where the drag put it.
+ */
+function snapToEdge(position: number, { start, min, max }: { start: number; min: number; max: number }): number {
+  if (max <= min) return position;
+
+  const zone = Math.max(SNAP_EDGE_DISTANCE, (max - min) * SNAP_EDGE_RATIO);
+  const reach = (startGap: number) => (startGap > zone ? zone : SNAP_EDGE_DISTANCE);
+  const fromMin = position - min;
+  const fromMax = max - position;
+  const isNearMin = fromMin <= reach(start - min);
+  const isNearMax = fromMax <= reach(max - start);
+
+  if (isNearMin && (!isNearMax || fromMin <= fromMax)) return min;
+  if (isNearMax) return max;
+
+  return position;
+}
+
+/**
+ * Where a panel dragged from `start` was dropped, pulled against the edges it was let go near. No offset puts it back
+ * on its spot above the launcher: it was dropped close to it, or into the bottom-right corner.
+ */
 export function getCopilotDroppedOffset({
   left,
   top,
+  start,
   size,
   viewport,
   sheetLift,
+  topLimit,
 }: {
   left: number;
   top: number;
+  start: { left: number; top: number };
   size: CopilotPanelSize;
   viewport: CopilotViewport;
   sheetLift: number;
+  topLimit: number;
 }): CopilotPanelOffset | undefined {
+  const maxLeft = viewport.width - size.width - GAP;
+  // Over a sheet the bottom edge rises like the launcher, clear of the sheet's footer.
+  const maxTop = viewport.height - size.height - GAP - sheetLift;
+  const snappedLeft = snapToEdge(left, { start: start.left, min: GAP, max: maxLeft });
+  const snappedTop = snapToEdge(top, { start: start.top, min: topLimit, max: maxTop });
   const offset = {
-    right: Math.round(viewport.width - left - size.width),
-    bottom: Math.round(viewport.height - top - size.height),
+    right: Math.round(viewport.width - snappedLeft - size.width),
+    bottom: Math.round(viewport.height - snappedTop - size.height),
   };
   const home = getAnchoredOffset(sheetLift);
-  const isHome =
+  const isInBottomRightCorner = snappedLeft === maxLeft && snappedTop === maxTop;
+  const isNearHome =
     Math.abs(offset.right - home.right) <= SNAP_HOME_DISTANCE &&
     Math.abs(offset.bottom - home.bottom) <= SNAP_HOME_DISTANCE;
 
-  return isHome ? undefined : offset;
+  return isInBottomRightCorner || isNearHome ? undefined : offset;
 }
 
 /**
@@ -193,6 +231,7 @@ export function getCopilotDroppedLayout({
   top,
   viewport,
   sheetLift,
+  topLimit,
 }: {
   layout: CopilotPanelLayout;
   frame: CopilotPanelFrame;
@@ -200,9 +239,14 @@ export function getCopilotDroppedLayout({
   top: number;
   viewport: CopilotViewport;
   sheetLift: number;
+  topLimit: number;
 }): CopilotPanelLayout {
   const shown = { width: frame.width, height: frame.height };
-  const offset = getCopilotDroppedOffset({ left, top, size: shown, viewport, sheetLift });
+  const start = {
+    left: viewport.width - frame.right - frame.width,
+    top: viewport.height - frame.bottom - frame.height,
+  };
+  const offset = getCopilotDroppedOffset({ left, top, start, size: shown, viewport, sheetLift, topLimit });
 
   return { ...layout, ...(!layout.isExpanded && { size: shown }), offset };
 }

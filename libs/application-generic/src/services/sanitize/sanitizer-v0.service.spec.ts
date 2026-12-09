@@ -1,8 +1,12 @@
 import { EmailBlockTypeEnum, IEmailBlock } from '@novu/shared';
 import { expect } from 'chai';
 
-/* cspell:disable next-line */
-import { sanitizeHTMLV0 as sanitizeHTML, sanitizeMessageContentV0 } from './sanitizer-v0.service';
+import {
+  // cspell:disable-next-line
+  sanitizeHTMLV0 as sanitizeHTML,
+  sanitizeHtmlInObjectV0,
+  sanitizeMessageContentV0,
+} from './sanitizer-v0.service';
 
 describe('HTML Sanitizer', () => {
   it('should sanitize bad html', () => {
@@ -81,5 +85,17 @@ describe('HTML Sanitizer', () => {
 
     expect(sanitized).to.not.include('onerror');
     expect(sanitized).to.not.include('alert');
+  });
+
+  it('should keep null items and nested arrays intact in sanitizeHtmlInObjectV0', () => {
+    const sanitized = sanitizeHtmlInObjectV0({
+      list: ['<script>alert(1)</script>', null, 42],
+      nested: [['<script>alert(2)</script>', '<b>bold</b>']],
+    });
+
+    expect(sanitized).to.deep.equal({
+      list: ['', null, 42],
+      nested: [['', '<b>bold</b>']],
+    });
   });
 });

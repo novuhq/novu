@@ -65,6 +65,8 @@ vi.mock('socket.io-client', () => ({
 import { Novu } from '../novu';
 import type { NovuOptions, StandardNovuOptions, TokenNovuOptions } from '../types';
 import { NovuError, ReplacedSessionError, SignedOutError, SubscriptionNotAllowedError } from '../utils/errors';
+import { RENEWAL_COOLDOWN_MS } from './session';
+import { TOKEN_SOURCE_TIMEOUT_MS } from './token-source';
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -157,6 +159,9 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
     apiRequests: [] as string[],
     tokenEndpointStatus: 200,
     tokenEndpointDown: false,
+    tokenEndpointHangs: false,
+    grantHangs: false,
+    tokenSignals: [] as AbortSignal[],
     sessionDelayMs: 0,
     tokenDelayMs: 0,
     loginTokenLifetimeMs: 10 * MINUTE_MS,
@@ -202,6 +207,16 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
         throw new TypeError('Failed to fetch');
       }
       const { topicKey } = JSON.parse(init.body as string) as { topicKey?: string };
+      if (state.tokenEndpointHangs || (topicKey && state.grantHangs)) {
+        const signal = init.signal;
+        if (signal) {
+          state.tokenSignals.push(signal);
+        }
+
+        return new Promise<Response>((_resolve, reject) =>
+          signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+        );
+      }
       if (topicKey) {
         await wait(state.grantDelayMs);
         return state.grantStatus === 200
@@ -606,7 +621,7 @@ describe('when the token source fails', () => {
     backend.advanceTime(MINUTE_MS);
     await novu.notifications.list();
 
-    const expected = `[Novu] The token endpoint ${TOKEN_ENDPOINT} answered 502. The Inbox stays signed out until getting a token succeeds.`;
+    const expected = `[Novu] The token endpoint ${TOKEN_ENDPOINT} answered 502. Calls fail until getting a token succeeds; the next call after 10 s tries again.`;
     expect(backend.state.tokenRequests).toHaveLength(2);
     expect(warn.mock.calls.filter(([message]: unknown[]) => message === expected)).toHaveLength(1);
   });
@@ -655,6 +670,162 @@ describe('when the token source fails', () => {
     ]);
     expect(backend.state.tokenRequests).toHaveLength(2);
     expect(backend.state.apiCalls).toHaveLength(1);
+  });
+
+  describe('when it never answers', () => {
+    const hangingSources = [
+      {
+        source: 'the token endpoint',
+        setup: (backend: ReturnType<typeof createFakeBackend>) => {
+          backend.state.tokenEndpointHangs = true;
+
+          return {
+            options: {},
+            reason: `The token endpoint ${TOKEN_ENDPOINT} did not answer within 10 s`,
+            calls: () => backend.state.tokenRequests.length,
+            recover: () => {
+              backend.state.tokenEndpointHangs = false;
+            },
+          };
+        },
+      },
+      {
+        source: 'getToken',
+        setup: (backend: ReturnType<typeof createFakeBackend>) => {
+          let answers = false;
+          const getToken = vi.fn(() =>
+            answers ? Promise.resolve(backend.mintLoginToken()) : new Promise<string>(() => {})
+          );
+
+          return {
+            options: { tokenEndpoint: undefined, getToken },
+            reason: 'getToken did not answer within 10 s',
+            calls: () => getToken.mock.calls.length,
+            recover: () => {
+              answers = true;
+            },
+          };
+        },
+      },
+    ];
+
+    type Clock = {
+      backend: ReturnType<typeof createFakeBackend>;
+      elapse: (ms: number) => Promise<void>;
+      track: <T>(call: Promise<T>) => () => T | undefined;
+    };
+    const withFakeTimers = async (run: (clock: Clock) => Promise<void>) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+      try {
+        const backend = createFakeBackend();
+        const elapse = async (ms: number) => {
+          backend.advanceTime(ms);
+          await vi.advanceTimersByTimeAsync(ms);
+        };
+        const track = <T>(call: Promise<T>) => {
+          let result: T | undefined;
+          void call.then((value) => {
+            result = value;
+          });
+
+          return () => result;
+        };
+        await run({ backend, elapse, track });
+      } finally {
+        vi.useRealTimers();
+      }
+    };
+
+    it.each(hangingSources)(
+      'fails calls after 10 s as an outage when $source hangs at sign-in, and signs in after the cooldown once it answers',
+      ({ setup }) =>
+        withFakeTimers(async ({ backend, elapse, track }) => {
+          const { options, reason, calls, recover } = setup(backend);
+          const novu = createNovu(options);
+          const sessionErrors: unknown[] = [];
+          novu.on('session.initialize.resolved', ({ error }) => sessionErrors.push(error));
+
+          const list = track(novu.notifications.list());
+          await elapse(TOKEN_SOURCE_TIMEOUT_MS - 100);
+          expect(list()).toBeUndefined();
+          expect(sessionErrors).toEqual([]);
+          await elapse(100);
+
+          expect(list()?.error).toBeInstanceOf(NovuError);
+          expect(sessionErrors).toEqual([expect.objectContaining({ message: reason })]);
+          expect(novu.isSignedOut).toBe(false);
+          expect(warn.mock.calls).toEqual([
+            [`[Novu] ${reason}. Calls fail until getting a token succeeds; the next call after 10 s tries again.`],
+          ]);
+
+          recover();
+          const inCooldown = track(novu.notifications.list());
+          await elapse(100);
+          expect(inCooldown()?.error).toBeInstanceOf(NovuError);
+          expect(calls()).toBe(1);
+
+          await elapse(RENEWAL_COOLDOWN_MS);
+          const afterCooldown = track(novu.notifications.list());
+          await elapse(100);
+
+          expect(afterCooldown()?.error).toBeUndefined();
+          expect(afterCooldown()?.data?.notifications.map((notification) => notification.id)).toEqual([
+            'user_1_notification',
+          ]);
+          expect(calls()).toBe(2);
+          expect(sessionErrors).toEqual([expect.any(NovuError), undefined]);
+        })
+    );
+
+    it('aborts the request to a token endpoint that hangs once it times out', () =>
+      withFakeTimers(async ({ backend, elapse }) => {
+        backend.state.tokenEndpointHangs = true;
+        const novu = createNovu();
+        void novu.notifications.list();
+        await elapse(TOKEN_SOURCE_TIMEOUT_MS - 100);
+        expect(backend.state.tokenSignals.map((signal) => signal.aborted)).toEqual([false]);
+
+        await elapse(100);
+
+        expect(backend.state.tokenSignals.map((signal) => signal.aborted)).toEqual([true]);
+      }));
+
+    it('keeps the user when the token source hangs at a renewal, and fails the call as an outage', () =>
+      withFakeTimers(async ({ backend, elapse, track }) => {
+        const novu = createNovu();
+        const signedIn = track(novu.notifications.list());
+        await elapse(100);
+        expect(signedIn()?.error).toBeUndefined();
+        backend.state.tokenEndpointHangs = true;
+        backend.advanceTime(HOUR_MS);
+
+        const renewed = track(novu.notifications.count({}));
+        await elapse(TOKEN_SOURCE_TIMEOUT_MS);
+
+        expect(renewed()?.error?.originalError?.message).toMatch(/could not be renewed/);
+        expect(novu.isSignedOut).toBe(false);
+        expect(novu.subscriberId).toBe('user_1');
+      }));
+
+    it('fails subscribing with SubscriptionNotAllowedError after 10 s when the grant request hangs', () =>
+      withFakeTimers(async ({ backend, elapse, track }) => {
+        backend.state.grantHangs = true;
+        const novu = createNovu();
+        const signedIn = track(novu.notifications.list());
+        await elapse(100);
+        expect(signedIn()?.error).toBeUndefined();
+
+        const subscribe = track(novu.subscriptions.create({ topicKey: 'ticket:1' }));
+        await elapse(TOKEN_SOURCE_TIMEOUT_MS - 100);
+        expect(subscribe()).toBeUndefined();
+        await elapse(100);
+
+        expect(subscribe()?.error).toBeInstanceOf(SubscriptionNotAllowedError);
+        expect(backend.state.subscribeBodies).toEqual([]);
+        const after = track(novu.notifications.list());
+        await elapse(100);
+        expect(after()?.error).toBeUndefined();
+      }));
   });
 
   it('tries one renewal again once the cooldown after a failed renewal is over', async () => {

@@ -21,6 +21,7 @@ import {
   pollPhotonDeviceToken,
 } from '../shared/photon-account-client';
 import { PhotonDeviceAuthBindingService } from '../shared/photon-device-auth-binding.service';
+import { toLoggablePhotonError } from '../shared/photon-log-error';
 import { PollPhotonDeviceAuthCommand } from './poll-photon-device-auth.command';
 
 export interface PollPhotonDeviceAuthResult {
@@ -128,7 +129,7 @@ export class PollPhotonDeviceAuth {
     try {
       poll = await pollPhotonDeviceToken(command.deviceCode);
     } catch (err) {
-      this.logger.warn({ err }, 'Photon device token poll failed');
+      this.logger.warn({ err: toLoggablePhotonError(err) }, 'Photon device token poll failed');
 
       // An unrecognized OAuth error (invalid_grant, invalid_client, …) is terminal.
       if ((err as AxiosError<{ error?: string }>)?.response?.data?.error) {
@@ -283,7 +284,10 @@ export class PollPhotonDeviceAuth {
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      this.logger.warn({ err, integrationId: integration._id }, 'Photon connect provisioning failed');
+      this.logger.warn(
+        { err: toLoggablePhotonError(err), integrationId: integration._id },
+        'Photon connect provisioning failed'
+      );
 
       return {
         status: 'error',
