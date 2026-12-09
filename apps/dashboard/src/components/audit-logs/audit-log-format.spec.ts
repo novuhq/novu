@@ -223,12 +223,6 @@ describe('audit log format', () => {
     // An older event names no environment: the id stays.
     expect(formatAuditChangedField({ field: 'values.env-prod' }, { resource: variable })).toBe('values.env-prod');
     expect(formatAuditChangedField({ field: 'key' }, named)).toBe('key');
-    expect(
-      formatAuditChangedField(
-        { field: 'values.env-prod.value', label: 'values.Production.value' },
-        { resource: variable }
-      )
-    ).toBe('values.Production.value');
     expect(formatAuditChangedField({ field: 'values.env-prod' }, { ...named, resource: workflow })).toBe(
       'values.env-prod'
     );

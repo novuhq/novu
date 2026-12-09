@@ -332,8 +332,6 @@ export interface IAuditEventChange {
    * dot, a bracket or a quote appears in brackets as a JSON string, such as `data["user.email"]`.
    */
   field: string;
-  /** The same path with list items named as the dashboard shows them, such as `steps.Welcome email.controls.subject`. */
-  label?: string;
   before?: unknown;
   after?: unknown;
   secret?: true;

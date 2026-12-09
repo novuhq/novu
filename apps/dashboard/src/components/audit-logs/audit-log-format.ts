@@ -148,10 +148,10 @@ function environmentNamesOf(event: Pick<IAuditEvent, 'details'>): Record<string,
 
 /**
  * How a changed field reads: a variable's value as "<environment> value", named by the event's `details.environments`
- * (the id when the event names no environment, as older events don't), and any other field by its label, else its path.
+ * (the id when the event names no environment, as older events don't), and any other field by its path.
  */
 export function formatAuditChangedField(
-  change: Pick<IAuditEventChange, 'field' | 'label'>,
+  change: Pick<IAuditEventChange, 'field'>,
   event: Pick<IAuditEvent, 'resource' | 'details'>
 ): string {
   const environmentId =
@@ -160,7 +160,7 @@ export function formatAuditChangedField(
       : undefined;
   const name = environmentId ? environmentNamesOf(event)[environmentId] : undefined;
 
-  return typeof name === 'string' && name ? `${name} value` : change.label || change.field;
+  return typeof name === 'string' && name ? `${name} value` : change.field;
 }
 
 /**
