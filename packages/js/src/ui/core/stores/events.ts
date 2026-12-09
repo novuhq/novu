@@ -1,11 +1,13 @@
 import { Accessor, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
 import type { EventHandler, EventNames, Events, SocketEventNames } from '../../../event-emitter';
 import type { Novu } from '../../../novu';
+import type { SessionState } from '../../../session';
 import {
   getIdentityKey,
   type IdentitySwitchHandlers,
   subscribeToIdentity,
   subscribeToIdentitySwitch,
+  subscribeToSignIn,
 } from '../../internal/identity';
 import { subscribeToSocketReconnect } from '../../internal/socketReconnect';
 import { isWebLocksSupported, requestLock } from '../browser';
@@ -50,19 +52,42 @@ export const createIdentitySwitchEffect = (novu: Accessor<Novu>, handlers: Ident
   };
 };
 
-/** The current identity key (`getIdentityKey`), re-read on every sign-in; a renewal for the same identity does not notify. */
-export const createIdentityKey = (novu: Accessor<Novu>) => {
-  const [sessionVersion, setSessionVersion] = createSignal(0);
+const createNovuReading = <T>(
+  novu: Accessor<Novu>,
+  subscribe: (novu: Novu, onChange: () => void) => () => void,
+  read: (novu: Novu) => T,
+  equals?: (a: T, b: T) => boolean
+) => {
+  const [version, setVersion] = createSignal(0);
   createEffect(() => {
-    onCleanup(subscribeToIdentity(novu(), () => setSessionVersion((version) => version + 1)));
+    onCleanup(subscribe(novu(), () => setVersion((value) => value + 1)));
   });
 
-  return createMemo(() => {
-    sessionVersion();
+  return createMemo(
+    () => {
+      version();
 
-    return getIdentityKey(novu());
-  });
+      return read(novu());
+    },
+    undefined,
+    equals ? { equals } : undefined
+  );
 };
+
+/** The current identity key (`getIdentityKey`), re-read on every sign-in; a renewal for the same identity does not notify. */
+export const createIdentityKey = (novu: Accessor<Novu>) => createNovuReading(novu, subscribeToIdentity, getIdentityKey);
+
+/** A renewal that runs or failed while the subscriber is known does not stop the user from acting. */
+const readSignIn = (current: Novu): SessionState =>
+  current.subscriberId === undefined ? current.sessionState : { kind: 'active' };
+
+export const createSignInState = (novu: Accessor<Novu>) =>
+  createNovuReading(
+    novu,
+    subscribeToSignIn,
+    readSignIn,
+    (a, b) => a.kind === b.kind && (a.kind !== 'unavailable' || (b.kind === 'unavailable' && a.error === b.error))
+  );
 
 export const createSocketReconnectEffect = (novu: Accessor<Novu>, onReconnect: () => void) => {
   const identityKey = createIdentityKey(novu);

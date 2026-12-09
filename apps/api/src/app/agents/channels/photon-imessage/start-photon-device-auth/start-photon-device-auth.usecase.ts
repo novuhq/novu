@@ -6,6 +6,7 @@ import { ChatProviderIdEnum } from '@novu/shared';
 import { resolveAgentIntegrationForWebhook } from '../../shared/resolve-agent-integration-webhook.util';
 import { isPhotonConnectEnabled, startPhotonDeviceAuthorization } from '../shared/photon-account-client';
 import { PhotonDeviceAuthBindingService } from '../shared/photon-device-auth-binding.service';
+import { toLoggablePhotonError } from '../shared/photon-log-error';
 import { StartPhotonDeviceAuthCommand } from './start-photon-device-auth.command';
 
 export interface StartPhotonDeviceAuthResult {
@@ -92,7 +93,7 @@ export class StartPhotonDeviceAuth {
         expiresIn: authorization.expiresIn,
       };
     } catch (err) {
-      this.logger.warn({ err }, 'Photon device authorization start failed');
+      this.logger.warn({ err: toLoggablePhotonError(err) }, 'Photon device authorization start failed');
 
       return {
         available: false,

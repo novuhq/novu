@@ -4,6 +4,7 @@ import { AgentIntegrationRepository, AgentRepository, IntegrationRepository } fr
 import { ChatProviderIdEnum } from '@novu/shared';
 
 import { resolveAgentIntegrationForWebhook } from '../../shared/resolve-agent-integration-webhook.util';
+import { toLoggablePhotonError } from '../shared/photon-log-error';
 import { createPhotonSharedUser } from '../shared/photon-webhook-client';
 import { RegisterPhotonRecipientCommand } from './register-photon-recipient.command';
 
@@ -73,7 +74,10 @@ export class RegisterPhotonRecipient {
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      this.logger.warn({ err, integrationId: integration._id }, 'Photon recipient registration failed');
+      this.logger.warn(
+        { err: toLoggablePhotonError(err), integrationId: integration._id },
+        'Photon recipient registration failed'
+      );
 
       return {
         success: false,
