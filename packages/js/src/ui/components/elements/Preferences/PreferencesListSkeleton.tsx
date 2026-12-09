@@ -8,6 +8,7 @@ import { Push } from '../../../icons/Push';
 import { Sms } from '../../../icons/Sms';
 import { Motion } from '../../primitives/Motion';
 import { SkeletonSwitch, SkeletonText } from '../../primitives/Skeleton';
+import { SignInFailedNotice } from '../../shared/SignInFailedNotice';
 
 type PreferencesListSkeletonProps = {
   loading?: boolean;
@@ -99,9 +100,10 @@ export const PreferencesListSkeleton = (props: PreferencesListSkeletonProps) => 
             key: 'preferencesListEmptyNotice',
             className: 'nt-text-center',
           })}
-          data-localization="preferences.emptyNotice"
         >
-          {t('preferences.emptyNotice')}
+          <SignInFailedNotice>
+            <span data-localization="preferences.emptyNotice">{t('preferences.emptyNotice')}</span>
+          </SignInFailedNotice>
         </Motion.p>
       </Show>
     </div>

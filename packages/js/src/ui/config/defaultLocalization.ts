@@ -15,6 +15,8 @@ export const defaultInboxLocalization = {
   'inbox.filters.labels.archived': 'Archived',
   'inbox.filters.labels.snoozed': 'Snoozed',
   'notifications.emptyNotice': 'Quiet for now. Check back later.',
+  'inbox.signInFailed.notice': "Notifications can't load right now.",
+  'inbox.signInFailed.retry': 'Try again',
   'notifications.actions.readAll': 'Mark all as read',
   'notifications.actions.archiveAll': 'Archive all',
   'notifications.actions.archiveRead': 'Archive read',

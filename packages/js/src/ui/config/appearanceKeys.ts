@@ -94,6 +94,8 @@ export const inboxAppearanceKeys = [
   'inboxPage',
   'inbox__popoverTrigger',
   'inbox__popoverContent',
+  'signInFailedNotice',
+  'signInFailedNotice__retry',
 
   // Notifications
   'notificationListContainer',

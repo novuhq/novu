@@ -5,6 +5,7 @@ import { useStyle } from '../../helpers/useStyle';
 import { Bell } from '../../icons';
 import { Key } from '../../icons/Key';
 import { Button } from '../primitives/Button';
+import { SignInFailedNotice } from '../shared/SignInFailedNotice';
 import { Motion } from '../primitives/Motion';
 import { SkeletonAvatar, SkeletonText } from '../primitives/Skeleton';
 
@@ -87,11 +88,13 @@ export const NotificationListSkeleton = (props: NotificationListSkeletonProps) =
             className: 'nt-text-center',
           })}
         >
-          {isKeyless() ? (
-            <KeylessEmptyState />
-          ) : (
-            <p data-localization="notifications.emptyNotice">{t('notifications.emptyNotice')}</p>
-          )}
+          <SignInFailedNotice>
+            {isKeyless() ? (
+              <KeylessEmptyState />
+            ) : (
+              <p data-localization="notifications.emptyNotice">{t('notifications.emptyNotice')}</p>
+            )}
+          </SignInFailedNotice>
         </Motion.p>
       </Show>
     </div>
