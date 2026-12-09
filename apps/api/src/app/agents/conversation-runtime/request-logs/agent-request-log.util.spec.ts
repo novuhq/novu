@@ -89,13 +89,35 @@ describe('agent request log utils', () => {
     });
 
     it('turns a form body into JSON and redacts inside its JSON fields', () => {
-      const payload = JSON.stringify({ type: 'block_actions', token: 'legacy', trigger_id: '1.2' });
+      const payload = JSON.stringify({
+        type: 'block_actions',
+        token: 'legacy',
+        trigger_id: '1.2',
+        response_url: 'https://hooks.slack.com/actions/T1/1/abc',
+      });
       const raw = new URLSearchParams({ payload, token: 'legacy' }).toString();
 
       expect(JSON.parse(toLogBody(Buffer.from(raw)))).to.deep.equal({
-        payload: { type: 'block_actions', token: '[redacted]', trigger_id: '1.2' },
+        payload: { type: 'block_actions', token: '[redacted]', trigger_id: '1.2', response_url: '[redacted]' },
         token: '[redacted]',
       });
+    });
+
+    it('redacts the response_url of a slash command form body', () => {
+      const raw = 'command=%2Fdeploy&text=prod&response_url=https%3A%2F%2Fhooks.slack.com%2Fcommands%2FT1%2F1%2Fabc';
+
+      expect(JSON.parse(toLogBody(raw))).to.deep.equal({
+        command: '/deploy',
+        text: 'prod',
+        response_url: '[redacted]',
+      });
+    });
+
+    it('checks a long form-like body in linear time', () => {
+      const started = Date.now();
+      toLogBody(`a=b${'&%='.repeat(20000)}`);
+
+      expect(Date.now() - started).to.be.below(500);
     });
 
     it('keeps other text as is and an empty body empty', () => {
@@ -116,7 +138,8 @@ describe('agent request log utils', () => {
     expect(sanitizeLogId('block_actions:1.2')).to.equal('block_actions:1.2');
     expect(sanitizeLogId(123)).to.equal('123');
     expect(sanitizeLogId('has spaces')).to.equal(undefined);
-    expect(sanitizeLogId('a'.repeat(200))).to.equal(undefined);
+    expect(sanitizeLogId('a'.repeat(100))).to.equal('a'.repeat(100));
+    expect(sanitizeLogId('a'.repeat(101))).to.equal(undefined);
     expect(sanitizeLogId(['Ev1'])).to.equal(undefined);
   });
 });

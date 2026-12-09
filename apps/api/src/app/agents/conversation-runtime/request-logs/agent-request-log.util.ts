@@ -23,6 +23,8 @@ const SECRET_KEYS: ReadonlySet<string> = new Set([
   'authorization',
   'password',
   'secret',
+  // Slack interactions and slash commands: whoever holds it can post replies without another credential.
+  'response_url',
 ]);
 
 /** Status of an agent webhook row: what Novu did with the event, not what it answered the platform. */
@@ -77,6 +79,16 @@ export function platformApiLogStatus(input: {
   return novuStatus;
 }
 
+/** A cut through a multi-byte character decodes to up to three U+FFFD at the end; drop them. */
+function dropTrailingReplacementChars(text: string): string {
+  let end = text.length;
+  while (end > 0 && text.length - end < 3 && text[end - 1] === '\ufffd') {
+    end -= 1;
+  }
+
+  return text.slice(0, end);
+}
+
 /** `body` cut to at most `maxBytes` UTF-8 bytes, ending with a marker when it was cut. */
 export function capLogBody(body: string, maxBytes = AGENT_LOG_BODY_MAX_BYTES): string {
   if (Buffer.byteLength(body) <= maxBytes) {
@@ -84,8 +96,7 @@ export function capLogBody(body: string, maxBytes = AGENT_LOG_BODY_MAX_BYTES): s
   }
 
   const room = Math.max(0, maxBytes - Buffer.byteLength(AGENT_LOG_TRUNCATION_MARKER));
-  // A cut through a multi-byte character decodes to U+FFFD; drop it.
-  const kept = Buffer.from(body).subarray(0, room).toString('utf8').replace(/�+$/, '');
+  const kept = dropTrailingReplacementChars(Buffer.from(body).subarray(0, room).toString('utf8'));
 
   return `${kept}${AGENT_LOG_TRUNCATION_MARKER}`;
 }
@@ -117,8 +128,9 @@ function formToObject(text: string): Record<string, unknown> {
   );
 }
 
+// Field by field, so the check stays linear on any input.
 function looksLikeForm(text: string): boolean {
-  return /^[\w.%-]+=[^\s]*(&[\w.%-]+=[^\s]*)*$/.test(text);
+  return text.split('&').every((field) => /^[\w.%-]+=\S*$/.test(field));
 }
 
 /**
@@ -157,7 +169,8 @@ export function agentLogPath(platform: string | undefined, what: string | undefi
 }
 
 /** Ids from platforms and SDK headers are only kept when they look like ids. */
-const ID_PATTERN = /^[A-Za-z0-9_:.@=+-]{1,128}$/;
+// At most 100 characters, the longest transactionId the API Logs filter accepts.
+const ID_PATTERN = /^[A-Za-z0-9_:.@=+-]{1,100}$/;
 
 export function sanitizeLogId(value: unknown): string | undefined {
   if (typeof value === 'number' && Number.isFinite(value)) {

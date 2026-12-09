@@ -160,9 +160,13 @@ describe('PlatformEventIngress', () => {
       return log;
     }
 
-    const handleWithLog = async (config: ResolvedAgentConfig, body: unknown = linkShared) => {
+    const handleWithLog = async (
+      config: ResolvedAgentConfig,
+      body: unknown = linkShared,
+      headers: Record<string, string> = {}
+    ) => {
       const log = startLog(config, body);
-      const handled = await runWithAgentWebhookLog(log, () => ingress.tryHandle(config, { body } as never));
+      const handled = await runWithAgentWebhookLog(log, () => ingress.tryHandle(config, { body, headers } as never));
       await log.settle(1000);
 
       return { handled, log };
@@ -207,6 +211,21 @@ describe('PlatformEventIngress', () => {
       setIfNotExist.resolves(null);
       const retry = await handleWithLog(buildConfig());
       expect(retry.log.loggable).to.equal(false);
+    });
+
+    it('records no second 422 when Slack retries an event that is not forwarded or not enabled', async () => {
+      const retryHeaders = { 'x-slack-retry-num': '1' };
+
+      const notForwarded = await handleWithLog(
+        buildConfig({ platformEventsForward: undefined }),
+        linkShared,
+        retryHeaders
+      );
+      expect([notForwarded.handled, notForwarded.log.loggable]).to.deep.equal([false, false]);
+
+      isEnabled.resolves(false);
+      const notEnabled = await handleWithLog(buildConfig(), linkShared, retryHeaders);
+      expect([notEnabled.handled, notEnabled.log.loggable]).to.deep.equal([false, false]);
     });
   });
 

@@ -82,7 +82,8 @@ export class PlatformApiController {
         authType: user.scheme ?? '',
         apiKeyLast4: getApiKeyLast4(req),
         url: stripQuery(req.originalUrl),
-        urlPattern: typeof req.route?.path === 'string' ? req.route.path : PLATFORM_API_URL_PATTERN,
+        // Fixed, not req.route.path: that one carries API_CONTEXT_PATH, and the dashboard recognises this pattern.
+        urlPattern: PLATFORM_API_URL_PATTERN,
         hostname: req.hostname,
         ip: getClientIp(req) ?? '',
         userAgent: req.headers['user-agent'] ?? '',

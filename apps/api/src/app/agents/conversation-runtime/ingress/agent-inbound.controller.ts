@@ -5,7 +5,7 @@ import { Request, Response } from 'express';
 import { getClientIp } from '../../../shared/utils/client-ip';
 import { stripQuery } from '../../../shared/utils/mappers';
 import type { AgentConfigResolveSource } from '../../channels/agent-config-resolver.service';
-import { AgentInactiveException } from '../../shared/errors/agent-inactive.exception';
+import { type AgentExceptionTenant, AgentInactiveException } from '../../shared/errors/agent-inactive.exception';
 import { AgentIntegrationDisconnectedException } from '../../shared/errors/agent-integration-disconnected.exception';
 import { AgentRequestLogWriter } from '../request-logs/agent-request-log.writer';
 import { AgentWebhookLog, runWithAgentWebhookLog } from '../request-logs/agent-webhook-log';
@@ -91,16 +91,7 @@ export class AgentInboundController {
       await this.inboundDispatcher.handleWebhook(agentId, integrationIdentifier, req, res, { source });
     } catch (err) {
       if (err instanceof AgentInactiveException || err instanceof AgentIntegrationDisconnectedException) {
-        if (log && err.tenant) {
-          log.resolved({
-            organizationId: err.tenant.organizationId,
-            environmentId: err.tenant.environmentId,
-            agentId,
-            integrationIdentifier,
-            platform: err.tenant.platform ?? '',
-          });
-          log.misconfigured(err.message);
-        }
+        recordMisconfigured(log, err, agentId, integrationIdentifier);
 
         // Return 200 to avoid retries by the delivery provider
         res.status(HttpStatus.OK).json({});
@@ -109,15 +100,42 @@ export class AgentInboundController {
       }
 
       if (err instanceof HttpException) {
-        // Only for a known agent: a webhook for an unknown one gets no row.
-        if (log?.tenant) {
-          log.misconfigured(err.message);
-        }
+        recordMisconfigured(log, err, agentId, integrationIdentifier);
 
         res.status(err.getStatus()).json(err.getResponse());
       } else {
         throw err;
       }
     }
+  }
+}
+
+/**
+ * Marks the webhook's row 422. Only for a known agent: the tenant comes from the resolved config or from an exception
+ * that carries it (inactive agent, disconnected integration, unfinished Slack setup); a webhook for an unknown agent gets
+ * no row.
+ */
+function recordMisconfigured(
+  log: AgentWebhookLog | undefined,
+  err: HttpException & { tenant?: AgentExceptionTenant },
+  agentId: string,
+  integrationIdentifier: string
+): void {
+  if (!log) {
+    return;
+  }
+
+  if (!log.tenant && err.tenant) {
+    log.resolved({
+      organizationId: err.tenant.organizationId,
+      environmentId: err.tenant.environmentId,
+      agentId,
+      integrationIdentifier,
+      platform: err.tenant.platform ?? '',
+    });
+  }
+
+  if (log.tenant) {
+    log.misconfigured(err.message);
   }
 }

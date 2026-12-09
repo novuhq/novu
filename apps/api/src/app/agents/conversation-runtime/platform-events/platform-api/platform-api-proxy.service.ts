@@ -174,6 +174,8 @@ export class PlatformApiProxyService {
         redirect: 'error',
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
+      // Before the body: an oversized or stalled body still shows what the platform answered.
+      info.platformStatus = response.status;
       text = await readCapped(response);
     } catch (err) {
       if (err instanceof ResponseTooLargeError) {
@@ -198,7 +200,6 @@ export class PlatformApiProxyService {
     }
 
     const outcome = strategy.outcomeOf(parsed);
-    info.platformStatus = response.status;
     info.outcome = outcome;
 
     this.logCall(scope, {

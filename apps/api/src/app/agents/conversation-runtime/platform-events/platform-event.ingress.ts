@@ -54,11 +54,14 @@ export class PlatformEventIngress {
       return false;
     }
 
+    // A Slack retry of an event already logged gets no second 422 row.
+    const setupLog = isSlackRetry(req) ? undefined : webhookLog;
+
     if (!isAgentPlatformEventForwarded(config.platform, config.platformEventsForward, candidate.type)) {
       // Only the API Logs row needs this: the event goes on to the Chat SDK, which drops it.
-      if (webhookLog && !isAgentPlatformEventNovuHandled(config.platform, candidate.type)) {
-        webhookLog.setEvent({ type: candidate.type, id: candidate.id });
-        webhookLog.misconfigured(
+      if (setupLog && !isAgentPlatformEventNovuHandled(config.platform, candidate.type)) {
+        setupLog.setEvent({ type: candidate.type, id: candidate.id });
+        setupLog.misconfigured(
           `Slack sent a ${candidate.type} event, but this integration does not forward it to onPlatformEvent. ` +
             'Add it to the platform events the integration forwards.'
         );
@@ -69,8 +72,8 @@ export class PlatformEventIngress {
 
     const ineligibleReason = platformEventsIneligibleReason(config);
     if (ineligibleReason || !(await this.platformEventsAccess.isEnabled(config.organizationId, config.environmentId))) {
-      webhookLog?.setEvent({ type: candidate.type, id: candidate.id });
-      webhookLog?.misconfigured(
+      setupLog?.setEvent({ type: candidate.type, id: candidate.id });
+      setupLog?.misconfigured(
         `Platform event ${candidate.type} was not forwarded: ${ineligibleReason ?? 'platform events are not enabled for this organization'}`
       );
 
@@ -211,4 +214,8 @@ export class PlatformEventIngress {
       throw err;
     }
   }
+}
+
+function isSlackRetry(req: ExpressRequest): boolean {
+  return Number(req.headers?.['x-slack-retry-num'] ?? 0) > 0;
 }
