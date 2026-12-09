@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import sinon from 'sinon';
 import type { ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
+import { AgentWebhookLog, runWithAgentWebhookLog } from '../request-logs/agent-webhook-log';
 import { PlatformEventIngress } from './platform-event.ingress';
 
 const linkShared = {
@@ -135,6 +136,78 @@ describe('PlatformEventIngress', () => {
     expect(await handle(buildConfig({ isKeyless: true }))).to.equal(false);
     expect(await handle(buildConfig({ isManaged: true }))).to.equal(false);
     expect(deliverPlatformEvent.called).to.equal(false);
+  });
+
+  describe('API Logs', () => {
+    function startLog(config: ResolvedAgentConfig, body: unknown) {
+      const log = new AgentWebhookLog({
+        method: 'POST',
+        url: '/v1/agents/agent-1/webhook/slack-1',
+        urlPattern: '/v1/agents/:agentId/webhook/:integrationIdentifier',
+        hostname: 'api.novu.co',
+        ip: '',
+        userAgent: '',
+        body,
+      });
+      log.resolved({
+        organizationId: config.organizationId,
+        environmentId: config.environmentId,
+        agentId: config.agentId,
+        integrationIdentifier: config.integrationIdentifier,
+        platform: config.platform,
+      });
+
+      return log;
+    }
+
+    const handleWithLog = async (config: ResolvedAgentConfig, body: unknown = linkShared) => {
+      const log = startLog(config, body);
+      const handled = await runWithAgentWebhookLog(log, () => ingress.tryHandle(config, { body } as never));
+      await log.settle(1000);
+
+      return { handled, log };
+    };
+
+    it('records a forwarded event with its event id as the transaction id, and passes the id to the bridge', async () => {
+      deliverPlatformEvent.callsFake(async () => undefined);
+
+      const { handled, log } = await handleWithLog(buildConfig());
+
+      expect(handled).to.equal(true);
+      expect(log.eventId).to.equal('Ev1');
+      expect(log.eventType).to.equal('link_shared');
+      expect(deliverPlatformEvent.firstCall.args[2]).to.equal('Ev1');
+      expect(log.recordedTraces.map((trace) => trace.eventType)).to.include('agent_webhook_subscriber_matched');
+    });
+
+    it('is 422 when Slack sends an event the integration does not forward', async () => {
+      const { handled, log } = await handleWithLog(buildConfig({ platformEventsForward: undefined }));
+
+      expect(handled).to.equal(false);
+      expect([log.loggable, log.statusCode]).to.deep.equal([true, 422]);
+      expect(log.recordedTraces.at(-1)?.message).to.include('does not forward it to onPlatformEvent');
+      expect(verifySlack.called).to.equal(false);
+    });
+
+    it('is 422 when platform events are not enabled for the organization', async () => {
+      isEnabled.resolves(false);
+
+      const { log } = await handleWithLog(buildConfig());
+
+      expect([log.loggable, log.statusCode]).to.deep.equal([true, 422]);
+    });
+
+    it("records nothing for Novu's own events or for a retry", async () => {
+      const own = await handleWithLog(buildConfig({ platformEventsForward: undefined }), {
+        ...linkShared,
+        event: { type: 'message' },
+      });
+      expect(own.log.loggable).to.equal(false);
+
+      setIfNotExist.resolves(null);
+      const retry = await handleWithLog(buildConfig());
+      expect(retry.log.loggable).to.equal(false);
+    });
   });
 
   it('trusts only the verified body', async () => {

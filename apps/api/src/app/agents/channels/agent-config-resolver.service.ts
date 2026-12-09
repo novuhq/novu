@@ -167,6 +167,11 @@ const WEBHOOK_SECRET_REJECTIONS: Partial<Record<AgentPlatformEnum, string>> = {
     'Photon inbound webhook rejected: webhook signing secret not yet configured for this integration',
 };
 
+/** The platform an exception's API Logs row is filed under, when the provider maps to one. */
+function platformOf(providerId: string): AgentPlatformEnum | undefined {
+  return resolveAgentPlatform(providerId) ?? undefined;
+}
+
 @Injectable()
 export class AgentConfigResolver {
   constructor(
@@ -253,7 +258,10 @@ export class AgentConfigResolver {
     }
 
     if (agent.active === false) {
-      throw new AgentInactiveException(agentId);
+      throw new AgentInactiveException(agentId, {
+        organizationId: agent._organizationId,
+        environmentId: agent._environmentId,
+      });
     }
 
     const { _environmentId: environmentId, _organizationId: organizationId } = agent;
@@ -305,7 +313,11 @@ export class AgentConfigResolver {
           { agentId, integrationIdentifier },
           'Rejecting resolve for an integration that was deliberately disconnected from the agent'
         );
-        throw new AgentIntegrationDisconnectedException(agentId, integrationIdentifier);
+        throw new AgentIntegrationDisconnectedException(agentId, integrationIdentifier, {
+          organizationId,
+          environmentId,
+          platform: platformOf(integration.providerId),
+        });
       }
 
       agentIntegration = await this.tryHealMissingAgentIntegrationLink({

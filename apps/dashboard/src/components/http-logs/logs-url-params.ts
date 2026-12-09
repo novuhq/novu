@@ -12,7 +12,7 @@ export interface LogsFilters {
   method: string; // One of REQUEST_METHODS
   apiKeyLast4: string;
   dateRange: string; // Period such as '7d'; the URL's when the plan allows it, otherwise the longest one it allows
-  source: string; // Request origin ('http' | 'inbound_email'); empty means all sources, as when the filter is off
+  source: string; // Request origin ('http' | 'inbound_email' | 'agent_webhook'); empty means all sources, as when the filter is off
 }
 
 /** The methods the requests API filters by; it rejects any other. */
@@ -97,4 +97,19 @@ export function writeFilterChanges(params: URLSearchParams, changes: Partial<Log
   }
 
   params.delete('createdGte');
+}
+
+/** The Type filter's options: HTTP always, then each other source whose flag is on. */
+export function getSourceOptions({
+  isInboundLogsEnabled,
+  isAgentWebhookLogsEnabled,
+}: {
+  isInboundLogsEnabled: boolean;
+  isAgentWebhookLogsEnabled: boolean;
+}) {
+  return [
+    { label: 'HTTP', value: 'http' },
+    ...(isInboundLogsEnabled ? [{ label: 'Inbound email', value: 'inbound_email' }] : []),
+    ...(isAgentWebhookLogsEnabled ? [{ label: 'Agent webhooks', value: 'agent_webhook' }] : []),
+  ];
 }

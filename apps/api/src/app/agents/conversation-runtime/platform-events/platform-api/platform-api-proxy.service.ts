@@ -32,6 +32,15 @@ export interface PlatformApiScope {
   integrationIdentifier: string;
 }
 
+/** What the proxy learned about a call, for its API Logs row. Filled as the call goes; read once it ends. */
+export interface PlatformApiCallInfo {
+  platform?: AgentPlatformEnum;
+  platformStatus?: number;
+  outcome?: PlatformApiOutcome;
+  /** The platform did not answer, or did not answer in time. */
+  timedOut?: boolean;
+}
+
 interface ResolvedScope {
   platform: AgentPlatformEnum;
   agentId: string;
@@ -101,8 +110,13 @@ export class PlatformApiProxyService {
     this.logger.setContext(this.constructor.name);
   }
 
-  async call(scope: PlatformApiScope, request: PlatformApiProxyRequestDto): Promise<PlatformApiProxyResponseDto> {
+  async call(
+    scope: PlatformApiScope,
+    request: PlatformApiProxyRequestDto,
+    info: PlatformApiCallInfo = {}
+  ): Promise<PlatformApiProxyResponseDto> {
     const { platform, agentId } = await this.resolveScope(scope);
+    info.platform = platform;
     const strategy = platformApiStrategyFor(platform);
     if (!strategy) {
       throw new UnprocessableEntityException(`The platform API proxy does not support ${platform} yet.`);
@@ -166,6 +180,7 @@ export class PlatformApiProxyService {
         throw new UnprocessableEntityException('The platform response is larger than 5 MB.');
       }
 
+      info.timedOut = true;
       this.logger.warn(
         { err: err instanceof Error ? err.message : String(err), agentId, platform, path: url.pathname },
         'Platform API call failed'
@@ -182,13 +197,17 @@ export class PlatformApiProxyService {
       }
     }
 
+    const outcome = strategy.outcomeOf(parsed);
+    info.platformStatus = response.status;
+    info.outcome = outcome;
+
     this.logCall(scope, {
       agentId,
       platform,
       method: request.method,
       path: url.pathname,
       status: response.status,
-      outcome: strategy.outcomeOf(parsed),
+      outcome,
       latencyMs: Date.now() - startedAt,
     });
 

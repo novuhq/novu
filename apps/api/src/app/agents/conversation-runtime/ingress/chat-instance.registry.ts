@@ -35,6 +35,7 @@ import {
 import { WebChatResumeAuthorizationService } from '../../web-chat/web-chat-resume-authorization.service';
 import { WebChatSessionVerifier } from '../../web-chat/web-chat-session.verifier';
 import { AgentActionTokenService } from '../action-token/agent-action-token.service';
+import { currentAgentWebhookLog } from '../request-logs/agent-webhook-log';
 import { parseEmailThreadAddress } from './email-thread-id';
 import type { InboundReactionEvent } from './inbound-turn.handler';
 import { PlanLimitGateService } from './plan-limit-gate.service';
@@ -649,7 +650,15 @@ export class ChatInstanceRegistry implements OnModuleDestroy {
               installationId
             );
 
-            return installation ? { botToken: installation.token, botUserId: installation.botUserId } : null;
+            if (!installation) {
+              currentAgentWebhookLog(config.agentId)?.misconfigured(
+                `No Slack installation with a bot token for workspace ${installationId}`
+              );
+
+              return null;
+            }
+
+            return { botToken: installation.token, botUserId: installation.botUserId };
           },
         },
       }),

@@ -18,13 +18,9 @@ interface RequestsFiltersProps {
   onFiltersChange: (changes: Partial<LogsFilters>) => void;
   onClearFilters: () => void;
   hasActiveFilters: boolean;
-  showSourceFilter?: boolean;
+  /** The Type filter's options; the filter is shown when there is more than HTTP. */
+  sourceOptions?: { label: string; value: string }[];
 }
-
-const SOURCE_OPTIONS = [
-  { label: 'HTTP', value: 'http' },
-  { label: 'Inbound email', value: 'inbound_email' },
-];
 
 const STATUS_OPTIONS = [
   { label: '200 OK', value: '200' },
@@ -35,6 +31,7 @@ const STATUS_OPTIONS = [
   { label: '404 Not Found', value: '404' },
   { label: '408 Request Timeout', value: '408' },
   { label: '422 Unprocessable Entity', value: '422' },
+  { label: '424 Failed Dependency', value: '424' },
   { label: '429 Too Many Requests', value: '429' },
   { label: '500 Internal Server Error', value: '500' },
   { label: '502 Bad Gateway', value: '502' },
@@ -68,7 +65,7 @@ export function RequestsFilters({
   onFiltersChange,
   onClearFilters,
   hasActiveFilters,
-  showSourceFilter = false,
+  sourceOptions = [],
 }: RequestsFiltersProps) {
   const { organization } = useOrganization();
   const { subscription } = useFetchSubscription();
@@ -143,13 +140,13 @@ export function RequestsFilters({
         onChange={(apiKeyLast4) => onFiltersChange({ apiKeyLast4 })}
         placeholder="Last 4 characters of the secret key"
       />
-      {showSourceFilter && (
+      {sourceOptions.length > 1 && (
         <FacetedFormFilter
           size="small"
           type="single"
           title="Type"
           placeholder="Filter by type"
-          options={SOURCE_OPTIONS}
+          options={sourceOptions}
           selected={filters.source ? [filters.source] : []}
           onSelect={([source = '']) => onFiltersChange({ source })}
         />

@@ -1,8 +1,10 @@
 import { RiKey2Line } from 'react-icons/ri';
+import { Badge } from '@/components/primitives/badge';
 import { TableCell, TableRow } from '@/components/primitives/table';
 import { TimeDisplayHoverCard } from '@/components/time-display-hover-card';
 import { formatDateSimple } from '@/utils/format-date';
 import { RequestLog } from '../../types/logs';
+import { platformErrorOf } from './agent-logs';
 import { formatApiKeyEnding } from './api-key-ending';
 import { HttpStatusBadge } from './http-status-badge';
 import { MethodBadge } from './method-badge';
@@ -15,6 +17,7 @@ type LogsTableRowProps = {
 
 export function LogsTableRow({ log, onClick, isSelected }: LogsTableRowProps) {
   const apiKeyEnding = formatApiKeyEnding(log.apiKeyLast4);
+  const platformError = platformErrorOf(log);
 
   return (
     <TableRow
@@ -26,6 +29,11 @@ export function LogsTableRow({ log, onClick, isSelected }: LogsTableRowProps) {
           <HttpStatusBadge statusCode={log.statusCode} />
           <MethodBadge method={log.method} />
           <span className="text-text-sub font-code text-label-xs">{log.path}</span>
+          {platformError && (
+            <Badge color="orange" size="sm" variant="lighter" className="font-code" title="The platform's error code">
+              {platformError}
+            </Badge>
+          )}
           {apiKeyEnding && (
             <span
               className="text-text-soft font-code text-label-xs ml-auto flex shrink-0 items-center gap-1"

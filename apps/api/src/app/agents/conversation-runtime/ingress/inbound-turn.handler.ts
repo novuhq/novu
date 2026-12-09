@@ -65,6 +65,7 @@ import {
   isAgentProvisionedSubscriber,
 } from '../conversation/agent-subscriber-resolver.service';
 import { OutboundGateway } from '../egress/outbound.gateway';
+import { currentAgentWebhookLog } from '../request-logs/agent-webhook-log';
 import type { AgentRuntime } from '../runtime/agent-runtime.port';
 import type { BridgeReaction } from '../runtime/bridge-executor.service';
 import type { ConversationTurn } from '../runtime/conversation-turn';
@@ -1027,7 +1028,27 @@ export class AgentInboundHandler implements OnModuleInit {
       });
     }
 
+    await this.dispatchTurn(runtime, turn);
+  }
+
+  /** Hands the turn to the agent's runtime; the webhook's API Logs row records who sent it and the handoff. */
+  private async dispatchTurn(runtime: AgentRuntime, turn: ConversationTurn): Promise<void> {
+    const webhookLog = currentAgentWebhookLog(turn.agentId);
+
+    if (webhookLog) {
+      if (turn.subscriber) {
+        webhookLog.trace('agent_webhook_subscriber_matched', 'success', `Subscriber ${turn.subscriber.subscriberId}`);
+      } else {
+        webhookLog.trace(
+          'agent_webhook_subscriber_not_matched',
+          'warning',
+          `No subscriber for platform user ${turn.platformUserId ?? 'unknown'} (${turn.subscriberResolution?.outcome ?? 'not resolved'})`
+        );
+      }
+    }
+
     await runtime.dispatch(turn);
+    webhookLog?.handedOff(`${turn.event} handed to the agent runtime`);
   }
 
   private decideInboundAccess(input: Parameters<typeof decideInboundAccess>[0]): Promise<InboundAccess> {
@@ -2408,7 +2429,7 @@ export class AgentInboundHandler implements OnModuleInit {
       return;
     }
 
-    await runtime.dispatch(turn);
+    await this.dispatchTurn(runtime, turn);
   }
 
   async handleAction(
@@ -2593,7 +2614,7 @@ export class AgentInboundHandler implements OnModuleInit {
       );
     }
 
-    await runtime.dispatch(turn);
+    await this.dispatchTurn(runtime, turn);
   }
 
   /**

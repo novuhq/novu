@@ -5,6 +5,7 @@ import { AgentEventEnum } from '../../shared/enums/agent-event.enum';
 import { captureAgentWarning } from '../../shared/errors/capture-agent-sentry';
 import { AgentConversationService } from '../conversation/agent-conversation.service';
 import { OutboundGateway } from '../egress/outbound.gateway';
+import { currentAgentWebhookLog } from '../request-logs/agent-webhook-log';
 import type { AgentRuntime } from './agent-runtime.port';
 import { type AgentExecutionParams, BridgeExecutorService, NoBridgeUrlError } from './bridge-executor.service';
 import { BridgeExpireSupersededApprovalsService } from './bridge-expire-superseded-approvals.service';
@@ -51,6 +52,7 @@ export class BridgeRuntime implements AgentRuntime {
       await this.bridgeExecutor.execute(this.toExecutionParams(turn));
     } catch (err) {
       if (err instanceof NoBridgeUrlError) {
+        currentAgentWebhookLog(turn.agentId)?.misconfigured(err.message);
         await this.replyNoBridgeConfigured(turn);
 
         return;

@@ -40,10 +40,14 @@ function getStatusText(statusCode: number): string {
       return '408 Request Timeout';
     case 422:
       return '422 Unprocessable Entity';
+    case 424:
+      return '424 Failed Dependency';
     case 429:
       return '429 Too Many Requests';
     case 500:
       return '500 Internal Server Error';
+    case 502:
+      return '502 Bad Gateway';
     default:
       return `${statusCode}`;
   }

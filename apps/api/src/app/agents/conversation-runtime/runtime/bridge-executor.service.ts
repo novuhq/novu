@@ -47,6 +47,7 @@ import {
   type WorkflowOriginData,
   type WorkflowOriginSnapshot,
 } from '../ingress/workflow-origin.helpers';
+import { currentAgentWebhookLog } from '../request-logs/agent-webhook-log';
 import { type ActiveAgentTurn, AgentTurnAbortStore } from './agent-turn-abort.store';
 
 const MAX_RETRIES = 2;
@@ -202,6 +203,10 @@ function bridgeHandlesOnAbort(headers: SafeOutboundStreamResponse['headers']): b
   return handledEvents.split(',').some((handledEvent) => handledEvent.trim() === AgentEventEnum.ON_ABORT);
 }
 
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 export class NoBridgeUrlError extends Error {
   constructor(agentIdentifier: string) {
     super(`No bridge URL configured for agent ${agentIdentifier}`);
@@ -280,9 +285,22 @@ export class BridgeExecutorService {
       }
 
       const signingScope = bridgeSigningScope(config.environmentId, bridgeUrl);
+      const webhookLog = currentAgentWebhookLog(config.agentId);
+      const bridgeStartedAt = Date.now();
 
-      this.fireWithRetries(bridgeUrl, payload, secretKeys, signingScope, agentIdentifier, !!onEventStream)
+      const bridgeCall = this.fireWithRetries(
+        bridgeUrl,
+        payload,
+        secretKeys,
+        signingScope,
+        agentIdentifier,
+        !!onEventStream
+      )
         .then((response) => {
+          webhookLog?.bridgeResponded(
+            `Bridge answered ${event} with HTTP ${response.statusCode} in ${Date.now() - bridgeStartedAt} ms`
+          );
+
           if (stoppable && bridgeHandlesOnAbort(response.headers)) {
             void this.turnAbortStore.markBridgeHandlesOnAbort(conversationId, payload.deliveryId);
           }
@@ -302,6 +320,10 @@ export class BridgeExecutorService {
             return;
           }
 
+          webhookLog?.bridgeFailed(
+            `Bridge did not take ${event} after ${MAX_RETRIES + 1} attempts (${Date.now() - bridgeStartedAt} ms): ${errorMessage(err)}`
+          );
+
           this.logger.error(err, `[agent:${agentIdentifier}] Bridge delivery failed after ${MAX_RETRIES + 1} attempts`);
           captureAgentException(err, {
             component: 'bridge-executor',
@@ -317,6 +339,9 @@ export class BridgeExecutorService {
             });
           });
         });
+
+      // The webhook's API Logs row is written once the bridge answered or gave up.
+      webhookLog?.track(bridgeCall);
     } catch (err) {
       if (err instanceof NoBridgeUrlError) {
         throw err;
@@ -337,13 +362,19 @@ export class BridgeExecutorService {
    */
   async deliverPlatformEvent(
     config: ResolvedAgentConfig,
-    platformEvent: AgentPlatformEventBridgeRequest['platformEvent']
+    platformEvent: AgentPlatformEventBridgeRequest['platformEvent'],
+    /** The webhook's API Logs transaction id; the SDK sends it back on every `ctx.platformApi` call. */
+    transactionId?: string
   ): Promise<void> {
     const agentIdentifier = config.agentIdentifier;
+    const webhookLog = currentAgentWebhookLog(config.agentId);
     const bridgeUrl = this.resolveBridgeUrl(config, agentIdentifier, AgentEventEnum.ON_PLATFORM_EVENT);
     if (!bridgeUrl) {
+      webhookLog?.misconfigured(`No bridge URL configured for agent ${agentIdentifier}`);
+
       return;
     }
+    const bridgeStartedAt = Date.now();
 
     try {
       const secretKeys = await this.getDecryptedSecretKey.executeAll(
@@ -362,6 +393,7 @@ export class BridgeExecutorService {
         integrationIdentifier: config.integrationIdentifier,
         platform: config.platform,
         apiUrl: resolveAgentReplyApiOrigin(),
+        ...(transactionId ? { transactionId } : {}),
         platformEvent,
       };
 
@@ -375,7 +407,13 @@ export class BridgeExecutorService {
         0
       );
       response.body.resume();
+      webhookLog?.bridgeResponded(
+        `Bridge answered onPlatformEvent with HTTP ${response.statusCode} in ${Date.now() - bridgeStartedAt} ms`
+      );
     } catch (err) {
+      webhookLog?.bridgeFailed(
+        `Bridge did not take onPlatformEvent (${Date.now() - bridgeStartedAt} ms): ${errorMessage(err)}`
+      );
       this.logger.warn(
         {
           err,
