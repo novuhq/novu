@@ -22,7 +22,7 @@ export const SignInFailedNotice = (props: { children: JSX.Element }) => {
         <div class={style({ key: 'signInFailedNotice', className: 'nt-flex nt-flex-col nt-items-center nt-gap-2' })}>
           <p data-localization="signInFailed.notice">{t('signInFailed.notice')}</p>
           <Button
-            appearanceKey="signInFailedNotice__retry"
+            appearanceKey="signInFailedRetry__button"
             variant="secondary"
             onClick={() => void novu().signIn()}
             data-localization="signInFailed.retry"

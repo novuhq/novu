@@ -19,7 +19,7 @@ export const commonAppearanceKeys = [
 
   // Shown in place of an empty state after a failed sign-in
   'signInFailedNotice',
-  'signInFailedNotice__retry',
+  'signInFailedRetry__button',
 ] as const;
 
 export const inboxAppearanceKeys = [
