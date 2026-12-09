@@ -675,11 +675,17 @@ if (body.topicKey) {
     return Response.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  return Response.json({ token: await createTopicGrant(user.id, body.topicKey) });
+  const { result } = await novu.subscribers.tokens.create({ topic: body.topicKey }, user.id);
+
+  return Response.json({ token: result.token });
 }
 ```
 
-`canJoinTopic` stands for your app's own permission check. `createTopicGrant` calls `POST /v2/subscribers/{subscriberId}/tokens` with `{ "topic": topicKey }` and checks Novu's answer. Copy it, and the rest of the route, from [A complete route](/platform/subscriber-tokens/token-route#a-complete-route). The server SDKs don't accept `topic` yet.
+`canJoinTopic` stands for your app's own permission check, and `novu` is a `@novu/api` client created with your secret key. For the rest of the route, see [A complete route](/platform/subscriber-tokens/token-route#a-complete-route).
+
+<Note>
+  Topic grants need `@novu/api` 3.22.0 or later. Older versions don't send `topic` and return a login token instead, so Novu refuses the subscription with `topic_grant_invalid`.
+</Note>
 
 A refusal doesn't sign the user out. Only the subscribe fails, and the button stays on **Subscribe**. The SDK reports a refusal from your route, or a grant that Novu rejects, as `SubscriptionNotAllowedError`:
 

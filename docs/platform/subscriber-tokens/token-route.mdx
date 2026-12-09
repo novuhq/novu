@@ -41,23 +41,6 @@ import { canJoinTopic, findOrganization, findProject, getCurrentUser } from '@/l
 
 const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
 
-// The server SDKs can't send `topic` yet, so topic grants use the REST endpoint.
-async function createTopicGrant(subscriberId: string, topicKey: string): Promise<string> {
-  // Use https://eu.api.novu.co for the EU region.
-  const apiUrl = process.env.NOVU_API_URL ?? 'https://api.novu.co';
-  const response = await fetch(`${apiUrl}/v2/subscribers/${encodeURIComponent(subscriberId)}/tokens`, {
-    method: 'POST',
-    headers: { Authorization: `ApiKey ${process.env.NOVU_SECRET_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ topic: topicKey }),
-  });
-  if (!response.ok) {
-    throw new Error(`Novu answered ${response.status}`);
-  }
-  const { data } = await response.json();
-
-  return data.token;
-}
-
 type TokenRequest = { context?: Record<string, string>; topicKey?: string };
 type SignedContext = Record<string, string | { id: string; data?: Record<string, unknown> }>;
 
@@ -76,7 +59,9 @@ export async function POST(request: Request) {
     if (!(await canJoinTopic(user, body.topicKey))) {
       return forbidden();
     }
-    return Response.json({ token: await createTopicGrant(user.id, body.topicKey) });
+    const { result } = await novu.subscribers.tokens.create({ topic: body.topicKey }, user.id);
+
+    return Response.json({ token: result.token });
   }
 
   // A login token. Check every context type the browser asks for.
@@ -501,11 +486,17 @@ if (body.topicKey) {
   if (!(await canJoinTopic(user, body.topicKey))) {
     return Response.json({ error: 'Forbidden' }, { status: 403 });
   }
-  return Response.json({ token: await createTopicGrant(user.id, body.topicKey) });
+  const { result } = await novu.subscribers.tokens.create({ topic: body.topicKey }, user.id);
+
+  return Response.json({ token: result.token });
 }
 ```
 
-`createTopicGrant` is the REST call from [a complete route](#a-complete-route). The server SDKs don't accept `topic` yet, so send it to `POST /v2/subscribers/{subscriberId}/tokens` directly. A topic request never carries a context. A topic grant lives at most 60 seconds, and the SDK uses it at once.
+<Note>
+  Topic grants need `@novu/api` 3.22.0 or later. Older versions don't send `topic` and return a login token instead, so Novu refuses the subscription with `topic_grant_invalid`.
+</Note>
+
+A topic request never carries a context. A topic grant lives at most 60 seconds, and the SDK uses it at once.
 
 When your route refuses, the SDK passes a `SubscriptionNotAllowedError` to `onCreateError`, and the button stays on **Subscribe**. The user stays signed in.
 

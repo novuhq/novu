@@ -30,7 +30,7 @@ My app signs Novu frontend sessions with `subscriberHash`, `contextHash`, or `ag
 
 1. Add a backend route at `/api/novu-token` that answers `POST` for the user signed in to my app. Read the user from my app's own session, never from the request body. Mint the token with `POST https://api.novu.co/v2/subscribers/{subscriberId}/tokens` and my secret key, read from the `NOVU_SECRET_KEY` server environment variable (use the `@novu/api` SDK in Node.js: `novu.subscribers.tokens.create(body, subscriberId)`). Answer `200 { "token": "..." }`. Answer 401 when nobody is signed in.
 2. When the body has `context`, check that the user may use every context id in it, build the context from the checked ids plus any `data` my server owns, and mint with that `context`. Answer 403 otherwise.
-3. When the body has `topicKey`, check that the user may join that topic, then mint a topic grant by sending `{ "topic": topicKey }` to the same endpoint with `fetch`. The server SDKs don't accept `topic` yet. Answer 403 otherwise.
+3. When the body has `topicKey`, check that the user may join that topic, then mint a topic grant with `novu.subscribers.tokens.create({ topic: topicKey }, subscriberId)`. This needs `@novu/api` 3.22.0 or later. Answer 403 otherwise.
 4. On `NovuProvider` (or the standalone `Inbox`), replace `subscriber`, `subscriberHash`, and `contextHash` with `tokenEndpoint="/api/novu-token"`. Keep `applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"`. Pass `context` with ids only.
 5. Remove `context` and `contextHash` from Slack, Microsoft Teams, and Telegram connect buttons, and remove `agentHash` from `useWebChat`.
 6. Keep the HMAC code on my backend for now. Do not delete it.
