@@ -1356,7 +1356,7 @@ describe('identity warnings', () => {
     new Novu({ applicationIdentifier: 'app', subscriber: 'user_no_hash_2' });
 
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0][0])).toContain('subscriberHash on your backend');
+    expect(String(warn.mock.calls[0][0])).toContain('tokenEndpoint');
   });
 
   it('does not warn for a subscriber with a hash, keyless mode, or a token source alone', () => {

@@ -532,6 +532,7 @@ export class Session {
   }
 
   #recordFailure(identity: SessionIdentity, error: unknown): void {
+    explainRefusal(error);
     if (identity.kind === 'token') {
       this.#status = { kind: 'unavailable', failedAt: Date.now(), error };
     }
@@ -658,5 +659,20 @@ export class Session {
     }
 
     return token;
+  }
+}
+
+const explainedRefusals = new Set<string>();
+
+/** The Inbox shows nothing on this refusal, so the server's reason and fix go to the console once per message. */
+function explainRefusal(error: unknown): void {
+  const body = error instanceof HttpError && error.body instanceof Object ? error.body : {};
+  const message = 'message' in body && body.message;
+  if (!('error' in body) || body.error !== 'subscriber_token_required' || typeof message !== 'string') {
+    return;
+  }
+  if (!explainedRefusals.has(message)) {
+    explainedRefusals.add(message);
+    console.error(`[Novu] Inbox session refused. ${message}`);
   }
 }
