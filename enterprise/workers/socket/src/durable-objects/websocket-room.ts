@@ -112,9 +112,13 @@ export class WebSocketRoom extends DurableObject<IEnv> {
       )
     );
 
+    // Browsers fail the handshake unless the 101 names one of the subprotocols they offered
+    const protocol = request.headers.get('Sec-WebSocket-Protocol')?.split(',')[0]?.trim();
+
     return new Response(null, {
       status: 101,
       webSocket: client,
+      ...(protocol && { headers: { 'Sec-WebSocket-Protocol': protocol } }),
     });
   }
 
