@@ -89,6 +89,9 @@ function refresh(current: IKeyCache): Promise<void> {
   current.attemptedAt = Date.now();
   const download: Promise<void> = fetchPublicKeys(current.apiUrl)
     .then((keys) => {
+      if (current.inFlight !== download) {
+        return;
+      }
       current.keys = keys;
       current.fetchedAt = Date.now();
     })
