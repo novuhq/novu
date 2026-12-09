@@ -11,8 +11,6 @@ import type {
 export type AuditActorInput = {
   type: AuditActorTypeEnum;
   id?: string;
-  /** A person's id in Clerk, kept beside `id` so the person stays one actor before and after Novu knows them. */
-  externalId?: string;
   name?: string;
   email?: string;
   /** A person's role in the organization, when the code reporting the change knows it. */
@@ -20,7 +18,7 @@ export type AuditActorInput = {
   /** A person's photo, when the code reporting the change knows it. */
   imageUrl?: string;
   /** For Novu support: the member whose account the staff member was signed in as. */
-  actingAs?: { id: string; name?: string; email?: string; externalId?: string };
+  actingAs?: { id: string; name?: string; email?: string };
 };
 
 /** One change, reported to the audit log by the code that made it, after it succeeded. */

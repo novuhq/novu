@@ -294,8 +294,6 @@ export interface IAuditEventPerson {
   id: string;
   name?: string;
   email?: string;
-  /** Their id in Clerk, on Cloud. */
-  externalId?: string;
 }
 
 /** Who an audit event names as its actor, as they were at the time. */
@@ -303,11 +301,6 @@ export interface IAuditEventActor {
   type: AuditActorTypeEnum;
   /** User id, a secret key's hash, or Novu support's Clerk id. */
   id?: string;
-  /**
-   * A person's id in Clerk, on Cloud. A member Clerk reports before Novu has their user id is recorded by this id, so
-   * their later rows keep it too, and the Actor filter and list treat both as one person.
-   */
-  externalId?: string;
   /** A person's name, or a service's, such as `Vercel`. */
   name?: string;
   email?: string;

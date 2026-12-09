@@ -437,21 +437,19 @@ describe('Reading the audit log #novu-v2', () => {
     expect(winningPlan).not.to.include('"stage":"SORT"');
   });
 
-  it("finds a member's history by either of their ids, in the list and on the resource card", async () => {
-    // A member's join, reported before Novu had its copy of them, names them by their Clerk id; later rows by Novu's id.
-    const externalId = `user_clerk_${randomBytes(6).toString('hex')}`;
+  it("finds a member's history by Novu's id, in the list and on the resource card", async () => {
     const person = await new CommunityUserRepository().create({
-      email: `${externalId}@acme.com`,
+      email: `ben-${randomBytes(6).toString('hex')}@acme.com`,
       firstName: 'Ben',
       lastName: 'Carter',
-      externalId,
+      externalId: `user_clerk_${randomBytes(6).toString('hex')}`,
     });
     const novuId = String(person._id);
     const joined = await seed({
       action: AuditActionEnum.MEMBER_JOINED,
-      actor: { type: AuditActorTypeEnum.UNKNOWN },
+      actor: { type: AuditActorTypeEnum.MEMBER, id: novuId, name: 'Ben Carter' },
       source: AuditSourceEnum.DASHBOARD,
-      resource: { type: AuditResourceTypeEnum.MEMBER, id: externalId, name: 'Ben Carter' },
+      resource: { type: AuditResourceTypeEnum.MEMBER, id: novuId, name: 'Ben Carter' },
       occurredAt: at(45),
     });
     const roleChanged = await seed({
@@ -462,13 +460,14 @@ describe('Reading the audit log #novu-v2', () => {
       occurredAt: at(35),
     });
 
-    for (const id of [externalId, novuId]) {
-      expect(await idsOf(`?resourceId=${id}`), id).to.deep.equal([roleChanged._id, joined._id]);
+    expect(await idsOf(`?resourceId=${novuId}`)).to.deep.equal([roleChanged._id, joined._id]);
 
-      const { body, statusCode } = await session.testAgent.get(`/v2/audit-logs/resources/${id}`);
-      expect(statusCode, id).to.equal(200);
-      expect(body.data, id).to.deep.equal({ environments: [], lastChangedAt: at(35).toISOString(), isDeleted: false });
-    }
+    const { body, statusCode } = await session.testAgent.get(`/v2/audit-logs/resources/${novuId}`);
+    expect(statusCode).to.equal(200);
+    expect(body.data).to.deep.equal({ environments: [], lastChangedAt: at(35).toISOString(), isDeleted: false });
+
+    // The sign-in provider's id is not an id the log knows them by.
+    expect(await idsOf(`?resourceId=${person.externalId}`)).to.deep.equal([]);
   });
 
   it('sums up a resource for its card: where its changes were made, its newest change, and whether it is gone', async () => {
@@ -521,42 +520,8 @@ describe('Reading the audit log #novu-v2', () => {
     expect(body.data[0]).to.deep.include({ name: 'Emma Wright', lastSeenAt: at(10).toISOString() });
   });
 
-  it("treats a member's rows from before Novu knew them as the same person, by their Clerk id", async () => {
-    // Clerk reported Anna joining before Novu had her user id; her later change carries both ids.
-    const joined = await seed({
-      action: AuditActionEnum.MEMBER_JOINED,
-      actor: {
-        type: AuditActorTypeEnum.MEMBER,
-        id: 'user_clerk_anna',
-        externalId: 'user_clerk_anna',
-        name: 'Anna Lee',
-      },
-      source: AuditSourceEnum.DASHBOARD,
-      resource: { type: AuditResourceTypeEnum.MEMBER, id: 'user_clerk_anna', name: 'Anna Lee' },
-      occurredAt: at(4),
-    });
-    const updated = await seed({
-      _environmentId: productionId,
-      environmentName: 'Production',
-      action: AuditActionEnum.WORKFLOW_UPDATED,
-      actor: { type: AuditActorTypeEnum.MEMBER, id: 'novu-user-anna', externalId: 'user_clerk_anna', name: 'Anna Lee' },
-      source: AuditSourceEnum.DASHBOARD,
-      resource: { type: AuditResourceTypeEnum.WORKFLOW, id: 'wf-anna', name: 'Welcome' },
-      occurredAt: at(3),
-    });
-
-    const { body } = await session.testAgent.get('/v2/audit-logs/actors');
-    const annas = body.data.filter((actor: IAuditActorSummary) => actor.name === 'Anna Lee');
-
-    expect(annas).to.have.length(1);
-    expect(annas[0]).to.deep.include({ type: AuditActorTypeEnum.MEMBER, id: 'novu-user-anna' });
-    expect(await idsOf('?actorIds=novu-user-anna')).to.deep.equal([updated._id, joined._id]);
-    expect(await idsOf('?actorIds=user_clerk_anna')).to.deep.equal([updated._id, joined._id]);
-  });
-
-  it("treats a member's rows that name them by Novu's id only as the same person as their rows with both ids", async () => {
-    // A row recorded without Anna's Clerk id names her by Novu's id only; her later row carries both.
-    const idOnly = await seed({
+  it("lists a member once in the Actor filter, by Novu's id, named as in their latest row", async () => {
+    const created = await seed({
       _environmentId: productionId,
       environmentName: 'Production',
       action: AuditActionEnum.WORKFLOW_CREATED,
@@ -565,11 +530,11 @@ describe('Reading the audit log #novu-v2', () => {
       resource: { type: AuditResourceTypeEnum.WORKFLOW, id: 'wf-anna', name: 'Welcome' },
       occurredAt: at(4),
     });
-    const both = await seed({
+    const updated = await seed({
       _environmentId: productionId,
       environmentName: 'Production',
       action: AuditActionEnum.WORKFLOW_UPDATED,
-      actor: { type: AuditActorTypeEnum.MEMBER, id: 'novu-user-anna', externalId: 'user_clerk_anna', name: 'Anna Lee' },
+      actor: { type: AuditActorTypeEnum.MEMBER, id: 'novu-user-anna', name: 'Anna Lee' },
       source: AuditSourceEnum.DASHBOARD,
       resource: { type: AuditResourceTypeEnum.WORKFLOW, id: 'wf-anna', name: 'Welcome' },
       occurredAt: at(3),
@@ -580,32 +545,21 @@ describe('Reading the audit log #novu-v2', () => {
 
     expect(annas).to.have.length(1);
     expect(annas[0]).to.deep.include({ name: 'Anna Lee', lastSeenAt: at(3).toISOString() });
-    // The Actor filter finds both rows by either of her ids.
-    expect(await idsOf('?actorIds=novu-user-anna')).to.deep.equal([both._id, idOnly._id]);
-    expect(await idsOf('?actorIds=user_clerk_anna')).to.deep.equal([both._id, idOnly._id]);
+    expect(await idsOf('?actorIds=novu-user-anna')).to.deep.equal([updated._id, created._id]);
   });
 
-  it("finds the other ids of the actor asked for from an index, without reading the actor's history", async () => {
-    const distinct: sinon.SinonSpy = sinon.spy(AuditEvent, 'distinct');
+  it("filters by actor on the index of the actor's id, without an in-memory sort", async () => {
+    const find: sinon.SinonSpy = sinon.spy(AuditEvent, 'find');
 
     expect(await idsOf(`?actorIds=${session.user._id}`)).to.deep.equal(idsFor('integration', 'wfUpdated'));
 
-    // One lookup by Novu's id and one by the Clerk id, each on the index that starts with the id it is given.
-    const indexOf: Record<string, string> = {
-      'actor.externalId': '_organizationId_1_actor.id_1_actor.externalId_1',
-      'actor.id': '_organizationId_1_actor.externalId_1_actor.id_1',
-    };
+    const explained = JSON.stringify(
+      await AuditEvent.find(find.lastCall.args[0]).sort({ occurredAt: -1, _id: -1 }).limit(51).explain('queryPlanner')
+    );
+    const winningPlan = explained.slice(explained.indexOf('"winningPlan"'), explained.indexOf('"rejectedPlans"'));
 
-    expect(distinct.getCalls().map((call) => call.args[0] as string)).to.have.members(Object.keys(indexOf));
-
-    for (const call of distinct.getCalls()) {
-      const [field, filter] = call.args as [string, Record<string, unknown>];
-      const explained = JSON.stringify(await AuditEvent.distinct(field, filter).explain('queryPlanner'));
-      const winningPlan = explained.slice(explained.indexOf('"winningPlan"'), explained.indexOf('"rejectedPlans"'));
-
-      expect(winningPlan, field).to.include('"stage":"DISTINCT_SCAN"');
-      expect(winningPlan, field).to.include(`"indexName":"${indexOf[field]}"`);
-    }
+    expect(winningPlan).to.include('"indexName":"_organizationId_1_actor.id_1_occurredAt_-1__id_-1"');
+    expect(winningPlan).not.to.include('"stage":"SORT"');
   });
 
   it("lets any of the organization's secret keys read the whole log", async () => {

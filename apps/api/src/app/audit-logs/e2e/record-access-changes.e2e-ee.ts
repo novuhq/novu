@@ -48,7 +48,14 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
   let enterprise: { id: string; clerkId: string };
   let secondEnterprise: { id: string; clerkId: string };
   let free: { id: string; clerkId: string };
-  let clerk: { users: { getOrganizationMembershipList: sinon.SinonStub; getUser: sinon.SinonStub } };
+  let clerk: {
+    users: {
+      getOrganizationMembershipList: sinon.SinonStub;
+      getUser: sinon.SinonStub;
+      updateUser: sinon.SinonStub;
+      updateUserMetadata: sinon.SinonStub;
+    };
+  };
 
   beforeEach(async () => {
     process.env.IS_AUDIT_LOGS_ENABLED = 'true';
@@ -90,6 +97,9 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
           passwordEnabled: true,
           publicMetadata: {},
         }),
+        // Novu's sign-up sync writes its id and support hash back to a Clerk account it makes a copy of.
+        updateUser: sinon.stub().resolves({}),
+        updateUserMetadata: sinon.stub().resolves({}),
       },
     };
 
@@ -249,7 +259,6 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
     return {
       type: AuditActorTypeEnum.MEMBER,
       id: session.user._id,
-      externalId: clerkUserId,
       name: 'Emma Wright',
       email: EMMA_EMAIL,
       imageUrl: EMMA_PHOTO,
@@ -436,6 +445,48 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       });
     });
 
+    it("makes a member Novu hasn't synced yet first, then records them joining by Novu's id only", async () => {
+      const newClerkUserId = `user_${randomUUID().replace(/-/g, '')}`;
+      const newEmail = `nora-${randomUUID()}@acme.com`;
+      clerk.users.getUser.withArgs(newClerkUserId).resolves({
+        id: newClerkUserId,
+        firstName: 'Nora',
+        lastName: 'Diaz',
+        primaryEmailAddress: { emailAddress: newEmail },
+        imageUrl: '',
+        createdAt: Date.now(),
+        passwordEnabled: true,
+        publicMetadata: {},
+      });
+
+      expect(await userRepository.findOne({ externalId: newClerkUserId })).to.equal(null);
+
+      await sendClerkEvent('organizationMembership.created', {
+        ...membershipData(enterprise, 'org:viewer'),
+        public_user_data: { user_id: newClerkUserId, first_name: 'Nora', last_name: 'Diaz', identifier: newEmail },
+      });
+
+      const novuUser = await userRepository.findOne({ externalId: newClerkUserId });
+      const events = await eventsOf(AuditActionEnum.MEMBER_JOINED);
+
+      expect(novuUser, 'made in Novu').to.exist;
+      const linked = clerk.users.updateUser.getCalls().find((call) => call.args[0] === newClerkUserId);
+      expect(String(linked?.args[1].externalId), "Novu's id written back to Clerk").to.equal(String(novuUser?._id));
+      expect(events).to.have.length(1);
+      expect(events[0].actor).to.deep.equal({
+        type: AuditActorTypeEnum.MEMBER,
+        id: String(novuUser?._id),
+        name: 'Nora Diaz',
+        email: newEmail,
+        role: 'org:viewer',
+      });
+      expect(events[0].resource).to.deep.equal({
+        type: AuditResourceTypeEnum.MEMBER,
+        id: String(novuUser?._id),
+        name: 'Nora Diaz',
+      });
+    });
+
     it('records a changed role once, keeping only the new role Clerk reports', async () => {
       await sendClerkEvent('organizationMembership.updated', membershipData(enterprise, 'org:admin'));
 
@@ -495,7 +546,6 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       expect(events[0].actor).to.deep.equal({
         type: AuditActorTypeEnum.MEMBER,
         id: session.user._id,
-        externalId: clerkUserId,
         name: 'Emma Wright',
         email: EMMA_EMAIL,
       });

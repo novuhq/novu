@@ -24,11 +24,6 @@ export type AuditEventFilters = {
   actorTypes?: AuditActorTypeEnum[];
   /** The resource's id, or a workflow's identifier. */
   resourceId?: string;
-  /**
-   * Other ids `resourceId` goes by, matched beside it, such as a person's Clerk or Better Auth id beside Novu's: rows
-   * about a member made before Novu had its copy of them name them by that id.
-   */
-  resourceAliases?: string[];
   /** An IP address, matched exactly, or part of one such as `74.` or `189`, which matches the addresses holding it. */
   ip?: string;
   occurredGte?: Date;
@@ -148,13 +143,9 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
   async summarizeResource(params: {
     organizationId: string;
     resourceId: string;
-    /** Other ids the resource goes by, such as a person's Clerk or Better Auth id beside Novu's. */
-    aliases?: string[];
   }): Promise<AuditResourceSummaryRow | null> {
     // The value is a resource id or, as the Resource ID filter reads it, a workflow's identifier.
-    const candidateIds = [
-      ...new Set([...(await this.resourceIdsFor(params.organizationId, params.resourceId)), ...(params.aliases ?? [])]),
-    ];
+    const candidateIds = await this.resourceIdsFor(params.organizationId, params.resourceId);
     const latest = await this.findOne(
       { _organizationId: params.organizationId, 'resource.id': { $in: candidateIds } },
       ['action', 'resource'],
@@ -201,9 +192,8 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
 
   /**
    * Everyone who acted in an organization's audit log between `occurredGte` and `occurredLte`, most recently active
-   * first, named as in their latest event there. A person's rows are joined by either of their ids: rows recorded
-   * before Novu knew them name them by their Clerk id, and rows recorded without it by Novu's id only. Actors without
-   * an id, such as Unknown, are told apart by type and name.
+   * first, named as in their latest event there. A person is named by Novu's id. Actors without an id, such as
+   * Unknown, are told apart by type and name.
    */
   async findActors(params: {
     organizationId: string;
@@ -227,18 +217,12 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
       };
     }
 
-    // Each pair of ids the rows name someone by, latest first. Mongo can't join pairs that share either id, so they are
-    // joined into people below.
-    const groups: ActorGroup[] = await this.aggregate([
+    const actors: Array<AuditActorRow & { _id: unknown }> = await this.aggregate([
       { $match: match },
       { $sort: { occurredAt: -1, _id: -1 } },
       {
         $group: {
-          _id: {
-            type: '$actor.type',
-            key: { $ifNull: ['$actor.id', { $ifNull: ['$actor.externalId', '$actor.name'] }] },
-            externalId: '$actor.externalId',
-          },
+          _id: { type: '$actor.type', key: { $ifNull: ['$actor.id', '$actor.name'] } },
           type: { $first: '$actor.type' },
           id: { $first: '$actor.id' },
           name: { $first: '$actor.name' },
@@ -248,9 +232,10 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
         },
       },
       { $sort: { lastSeenAt: -1 } },
+      { $limit: params.limit },
     ]);
 
-    return joinActors(groups).slice(0, params.limit);
+    return actors.map(({ _id, ...actor }) => withoutEmpty(actor));
   }
 
   /** Every query is scoped to the organization, whatever the filters say. */
@@ -279,8 +264,7 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
     }
 
     if (filters.actorIds?.length) {
-      const actorIds = await this.actorIdsFor(organizationId, filters.actorIds);
-      alternatives.push([{ 'actor.id': { $in: actorIds } }, { 'actor.externalId': { $in: actorIds } }]);
+      query['actor.id'] = { $in: filters.actorIds };
     }
 
     if (filters.actorTypes?.length) {
@@ -290,7 +274,7 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
     if (filters.resourceId) {
       const resourceIds = await this.resourceIdsFor(organizationId, filters.resourceId);
 
-      query['resource.id'] = { $in: [...new Set([...resourceIds, ...(filters.resourceAliases ?? [])])] };
+      query['resource.id'] = { $in: resourceIds };
     }
 
     if (filters.ip) {
@@ -313,22 +297,6 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
     }
 
     return query;
-  }
-
-  /**
-   * The actor ids an Actor filter matches: the ids asked for, the Clerk ids those actors' rows carry beside them, and
-   * the Novu ids the rows carry beside those Clerk ids. A member Clerk reports before Novu has their user id is recorded
-   * by their Clerk id, and rows recorded without it by Novu's id only, so either id finds all of them.
-   */
-  private async actorIdsFor(organizationId: string, ids: string[]): Promise<string[]> {
-    // Each is read from an index of both ids, which holds an actor's few distinct pairs, so a member's history isn't
-    // read here. Rows without the other id come back as null.
-    const [externalIds, novuIds]: Array<Array<string | null>> = await Promise.all([
-      this.MongooseModel.distinct('actor.externalId', { _organizationId: organizationId, 'actor.id': { $in: ids } }),
-      this.MongooseModel.distinct('actor.id', { _organizationId: organizationId, 'actor.externalId': { $in: ids } }),
-    ]);
-
-    return [...new Set([...ids, ...[...externalIds, ...novuIds].filter((id): id is string => Boolean(id))])];
   }
 
   /**
@@ -384,37 +352,6 @@ function withTimeBound(
   const bound = towardsNewer ? { $gte: occurredAt } : { $lte: occurredAt };
 
   return { ...query, $and: [...(query.$and ?? []), { occurredAt: bound }] };
-}
-
-type ActorGroup = AuditActorRow & { _id: { type: string; key?: string; externalId?: string } };
-
-/**
- * The actors the groups name, most recently active first, each named as in its latest group. Groups that share a Clerk
- * id are one person, and so is a group with Novu's id only and the groups that carry that id beside a Clerk id.
- */
-function joinActors(groups: ActorGroup[]): AuditActorRow[] {
-  const externalIdOf = new Map<string, string>();
-
-  for (const { _id } of groups) {
-    const idKey = `${_id.type}:${_id.key}`;
-
-    if (_id.externalId && !externalIdOf.has(idKey)) {
-      externalIdOf.set(idKey, _id.externalId);
-    }
-  }
-
-  const actors = new Map<string, AuditActorRow>();
-
-  for (const { _id, ...actor } of groups) {
-    const externalId = _id.externalId ?? externalIdOf.get(`${_id.type}:${_id.key}`);
-    const key = externalId ? `${_id.type}:external:${externalId}` : `${_id.type}:${_id.key}`;
-
-    if (!actors.has(key)) {
-      actors.set(key, withoutEmpty(actor));
-    }
-  }
-
-  return [...actors.values()];
 }
 
 function withoutEmpty<T extends Record<string, unknown>>(value: T): T {

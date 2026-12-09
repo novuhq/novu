@@ -24,7 +24,6 @@ const auditEventSchema = new Schema<AuditEventDBModel>(
       // A field named `type` is declared as `{ type: { type: String } }`.
       type: { type: Schema.Types.String, required: true },
       id: Schema.Types.String,
-      externalId: Schema.Types.String,
       name: Schema.Types.String,
       email: Schema.Types.String,
       role: Schema.Types.String,
@@ -34,14 +33,12 @@ const auditEventSchema = new Schema<AuditEventDBModel>(
         id: Schema.Types.String,
         name: Schema.Types.String,
         email: Schema.Types.String,
-        externalId: Schema.Types.String,
       },
       actingAs: {
         id: Schema.Types.String,
         name: Schema.Types.String,
         email: Schema.Types.String,
         role: Schema.Types.String,
-        externalId: Schema.Types.String,
       },
     },
     source: {
@@ -79,9 +76,9 @@ const auditEventSchema = new Schema<AuditEventDBModel>(
 
 /*
  * The log reads newest first, filtered by environment, action, source, actor, resource or IP. Pages are ordered by
- * `occurredAt`, then `_id`, so each index ends with both and no page needs an in-memory sort. The Environment and Actor
- * filters each match either of two fields with an `$or`; MongoDB merges two index scans for it only when neither index
- * is partial, so those indexes cover every event.
+ * `occurredAt`, then `_id`, so each index ends with both and no page needs an in-memory sort. The Environment filter
+ * matches either of two fields with an `$or`; MongoDB merges two index scans for it only when neither index is
+ * partial, so those indexes cover every event.
  */
 auditEventSchema.index({ _organizationId: 1, occurredAt: -1, _id: -1 });
 auditEventSchema.index({ _organizationId: 1, _environmentId: 1, occurredAt: -1, _id: -1 });
@@ -90,12 +87,6 @@ auditEventSchema.index({ _organizationId: 1, environmentIds: 1, occurredAt: -1, 
 auditEventSchema.index({ _organizationId: 1, action: 1, occurredAt: -1, _id: -1 });
 auditEventSchema.index({ _organizationId: 1, source: 1, occurredAt: -1, _id: -1 });
 auditEventSchema.index({ _organizationId: 1, 'actor.id': 1, occurredAt: -1, _id: -1 });
-// The Actor filter matches a person by their Clerk id too; self-hosted rows have none.
-auditEventSchema.index({ _organizationId: 1, 'actor.externalId': 1, occurredAt: -1, _id: -1 });
-// The Actor filter finds the other ids of the actors asked for here, by Novu's id and by the Clerk id, without reading
-// their history.
-auditEventSchema.index({ _organizationId: 1, 'actor.id': 1, 'actor.externalId': 1 });
-auditEventSchema.index({ _organizationId: 1, 'actor.externalId': 1, 'actor.id': 1 });
 // The Actor filter's kinds without an id, such as Unknown and Novu support.
 auditEventSchema.index({ _organizationId: 1, 'actor.type': 1, occurredAt: -1, _id: -1 });
 auditEventSchema.index({ _organizationId: 1, 'resource.id': 1, occurredAt: -1, _id: -1 });
