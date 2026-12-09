@@ -117,15 +117,10 @@ export class AgentRequestLogWriter {
         environmentId: tenant.environmentId,
       });
 
-      await this.writeTraces(id, tenant, [
-        {
-          createdAt: log.receivedAt,
-          eventType: 'agent_webhook_received',
-          status: 'success',
-          message: `${log.request.method} ${tenant.platform} webhook`,
-        },
-        ...log.recordedTraces,
-      ]);
+      const { outcomeTrace } = log;
+      if (outcomeTrace) {
+        await this.writeTraces(id, tenant, [outcomeTrace]);
+      }
     } catch (err) {
       this.logger.warn({ err, agentId: log.tenant?.agentId }, 'Failed to write the agent webhook request log');
     }

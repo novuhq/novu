@@ -1037,12 +1037,10 @@ export class AgentInboundHandler implements OnModuleInit {
 
     if (webhookLog) {
       if (turn.subscriber) {
-        webhookLog.trace('agent_webhook_subscriber_matched', 'success', `Subscriber ${turn.subscriber.subscriberId}`);
+        webhookLog.subscriberMatched(turn.subscriber.subscriberId);
       } else {
-        webhookLog.trace(
-          'agent_webhook_subscriber_not_matched',
-          'warning',
-          `No subscriber for platform user ${turn.platformUserId ?? 'unknown'} (${turn.subscriberResolution?.outcome ?? 'not resolved'})`
+        webhookLog.subscriberNotMatched(
+          `no subscriber for platform user ${turn.platformUserId ?? 'unknown'} (${turn.subscriberResolution?.outcome ?? 'not resolved'})`
         );
       }
     }

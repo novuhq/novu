@@ -621,14 +621,6 @@ export function mapEventTypeToTitle(eventType: EventType): string {
       return 'Payload validation failed';
 
     // Agent webhook events
-    case 'agent_webhook_received':
-      return 'Webhook received';
-    case 'agent_webhook_agent_resolved':
-      return 'Agent resolved';
-    case 'agent_webhook_subscriber_matched':
-      return 'Subscriber matched';
-    case 'agent_webhook_subscriber_not_matched':
-      return 'Subscriber not matched';
     case 'agent_webhook_handed_off':
       return 'Handed to the agent';
     case 'agent_webhook_bridge_responded':
@@ -637,8 +629,6 @@ export function mapEventTypeToTitle(eventType: EventType): string {
       return 'Bridge failed';
     case 'agent_webhook_misconfigured':
       return 'Not handled: misconfigured';
-    case 'agent_webhook_responded':
-      return 'Responded to the platform';
     case 'agent_platform_api_responded':
       return 'Platform API responded';
 

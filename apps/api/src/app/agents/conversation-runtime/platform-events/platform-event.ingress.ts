@@ -109,14 +109,12 @@ export class PlatformEventIngress {
     const subscriberId = await this.subscriberIdOf(config, event.platformUserId, event.workspaceId);
     const webhookLog = currentAgentWebhookLog(config.agentId);
     if (subscriberId) {
-      webhookLog?.trace('agent_webhook_subscriber_matched', 'success', `Subscriber ${subscriberId}`);
+      webhookLog?.subscriberMatched(subscriberId);
     } else {
-      webhookLog?.trace(
-        'agent_webhook_subscriber_not_matched',
-        'warning',
+      webhookLog?.subscriberNotMatched(
         event.platformUserId
-          ? `No subscriber linked to Slack user ${event.platformUserId}; delivered without one`
-          : 'The event names no user; delivered without a subscriber'
+          ? `no subscriber linked to Slack user ${event.platformUserId}; delivered without one`
+          : 'the event names no user; delivered without a subscriber'
       );
     }
 

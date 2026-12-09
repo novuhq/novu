@@ -74,7 +74,7 @@ export class AgentInboundController {
     try {
       await runWithAgentWebhookLog(log, () => this.dispatch(agentId, integrationIdentifier, req, res, source, log));
     } finally {
-      log.trace('agent_webhook_responded', 'success', `Novu answered the platform HTTP ${res.statusCode}`);
+      log.responded(res.statusCode);
       void this.requestLogWriter.writeWebhook(log);
     }
   }

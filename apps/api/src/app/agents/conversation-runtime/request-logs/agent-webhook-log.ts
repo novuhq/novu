@@ -50,6 +50,8 @@ export interface AgentWebhookTenant {
  * reachable from the code that handles the webhook — even in the background, after the platform was answered —
  * through `currentAgentWebhookLog`. Nothing is recorded unless Novu acted on the webhook or failed on it: a webhook
  * with no outcome (a bot's own message, chatter the agent ignores, a handshake, a retry) gets no row.
+ *
+ * The row gets exactly one trace: its outcome, with the context (subscriber, agent, Novu's answer) in the message.
  */
 export class AgentWebhookLog {
   readonly receivedAt = new Date();
@@ -58,7 +60,15 @@ export class AgentWebhookLog {
   eventType?: string;
   eventId?: string;
   private outcome?: AgentWebhookOutcome;
-  private readonly traces: AgentWebhookTrace[] = [];
+  private outcomeDetail?: {
+    createdAt: Date;
+    eventType: AgentWebhookTraceEventType;
+    status: TraceStatus;
+    message: string;
+  };
+  private subscriber?: string;
+  private respondedStatus?: number;
+  private stillProcessing = false;
   private readonly pending = new Set<Promise<unknown>>();
   private closed = false;
 
@@ -70,11 +80,6 @@ export class AgentWebhookLog {
     const described = describeAgentWebhookEvent(tenant.platform, this.request.parsedBody ?? this.request.body);
     this.eventType ??= described.eventType;
     this.eventId ??= described.eventId;
-    this.trace(
-      'agent_webhook_agent_resolved',
-      'success',
-      `Agent ${tenant.agentId} via ${tenant.integrationIdentifier}`
-    );
   }
 
   /** A more precise event than the payload's own type (e.g. a platform event extracted from an interaction). */
@@ -83,30 +88,34 @@ export class AgentWebhookLog {
     if (event.id) this.eventId = event.id;
   }
 
-  trace(eventType: AgentWebhookTraceEventType, status: TraceStatus, message: string): void {
-    if (this.closed) return;
+  /** Who sent the event: a subscriber id, or why there is none. Part of the outcome trace's message. */
+  subscriberMatched(subscriberId: string): void {
+    if (!this.closed) this.subscriber = `subscriber ${subscriberId}`;
+  }
 
-    this.traces.push({ createdAt: new Date(), eventType, status, message });
+  subscriberNotMatched(reason: string): void {
+    if (!this.closed) this.subscriber = reason;
+  }
+
+  /** What Novu answered the platform; named in the outcome trace only when it isn't 200. */
+  responded(statusCode: number): void {
+    if (!this.closed) this.respondedStatus = statusCode;
   }
 
   handedOff(message: string): void {
-    this.trace('agent_webhook_handed_off', 'success', message);
-    this.setOutcome('HANDLED');
+    this.setOutcome('HANDLED', 'agent_webhook_handed_off', 'success', message);
   }
 
   misconfigured(reason: string): void {
-    this.trace('agent_webhook_misconfigured', 'warning', reason);
-    this.setOutcome('MISCONFIGURED');
+    this.setOutcome('MISCONFIGURED', 'agent_webhook_misconfigured', 'warning', reason);
   }
 
   bridgeResponded(message: string): void {
-    this.trace('agent_webhook_bridge_responded', 'success', message);
-    this.setOutcome('HANDLED');
+    this.setOutcome('HANDLED', 'agent_webhook_bridge_responded', 'success', message);
   }
 
   bridgeFailed(reason: string): void {
-    this.trace('agent_webhook_bridge_failed', 'error', reason);
-    this.setOutcome('BRIDGE_FAILED');
+    this.setOutcome('BRIDGE_FAILED', 'agent_webhook_bridge_failed', 'error', reason);
   }
 
   /** Background work the row waits for before it is written. */
@@ -137,10 +146,7 @@ export class AgentWebhookLog {
       clearTimeout(timer);
     }
 
-    if (this.pending.size > 0) {
-      this.trace('agent_webhook_bridge_failed', 'warning', 'Still processing when the row was written');
-    }
-
+    this.stillProcessing = this.pending.size > 0;
     this.closed = true;
   }
 
@@ -153,15 +159,33 @@ export class AgentWebhookLog {
     return AGENT_WEBHOOK_STATUS[this.outcome ?? 'HANDLED'];
   }
 
-  get recordedTraces(): readonly AgentWebhookTrace[] {
-    return this.traces;
+  /** The row's one trace: the outcome, with who sent the event, which agent took it and anything unusual. */
+  get outcomeTrace(): AgentWebhookTrace | undefined {
+    if (!this.outcomeDetail) return undefined;
+
+    const parts = [this.outcomeDetail.message];
+    if (this.subscriber) parts.push(this.subscriber);
+    if (this.tenant) parts.push(`agent ${this.tenant.agentId} via ${this.tenant.integrationIdentifier}`);
+    if (this.respondedStatus !== undefined && this.respondedStatus !== 200) {
+      parts.push(`Novu answered the platform HTTP ${this.respondedStatus}`);
+    }
+    if (this.stillProcessing) parts.push('still processing when the row was written');
+
+    return { ...this.outcomeDetail, message: parts.join(' · ') };
   }
 
-  private setOutcome(outcome: AgentWebhookOutcome): void {
+  /** A worse outcome replaces a better one; an equal one replaces it too, as the later record says more. */
+  private setOutcome(
+    outcome: AgentWebhookOutcome,
+    eventType: AgentWebhookTraceEventType,
+    status: TraceStatus,
+    message: string
+  ): void {
     if (this.closed) return;
 
-    if (!this.outcome || OUTCOME_SEVERITY[outcome] > OUTCOME_SEVERITY[this.outcome]) {
+    if (!this.outcome || OUTCOME_SEVERITY[outcome] >= OUTCOME_SEVERITY[this.outcome]) {
       this.outcome = outcome;
+      this.outcomeDetail = { createdAt: new Date(), eventType, status, message };
     }
   }
 }

@@ -106,7 +106,7 @@ describe('AgentWebhookLog', () => {
     expect(log.statusCode).to.equal(502);
 
     log.handedOff('too late');
-    expect(log.recordedTraces.map((trace) => trace.message)).not.to.include('too late');
+    expect(log.outcomeTrace?.message).not.to.include('too late');
   });
 
   it('stops waiting at the timeout and says so', async () => {
@@ -117,7 +117,27 @@ describe('AgentWebhookLog', () => {
 
     await log.settle(10);
 
-    expect(log.recordedTraces.at(-1)?.message).to.equal('Still processing when the row was written');
+    expect(log.outcomeTrace?.message).to.include('still processing when the row was written');
+  });
+
+  it('folds the context into one outcome trace', () => {
+    const log = buildLog();
+    log.resolved(tenant);
+    log.subscriberMatched('sub-1');
+    log.handedOff('onMessage handed to the agent runtime');
+    log.bridgeResponded('Bridge answered onMessage with HTTP 200 in 12 ms');
+    log.responded(200);
+
+    expect(log.outcomeTrace).to.include({ eventType: 'agent_webhook_bridge_responded', status: 'success' });
+    expect(log.outcomeTrace?.message).to.equal(
+      `Bridge answered onMessage with HTTP 200 in 12 ms · subscriber sub-1 · agent ${tenant.agentId} via ${tenant.integrationIdentifier}`
+    );
+
+    const rejected = buildLog();
+    rejected.resolved(tenant);
+    rejected.misconfigured('signature or verify token check failed');
+    rejected.responded(401);
+    expect(rejected.outcomeTrace?.message).to.include('Novu answered the platform HTTP 401');
   });
 
   it("is reachable inside the webhook's async context, and only for its own agent", async () => {

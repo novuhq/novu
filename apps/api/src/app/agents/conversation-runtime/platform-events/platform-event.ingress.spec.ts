@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import sinon from 'sinon';
 import type { ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
-import { AgentWebhookLog, runWithAgentWebhookLog } from '../request-logs/agent-webhook-log';
+import { AgentWebhookLog, currentAgentWebhookLog, runWithAgentWebhookLog } from '../request-logs/agent-webhook-log';
 import { PlatformEventIngress } from './platform-event.ingress';
 
 const linkShared = {
@@ -173,7 +173,10 @@ describe('PlatformEventIngress', () => {
     };
 
     it('records a forwarded event with its event id as the transaction id, and passes the id to the bridge', async () => {
-      deliverPlatformEvent.callsFake(async () => undefined);
+      // As the real executor does: the bridge's answer is the row's outcome.
+      deliverPlatformEvent.callsFake(async () => {
+        currentAgentWebhookLog()?.bridgeResponded('Bridge answered onPlatformEvent with HTTP 200');
+      });
 
       const { handled, log } = await handleWithLog(buildConfig());
 
@@ -181,7 +184,7 @@ describe('PlatformEventIngress', () => {
       expect(log.eventId).to.equal('Ev1');
       expect(log.eventType).to.equal('link_shared');
       expect(deliverPlatformEvent.firstCall.args[2]).to.equal('Ev1');
-      expect(log.recordedTraces.map((trace) => trace.eventType)).to.include('agent_webhook_subscriber_matched');
+      expect(log.outcomeTrace?.message).to.match(/^Bridge answered onPlatformEvent with HTTP 200 · subscriber /);
     });
 
     it('is 422 when Slack sends an event the integration does not forward', async () => {
@@ -189,7 +192,7 @@ describe('PlatformEventIngress', () => {
 
       expect(handled).to.equal(false);
       expect([log.loggable, log.statusCode]).to.deep.equal([true, 422]);
-      expect(log.recordedTraces.at(-1)?.message).to.include('does not forward it to onPlatformEvent');
+      expect(log.outcomeTrace?.message).to.include('does not forward it to onPlatformEvent');
       expect(verifySlack.called).to.equal(false);
     });
 

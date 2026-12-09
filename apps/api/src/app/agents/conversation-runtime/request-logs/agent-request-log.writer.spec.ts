@@ -87,10 +87,10 @@ describe('AgentRequestLogWriter', () => {
   });
 
   describe('writeWebhook', () => {
-    it('writes a WEBHOOK row for the organization, with the redacted payload and its traces', async () => {
+    it('writes a WEBHOOK row for the organization, with the redacted payload and one outcome trace', async () => {
       const log = buildWebhookLog();
       log.resolved(tenant);
-      log.trace('agent_webhook_subscriber_matched', 'success', 'Subscriber sub-1');
+      log.subscriberMatched('sub-1');
       log.bridgeFailed('Bridge returned 500: Internal Server Error');
 
       await writer.writeWebhook(log);
@@ -120,14 +120,14 @@ describe('AgentRequestLogWriter', () => {
       expect(context).to.deep.equal({ organizationId: 'org-1', environmentId: 'env-1' });
 
       const traces = createRequest.firstCall.args[0];
-      expect(traces.map((trace: { event_type: string }) => trace.event_type)).to.deep.equal([
-        'agent_webhook_received',
-        'agent_webhook_agent_resolved',
-        'agent_webhook_subscriber_matched',
-        'agent_webhook_bridge_failed',
-      ]);
-      expect(traces.every((trace: { entity_id: string }) => trace.entity_id === row.id)).to.equal(true);
-      expect(traces.every((trace: { organization_id: string }) => trace.organization_id === 'org-1')).to.equal(true);
+      expect(traces).to.have.length(1);
+      expect(traces[0]).to.include({
+        event_type: 'agent_webhook_bridge_failed',
+        entity_id: row.id,
+        organization_id: 'org-1',
+        environment_id: 'env-1',
+      });
+      expect(traces[0].message).to.include('Bridge returned 500').and.include('subscriber sub-1');
     });
 
     it('generates a transaction id when the platform sent no event id', async () => {
