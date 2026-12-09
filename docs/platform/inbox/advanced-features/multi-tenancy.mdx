@@ -304,6 +304,24 @@ In this setup:
   If the tenant context doesn’t already exist in Novu, the Inbox will automatically find or create it. Learn more in [Inbox with Context](/platform/inbox/configuration/inbox-with-context).
 </Note>
 
+#### Switch organizations with subscriber tokens
+
+In production, sign the tenant into a [subscriber token](/platform/subscriber-tokens) so that a user can't open another tenant's Inbox. Pass the tenant ID as the `context` prop, together with your token route:
+
+```tsx
+import { Inbox, NovuProvider } from '@novu/react';
+
+<NovuProvider
+  applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+  tokenEndpoint="/api/novu-token"
+  context={{ tenant: currentOrganization.id }}
+>
+  <Inbox />
+</NovuProvider>
+```
+
+When the user switches organizations, change the `context` prop. You don't need to change `key`. The SDK sends the new tenant ID to your token route. Your route checks that the user belongs to that tenant, creates a token for it, and sets the tenant's `data`. The SDK then starts a new session and shows that tenant's notifications. See [Switch organizations](/platform/subscriber-tokens/token-route#switch-organizations).
+
 ### Customize notification content based on tenant
 
 With contexts, you can use tenant-level data to dynamically personalize notification content, branding, and workflow logic, all from a single workflow definition.

@@ -41,23 +41,37 @@ The [`<Subscription />`](/platform/subscription/quickstart) component is designe
   <Step>
     ### Initialize the Novu client
 
-    Wrap your app or the specific section where the subscription component would live with the `<NovuProvider>`. Configure the provider with your `applicationIdentifier` and the current user's `subscriberId`.
+    Wrap your app or the specific section where the subscription component would live with the `<NovuProvider>`. Configure the provider with your `applicationIdentifier` and a `tokenEndpoint`: the route on your backend that mints [subscriber tokens](/platform/subscriber-tokens) for the signed-in user. To add the route, follow the [subscriber tokens quickstart](/platform/subscriber-tokens/quickstart).
 
+    <Tabs>
+      <Tab title="Subscriber tokens">
     ```tsx
-
-    const NOVU_CONFIG = {
-      subscriber="SUBSCRIBER_ID"
-      applicationIdentifier="APPLICATION_IDENTIFIER"
-    };
+    import { NovuProvider } from '@novu/nextjs';
 
     function App() {
       return (
-        <NovuProvider {...NOVU_CONFIG}>
+        <NovuProvider applicationIdentifier="YOUR_APPLICATION_IDENTIFIER" tokenEndpoint="/api/novu-token">
           {/* Application content */}
         </NovuProvider>
       );
     }
     ```
+      </Tab>
+      <Tab title="Subscriber ID (legacy)">
+    ```tsx
+    import { NovuProvider } from '@novu/nextjs';
+
+    function App() {
+      return (
+        <NovuProvider applicationIdentifier="YOUR_APPLICATION_IDENTIFIER" subscriber="YOUR_SUBSCRIBER_ID">
+          {/* Application content */}
+        </NovuProvider>
+      );
+    }
+    ```
+    Use this only to try the component in Development. An environment that requires signed subscriber tokens refuses it. To move an existing app to tokens, see [Migrate from HMAC](/platform/subscriber-tokens/migrate-from-hmac).
+      </Tab>
+    </Tabs>
   </Step>
 
   <Step>
@@ -68,15 +82,11 @@ The [`<Subscription />`](/platform/subscription/quickstart) component is designe
     The `identifier` prop is optional, you only need to provide it if you intend to manage multiple distinct subscriptions for the same topic.
     
     ```tsx
-
-    const NOVU_CONFIG = {
-      subscriber="SUBSCRIBER_ID"
-      applicationIdentifier="APPLICATION_IDENTIFIER"
-    };
+    import { NovuProvider, Subscription } from '@novu/nextjs';
 
     function App() {
       return (
-        <NovuProvider {...NOVU_CONFIG}>
+        <NovuProvider applicationIdentifier="YOUR_APPLICATION_IDENTIFIER" tokenEndpoint="/api/novu-token">
           <Subscription
             topicKey="project-123"
             identifier="project-updates"
@@ -85,6 +95,14 @@ The [`<Subscription />`](/platform/subscription/quickstart) component is designe
       );
     }
     ```
+  </Step>
+
+  <Step>
+    ### Let your token route decide who can subscribe
+
+    With a token source, a click on **Subscribe** asks your token route for permission. The SDK sends `{ "topicKey": "project-123" }`. Your route checks that the signed-in user may join that topic, then answers with a topic grant: a short-lived token minted with `topic` instead of a login token. To refuse, answer 403.
+
+    Render `<Subscription />` only for topics the user may join. The check in your route stops anyone who calls it for another topic. See [Topic grants](/platform/subscription/manage-topic-subscriptions#subscribe-from-the-browser-with-subscriber-tokens) for the route code and for how to handle a refusal.
   </Step>
 
 </Steps>

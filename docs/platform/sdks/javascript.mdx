@@ -10,24 +10,40 @@ The Novu client provides methods to interact with notifications, preferences, an
 
 ### Constructor Options
 
+To sign in with [subscriber tokens](/platform/subscriber-tokens), pass `tokenEndpoint` or `getToken`. With a token source, `subscriber`, `subscriberId`, `subscriberHash`, and `contextHash` are TypeScript errors.
+
 | Property | Type | Description |
 | --- | --- | --- |
 | `backendUrl` | `string` |  |
 | `applicationIdentifier` | `string` |  |
-| `subscriberHash` | `string` |  |
-| `contextHash` | `string` |  |
+| `tokenEndpoint` | `string` | URL of your [token route](/platform/subscriber-tokens/token-route). The SDK sends it `POST` requests with `credentials: 'include'`. Pass either `tokenEndpoint` or `getToken`. |
+| `getToken` | `(request: TokenRequest) => Promise<string \| null>` | Returns a new subscriber token from your backend. Use it when your route needs a header. `request` is `{}`, `{ context }`, or `{ topicKey }`. Return `null` when nobody is signed in. Throw when the token can't be fetched. |
+| `initialToken` | `string` | A subscriber token your server rendered with the page. Used once, for the first session. |
+| `subscriberHash` | `string` | Legacy HMAC hash of the subscriber ID. Not allowed with a token source. |
+| `contextHash` | `string` | Legacy HMAC hash of the context. Not allowed with a token source. |
 | `apiUrl` | `string` |  |
 | `socketUrl` | `string` |  |
 | `socketOptions` | `NovuSocketOptions` | Custom socket configuration options. These options will be merged with the default socket configuration. Use `socketType` to explicitly select the socket implementation: `'cloud'` for PartySocket or `'self-hosted'` for socket.io. For socket.io-client connections, supports all socket.io-client options (e.g., `path`, `reconnectionDelay`, `timeout`, etc.). For PartySocket connections, options are applied to the WebSocket instance. |
 | `useCache` | `boolean` | Caches the results of list calls in memory and returns them for repeated calls with the same arguments. Defaults to `true`. See [Caching](#caching). |
 | `defaultSchedule` | `DefaultSchedule` |  |
-| `context` | `Partial<Record<string, ContextValue>>` |  |
-| `subscriberId` | `string` |  |
-| `subscriber` | `string \| Subscriber` |  |
+| `context` | `Partial<Record<string, ContextValue>>` | With a token source, pass context IDs only, such as `{ tenant: 'acme' }`. Your token route sets the context data. |
+| `subscriberId` | `string` | Not allowed with a token source. |
+| `subscriber` | `string \| Subscriber` | Not allowed with a token source. |
 
 ### Usage
 
 <Tabs>
+  <Tab title="Subscriber token">
+    <Note> Learn how to build the token route in the [subscriber tokens quickstart](/platform/subscriber-tokens/quickstart). </Note>
+    ```typescript
+    import { Novu } from "@novu/js";
+
+    const novu = new Novu({
+      applicationIdentifier: "APPLICATION_IDENTIFIER",
+      tokenEndpoint: "/api/novu-token",
+    });
+    ```
+  </Tab>
   <Tab title="US">
     ```typescript
     import { Novu } from "@novu/js";
@@ -74,7 +90,8 @@ The Novu client provides methods to interact with notifications, preferences, an
 
   ```
   </Tab>
-  <Tab title="HMAC Encryption">
+  <Tab title="HMAC (legacy)">
+    <Note> HMAC is the legacy way to sign subscribers in. Use a subscriber token for new apps. See [Migrate from HMAC to subscriber tokens](/platform/subscriber-tokens/migrate-from-hmac). </Note>
     ```typescript
     import { Novu } from "@novu/js";
 
@@ -86,6 +103,25 @@ The Novu client provides methods to interact with notifications, preferences, an
     ```
   </Tab>
 </Tabs>
+
+### Sign out and sign in
+
+With a token source, follow your app's sign-in state without a page reload:
+
+| Member | Description |
+| --- | --- |
+| `signOut()` | Drops the session and cached data, closes the WebSocket, and stops renewing the token. Calls made while signed out fail with a `NovuError` whose `originalError` is a `SignedOutError`. |
+| `signIn()` | Asks the token source for a token at once and shows the user the token is for. Call it after a user signs in. Resolves when the session starts, and doesn't throw. |
+| `isSignedOut` | `true` after `signOut()`, or after the token source answered that nobody is signed in, until `signIn()`. |
+
+```typescript
+await novu.signOut();
+
+// Later, after the next user signs in to your app:
+await novu.signIn();
+```
+
+The SDK also signs out when your token route answers `401` or `403`, or when `getToken` returns `null`. See [Sign out and sign in](/platform/subscriber-tokens/token-route#sign-out-and-sign-in).
 
 ## Notifications
 
@@ -695,6 +731,8 @@ const { data: subscription } = await novu.subscriptions.get({
 #### create
 
 Create a new subscription to a topic. You can pass a list of preferences to filter specific workflows or tags.
+
+With a token source, `create` first asks your token route for a [topic grant](/platform/subscriber-tokens/token-route#subscribe-to-a-topic-with-a-topic-grant) with `{ topicKey }`. If your route refuses, `error` in the result is a `SubscriptionNotAllowedError`.
 
 | Property | Type | Description |
 | --- | --- | --- |

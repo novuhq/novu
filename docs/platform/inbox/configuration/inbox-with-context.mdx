@@ -38,6 +38,8 @@ Nested `data` is optional metadata for personalization. It is stored on the cont
 
 If a new context is passed from the [`<Inbox />`](/platform/inbox/configuration/inbox-with-context) that doesn’t already exist, Novu will automatically find or create it. This means you don’t have to manually set up contexts before using them, they are created just in time.
 
+With [subscriber tokens](/platform/subscriber-tokens), your token route creates the context instead, when it creates the token. While **Require signed subscriber tokens** is on, the browser can't create contexts or write context data.
+
 If a context already exists, Inbox session initialization reuses it without updating stored `data`. This prevents unintentional overwrites from the client. To change existing context metadata, update it through the [Contexts API](/api-reference/contexts/context-schema), Novu dashboard, or a server-side workflow trigger with inline `data`.
 
 This is particularly useful for:
@@ -87,7 +89,55 @@ Then, the notifications will be delivered to the [`<Inbox />`](/platform/inbox/c
 
 Because the context prop is set on the client-side, a malicious user could potentially tamper with it to view notifications from a different tenant.
 
-To prevent this, you must fetch the context details and contextHash from your server and pass them to the Inbox component.
+### Sign the context into a subscriber token
+
+With [subscriber tokens](/platform/subscriber-tokens), the token carries the context, and the browser can't change it:
+
+1. Pass only the context IDs to `NovuProvider` or `Inbox`, together with `tokenEndpoint` or `getToken`.
+2. The SDK sends the IDs to your token route: `{ "context": { "tenant": "acme-corp" } }`.
+3. Your route checks that the user may use every context ID in the request. It creates the token for the checked IDs, or answers `403`.
+4. Your route sets context `data` when it creates the token. The browser can't send `data` with a token.
+
+```tsx title="components/Notifications.tsx"
+import { Inbox, NovuProvider } from '@novu/react';
+
+<NovuProvider
+  applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+  tokenEndpoint="/api/novu-token"
+  context={{ tenant: 'acme-corp' }}
+>
+  <Inbox />
+</NovuProvider>
+```
+
+```ts title="app/api/novu-token/route.ts"
+const organization = await findOrganization(user, body.context.tenant);
+if (!organization) {
+  return Response.json({ error: 'Forbidden' }, { status: 403 });
+}
+
+const { result } = await novu.subscribers.tokens.create(
+  {
+    context: {
+      tenant: {
+        id: organization.id,
+        data: { name: organization.name, plan: organization.plan },
+      },
+    },
+  },
+  user.id
+);
+```
+
+Sending `data` replaces the context's stored data, the same way a trigger does. When the user switches organizations, change the `context` prop. The SDK asks your route for a new token. For the full route, see [Switch organizations](/platform/subscriber-tokens/token-route#switch-organizations) and [Set context data](/platform/subscriber-tokens/token-route#set-context-data).
+
+### Legacy: secure your context with `contextHash`
+
+<Warning>
+  `contextHash` is the legacy way to secure the context. It keeps working while **Require signed subscriber tokens** is off. To move to tokens, follow [Migrate from HMAC to subscriber tokens](/platform/subscriber-tokens/migrate-from-hmac).
+</Warning>
+
+With HMAC, you fetch the context details and `contextHash` from your server and pass them to the Inbox component.
 
 When HMAC is enabled on your in-app integration, `subscriberHash` is always required. `contextHash` is also required if you pass a `context` prop to `<Inbox />`. If you do not pass `context`, you only need `subscriberHash`.
 
@@ -143,7 +193,7 @@ const context = {
 ```
 
 <Note>
-  Learn how to secure your [`<Inbox />`](/platform/inbox/configuration/inbox-with-context) with HMAC encryption, refer to the [Prepare for Production](/platform/inbox/prepare-for-production) documentation.
+  To set up HMAC for the whole Inbox, see [Legacy: secure your Inbox with HMAC encryption](/platform/inbox/prepare-for-production#legacy-secure-your-inbox-with-hmac-encryption).
 </Note>
 
 ## Frequently asked questions
@@ -159,7 +209,7 @@ Frequently asked questions related to context in the Inbox component.
 
     1. If you trigger **with** context, initialize `<Inbox />` with the **same** context type/id pairs.
     2. If you trigger **without** context, do not pass a `context` prop to `<Inbox />`.
-    3. When a user switches tenants or orgs in your app, re-render `<Inbox />` with the updated context.
+    3. When a user switches tenants or orgs in your app, re-render `<Inbox />` with the updated context. With subscriber tokens, the SDK then asks your token route for a token for the new context.
 
     See the context matching table above for all combinations.
   </Accordion>
@@ -169,5 +219,7 @@ Frequently asked questions related to context in the Inbox component.
     `data` is optional metadata stored on the context. Use it for personalization, not for filtering.
 
     If you use `contextHash`, hash the exact `context` object you pass to `<Inbox />`. That is separate from notification matching.
+
+    With subscriber tokens, you pass only context IDs to `<Inbox />`. Your token route sets `data` when it creates the token.
   </Accordion>
 </AccordionGroup>

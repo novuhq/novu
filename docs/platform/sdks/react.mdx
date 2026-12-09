@@ -17,11 +17,16 @@ The main component for displaying notifications.
 
 ### Props
 
+To sign in with [subscriber tokens](/platform/subscriber-tokens), pass `tokenEndpoint` or `getToken`. With a token source, `subscriber`, `subscriberId`, `subscriberHash`, and `contextHash` are TypeScript errors. Inside a [`NovuProvider`](/platform/sdks/react/hooks/novu-provider), the Inbox uses the provider's session, and you don't pass these props to the Inbox.
+
 | Property | Type | Description |
 | --- | --- | --- |
 | `appearance` | `ReactInboxAppearance` |  |
-| `subscriberHash` | `string` |  |
-| `contextHash` | `string` |  |
+| `tokenEndpoint` | `string` | URL of your [token route](/platform/subscriber-tokens/token-route). Pass either `tokenEndpoint` or `getToken`. |
+| `getToken` | `GetToken` | Returns a new subscriber token from your backend. Receives `{}`, `{ context }`, or `{ topicKey }`. Return `null` when nobody is signed in. |
+| `initialToken` | `string` | A subscriber token your server rendered with the page. Used once, for the first session. |
+| `subscriberHash` | `string` | Legacy HMAC hash of the subscriber ID. Not allowed with a token source. |
+| `contextHash` | `string` | Legacy HMAC hash of the context. Not allowed with a token source. |
 | `backendUrl` | `string` |  |
 | `socketUrl` | `string` |  |
 | `socketOptions` | `NovuSocketOptions` |  |
@@ -32,12 +37,29 @@ The main component for displaying notifications.
 | `preferencesSort` | `PreferencesSort` |  |
 | `defaultSchedule` | `DefaultSchedule` |  |
 | `routerPush` | `RouterPush` |  |
-| `context` | `Partial<Record<string, ContextValue>>` |  |
+| `context` | `Partial<Record<string, ContextValue>>` | With a token source, pass context IDs only, such as `{ tenant: 'acme' }`. |
 | `subscriberId` | `string` |  |
-| `subscriber` | `string \| Subscriber` |  |
+| `subscriber` | `string \| Subscriber` | Not allowed with a token source. |
 | `applicationIdentifier` | `string` |  |
 
 ### Usage
+
+```tsx
+import { Inbox, NovuProvider } from "@novu/react";
+
+function NovuInbox() {
+  return (
+    <NovuProvider
+      applicationIdentifier="APPLICATION_IDENTIFIER"
+      tokenEndpoint="/api/novu-token"
+    >
+      <Inbox />
+    </NovuProvider>
+  );
+}
+```
+
+Without a token source, pass the subscriber to the Inbox:
 
 ```tsx
 import { Inbox } from "@novu/react";
@@ -533,6 +555,7 @@ function CustomInbox() {
 | `placementOffset` | `OffsetOptions` |  |
 | `topicKey` | `string` |  |
 | `identifier` | `string` |  |
+| `onCreateError` | `(error: unknown) => void` | Called when subscribing fails. With a subscriber token, a refused [topic grant](/platform/subscriber-tokens/token-route#subscribe-to-a-topic-with-a-topic-grant) passes a `SubscriptionNotAllowedError`. |
 | `preferences` | `UIPreference[]` |  |
 | `localization` | `SubscriptionLocalization` |  |
 | `appearance` | `ReactSubscriptionAppearance` |  |
@@ -556,11 +579,11 @@ import { NovuProvider, Subscription } from "@novu/react";
 function SubscriptionManager() {
   return (
     <NovuProvider
-      subscriber="SUBSCRIBER_ID"
       applicationIdentifier="APPLICATION_IDENTIFIER"
+      tokenEndpoint="/api/novu-token"
     >
       <Subscription
-      topic="product-updates"
+      topicKey="product-updates"
       identifier="user-preference-1"
       preferences={["workflow-one", "workflow-two"]}
       appearance={{
@@ -571,3 +594,5 @@ function SubscriptionManager() {
   );
 }
 ```
+
+With a token source, the SDK asks your token route for a topic grant when the user clicks **Subscribe**. See [Subscribe to a topic with a topic grant](/platform/subscriber-tokens/token-route#subscribe-to-a-topic-with-a-topic-grant).

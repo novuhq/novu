@@ -9,18 +9,62 @@ Usually, it's placed somewhere in the root of your application, which makes the 
 
 ## Props
 
+Pass `applicationIdentifier` and one way to sign in. In production, use `getToken` to sign in with [subscriber tokens](/platform/subscriber-tokens). With a token source, `subscriber`, `subscriberId`, `subscriberHash`, and `contextHash` are TypeScript errors.
+
 | Prop                  | Type      | Required | Description                                                    |
 | --------------------- | --------- | -------- | -------------------------------------------------------------- |
-| subscriberId          | string    | Yes      | The unique identifier of the subscriber                        |
 | applicationIdentifier | string    | Yes      | Your application identifier from Novu                          |
-| subscriberHash        | string    | No       | HMAC encryption hash for the subscriber                        |
+| getToken              | `(request: TokenRequest) => Promise<string \| null>` | No | Returns a new subscriber token from your [token route](/platform/subscriber-tokens/token-route). `request` is `{}`, `{ context }`, or `{ topicKey }`. Return `null` when nobody is signed in. Throw when the token can't be fetched. |
+| tokenEndpoint         | string    | No       | Absolute URL of your token route. Sends cookies only, so most apps use `getToken`. Pass either `tokenEndpoint` or `getToken`. |
+| context               | object    | No       | Context for filtering notifications. With a token source, pass IDs only, such as `{ tenant: 'acme' }`. |
+| subscriberId          | string    | No       | The unique identifier of the subscriber. Not allowed with a token source. |
+| subscriberHash        | string    | No       | Legacy. HMAC encryption hash for the subscriber. Not allowed with a token source. |
 | apiUrl            | string    | No       | Custom api url for self-hosted instances                   |
 | socketUrl             | string    | No       | Custom socket URL for self-hosted instances                    |
 | children              | ReactNode | Yes      | The child components that will have access to the Novu context |
 
+Subscriber tokens need React Native 0.74 or later. To sign out, call `useNovu().signOut()`. After the next user signs in, call `useNovu().signIn()`. See [Sign out and sign in](/platform/subscriber-tokens/token-route#sign-out-and-sign-in).
+
 ## Example Usage
 
 <Tabs>
+  <Tab title="Subscriber token">
+```tsx
+import { NovuProvider, type GetToken } from "@novu/react-native";
+
+const getToken: GetToken = async (request) => {
+  const response = await fetch("https://api.example.com/novu-token", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${await getAccessToken()}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(request),
+  });
+  if (response.status === 401) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(`Token route answered ${response.status}`);
+  }
+
+  const { token } = await response.json();
+
+  return token;
+};
+
+function App() {
+  return (
+    <NovuProvider
+      applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+      getToken={getToken}
+    >
+      {/* Your app components */}
+    </NovuProvider>
+  );
+}
+```
+  </Tab>
   <Tab title="US">
     ```tsx
 
@@ -55,9 +99,9 @@ Usually, it's placed somewhere in the root of your application, which makes the 
     ```
 
   </Tab>
-  <Tab title="HMAC Encryption">
+  <Tab title="HMAC (legacy)">
     <Note>
-      Read more about [HMAC Encryption](/platform/inbox/prepare-for-production#secure-your-inbox-with-hmac-encryption).
+      HMAC is the legacy way to sign subscribers in. Use a subscriber token for new apps. Read more about [HMAC Encryption](/platform/inbox/prepare-for-production#legacy-secure-your-inbox-with-hmac-encryption) and [migrating to subscriber tokens](/platform/subscriber-tokens/migrate-from-hmac).
     </Note>
 
     ```tsx

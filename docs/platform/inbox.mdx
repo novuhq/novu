@@ -93,7 +93,10 @@ You get the power of Novu's notification engine while building a user interface 
     Yes. The Inbox includes built-in preference management so subscribers can control which workflows and channels they receive notifications through.
   </Accordion>
   <Accordion title="How do I pass or update subscriber profile fields from the Inbox?">
-    Pass a `subscriber` object with fields such as `firstName`, `email`, `locale`, and `data`. New subscribers are created on the first session; updating an existing profile requires [HMAC encryption](/platform/inbox/prepare-for-production#secure-your-inbox-with-hmac-encryption) and `subscriberHash`.
+    Pass a `subscriber` object with fields such as `firstName`, `email`, `locale`, and `data`. New subscribers are created on the first session. Updating an existing profile requires a [subscriber token](/platform/subscriber-tokens/token-route#save-profile-fields), or legacy [HMAC encryption](/platform/inbox/prepare-for-production#legacy-secure-your-inbox-with-hmac-encryption) and `subscriberHash`. With a token, your token route sets the profile fields.
+  </Accordion>
+  <Accordion title="How do I secure the Inbox in production?">
+    Sign users in with [subscriber tokens](/platform/subscriber-tokens). Your backend creates a token for the signed-in user, and the Inbox signs in with it. Follow the [subscriber tokens quickstart](/platform/subscriber-tokens/quickstart).
   </Accordion>
   <Accordion title="What is the minimum React version required for the Inbox?">
     The [`@novu/react`](/platform/sdks/react) package requires **React 18.0.0 or later**. React 19 is also supported. React 17 and earlier versions are not supported.

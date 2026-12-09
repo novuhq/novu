@@ -1,11 +1,39 @@
 ---
 title: 'Prepare for Production'
-description: "Prepare your Novu Inbox for production by enabling HMAC encryption to secure subscriber sessions, removing branding, and configuring the component for scale."
+description: "Prepare your Novu Inbox for production by signing subscribers in with subscriber tokens, setting the right environment, and removing Novu branding."
 ---
 
-Before deploying the Inbox UI to production, you should secure your integration and configure the correct environment. You can also remove Novu's branding from your notifications.
+Before deploying the Inbox UI to production, secure it with subscriber tokens and configure the correct environment. You can also remove Novu's branding from your notifications.
 
 This ensures that your end users receive notifications safely, without exposure to unnecessary risks, and in a way that aligns with your product branding.
+
+## Secure your Inbox with subscriber tokens
+
+The browser knows your public `applicationIdentifier`, and anyone can guess a subscriber ID. Without a proof of who the user is, someone could open another user's Inbox.
+
+A [subscriber token](/platform/subscriber-tokens) is that proof. Your backend gets the token from Novu for the user who is signed in to your app, and the Inbox signs in with it. A token expires after at most one hour, and the SDK gets a new one before it ends.
+
+1. Add a token route to your backend. It finds the signed-in user and calls `subscribers.tokens.create` with your secret key.
+2. Pass the route to the Inbox:
+
+```tsx
+<NovuProvider
+  applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+  tokenEndpoint="/api/novu-token"
+>
+  <Inbox />
+</NovuProvider>
+```
+
+3. In the dashboard, go to [API Keys](https://dashboard.novu.co/api-keys). In the **Signed subscriber tokens** card, turn on **Require signed subscriber tokens**. Novu then refuses every Inbox that signs in without a token.
+
+Follow the [subscriber tokens quickstart](/platform/subscriber-tokens/quickstart) for the full steps. To scope the Inbox to an organization, let users subscribe to topics, or sign users out, see [Build your token route](/platform/subscriber-tokens/token-route).
+
+<Note>
+  New Production environments require signed subscriber tokens from the moment they're created, and you can't turn the requirement off. In an existing Production environment, turn the setting on after your token route is deployed. The **Signed subscriber tokens** card shows how many Inbox logins already use a token.
+</Note>
+
+If your app uses HMAC today, follow [Migrate from HMAC to subscriber tokens](/platform/subscriber-tokens/migrate-from-hmac).
 
 ## Set the correct environment
 
@@ -15,15 +43,21 @@ When preparing for deployment, choose the environment that will serve as your pr
 
 - Use the API keys for your selected production environment from the [API Keys](https://dashboard.novu.co/api-keys) page in your application.
 - Store keys in `.env` file or your server’s environment variables.
-- Confirm your `applicationIdentifier` and `subscriber` match the configuration for your chosen production environment.
+- Confirm your `applicationIdentifier` matches your chosen production environment. Create subscriber tokens with the secret key of the same environment.
 
 - Add these two props, if using the EU region:
   - `apiUrl` with value **https://eu.api.novu.co**
   - `socketUrl` with value **wss://eu.socket.novu.co**
 
-## Secure your Inbox with HMAC encryption
+<div id="secure-your-inbox-with-hmac-encryption" />
 
-When you add the Inbox to your application, you're required to pass:
+## Legacy: secure your Inbox with HMAC encryption
+
+<Warning>
+  HMAC is the legacy way to secure the Inbox. Use [subscriber tokens](#secure-your-inbox-with-subscriber-tokens) for new apps. HMAC keeps working while **Require signed subscriber tokens** is off. To move an existing app, follow [Migrate from HMAC to subscriber tokens](/platform/subscriber-tokens/migrate-from-hmac).
+</Warning>
+
+With HMAC, you pass these props to the Inbox:
 - `subscriberId`: Identifies the current subscriber.
 - `applicationIdentifier`: A public key to communicate with the notification feed API.
 
