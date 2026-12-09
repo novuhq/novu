@@ -669,38 +669,17 @@ When the user subscribes, through `<Subscription />`, `useCreateSubscription`, o
 4. If the user may not join, your route answers 403. A `getToken` function returns `null` or throws.
 5. The SDK sends the grant with the subscribe request. Novu creates the subscription for the topic named in the grant.
 
-```ts app/api/novu-token/route.ts
-export async function POST(request: Request) {
-  const user = await getSignedInUser(request); // your app's own session
-  if (!user) {
-    return Response.json({ error: 'not signed in' }, { status: 401 });
+```ts title="app/api/novu-token/route.ts"
+if (body.topicKey) {
+  if (!(await canJoinTopic(user, body.topicKey))) {
+    return Response.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  const body = await request.json();
-
-  if (typeof body.topicKey === 'string') {
-    if (!(await canJoinTopic(user, body.topicKey))) {
-      return Response.json({ error: 'not allowed' }, { status: 403 });
-    }
-
-    const response = await fetch(`https://api.novu.co/v2/subscribers/${encodeURIComponent(user.id)}/tokens`, {
-      method: 'POST',
-      headers: {
-        Authorization: `ApiKey ${process.env.NOVU_SECRET_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ topic: body.topicKey }),
-    });
-    const { data } = await response.json();
-
-    return Response.json({ token: data.token });
-  }
-
-  // Login token requests: see the token route guide
+  return Response.json({ token: await createTopicGrant(user.id, body.topicKey) });
 }
 ```
 
-`getSignedInUser` and `canJoinTopic` stand for your app's own session and permission checks. For the login token part of the route and for every server language, see [Build the token route](/platform/subscriber-tokens/token-route).
+`canJoinTopic` stands for your app's own permission check. `createTopicGrant` calls `POST /v2/subscribers/{subscriberId}/tokens` with `{ "topic": topicKey }` and checks Novu's answer. Copy it, and the rest of the route, from [A complete route](/platform/subscriber-tokens/token-route#a-complete-route). The server SDKs don't accept `topic` yet.
 
 A refusal doesn't sign the user out. Only the subscribe fails, and the button stays on **Subscribe**. The SDK reports a refusal from your route, or a grant that Novu rejects, as `SubscriptionNotAllowedError`:
 

@@ -78,13 +78,13 @@ Each environment has a setting called **Require signed subscriber tokens**. You 
 - **Off:** Novu accepts tokens, HMAC hashes, and (if HMAC is off for your In-App integration) a plain subscriber ID.
 - **On:** Novu accepts only tokens. A browser without a token can't sign in, can't create subscribers, and can't write context data.
 
-Turning the setting on asks you to confirm. Turning it off takes effect at once.
+Turning the setting on asks you to confirm. Turning it off needs no confirmation. Either change reaches every Novu server within about a minute.
 
 Environments behave differently:
 
 - **Development environments** don't require tokens by default. Turn the setting on in Development to test your token route before you deploy.
 - **Existing Production environments** keep the setting off until you turn it on. You can turn it off again at any time. Production shows how many Inbox logins already use a token, so you can see when your app is ready.
-- **New Production environments** require signed subscriber tokens from the moment they're created, and you can't turn the requirement off.
+- **Production environments created after subscriber tokens become generally available** require signed subscriber tokens from the moment they're created, and you can't turn the requirement off.
 
 For the full list of what changes when the setting is on, see [Errors](/platform/subscriber-tokens/token-route#errors).
 

@@ -39,45 +39,13 @@ The agent's access mode decides who gets a reply instead. On Web Chat, every per
 
 ## Let visitors who aren't signed in use Web Chat
 
-A visitor who isn't signed in still needs a subscriber token. Your backend makes up a guest subscriber id and mints a token for it.
+A visitor who isn't signed in still needs a subscriber token. Your backend makes up a guest subscriber ID and mints a token for it:
 
-1. Read a guest id from a cookie. If there is none, create a random id and set the cookie.
-2. Mint a token for that id with `subscriber: { data: { guest: true } }`.
+1. Read the guest ID from a cookie that your server signed, and check the signature. If the cookie is missing or the signature doesn't match, create a new ID that starts with `guest-` and set a signed cookie.
+2. Mint a token for that ID with `subscriber: { data: { guest: true } }`.
 3. Return the token like any other token.
 
-```ts
-import { randomUUID } from 'node:crypto';
-import { cookies } from 'next/headers';
-import { Novu } from '@novu/api';
-
-const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
-
-export async function POST() {
-  const user = await getSignedInUser();
-
-  if (user) {
-    const { result } = await novu.subscribers.tokens.create({}, user.id);
-
-    return Response.json({ token: result.token });
-  }
-
-  const cookieStore = await cookies();
-  let guestId = cookieStore.get('novu_guest_id')?.value;
-  if (!guestId) {
-    guestId = `guest-${randomUUID()}`;
-    cookieStore.set('novu_guest_id', guestId, { httpOnly: true, sameSite: 'lax', secure: true });
-  }
-
-  const { result } = await novu.subscribers.tokens.create(
-    { subscriber: { data: { guest: true } } },
-    guestId
-  );
-
-  return Response.json({ token: result.token });
-}
-```
-
-`getSignedInUser` is your own session lookup.
+The cookie must be signed. The browser controls every cookie, so a route that trusts a plain guest ID cookie lets anyone set it to a real user's subscriber ID and open that user's session. See [Sign in guests](/platform/subscriber-tokens/token-route#sign-in-guests) for a complete route that signs and checks the cookie.
 
 Novu saves `data.guest` on the guest subscriber when the browser exchanges the token. An agent can refuse guests with this access rule:
 

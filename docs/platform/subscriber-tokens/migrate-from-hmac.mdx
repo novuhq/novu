@@ -28,7 +28,7 @@ After you turn on **Require signed subscriber tokens**, the per-integration HMAC
 
 My app signs Novu frontend sessions with `subscriberHash`, `contextHash`, or `agentHash`. Move it to Novu subscriber tokens:
 
-1. Add a backend route at `/api/novu-token` that answers `POST` for the user signed in to my app. Read the user from my app's own session, never from the request body. Mint the token with `POST https://api.novu.co/v2/subscribers/{subscriberId}/tokens` and my secret key `YOUR_NOVU_SECRET_KEY` (use the `@novu/api` SDK in Node.js: `novu.subscribers.tokens.create(body, subscriberId)`). Answer `200 { "token": "..." }`. Answer 401 when nobody is signed in.
+1. Add a backend route at `/api/novu-token` that answers `POST` for the user signed in to my app. Read the user from my app's own session, never from the request body. Mint the token with `POST https://api.novu.co/v2/subscribers/{subscriberId}/tokens` and my secret key, read from the `NOVU_SECRET_KEY` server environment variable (use the `@novu/api` SDK in Node.js: `novu.subscribers.tokens.create(body, subscriberId)`). Answer `200 { "token": "..." }`. Answer 401 when nobody is signed in.
 2. When the body has `context`, check that the user may use every context id in it, build the context from the checked ids plus any `data` my server owns, and mint with that `context`. Answer 403 otherwise.
 3. When the body has `topicKey`, check that the user may join that topic, then mint a topic grant by sending `{ "topic": topicKey }` to the same endpoint with `fetch`. The server SDKs don't accept `topic` yet. Answer 403 otherwise.
 4. On `NovuProvider` (or the standalone `Inbox`), replace `subscriber`, `subscriberHash`, and `contextHash` with `tokenEndpoint="/api/novu-token"`. Keep `applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"`. Pass `context` with ids only.
@@ -39,7 +39,7 @@ Follow https://docs.novu.co/platform/subscriber-tokens/token-route for the route
 </Prompt>
 
 <Note>
-  Replace `YOUR_APPLICATION_IDENTIFIER` and `YOUR_NOVU_SECRET_KEY` with the values on the **API Keys** page in the Novu dashboard.
+  Replace `YOUR_APPLICATION_IDENTIFIER`, and set the `NOVU_SECRET_KEY` server environment variable, with the values on the **API Keys** page in the Novu dashboard.
 </Note>
 
 ## Migrate an environment
@@ -60,7 +60,7 @@ Follow https://docs.novu.co/platform/subscriber-tokens/token-route for the route
 
     Add a backend route that mints a subscriber token for the signed-in user. It handles three request bodies: `{}` for a login token, `{ "context": { ... } }` when the app passes `context`, and `{ "topicKey": "..." }` when the user clicks **Subscribe**.
 
-    Follow [Build the token route](/platform/subscriber-tokens/token-route) for the route code in every server language.
+    Follow [Build your token route](/platform/subscriber-tokens/token-route) for the route code in every server language.
 
     Keep your HMAC code. You need it until the migration is done and for a [roll back](#roll-back).
   </Step>
@@ -96,7 +96,7 @@ Follow https://docs.novu.co/platform/subscriber-tokens/token-route for the route
     +const chat = useWebChat({ agentId: 'support' });
     ```
 
-    If your tenant admins connect a shared Slack or Microsoft Teams workspace, mint their login token with `scope: ['channels:shared']`. See [Build the token route](/platform/subscriber-tokens/token-route) for the scope and for topic grants.
+    If your tenant admins connect a shared Slack or Microsoft Teams workspace, mint their login token with `scope: ['channels:shared']`. See [Build your token route](/platform/subscriber-tokens/token-route) for the scope and for topic grants.
 
     While **Require signed subscriber tokens** is off, Novu accepts hash sessions too, so clients that still send a hash keep working.
   </Step>
@@ -412,7 +412,7 @@ Follow https://docs.novu.co/platform/subscriber-tokens/token-route for the route
 
 ## Roll back
 
-Turn off **Require signed subscriber tokens** on the **API Keys** page. The change is immediate and needs no confirmation. Hash sessions work again, and the HMAC switches on your integrations return with their stored values.
+Turn off **Require signed subscriber tokens** on the **API Keys** page. The change needs no confirmation and reaches every Novu server within about a minute. Hash sessions work again, and the HMAC switches on your integrations return with their stored values.
 
 A roll back helps only while your backend still computes hashes and an app version still sends them. Keep the hash code until you no longer need a way back.
 
@@ -420,6 +420,6 @@ A roll back helps only while your backend still computes hashes and an app versi
 
 Existing Production environments keep working with hashes until you turn the setting on, and you can turn it off again.
 
-A Production environment created after subscriber tokens are generally available requires signed subscriber tokens from the start. You can't turn the requirement off in the dashboard or through the API. Apps that use such an environment must use subscriber tokens from day one.
+A Production environment created after subscriber tokens become generally available requires signed subscriber tokens from the start. You can't turn the requirement off in the dashboard or through the API. Apps that use such an environment must use subscriber tokens from day one.
 
 Development environments don't require tokens by default. Turn the setting on in Development to test your app before you deploy it.

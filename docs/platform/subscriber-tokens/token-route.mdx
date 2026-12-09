@@ -43,7 +43,9 @@ const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
 
 // The server SDKs can't send `topic` yet, so topic grants use the REST endpoint.
 async function createTopicGrant(subscriberId: string, topicKey: string): Promise<string> {
-  const response = await fetch(`https://api.novu.co/v2/subscribers/${encodeURIComponent(subscriberId)}/tokens`, {
+  // Use https://eu.api.novu.co for the EU region.
+  const apiUrl = process.env.NOVU_API_URL ?? 'https://api.novu.co';
+  const response = await fetch(`${apiUrl}/v2/subscribers/${encodeURIComponent(subscriberId)}/tokens`, {
     method: 'POST',
     headers: { Authorization: `ApiKey ${process.env.NOVU_SECRET_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ topic: topicKey }),
@@ -79,7 +81,7 @@ export async function POST(request: Request) {
 
   // A login token. Check every context type the browser asks for.
   let context: SignedContext | undefined;
-  if (body.context) {
+  if (body.context && Object.keys(body.context).length > 0) {
     context = {};
     for (const [type, id] of Object.entries(body.context)) {
       if (type === 'tenant') {
@@ -546,29 +548,64 @@ Connect buttons use the session of the provider. The subscriber and the context 
 
 Some apps let visitors use [Web Chat](/agents/channels/web-chat) before they sign in. Your backend can make up a guest subscriber ID, keep it in a cookie, and create a token for it. The guest keeps their conversation for as long as the cookie lives.
 
+<Warning>
+  Sign the guest cookie, and check the signature before you create a token. The browser controls every cookie. If your route trusts a plain `guest_id` cookie, anyone can set it to a real user's subscriber ID and get a token for that user's Inbox, connections, and conversations. Treat an unsigned cookie like the request body: never take a subscriber ID from it.
+</Warning>
+
+The route below signs the guest ID with an HMAC of a server secret (`GUEST_COOKIE_SECRET`). It accepts the cookie only when the signature matches and the ID starts with `guest-`, so a guest can never become one of your users.
+
 ```ts title="app/api/novu-token/route.ts"
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
+
+const GUEST_COOKIE = 'guest_id';
+
+function sign(id: string): string {
+  return createHmac('sha256', process.env.GUEST_COOKIE_SECRET!).update(id).digest('base64url');
+}
+
+// Returns the guest ID only when the cookie carries a valid signature.
+function readGuestId(cookie: string | undefined): string | undefined {
+  const [id, signature] = cookie?.split('.') ?? [];
+  if (!id?.startsWith('guest-') || !signature) {
+    return undefined;
+  }
+  const expected = Buffer.from(sign(id));
+  const received = Buffer.from(signature);
+
+  return expected.length === received.length && timingSafeEqual(expected, received) ? id : undefined;
+}
 
 export async function POST() {
   const user = await getCurrentUser();
-  const cookieStore = await cookies();
+  if (user) {
+    const { result } = await novu.subscribers.tokens.create({}, user.id);
 
-  let subscriberId = user?.id;
-  let guest = false;
-  if (!subscriberId) {
-    subscriberId = cookieStore.get('guest_id')?.value ?? `guest-${crypto.randomUUID()}`;
-    cookieStore.set('guest_id', subscriberId, { httpOnly: true, sameSite: 'lax', secure: true });
-    guest = true;
+    return Response.json({ token: result.token });
   }
 
-  const { result } = await novu.subscribers.tokens.create(
-    guest ? { subscriber: { data: { guest: true } } } : {},
-    subscriberId
-  );
+  const cookieStore = await cookies();
+  let guestId = readGuestId(cookieStore.get(GUEST_COOKIE)?.value);
+  if (!guestId) {
+    guestId = `guest-${randomUUID()}`;
+    cookieStore.set(GUEST_COOKIE, `${guestId}.${sign(guestId)}`, { httpOnly: true, sameSite: 'lax', secure: true });
+  }
+
+  const { result } = await novu.subscribers.tokens.create({ subscriber: { data: { guest: true } } }, guestId);
 
   return Response.json({ token: result.token });
 }
-``` An agent can refuse guests with an [access rule](/agents/channels/access) on `subscriber.data.guest`. Add a rate limit to your route for guests. Novu also rate-limits token requests.
+```
+
+If your framework has signed or encrypted sessions, such as `iron-session` or a signed cookie in Express, store the guest ID there instead of writing the HMAC yourself.
+
+An agent can refuse guests with an [access rule](/agents/channels/access) on `subscriber.data.guest`:
+
+```json
+{ "!": { "var": "subscriber.data.guest" } }
+```
+
+Add a rate limit to the guest branch of your route, for example per IP address. Novu also rate-limits token requests with the same limit as triggers.
 
 A static site with no backend can't create tokens. It can't use Web Chat once the environment requires signed subscriber tokens.
 

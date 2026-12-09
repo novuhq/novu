@@ -38,7 +38,7 @@ To sign in with [subscriber tokens](/platform/subscriber-tokens), pass `tokenEnd
 | `defaultSchedule` | `DefaultSchedule` |  |
 | `routerPush` | `RouterPush` |  |
 | `context` | `Partial<Record<string, ContextValue>>` | With a token source, pass context IDs only, such as `{ tenant: 'acme' }`. |
-| `subscriberId` | `string` |  |
+| `subscriberId` | `string` | Not allowed with a token source. |
 | `subscriber` | `string \| Subscriber` | Not allowed with a token source. |
 | `applicationIdentifier` | `string` |  |
 

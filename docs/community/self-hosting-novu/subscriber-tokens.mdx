@@ -110,7 +110,7 @@ To rotate from key A to key B, roll out each step to every API instance before y
 
 1. Set `NOVU_TOKEN_SIGNING_KEYS=A,B`. Key A still signs. Key B is added for verification.
 2. Set `NOVU_TOKEN_SIGNING_KEYS=B,A`. Key B signs new tokens. Key A still verifies the tokens it signed.
-3. Set `NOVU_TOKEN_SIGNING_KEYS=B` once the tokens signed with key A have expired, one hour after step 2.
+3. Set `NOVU_TOKEN_SIGNING_KEYS=B` once every token signed with key A has expired, 24 hours after step 2. Subscriber tokens last at most one hour, but the same keys also sign other Novu tokens, such as provider setup links, that last up to 24 hours.
 
 Keep step 1 rolled out for at least 10 minutes before you start step 2. Socket servers cache the public keys for up to 5 minutes and fetch them again at most every 30 seconds. A socket server that doesn't know key B yet refuses sessions signed with it.
 

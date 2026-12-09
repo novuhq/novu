@@ -282,7 +282,7 @@ To see what the setting blocks, change `NovuProvider` for a moment to sign in wi
 
 Reload. The Inbox doesn't load. In the **Network** tab, the request to `/v1/inbox/session` answers `403` with the error `subscriber_token_required`. Change `NovuProvider` back to `tokenEndpoint`.
 
-Turn the setting on in Production only after your token route is deployed. New Production environments require tokens from the start. For an app that already uses HMAC, follow [Migrate from HMAC](/platform/subscriber-tokens/migrate-from-hmac).
+Turn the setting on in Production only after your token route is deployed. Production environments created after subscriber tokens become generally available require tokens from the start. For an app that already uses HMAC, follow [Migrate from HMAC](/platform/subscriber-tokens/migrate-from-hmac).
 </Step>
 </Steps>
 

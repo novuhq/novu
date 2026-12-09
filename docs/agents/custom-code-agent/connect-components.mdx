@@ -57,13 +57,13 @@ Mint the scope only for the tenant's admins. In your token route:
 const { result } = await novu.subscribers.tokens.create(
   {
     context: { tenant: org.id },
-    scope: isOrgAdmin(user, org) ? ['channels:shared'] : undefined,
+    scope: isAdmin(user, org) ? ['channels:shared'] : undefined,
   },
   user.id
 );
 ```
 
-`isOrgAdmin` is your own check. Novu enforces the scope only while the environment requires signed subscriber tokens. Without the scope, Novu answers `403 channels_shared_scope_required`. See [Token route](/platform/subscriber-tokens/token-route) for the full route.
+`isAdmin` is your own check. Novu enforces the scope only while the environment requires signed subscriber tokens. Without the scope, Novu answers `403 channels_shared_scope_required`. See [Let admins manage shared connections](/platform/subscriber-tokens/token-route#let-admins-manage-shared-connections) for the full route.
 
 ## Slack connect button
 
