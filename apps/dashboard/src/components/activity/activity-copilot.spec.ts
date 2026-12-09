@@ -55,11 +55,23 @@ describe('buildRequestsViewing', () => {
 
   it('keeps only the request filters set in the URL', () => {
     const searchParams = new URLSearchParams(
-      'selectedLogId=req_1&status=400&status=500&urlPattern=/v1/events&dateRange=7d&limit=50'
+      'selectedLogId=req_1&status=400&status=500&endpoint=/v1/subscribers&method=GET&apiKeyLast4=1a2b&dateRange=7d&limit=50'
     );
 
     expect(buildRequestsViewing(searchParams)).toEqual({
-      filters: { status: ['400', '500'], urlPattern: '/v1/events', dateRange: '7d' },
+      filters: {
+        status: ['400', '500'],
+        endpoint: '/v1/subscribers',
+        method: 'GET',
+        apiKeyLast4: '1a2b',
+        dateRange: '7d',
+      },
+    });
+  });
+
+  it("keeps the exact route a link's urlPattern sets", () => {
+    expect(buildRequestsViewing(new URLSearchParams('urlPattern=/v1/events/trigger'))).toEqual({
+      filters: { urlPattern: '/v1/events/trigger' },
     });
   });
 

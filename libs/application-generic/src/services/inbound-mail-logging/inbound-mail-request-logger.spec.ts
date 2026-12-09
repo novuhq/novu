@@ -99,6 +99,7 @@ describe('InboundMailRequestLogger', () => {
       expect(row.path).toBe('/inbound-mail/domain-route');
       expect(row.transaction_id).toBe('txn_1');
       expect(row.duration_ms).toBe(42);
+      expect(row.api_key_last4).toBe('');
       expect(context).toEqual({ organizationId: 'org_1', environmentId: 'env_1' });
 
       // request_body carries metadata only; never the raw html/text bodies (PII).

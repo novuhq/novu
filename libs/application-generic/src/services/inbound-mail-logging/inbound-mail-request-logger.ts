@@ -228,6 +228,7 @@ export class InboundMailRequestLogger {
       auth_type: '',
       duration_ms: context.durationMs,
       source: RequestLogSourceEnum.INBOUND_EMAIL,
+      api_key_last4: '',
     };
   }
 

@@ -1,7 +1,9 @@
+import { RiKey2Line } from 'react-icons/ri';
 import { TableCell, TableRow } from '@/components/primitives/table';
 import { TimeDisplayHoverCard } from '@/components/time-display-hover-card';
 import { formatDateSimple } from '@/utils/format-date';
 import { RequestLog } from '../../types/logs';
+import { formatApiKeyEnding } from './api-key-ending';
 import { HttpStatusBadge } from './http-status-badge';
 import { MethodBadge } from './method-badge';
 
@@ -12,6 +14,8 @@ type LogsTableRowProps = {
 };
 
 export function LogsTableRow({ log, onClick, isSelected }: LogsTableRowProps) {
+  const apiKeyEnding = formatApiKeyEnding(log.apiKeyLast4);
+
   return (
     <TableRow
       className={`cursor-pointer hover:bg-neutral-50 ${isSelected ? 'bg-bg-weak' : ''}`}
@@ -22,6 +26,15 @@ export function LogsTableRow({ log, onClick, isSelected }: LogsTableRowProps) {
           <HttpStatusBadge statusCode={log.statusCode} />
           <MethodBadge method={log.method} />
           <span className="text-text-sub font-code text-label-xs">{log.path}</span>
+          {apiKeyEnding && (
+            <span
+              className="text-text-soft font-code text-label-xs ml-auto flex shrink-0 items-center gap-1"
+              title={`Secret key ending in ${apiKeyEnding}`}
+            >
+              <RiKey2Line className="size-3" />
+              {apiKeyEnding}
+            </span>
+          )}
         </div>
       </TableCell>
       <TableCell className="text-text-soft text-label-xs font-code w-[200px] px-2 py-1.5">
