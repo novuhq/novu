@@ -92,8 +92,15 @@ const createBackend = () => {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
-const mount = (name: 'Notifications' | 'Preferences' | 'SubscriptionPreferences') => {
-  const novuUI = new NovuUI({ options: { applicationIdentifier: 'app', tokenEndpoint: TOKEN_ENDPOINT } });
+type Mounted = 'Notifications' | 'Preferences' | 'GroupedPreferences' | 'SubscriptionPreferences';
+
+const mount = (mounted: Mounted) => {
+  const name = mounted === 'GroupedPreferences' ? 'Preferences' : mounted;
+  const novuUI = new NovuUI({
+    options: { applicationIdentifier: 'app', tokenEndpoint: TOKEN_ENDPOINT },
+    preferenceGroups:
+      mounted === 'GroupedPreferences' ? [{ name: 'Billing', filter: { workflowIds: ['invoice'] } }] : undefined,
+  });
   const element = document.createElement('div');
   document.body.appendChild(element);
   const props = name === 'SubscriptionPreferences' ? { topicKey: 'release-notes' } : {};
@@ -136,6 +143,7 @@ describe('Inbox components on a token session whose sign-in failed', () => {
   it.each([
     ['Notifications', 'Your order shipped'],
     ['Preferences', 'Global Preferences'],
+    ['GroupedPreferences', 'Global Preferences'],
     ['SubscriptionPreferences', 'Subscribe'],
   ] as const)(
     '%s shows an error instead of its empty state, and "Try again" signs in at once and loads it',
@@ -179,6 +187,23 @@ describe('Inbox components on a token session whose sign-in failed', () => {
 
     backend.releaseTokenRoute();
     await vi.waitFor(() => expect(element.textContent).toContain('Your order shipped'));
+
+    novuUI.unmount();
+  });
+
+  it('shows the error again, after one more token-route call, when "Try again" fails too', async () => {
+    const backend = createBackend();
+    backend.setTokenRouteStatus(500);
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const { novuUI, element } = mount('Notifications');
+    await vi.waitFor(() => expect(retryButton(element)).not.toBeNull());
+
+    retryButton(element)?.click();
+    await vi.waitFor(() => expect(retryButton(element)).not.toBeNull());
+    await settle();
+
+    expect(backend.calls).toEqual(['token-route', 'token-route']);
+    expect(showsAnEmptyState(element)).toBe(false);
 
     novuUI.unmount();
   });
