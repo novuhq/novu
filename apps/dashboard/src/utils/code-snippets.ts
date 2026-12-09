@@ -50,7 +50,6 @@ const safeParsePayload = (payload: string) => {
   }
 };
 
-/** The `new Novu({ … })` option after `secretKey` that points `@novu/api` at this dashboard's region or server. */
 export function novuServerOption(): string {
   if (IS_EU) {
     return `,\n  serverIdx: 1`;

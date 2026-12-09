@@ -1,9 +1,10 @@
 import { RiAngularjsFill, RiJavascriptFill, RiNextjsFill, RiReactjsFill, RiRemixRunFill } from 'react-icons/ri';
 import { API_HOSTNAME, IS_EU } from '@/config';
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
-import { type InboxAuth, TOKEN_ENDPOINT_PATH, tokenRouteSnippet } from '@/utils/subscriber-token-setup';
+import { INBOX_IDENTITY, type InboxAuth, tokenRouteSnippet } from '@/utils/subscriber-token-setup';
 import { Language } from '../primitives/code-block';
-import { getFrameworkPrompt } from './ai-prompts/simple-prompt-getter';
+import { type FrameworkSetup, getFrameworkPrompt } from './ai-prompts/simple-prompt-getter';
+import type { InstallationMethod } from './inbox-framework-guide/types';
 
 export interface Framework {
   name: string;
@@ -53,15 +54,6 @@ function optionalObjectProps(indent: string): string {
   return `${!isDefaultApi ? `\n${indent}${`backendUrl: '${API_HOSTNAME}',`}` : ''}${!isDefaultWs ? `\n${indent}${`socketUrl: '${websocketUrl}',`}` : ''}`;
 }
 
-/** The props that say who the user is: the token route's path with subscriber tokens, else the subscriber id. */
-function identityAttrProp(auth: InboxAuth): string {
-  return auth === 'token' ? `tokenEndpoint="${TOKEN_ENDPOINT_PATH}"` : 'subscriberId="YOUR_SUBSCRIBER_ID"';
-}
-
-function identityObjectProp(auth: InboxAuth): string {
-  return auth === 'token' ? `tokenEndpoint: '${TOKEN_ENDPOINT_PATH}',` : "subscriber: 'YOUR_SUBSCRIBER_ID',";
-}
-
 const tokenRouteStep = (): InstallationStep => ({
   title: 'Add the token route to your backend',
   description:
@@ -71,26 +63,19 @@ const tokenRouteStep = (): InstallationStep => ({
   codeTitle: 'novu-token.ts',
 });
 
+type GuideSetup = Omit<FrameworkSetup, 'frameworkName'> & { installationMethod: InstallationMethod };
+
 function stepsByMethod(
-  installationMethod: 'cli' | 'manual' | 'ai-assist',
-  manualSteps: InstallationStep[],
   frameworkName: string,
-  applicationIdentifier: string | undefined,
-  subscriberId: string | undefined,
-  auth: InboxAuth
+  manualSteps: InstallationStep[],
+  { installationMethod, ...setup }: GuideSetup
 ): InstallationStep[] {
-  if (installationMethod === 'cli') return [commonCLIInstallStep()];
+  const { guide } = INBOX_IDENTITY[setup.auth];
+  if (installationMethod === 'cli' && guide.offersCli) return [commonCLIInstallStep()];
   if (installationMethod === 'ai-assist') {
-    return [
-      commonAIAssistInstallStep(
-        frameworkName,
-        applicationIdentifier || 'YOUR_APPLICATION_IDENTIFIER',
-        subscriberId || 'YOUR_SUBSCRIBER_ID',
-        auth
-      ),
-    ];
+    return [commonAIAssistInstallStep({ ...setup, frameworkName })];
   }
-  if (auth !== 'token') return manualSteps;
+  if (guide.kind === 'subscriberId') return manualSteps;
 
   const [install, ...rest] = manualSteps;
 
@@ -131,46 +116,50 @@ const commonCLIInstallStep = (): InstallationStep => ({
   codeTitle: 'Terminal',
 });
 
-const commonAIAssistInstallStep = (
-  frameworkName: string,
-  applicationIdentifier: string,
-  subscriberId: string,
-  auth: InboxAuth
-): InstallationStep => ({
-  title: 'Let your AI do the setup',
-  description: `Copy this quick-start guide as a prompt for LLMs inside your IDE to implement Novu in your application.`,
-  buttonText: 'Copy AI prompt',
-  copyText: getFrameworkPrompt(frameworkName, applicationIdentifier, IS_EU ? 'eu' : 'us', subscriberId, auth),
-  codeLanguage: 'shell',
-  applicationIdentifier,
-  subscriberId,
-  auth,
-});
+const commonAIAssistInstallStep = ({ frameworkName, auth, ...ids }: FrameworkSetup): InstallationStep => {
+  const applicationIdentifier = ids.applicationIdentifier || 'YOUR_APPLICATION_IDENTIFIER';
+  const subscriberId = ids.subscriberId || 'YOUR_SUBSCRIBER_ID';
 
-export const getFrameworks = (
-  installationMethod: 'cli' | 'manual' | 'ai-assist',
-  applicationIdentifier: string | undefined,
-  subscriberId: string | undefined,
-  auth: InboxAuth
-): Framework[] => [
-  {
-    name: 'Next.js',
-    icon: <RiNextjsFill className="h-8 w-8 text-black" />,
-    selected: true,
-    installSteps: stepsByMethod(
-      installationMethod,
-      [
-        commonInstallStep('@novu/nextjs'),
-        {
-          title: 'Add the inbox code to your Next.js app',
-          description: 'Inbox utilizes the Next.js router to enable navigation within your notifications.',
-          code: `import { Inbox } from '@novu/nextjs';
+  return {
+    title: 'Let your AI do the setup',
+    description: `Copy this quick-start guide as a prompt for LLMs inside your IDE to implement Novu in your application.`,
+    buttonText: 'Copy AI prompt',
+    copyText: getFrameworkPrompt({
+      frameworkName,
+      applicationIdentifier,
+      subscriberId,
+      auth,
+      region: IS_EU ? 'eu' : 'us',
+    }),
+    codeLanguage: 'shell',
+    applicationIdentifier,
+    subscriberId,
+    auth,
+  };
+};
+
+export const getFrameworks = (setup: GuideSetup): Framework[] => {
+  const { guide } = INBOX_IDENTITY[setup.auth];
+
+  return [
+    {
+      name: 'Next.js',
+      icon: <RiNextjsFill className="h-8 w-8 text-black" />,
+      selected: true,
+      installSteps: stepsByMethod(
+        'Next.js',
+        [
+          commonInstallStep('@novu/nextjs'),
+          {
+            title: 'Add the inbox code to your Next.js app',
+            description: 'Inbox utilizes the Next.js router to enable navigation within your notifications.',
+            code: `import { Inbox } from '@novu/nextjs';
 
 function Novu() {
   return (
     <Inbox
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      ${identityAttrProp(auth)}${optionalAttrProps('      ')}
+      ${guide.jsxProp('YOUR_SUBSCRIBER_ID')}${optionalAttrProps('      ')}
       appearance={{
         variables: {
           colorPrimary: "YOUR_PRIMARY_COLOR",
@@ -180,29 +169,26 @@ function Novu() {
     />
   );
 }`,
-          codeLanguage: 'tsx',
-          codeTitle: 'Inbox.tsx',
-          tip: customizationTip,
-        },
-      ],
-      'Next.js',
-      applicationIdentifier,
-      subscriberId,
-      auth
-    ),
-  },
-  {
-    name: 'React',
-    icon: <RiReactjsFill className="h-8 w-8 text-[#61DAFB]" />,
-    installSteps: stepsByMethod(
-      installationMethod,
-      [
-        commonInstallStep('@novu/react'),
-        {
-          title: 'Add the inbox code to your React app',
-          description:
-            'Inbox utilizes the routerPush prop and your preferred router to enable navigation within your notifications.',
-          code: `import { Inbox } from '@novu/react';
+            codeLanguage: 'tsx',
+            codeTitle: 'Inbox.tsx',
+            tip: customizationTip,
+          },
+        ],
+        setup
+      ),
+    },
+    {
+      name: 'React',
+      icon: <RiReactjsFill className="h-8 w-8 text-[#61DAFB]" />,
+      installSteps: stepsByMethod(
+        'React',
+        [
+          commonInstallStep('@novu/react'),
+          {
+            title: 'Add the inbox code to your React app',
+            description:
+              'Inbox utilizes the routerPush prop and your preferred router to enable navigation within your notifications.',
+            code: `import { Inbox } from '@novu/react';
 import { useNavigate } from 'react-router-dom';
 
 function Novu() {
@@ -211,7 +197,7 @@ function Novu() {
   return (
     <Inbox
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      ${identityAttrProp(auth)}${optionalAttrProps('      ')}
+      ${guide.jsxProp('YOUR_SUBSCRIBER_ID')}${optionalAttrProps('      ')}
       routerPush={(path: string) => navigate(path)}
       appearance={{
         variables: {
@@ -222,28 +208,25 @@ function Novu() {
     />
   );
 }`,
-          codeLanguage: 'tsx',
-          codeTitle: 'Inbox.tsx',
-          tip: customizationTip,
-        },
-      ],
-      'React',
-      applicationIdentifier,
-      subscriberId,
-      auth
-    ),
-  },
-  {
-    name: 'Remix',
-    icon: <RiRemixRunFill className="h-8 w-8 text-black" />,
-    installSteps: stepsByMethod(
-      installationMethod,
-      [
-        commonInstallStep('@novu/react'),
-        {
-          title: 'Add the inbox code to your Remix app',
-          description: 'Inbox utilizes the routerPush prop to enable navigation within your notifications.',
-          code: `import { Inbox } from '@novu/react';
+            codeLanguage: 'tsx',
+            codeTitle: 'Inbox.tsx',
+            tip: customizationTip,
+          },
+        ],
+        setup
+      ),
+    },
+    {
+      name: 'Remix',
+      icon: <RiRemixRunFill className="h-8 w-8 text-black" />,
+      installSteps: stepsByMethod(
+        'Remix',
+        [
+          commonInstallStep('@novu/react'),
+          {
+            title: 'Add the inbox code to your Remix app',
+            description: 'Inbox utilizes the routerPush prop to enable navigation within your notifications.',
+            code: `import { Inbox } from '@novu/react';
 import { useNavigate } from '@remix-run/react';
 
 function Novu() {
@@ -252,7 +235,7 @@ function Novu() {
   return (
     <Inbox
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      ${identityAttrProp(auth)}${optionalAttrProps('      ')}
+      ${guide.jsxProp('YOUR_SUBSCRIBER_ID')}${optionalAttrProps('      ')}
       routerPush={(path: string) => navigate(path)}
       appearance={{
         variables: {
@@ -263,47 +246,44 @@ function Novu() {
     />
   );
 }`,
-          codeLanguage: 'tsx',
-          codeTitle: 'Inbox.tsx',
-          tip: customizationTip,
-        },
-      ],
-      'Remix',
-      applicationIdentifier,
-      subscriberId,
-      auth
-    ),
-  },
-  {
-    name: 'Native',
-    icon: <RiReactjsFill className="h-8 w-8 text-black" />,
-    installSteps: stepsByMethod(
-      installationMethod,
-      [
-        commonInstallStep('@novu/react-native'),
-        {
-          title: 'Add the inbox code to your React Native app',
-          description: 'Implement the notification center in your React Native application.',
-          code: `import { NovuProvider } from '@novu/react-native';
+            codeLanguage: 'tsx',
+            codeTitle: 'Inbox.tsx',
+            tip: customizationTip,
+          },
+        ],
+        setup
+      ),
+    },
+    {
+      name: 'Native',
+      icon: <RiReactjsFill className="h-8 w-8 text-black" />,
+      installSteps: stepsByMethod(
+        'Native',
+        [
+          commonInstallStep('@novu/react-native'),
+          {
+            title: 'Add the inbox code to your React Native app',
+            description: 'Implement the notification center in your React Native application.',
+            code: `import { NovuProvider } from '@novu/react-native';
 import { YourCustomInbox } from './Inbox';
 
-function Layout() {
+function Layout(${guide.native.layoutProps}) {
   return (
      <NovuProvider
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      ${identityAttrProp(auth)}${optionalAttrProps('      ')}
+      ${guide.native.prop('      ')}${optionalAttrProps('      ')}
     >
       <YourCustomInbox />
     </NovuProvider>
   );
 }`,
-          codeLanguage: 'tsx',
-          codeTitle: 'App.tsx',
-        },
-        {
-          title: 'Build your custom inbox component',
-          description: 'Build your custom inbox component to use within your app.',
-          code: `import {
+            codeLanguage: 'tsx',
+            codeTitle: 'App.tsx',
+          },
+          {
+            title: 'Build your custom inbox component',
+            description: 'Build your custom inbox component to use within your app.',
+            code: `import {
   FlatList,
   View,
   Text,
@@ -365,27 +345,24 @@ export function YourCustomInbox() {
     />
   );
 }`,
-          codeLanguage: 'tsx',
-          codeTitle: 'Inbox.tsx',
-        },
-      ],
-      'Native',
-      applicationIdentifier,
-      subscriberId,
-      auth
-    ),
-  },
-  {
-    name: 'Angular',
-    icon: <RiAngularjsFill className="h-8 w-8 text-[#DD0031]" />,
-    installSteps: stepsByMethod(
-      installationMethod,
-      [
-        commonInstallStep('@novu/js'),
-        {
-          title: 'Add the inbox code to your Angular app',
-          description: 'Currently, angular applications are supported with the Novu UI library.',
-          code: `import { Component, ViewChild, ElementRef, AfterViewInit } from '@angular/core';
+            codeLanguage: 'tsx',
+            codeTitle: 'Inbox.tsx',
+          },
+        ],
+        setup
+      ),
+    },
+    {
+      name: 'Angular',
+      icon: <RiAngularjsFill className="h-8 w-8 text-[#DD0031]" />,
+      installSteps: stepsByMethod(
+        'Angular',
+        [
+          commonInstallStep('@novu/js'),
+          {
+            title: 'Add the inbox code to your Angular app',
+            description: 'Currently, angular applications are supported with the Novu UI library.',
+            code: `import { Component, ViewChild, ElementRef, AfterViewInit } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { NovuUI } from '@novu/js/ui';
 
@@ -404,7 +381,7 @@ export class AppComponent implements AfterViewInit {
     const novu = new NovuUI({
       options: {
         applicationIdentifier: 'YOUR_APPLICATION_IDENTIFIER',
-        ${identityObjectProp(auth)}${optionalObjectProps('        ')}
+        ${guide.objectProp}${optionalObjectProps('        ')}
       },
     });
 
@@ -415,34 +392,31 @@ export class AppComponent implements AfterViewInit {
     });
   }
 }`,
-          codeLanguage: 'typescript',
-          codeTitle: 'app.component.ts',
-          tip: customizationTip,
-        },
-      ],
-      'Angular',
-      applicationIdentifier,
-      subscriberId,
-      auth
-    ),
-  },
-  {
-    name: 'JavaScript',
-    icon: <RiJavascriptFill className="h-8 w-8 text-[#F7DF1E]" />,
-    installSteps: stepsByMethod(
-      installationMethod,
-      [
-        commonInstallStep('@novu/js'),
-        {
-          title: 'Add the inbox code to your JavaScript app',
-          description:
-            'You can use the Novu UI library to implement the notification center in your vanilla JavaScript application or any other non-supported framework like Vue.',
-          code: `import { NovuUI } from '@novu/js/ui';
+            codeLanguage: 'typescript',
+            codeTitle: 'app.component.ts',
+            tip: customizationTip,
+          },
+        ],
+        setup
+      ),
+    },
+    {
+      name: 'JavaScript',
+      icon: <RiJavascriptFill className="h-8 w-8 text-[#F7DF1E]" />,
+      installSteps: stepsByMethod(
+        'JavaScript',
+        [
+          commonInstallStep('@novu/js'),
+          {
+            title: 'Add the inbox code to your JavaScript app',
+            description:
+              'You can use the Novu UI library to implement the notification center in your vanilla JavaScript application or any other non-supported framework like Vue.',
+            code: `import { NovuUI } from '@novu/js/ui';
 
     const novu = new NovuUI({
     options: {
       applicationIdentifier: 'YOUR_APPLICATION_IDENTIFIER',
-      ${identityObjectProp(auth)}${optionalObjectProps('    ')}
+      ${guide.objectProp}${optionalObjectProps('    ')}
     },
   });
 
@@ -451,15 +425,13 @@ novu.mountComponent({
   props: {},
   element: document.getElementById('notification-inbox'),
 });`,
-          codeLanguage: 'typescript',
-          codeTitle: 'app.js',
-          tip: customizationTip,
-        },
-      ],
-      'JavaScript',
-      applicationIdentifier,
-      subscriberId,
-      auth
-    ),
-  },
-];
+            codeLanguage: 'typescript',
+            codeTitle: 'app.js',
+            tip: customizationTip,
+          },
+        ],
+        setup
+      ),
+    },
+  ];
+};

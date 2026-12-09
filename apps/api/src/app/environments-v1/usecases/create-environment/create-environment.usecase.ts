@@ -211,10 +211,6 @@ export class CreateEnvironment {
     return EnvironmentTypeEnum.PROD;
   }
 
-  /**
-   * A Production environment created while signed subscriber tokens are on for the organization requires them from the
-   * start, and only Novu support can turn that off. The flag is the general-availability switch.
-   */
   private async lockedSubscriberTokens(
     organizationId: string,
     type: EnvironmentTypeEnum

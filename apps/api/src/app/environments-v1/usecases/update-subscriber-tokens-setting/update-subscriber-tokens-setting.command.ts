@@ -5,7 +5,11 @@ export class UpdateSubscriberTokensSettingCommand extends EnvironmentWithUserCom
   @IsBoolean()
   readonly required: boolean;
 
-  /** Set when Novu staff act as the member: only they can turn off an environment locked to tokens. */
+  /** Novu support, signed in as a member, may turn off a locked environment. */
+  @IsBoolean()
+  readonly canOverrideLock: boolean;
+
+  /** Logged with the change; the decision reads only `canOverrideLock`. */
   @IsOptional()
   @IsString()
   readonly impersonatorId?: string;

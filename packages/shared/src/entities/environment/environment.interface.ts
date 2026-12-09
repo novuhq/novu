@@ -36,7 +36,6 @@ export interface IEnvironment {
   updatedAt: Date;
 }
 
-/** How to sign Inbox sessions with subscriber tokens: the frontend's token source and the backend's token route. */
 export const SUBSCRIBER_TOKENS_DOCS_URL = 'https://docs.novu.co/platform/inbox/prepare-for-production';
 
 /** Present only while the environment requires signed subscriber tokens; absent means off. */

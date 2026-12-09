@@ -664,7 +664,6 @@ export class Session {
 
 const explainedRefusals = new Set<string>();
 
-/** The Inbox shows nothing on this refusal, so the server's reason and fix go to the console once per message. */
 function explainRefusal(error: unknown): void {
   const body = error instanceof HttpError && error.body instanceof Object ? error.body : {};
   const message = 'message' in body && body.message;

@@ -118,7 +118,6 @@ describe('Require signed subscriber tokens - PUT /v1/environments/:environmentId
   });
 
   describe('Production environments created with tokens required', () => {
-    /** The environments every new organization starts with, made the way both organization sign-up paths make them. */
     async function createOrganization(): Promise<{ development: string; production: string }> {
       const owner = new UserSession();
       await owner.initialize({ noEnvironment: true });

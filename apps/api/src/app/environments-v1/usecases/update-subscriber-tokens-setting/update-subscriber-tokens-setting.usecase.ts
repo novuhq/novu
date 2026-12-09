@@ -43,18 +43,19 @@ export class UpdateSubscriberTokensSetting {
       lockedAt = current?.subscriberTokens?.lockedAt;
       changed = Boolean(turnedOn);
     } else {
-      // Only Novu support may remove a lock; the filter keeps a lock set after the read above too.
+      const honorLock = !command.canOverrideLock;
       const { modified } = await this.environmentRepository.update(
         {
           ...scope,
           subscriberTokens: { $exists: true },
-          ...(!command.impersonatorId && { 'subscriberTokens.lockedAt': { $exists: false } }),
+          ...(honorLock && { 'subscriberTokens.lockedAt': { $exists: false } }),
         },
         { $unset: { subscriberTokens: '' } }
       );
       changed = modified > 0;
 
-      if (!changed && !command.impersonatorId) {
+      // Nothing changed: either it was already off, or the lock kept it on.
+      if (honorLock && !changed) {
         const current = await this.environmentRepository.findOne(scope, 'subscriberTokens');
         if (isSubscriberTokensLocked(current)) {
           throw subscriberTokensLockedError();
@@ -104,6 +105,6 @@ function subscriberTokensLockedError(): ForbiddenException {
     statusCode: 403,
     error: 'subscriber_tokens_locked',
     message:
-      'This Production environment was created with signed subscriber tokens required, so they cannot be turned off. Contact Novu support if you need them off.',
+      'This Production environment was created with signed subscriber tokens required, so they cannot be turned off.',
   });
 }

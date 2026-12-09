@@ -15,14 +15,10 @@ export type Readiness = {
   days: number;
   tokenLogins: number;
   withoutTokenLogins: number;
-  refusedLogins: number;
   /** Share of logins that used a signed token, 0 to 1. */
   tokenShare: number;
   clients: SubscriberSessionClientStats[];
   clientsWithoutToken: SubscriberSessionClientStats[];
-  /** Clients whose logins were refused for want of a token: their app sends none. */
-  clientsRefused: SubscriberSessionClientStats[];
-  lastTokenLoginDaysAgo: number | null;
 };
 
 export function readinessOf(stats: SubscriberSessionStats, required: boolean): Readiness {
@@ -36,12 +32,9 @@ export function readinessOf(stats: SubscriberSessionStats, required: boolean): R
     days: stats.days,
     tokenLogins,
     withoutTokenLogins,
-    refusedLogins: sum(stats.clients, (row) => row.refused),
     tokenShare,
     clients: stats.clients,
     clientsWithoutToken: stats.clients.filter((row) => row.withoutToken > 0),
-    clientsRefused: stats.clients.filter((row) => row.refused > 0),
-    lastTokenLoginDaysAgo: stats.lastTokenLoginDaysAgo,
   };
 }
 
@@ -85,7 +78,7 @@ export function describeStatus(readiness: Readiness, environmentName: string): s
 
   switch (status) {
     case 'on':
-      return `${describeLastTokenLogin(readiness)} Only signed subscriber tokens are accepted in ${environmentName}.`;
+      return `Only signed subscriber tokens are accepted in ${environmentName}. You can turn this off at any time.`;
     case 'noLogins':
       return `No Inbox logins in the last ${days} days.`;
     case 'ready':
@@ -116,22 +109,6 @@ export function describeTurnOn(readiness: Readiness): string {
   }
 
   return `${formatShare(readiness.tokenShare)}% of logins in the last ${days} days used a signed token. These clients can't log in until they're updated:`;
-}
-
-/** The card's line while tokens are required: whether the setup in the app works. */
-export function describeLastTokenLogin(readiness: Readiness): string {
-  const { lastTokenLoginDaysAgo, days } = readiness;
-
-  return lastTokenLoginDaysAgo === null
-    ? `Last token login: none in the last ${days} days.`
-    : `Last token login: ${formatLastSeen(lastTokenLoginDaysAgo)}.`;
-}
-
-export function describeRefused(readiness: Readiness): string {
-  const names = readiness.clientsRefused.map((row) => row.client).join(', ');
-  const count = readiness.refusedLogins;
-
-  return `${count.toLocaleString()} ${count === 1 ? 'login was' : 'logins were'} refused in the last ${readiness.days} days because the app sent no subscriber token: ${names}.`;
 }
 
 export function viewClientsLabel(readiness: Readiness): string {

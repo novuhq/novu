@@ -1,5 +1,5 @@
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
-import { type InboxAuth, tokenSetupPromptSection } from '@/utils/subscriber-token-setup';
+import { INBOX_IDENTITY, type InboxAuth } from '@/utils/subscriber-token-setup';
 import { API_HOSTNAME } from '../../../config';
 import {
   getAngularPromptString,
@@ -10,6 +10,7 @@ import {
   getRemixPromptString,
   getVuePromptString,
 } from './framework-prompts';
+import type { PromptConfig } from './framework-prompts/types';
 
 // Define supported frameworks as a type for better type safety
 type SupportedFramework = 'Next.js' | 'React' | 'JavaScript' | 'Angular' | 'Vue' | 'Remix' | 'Native';
@@ -18,14 +19,6 @@ type SupportedFramework = 'Next.js' | 'React' | 'JavaScript' | 'Angular' | 'Vue'
 interface RegionConfig {
   socketUrl: string;
   backendUrl: string;
-}
-
-// Define configuration for variable replacement
-interface PromptConfig {
-  applicationIdentifier: string;
-  subscriberId: string;
-  backendUrl?: string;
-  socketUrl?: string;
 }
 
 /**
@@ -49,28 +42,23 @@ function getRegionConfig(region: 'us' | 'eu'): RegionConfig | null {
   return null;
 }
 
+export type FrameworkSetup = {
+  frameworkName: string;
+  applicationIdentifier: string | undefined;
+  subscriberId: string | undefined;
+  auth: InboxAuth;
+};
+
 /**
  * Gets the appropriate prompt for a given framework with configuration
  */
-/** The framework's prompt; with subscriber tokens, followed by the token setup that replaces its subscriber id. */
-export function getFrameworkPrompt(
-  frameworkName: string,
-  applicationIdentifier: string | undefined,
-  region: 'us' | 'eu',
-  subscriberId: string | undefined,
-  auth: InboxAuth
-): string {
-  const prompt = getFrameworkOnlyPrompt(frameworkName, applicationIdentifier, region, subscriberId);
-
-  return auth === 'token' ? `${prompt}\n\n${tokenSetupPromptSection()}\n` : prompt;
-}
-
-function getFrameworkOnlyPrompt(
-  frameworkName: string,
-  applicationIdentifier: string | undefined,
-  region: 'us' | 'eu',
-  subscriberId: string | undefined
-): string {
+export function getFrameworkPrompt({
+  frameworkName,
+  applicationIdentifier,
+  subscriberId,
+  auth,
+  region,
+}: FrameworkSetup & { region: 'us' | 'eu' }): string {
   // Get region configuration
   const regionConfig = getRegionConfig(region);
 
@@ -78,6 +66,7 @@ function getFrameworkOnlyPrompt(
   const config: PromptConfig = {
     applicationIdentifier: applicationIdentifier ?? 'your_app_identifier',
     subscriberId: subscriberId ?? 'your_subscriber_id',
+    identity: INBOX_IDENTITY[auth].guide,
     ...(regionConfig && {
       backendUrl: regionConfig.backendUrl,
       socketUrl: regionConfig.socketUrl,
@@ -120,9 +109,9 @@ function getFrameworkOnlyPrompt(
 
 Configuration Details:
 Application Identifier: ${config.applicationIdentifier}
-Subscriber ID: ${config.subscriberId}${
-        regionConfig ? `\nBackend URL: ${regionConfig.backendUrl}\nSocket URL: ${regionConfig.socketUrl}` : ''
-      }`;
+${config.identity.configDetail(config.subscriberId)}${
+  regionConfig ? `\nBackend URL: ${regionConfig.backendUrl}\nSocket URL: ${regionConfig.socketUrl}` : ''
+}${config.identity.promptSuffix('web')}`;
     }
   }
 }

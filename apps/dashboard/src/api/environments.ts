@@ -118,7 +118,6 @@ export async function updateBridgeUrl({ environment, url }: { environment: IEnvi
 export type SubscriberTokensSetting = {
   required: boolean;
   requiredAt?: string;
-  lockedAt?: string;
 };
 
 export async function updateSubscriberTokensSetting({
@@ -140,15 +139,11 @@ export type SubscriberSessionClientStats = {
   token: number;
   withoutToken: number;
   lastSeenWithoutTokenDaysAgo: number | null;
-  /** Logins refused because the environment requires signed subscriber tokens and none was sent. */
-  refused: number;
-  lastRefusedDaysAgo: number | null;
 };
 
 export type SubscriberSessionStats = {
   days: number;
   available: boolean;
-  lastTokenLoginDaysAgo: number | null;
   clients: SubscriberSessionClientStats[];
 };
 

@@ -19,7 +19,6 @@ export const SUBSCRIBER_TOKEN_REQUIRED = {
     `How to set it up: ${SUBSCRIBER_TOKENS_DOCS_URL}`,
 } as const;
 
-/** `environmentId` is left out only for an environment that doesn't exist yet. */
 export function isSubscriberTokensEnabled({
   featureFlagsService,
   organizationId,
