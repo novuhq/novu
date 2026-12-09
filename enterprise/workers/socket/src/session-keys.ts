@@ -84,9 +84,10 @@ interface IKeyCache {
 
 let cache: IKeyCache | undefined;
 
+// A download still pending a refetch interval later belongs to a canceled request and never settles
 function refresh(current: IKeyCache): Promise<void> {
   current.attemptedAt = Date.now();
-  current.inFlight ??= fetchPublicKeys(current.apiUrl)
+  const download: Promise<void> = fetchPublicKeys(current.apiUrl)
     .then((keys) => {
       current.keys = keys;
       current.fetchedAt = Date.now();
@@ -95,10 +96,13 @@ function refresh(current: IKeyCache): Promise<void> {
       console.error(`Failed to fetch the token signing keys from ${current.apiUrl}${JWKS_PATH}:`, error)
     )
     .finally(() => {
-      current.inFlight = undefined;
+      if (current.inFlight === download) {
+        current.inFlight = undefined;
+      }
     });
+  current.inFlight = download;
 
-  return current.inFlight;
+  return download;
 }
 
 // Waiters stop at the fetch timeout, in case the request that started the download was cancelled with it
