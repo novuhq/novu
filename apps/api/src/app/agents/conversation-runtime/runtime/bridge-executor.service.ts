@@ -377,7 +377,13 @@ export class BridgeExecutorService {
       response.body.resume();
     } catch (err) {
       this.logger.warn(
-        { err, agentIdentifier, platform: config.platform, eventType: platformEvent.type },
+        {
+          err,
+          agentIdentifier,
+          platform: config.platform,
+          platformEventType: platformEvent.type,
+          platformEventId: platformEvent.id,
+        },
         `[agent:${agentIdentifier}] Bridge did not take the platform event`
       );
       captureAgentWarning(err, {

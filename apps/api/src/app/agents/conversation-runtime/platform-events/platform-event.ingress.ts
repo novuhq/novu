@@ -67,7 +67,7 @@ export class PlatformEventIngress {
 
     if (!(await this.claim(config, verified))) {
       this.logger.debug(
-        { agentId: config.agentId, eventType: verified.type },
+        { agentId: config.agentId, platformEventType: verified.type, platformEventId: verified.id },
         'Platform event already delivered; dropping the retry'
       );
 
@@ -94,7 +94,15 @@ export class PlatformEventIngress {
     });
 
     this.logger.info(
-      { agentId: config.agentId, platform: config.platform, eventType: event.type, resolved: subscriberId !== null },
+      {
+        agentId: config.agentId,
+        integrationIdentifier: config.integrationIdentifier,
+        platform: config.platform,
+        // Not `eventType`: New Relic reserves that attribute and drops it at ingest.
+        platformEventType: event.type,
+        platformEventId: event.id,
+        resolved: subscriberId !== null,
+      },
       'Forwarded platform event to the bridge'
     );
   }

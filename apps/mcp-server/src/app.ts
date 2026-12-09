@@ -21,6 +21,8 @@ const AS_METADATA_PATHS = [
 ];
 const OPENAI_APPS_CHALLENGE_PATH = "/.well-known/openai-apps-challenge";
 const DOCS_URL = "https://docs.novu.co/platform/additional-resources/mcp";
+const FAVICON_PATH = "/favicon.ico";
+const FAVICON_URL = "https://www.novu.co/favicon/favicon-512x512.png";
 
 function resolveRegion(env: Env): string {
 	return env.NOVU_REGION?.trim() || "us";
@@ -89,6 +91,8 @@ export function createApp(serveMcp: ServeMcp): Hono<AppEnv> {
 		const token = c.env.OPENAI_APPS_CHALLENGE?.trim();
 		return token ? c.text(token) : c.notFound();
 	});
+	// Claude's connector directory reads the favicon for the listing icon.
+	app.get(FAVICON_PATH, () => Response.redirect(FAVICON_URL, 302));
 
 	app.all("/", authenticate, handleMcpRequest(serveMcp));
 
