@@ -23,6 +23,8 @@ export type MsTeamsConnectButtonProps = {
   /**
    * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token decides the
    * context.
+   * @deprecated Set `context` on `NovuProvider` instead.
+   * See https://docs.novu.co/platform/subscriber-tokens/migrate-from-hmac
    */
   context?: Context;
   scope?: string[];
