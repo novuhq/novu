@@ -104,6 +104,16 @@ import {
 } from './token-session';
 
 const ALLOWED_ORIGINS_REGEX = new RegExp(process.env.FRONT_BASE_URL || '');
+
+function isOriginFromNovu(origin: string | undefined): boolean {
+  return ALLOWED_ORIGINS_REGEX.test(origin ?? '');
+}
+
+/** An empty FRONT_BASE_URL builds a regex that matches every origin, which would drop all customer sessions. */
+function isDashboardSession(origin: string | undefined): boolean {
+  return Boolean(process.env.FRONT_BASE_URL) && isOriginFromNovu(origin);
+}
+
 const MAX_NOTIFICATIONS_COUNT = 100;
 
 type SessionAuth =
@@ -257,8 +267,7 @@ export class Session {
      * We want to prevent the playground inbox demo from marking the integration as connected
      * And only treat the real customer domain or local environment as valid origins
      */
-    const isOriginFromNovu = ALLOWED_ORIGINS_REGEX.test(command.origin ?? '');
-    if (!isOriginFromNovu && !inAppIntegration.connected) {
+    if (!isOriginFromNovu(command.origin) && !inAppIntegration.connected) {
       this.analyticsService.mixpanelTrack(AnalyticsEventsEnum.INBOX_CONNECTED, '', {
         _organization: environment._organizationId,
         environmentName: environment.name,
@@ -278,9 +287,7 @@ export class Session {
       );
     }
 
-    // An empty FRONT_BASE_URL builds a regex that matches every origin, which would drop all customer sessions.
-    const isDashboardSession = Boolean(process.env.FRONT_BASE_URL) && isOriginFromNovu;
-    if (!isDashboardSession) {
+    if (!isDashboardSession(command.origin)) {
       void this.subscriberSessionAuthStatsService.record({
         environmentId: environment._id,
         authMethod: auth.method,
@@ -319,6 +326,17 @@ export class Session {
         environmentId: environment._id,
       })
     ) {
+      if (!isDashboardSession(command.origin)) {
+        void this.subscriberSessionAuthStatsService.record({
+          environmentId: environment._id,
+          authMethod: command.requestData.subscriberHash
+            ? SubscriberSessionAuthMethodEnum.HMAC
+            : SubscriberSessionAuthMethodEnum.NONE,
+          clientVersion: command.clientVersion,
+          source: SubscriberSessionSourceEnum.INBOX,
+          refused: true,
+        });
+      }
       throw subscriberTokenRequiredForSession();
     }
 

@@ -8,6 +8,8 @@ const TTL_SECONDS = SUBSCRIBER_SESSION_STATS_RETENTION_DAYS * DAY_SECONDS;
 const MAX_CLIENTS = 100;
 const OTHER_CLIENT = 'other';
 const FIELD_SEPARATOR = '|';
+/** Marks a refused login's field. Readers from before refusals were counted skip these fields as unknown. */
+const REFUSED_PREFIX = 'refused:';
 
 /**
  * The cap check and both writes must be one script so two writers at the
@@ -54,6 +56,8 @@ export interface SubscriberSessionAuthCount {
   authMethod: SubscriberSessionAuthMethodEnum;
   client: string;
   count: number;
+  /** Logins refused because the environment requires signed subscriber tokens; absent for logins let in. */
+  refused?: true;
 }
 
 export interface SubscriberSessionDayCounts {
@@ -67,6 +71,8 @@ export interface RecordSubscriberSessionParams {
   authMethod: SubscriberSessionAuthMethodEnum;
   clientVersion?: string;
   source: SubscriberSessionSourceEnum;
+  /** The login was refused because the environment requires signed subscriber tokens. */
+  refused?: boolean;
 }
 
 @Injectable()
@@ -83,7 +89,7 @@ export class SubscriberSessionAuthStatsService {
       return;
     }
 
-    const { authMethod } = params;
+    const { authMethod, refused } = params;
     const parsedClient = parseSessionClient(params.clientVersion);
     const client = parsedClient ?? FALLBACK_CLIENT[params.source];
 
@@ -95,8 +101,8 @@ export class SubscriberSessionAuthStatsService {
         [dayKey(params.environmentId, now), clientsKey(params.environmentId, now)],
         [
           client,
-          encodeField(authMethod, client),
-          encodeField(authMethod, OTHER_CLIENT),
+          encodeField({ authMethod, client, refused }),
+          encodeField({ authMethod, client: OTHER_CLIENT, refused }),
           MAX_CLIENTS,
           TTL_SECONDS,
           DAY_SECONDS,
@@ -121,7 +127,7 @@ export class SubscriberSessionAuthStatsService {
     const totals = new Map<string, SubscriberSessionAuthCount>();
     for (const { counts } of byDay) {
       for (const row of counts) {
-        const key = encodeField(row.authMethod, row.client);
+        const key = encodeField(row);
         const total = totals.get(key);
         totals.set(key, total ? { ...total, count: total.count + row.count } : { ...row });
       }
@@ -170,18 +176,24 @@ function parseSessionClient(clientVersionHeader?: string): string | undefined {
   return `@novu/${match[1]}@${match[2]}.${match[3]}.${match[4]}`;
 }
 
-function encodeField(authMethod: SubscriberSessionAuthMethodEnum, client: string): string {
-  return `${authMethod}${FIELD_SEPARATOR}${client}`;
+function encodeField({
+  authMethod,
+  client,
+  refused,
+}: Pick<SubscriberSessionAuthCount, 'authMethod' | 'client'> & { refused?: boolean }): string {
+  return `${refused ? REFUSED_PREFIX : ''}${authMethod}${FIELD_SEPARATOR}${client}`;
 }
 
 function decodeField(field: string): Omit<SubscriberSessionAuthCount, 'count'> | undefined {
-  const separator = field.indexOf(FIELD_SEPARATOR);
-  const authMethod = field.slice(0, separator);
+  const refused = field.startsWith(REFUSED_PREFIX);
+  const rest = refused ? field.slice(REFUSED_PREFIX.length) : field;
+  const separator = rest.indexOf(FIELD_SEPARATOR);
+  const authMethod = rest.slice(0, separator);
   if (separator < 0 || !isAuthMethod(authMethod)) {
     return undefined;
   }
 
-  return { authMethod, client: field.slice(separator + 1) };
+  return { authMethod, client: rest.slice(separator + 1), ...(refused && { refused: true as const }) };
 }
 
 function isAuthMethod(value: string): value is SubscriberSessionAuthMethodEnum {

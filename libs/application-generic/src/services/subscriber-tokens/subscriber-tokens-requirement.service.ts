@@ -1,6 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EnvironmentRepository } from '@novu/dal';
-import { FeatureFlagsKeysEnum, isSubscriberTokensRequired, SubscriberSessionAuthMethodEnum } from '@novu/shared';
+import {
+  FeatureFlagsKeysEnum,
+  isSubscriberTokensRequired,
+  SUBSCRIBER_TOKENS_DOCS_URL,
+  SubscriberSessionAuthMethodEnum,
+} from '@novu/shared';
 import { FeatureFlagsService } from '../feature-flags';
 import { InMemoryLRUCacheService, InMemoryLRUCacheStore } from '../in-memory-lru-cache';
 
@@ -9,7 +14,9 @@ type EnvironmentScope = { organizationId: string; environmentId: string };
 export const SUBSCRIBER_TOKEN_REQUIRED = {
   error: 'subscriber_token_required',
   message:
-    'This environment requires signed subscriber tokens. Sign the session with a subscriber token (tokenEndpoint or getToken).',
+    'This environment requires signed subscriber tokens, and this session has none. Pass tokenEndpoint (or getToken) ' +
+    'to the Inbox so it gets a subscriber token from your backend, which creates it with the Novu secret key. ' +
+    `How to set it up: ${SUBSCRIBER_TOKENS_DOCS_URL}`,
 } as const;
 
 /** `environmentId` is left out only for an environment that doesn't exist yet. */
