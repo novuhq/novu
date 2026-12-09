@@ -95,8 +95,6 @@ const BOB = {
   slackLink: 'Link User',
   telegram: 'Connect Telegram',
 };
-/** Without a subscriber the connect buttons wait for one and show no button. */
-const SIGNED_OUT = { ...BOB, slackConnect: undefined, telegram: undefined };
 
 beforeEach(() => {
   requested.length = 0;
@@ -117,7 +115,7 @@ describe('subscription and chat components on signOut', () => {
     await view.novu().signOut();
     await flush(200);
 
-    expect(view.labels()).toEqual(SIGNED_OUT);
+    expect(view.labels()).toEqual(BOB);
 
     await view.novu().signIn();
     await flush(200);

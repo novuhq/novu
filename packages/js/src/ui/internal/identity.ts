@@ -17,25 +17,44 @@ export function subscribeToIdentity(novu: Novu, onChange: () => void): () => voi
   return novu.on('session.initialize.resolved', onChange);
 }
 
+export function subscribeToSignIn(novu: Novu, onChange: () => void): () => void {
+  const offPending = novu.on('session.initialize.pending', onChange);
+  const offResolved = subscribeToIdentity(novu, onChange);
+
+  return () => {
+    offPending();
+    offResolved();
+  };
+}
+
 export type IdentitySwitchHandlers = {
   reset: () => void;
   refetch: () => void;
 };
 
-type ShownIdentity = { kind: 'none' } | { kind: 'signedIn'; key: string } | { kind: 'signedOut' };
-
 /**
- * Keeps a view in step with who is signed in on `novu`. The first sign-in is not a switch: the view's own mount fetch
- * covers it. A sign-out only resets, as nobody's data can be fetched. Another subscriber or context, or any sign-in
- * after a sign-out (the same user included), resets and refetches.
+ * What a view shows. `mounting`: its mount fetch waits on the sign-in that is running, so that sign-in needs no
+ * refetch. `cleared`: a sign-out or a failed sign-in left it empty, so the next sign-in refetches, the same user
+ * included. `stale`: a renewal failed while it showed the user, so its loads may have failed; the next sign-in of the
+ * same user refetches without clearing it.
  */
+type ShownIdentity = { kind: 'mounting' } | { kind: 'signedIn'; key: string; stale: boolean } | { kind: 'cleared' };
+
+function shownAtMount(novu: Novu): ShownIdentity {
+  const state = novu.sessionState.kind;
+  const key = getIdentityKey(novu);
+  if (state === 'signedOut') {
+    return { kind: 'cleared' };
+  }
+  if (key !== undefined) {
+    return { kind: 'signedIn', key, stale: state === 'unavailable' };
+  }
+
+  return state === 'signingIn' ? { kind: 'mounting' } : { kind: 'cleared' };
+}
+
 export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: IdentitySwitchHandlers): () => void {
-  const initialKey = getIdentityKey(novu);
-  let shown: ShownIdentity = novu.isSignedOut
-    ? { kind: 'signedOut' }
-    : initialKey === undefined
-      ? { kind: 'none' }
-      : { kind: 'signedIn', key: initialKey };
+  let shown = shownAtMount(novu);
 
   return subscribeToIdentity(novu, () => {
     const key = getIdentityKey(novu);
@@ -43,20 +62,30 @@ export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: Identi
       if (shown.kind === 'signedIn') {
         reset();
       }
-      if (shown.kind === 'signedIn' || novu.isSignedOut) {
-        shown = { kind: 'signedOut' };
+      shown = { kind: 'cleared' };
+
+      return;
+    }
+    if (novu.sessionState.kind === 'unavailable') {
+      if (shown.kind === 'signedIn') {
+        shown = { ...shown, stale: true };
       }
 
       return;
     }
-    if (shown.kind === 'signedIn' && shown.key === key) {
+    const previous = shown;
+    shown = { kind: 'signedIn', key, stale: false };
+    if (previous.kind === 'mounting') {
       return;
     }
-    const previous = shown;
-    shown = { kind: 'signedIn', key };
-    if (previous.kind !== 'none') {
-      reset();
-      refetch();
+    if (previous.kind === 'signedIn' && previous.key === key) {
+      if (previous.stale) {
+        refetch();
+      }
+
+      return;
     }
+    reset();
+    refetch();
   });
 }

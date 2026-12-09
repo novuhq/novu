@@ -5,7 +5,7 @@ import type { EventHandler, EventNames, Events } from './event-emitter';
 import { NovuEventEmitter } from './event-emitter';
 import { Notifications } from './notifications';
 import { Preferences } from './preferences';
-import { Session } from './session';
+import { Session, type SessionState } from './session';
 import { resolveSessionIdentity, warnOnce } from './session/identity';
 import { Subscriptions } from './subscriptions';
 import type { Context, NovuOptions, Session as SessionData, Subscriber } from './types';
@@ -54,6 +54,11 @@ export class Novu {
    */
   public get isSignedOut(): boolean {
     return this.#session.isSignedOut;
+  }
+
+  /** @internal */
+  public get sessionState(): SessionState {
+    return this.#session.state;
   }
 
   public get contextHash() {

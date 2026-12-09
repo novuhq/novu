@@ -58,33 +58,29 @@ export function sanitizeHTMLV0(html: string) {
   return sanitizeTypes(normalizeMalformedClosingTags(html), sanitizeOptions);
 }
 
+const sanitizeValueV0 = <V>(value: V): V => {
+  if (typeof value === 'string') {
+    // cspell:disable-next-line
+    return sanitizeHTMLV0(value) as V;
+  }
+
+  if (Array.isArray(value)) {
+    return value.map(sanitizeValueV0) as V;
+  }
+
+  if (typeof value === 'object' && value !== null) {
+    return sanitizeHtmlInObjectV0(value as Record<string, unknown>) as V;
+  }
+
+  return value;
+};
+
 /**
  * @deprecated Use sanitizeHtmlInObject from sanitizer.service.ts instead
  */
 export const sanitizeHtmlInObjectV0 = <T extends Record<string, unknown>>(object: T): T => {
   return Object.keys(object).reduce((acc, key: keyof T) => {
-    const value = object[key];
-
-    if (typeof value === 'string') {
-      // cspell:disable-next-line
-      acc[key] = sanitizeHTMLV0(value) as T[keyof T];
-    } else if (Array.isArray(value)) {
-      // cspell:disable-next-line
-      acc[key] = value.map((item) => {
-        if (typeof item === 'string') {
-          // cspell:disable-next-line
-          return sanitizeHTMLV0(item);
-        } else if (typeof item === 'object') {
-          return sanitizeHtmlInObjectV0(item);
-        } else {
-          return item;
-        }
-      }) as T[keyof T];
-    } else if (typeof value === 'object' && value !== null) {
-      acc[key] = sanitizeHtmlInObjectV0(value as Record<string, unknown>) as T[keyof T];
-    } else {
-      acc[key] = value;
-    }
+    acc[key] = sanitizeValueV0(object[key]);
 
     return acc;
   }, {} as T);
