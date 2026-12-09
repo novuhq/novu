@@ -55,3 +55,21 @@ test('loaded keys stop verifying once no refresh has succeeded for an hour, unti
   mock.timers.tick(REFETCH_INTERVAL_MS);
   assert.ok(await lookup(), 'endpoint back: keys verify again');
 });
+
+test('a download whose request was canceled does not block lookups after the refetch window', async (t) => {
+  failing = false;
+  const freshCacheEnv = { API_URL: `${env.API_URL}/fresh-cache` };
+  t.mock.method(globalThis, 'fetch', () => new Promise<never>(() => {}), { times: 1 });
+  void getPublicKey(freshCacheEnv, 'ES256', kid);
+
+  mock.timers.tick(REFETCH_INTERVAL_MS);
+  let timer: NodeJS.Timeout | undefined;
+  const timedOut = new Promise<'timed out'>((resolve) => {
+    timer = setTimeout(() => resolve('timed out'), 2_000);
+  });
+  const result = await Promise.race([getPublicKey(freshCacheEnv, 'ES256', kid), timedOut]);
+  clearTimeout(timer);
+
+  assert.notEqual(result, 'timed out', 'the next lookup waited on the canceled download');
+  assert.ok(result, 'the next lookup downloaded the keys itself');
+});
