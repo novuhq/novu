@@ -33,3 +33,5 @@ To enable the specific feature, you need to pass an environment variable to all 
     <img src="/images/community/feature-flags/template-store-feature.png" alt="Template store" />
     <figcaption>With template store enabled, you can choose from pre-made workflows.</figcaption>
   </figure>
+
+- `IS_SUBSCRIBER_TOKENS_ENABLED` enables signed subscriber tokens for the Inbox, the connect buttons, and Web Chat. Set it on `api`, `worker`, and `ws`, and set `VITE_IS_SUBSCRIBER_TOKENS_ENABLED` on `dashboard`. See [Subscriber tokens on self-hosted Novu](/community/self-hosting-novu/subscriber-tokens).
