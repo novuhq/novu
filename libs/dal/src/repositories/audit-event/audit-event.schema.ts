@@ -92,8 +92,10 @@ auditEventSchema.index({ _organizationId: 1, source: 1, occurredAt: -1, _id: -1 
 auditEventSchema.index({ _organizationId: 1, 'actor.id': 1, occurredAt: -1, _id: -1 });
 // The Actor filter matches a person by their Clerk id too; self-hosted rows have none.
 auditEventSchema.index({ _organizationId: 1, 'actor.externalId': 1, occurredAt: -1, _id: -1 });
-// The Actor filter finds the Clerk ids of the actors asked for here, without reading their history.
+// The Actor filter finds the other ids of the actors asked for here, by Novu's id and by the Clerk id, without reading
+// their history.
 auditEventSchema.index({ _organizationId: 1, 'actor.id': 1, 'actor.externalId': 1 });
+auditEventSchema.index({ _organizationId: 1, 'actor.externalId': 1, 'actor.id': 1 });
 // The Actor filter's kinds without an id, such as Unknown and Novu support.
 auditEventSchema.index({ _organizationId: 1, 'actor.type': 1, occurredAt: -1, _id: -1 });
 auditEventSchema.index({ _organizationId: 1, 'resource.id': 1, occurredAt: -1, _id: -1 });

@@ -32,6 +32,8 @@ describe('RecordSvixEndpointEvent', () => {
     disabled: boolean;
   };
   let signingSecret: string;
+  /** How long Svix takes to answer each next read of the endpoint, in milliseconds, in the order they are made. */
+  let readDelays: number[];
   let svix: { endpoint: { get: sinon.SinonStub; getSecret: sinon.SinonStub } };
   let stored: Map<string, string>;
   let record: sinon.SinonStub;
@@ -63,9 +65,18 @@ describe('RecordSvixEndpointEvent', () => {
       disabled: false,
     };
     signingSecret = FIRST_SECRET;
+    readDelays = [];
     svix = {
       endpoint: {
-        get: sinon.stub().callsFake(async () => ({ ...endpoint })),
+        get: sinon.stub().callsFake(async () => {
+          const readDelay = readDelays.shift();
+
+          if (readDelay) {
+            await delay(readDelay);
+          }
+
+          return { ...endpoint };
+        }),
         getSecret: sinon.stub().callsFake(async () => ({ key: signingSecret })),
       },
     };
@@ -78,6 +89,15 @@ describe('RecordSvixEndpointEvent', () => {
     const cache = {
       get: async (key: string) => stored.get(key),
       set: async (key: string, value: string) => {
+        stored.set(key, value);
+
+        return 'OK';
+      },
+      setIfNotExist: async (key: string, value: string) => {
+        if (stored.has(key)) {
+          return null;
+        }
+
         stored.set(key, value);
 
         return 'OK';
@@ -180,6 +200,21 @@ describe('RecordSvixEndpointEvent', () => {
       expect(actions()).to.deep.equal([
         AuditActionEnum.WEBHOOK_ENDPOINT_DISABLED,
         AuditActionEnum.WEBHOOK_ENDPOINT_ENABLED,
+      ]);
+    });
+
+    it("when its two messages are handled at once and the update's is saved first, and records an edit right after", async () => {
+      await created();
+      endpoint.disabled = true;
+      // Both read the endpoint's old state before either saves, and Svix answers the toggle's read last.
+      readDelays = [30];
+
+      await Promise.all([send('endpoint.disabled', { trigger: 'manual' }), send('endpoint.updated')]);
+      await send('endpoint.updated');
+
+      expect(actions()).to.deep.equal([
+        AuditActionEnum.WEBHOOK_ENDPOINT_DISABLED,
+        AuditActionEnum.WEBHOOK_ENDPOINT_UPDATED,
       ]);
     });
 

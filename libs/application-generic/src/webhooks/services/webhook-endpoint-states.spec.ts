@@ -84,9 +84,12 @@ describe('WebhookEndpointStates', () => {
   it('keeps a state in the cache for a while, and forgets it', async () => {
     const states = build();
 
-    await states.save('ep_1', { settings: webhookEndpointSettingsOf(endpoint), toggledAt: 1 });
+    await states.save('ep_1', { settings: webhookEndpointSettingsOf(endpoint), secretFingerprint: 'aaaaaaaaaaaaaaaa' });
 
-    expect(await states.load('ep_1')).to.deep.equal({ settings: webhookEndpointSettingsOf(endpoint), toggledAt: 1 });
+    expect(await states.load('ep_1')).to.deep.equal({
+      settings: webhookEndpointSettingsOf(endpoint),
+      secretFingerprint: 'aaaaaaaaaaaaaaaa',
+    });
     expect(cache.set.firstCall.args[2]).to.deep.equal({ ttl: WEBHOOK_ENDPOINT_STATE_TTL_SECONDS });
 
     await states.forget('ep_1');
@@ -109,7 +112,6 @@ describe('WebhookEndpointStates', () => {
     const known = {
       settings: { ...webhookEndpointSettingsOf(endpoint), url: 'https://hooks.acme.com/old' },
       secretFingerprint: 'aaaaaaaaaaaaaaaa',
-      toggledAt: 5,
     };
     await build().save('ep_1', known);
     svix.endpoint.getSecret.resetHistory();

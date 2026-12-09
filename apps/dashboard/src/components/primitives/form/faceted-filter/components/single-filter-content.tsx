@@ -42,6 +42,7 @@ export function SingleFilterContent({
     options,
     onSelect,
     initialSelectedValue: currentValue,
+    enabled: !isLoading && !loadError,
   });
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {

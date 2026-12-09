@@ -5,14 +5,21 @@ interface UseKeyboardNavigationProps {
   options: FilterOption[];
   onSelect: (value: string) => void;
   initialSelectedValue?: string;
+  /** Off while the options are hidden, such as while they load or failed to, so Enter reaches what has focus. */
+  enabled?: boolean;
 }
 
-export function useKeyboardNavigation({ options, onSelect, initialSelectedValue }: UseKeyboardNavigationProps) {
+export function useKeyboardNavigation({
+  options,
+  onSelect,
+  initialSelectedValue,
+  enabled = true,
+}: UseKeyboardNavigationProps) {
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (options.length === 0) return;
+      if (!enabled || options.length === 0) return;
 
       switch (e.key) {
         case 'ArrowDown':
@@ -36,7 +43,7 @@ export function useKeyboardNavigation({ options, onSelect, initialSelectedValue 
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [focusedIndex, options, onSelect]);
+  }, [enabled, focusedIndex, options, onSelect]);
 
   // Initialize focusedIndex based on selected value
   useEffect(() => {

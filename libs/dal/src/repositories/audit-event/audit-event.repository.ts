@@ -313,18 +313,19 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
   }
 
   /**
-   * The actor ids an Actor filter matches: the ids asked for, and the Clerk ids those actors' rows carry. A member Clerk
-   * reports before Novu has their user id is recorded by their Clerk id, so their Novu id finds those rows too.
+   * The actor ids an Actor filter matches: the ids asked for, the Clerk ids those actors' rows carry beside them, and
+   * the Novu ids the rows carry beside those Clerk ids. A member Clerk reports before Novu has their user id is recorded
+   * by their Clerk id, and rows recorded without it by Novu's id only, so either id finds all of them.
    */
   private async actorIdsFor(organizationId: string, ids: string[]): Promise<string[]> {
-    // Read from the index of both ids, which holds each actor's few distinct Clerk ids, so a member's history isn't
-    // read here. Rows without one come back as null.
-    const externalIds: Array<string | null> = await this.MongooseModel.distinct('actor.externalId', {
-      _organizationId: organizationId,
-      'actor.id': { $in: ids },
-    });
+    // Each is read from an index of both ids, which holds an actor's few distinct pairs, so a member's history isn't
+    // read here. Rows without the other id come back as null.
+    const [externalIds, novuIds]: Array<Array<string | null>> = await Promise.all([
+      this.MongooseModel.distinct('actor.externalId', { _organizationId: organizationId, 'actor.id': { $in: ids } }),
+      this.MongooseModel.distinct('actor.id', { _organizationId: organizationId, 'actor.externalId': { $in: ids } }),
+    ]);
 
-    return [...new Set([...ids, ...externalIds.filter((id): id is string => Boolean(id))])];
+    return [...new Set([...ids, ...[...externalIds, ...novuIds].filter((id): id is string => Boolean(id))])];
   }
 
   /**

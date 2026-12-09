@@ -42,6 +42,7 @@ export function MultiFilterContent({
   const { focusedIndex, setFocusedIndex } = useKeyboardNavigation({
     options,
     onSelect,
+    enabled: !isLoading && !loadError,
   });
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {

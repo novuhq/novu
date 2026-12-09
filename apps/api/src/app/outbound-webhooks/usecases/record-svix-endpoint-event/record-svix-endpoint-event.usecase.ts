@@ -12,7 +12,8 @@ import {
 import { EnvironmentRepository } from '@novu/dal';
 import { AuditActionEnum, AuditActorTypeEnum, AuditResourceTypeEnum, AuditSourceEnum } from '@novu/shared';
 import { Webhook, WebhookVerificationError } from 'svix';
-import { EndpointChange, endpointUpdateChanges, isWithinToggleWindow } from './endpoint-update-changes';
+import { EndpointTogglePairs } from './endpoint-toggle-pairs';
+import { EndpointChange, endpointUpdateChanges } from './endpoint-update-changes';
 
 /** The operational events Svix sends about an environment's webhook endpoints, and what each one records. */
 const ENDPOINT_ACTIONS: Record<string, AuditActionEnum> = {
@@ -60,8 +61,9 @@ export type SvixEventHeaders = { 'svix-id': string; 'svix-timestamp': string; 's
  * turning off an endpoint that keeps failing shows Svix.
  *
  * Svix's `endpoint.updated` names only the endpoint, and comes with every toggle and secret rotation too, so each event
- * is compared with what the audit log last saw of the endpoint (`WebhookEndpointStates`, kept in the cache): a toggle
- * records one row, a rotation records `webhook_endpoint.secret_rotated`, and an update records the settings it changed.
+ * is compared with what the audit log last saw of the endpoint (`WebhookEndpointStates`, kept in the cache), and each
+ * toggle is matched with its update (`EndpointTogglePairs`): a toggle records one row, a rotation records
+ * `webhook_endpoint.secret_rotated`, and an update records the settings it changed.
  * The signing secret is read only to fingerprint it, and never reaches the event, the log or the cache.
  */
 @Injectable()
@@ -171,6 +173,7 @@ export class RecordSvixEndpointEvent {
   ): Promise<{ changes: EndpointChange[]; name: string }> {
     const { appId, endpointId } = event.data;
     const previous = await states.load(endpointId);
+    const pairs = new EndpointTogglePairs(this.cacheService);
 
     if (event.type === 'endpoint.deleted') {
       await states.forget(endpointId);
@@ -184,35 +187,46 @@ export class RecordSvixEndpointEvent {
     if (event.type !== 'endpoint.updated') {
       // A new endpoint, or one turned on or off: recorded as it is. Its secret is read only when it isn't known yet.
       const current = await states.current(appId, endpointId, !previous?.secretFingerprint);
-      const now = Date.now();
-      // A toggle leaves a mark for the update Svix sends with it, unless that update came first and left one here.
-      const awaitsUpdate = event.type !== 'endpoint.created' && !isWithinToggleWindow(previous?.toggleUpdatedAt, now);
 
       await states.save(endpointId, {
         ...current,
         secretFingerprint: current.secretFingerprint ?? previous?.secretFingerprint,
-        ...(awaitsUpdate ? { toggledAt: now } : {}),
       });
+
+      if (event.type !== 'endpoint.created') {
+        await pairs.toggle(endpointId);
+      }
 
       return { changes: [{ action: ENDPOINT_ACTIONS[event.type] }], name: current.settings.url };
     }
 
     const before = previous ?? (await this.waitForToggle(states, endpointId));
     const current = await states.current(appId, endpointId, true);
-    const now = Date.now();
-    const changes = endpointUpdateChanges(before, current, now);
+    const name = current.settings.url;
 
-    // The toggle's own update changes nothing else, and takes the mark the toggle left. One that shows the endpoint
-    // turned on or off before the toggle's event came leaves a mark for that event to take instead. An update that
-    // records a change of its own, such as a rotation, isn't the toggle's, so the marks wait on for the update that is.
     await states.save(endpointId, {
       ...current,
       secretFingerprint: current.secretFingerprint ?? before?.secretFingerprint,
-      toggledAt: changes.length > 0 ? before?.toggledAt : undefined,
-      toggleUpdatedAt: before && before.settings.disabled !== current.settings.disabled ? now : before?.toggleUpdatedAt,
     });
 
-    return { changes, name: current.settings.url };
+    // With no state before it, it is an update Novu can't describe.
+    if (!before) {
+      return { changes: [{ action: AuditActionEnum.WEBHOOK_ENDPOINT_UPDATED }], name };
+    }
+
+    const changes = endpointUpdateChanges(before, current);
+    // Svix sends an update with every toggle, which the toggle's own event records.
+    const isToggleUpdate = await pairs.isToggleUpdate(endpointId, {
+      changesNothing: changes.length === 0,
+      showsToggle: before.settings.disabled !== current.settings.disabled,
+    });
+
+    if (changes.length > 0 || isToggleUpdate) {
+      return { changes, name };
+    }
+
+    // An update the endpoint doesn't show, such as one to its headers.
+    return { changes: [{ action: AuditActionEnum.WEBHOOK_ENDPOINT_UPDATED }], name };
   }
 
   /**

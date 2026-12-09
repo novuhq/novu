@@ -21,13 +21,6 @@ export type WebhookEndpointState = {
   settings: WebhookEndpointSettings;
   /** The first 16 hex characters of the signing secret's SHA-256: enough to see the secret change, never the secret. */
   secretFingerprint?: string;
-  /**
-   * When the endpoint was turned on or off, in milliseconds since the epoch, while the update Svix sends with that is
-   * still to come. That update takes it, so each toggle is matched with one update and no more.
-   */
-  toggledAt?: number;
-  /** When the update Svix sends with turning the endpoint on or off came before the toggle's own event, which takes it. */
-  toggleUpdatedAt?: number;
 };
 
 /** An endpoint's state is kept this long after it was last written: a change, or its portal opening. */
