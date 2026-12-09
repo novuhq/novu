@@ -90,6 +90,14 @@ export function describeStatus(readiness: Readiness, environmentName: string): s
   }
 }
 
+export function describeBanner(readiness: Readiness | undefined, environmentName: string): string {
+  if (readiness?.status === 'ready') {
+    return `Every Inbox login in ${environmentName} in the last ${readiness.days} days used a signed token. You're ready to require them.`;
+  }
+
+  return `${environmentName} still accepts Inbox logins with HMAC hashes. Switch to signed subscriber tokens.`;
+}
+
 /** The confirm dialog's lead sentence; the clients that can't log in are listed under it. */
 export function describeTurnOn(readiness: Readiness): string {
   const { days } = readiness;
