@@ -174,7 +174,7 @@ module.exports = {
 
     child_process.execFile(pythonBin, args, (err, stdout, stderr) => {
       logger.verbose({ context: LOG_CONTEXT }, stdout);
-      let code = 0;
+      let code: string | number = 0;
       if (err) {
         code = err.code;
       }

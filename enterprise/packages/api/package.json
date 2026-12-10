@@ -25,7 +25,7 @@
     "sns-validator": "^0.3.5"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
+    "@types/node": "^24.0.0",
     "@types/sns-validator": "^0.3.3",
     "rxjs": "7.8.2",
     "typescript": "6.0.3"
