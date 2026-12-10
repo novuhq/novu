@@ -12,6 +12,8 @@ You can build your own Inbox UI with Novu's React Native hooks SDK. Novu will ta
 
 <Steps>
   <Step title="Install the React Native hooks SDK">
+  `@novu/react-native` needs React Native 0.74 or later.
+
   ```bash
   npm install @novu/react-native
   ```
@@ -21,6 +23,45 @@ You can build your own Inbox UI with Novu's React Native hooks SDK. Novu will ta
     The `NovuProvider` component is used to provide the Novu context to the inbox hooks. Make sure that the provider is wrapping your Inbox hook usages at the component tree.
 
 <Tabs>
+  <Tab title="Subscriber token">
+    Pass `getToken` to get a [subscriber token](/platform/sdks/authenticate-subscribers) for the signed-in user. Call your [token route](/platform/sdks/authenticate-subscribers#add-the-token-route) with your app's own auth header. `getAccessToken` stands for the function that returns your app's access token.
+
+```tsx
+import { NovuProvider, type GetToken } from "@novu/react-native";
+
+const getToken: GetToken = async (request) => {
+  const response = await fetch("https://api.example.com/novu-token", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${await getAccessToken()}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(request),
+  });
+  if (response.status === 401) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(`Token route answered ${response.status}`);
+  }
+
+  const { token } = await response.json();
+
+  return token;
+};
+
+function Layout() {
+  return (
+    <NovuProvider
+      applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+      getToken={getToken}
+    >
+      {/* Your app components where you want to use the hooks */}
+    </NovuProvider>
+  );
+}
+```
+  </Tab>
   <Tab title="US Region">
 ```tsx
 import { NovuProvider } from "@novu/react-native";
@@ -57,9 +98,9 @@ function Layout() {
 }
 ```
   </Tab>
-  <Tab title="HMAC Encryption">
+  <Tab title="HMAC (deprecated)">
     <Note>
-      Read more about [HMAC Encryption](/platform/inbox/prepare-for-production#secure-your-inbox-with-hmac-encryption).
+      HMAC is deprecated. Use a subscriber token for new apps. See [Migrate from HMAC to subscriber tokens](/platform/sdks/authenticate-subscribers/migrate-from-hmac).
     </Note>
 
     ```tsx
@@ -82,6 +123,9 @@ function Layout() {
     <Note>
       You can find the `applicationIdentifier` in the Novu Dashboard under the [API keys page](https://dashboard.novu.co/api-keys).
       The `subscriberId` is the unique identifier of the user in your application, learn more about subscribers [here](/platform/concepts/subscribers).
+    </Note>
+    <Note>
+      Subscriber tokens need `@novu/react-native` `<MIN_VERSION>` or later. Use `getToken` rather than `tokenEndpoint`: `tokenEndpoint` only sends cookies, and in React Native it must be an absolute URL. When the app returns to the foreground, the SDK reopens the WebSocket and renews an expired token first.
     </Note>
   </Step>
 

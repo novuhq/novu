@@ -93,19 +93,24 @@ Creates a new subscription to a topic for the current subscriber.
 | `isCreating` | `boolean` | True while the create request is in progress |
 | `error` | `NovuError | undefined` | Error object if the last create request failed |
 
+`create` first asks your token route for a [topic grant](/platform/sdks/authenticate-subscribers#subscribe-to-a-topic-with-a-topic-grant). When your route refuses, `error` is a `SubscriptionNotAllowedError`.
+
 ### Example usage
 
 This example demonstrates how to trigger the creation of a new subscription for a topic.
 
 ```tsx
-import { useCreateSubscription } from "@novu/react";
+import { SubscriptionNotAllowedError, useCreateSubscription } from "@novu/react";
 
 const { create, isCreating } = useCreateSubscription();
 
-await create({
+const { error } = await create({
   topicKey: "project-123",
   identifier: "project-updates",
 });
+if (error instanceof SubscriptionNotAllowedError) {
+  console.log(`Not allowed to follow ${error.topicKey}`);
+}
 ```
 
 ## `useUpdateSubscription`

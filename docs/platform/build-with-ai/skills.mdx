@@ -927,7 +927,7 @@ curl -X POST 'https://api.novu.co/v2/topics/engineering-team/subscriptions' \
 
 ### Inbox Integration
 
-Add an in-app Inbox to your web application. The Inbox provides a bell icon, notification feed, read/archive management, and real-time WebSocket updates.
+Add an in-app Inbox to your web application. The Inbox provides a bell icon, notification feed, read/archive management, and real-time WebSocket updates. It signs in with a [subscriber token](/platform/sdks/authenticate-subscribers) that your backend creates for the signed-in user.
 
 <Tabs>
 <Tab title="React">
@@ -943,8 +943,7 @@ function App() {
   return (
     <Inbox
       applicationIdentifier="YOUR_NOVU_APP_ID"
-      subscriberId="subscriber-123"
-      subscriberHash="HMAC_HASH"  // Required if HMAC encryption is enabled
+      tokenEndpoint="/api/novu-token"
     />
   );
 }
@@ -967,8 +966,7 @@ export function NotificationInbox() {
   return (
     <Inbox
       applicationIdentifier={process.env.NEXT_PUBLIC_NOVU_APP_ID!}
-      subscriberId="subscriber-123"
-      subscriberHash="HMAC_HASH"
+      tokenEndpoint="/api/novu-token"
     />
   );
 }
@@ -986,21 +984,31 @@ import { Novu } from "@novu/js";
 
 const novu = new Novu({
   applicationIdentifier: "YOUR_NOVU_APP_ID",
-  subscriberId: "subscriber-123",
+  tokenEndpoint: "/api/novu-token",
 });
 ```
 
 </Tab>
 </Tabs>
 
-**HMAC Authentication** is required in production to prevent subscriber impersonation. Generate the hash server-side:
+**Subscriber tokens** are required in Production. Add the token route on your server. It creates a token for the signed-in user with `@novu/api` and your secret key:
 
 ```typescript
-import { createHmac } from "crypto";
+// app/api/novu-token/route.ts
+import { Novu } from "@novu/api";
 
-const subscriberHash = createHmac("sha256", process.env.NOVU_SECRET_KEY!)
-  .update(subscriberId)
-  .digest("hex");
+const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
+
+export async function POST() {
+  const user = await getCurrentUser(); // your app's auth
+  if (!user) {
+    return new Response(null, { status: 401 });
+  }
+
+  const { result } = await novu.subscribers.tokens.create({}, user.id);
+
+  return Response.json({ token: result.token });
+}
 ```
 
 ---

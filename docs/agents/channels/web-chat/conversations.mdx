@@ -4,7 +4,7 @@ description: "List, resume, page, reconnect, and retry Web Chat conversations."
 sidebarTitle: Conversations
 ---
 
-Start from [Send a first message](/agents/channels/web-chat#send-a-first-message). This page covers listing conversations, resuming them, paging history, reconnect, and retry.
+Start from [Send a first message](/agents/channels/web-chat#send-a-first-message). This page covers listing conversations, resuming them, paging history, reconnect, retry, and what happens when the signed-in person or organization changes.
 
 `useWebChat` has no list helper. Use `novu.webChat.listConversations` to build a conversation sidebar or history screen.
 
@@ -68,6 +68,32 @@ const { startNewConversation } = useWebChat({
 `agentId` selects the agent. If the identifier changes, remount with the new `agentId`.
 
 Omit `conversationId` unless that conversation belongs to the new agent. A conversation id from a different agent does not resume.
+
+## Switch organization, sign out, and switch user
+
+A Web Chat conversation belongs to the subscriber and to the session's exact context. `useWebChat` starts over when the subscriber or the context changes.
+
+- **Switch organization.** Change the `context` prop on `NovuProvider`. In `@novu/js`, call `novu.changeContext()`. The chat starts empty. A `conversationId` from the previous organization can't be resumed, and `listConversations` returns only the new organization's conversations. See [Switch organizations](/platform/sdks/authenticate-subscribers#switch-organizations).
+- **Sign out.** Call `signOut()` from `useNovu()`. The visible messages clear at once.
+- **Switch user.** After your app's login changes, call `signIn()` from `useNovu()`. The SDK asks your token route again, and the chat shows the new subscriber's conversations. See [Sign out and sign in](/platform/sdks/authenticate-subscribers#sign-out-and-sign-in).
+
+```tsx
+import { NovuProvider } from '@novu/react';
+
+export function App({ orgId }: { orgId: string }) {
+  return (
+    <NovuProvider
+      applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+      tokenEndpoint="/api/novu-token"
+      context={{ tenant: orgId }}
+    >
+      <Chat />
+    </NovuProvider>
+  );
+}
+```
+
+If you store a `conversationId` to resume later, store it per organization. Pass it back only while the same organization is selected.
 
 ## Older messages
 

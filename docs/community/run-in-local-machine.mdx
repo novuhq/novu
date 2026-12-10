@@ -107,7 +107,8 @@ If you used `npm run setup:project` or Jarvis, default `.env` files are created 
     - `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_DB_INDEX` - Redis queue connection
     - `REDIS_CACHE_SERVICE_HOST`, `REDIS_CACHE_SERVICE_PORT` - Optional Redis cache instance
     - `IS_IN_MEMORY_CLUSTER_MODE_ENABLED` - Enables Redis or ElastiCache cluster mode
-    - `JWT_SECRET` - Secret used to sign authentication tokens
+    - `JWT_SECRET` - Secret used to sign authentication tokens. When `NOVU_TOKEN_SIGNING_KEYS` is empty, the API also derives the subscriber token signing key from it
+    - `NOVU_TOKEN_SIGNING_KEYS` - Optional. Base64-encoded P-256 private keys that sign subscriber tokens and OAuth state. See [Subscriber tokens on self-hosted Novu](/community/self-hosting-novu/subscriber-tokens#choose-the-signing-key)
     - `STORE_ENCRYPTION_KEY` - Encrypts provider credentials (must be 32 characters)
     - `NOVU_SECRET_KEY` - Server-side API secret key
     - `S3_LOCAL_STACK`, `S3_BUCKET_NAME`, `S3_REGION` - LocalStack/S3 storage settings
@@ -141,6 +142,7 @@ If you used `npm run setup:project` or Jarvis, default `.env` files are created 
     - `NODE_ENV` (default: local)
     - `PORT` - WebSocket service port (default: 3002)
     - `JWT_SECRET` - Must match the API value
+    - `API_ROOT_URL` - API base URL (default local dev: `http://127.0.0.1:3000`). The service reads the API's public keys from it to verify sessions that start with a subscriber token. Without it, those sessions get no real-time updates
     - `REDIS_HOST`, `REDIS_PORT`, `REDIS_DB_INDEX`, `REDIS_PASSWORD`
     - `MONGO_URL`
     - `SENTRY_DSN` - Optional Sentry DSN

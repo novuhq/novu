@@ -109,11 +109,11 @@ The [Inbox](/platform/inbox) uses **exact-match** filtering. The `context` prop 
 | `{ tenant: "acme" }` | `{ tenant: "globex" }` | No |
 | `{ tenant: "acme" }` | `{}` | No |
 
-When a subscriber switches tenants in your app, re-render the Inbox with the new context. Novu refetches notifications and reconnects the WebSocket scope automatically.
+When a subscriber switches tenants in your app, change the Inbox's `context` prop, or call `novu.changeContext()` in `@novu/js`. Novu refetches notifications and reconnects the WebSocket scope automatically.
 
-<Warning>
-  Because `context` is set on the client, secure it with `contextHash` in production. See [Inbox with context](/platform/inbox/configuration/inbox-with-context).
-</Warning>
+<Note>
+  The browser sets `context`, so sign it into a [subscriber token](/platform/sdks/authenticate-subscribers). The Inbox passes only the context IDs, and your token route checks that the user may use them. See [Switch organizations](/platform/sdks/authenticate-subscribers#switch-organizations).
+</Note>
 
 ## Trigger a workflow with context
 
@@ -311,7 +311,7 @@ curl -L -g -X POST 'https://api.novu.co/v1/events/trigger' \
     Personalize templates and add conditional logic with context data.
   </Card>
   <Card title="Inbox with context" icon="inbox" href="/platform/inbox/configuration/inbox-with-context">
-    Filter the Inbox by context and secure it with `contextHash`.
+    Filter the Inbox by context and sign it into a subscriber token.
   </Card>
 </CardGroup>
 

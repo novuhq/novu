@@ -10,24 +10,40 @@ The Novu client provides methods to interact with notifications, preferences, an
 
 ### Constructor Options
 
+Pass `tokenEndpoint` or `getToken`. The SDK uses it to get a [subscriber token](/platform/sdks/authenticate-subscribers) from your backend. With either one, `subscriber`, `subscriberId`, `subscriberHash`, and `contextHash` are TypeScript errors.
+
 | Property | Type | Description |
 | --- | --- | --- |
 | `backendUrl` | `string` |  |
 | `applicationIdentifier` | `string` |  |
-| `subscriberHash` | `string` |  |
-| `contextHash` | `string` |  |
+| `tokenEndpoint` | `string` | URL of your [token route](/platform/sdks/authenticate-subscribers#add-the-token-route). The SDK sends it `POST` requests with `credentials: 'include'`. Pass either `tokenEndpoint` or `getToken`. |
+| `getToken` | `(request: TokenRequest) => Promise<string \| null>` | Returns a new subscriber token from your backend. Use it when your route needs a header. `request` is `{}`, `{ context }`, or `{ topicKey }`. Return `null` when nobody is signed in. Throw when the token can't be fetched. |
+| `initialToken` | `string` | A subscriber token your server rendered with the page. Used once, for the first session. |
+| ~~`subscriberHash`~~ | `string` | Deprecated. HMAC hash of the subscriber ID. Not allowed with `tokenEndpoint` or `getToken`. See [Migrate from HMAC](/platform/sdks/authenticate-subscribers/migrate-from-hmac). |
+| ~~`contextHash`~~ | `string` | Deprecated. HMAC hash of the context. Not allowed with `tokenEndpoint` or `getToken`. |
 | `apiUrl` | `string` |  |
 | `socketUrl` | `string` |  |
-| `socketOptions` | `NovuSocketOptions` | Custom socket configuration options. These options will be merged with the default socket configuration. Use `socketType` to explicitly select the socket implementation: `'cloud'` for PartySocket or `'self-hosted'` for socket.io. For socket.io-client connections, supports all socket.io-client options (e.g., `path`, `reconnectionDelay`, `timeout`, etc.). For PartySocket connections, options are applied to the WebSocket instance. |
+| `socketOptions` | `NovuSocketOptions` | Custom socket configuration options. These options will be merged with the default socket configuration. Use `socketType` to explicitly select the socket implementation: `'cloud'` for PartySocket or `'self-hosted'` for socket.io. For socket.io-client connections, supports all socket.io-client options (e.g., `path`, `reconnectionDelay`, `timeout`, etc.). For PartySocket connections, options are applied to the WebSocket instance. The SDK sends the session in the socket handshake, never in the URL. Fields you set in `auth` are sent too, but the SDK sets `auth.token` to the session. |
 | `useCache` | `boolean` | Caches the results of list calls in memory and returns them for repeated calls with the same arguments. Defaults to `true`. See [Caching](#caching). |
 | `defaultSchedule` | `DefaultSchedule` |  |
-| `context` | `Partial<Record<string, ContextValue>>` |  |
-| `subscriberId` | `string` |  |
-| `subscriber` | `string \| Subscriber` |  |
+| `context` | `Partial<Record<string, ContextValue>>` | Pass context IDs only, such as `{ tenant: 'acme' }`. Your token route sets the context data. To switch context later, call [`changeContext`](#switch-context). |
+| `subscriberId` | `string` | Not allowed with `tokenEndpoint` or `getToken`. |
+| `subscriber` | `string \| Subscriber` | Not allowed with `tokenEndpoint` or `getToken`. |
 
 ### Usage
 
 <Tabs>
+  <Tab title="Subscriber token">
+    <Note> Learn how to build the token route in [Authenticate subscribers](/platform/sdks/authenticate-subscribers#add-the-token-route). </Note>
+    ```typescript
+    import { Novu } from "@novu/js";
+
+    const novu = new Novu({
+      applicationIdentifier: "APPLICATION_IDENTIFIER",
+      tokenEndpoint: "/api/novu-token",
+    });
+    ```
+  </Tab>
   <Tab title="US">
     ```typescript
     import { Novu } from "@novu/js";
@@ -56,25 +72,23 @@ The Novu client provides methods to interact with notifications, preferences, an
   import { Novu } from '@novu/js';
 
   const novu = new Novu({
-    applicationIdentifier: 'YOUR_APP_ID',
-    subscriberId: 'user-123',
+    applicationIdentifier: 'YOUR_APPLICATION_IDENTIFIER',
+    tokenEndpoint: '/api/novu-token',
     context: {
-      tenant: { id: 'org-123', data: { name: 'Acme Corp' } },
+      tenant: 'org-123',
       team: 'team-456',
     },
   });
 
-  // Access the current context
-  console.log(novu.context);
-  // → { tenant: { id: 'org-123', data: { name: 'Acme Corp' } }, team: 'team-456' }
-
-  // Get a stable string key (used internally for caching/filtering)
+  // A stable string key of the session's context, used for caching and filtering
   console.log(novu.contextKey);
   // → "team:team-456,tenant:org-123"
-
   ```
+
+  Pass context ids only. Your token route checks them and sets any context `data` when it mints the token. `novu.context` is `undefined`, because the token decides the context. Read `novu.contextKey` instead.
   </Tab>
-  <Tab title="HMAC Encryption">
+  <Tab title="HMAC (deprecated)">
+    <Note> HMAC is deprecated. Use a subscriber token for new apps. See [Migrate from HMAC to subscriber tokens](/platform/sdks/authenticate-subscribers/migrate-from-hmac). </Note>
     ```typescript
     import { Novu } from "@novu/js";
 
@@ -86,6 +100,74 @@ The Novu client provides methods to interact with notifications, preferences, an
     ```
   </Tab>
 </Tabs>
+
+### Sign out and sign in
+
+Follow your app's sign-in state without a page reload:
+
+| Member | Description |
+| --- | --- |
+| `signOut()` | Drops the session and cached data, closes the WebSocket, and stops renewing the token. Calls made while signed out fail with a `NovuError` whose `originalError` is a `SignedOutError`. |
+| `signIn()` | With `tokenEndpoint` or `getToken`, asks for a token at once and shows the user the token is for. Call it after a user signs in, or after your app's login changes to another account. With a deprecated hash, it signs the same subscriber in again after `signOut()`. Resolves when the session starts, and doesn't throw. |
+| `isSignedOut` | `true` after `signOut()`, or after your token route answered that nobody is signed in, until `signIn()`. |
+
+```typescript
+await novu.signOut();
+
+// Later, after the next user signs in to your app:
+await novu.signIn();
+```
+
+The SDK also signs out when your token route answers `401` or `403`, or when `getToken` returns `null`. See [Sign out and sign in](/platform/sdks/authenticate-subscribers#sign-out-and-sign-in).
+
+To check whether a call failed because nobody is signed in, test the error's `originalError`:
+
+```typescript
+import { NovuError, SignedOutError } from '@novu/js';
+
+const { data, error } = await novu.notifications.list();
+if (error instanceof NovuError && error.originalError instanceof SignedOutError) {
+  showSignInPrompt();
+}
+```
+
+`showSignInPrompt` stands for your app's own code.
+
+### Switch context
+
+Call `changeContext` when the user switches organization, or any other context, without a page reload:
+
+```typescript
+import { Novu } from '@novu/js';
+
+const novu = new Novu({
+  applicationIdentifier: 'YOUR_APPLICATION_IDENTIFIER',
+  tokenEndpoint: '/api/novu-token',
+  context: { tenant: 'acme' },
+});
+
+// The user picks another organization:
+await novu.changeContext({ context: { tenant: 'globex' } });
+```
+
+`changeContext`:
+
+1. Drops the previous context's session, cached data, and socket at once. This happens even if the sign-in to the new context then fails or is refused.
+2. Asks your token route for a token with `{ "context": { "tenant": "globex" } }`.
+3. Starts a new session and socket for the new context.
+
+Answers for the previous context that arrive later are ignored. Calling `changeContext` with the context that is already signed in does nothing.
+
+Pass context ids only. Context `data` is a TypeScript error. In plain JavaScript, the SDK drops it with a console warning. Your token route sets the context data when it mints the token.
+
+If your route answers `401` or `403` for the new context, the client signs out. Calls fail with `SignedOutError` until the next `changeContext` or `signIn()`. If your route fails in another way, calls fail for 10 seconds, and the first call after that asks your route again.
+
+With HMAC, pass the new context's hash too: `novu.changeContext({ context, contextHash })`.
+
+To switch to another user:
+
+- With `tokenEndpoint` or `getToken`, call `novu.signIn()`. It asks your token route for whoever is signed in now. `changeSubscriber()` rejects with a `NovuError`, because the token decides the subscriber.
+- With a deprecated hash, call `novu.changeSubscriber({ subscriber, subscriberHash })`. `signIn()` doesn't switch users while a subscriber is signed in.
 
 ## Notifications
 
@@ -598,14 +680,27 @@ The client also emits socket lifecycle events so you can surface real-time conne
 - `socket.connect.pending`: Triggered when the real-time socket starts connecting.
 - `socket.connect.resolved`: Triggered when a connection attempt finishes, whether it succeeds or fails. On failure, the payload includes an `error`.
 - `socket.disconnect.resolved`: Triggered when the real-time socket drops or `disconnect()` is called. Use it to show a connection-lost state.
+- `socket.reconnect.resolved`: Triggered in every tab after the socket opens again following a drop. The SDK also emits it after it moves the socket to a renewed session. Events sent while the socket was down are not replayed, so refetch the data your own code shows.
+
+To reopen the socket at once, call `novu.socket.reconnect()`. It closes the open socket and opens it again on the current session, and renews an expired token first. Use it when your app knows the connection may have died without a close event, for example when a desktop or hybrid app resumes. It does nothing when no socket is open.
+
+#### Session events
+
+- `session.initialize.pending`: Triggered when the SDK starts a session.
+- `session.initialize.resolved`: Triggered when the session starts, with the session in `data`. When the sign-in fails, the payload has an `error` and no `data`. The `error` is a `SignedOutError` when nobody is signed in, or the token source's error during an outage.
 
 ### Usage
 
 ```typescript
+import { SeverityLevelEnum, SignedOutError } from '@novu/js';
 
-novu.on('session.initialize.resolved', ({ data }: { data: Session }) => {
-  console.log(data.unreadCount.total);
-  console.log(data.unreadCount.severity[SeverityLevelEnum.HIGH]);
+novu.on('session.initialize.resolved', ({ data, error }) => {
+  if (error) {
+    console.log(error instanceof SignedOutError ? 'Nobody is signed in' : 'Sign-in failed', error);
+    return;
+  }
+  console.log(data?.unreadCount.total);
+  console.log(data?.unreadCount.severity[SeverityLevelEnum.HIGH]);
 });
 
 novu.on('notifications.notification_received', (data) => {
@@ -642,6 +737,11 @@ novu.on('socket.connect.resolved', ({ args, error }) => {
 
 novu.on('socket.disconnect.resolved', ({ args }) => {
   console.log('Real-time connection dropped:', args.socketUrl);
+});
+
+novu.on('socket.reconnect.resolved', async () => {
+  novu.notifications.clearCache();
+  await novu.notifications.list({ limit: 30 });
 });
 
 ```
@@ -696,10 +796,12 @@ const { data: subscription } = await novu.subscriptions.get({
 
 Create a new subscription to a topic. You can pass a list of preferences to filter specific workflows or tags.
 
+`create` first asks your token route for a [topic grant](/platform/sdks/authenticate-subscribers#subscribe-to-a-topic-with-a-topic-grant) with `{ topicKey }`. If your route refuses, `error` in the result is a `SubscriptionNotAllowedError`.
+
 | Property | Type | Description |
 | --- | --- | --- |
 | `topicKey` | `string` |  |
-| `topicName` | `string` |  |
+| `topicName` | `string` | Name for a topic that doesn't exist yet. It never renames an existing topic. Rename topics from your server. |
 | `identifier` | `string` |  |
 | `name` | `string` |  |
 | `preferences` | `PreferenceFilter[]` |  |
@@ -829,18 +931,20 @@ See [Web Chat](/agents/channels/web-chat).
 
 Do not call `novu.webChat.subscribe()` from UI code. The runtime owns the socket.
 
+Conversations belong to the session's exact context. After `changeContext`, a `conversationId` from the previous context can't be resumed, so start a new conversation. `signOut()` clears the runtime's messages.
+
 | Argument | Type | Description |
 | --- | --- | --- |
 | `agentId` | `string` | Public agent identifier from the dashboard. |
 | `conversationId` | `string` | Resume this conversation. Omit this argument to start a new chat. |
-| `agentHash` | `string` | HMAC of `agentId`. Required when Web Chat HMAC is on. |
+| ~~`agentHash`~~ | `string` | Deprecated. HMAC of `agentId`, for hash sessions when Web Chat HMAC is on. Not checked when the session starts with a token. The agent's [access rule](/agents/channels/access) decides who can message it. |
 
 ```typescript
 import { Novu, loadWebChat } from '@novu/js';
 
 const novu = new Novu({
   applicationIdentifier: 'YOUR_APPLICATION_IDENTIFIER',
-  subscriberId: 'YOUR_SUBSCRIBER_ID',
+  tokenEndpoint: '/api/novu-token',
 });
 
 await loadWebChat(novu);
@@ -856,7 +960,7 @@ const stop = conversation.subscribe((snapshot) => {
 });
 
 const { data, error } = await conversation.sendMessage('Hello');
-// data.conversationId — store this to resume later
+// Store data.conversationId to resume later
 
 stop();
 conversation.dispose();

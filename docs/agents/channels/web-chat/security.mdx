@@ -1,10 +1,86 @@
 ---
 title: "Security"
-description: "Turn on HMAC for Web Chat before you ship: subscriberHash on NovuProvider, agentHash on useWebChat, and contextHash to pass context to your agent."
+description: "Secure Web Chat before you ship: sign subscribers in with subscriber tokens, choose who can message each agent, let guests in, and trust context data. Includes the deprecated HMAC hashes."
 sidebarTitle: Security
 ---
 
-HMAC (Hash-based Message Authentication Code) is off by default. Turn it on before you ship. Web Chat can require up to three hashes, controlled by two dashboard toggles.
+Before you ship Web Chat, make sure of three things:
+
+- Novu knows who the person is. Your backend proves it with a [subscriber token](/platform/sdks/authenticate-subscribers).
+- Only the right people can talk to each agent. The agent's [access mode](/agents/channels/access) decides.
+- Your agent trusts only context data that your server wrote.
+
+## Sign subscribers in with subscriber tokens
+
+Pass `tokenEndpoint` (or `getToken`) to `NovuProvider`. The SDK asks your backend route for a token, and your route mints it with your secret key for the user in its own session. The browser can't name another subscriber.
+
+```tsx
+<NovuProvider
+  applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+  tokenEndpoint="/api/novu-token"
+>
+  <Chat />
+</NovuProvider>
+```
+
+```tsx
+useWebChat({
+  agentId: 'YOUR_AGENT_IDENTIFIER',
+});
+```
+
+`useWebChat` needs no `agentHash`, and Novu doesn't check one. To build the route, see [Add the token route](/platform/sdks/authenticate-subscribers#add-the-token-route).
+
+Web Chat conversations belong to the session's exact context. When the person switches organization or signs out, the chat starts empty. See [Switch organization, sign out, and switch user](/agents/channels/web-chat/conversations#switch-organization-sign-out-and-switch-user).
+
+## Choose who can message the agent
+
+`agentHash` used to keep an agent private: a browser without the hash couldn't open it. A session that starts with a token skips the `agentHash` check. Any subscriber your route signs in can open any agent that has Web Chat.
+
+The agent's access mode decides who gets a reply instead. On Web Chat, every person your route signs in is already a subscriber, so `restricted` admits all of them. To limit an agent to some of your users, set `subscriberAccess` to `rule` and write an access rule, for example paid plans only or no guests. See [Control who can message an agent](/agents/channels/access).
+
+## Let visitors who aren't signed in use Web Chat
+
+A visitor who isn't signed in still needs a subscriber token. Your backend makes up a guest subscriber ID and mints a token for it:
+
+1. Read the guest ID from a cookie that your server signed, and check the signature. If the cookie is missing or the signature doesn't match, create a new ID that starts with `guest-` and set a signed cookie.
+2. Mint a token for that ID with `subscriber: { data: { guest: true } }`.
+3. Return the token like any other token.
+
+The cookie must be signed. The browser controls every cookie, so a route that trusts a plain guest ID cookie lets anyone set it to a real user's subscriber ID and open that user's session. See [Sign in guests](/platform/sdks/authenticate-subscribers#sign-in-guests) for a complete route that signs and checks the cookie.
+
+Novu saves `data.guest` on the guest subscriber when the browser exchanges the token. An agent can refuse guests with this access rule:
+
+```json
+{ "!": { "var": "subscriber.data.guest" } }
+```
+
+The token mint endpoint has the same rate limit as triggers. Add your own limits to the guest branch of the route, for example per IP address.
+
+<Warning>
+  A static site with no backend can't mint subscriber tokens. Once the environment requires signed subscriber tokens, such a site can't use Web Chat.
+</Warning>
+
+## Trust context data
+
+Your agent receives the context the token signs as `ctx.context`. The session carries context ids only. Novu reads the context `data` from the stored context record on each message.
+
+- Your server writes that record with your secret key: when it mints a token that signs context `data`, when it triggers a workflow with context `data`, or when it calls [Update a context](/api-reference/contexts/update-a-context). The browser can't write it.
+- A change made through `PATCH /v2/contexts` reaches the agent on the next message.
+- A token that signs only the id uses whatever data the stored record holds.
+- Sign tenant facts, such as plan or region. Every subscriber of a tenant shares its context, and the last write wins.
+
+Your token route checks that the user may use each context id before it signs it. See [Set context data](/platform/sdks/authenticate-subscribers#set-context-data). To gate an agent on context data, see [Gate an agent on context data](/agents/channels/access#gate-an-agent-on-context-data).
+
+## Deprecated: HMAC
+
+<Warning>
+  HMAC hashes are deprecated. They never expire, and only rotating the API key revokes them. Use subscriber tokens for new apps. To move an existing app, see [Migrate from HMAC to subscriber tokens](/platform/sdks/authenticate-subscribers/migrate-from-hmac).
+</Warning>
+
+The **Security HMAC encryption** switches are hidden while **Require signed subscriber tokens** is on. A Production environment created with tokens required never shows them.
+
+HMAC (Hash-based Message Authentication Code) is off by default. Web Chat can require up to three hashes, controlled by two dashboard toggles.
 
 | Hash | Toggle | Input | Where the client passes it |
 | --- | --- | --- | --- |
@@ -16,7 +92,7 @@ All hashes use the environment API secret from [API Keys](https://dashboard.novu
 
 Pass the hashes for the toggles that are on. With **Novu In-App** HMAC on, `subscriberHash` is always required, and `contextHash` is required whenever you pass `context`.
 
-## subscriberHash
+### subscriberHash
 
 `subscriberHash` authenticates the signed-in subscriber. Without it, another person can guess a `subscriberId` and open that subscriber's session, including Web Chat.
 
@@ -32,11 +108,13 @@ If **Security HMAC encryption** is on for **Novu In-App**, pass `subscriberHash`
 </NovuProvider>
 ```
 
-Generation recipes (Node.js, Python, and more): [Secure your Inbox with HMAC](/platform/inbox/prepare-for-production#secure-your-inbox-with-hmac-encryption).
+Generation recipes (Node.js, Python, and more): [Deprecated: HMAC reference](/platform/sdks/authenticate-subscribers/migrate-from-hmac#deprecated-hmac-reference).
 
-## agentHash
+### agentHash
 
 `agentHash` authenticates which agent the subscriber can talk to. Without it, a client can send any public agent identifier that is linked to Web Chat.
+
+Novu checks `agentHash` only for HMAC sessions. A subscriber token session skips the check. To keep an agent private with tokens, set its [access mode](/agents/channels/access).
 
 If **Security HMAC encryption** is on for **Web Chat**:
 
@@ -53,7 +131,7 @@ useWebChat({
 });
 ```
 
-## Context
+### Context
 
 You can pass a `context` (for example, `tenant`) to `NovuProvider`. Your agent receives it as `ctx.context` on Web Chat turns only when **Security HMAC encryption** is on for **Novu In-App**.
 
@@ -99,7 +177,7 @@ onMessage: async (message, ctx) => {
 },
 ```
 
-To compute `contextHash` on your server, see [Secure your Inbox with HMAC](/platform/inbox/prepare-for-production#secure-your-inbox-with-hmac-encryption).
+To compute `contextHash` on your server, see [Deprecated: HMAC reference](/platform/sdks/authenticate-subscribers/migrate-from-hmac#deprecated-hmac-reference).
 
 <Note>
   Every active **Novu In-App** integration in the environment must have HMAC on. If one does not, `ctx.context` stays `null` on Web Chat.

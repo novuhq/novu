@@ -111,7 +111,7 @@ When using the EU region, also configure the WebSocket hostname for real-time In
 - Use separate credentials for development and production environments.
 - Rotate secret keys from the dashboard if a key may have been exposed.
 - Restrict server-side API access to trusted backend services only.
-- Enable [HMAC encryption](/platform/inbox/prepare-for-production#secure-your-inbox-with-hmac-encryption) for Inbox to prevent subscriber impersonation in client-side applications.
+- Sign the Inbox and other frontend components in with [subscriber tokens](/platform/sdks/authenticate-subscribers) to prevent subscriber impersonation in client-side applications.
 
 ## Authentication errors
 

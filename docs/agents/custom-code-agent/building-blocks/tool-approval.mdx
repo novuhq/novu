@@ -126,6 +126,8 @@ If several tools need approval in the same turn, they surface one at a time - th
   If the user sends a new message while a card is pending, Novu auto-denies the pending tool(s), deletes the card, and processes the new message.
 </Note>
 
+Only a sender that the agent's [access mode](/agents/channels/access) admits can approve or deny. Novu refuses a click, or a YES or NO reply, from a refused sender, and the card stays pending.
+
 This is the simplest path - post the card and let Novu clean it up. On the **Custom code** path, handle the decision in `onToolApproval` when you need to run the tool or post a reply after the click.
 
 ## Handle the decision with `onToolApproval`

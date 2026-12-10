@@ -11,50 +11,111 @@ Novu provides pre-built UI components for chat platforms like Slack, Microsoft T
 Each connection belongs to one subscriber. To connect each person to their own Novu subscriber, follow this pattern:
 
 - Render the component on an authenticated page in your app, such as a settings or integrations page.
-- Pass the signed-in user's id from your auth session as `subscriberId`, for example `session.user.id`. Use the same id you use for that user everywhere else in Novu. Do not hardcode it.
+- Sign the user in with a [subscriber token](/platform/sdks/authenticate-subscribers): pass `tokenEndpoint` or `getToken` to `NovuProvider`. The token decides the subscriber, so you don't pass `subscriberId`. See [Use connect components with subscriber tokens](#use-connect-components-with-subscriber-tokens).
 - Enable distribution so users outside your own workspace can install the app: [Slack Public Distribution](/agents/channels/slack#distribute-to-other-workspaces) or [Microsoft Teams per-tenant setup](/agents/channels/microsoft-teams#distribute-to-other-tenants). Telegram needs no extra step, because one bot serves every user.
 
 <Note>
-  The connect button in the Novu dashboard connects your own account, so you can test the agent. In production, your users connect through the component embedded in your app, with their own `subscriberId`.
+  The connect button in the Novu dashboard connects your own account, so you can test the agent. In production, your users connect through the component embedded in your app, with their own subscriber token.
 </Note>
+
+## Use connect components with subscriber tokens
+
+Every connect component uses the session of its `NovuProvider`. This covers `SlackConnectButton`, `SlackLinkUser`, `MsTeamsConnectButton`, `MsTeamsLinkUser`, `TelegramConnectButton`, and `ConnectChat`. The subscriber and the context come from the token. No hash reaches the browser.
+
+```tsx
+import { NovuProvider, SlackConnectButton } from '@novu/react';
+
+export function SlackSettings({ orgId }: { orgId: string }) {
+  return (
+    <NovuProvider
+      applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+      tokenEndpoint="/api/novu-token"
+      context={{ tenant: orgId }}
+    >
+      <SlackConnectButton
+        integrationIdentifier="YOUR_INTEGRATION_IDENTIFIER"
+        connectionMode="subscriber"
+      />
+    </NovuProvider>
+  );
+}
+```
+
+- The components' `context` and `contextHash` props are deprecated. The components ignore them, and the browser console shows a warning that names the context the session uses. To change the context, change the `context` prop on `NovuProvider`. Your token route checks it and signs it.
+- Don't pass `subscriberId` to a component. Novu always uses the token's subscriber.
+- Without a `connectionIdentifier`, a personal connection gets `chconn-slack-default-<subscriberId>` or `chconn-msteams-default-<subscriberId>`. A shared connection gets `chconn-slack-default` or `chconn-msteams-default`.
+- A `connectionIdentifier` must be unique per subscriber, or per tenant in shared mode. Novu refuses an identifier that belongs to another subscriber or tenant with `409 Conflict` and changes nothing.
+- In shared mode (`connectionMode="shared"`), the connection belongs to the token's context. A token without a context leaves the button disabled, with a console warning.
+- If the sign-in fails, for example because your token route answered 500, the button still shows. Novu calls `onConnectError` (or `onLinkError` on the link-user components) once. The next click signs in again, and the click after that connects.
+- If your token route signed the user out (it answered 401 or 403), or your app called `signOut()`, a click calls `onConnectError` with a `SignedOutError`.
+
+```tsx
+import { SignedOutError, SlackConnectButton } from '@novu/react';
+
+<SlackConnectButton
+  integrationIdentifier="YOUR_INTEGRATION_IDENTIFIER"
+  onConnectError={(error) => {
+    if (error instanceof SignedOutError) {
+      redirectToLogin();
+
+      return;
+    }
+    console.error(error);
+  }}
+/>
+```
+
+`redirectToLogin` is your own function.
+
+### Shared connections need the channels:shared scope
+
+A shared connection belongs to a whole tenant, for example one Slack workspace for an organization. To create, replace, or delete a shared connection, the session's token must carry the `channels:shared` scope. Personal connections (`connectionMode="subscriber"`) need no scope.
+
+Mint the scope only for the tenant's admins. In your token route:
+
+```ts
+const { result } = await novu.subscribers.tokens.create(
+  {
+    context: { tenant: org.id },
+    scope: isAdmin(user, org) ? ['channels:shared'] : undefined,
+  },
+  user.id
+);
+```
+
+`isAdmin` is your own check. Novu enforces the scope only while the environment requires signed subscriber tokens. Without the scope, Novu answers `403 channels_shared_scope_required`. See [Let admins manage shared connections](/platform/sdks/authenticate-subscribers#let-admins-manage-shared-connections) for the full route.
 
 ## Slack connect button
 
 `SlackConnectButton` is a pre-built UI component in the `@novu/react` SDK that connects an agent to a Slack workspace. Check out the example below.
 
 ```tsx
-import { SlackConnectButton } from '@novu/react';
+import { NovuProvider, SlackConnectButton } from '@novu/react';
 
-// userId: the signed-in user's id from your app's auth session
-const SlackConnectButtonComponent = ({ userId }: { userId: string }) => {
-  const subscriberId = userId;
-  const integrationIdentifier = 'integration-identifier';
-  const agent = {
-    identifier: 'agent-identifier',
-    name: 'agent-name',
-  };
-
-  const handleSlackOAuthSuccess = () => {
-    // Handle success
-  };
-
+export default function SlackConnect() {
   return (
-    <SlackConnectButton
-      integrationIdentifier={integrationIdentifier}
-      connectionIdentifier={`${subscriberId}:${integrationIdentifier}:${agent.identifier}`}
-      connectionMode="subscriber"
-      connectLabel={`Install ${agent.name} ↗`}
-      connectedLabel="Connected to Slack"
-      onConnectSuccess={handleSlackOAuthSuccess}
-      onConnectError={(error: unknown) => {
-        console.error(error);
-      }}
-    />
+    <NovuProvider
+      applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+      tokenEndpoint="/api/novu-token"
+    >
+      <SlackConnectButton
+        integrationIdentifier="YOUR_INTEGRATION_IDENTIFIER"
+        connectionMode="subscriber"
+        connectLabel="Install agent ↗"
+        connectedLabel="Connected to Slack"
+        onConnectSuccess={(connectionIdentifier) => {
+          console.log('Connected', connectionIdentifier);
+        }}
+        onConnectError={(error: unknown) => {
+          console.error(error);
+        }}
+      />
+    </NovuProvider>
   );
-};
-
-export default SlackConnectButtonComponent;
+}
 ```
+
+`/api/novu-token` is your token route. See [Add the token route](/platform/sdks/authenticate-subscribers#add-the-token-route).
 
 <Prompt description="Add SlackConnectButton to my app" icon="plug" actions={["copy", "cursor"]}>
 Add the Novu SlackConnectButton from @novu/react to my app so each of my end users can connect "YOUR_AGENT_NAME" to their own Slack workspace.
@@ -65,7 +126,7 @@ Requirements:
 - Install @novu/react with my project's package manager.
 - Render `<SlackConnectButton />` inside a `<NovuProvider>` configured for the currently signed-in end user.
 - Use applicationIdentifier="YOUR_APPLICATION_IDENTIFIER" and integrationIdentifier="YOUR_INTEGRATION_IDENTIFIER" with connectionMode="subscriber". Store applicationIdentifier in an environment variable rather than hardcoding it.
-- In subscriber mode each user gets their own connection, so pass the authenticated user's id as subscriberId - source it from my app's existing auth, don't hardcode it.
+- Sign the user in with a Novu subscriber token: pass `tokenEndpoint` to `NovuProvider`, pointing at a backend route that mints a token for the user in my app's own session (https://docs.novu.co/platform/sdks/authenticate-subscribers). Do not pass subscriberId, subscriberHash, or contextHash.
 - Follow my app's existing framework, routing, styling, and TypeScript conventions, place the button in a sensible spot in the UI, and add no unnecessary wrappers.
 
 Optional reference: https://docs.novu.co/agents/custom-code-agent/connect-components
@@ -80,6 +141,7 @@ Optional reference: https://docs.novu.co/agents/custom-code-agent/connect-compon
   <Field name="connectionIdentifier" type="string" />
   <Field name="subscriberId" type="string" />
   <Field name="context" type="Partial<Record<string, ContextValue>>" />
+  <Field name="contextHash" type="string" />
   <Field name="scope" type="string[]" />
   <Field name="connectionMode" type="ConnectionMode" />
   <Field name="onConnectSuccess" type="(connectionIdentifier: string) => void" />
@@ -92,6 +154,8 @@ Optional reference: https://docs.novu.co/agents/custom-code-agent/connect-compon
   <Field name="container" type="any" />
 </Fields>
 
+`connectionIdentifier` defaults to `chconn-slack-default-<subscriberId>` for a personal connection and `chconn-slack-default` for a shared one. It must be unique per subscriber, or per tenant in shared mode. Don't pass `subscriberId`. Novu always uses the token's subscriber. `context` and `contextHash` are deprecated and ignored on a token session. Set `context` on `NovuProvider` instead.
+
 ## Microsoft Teams connect button
 
 `MsTeamsConnectButton` is a pre-built UI component in the `@novu/react` SDK that connects an agent to a user's Microsoft Teams. In subscriber mode, `autoLinkUser` defaults to `true` so the per-user Teams identity is linked after admin consent.
@@ -99,15 +163,14 @@ Optional reference: https://docs.novu.co/agents/custom-code-agent/connect-compon
 ```tsx
 import { NovuProvider, MsTeamsConnectButton } from '@novu/react';
 
-// userId: the signed-in user's id from your app's auth session
-const MsTeamsConnectButtonComponent = ({ userId }: { userId: string }) => {
-  const subscriberId = userId;
-  const integrationIdentifier = 'msteams-integration-identifier';
-
+const MsTeamsConnectButtonComponent = () => {
   return (
-    <NovuProvider subscriberId={subscriberId} applicationIdentifier="application-identifier">
+    <NovuProvider
+      applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+      tokenEndpoint="/api/novu-token"
+    >
       <MsTeamsConnectButton
-        integrationIdentifier={integrationIdentifier}
+        integrationIdentifier="YOUR_INTEGRATION_IDENTIFIER"
         connectionMode="subscriber"
         connectLabel="Install agent ↗"
         connectedLabel="Connected to MS Teams"
@@ -135,7 +198,7 @@ Requirements:
 - Install @novu/react with my project's package manager.
 - Render `<MsTeamsConnectButton />` inside a `<NovuProvider>` configured for the currently signed-in end user.
 - Use applicationIdentifier="YOUR_APPLICATION_IDENTIFIER" and integrationIdentifier="YOUR_INTEGRATION_IDENTIFIER" with connectionMode="subscriber". Store applicationIdentifier in an environment variable rather than hardcoding it.
-- In subscriber mode each user gets their own connection, so pass the authenticated user's id as subscriberId - source it from my app's existing auth, don't hardcode it. autoLinkUser defaults to true in subscriber mode.
+- Sign the user in with a Novu subscriber token: pass `tokenEndpoint` to `NovuProvider`, pointing at a backend route that mints a token for the user in my app's own session (https://docs.novu.co/platform/sdks/authenticate-subscribers). Do not pass subscriberId, subscriberHash, or contextHash. autoLinkUser defaults to true in subscriber mode.
 - Follow my app's existing framework, routing, styling, and TypeScript conventions, place the button in a sensible spot in the UI, and add no unnecessary wrappers.
 
 Optional reference: https://docs.novu.co/agents/custom-code-agent/connect-components
@@ -148,9 +211,11 @@ Optional reference: https://docs.novu.co/agents/custom-code-agent/connect-compon
 | Property | Type | Description |
 | --- | --- | --- |
 | `integrationIdentifier` | `string` | Required. Identifier of the Teams integration. |
-| `connectionIdentifier` | `string` | Optional. Stable id for the connection. |
-| `subscriberId` | `string` | Optional. Defaults to the `NovuProvider` subscriber. |
-| `connectionMode` | `ConnectionMode` | e.g. `subscriber`. |
+| `connectionIdentifier` | `string` | Optional. Stable id for the connection. Defaults to `chconn-msteams-default-<subscriberId>` for a personal connection and `chconn-msteams-default` for a shared one. Must be unique per subscriber, or per tenant in shared mode. |
+| `subscriberId` | `string` | Optional. Defaults to the `NovuProvider` subscriber. Not allowed with `tokenEndpoint` or `getToken`. Novu always uses the token's subscriber. |
+| `context` | `Context` | Deprecated. Ignored on a token session. Set `context` on `NovuProvider` instead. |
+| `scope` | `string[]` | Optional. OAuth scopes to request. |
+| `connectionMode` | `ConnectionMode` | `subscriber` or `shared`. |
 | `autoLinkUser` | `boolean` | Defaults to `true` in subscriber mode. |
 | `onConnectSuccess` | `(connectionIdentifier: string) => void` | Called with the connection identifier after consent succeeds. |
 | `onConnectError` | `(error: unknown) => void` | Called when consent or link fails. |
@@ -172,15 +237,14 @@ When clicked, the button issues a `t.me/<bot>?start=<code>` deep link, opens it 
 ```tsx
 import { NovuProvider, TelegramConnectButton } from '@novu/react';
 
-// userId: the signed-in user's id from your app's auth session
-const TelegramConnectButtonComponent = ({ userId }: { userId: string }) => {
-  const subscriberId = userId;
-  const integrationIdentifier = 'telegram-integration-identifier';
-
+const TelegramConnectButtonComponent = () => {
   return (
-    <NovuProvider subscriberId={subscriberId} applicationIdentifier="application-identifier">
+    <NovuProvider
+      applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+      tokenEndpoint="/api/novu-token"
+    >
       <TelegramConnectButton
-        integrationIdentifier={integrationIdentifier}
+        integrationIdentifier="YOUR_INTEGRATION_IDENTIFIER"
         connectLabel="Connect Telegram"
         connectedLabel="Connected to Telegram"
         onConnectSuccess={(endpointIdentifier) => {
@@ -209,7 +273,7 @@ Requirements:
 - Install @novu/react with my project's package manager.
 - Render `<TelegramConnectButton />` inside a `<NovuProvider>` configured for the currently signed-in end user.
 - Use applicationIdentifier="YOUR_APPLICATION_IDENTIFIER" and integrationIdentifier="YOUR_INTEGRATION_IDENTIFIER". Store applicationIdentifier in an environment variable rather than hardcoding it.
-- Pass the authenticated user's id as subscriberId - source it from my app's existing auth, don't hardcode it.
+- Sign the user in with a Novu subscriber token: pass `tokenEndpoint` to `NovuProvider`, pointing at a backend route that mints a token for the user in my app's own session (https://docs.novu.co/platform/sdks/authenticate-subscribers). Do not pass subscriberId, subscriberHash, or contextHash.
 - Follow my app's existing framework, routing, styling, and TypeScript conventions, place the button in a sensible spot in the UI, and add no unnecessary wrappers.
 
 Optional reference: https://docs.novu.co/agents/custom-code-agent/connect-components
@@ -222,7 +286,9 @@ Optional reference: https://docs.novu.co/agents/custom-code-agent/connect-compon
 | Property | Type | Description |
 | --- | --- | --- |
 | `integrationIdentifier` | `string` | Required. Identifier of the Telegram integration to link against. |
-| `subscriberId` | `string` | Optional. Subscriber to link. Defaults to the `NovuProvider` subscriber. |
+| `subscriberId` | `string` | Optional. Subscriber to link. Defaults to the `NovuProvider` subscriber. Not allowed with `tokenEndpoint` or `getToken`. Novu always uses the token's subscriber. |
+| `context` | `Context` | Deprecated. Ignored on a token session. Set `context` on `NovuProvider` instead. |
+| `contextHash` | `string` | Deprecated. Ignored on a token session. |
 | `onConnectSuccess` | `(endpointIdentifier: string) => void` | Called once the Telegram chat endpoint is detected. |
 | `onConnectError` | `(error: unknown) => void` | Called when issuing the link fails or polling times out. |
 | `onDisconnectSuccess` | `() => void` | Called after the chat endpoint is removed. |

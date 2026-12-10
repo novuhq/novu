@@ -186,12 +186,14 @@ Open the returned `url` in a new tab or show it as a button in your UI. Generate
 
 Use `TelegramConnectButton` inside `NovuProvider`. It opens Telegram for the subscriber and confirms when the chat is connected. This works for any Telegram integration - the integration does not need to be attached to an agent.
 
+`NovuProvider` signs the subscriber in with a subscriber token from your backend route. See [Add the token route](/platform/sdks/authenticate-subscribers#add-the-token-route).
+
 ```tsx
 import { NovuProvider, TelegramConnectButton } from '@novu/react';
 
 function ConnectTelegram() {
   return (
-    <NovuProvider subscriberId="user-123" applicationIdentifier="your-app-id">
+    <NovuProvider applicationIdentifier="YOUR_APPLICATION_IDENTIFIER" tokenEndpoint="/api/novu-token">
       <TelegramConnectButton
         integrationIdentifier="telegram"
         connectLabel="Connect Telegram"
