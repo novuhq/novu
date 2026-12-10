@@ -5,6 +5,7 @@ import {
   type IIntegration,
   IntegrationConnectionStatusEnum,
   type ITestIntegrationConnectionResponse,
+  isAgentInboxProvider,
   PermissionsEnum,
 } from '@novu/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -76,10 +77,14 @@ export function IntegrationCardActions({ integration, onEdit }: IntegrationCardA
   // One toast per card, so the "Verifying…" toast is replaced by its result instead of stacking.
   const verifyToastId = `verify-integration-${useId()}`;
 
-  /** The other integrations on the channel in this environment; the active ones can take over as primary. */
+  /**
+   * The other integrations on the channel in this environment; the active ones can take over as primary.
+   * Agent inbox integrations are left out: the list hides them, so they must not become the channel's primary.
+   */
   const otherInChannel = integrations.filter(
     (other) =>
       other._id !== integration._id &&
+      !isAgentInboxProvider(other.providerId) &&
       other.channel === integration.channel &&
       other._environmentId === integration._environmentId
   );

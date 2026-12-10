@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { AnalyticsService, AuditLogService, PinoLogger } from '@novu/application-generic';
 import { IntegrationEntity, IntegrationRepository } from '@novu/dal';
-import { AuditActionEnum, CHANNELS_WITH_PRIMARY } from '@novu/shared';
+import { AuditActionEnum, CHANNELS_WITH_PRIMARY, isAgentInboxProvider } from '@novu/shared';
 
 import { assertIntegrationEnvironmentScope } from '../../utils/assert-integration-environment-scope';
 import { integrationAuditView, integrationResource, integrationSecretFields } from '../../utils/integration-audit';
@@ -71,6 +71,13 @@ export class SetIntegrationAsPrimary {
 
     if (!existingIntegration.channel || !CHANNELS_WITH_PRIMARY.includes(existingIntegration.channel)) {
       throw new BadRequestException(`Channel ${existingIntegration.channel ?? 'unknown'} does not support primary`);
+    }
+
+    // Agent inboxes only receive mail for agents; workflows don't send through them, so they can't be primary.
+    if (isAgentInboxProvider(existingIntegration.providerId)) {
+      throw new BadRequestException(
+        `Integration ${existingIntegration.identifier} is an agent inbox and cannot be primary`
+      );
     }
 
     const { _organizationId, _environmentId, channel, providerId } = existingIntegration;
