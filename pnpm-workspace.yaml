@@ -590,8 +590,15 @@ overrides:
   '@clerk/shared@>=3.0.0-canary.v20250225091530 <3.47.5': ^3.47.5
   '@clerk/shared@>=4.0.0 <4.12.2': ^4.12.2
   '@tootallnate/once@<3.0.1': ^3.0.1
-  protobufjs@<7.6.5: ^7.6.5
-  protobufjs@>=8.0.0 <8.6.6: ^8.6.6
+  # GHSA-vr58-973w-rrxh (moderate): unbounded recursion in Any.fromObject
+  # conversion, GHSA-v773-3wx6-qc35 (moderate): DoS from oversized integer
+  # literals in ProtoJSON/Text Format (8.x), and GHSA-85hq-9rm8-3w8q (low):
+  # malformed protobuf input decoded across field/message boundaries. Patched
+  # in 7.6.6 (7.x line) and 8.8.0 (8.x line). Widen the previous <7.6.5 and
+  # <8.6.6 floors so transitive @grpc/proto-loader, firebase-admin, and
+  # @opentelemetry/otlp-transformer consumers pick up the fixes.
+  protobufjs@<7.6.6: ^7.6.6
+  protobufjs@>=8.0.0 <8.8.0: ^8.8.0
   # GHSA-rxp7-6hxx-x8q5 (moderate): ip-address denial of service / inefficient
   # IPv6 parsing in `Address6` normalization paths. Patched in 10.7.4 (patch
   # bump within the 10.7.x line). Widen the previous `<10.7.1` floor so
@@ -801,6 +808,14 @@ overrides:
   # The v1 translation path keeps its i18next 23 behaviour (v2 plural keys, date-fns
   # formatting) through createLegacyI18nInstance in libs/application-generic.
   i18next@<26.3.4: ^26.3.4
+  # GHSA-4x64-245j-54h4 (moderate): css-what accepts and re-emits raw CSS
+  # structural delimiters in selectors (scope-escape / CSS injection).
+  # GHSA-2xp8-p559-r942 (moderate) / GHSA-9j36-46c5-8qff (moderate): deeply
+  # nested selectors overflow the call stack in parse() and stringify().
+  # All three are patched in 8.1.0 (no backports to 6.x/7.x). 8.x is ESM-only
+  # with Node >=20.19.0; repo engines require Node >=22 which supports sync
+  # require(esm) for CJS consumers (cheerio-select, css-select, svgo).
+  css-what@<8.1.0: ^8.1.0
 
 # allowBuilds replaces onlyBuiltDependencies (and other build-dependency settings) in pnpm v11.
 # Values map package names to `true` (always allow scripts) or `false` (always deny).
