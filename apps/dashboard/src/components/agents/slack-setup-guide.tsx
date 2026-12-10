@@ -173,6 +173,43 @@ function ManifestCode({ manifestYaml, show }: { manifestYaml: string; show: bool
   );
 }
 
+/**
+ * Collapsed by default: only apps whose credentials were pasted in (not created from Novu's
+ * manifest or Quick Setup) need to point Event Subscriptions and Interactivity here themselves.
+ */
+function RequestUrlDisclosure({ url }: { url: string }) {
+  const [show, setShow] = useState(false);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        className="text-text-sub hover:text-text-strong flex cursor-pointer items-center gap-1 self-start py-1 transition-colors"
+        onClick={() => setShow((prev) => !prev)}
+        aria-expanded={show}
+      >
+        <RiArrowDownSLine className={cn('size-3.5 transition-transform duration-200', show && 'rotate-180')} />
+        <span className="text-label-xs font-medium">
+          {show ? 'Hide request URL' : 'Using your own Slack app? Show request URL'}
+        </span>
+      </button>
+      <AnimatePresence initial={false}>
+        {show && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: 'easeInOut' }}
+            className="overflow-hidden"
+          >
+            <ReadOnlyValueRow label="Request URL (Event Subscriptions & Interactivity)" value={url} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 function QuickSetupStep({
   integrationId,
   agentId,
@@ -438,14 +475,7 @@ export function SlackSetupGuide({
                   title="App created!"
                   description="Your Slack app credentials have been saved to the integration."
                 />
-                {/* Apps whose credentials were pasted in (not created by Quick Setup) must point
-                    Event Subscriptions and Interactivity at this environment's webhook themselves. */}
-                {selectedIntegrationIdentifier ? (
-                  <ReadOnlyValueRow
-                    label="Request URL (Event Subscriptions & Interactivity)"
-                    value={webhookHandlerUrl}
-                  />
-                ) : null}
+                {selectedIntegrationIdentifier ? <RequestUrlDisclosure url={webhookHandlerUrl} /> : null}
               </>
             )}
           </div>
@@ -518,9 +548,7 @@ export function SlackSetupGuide({
             >
               Configure credentials
             </SetupButton>
-            {selectedIntegrationIdentifier ? (
-              <ReadOnlyValueRow label="Request URL (Event Subscriptions & Interactivity)" value={webhookHandlerUrl} />
-            ) : null}
+            {selectedIntegrationIdentifier ? <RequestUrlDisclosure url={webhookHandlerUrl} /> : null}
           </div>
         }
       />
