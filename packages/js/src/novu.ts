@@ -6,21 +6,50 @@ import { NovuEventEmitter } from './event-emitter';
 import { Notifications } from './notifications';
 import { Preferences } from './preferences';
 import { Session, type SessionState } from './session';
-import { resolveSessionIdentity, warnOnce } from './session/identity';
+import {
+  type IdentityChange,
+  resolveSessionIdentity,
+  type SessionIdentity,
+  warnOnce,
+  withContext,
+  withSubscriber,
+} from './session/identity';
 import { Subscriptions } from './subscriptions';
-import type { Context, NovuOptions, Session as SessionData, Subscriber } from './types';
+import type {
+  Context,
+  ContextIdsInput,
+  NovuOptions,
+  Session as SessionData,
+  StandardNovuOptions,
+  Subscriber,
+  TokenNovuOptions,
+} from './types';
 import type { WebChat } from './web-chat';
 import { createSocket } from './ws';
 import type { BaseSocketInterface } from './ws/base-socket';
 
-export class Novu {
+type KeysOfEach<T> = T extends unknown ? keyof T : never;
+type NovuOptionKey = KeysOfEach<StandardNovuOptions | TokenNovuOptions>;
+
+/**
+ * `O` with no key that `NovuOptions` lacks, so an inferred `O` keeps the excess-property checks of `NovuOptions`. An
+ * index signature (keyless options) passes as is.
+ */
+type Exact<O> = { [K in keyof O]: string extends K ? O[K] : K extends NovuOptionKey ? O[K] : never };
+
+/** A token source takes context ids only: its token route checks them and signs any context data. */
+type ChangeContextOptions<O extends NovuOptions> = O extends TokenNovuOptions
+  ? { context: ContextIdsInput; contextHash?: never }
+  : { context: Context; contextHash?: string };
+
+export class Novu<O extends NovuOptions = NovuOptions> {
   #emitter: NovuEventEmitter;
   #session: Session;
   #httpClient: HttpClient;
   #inboxService: InboxService;
   #webChat?: WebChat;
   #webChatLoad?: Promise<WebChat>;
-  #options: NovuOptions;
+  #options: O;
 
   public readonly notifications: Notifications;
   public readonly preferences: Preferences;
@@ -65,7 +94,7 @@ export class Novu {
     return this.#session.contextHash;
   }
 
-  public get options() {
+  public get options(): O {
     return this.#options;
   }
 
@@ -134,7 +163,7 @@ export class Novu {
     return this.#webChatLoad;
   }
 
-  constructor(options: NovuOptions) {
+  constructor(options: O & Exact<O>) {
     this.#options = options;
     this.#httpClient = new HttpClient({
       apiUrl: options.apiUrl || options.backendUrl,
@@ -150,7 +179,7 @@ export class Novu {
         identity,
         defaultSchedule: options.defaultSchedule,
         onSubscriberChange: () => void this.#resetForNewSubscriber(),
-        onSignOut: () => {
+        onDrop: () => {
           this.clearCache();
           void this.socket.disconnect();
         },
@@ -234,8 +263,8 @@ export class Novu {
    * Signs the user out: drops their session and cached data, closes the socket and stops renewing in the background.
    * Calls made meanwhile fail with a `NovuError` whose `originalError` is a `SignedOutError` and ask nobody for a
    * token, and `session.initialize.resolved` fires with a `SignedOutError`. The client stays signed out until
-   * `signIn()`. When the next user logs in, call it. A subscriber signed in with a hash also signs in again on
-   * `changeSubscriber` or `changeContext`.
+   * `signIn()`. When the next user logs in, call it. `changeContext`, and `changeSubscriber` with a hash, also sign in
+   * again.
    */
   public async signOut(): Promise<void> {
     this.#session.signOut();
@@ -252,24 +281,42 @@ export class Novu {
   }
 
   /**
-   * @deprecated
+   * Switches to another subscriber signed in with a hash: drops the current subscriber's session, cached data and
+   * socket at once, then signs the new one in with a new session and socket.
+   *
+   * With a token source it rejects with a `NovuError`: the token decides the subscriber. When your app's login
+   * changes, call `signIn()`, which asks your token route again for whoever is signed in.
    */
   public async changeSubscriber(options: { subscriber: Subscriber; subscriberHash?: string }): Promise<void> {
-    await this.#session.changeIdentity((current) => ({
-      ...current,
-      subscriber: options.subscriber,
-      subscriberHash: options.subscriberHash,
-    }));
+    await this.#changeIdentity((current) => withSubscriber(current, options));
   }
 
   /**
-   * @deprecated
+   * Switches context, for example when the user switches organization. It drops the current context's session,
+   * cached data and socket at once, even if signing in to the new context then fails or is refused, and signs in to
+   * the new one with a new session and socket. Answers of the old context that arrive later are dropped. Switching to
+   * the context already signed in does nothing.
+   *
+   * With a token source, the token route is asked for `{ context }` with the new context's ids, and its answer is
+   * handled as at sign-in: a 401 or 403 (or `null` from `getToken`) signs the client out, and another failure retries
+   * 10 seconds later. Pass ids only: the token route signs any context `data`, so `data` and `contextHash` are dropped
+   * with a warning. With a hash, pass the new context's `contextHash`.
+   *
+   * @example
+   * const novu = new Novu({ applicationIdentifier, tokenEndpoint: '/api/novu-token', context: { tenant: 'acme' } });
+   * // The user picks another organization:
+   * await novu.changeContext({ context: { tenant: 'globex' } });
    */
-  public async changeContext(options: { context: Context; contextHash?: string }): Promise<void> {
-    await this.#session.changeIdentity((current) => ({
-      ...current,
-      context: options.context,
-      contextHash: options.contextHash,
-    }));
+  public async changeContext(options: ChangeContextOptions<O>): Promise<void> {
+    await this.#changeIdentity((current) => withContext(current, options));
+  }
+
+  #changeIdentity(change: (current: SessionIdentity) => IdentityChange): Promise<void> {
+    return this.#session.changeIdentity((current) => {
+      const { identity, warnings } = change(current);
+      warnings.forEach(warnOnce);
+
+      return identity;
+    });
   }
 }

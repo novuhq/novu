@@ -434,7 +434,7 @@ export type TokenNovuOptions = CommonNovuOptions &
     /**
      * The context ids to ask the token source for (`{ tenant: 'acme' }`). Your token route checks them and sets any
      * context `data` when it mints the token. The token decides the context: one minted for another context is used,
-     * with a warning. To switch context, change this prop (in React) or create a new `Novu` instance.
+     * with a warning. To switch context, call `novu.changeContext()` (in React, change this prop).
      */
     context?: ContextIdsInput;
     /** Not allowed with a token source: the token replaces HMAC hashes. Remove `subscriberHash`. */
