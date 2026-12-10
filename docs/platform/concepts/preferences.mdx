@@ -1,21 +1,23 @@
 ---
 title: 'Preferences'
-description: "Learn how subscriber preferences work in Novu, how workflow-level and channel-level preferences interact, and how to expose settings to end users."
+description: "Understand notification preference levels, priority, scoping, and how to manage subscriber preferences in Novu."
 ---
 
-Novu provides a way to store subscriber preferences. This allows subscribers, your users, to specify and manage their preferences and customize their notifications experience.
+Notification preferences determine which notifications subscribers receive and through which channels.
 
-**Levels of preferences:**
+You can configure default channel preferences for each workflow. Subscribers can customize how they receive notifications across workflows or for individual workflows.
 
-- Workflow channel preferences
-- Subscriber channel preferences per workflow
-- Subscriber global preferences
+Novu supports three levels of preferences:
+
+- **Workflow channel preferences:** Default channel preferences configured for a workflow.
+- **Subscriber global preferences:** Channel preferences that apply across a subscriber's workflows.
+- **Subscriber channel preferences per workflow:** Channel preferences that a subscriber configures for a specific workflow.
 
 ## Workflow channel preferences
 
-Each workflow has its own channel preferences. By default, all channel preferences are enabled. If disabled, the subscriber will not receive notifications for that channel step.
+Each workflow has its own channel preferences. By default, all channel preferences are enabled. These preferences determine which channels are eligible for delivery when subscribers haven't configured their own preferences.
 
-Steps to manage workflow channel preferences:
+To configure workflow channel preferences:
 
 <Steps>
   <Step title="Go to the Workflows page">
@@ -23,109 +25,150 @@ Steps to manage workflow channel preferences:
   </Step>
 
   <Step title="Select a workflow">
-    Click the workflow you want to manage channel preferences for
+    Select the workflow whose channel preferences you want to configure.
   </Step>
 
   <Step title="Open channel preferences">
-    A node-based editor will appear. On the right side of the editor, click the `Configure channel preferences` option
+    On the right side of the workflow editor, click **Configure channel preferences**.
   </Step>
 
-  <Step title="Enable or disable all channels">
+  <Step title="Configure channel preferences">
+    Enable or disable individual channels, or enable or disable all channels at once.
   </Step>
 
-  <Step title="Configure step preferences">
-    You will be able to change the preferences for only those steps which are present in the workflow. Non existing channel steps will be disabled.
-  </Step>
-
-  <Step title="Mark as critical (optional)">
-    The `Mark as critical` toggle will make this workflow critical. Read more about [critical workflows](#critical-workflows)
+  <Step title="Mark the workflow as critical (optional)">
+    Turn on **Mark as critical** to prevent subscribers from opting out of notifications from this workflow. See [Critical workflows](#critical-workflows).
   </Step>
 </Steps>
 
 <Note>
-  If a workflow has only `in-app` and `email` steps, then it will have only `in-app` and `email` preferences.
+  You can configure preferences only for channels present in the workflow. For example, if a workflow contains only In-App and Email steps, you can configure only in-app and email preferences.
 </Note>
 
 ![Workflow channel preferences](/images/concepts/preferences/workflow-channel-preferences.png)
 
 ### Critical workflows
 
-In some cases, you don't want the subscriber to be able to unsubscribe from mandatory notifications such as Account Verification, Password Reset, etc...
+Some notifications, such as account verification and password reset notifications, must be sent regardless of a subscriber's notification preferences.
 
-In those cases, you can mark a workflow as `critical` in the workflow channel preferences. Critical workflows are not displayed in subscriber preferences, so subscribers cannot change preferences for that workflow.
+For these notifications, mark the workflow as critical in its channel preferences.
+
+Critical workflows don't appear in subscriber preferences, and subscribers cannot change their preferences for these workflows.
+
+<Important>
+  When a workflow is marked as critical, Novu ignores subscriber global and per-workflow preferences. Only the workflow's channel preferences determine which channels are eligible for delivery.
+</Important>
 
 ## Subscriber global preferences
 
-Subscribers can set global channel preferences, which apply across every workflow. For instance, if there are 10 workflows and a subscriber wants to disable SMS notifications for all of them, they can do so with global preferences instead of changing each workflow.
+Subscriber global preferences define a subscriber's default channel preferences across workflows.
 
-Global preferences act as the subscriber's baseline. If the same subscriber later sets a preference for one specific workflow, that more specific choice wins for that workflow. See [Priority of preferences](#priority-of-preferences).
+For example, a subscriber who doesn't want to receive SMS notifications can disable SMS globally instead of updating the preference for each workflow.
+
+Global preferences serve as the subscriber's baseline. If a subscriber configures a different preference for a specific workflow, the per-workflow preference takes precedence for that workflow.
+
+See [Priority of preferences](#priority-of-preferences) for more information about how Novu resolves preferences.
 
 ![Preferences](/images/inbox/preferences@2x.png)
 
 ## Subscriber channel preferences per workflow
 
-For each workflow, each subscriber has their own channel preferences. Subscribers can manage these preferences from the [`<Inbox />`{" "}](/platform/inbox/configuration/preferences) Preferences view.
+Subscribers can configure channel preferences for individual workflows.
+
+For example, a subscriber might want to receive security alerts through email and SMS but receive product updates only through in-app notifications.
+
+Per-workflow preferences take precedence over subscriber global preferences and workflow channel defaults.
 
 ![Subscriber channel preferences](/images/concepts/preferences/subscriber-workflow-preferences.png)
 
 <Note>
-  Inbox displays only channels present in the current workflow.
+  The Inbox displays preferences only for channels present in the workflow.
 </Note>
 
 ## Priority of preferences
 
-Novu resolves preferences per channel. It layers each type of preference on top of the previous one, from the most general to the most specific, and **the most specific layer that defines a channel wins**:
+Novu resolves preferences independently for each channel. It evaluates preferences from the most general to the most specific setting. The most specific preference that defines a channel takes precedence.
+
+The following list shows the preference levels in order of increasing priority:
 
 1. Workflow channel preferences defined in code with the [Framework](/framework/overview)
 2. Workflow channel preferences set in the dashboard
 3. Subscriber global preferences
 4. Subscriber channel preferences per workflow
 
-So a subscriber's per-workflow choice takes precedence over their global choice, and both take precedence over the workflow defaults.
+A subscriber's per-workflow preference takes precedence over their global preference, and both take precedence over the workflow's default channel preferences.
 
-The one exception is [critical workflows](#critical-workflows). When a workflow is marked as critical, both subscriber layers are discarded and the workflow channel preferences decide on their own.
+[Critical workflows](#critical-workflows) are an exception to this priority order. For critical workflows, Novu ignores both subscriber preference levels and uses the workflow's channel preferences.
 
-```mermaid
-flowchart TD
-    startNode([Should this channel send?]) --> isCritical{Workflow marked as critical?}
-    isCritical -->|Yes| useWorkflow[Use the workflow channel preference]
-    isCritical -->|No| hasWorkflowPref{Subscriber set a preference for this workflow?}
-    hasWorkflowPref -->|Yes| useSubscriberWorkflow[Use the subscriber preference for this workflow]
-    hasWorkflowPref -->|No| hasGlobalPref{Subscriber set a global preference for this channel?}
-    hasGlobalPref -->|Yes| useSubscriberGlobal[Use the subscriber global preference]
-    hasGlobalPref -->|No| useWorkflow
-    useWorkflow --> resolved{Resolved value enabled?}
-    useSubscriberWorkflow --> resolved
-    useSubscriberGlobal --> resolved
-    resolved -->|Yes| sendAllowed[Send notification]
-    resolved -->|No| blocked[Do not send]
-```
+![Flowchart of how Novu resolves a channel preference: it checks whether the workflow is critical, then the subscriber's workflow preference, then the subscriber's global channel preference, and falls back to the workflow default. If the resolved value is enabled, Novu sends the notification.](/images/concepts/preferences/preference-resolution.png)
 
-Examples:
+The following examples illustrate how Novu resolves preferences:
 
-1. If the `email` channel is enabled in workflow channel preferences but the subscriber disabled `email` globally, they will not receive email notifications for this workflow.
-2. If the subscriber disabled `email` globally but enabled `email` for this specific workflow, they will receive email notifications for this workflow. The per-workflow preference is more specific than the global one.
-3. If the `in-app` channel is enabled in workflow channel preferences and the workflow is marked as critical, subscribers cannot change their preferences and will always receive in-app notifications.
-
-Preferences are stored per environment. When the Inbox is initialized with a [tenant context](/platform/concepts/tenants), they are stored for that subscriber and tenant together, so the same person can opt in for one tenant and opt out for another.
+| Workflow channel preference | Subscriber global preference | Subscriber per-workflow preference | Result |
+| --- | --- | --- | --- |
+| Email enabled | Email disabled | Not configured | Email step skipped |
+| Email enabled | Email disabled | Email enabled | Email eligible for delivery |
+| Email enabled | Email enabled | Email disabled | Email step skipped |
+| Email disabled | Email enabled | Not configured | Email eligible for delivery |
+| Email enabled (critical workflow) | Email disabled | Email disabled | Email eligible for delivery |
 
 <Note>
-  Only channels that exist as active steps in the workflow are considered. A channel that the workflow does not use is never resolved, whatever the subscriber set for it globally.
+  Novu resolves preferences only for channels that exist as active steps in the workflow. Enabling a channel in subscriber preferences doesn't add that channel to a workflow.
+
+  An enabled preference makes a channel eligible for delivery. Other workflow conditions can still prevent the step from executing.
 </Note>
+
+## Context-specific preferences
+
+Preferences are stored per environment. Within an environment, you can use [contexts](/platform/concepts/contexts) to scope subscriber preferences to specific organizations, workspaces, or applications.
+
+Novu stores context-specific preferences for each subscriber and context combination. Updating preferences in one context doesn't change the preferences stored for another.
+
+For example, in a multi-tenant project management application, a subscriber might belong to both the Engineering and Design workspaces and configure different preferences for the same workflow.
+
+| Workspace | Workflow | In-app | Email |
+| --- | --- | --- | --- |
+| Engineering | Task assigned | Enabled | Enabled |
+| Design | Task assigned | Enabled | Disabled |
+
+When you trigger the workflow with the Engineering context, both channels are eligible for delivery. When you trigger the workflow with the Design context, Novu skips the Email step based on the subscriber's preferences.
+
+If no context-specific preference exists, Novu falls back to the subscriber's global preferences.
+
+Use the corresponding context when retrieving or updating preferences and when triggering workflows. You can reuse the same subscriber ID and workflow across contexts.
+
+The existing [priority of preferences](#priority-of-preferences) and critical workflow rules continue to apply.
+
+For more information about using contexts across organizations and workspaces, see [Multi-tenancy](/platform/concepts/tenants).
+
+## Manage subscriber preferences
+
+You can use Novu's prebuilt components to expose notification preferences to subscribers or build a custom preferences interface using headless hooks or the API.
+
+| Interface | Description |
+| --- | --- |
+| Inbox | Use the built-in Preferences view within the notification Inbox. |
+| Preferences component | Embed a standalone preferences interface in your application's settings page. |
+| Headless hooks | Build a custom preferences interface using the `usePreferences` React hook. |
+| Subscriber Preferences API | Retrieve and update preferences programmatically or integrate preferences into your existing application. |
+
+For instructions on configuring the prebuilt preferences interface, see [Configure Inbox preferences](/platform/inbox/configuration/preferences).
+
+To build a custom preferences interface with React, see [`usePreferences`](/platform/sdks/react/hooks/use-preferences).
 
 ## Subscriber preferences APIs
 
-Subscriber preferences can be retrieved and updated using following APIs:
+Use the Subscriber Preferences API to retrieve and update subscriber preferences.
 
 <Columns cols={2}>
   <Card
     title="Retrieve subscriber preferences"
     href="/api-reference/subscribers/retrieve-subscriber-preferences"
-    description="Retrieve subscriber preferences for a subscriber"
+    description="Retrieve notification preferences for a subscriber."
   />
   <Card
     title="Update subscriber preferences"
     href="/api-reference/subscribers/update-subscriber-preferences"
-    description="Update subscriber preferences for a subscriber"
+    description="Update notification preferences for a subscriber."
   />
 </Columns>

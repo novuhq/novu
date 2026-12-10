@@ -1,173 +1,350 @@
 ---
-title: 'Inbox with Context'
-description: "Use contexts in the Novu Inbox component to filter and personalize notifications for subscribers by tenant, workspace, or other scopes."
+title: 'Scope the Inbox with contexts'
+sidebarTitle: 'Inbox with Context'
+description: "Scope Inbox notification feeds and subscriber preferences to specific tenants, workspaces, applications, or other contexts within your product."
 ---
 
-_Contexts_ let you scope each `<Inbox />` instance to a specific environment, tenant, or app within your product. When combined with workflow-level contexts, they ensure that each `<Inbox />` displays only the notifications relevant to that specific context.
+Use [Contexts](/platform/concepts/contexts) to scope an `<Inbox />` instance to a specific tenant, workspace, application, or other boundary within your product.
+
+When you trigger a workflow with a context and initialize the Inbox with the matching context, the Inbox displays only notifications associated with that context.
+
+For example, in a multi-tenant application, a subscriber who belongs to multiple organizations can maintain separate notification feeds and preferences for each organization without having multiple subscriber records.
 
 <Note>
-  If you’re new to contexts, start from [Contexts](/platform/concepts/contexts) to understand how contexts are created, managed in Novu, and used in workflows.
+  If you're new to contexts, see [Contexts](/platform/concepts/contexts) to learn how Novu creates, stores, and uses contexts during workflow execution.
 </Note>
 
 <Warning>
-  **Context on triggers must match context on `<Inbox />`.** By default, an Inbox initialized without a `context` prop only shows notifications triggered **without** context. If you add `context` to workflow triggers but do not pass the same context to `<Inbox />`, in-app jobs can still report success while notifications never appear in that Inbox session.
+  **The context used in a workflow trigger must match the `<Inbox />` context.**
+
+  An Inbox initialized without a `context` prop displays only notifications triggered without a context. If you trigger a workflow with a context but don't pass a matching context to the Inbox, the In-App step can report a successful execution while the notification doesn't appear in that Inbox session.
 </Warning>
 
-## How context works in `<Inbox/>`
+## How context works in the Inbox
 
-The [`<Inbox />`](/platform/inbox/configuration/inbox-with-context) filters notifications by context **type and id**. Each entry in the context object resolves to a key like `tenant:acme`. The Inbox only shows notifications whose trigger used the same set of keys.
+The Inbox filters notifications by context type and ID. Each entry in the context object resolves to a key, such as `tenant:engineering`. The Inbox displays notifications whose workflow trigger used the same set of context keys.
 
-Nested `data` is optional metadata for personalization. It is stored on the context entity but **does not** affect which notifications appear in the Inbox.
+The optional `data` object contains metadata for personalization. Novu stores this metadata on the context entity, but it doesn't affect notification filtering.
 
-- If workflow is triggered with a context but Inbox is initialized without a context, the notification will not be delivered to that Inbox session.
-- If workflow is triggered without a context but Inbox is initialized with a context, the notification will not be delivered to that Inbox session.
-- If workflow is triggered with a context but Inbox is initialized with a different context, the notification will not be delivered to that Inbox session.
+The following table illustrates how Novu matches workflow and Inbox contexts:
 
-| Workflow Context | Inbox Context | Displayed? |
+| Workflow context | Inbox context | Notification displayed? |
 | --- | --- | --- |
-| `{ "tenant": "acme" }` | `{ "tenant": "acme" }` | Yes |
-| `{ "tenant": { "id": "acme", "data": { "name": "Acme" } } }` | `{ "tenant": { "id": "acme" } }` | Yes |
-| `{ "tenant": "acme" }` | `{ "tenant": { "id": "acme" } }` | Yes |
-| `{}` | `{}` | Yes |
-| `{}` | `{ "tenant": "acme" }` | No |
-| `{ "tenant": "acme" }` | `{ "tenant": "globex" }` | No |
-| `{ "tenant": "acme" }` | `{}` | No |
-| `{ "tenant": "acme", "app": "first" }` | `{ "tenant": "acme" }` | No |
+| `{ "tenant": "engineering" }` | `{ "tenant": "engineering" }` | Yes |
+| `{ "tenant": { "id": "engineering", "data": { "name": "Engineering" } } }` | `{ "tenant": { "id": "engineering" } }` | Yes |
+| `{ "tenant": "engineering" }` | `{ "tenant": { "id": "engineering" } }` | Yes |
+| No context | No context | Yes |
+| No context | `{ "tenant": "engineering" }` | No |
+| `{ "tenant": "engineering" }` | `{ "tenant": "design" }` | No |
+| `{ "tenant": "engineering" }` | No context | No |
+| `{ "tenant": "engineering", "app": "billing" }` | `{ "tenant": "engineering" }` | No |
+| `{ "tenant": "engineering", "app": "billing" }` | `{ "tenant": "engineering", "app": "billing" }` | Yes |
 
-### Creating context via `<Inbox/>`
+When you use multiple context types, the Inbox context must contain the same set of context types and IDs used in the workflow trigger. Matching only a subset of the context keys isn't sufficient.
 
-If a new context is passed from the [`<Inbox />`](/platform/inbox/configuration/inbox-with-context) that doesn’t already exist, Novu will automatically find or create it. This means you don’t have to manually set up contexts before using them, they are created just in time.
+### Context creation during Inbox initialization
 
-If a context already exists, Inbox session initialization reuses it without updating stored `data`. This prevents unintentional overwrites from the client. To change existing context metadata, update it through the [Contexts API](/api-reference/contexts/context-schema), Novu dashboard, or a server-side workflow trigger with inline `data`.
+When you pass a context to the Inbox, Novu retrieves the existing context or creates it if it doesn't exist. You don't need to create contexts before initializing the Inbox.
 
-This is particularly useful for:
+If the context already exists, Novu reuses it without updating its stored `data`. This prevents client-side Inbox initialization from overwriting existing context metadata.
 
-- **Dynamic tenants or organizations**: When users join or switch organizations.
-- **Feature-specific dashboards**: Where each section of your app has its own notification scope.
+To update metadata for an existing context, use one of the following methods:
 
-You can view all automatically created contexts under the Contexts section of your Novu dashboard.
+- The [Contexts API](/api-reference/contexts/context-schema).
+- The **Contexts** section of the Novu dashboard.
+- A server-side workflow trigger that includes the context's `data` object.
 
-## Applying context to the Inbox
+You can view automatically created contexts in the **Contexts** section of the Novu dashboard.
 
-You can filter the [`<Inbox />`](/platform/inbox/configuration/inbox-with-context) notifications to a specific context, by passing a context prop to the [`<Inbox />`](/platform/inbox/configuration/inbox-with-context) component.
+## Configure the Inbox with a context
 
-This prop's value defines the filter for that session, and it will only request and show notifications that match this context.
+Pass the `context` prop to the `<Inbox />` component to scope notifications to a specific context.
+
+The following example initializes the Inbox with a tenant context:
 
 ```tsx
 import { Inbox } from '@novu/react';
 
 <Inbox
   applicationIdentifier="APPLICATION_IDENTIFIER"
-  subscriber="SUBSCRIBER_ID"
+  subscriberId="SUBSCRIBER_ID"
   context={{
     tenant: {
-      "id": "acme-corp",
-      "data": {
-        "name": "Acme Corporation",
-        "plan": "enterprise",
-      }
+      id: "acme-corp",
+      data: {
+        name: "Acme Corporation",
+        plan: "enterprise",
+      },
     },
   }}
 />
 ```
 
-When a workflow is triggered with the same context type and id, as seen below
+When triggering a workflow, include the matching tenant context:
 
 ![Context in trigger](/images/inbox/context-trigger.png)
 
-Then, the notifications will be delivered to the [`<Inbox />`](/platform/inbox/configuration/inbox-with-context).
+Notifications associated with the `acme-corp` tenant context appear in the Inbox.
 
 ![Inbox with context](/images/inbox/context.png)
 
-<Note>
-  To learn how to use context with the Novu SDKs, visit the [`Context`](/platform/sdks/javascript) documentation.
-</Note>
+If you don't need to pass context metadata, you can use the string representation of the context instead:
+
+```tsx
+<Inbox
+  applicationIdentifier="APPLICATION_IDENTIFIER"
+  subscriberId="SUBSCRIBER_ID"
+  context={{
+    tenant: "acme-corp",
+  }}
+/>
+```
+
+Both examples scope the Inbox to the same tenant. To learn how to include contexts in workflow triggers using the Novu SDKs, see [Contexts](/platform/concepts/contexts).
+
+## Switch between contexts
+
+In applications where subscribers can switch between organizations, workspaces, or other scopes, update the Inbox context to reflect the subscriber's active context.
+
+For example, consider a project management application where a subscriber belongs to both the Engineering and Design workspaces.
+
+Create a reusable component that accepts the subscriber ID and the active workspace ID:
+
+```tsx
+import { Inbox } from '@novu/react';
+
+type WorkspaceInboxProps = {
+  subscriberId: string;
+  workspaceId: string;
+};
+
+export function WorkspaceInbox({
+  subscriberId,
+  workspaceId,
+}: WorkspaceInboxProps) {
+  return (
+    <Inbox
+      applicationIdentifier="APPLICATION_IDENTIFIER"
+      subscriberId={subscriberId}
+      context={{
+        tenant: workspaceId,
+      }}
+    />
+  );
+}
+```
+
+Pass the current subscriber ID and active workspace ID when rendering the component:
+
+```tsx
+<WorkspaceInbox
+  subscriberId={currentUser.id}
+  workspaceId={activeWorkspace.id}
+/>
+```
+
+In this example, `currentUser` and `activeWorkspace` represent the authenticated user and selected workspace in your application.
+
+When the subscriber switches from the Engineering workspace to the Design workspace, update `activeWorkspace.id`. The Inbox updates its notification feed to match the new context.
+
+The subscriber ID remains unchanged across workspaces.
+
+<Warning>
+  Before deploying this implementation to production, verify the subscriber's access to the requested workspace and generate the corresponding authentication hashes on your backend.
+
+  See [How to secure your context](#how-to-secure-your-context).
+</Warning>
+
+For more information about using contexts across organizations and workspaces, see [Multi-tenancy](/platform/concepts/tenants).
+
+## Context-specific notification preferences
+
+The `context` prop also determines the scope of the preferences displayed in the Inbox's Preferences view.
+
+Subscribers who belong to multiple organizations or workspaces can configure different notification preferences for the same workflow in each context.
+
+For example, a subscriber can enable email notifications for the **Task assigned** workflow in the Engineering workspace and disable them in the Design workspace.
+
+When the subscriber switches workspaces, the Preferences view reflects the preferences associated with the active context.
+
+Novu stores these preferences for each subscriber and context combination. Updating preferences in one context doesn't change the preferences stored for another.
+
+For more information, see [Context-specific preferences](/platform/concepts/preferences#context-specific-preferences).
 
 ## How to secure your context
 
-Because the context prop is set on the client-side, a malicious user could potentially tamper with it to view notifications from a different tenant.
+The `context` prop is set on the client. Without additional security, a user could modify the context to attempt to access notifications associated with another organization or workspace.
 
-To prevent this, you must fetch the context details and contextHash from your server and pass them to the Inbox component.
+Use HMAC authentication to verify both the subscriber's identity and the context passed to the Inbox.
 
-When HMAC is enabled on your in-app integration, `subscriberHash` is always required. `contextHash` is also required if you pass a `context` prop to `<Inbox />`. If you do not pass `context`, you only need `subscriberHash`.
+Your application is responsible for authenticating users and verifying their access to the requested context before generating authentication hashes.
 
-`contextHash` is separate from notification matching. It verifies the exact `context` object you pass to `<Inbox />`, including any `data` fields. Hash the same object you send to the component.
+When HMAC authentication is enabled on your In-App integration, the following requirements apply:
 
-<Note>
-  Use `canonicalize` when computing `contextHash`. Context is a dynamic object, and `canonicalize` serializes JSON so key order and whitespace do not change the hash. The library should be based on [RFC-8259](https://datatracker.ietf.org/doc/html/rfc8259).
-</Note>
+| Inbox configuration | Required authentication hashes |
+| --- | --- |
+| Without a context | `subscriberHash` |
+| With a context | `subscriberHash` and `contextHash` |
+
+The `subscriberHash` authenticates the subscriber identity, while the `contextHash` verifies the context object passed to the Inbox.
+
+Context authentication and notification filtering use different matching rules:
+
+- **Notification filtering:** Matches context types and IDs.
+- **Context authentication:** Verifies the exact context object, including any nested `data` fields.
+
+Generate the `contextHash` using the same context object that you pass to the Inbox.
+
+### Step 1: Generate authentication hashes on your backend
+
+Before generating authentication hashes:
+
+1. Authenticate the user.
+2. Verify that the user has access to the requested organization, workspace, or other context.
+3. Construct the context object using verified application data.
+
+Install the canonical JSON package:
+
+```bash
+npm install @tufjs/canonical-json
+```
+
+Use `canonicalize` to serialize the context object consistently before generating the hash. Canonical serialization ensures that differences in object key order and JSON formatting don't affect the generated hash.
+
+The following example generates authentication hashes for a subscriber and tenant context:
 
 ```ts title="utils/context-hash.ts"
-import { createHmac } from 'crypto';
+import { createHmac } from 'node:crypto';
 import { canonicalize } from '@tufjs/canonical-json';
 
-const context = {
-  tenant: {
-    id: "acme-corp",
-    data: {
-      name: "Acme Corporation",
-      plan: "enterprise",
-    },
-  },
-};
+export function generateInboxCredentials(
+  subscriberId: string,
+  workspaceId: string,
+) {
+  const secretKey = process.env.NOVU_SECRET_KEY;
 
-const contextHash = createHmac('sha256', "NOVU_SECRET_KEY")
-  .update(canonicalize(context))
-  .digest('hex');
+  if (!secretKey) {
+    throw new Error('NOVU_SECRET_KEY is not configured');
+  }
+
+  const context = {
+    tenant: workspaceId,
+  };
+
+  const subscriberHash = createHmac('sha256', secretKey)
+    .update(subscriberId)
+    .digest('hex');
+
+  const contextHash = createHmac('sha256', secretKey)
+    .update(canonicalize(context))
+    .digest('hex');
+
+  return {
+    subscriberId,
+    subscriberHash,
+    context,
+    contextHash,
+  };
+}
 ```
+
+Call this function from your backend after authenticating the user and verifying their access to the requested workspace.
+
+Return the generated credentials to your frontend.
+
+<Warning>
+  Generate authentication hashes on your backend using your Novu secret key. Never expose the secret key in client-side code.
+
+  Don't generate a `subscriberHash` or `contextHash` for a user or context that the requesting user isn't authorized to access.
+</Warning>
+
+### Step 2: Pass the authentication hashes to the Inbox
+
+Use the credentials returned by your backend to initialize the Inbox:
 
 ```tsx title="components/InboxWithContextHash.tsx"
 import { Inbox } from '@novu/react';
 
-const { user } = currentUser();
-const subscriberHash = user?.novuSubscriberHash;
-const contextHash = user?.novuContextHash;
-
-const context = {
-  tenant: {
-    id: "acme-corp",
-    data: {
-      name: "Acme Corporation",
-      plan: "enterprise",
-    },
-  },
+type InboxCredentials = {
+  subscriberId: string;
+  subscriberHash: string;
+  context: {
+    tenant: string;
+  };
+  contextHash: string;
 };
 
-<Inbox
-  applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-  subscriber="YOUR_SUBSCRIBER_ID"
-  subscriberHash={subscriberHash}
-  context={context}
-  contextHash={contextHash}
-/>
+export function InboxWithContextHash({
+  credentials,
+}: {
+  credentials: InboxCredentials;
+}) {
+  return (
+    <Inbox
+      applicationIdentifier="APPLICATION_IDENTIFIER"
+      subscriberId={credentials.subscriberId}
+      subscriberHash={credentials.subscriberHash}
+      context={credentials.context}
+      contextHash={credentials.contextHash}
+    />
+  );
+}
 ```
 
-<Note>
-  Learn how to secure your [`<Inbox />`](/platform/inbox/configuration/inbox-with-context) with HMAC encryption, refer to the [Prepare for Production](/platform/inbox/prepare-for-production) documentation.
-</Note>
+Pass the context object returned by your backend directly to the Inbox. Don't modify the context after generating its hash.
+
+When a subscriber switches contexts:
+
+1. Request updated Inbox credentials from your backend.
+2. Verify the subscriber's access to the requested context on your backend.
+3. Generate a new `contextHash` for the requested context.
+4. Initialize the Inbox with the updated context and authentication hashes.
+
+The subscriber's identity remains the same, but the context and its corresponding hash change.
+
+<Important>
+  Context authentication verifies the signed context provided by your application. Your backend must still determine which organizations, workspaces, or other contexts a subscriber can access.
+</Important>
+
+For instructions on enabling HMAC authentication for your In-App integration, see [Prepare for Production](/platform/inbox/prepare-for-production).
 
 ## Frequently asked questions
 
-Frequently asked questions related to context in the Inbox component.
 <AccordionGroup>
-  <Accordion title="Why are in-app notifications sent successfully but not showing in the Inbox?">
-    The Inbox filters by context **type and id**. The `context` prop on `<Inbox />` must include the same type/id pairs used when the workflow was triggered. Nested `data` does not need to match.
+  <Accordion title="Why are in-app notifications sent successfully but not appearing in the Inbox?">
+    The Inbox filters notifications by context type and ID.
 
-    A common cause: you started passing `context` on workflow triggers but did not update `<Inbox />` to use the same context ids. The in-app channel job can still complete with status "Success" in the activity feed, but the notification is scoped to a different context and will not appear in an Inbox session that does not match.
+    The In-App step can report a successful execution in the Activity Feed even if the notification belongs to a different context from the one configured in the Inbox.
 
-    Check that:
+    To troubleshoot:
 
-    1. If you trigger **with** context, initialize `<Inbox />` with the **same** context type/id pairs.
-    2. If you trigger **without** context, do not pass a `context` prop to `<Inbox />`.
-    3. When a user switches tenants or orgs in your app, re-render `<Inbox />` with the updated context.
+    1. Check the context included in the workflow trigger.
+    2. Verify that the Inbox uses the same set of context types and IDs.
+    3. If you triggered the workflow without a context, initialize the Inbox without a `context` prop.
+    4. If the subscriber switched contexts, verify that the Inbox uses the updated context and, when HMAC authentication is enabled, the corresponding `contextHash`.
 
-    See the context matching table above for all combinations.
+    See [How context works in the Inbox](#how-context-works-in-the-inbox) for examples of matching and non-matching contexts.
   </Accordion>
-  <Accordion title="Does nested context data need to match between trigger and Inbox?">
-    No. Matching is on **type and id** only. For example, `{ tenant: { id: "123" } }` on the Inbox matches a trigger with `{ tenant: { id: "123", data: { name: "foo" } } }`.
 
-    `data` is optional metadata stored on the context. Use it for personalization, not for filtering.
+  <Accordion title="Does nested context data need to match between the workflow trigger and the Inbox?">
+    No. Notification filtering matches context types and IDs. The optional `data` object doesn't affect which notifications appear in the Inbox.
 
-    If you use `contextHash`, hash the exact `context` object you pass to `<Inbox />`. That is separate from notification matching.
+    For example, an Inbox initialized with `{ tenant: { id: "engineering" } }` displays notifications triggered with `{ tenant: { id: "engineering", data: { name: "Engineering" } } }`.
+
+    However, when using `contextHash`, generate the hash from the exact context object passed to the Inbox, including any nested `data` fields.
+  </Accordion>
+
+  <Accordion title="Can the same subscriber have separate notification feeds across multiple contexts?">
+    Yes. Use the same subscriber ID and pass the corresponding context when triggering workflows and initializing the Inbox.
+
+    For example, a subscriber who belongs to multiple organizations can maintain a separate notification feed for each organization without having multiple subscriber records.
+  </Accordion>
+
+  <Accordion title="Do I need to create a context before initializing the Inbox?">
+    No. Novu creates the context during Inbox initialization if it doesn't already exist.
+
+    If the context exists, Novu reuses it without modifying its stored metadata.
+
+    See [Context creation during Inbox initialization](#context-creation-during-inbox-initialization).
   </Accordion>
 </AccordionGroup>
