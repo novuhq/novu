@@ -5,6 +5,7 @@ import { RiCheckboxCircleFill, RiErrorWarningFill } from 'react-icons/ri';
 import { type IntegrationTestMessageResult, sendUnsavedIntegrationTestMessage } from '@/api/integrations';
 import { SetupButton } from '@/components/agents/setup-guide-primitives';
 import { InputPure, InputRoot, InputWrapper } from '@/components/primitives/input';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { useEnvironment } from '@/context/environment/hooks';
 import type { IntegrationFormData } from '../types';
 import { cleanCredentials, getTestSendKind, isTypedPhoneTestSend, type TestSendKind } from './utils/helpers';
@@ -53,12 +54,21 @@ function hasValue(value: CredentialValue) {
   return value !== undefined && value !== null && (typeof value !== 'string' || value.trim() !== '');
 }
 
+function isSwitchOn(value: CredentialValue) {
+  return value === true || value === 'true';
+}
+
+/** The last test's outcome, kept with the values it was sent with. */
+type Outcome = { testedValues: string; result?: IntegrationTestMessageResult; failure?: string };
+
 type CredentialsTestSendProps = {
   providerId: string;
   providerName: string;
   control: Control<IntegrationFormData>;
   /** The credentials the provider needs to send: the button waits until each one is filled in. */
   requiredKeys: string[];
+  /** Fields shown only while a switch is on, by the switch's key: while it's off they aren't needed. */
+  shownWhen?: Partial<Record<string, string>>;
 };
 
 /**
@@ -78,42 +88,58 @@ function CredentialsTestSendRow({
   providerName,
   control,
   requiredKeys,
+  shownWhen,
   kind,
 }: CredentialsTestSendProps & { kind: TestSendKind }) {
   const { environments } = useEnvironment();
   const credentials = useWatch({ control, name: 'credentials' });
   const environmentId = useWatch({ control, name: 'environmentId' });
   const { errors } = useFormState({ control, name: 'credentials' });
-  const [result, setResult] = useState<IntegrationTestMessageResult>();
-  const [failure, setFailure] = useState<string>();
+  const [outcome, setOutcome] = useState<Outcome>();
   const [phone, setPhone] = useState('');
   const phoneInputId = useId();
   const needsPhone = isTypedPhoneTestSend(kind);
   const environment = environments?.find((env) => env._id === environmentId);
+  const to = needsPhone ? phone.trim() : undefined;
+  const cleanedCredentials = cleanCredentials(credentials ?? {});
+  // What a test is sent with. An outcome shows only while the form still holds these values, so editing a key hides
+  // the last result, and a reply for values the user has since changed never shows.
+  const testedValues = JSON.stringify([environmentId, cleanedCredentials, to]);
 
   const { mutate: sendTest, isPending: isSending } = useMutation({
-    mutationFn: () => {
+    mutationFn: (_testedValues: string) => {
       if (!environment) throw new Error('Pick an environment first.');
 
-      return sendUnsavedIntegrationTestMessage(environment, {
-        providerId,
-        credentials: cleanCredentials(credentials ?? {}),
-        to: needsPhone ? phone.trim() : undefined,
-      });
+      return sendUnsavedIntegrationTestMessage(environment, { providerId, credentials: cleanedCredentials, to });
     },
-    onMutate: () => {
-      setFailure(undefined);
-      setResult(undefined);
-    },
-    onSuccess: setResult,
-    onError: (error: unknown) =>
-      setFailure(error instanceof Error ? error.message : 'Couldn’t send the test. Try again.'),
+    onMutate: () => setOutcome(undefined),
+    onSuccess: (result, sentValues) => setOutcome({ testedValues: sentValues, result }),
+    onError: (error: unknown, sentValues) =>
+      setOutcome({
+        testedValues: sentValues,
+        failure: error instanceof Error ? error.message : 'Couldn’t send the test. Try again.',
+      }),
     meta: { showError: false },
   });
 
-  const isFilled = requiredKeys.every((key) => hasValue(credentials?.[key])) && !errors.credentials;
+  const currentOutcome = outcome?.testedValues === testedValues ? outcome : undefined;
+  const result = currentOutcome?.result;
+  const failure = currentOutcome?.failure;
+  // A field shown only while its switch is on isn't needed while the switch is off.
+  const neededKeys = requiredKeys.filter((key) => {
+    const switchKey = shownWhen?.[key];
+
+    return !switchKey || isSwitchOn(credentials?.[switchKey]);
+  });
+  const isFilled = neededKeys.every((key) => hasValue(credentials?.[key])) && !errors.credentials;
   const isPhoneValid = PHONE_PATTERN.test(phone.trim());
   const canSend = isFilled && (!needsPhone || isPhoneValid) && !!environment;
+
+  const sendButton = (
+    <SetupButton onClick={() => sendTest(testedValues)} disabled={!canSend || isSending}>
+      {isSending ? 'Sending…' : result ? 'Send again' : SEND_LABELS[kind]}
+    </SetupButton>
+  );
 
   return (
     <div className="border-stroke-soft flex flex-col gap-2 border-t pt-3">
@@ -133,7 +159,7 @@ function CredentialsTestSendRow({
                 onKeyDown={(event) => {
                   if (event.key !== 'Enter') return;
                   event.preventDefault();
-                  if (canSend && !isSending) sendTest();
+                  if (canSend && !isSending) sendTest(testedValues);
                 }}
                 type="tel"
                 inputMode="tel"
@@ -148,10 +174,17 @@ function CredentialsTestSendRow({
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <SetupButton onClick={() => sendTest()} disabled={!canSend || isSending}>
-          {isSending ? 'Sending…' : result ? 'Send again' : SEND_LABELS[kind]}
-        </SetupButton>
-        {!isFilled && <span className="text-paragraph-xs text-text-soft">Fill in the credentials to try them.</span>}
+        {isFilled ? (
+          sendButton
+        ) : (
+          // A disabled button gets no pointer events, so the tooltip hangs on a wrapper.
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex">{sendButton}</span>
+            </TooltipTrigger>
+            <TooltipContent>Fill in the credentials to try them.</TooltipContent>
+          </Tooltip>
+        )}
       </div>
       {result && (
         <p className="text-paragraph-xs text-text-sub flex items-start gap-1" aria-live="polite">

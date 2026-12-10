@@ -927,6 +927,7 @@ export function GuidedCredentialsSetup({
       requiredKeys={shownCredentials
         .filter((credential) => credential.required && !trackingFields.some((field) => field.key === credential.key))
         .map((credential) => credential.key)}
+      shownWhen={guide.shownWhen}
     />
   );
 
