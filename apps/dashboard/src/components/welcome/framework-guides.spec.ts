@@ -1,7 +1,8 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { nativeGetTokenProp } from '@/utils/subscriber-token-setup';
 import { buildCondensedPrompt } from './ai-prompts/condensed-prompt';
 import { getFrameworkPrompt } from './ai-prompts/simple-prompt-getter';
 import { getFrameworks } from './framework-guides.instructions';
@@ -78,6 +79,21 @@ describe('Inbox framework guides and prompts where subscriber tokens are enabled
       expect(install, name).toBeGreaterThan(-1);
       expect(install, name).toBeLessThan(text.indexOf("from '@novu/api'"));
     }
+  });
+
+  it("sign React Native out when the app's token route refuses, and treat other failures as an outage", async () => {
+    const source = nativeGetTokenProp('')
+      .replace(/^getToken=\{/, '')
+      .replace(/\}$/, '');
+    const answer = (status: number) =>
+      vi.fn(async () => ({ ok: status < 400, status, json: async () => ({ token: 'tok' }) }));
+    const run = (fetchMock: ReturnType<typeof answer>) =>
+      new Function('fetch', 'authToken', `return (${source})({});`)(fetchMock, 'app-session') as Promise<string | null>;
+
+    await expect(run(answer(200))).resolves.toBe('tok');
+    await expect(run(answer(401))).resolves.toBeNull();
+    await expect(run(answer(403))).resolves.toBeNull();
+    await expect(run(answer(500))).rejects.toThrow('500');
   });
 
   it('sign React Native in with getToken against an absolute backend URL', () => {
