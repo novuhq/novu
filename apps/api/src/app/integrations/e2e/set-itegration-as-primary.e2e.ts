@@ -383,6 +383,99 @@ describe('Set Integration As Primary - /integrations/:integrationId/set-primary 
     expect(fourth.priority).to.equal(0);
   });
 
+  it('should not allow an agent inbox integration to become primary', async () => {
+    await integrationRepository.deleteMany({
+      _organizationId: session.organization._id,
+      _environmentId: session.environment._id,
+    });
+
+    const agentInbox = await integrationRepository.create({
+      name: 'Novu Email',
+      identifier: 'novu-email-agent-inbox',
+      providerId: EmailProviderIdEnum.NovuAgent,
+      channel: ChannelTypeEnum.EMAIL,
+      active: true,
+      primary: false,
+      priority: 0,
+      _organizationId: session.organization._id,
+      _environmentId: session.environment._id,
+    });
+
+    const { body } = await session.testAgent.post(`/v1/integrations/${agentInbox._id}/set-primary`).send({});
+
+    expect(body.statusCode).to.equal(400);
+
+    const untouched = (await integrationRepository.findOne({
+      _id: agentInbox._id,
+      _environmentId: session.environment._id,
+    })) as IntegrationEntity;
+    expect(untouched.primary).to.equal(false);
+  });
+
+  it('should leave agent inbox integrations out of the priority recalculation', async () => {
+    await integrationRepository.deleteMany({
+      _organizationId: session.organization._id,
+      _environmentId: session.environment._id,
+    });
+
+    const agentInbox = await integrationRepository.create({
+      name: 'Novu Email',
+      identifier: 'novu-email-agent-inbox',
+      providerId: EmailProviderIdEnum.NovuAgent,
+      channel: ChannelTypeEnum.EMAIL,
+      active: true,
+      primary: false,
+      priority: 0,
+      _organizationId: session.organization._id,
+      _environmentId: session.environment._id,
+    });
+
+    const oldPrimary = await integrationRepository.create({
+      name: 'oldPrimary',
+      identifier: 'oldPrimary',
+      providerId: EmailProviderIdEnum.SendGrid,
+      channel: ChannelTypeEnum.EMAIL,
+      active: true,
+      primary: true,
+      priority: 1,
+      _organizationId: session.organization._id,
+      _environmentId: session.environment._id,
+    });
+
+    const integrationToSetPrimary = await integrationRepository.create({
+      name: 'integrationToSetPrimary',
+      identifier: 'integrationToSetPrimary',
+      providerId: EmailProviderIdEnum.SendGrid,
+      channel: ChannelTypeEnum.EMAIL,
+      active: false,
+      primary: false,
+      priority: 0,
+      _organizationId: session.organization._id,
+      _environmentId: session.environment._id,
+    });
+
+    const {
+      body: { data },
+    } = await session.testAgent.post(`/v1/integrations/${integrationToSetPrimary._id}/set-primary`).send({});
+
+    expect(data.primary).to.equal(true);
+    expect(data.priority).to.equal(2);
+
+    const updatedOldPrimary = (await integrationRepository.findOne({
+      _id: oldPrimary._id,
+      _environmentId: session.environment._id,
+    })) as IntegrationEntity;
+    expect(updatedOldPrimary.primary).to.equal(false);
+    expect(updatedOldPrimary.priority).to.equal(1);
+
+    const untouchedAgentInbox = (await integrationRepository.findOne({
+      _id: agentInbox._id,
+      _environmentId: session.environment._id,
+    })) as IntegrationEntity;
+    expect(untouchedAgentInbox.primary).to.equal(false);
+    expect(untouchedAgentInbox.priority).to.equal(0);
+  });
+
   it('should allow set primary for active and recalculate priority for other', async () => {
     await integrationRepository.deleteMany({
       _organizationId: session.organization._id,

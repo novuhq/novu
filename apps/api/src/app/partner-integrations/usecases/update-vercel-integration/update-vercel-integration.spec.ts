@@ -1,7 +1,7 @@
 import { HttpService } from '@nestjs/axios';
 import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { AnalyticsService, PinoLogger } from '@novu/application-generic';
+import { AnalyticsService, AuditLogService, PinoLogger } from '@novu/application-generic';
 import { CommunityUserRepository, EnvironmentRepository, MemberRepository, OrganizationRepository } from '@novu/dal';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
@@ -21,6 +21,7 @@ describe('UpdateVercelIntegration', () => {
   let memberRepositoryMock;
   let communityUserRepositoryMock;
   let loggerMock;
+  let auditLogServiceMock;
 
   beforeEach(async () => {
     process.env.VERCEL_BASE_URL = 'https://api.vercel.com';
@@ -122,6 +123,10 @@ describe('UpdateVercelIntegration', () => {
       findOne: stub().resolves({ _id: 'internal-user-id' }),
     };
 
+    auditLogServiceMock = {
+      record: stub().resolves(),
+    };
+
     loggerMock = {
       log: stub(),
       error: stub(),
@@ -143,6 +148,7 @@ describe('UpdateVercelIntegration', () => {
         { provide: MemberRepository, useValue: memberRepositoryMock },
         { provide: CommunityUserRepository, useValue: communityUserRepositoryMock },
         { provide: PinoLogger, useValue: loggerMock },
+        { provide: AuditLogService, useValue: auditLogServiceMock },
       ],
     }).compile();
 

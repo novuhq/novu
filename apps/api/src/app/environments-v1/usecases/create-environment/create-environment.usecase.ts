@@ -3,6 +3,7 @@ import {
   AuditLogService,
   encryptApiKey,
   FeatureFlagsService,
+  isSubscriberTokensEnabled,
   runWithoutAuditRecording,
   SYSTEM_LIMITS,
 } from '@novu/application-generic';
@@ -108,6 +109,7 @@ export class CreateEnvironment {
     }
 
     const type = await this.getEnvironmentType(command.name, command.type);
+    const subscriberTokens = await this.lockedSubscriberTokens(command.organizationId, type);
 
     const environment = await this.environmentRepository.create({
       _organizationId: command.organizationId,
@@ -116,6 +118,7 @@ export class CreateEnvironment {
       _parentId: command.parentEnvironmentId,
       color,
       type,
+      ...(subscriberTokens && { subscriberTokens }),
       apiKeys: [
         {
           key: encryptedApiKey,
@@ -180,6 +183,7 @@ export class CreateEnvironment {
     dto.identifier = environment.identifier;
     dto._parentId = environment._parentId;
     dto.type = environment.type;
+    dto.subscriberTokens = environment.subscriberTokens;
 
     if (environment.apiKeys && environment.apiKeys.length > 0 && returnApiKeys) {
       dto.apiKeys = environment.apiKeys.map((apiKey) => ({
@@ -206,6 +210,21 @@ export class CreateEnvironment {
     if (name === EnvironmentEnum.PRODUCTION) return EnvironmentTypeEnum.PROD;
 
     return EnvironmentTypeEnum.PROD;
+  }
+
+  private async lockedSubscriberTokens(
+    organizationId: string,
+    type: EnvironmentTypeEnum
+  ): Promise<EnvironmentEntity['subscriberTokens']> {
+    if (type !== EnvironmentTypeEnum.PROD) {
+      return undefined;
+    }
+    if (!(await isSubscriberTokensEnabled({ featureFlagsService: this.featureFlagsService, organizationId }))) {
+      return undefined;
+    }
+    const now = new Date();
+
+    return { requiredAt: now, lockedAt: now };
   }
 
   private async getMaxEnvironmentCount(organizationId: string): Promise<number> {

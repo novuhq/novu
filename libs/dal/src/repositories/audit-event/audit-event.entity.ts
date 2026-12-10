@@ -32,6 +32,9 @@ export class AuditEventEntity {
   /** The environment's name at the time. */
   environmentName?: string;
 
+  /** The environments an organization-wide change touched, such as those whose value of a variable it changed. */
+  environmentIds?: EnvironmentId[];
+
   action: AuditActionEnum;
 
   actor: IAuditEventActor;

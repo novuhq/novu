@@ -4,6 +4,7 @@ import { UsageNoticeBanner } from '@/components/billing/usage-limits/usage-notic
 import { HeaderNavigation } from '@/components/header-navigation/header-navigation';
 import { MobileDesktopPrompt } from '@/components/mobile-desktop-prompt';
 import { LegacySideNavigation } from '@/components/side-navigation/side-navigation';
+import { SubscriberTokensBanner } from '@/components/subscriber-tokens/subscriber-tokens-banner';
 
 type DashboardLayoutProps = {
   children: ReactNode;
@@ -28,6 +29,7 @@ export const DashboardLayout = ({
       <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden">
         <ApiKeyRotationBanner />
         <UsageNoticeBanner />
+        <SubscriberTokensBanner />
         <HeaderNavigation
           startItems={headerStartItems}
           hideBridgeUrl={!showBridgeUrl}

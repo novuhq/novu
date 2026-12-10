@@ -51,6 +51,18 @@ describe('keysToObject', () => {
     });
   });
 
+  it('should not throw when an indexed array path and its length are both used', () => {
+    const paths = ['payload.items[0].name', 'payload.items.length'];
+
+    const result = keysToObject(paths);
+
+    expect(result).to.deep.equal({
+      payload: {
+        items: [{ name: 'name' }],
+      },
+    });
+  });
+
   it('should handle array paths correctly', () => {
     const paths = ['payload.addresses[1].street', 'payload.addresses[0].city', 'payload.addresses[2].street'];
 

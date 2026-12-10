@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { RiSparklingLine } from 'react-icons/ri';
 import { useTelemetry } from '../../hooks/use-telemetry';
 import { buildCursorPromptLink } from '../../utils/cursor-prompt-link';
+import type { InboxAuth } from '../../utils/subscriber-token-setup';
 import { TelemetryEvent } from '../../utils/telemetry';
 import { CodeBlock, Language } from '../primitives/code-block';
 import { InlineToast } from '../primitives/inline-toast';
 import { Tabs, TabsList, TabsTrigger } from '../primitives/tabs';
+import { buildCondensedPrompt } from './ai-prompts/condensed-prompt';
 import { Framework, InstallationStep } from './framework-guides.instructions';
 
 type PackageManager = 'npm' | 'pnpm' | 'yarn';
@@ -190,142 +192,6 @@ function StepCodeBlock({
   );
 }
 
-const FRAMEWORK_PACKAGES: Record<string, string> = {
-  'Next.js': '@novu/nextjs',
-  React: '@novu/react',
-  Remix: '@novu/react',
-  Native: '@novu/react-native',
-  Angular: '@novu/js',
-  JavaScript: '@novu/js',
-  Vue: '@novu/js',
-};
-
-const FRAMEWORK_DOCS: Record<string, string> = {
-  'Next.js': 'https://docs.novu.co/platform/quickstart/nextjs',
-  React: 'https://docs.novu.co/platform/quickstart/react',
-  Remix: 'https://docs.novu.co/platform/quickstart/remix',
-  Native: 'https://docs.novu.co/platform/sdks/react-native',
-  Angular: 'https://docs.novu.co/platform/quickstart/angular',
-  JavaScript: 'https://docs.novu.co/platform/quickstart/vanilla-js',
-  Vue: 'https://docs.novu.co/platform/quickstart/vue',
-};
-
-function getFrameworkCodeSnippet(frameworkName: string, applicationIdentifier: string, subscriberId: string): string {
-  switch (frameworkName) {
-    case 'Next.js':
-      return `'use client';
-import { Inbox } from '@novu/nextjs';
-
-export default function NotificationInbox() {
-  return (
-    <Inbox
-      applicationIdentifier="${applicationIdentifier}"
-      subscriberId="${subscriberId}"
-    />
-  );
-}`;
-    case 'React':
-      return `import { Inbox } from '@novu/react';
-import { useNavigate } from 'react-router-dom';
-
-export default function NotificationInbox() {
-  const navigate = useNavigate();
-
-  return (
-    <Inbox
-      applicationIdentifier="${applicationIdentifier}"
-      subscriberId="${subscriberId}"
-      routerPush={(path) => navigate(path)}
-    />
-  );
-}`;
-    default:
-      return `import { Inbox } from '${FRAMEWORK_PACKAGES[frameworkName] ?? '@novu/js'}';
-
-// applicationIdentifier: "${applicationIdentifier}"
-// subscriberId: "${subscriberId}"`;
-  }
-}
-
-function buildCondensedPrompt(frameworkName: string, applicationIdentifier: string, subscriberId: string): string {
-  const pkg = FRAMEWORK_PACKAGES[frameworkName] ?? '@novu/js';
-  const docs = FRAMEWORK_DOCS[frameworkName] ?? 'https://docs.novu.co';
-  const snippet = getFrameworkCodeSnippet(frameworkName, applicationIdentifier, subscriberId);
-
-  return `# Add Novu Inbox to ${frameworkName} App
-
-Install \`${pkg}\`. Add the \`<Inbox />\` component to your header, navbar, or sidebar.
-
-Latest docs: ${docs}
-
-## Install
-
-\`\`\`bash
-npm install ${pkg}
-\`\`\`
-
-## Component
-
-\`\`\`tsx
-${snippet}
-\`\`\`
-
-## Subscriber ID
-
-Use the app's existing auth system to get a unique user identifier for subscriberId. Check for Clerk, NextAuth, Firebase, Supabase, or custom auth. If no auth system exists, use the provided subscriberId "${subscriberId}".
-
-## Appearance
-
-Extract design tokens from the host app (Tailwind config, CSS variables, theme objects) and apply via the appearance prop:
-
-\`\`\`tsx
-<Inbox
-  appearance={{
-    variables: {
-      colorPrimary: '',
-      colorForeground: '',
-      colorBackground: '',
-    },
-  }}
-/>
-\`\`\`
-
-Only set values extracted from the host app's design system. Do not add empty or placeholder values.
-
-## Rules
-
-ALWAYS:
-
-- Detect the project's package manager and use it for installation
-- Extract design tokens and apply via the appearance prop
-- Place <Inbox /> inline in existing UI - no new pages or wrappers
-- Use TypeScript, no comments, no empty props
-- Follow ${frameworkName} conventions
-- Use the existing auth system to source subscriberId when available
-
-NEVER:
-
-- Add empty appearance values or placeholder props
-- Create wrapper components or new pages just for the inbox
-- Add code comments
-- Introduce styles not in the host app
-- Add unused props or imports
-
-## Verify Before Responding
-
-1. Is \`${pkg}\` installed with the project's package manager?
-2. Is <Inbox /> placed inline in existing UI?
-3. Are design tokens extracted and applied?
-4. Are all props non-empty and properly typed?
-5. Is subscriberId sourced from the auth system when available?
-
-If any fails, revise.`;
-}
-
-function buildCursorDeepLink(frameworkName: string, applicationIdentifier: string, subscriberId: string): string {
-  return buildCursorPromptLink(buildCondensedPrompt(frameworkName, applicationIdentifier, subscriberId));
-}
-
 function StepButton({
   buttonText,
   copyText,
@@ -333,6 +199,7 @@ function StepButton({
   frameworkName,
   applicationIdentifier,
   subscriberId,
+  auth,
 }: {
   buttonText: string;
   copyText: string;
@@ -340,6 +207,7 @@ function StepButton({
   frameworkName?: string;
   applicationIdentifier?: string;
   subscriberId?: string;
+  auth: InboxAuth;
 }) {
   const [copied, setCopied] = useState(false);
   const track = useTelemetry();
@@ -355,10 +223,13 @@ function StepButton({
     }
   };
 
-  const cursorDeepLink = buildCursorDeepLink(
-    frameworkName ?? 'Next.js',
-    applicationIdentifier ?? 'YOUR_APPLICATION_IDENTIFIER',
-    subscriberId ?? 'YOUR_SUBSCRIBER_ID'
+  const cursorDeepLink = buildCursorPromptLink(
+    buildCondensedPrompt({
+      frameworkName: frameworkName ?? 'Next.js',
+      applicationIdentifier: applicationIdentifier ?? 'YOUR_APPLICATION_IDENTIFIER',
+      subscriberId: subscriberId ?? 'YOUR_SUBSCRIBER_ID',
+      auth,
+    })
   );
 
   return (
@@ -474,6 +345,7 @@ function InstallationStepRow({
             frameworkName={frameworkName}
             applicationIdentifier={step.applicationIdentifier}
             subscriberId={step.subscriberId}
+            auth={step.auth ?? 'none'}
           />
           {rightExtra}
         </div>

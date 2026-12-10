@@ -112,6 +112,8 @@ export class IntegrationRepository extends BaseRepository<IntegrationDBModel, In
         _environmentId,
         channel,
         active: true,
+        // Agent inbox rows sit on the email channel but never take part in primary or priority.
+        providerId: { $nin: [...AGENT_INBOX_PROVIDER_IDS] },
       },
       undefined,
       { query: { sort: { priority: -1 } } }
@@ -188,6 +190,8 @@ export class IntegrationRepository extends BaseRepository<IntegrationDBModel, In
         _environmentId,
         channel,
         active: true,
+        // Agent inbox rows sit on the email channel but never take part in primary or priority.
+        providerId: { $nin: [...AGENT_INBOX_PROVIDER_IDS] },
         ...(_id && {
           _id: {
             $nin: [_id],

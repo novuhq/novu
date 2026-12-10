@@ -4,9 +4,8 @@ import { EnvironmentRepository, EnvironmentVariableRepository } from '@novu/dal'
 import { AuditActionEnum, SECRET_MASK } from '@novu/shared';
 import { EnvironmentVariableResponseDto } from '../../dtos/environment-variable-response.dto';
 import {
-  environmentVariableAuditView,
   environmentVariableResource,
-  environmentVariableSecretFields,
+  environmentVariableUpdate,
   findValueEnvironmentNames,
 } from '../environment-variable-audit';
 import { toEnvironmentVariableResponseDto } from '../get-environment-variables/get-environment-variables.usecase';
@@ -128,9 +127,7 @@ export class UpdateEnvironmentVariable {
       return {
         action: AuditActionEnum.ENVIRONMENT_VARIABLE_UPDATED,
         resource: environmentVariableResource(updated),
-        before: environmentVariableAuditView(existing, environmentNames),
-        after: environmentVariableAuditView(updated, environmentNames),
-        secretFields: environmentVariableSecretFields(existing, updated),
+        ...environmentVariableUpdate(existing, updated, environmentNames),
       };
     });
 

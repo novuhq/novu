@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { isIpSearch, listEndLabelOf, listStateOf, pageCursorsOf } from './audit-logs-list-state';
+
+/** An error as the API client throws it, with the status the API answered. */
+function answered(status: number): Error {
+  return Object.assign(new Error(`Request failed with ${status}`), { status });
+}
+
+describe('audit log list state', () => {
+  it('shows the list, or the error with Try again', () => {
+    expect(listStateOf({ error: null, isEmpty: false, isNarrowed: false })).toBe('list');
+    expect(listStateOf({ error: answered(500), isEmpty: true, isNarrowed: false })).toBe('error');
+    expect(listStateOf({ error: new Error('Failed to fetch'), isEmpty: true, isNarrowed: false })).toBe('error');
+  });
+
+  it('shows the upgrade card or the no-access screen when access ended while the tab was open', () => {
+    expect(listStateOf({ error: answered(402), isEmpty: true, isNarrowed: false })).toBe('upgrade');
+    expect(listStateOf({ error: answered(403), isEmpty: true, isNarrowed: false })).toBe('no-access');
+  });
+
+  it('names the time range when only the range is set, since older events may exist', () => {
+    expect(listStateOf({ error: null, isEmpty: true, isNarrowed: false })).toBe('empty');
+  });
+
+  it('says no match when another filter is on, or past the first page', () => {
+    expect(listStateOf({ error: null, isEmpty: true, isNarrowed: true })).toBe('no-match');
+  });
+});
+
+describe('audit log pages', () => {
+  const page = { data: [], previous: 'cursor-newer', next: 'cursor-older' };
+
+  it("goes to the page's neighbours", () => {
+    expect(pageCursorsOf(page, false)).toEqual({ previous: 'cursor-newer', next: 'cursor-older' });
+  });
+
+  it("goes nowhere while an earlier query's page is shown, as its cursors would skip rows of the new one", () => {
+    expect(pageCursorsOf(page, true)).toEqual({ previous: null, next: null });
+    expect(pageCursorsOf(undefined, false)).toEqual({ previous: null, next: null });
+  });
+});
+
+describe('audit log list end', () => {
+  it('is the start of the audit history only when all of it is shown', () => {
+    expect(listEndLabelOf({ rangePhrase: 'in the last 12 months', isLongestRange: true, isNarrowed: false })).toBe(
+      'Start of your audit history · kept for 12 months'
+    );
+  });
+
+  it('says no older events in a shorter range, or matching other filters', () => {
+    expect(listEndLabelOf({ rangePhrase: 'in the last 30 days', isLongestRange: false, isNarrowed: false })).toBe(
+      'No older events in the last 30 days'
+    );
+    expect(
+      listEndLabelOf({
+        rangePhrase: 'between Nov 09, 13:47 and Dec 09, 13:47',
+        isLongestRange: false,
+        isNarrowed: false,
+      })
+    ).toBe('No older events between Nov 09, 13:47 and Dec 09, 13:47');
+    expect(listEndLabelOf({ rangePhrase: 'in the last 12 months', isLongestRange: true, isNarrowed: true })).toBe(
+      'No older events match these filters'
+    );
+  });
+});
+
+describe('audit log IP filter', () => {
+  it('sends whole IPv4 and IPv6 addresses, and part of one', () => {
+    for (const ip of ['192.0.2.10', '::1', '2001:DB8::1', '::ffff:192.0.2.1', '89', '89.64.', '74.', '.189', 'db8']) {
+      expect(isIpSearch(ip), ip).toBe(true);
+    }
+  });
+
+  it('holds back what no IP address starts with', () => {
+    for (const ip of ['::1]:80/[', '192.0.2.0/24', '10.0.0.1 ', 'not-an-ip', '1'.repeat(46)]) {
+      expect(isIpSearch(ip), ip).toBe(false);
+    }
+  });
+});

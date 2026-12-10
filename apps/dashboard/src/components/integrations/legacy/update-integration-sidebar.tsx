@@ -2,6 +2,7 @@ import {
   ChannelTypeEnum,
   CopilotPageEnum,
   CopilotViewingResourceEnum,
+  isAgentInboxProvider,
   providers as novuProviders,
   PermissionsEnum,
 } from '@novu/shared';
@@ -225,6 +226,7 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
         otherIntegrations={integrations?.filter(
           (i) =>
             i._id !== integration?._id &&
+            !isAgentInboxProvider(i.providerId) &&
             i.channel === integration?.channel &&
             i.active &&
             i._environmentId === integration?._environmentId
@@ -241,6 +243,7 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
         otherIntegrations={integrations?.filter(
           (i) =>
             i._id !== integration?._id &&
+            !isAgentInboxProvider(i.providerId) &&
             i.channel === integration?.channel &&
             i.active &&
             i._environmentId === integration?._environmentId

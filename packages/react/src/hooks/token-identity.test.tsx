@@ -388,7 +388,7 @@ describe('switching the context of a token source', () => {
     await flush();
 
     expect(tokenEndpointBodies).toEqual([{ context: { tenant: 'acme' } }, { context: { tenant: 'globex' } }]);
-    expect(state.novu).not.toBe(acme.novu);
+    expect(state.novu).toBe(acme.novu);
     expect(state.novu?.contextKey).toBe('tenant:globex');
     expect(state.notifications).toEqual(['globex_dana_notification']);
     expect(acme.socket?.readyState).toBe(FakeWebSocket.CLOSED);

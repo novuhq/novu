@@ -35,6 +35,7 @@ import type { SetupMode } from './setup-guide-primitives';
 import {
   ListeningStatus,
   ProviderSetupStepperRail,
+  ReadOnlyValueRow,
   SetupButton,
   SetupModeToggle,
   SetupStep,
@@ -169,6 +170,43 @@ function ManifestCode({ manifestYaml, show }: { manifestYaml: string; show: bool
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+/**
+ * Collapsed by default: only apps whose credentials were pasted in (not created from Novu's
+ * manifest or Quick Setup) need to point Event Subscriptions and Interactivity here themselves.
+ */
+function RequestUrlDisclosure({ url }: { url: string }) {
+  const [show, setShow] = useState(false);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        className="text-text-sub hover:text-text-strong flex cursor-pointer items-center gap-1 self-start py-1 transition-colors"
+        onClick={() => setShow((prev) => !prev)}
+        aria-expanded={show}
+      >
+        <RiArrowDownSLine className={cn('size-3.5 transition-transform duration-200', show && 'rotate-180')} />
+        <span className="text-label-xs font-medium">
+          {show ? 'Hide request URL' : 'Using your own Slack app? Show request URL'}
+        </span>
+      </button>
+      <AnimatePresence initial={false}>
+        {show && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: 'easeInOut' }}
+            className="overflow-hidden"
+          >
+            <ReadOnlyValueRow label="Request URL (Event Subscriptions & Interactivity)" value={url} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -430,12 +468,15 @@ export function SlackSetupGuide({
                 />
               ) : null
             ) : (
-              <InlineToast
-                className="w-full"
-                variant="success"
-                title="App created!"
-                description="Your Slack app credentials have been saved to the integration."
-              />
+              <>
+                <InlineToast
+                  className="w-full"
+                  variant="success"
+                  title="App created!"
+                  description="Your Slack app credentials have been saved to the integration."
+                />
+                {selectedIntegrationIdentifier ? <RequestUrlDisclosure url={webhookHandlerUrl} /> : null}
+              </>
             )}
           </div>
         }
@@ -500,12 +541,15 @@ export function SlackSetupGuide({
           </span>
         }
         rightContent={
-          <SetupButton
-            leadingIcon={<RiKey2Line className="size-3.5" />}
-            onClick={() => setIsCredentialsSidebarOpen(true)}
-          >
-            Configure credentials
-          </SetupButton>
+          <div className="flex min-w-0 flex-col gap-3 w-full">
+            <SetupButton
+              leadingIcon={<RiKey2Line className="size-3.5" />}
+              onClick={() => setIsCredentialsSidebarOpen(true)}
+            >
+              Configure credentials
+            </SetupButton>
+            {selectedIntegrationIdentifier ? <RequestUrlDisclosure url={webhookHandlerUrl} /> : null}
+          </div>
         }
       />
 
