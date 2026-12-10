@@ -792,7 +792,7 @@ Novu reads context data from the stored context each time it handles a message o
 
 If an [agent access rule](/agents/channels/access) checks context data, such as `context.tenant.data.plan`, sign that data in the token or write it through the API. A token that signs only the ID uses whatever data the stored context holds.
 
-`novu.context` returns `undefined` in `@novu/js`. Use `novu.contextKey` to read the context of the current session.
+With `tokenEndpoint` or `getToken`, `novu.context` returns `undefined` in `@novu/js`, because the token decides the context. Use `novu.contextKey` to read the context of the current session.
 
 ## Save profile fields
 
@@ -962,7 +962,7 @@ function SignOutButton() {
 
 The SDK also signs out when your route answers `401` or `403` to a login request, or when `getToken` returns `null`. `novu.isSignedOut` is `true` while the SDK is signed out.
 
-`novu.changeSubscriber()` rejects with a `NovuError`, because the token decides the subscriber. Call `signIn()` instead.
+With `tokenEndpoint` or `getToken`, `novu.changeSubscriber()` rejects with a `NovuError`, because the token decides the subscriber. Call `signIn()` instead. Apps that still sign in with a deprecated hash keep using `changeSubscriber()` to switch users.
 
 While the SDK is signed out, calls fail with a `NovuError` whose `originalError` is a `SignedOutError`. Check for it to show your own sign-in prompt:
 

@@ -108,8 +108,8 @@ Follow your app's sign-in state without a page reload:
 | Member | Description |
 | --- | --- |
 | `signOut()` | Drops the session and cached data, closes the WebSocket, and stops renewing the token. Calls made while signed out fail with a `NovuError` whose `originalError` is a `SignedOutError`. |
-| `signIn()` | Asks the token source for a token at once and shows the user the token is for. Call it after a user signs in, or after your app's login changes to another account. Resolves when the session starts, and doesn't throw. |
-| `isSignedOut` | `true` after `signOut()`, or after the token source answered that nobody is signed in, until `signIn()`. |
+| `signIn()` | With `tokenEndpoint` or `getToken`, asks for a token at once and shows the user the token is for. Call it after a user signs in, or after your app's login changes to another account. With a deprecated hash, it signs the same subscriber in again after `signOut()`. Resolves when the session starts, and doesn't throw. |
+| `isSignedOut` | `true` after `signOut()`, or after your token route answered that nobody is signed in, until `signIn()`. |
 
 ```typescript
 await novu.signOut();
@@ -164,7 +164,10 @@ If your route answers `401` or `403` for the new context, the client signs out. 
 
 With HMAC, pass the new context's hash too: `novu.changeContext({ context, contextHash })`.
 
-`changeSubscriber()` rejects with a `NovuError`, because the token decides the subscriber. When your app's login changes to another user, call `novu.signIn()`.
+To switch to another user:
+
+- With `tokenEndpoint` or `getToken`, call `novu.signIn()`. It asks your token route for whoever is signed in now. `changeSubscriber()` rejects with a `NovuError`, because the token decides the subscriber.
+- With a deprecated hash, call `novu.changeSubscriber({ subscriber, subscriberHash })`. `signIn()` doesn't switch users while a subscriber is signed in.
 
 ## Notifications
 

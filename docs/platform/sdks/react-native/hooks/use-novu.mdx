@@ -48,7 +48,7 @@ function NotificationActions() {
 
 ### Sign out and sign in
 
-Follow your app's login with `signOut()` and `signIn()`. `signOut()` drops the session and cached data, and closes the WebSocket. `signIn()` asks your token route for a token at once. `isSignedOut` is `true` until the next `signIn()`.
+Follow your app's login with `signOut()` and `signIn()`. `signOut()` drops the session and cached data, and closes the WebSocket. With `tokenEndpoint` or `getToken`, `signIn()` asks your token route for a token at once. `isSignedOut` is `true` until the next `signIn()`.
 
 ```tsx
 import { Button } from 'react-native';

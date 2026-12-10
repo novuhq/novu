@@ -29,7 +29,7 @@ Pass `applicationIdentifier` and one way to sign in. Use `tokenEndpoint` or `get
 `useNovu()` returns the Novu instance of the provider. Use it to follow your app's sign-in state without a page reload:
 
 - `signOut()` drops the session and cached data and closes the WebSocket. The SDK stays signed out until `signIn()`.
-- `signIn()` asks your token route for a token at once and shows the user the token is for.
+- `signIn()` asks your token route for a token at once and shows the user the token is for. With a deprecated hash, it signs the same subscriber in again; to switch users, change the `subscriber` prop.
 - `isSignedOut` is `true` after `signOut()`, or after your token route answered that nobody is signed in.
 
 You can also unmount `NovuProvider`, or change its `key`, to sign out. See [Sign out and sign in](/platform/sdks/authenticate-subscribers#sign-out-and-sign-in).

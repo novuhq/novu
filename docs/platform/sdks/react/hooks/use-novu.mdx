@@ -17,7 +17,7 @@ The client also has these members. They control the [subscriber token](/platform
 | Member | Description |
 | --- | --- |
 | `signOut()` | Drops the session and cached data, and closes the WebSocket. The hooks and the Inbox show no data until `signIn()`. |
-| `signIn()` | Asks your token route for a token at once and shows the user the token is for. Call it after a user logs in without a page reload. |
+| `signIn()` | With `tokenEndpoint` or `getToken`, asks your token route for a token at once and shows the user the token is for. Call it after a user logs in without a page reload. With a deprecated hash, it signs the same subscriber in again after `signOut()`. |
 | `isSignedOut` | `true` after `signOut()`, or after your token route answered that nobody is signed in. |
 
 Calls made while signed out fail with a `NovuError` whose `originalError` is a `SignedOutError`. See [Sign out and sign in](/platform/sdks/authenticate-subscribers#sign-out-and-sign-in).
