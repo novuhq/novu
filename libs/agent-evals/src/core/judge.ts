@@ -2,7 +2,13 @@ import { anthropic } from '@ai-sdk/anthropic';
 import { generateText } from 'ai';
 import type { GraderOutcome, GraderResult } from './types.js';
 
-const DEFAULT_JUDGE_MODEL = 'claude-sonnet-4-5';
+const DEFAULT_JUDGE_MODEL = 'claude-sonnet-5-5';
+
+/**
+ * Set explicitly: the provider falls back to 4096 for model ids it does not know, and thinking
+ * counts toward the limit, so a short verdict could still be cut off.
+ */
+const JUDGE_MAX_OUTPUT_TOKENS = 16_000;
 
 export async function runJudge(prompt: string, context: string, options?: { model?: string }): Promise<GraderOutcome> {
   if (!process.env.ANTHROPIC_API_KEY) {
@@ -13,6 +19,7 @@ export async function runJudge(prompt: string, context: string, options?: { mode
 
   const result = await generateText({
     model: anthropic(model),
+    maxOutputTokens: JUDGE_MAX_OUTPUT_TOKENS,
     prompt: [
       'You are grading an AI agent run against a coding-agent playbook.',
       'First, write one sentence of reasoning explaining your verdict.',

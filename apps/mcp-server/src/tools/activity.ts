@@ -7,6 +7,7 @@ import {
 	hasTransactionId,
 	listRows,
 	matchTriggerRequest,
+	TRIGGER_ROUTES_FILTER,
 	TRIGGER_URL_PATTERNS,
 	toRunDetail,
 	toRunSummary,
@@ -343,11 +344,11 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 					createdGte: after ? Date.parse(after) : undefined,
 					limit: pageSize,
 					page,
-					// Request logs come from the trigger routes and inbound mail; `http` keeps the trigger routes.
-					source: input.urlPattern ? undefined : "http",
 					statusCodes: input.statusCodes,
 					transactionId: input.transactionId,
-					urlPattern: input.urlPattern,
+					...(input.urlPattern
+						? { urlPattern: input.urlPattern }
+						: TRIGGER_ROUTES_FILTER),
 				});
 
 				return ToolFactory.callApi(context, {

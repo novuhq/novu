@@ -40,8 +40,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN apt-get update && apt-get install -y --no-install-recommends fuse-overlayfs \
  && rm -rf /var/lib/apt/lists/*
 
-# Node.js 22 + pnpm + TypeScript
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+# Node.js 24 + pnpm + TypeScript
+RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
  && apt-get install -y --no-install-recommends nodejs \
  && rm -rf /var/lib/apt/lists/* \
  && npm --no-update-notifier --no-fund -g install pnpm@10.33.0 typescript@5.6.2 \

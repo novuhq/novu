@@ -90,6 +90,14 @@ export function describeStatus(readiness: Readiness, environmentName: string): s
   }
 }
 
+export function describeBanner(readiness: Readiness | undefined, environmentName: string): string {
+  if (readiness?.status === 'ready') {
+    return `Your app is ready for the new subscriber tokens. Turn them on in the ${environmentName} environment to keep your users' notifications private.`;
+  }
+
+  return `Switch the ${environmentName} environment to new subscriber tokens, a more secure way to keep your users' notifications private.`;
+}
+
 /** The confirm dialog's lead sentence; the clients that can't log in are listed under it. */
 export function describeTurnOn(readiness: Readiness): string {
   const { days } = readiness;
