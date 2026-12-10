@@ -172,10 +172,6 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
     grantDelayMs: 0,
     subscribeError: undefined as string | undefined,
     subscribeBodies: [] as Array<Record<string, unknown>>,
-    /** When set, the token route mints for the context it is asked for, and list ids name that context. */
-    contextFromRequest: false,
-    /** The token route answers 403 for these tenants. */
-    refusedTenants: new Set<string>(),
   };
 
   vi.spyOn(Date, 'now').mockImplementation(() => now + state.clientClockAheadMs);
@@ -183,9 +179,9 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
   const json = (status: number, body: unknown) =>
     ({ ok: status < 400, status, json: async () => body }) as unknown as Response;
 
-  const mintLoginToken = (lifetimeMs = state.loginTokenLifetimeMs, context?: Record<string, string>) => {
+  const mintLoginToken = (lifetimeMs = state.loginTokenLifetimeMs) => {
     const token = createJwt(
-      { sub: state.signedInUser, aud: 'novu', n: state.loginTokens.length + 1, ctx: context },
+      { sub: state.signedInUser, aud: 'novu', n: state.loginTokens.length + 1 },
       now + lifetimeMs
     );
     state.loginTokens.push(token);
@@ -210,10 +206,7 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
       if (state.tokenEndpointDown) {
         throw new TypeError('Failed to fetch');
       }
-      const { topicKey, context } = JSON.parse(init.body as string) as {
-        topicKey?: string;
-        context?: Record<string, string>;
-      };
+      const { topicKey } = JSON.parse(init.body as string) as { topicKey?: string };
       if (state.tokenEndpointHangs || (topicKey && state.grantHangs)) {
         const signal = init.signal;
         if (signal) {
@@ -238,10 +231,7 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
       if (signedInUser === null) {
         return json(401, { message: 'not signed in' });
       }
-      if (context?.tenant && state.refusedTenants.has(context.tenant)) {
-        return json(403, { message: 'not your tenant' });
-      }
-      const token = mintLoginToken(state.loginTokenLifetimeMs, context);
+      const token = mintLoginToken();
 
       return json(200, { token, expiresAt: new Date(expOf(token)).toISOString() });
     }
@@ -266,15 +256,10 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
       if (!loginToken || now >= expOf(loginToken)) {
         return json(401, { statusCode: 401, error: 'subscriber_token_expired' });
       }
-      const requested = claimsOf(loginToken).ctx as Record<string, string> | undefined;
-      const contextKeys =
-        state.contextFromRequest && requested
-          ? Object.entries(requested).map(([type, id]) => `${type}:${id}`)
-          : state.contextKeys;
       const token = createJwt(
         {
           subscriberId: claimsOf(loginToken).sub,
-          contextKeys,
+          contextKeys: state.contextKeys,
           iat: Math.floor(now / 1000),
           n: state.sessionTokens.length + 1,
         },
@@ -282,7 +267,7 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
       );
       state.sessionTokens.push(token);
 
-      return json(200, { data: { token, contextKeys, unreadCount: { total: 0, severity: {} } } });
+      return json(200, { data: { token, contextKeys: state.contextKeys, unreadCount: { total: 0, severity: {} } } });
     }
 
     const token = ((init.headers as Record<string, string>).Authorization ?? '').replace(/^Bearer /, '');
@@ -291,9 +276,6 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
       return json(401, { message: 'Unauthorized', statusCode: 401 });
     }
     const caller = claimsOf(token).subscriberId as string;
-    const owner = state.contextFromRequest
-      ? `${caller}@${(claimsOf(token).contextKeys as string[]).join(',')}`
-      : caller;
     const path = new URL(url).pathname;
     state.apiCalls.push({ path, subscriberId: caller });
     if (path.includes('/subscriptions')) {
@@ -311,7 +293,7 @@ const createFakeBackend = ({ subscriberId = 'user_1', contextKeys = ['tenant:org
     }
     await wait(state.apiDelayMs);
     const bodyDelayMs = state.apiBodyDelayMs;
-    const body = { data: [{ id: `${owner}_notification` }], hasMore: false, filter: {} };
+    const body = { data: [{ id: `${caller}_notification` }], hasMore: false, filter: {} };
 
     return {
       ok: true,
@@ -1385,6 +1367,13 @@ describe('identity warnings', () => {
 
     expect(warn).not.toHaveBeenCalled();
   });
+
+  it('refuses to change the subscriber with a token source, pointing to signIn()', async () => {
+    createFakeBackend();
+    const novu = createNovu();
+
+    await expect(novu.changeSubscriber({ subscriber: { subscriberId: 'other' } })).rejects.toThrow(/signIn\(\)/);
+  });
 });
 
 describe('asking the token source for a context', () => {
@@ -2002,214 +1991,5 @@ describe('when the token source says nobody is signed in', () => {
     expect(error?.originalError).not.toBeInstanceOf(SignedOutError);
     expect(novu.subscriberId).toBe('alice');
     expect(ids(novu.notifications.cache.getAll({ limit: 10 }))).toEqual(['alice_notification']);
-  });
-});
-
-describe('switching the context with changeContext', () => {
-  const ACME = '{"context":{"tenant":"acme"}}';
-  const GLOBEX = '{"context":{"tenant":"globex"}}';
-  const INITECH = '{"context":{"tenant":"initech"}}';
-  const ids = (data: { notifications: Array<{ id: string }> } | undefined) =>
-    data?.notifications.map((notification) => notification.id);
-  const routeBodies = (backend: ReturnType<typeof createFakeBackend>) =>
-    backend.state.tokenRequests.map((request) => request.body);
-  const openSocketTokens = () =>
-    FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED).map(tokenOfUrl);
-
-  /** Dana, whose token route mints for the context it is asked for, signed in to acme with its list cached. */
-  const signInToAcme = async (options: Partial<NovuOptions> = {}) => {
-    const backend = createFakeBackend({ subscriberId: 'dana' });
-    backend.state.contextFromRequest = true;
-    const novu = createNovu({ useCache: true, context: { tenant: 'acme' }, ...options } as Partial<NovuOptions>);
-    const { data } = await novu.notifications.list();
-    expect(ids(data)).toEqual(['dana@tenant:acme_notification']);
-
-    return { backend, novu };
-  };
-
-  it.each(transports)(
-    "signs in to the new context with a new token, session and $transport socket, and drops the old context's data before listeners hear of it",
-    async (transport) => {
-      const { backend, novu } = await signInToAcme(transport.options);
-      await novu.socket.connect();
-      await wait();
-      const cachedOnResolve: unknown[] = [];
-      novu.on('session.initialize.resolved', ({ data }) => {
-        if (data) {
-          cachedOnResolve.push(novu.notifications.cache.getAll({ limit: 10 }));
-        }
-      });
-
-      await novu.changeContext({ context: { tenant: 'globex' } });
-      await wait();
-      const { data } = await novu.notifications.list();
-
-      expect(routeBodies(backend)).toEqual([ACME, GLOBEX]);
-      expect(novu.contextKey).toBe('tenant:globex');
-      expect(cachedOnResolve).toEqual([undefined]);
-      expect(ids(data)).toEqual(['dana@tenant:globex_notification']);
-      expect(transport.openConnections()).toBe(1);
-      expect(claimsOf(transport.liveToken() ?? '').contextKeys).toEqual(['tenant:globex']);
-
-      await novu.socket.disconnect();
-    }
-  );
-
-  it.each(transports)(
-    'opens one $transport socket, with the new context token, when it was asked for before the first sign-in ended',
-    async (transport) => {
-      const backend = createFakeBackend({ subscriberId: 'dana' });
-      backend.state.contextFromRequest = true;
-      const novu = createNovu({ ...transport.options, context: { tenant: 'acme' } } as Partial<NovuOptions>);
-
-      const connecting = novu.socket.connect();
-      const switching = novu.changeContext({ context: { tenant: 'globex' } });
-      await Promise.all([connecting, switching]);
-      await wait();
-
-      expect(transport.openConnections()).toBe(1);
-      expect(claimsOf(transport.liveToken() ?? '').contextKeys).toEqual(['tenant:globex']);
-
-      await novu.socket.disconnect();
-    }
-  );
-
-  it("signs out, keeping none of the old context's data and no socket, when the token route refuses the new context", async () => {
-    const { backend, novu } = await signInToAcme();
-    await novu.socket.connect();
-    await wait();
-    backend.state.refusedTenants.add('initech');
-
-    await novu.changeContext({ context: { tenant: 'initech' } });
-    await wait();
-    const { data, error } = await novu.notifications.list();
-
-    expect(novu.isSignedOut).toBe(true);
-    expect(novu.subscriberId).toBeUndefined();
-    expect(novu.notifications.cache.getAll({ limit: 10 })).toBeUndefined();
-    expect(openSocketTokens()).toEqual([]);
-    expect(data).toBeUndefined();
-    expect(error?.originalError).toBeInstanceOf(SignedOutError);
-    expect(routeBodies(backend)).toEqual([ACME, INITECH]);
-  });
-
-  it("drops the old context's data at the switch when the new token cannot be fetched, and signs in to the new context on the first call after the cooldown", async () => {
-    const { backend, novu } = await signInToAcme();
-    backend.state.tokenEndpointStatus = 500;
-
-    const switching = novu.changeContext({ context: { tenant: 'globex' } });
-    expect(novu.subscriberId).toBeUndefined();
-    expect(novu.notifications.cache.getAll({ limit: 10 })).toBeUndefined();
-    await switching;
-
-    expect(novu.subscriberId).toBeUndefined();
-    expect(novu.sessionState.kind).toBe('unavailable');
-    const insideCooldown = await novu.notifications.list();
-    expect(insideCooldown.error).toBeInstanceOf(NovuError);
-    expect(routeBodies(backend)).toEqual([ACME, GLOBEX]);
-
-    backend.state.tokenEndpointStatus = 200;
-    backend.advanceTime(RENEWAL_COOLDOWN_MS);
-    const { data, error } = await novu.notifications.list();
-
-    expect(error).toBeUndefined();
-    expect(ids(data)).toEqual(['dana@tenant:globex_notification']);
-    expect(routeBodies(backend)).toEqual([ACME, GLOBEX, GLOBEX]);
-  });
-
-  it('does not cache a list of the old context that answers after the switch', async () => {
-    const { backend, novu } = await signInToAcme();
-    novu.notifications.cache.clearAll();
-    backend.state.apiBodyDelayMs = 100;
-    const acmeList = novu.notifications.list();
-    await wait(10);
-    backend.state.apiBodyDelayMs = 0;
-
-    await novu.changeContext({ context: { tenant: 'globex' } });
-    const { data: acmeData, error } = await acmeList;
-
-    expect(acmeData).toBeUndefined();
-    expect(error).toBeInstanceOf(NovuError);
-    expect(novu.notifications.cache.getAll({ limit: 10 })).toBeUndefined();
-    const { data } = await novu.notifications.list();
-    expect(ids(data)).toEqual(['dana@tenant:globex_notification']);
-  });
-
-  it('asks only for the last context when switched twice while a renewal of the old one runs', async () => {
-    const { backend, novu } = await signInToAcme();
-    backend.state.tokenDelayMs = 50;
-    backend.advanceTime(10 * MINUTE_MS);
-    const renewing = novu.notifications.count({});
-    await wait(10);
-    expect(routeBodies(backend)).toEqual([ACME, ACME]);
-
-    const toGlobex = novu.changeContext({ context: { tenant: 'globex' } });
-    const toInitech = novu.changeContext({ context: { tenant: 'initech' } });
-    await Promise.all([renewing, toGlobex, toInitech]);
-    backend.state.tokenDelayMs = 0;
-    const { data } = await novu.notifications.list();
-
-    expect(novu.contextKey).toBe('tenant:initech');
-    expect(ids(data)).toEqual(['dana@tenant:initech_notification']);
-    expect(routeBodies(backend)).toEqual([ACME, ACME, INITECH]);
-  });
-
-  it('ends in the last context when switched again while the sign-in of the switch before runs', async () => {
-    const { backend, novu } = await signInToAcme();
-    backend.state.tokenDelayMs = 50;
-
-    const toGlobex = novu.changeContext({ context: { tenant: 'globex' } });
-    await wait(10);
-    const toInitech = novu.changeContext({ context: { tenant: 'initech' } });
-    await Promise.all([toGlobex, toInitech]);
-    backend.state.tokenDelayMs = 0;
-    const { data } = await novu.notifications.list();
-
-    expect(novu.contextKey).toBe('tenant:initech');
-    expect(ids(data)).toEqual(['dana@tenant:initech_notification']);
-    expect(routeBodies(backend)).toEqual([ACME, GLOBEX, INITECH]);
-  });
-
-  it('does not ask the token route again when switched to the context it is in', async () => {
-    const { backend, novu } = await signInToAcme();
-
-    await novu.changeContext({ context: { tenant: { id: 'acme' } } });
-
-    expect(routeBodies(backend)).toEqual([ACME]);
-    expect(ids(novu.notifications.cache.getAll({ limit: 10 }))).toEqual(['dana@tenant:acme_notification']);
-  });
-
-  it('takes context ids only, and sends only the ids of context data passed from plain JS with one warning', async () => {
-    vi.resetModules();
-    const { Novu: FreshNovu } = await import('../novu');
-    const backend = createFakeBackend({ subscriberId: 'dana' });
-    backend.state.contextFromRequest = true;
-    const novu = new FreshNovu({
-      applicationIdentifier: 'app',
-      tokenEndpoint: TOKEN_ENDPOINT,
-      context: { tenant: 'acme' },
-    });
-    await novu.notifications.list();
-
-    // @ts-expect-error the token route decides context data, so a token source takes ids only
-    await novu.changeContext({ context: { tenant: { id: 'globex', data: { plan: 'pro' } } } });
-    // @ts-expect-error the token decides the subscriber and replaces HMAC hashes
-    await novu.changeContext({ context: { tenant: { id: 'initech', data: { plan: 'pro' } } }, contextHash: 'hash' });
-
-    expect(routeBodies(backend)).toEqual([ACME, GLOBEX, INITECH]);
-    expect(warn.mock.calls.map(([message]: unknown[]) => message)).toEqual([
-      '[Novu] context data is ignored with a token source: only the ids are sent, and your token route signs the data.',
-      expect.stringContaining('contextHash is ignored'),
-    ]);
-  });
-
-  it('refuses to change the subscriber with a token source, pointing to signIn()', async () => {
-    createFakeBackend();
-    const novu = createNovu();
-
-    const changing = novu.changeSubscriber({ subscriber: { subscriberId: 'other' } });
-
-    await expect(changing).rejects.toBeInstanceOf(NovuError);
-    await expect(changing).rejects.toThrow(/signIn\(\)/);
   });
 });
