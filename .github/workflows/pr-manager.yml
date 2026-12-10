@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Process stale PRs
-        uses: actions/stale@5bef64f19d7facfb25b37b414482c7164d639639 # v9
+        uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
         with:
           # Get issues in descending (newest first) order.
           ascending: false

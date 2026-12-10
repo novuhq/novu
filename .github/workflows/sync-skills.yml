@@ -64,7 +64,7 @@ jobs:
           scripts/sync-skills.sh
 
       - name: Create or update pull request
-        uses: peter-evans/create-pull-request@4e1beaa7521e8b457b572c090b25bd3db56bf1c5 # v5
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
           token: ${{ secrets.SKILLS_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
           base: ${{ steps.resolve.outputs.base }}
