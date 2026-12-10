@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { SUBSCRIBER_SESSION_TYP } from '@novu/application-generic';
 import { EnvironmentEntity, EnvironmentRepository, SubscriberEntity, SubscriberRepository } from '@novu/dal';
 import { WebSocketEventEnum } from '@novu/shared';
 import { wsTestServer } from '@novu/testing';
@@ -10,6 +11,7 @@ import { expect } from 'chai';
 import jwt from 'jsonwebtoken';
 import sinon from 'sinon';
 import { io, Socket } from 'socket.io-client';
+import { fakeJwks } from '../../e2e/fake-jwks';
 import { WSGateway } from './ws.gateway';
 
 const LOG_PATH = process.env.WS_SUBSCRIBER_TOKENS_LOG ?? join(tmpdir(), 'ws-subscriber-tokens.log');
@@ -43,22 +45,42 @@ async function createSubscriber(environment: EnvironmentEntity): Promise<Subscri
   });
 }
 
+function sessionClaims(subscriber: SubscriberEntity) {
+  return {
+    _id: subscriber._id,
+    subscriberId: subscriber.subscriberId,
+    organizationId: subscriber._organizationId,
+    environmentId: subscriber._environmentId,
+    contextKeys: [],
+    firstName: '',
+    lastName: '',
+    email: '',
+  };
+}
+
+function signHashSession(subscriber: SubscriberEntity) {
+  return jwt.sign(sessionClaims(subscriber), process.env.JWT_SECRET as string, {
+    algorithm: 'HS256',
+    audience: 'widget_user',
+    issuer: 'novu_api',
+    expiresIn: '15d',
+  });
+}
+
+function signTokenSession(subscriber: SubscriberEntity) {
+  const { kid, privateKey } = fakeJwks.signingKey;
+
+  return jwt.sign({ ...sessionClaims(subscriber), authMethod: 'token', scope: [] }, privateKey, {
+    algorithm: 'ES256',
+    audience: 'widget_user',
+    issuer: 'novu_api',
+    expiresIn: '1h',
+    header: { alg: 'ES256', typ: SUBSCRIBER_SESSION_TYP, kid },
+  });
+}
+
 function signSession(subscriber: SubscriberEntity, authMethod?: 'token') {
-  return jwt.sign(
-    {
-      _id: subscriber._id,
-      subscriberId: subscriber.subscriberId,
-      organizationId: subscriber._organizationId,
-      environmentId: subscriber._environmentId,
-      contextKeys: [],
-      firstName: '',
-      lastName: '',
-      email: '',
-      ...(authMethod && { authMethod }),
-    },
-    process.env.JWT_SECRET as string,
-    { algorithm: 'HS256', audience: 'widget_user', issuer: 'novu_api', expiresIn: '15d' }
-  );
+  return authMethod ? signTokenSession(subscriber) : signHashSession(subscriber);
 }
 
 type TrackedClient = {
@@ -68,9 +90,9 @@ type TrackedClient = {
   received: (event: string) => boolean;
 };
 
-function connect(name: string, token: string): TrackedClient {
+function connect(name: string, token: string, via: 'auth' | 'query' = 'auth'): TrackedClient {
   const socket = io(`http://localhost:${process.env.PORT}`, {
-    auth: { token },
+    ...(via === 'auth' ? { auth: { token } } : { query: { token } }),
     transports: ['websocket'],
     reconnection: false,
   });
@@ -139,8 +161,8 @@ describe('WSGateway subscriber tokens requirement', () => {
   const originalFlag = process.env[FLAG];
   const clients: TrackedClient[] = [];
 
-  function track(name: string, token: string) {
-    const client = connect(name, token);
+  function track(name: string, token: string, via?: 'auth' | 'query') {
+    const client = connect(name, token, via);
     clients.push(client);
 
     return client;
@@ -180,6 +202,18 @@ describe('WSGateway subscriber tokens requirement', () => {
     await within(token.connected, 2000, 'required-token connect');
     await waitForOnline(subscriber);
     expect(token.socket.connected).to.equal(true);
+  });
+
+  it('accepts a token session sent in auth and a hash session sent in the URL by an older SDK', async () => {
+    setFlag(false);
+    const environment = await createEnvironment();
+    const tokenSubscriber = await createSubscriber(environment);
+    const hashSubscriber = await createSubscriber(environment);
+
+    const token = track('auth-es256-token', signSession(tokenSubscriber, 'token'), 'auth');
+    const legacy = track('query-hash', signSession(hashSubscriber), 'query');
+    await within(Promise.all([token.connected, legacy.connected]), 2000, 'auth and query connect');
+    await Promise.all([waitForOnline(tokenSubscriber), waitForOnline(hashSubscriber)]);
   });
 
   it('closes a session opened before the switch on the next delivery, while a token session still receives it', async () => {

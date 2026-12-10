@@ -19,7 +19,7 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
+    "@types/node": "^24.0.0",
     "typescript": "6.0.3",
     "vitest": "^4.1.8",
     "vitest-evals": "0.12.0"

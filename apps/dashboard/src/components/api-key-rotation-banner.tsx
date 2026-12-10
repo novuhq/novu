@@ -1,11 +1,11 @@
 import { PermissionsEnum } from '@novu/shared';
 import { RiArrowRightSLine } from 'react-icons/ri';
 import { useNavigate } from 'react-router-dom';
+import { NoticeStrip, noticeActionClassName } from '@/components/notice-strip';
 import { LinkButton } from '@/components/primitives/button-link';
 import { useEnvironment } from '@/context/environment/hooks';
-import { useLaunchDarklyIdentified } from '@/hooks/use-feature-flag';
+import { useArePermissionsSettled } from '@/hooks/use-are-permissions-settled';
 import { useFetchApiKeys } from '@/hooks/use-fetch-api-keys';
-import { useFetchSubscription } from '@/hooks/use-fetch-subscription';
 import { useHasPermission } from '@/hooks/use-has-permission';
 import { buildRoute, ROUTES } from '@/utils/routes';
 
@@ -20,18 +20,10 @@ export function ApiKeyRotationBanner() {
   const navigate = useNavigate();
   const has = useHasPermission();
   const canReadApiKeys = has({ permission: PermissionsEnum.API_KEY_READ });
-  /*
-   * The permission check lets every member read the keys until it knows otherwise: before the plan loads it assumes
-   * the free plan, and before LaunchDarkly identifies the organization the role-based access flag still has the
-   * value of the anonymous or previous organization. Waiting for both spares members without access a 403. The
-   * request stays silent for what still slips through, such as an identification that failed, so this notice never
-   * puts an error toast on a page.
-   */
-  const { isLoading: isSubscriptionLoading } = useFetchSubscription();
-  const isLaunchDarklyIdentified = useLaunchDarklyIdentified();
+  const arePermissionsSettled = useArePermissionsSettled();
   const { currentEnvironment } = useEnvironment();
   const apiKeysQuery = useFetchApiKeys({
-    enabled: canReadApiKeys && !isSubscriptionLoading && isLaunchDarklyIdentified,
+    enabled: canReadApiKeys && arePermissionsSettled,
     staleTime: API_KEYS_STALE_TIME_MS,
     showError: false,
   });
@@ -43,20 +35,23 @@ export function ApiKeyRotationBanner() {
   }
 
   return (
-    <div className="bg-error-base text-static-white text-label-xs flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 bg-[linear-gradient(180deg,rgba(255,255,255,0.24)_0%,rgba(255,255,255,0)_100%)] px-3 py-1.5 text-center">
-      <span>
-        As a security precaution, the {currentEnvironment.name} secret key is being revoked. Generate a new key and
-        update your applications now.
-      </span>
-      <LinkButton
-        variant="modifiable"
-        size="sm"
-        className="text-label-xs text-static-white gap-0.5"
-        trailingIcon={RiArrowRightSLine}
-        onClick={() => navigate(buildRoute(ROUTES.API_KEYS, { environmentSlug }))}
-      >
-        Rotate key
-      </LinkButton>
-    </div>
+    <NoticeStrip
+      tone="error"
+      actions={[
+        <LinkButton
+          key="rotate-key"
+          variant="modifiable"
+          size="sm"
+          className={noticeActionClassName('error')}
+          trailingIcon={RiArrowRightSLine}
+          onClick={() => navigate(buildRoute(ROUTES.API_KEYS, { environmentSlug }))}
+        >
+          Rotate key
+        </LinkButton>,
+      ]}
+    >
+      As a security precaution, the {currentEnvironment.name} secret key is being revoked. Generate a new key and update
+      your applications now.
+    </NoticeStrip>
   );
 }

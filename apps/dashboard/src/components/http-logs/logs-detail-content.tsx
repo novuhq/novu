@@ -6,6 +6,7 @@ import { RequestLog, RequestLogSource } from '../../types/logs';
 import { CopyButton } from '../primitives/copy-button';
 import { Separator } from '../primitives/separator';
 import { EditableJsonViewer } from '../workflow-editor/steps/shared/editable-json-viewer/editable-json-viewer';
+import { formatApiKeyEnding } from './api-key-ending';
 import { HttpStatusBadge } from './http-status-badge';
 import { TransactionIdDisplay } from './transaction-id-display';
 
@@ -138,6 +139,7 @@ export function LogsDetailContent({ log }: LogsDetailContentProps) {
 
   const hasRequestBody = log.requestBody && log.requestBody !== '{}' && log.requestBody.toString().trim() !== '';
   const hasResponseBody = log.responseBody && log.responseBody !== '{}' && log.responseBody.toString().trim() !== '';
+  const apiKeyEnding = formatApiKeyEnding(log.apiKeyLast4);
 
   return (
     <div className="overflow-auto">
@@ -170,10 +172,19 @@ export function LogsDetailContent({ log }: LogsDetailContentProps) {
               </span>
             </div>
 
-            <div className="flex items-center justify-between">
-              <span className="text-text-soft font-mono text-xs font-medium tracking-[-0.24px]">Transaction ID</span>
-              <TransactionIdDisplay transactionId={log.transactionId} />
-            </div>
+            {log.transactionId && (
+              <div className="flex items-center justify-between">
+                <span className="text-text-soft font-mono text-xs font-medium tracking-[-0.24px]">Transaction ID</span>
+                <TransactionIdDisplay transactionId={log.transactionId} />
+              </div>
+            )}
+
+            {apiKeyEnding && (
+              <div className="flex items-center justify-between">
+                <span className="text-text-soft font-mono text-xs font-medium tracking-[-0.24px]">Secret key</span>
+                <span className="text-text-sub font-mono text-xs font-normal tracking-[-0.24px]">{apiKeyEnding}</span>
+              </div>
+            )}
 
             {log.source === RequestLogSource.INBOUND_EMAIL ? (
               <div className="flex items-center justify-between">

@@ -25,6 +25,8 @@ export type RequestLog = {
   authType: string;
   durationMs: number;
   source: RequestLogSourceType;
+  /** The last 4 characters of the secret key that made the request; null without one, such as inbound email. */
+  apiKeyLast4: string | null;
 };
 
 export type ApiTrace = {
@@ -48,15 +50,3 @@ export type RequestTraces = {
   request: RequestLog;
   traces: ApiTrace[];
 };
-
-export type LogsFilters = {
-  statusCode?: number[];
-  method?: string[];
-  dateRange?: {
-    from: Date;
-    to: Date;
-  };
-  search?: string;
-};
-
-export type LogsSortOrder = 'asc' | 'desc';

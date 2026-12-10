@@ -8,6 +8,7 @@ import { Push } from '../../../icons/Push';
 import { Sms } from '../../../icons/Sms';
 import { Motion } from '../../primitives/Motion';
 import { SkeletonSwitch, SkeletonText } from '../../primitives/Skeleton';
+import { SignInFailedNotice } from '../../shared/SignInFailedNotice';
 
 type PreferencesListSkeletonProps = {
   loading?: boolean;
@@ -91,7 +92,7 @@ export const PreferencesListSkeleton = (props: PreferencesListSkeletonProps) => 
         />
       </Motion.div>
       <Show when={!props.loading}>
-        <Motion.p
+        <Motion.div
           initial={{ opacity: 0, y: -4, filter: 'blur(4px)' }}
           animate={{ opacity: props.loading ? 0 : 1, y: 0, filter: 'blur(0px)' }}
           transition={{ duration: 0.7, easing: [0.39, 0.24, 0.3, 1], delay: 0.6 }}
@@ -99,10 +100,11 @@ export const PreferencesListSkeleton = (props: PreferencesListSkeletonProps) => 
             key: 'preferencesListEmptyNotice',
             className: 'nt-text-center',
           })}
-          data-localization="preferences.emptyNotice"
         >
-          {t('preferences.emptyNotice')}
-        </Motion.p>
+          <SignInFailedNotice>
+            <span data-localization="preferences.emptyNotice">{t('preferences.emptyNotice')}</span>
+          </SignInFailedNotice>
+        </Motion.div>
       </Show>
     </div>
   );
