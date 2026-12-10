@@ -1,10 +1,4 @@
-import {
-  ChannelTypeEnum,
-  EmailProviderIdEnum,
-  FeatureFlagsKeysEnum,
-  type IProviderConfig,
-  SmsProviderIdEnum,
-} from '@novu/shared';
+import { ChannelTypeEnum, FeatureFlagsKeysEnum, type IProviderConfig } from '@novu/shared';
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { RiArrowRightSLine, RiBracesLine, RiSearch2Line, RiSearchLine } from 'react-icons/ri';
 import { Button } from '@/components/primitives/button';
@@ -35,30 +29,6 @@ const NEUTRAL_BUTTON_SHADOW = 'shadow-[0_1px_2px_0_rgba(0,0,0,0.12),0_0_0_1px_rg
 
 function openHttpStepDocs() {
   window.open(HTTP_STEP_DOCS_URL, '_blank', 'noopener,noreferrer');
-}
-
-/** How the provider signs in, where its first credential's name doesn't say it well. */
-const AUTH_LABEL_OVERRIDES: Partial<Record<string, string>> = {
-  [EmailProviderIdEnum.SES]: 'Access keys',
-  [SmsProviderIdEnum.SNS]: 'Access keys',
-  [EmailProviderIdEnum.Postmark]: 'Server token',
-  [EmailProviderIdEnum.Sendinblue]: 'API key',
-};
-
-/** "Service Account (entire JSON file)" → "Service account"; acronyms such as API or SID keep their case. */
-function getAuthLabel(provider: IProviderConfig) {
-  const override = AUTH_LABEL_OVERRIDES[provider.id];
-  if (override) return override;
-
-  const credential = provider.credentials.find((item) => item.required) ?? provider.credentials[0];
-  if (!credential?.displayName) return undefined;
-
-  return credential.displayName
-    .replace(/\s*\(.*?\)\s*/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .map((word, index) => (index === 0 || word === word.toUpperCase() ? word : word.toLowerCase()))
-    .join(' ');
 }
 
 type AddProviderPickerProps = {
@@ -188,12 +158,7 @@ export function AddProviderPicker({
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {shownProviders.map((provider) => (
-                    <ProviderCard
-                      key={provider.id}
-                      provider={provider}
-                      description={getAuthLabel(provider)}
-                      onClick={() => onProviderSelect(provider.id)}
-                    />
+                    <ProviderCard key={provider.id} provider={provider} onClick={() => onProviderSelect(provider.id)} />
                   ))}
                 </div>
               </section>
@@ -358,22 +323,14 @@ function ChannelChip({
   );
 }
 
-function ProviderCard({
-  provider,
-  description,
-  onClick,
-}: {
-  provider: IProviderConfig;
-  description?: string;
-  onClick: () => void;
-}) {
+function ProviderCard({ provider, onClick }: { provider: IProviderConfig; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
       data-test-id={`add-provider-${provider.id}`}
       className={cn(
-        'bg-bg-white flex min-w-0 items-center gap-2.5 rounded-[10px] py-2.5 pl-2.5 pr-3 text-left transition-shadow',
+        'bg-bg-white hover:bg-bg-weak flex min-w-0 items-center gap-2.5 rounded-[10px] py-2 pl-2.5 pr-3 text-left transition-[background-color,box-shadow]',
         CARD_SHADOW,
         CARD_HOVER_SHADOW,
         'focus-visible:ring-stroke-strong outline-none focus-visible:ring-2'
@@ -382,12 +339,9 @@ function ProviderCard({
       <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#f4f4f5] bg-[linear-gradient(180deg,rgba(255,255,255,0.2)_0%,rgba(255,255,255,0)_100%)]">
         <ProviderIcon providerId={provider.id} providerDisplayName={provider.displayName} className="size-[19px]" />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="text-label-sm text-text-strong truncate">{provider.displayName}</span>
-          <ProviderDeprecatedBadge provider={provider} className="shrink-0" />
-        </span>
-        {description && <span className="text-paragraph-xs text-text-soft truncate">{description}</span>}
+      <span className="flex min-w-0 flex-1 items-center gap-1.5">
+        <span className="text-label-sm text-text-strong truncate">{provider.displayName}</span>
+        <ProviderDeprecatedBadge provider={provider} className="shrink-0" />
       </span>
     </button>
   );
