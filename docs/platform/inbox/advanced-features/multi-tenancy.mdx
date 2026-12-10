@@ -279,19 +279,10 @@ This is done by passing the same tenant context used in your workflow triggers t
 import { Inbox } from '@novu/react';
 
 <Inbox
-  applicationIdentifier="APPLICATION_IDENTIFIER"
-  subscriber="SUBSCRIBER_ID"
-  context={{
-    tenant: {
-      id: 'acme-corp',
-      data: {
-        name: 'Acme Corporation',
-        plan: 'enterprise',
-      },
-    },
-  }}
+  applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+  tokenEndpoint="/api/novu-token"
+  context={{ tenant: 'acme-corp' }}
 />
-
 ```
 
 In this setup:
@@ -299,14 +290,15 @@ In this setup:
 - The [`<Inbox />`](/platform/inbox/configuration/inbox-with-context) filters notifications based on an exact context match. 
 - Only notifications triggered with tenant: `{ id: 'acme-corp' }` will appear in the [`<Inbox />`](/platform/inbox/configuration/inbox-with-context).
 - Notifications from other tenants are automatically excluded.
+- Your token route checks that the user belongs to `acme-corp`, signs the tenant into the token, and sets the tenant's `data`, such as its name and plan.
 
 <Note>
-  If the tenant context doesn’t already exist in Novu, the Inbox will automatically find or create it. Learn more in [Inbox with Context](/platform/inbox/configuration/inbox-with-context).
+  If the tenant context doesn't exist in Novu yet, your token route creates it when it creates the token. Learn more in [Inbox with Context](/platform/inbox/configuration/inbox-with-context).
 </Note>
 
 #### Switch organizations with subscriber tokens
 
-In production, sign the tenant into a [subscriber token](/platform/subscriber-tokens) so that a user can't open another tenant's Inbox. Pass the tenant ID as the `context` prop, together with your token route:
+The tenant is signed into a [subscriber token](/platform/sdks/authenticate-subscribers), so a user can't open another tenant's Inbox. Pass the tenant ID of the current organization as the `context` prop, together with your token route:
 
 ```tsx
 import { Inbox, NovuProvider } from '@novu/react';
@@ -320,7 +312,7 @@ import { Inbox, NovuProvider } from '@novu/react';
 </NovuProvider>
 ```
 
-When the user switches organizations, change the `context` prop. You don't need to change `key`. The SDK sends the new tenant ID to your token route. Your route checks that the user belongs to that tenant, creates a token for it, and sets the tenant's `data`. The SDK then starts a new session and shows that tenant's notifications. See [Switch organizations](/platform/subscriber-tokens/token-route#switch-organizations).
+When the user switches organizations, change the `context` prop. You don't need to change `key`. In `@novu/js`, call `novu.changeContext({ context: { tenant: newOrganizationId } })`. The SDK drops the previous tenant's notifications at once and sends the new tenant ID to your token route. Your route checks that the user belongs to that tenant, creates a token for it, and sets the tenant's `data`. The SDK then starts a new session and shows that tenant's notifications. If your route answers `403`, the SDK signs out. See [Switch organizations](/platform/sdks/authenticate-subscribers#switch-organizations).
 
 ### Customize notification content based on tenant
 

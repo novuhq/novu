@@ -29,8 +29,8 @@ import { NovuProvider } from '@novu/react';
 function App() {
   return (
     <NovuProvider
-      subscriber="[notificationSoundRef, novu]icationSoundRef, novu]IBER_ID"
-      applicationIdentifier="APPLICATION_IDENTIFIER"
+      applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+      tokenEndpoint="/api/novu-token"
     >
       {/* Your app components */}
     </NovuProvider>
@@ -39,7 +39,7 @@ function App() {
 ```
 
 <Note>
-  For more `NovuProvider` options, such as HMAC encryption, see the [Novu provider documentation](/platform/sdks/react/hooks/novu-provider). 
+  `tokenEndpoint` is a route on your backend that creates a subscriber token for the signed-in user. See [Authenticate subscribers](/platform/sdks/authenticate-subscribers). For more `NovuProvider` options, see the [Novu provider documentation](/platform/sdks/react/hooks/novu-provider).
 </Note>
 
 ## Fetch and display notifications
@@ -158,7 +158,7 @@ function NotificationItem({ notification }: { notification: INotification }) {
 To show a product update banner use following steps:
 1. Create a new workflow in the dashboard with in-app steps
 2. Edit in-app step content and make this workflow as critical so that this workflow is not displayed in preferences.
-3. Create a **system subscriber** in the dashboard with subscriberId `product-updates-subscriber` for product updates banner. This system subscriber will be used to show the product updates banner to all users.
+3. Create a **system subscriber** in the dashboard with subscriberId `product-updates-subscriber` for product updates banner. This system subscriber will be used to show the product updates banner to all users. Add a second token route on your backend, such as `/api/novu-product-updates-token`. It answers `401` when nobody is signed in, and otherwise returns `novu.subscribers.tokens.create({}, 'product-updates-subscriber')`.
 4. Create `ProductUpdateBanner` component and use `useNotifications` hook to get the product updates notifications and show them in the banner.
 
 ```jsx title="components/ProductUpdateBanner.tsx"
@@ -184,7 +184,7 @@ export const ProductUpdateBanner = async () => {
   return (
     <NovuProvider
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      subscriber="product-updates-subscriber" // this subscriberId is common for all users
+      tokenEndpoint="/api/novu-product-updates-token" // signs every user in as product-updates-subscriber
     >
       <BannerNotification />
     </NovuProvider>
@@ -202,7 +202,7 @@ export const NovuNotifications = () => {
   return (
     <div>
       <ProductUpdateBanner />
-      <Inbox applicationIdentifier="YOUR_APPLICATION_IDENTIFIER" subscriber="YOUR_SUBSCRIBER_ID" />
+      <Inbox applicationIdentifier="YOUR_APPLICATION_IDENTIFIER" tokenEndpoint="/api/novu-token" />
     </div>
   );
 }

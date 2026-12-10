@@ -24,7 +24,7 @@ function NovuInbox() {
   return (
     <Inbox
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      subscriberId="YOUR_SUBSCRIBER_ID"
+      tokenEndpoint="/api/novu-token"
       localization={{
         'inbox.filters.dropdownOptions.unread': 'Unread only',
         'notification.actions.archive.tooltip': 'Move to archive',
@@ -69,6 +69,15 @@ Here is a list of [all the keys available for localization](https://github.com/n
 | `notifications.actions.archiveRead` | `Archive read`                                                                  | Text for the action to archive all read notifications.                  |
 | `notifications.newNotifications`    | ``({ notificationCount }: { notificationCount: number }) => `${notificationCount} new notification(s)` `` | A function that returns the string for the new notifications indicator. |
 | `notification.snoozedUntil`         | `Snoozed until`                                                                 | Text displayed before the unsnooze time on a snoozed notification.      |
+
+### Sign-in failure
+
+The Inbox, its preferences view, and `<SubscriptionPreferences />` show these strings when your token route fails or doesn't answer. See [When the token route fails](/platform/sdks/authenticate-subscribers#when-the-token-route-fails).
+
+| Key                   | Default Value           | Description                                                   |
+| --------------------- | ----------------------- | ------------------------------------------------------------- |
+| `signInFailed.notice` | `Can't load right now.` | Message shown when the Inbox can't sign in.                   |
+| `signInFailed.retry`  | `Try again`             | Text of the button that asks your token route again at once. |
 
 ### Notification actions (tooltips)
 
@@ -124,7 +133,7 @@ function NovuInbox() {
   return (
       <Inbox
         applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-        subscriberId="YOUR_SUBSCRIBER_ID"
+        tokenEndpoint="/api/novu-token"
         localization={{
           dynamic: {
             // use the workflowId as a key to localize the workflow name

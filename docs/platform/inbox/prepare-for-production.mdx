@@ -3,17 +3,15 @@ title: 'Prepare for Production'
 description: "Prepare your Novu Inbox for production by signing subscribers in with subscriber tokens, setting the right environment, and removing Novu branding."
 ---
 
-Before deploying the Inbox UI to production, secure it with subscriber tokens and configure the correct environment. You can also remove Novu's branding from your notifications.
+Before deploying the Inbox UI to production, sign users in with subscriber tokens and configure the correct environment. You can also remove Novu's branding from your notifications.
 
 This ensures that your end users receive notifications safely, without exposure to unnecessary risks, and in a way that aligns with your product branding.
 
 ## Secure your Inbox with subscriber tokens
 
-The browser knows your public `applicationIdentifier`, and anyone can guess a subscriber ID. Without a proof of who the user is, someone could open another user's Inbox.
+The browser knows your public `applicationIdentifier`, and anyone can guess a subscriber ID. A [subscriber token](/platform/sdks/authenticate-subscribers) proves who the user is. Your backend gets the token from Novu for the user who is signed in to your app, and the Inbox signs in with it.
 
-A [subscriber token](/platform/subscriber-tokens) is that proof. Your backend gets the token from Novu for the user who is signed in to your app, and the Inbox signs in with it. A token expires after at most one hour, and the SDK gets a new one before it ends.
-
-1. Add a token route to your backend. It finds the signed-in user and calls `subscribers.tokens.create` with your secret key.
+1. Add a token route to your backend. It finds the signed-in user and calls `subscribers.tokens.create` with your secret key. See [Add the token route](/platform/sdks/authenticate-subscribers#add-the-token-route).
 2. Pass the route to the Inbox:
 
 ```tsx
@@ -25,15 +23,35 @@ A [subscriber token](/platform/subscriber-tokens) is that proof. Your backend ge
 </NovuProvider>
 ```
 
-3. In the dashboard, go to [API Keys](https://dashboard.novu.co/api-keys). In the **Signed subscriber tokens** card, turn on **Require signed subscriber tokens**. Novu then refuses every Inbox that signs in without a token.
+3. Deploy the route and the frontend together.
 
-Follow the [subscriber tokens quickstart](/platform/subscriber-tokens/quickstart) for the full steps. To scope the Inbox to an organization, let users subscribe to topics, or sign users out, see [Build your token route](/platform/subscriber-tokens/token-route).
+## Require signed subscriber tokens
 
-<Note>
-  Production environments created after subscriber tokens become generally available require signed subscriber tokens from the moment they're created, and you can't turn the requirement off. In an existing Production environment, turn the setting on after your token route is deployed. The **Signed subscriber tokens** card shows how many Inbox logins already use a token.
-</Note>
+Production environments created now require signed subscriber tokens from the moment they exist, and you can't turn the requirement off. Their **Signed subscriber tokens** card on **API Keys** shows **Required**, with a **Copy setup prompt** button for your coding agent. If your Production environment is one of them, your Inbox must sign in with a token, and there is nothing to turn on.
 
-If your app uses HMAC today, follow [Migrate from HMAC to subscriber tokens](/platform/subscriber-tokens/migrate-from-hmac).
+In an existing Production environment, turn the requirement on after your token route is deployed:
+
+1. Go to [API Keys](https://dashboard.novu.co/api-keys) and select the Production environment.
+2. In the **Signed subscriber tokens** card, check the status. **Ready** means every Inbox login of the last 30 days used a token. Select **View N clients** to see which clients still log in without one.
+3. Turn on **Require signed subscriber tokens**, and confirm.
+
+Novu then refuses every Inbox that signs in without a token. The change reaches every Novu server within about a minute. For the statuses, permissions, and the dashboard banner, see [The Require signed subscriber tokens setting](/platform/sdks/authenticate-subscribers#the-require-signed-subscriber-tokens-setting). If your app uses HMAC today, follow [Migrate from HMAC to subscriber tokens](/platform/sdks/authenticate-subscribers/migrate-from-hmac).
+
+### Inbox doesn't load: `subscriber_token_required`
+
+If the environment requires signed subscriber tokens and the Inbox signs in without one, the Inbox doesn't load. The request to `/v1/inbox/session` answers `403` with the error `subscriber_token_required`, and the browser console shows:
+
+```text
+[Novu] Inbox session refused. This environment requires signed subscriber tokens, and this session has none. Pass tokenEndpoint (or getToken) to the Inbox so it gets a subscriber token from your backend, which creates it with the Novu secret key. How to set it up: https://docs.novu.co/platform/inbox/prepare-for-production
+```
+
+A valid `subscriberHash` doesn't help. To fix it:
+
+1. Add the token route. See [Add the token route](/platform/sdks/authenticate-subscribers#add-the-token-route).
+2. Pass `tokenEndpoint` or `getToken` to the Inbox instead of `subscriberId`. See [Connect the frontend](/platform/sdks/authenticate-subscribers#connect-the-frontend).
+3. Check that the route answers `{ "token": "..." }` for a signed-in user.
+
+For every other error, see [Errors](/platform/sdks/authenticate-subscribers#errors).
 
 ## Set the correct environment
 
@@ -50,263 +68,9 @@ When preparing for deployment, choose the environment that will serve as your pr
   - `socketUrl` with value **wss://eu.socket.novu.co**
 
 <div id="secure-your-inbox-with-hmac-encryption" />
+<div id="legacy-secure-your-inbox-with-hmac-encryption" />
 
-## Legacy: secure your Inbox with HMAC encryption
-
-<Warning>
-  HMAC is the legacy way to secure the Inbox. Use [subscriber tokens](#secure-your-inbox-with-subscriber-tokens) for new apps. HMAC keeps working while **Require signed subscriber tokens** is off. To move an existing app, follow [Migrate from HMAC to subscriber tokens](/platform/subscriber-tokens/migrate-from-hmac).
-</Warning>
-
-With HMAC, you pass these props to the Inbox:
-- `subscriberId`: Identifies the current subscriber.
-- `applicationIdentifier`: A public key to communicate with the notification feed API.
-
-<Warning>
-  Without additional security, a malicious actor could potentially guess another subscriber's `subscriberId` and use your public `applicationIdentifier` to view that user's notifications.
-</Warning>
-
-You can prevent this by enabling HMAC (Hash-based Message Authentication Code) encryption. This process uses a _secret key_ to create a secure signature (`subscriberHash`) for each `subscriberId`. Novu verifies this hash to authenticate feed requests and to authorize updates to subscriber profile fields (`firstName`, `email`, `locale`, `data`, and so on) passed via the `subscriber` prop. Without `subscriberHash`, new subscribers are created with those fields, but existing profiles are not updated.
-
-Follow these steps to enable HMAC encryption.
-
-### 1. Enable HMAC in the dashboard
-
-Activate the HMAC security feature within your Novu in-app provider settings.
-
-1. Go to [Novu Dashboard](https://dashboard.novu.co).
-2. Navigate to the [Integrations Store](https://dashboard.novu.co/integrations) page.
-3. Click on the **Novu In-App** for your chosen production environment
-4. A side panel opens from the right side of the screen with the provider settings, enable `Security HMAC encryption` toggle in **Integration Credentials** section.
-  ![Enabling HMAC in the Novu dashboard](/images/inbox/hmac.png)
-
-### 2. Generate HMAC hash on the server side
-
-Next, use your secret key from the [API Keys](https://dashboard.novu.co/api-keys) page on the Novu dashboard to generate an HMAC-SHA256 hash of the `subscriberId` on the server side.
-
-The hash is computed as `HMAC-SHA256(secretKey, subscriberId)` and returned as a lowercase hex string.
-
-<Tabs>
-  <Tab title="Node.js">
-```typescript title="utils/hmac-hash.ts"
-import { createHmac } from 'crypto';
-
-// The subscriberId of the logged-in user
-const subscriberId = 'REPLACE_WITH_SUBSCRIBER_ID';
-
-// The secret key from your Novu API Keys page
-const novuSecretKey = process.env.NOVU_SECRET_KEY;
-
-// Generate the HMAC hash
-const subscriberHash = createHmac('sha256', novuSecretKey)
-  .update(subscriberId)
-  .digest('hex');
-```
-  </Tab>
-  <Tab title="Python">
-```python title="utils/hmac_hash.py"
-import hashlib
-import hmac
-import os
-
-# The subscriberId of the logged-in user
-subscriber_id = 'REPLACE_WITH_SUBSCRIBER_ID'
-
-# The secret key from your Novu API Keys page
-novu_secret_key = os.environ['NOVU_SECRET_KEY']
-
-# Generate the HMAC hash
-subscriber_hash = hmac.new(
-    novu_secret_key.encode('utf-8'),
-    subscriber_id.encode('utf-8'),
-    hashlib.sha256
-).hexdigest()
-```
-  </Tab>
-  <Tab title="Go">
-```go title="utils/hmac_hash.go"
-import (
-    "crypto/hmac"
-    "crypto/sha256"
-    "encoding/hex"
-    "os"
-)
-
-// The subscriberId of the logged-in user
-subscriberID := "REPLACE_WITH_SUBSCRIBER_ID"
-
-// The secret key from your Novu API Keys page
-novuSecretKey := os.Getenv("NOVU_SECRET_KEY")
-
-mac := hmac.New(sha256.New, []byte(novuSecretKey))
-mac.Write([]byte(subscriberID))
-subscriberHash := hex.EncodeToString(mac.Sum(nil))
-```
-  </Tab>
-  <Tab title="PHP">
-```php title="utils/hmac-hash.php"
-<?php
-
-// The subscriberId of the logged-in user
-$subscriberId = 'REPLACE_WITH_SUBSCRIBER_ID';
-
-// The secret key from your Novu API Keys page
-$novuSecretKey = getenv('NOVU_SECRET_KEY');
-
-// Generate the HMAC hash
-$subscriberHash = hash_hmac('sha256', $subscriberId, $novuSecretKey);
-```
-  </Tab>
-  <Tab title="Ruby">
-```ruby title="utils/hmac_hash.rb"
-require 'openssl'
-
-# The subscriberId of the logged-in user
-subscriber_id = 'REPLACE_WITH_SUBSCRIBER_ID'
-
-# The secret key from your Novu API Keys page
-novu_secret_key = ENV['NOVU_SECRET_KEY']
-
-# Generate the HMAC hash
-subscriber_hash = OpenSSL::HMAC.hexdigest('SHA256', novu_secret_key, subscriber_id)
-```
-  </Tab>
-  <Tab title="Java">
-```java title="utils/HmacHash.java"
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-import java.math.BigInteger;
-import java.nio.charset.StandardCharsets;
-
-public class HmacHash {
-  public static String getSubscriberHash(String subscriberId, String novuSecretKey) throws Exception {
-    Mac mac = Mac.getInstance("HmacSHA256");
-    mac.init(new SecretKeySpec(novuSecretKey.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-
-    byte[] hash = mac.doFinal(subscriberId.getBytes(StandardCharsets.UTF_8));
-
-    return String.format("%064x", new BigInteger(1, hash));
-  }
-}
-```
-  </Tab>
-  <Tab title="C#">
-```csharp title="Utils/HmacHash.cs"
-using System.Security.Cryptography;
-using System.Text;
-
-// The subscriberId of the logged-in user
-string subscriberId = "REPLACE_WITH_SUBSCRIBER_ID";
-
-// The secret key from your Novu API Keys page
-string novuSecretKey = Environment.GetEnvironmentVariable("NOVU_SECRET_KEY");
-
-using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(novuSecretKey));
-byte[] hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(subscriberId));
-string subscriberHash = BitConverter.ToString(hash).Replace("-", "").ToLower();
-```
-  </Tab>
-</Tabs>
-
-#### With context
-
-If you use [Inbox with context](/platform/inbox/configuration/inbox-with-context), also generate a hash for the context object. Context must be serialized as canonical JSON ([RFC-8259](https://datatracker.ietf.org/doc/html/rfc8259)) so key order and whitespace do not affect the hash.
-
-```tsx title="utils/hmac-hash.ts"
-import { createHmac } from 'crypto';
-import { canonicalize } from '@tufjs/canonical-json';
-
-// The subscriberId of the logged-in user
-const subscriberId = 'REPLACE_WITH_SUBSCRIBER_ID';
-
-// The secret key from your Novu API Keys page
-const novuSecretKey = process.env.NOVU_SECRET_KEY;
-
-// Generate the subscriber hash
-const subscriberHash = createHmac('sha256', novuSecretKey)
-  .update(subscriberId)
-  .digest('hex');
-
-const context = {
-  tenant: {
-    id: "acme-corp",
-    data: {
-      name: "Acme Corporation",
-      plan: "enterprise",
-    },
-  },
-};
-
-// Generate the context hash
-const contextHash = createHmac('sha256', novuSecretKey)
-  .update(canonicalize(context))
-  .digest('hex');
-```
-
-<Warning>
-  Keep `NOVU_SECRET_KEY` secure and never expose it to the client.
-</Warning>
-
-### 3. Use the HMAC hash in the Inbox component
-
-Send the `hmacHash` generated in the previous step to the client side application. You can include it in the initial data payload when a subscriber or user logs in or fetch it from a dedicated API endpoint.
-
-Pass the hash to the `subscriberHash` prop in your Inbox component.
-
-<Tabs>
-  <Tab title="Without Context"> 
-```tsx title="components/InboxWithSubscriberHash.tsx"
-import { Inbox } from '@novu/react';
-
-// Example: The hmacHash is passed to the frontend
-// as part of the user object after they authenticate.
-
-const { user } = currentUser();
-const hmacHash = user?.novuSubscriberHash;
-
-<Inbox
-  applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-  subscriber={{
-    subscriberId: user.id,
-    firstName: user.firstName,
-    email: user.email,
-    locale: user.locale,
-  }}
-  subscriberHash={hmacHash}
-/>;
-```
-</Tab>
-<Tab title="With Context">
-```tsx title="components/InboxWithSubscriberAndContextHashes.tsx"
-import { Inbox } from '@novu/react';
-
-const { user } = currentUser();
-const subscriberHash = user?.novuSubscriberHash;
-const contextHash = user?.novuContextHash;
-
-const context = {
-  tenant: {
-    id: "acme-corp",
-    data: {
-      name: "Acme Corporation",
-      plan: "enterprise",
-    },
-  },
-};
-
-<Inbox
-  applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-  subscriber="YOUR_SUBSCRIBER_ID"
-  subscriberHash={subscriberHash}
-  context={context}
-  contextHash={contextHash}
-/>
-```
-</Tab>
-</Tabs>
-
-<Note>
-  If HMAC encryption is active in In-App provider settings and `subscriberHash` is not provided, the Inbox will not load. When passing a `subscriber` object, `subscriberHash` is also required to update an existing subscriber's profile fields.
-</Note>
+HMAC encryption (`subscriberHash` and `contextHash`) is deprecated. Its setup steps are in the [deprecated HMAC reference](/platform/sdks/authenticate-subscribers/migrate-from-hmac#deprecated-hmac-reference).
 
 ## Remove Novu branding
 

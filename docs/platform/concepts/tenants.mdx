@@ -245,27 +245,20 @@ curl -L -g -X POST 'https://api.novu.co/v1/events/trigger' \
     ```tsx
     import { Inbox } from "@novu/react";
 
-    function TenantInbox({ userId, tenant }) {
+    function TenantInbox({ tenantId }: { tenantId: string }) {
       return (
         <Inbox
           applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-          subscriberId={userId}
-          context={{
-            tenant: {
-              id: tenant.id,
-              data: tenant.data,
-            },
-          }}
+          tokenEndpoint="/api/novu-token"
+          context={{ tenant: tenantId }}
         />
       );
     }
     ```
 
-    When a subscriber switches tenants, re-render the Inbox with the new context. Novu refetches notifications and reconnects the WebSocket scope.
+    The Inbox passes only the tenant ID. Your token route at `/api/novu-token` checks that the user belongs to the tenant, signs it into the subscriber token, and sets the tenant's `data`. See [Switch organizations](/platform/sdks/authenticate-subscribers#switch-organizations).
 
-    <Note>
-      Secure tenant context in production with `contextHash`. See [Inbox with context](/platform/inbox/configuration/inbox-with-context).
-    </Note>
+    When a subscriber switches tenants, change the `context` prop. Novu refetches notifications and reconnects the WebSocket scope.
   </Step>
 
   <Step title="Personalize content per tenant">
@@ -317,7 +310,7 @@ Each subscriber gets a separate Inbox feed and preference configuration per tena
     Create, update, and delete tenant contexts through the API.
   </Card>
   <Card title="Inbox with context" icon="shield" href="/platform/inbox/configuration/inbox-with-context">
-    Secure tenant context with `contextHash`.
+    Sign the tenant context into a subscriber token.
   </Card>
   <Card title="Integration conditions" icon="git-branch" href="/platform/integrations/integration-conditions">
     Route each tenant to a different email, SMS, chat, or push integration.

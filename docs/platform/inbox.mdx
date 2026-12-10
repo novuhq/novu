@@ -5,7 +5,7 @@ sidebarTitle: 'Introduction to Inbox'
 ---
 
 
-Add real-time in-app notifications to your application with the Novu Inbox component. Install a client SDK such as [`@novu/react`](/platform/sdks/react), render the [`<Inbox />`](/platform/inbox/setup-inbox) component with your application identifier and subscriber ID, and Novu handles delivery, unread counts, and preferences.
+Add real-time in-app notifications to your application with the Novu Inbox component. Install a client SDK such as [`@novu/react`](/platform/sdks/react), render the [`<Inbox />`](/platform/inbox/setup-inbox) component with your application identifier and a token route that signs the user in, and Novu handles delivery, unread counts, and preferences.
 
 The Novu Inbox is a prebuilt, ready-to-use, and fully customizable UI component for delivering real-time in-app notifications. It gives your subscribers a centralized place to view and manage notifications.
 
@@ -84,7 +84,7 @@ You get the power of Novu's notification engine while building a user interface 
 
 <AccordionGroup>
   <Accordion title="How do I add the Inbox to my app?">
-    Follow a framework quickstart such as [Next.js](/platform/quickstart/nextjs) or [React](/platform/quickstart/react). Install the SDK, add the `<Inbox />` component with your application identifier and subscriber ID, then trigger a workflow from the Novu Dashboard.
+    Follow a framework quickstart such as [Next.js](/platform/quickstart/nextjs) or [React](/platform/quickstart/react). Install the SDK, add a token route to your backend, add the `<Inbox />` component with your application identifier and `tokenEndpoint`, then trigger a workflow from the Novu Dashboard.
   </Accordion>
   <Accordion title="Can I customize the Inbox UI?">
     Yes. Override styles, replace sub-components, or use headless hooks from [`@novu/react`](/platform/sdks/react) or [`@novu/js`](/platform/sdks/javascript) to build a fully custom Inbox experience.
@@ -93,10 +93,10 @@ You get the power of Novu's notification engine while building a user interface 
     Yes. The Inbox includes built-in preference management so subscribers can control which workflows and channels they receive notifications through.
   </Accordion>
   <Accordion title="How do I pass or update subscriber profile fields from the Inbox?">
-    Pass a `subscriber` object with fields such as `firstName`, `email`, `locale`, and `data`. New subscribers are created on the first session. Updating an existing profile requires a [subscriber token](/platform/subscriber-tokens/token-route#save-profile-fields), or legacy [HMAC encryption](/platform/inbox/prepare-for-production#legacy-secure-your-inbox-with-hmac-encryption) and `subscriberHash`. With a token, your token route sets the profile fields.
+    Your token route sets profile fields such as `firstName`, `email`, `locale`, and `data` when it creates the subscriber token. Novu saves them on the subscriber when the Inbox signs in. See [Save profile fields](/platform/sdks/authenticate-subscribers#save-profile-fields).
   </Accordion>
   <Accordion title="How do I secure the Inbox in production?">
-    Sign users in with [subscriber tokens](/platform/subscriber-tokens). Your backend creates a token for the signed-in user, and the Inbox signs in with it. Follow the [subscriber tokens quickstart](/platform/subscriber-tokens/quickstart).
+    Sign users in with subscriber tokens. Your backend creates a token for the signed-in user, and the Inbox signs in with it. See [Authenticate subscribers](/platform/sdks/authenticate-subscribers) and [Prepare for production](/platform/inbox/prepare-for-production).
   </Accordion>
   <Accordion title="What is the minimum React version required for the Inbox?">
     The [`@novu/react`](/platform/sdks/react) package requires **React 18.0.0 or later**. React 19 is also supported. React 17 and earlier versions are not supported.

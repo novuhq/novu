@@ -51,15 +51,50 @@ export default function NotificationInbox() {
   return (
     <Inbox
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      subscriberId="YOUR_SUBSCRIBER_ID"
+      tokenEndpoint="/api/novu-token"
     />
   );
 }
 ```
 
-## Subscriber ID
+## Sign users in with subscriber tokens
 
-Use the app's existing auth system to get a unique user identifier for subscriberId. Check for Clerk, NextAuth, Firebase, Supabase, or custom auth. If no auth system exists, use `YOUR_SUBSCRIBER_ID`.
+Novu requires signed subscriber tokens in Production, so set them up now. The same code then works in Development and Production.
+
+1. On the backend, install `@novu/api` and add a `POST /api/novu-token` route. It answers `{ token }` for the signed-in user, created with `@novu/api` and the Novu secret key from `NOVU_SECRET_KEY` (never in browser code). For a body of `{}`, create a login token with `novu.subscribers.tokens.create({}, userId)`. For a body of `{ topicKey }` (sent by `<Subscription>`), create a topic grant with `novu.subscribers.tokens.create({ topic: topicKey }, userId)` once the app's own rule allows that user to subscribe, else answer 403. Answer 401 when nobody is signed in. Adapt this to the app's framework and auth:
+
+```ts
+import { Novu } from '@novu/api';
+
+const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
+
+export async function POST(request: Request) {
+  const user = await getSignedInUser(request);
+  if (!user) {
+    return new Response(null, { status: 401 });
+  }
+
+  const { topicKey } = await request.json().catch(() => ({}));
+  if (topicKey) {
+    if (!(await canSubscribe(user, topicKey))) {
+      return new Response(null, { status: 403 });
+    }
+    const { result } = await novu.subscribers.tokens.create({ topic: topicKey }, user.id);
+
+    return Response.json({ token: result.token });
+  }
+
+  const { result } = await novu.subscribers.tokens.create({}, user.id);
+
+  return Response.json({ token: result.token });
+}
+```
+
+2. On the frontend, pass `tokenEndpoint="/api/novu-token"` to `<Inbox />`. The token says who the user is, so the Inbox takes no subscriber ID or hash.
+
+3. When the app's login changes without a page reload, call `signOut()` on logout and `signIn()` after a login or account switch (on `useNovu()` in React, or the `Novu` instance in `@novu/js`).
+
+Docs: https://docs.novu.co/platform/sdks/authenticate-subscribers
 
 ## Appearance
 
@@ -74,7 +109,7 @@ ALWAYS:
 - Place `<Inbox />` inline in existing UI - no new pages or wrappers
 - Use TypeScript, no comments, no empty props
 - Follow Next.js conventions
-- Use the existing auth system to source subscriberId when available
+- Sign the user in through the `/api/novu-token` token route; pass no subscriber ID or hash
 
 NEVER:
 
@@ -90,7 +125,7 @@ NEVER:
 2. Is `<Inbox />` placed inline in existing UI?
 3. Are design tokens extracted and applied?
 4. Are all props non-empty and properly typed?
-5. Is subscriberId sourced from the auth system when available?
+5. Does the backend route create the subscriber token, and does the Inbox get it from `/api/novu-token`?
 
 If any fails, revise.
 </Prompt>
@@ -121,16 +156,51 @@ export default function NotificationInbox() {
   return (
     <Inbox
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      subscriberId="YOUR_SUBSCRIBER_ID"
+      tokenEndpoint="/api/novu-token"
       routerPush={(path) => navigate(path)}
     />
   );
 }
 ```
 
-## Subscriber ID
+## Sign users in with subscriber tokens
 
-Use the app's existing auth system to get a unique user identifier for subscriberId. Check for Clerk, NextAuth, Firebase, Supabase, or custom auth. If no auth system exists, use `YOUR_SUBSCRIBER_ID`.
+Novu requires signed subscriber tokens in Production, so set them up now. The same code then works in Development and Production.
+
+1. On the backend, install `@novu/api` and add a `POST /api/novu-token` route. It answers `{ token }` for the signed-in user, created with `@novu/api` and the Novu secret key from `NOVU_SECRET_KEY` (never in browser code). For a body of `{}`, create a login token with `novu.subscribers.tokens.create({}, userId)`. For a body of `{ topicKey }` (sent by `<Subscription>`), create a topic grant with `novu.subscribers.tokens.create({ topic: topicKey }, userId)` once the app's own rule allows that user to subscribe, else answer 403. Answer 401 when nobody is signed in. Adapt this to the app's framework and auth:
+
+```ts
+import { Novu } from '@novu/api';
+
+const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
+
+export async function POST(request: Request) {
+  const user = await getSignedInUser(request);
+  if (!user) {
+    return new Response(null, { status: 401 });
+  }
+
+  const { topicKey } = await request.json().catch(() => ({}));
+  if (topicKey) {
+    if (!(await canSubscribe(user, topicKey))) {
+      return new Response(null, { status: 403 });
+    }
+    const { result } = await novu.subscribers.tokens.create({ topic: topicKey }, user.id);
+
+    return Response.json({ token: result.token });
+  }
+
+  const { result } = await novu.subscribers.tokens.create({}, user.id);
+
+  return Response.json({ token: result.token });
+}
+```
+
+2. On the frontend, pass `tokenEndpoint="/api/novu-token"` to `<Inbox />`. The token says who the user is, so the Inbox takes no subscriber ID or hash.
+
+3. When the app's login changes without a page reload, call `signOut()` on logout and `signIn()` after a login or account switch (on `useNovu()` in React, or the `Novu` instance in `@novu/js`).
+
+Docs: https://docs.novu.co/platform/sdks/authenticate-subscribers
 
 ## Appearance
 
@@ -145,7 +215,7 @@ ALWAYS:
 - Place `<Inbox />` inline in existing UI - no new pages or wrappers
 - Use TypeScript, no comments, no empty props
 - Follow React conventions
-- Use the existing auth system to source subscriberId when available
+- Sign the user in through the `/api/novu-token` token route; pass no subscriber ID or hash
 
 NEVER:
 
@@ -161,7 +231,7 @@ NEVER:
 2. Is `<Inbox />` placed inline in existing UI?
 3. Are design tokens extracted and applied?
 4. Are all props non-empty and properly typed?
-5. Is subscriberId sourced from the auth system when available?
+5. Does the backend route create the subscriber token, and does the Inbox get it from `/api/novu-token`?
 
 If any fails, revise.
 </Prompt>
@@ -203,19 +273,22 @@ Keyless mode lets you test the look and features of the Inbox component instantl
 
 ## Use Inbox with real subscribers
 
-To display real-time notifications for your subscribers, connect the Inbox component to your Novu environment using your `applicationIdentifier` and a `subscriberId`. You can create or manage subscribers from the [Novu Dashboard](https://dashboard.novu.co/subscribers).
+To show a signed-in user their own notifications, the Inbox signs in with a subscriber token. Your backend creates the token for the user with your secret key, and the Inbox gets it from a route on your backend. Add the route first. See [Add the token route](/platform/sdks/authenticate-subscribers#add-the-token-route).
+
+Then pass your `applicationIdentifier` and the route as `tokenEndpoint`:
 
 ### US region (default)
 
 <Tabs>
   <Tab title="Next.js">
     ```tsx
+    import { Inbox } from '@novu/nextjs';
 
     export function Novu() {
       return (
         <Inbox
-          applicationIdentifier="APPLICATION_IDENTIFIER"
-          subscriber="SUBSCRIBER_ID"
+          applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+          tokenEndpoint="/api/novu-token"
         />
       );
     }
@@ -223,12 +296,13 @@ To display real-time notifications for your subscribers, connect the Inbox compo
   </Tab>
   <Tab title="React">
     ```tsx
+    import { Inbox } from '@novu/react';
 
     export function Novu() {
       return (
         <Inbox
-          applicationIdentifier="APPLICATION_IDENTIFIER"
-          subscriber="SUBSCRIBER_ID"
+          applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+          tokenEndpoint="/api/novu-token"
         />
       );
     }
@@ -247,12 +321,13 @@ If your Novu account is in the EU region, then include the `backendUrl` and `soc
 <Tabs>
   <Tab title="Next.js">
     ```tsx
+    import { Inbox } from '@novu/nextjs';
 
     export function Novu() {
       return (
         <Inbox
-          applicationIdentifier="APPLICATION_IDENTIFIER"
-          subscriber="SUBSCRIBER_ID"
+          applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+          tokenEndpoint="/api/novu-token"
           backendUrl="https://eu.api.novu.co"
           socketUrl="wss://eu.socket.novu.co"
         />
@@ -262,12 +337,13 @@ If your Novu account is in the EU region, then include the `backendUrl` and `soc
   </Tab>
   <Tab title="React">
     ```tsx
+    import { Inbox } from '@novu/react';
 
     export function Novu() {
       return (
         <Inbox
-          applicationIdentifier="APPLICATION_IDENTIFIER"
-          subscriber="SUBSCRIBER_ID"
+          applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+          tokenEndpoint="/api/novu-token"
           backendUrl="https://eu.api.novu.co"
           socketUrl="wss://eu.socket.novu.co"
         />
@@ -281,10 +357,18 @@ If your Novu account is in the EU region, then include the `backendUrl` and `soc
   [Sign in](https://dashboard.novu.co/auth/sign-up) to get your own API keys
 </div>
 
+To scope the Inbox to an organization, let users subscribe to topics, or sign users out without a reload, see [Authenticate subscribers](/platform/sdks/authenticate-subscribers).
+
 ## Pass subscriber profile fields
 
-Pass a `subscriber` object instead of a subscriber ID string to set profile fields such as `firstName`, `email`, `locale`, and `data` on session init. New subscribers are created automatically. Updating an existing profile requires a [subscriber token](/platform/subscriber-tokens/token-route#save-profile-fields), or legacy [HMAC encryption](/platform/inbox/prepare-for-production#legacy-secure-your-inbox-with-hmac-encryption) and `subscriberHash`. With a token, your token route sets the profile fields instead of the `subscriber` prop.
+Your token route sets profile fields such as `firstName`, `email`, `locale`, and `data` when it creates the token. Novu saves them on the subscriber when the Inbox signs in. See [Save profile fields](/platform/sdks/authenticate-subscribers#save-profile-fields).
 
-## Secure the Inbox for production
+## Sign in with a subscriber ID in Development
 
-The examples on this page pass the subscriber ID from the browser. Before you go to production, sign users in with [subscriber tokens](/platform/subscriber-tokens) so that nobody can open another user's Inbox. Follow the [subscriber tokens quickstart](/platform/subscriber-tokens/quickstart).
+In a Development environment, the Inbox also accepts a plain subscriber ID. Use it to try the Inbox before your token route exists:
+
+```tsx
+<Inbox applicationIdentifier="YOUR_APPLICATION_IDENTIFIER" subscriber="YOUR_SUBSCRIBER_ID" />
+```
+
+Anyone who knows the subscriber ID can open that Inbox. The SDK logs a warning in the browser console that starts with `[Novu] This Inbox signs in with a subscriberId and no token`. Environments that require signed subscriber tokens, such as every new Production environment, refuse it with `403 subscriber_token_required`. Switch to `tokenEndpoint` before you deploy. See [Prepare for production](/platform/inbox/prepare-for-production).

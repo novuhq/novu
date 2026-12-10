@@ -41,7 +41,7 @@ function Novu() {
   return (
     <Inbox
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      subscriber="YOUR_SUBSCRIBER_ID"
+      tokenEndpoint="/api/novu-token"
       appearance={{ baseTheme: dark }}
     />
   );
@@ -70,7 +70,7 @@ function Novu() {
   return (
     <Inbox
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      subscriber="YOUR_SUBSCRIBER_ID"
+      tokenEndpoint="/api/novu-token"
       appearance={appearance}
     />
   );
@@ -111,7 +111,7 @@ To change the color of the striped footer, set `colorStripes` in `appearance.var
 ```tsx
 <Inbox
   applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-  subscriberId="YOUR_SUBSCRIBER_ID"
+  tokenEndpoint="/api/novu-token"
   appearance={{
     variables: {
       colorStripes: '#6366F1',
@@ -152,6 +152,8 @@ Here's a list of some available elements that can be styled using the elements o
 | Time select list             | `timeSelect__dropdownContent`           |
 | Inbox popover content        | `inbox__popoverContent`                 |
 | Inbox page (notifications or preferences) | `inboxPage`                  |
+| Sign-in failure message      | `signInFailedNotice`                  |
+| Sign-in failure **Try again** button | `signInFailedRetry__button`   |
 
 <Note>
   **How to find other elements?**
@@ -179,7 +181,7 @@ function Novu() {
   return (
     <Inbox
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      subscriber="YOUR_SUBSCRIBER_ID"
+      tokenEndpoint="/api/novu-token"
       appearance={appearance}
     />
   );
@@ -207,7 +209,7 @@ function Novu() {
   return (
     <Inbox
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      subscriber="YOUR_SUBSCRIBER_ID"
+      tokenEndpoint="/api/novu-token"
       appearance={appearance}
     />
   );
@@ -260,7 +262,7 @@ function Novu() {
   return (
     <Inbox
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      subscriber="YOUR_SUBSCRIBER_ID"
+      tokenEndpoint="/api/novu-token"
       appearance={appearance}
     />
   );
@@ -409,7 +411,7 @@ export default function Novu() {
   return (
   <Inbox
     applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-    subscriber="YOUR_SUBSCRIBER_ID"
+    tokenEndpoint="/api/novu-token"
     appearance={appearance}
   />
 );
@@ -440,7 +442,7 @@ export default function Novu() {
   return (
   <Inbox
     applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-    subscriber="YOUR_SUBSCRIBER_ID"
+    tokenEndpoint="/api/novu-token"
     appearance={appearance}
   />
 );
@@ -561,7 +563,7 @@ const ResponsiveInbox = () => {
   return (
     <Inbox
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      subscriber="YOUR_SUBSCRIBER_ID"
+      tokenEndpoint="/api/novu-token"
       appearance={{
         elements: {
           inbox__popoverContent: "novu-inbox-popover-content",
