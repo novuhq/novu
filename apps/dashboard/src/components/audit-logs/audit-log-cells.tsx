@@ -1,0 +1,263 @@
+import { AuditActorTypeEnum, AuditSourceEnum, type IAuditEvent, type IEnvironment } from '@novu/shared';
+import type { ComponentType } from 'react';
+import type { IconType } from 'react-icons';
+import {
+  RiCodeSSlashLine,
+  RiCustomerService2Line,
+  RiKey2Line,
+  RiQuestionMark,
+  RiSparklingFill,
+  RiTerminalFill,
+} from 'react-icons/ri';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/primitives/avatar';
+import { EnvironmentBranchIcon } from '@/components/primitives/environment-branch-icon';
+import { cn } from '@/utils/ui';
+import {
+  auditResourceName,
+  formatAuditActorDetail,
+  formatAuditActorName,
+  formatAuditResourceType,
+} from './audit-log-format';
+import { resourceIconFor } from './audit-log-icons';
+
+/** The MCP logo, as the design draws it in an 8px badge. */
+export function McpLogo({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 8 8"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={0.65641}
+      strokeLinecap="round"
+      className={className}
+      aria-hidden
+    >
+      <path
+        transform="translate(0.702 0.612)"
+        d="M0.328186 3.40125L3.11301 0.616433C3.49783 0.232022 4.12101 0.232022 4.50542 0.616433C4.89024 1.00084 4.89024 1.62443 4.50542 2.00884L2.40244 4.11223"
+      />
+      <path
+        transform="translate(2.802 2.002)"
+        d="M0.328186 2.69069L2.40203 0.616433C2.78685 0.232022 3.41003 0.232022 3.79485 0.616433L3.80921 0.631202C4.19362 1.01561 4.19362 1.63879 3.80921 2.02361L1.29024 4.54218C1.16224 4.67018 1.16224 4.87818 1.29024 5.00618L1.80757 5.52351"
+      />
+      <path
+        transform="translate(1.832 1.602)"
+        d="M2.67598 0.328125L0.616494 2.38802C0.232083 2.77243 0.232083 3.39561 0.616494 3.78043C1.0009 4.16484 1.62449 4.16484 2.0089 3.78043L4.06839 1.72054"
+      />
+    </svg>
+  );
+}
+
+const SOURCE_BADGE_ICONS: Partial<Record<AuditSourceEnum, ComponentType<{ className?: string }>>> = {
+  [AuditSourceEnum.CLI]: RiTerminalFill,
+  [AuditSourceEnum.MCP]: McpLogo,
+  [AuditSourceEnum.COPILOT]: RiSparklingFill,
+  [AuditSourceEnum.API]: RiCodeSSlashLine,
+};
+
+export function ResourceIcon({ type, className }: { type: string; className?: string }) {
+  const Icon = resourceIconFor(type);
+
+  return (
+    <span
+      className={cn(
+        'border-stroke-soft bg-bg-white flex size-5 shrink-0 items-center justify-center rounded-md border',
+        className
+      )}
+    >
+      <Icon className="text-icon-strong size-3" />
+    </span>
+  );
+}
+
+function initialsOf(name: string): string {
+  const parts = name.split(/[\s@.]+/).filter(Boolean);
+
+  return (parts[0]?.[0] ?? '?').concat(parts.length > 1 ? (parts[1]?.[0] ?? '') : '').toUpperCase();
+}
+
+type ActorAvatarSize = 'sm' | 'md' | 'lg';
+
+/**
+ * Sizes of an actor's picture: the list draws it at 24px with the source badge over its corner, the drawer at 32px,
+ * and the actor card at 36px, or 32px with the badge in the card's 36px corner.
+ */
+const ACTOR_AVATAR_SIZES: Record<
+  ActorAvatarSize,
+  { box: string; picture: string; pictureWithBadge: string; symbol: string; initials: string; badge: string }
+> = {
+  sm: {
+    box: 'size-6',
+    picture: 'size-6',
+    pictureWithBadge: 'size-6',
+    symbol: 'size-2.5',
+    initials: 'text-[10px]',
+    badge: 'left-[13px] top-[13px]',
+  },
+  md: {
+    box: 'size-8',
+    picture: 'size-8',
+    pictureWithBadge: 'size-8',
+    symbol: 'size-4',
+    initials: 'text-[11px]',
+    badge: 'left-5 top-5',
+  },
+  lg: {
+    box: 'size-9',
+    picture: 'size-9',
+    pictureWithBadge: 'size-8',
+    symbol: 'size-4',
+    initials: 'text-xs',
+    badge: 'left-5 top-5',
+  },
+};
+
+const ACTOR_SYMBOLS: Partial<Record<AuditActorTypeEnum, IconType>> = {
+  [AuditActorTypeEnum.SECRET_KEY]: RiKey2Line,
+  [AuditActorTypeEnum.UNKNOWN]: RiQuestionMark,
+  [AuditActorTypeEnum.NOVU_SUPPORT]: RiCustomerService2Line,
+};
+
+/**
+ * An actor's picture: a person's photo from when they acted (initials without one), a symbol for a key, Unknown or
+ * Novu support, and a service's initial. A badge names the source when it wasn't the dashboard.
+ */
+export function ActorAvatar({
+  event,
+  size = 'sm',
+}: {
+  event: Pick<IAuditEvent, 'actor' | 'source'>;
+  size?: ActorAvatarSize;
+}) {
+  const { actor, source } = event;
+  const BadgeIcon = actor.type === AuditActorTypeEnum.SERVICE ? undefined : SOURCE_BADGE_ICONS[source];
+  const sizes = ACTOR_AVATAR_SIZES[size];
+  const picture = BadgeIcon ? sizes.pictureWithBadge : sizes.picture;
+  const SymbolIcon = ACTOR_SYMBOLS[actor.type];
+
+  return (
+    <span className={cn('relative flex shrink-0', sizes.box)}>
+      {actor.type === AuditActorTypeEnum.SERVICE ? (
+        <span
+          className={cn(
+            'bg-feature text-static-white flex items-center justify-center rounded-md font-medium',
+            picture,
+            sizes.initials
+          )}
+        >
+          {initialsOf(formatAuditActorName(actor)).slice(0, 1)}
+        </span>
+      ) : SymbolIcon ? (
+        <span
+          className={cn(
+            'border-stroke-weak bg-bg-weak text-icon-sub flex items-center justify-center rounded-full border',
+            picture
+          )}
+        >
+          <SymbolIcon className={sizes.symbol} />
+        </span>
+      ) : (
+        <Avatar className={picture}>
+          {actor.imageUrl && <AvatarImage src={actor.imageUrl} alt="" className="object-cover" />}
+          <AvatarFallback className={cn('bg-primary-alpha-10 text-primary-base font-medium', sizes.initials)}>
+            {initialsOf(formatAuditActorName(actor))}
+          </AvatarFallback>
+        </Avatar>
+      )}
+      {BadgeIcon && (
+        <span
+          className={cn(
+            'border-stroke-weak bg-bg-white text-text-strong absolute flex size-3.5 items-center justify-center rounded-full border-[0.5px]',
+            sizes.badge
+          )}
+        >
+          <BadgeIcon className="size-2" />
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function ActorCell({ event }: { event: Pick<IAuditEvent, 'actor' | 'source'> }) {
+  const detail = formatAuditActorDetail(event);
+
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <ActorAvatar event={event} />
+      <div className="flex min-w-0 flex-col">
+        <span className="text-label-xs text-text-strong max-w-[150px] truncate">
+          {formatAuditActorName(event.actor)}
+        </span>
+        {detail && <span className="text-text-soft max-w-[150px] truncate text-[11px] leading-[14px]">{detail}</span>}
+      </div>
+    </div>
+  );
+}
+
+export function EventChip({ action, className }: { action: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        'bg-bg-weak text-text-sub font-code text-label-xs inline-block max-w-[226px] truncate rounded px-1.5 py-0.5 tracking-[-0.24px]',
+        className
+      )}
+    >
+      {action}
+    </span>
+  );
+}
+
+/**
+ * A resource's icon, name and type. The cell is capped so a long name can't widen the table past the page at 1440 px;
+ * the name gives way first, and the type, the longest of which is "Webhook endpoint", always shows in full.
+ */
+export function ResourceCell({ resource }: { resource: IAuditEvent['resource'] }) {
+  return (
+    <div className="flex min-w-0 max-w-[248px] items-center gap-2">
+      <ResourceIcon type={resource.type} />
+      <span className="text-label-xs text-text-strong min-w-0 truncate">{auditResourceName(resource)}</span>
+      <span className="text-paragraph-xs text-text-soft shrink-0 whitespace-nowrap">
+        {formatAuditResourceType(resource.type)}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The environment an event happened in, colored like the environment switcher. An organization-wide event shows the
+ * environments it touched, such as those whose value of a variable it changed, and "—" when it touched none.
+ */
+export function EnvironmentCell({
+  environment,
+  environments,
+  touched = [],
+}: {
+  environment: IAuditEvent['environment'];
+  environments?: IEnvironment[];
+  touched?: Array<{ id: string; name: string }>;
+}) {
+  if (!environment) {
+    if (touched.length === 0) {
+      return <span className="text-text-soft text-paragraph-xs">—</span>;
+    }
+
+    const first = environments?.find((candidate) => candidate._id === touched[0].id);
+
+    return (
+      <div className="flex min-w-0 items-center gap-2">
+        <EnvironmentBranchIcon size="sm" environment={first ?? ({ name: touched[0].name } as IEnvironment)} />
+        <span className="text-paragraph-xs text-text-sub truncate">{touched.map((item) => item.name).join(', ')}</span>
+      </div>
+    );
+  }
+
+  const current = environments?.find((candidate) => candidate._id === environment.id);
+  const name = environment.name ?? current?.name ?? environment.id;
+
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <EnvironmentBranchIcon size="sm" environment={current ?? ({ name } as IEnvironment)} />
+      <span className="text-paragraph-xs text-text-sub truncate">{name}</span>
+    </div>
+  );
+}

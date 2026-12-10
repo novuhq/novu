@@ -1,4 +1,5 @@
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
+import { INBOX_IDENTITY, type InboxAuth } from '@/utils/subscriber-token-setup';
 import { API_HOSTNAME } from '../../../config';
 import {
   getAngularPromptString,
@@ -9,6 +10,7 @@ import {
   getRemixPromptString,
   getVuePromptString,
 } from './framework-prompts';
+import type { PromptConfig } from './framework-prompts/types';
 
 // Define supported frameworks as a type for better type safety
 type SupportedFramework = 'Next.js' | 'React' | 'JavaScript' | 'Angular' | 'Vue' | 'Remix' | 'Native';
@@ -17,14 +19,6 @@ type SupportedFramework = 'Next.js' | 'React' | 'JavaScript' | 'Angular' | 'Vue'
 interface RegionConfig {
   socketUrl: string;
   backendUrl: string;
-}
-
-// Define configuration for variable replacement
-interface PromptConfig {
-  applicationIdentifier: string;
-  subscriberId: string;
-  backendUrl?: string;
-  socketUrl?: string;
 }
 
 /**
@@ -48,15 +42,23 @@ function getRegionConfig(region: 'us' | 'eu'): RegionConfig | null {
   return null;
 }
 
+export type FrameworkSetup = {
+  frameworkName: string;
+  applicationIdentifier: string | undefined;
+  subscriberId: string | undefined;
+  auth: InboxAuth;
+};
+
 /**
  * Gets the appropriate prompt for a given framework with configuration
  */
-export function getFrameworkPrompt(
-  frameworkName: string,
-  applicationIdentifier?: string,
-  region: 'us' | 'eu' = 'us',
-  subscriberId?: string
-): string {
+export function getFrameworkPrompt({
+  frameworkName,
+  applicationIdentifier,
+  subscriberId,
+  auth,
+  region,
+}: FrameworkSetup & { region: 'us' | 'eu' }): string {
   // Get region configuration
   const regionConfig = getRegionConfig(region);
 
@@ -64,6 +66,7 @@ export function getFrameworkPrompt(
   const config: PromptConfig = {
     applicationIdentifier: applicationIdentifier ?? 'your_app_identifier',
     subscriberId: subscriberId ?? 'your_subscriber_id',
+    identity: INBOX_IDENTITY[auth].guide,
     ...(regionConfig && {
       backendUrl: regionConfig.backendUrl,
       socketUrl: regionConfig.socketUrl,
@@ -106,9 +109,9 @@ export function getFrameworkPrompt(
 
 Configuration Details:
 Application Identifier: ${config.applicationIdentifier}
-Subscriber ID: ${config.subscriberId}${
-        regionConfig ? `\nBackend URL: ${regionConfig.backendUrl}\nSocket URL: ${regionConfig.socketUrl}` : ''
-      }`;
+${config.identity.configDetail(config.subscriberId)}${
+  regionConfig ? `\nBackend URL: ${regionConfig.backendUrl}\nSocket URL: ${regionConfig.socketUrl}` : ''
+}${config.identity.promptSuffix('web')}`;
     }
   }
 }

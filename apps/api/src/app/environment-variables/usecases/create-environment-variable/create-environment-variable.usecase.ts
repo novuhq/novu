@@ -3,7 +3,11 @@ import { AuditLogService, encryptSecret, ResourceValidatorService } from '@novu/
 import { EnvironmentRepository, EnvironmentVariableRepository, ErrorCodesEnum } from '@novu/dal';
 import { AuditActionEnum, EnvironmentVariableType, SECRET_MASK } from '@novu/shared';
 import { EnvironmentVariableResponseDto } from '../../dtos/environment-variable-response.dto';
-import { environmentVariableResource } from '../environment-variable-audit';
+import {
+  environmentVariableEnvironments,
+  environmentVariableResource,
+  findValueEnvironmentNames,
+} from '../environment-variable-audit';
 import { toEnvironmentVariableResponseDto } from '../get-environment-variables/get-environment-variables.usecase';
 import { validateEnvironmentVariableValues } from '../validate-environment-variable-values';
 import { CreateEnvironmentVariableCommand } from './create-environment-variable.command';
@@ -58,9 +62,13 @@ export class CreateEnvironmentVariable {
         _updatedBy: command.userId,
       });
 
-      await this.auditLogService.record(command.organizationId, () => ({
+      await this.auditLogService.record(command.organizationId, async () => ({
         action: AuditActionEnum.ENVIRONMENT_VARIABLE_CREATED,
         resource: environmentVariableResource(created),
+        ...environmentVariableEnvironments(
+          created,
+          await findValueEnvironmentNames(this.environmentRepository, command.organizationId, created)
+        ),
       }));
 
       return toEnvironmentVariableResponseDto(created);

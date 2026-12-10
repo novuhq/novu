@@ -3,6 +3,7 @@ import { BaseModule } from '../base-module';
 import { ScheduleCache } from '../cache/schedule-cache';
 import { NovuEventEmitter } from '../event-emitter';
 import { Result } from '../types';
+import { NovuError } from '../utils/errors';
 import { updateSchedule } from './helpers';
 import { Schedule } from './schedule';
 import { UpdateScheduleArgs } from './types';
@@ -67,7 +68,8 @@ export class PreferenceSchedule extends BaseModule {
         return { data };
       } catch (error) {
         this._emitter.emit('preference.schedule.get.resolved', { args: undefined, error });
-        throw error;
+
+        return { error: new NovuError('Failed to fetch the schedule', error) };
       }
     });
   }

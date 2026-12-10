@@ -125,4 +125,4 @@ restarted with the flag on and that `NOVU_INTERNAL_AUTH_SECRET` is set (without 
 warning and falls back to the direct tools). "No API traces found" means neither project has traces
 for the chat: check the API's `LANGSMITH_TRACING` and LangSmith settings.
 
-Requires Node 22.18+ (the scripts run TypeScript directly).
+Requires Node 24 (the scripts run TypeScript directly).

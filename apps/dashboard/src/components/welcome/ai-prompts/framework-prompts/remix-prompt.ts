@@ -1,29 +1,54 @@
+import { type GuideIdentity, TOKEN_ENDPOINT_JSX_PROP } from '@/utils/subscriber-token-setup';
 import { PromptConfig, replaceConfigVariables } from './types';
 
-const KITCHEN_SINK_INBOX_SNIPPET = `import { useLoaderData, Outlet } from '@remix-run/react';
-import { Inbox } from '@novu/react';
-import type { LoaderFunction } from '@remix-run/node';
+type IdentityParts = { loader: string; loaderData: string; prop: string; env: string };
 
-// Ensure the environment variables are available
-export const loader: LoaderFunction = async () => {
-  const applicationIdentifier = process.env.NOVU_APP_IDENTIFIER;
+const PARTS: Record<GuideIdentity['kind'], IdentityParts> = {
+  subscriberId: {
+    loader: `  const applicationIdentifier = process.env.NOVU_APP_IDENTIFIER;
   const subscriberId = process.env.NOVU_SUBSCRIBER_ID;
 
   if (!applicationIdentifier || !subscriberId) {
     throw new Error('Required environment variables are not defined');
   }
 
-  return { applicationIdentifier, subscriberId };
+  return { applicationIdentifier, subscriberId };`,
+    loaderData: '{ applicationIdentifier, subscriberId }',
+    prop: 'subscriberId={subscriberId}',
+    env: '\nNOVU_SUBSCRIBER_ID=YOUR_SUBSCRIBER_ID',
+  },
+  token: {
+    loader: `  const applicationIdentifier = process.env.NOVU_APP_IDENTIFIER;
+
+  if (!applicationIdentifier) {
+    throw new Error('Required environment variables are not defined');
+  }
+
+  return { applicationIdentifier };`,
+    loaderData: '{ applicationIdentifier }',
+    prop: TOKEN_ENDPOINT_JSX_PROP,
+    env: '',
+  },
+};
+
+function kitchenSinkInboxSnippet(parts: IdentityParts): string {
+  return `import { useLoaderData, Outlet } from '@remix-run/react';
+import { Inbox } from '@novu/react';
+import type { LoaderFunction } from '@remix-run/node';
+
+// Ensure the environment variables are available
+export const loader: LoaderFunction = async () => {
+${parts.loader}
 };
 
 export default function NotificationInbox() {
-  const { applicationIdentifier, subscriberId } = useLoaderData<typeof loader>();
+  const ${parts.loaderData} = useLoaderData<typeof loader>();
 
   return (
     <Inbox
       // Required core configuration
       applicationIdentifier={applicationIdentifier}
-      subscriberId={subscriberId}
+      ${parts.prop}
 
       // Backend configuration (for EU region use https://eu.api.novu.co and https://eu.ws.novu.co)
       backendUrl=""
@@ -64,8 +89,12 @@ export default function NotificationInbox() {
     />
   );
 }`;
+}
 
-const REMIX_PROMPT = `You are an AI agent specialized in integrating the Novu Inbox component into Remix applications. Your primary goal is to seamlessly embed the Inbox component into existing UI structures while maintaining the host application's design patterns and functionality.
+function remixPrompt(identity: GuideIdentity): string {
+  const parts = PARTS[identity.kind];
+
+  return `You are an AI agent specialized in integrating the Novu Inbox component into Remix applications. Your primary goal is to seamlessly embed the Inbox component into existing UI structures while maintaining the host application's design patterns and functionality.
 
 ### Primary Objectives:
 - **Server-Side Integration**: Properly handle server-side rendering and hydration
@@ -104,7 +133,7 @@ Potential common places where the inbox could be integrated in the UI:
 - **Server-Side Rendering**: Ensure proper SSR setup with NovuProvider
 - **Automate Execution**: Ensure all processes are executed automatically without manual intervention
 - **Inline Appearance**: Use variables and elements to define appearance directly within the code
-- **Subscriber ID Management**: Extract subscriber IDs using authentication loaders
+- ${identity.rule('Extract subscriber IDs using authentication loaders')}
 - **Environment Variables**: Use proper environment variable handling in loaders
 - **TypeScript Compliance**: Use proper TypeScript types and Remix type inference
 
@@ -153,8 +182,7 @@ bun add @novu/react
    - Create new .env with the required variables
 
 \`\`\`env
-NOVU_APP_IDENTIFIER=YOUR_APP_IDENTIFIER
-NOVU_SUBSCRIBER_ID=YOUR_SUBSCRIBER_ID
+NOVU_APP_IDENTIFIER=YOUR_APP_IDENTIFIER${parts.env}
 \`\`\`
 
 ### Step 3: Root Configuration
@@ -170,18 +198,11 @@ import { NovuProvider } from '@novu/react';
 import type { LoaderFunction } from '@remix-run/node';
 
 export const loader: LoaderFunction = async () => {
-  const applicationIdentifier = process.env.NOVU_APP_IDENTIFIER;
-  const subscriberId = process.env.NOVU_SUBSCRIBER_ID;
-
-  if (!applicationIdentifier || !subscriberId) {
-    throw new Error('Required environment variables are not defined');
-  }
-
-  return { applicationIdentifier, subscriberId };
+${parts.loader}
 };
 
 export default function App() {
-  const { applicationIdentifier, subscriberId } = useLoaderData<typeof loader>();
+  const ${parts.loaderData} = useLoaderData<typeof loader>();
 
   return (
     <html lang="en">
@@ -191,7 +212,7 @@ export default function App() {
       </head>
       <body>
         <NovuProvider
-          subscriberId={subscriberId}
+          ${parts.prop}
           applicationIdentifier={applicationIdentifier}
         >
           <Outlet />
@@ -310,12 +331,12 @@ Integrate the extracted variables into the appearance configuration.
 **Requirements**:
 - Create a standalone route component (e.g. app/routes/notifications.tsx)
 - Use Remix loaders for data fetching
-- Include inline subscriber detection and appearance configuration
+- ${identity.componentRequirement}
 - Place directly in template where notification center is expected
 
 **Component Structure**:
 \`\`\`typescript
-${KITCHEN_SINK_INBOX_SNIPPET}
+${kitchenSinkInboxSnippet(parts)}
 \`\`\`
 
 ### Step 6: UI Placement Strategy
@@ -370,11 +391,12 @@ ${KITCHEN_SINK_INBOX_SNIPPET}
 - Environment variable configuration
 - TypeScript compliance with proper typing
 - Dark mode support (if any)
-`;
+${identity.promptSuffix('web')}`;
+}
 
 /**
  * Gets the Remix prompt with configuration
  */
 export function getRemixPromptString(config: PromptConfig): string {
-  return replaceConfigVariables(REMIX_PROMPT, config);
+  return replaceConfigVariables(remixPrompt(config.identity), config);
 }

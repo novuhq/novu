@@ -16,13 +16,16 @@
   },
   "dependencies": {
     "@novu/application-generic": "workspace:*",
-    "@novu/shared": "workspace:*"
+    "@novu/ee-auth": "workspace:*",
+    "@novu/shared": "workspace:*",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1"
   },
   "devDependencies": {
     "@novu/testing": "workspace:*",
     "@types/chai": "^4.2.11",
     "@types/mocha": "^8.0.1",
-    "@types/node": "^22.0.0",
+    "@types/node": "^24.0.0",
     "@types/sinon": "^9.0.0",
     "chai": "^4.2.0",
     "cross-env": "^7.0.3",
@@ -33,6 +36,7 @@
   "peerDependencies": {
     "@nestjs/common": "11.1.27",
     "@nestjs/core": "11.1.27",
+    "@nestjs/swagger": "11.4.7",
     "@novu/dal": "workspace:*"
   }
 }

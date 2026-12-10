@@ -33,9 +33,16 @@ export function FacetedFormFilter({
   searchQuery: controlledSearchQuery,
   onSearchQueryChange,
   isLoading = false,
+  loadError,
+  optionLabelClassName,
 }: FacetedFilterProps) {
   const [internalSearchQuery, setInternalSearchQuery] = React.useState('');
+  const [internalOpen, setInternalOpen] = React.useState(false);
+  const isOpen = open ?? internalOpen;
+  // What is typed shows at once: `value` can come back later, such as from the URL, and would drop keys typed meanwhile.
+  const [draftValue, setDraftValue] = React.useState(value);
   const inputRef = React.useRef<HTMLInputElement | null>(null);
+  const [contentRef, contentMinWidth] = useWidestWidth();
 
   const isSearchControlled = controlledSearchQuery !== undefined && onSearchQueryChange !== undefined;
   const searchQuery = isSearchControlled ? controlledSearchQuery : internalSearchQuery;
@@ -56,6 +63,17 @@ export function FacetedFormFilter({
     }
   }, [open]);
 
+  React.useEffect(() => {
+    if (!isOpen) {
+      setDraftValue(value);
+    }
+  }, [isOpen, value]);
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setInternalOpen(nextOpen);
+    onOpenChange?.(nextOpen);
+  };
+
   const handleSelect = (selectedValue: string) => {
     if (type === 'single') {
       onSelect?.([selectedValue]);
@@ -75,6 +93,7 @@ export function FacetedFormFilter({
 
   const handleClear = () => {
     if (type === 'text') {
+      setDraftValue('');
       onChange?.('');
     } else {
       onSelect?.([]);
@@ -133,8 +152,11 @@ export function FacetedFormFilter({
       return (
         <TextFilterContent
           {...commonProps}
-          value={currentValue}
-          onChange={(e) => onChange?.(e.target.value)}
+          value={draftValue}
+          onChange={(e) => {
+            setDraftValue(e.target.value);
+            onChange?.(e.target.value);
+          }}
           placeholder={placeholder}
         />
       );
@@ -148,13 +170,15 @@ export function FacetedFormFilter({
       searchQuery,
       onSearchChange: (value: string) => setSearchQuery(value),
       isLoading,
+      loadError,
+      optionLabelClassName,
     };
 
     return type === 'single' ? <SingleFilterContent {...filterProps} /> : <MultiFilterContent {...filterProps} />;
   };
 
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button
           variant="secondary"
@@ -184,11 +208,40 @@ export function FacetedFormFilter({
           </div>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="min-w-[245px] p-0" align="start">
+      <PopoverContent
+        ref={contentRef}
+        className="min-w-[245px] p-0"
+        style={{ minWidth: contentMinWidth }}
+        align="start"
+      >
         {renderContent()}
       </PopoverContent>
     </Popover>
   );
+}
+
+/**
+ * The widest the popover has been since it opened, so a search that narrows its options doesn't make it jump. Its
+ * content mounts after the popover opens, so the ref reports it.
+ */
+function useWidestWidth(): [(element: HTMLElement | null) => void, number | undefined] {
+  const [element, setElement] = React.useState<HTMLElement | null>(null);
+  const [width, setWidth] = React.useState<number>();
+
+  React.useLayoutEffect(() => {
+    setWidth(undefined);
+
+    if (!element) return;
+
+    const observer = new ResizeObserver(() => {
+      setWidth((widest) => Math.max(widest ?? 0, element.offsetWidth));
+    });
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, [element]);
+
+  return [setElement, width];
 }
 
 export * from './types';

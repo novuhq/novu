@@ -707,6 +707,31 @@ export default {
           '80%': { transform: 'rotate(-3.75deg)' },
           '90%': { transform: 'rotate(1.5deg)' },
         },
+        // A calendar's month change: one month's weeks slide out to a side as the next month's slide in.
+        'calendar-in-from-left': {
+          from: { opacity: '0', transform: 'translateX(-100%)' },
+          to: { opacity: '1', transform: 'translateX(0)' },
+        },
+        'calendar-in-from-right': {
+          from: { opacity: '0', transform: 'translateX(100%)' },
+          to: { opacity: '1', transform: 'translateX(0)' },
+        },
+        'calendar-out-to-left': {
+          from: { opacity: '1', transform: 'translateX(0)' },
+          to: { opacity: '0', transform: 'translateX(-100%)' },
+        },
+        'calendar-out-to-right': {
+          from: { opacity: '1', transform: 'translateX(0)' },
+          to: { opacity: '0', transform: 'translateX(100%)' },
+        },
+        'calendar-fade-in': {
+          from: { opacity: '0' },
+          to: { opacity: '1' },
+        },
+        'calendar-fade-out': {
+          from: { opacity: '1' },
+          to: { opacity: '0' },
+        },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
@@ -718,6 +743,12 @@ export default {
         swing: 'swing 3s ease-in-out',
         jingle: 'jingle 3s ease-in-out',
         gradient: 'gradient 5s ease infinite',
+        'calendar-in-from-left': 'calendar-in-from-left 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards',
+        'calendar-in-from-right': 'calendar-in-from-right 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards',
+        'calendar-out-to-left': 'calendar-out-to-left 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards',
+        'calendar-out-to-right': 'calendar-out-to-right 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards',
+        'calendar-fade-in': 'calendar-fade-in 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards',
+        'calendar-fade-out': 'calendar-fade-out 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards',
       },
       backgroundImage: {
         'test-pattern':
@@ -730,7 +761,7 @@ export default {
   },
   plugins: [
     animate,
-    ({ addUtilities }: { addUtilities: (utilities: Record<string, any>) => void }) => {
+    ({ addUtilities }: { addUtilities: (utilities: Record<string, Record<string, string>>) => void }) => {
       addUtilities({
         '.overflow-initial': { overflow: 'initial' },
         '.overflow-inherit': { overflow: 'inherit' },

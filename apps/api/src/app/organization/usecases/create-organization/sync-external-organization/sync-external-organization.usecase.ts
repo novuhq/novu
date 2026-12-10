@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { AnalyticsService, PinoLogger } from '@novu/application-generic';
+import { AnalyticsService, PinoLogger, runWithoutAuditRecording } from '@novu/application-generic';
 import { OrganizationEntity, OrganizationRepository } from '@novu/dal';
 import { ApiAuthSchemeEnum, MemberRoleEnum } from '@novu/shared';
 import { CreateEnvironmentCommand } from '../../../../environments-v1/usecases/create-environment/create-environment.command';
@@ -50,6 +50,39 @@ export class SyncExternalOrganization {
       { headers: command.headers }
     );
 
+    // The environments a new organization starts with, their Novu integrations and default layouts belong to creating
+    // it, so none of them is recorded in the audit log.
+    const devEnv = await runWithoutAuditRecording(() => this.createStartingEnvironments(organization, command));
+
+    this.analyticsService.upsertGroup(organization._id, organization, { _id: command.userId });
+
+    this.analyticsService.track('[Authentication] - Create Organization', command.userId, {
+      _organization: organization._id,
+    });
+
+    const organizationAfterChanges = await this.getOrganizationUsecase.execute(
+      GetOrganizationCommand.create({
+        id: organization._id,
+        userId: command.userId,
+      })
+    );
+
+    if (organizationAfterChanges) {
+      await this.createCustomer(command.email, organizationAfterChanges._id);
+    }
+
+    const domain = organization.domain || this.extractDomainFromEmail(command.email);
+    if (domain) {
+      this.triggerBrandEnrichment(command.userId, organization._id, devEnv._id, domain).catch((error) =>
+        this.logger.error(error, 'Failed to trigger brand enrichment (fire-and-forget)')
+      );
+    }
+
+    return organizationAfterChanges as OrganizationEntity;
+  }
+
+  /** Development and Production, each with its Novu integrations and a default layout. */
+  private async createStartingEnvironments(organization: OrganizationEntity, command: SyncExternalOrganizationCommand) {
     const devEnv = await this.createEnvironmentUsecase.execute(
       CreateEnvironmentCommand.create({
         userId: command.userId,
@@ -123,31 +156,7 @@ export class SyncExternalOrganization {
       })
     );
 
-    this.analyticsService.upsertGroup(organization._id, organization, { _id: command.userId });
-
-    this.analyticsService.track('[Authentication] - Create Organization', command.userId, {
-      _organization: organization._id,
-    });
-
-    const organizationAfterChanges = await this.getOrganizationUsecase.execute(
-      GetOrganizationCommand.create({
-        id: organization._id,
-        userId: command.userId,
-      })
-    );
-
-    if (organizationAfterChanges) {
-      await this.createCustomer(command.email, organizationAfterChanges._id);
-    }
-
-    const domain = organization.domain || this.extractDomainFromEmail(command.email);
-    if (domain) {
-      this.triggerBrandEnrichment(command.userId, organization._id, devEnv._id, domain).catch((error) =>
-        this.logger.error(error, 'Failed to trigger brand enrichment (fire-and-forget)')
-      );
-    }
-
-    return organizationAfterChanges as OrganizationEntity;
+    return devEnv;
   }
 
   private extractDomainFromEmail(email: string): string | null {

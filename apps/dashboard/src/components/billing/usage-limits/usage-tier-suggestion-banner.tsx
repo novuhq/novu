@@ -1,45 +1,11 @@
-import { useMemo, useState } from 'react';
 import { useAuth } from '@/context/auth/hooks';
+import { useDismissedFlag } from '@/hooks/use-dismissed-flag';
 import { TierSuggestionBanner, type TierSuggestionSource } from './tier-suggestion-card';
 import { getUsageTierSuggestion, type TierSuggestion } from './usage-limits-form-values';
 import { useUsageLimitsView } from './use-usage-limits-view';
 
 function getDismissStorageKey(organizationId: string, kind: TierSuggestion['kind'], resetsAt: string | null): string {
   return `novu-usage-tier-suggestion-dismissed:${organizationId}:${kind}:${resetsAt ?? 'none'}`;
-}
-
-/** Storage access throws in some private browsing modes and when the quota is full. */
-function readDismissed(storageKey: string): boolean {
-  try {
-    return window.localStorage.getItem(storageKey) === 'true';
-  } catch {
-    return false;
-  }
-}
-
-function writeDismissed(storageKey: string) {
-  try {
-    window.localStorage.setItem(storageKey, 'true');
-  } catch {
-    // The dismissal still holds for this page view.
-  }
-}
-
-/** Without a key nothing is persisted, so the suggestion always shows. */
-function useDismissedFlag(storageKey: string | null): [boolean, () => void] {
-  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
-  const isStored = useMemo(() => storageKey !== null && readDismissed(storageKey), [storageKey]);
-
-  const dismiss = () => {
-    if (storageKey === null) {
-      return;
-    }
-
-    writeDismissed(storageKey);
-    setDismissedKey(storageKey);
-  };
-
-  return [isStored || (storageKey !== null && dismissedKey === storageKey), dismiss];
 }
 
 type UsageTierSuggestionBannerProps = {

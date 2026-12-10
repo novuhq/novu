@@ -124,6 +124,26 @@ describe('select integration', () => {
     expect(integration).toBeUndefined();
   });
 
+  it('does not select a Novu agent email integration for a workflow', async () => {
+    findOneMock.mockReturnValue({
+      ...testIntegration,
+      providerId: EmailProviderIdEnum.NovuAgent,
+      identifier: 'novu-email-agent-id',
+    });
+
+    const integration = await useCase.execute(
+      SelectIntegrationCommand.create({
+        channelType: ChannelTypeEnum.EMAIL,
+        environmentId: 'environmentId',
+        organizationId: 'organizationId',
+        userId: 'userId',
+        filterData: {},
+      })
+    );
+
+    expect(integration).toBeUndefined();
+  });
+
   it('should select the integration', async () => {
     const integration = await useCase.execute(
       SelectIntegrationCommand.create({

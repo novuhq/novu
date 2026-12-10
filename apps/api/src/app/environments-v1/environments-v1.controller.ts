@@ -321,7 +321,8 @@ export class EnvironmentsControllerV1 {
     @Body() body: UpdateSubscriberTokensSettingRequestDto
   ): Promise<SubscriberTokensSettingResponseDto> {
     assertEnvironmentScopedAccess(user.scheme, user.environmentId, environmentId);
-    // Turning off is always allowed, so an environment can be cleared while the flag is off.
+    // Turning off skips the flag check, so an environment can be cleared while the flag is off. A locked environment
+    // stays locked either way: the lock outlives the flag on purpose.
     if (body.required) {
       await assertSubscriberTokensEnabled({
         featureFlagsService: this.featureFlagService,
@@ -335,6 +336,8 @@ export class EnvironmentsControllerV1 {
         environmentId,
         organizationId: user.organizationId,
         userId: user._id,
+        impersonatorId: user.impersonatorId,
+        canOverrideLock: Boolean(user.impersonatorId),
         required: body.required,
       })
     );

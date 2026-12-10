@@ -1,5 +1,7 @@
 import type { Context, ContextValue, NovuOptions, Subscriber } from '../types';
+import { buildContextKey } from '../utils/build-context-key';
 import { buildSubscriber } from '../utils/build-subscriber';
+import { NovuError } from '../utils/errors';
 import { type ContextIds, fromTokenEndpoint, type GetToken, withTimeout } from './token-source';
 
 export type SubscriberIdentity = {
@@ -74,9 +76,8 @@ function unsignedSubscriberWarning(options: NovuOptions, subscriber: Subscriber)
   }
 
   return [
-    '[Novu] No subscriberHash is set, so anyone who knows the subscriberId can open this Inbox as that ' +
-      'subscriber. Compute subscriberHash on your backend, or use tokenEndpoint (or getToken) where signed ' +
-      'subscriber tokens are enabled.',
+    '[Novu] No token is set, so anyone who knows the subscriberId can open this Inbox, and environments that ' +
+      'require signed subscriber tokens refuse it. Pass tokenEndpoint or getToken.',
   ];
 }
 
@@ -119,6 +120,54 @@ export function resolveSessionIdentity(options: NovuOptions): { identity: Sessio
     },
     warnings: unsignedSubscriberWarning(options, subscriber),
   };
+}
+
+export type IdentityChange = { identity: SessionIdentity; warnings: string[] };
+
+const IGNORED_CONTEXT_HASH_WARNING =
+  '[Novu] contextHash is ignored because a token source (tokenEndpoint or getToken) is set: the token decides the ' +
+  'context. The token is preferred over HMAC hashes, so you can remove it.';
+
+export function withContext(
+  current: SessionIdentity,
+  { context, contextHash }: { context: Context | undefined; contextHash?: string }
+): IdentityChange {
+  if (current.kind === 'subscriber') {
+    return { identity: { ...current, context, contextHash }, warnings: [] };
+  }
+
+  return {
+    identity: { ...current, context: toContextIds(context) },
+    warnings: [...contextDataWarning(context), ...(contextHash ? [IGNORED_CONTEXT_HASH_WARNING] : [])],
+  };
+}
+
+export function withSubscriber(
+  current: SessionIdentity,
+  { subscriber, subscriberHash }: { subscriber: Subscriber; subscriberHash?: string }
+): IdentityChange {
+  if (current.kind === 'token') {
+    throw new NovuError(
+      'changeSubscriber is not supported with a token source: the token decides the subscriber. When the login of ' +
+        'your app changes, call novu.signIn(), which asks your token route again for whoever is signed in.',
+      undefined
+    );
+  }
+
+  return { identity: { ...current, subscriber, subscriberHash }, warnings: [] };
+}
+
+export function isSameIdentity(a: SessionIdentity, b: SessionIdentity): boolean {
+  if (a.kind === 'token' && b.kind === 'token') {
+    return buildContextKey(a.context) === buildContextKey(b.context);
+  }
+  if (a.kind === 'subscriber' && b.kind === 'subscriber') {
+    return (
+      a.subscriber.subscriberId === b.subscriber.subscriberId && JSON.stringify(a.context) === JSON.stringify(b.context)
+    );
+  }
+
+  return false;
 }
 
 const printedWarnings = new Set<string>();

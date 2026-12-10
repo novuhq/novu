@@ -1,4 +1,4 @@
-import { CHANNELS_WITH_PRIMARY, ChannelTypeEnum, IIntegration } from '@novu/shared';
+import { CHANNELS_WITH_PRIMARY, ChannelTypeEnum, IIntegration, isAgentInboxProvider } from '@novu/shared';
 import { UseMutateAsyncFunction } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -38,6 +38,7 @@ export function useIntegrationPrimaryModal({
   const filteredIntegrations = integrations.filter(
     (el) =>
       el.channel === currentChannel &&
+      !isAgentInboxProvider(el.providerId) &&
       el._environmentId === currentEnvironmentId &&
       (mode === 'update' ? el._id !== integration?._id : true)
   );
