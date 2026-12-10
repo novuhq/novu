@@ -177,10 +177,14 @@ function CredentialsTestSendRow({
         {isFilled ? (
           sendButton
         ) : (
-          // A disabled button gets no pointer events, so the tooltip hangs on a wrapper.
+          // A disabled button gets no pointer events or focus, so the tooltip hangs on a wrapper that takes both:
+          // keyboard users tab to it and get the hint too.
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="inline-flex">{sendButton}</span>
+              {/* biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so the tooltip opens from the keyboard */}
+              <span tabIndex={0} className="inline-flex rounded-md">
+                {sendButton}
+              </span>
             </TooltipTrigger>
             <TooltipContent>Fill in the credentials to try them.</TooltipContent>
           </Tooltip>
