@@ -105,8 +105,8 @@ type CredentialsGuide = {
   /** Fills in the fields from a pasted block, such as environment variables or a key file's contents. */
   pasted?: PastedCredentials;
   /**
-   * Fields most setups leave as they are, folded under "More options" in step 2 (SMS Webhook). The section opens by
-   * itself when one of them holds a value or an error.
+   * Fields most setups leave as they are, folded under "More options" in step 2 (SMS Webhook, SendGrid's IP pool,
+   * Email Webhook's secret encoding). The section opens by itself when one of them holds a value or an error.
    */
   moreOptions?: CredentialsKeyEnum[];
   /** Fields shown only while a switch credential is on, by the switch's key (SMS Webhook's token authentication). */
@@ -264,6 +264,8 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       [CredentialsKeyEnum.IpPoolName]: { placeholder: 'transactional' },
     },
     segmentedFields: [CredentialsKeyEnum.Region],
+    // Region stays in view: an EU account's key is refused on Global.
+    moreOptions: [CredentialsKeyEnum.IpPoolName],
   },
   [EmailProviderIdEnum.Mailgun]: {
     sourceStep: {
@@ -453,7 +455,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     },
     credentialsTitle: 'Enter the endpoint and sender',
     credentialsDescription:
-      'Novu signs every call with the secret: an HMAC-SHA256 of the raw body, in hex. Keep a copy on your server to check that a call came from Novu. Choose Base-64 or HEX only for a binary key, such as one held in AWS KMS.',
+      'Novu signs every call with the secret: an HMAC-SHA256 of the raw body, in hex. Keep a copy on your server to check that a call came from Novu. For a binary key, such as one held in AWS KMS, set its encoding under More options.',
     generatedSecret: CredentialsKeyEnum.SecretKey,
     generatedSecretEncoding: CredentialsKeyEnum.HmacSecretKeyEncoding,
     fieldOrder: [
@@ -474,6 +476,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       [CredentialsKeyEnum.HmacSecretKeyEncoding]: { displayName: 'Secret encoding', description: undefined },
     },
     segmentedFields: [CredentialsKeyEnum.HmacSecretKeyEncoding],
+    moreOptions: [CredentialsKeyEnum.HmacSecretKeyEncoding],
   },
   [SmsProviderIdEnum.GenericSms]: {
     sourceStep: {
@@ -1041,9 +1044,9 @@ function hasValue(value: unknown): boolean {
 
 /**
  * Step 2's fields: those shown only while their switch is on are left out until it is, and the guide's
- * `moreOptions` fold under a "More options" section. It starts open when one of them holds a value, and the user can
- * close it; only an error among them keeps it open. Closing hides its fields but keeps them mounted, so they are
- * still validated.
+ * `moreOptions` fold under a "More options" section. It starts open when one of them is set off its default, and the
+ * user can close it; only an error among them keeps it open. Closing hides its fields but keeps them mounted, so they
+ * are still validated.
  */
 function CredentialFields({
   credentials,
@@ -1071,9 +1074,11 @@ function CredentialFields({
   const errorKeys = Object.keys((errors.credentials as Record<string, unknown> | undefined) ?? {});
   // A field the user must fix keeps the section open, so the error stays in view.
   const hasError = more.some((credential) => errorKeys.includes(credential.key));
-  // Values only decide how the section starts: open when one of the options is already in use. After that the user
-  // opens and closes it.
-  const [isOpen, setIsOpen] = useState(() => more.some((credential) => hasValue(values?.[credential.key])));
+  // Values only decide how the section starts: open when one of the options is set to something other than its
+  // default. After that the user opens and closes it.
+  const [isOpen, setIsOpen] = useState(() =>
+    more.some((credential) => hasValue(values?.[credential.key]) && values?.[credential.key] !== credential.value)
+  );
   const isShownOpen = isOpen || hasError;
   const contentId = useId();
 
