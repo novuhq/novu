@@ -6,7 +6,7 @@ import {
   SmsProviderIdEnum,
 } from '@novu/shared';
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { RiArrowRightSLine, RiBracesLine, RiCheckboxCircleFill, RiSearch2Line, RiSearchLine } from 'react-icons/ri';
+import { RiArrowRightSLine, RiBracesLine, RiSearch2Line, RiSearchLine } from 'react-icons/ri';
 import { Button } from '@/components/primitives/button';
 import { Input } from '@/components/primitives/input';
 import { IS_CLOUD } from '@/config';
@@ -224,19 +224,14 @@ export function AddProviderPicker({
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  {shownProviders.map((provider) => {
-                    const isInstalled = installedProviderIds.has(provider.id);
-
-                    return (
-                      <ProviderCard
-                        key={provider.id}
-                        provider={provider}
-                        description={isInstalled ? 'Installed' : getAuthLabel(provider)}
-                        isInstalled={isInstalled}
-                        onClick={() => onProviderSelect(provider.id)}
-                      />
-                    );
-                  })}
+                  {shownProviders.map((provider) => (
+                    <ProviderCard
+                      key={provider.id}
+                      provider={provider}
+                      description={getAuthLabel(provider)}
+                      onClick={() => onProviderSelect(provider.id)}
+                    />
+                  ))}
                 </div>
               </section>
             );
@@ -430,12 +425,10 @@ function ChannelChip({
 function ProviderCard({
   provider,
   description,
-  isInstalled,
   onClick,
 }: {
   provider: IProviderConfig;
   description?: string;
-  isInstalled?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -460,7 +453,6 @@ function ProviderCard({
         </span>
         {description && <span className="text-paragraph-xs text-text-soft truncate">{description}</span>}
       </span>
-      {isInstalled && <RiCheckboxCircleFill className="text-success size-4 shrink-0" aria-label="Installed" />}
     </button>
   );
 }
