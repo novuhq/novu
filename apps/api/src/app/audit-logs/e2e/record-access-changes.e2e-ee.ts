@@ -452,6 +452,68 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
         name: 'Leo Park',
       });
     });
+
+    it('still records a deleted account by the id Clerk keeps for a member another region has', async () => {
+      // A member another region has, where regions share one Clerk app: joining here copies them with that region's id.
+      const otherRegionClerkUserId = `user_${randomUUID().replace(/-/g, '')}`;
+      const otherRegionNovuId = randomBytes(12).toString('hex');
+      const email = `ana-${randomUUID()}@acme.com`;
+      const otherRegionUserData = {
+        user_id: otherRegionClerkUserId,
+        first_name: 'Ana',
+        last_name: 'Costa',
+        identifier: email,
+      };
+      clerk.users.getUser.withArgs(otherRegionClerkUserId).resolves({
+        id: otherRegionClerkUserId,
+        externalId: otherRegionNovuId,
+        firstName: 'Ana',
+        lastName: 'Costa',
+        primaryEmailAddress: { emailAddress: email },
+        imageUrl: '',
+        createdAt: Date.now() - 30 * DAY,
+        passwordEnabled: true,
+        publicMetadata: {},
+      });
+
+      for (const organization of [enterprise, secondEnterprise]) {
+        await sendClerkEvent('organizationMembership.created', {
+          ...membershipData(organization),
+          public_user_data: otherRegionUserData,
+        });
+      }
+      const copy = await userRepository.findOne({ externalId: otherRegionClerkUserId });
+      expect(String(copy?._id), 'copied here when they joined').to.equal(otherRegionNovuId);
+
+      clerk.users.getUser
+        .withArgs(otherRegionClerkUserId)
+        .rejects(Object.assign(new Error('Not Found'), { status: 404 }));
+      await sendClerkEvent('user.deleted', { id: otherRegionClerkUserId, object: 'user', deleted: true });
+      expect(await userRepository.findOne({ externalId: otherRegionClerkUserId }), 'copy deleted first').to.equal(null);
+
+      for (const organization of [enterprise, secondEnterprise, free]) {
+        await sendClerkEvent('organizationMembership.deleted', {
+          ...membershipData(organization),
+          public_user_data: otherRegionUserData,
+        });
+      }
+
+      const events = await eventsOf(AuditActionEnum.USER_DELETED);
+
+      expectOncePerEnterpriseOrganization(events);
+      expect(events[0].actor).to.deep.equal({
+        type: AuditActorTypeEnum.MEMBER,
+        id: otherRegionNovuId,
+        name: 'Ana Costa',
+        email,
+        role: 'org:viewer',
+      });
+      expect(events[0].resource).to.deep.equal({
+        type: AuditResourceTypeEnum.ACCOUNT,
+        id: otherRegionNovuId,
+        name: 'Ana Costa',
+      });
+    });
   });
 
   describe('members and invites', () => {
@@ -529,10 +591,10 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       });
     });
 
-    it('records a member another region has by the id Clerk keeps, without making them here or changing Clerk', async () => {
+    it('copies a member another region has here with the id Clerk keeps, and records them by it', async () => {
       const otherRegionClerkUserId = `user_${randomUUID().replace(/-/g, '')}`;
-      // The id the member's first region gave them, which Clerk keeps and signing in here would copy them with.
-      const otherRegionNovuId = '64b7f0c2a1b2c3d4e5f60718';
+      // The id the member's first region gave them, which Clerk keeps where regions share one Clerk app.
+      const otherRegionNovuId = randomBytes(12).toString('hex');
       const email = `ines-${randomUUID()}@acme.com`;
       clerk.users.getUser.withArgs(otherRegionClerkUserId).resolves({
         id: otherRegionClerkUserId,
@@ -557,12 +619,14 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       });
 
       const events = await eventsOf(AuditActionEnum.MEMBER_JOINED);
+      const copy = await userRepository.findOne({ externalId: otherRegionClerkUserId });
 
       expect(events).to.have.length(1);
       expect(events[0].actor).to.deep.include({ id: otherRegionNovuId, email });
       expect(events[0].resource).to.deep.include({ id: otherRegionNovuId, name: 'Ines Silva' });
-      expect(await userRepository.findOne({ externalId: otherRegionClerkUserId }), 'not made here').to.equal(null);
-      expect(clerk.users.updateUser.calledWith(otherRegionClerkUserId), 'Clerk left as it was').to.equal(false);
+      expect(String(copy?._id), 'copied here with the id Clerk keeps').to.equal(otherRegionNovuId);
+      expect(copy?.email).to.equal(email);
+      expect(clerk.users.updateUser.calledWith(otherRegionClerkUserId), "Clerk's id left as it was").to.equal(false);
     });
 
     it('records a changed role once, keeping only the new role Clerk reports', async () => {
