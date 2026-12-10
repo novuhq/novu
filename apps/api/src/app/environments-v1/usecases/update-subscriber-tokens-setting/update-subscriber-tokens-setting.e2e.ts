@@ -1,5 +1,5 @@
 import { EnvironmentRepository } from '@novu/dal';
-import { EnvironmentEnum } from '@novu/shared';
+import { ApiServiceLevelEnum, EnvironmentEnum } from '@novu/shared';
 import { testServer, UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import { CreateEnvironmentCommand } from '../create-environment/create-environment.command';
@@ -123,6 +123,11 @@ describe('Require signed subscriber tokens - PUT /v1/environments/:environmentId
   });
 
   describe('Production environments created with tokens required', () => {
+    // POST /v1/environments is a paid feature.
+    beforeEach(async () => {
+      await session.updateOrganizationServiceLevel(ApiServiceLevelEnum.BUSINESS);
+    });
+
     async function createOrganization(): Promise<{ development: string; production: string }> {
       const owner = new UserSession();
       await owner.initialize({ noEnvironment: true });
