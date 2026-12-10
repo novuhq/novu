@@ -388,10 +388,43 @@ describe('switching the context of a token source', () => {
     await flush();
 
     expect(tokenEndpointBodies).toEqual([{ context: { tenant: 'acme' } }, { context: { tenant: 'globex' } }]);
-    expect(state.novu).not.toBe(acme.novu);
     expect(state.novu?.contextKey).toBe('tenant:globex');
     expect(state.notifications).toEqual(['globex_dana_notification']);
     expect(acme.socket?.readyState).toBe(FakeWebSocket.CLOSED);
+    const openSockets = FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED);
+    expect(openSockets.map((ws) => tenantOf(new URL(ws.url).searchParams.get('token') ?? ''))).toEqual(['globex']);
+  });
+
+  it('keeps the client, and asks the token route once for the new context, when the context changes under StrictMode', async () => {
+    let state: { novu?: ReturnType<typeof useNovu>; notifications?: string[] } = {};
+    const Probe = () => {
+      const novu = useNovu();
+      const { notifications } = useNotifications();
+      state = { novu, notifications: notifications?.map((notification) => notification.id) };
+
+      return null;
+    };
+    const App = ({ tenant }: { tenant: string }) => (
+      <React.StrictMode>
+        <NovuProvider applicationIdentifier="app" tokenEndpoint={TOKEN_ENDPOINT} context={{ tenant }}>
+          <Probe />
+        </NovuProvider>
+      </React.StrictMode>
+    );
+    const view = render(<App tenant="acme" />);
+    await flush();
+    const acmeNovu = state.novu;
+    expect(state.notifications).toEqual(['acme_dana_notification']);
+    const bodiesAtMount = tokenEndpointBodies.length;
+
+    view.rerender(<App tenant="globex" />);
+    await flush();
+    view.rerender(<App tenant="globex" />);
+    await flush();
+
+    expect(state.novu).toBe(acmeNovu);
+    expect(tokenEndpointBodies.slice(bodiesAtMount)).toEqual([{ context: { tenant: 'globex' } }]);
+    expect(state.notifications).toEqual(['globex_dana_notification']);
     const openSockets = FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED);
     expect(openSockets.map((ws) => tenantOf(new URL(ws.url).searchParams.get('token') ?? ''))).toEqual(['globex']);
   });

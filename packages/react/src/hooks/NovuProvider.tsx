@@ -4,6 +4,7 @@ import { createContext, ReactNode, useContext, useEffect, useMemo, useRef } from
 import type { IdentityProps } from '../utils/types';
 import { useDataRef } from './internal/useDataRef';
 import { useDisconnectReleasedNovu } from './internal/useDisconnectReleasedNovu';
+import { useIsomorphicLayoutEffect } from './internal/useIsomorphicLayoutEffect';
 import { useStableValue } from './internal/useStableValue';
 
 export type NovuProviderProps = NovuOptions & {
@@ -31,8 +32,9 @@ const NovuContext = createContext<{ novu: Novu | undefined; realtime: boolean }>
  * `null`, signs the client out the same way: the hooks and the Inbox show no data, the socket closes, and the token
  * route is not called again. The client stays signed out until `signIn()`.
  *
- * When the user switches organization, change `context`; no `key` is needed. With a token source, the new context's
- * ids are sent to the token route, and the client signs in again with a new session and socket.
+ * When the user switches organization, change `context`; no `key` is needed. The client stays the same and switches
+ * with `novu.changeContext()`: with a token source, the new context's ids are sent to the token route, and the client
+ * signs in again with a new session and socket. Any other option change creates a new client.
  */
 export const NovuProvider = (props: NovuProviderProps) => <InternalNovuProvider {...props} />;
 
@@ -96,7 +98,10 @@ export const InternalNovuProvider = (props: InternalNovuProviderProps) => {
     return tokenEndpoint ? { tokenEndpoint } : undefined;
   }, [hasGetToken, tokenEndpoint]);
 
-  const value = useMemo(() => {
+  // Only the first client takes `context` from here; later changes reach it through `changeContext` below.
+  const identityAtCreation = useDataRef({ context, contextHash });
+  const value = useMemo((): { novu: Novu; realtime: boolean } => {
+    const { context, contextHash } = identityAtCreation.current;
     const common = { applicationIdentifier, backendUrl, apiUrl, socketUrl, socketOptions, useCache, defaultSchedule };
     const identityProps = { subscriber: subscriberObj, subscriberHash, contextHash };
 
@@ -122,8 +127,6 @@ export const InternalNovuProvider = (props: InternalNovuProviderProps) => {
     applicationIdentifier,
     subscriberHash,
     subscriberObj,
-    context,
-    contextHash,
     backendUrl,
     apiUrl,
     socketUrl,
@@ -133,6 +136,16 @@ export const InternalNovuProvider = (props: InternalNovuProviderProps) => {
   ]);
 
   useDisconnectReleasedNovu(value.novu);
+
+  // The committed client and context, so StrictMode's repeated effects and abandoned renders switch nothing.
+  const applied = useRef({ novu: value.novu, context, contextHash });
+  useIsomorphicLayoutEffect(() => {
+    const previous = applied.current;
+    applied.current = { novu: value.novu, context, contextHash };
+    if (previous.novu === value.novu && (previous.context !== context || previous.contextHash !== contextHash)) {
+      void value.novu.changeContext({ context: context ?? {}, contextHash });
+    }
+  }, [value.novu, context, contextHash]);
 
   return <NovuContext.Provider value={value}>{children}</NovuContext.Provider>;
 };
