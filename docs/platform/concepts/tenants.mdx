@@ -413,7 +413,7 @@ You can manage tenant-specific preferences using Novu's prebuilt components, hea
 
 Novu evaluates the applicable preferences during workflow execution. Your application can reuse the same subscriber ID and workflow without maintaining separate preference records for every tenant.
 
-If no context-specific preference exists, Novu falls back to the subscriber's global preferences. Workflow-level channel restrictions and critical workflow settings continue to apply when resolving tenant-specific preferences.
+Fallback stays within the tenant context. If the subscriber has no per-workflow preference for the tenant, Novu uses their global preferences for that tenant. If neither exists, Novu uses the workflow's default channel preferences. Preferences the subscriber saved without a context, or for another tenant, don't apply. Workflow-level channel restrictions and critical workflow settings continue to apply when resolving tenant-specific preferences.
 
 See [Context-specific preferences](/platform/concepts/preferences#context-specific-preferences) to learn more about preference scoping and resolution.
 

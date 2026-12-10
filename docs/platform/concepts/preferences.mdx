@@ -133,7 +133,9 @@ For example, in a multi-tenant project management application, a subscriber migh
 
 When you trigger the workflow with the Engineering context, both channels are eligible for delivery. When you trigger the workflow with the Design context, Novu skips the Email step based on the subscriber's preferences.
 
-If no context-specific preference exists, Novu falls back to the subscriber's global preferences.
+Fallback stays within the same context. If the subscriber has no per-workflow preference in that context, Novu uses their global preferences for that context. If neither exists, Novu uses the workflow's default channel preferences.
+
+Preferences saved without a context don't apply to notifications triggered with a context. For example, if a subscriber disabled email without a context but has no preferences for the `acme-corp` tenant, Novu uses the workflow defaults for notifications triggered with that tenant, not the subscriber's opt-out.
 
 Use the corresponding context when retrieving or updating preferences and when triggering workflows. You can reuse the same subscriber ID and workflow across contexts.
 
