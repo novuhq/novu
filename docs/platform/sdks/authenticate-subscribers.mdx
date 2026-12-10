@@ -659,7 +659,7 @@ Development environments accept an Inbox with a plain subscriber ID, so you can 
 An Inbox that signs in with a subscriber ID and no token logs this warning in the browser console:
 
 ```text
-[Novu] This Inbox signs in with a subscriberId and no token, so anyone who knows the subscriberId can open it, and environments that require signed subscriber tokens refuse it. Pass tokenEndpoint (or getToken) so your backend signs who the user is.
+[Novu] No token is set, so anyone who knows the subscriberId can open this Inbox, and environments that require signed subscriber tokens refuse it. Pass tokenEndpoint or getToken.
 ```
 
 In an environment that requires tokens, Novu refuses that Inbox. The request to `/v1/inbox/session` answers `403` with the error `subscriber_token_required`, and the SDK logs once:

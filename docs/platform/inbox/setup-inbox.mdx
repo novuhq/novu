@@ -371,4 +371,4 @@ In a Development environment, the Inbox also accepts a plain subscriber ID. Use 
 <Inbox applicationIdentifier="YOUR_APPLICATION_IDENTIFIER" subscriber="YOUR_SUBSCRIBER_ID" />
 ```
 
-Anyone who knows the subscriber ID can open that Inbox. The SDK logs a warning in the browser console that starts with `[Novu] This Inbox signs in with a subscriberId and no token`. Environments that require signed subscriber tokens, such as every new Production environment, refuse it with `403 subscriber_token_required`. Switch to `tokenEndpoint` before you deploy. See [Prepare for production](/platform/inbox/prepare-for-production).
+Anyone who knows the subscriber ID can open that Inbox. The SDK logs a warning in the browser console that starts with `[Novu] No token is set`. Environments that require signed subscriber tokens, such as every new Production environment, refuse it with `403 subscriber_token_required`. Switch to `tokenEndpoint` before you deploy. See [Prepare for production](/platform/inbox/prepare-for-production).
