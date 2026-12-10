@@ -6,7 +6,11 @@ export const TOKEN_ENDPOINT_PATH = '/api/novu-token';
 /** Mobile apps can't call a relative route: `getToken` posts to the backend's absolute URL with the app's own auth header. */
 const NATIVE_TOKEN_URL = `https://api.your-app.com${TOKEN_ENDPOINT_PATH}`;
 
-export const TOKEN_ROUTE_SUMMARY = `\`POST ${TOKEN_ENDPOINT_PATH}\` answers \`{ token }\` for the signed-in user, from \`novu.subscribers.tokens.create({}, userId)\` in \`@novu/api\`, with the Novu secret key from \`NOVU_SECRET_KEY\` (never in browser code), and 401 when nobody is signed in`;
+export const TOKEN_ROUTE_SUMMARY = `\`POST ${TOKEN_ENDPOINT_PATH}\` answers \`{ token }\` for the signed-in user with \`@novu/api\` and the Novu secret key from \`NOVU_SECRET_KEY\` (never in browser code): a login token from \`novu.subscribers.tokens.create({}, userId)\`, or, when the body is \`{ topicKey }\` (sent by \`<Subscription>\`), a topic grant from \`tokens.create({ topic: topicKey }, userId)\` once the app's own rule allows that user to subscribe, else 403. It answers 401 when nobody is signed in`;
+
+/** The Inbox keeps its session until told the app's login changed. */
+export const ACCOUNT_SWITCH_NOTE =
+  "When the app's login changes without a page reload, tell the Inbox: call `signOut()` on logout and `signIn()` after a login or account switch (on `useNovu()` in React, or the `Novu` instance in `@novu/js`), or remount the Inbox with `key={user.id}`.";
 
 export const TOKEN_ENDPOINT_JSX_PROP = `tokenEndpoint="${TOKEN_ENDPOINT_PATH}"`;
 export const TOKEN_ENDPOINT_OPTION = `tokenEndpoint: '${TOKEN_ENDPOINT_PATH}',`;
@@ -23,6 +27,17 @@ export async function POST(request: Request) {
   const user = await getSignedInUser(request); // your app's auth
   if (!user) {
     return new Response(null, { status: 401 });
+  }
+
+  const { topicKey } = await request.json().catch(() => ({}));
+  if (topicKey) {
+    // <Subscription> asks for a grant to subscribe to one topic. Topic grants need @novu/api 3.22.0 or later.
+    if (!(await canSubscribe(user, topicKey))) { // your app's own access rule
+      return new Response(null, { status: 403 });
+    }
+    const { result } = await novu.subscribers.tokens.create({ topic: topicKey }, user.id);
+
+    return Response.json({ token: result.token });
   }
 
   const { result } = await novu.subscribers.tokens.create({}, user.id);
@@ -58,13 +73,15 @@ export function tokenSetupPromptSection(platform: InboxPlatform = 'web'): string
 
 Novu requires signed subscriber tokens in Production, so set them up now: the same code then works in Development and Production.
 
-1. On the backend, add the route: ${TOKEN_ROUTE_SUMMARY}. Adapt this to the app's framework and auth:
+1. On the backend, install \`@novu/api\` and add the route: ${TOKEN_ROUTE_SUMMARY}. Adapt this to the app's framework and auth:
 
 \`\`\`ts
 ${tokenRouteSnippet()}
 \`\`\`
 
 2. On the frontend, ${FRONTEND_TOKEN_STEP[platform]} The token says who the user is, so the Inbox takes no subscriber id or hash.
+
+3. ${ACCOUNT_SWITCH_NOTE}
 
 Docs: ${SUBSCRIBER_TOKENS_DOCS_URL}`;
 }

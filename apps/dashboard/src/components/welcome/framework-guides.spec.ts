@@ -55,6 +55,31 @@ describe('Inbox framework guides and prompts where subscriber tokens are enabled
     expect(Object.values(guideText('cli', 'hash')).every((text) => text.includes('add-inbox'))).toBe(true);
   });
 
+  it('answer a <Subscription> grant request ({ topicKey }) with a topic grant, after an access check', () => {
+    for (const [where, text] of Object.entries(everyTokenModeText())) {
+      if (!text.includes('subscribers.tokens.create')) continue;
+      expect(text, where).toMatch(/topicKey/);
+      expect(text, where).toMatch(/tokens\.create\(\s*\{\s*topic: topicKey\s*\}/);
+      expect(text, where).toMatch(/status: 403/);
+    }
+  });
+
+  it('show how to switch the Inbox to another user when the app login changes', () => {
+    for (const [where, text] of Object.entries(everyTokenModeText())) {
+      if (!text.includes('subscribers.tokens.create')) continue;
+      expect(text, where).toMatch(/signOut\(\)/);
+      expect(text, where).toMatch(/signIn\(\)/);
+    }
+  });
+
+  it('install @novu/api on the backend before the manual guide shows the token route', () => {
+    for (const [name, text] of Object.entries(guideText('manual', 'token'))) {
+      const install = text.indexOf('npm install @novu/api');
+      expect(install, name).toBeGreaterThan(-1);
+      expect(install, name).toBeLessThan(text.indexOf("from '@novu/api'"));
+    }
+  });
+
   it('sign React Native in with getToken against an absolute backend URL', () => {
     const texts = everyTokenModeText();
     const native = [texts['guide manual Native'], texts['prompt us Native'], texts['condensed Native']];

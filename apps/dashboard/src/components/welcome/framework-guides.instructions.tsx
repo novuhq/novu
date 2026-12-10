@@ -1,7 +1,7 @@
 import { RiAngularjsFill, RiJavascriptFill, RiNextjsFill, RiReactjsFill, RiRemixRunFill } from 'react-icons/ri';
 import { API_HOSTNAME, IS_EU } from '@/config';
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
-import { INBOX_IDENTITY, type InboxAuth, tokenRouteSnippet } from '@/utils/subscriber-token-setup';
+import { ACCOUNT_SWITCH_NOTE, INBOX_IDENTITY, type InboxAuth, tokenRouteSnippet } from '@/utils/subscriber-token-setup';
 import { Language } from '../primitives/code-block';
 import { type FrameworkSetup, getFrameworkPrompt } from './ai-prompts/simple-prompt-getter';
 import type { InstallationMethod } from './inbox-framework-guide/types';
@@ -54,10 +54,17 @@ function optionalObjectProps(indent: string): string {
   return `${!isDefaultApi ? `\n${indent}${`backendUrl: '${API_HOSTNAME}',`}` : ''}${!isDefaultWs ? `\n${indent}${`socketUrl: '${websocketUrl}',`}` : ''}`;
 }
 
+const backendInstallStep: InstallationStep = {
+  title: 'Install the backend package',
+  description: 'Your backend creates subscriber tokens with @novu/api and your Novu secret key.',
+  code: 'npm install @novu/api',
+  codeLanguage: 'shell',
+  codeTitle: 'Terminal',
+};
+
 const tokenRouteStep = (): InstallationStep => ({
   title: 'Add the token route to your backend',
-  description:
-    'The Inbox gets a subscriber token for the signed-in user from this route. Production requires signed subscriber tokens, so the same code works in Development and Production.',
+  description: `The Inbox gets a subscriber token for the signed-in user from this route, and <Subscription> gets topic grants from it. Production requires signed subscriber tokens, so the same code works in Development and Production. ${ACCOUNT_SWITCH_NOTE}`,
   code: tokenRouteSnippet(),
   codeLanguage: 'typescript',
   codeTitle: 'novu-token.ts',
@@ -79,7 +86,7 @@ function stepsByMethod(
 
   const [install, ...rest] = manualSteps;
 
-  return [install, tokenRouteStep(), ...rest];
+  return [install, backendInstallStep, tokenRouteStep(), ...rest];
 }
 
 const customizationTip = {
