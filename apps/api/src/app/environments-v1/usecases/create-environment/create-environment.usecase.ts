@@ -183,6 +183,7 @@ export class CreateEnvironment {
     dto.identifier = environment.identifier;
     dto._parentId = environment._parentId;
     dto.type = environment.type;
+    dto.subscriberTokens = environment.subscriberTokens;
 
     if (environment.apiKeys && environment.apiKeys.length > 0 && returnApiKeys) {
       dto.apiKeys = environment.apiKeys.map((apiKey) => ({
