@@ -25,6 +25,11 @@ describe('Require signed subscriber tokens - PUT /v1/environments/:environmentId
     );
   }
 
+  // The repository maps documents through JSON, so stored dates read back as ISO strings.
+  function expectTimestamp(value: unknown) {
+    expect(Number.isNaN(new Date(value as string).getTime()), `expected a timestamp, got ${value}`).to.equal(false);
+  }
+
   function getRequirement() {
     return session.testAgent
       .get('/v1/internal/subscriber-tokens-requirement')
@@ -142,28 +147,33 @@ describe('Require signed subscriber tokens - PUT /v1/environments/:environmentId
     }
 
     async function createProduction(name = 'Staging'): Promise<string> {
-      const { body } = await session.testAgent.post('/v1/environments').send({ name, color: '#2a9d8f' }).expect(201);
+      return (await postProduction(name)).body.data._id;
+    }
 
-      return body.data._id;
+    function postProduction(name = 'Staging') {
+      return session.testAgent.post('/v1/environments').send({ name, color: '#2a9d8f' }).expect(201);
     }
 
     it("should require and lock a new organization's Production environment, and leave Development off", async () => {
       const { development, production } = await createOrganization();
       const stored = await settingOf(production);
 
-      expect(stored?.subscriberTokens?.requiredAt).to.be.instanceOf(Date);
-      expect(stored?.subscriberTokens?.lockedAt).to.be.instanceOf(Date);
+      expectTimestamp(stored?.subscriberTokens?.requiredAt);
+      expectTimestamp(stored?.subscriberTokens?.lockedAt);
       expect(await settingOf(development)).to.not.have.property('subscriberTokens');
     });
 
     it('should require and lock a Production environment added to an existing organization', async () => {
-      const id = await createProduction();
+      const { body: createdBody } = await postProduction();
+      const created = createdBody.data;
+
+      expectTimestamp(created.subscriberTokens?.requiredAt);
+      expectTimestamp(created.subscriberTokens?.lockedAt);
 
       const { body } = await session.testAgent.get('/v1/environments').expect(200);
-      const created = body.data.find((env: { _id: string }) => env._id === id);
+      const listed = body.data.find((env: { _id: string }) => env._id === created._id);
 
-      expect(created.subscriberTokens.requiredAt).to.be.a('string');
-      expect(created.subscriberTokens.lockedAt).to.be.a('string');
+      expect(listed.subscriberTokens).to.deep.equal(created.subscriberTokens);
     });
 
     it('should store nothing on a new environment when the flag is off', async () => {
@@ -181,8 +191,8 @@ describe('Require signed subscriber tokens - PUT /v1/environments/:environmentId
       const stored = await settingOf(id);
 
       expect(body.error).to.equal('subscriber_tokens_locked');
-      expect(stored?.subscriberTokens?.requiredAt).to.be.instanceOf(Date);
-      expect(stored?.subscriberTokens?.lockedAt).to.be.instanceOf(Date);
+      expectTimestamp(stored?.subscriberTokens?.requiredAt);
+      expectTimestamp(stored?.subscriberTokens?.lockedAt);
     });
 
     it('should keep the lock when a locked environment is turned on again', async () => {
@@ -193,7 +203,9 @@ describe('Require signed subscriber tokens - PUT /v1/environments/:environmentId
       const after = await settingOf(id);
 
       expect(body.data.required).to.equal(true);
-      expect(new Date(body.data.lockedAt).getTime()).to.equal(before?.subscriberTokens?.lockedAt?.getTime());
+      expect(new Date(body.data.lockedAt).getTime()).to.equal(
+        new Date(before?.subscriberTokens?.lockedAt ?? 0).getTime()
+      );
       expect(after?.subscriberTokens).to.deep.equal(before?.subscriberTokens);
     });
 
@@ -221,7 +233,7 @@ describe('Require signed subscriber tokens - PUT /v1/environments/:environmentId
 
       await session.testAgent.put(`/v1/environments/${id}`).send({ name: 'QA', color: '#e76f51' }).expect(200);
 
-      expect((await settingOf(id))?.subscriberTokens?.lockedAt).to.be.instanceOf(Date);
+      expectTimestamp((await settingOf(id))?.subscriberTokens?.lockedAt);
     });
   });
 
