@@ -96,6 +96,16 @@ Follow https://docs.novu.co/platform/sdks/authenticate-subscribers for the route
 
     With a token source, TypeScript rejects `subscriber`, `subscriberId`, `subscriberHash`, and `contextHash`. It also rejects `data` on the `context` prop, because the browser sends context ids only. Move the context data to your token route: mint the token with `context: { tenant: { id: org.id, data: { plan: org.plan } } }`.
 
+    Moving context data changes how Novu stores it:
+
+    - **No data migration.** Contexts and their stored data stay as they are.
+    - **The old prop set data only once.** With a hash, Novu saved the prop's `data` only when it created the context. Later logins didn't change it.
+    - **The token route replaces data on every login.** A token minted with `data` replaces the stored data of that context each time a user signs in. Send the full data object every time, not part of it.
+    - **If something else owns the data,** such as `PATCH /v2/contexts` or your triggers, mint the token with the context ID only, for example `context: { tenant: org.id }`. Novu then keeps the stored data, and your other writer stays the only one.
+    - **Plain JavaScript doesn't fail.** In `@novu/js` without TypeScript, `data` on the `context` option is dropped with one console warning. Search your code for it.
+
+    See [Set context data](/platform/sdks/authenticate-subscribers#set-context-data).
+
     Remove the hash props from the connect buttons and Web Chat:
 
     ```diff

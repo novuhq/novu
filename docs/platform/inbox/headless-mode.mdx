@@ -158,7 +158,25 @@ function NotificationItem({ notification }: { notification: INotification }) {
 To show a product update banner use following steps:
 1. Create a new workflow in the dashboard with in-app steps
 2. Edit in-app step content and make this workflow as critical so that this workflow is not displayed in preferences.
-3. Create a **system subscriber** in the dashboard with subscriberId `product-updates-subscriber` for product updates banner. This system subscriber will be used to show the product updates banner to all users. Add a second token route on your backend, such as `/api/novu-product-updates-token`. It answers `401` when nobody is signed in, and otherwise returns `novu.subscribers.tokens.create({}, 'product-updates-subscriber')`.
+3. Create a **system subscriber** in the dashboard with subscriberId `product-updates-subscriber` for product updates banner. This system subscriber will be used to show the product updates banner to all users. Add a second token route on your backend, such as `/api/novu-product-updates-token`. It answers `401` when nobody is signed in. Otherwise it creates a token for the system subscriber and answers `{ token }`:
+
+```ts title="app/api/novu-product-updates-token/route.ts"
+import { Novu } from '@novu/api';
+
+const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
+
+export async function POST() {
+  const user = await getCurrentUser(); // your app's auth
+  if (!user) {
+    return new Response(null, { status: 401 });
+  }
+
+  const { result } = await novu.subscribers.tokens.create({}, 'product-updates-subscriber');
+
+  return Response.json({ token: result.token });
+}
+```
+
 4. Create `ProductUpdateBanner` component and use `useNotifications` hook to get the product updates notifications and show them in the banner.
 
 ```jsx title="components/ProductUpdateBanner.tsx"
