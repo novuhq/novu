@@ -261,6 +261,8 @@ const senderEmail = message.author.email;
 
 `onMessageUpdated` fires when a user edits a message they already sent. It does **not** re-run `onMessage`. The handler receives the edited message (same `platformMessageId`), and `ctx.previousMessage` holds the body before the edit when the channel sends it, or `null` when it does not.
 
+`ctx.previousMessage` carries text only, with no markdown, attachments, or raw payload. The text is Novu's stored version, so an edit that Novu refused never shows up there.
+
 ```typescript
 import { agent } from '@novu/framework';
 
@@ -277,7 +279,7 @@ export const myAgent = agent('my-agent', {
 
 ### onMessageDeleted
 
-`onMessageDeleted` fires when a user deletes a message. It does **not** re-run `onMessage`. The handler receives the removed message; `message.text` is the last known body and may be empty when the channel does not include a snapshot.
+`onMessageDeleted` fires when a user deletes a message. It does **not** re-run `onMessage`. The handler receives the removed message; `message.text` is the last known body and may be empty when the channel does not include a snapshot. Like `ctx.previousMessage`, the deleted message carries text only.
 
 ```typescript
 import { agent } from '@novu/framework';
@@ -290,7 +292,7 @@ export const myAgent = agent('my-agent', {
 ```
 
 <Note>
-  Both handlers are optional and depend on the channel reporting message edits and deletions. Slack reports both. Novu records each edit and delete as an append-only revision, so dashboard history keeps the full log while the model transcript reflects the latest text.
+  Both handlers are optional and depend on the channel reporting message edits and deletions. Slack reports both. Novu records each edit and delete as an append-only revision, so dashboard history keeps the full log while the model transcript reflects the latest admitted text. Messages and edits that the agent's [access mode](/agents/channels/access#refused-messages-and-history) refused stay out of the transcript and `ctx.history`.
 </Note>
 
 ### onAction

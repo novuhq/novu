@@ -10,14 +10,14 @@ Every agent has an access mode. Novu checks it on every channel before your agen
 
 | Mode | Dashboard label | Who can message the agent |
 | --- | --- | --- |
-| `open` | **Open** | Anyone. Managed agents create a subscriber for an unknown sender. Custom code agents get the message with a `null` subscriber. |
+| `open` | **Open** | Anyone. Managed agents create a subscriber for an unknown sender. Custom code agents get the message with a `null` subscriber. An email that fails DKIM or SPF checks is refused even in this mode. |
 | `restricted` | **Restricted** | Only people who are already subscribers. |
 | `rule` | **Rule** | Subscribers whose data matches your access rule, for example paid plans only. |
 
 New managed agents start as `open`. New custom code agents start as `restricted`.
 
 <Warning>
-  With [subscriber tokens](/platform/subscriber-tokens), Web Chat no longer checks `agentHash`. Any subscriber your token route signs in can open any agent that has Web Chat. To keep an agent private, set its mode to `rule`.
+  With [subscriber tokens](/platform/sdks/authenticate-subscribers), Web Chat doesn't check `agentHash`. Any subscriber your token route signs in can open any agent that has Web Chat. To keep an agent private, set its mode to `rule`.
 </Warning>
 
 On Web Chat, every person your token route signs in is already a subscriber. Novu creates the subscriber when the browser exchanges the token. So `restricted` admits everyone your route signs in, guests included. To decide which signed-in people can talk to the agent, use `rule`.
@@ -30,6 +30,10 @@ On Web Chat, every person your token route signs in is already a subscriber. Nov
 4. If you selected **Rule**, choose **Reply to** or **Don't reply to**, add conditions, and click **Save rule**.
 
 **Don't reply to** saves your conditions as `{ "!": <conditions> }`. Switching from **Rule** to another mode deletes the rule.
+
+A rule written through the API with operators that the editor doesn't show, such as `notIn`, opens read-only. Edit that rule through the API.
+
+Rule values are literal text. The dashboard refuses a value such as `{{payload.email}}`, and the API stores it as written. Novu never renders it.
 
 <Note>
   Agent behavior is read-only in Production. Change it in Development, then use **Publish changes** to copy it to Production. The API refuses behavior changes in a Production environment too.
@@ -193,8 +197,12 @@ curl -X PATCH 'https://api.novu.co/v1/agents/YOUR_AGENT_IDENTIFIER' \
 
 To switch back to `open` or `restricted`, send only `subscriberAccess`. Novu deletes the stored rule. If the agent is not in rule mode, a request with `accessRule` and no `subscriberAccess: "rule"` returns `400`.
 
+<Warning>
+  Rule mode needs `@novu/api` 3.21.0 or later, or the matching release of the Python, Go, .NET, or Java SDK. Older versions can't parse an agent in rule mode, so `agents.list` and `agents.retrieve` throw for the whole environment. Upgrade every server that reads agents before you switch an agent to `rule`.
+</Warning>
+
 <Note>
-  Rule mode needs signed subscriber tokens to be available in your environment. Without them, the dashboard shows the older **Accept messages from anonymous** switch, and the API refuses `rule` with `403 subscriber_tokens_disabled`. If the feature is turned off later, an agent in rule mode refuses every message until you choose another mode.
+  Rule mode needs the subscriber tokens feature. On a self-hosted deployment that turns it off with `IS_SUBSCRIBER_TOKENS_ENABLED=false`, the dashboard shows the older **Accept messages from anonymous** switch, and the API refuses `rule` with `403 subscriber_tokens_disabled`. An agent that is already in rule mode then refuses every message until you choose another mode.
 </Note>
 
 ## Write an access rule
@@ -225,6 +233,7 @@ Novu refuses a rule that uses any other variable.
 - A missing field follows JSON Logic. It reads as `null`, and `null` is less than any positive number.
 - A rule that Novu can't evaluate refuses every message. Novu fails closed.
 - A rule can be at most 16 KB. Objects and arrays can nest at most 32 levels deep.
+- **Preview chat** in the dashboard signs in as the subscriber `novu-dashboard-web-chat:<your user id>`, and Novu checks the rule for it like for anyone else. A rule on `subscriber.email` or `subscriber.data.*` refuses it. Allow that subscriber in your rule while you test.
 
 ### What a refused person sees
 
@@ -234,7 +243,21 @@ Novu refuses a rule that uses any other variable.
 | The sender isn't a subscriber. | "We couldn't match your identity to a known user, so this agent can't reply yet. Sign in or link your account in the app that owns this agent, then try again." |
 | Novu can't evaluate the rule or read the context. | "We couldn't process your message because of a temporary issue on our side. Please try again in a few minutes." |
 
-Novu replies to a refused message, edit, or click. It refuses a reaction or a delete without a reply. The agent never receives a refused event.
+An email that fails DKIM or SPF checks gets a reply that says Novu couldn't verify the sender.
+
+Novu replies to a refused message, edit, or click. It refuses a reaction or a delete without a reply. In a shared Slack or Teams thread, a refused message that doesn't mention the agent gets no reply. The agent never receives a refused event.
+
+### Refused messages and history
+
+Novu stores a refused message but keeps it away from the agent:
+
+- The dashboard conversation timeline and the sender's own Web Chat show the message.
+- `ctx.history` and the managed agent's transcript leave it out.
+- Novu marks a message as refused when it arrives, and the mark doesn't change. If you admit the sender later, the earlier refused messages stay hidden from the agent. If you refuse the sender later, the earlier admitted messages stay visible.
+- A refused delete still removes the message, and no turn starts.
+- A refused edit leaves the agent's copy of the message unchanged.
+- A refused sender can't approve or deny a [tool call](/agents/custom-code-agent/building-blocks/tool-approval).
+- A refused message doesn't change the conversation's last message, unread time, or message count.
 
 ## Examples
 
@@ -303,7 +326,7 @@ Keep these rules in mind:
 - Every subscriber of a tenant shares the tenant's context, and the last write wins. Sign tenant facts, such as plan or region. Don't sign per-user facts. Put those in the subscriber's own `data`.
 - A change made through `PATCH /v2/contexts` applies on the next message, also in a conversation that is already open.
 
-For the full token route, including how to check each context id before you sign it, see [Token route](/platform/subscriber-tokens/token-route).
+For the full token route, including how to check each context id before you sign it, see [Set context data](/platform/sdks/authenticate-subscribers#set-context-data).
 
 ### Channels without context
 
@@ -313,9 +336,9 @@ WhatsApp, email, Sendblue, and Photon iMessage messages carry no context. A rule
 
 <Columns cols={2}>
   <Card href="/agents/channels/web-chat/security" title="Web Chat security">
-    Subscriber tokens, guests, and the legacy HMAC hashes for Web Chat.
+    Subscriber tokens, guests, and the deprecated HMAC hashes for Web Chat.
   </Card>
-  <Card href="/platform/subscriber-tokens/token-route" title="Token route">
+  <Card href="/platform/sdks/authenticate-subscribers" title="Authenticate subscribers">
     Mint subscriber tokens and sign context in your backend.
   </Card>
   <Card href="/api-reference/agents/update-an-agent" title="Update an agent">

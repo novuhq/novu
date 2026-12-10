@@ -21,7 +21,7 @@ Collect these values from the dashboard, then install `@novu/react`:
 
 - Application identifier from [API Keys](https://dashboard.novu.co/api-keys)
 - The public agent identifier from the agent page
-- A token route in your backend that mints a [subscriber token](/platform/subscriber-tokens) for the signed-in person. See the [subscriber tokens quickstart](/platform/subscriber-tokens/quickstart).
+- A token route in your backend that mints a subscriber token for the signed-in person. See [Add the token route](/platform/sdks/authenticate-subscribers#add-the-token-route).
 
 ```package-install
 npm install @novu/react
@@ -89,7 +89,7 @@ For the EU region, also pass `apiUrl="https://eu.api.novu.co"` and `socketUrl="w
 
 Install `@novu/react`. Wrap the app in `NovuProvider` with `tokenEndpoint` pointing at a backend route that mints a Novu subscriber token for the signed-in user. Call `useWebChat` and render your own message list and composer. There is no prebuilt `<WebChat />` component.
 
-Token route reference: https://docs.novu.co/platform/subscriber-tokens/token-route
+Token route reference: https://docs.novu.co/platform/sdks/authenticate-subscribers
 
 Canonical example: https://docs.novu.co/agents/channels/web-chat
 
@@ -158,6 +158,8 @@ const { messages, sendMessage, isRunning, isLoading, error } =
 ```
 
 Omit `conversationId` to start a new chat. The first successful send creates the conversation.
+
+When the person switches organization or signs out, the chat starts empty. See [Switch organization, sign out, and switch user](/agents/channels/web-chat/conversations#switch-organization-sign-out-and-switch-user).
 
 ## What to read next
 
