@@ -36,7 +36,7 @@ export function SubscriberTokensCard({ environment }: { environment: IEnvironmen
   const [isExpanded, setIsExpanded] = useState(false);
   const updateSetting = useUpdateSubscriberTokensSetting();
   const required = isSubscriberTokensRequired(environment);
-  const statsQuery = useFetchSubscriberSessionStats(environment, days, isProduction);
+  const statsQuery = useFetchSubscriberSessionStats({ environment, days, enabled: isProduction });
   // A failed refresh keeps the previous data; counts that may be stale must not decide anything.
   const stats = statsQuery.isError ? undefined : statsQuery.data;
   const readiness = isProduction && stats?.available ? readinessOf(stats, required) : undefined;

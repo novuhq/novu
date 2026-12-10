@@ -13,7 +13,7 @@ import * as React from 'react';
  */
 export function recursiveCloneChildren(
   children: React.ReactNode,
-  additionalProps: any,
+  additionalProps: Record<string, unknown>,
   displayNames: string[],
   uniqueId: string,
   asChild?: boolean
@@ -26,7 +26,7 @@ export function recursiveCloneChildren(
     const displayName = (child.type as React.ComponentType)?.displayName || '';
     const newProps = displayNames.includes(displayName) ? additionalProps : {};
 
-    const childProps = (child as React.ReactElement<any>).props;
+    const childProps = (child as React.ReactElement<{ children?: React.ReactNode; asChild?: boolean }>).props;
 
     return React.cloneElement(
       child,
@@ -35,5 +35,6 @@ export function recursiveCloneChildren(
     );
   });
 
-  return asChild ? mappedChildren?.[0] : mappedChildren;
+  // A single child must stay a single element: a Slot or Slottable renders nothing when handed a one-item array.
+  return asChild || !Array.isArray(children) ? mappedChildren?.[0] : mappedChildren;
 }

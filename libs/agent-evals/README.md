@@ -160,8 +160,8 @@ pnpm --filter @novu/agent-evals exec vitest run --config vitest.evals.config.ts 
 | Variable | Description |
 | --- | --- |
 | `ANTHROPIC_API_KEY` | Required for eval runs (suites skip when unset) |
-| `NOVU_EVAL_MODEL` | Agent model (default: `claude-sonnet-4-5`) |
-| `NOVU_EVAL_JUDGE_MODEL` | Judge model (default: `claude-sonnet-4-5`) |
+| `NOVU_EVAL_MODEL` | Agent model (default: `claude-sonnet-5-5`) |
+| `NOVU_EVAL_JUDGE_MODEL` | Judge model (default: `claude-sonnet-5-5`) |
 | `NOVU_EVAL_CONCURRENCY` | Max scenarios run in parallel (default: `4`) |
 | `NOVU_EVAL_MAX_STEPS` | Max agent steps per scenario run (default: `40`) |
 

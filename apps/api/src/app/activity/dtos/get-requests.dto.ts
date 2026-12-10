@@ -3,6 +3,10 @@ import { RequestLogSourceEnum } from '@novu/application-generic';
 import { Transform, Type } from 'class-transformer';
 import { IsArray, IsIn, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 
+const URL_PATTERN_CHARACTERS = /^[a-zA-Z0-9\-._~:/?#[\]@!$&"()*+,;=%]*$/;
+
+const REQUEST_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+
 // Custom transformer to convert statusCodes to array of numbers
 const StatusCodesTransformer = Transform(({ value }) => {
   if (!value) return undefined;
@@ -76,10 +80,42 @@ export class GetRequestsDto {
   @IsString()
   @IsOptional()
   @MaxLength(500)
-  @Matches(/^[a-zA-Z0-9\-._~:/?#[\]@!$&"()*+,;=%]*$/, {
+  @Matches(URL_PATTERN_CHARACTERS, {
     message: 'URL pattern contains invalid characters',
   })
   urlPattern?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter by endpoint: requests whose URL pattern contains this text, e.g. `/v1/events`',
+    maxLength: 500,
+  })
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  @Matches(URL_PATTERN_CHARACTERS, {
+    message: 'endpoint contains invalid characters',
+  })
+  endpoint?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter by HTTP method',
+    enum: REQUEST_METHODS,
+  })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.toUpperCase() : value))
+  @IsIn(REQUEST_METHODS)
+  method?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter by the last 4 characters of the secret key that made the request',
+    minLength: 4,
+    maxLength: 4,
+    example: 'c4f2',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-zA-Z0-9]{4}$/, { message: 'apiKeyLast4 must be the last 4 characters of a secret key' })
+  apiKeyLast4?: string;
 
   @ApiPropertyOptional({
     description: 'Filter by transaction identifier',
@@ -103,7 +139,7 @@ export class GetRequestsDto {
   createdGte?: number;
 
   @ApiPropertyOptional({
-    description: "Filter by request origin: 'http' for API triggers or 'inbound_email' for inbound mail",
+    description: "Filter by request origin: 'http' for API requests or 'inbound_email' for inbound mail",
     enum: Object.values(RequestLogSourceEnum),
   })
   @IsOptional()
