@@ -7,8 +7,9 @@ import { UserSessionData } from '@novu/shared';
 import { captureException } from '@sentry/node';
 import { Response } from 'express';
 import { ZodError } from 'zod';
+import { AnalyticsLogsRequest } from './app/shared/framework/analytics-logs.guard';
 import { RequestWithReqId } from './app/shared/middleware/request-id.middleware';
-import { buildLog } from './app/shared/utils/mappers';
+import { buildLog, stripQuery } from './app/shared/utils/mappers';
 import { ErrorDto, ValidationErrorDto } from './error-dto';
 
 const ERROR_MSG_500 = `Internal server error, contact support and provide them with the errorId`;
@@ -35,7 +36,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
   async catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
-    const request = ctx.getRequest<RequestWithReqId>();
+    const request = ctx.getRequest<AnalyticsLogsRequest>();
     const errorDto = this.buildErrorResponse(exception, request);
 
     // TODO: In same cases the statusCode is a string. We should investigate why this is happening.
@@ -63,6 +64,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return;
     }
 
+    // For the row AnalyticsLogsGuard writes when the response closes, if the request was made with a secret API key
+    request._requestLogErrorDto = errorDto;
     response.status(statusCode).json(finalResponse);
   }
 
@@ -306,11 +309,4 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
 function safeHasProperty(obj: unknown, property: string): boolean {
   return typeof obj === 'object' && obj !== null && property in obj;
-}
-
-function stripQuery(url: string | undefined): string {
-  if (!url) return '';
-  const questionMark = url.indexOf('?');
-
-  return questionMark === -1 ? url : url.slice(0, questionMark);
 }

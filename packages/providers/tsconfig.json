@@ -4,7 +4,7 @@
     "declaration": true,
     "declarationMap": true,
     "isolatedModules": true,
-    "lib": ["ES2021", "DOM"],
+    "lib": ["ES2021", "ES2022.Array", "DOM"],
     "module": "nodenext",
     "moduleDetection": "force",
     "moduleResolution": "nodenext",

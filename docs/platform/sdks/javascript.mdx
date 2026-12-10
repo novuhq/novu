@@ -19,7 +19,7 @@ The Novu client provides methods to interact with notifications, preferences, an
 | `apiUrl` | `string` |  |
 | `socketUrl` | `string` |  |
 | `socketOptions` | `NovuSocketOptions` | Custom socket configuration options. These options will be merged with the default socket configuration. Use `socketType` to explicitly select the socket implementation: `'cloud'` for PartySocket or `'self-hosted'` for socket.io. For socket.io-client connections, supports all socket.io-client options (e.g., `path`, `reconnectionDelay`, `timeout`, etc.). For PartySocket connections, options are applied to the WebSocket instance. |
-| `useCache` | `boolean` |  |
+| `useCache` | `boolean` | Caches the results of list calls in memory and returns them for repeated calls with the same arguments. Defaults to `true`. See [Caching](#caching). |
 | `defaultSchedule` | `DefaultSchedule` |  |
 | `context` | `Partial<Record<string, ContextValue>>` |  |
 | `subscriberId` | `string` |  |
@@ -106,6 +106,10 @@ Fetches a list of notifications based on provided filters.
 | `severity` | `SeverityLevelEnum \| SeverityLevelEnum[]` |  |
 | `createdGte` | `number` |  |
 | `createdLte` | `number` |  |
+| `limit` | `number` | Number of notifications to fetch. Defaults to `10`. |
+| `offset` | `number` |  |
+| `after` | `string` |  |
+| `useCache` | `boolean` | Overrides the client `useCache` option for this call. See [Caching](#caching). |
 
 
 ```typescript
@@ -142,6 +146,49 @@ The response will be of type:
 | `notifications` | `Notification[]` |  |
 | `hasMore` | `boolean` |  |
 | `filter` | `NotificationFilter` |  |
+
+##### Caching
+
+With `useCache` enabled (the default), `list` stores each result in memory and returns it for later calls with the same arguments, without calling the API.
+
+The cached list stays in sync when you change a notification through the SDK, for example with `read`, `archive`, `snooze` or `delete`. It is not updated when a new notification arrives. The `@novu/react` hooks and the `<Inbox />` component add new notifications for you, but when you call `@novu/js` directly, `list` keeps returning the earlier result until you clear the cache.
+
+To show new notifications as they arrive, clear the cache when the `notifications.notification_received` event fires and fetch the list again:
+
+```typescript
+novu.on('notifications.notification_received', async () => {
+  novu.notifications.clearCache();
+  const { data } = await novu.notifications.list({ limit: 30 });
+});
+```
+
+You can also skip the cache for a single call, or turn it off for the whole client:
+
+```typescript
+// skip the cache for this call
+await novu.notifications.list({ limit: 30, useCache: false });
+
+// turn the cache off for every call
+const novu = new Novu({
+  applicationIdentifier: 'APPLICATION_IDENTIFIER',
+  subscriberId: 'SUBSCRIBER_ID',
+  useCache: false,
+});
+```
+
+Counts are not cached. `count` always calls the API, and `notifications.unread_count_changed` delivers the new count over the WebSocket.
+
+#### clearCache
+
+Removes cached `list` results. Pass a `filter` to remove only the results fetched with that filter, or call it with no arguments to remove all of them.
+
+```typescript
+// clear everything
+novu.notifications.clearCache();
+
+// clear only the unread list
+novu.notifications.clearCache({ filter: { read: false } });
+```
 
 #### count
 

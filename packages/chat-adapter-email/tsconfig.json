@@ -5,7 +5,7 @@
     "declarationMap": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
-    "lib": ["ES2021", "ES2022.Intl", "DOM"],
+    "lib": ["ES2021", "ES2022.Array", "ES2022.Intl", "DOM"],
     "types": ["node"],
     "module": "nodenext",
     "moduleDetection": "force",

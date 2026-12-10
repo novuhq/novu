@@ -1,7 +1,24 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { FeatureFlagsService, PinoLogger, RequestLogRepository } from '@novu/application-generic';
+import { ApiAuthSchemeEnum, FeatureFlagsKeysEnum, UserSessionData } from '@novu/shared';
+import { Response } from 'express';
+import type { ErrorDto } from '../../../error-dto';
+import { RequestWithReqId } from '../middleware/request-id.middleware';
+import { buildApiKeyRequestLog } from '../utils/mappers';
+import { getAnalyticsStrategy } from './analytics-logs.interceptor';
 
-const LOG_ANALYTICS_KEY = 'logAnalytics';
+// What a row says when the caller hung up before the response went out: its status code isn't what they saw.
+const CLIENT_CLOSED_REQUEST = 499;
+
+/** What AnalyticsLogsGuard and AllExceptionsFilter leave on a request for its row. */
+export type AnalyticsLogsRequest = RequestWithReqId & {
+  user?: UserSessionData;
+  /** Set by the guard on a route decorated with @LogAnalytics. */
+  _shouldLogAnalytics?: boolean;
+  /** The error the exception filter answered with, for the row of a request made with a secret API key. */
+  _requestLogErrorDto?: ErrorDto;
+};
 
 /**
  * Analytics Logs Guard
@@ -22,28 +39,75 @@ const LOG_ANALYTICS_KEY = 'logAnalytics';
  * 1. Guard runs → sets _shouldLogAnalytics = true
  * 2. QuotaThrottlerInterceptor runs → throws exception
  * 3. AllExceptionsFilter runs → finds _shouldLogAnalytics = true → logs analytics
+ *
+ * Every other request gets its row, if it was made with a secret API key, when its response closes: by then the
+ * session and the final status are known, whichever guard, interceptor or filter answered it. That covers an
+ * idempotent replay, which never reaches AnalyticsLogsInterceptor (a replayed trigger still gets no row), and an
+ * error raised after the handler returned.
  */
 @Injectable()
 export class AnalyticsLogsGuard implements CanActivate {
-  constructor(private reflector: Reflector) {}
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly requestLogRepository: RequestLogRepository,
+    private readonly featureFlagsService: FeatureFlagsService,
+    private readonly logger: PinoLogger
+  ) {
+    this.logger.setContext(this.constructor.name);
+  }
 
   canActivate(context: ExecutionContext): boolean {
-    const shouldLogAnalytics = this.shouldLogAnalytics(context);
+    const request = context.switchToHttp().getRequest<AnalyticsLogsRequest>();
 
-    if (shouldLogAnalytics) {
-      const request = context.switchToHttp().getRequest();
+    if (getAnalyticsStrategy(this.reflector, context) !== undefined) {
       request._shouldLogAnalytics = true;
+    } else if (process.env.IS_ANALYTICS_LOGS_ENABLED === 'true') {
+      const response = context.switchToHttp().getResponse<Response>();
+      const startedAt = Date.now();
+
+      response.once('close', () => {
+        // Caught here: a rejection escaping this listener would take the process down
+        this.logApiKeyRequest(request, response, { startedAt, duration: Date.now() - startedAt }).catch((err) => {
+          this.logger.warn({ err }, 'Failed to log the API key request to ClickHouse');
+        });
+      });
     }
 
     // Always return true - this guard never blocks requests, it only sets metadata
     return true;
   }
 
-  private shouldLogAnalytics(context: ExecutionContext): boolean {
-    // Check if @LogAnalytics() decorator is present on the handler or controller
-    const handlerMetadata = this.reflector.get(LOG_ANALYTICS_KEY, context.getHandler());
-    const classMetadata = this.reflector.get(LOG_ANALYTICS_KEY, context.getClass());
+  /**
+   * Dashboard sessions, Inbox subscribers, keyless calls and keys that never resolved to an environment have no
+   * API key session, so the flag is read only for a request that has one.
+   */
+  private async logApiKeyRequest(
+    req: AnalyticsLogsRequest,
+    res: Response,
+    timing: { startedAt: number; duration: number }
+  ): Promise<void> {
+    const { user } = req;
 
-    return handlerMetadata !== undefined || classMetadata !== undefined;
+    if (user?.scheme !== ApiAuthSchemeEnum.API_KEY) return;
+
+    const isEnabled = await this.featureFlagsService.getFlag({
+      key: FeatureFlagsKeysEnum.IS_API_KEY_REQUEST_LOGS_ENABLED,
+      defaultValue: false,
+      organization: { _id: user.organizationId },
+      environment: { _id: user.environmentId },
+    });
+
+    if (!isEnabled) return;
+
+    const statusCode = res.writableEnded ? res.statusCode : CLIENT_CLOSED_REQUEST;
+    const log = buildApiKeyRequestLog(req, statusCode, user, timing, req._requestLogErrorDto);
+
+    if (!log) return;
+
+    await this.requestLogRepository.create(log, {
+      organizationId: user.organizationId,
+      environmentId: user.environmentId,
+      userId: user._id,
+    });
   }
 }

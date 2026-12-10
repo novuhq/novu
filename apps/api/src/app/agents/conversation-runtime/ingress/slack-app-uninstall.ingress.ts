@@ -1,20 +1,12 @@
-import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { decryptCredentials, PinoLogger } from '@novu/application-generic';
 import { AgentRepository, IntegrationRepository } from '@novu/dal';
 import { Request as ExpressRequest } from 'express';
 import { RemoveSlackWorkspaceInstallationCommand } from '../../channels/slack-uninstall/remove-slack-workspace-installation/remove-slack-workspace-installation.command';
 import { RemoveSlackWorkspaceInstallation } from '../../channels/slack-uninstall/remove-slack-workspace-installation/remove-slack-workspace-installation.usecase';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
-import { esmImport } from '../../shared/util/esm-import';
-import { toWebRequest } from '../../shared/util/express-to-web-request';
 import { resolveAgentPlatform } from '../../shared/util/provider-to-platform';
-
-/** The part of `@chat-adapter/slack/webhook` used here (ESM-only, so loaded through `esmImport`). */
-interface SlackWebhookModule {
-  /** Checks the signature and request age, returns the raw body. */
-  verifySlackRequest(request: Request, options: { signingSecret?: string }): Promise<string>;
-  SlackWebhookVerificationError: new (...args: never[]) => Error;
-}
+import { verifySlackWebhookBody } from './slack-webhook-verification';
 
 interface SlackAppUninstalledPayload {
   team_id?: string;
@@ -65,7 +57,7 @@ export class SlackAppUninstallIngress {
     }
 
     const { signingSecret } = decryptCredentials(integration.credentials);
-    const payload = await this.verify(req, signingSecret);
+    const payload = await verifySlackWebhookBody<SlackAppUninstalledPayload>(req, signingSecret);
     const authorization = payload.authorizations?.[0];
 
     // An org-wide install is keyed by enterprise id, and Slack OAuth stores team ids only.
@@ -93,23 +85,5 @@ export class SlackAppUninstallIngress {
     );
 
     return true;
-  }
-
-  private async verify(req: ExpressRequest, signingSecret?: string): Promise<SlackAppUninstalledPayload> {
-    const { verifySlackRequest, SlackWebhookVerificationError }: SlackWebhookModule =
-      await esmImport('@chat-adapter/slack/webhook');
-
-    let body: string;
-    try {
-      body = await verifySlackRequest(toWebRequest(req), { signingSecret });
-    } catch (err) {
-      if (err instanceof SlackWebhookVerificationError) {
-        throw new UnauthorizedException('Invalid Slack request signature');
-      }
-
-      throw err;
-    }
-
-    return JSON.parse(body) as SlackAppUninstalledPayload;
   }
 }

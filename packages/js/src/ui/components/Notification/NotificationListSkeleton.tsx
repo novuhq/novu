@@ -7,6 +7,7 @@ import { Key } from '../../icons/Key';
 import { Button } from '../primitives/Button';
 import { Motion } from '../primitives/Motion';
 import { SkeletonAvatar, SkeletonText } from '../primitives/Skeleton';
+import { SignInFailedNotice } from '../shared/SignInFailedNotice';
 
 type NotificationListSkeletonProps = {
   loading?: boolean;
@@ -78,7 +79,7 @@ export const NotificationListSkeleton = (props: NotificationListSkeletonProps) =
         />
       </Motion.div>
       <Show when={!props.loading}>
-        <Motion.p
+        <Motion.div
           initial={{ opacity: 0, y: -4, filter: 'blur(4px)' }}
           animate={{ opacity: props.loading ? 0 : 1, y: 0, filter: 'blur(0px)' }}
           transition={{ duration: 0.7, easing: [0.39, 0.24, 0.3, 1], delay: 0.6 }}
@@ -87,12 +88,14 @@ export const NotificationListSkeleton = (props: NotificationListSkeletonProps) =
             className: 'nt-text-center',
           })}
         >
-          {isKeyless() ? (
-            <KeylessEmptyState />
-          ) : (
-            <p data-localization="notifications.emptyNotice">{t('notifications.emptyNotice')}</p>
-          )}
-        </Motion.p>
+          <SignInFailedNotice>
+            {isKeyless() ? (
+              <KeylessEmptyState />
+            ) : (
+              <p data-localization="notifications.emptyNotice">{t('notifications.emptyNotice')}</p>
+            )}
+          </SignInFailedNotice>
+        </Motion.div>
       </Show>
     </div>
   );

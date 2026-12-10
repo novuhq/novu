@@ -1,3 +1,4 @@
+import { createPublicKey, JsonWebKey, KeyObject } from 'node:crypto';
 import {
   buildDefaultSubscriptionIdentifier,
   createContextHash,
@@ -72,6 +73,16 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
     return session.testAgent.post('/v1/inbox/session').send(body);
   }
 
+  async function publishedKey(kid: string | undefined): Promise<KeyObject> {
+    const res = await session.testAgent.get('/.well-known/jwks.json');
+    expect(res.status).to.equal(200);
+    const jwk = (res.body.keys as JsonWebKey[]).find((key) => key.kid === kid);
+    expect(jwk, `kid ${kid} is published`).to.not.equal(undefined);
+    expect(jwk).to.not.have.property('d');
+
+    return createPublicKey({ format: 'jwk', key: jwk as JsonWebKey });
+  }
+
   async function storedSubscriber(subscriberId: string) {
     return subscriberRepository.findOne({ _environmentId: session.environment._id, subscriberId });
   }
@@ -88,7 +99,9 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
 
     expect(res.status, JSON.stringify(res.body)).to.equal(201);
     const { token, contextKeys, applicationIdentifier } = res.body.data;
-    const claims = jwt.verify(token, `${process.env.JWT_SECRET}`) as JwtPayload;
+    const header = jwt.decode(token, { complete: true })?.header;
+    expect(header).to.include({ alg: 'ES256', typ: 'novu-subscriber-session+jwt' });
+    const claims = jwt.verify(token, await publishedKey(header?.kid), { algorithms: ['ES256'] }) as JwtPayload;
     expect(claims.authMethod).to.equal('token');
     expect(claims.aud).to.equal('widget_user');
     expect(claims.iss).to.equal('novu_api');
@@ -99,6 +112,9 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
     expect(claims, 'the session token rides in the socket URL, so it carries keys, not data').not.to.have.property(
       'context'
     );
+    for (const profileField of ['firstName', 'lastName', 'email']) {
+      expect(claims, 'the session never carries the subscriber profile').not.to.have.property(profileField);
+    }
     expect(contextKeys).to.have.members(CONTEXT_KEYS);
     expect(applicationIdentifier).to.equal(session.environment.identifier);
 

@@ -46,6 +46,7 @@ describe('Activity - /activity/requests (GET) #novu-v2', () => {
       auth_type: 'ApiKey',
       duration_ms: 42,
       source: RequestLogSourceEnum.HTTP,
+      api_key_last4: session.apiKey.slice(-4),
     };
   }
 
@@ -77,6 +78,7 @@ describe('Activity - /activity/requests (GET) #novu-v2', () => {
       auth_type: 'ApiKey',
       duration_ms: 42,
       source: RequestLogSourceEnum.HTTP,
+      api_key_last4: session.apiKey.slice(-4),
     };
 
     await requestLogRepository.createMany([requestLog, requestLog], {
@@ -97,6 +99,7 @@ describe('Activity - /activity/requests (GET) #novu-v2', () => {
       method: requestLog.method,
       path: requestLog.path,
       transactionId: requestLog.transaction_id,
+      apiKeyLast4: requestLog.api_key_last4,
       requestBody: requestLog.request_body,
       responseBody: requestLog.response_body,
       url: requestLog.url,
@@ -134,6 +137,7 @@ describe('Activity - /activity/requests (GET) #novu-v2', () => {
       auth_type: 'ApiKey',
       duration_ms: 42,
       source: RequestLogSourceEnum.HTTP,
+      api_key_last4: session.apiKey.slice(-4),
     };
 
     // Create logs with different status codes, URLs, transaction IDs, and timestamps
@@ -269,6 +273,7 @@ describe('Activity - /activity/requests (GET) #novu-v2', () => {
       response_body: '{}',
       auth_type: 'ApiKey',
       duration_ms: 42,
+      api_key_last4: session.apiKey.slice(-4),
     };
 
     const httpLog = { ...baseRequestLog, transaction_id: generateTransactionId(), source: RequestLogSourceEnum.HTTP };
@@ -311,6 +316,104 @@ describe('Activity - /activity/requests (GET) #novu-v2', () => {
       .query({ source: 'not-a-valid-source' });
 
     expect(rejectedResponse.status).to.be.equal(422);
+  });
+
+  it('should filter requests by endpoint, method and secret key ending', async () => {
+    const triggerLog = {
+      ...buildRequestLog(new Date()),
+      url_pattern: '/v1/events/trigger',
+      method: 'POST',
+      api_key_last4: 'aaaa',
+    };
+    const bulkTriggerLog = {
+      ...buildRequestLog(new Date()),
+      url_pattern: '/v1/events/trigger/bulk',
+      method: 'POST',
+      api_key_last4: 'bbbb',
+    };
+    const subscriberLog = {
+      ...buildRequestLog(new Date()),
+      url_pattern: '/v2/subscribers/:subscriberId',
+      method: 'GET',
+      api_key_last4: 'aaaa',
+      transaction_id: '',
+    };
+    const underscoreLog = {
+      ...buildRequestLog(new Date()),
+      url_pattern: '/v1/test_endpoint',
+      method: 'DELETE',
+      api_key_last4: 'cccc',
+    };
+    await seedRequestLogs([triggerLog, bulkTriggerLog, subscriberLog, underscoreLog]);
+
+    async function listRequests(query: Record<string, string>): Promise<RequestLogResponseDto[]> {
+      const { body } = await session.testAgent.get('/v1/activity/requests').query(query).expect(200);
+      expect(body.total, JSON.stringify(query)).to.equal(body.data.length);
+
+      return body.data;
+    }
+
+    const byEndpoint = await listRequests({ endpoint: 'events/trigger' });
+    expect(byEndpoint.map((log) => log.urlPattern)).to.have.members(['/v1/events/trigger', '/v1/events/trigger/bulk']);
+
+    const byUnderscore = await listRequests({ endpoint: '_' });
+    expect(
+      byUnderscore.map((log) => log.urlPattern),
+      'an underscore is not a LIKE wildcard'
+    ).to.deep.equal(['/v1/test_endpoint']);
+
+    const byUrlPattern = await listRequests({ urlPattern: '/v1/events/trigger' });
+    expect(
+      byUrlPattern.map((log) => log.urlPattern),
+      'urlPattern stays an exact match'
+    ).to.deep.equal(['/v1/events/trigger']);
+
+    const byMethod = await listRequests({ method: 'post' });
+    expect(byMethod.map((log) => log.method)).to.deep.equal(['POST', 'POST']);
+
+    const byKeyEnding = await listRequests({ apiKeyLast4: 'aaaa' });
+    expect(byKeyEnding.map((log) => log.urlPattern)).to.have.members([
+      '/v1/events/trigger',
+      '/v2/subscribers/:subscriberId',
+    ]);
+    expect(byKeyEnding.map((log) => log.apiKeyLast4)).to.deep.equal(['aaaa', 'aaaa']);
+    const subscriberRow = byKeyEnding.find((log) => log.urlPattern === '/v2/subscribers/:subscriberId');
+    expect(subscriberRow?.transactionId, 'a request without a transaction').to.equal(null);
+
+    const combined = await listRequests({ endpoint: 'trigger', method: 'POST', apiKeyLast4: 'bbbb' });
+    expect(combined.map((log) => log.urlPattern)).to.deep.equal(['/v1/events/trigger/bulk']);
+
+    for (const query of [{ method: 'FETCH' }, { apiKeyLast4: 'abc' }, { apiKeyLast4: 'ab%c' }, { endpoint: 'a b' }]) {
+      await session.testAgent.get('/v1/activity/requests').query(query).expect(422);
+    }
+  });
+
+  it('should find a request by one transaction id of a bulk trigger, or by part of an id', async () => {
+    const bulkTransactionIds = [generateTransactionId(), generateTransactionId(), generateTransactionId()];
+    const bulkTriggerLog = {
+      ...buildRequestLog(new Date()),
+      url_pattern: '/v1/events/trigger/bulk',
+      transaction_id: bulkTransactionIds.join(','),
+    };
+    const triggerLog = buildRequestLog(new Date());
+    await seedRequestLogs([bulkTriggerLog, triggerLog]);
+
+    const { body: byBulkId } = await session.testAgent
+      .get('/v1/activity/requests')
+      .query({ transactionId: bulkTransactionIds[1] })
+      .expect(200);
+
+    expect(byBulkId.total).to.equal(1);
+    expect(byBulkId.data[0].transactionId).to.equal(bulkTriggerLog.transaction_id);
+
+    const partialId = triggerLog.transaction_id.slice(4, -2);
+    const { body: byPartialId } = await session.testAgent
+      .get('/v1/activity/requests')
+      .query({ transactionId: partialId })
+      .expect(200);
+
+    expect(byPartialId.total, 'a partial id falls back to a contains match').to.equal(1);
+    expect(byPartialId.data[0].transactionId).to.equal(triggerLog.transaction_id);
   });
 
   it("should only return logs inside the plan's retention window when createdGte is omitted", async () => {
@@ -379,6 +482,7 @@ describe('Activity - /activity/requests (GET) #novu-v2', () => {
     const { body: businessBody } = await session.testAgent.get(`/v1/activity/requests/${requestId}`).expect(200);
 
     expect(businessBody.data.request.transactionId).to.equal(threeDaysOldLog.transaction_id);
+    expect(businessBody.data.request.apiKeyLast4).to.equal(session.apiKey.slice(-4));
   });
 });
 

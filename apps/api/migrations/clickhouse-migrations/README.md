@@ -148,7 +148,8 @@ docker exec -it clickhouse_main clickhouse-client --query "SELECT * FROM \`novu-
 Current tables managed by migrations:
 - `step_runs` - Individual step executions within workflows
 - `traces` - Event traces for debugging and monitoring
-- `requests` - HTTP request logs
+- `requests_v2` - HTTP request logs (API key requests and inbound mail)
+- `requests` - Legacy HTTP request logs; the `requests_to_requests_v2_mv` view copies new rows into `requests_v2`
 - `workflow_runs` - Complete workflow execution instances
 
 For detailed schema definitions, see the TypeScript schema files in:
