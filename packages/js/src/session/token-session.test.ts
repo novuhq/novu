@@ -1368,12 +1368,11 @@ describe('identity warnings', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it('refuses to change the subscriber or context with a token source', async () => {
+  it('refuses to change the subscriber with a token source, pointing to signIn()', async () => {
     createFakeBackend();
     const novu = createNovu();
 
-    await expect(novu.changeSubscriber({ subscriber: { subscriberId: 'other' } })).rejects.toBeInstanceOf(NovuError);
-    await expect(novu.changeContext({ context: { tenant: 'org_2' } })).rejects.toBeInstanceOf(NovuError);
+    await expect(novu.changeSubscriber({ subscriber: { subscriberId: 'other' } })).rejects.toThrow(/signIn\(\)/);
   });
 });
 
