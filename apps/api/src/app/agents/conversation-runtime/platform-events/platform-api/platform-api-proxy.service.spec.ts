@@ -13,10 +13,11 @@ const scope = {
 describe('PlatformApiProxyService', () => {
   let fetchStub: sinon.SinonStub;
   let service: PlatformApiProxyService;
+  let logger: { setContext: sinon.SinonStub; info: sinon.SinonStub; warn: sinon.SinonStub };
 
   beforeEach(() => {
     fetchStub = sinon.stub(globalThis, 'fetch');
-    const logger = { setContext: sinon.stub(), info: sinon.stub(), warn: sinon.stub() };
+    logger = { setContext: sinon.stub(), info: sinon.stub(), warn: sinon.stub() };
     service = new PlatformApiProxyService(
       logger as never,
       { findOne: sinon.stub().resolves({ _id: 'agent-1' }) } as never,
@@ -49,6 +50,33 @@ describe('PlatformApiProxyService', () => {
     const [url, init] = fetchStub.firstCall.args;
     expect(String(url)).to.equal('https://slack.com/api/chat.unfurl');
     expect(init.headers.Authorization).to.equal('Bearer xoxb-1');
+  });
+
+  it("logs Slack's ok flag and error code, and warns when the call failed inside a 200", async () => {
+    fetchStub.resolves(
+      new Response(JSON.stringify({ ok: false, error: 'cannot_unfurl_url' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+
+    await call();
+
+    expect(logger.info.called).to.equal(false);
+    const [fields, message] = logger.warn.firstCall.args;
+    expect(message).to.equal('Platform API call');
+    expect(fields).to.include({ status: 200, platformOk: false, platformError: 'cannot_unfurl_url' });
+  });
+
+  it('logs a successful call at info', async () => {
+    fetchStub.resolves(
+      new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } })
+    );
+
+    await call();
+
+    expect(logger.warn.called).to.equal(false);
+    expect(logger.info.firstCall.args[0]).to.include({ status: 200, platformOk: true });
   });
 
   it('stops reading a streamed body as soon as it passes 5 MB', async () => {

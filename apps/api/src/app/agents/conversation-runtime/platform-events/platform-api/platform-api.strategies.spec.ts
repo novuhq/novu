@@ -2,6 +2,27 @@ import { expect } from 'chai';
 import { isBlockedSlackMethod, platformApiStrategyFor, resolvePlatformApiUrl } from './platform-api.strategies';
 
 describe('platform API strategies', () => {
+  describe('Slack outcomeOf', () => {
+    const { outcomeOf } = platformApiStrategyFor('slack')!;
+
+    it('reads the ok flag, error and warning codes', () => {
+      expect(outcomeOf({ ok: false, error: 'cannot_unfurl_url' })).to.deep.equal({
+        ok: false,
+        error: 'cannot_unfurl_url',
+      });
+      expect(outcomeOf({ ok: true, warning: 'missing_charset,superfluous_charset' })).to.deep.equal({
+        ok: true,
+        warning: 'missing_charset,superfluous_charset',
+      });
+    });
+
+    it('keeps anything that is not a short code out of the log', () => {
+      expect(outcomeOf({ ok: false, error: 'Hello <@U1>, see https://x.io' })).to.deep.equal({ ok: false });
+      expect(outcomeOf('plain text')).to.deep.equal({});
+      expect(outcomeOf([{ ok: true }])).to.deep.equal({});
+    });
+  });
+
   describe('resolvePlatformApiUrl', () => {
     const slack = {
       baseUrl: () => 'https://slack.com/api/',

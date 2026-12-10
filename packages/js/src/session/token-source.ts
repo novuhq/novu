@@ -17,10 +17,29 @@ export type TokenRequest = { context?: ContextIds; topicKey?: never } | { topicK
  */
 export type GetToken = (request: TokenRequest) => Promise<string | null>;
 
+export const TOKEN_SOURCE_TIMEOUT_MS = 10_000;
+
+type FetchToken = (request: TokenRequest, signal: AbortSignal) => Promise<string | null>;
+
+export function withTimeout(fetchToken: FetchToken, source: string): GetToken {
+  return (request) => {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new NovuError(`${source} did not answer within ${TOKEN_SOURCE_TIMEOUT_MS / 1000} s`, undefined));
+        controller.abort();
+      }, TOKEN_SOURCE_TIMEOUT_MS);
+    });
+
+    return Promise.race([fetchToken(request, controller.signal), timeout]).finally(() => clearTimeout(timer));
+  };
+}
+
 const SIGNED_OUT_STATUSES = [401, 403];
 
-export function fromTokenEndpoint(url: string): GetToken {
-  return async (request) => {
+export function fromTokenEndpoint(url: string): FetchToken {
+  return async (request, signal) => {
     let response: Response;
     try {
       response = await fetch(url, {
@@ -28,6 +47,7 @@ export function fromTokenEndpoint(url: string): GetToken {
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(request),
+        signal,
       });
     } catch (error) {
       throw new NovuError(`Failed to reach the token endpoint ${url}`, error);

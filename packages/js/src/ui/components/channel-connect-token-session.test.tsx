@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NovuOptions } from '../../types';
+import { NovuError } from '../../utils/errors';
 import { NovuUI } from '../novuUI';
 import { TOOLTIP_OPEN_DELAY_MS } from './primitives/Tooltip/TooltipRoot';
 import type { novuComponents } from './Renderer';
@@ -19,6 +20,7 @@ type Request = { method: string; path: string; search: URLSearchParams; body?: R
 
 const createBackend = ({ contextKeys = ['tenant:acme'] }: { contextKeys?: string[] } = {}) => {
   const requests: Request[] = [];
+  let tokenRouteStatus = 200;
   let sessions = 0;
   let rejectNext = false;
   let releaseSession: () => void = () => {};
@@ -29,7 +31,9 @@ const createBackend = ({ contextKeys = ['tenant:acme'] }: { contextKeys?: string
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.startsWith(TOKEN_ENDPOINT)) {
-      return json({ token: 'login-token' });
+      return tokenRouteStatus === 200
+        ? json({ token: 'login-token' })
+        : ({ ok: false, status: tokenRouteStatus, json: async () => ({ message: 'down' }) } as unknown as Response);
     }
     if (url.includes('/inbox/session')) {
       await sessionGate;
@@ -60,7 +64,7 @@ const createBackend = ({ contextKeys = ['tenant:acme'] }: { contextKeys?: string
 
       return { ok: false, status: 401, json: async () => ({ message: 'expired' }) } as unknown as Response;
     }
-    if (parsed.pathname.endsWith('/oauth')) {
+    if (parsed.pathname.endsWith('/oauth') || parsed.pathname.endsWith('/channel-endpoints/link')) {
       return json({ data: { url: 'https://slack.com/oauth/v2/authorize?state=abc' } });
     }
     if (parsed.pathname.includes('/channel-connections/')) {
@@ -78,14 +82,26 @@ const createBackend = ({ contextKeys = ['tenant:acme'] }: { contextKeys?: string
     rejectNextRequest: () => {
       rejectNext = true;
     },
+    setTokenRouteStatus: (status: number) => {
+      tokenRouteStatus = status;
+    },
   };
 };
 
 const flush = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const TOKEN_OPTIONS: NovuOptions = { applicationIdentifier: 'app', getToken: async () => 'login-token' };
+const TOKEN_ENDPOINT_OPTIONS: NovuOptions = { applicationIdentifier: 'app', tokenEndpoint: TOKEN_ENDPOINT };
 
-const mount = <T extends 'SlackConnectButton' | 'MsTeamsConnectButton' | 'SlackLinkUser' | 'MsTeamsLinkUser'>(
+const mount = <
+  T extends
+    | 'SlackConnectButton'
+    | 'MsTeamsConnectButton'
+    | 'SlackLinkUser'
+    | 'MsTeamsLinkUser'
+    | 'TelegramConnectButton'
+    | 'ConnectChat',
+>(
   name: T,
   props: ComponentProps<(typeof novuComponents)[T]>,
   options: NovuOptions = TOKEN_OPTIONS
@@ -338,6 +354,182 @@ describe('channel connect components on a token session', () => {
 
     novuUI.unmount();
     warn.mockRestore();
+  });
+
+  it.each([
+    {
+      name: 'SlackConnectButton' as const,
+      onError: 'onConnectError',
+      action: '/inbox/channel-connections/oauth',
+      lookup: (r: Request) => r.path === '/inbox/channel-connections/chconn-slack-default-user_1',
+    },
+    {
+      name: 'MsTeamsConnectButton' as const,
+      onError: 'onConnectError',
+      action: '/inbox/channel-connections/oauth',
+      lookup: (r: Request) => r.path === '/inbox/channel-connections/chconn-msteams-default-user_1',
+    },
+    {
+      name: 'SlackLinkUser' as const,
+      onError: 'onLinkError',
+      action: '/inbox/channel-endpoints/oauth',
+      lookup: (r: Request) => r.search.get('connectionIdentifier') === 'chconn-slack-default-user_1',
+    },
+    {
+      name: 'MsTeamsLinkUser' as const,
+      onError: 'onLinkError',
+      action: '/inbox/channel-endpoints/oauth',
+      lookup: (r: Request) => r.search.get('connectionIdentifier') === 'chconn-msteams-default-user_1',
+    },
+    {
+      name: 'TelegramConnectButton' as const,
+      onError: 'onConnectError',
+      action: '/inbox/channel-endpoints/link',
+      lookup: (r: Request) => r.search.get('providerId') === 'telegram' && r.search.get('subscriberId') === 'user_1',
+    },
+    {
+      name: 'ConnectChat' as const,
+      onError: 'onConnectError',
+      action: '/inbox/channel-connections/oauth',
+      lookup: (r: Request) => r.path === '/inbox/channel-connections/chat-conn',
+      props: { connectionIdentifier: 'chat-conn' },
+    },
+  ])(
+    '$name reports a token route that answers 500, signs in again on click, and connects on the next click',
+    async ({ name, onError, action, lookup, props }) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const backend = createBackend();
+      backend.setTokenRouteStatus(500);
+      backend.releaseSession();
+      vi.stubGlobal('fetch', backend.fetchMock);
+      const onErrorSpy = vi.fn();
+      const { novuUI, element } = mount(
+        name,
+        { integrationIdentifier: 'chat-int', ...props, [onError]: onErrorSpy } as never,
+        TOKEN_ENDPOINT_OPTIONS
+      );
+
+      await flush();
+      const button = findButton(element);
+      expect(button.disabled).toBe(false);
+      expect(onErrorSpy).toHaveBeenCalledTimes(1);
+      expect(onErrorSpy.mock.calls[0][0]).toBeInstanceOf(NovuError);
+      expect(String(onErrorSpy.mock.calls[0][0])).toContain('answered 500');
+      expect(backend.requests).toEqual([]);
+
+      backend.setTokenRouteStatus(200);
+      button.click();
+      await flush();
+
+      expect(backend.sessionCount()).toBe(1);
+      expect(backend.requests.filter(lookup)).toHaveLength(1);
+      expect(backend.requests.some((r) => r.path === action)).toBe(false);
+
+      findButton(element).click();
+      await flush();
+
+      expect(backend.requests.some((r) => r.path === action)).toBe(true);
+      expect(onErrorSpy).toHaveBeenCalledTimes(1);
+
+      novuUI.unmount();
+      warn.mockRestore();
+    }
+  );
+
+  it('reports a failed sign-in once, also when its props change and other components mount', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const backend = createBackend();
+    backend.setTokenRouteStatus(500);
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const onConnectError = vi.fn();
+    const { novuUI, element } = mount(
+      'SlackConnectButton',
+      { integrationIdentifier: 'slack-int', onConnectError },
+      TOKEN_ENDPOINT_OPTIONS
+    );
+    await flush();
+    expect(onConnectError).toHaveBeenCalledTimes(1);
+
+    const replacement = vi.fn();
+    novuUI.mountComponent({
+      name: 'SlackConnectButton',
+      element,
+      props: { integrationIdentifier: 'slack-int', onConnectError: replacement },
+    });
+    const other = document.createElement('div');
+    document.body.appendChild(other);
+    novuUI.mountComponent({ name: 'TelegramConnectButton', element: other, props: { integrationIdentifier: 'tg' } });
+    await flush();
+
+    expect(onConnectError).toHaveBeenCalledTimes(1);
+    expect(replacement).not.toHaveBeenCalled();
+
+    novuUI.unmount();
+    warn.mockRestore();
+  });
+
+  it('every button on the page shows the retry one click started, and asks the token route once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const backend = createBackend();
+    backend.setTokenRouteStatus(500);
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const novuUI = new NovuUI({ options: TOKEN_ENDPOINT_OPTIONS });
+    const elements = (['SlackConnectButton', 'MsTeamsConnectButton', 'TelegramConnectButton'] as const).map((name) => {
+      const element = document.createElement('div');
+      document.body.appendChild(element);
+      novuUI.mountComponent({ name, element, props: { integrationIdentifier: 'chat-int' } });
+
+      return element;
+    });
+    await flush();
+    const tokenRouteCalls = () =>
+      backend.fetchMock.mock.calls.filter(([url]) => String(url).startsWith(TOKEN_ENDPOINT));
+    const callsAfterOutage = tokenRouteCalls().length;
+    expect(elements.map((element) => element.querySelector('button') !== null)).toEqual([true, true, true]);
+
+    backend.setTokenRouteStatus(200);
+    findButton(elements[0]).click();
+    await flush(0);
+
+    expect(elements.map((element) => element.querySelector('button'))).toEqual([null, null, null]);
+    backend.releaseSession();
+    await flush();
+
+    expect(tokenRouteCalls().length).toBe(callsAfterOutage + 1);
+    expect(backend.sessionCount()).toBe(1);
+    expect(elements.map((element) => findButton(element).textContent)).toEqual([
+      'Connect Slack',
+      'Connect MS Teams',
+      'Connect Telegram',
+    ]);
+
+    novuUI.unmount();
+    warn.mockRestore();
+  });
+
+  it('SlackConnectButton reports a click after the token route refused the user as signed out', async () => {
+    const backend = createBackend();
+    backend.setTokenRouteStatus(401);
+    backend.releaseSession();
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const onConnectError = vi.fn();
+    const { novuUI, element } = mount(
+      'SlackConnectButton',
+      { integrationIdentifier: 'slack-int', onConnectError },
+      TOKEN_ENDPOINT_OPTIONS
+    );
+
+    await flush();
+    expect(onConnectError).not.toHaveBeenCalled();
+    findButton(element).click();
+    await flush();
+
+    expect(onConnectError).toHaveBeenCalledTimes(1);
+    expect(onConnectError.mock.calls[0][0]).toMatchObject({ name: 'SignedOutError' });
+    expect(backend.sessionCount()).toBe(0);
+    expect(backend.requests).toEqual([]);
+
+    novuUI.unmount();
   });
 
   it('connect components with a hash use their context prop and do not warn', async () => {

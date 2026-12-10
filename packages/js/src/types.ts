@@ -387,7 +387,8 @@ type TokenSourceOptions =
        * client asks again every 10 seconds.
        *
        * Return `null` when nobody is signed in: the client signs out until `novu.signIn()`. An error thrown for a login token means the
-       * token could not be fetched; it surfaces as a session error and the client tries again 10 seconds later.
+       * token could not be fetched; it surfaces as a session error and the client tries again 10 seconds later. A call
+       * that does not answer within 10 seconds counts as such an error, and its late answer is ignored.
        *
        * It receives `{}` for a login token (`{ context }` when `context` is set; mint the token for it if the user may
        * use it) and `{ topicKey }` when the user subscribes to a topic. Answer a topic request with a grant minted by
@@ -405,9 +406,9 @@ type TokenSourceOptions =
  * A token is renewed 60 seconds before it expires, so mint tokens that live well over 2 minutes (`expiresIn`);
  * shorter ones are renewed on almost every request.
  *
- * When getting a token fails (a 5xx, a network error, a thrown error), calls made in the next 10 seconds fail at once
- * with a session error and a console warning. The user and their data stay, and the first call after that tries
- * again.
+ * When getting a token fails (a 5xx, a network error, a thrown error, or no answer within 10 seconds), calls made in
+ * the next 10 seconds fail at once with a session error and a console warning. The user and their data stay, and the
+ * first call after that tries again.
  *
  * On sign-out, call `novu.signOut()` (`useNovu().signOut()` in React), or drop the `Novu` instance (unmount
  * `NovuProvider` or change its `key`). A token route that answers 401 or 403, or a `getToken` that returns `null`,

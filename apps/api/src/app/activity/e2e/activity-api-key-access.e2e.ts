@@ -40,6 +40,7 @@ describe('Activity - API key access #novu-v2', () => {
           auth_type: 'ApiKey',
           duration_ms: 12,
           source: RequestLogSourceEnum.HTTP,
+          api_key_last4: session.apiKey.slice(-4),
         },
       ],
       {
@@ -53,7 +54,7 @@ describe('Activity - API key access #novu-v2', () => {
     expect(list.data).to.have.length(1);
 
     const { body: detail } = await withApiKey(`/v1/activity/requests/${list.data[0].id}`).expect(200);
-    expect(detail.data.request.transactionId).to.equal(transactionId);
+    expect(detail.data.request).to.include({ transactionId, apiKeyLast4: session.apiKey.slice(-4) });
   });
 
   it('lists workflow runs and looks up a run with an API key', async () => {

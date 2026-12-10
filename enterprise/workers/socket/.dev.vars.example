@@ -1,8 +1,11 @@
 # Copy to .dev.vars (gitignored), then fill from your local API env:
 #   cp .dev.vars.example .dev.vars
 #
-# JWT_SECRET       = apps/api/src/.env → JWT_SECRET
+# JWT_SECRET       = apps/api/src/.env → JWT_SECRET (verifies hash sessions)
 # INTERNAL_API_KEY = apps/api/src/.env → INTERNAL_SERVICES_API_KEY
+#
+# Token sessions are verified with the public keys the API publishes at API_URL/.well-known/jwks.json
+# (API_URL is set per environment in wrangler.jsonc). Never put NOVU_TOKEN_SIGNING_KEYS here.
 
 JWT_SECRET=
 INTERNAL_API_KEY=

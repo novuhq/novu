@@ -147,6 +147,11 @@ overrides:
   '@babel/core@>7.0.0 <8.0.0': 7.29.7
   prismjs@<=1.29.0: 1.30.0
   mongodb@>=4.0.0 <5.0.0: 5.9.2
+  # GHSA-77w5-j825-v4qm (high): MongoDB Node.js driver timeout can expose
+  # other users' database replies. Patched in 6.22.0 (minor bump within the
+  # 6.x line, keeping bson ^6 compatibility with mongoose 8.x, better-auth,
+  # and @langchain/langgraph-checkpoint-mongodb).
+  mongodb@>=6.11.0 <6.22.0: ^6.22.0
   form-data@<2.5.6: ^2.5.6
   form-data@>=3.0.0 <3.0.5: ^3.0.5
   form-data@>=4.0.0 <4.0.6: ^4.0.6

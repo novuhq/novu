@@ -3,6 +3,7 @@ import { PinoLogger } from '@novu/application-generic';
 import { ApiAuthSchemeEnum, NONE_AUTH_SCHEME } from '@novu/shared';
 import { normalizeRoutePath } from '../../auth/api-key-revocation/api-key-revocation.policy';
 import { addNewRelicRequestAttributes } from '../../auth/services/passport/newrelic.util';
+import { getApiKeyLast4 } from '../utils/api-key-last4';
 import { getClientIp } from '../utils/client-ip';
 
 /** The request as the guards leave it: the session on `user`, and the first word of `Authorization` on `authScheme`. */
@@ -20,11 +21,9 @@ type AccessLogRequest = IncomingMessage & {
 
 export const ACCESS_LOG_MESSAGE = 'request completed';
 
-const API_KEY_HEADER_PREFIX = `${ApiAuthSchemeEnum.API_KEY} `;
 const KNOWN_AUTH_SCHEMES: ReadonlySet<string> = new Set([...Object.values(ApiAuthSchemeEnum), NONE_AUTH_SCHEME]);
 const UNKNOWN_AUTH_SCHEME = 'unknown';
 const MAX_HEADER_LENGTH = 256;
-const MIN_API_KEY_LENGTH = 16;
 // Every value the environment validation reads as false.
 const DISABLED_VALUES: ReadonlySet<string> = new Set(['false', 'f', 'no', 'off', '0']);
 
@@ -152,21 +151,4 @@ function getHeader(req: IncomingMessage, name: string): string | undefined {
   const value = req.headers[name];
 
   return typeof value === 'string' ? value.slice(0, MAX_HEADER_LENGTH) : undefined;
-}
-
-/**
- * The ending of the secret key the request was sent with, the way the API Keys page shows a key. Read from the
- * header and not from the session, so a rejected key is identified too. Nothing for a value too short to be a key,
- * which its last characters would mostly give away.
- */
-function getApiKeyLast4(req: IncomingMessage): string | undefined {
-  const { authorization } = req.headers;
-
-  if (typeof authorization !== 'string' || !authorization.startsWith(API_KEY_HEADER_PREFIX)) {
-    return undefined;
-  }
-
-  const apiKey = authorization.slice(API_KEY_HEADER_PREFIX.length);
-
-  return apiKey.length >= MIN_API_KEY_LENGTH ? apiKey.slice(-4) : undefined;
 }

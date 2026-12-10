@@ -82,7 +82,8 @@ export class EnvironmentsController {
   @ApiOperation({
     summary: 'Publish resources to target environment',
     description:
-      'Publishes all workflows and resources from the development environment to the target environment. Optionally specify specific resources to publish or use dryRun mode to preview changes.',
+      'Publishes all workflows and resources from the development environment to the target environment. Optionally specify specific resources to publish or use dryRun mode to preview changes. ' +
+      'When authenticating with an API key, use the secret key of the target environment: an API key can only publish to its own environment, and only from the Development environment.',
   })
   @ApiParam({
     name: 'targetEnvironmentId',
@@ -116,7 +117,8 @@ export class EnvironmentsController {
   @ApiOperation({
     summary: 'Compare resources between environments',
     description:
-      'Compares workflows and other resources between the development and target environments, returning detailed diff information including additions, modifications, and deletions.',
+      'Compares workflows and other resources between the development and target environments, returning detailed diff information including additions, modifications, and deletions. ' +
+      'When authenticating with an API key, use the secret key of the target environment.',
   })
   @ApiParam({
     name: 'targetEnvironmentId',

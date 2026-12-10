@@ -1,5 +1,5 @@
 import { ClickHouseClient, ClickHouseSettings, createClient, PingResult } from '@clickhouse/client';
-import { BeforeApplicationShutdown, Injectable } from '@nestjs/common';
+import { Injectable, OnApplicationShutdown } from '@nestjs/common';
 
 export { ClickHouseClient };
 
@@ -13,7 +13,7 @@ export type InsertOptions = {
 };
 
 @Injectable()
-export class ClickHouseService implements BeforeApplicationShutdown {
+export class ClickHouseService implements OnApplicationShutdown {
   private _client: ClickHouseClient | undefined;
 
   async init() {
@@ -64,7 +64,8 @@ export class ClickHouseService implements BeforeApplicationShutdown {
     return this._client;
   }
 
-  async beforeApplicationShutdown(signal?: string) {
+  // After every beforeApplicationShutdown hook, so ClickHouseBatchService's final flush still has a client.
+  async onApplicationShutdown(signal?: string) {
     if (!this._client) {
       return;
     }

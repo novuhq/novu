@@ -39,16 +39,6 @@ import { ProcessBulkTrigger, ProcessBulkTriggerCommand } from './usecases/proces
 import { SendTestEmail, SendTestEmailCommand } from './usecases/send-test-email';
 import { TriggerEventToAll, TriggerEventToAllCommand } from './usecases/trigger-event-to-all';
 
-function RequestAnalytics(strategy: AnalyticsStrategyEnum = AnalyticsStrategyEnum.BASIC) {
-  return (_target: any, _propertyKey: string, descriptor: PropertyDescriptor) => {
-    // Set analytics strategy as a property on the method
-    const originalMethod = descriptor.value;
-    originalMethod._analyticsStrategy = strategy;
-
-    return descriptor;
-  };
-}
-
 @ThrottlerCategory(ApiRateLimitCategoryEnum.TRIGGER)
 @ResourceCategory(ResourceEnum.EVENTS)
 @RequireAuthentication()
@@ -86,7 +76,6 @@ export class EventsController {
   @ExternalApiAccessible()
   @OAuthAccessible()
   @Post('/trigger')
-  @RequestAnalytics(AnalyticsStrategyEnum.EVENTS)
   @LogAnalytics(AnalyticsStrategyEnum.EVENTS)
   @ApiResponse(TriggerEventResponseDto, 201)
   @ApiResponse(PayloadValidationExceptionDto, 400, false, false, {
@@ -131,12 +120,11 @@ export class EventsController {
       })
     );
 
-    return result as unknown as TriggerEventResponseDto;
+    return result;
   }
 
   @ExternalApiAccessible()
   @ThrottlerCost(ApiRateLimitCostEnum.BULK)
-  @RequestAnalytics(AnalyticsStrategyEnum.EVENTS_BULK)
   @LogAnalytics(AnalyticsStrategyEnum.EVENTS_BULK)
   @Post('/trigger/bulk')
   @OAuthAccessible()
@@ -175,7 +163,6 @@ export class EventsController {
 
   @ExternalApiAccessible()
   @ThrottlerCost(ApiRateLimitCostEnum.BULK)
-  @RequestAnalytics(AnalyticsStrategyEnum.EVENTS)
   @LogAnalytics(AnalyticsStrategyEnum.EVENTS)
   @Post('/trigger/broadcast')
   @ApiResponse(TriggerEventResponseDto)
