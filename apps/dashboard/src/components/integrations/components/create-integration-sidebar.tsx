@@ -13,12 +13,7 @@ import { QueryKeys } from '../../../utils/query-keys';
 import { buildRoute, ROUTES } from '../../../utils/routes';
 import { Button } from '../../primitives/button';
 import { UnsavedChangesAlertDialog } from '../../unsaved-changes-alert-dialog';
-import {
-  IntegrationFormData,
-  type JustConnectedState,
-  type NewWebhookSecretState,
-  type QuickSetupResult,
-} from '../types';
+import { IntegrationFormData, type NewWebhookSecretState, type QuickSetupResult } from '../types';
 import { AddProviderPicker, type ChannelFilter } from './add-provider-picker';
 import { useCustomSmtpCreated } from './hooks/use-custom-smtp-created';
 import { useIntegrationList } from './hooks/use-integration-list';
@@ -35,8 +30,6 @@ import { handleIntegrationError } from './utils/handle-integration-error';
 import {
   ACTIVITY_TRACKING_ENABLER,
   cleanCredentials,
-  getTestSendKind,
-  type TestSendKind,
   tracksDeliveryAfterCreate,
   usesProviderSetupLayout,
 } from './utils/helpers';
@@ -55,31 +48,6 @@ function getTrackingWarning(outcome: DeliveryWebhookOutcome, providerName: strin
   return outcome === 'unsigned'
     ? `Novu added the webhooks but couldn’t read the signing key. Add it on the integration so ${providerName}’s events are verified.`
     : `Copy the webhook URL from the integration and add it in ${providerName} to track delivery.`;
-}
-
-/** The integration the form just created, and what creating would otherwise have done right away. */
-type CreatedState = {
-  integrationId: string;
-  finish: () => void;
-  /**
-   * Opens the integration with whatever `finish` would have handed over, such as a generated webhook secret the
-   * integration only returns masked. Left out, the integration just opens.
-   */
-  openSettings?: () => void;
-};
-
-/**
- * Runs `finish`, or, for a provider with a test send, opens the new integration's drawer, where the test lives, so the
- * user can try it right away.
- */
-function finishOrOpen(
-  created: CreatedState,
-  testSendKind: TestSendKind | undefined,
-  openIntegration: (integrationId: string) => void
-) {
-  if (!testSendKind) created.finish();
-  else if (created.openSettings) created.openSettings();
-  else openIntegration(created.integrationId);
 }
 
 function isTrackingOn(data: IntegrationFormData) {
@@ -206,15 +174,6 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
   /** Bumped on every reset, so a reply from an abandoned setup can tell it is stale and do nothing. */
   const setupAttemptRef = useRef(0);
 
-  const testSendKind = getTestSendKind(provider?.id);
-  /** Closes the sheet on the integration it just connected, whose drawer points out the test send. */
-  const openConnectedIntegration = (integrationId: string) => {
-    setIsSheetOpen(false);
-    navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId }), {
-      state: { justConnected: true } satisfies JustConnectedState,
-    });
-  };
-
   // A new provider, or going back to the list, starts a fresh setup.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the provider or step changes.
   useEffect(() => {
@@ -332,21 +291,11 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
         environment
       );
     },
-    onSuccess: (_updated, { integrationId }) => {
+    onSuccess: () => {
       refreshIntegrations();
       showSuccessToast(`${provider?.displayName ?? 'Integration'} connected`);
-      // A quick setup with a test send (WhatsApp) opens the integration, like a provider the form creates.
-      finishOrOpen(
-        {
-          integrationId,
-          finish: () => {
-            setIsSheetOpen(false);
-            navigate(ROUTES.INTEGRATIONS);
-          },
-        },
-        testSendKind,
-        openConnectedIntegration
-      );
+      setIsSheetOpen(false);
+      navigate(ROUTES.INTEGRATIONS);
     },
     onError: (error: unknown) => handleIntegrationError(error, 'update'),
   });
@@ -411,11 +360,8 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
       showSuccessToast('Telegram bot connected from your phone');
       // Direct close (skip `useUnsavedChangesAlertDialog`) — the user explicitly
       // opted into the mobile flow, so confirming "discard changes" is noisy.
-      // The bot opens in its drawer, which points out its test send.
       setIsSheetOpen(false);
-      navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId: newOne._id }), {
-        state: { justConnected: true } satisfies JustConnectedState,
-      });
+      navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId: newOne._id }));
     }
   }, [isTelegramCreateStep, integrations, navigate]);
   const {
@@ -459,28 +405,14 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
         await setPrimaryIntegration({ integrationId: integration.data._id });
       }
 
-      // With a test send the integration's drawer opens on it.
       // The form made this one, so the watch for a bot connected from a phone leaves it alone.
       hasHandledAutoConnectRef.current = true;
-      const finishWith = (finish: () => void, openSettings?: () => void) =>
-        finishOrOpen(
-          { integrationId: integration.data._id, finish, openSettings },
-          testSendKind,
-          openConnectedIntegration
-        );
 
       if (usesSetupLayout && tracksDeliveryAfterCreate(provider.id) && isTrackingAvailable && isTrackingOn(data)) {
         const webhook =
           data.setupMode === 'manual' ? 'manual' : await addDeliveryWebhook(integration.data._id, data.environmentId);
-        const reportTracking = (opensIntegration: boolean) => {
-          setIsSheetOpen(false);
-          reportDeliveryTracking(webhook, integration.data._id, data.configurations?.[SIGNING_KEY], opensIntegration);
-        };
-        // Opening the integration for its test send still says how tracking went and hands over the secret.
-        finishWith(
-          () => reportTracking(false),
-          () => reportTracking(true)
-        );
+        setIsSheetOpen(false);
+        reportDeliveryTracking(webhook, integration.data._id, data.configurations?.[SIGNING_KEY]);
 
         return;
       }
@@ -488,10 +420,8 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
       showSuccessToast(customSmtpCreated.createdMessage);
       void customSmtpCreated.reportLogin(integration.data);
 
-      finishWith(() => {
-        setIsSheetOpen(false);
-        navigate(ROUTES.INTEGRATIONS);
-      });
+      setIsSheetOpen(false);
+      navigate(ROUTES.INTEGRATIONS);
     } catch (error: unknown) {
       handleIntegrationError(error, 'create');
     }
@@ -501,24 +431,12 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
    * Says how delivery tracking ended up and opens the integration where there is a webhook URL left to add. A Manual
    * setup's generated secret goes along, since the integration only returns it masked.
    */
-  function reportDeliveryTracking(
-    webhook: DeliveryWebhookOutcome,
-    integrationId: string,
-    generatedSecret?: string,
-    /** Open the integration even when nothing is left to do there: the user asked for its settings. */
-    opensIntegration = false
-  ) {
+  function reportDeliveryTracking(webhook: DeliveryWebhookOutcome, integrationId: string, generatedSecret?: string) {
     const providerName = provider?.displayName ?? 'Provider';
-    const state: NewWebhookSecretState & JustConnectedState = {
-      justConnected: true,
-      ...(webhook === 'manual' && generatedSecret && { newWebhookSecret: { integrationId, value: generatedSecret } }),
-    };
-    const openIntegration = () => navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId }), { state });
 
     if (webhook === 'added') {
       showSuccessToast(`${providerName} connected. Delivery tracking is on.`);
-      if (opensIntegration) openIntegration();
-      else navigate(ROUTES.INTEGRATIONS);
+      navigate(ROUTES.INTEGRATIONS);
 
       return;
     }
@@ -526,7 +444,11 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
     // The integration's drawer shows the URL to add in the provider: by choice, or because Novu couldn't.
     const show = webhook === 'manual' ? showSuccessToast : showWarningToast;
     show(getTrackingWarning(webhook, providerName), `${providerName} connected`);
-    openIntegration();
+    const state: NewWebhookSecretState | undefined =
+      webhook === 'manual' && generatedSecret
+        ? { newWebhookSecret: { integrationId, value: generatedSecret } }
+        : undefined;
+    navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId }), { state });
   }
 
   /**

@@ -215,18 +215,22 @@ export type IntegrationTestMessageResult = {
 };
 
 /**
- * Sends Novu's fixed test message through the integration: to the signed-in user, or to the integration's own
- * endpoint for the webhook providers, or to a typed phone number for SMS and WhatsApp.
+ * "Send test" in the connect form, before the integration exists: one fixed message through the provider and the
+ * credentials typed into the form, to the signed-in user, the provider's own endpoint or a number they type. Nothing
+ * is saved.
  */
-export async function sendIntegrationTestMessage(
-  integrationId: string,
+export async function sendUnsavedIntegrationTestMessage(
   environment: IEnvironment,
-  /** A phone number in E.164, for the providers whose test goes to a number the user types. */
-  to?: string
+  body: {
+    providerId: string;
+    credentials: Record<string, unknown>;
+    /** A phone number in E.164, for the providers whose test goes to a number the user types. */
+    to?: string;
+  }
 ): Promise<IntegrationTestMessageResult> {
-  const { data } = await post<{ data: IntegrationTestMessageResult }>(`/integrations/${integrationId}/test-message`, {
+  const { data } = await post<{ data: IntegrationTestMessageResult }>('/integrations/test-message', {
     environment,
-    body: to ? { to } : undefined,
+    body,
   });
 
   return data;

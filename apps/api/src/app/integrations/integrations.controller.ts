@@ -85,7 +85,10 @@ import { IssueIntegrationStoreTelegramMobileLinkResponseDto } from './dtos/issue
 import { LinkChannelEndpointRequestDto } from './dtos/link-channel-endpoint-request.dto';
 import { LinkChannelEndpointResponseDto } from './dtos/link-channel-endpoint-response.dto';
 import { ListMailgunDomainsRequestDto, ListMailgunDomainsResponseDto } from './dtos/list-mailgun-domains.dto';
-import { SendIntegrationTestMessageRequestDto } from './dtos/send-integration-test-message-request.dto';
+import {
+  SendIntegrationTestMessageRequestDto,
+  SendUnsavedIntegrationTestMessageRequestDto,
+} from './dtos/send-integration-test-message-request.dto';
 import { SlackQuickSetupRequestDto, SlackQuickSetupResponseDto } from './dtos/slack-quick-setup.dto';
 import { TestIntegrationConnectionRequestDto } from './dtos/test-integration-connection-request.dto';
 import { TestIntegrationConnectionResponseDto } from './dtos/test-integration-connection-response.dto';
@@ -1338,6 +1341,32 @@ export class IntegrationsController {
         userId: user._id,
         integrationId,
         // The dashboard connects Slack as the signed-in user, so only their own Slack gets the message.
+        subscriberId: user._id,
+      })
+    );
+  }
+
+  /**
+   * "Send test" from the connect form, before the integration exists: the same fixed message as the saved test, through
+   * the provider and credentials the form holds. Nothing is saved, and the same recipients and per-user limit apply.
+   */
+  @Post('/test-message')
+  @HttpCode(HttpStatus.OK)
+  @ApiExcludeEndpoint()
+  @RequireAuthentication()
+  @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
+  async sendUnsavedIntegrationTestMessage(
+    @UserSession() user: UserSessionData,
+    @Body() body: SendUnsavedIntegrationTestMessageRequestDto
+  ): Promise<SendIntegrationTestMessageResult> {
+    return this.sendIntegrationTestMessageUsecase.execute(
+      SendIntegrationTestMessageCommand.create({
+        environmentId: user.environmentId,
+        organizationId: user.organizationId,
+        userId: user._id,
+        unsaved: { providerId: body.providerId, credentials: body.credentials },
+        email: user.email,
+        to: body.to,
         subscriberId: user._id,
       })
     );

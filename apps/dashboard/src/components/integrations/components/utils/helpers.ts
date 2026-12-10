@@ -226,7 +226,7 @@ const TEST_SEND_KINDS: Partial<Record<string, TestSendKind>> = {
   [ChatProviderIdEnum.WhatsAppBusiness]: 'typed-whatsapp',
 };
 
-/** The test send the integration's drawer offers; none for the rest. */
+/** The test send the connect form offers under the credentials; none for the rest. */
 export function getTestSendKind(providerId?: string): TestSendKind | undefined {
   return providerId ? TEST_SEND_KINDS[providerId] : undefined;
 }

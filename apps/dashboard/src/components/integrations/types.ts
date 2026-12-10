@@ -38,9 +38,6 @@ export type IntegrationStep = 'select' | 'configure';
  */
 export type NewWebhookSecretState = { newWebhookSecret?: { integrationId: string; value: string } };
 
-/** Navigation state: the integration's drawer opens right after it was connected, so it points out the test send. */
-export type JustConnectedState = { justConnected?: boolean };
-
 /** The integration a Quick setup made on the server, with the environment it lives in. */
 export type QuickSetupResult = {
   integrationId: string;
