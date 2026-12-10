@@ -85,10 +85,26 @@ export class SetIntegrationAsPrimary {
       _environmentId,
     });
 
+    const audit = await this.auditLogService.forOrganization(_organizationId);
+    // The integration that loses primary, read before the switch and only while audit logs are on.
+    const previousPrimary = await audit.read(() =>
+      this.integrationRepository.findOne(
+        {
+          _organizationId,
+          _environmentId,
+          channel,
+          active: true,
+          primary: true,
+          _id: { $ne: existingIntegration._id },
+        },
+        ['_id', 'name']
+      )
+    );
+
     await this.updatePrimaryFlag({ existingIntegration });
 
     // Recorded once it's primary, so a priority update below that fails can't hide it; priorities aren't compared.
-    await this.auditLogService.record(_organizationId, async () => {
+    await audit.record(async () => {
       const primaryIntegration = await this.integrationRepository.findOne({
         _id: existingIntegration._id,
         _organizationId,
@@ -103,7 +119,11 @@ export class SetIntegrationAsPrimary {
             before: integrationAuditView(existingIntegration),
             after: integrationAuditView(primaryIntegration),
             secretFields: integrationSecretFields(providerId),
-            details: { providerId, channel },
+            details: {
+              providerId,
+              channel,
+              ...(previousPrimary ? { previousPrimary: { id: previousPrimary._id, name: previousPrimary.name } } : {}),
+            },
           }
         : undefined;
     });

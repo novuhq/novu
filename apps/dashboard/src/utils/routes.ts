@@ -55,6 +55,8 @@ export const ROUTES = {
   ACTIVITY_WORKFLOW_RUNS: '/env/:environmentSlug/activity/workflow-runs',
   ACTIVITY_REQUESTS: '/env/:environmentSlug/activity/requests',
   ACTIVITY_CONVERSATIONS: '/env/:environmentSlug/activity/conversations',
+  ACTIVITY_AUDIT_LOGS: '/env/:environmentSlug/activity/audit-logs',
+  ACTIVITY_AUDIT_LOGS_WEBHOOKS: '/env/:environmentSlug/activity/audit-logs/webhooks',
   ANALYTICS: '/env/:environmentSlug/analytics',
   LOGS: '/env/:environmentSlug/requests',
   TEMPLATE_STORE: '/env/:environmentSlug/workflows/templates',

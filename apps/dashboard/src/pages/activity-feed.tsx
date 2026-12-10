@@ -2,12 +2,14 @@ import { FeatureFlagsKeysEnum } from '@novu/shared';
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ActivityFeedContent } from '@/components/activity/activity-feed-content';
+import { AuditLogsContent } from '@/components/audit-logs/audit-logs-content';
+import { AuditWebhooks } from '@/components/audit-logs/audit-webhooks';
 import { ConversationsContent } from '@/components/conversations/conversations-content';
 import { DashboardLayout } from '@/components/dashboard-layout';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/primitives/tabs';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useAreConversationalAgentsAvailable } from '@/hooks/use-are-conversational-agents-available';
-import { useFeatureFlag } from '@/hooks/use-feature-flag';
+import { useFeatureFlag, useLaunchDarklyIdentified } from '@/hooks/use-feature-flag';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { TelemetryEvent } from '@/utils/telemetry';
@@ -16,6 +18,8 @@ import { PageMeta } from '../components/page-meta';
 
 export function ActivityFeed() {
   const isHttpLogsPageEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_HTTP_LOGS_PAGE_ENABLED, false);
+  const isAuditLogsEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_AUDIT_LOGS_ENABLED, false);
+  const areFlagsLoaded = useLaunchDarklyIdentified();
   const areAgentsAvailable = useAreConversationalAgentsAvailable();
   const { currentEnvironment } = useEnvironment();
   const location = useLocation();
@@ -33,6 +37,10 @@ export function ActivityFeed() {
 
     if (location.pathname.includes('/activity/requests')) {
       return 'requests';
+    }
+
+    if (location.pathname.includes('/activity/audit-logs')) {
+      return isAuditLogsEnabled ? 'audit-logs' : 'workflow-runs';
     }
 
     if (location.pathname.includes('/activity/workflow-runs')) {
@@ -57,8 +65,12 @@ export function ActivityFeed() {
       navigate(buildRoute(ROUTES.ACTIVITY_CONVERSATIONS, { environmentSlug: currentEnvironment.slug }));
     } else if (value === 'workflow-runs') {
       navigate(buildRoute(ROUTES.ACTIVITY_WORKFLOW_RUNS, { environmentSlug: currentEnvironment.slug }));
+    } else if (value === 'audit-logs') {
+      navigate(buildRoute(ROUTES.ACTIVITY_AUDIT_LOGS, { environmentSlug: currentEnvironment.slug }));
     }
   };
+
+  const isAuditWebhooksView = location.pathname.includes('/activity/audit-logs/webhooks');
 
   useEffect(() => {
     if (isHttpLogsPageEnabled && location.pathname.includes('/activity-feed') && currentEnvironment?.slug) {
@@ -82,6 +94,19 @@ export function ActivityFeed() {
       navigate(fallbackPath, { replace: true });
     }
   }, [isHttpLogsPageEnabled, location.pathname, currentEnvironment?.slug, navigate]);
+
+  useEffect(() => {
+    // The flag is the organization's, so wait for it before sending a link to the tab elsewhere.
+    if (
+      areFlagsLoaded &&
+      !isAuditLogsEnabled &&
+      location.pathname.includes('/activity/audit-logs') &&
+      currentEnvironment?.slug
+    ) {
+      const fallbackPath = buildRoute(ROUTES.ACTIVITY_WORKFLOW_RUNS, { environmentSlug: currentEnvironment.slug });
+      navigate(fallbackPath, { replace: true });
+    }
+  }, [areFlagsLoaded, isAuditLogsEnabled, location.pathname, currentEnvironment?.slug, navigate]);
 
   useEffect(() => {
     if (currentTab === 'requests') {
@@ -114,6 +139,11 @@ export function ActivityFeed() {
                 Requests
               </TabsTrigger>
             )}
+            {isAuditLogsEnabled && (
+              <TabsTrigger value="audit-logs" variant="regular" size="lg">
+                Audit logs
+              </TabsTrigger>
+            )}
           </TabsList>
           <TabsContent value="workflow-runs">
             <ActivityFeedContent contentHeight="h-[calc(100vh-170px)]" />
@@ -126,6 +156,11 @@ export function ActivityFeed() {
           <TabsContent value="requests" className="h-[calc(100vh-140px)]">
             <RequestsTable />
           </TabsContent>
+          {isAuditLogsEnabled && (
+            <TabsContent value="audit-logs">
+              {isAuditWebhooksView ? <AuditWebhooks /> : <AuditLogsContent />}
+            </TabsContent>
+          )}
         </Tabs>
       </DashboardLayout>
     </>

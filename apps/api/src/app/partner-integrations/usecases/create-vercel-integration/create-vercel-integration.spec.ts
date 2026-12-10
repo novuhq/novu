@@ -1,8 +1,9 @@
 import { HttpService } from '@nestjs/axios';
 import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { AnalyticsService } from '@novu/application-generic';
+import { AnalyticsService, AuditLogService } from '@novu/application-generic';
 import { OrganizationRepository, PartnerTypeEnum } from '@novu/dal';
+import { AuditActionEnum, AuditResourceTypeEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import { of } from 'rxjs';
@@ -15,6 +16,7 @@ describe('CreateVercelIntegration', () => {
   let httpServiceMock;
   let organizationRepositoryMock;
   let analyticsServiceMock;
+  let auditLogServiceMock;
   beforeEach(async () => {
     httpServiceMock = {
       post: stub().returns(
@@ -35,6 +37,10 @@ describe('CreateVercelIntegration', () => {
       track: stub().resolves(),
     };
 
+    auditLogServiceMock = {
+      record: stub().resolves(),
+    };
+
     const moduleRef = await Test.createTestingModule({
       providers: [
         CreateVercelIntegration,
@@ -47,6 +53,7 @@ describe('CreateVercelIntegration', () => {
           useValue: organizationRepositoryMock,
         },
         { provide: AnalyticsService, useValue: analyticsServiceMock },
+        { provide: AuditLogService, useValue: auditLogServiceMock },
       ],
     }).compile();
 
@@ -118,6 +125,17 @@ describe('CreateVercelIntegration', () => {
       command.userId,
       { _organization: command.organizationId }
     );
+
+    // The audit log names the configuration and team, never the token or the app's secret.
+    assert.calledOnceWithExactly(auditLogServiceMock.record, {
+      organizationId: command.organizationId,
+      action: AuditActionEnum.VERCEL_CONNECTED,
+      resource: { type: AuditResourceTypeEnum.VERCEL_INTEGRATION, id: 'test-config-id', name: 'Vercel' },
+      details: { configurationId: 'test-config-id', teamId: 'test-team-id' },
+    });
+    const report = JSON.stringify(auditLogServiceMock.record.firstCall.args);
+    expect(report).not.to.include('test-token');
+    expect(report).not.to.include('test-client-secret');
   });
 
   it('should throw BadRequestException when Vercel returns an error', async () => {
@@ -136,6 +154,7 @@ describe('CreateVercelIntegration', () => {
       expect(error).to.be.instanceOf(BadRequestException);
       expect(error.message).to.equal('Vercel error');
       assert.notCalled(organizationRepositoryMock.upsertPartnerConfiguration);
+      assert.notCalled(auditLogServiceMock.record);
     }
   });
 });
