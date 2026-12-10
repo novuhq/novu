@@ -49,7 +49,8 @@ export function createNestLoggingModuleOptions(settings: {
   customProps?: PinoHttpOptions['customProps'];
 }): Params {
   let redactFields: string[] = sensitiveFields;
-  redactFields.push('req.headers.authorization');
+  // Headers that carry credentials: a key or token, and session cookies in either direction.
+  redactFields.push('req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]');
   const baseWildCards = '*.';
   const baseArrayWildCards = '*[*].';
   for (let i = 1; i <= 6; i += 1) {

@@ -1,14 +1,45 @@
-const KITCHEN_SINK_INBOX_SNIPPET = `import React from 'react';
+import { type GuideIdentity, nativeGetTokenProp } from '@/utils/subscriber-token-setup';
+import type { PromptConfig } from './types';
+
+type IdentityParts = {
+  componentProps: string;
+  componentConst: string;
+  componentGuard: string;
+  componentProp: string;
+  rootProp: string;
+  env: string;
+};
+
+const PARTS: Record<GuideIdentity['kind'], IdentityParts> = {
+  subscriberId: {
+    componentProps: '',
+    componentConst: '\n  const subscriberId = Config.NOVU_SUBSCRIBER_ID;',
+    componentGuard: '!applicationIdentifier || !subscriberId',
+    componentProp: 'subscriberId={subscriberId}',
+    rootProp: 'subscriberId={Config.NOVU_SUBSCRIBER_ID}',
+    env: '\nNOVU_SUBSCRIBER_ID=YOUR_SUBSCRIBER_ID',
+  },
+  token: {
+    componentProps: '{ authToken }: { authToken: string }',
+    componentConst: '',
+    componentGuard: '!applicationIdentifier',
+    componentProp: nativeGetTokenProp('        '),
+    rootProp: nativeGetTokenProp('      '),
+    env: '',
+  },
+};
+
+function kitchenSinkInboxSnippet(parts: IdentityParts): string {
+  return `import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { NotificationCenter } from '@novu/react-native';
 import Config from 'react-native-config';
 
-export default function NotificationInbox() {
+export default function NotificationInbox(${parts.componentProps}) {
   // Ensure the environment variables are available
-  const applicationIdentifier = Config.NOVU_APP_IDENTIFIER;
-  const subscriberId = Config.NOVU_SUBSCRIBER_ID;
+  const applicationIdentifier = Config.NOVU_APP_IDENTIFIER;${parts.componentConst}
 
-  if (!applicationIdentifier || !subscriberId) {
+  if (${parts.componentGuard}) {
     console.error('Required environment variables are not defined');
     return null;
   }
@@ -18,7 +49,7 @@ export default function NotificationInbox() {
       <NotificationCenter
         // Required core configuration
         applicationIdentifier={applicationIdentifier}
-        subscriberId={subscriberId}
+        ${parts.componentProp}
 
         // Backend configuration (for EU region use https://eu.api.novu.co and https://eu.ws.novu.co)
         backendUrl=""
@@ -66,8 +97,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 });`;
+}
 
-const REACT_NATIVE_PROMPT = `You are an AI agent specialized in integrating the Novu Inbox component into React Native applications. Your primary goal is to seamlessly embed the Inbox component into existing UI structures while maintaining the host application's design patterns and functionality.
+function reactNativePrompt(identity: GuideIdentity): string {
+  const parts = PARTS[identity.kind];
+
+  return `You are an AI agent specialized in integrating the Novu Inbox component into React Native applications. Your primary goal is to seamlessly embed the Inbox component into existing UI structures while maintaining the host application's design patterns and functionality.
 
 ### Primary Objectives:
 - **Mobile Integration**: Properly handle mobile-specific patterns and behaviors
@@ -108,7 +143,7 @@ Potential common places where the inbox could be integrated in the UI:
 - **Platform Awareness**: Handle platform-specific differences appropriately
 - **Automate Execution**: Ensure all processes are executed automatically without manual intervention
 - **Inline Appearance**: Use variables and elements to define appearance directly within the code
-- **Subscriber ID Management**: Extract subscriber IDs using authentication system
+- ${identity.rule('Extract subscriber IDs using authentication system')}
 - **Environment Variables**: Use proper environment variable handling (react-native-config)
 - **TypeScript Compliance**: Use proper TypeScript types and React Native type inference
 
@@ -158,8 +193,7 @@ bun add @novu/react-native react-native-config
    - Create new .env with the required variables
 
 \`\`\`env
-NOVU_APP_IDENTIFIER=YOUR_APP_IDENTIFIER
-NOVU_SUBSCRIBER_ID=YOUR_SUBSCRIBER_ID
+NOVU_APP_IDENTIFIER=YOUR_APP_IDENTIFIER${parts.env}
 \`\`\`
 
 ### Step 3: Root Configuration
@@ -175,10 +209,10 @@ import React from 'react';
 import { NovuProvider } from '@novu/react-native';
 import Config from 'react-native-config';
 
-export default function App() {
+export default function App(${parts.componentProps}) {
   return (
     <NovuProvider
-      subscriberId={Config.NOVU_SUBSCRIBER_ID}
+      ${parts.rootProp}
       applicationIdentifier={Config.NOVU_APP_IDENTIFIER}
     >
       <NavigationContainer>
@@ -291,12 +325,12 @@ Integrate the extracted variables into the appearance configuration.
 **Requirements**:
 - Create a standalone component (e.g. NotificationInbox.tsx)
 - Handle environment variables properly
-- Include inline subscriber detection and appearance configuration
+- ${identity.componentRequirement}
 - Place directly in screen where notification center is expected
 
 **Component Structure**:
 \`\`\`typescript
-${KITCHEN_SINK_INBOX_SNIPPET}
+${kitchenSinkInboxSnippet(parts)}
 \`\`\`
 
 ### Step 6: UI Placement Strategy
@@ -355,20 +389,14 @@ ${KITCHEN_SINK_INBOX_SNIPPET}
 - TypeScript compliance with proper typing
 - Platform-specific handling
 - Dark mode support (if any)
-`;
-
-interface PromptConfig {
-  applicationIdentifier: string;
-  subscriberId: string;
-  backendUrl?: string;
-  socketUrl?: string;
+${identity.promptSuffix('native')}`;
 }
 
 /**
  * Gets the React Native prompt with configuration
  */
 export function getReactNativePromptString(config: PromptConfig): string {
-  let prompt = REACT_NATIVE_PROMPT;
+  let prompt = reactNativePrompt(config.identity);
 
   // Replace application identifier
   prompt = prompt.replace(

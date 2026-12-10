@@ -51,7 +51,7 @@
     "@types/html-to-text": "^9.0.1",
     "@types/mailparser": "^3.4.6",
     "@types/mocha": "^10.0.8",
-    "@types/node": "^22.0.0",
+    "@types/node": "^24.0.0",
     "@types/sinon": "^17.0.0",
     "@types/smtp-server": "^3.5.7",
     "cross-env": "^7.0.3",

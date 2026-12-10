@@ -23,6 +23,7 @@ import { expectMemberFromDashboard } from './audit-e2e.helpers';
 
 const CLIENT_IP = '198.51.100.23';
 const EMMA_EMAIL = 'emma.wright@acme.com';
+const EMMA_PHOTO = 'https://img.clerk.com/emma.png';
 const BROWSER = 'Mozilla/5.0 (Macintosh) Chrome/158.0.0.0';
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -47,7 +48,14 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
   let enterprise: { id: string; clerkId: string };
   let secondEnterprise: { id: string; clerkId: string };
   let free: { id: string; clerkId: string };
-  let clerk: { users: { getOrganizationMembershipList: sinon.SinonStub; getUser: sinon.SinonStub } };
+  let clerk: {
+    users: {
+      getOrganizationMembershipList: sinon.SinonStub;
+      getUser: sinon.SinonStub;
+      updateUser: sinon.SinonStub;
+      updateUserMetadata: sinon.SinonStub;
+    };
+  };
 
   beforeEach(async () => {
     process.env.IS_AUDIT_LOGS_ENABLED = 'true';
@@ -89,6 +97,9 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
           passwordEnabled: true,
           publicMetadata: {},
         }),
+        // Novu's sign-up sync writes its id and support hash back to a Clerk account it makes a copy of.
+        updateUser: sinon.stub().resolves({}),
+        updateUserMetadata: sinon.stub().resolves({}),
       },
     };
 
@@ -127,9 +138,12 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
     return { id: organization._id, clerkId };
   }
 
+  /** Emma's membership as Clerk's API lists it: she is an admin in each organization. */
   function membershipOf(novuOrganizationId: string) {
     return {
+      role: 'org:admin',
       organization: { id: `org_of_${novuOrganizationId}`, publicMetadata: { externalOrgId: novuOrganizationId } },
+      publicUserData: { userId: clerkUserId, imageUrl: EMMA_PHOTO },
     };
   }
 
@@ -141,6 +155,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       external_id: session.user._id,
       first_name: 'Emma',
       last_name: 'Wright',
+      image_url: EMMA_PHOTO,
       primary_email_address_id: 'idn_primary',
       email_addresses: [{ id: 'idn_primary', object: 'email_address', email_address: EMMA_EMAIL }],
       password_enabled: true,
@@ -160,8 +175,8 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       identifier: EMMA_EMAIL,
       first_name: 'Emma',
       last_name: 'Wright',
-      image_url: '',
-      has_image: false,
+      image_url: EMMA_PHOTO,
+      has_image: true,
     };
   }
 
@@ -239,8 +254,16 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
     return found.flat();
   }
 
-  function person() {
-    return { type: AuditActorTypeEnum.MEMBER, id: session.user._id, name: 'Emma Wright', email: EMMA_EMAIL };
+  /** Emma as an actor, with her photo from Clerk and her role in the organization the row is for. */
+  function person(role: string) {
+    return {
+      type: AuditActorTypeEnum.MEMBER,
+      id: session.user._id,
+      name: 'Emma Wright',
+      email: EMMA_EMAIL,
+      imageUrl: EMMA_PHOTO,
+      role,
+    };
   }
 
   function account() {
@@ -263,7 +286,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       const events = await eventsOf(AuditActionEnum.USER_SIGNED_IN);
 
       expectOncePerEnterpriseOrganization(events);
-      expect(events[0].actor).to.deep.equal(person());
+      expect(events[0].actor).to.deep.equal(person('org:admin'));
       expect(events[0].resource).to.deep.equal(account());
       expect(events[0].details).to.deep.equal({ sessionId: 'sess_nv9702' });
     });
@@ -290,7 +313,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       const events = await eventsOf(AuditActionEnum.USER_SIGNED_OUT);
 
       expectOncePerEnterpriseOrganization(events);
-      expect(events[0].actor).to.deep.equal(person());
+      expect(events[0].actor).to.deep.equal(person('org:admin'));
     });
 
     it('records a revoked session once in every Enterprise organization of the account', async () => {
@@ -299,7 +322,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       const events = await eventsOf(AuditActionEnum.USER_SESSION_REVOKED);
 
       expectOncePerEnterpriseOrganization(events);
-      expect(events[0].actor).to.deep.equal(person());
+      expect(events[0].actor).to.deep.equal(person('org:admin'));
     });
 
     it('records a new password once, by the date Clerk keeps for it', async () => {
@@ -313,7 +336,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       const events = await eventsOf(AuditActionEnum.USER_PASSWORD_CHANGED);
 
       expectOncePerEnterpriseOrganization(events);
-      expect(events[0].actor).to.deep.equal(person());
+      expect(events[0].actor).to.deep.equal(person('org:admin'));
       expect(events[0].resource).to.deep.equal(account());
     });
 
@@ -339,7 +362,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       const events = await eventsOf(AuditActionEnum.USER_MFA_ENABLED);
 
       expectOncePerEnterpriseOrganization(events);
-      expect(events[0].actor).to.deep.equal(person());
+      expect(events[0].actor).to.deep.equal(person('org:admin'));
     });
 
     it('records MFA turned off once in every Enterprise organization of the account', async () => {
@@ -383,9 +406,113 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       const events = await eventsOf(AuditActionEnum.USER_DELETED);
 
       expectOncePerEnterpriseOrganization(events);
-      expect(events[0].actor).to.deep.equal(person());
+      expect(events[0].actor).to.deep.equal(person('org:viewer'));
       expect(events[0].resource).to.deep.equal(account());
       expect(await eventsOf(AuditActionEnum.MEMBER_REMOVED)).to.deep.equal([]);
+    });
+
+    it('still records a deleted account by Novu id when Clerk reports the account deleted before its memberships', async () => {
+      // An account of its own: every test session shares Emma's Novu user, which other tests still need.
+      const leavingClerkUserId = `user_${randomUUID().replace(/-/g, '')}`;
+      const leavingEmail = `leo-${randomUUID()}@acme.com`;
+      const leaving = await userRepository.create({ externalId: leavingClerkUserId, email: leavingEmail });
+      const leavingUserData = {
+        user_id: leavingClerkUserId,
+        first_name: 'Leo',
+        last_name: 'Park',
+        identifier: leavingEmail,
+      };
+      clerk.users.getUser.rejects(Object.assign(new Error('Not Found'), { status: 404 }));
+
+      await sendClerkEvent('user.deleted', { id: leavingClerkUserId, object: 'user', deleted: true });
+      expect(await userRepository.findOne({ externalId: leavingClerkUserId }), 'Novu user deleted first').to.equal(
+        null
+      );
+
+      for (const organization of [enterprise, secondEnterprise, free]) {
+        await sendClerkEvent('organizationMembership.deleted', {
+          ...membershipData(organization),
+          public_user_data: leavingUserData,
+        });
+      }
+
+      const events = await eventsOf(AuditActionEnum.USER_DELETED);
+
+      expectOncePerEnterpriseOrganization(events);
+      expect(events[0].actor).to.deep.equal({
+        type: AuditActorTypeEnum.MEMBER,
+        id: String(leaving._id),
+        name: 'Leo Park',
+        email: leavingEmail,
+        role: 'org:viewer',
+      });
+      expect(events[0].resource).to.deep.equal({
+        type: AuditResourceTypeEnum.ACCOUNT,
+        id: String(leaving._id),
+        name: 'Leo Park',
+      });
+    });
+
+    it('still records a deleted account by the id Clerk keeps for a member another region has', async () => {
+      // A member another region has, where regions share one Clerk app: joining here copies them with that region's id.
+      const otherRegionClerkUserId = `user_${randomUUID().replace(/-/g, '')}`;
+      const otherRegionNovuId = randomBytes(12).toString('hex');
+      const email = `ana-${randomUUID()}@acme.com`;
+      const otherRegionUserData = {
+        user_id: otherRegionClerkUserId,
+        first_name: 'Ana',
+        last_name: 'Costa',
+        identifier: email,
+      };
+      clerk.users.getUser.withArgs(otherRegionClerkUserId).resolves({
+        id: otherRegionClerkUserId,
+        externalId: otherRegionNovuId,
+        firstName: 'Ana',
+        lastName: 'Costa',
+        primaryEmailAddress: { emailAddress: email },
+        imageUrl: '',
+        createdAt: Date.now() - 30 * DAY,
+        passwordEnabled: true,
+        publicMetadata: {},
+      });
+
+      for (const organization of [enterprise, secondEnterprise]) {
+        await sendClerkEvent('organizationMembership.created', {
+          ...membershipData(organization),
+          public_user_data: otherRegionUserData,
+        });
+      }
+      const copy = await userRepository.findOne({ externalId: otherRegionClerkUserId });
+      expect(String(copy?._id), 'copied here when they joined').to.equal(otherRegionNovuId);
+
+      clerk.users.getUser
+        .withArgs(otherRegionClerkUserId)
+        .rejects(Object.assign(new Error('Not Found'), { status: 404 }));
+      await sendClerkEvent('user.deleted', { id: otherRegionClerkUserId, object: 'user', deleted: true });
+      expect(await userRepository.findOne({ externalId: otherRegionClerkUserId }), 'copy deleted first').to.equal(null);
+
+      for (const organization of [enterprise, secondEnterprise, free]) {
+        await sendClerkEvent('organizationMembership.deleted', {
+          ...membershipData(organization),
+          public_user_data: otherRegionUserData,
+        });
+      }
+
+      const events = await eventsOf(AuditActionEnum.USER_DELETED);
+
+      expectOncePerEnterpriseOrganization(events);
+      expect(events[0].actor).to.deep.equal({
+        type: AuditActorTypeEnum.MEMBER,
+        id: otherRegionNovuId,
+        name: 'Ana Costa',
+        email,
+        role: 'org:viewer',
+      });
+      expect(events[0].resource).to.deep.equal({
+        type: AuditResourceTypeEnum.ACCOUNT,
+        id: otherRegionNovuId,
+        name: 'Ana Costa',
+      });
     });
   });
 
@@ -415,11 +542,91 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       expect(events).to.have.length(1);
       expect(events[0]).to.deep.include({
         _organizationId: enterprise.id,
-        actor: person(),
+        actor: person('org:viewer'),
         resource: { type: AuditResourceTypeEnum.MEMBER, id: session.user._id, name: 'Emma Wright' },
         details: { role: 'org:viewer' },
         ip: CLIENT_IP,
       });
+    });
+
+    it("makes a member Novu hasn't synced yet first, then records them joining by Novu's id only", async () => {
+      const newClerkUserId = `user_${randomUUID().replace(/-/g, '')}`;
+      const newEmail = `nora-${randomUUID()}@acme.com`;
+      clerk.users.getUser.withArgs(newClerkUserId).resolves({
+        id: newClerkUserId,
+        firstName: 'Nora',
+        lastName: 'Diaz',
+        primaryEmailAddress: { emailAddress: newEmail },
+        imageUrl: '',
+        createdAt: Date.now(),
+        passwordEnabled: true,
+        publicMetadata: {},
+      });
+
+      expect(await userRepository.findOne({ externalId: newClerkUserId })).to.equal(null);
+
+      await sendClerkEvent('organizationMembership.created', {
+        ...membershipData(enterprise, 'org:viewer'),
+        public_user_data: { user_id: newClerkUserId, first_name: 'Nora', last_name: 'Diaz', identifier: newEmail },
+      });
+
+      const novuUser = await userRepository.findOne({ externalId: newClerkUserId });
+      const events = await eventsOf(AuditActionEnum.MEMBER_JOINED);
+
+      expect(novuUser, 'made in Novu').to.exist;
+      const linked = clerk.users.updateUser.getCalls().find((call) => call.args[0] === newClerkUserId);
+      expect(String(linked?.args[1].externalId), "Novu's id written back to Clerk").to.equal(String(novuUser?._id));
+      expect(events).to.have.length(1);
+      expect(events[0].actor).to.deep.equal({
+        type: AuditActorTypeEnum.MEMBER,
+        id: String(novuUser?._id),
+        name: 'Nora Diaz',
+        email: newEmail,
+        role: 'org:viewer',
+      });
+      expect(events[0].resource).to.deep.equal({
+        type: AuditResourceTypeEnum.MEMBER,
+        id: String(novuUser?._id),
+        name: 'Nora Diaz',
+      });
+    });
+
+    it('copies a member another region has here with the id Clerk keeps, and records them by it', async () => {
+      const otherRegionClerkUserId = `user_${randomUUID().replace(/-/g, '')}`;
+      // The id the member's first region gave them, which Clerk keeps where regions share one Clerk app.
+      const otherRegionNovuId = randomBytes(12).toString('hex');
+      const email = `ines-${randomUUID()}@acme.com`;
+      clerk.users.getUser.withArgs(otherRegionClerkUserId).resolves({
+        id: otherRegionClerkUserId,
+        externalId: otherRegionNovuId,
+        firstName: 'Ines',
+        lastName: 'Silva',
+        primaryEmailAddress: { emailAddress: email },
+        imageUrl: '',
+        createdAt: Date.now() - 30 * DAY,
+        passwordEnabled: true,
+        publicMetadata: {},
+      });
+
+      await sendClerkEvent('organizationMembership.created', {
+        ...membershipData(enterprise, 'org:viewer'),
+        public_user_data: {
+          user_id: otherRegionClerkUserId,
+          first_name: 'Ines',
+          last_name: 'Silva',
+          identifier: email,
+        },
+      });
+
+      const events = await eventsOf(AuditActionEnum.MEMBER_JOINED);
+      const copy = await userRepository.findOne({ externalId: otherRegionClerkUserId });
+
+      expect(events).to.have.length(1);
+      expect(events[0].actor).to.deep.include({ id: otherRegionNovuId, email });
+      expect(events[0].resource).to.deep.include({ id: otherRegionNovuId, name: 'Ines Silva' });
+      expect(String(copy?._id), 'copied here with the id Clerk keeps').to.equal(otherRegionNovuId);
+      expect(copy?.email).to.equal(email);
+      expect(clerk.users.updateUser.calledWith(otherRegionClerkUserId), "Clerk's id left as it was").to.equal(false);
     });
 
     it('records a changed role once, keeping only the new role Clerk reports', async () => {
@@ -453,11 +660,36 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       expect(events).to.have.length(1);
       expect(events[0]).to.deep.include({
         _organizationId: enterprise.id,
-        actor: person(),
+        actor: person('org:admin'),
         resource: { type: AuditResourceTypeEnum.MEMBER, id: 'orginv_nv9702', name: 'carla@acme.com' },
         details: { role: 'org:viewer' },
         source: AuditSourceEnum.DASHBOARD,
         ip: CLIENT_IP,
+      });
+    });
+
+    it("still records an invite when Clerk can't say the inviter's role, without the role", async () => {
+      clerk.users.getOrganizationMembershipList.rejects(new Error('Clerk is not answering'));
+
+      await sendClerkEvent('organizationInvitation.created', {
+        id: 'orginv_nv9700',
+        object: 'organization_invitation',
+        email_address: 'dan@acme.com',
+        role: 'org:viewer',
+        organization_id: enterprise.clerkId,
+        status: 'pending',
+        inviter_id: clerkUserId,
+        public_inviter_data: { user_id: clerkUserId, first_name: 'Emma', last_name: 'Wright', identifier: EMMA_EMAIL },
+      });
+
+      const events = await eventsOf(AuditActionEnum.MEMBER_INVITED);
+
+      expect(events).to.have.length(1);
+      expect(events[0].actor).to.deep.equal({
+        type: AuditActorTypeEnum.MEMBER,
+        id: session.user._id,
+        name: 'Emma Wright',
+        email: EMMA_EMAIL,
       });
     });
 
@@ -597,9 +829,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       expect(await eventsOf(AuditActionEnum.USER_SIGNED_IN)).to.deep.equal([]);
     });
 
-    it("records a rename nowhere, and leaves Novu's copy of the name as it was", async () => {
-      const previousName = (await organizationRepository.findById(enterprise.id))?.name;
-
+    it("records a rename nowhere, but still updates Novu's copy of the name", async () => {
       await sendClerkEvent('organization.updated', {
         id: enterprise.clerkId,
         object: 'organization',
@@ -608,7 +838,7 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       });
 
       expect(await eventsOf(AuditActionEnum.ORGANIZATION_UPDATED)).to.deep.equal([]);
-      expect((await organizationRepository.findById(enterprise.id))?.name).to.equal(previousName);
+      expect((await organizationRepository.findById(enterprise.id))?.name).to.equal('Acme While Off');
     });
   });
 });

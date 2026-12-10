@@ -6,7 +6,13 @@ import { buildContextKey } from '../utils/build-context-key';
 import { NovuError, ReplacedSessionError, SignedOutError, SubscriptionNotAllowedError } from '../utils/errors';
 import { isBrowser } from '../utils/is-browser';
 import { decodeJwtHeader, decodeJwtPayload, EXPIRY_SKEW_MS, getJwtExpiresAt, isJwtExpired } from '../utils/jwt';
-import { type SessionIdentity, type SubscriberIdentity, type TokenIdentity, warnOnce } from './identity';
+import {
+  isSameIdentity,
+  type SessionIdentity,
+  type SubscriberIdentity,
+  type TokenIdentity,
+  warnOnce,
+} from './identity';
 import type { InitializeSessionArgs } from './types';
 
 type TokenSessionClaims = {
@@ -24,10 +30,10 @@ export const RENEWAL_COOLDOWN_MS = 10_000;
 
 const TOPIC_GRANT_TYP = 'novu-subscriber-topic-grant+jwt';
 
-/** Who the client was last signed in as. A sign-in after a sign-out counts as a change of subscriber. */
+/** Who the client was last signed in as. A sign-in after `dropped` counts as a change, the same subscriber included. */
 type SignedInAs =
   | { kind: 'never' }
-  | { kind: 'signedOut' }
+  | { kind: 'dropped' }
   | { kind: 'signedIn'; subscriberId: string | undefined; contextKey: string };
 
 export type SessionState =
@@ -72,11 +78,10 @@ export class Session {
   #claims: TokenSessionClaims | undefined;
   /** Every token issued for the current subscriber and context; cleared when either changes. */
   #tokens = new Set<string>();
-  /** Kept across `changeIdentity`, so a switch is noticed when it resolves. */
   #signedInAs: SignedInAs = { kind: 'never' };
   #status: SessionStatus = { kind: 'active' };
   #onSubscriberChange: () => void;
-  #onSignOut: () => void;
+  #onDrop: () => void;
   /** Counts the app's signOut() calls, so a signIn() waiting on a request can tell them from a refusal. */
   #signOuts = 0;
 
@@ -85,7 +90,7 @@ export class Session {
       identity,
       defaultSchedule,
       onSubscriberChange,
-      onSignOut,
+      onDrop,
     }: {
       identity: SessionIdentity;
       defaultSchedule?: DefaultSchedule;
@@ -94,7 +99,7 @@ export class Session {
        * `changeIdentity` or a renewal, before `session.initialize.resolved` reaches any listener.
        */
       onSubscriberChange: () => void;
-      onSignOut: () => void;
+      onDrop: () => void;
     },
     inboxServiceInstance: InboxService,
     eventEmitterInstance: NovuEventEmitter
@@ -104,7 +109,7 @@ export class Session {
     this.#identity = identity;
     this.#defaultSchedule = defaultSchedule;
     this.#onSubscriberChange = onSubscriberChange;
-    this.#onSignOut = onSignOut;
+    this.#onDrop = onDrop;
     this.#initialToken = identity.kind === 'token' ? identity.initialToken : undefined;
   }
 
@@ -188,28 +193,17 @@ export class Session {
     void this.#start(false);
   }
 
-  public async changeIdentity(change: (current: SubscriberIdentity) => SubscriberIdentity): Promise<void> {
-    const current = this.#identity;
-    if (current.kind !== 'subscriber') {
-      throw new NovuError(
-        'Changing the subscriber or context is not supported with a token source; the token decides the subscriber',
-        undefined
-      );
-    }
-    const identity = change(current);
-
-    const subscriberUnchanged = current.subscriber.subscriberId === identity.subscriber.subscriberId;
-    const contextUnchanged = JSON.stringify(current.context) === JSON.stringify(identity.context);
-    if (subscriberUnchanged && contextUnchanged && !this.isSignedOut) {
+  public async changeIdentity(change: (current: SessionIdentity) => SessionIdentity): Promise<void> {
+    const identity = change(this.#identity);
+    if (isSameIdentity(this.#identity, identity) && !this.isSignedOut) {
       return;
     }
 
-    // Record the change right away, so a later change compares against it and the tokens of the old
-    // subscriber or context stop counting as renewable.
-    this.#identity = identity;
-    this.#tokens.clear();
-    this.#session = undefined;
-    this.#status = { kind: 'active' };
+    this.#drop(identity, { kind: 'active' });
+    // The running request belongs to the identity before, so views reset now instead of when it ends.
+    if (this.#inFlight) {
+      this.#emitter.emit('session.initialize.pending', { args: this.#eventArgs(identity) });
+    }
 
     // Let a request that is already running finish first, so its token cannot overwrite the new one.
     while (this.#inFlight) {
@@ -520,26 +514,27 @@ export class Session {
 
   #signOut(): void {
     const args = this.#eventArgs(this.#identity);
-    // A session request still running compares against this identity object, so it records nothing.
-    this.#identity = { ...this.#identity };
     this.#inFlight = undefined;
-    this.#session = undefined;
-    this.#claims = undefined;
-    this.#tokens.clear();
-    this.#signedInAs = { kind: 'signedOut' };
-    this.#status = { kind: 'signedOut' };
-    this.#inboxService.setSessionToken(undefined);
-    this.#onSignOut();
+    this.#drop({ ...this.#identity }, { kind: 'signedOut' });
     this.#emitter.emit('session.initialize.resolved', { args, error: new SignedOutError() });
   }
 
+  /** `identity` must be a new object: a request still running compares against the old one and records nothing. */
+  #drop(identity: SessionIdentity, status: SessionStatus): void {
+    this.#identity = identity;
+    this.#session = undefined;
+    this.#claims = undefined;
+    this.#tokens.clear();
+    this.#signedInAs = { kind: 'dropped' };
+    this.#status = status;
+    this.#inboxService.setSessionToken(undefined);
+    this.#onDrop();
+  }
+
   #recordFailure(identity: SessionIdentity, error: unknown): void {
+    explainRefusal(error);
     if (identity.kind === 'token') {
       this.#status = { kind: 'unavailable', failedAt: Date.now(), error };
-    }
-    // A subscriber identity is known without a session, so the previous one's data goes even when this failed.
-    if (identity.kind === 'subscriber' && this.#recordSignedIn()) {
-      this.#onSubscriberChange();
     }
   }
 
@@ -559,7 +554,7 @@ export class Session {
     switch (previous.kind) {
       case 'never':
         return false;
-      case 'signedOut':
+      case 'dropped':
         return true;
       case 'signedIn':
         return previous.subscriberId !== current.subscriberId || previous.contextKey !== current.contextKey;
@@ -664,5 +659,19 @@ export class Session {
     }
 
     return token;
+  }
+}
+
+const explainedRefusals = new Set<string>();
+
+function explainRefusal(error: unknown): void {
+  const body = error instanceof HttpError && error.body instanceof Object ? error.body : {};
+  const message = 'message' in body && body.message;
+  if (!('error' in body) || body.error !== 'subscriber_token_required' || typeof message !== 'string') {
+    return;
+  }
+  if (!explainedRefusals.has(message)) {
+    explainedRefusals.add(message);
+    console.error(`[Novu] Inbox session refused. ${message}`);
   }
 }

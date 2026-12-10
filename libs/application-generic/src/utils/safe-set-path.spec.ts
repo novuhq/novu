@@ -48,6 +48,19 @@ describe('safeSetPath', () => {
     expect(root).to.deep.equal({ user: 'scalar-user' });
   });
 
+  it('should not write a named segment onto an existing array', () => {
+    const root: Record<string, unknown> = {};
+
+    safeSetPath(root, 'payload.items[0].name', 'name');
+
+    expect(() => safeSetPath(root, 'payload.items.length', 'length')).to.not.throw();
+    expect(root).to.deep.equal({
+      payload: {
+        items: [{ name: 'name' }],
+      },
+    });
+  });
+
   it('should ignore unsafe path segments', () => {
     const root: Record<string, unknown> = {};
     const toStringCall = Object.prototype.toString.call;

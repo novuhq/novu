@@ -1,18 +1,10 @@
-import {
-  ChannelTypeEnum,
-  EmailProviderIdEnum,
-  FeatureFlagsKeysEnum,
-  type IProviderConfig,
-  SmsProviderIdEnum,
-} from '@novu/shared';
+import { ChannelTypeEnum, FeatureFlagsKeysEnum, type IProviderConfig } from '@novu/shared';
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { RiArrowRightSLine, RiBracesLine, RiCheckboxCircleFill, RiSearch2Line, RiSearchLine } from 'react-icons/ri';
+import { RiArrowRightSLine, RiBracesLine, RiSearch2Line, RiSearchLine } from 'react-icons/ri';
 import { Button } from '@/components/primitives/button';
 import { Input } from '@/components/primitives/input';
 import { IS_CLOUD } from '@/config';
-import { useEnvironment } from '@/context/environment/hooks';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
-import { useFetchIntegrations } from '@/hooks/use-fetch-integrations';
 import { isChannelVisibleInUi } from '@/utils/channels';
 import { cn } from '@/utils/ui';
 import { INTEGRATION_CHANNELS } from '../utils/channels';
@@ -26,7 +18,6 @@ import { CARD_HOVER_SHADOW, CARD_SHADOW } from './utils/store-styles';
 
 /** Three rows of two; the rest of the channel sits behind "Show all". */
 const SECTION_PREVIEW_COUNT = 6;
-const SUGGESTION_COUNT = 4;
 const HTTP_STEP_DOCS_URL =
   'https://docs.novu.co/platform/workflow/add-and-configure-steps/configure-action-steps/http-step';
 
@@ -40,30 +31,6 @@ function openHttpStepDocs() {
   window.open(HTTP_STEP_DOCS_URL, '_blank', 'noopener,noreferrer');
 }
 
-/** How the provider signs in, where its first credential's name doesn't say it well. */
-const AUTH_LABEL_OVERRIDES: Partial<Record<string, string>> = {
-  [EmailProviderIdEnum.SES]: 'Access keys',
-  [SmsProviderIdEnum.SNS]: 'Access keys',
-  [EmailProviderIdEnum.Postmark]: 'Server token',
-  [EmailProviderIdEnum.Sendinblue]: 'API key',
-};
-
-/** "Service Account (entire JSON file)" → "Service account"; acronyms such as API or SID keep their case. */
-function getAuthLabel(provider: IProviderConfig) {
-  const override = AUTH_LABEL_OVERRIDES[provider.id];
-  if (override) return override;
-
-  const credential = provider.credentials.find((item) => item.required) ?? provider.credentials[0];
-  if (!credential?.displayName) return undefined;
-
-  return credential.displayName
-    .replace(/\s*\(.*?\)\s*/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .map((word, index) => (index === 0 || word === word.toUpperCase() ? word : word.toLowerCase()))
-    .join(' ');
-}
-
 type AddProviderPickerProps = {
   searchQuery: string;
   onSearchChange: (value: string) => void;
@@ -74,7 +41,7 @@ type AddProviderPickerProps = {
   onChannelChange: (channel: ChannelFilter) => void;
 };
 
-/** Provider catalog in the "Add a provider" drawer: search, channel chips, suggestions and one section per channel. */
+/** Provider catalog in the "Add a provider" drawer: search, channel chips and one section per channel. */
 export function AddProviderPicker({
   searchQuery,
   onSearchChange,
@@ -84,8 +51,6 @@ export function AddProviderPicker({
   onChannelChange: setChannelFilter,
 }: AddProviderPickerProps) {
   const isToolChannelEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_TOOL_CHANNEL_ENABLED);
-  const { currentEnvironment } = useEnvironment();
-  const { integrations } = useFetchIntegrations();
   const { integrationsByChannel: providersByChannel } = useIntegrationList(searchQuery);
   const { integrationsByChannel: allProvidersByChannel } = useIntegrationList();
 
@@ -100,25 +65,9 @@ export function AddProviderPicker({
 
   const channelFilter: ChannelFilter = channels.find((channel) => channel === selectedChannel) ?? 'all';
 
-  const installedProviderIds = useMemo(
-    () =>
-      new Set(
-        (integrations ?? [])
-          .filter((integration) => integration._environmentId === currentEnvironment?._id)
-          .map((integration) => integration.providerId)
-      ),
-    [integrations, currentEnvironment?._id]
-  );
-
   const isSearching = searchQuery.trim().length > 0;
   const visibleChannels = channelFilter === 'all' ? channels : channels.filter((channel) => channel === channelFilter);
   const sections = visibleChannels.filter((channel) => providersByChannel[channel]?.length > 0);
-  const showSuggestions = channelFilter === 'all' && !isSearching;
-
-  const suggestions = useMemo(
-    () => (showSuggestions ? getSuggestions(channels, allProvidersByChannel, installedProviderIds) : []),
-    [showSuggestions, channels, allProvidersByChannel, installedProviderIds]
-  );
 
   const { isOpen: isRequestOpen, setIsOpen: setIsRequestOpen, requestProvider } = useProviderRequest();
   const hasNoMatches = isSearching && sections.length === 0;
@@ -135,7 +84,7 @@ export function AddProviderPicker({
   // biome-ignore lint/correctness/useExhaustiveDependencies: the list's height changes with the filter and the search.
   useLayoutEffect(() => {
     updateHasMoreBelow();
-  }, [updateHasMoreBelow, channelFilter, searchQuery, suggestions.length]);
+  }, [updateHasMoreBelow, channelFilter, searchQuery]);
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
@@ -184,22 +133,6 @@ export function AddProviderPicker({
           onScroll={updateHasMoreBelow}
           className="scrollbar-custom flex flex-1 flex-col gap-6 overflow-y-auto px-5 pb-5 pt-2"
         >
-          {suggestions.length > 0 && (
-            <section className="flex flex-col gap-2.5">
-              <h3 className="text-label-sm text-text-strong">Suggested for you</h3>
-              <div className="grid grid-cols-2 gap-2">
-                {suggestions.map((provider) => (
-                  <ProviderCard
-                    key={provider.id}
-                    provider={provider}
-                    description={[CHANNEL_LABELS[provider.channel], getAuthLabel(provider)].filter(Boolean).join(' · ')}
-                    onClick={() => onProviderSelect(provider.id)}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-
           {sections.map((channel) => {
             const providers = providersByChannel[channel];
             // Searching or filtering to one channel lists everything; "All" previews each channel.
@@ -224,19 +157,9 @@ export function AddProviderPicker({
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  {shownProviders.map((provider) => {
-                    const isInstalled = installedProviderIds.has(provider.id);
-
-                    return (
-                      <ProviderCard
-                        key={provider.id}
-                        provider={provider}
-                        description={isInstalled ? 'Installed' : getAuthLabel(provider)}
-                        isInstalled={isInstalled}
-                        onClick={() => onProviderSelect(provider.id)}
-                      />
-                    );
-                  })}
+                  {shownProviders.map((provider) => (
+                    <ProviderCard key={provider.id} provider={provider} onClick={() => onProviderSelect(provider.id)} />
+                  ))}
                 </div>
               </section>
             );
@@ -372,33 +295,6 @@ function NoProvidersMatch({
   );
 }
 
-/**
- * Popular providers the environment doesn't have yet, one per channel in turn.
- * Channels with nothing installed go first, since that's where a provider is missing.
- */
-function getSuggestions(
-  channels: readonly ChannelTypeEnum[],
-  providersByChannel: Record<string, IProviderConfig[]>,
-  installedProviderIds: Set<string>
-) {
-  const candidates = channels.map((channel) =>
-    (providersByChannel[channel] ?? []).filter((provider) => !installedProviderIds.has(provider.id))
-  );
-  const isChannelEmpty = channels.map((channel) =>
-    (providersByChannel[channel] ?? []).every((provider) => !installedProviderIds.has(provider.id))
-  );
-  const order = channels.map((_, index) => index).sort((a, b) => Number(isChannelEmpty[b]) - Number(isChannelEmpty[a]));
-
-  const picked: IProviderConfig[] = [];
-  for (let round = 0; picked.length < SUGGESTION_COUNT; round++) {
-    const roundPicks = order.flatMap((index) => candidates[index][round] ?? []);
-    if (roundPicks.length === 0) break;
-    picked.push(...roundPicks);
-  }
-
-  return picked.slice(0, SUGGESTION_COUNT);
-}
-
 function ChannelChip({
   isActive,
   onClick,
@@ -427,24 +323,14 @@ function ChannelChip({
   );
 }
 
-function ProviderCard({
-  provider,
-  description,
-  isInstalled,
-  onClick,
-}: {
-  provider: IProviderConfig;
-  description?: string;
-  isInstalled?: boolean;
-  onClick: () => void;
-}) {
+function ProviderCard({ provider, onClick }: { provider: IProviderConfig; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
       data-test-id={`add-provider-${provider.id}`}
       className={cn(
-        'bg-bg-white flex min-w-0 items-center gap-2.5 rounded-[10px] py-2.5 pl-2.5 pr-3 text-left transition-shadow',
+        'bg-bg-white hover:bg-bg-weak flex min-w-0 items-center gap-2.5 rounded-[10px] py-2 pl-2.5 pr-3 text-left transition-[background-color,box-shadow]',
         CARD_SHADOW,
         CARD_HOVER_SHADOW,
         'focus-visible:ring-stroke-strong outline-none focus-visible:ring-2'
@@ -453,14 +339,10 @@ function ProviderCard({
       <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#f4f4f5] bg-[linear-gradient(180deg,rgba(255,255,255,0.2)_0%,rgba(255,255,255,0)_100%)]">
         <ProviderIcon providerId={provider.id} providerDisplayName={provider.displayName} className="size-[19px]" />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="text-label-sm text-text-strong truncate">{provider.displayName}</span>
-          <ProviderDeprecatedBadge provider={provider} className="shrink-0" />
-        </span>
-        {description && <span className="text-paragraph-xs text-text-soft truncate">{description}</span>}
+      <span className="flex min-w-0 flex-1 items-center gap-1.5">
+        <span className="text-label-sm text-text-strong truncate">{provider.displayName}</span>
+        <ProviderDeprecatedBadge provider={provider} className="shrink-0" />
       </span>
-      {isInstalled && <RiCheckboxCircleFill className="text-success size-4 shrink-0" aria-label="Installed" />}
     </button>
   );
 }
