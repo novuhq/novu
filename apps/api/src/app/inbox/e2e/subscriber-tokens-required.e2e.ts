@@ -170,6 +170,7 @@ describe('Require signed subscriber tokens: browser sessions #novu-v2', () => {
         expect(res.status, JSON.stringify(res.body)).to.equal(403);
         expect(res.body).to.include(TOKEN_REQUIRED);
       }
+      expect(noHash.body.message).to.include('tokenEndpoint').and.to.include('https://docs.novu.co/');
       expect(await storedSubscriber('sub-no-hash')).to.equal(null);
       expect(await storedSubscriber('sub-valid-hash')).to.equal(null);
       expect(await storedSubscriber('sub-valid-context')).to.equal(null);

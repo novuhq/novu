@@ -76,9 +76,8 @@ function unsignedSubscriberWarning(options: NovuOptions, subscriber: Subscriber)
   }
 
   return [
-    '[Novu] No subscriberHash is set, so anyone who knows the subscriberId can open this Inbox as that ' +
-      'subscriber. Compute subscriberHash on your backend, or use tokenEndpoint (or getToken) where signed ' +
-      'subscriber tokens are enabled.',
+    '[Novu] No token is set, so anyone who knows the subscriberId can open this Inbox, and environments that ' +
+      'require signed subscriber tokens refuse it. Pass tokenEndpoint or getToken.',
   ];
 }
 
