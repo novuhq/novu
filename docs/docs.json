@@ -138,16 +138,6 @@
             "icon": "bell-ring"
           },
           {
-            "group": "Subscriber tokens",
-            "root": "platform/subscriber-tokens",
-            "pages": [
-              "platform/subscriber-tokens/quickstart",
-              "platform/subscriber-tokens/token-route",
-              "platform/subscriber-tokens/migrate-from-hmac"
-            ],
-            "icon": "key-round"
-          },
-          {
             "group": "Build a Workflow",
             "pages": [
               "platform/workflow",
@@ -343,6 +333,11 @@
             "group": "SDKs",
             "pages": [
               "platform/sdks",
+              {
+                "group": "Authenticate subscribers",
+                "root": "platform/sdks/authenticate-subscribers",
+                "pages": ["platform/sdks/authenticate-subscribers/migrate-from-hmac"]
+              },
               {
                 "group": "@novu/react",
                 "pages": [
@@ -1304,6 +1299,26 @@
   },
   "redirects": [
     {
+      "source": "/platform/subscriber-tokens",
+      "destination": "/platform/sdks/authenticate-subscribers",
+      "permanent": true
+    },
+    {
+      "source": "/platform/subscriber-tokens/quickstart",
+      "destination": "/platform/sdks/authenticate-subscribers",
+      "permanent": true
+    },
+    {
+      "source": "/platform/subscriber-tokens/token-route",
+      "destination": "/platform/sdks/authenticate-subscribers",
+      "permanent": true
+    },
+    {
+      "source": "/platform/subscriber-tokens/migrate-from-hmac",
+      "destination": "/platform/sdks/authenticate-subscribers/migrate-from-hmac",
+      "permanent": true
+    },
+    {
       "source": "/content-creation-design/handlebars-helpers",
       "destination": "/platform/templates/handlebars-helpers",
       "permanent": true
@@ -1390,7 +1405,7 @@
     },
     {
       "source": "/platform/inbox/prepare-for-production#secure-your-inbox-with-hmac-encryption",
-      "destination": "/platform/inbox/prepare-for-production",
+      "destination": "/platform/sdks/authenticate-subscribers/migrate-from-hmac#deprecated-hmac-reference",
       "permanent": true
     },
     {

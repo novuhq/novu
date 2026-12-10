@@ -1,0 +1,1067 @@
+---
+title: "Authenticate subscribers"
+sidebarTitle: "Authenticate subscribers"
+description: "Sign the Novu Inbox and other frontend components in with subscriber tokens: add a token route to your backend, connect the SDK, switch organizations, grant topics, and require tokens in an environment."
+---
+
+The Novu frontend SDKs prove who the user is with a subscriber token. Your backend gets the token from Novu for the user who is signed in to your app, and the SDK signs in with it. This page shows how to add the token route, connect the SDK, and handle organizations, topics, sign-out, and errors.
+
+Every Novu frontend component signs in this way:
+
+- The [`<Inbox />`](/platform/inbox) and the headless hooks
+- [`<Subscription />`](/platform/subscription)
+- The Slack, Microsoft Teams, and Telegram [connect buttons](/agents/custom-code-agent/connect-components)
+- [Web Chat](/agents/channels/web-chat) through `useWebChat`
+- The real-time WebSocket
+- [`@novu/react-native`](/platform/sdks/react-native)
+
+You need `@novu/js`, `@novu/react`, `@novu/nextjs`, or `@novu/react-native` `<MIN_VERSION>` or later in the browser, and a server that can call the Novu API with your secret key. If your app uses `subscriberHash` today, follow [Migrate from HMAC to subscriber tokens](/platform/sdks/authenticate-subscribers/migrate-from-hmac).
+
+<Prompt description="Sign the Novu Inbox in with subscriber tokens" icon="sparkles" actions={["copy", "cursor"]}>
+# Sign the Novu Inbox in with subscriber tokens
+
+Add a Novu token route to this app and use it from the Inbox.
+
+## Install
+
+Install `@novu/api` on the server. Install `@novu/nextjs` (Next.js), `@novu/react` (React), or `@novu/js` (other frameworks) on the client. Use the project's package manager.
+
+## Token route
+
+Add a `POST` route at `/api/novu-token`:
+
+1. Find the signed-in user with the app's existing auth. If nobody is signed in, answer `401`.
+2. Read the JSON body. If it has `topicKey`, check that the user may subscribe to that topic with the app's own rule. Answer `403` if not. Otherwise create a topic grant with `novu.subscribers.tokens.create({ topic: topicKey }, user.id)`.
+3. Otherwise create a login token with `novu.subscribers.tokens.create({}, user.id)`. `novu` is `new Novu({ secretKey: process.env.NOVU_SECRET_KEY })` from `@novu/api`.
+4. Answer `200` with `{ "token": result.token }`.
+
+Never read the subscriber ID from the request body. Create a new token on every call. Do not cache tokens.
+
+## Client
+
+Pass the route to the Inbox:
+
+```tsx
+<Inbox applicationIdentifier="YOUR_APPLICATION_IDENTIFIER" tokenEndpoint="/api/novu-token" />
+```
+
+In `@novu/js`, pass `tokenEndpoint: '/api/novu-token'` in the options. Do not pass `subscriber`, `subscriberId`, `subscriberHash`, or `contextHash`. The token decides who the user is.
+
+When the app's login changes without a page reload, call `signOut()` on logout and `signIn()` after a login or account switch. In React, both are on `useNovu()`.
+
+## Environment
+
+Add `NOVU_SECRET_KEY=YOUR_SECRET_KEY` to the server environment. Never expose it to the browser.
+
+## Verify before responding
+
+1. Does the route answer `401` when nobody is signed in?
+2. Is `NOVU_SECRET_KEY` read only on the server?
+3. Does the Inbox have `tokenEndpoint` and no `subscriber` prop?
+</Prompt>
+
+<Note>
+  Replace `YOUR_APPLICATION_IDENTIFIER` and `YOUR_SECRET_KEY` with the values from the [API Keys](https://dashboard.novu.co/api-keys) page of your environment.
+</Note>
+
+## How it works
+
+The browser knows your public `applicationIdentifier`, and anyone can guess a subscriber ID. Without a proof, someone could open the Inbox of another user. A subscriber token is that proof. Only your backend can get one, because getting one needs your secret key.
+
+You add one route to your backend, the token route. The SDK calls it whenever it needs a token. The route checks your own session, asks Novu for a token, and returns it.
+
+```mermaid
+sequenceDiagram
+  participant Browser as Browser (Novu SDK)
+  participant Route as Your token route
+  participant Novu as Novu API
+  Browser->>Route: POST {} with your session cookie
+  Route->>Route: Find the signed-in user in your session
+  Route->>Novu: POST /v2/subscribers/{subscriberId}/tokens with your secret key
+  Novu-->>Route: { token, expiresAt }
+  Route-->>Browser: { token }
+  Browser->>Novu: Start an Inbox session with the token
+  Novu-->>Browser: Notifications and a WebSocket for this subscriber
+  Note over Browser,Novu: 60 seconds before the token expires, the SDK calls your route again
+```
+
+1. The SDK sends a `POST` request to your token route. On the web, the request carries your app's cookies.
+2. Your route finds the signed-in user in your own session. It never trusts a subscriber ID from the browser.
+3. Your route calls `POST /v2/subscribers/{subscriberId}/tokens` with your secret key. The server SDKs call this `subscribers.tokens.create`.
+4. Your route returns `{ "token": "..." }`.
+5. The SDK exchanges the token for an Inbox session and opens the WebSocket.
+6. Before the token expires, the SDK calls your route again and moves the session to the new token. The user sees no interruption.
+
+Your secret key stays on your server. The browser only holds a token for one user that ends within an hour.
+
+Subscriber tokens replace the deprecated HMAC hashes `subscriberHash`, `contextHash`, and `agentHash`. A hash never expires, carries no permissions, and can only be revoked by rotating your secret key, which breaks every hash at once. A token ends within an hour, carries the context the user may see, and can carry extra permissions.
+
+### Two kinds of token
+
+The SDK tells your route which kind of token it needs in the request body.
+
+| Kind | When the SDK asks for it | What it allows |
+| --- | --- | --- |
+| Login token | When a component signs in, and before the current token expires | Sign in as one subscriber, optionally in one context and with extra permissions. Lives up to one hour. |
+| Topic grant | When the user clicks **Subscribe** in `<Subscription />` | Subscribe the signed-in subscriber to one topic. Lives up to 60 seconds. |
+
+A topic grant exists so that the browser can't subscribe a user to any topic it names. Your route decides which topics each user may join. See [Subscribe to a topic with a topic grant](#subscribe-to-a-topic-with-a-topic-grant).
+
+## Add the token route
+
+The token route answers `POST` requests from the Novu SDK. It finds the user who is signed in to your app, asks Novu for a token for that user, and returns the token.
+
+Install `@novu/api` where your backend runs, and add your secret key to the server environment:
+
+```bash
+npm install @novu/api
+```
+
+```bash title=".env"
+NOVU_SECRET_KEY=YOUR_SECRET_KEY
+```
+
+<Warning>
+  Never send `NOVU_SECRET_KEY` to the browser. In Next.js, don't add the `NEXT_PUBLIC_` prefix to it.
+</Warning>
+
+In the examples, `getCurrentUser` stands for your app's own sign-in code. Replace it with the function your auth library gives you, for example `auth()` in Auth.js or `currentUser()` in Clerk. The user's ID in your app becomes their subscriber ID in Novu.
+
+<Tabs>
+  <Tab title="Next.js">
+```ts title="app/api/novu-token/route.ts"
+import { Novu } from '@novu/api';
+import { getCurrentUser } from '@/lib/auth';
+
+const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
+
+export async function POST() {
+  const user = await getCurrentUser();
+  if (!user) {
+    return Response.json({ error: 'Not signed in' }, { status: 401 });
+  }
+
+  const { result } = await novu.subscribers.tokens.create({}, user.id);
+
+  return Response.json({ token: result.token });
+}
+```
+  </Tab>
+  <Tab title="Express">
+```ts title="server.ts"
+import express from 'express';
+import { Novu } from '@novu/api';
+import { getCurrentUser } from './auth';
+
+const app = express();
+app.use(express.json());
+
+const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
+
+app.post('/api/novu-token', async (req, res) => {
+  const user = await getCurrentUser(req);
+  if (!user) {
+    res.status(401).json({ error: 'Not signed in' });
+    return;
+  }
+
+  const { result } = await novu.subscribers.tokens.create({}, user.id);
+
+  res.json({ token: result.token });
+});
+```
+  </Tab>
+  <Tab title="Plain fetch">
+Use this version on any server that runs JavaScript, without the `@novu/api` package.
+
+```ts title="novu-token.ts"
+import { getCurrentUser } from './auth';
+
+export async function POST(request: Request) {
+  const user = await getCurrentUser(request);
+  if (!user) {
+    return Response.json({ error: 'Not signed in' }, { status: 401 });
+  }
+
+  const response = await fetch(
+    `https://api.novu.co/v2/subscribers/${encodeURIComponent(user.id)}/tokens`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `ApiKey ${process.env.NOVU_SECRET_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({}),
+    }
+  );
+  if (!response.ok) {
+    return Response.json({ error: 'Novu did not create a token' }, { status: 502 });
+  }
+
+  const { data } = await response.json();
+
+  return Response.json({ token: data.token });
+}
+```
+  </Tab>
+</Tabs>
+
+The route does three things that matter:
+
+- It answers `401` when nobody is signed in. The SDK then signs out and stops calling the route.
+- It takes the subscriber ID from your session, never from the request.
+- It creates a new token on every call. The SDK calls the route again before each token expires.
+
+If your Novu account is in the EU region, pass `serverURL: 'https://eu.api.novu.co'` to `new Novu()`, or call `https://eu.api.novu.co`.
+
+### What the route receives and returns
+
+The SDK sends a `POST` request with a JSON body. The body has one of three shapes:
+
+| Body | When the SDK sends it | What your route does |
+| --- | --- | --- |
+| `{}` | A component signs in, or the current token is about to expire. | Create a login token for the signed-in user. |
+| `{ "context": { "tenant": "acme", "project": "web" } }` | You passed `context` to the SDK. | Check that the user may use every context ID. Create a login token for that context, or answer `403`. |
+| `{ "topicKey": "billing:acme" }` | The user clicks **Subscribe** in `<Subscription />`. | Check that the user may join the topic. Create a topic grant, or answer `403`. |
+
+Your route answers in one of these ways:
+
+| Answer | What the SDK does |
+| --- | --- |
+| `200` with `{ "token": "<token>" }` | Uses the token. The SDK reads only `token`. |
+| `401` or `403` to a login request | Signs out. It drops the user's data, closes the WebSocket, and stops calling your route until you call `signIn()`. The Inbox shows its empty state. |
+| Any non-2xx to a topic request | Refuses the subscription. The user stays signed in. |
+| `5xx`, a network error, or no answer within 10 seconds | Treats it as an outage. Calls fail for 10 seconds, and the SDK logs a warning. The first call after that asks your route again. The Inbox shows **Can't load right now.** with a **Try again** button. See [When the token route fails](#when-the-token-route-fails). |
+
+Follow these rules in every route:
+
+- Find the user in your own session, from a cookie or a bearer token. Never read a subscriber ID from the request body.
+- Create a new token on every call. Don't cache tokens. A cached token fails once it expires.
+- Never pass `body.context` to Novu as it is. Build the context from the IDs you checked.
+
+### A complete route
+
+This Next.js route handles all three bodies. The functions imported from `@/lib/auth` stand for your own code.
+
+```ts title="app/api/novu-token/route.ts"
+import { Novu } from '@novu/api';
+import { canJoinTopic, findOrganization, findProject, getCurrentUser } from '@/lib/auth';
+
+const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
+
+type TokenRequest = { context?: Record<string, string>; topicKey?: string };
+type SignedContext = Record<string, string | { id: string; data?: Record<string, unknown> }>;
+
+const forbidden = () => Response.json({ error: 'Forbidden' }, { status: 403 });
+
+export async function POST(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return Response.json({ error: 'Not signed in' }, { status: 401 });
+  }
+
+  const body: TokenRequest = await request.json().catch(() => ({}));
+
+  // The user clicked Subscribe: answer with a topic grant.
+  if (body.topicKey) {
+    if (!(await canJoinTopic(user, body.topicKey))) {
+      return forbidden();
+    }
+    const { result } = await novu.subscribers.tokens.create({ topic: body.topicKey }, user.id);
+
+    return Response.json({ token: result.token });
+  }
+
+  // A login token. Check every context type the browser asks for.
+  let context: SignedContext | undefined;
+  if (body.context && Object.keys(body.context).length > 0) {
+    context = {};
+    for (const [type, id] of Object.entries(body.context)) {
+      if (type === 'tenant') {
+        const organization = await findOrganization(user, id);
+        if (!organization) {
+          return forbidden();
+        }
+        context.tenant = { id: organization.id, data: { plan: organization.plan } };
+      } else if (type === 'project') {
+        const project = await findProject(user, id);
+        if (!project) {
+          return forbidden();
+        }
+        context.project = project.id;
+      } else {
+        return forbidden();
+      }
+    }
+  }
+
+  const { result } = await novu.subscribers.tokens.create({ context }, user.id);
+
+  return Response.json({ token: result.token });
+}
+```
+
+### Create a token in your server language
+
+Every route calls `POST /v2/subscribers/{subscriberId}/tokens` with your secret key. The examples create a login token for the user `user-123` in the tenant `acme`. Leave out `context` if you don't use contexts.
+
+<Tabs>
+  <Tab title="Node.js">
+```ts
+import { Novu } from '@novu/api';
+
+const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
+
+const { result } = await novu.subscribers.tokens.create(
+  { context: { tenant: 'acme' } },
+  'user-123'
+);
+
+const token = result.token;
+```
+  </Tab>
+  <Tab title="Python">
+```python
+import os
+from novu_py import Novu
+
+with Novu(secret_key=os.getenv("NOVU_SECRET_KEY", "")) as novu:
+    res = novu.subscribers.tokens.create(
+        subscriber_id="user-123",
+        create_subscriber_token_request_dto={
+            "context": {"tenant": "acme"},
+        },
+    )
+
+    token = res.result.token
+```
+  </Tab>
+  <Tab title="Go">
+```go
+import (
+    "context"
+    "os"
+
+    novugo "github.com/novuhq/novu-go/v3"
+    "github.com/novuhq/novu-go/v3/models/components"
+)
+
+s := novugo.New(novugo.WithSecurity(os.Getenv("NOVU_SECRET_KEY")))
+
+res, err := s.Subscribers.Tokens.Create(context.Background(), "user-123",
+    components.CreateSubscriberTokenRequestDto{
+        Context: map[string]components.CreateSubscriberTokenRequestDtoContext{
+            "tenant": components.CreateCreateSubscriberTokenRequestDtoContextStr("acme"),
+        },
+    }, nil)
+if err != nil {
+    return err
+}
+
+token := res.CreateSubscriberTokenResponseDto.Token
+```
+  </Tab>
+  <Tab title="PHP">
+The PHP SDK has no method for subscriber tokens. Call the REST endpoint with an HTTP client such as Guzzle.
+
+```php
+<?php
+
+use GuzzleHttp\Client;
+
+$client = new Client(['base_uri' => 'https://api.novu.co']);
+
+$response = $client->post('/v2/subscribers/' . rawurlencode('user-123') . '/tokens', [
+    'headers' => ['Authorization' => 'ApiKey ' . getenv('NOVU_SECRET_KEY')],
+    'json' => [
+        'context' => ['tenant' => 'acme'],
+    ],
+]);
+
+$token = json_decode((string) $response->getBody(), true)['data']['token'];
+```
+  </Tab>
+  <Tab title=".NET">
+```csharp
+using Novu;
+using Novu.Models.Components;
+using System.Collections.Generic;
+
+var sdk = new NovuSDK(secretKey: Environment.GetEnvironmentVariable("NOVU_SECRET_KEY"));
+
+var res = await sdk.Subscribers.Tokens.CreateAsync(
+    subscriberId: "user-123",
+    createSubscriberTokenRequestDto: new CreateSubscriberTokenRequestDto() {
+        Context = new Dictionary<string, CreateSubscriberTokenRequestDtoContext>() {
+            { "tenant", CreateSubscriberTokenRequestDtoContext.CreateStr("acme") },
+        },
+    }
+);
+
+var token = res.CreateSubscriberTokenResponseDto.Token;
+```
+  </Tab>
+  <Tab title="Java">
+```java
+import co.novu.Novu;
+import co.novu.models.components.*;
+import co.novu.models.operations.SubscribersControllerCreateSubscriberTokenResponse;
+import java.util.Map;
+
+Novu novu = Novu.builder()
+    .secretKey(System.getenv("NOVU_SECRET_KEY"))
+    .build();
+
+SubscribersControllerCreateSubscriberTokenResponse res = novu.subscribers().tokens().create()
+    .subscriberId("user-123")
+    .body(CreateSubscriberTokenRequestDto.builder()
+        .context(Map.of("tenant", CreateSubscriberTokenRequestDtoContextUnion.of("acme")))
+        .build())
+    .call();
+
+String token = res.createSubscriberTokenResponseDto().get().token();
+```
+  </Tab>
+  <Tab title="cURL">
+```bash
+curl -X POST 'https://api.novu.co/v2/subscribers/user-123/tokens' \
+  -H 'Authorization: ApiKey <NOVU_SECRET_KEY>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "context": { "tenant": "acme" }
+  }'
+```
+  </Tab>
+</Tabs>
+
+The response is `201` with `{ "data": { "token": "...", "expiresAt": "2026-01-01T12:00:00.000Z" } }`. Return only the token to the browser.
+
+The request body accepts these fields. All of them are optional. Unknown fields fail with `422`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `context` | `Record<string, string \| { id: string; data?: object }>` | The context the token signs in to. Up to 5 context types. Each context's `data` is at most 64 KB. See [Set context data](#set-context-data). |
+| `subscriber` | `object` | Profile fields saved on the subscriber when the token signs in: `firstName`, `lastName`, `email`, `phone`, `avatar`, `locale`, `timezone`, and `data`. See [Save profile fields](#save-profile-fields). |
+| `scope` | `string[]` | Extra permissions. The only value is `channels:shared`. See [Let admins manage shared connections](#let-admins-manage-shared-connections). |
+| `expiresIn` | `number` | Lifetime in seconds, from 1 to 3600. Defaults to 3600 (one hour). |
+| `topic` | `string` | Creates a [topic grant](#subscribe-to-a-topic-with-a-topic-grant) for this topic key instead of a login token. The key may contain letters, digits, `-`, `_`, and `:`, or be an email address. You can't combine `topic` with `context`, `subscriber`, or `scope`. `expiresIn` is then at most 60, and defaults to 60. |
+
+The subscriber doesn't need to exist when you create a token, and creating a token doesn't create the subscriber. Novu creates the subscriber when the token signs in. Each call returns a new token. Token requests count toward the same rate limit as triggers. In the EU region, use `https://eu.api.novu.co`. The full reference is [Create a subscriber token](/api-reference/subscribers/create-a-subscriber-token).
+
+## Connect the frontend
+
+Pass one of two options to the SDK: `tokenEndpoint` or `getToken`. They work the same on `NovuProvider`, the standalone `Inbox`, and `new Novu()` from `@novu/js`. Every Novu component and hook inside one `NovuProvider` uses the same signed-in session.
+
+### `tokenEndpoint`
+
+`tokenEndpoint` is the URL of your route. The SDK sends `POST` with `Content-Type: application/json` and `credentials: 'include'`, so the request carries your app's cookies.
+
+<Tabs>
+  <Tab title="Next.js">
+```tsx title="components/notifications.tsx"
+'use client';
+
+import { Inbox, NovuProvider } from '@novu/nextjs';
+
+export function Notifications() {
+  return (
+    <NovuProvider
+      applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+      tokenEndpoint="/api/novu-token"
+    >
+      <Inbox />
+    </NovuProvider>
+  );
+}
+```
+  </Tab>
+  <Tab title="React">
+```tsx title="src/components/Notifications.tsx"
+import { Inbox, NovuProvider } from '@novu/react';
+
+export function Notifications() {
+  return (
+    <NovuProvider
+      applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+      tokenEndpoint="/api/novu-token"
+    >
+      <Inbox />
+    </NovuProvider>
+  );
+}
+```
+  </Tab>
+</Tabs>
+
+Render the Inbox only for signed-in users, for example in your app's header. If your Novu account is in the EU region, add `apiUrl="https://eu.api.novu.co"` and `socketUrl="wss://eu.socket.novu.co"`.
+
+If the route is on another origin, for example `https://api.example.com` while your app runs on `https://app.example.com`, the route must allow CORS with credentials:
+
+- `Access-Control-Allow-Origin` set to the exact origin of your app. The wildcard `*` doesn't work with credentials.
+- `Access-Control-Allow-Credentials: true`
+- `Access-Control-Allow-Headers: Content-Type`
+- An answer to the `OPTIONS` preflight request.
+
+### `getToken`
+
+Use `getToken` when your route needs a header, such as a CSRF token or a bearer token. `getToken` receives the same request object the route would receive: `{}`, `{ context }`, or `{ topicKey }`.
+
+```tsx
+import { Inbox, NovuProvider, type GetToken } from '@novu/react';
+
+const getToken: GetToken = async (request) => {
+  const response = await fetch('https://api.example.com/novu-token', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${await getAccessToken()}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(request),
+  });
+  if (response.status === 401) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(`Token route answered ${response.status}`);
+  }
+
+  const { token } = await response.json();
+
+  return token;
+};
+
+<NovuProvider applicationIdentifier="YOUR_APPLICATION_IDENTIFIER" getToken={getToken}>
+  <Inbox />
+</NovuProvider>;
+```
+
+`getToken` follows these rules:
+
+- Return a new token on every call. The SDK calls `getToken` again before each token expires.
+- Return `null` when nobody is signed in. The SDK signs out.
+- Throw when the token can't be fetched. The SDK treats it as an outage.
+- For a `{ topicKey }` request, return `null` or throw to refuse the subscription.
+
+### Render the first token on the server
+
+If your server renders the page, it can create a token and pass it as `initialToken`. The Inbox then signs in without waiting for a call to your route. The SDK uses `initialToken` once, for the first session. Later tokens come from `tokenEndpoint` or `getToken`. The SDK skips an `initialToken` that has expired or that Novu rejects.
+
+```tsx title="app/layout.tsx"
+import { Novu } from '@novu/api';
+import { getCurrentUser } from '@/lib/auth';
+import { Notifications } from '@/components/notifications';
+
+const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
+
+export default async function Layout({ children }: { children: React.ReactNode }) {
+  const user = await getCurrentUser();
+  const initialToken = user
+    ? (await novu.subscribers.tokens.create({}, user.id)).result.token
+    : undefined;
+
+  return (
+    <>
+      <Notifications initialToken={initialToken} />
+      {children}
+    </>
+  );
+}
+```
+
+```tsx title="components/notifications.tsx"
+'use client';
+
+import { Inbox, NovuProvider } from '@novu/nextjs';
+
+export function Notifications({ initialToken }: { initialToken?: string }) {
+  return (
+    <NovuProvider
+      applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+      tokenEndpoint="/api/novu-token"
+      initialToken={initialToken}
+    >
+      <Inbox />
+    </NovuProvider>
+  );
+}
+```
+
+If you pass `context` to `NovuProvider`, create the `initialToken` for the same context.
+
+### React Native
+
+`@novu/react-native` needs React Native 0.74 or later. Use `getToken` and send your app's own auth header. `tokenEndpoint` only sends cookies, and in React Native it must be an absolute URL.
+
+```tsx
+import { NovuProvider } from '@novu/react-native';
+
+<NovuProvider
+  applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+  getToken={async (request) => {
+    const response = await fetch('https://api.example.com/api/novu-token', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    });
+    if (response.status === 401) {
+      return null;
+    }
+    if (!response.ok) {
+      throw new Error(`Token route answered ${response.status}`);
+    }
+
+    return (await response.json()).token;
+  }}
+>
+  {children}
+</NovuProvider>;
+```
+
+When the app returns to the foreground, the SDK reopens the WebSocket. It gets a new token first if the old one has expired. See [`@novu/react-native`](/platform/sdks/react-native).
+
+### Plain JavaScript
+
+With `@novu/js`, pass the same options to `new Novu()`, or to `NovuUI` to mount the prebuilt Inbox:
+
+```ts
+import { NovuUI } from '@novu/js/ui';
+
+const novu = new NovuUI({
+  options: {
+    applicationIdentifier: 'YOUR_APPLICATION_IDENTIFIER',
+    tokenEndpoint: '/api/novu-token',
+  },
+});
+
+novu.mountComponent({
+  name: 'Inbox',
+  props: {},
+  element: document.getElementById('notification-inbox'),
+});
+```
+
+See [`@novu/js`](/platform/sdks/javascript) for the headless client.
+
+### Options you don't pass
+
+With `tokenEndpoint` or `getToken`, the token decides who the user is. TypeScript reports an error if you also pass `subscriber`, `subscriberId`, `subscriberHash`, or `contextHash`.
+
+## Try it in Development
+
+Development environments accept an Inbox with a plain subscriber ID, so you can build without a token route. Set up the token route in Development anyway: the same code then works in Production, which requires tokens.
+
+1. Start your app and sign in.
+2. Open the page with the Inbox. Open your browser's developer tools and select the **Network** tab. Reload the page.
+3. Check the request to `/api/novu-token`. It answers `{ "token": "..." }`, and the Inbox loads.
+4. In the Novu dashboard, open [Workflows](https://dashboard.novu.co/workflows). Test a workflow that has an In-App step, and send it to the subscriber ID of the user you signed in as. The notification appears in your Inbox.
+5. Sign out of your app and reload. The Inbox shows no notifications, because your route answers `401`.
+
+An Inbox that signs in with a subscriber ID and no token logs this warning in the browser console:
+
+```text
+[Novu] This Inbox signs in with a subscriberId and no token, so anyone who knows the subscriberId can open it, and environments that require signed subscriber tokens refuse it. Pass tokenEndpoint (or getToken) so your backend signs who the user is.
+```
+
+In an environment that requires tokens, Novu refuses that Inbox. The request to `/v1/inbox/session` answers `403` with the error `subscriber_token_required`, and the SDK logs once:
+
+```text
+[Novu] Inbox session refused. This environment requires signed subscriber tokens, and this session has none. Pass tokenEndpoint (or getToken) to the Inbox so it gets a subscriber token from your backend, which creates it with the Novu secret key. How to set it up: https://docs.novu.co/platform/inbox/prepare-for-production
+```
+
+To see what Production will do, turn on **Require signed subscriber tokens** in Development:
+
+1. In the Novu dashboard, go to [API Keys](https://dashboard.novu.co/api-keys) in your **Development** environment.
+2. In the **Signed subscriber tokens** card, turn on **Require signed subscriber tokens**, and confirm.
+3. Reload your app. The Inbox still loads, because it signs in with a token. A page that still passes a plain `subscriberId` now gets the `403` above.
+
+Turn the setting off again whenever you need to.
+
+## Switch organizations
+
+If your app has organizations, workspaces, or other tenants, scope the Inbox with a [context](/platform/inbox/configuration/inbox-with-context). With a token, the browser asks for a context by its IDs only, for example `{ tenant: 'acme' }`. Your route checks that the user belongs to `acme` and signs that context into the token. The browser can't change it.
+
+<Tabs>
+  <Tab title="React">
+When the user switches to another organization, change the `context` prop. You don't need to change `key` or remount the provider. The same works on `@novu/nextjs` and `@novu/react-native`.
+
+```tsx
+'use client';
+
+import { Inbox, NovuProvider } from '@novu/nextjs';
+
+export function Notifications({ organizationId }: { organizationId: string }) {
+  return (
+    <NovuProvider
+      applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+      tokenEndpoint="/api/novu-token"
+      context={{ tenant: organizationId }}
+    >
+      <Inbox />
+    </NovuProvider>
+  );
+}
+```
+  </Tab>
+  <Tab title="JavaScript">
+Call `novu.changeContext()` with the new context IDs.
+
+```ts
+import { Novu } from '@novu/js';
+
+const novu = new Novu({
+  applicationIdentifier: 'YOUR_APPLICATION_IDENTIFIER',
+  tokenEndpoint: '/api/novu-token',
+  context: { tenant: 'acme' },
+});
+
+// The user switched to another organization.
+await novu.changeContext({ context: { tenant: 'globex' } });
+```
+
+If you mount the Inbox with `NovuUI`, create the `Novu` instance yourself, pass it to `NovuUI` as the `novu` option, and call `changeContext()` on it. A call with the same context does nothing.
+  </Tab>
+</Tabs>
+
+When the context changes, the SDK does the following:
+
+1. It drops the data of the previous context at once. The Inbox and hooks stop showing it, even if the next steps fail.
+2. It sends `{ "context": { "tenant": "<new id>" } }` to your route.
+3. It starts a new session and a new WebSocket with the token your route returns. Late answers for the previous context are ignored.
+
+Your route must check every context type in the request, not only `tenant`. Build the context you sign from the IDs you checked. Answer `403` for any ID the user may not use, and for any context type you don't expect. See [A complete route](#a-complete-route).
+
+If your route answers `403` for the new context, the SDK signs out, the same as for any `401` or `403`. The Inbox shows its empty state until the next context change or `signIn()`.
+
+Pass context IDs only: `{ tenant: 'acme' }` or `{ tenant: { id: 'acme' } }`. With a token source, passing `data` in `context` is a TypeScript error. In plain JavaScript, the SDK drops the data and logs a warning. Your route sets the data. See [Set context data](#set-context-data).
+
+If you don't pass `context`, the token has no context, and the Inbox shows only notifications triggered without a context. If your route returns a token for a different context than the SDK asked for, the SDK logs a warning once and uses the token. The token decides the context.
+
+[Web Chat](/agents/channels/web-chat) conversations belong to the exact context of the session. After a context change, the chat starts empty, and a conversation from the previous organization can't be resumed. See [Web Chat conversations](/agents/channels/web-chat/conversations).
+
+## Set context data
+
+Context data is information about a context, such as a tenant's name, plan, or region. You use it in notification content and in [agent access rules](/agents/channels/access). With tokens, the browser can't send context data. Your route sets it when it creates the token:
+
+```ts
+await novu.subscribers.tokens.create(
+  {
+    context: {
+      tenant: { id: 'acme', data: { name: 'Acme Corporation', plan: 'enterprise' } },
+    },
+  },
+  user.id
+);
+```
+
+Creating a login token stores its context the same way a trigger does:
+
+- Novu creates a context that doesn't exist yet.
+- If you send `data` for a context, Novu replaces the stored data with it. Novu doesn't merge the two.
+- If you send only the ID, Novu keeps the stored data.
+
+Tenant data is shared by every user of that tenant, and the last write wins. Sign facts about the tenant, such as its plan or region. Don't sign facts about one user in context data. Use [profile fields](#save-profile-fields) for those.
+
+Novu reads context data from the stored context each time it handles a message or runs a workflow. You can also update it through [`PATCH /v2/contexts`](/api-reference/contexts/context-schema), and the change applies to the next message.
+
+If an [agent access rule](/agents/channels/access) checks context data, such as `context.tenant.data.plan`, sign that data in the token or write it through the API. A token that signs only the ID uses whatever data the stored context holds.
+
+With a token source, `novu.context` returns `undefined` in `@novu/js`. Use `novu.contextKey` to read the context of the current session.
+
+## Save profile fields
+
+Pass `subscriber` to save profile fields when the token signs in. Use it to keep the subscriber's name, email, and locale in sync with your app.
+
+```ts
+await novu.subscribers.tokens.create(
+  {
+    subscriber: {
+      firstName: user.firstName,
+      email: user.email,
+      locale: user.locale,
+    },
+  },
+  user.id
+);
+```
+
+Novu saves the fields on the subscriber when the browser exchanges the token for a session. [Agent access rules](/agents/channels/access) can read them as `subscriber.*`.
+
+## Subscribe to a topic with a topic grant
+
+When the user clicks **Subscribe** in [`<Subscription />`](/platform/subscription), the SDK sends `{ "topicKey": "billing:acme" }` to your route. Check that the user may join the topic, and answer with a topic grant:
+
+```ts
+if (body.topicKey) {
+  if (!(await canJoinTopic(user, body.topicKey))) {
+    return Response.json({ error: 'Forbidden' }, { status: 403 });
+  }
+  const { result } = await novu.subscribers.tokens.create({ topic: body.topicKey }, user.id);
+
+  return Response.json({ token: result.token });
+}
+```
+
+<Note>
+  Topic grants need `@novu/api` 3.22.0 or later. In Python, Go, .NET, and Java, use version 3.22.0 or later of the server SDK. In PHP, send `topic` in the body of the REST call. Older SDK versions drop `topic` and return a login token. The browser SDK then logs `[Novu] The token source answered the request for a grant to <topicKey> with another kind of token`, and the subscribe fails with a `NovuError`.
+</Note>
+
+A topic request never carries a context. A topic grant lives at most 60 seconds, and the SDK uses it at once.
+
+When your route refuses, or doesn't answer within 10 seconds, the SDK passes a `SubscriptionNotAllowedError` to `onCreateError`, and the button stays on **Subscribe**. The user stays signed in.
+
+```tsx
+import { Subscription, SubscriptionNotAllowedError } from '@novu/react';
+
+<Subscription
+  topicKey="billing:acme"
+  onCreateError={(error) => {
+    if (error instanceof SubscriptionNotAllowedError) {
+      showToast("You can't subscribe to this topic.");
+    }
+  }}
+/>;
+```
+
+Render `<Subscription />` only for topics the user may join. Use the same rule as your route. The refusal is a backstop for a rule that changed after the page rendered.
+
+Unsubscribing and changing subscription preferences don't need a grant. A `topicName` sent from the browser only names a topic that doesn't exist yet. It never renames an existing topic. Rename topics from your server.
+
+## Let admins manage shared connections
+
+Connect buttons such as `SlackConnectButton` with `connectionMode="shared"` create a connection for a whole tenant. To create, replace, or delete a shared connection, the login token needs the `channels:shared` scope. Novu enforces this while the environment requires signed subscriber tokens. Personal connections need no scope.
+
+Add the scope only for the tenant's admins:
+
+```ts
+const { result } = await novu.subscribers.tokens.create(
+  {
+    context: { tenant: organization.id },
+    scope: isAdmin(user, organization) ? ['channels:shared'] : undefined,
+  },
+  user.id
+);
+```
+
+Connect buttons use the session of the provider. The subscriber and the context come from the token, and the buttons ignore their own deprecated `context` and `contextHash` props. See [Connect components](/agents/custom-code-agent/connect-components).
+
+## Sign in guests
+
+Some apps let visitors use [Web Chat](/agents/channels/web-chat) before they sign in. Your backend can make up a guest subscriber ID, keep it in a cookie, and create a token for it. The guest keeps their conversation for as long as the cookie lives.
+
+<Warning>
+  Sign the guest cookie, and check the signature before you create a token. The browser controls every cookie. If your route trusts a plain `guest_id` cookie, anyone can set it to a real user's subscriber ID and get a token for that user's Inbox, connections, and conversations. Treat an unsigned cookie like the request body: never take a subscriber ID from it.
+</Warning>
+
+The route below signs the guest ID with an HMAC of a server secret (`GUEST_COOKIE_SECRET`). It accepts the cookie only when the signature matches and the ID starts with `guest-`, so a guest can never become one of your users.
+
+```ts title="app/api/novu-token/route.ts"
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { cookies } from 'next/headers';
+
+const GUEST_COOKIE = 'guest_id';
+
+function sign(id: string): string {
+  return createHmac('sha256', process.env.GUEST_COOKIE_SECRET!).update(id).digest('base64url');
+}
+
+// Returns the guest ID only when the cookie carries a valid signature.
+function readGuestId(cookie: string | undefined): string | undefined {
+  const [id, signature] = cookie?.split('.') ?? [];
+  if (!id?.startsWith('guest-') || !signature) {
+    return undefined;
+  }
+  const expected = Buffer.from(sign(id));
+  const received = Buffer.from(signature);
+
+  return expected.length === received.length && timingSafeEqual(expected, received) ? id : undefined;
+}
+
+export async function POST() {
+  const user = await getCurrentUser();
+  if (user) {
+    const { result } = await novu.subscribers.tokens.create({}, user.id);
+
+    return Response.json({ token: result.token });
+  }
+
+  const cookieStore = await cookies();
+  let guestId = readGuestId(cookieStore.get(GUEST_COOKIE)?.value);
+  if (!guestId) {
+    guestId = `guest-${randomUUID()}`;
+    cookieStore.set(GUEST_COOKIE, `${guestId}.${sign(guestId)}`, { httpOnly: true, sameSite: 'lax', secure: true });
+  }
+
+  const { result } = await novu.subscribers.tokens.create({ subscriber: { data: { guest: true } } }, guestId);
+
+  return Response.json({ token: result.token });
+}
+```
+
+If your framework has signed or encrypted sessions, such as `iron-session` or a signed cookie in Express, store the guest ID there instead of writing the HMAC yourself.
+
+An agent can refuse guests with an [access rule](/agents/channels/access) on `subscriber.data.guest`:
+
+```json
+{ "!": { "var": "subscriber.data.guest" } }
+```
+
+Add a rate limit to the guest branch of your route, for example per IP address. Novu also rate-limits token requests with the same limit as triggers.
+
+A static site with no backend can't create tokens. It can't use Web Chat in an environment that requires signed subscriber tokens.
+
+## Sign out and sign in
+
+When a user signs out of your app without a page reload, sign the SDK out too. Use one of these methods:
+
+- Call `signOut()`: `useNovu().signOut()` in React, or `novu.signOut()` in `@novu/js`. The SDK drops the session and cached data and closes the WebSocket. It stays signed out until you call `signIn()`.
+- Unmount `NovuProvider`, or change its `key` prop.
+
+When the next user signs in without a reload, or the user switches to another account, call `signIn()`: `useNovu().signIn()` in React, or `novu.signIn()` in `@novu/js`. The SDK asks your route for a token at once and shows the user the token is for.
+
+```tsx
+import { useNovu } from '@novu/react';
+
+function SignOutButton() {
+  const novu = useNovu();
+
+  const signOut = async () => {
+    await fetch('/api/sign-out', { method: 'POST' });
+    await novu.signOut();
+  };
+
+  return <button onClick={signOut}>Sign out</button>;
+}
+```
+
+The SDK also signs out when your route answers `401` or `403` to a login request, or when `getToken` returns `null`. `novu.isSignedOut` is `true` while the SDK is signed out.
+
+With a token source, `novu.changeSubscriber()` rejects with a `NovuError`, because the token decides the subscriber. Call `signIn()` instead.
+
+While the SDK is signed out, calls fail with a `NovuError` whose `originalError` is a `SignedOutError`. Check for it to show your own sign-in prompt:
+
+```tsx
+import { NovuError, SignedOutError, useNotifications } from '@novu/react';
+
+function Notifications() {
+  const { notifications, error } = useNotifications();
+
+  if (error instanceof NovuError && error.originalError instanceof SignedOutError) {
+    return <p>Sign in to see your notifications.</p>;
+  }
+
+  return <ul>{notifications?.map((notification) => <li key={notification.id}>{notification.subject}</li>)}</ul>;
+}
+```
+
+Import the same classes from `@novu/nextjs`, `@novu/react-native`, or `@novu/js`. The `session.initialize.resolved` event also fires with `{ error }` and no `data` when the SDK signs out.
+
+`signOut()` also clears the messages of an open [Web Chat](/agents/channels/web-chat/conversations).
+
+If your app reloads the page on sign-in and sign-out, you need none of these methods.
+
+## Token lifetime and renewal
+
+A login token lives for `expiresIn` seconds. The default of one hour suits most apps.
+
+- The SDK renews a token 60 seconds before it expires. It calls your route, gets a new token, and moves the session and the WebSocket to it. The user sees no interruption.
+- Keep `expiresIn` well over 2 minutes. A shorter token is renewed on almost every request. For very short tokens, the SDK renews at half of the remaining lifetime.
+- When you remove a user's access in your app, the change takes effect when their current token expires, at most `expiresIn` seconds later. Novu doesn't check your app on every request.
+- Changes to the data in a token, such as a new plan or a new email, reach an open session at the next renewal.
+- Rotating your Novu secret key doesn't revoke tokens that are already issued. They stay valid until they expire, at most one hour later.
+
+The SDK fires `socket.reconnect.resolved` after each reconnect of the WebSocket, including its own move to a renewed session. Refetch your own data there if you keep any outside the SDK.
+
+## When the token route fails
+
+When your route answers `5xx`, fails with a network error, throws, or doesn't answer within 10 seconds, the SDK treats it as an outage:
+
+- The user's data stays.
+- Calls fail at once for 10 seconds, and the SDK logs a warning that names the error.
+- Nothing retries on a timer. The first call after the 10 seconds asks your route again.
+
+The Inbox, its preferences view, and `<SubscriptionPreferences />` show **Can't load right now.** with a **Try again** button. A click asks your route at once. A `401` or `403` doesn't show this state. The SDK signs out, and the Inbox shows its normal empty state.
+
+To change the text, use the localization keys `signInFailed.notice` and `signInFailed.retry`. See [Localization](/platform/inbox/advanced-features/localization). To style it, use the appearance keys `signInFailedNotice` and `signInFailedRetry__button`. See [Styling](/platform/inbox/configuration/styling).
+
+Connect buttons show the button and call `onConnectError` or `onLinkError` once. A click signs in again, and the next click connects.
+
+## The Require signed subscriber tokens setting
+
+**Require signed subscriber tokens** decides whether an environment accepts only subscriber tokens.
+
+- **Off:** Novu accepts tokens, deprecated HMAC hashes, and, if HMAC is off for your In-App integration, a plain subscriber ID.
+- **On:** Novu accepts only tokens. A browser without a token can't sign in, can't create subscribers, and can't write context data. See [Errors](#errors).
+
+Each change reaches every Novu server within about a minute.
+
+How it applies depends on the environment:
+
+- **Development environments** don't require tokens by default. They accept a plain subscriber ID, so you can build before your token route exists. Turn the setting on to test your token setup before you deploy it.
+- **Production environments created now** require tokens from the moment they're created, and you can't turn the requirement off in the dashboard or through the API. This covers the Production environment of a new organization and every new environment of Production type, such as `Staging`. Every environment whose name isn't `Development` has Production type. Turning the requirement off fails with `403 subscriber_tokens_locked`. Their **Signed subscriber tokens** card shows **Required** instead of a switch, and a **Copy setup prompt** button that copies an AI prompt for the token setup. On Novu Cloud, contact Novu support if you must unlock one in an emergency.
+- **Existing Production environments** keep the setting off until you turn it on, and you can turn it off again at any time. Turn it on after your token route is deployed.
+
+### Turn the setting on in an existing Production environment
+
+1. Deploy your token route and the frontend that uses `tokenEndpoint` or `getToken`.
+2. In the dashboard, go to [API Keys](https://dashboard.novu.co/api-keys) and select the Production environment.
+3. In the **Signed subscriber tokens** card, check the status next to **Require signed subscriber tokens**.
+4. Turn on **Require signed subscriber tokens**, and confirm.
+
+The card shows how ready your app is, from the Inbox logins of the last 30 days. Choose 7 or 30 days.
+
+| Status | Meaning |
+| --- | --- |
+| **No logins yet** | No Inbox logins in the chosen window. |
+| **In progress** | Some logins used a token. The card says which share. |
+| **Almost ready** | At least 99% of logins used a token. |
+| **Ready** | Every login used a token. |
+| **On** | The setting is on. |
+
+Select **View N clients**, or **View logins** once the setting is on, to see each SDK client. Each row shows the client, such as `@novu/js@<version>`, `legacy-widget`, `unknown`, or `other`, its logins with a signed token and without one, and when it last logged in without one. Logins from the dashboard's own Inbox previews aren't counted. The confirm dialog lists the clients that can't log in once the setting is on.
+
+To change the setting, you need permission to edit environments. To see the login counts, you need permission to read API keys. Members without those permissions see the card read-only.
+
+### The dashboard banner
+
+In a Production environment that doesn't require tokens yet, members who can edit environments see a banner on every page except **API Keys**: "Switch the {environment} environment to new subscriber tokens, a more secure way to keep your users' notifications private." When every Inbox login of the last 30 days used a token, the banner says your app is ready. **Review setting** opens **API Keys**. Dismissing the banner hides it for you in this browser only.
+
+### Self-hosted Novu
+
+On a self-hosted deployment, the API signs tokens with its own key, and the same rules apply. See [Subscriber tokens on self-hosted Novu](/community/self-hosting-novu/subscriber-tokens).
+
+## Errors
+
+| Status | Error | Where | Meaning | Fix |
+| --- | --- | --- | --- | --- |
+| `422` | Validation error | Token request | The body has an unknown field, a bad value, or `topic` combined with login fields. | Send only the fields in the [field table](#create-a-token-in-your-server-language). |
+| `403` | `subscriber_tokens_disabled` | Token request, new session | Subscriber tokens are turned off for this deployment. | On self-hosted Novu, see [Subscriber tokens on self-hosted Novu](/community/self-hosting-novu/subscriber-tokens). |
+| `403` | `subscriber_token_required` | New session | The environment requires signed subscriber tokens, and the browser sent no token. A valid HMAC hash doesn't help. The SDK logs `[Novu] Inbox session refused.` | Pass `tokenEndpoint` or `getToken`. |
+| `401` | `subscriber_token_required` | Any request on an existing session | The environment now requires tokens, and the session started without one. | Reload the page with a version of your app that uses tokens. |
+| `401` | `subscriber_token_invalid` | New session | The token is malformed, was signed for another environment, or isn't a login token. | Create the token with the secret key of the same environment as the `applicationIdentifier`. |
+| `401` | `subscriber_token_expired` | New session | The token has expired. | Create a new token on every call. Don't cache tokens. |
+| `403` | `topic_grant_required` | Subscribe | The environment requires tokens, and the subscription has no grant. | Answer `{ topicKey }` requests with a topic grant. |
+| `403` | `topic_grant_invalid` | Subscribe | The grant is malformed, or is for another subscriber or topic. | Create the grant with `topic` set to the requested `topicKey`, for the signed-in user. |
+| `403` | `topic_grant_expired` | Subscribe | The grant has expired. | Create a new grant for each request. |
+| `403` | `channels_shared_scope_required` | Shared connection | The token has no `channels:shared` scope. | Add `scope: ['channels:shared']` for admins. |
+| `403` | `subscriber_tokens_locked` | Turning the setting off | The Production environment was created with tokens required. | Keep the setting on. On Novu Cloud, contact Novu support in an emergency. |
+| `4003` | `subscriber_token_required` | WebSocket | The environment requires tokens. Novu refuses a socket without a token, and closes an open one on its next event. | Sign in with a token. |
+| `503` | `subscriber_tokens_requirement_unavailable` | WebSocket | The socket server couldn't read the setting. | None. The SDK tries again. |
+
+While **Require signed subscriber tokens** is on, Novu also refuses the legacy `/v1/widgets` routes and hides the HMAC switches on your integrations. Apps on the legacy notification center can't use tokens. Move them to the Inbox SDK first.
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Migrate from HMAC" href="/platform/sdks/authenticate-subscribers/migrate-from-hmac">
+    Move an app that uses `subscriberHash` to tokens without downtime.
+  </Card>
+  <Card title="Prepare for production" href="/platform/inbox/prepare-for-production">
+    Check your environment and keys before you deploy the Inbox.
+  </Card>
+  <Card title="Self-hosted Novu" href="/community/self-hosting-novu/subscriber-tokens">
+    Manage signing keys on your own deployment.
+  </Card>
+  <Card title="Create a subscriber token" href="/api-reference/subscribers/create-a-subscriber-token">
+    The API reference for the token endpoint.
+  </Card>
+</Columns>
