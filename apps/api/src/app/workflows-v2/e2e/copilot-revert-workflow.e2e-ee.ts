@@ -108,7 +108,7 @@ describe('Copilot review revert (Discard) #novu-v2', () => {
   async function saveSteps(workflowId: string, edit: (steps: WorkflowResponseDto['steps']) => unknown[]) {
     const workflow = await getWorkflow(workflowId);
 
-    await upsertWorkflowUseCase.execute(
+    return upsertWorkflowUseCase.execute(
       UpsertWorkflowCommand.create({
         user,
         workflowIdOrInternalId: workflow._id,
@@ -199,15 +199,29 @@ describe('Copilot review revert (Discard) #novu-v2', () => {
   });
 
   describe('changes saved after the review', () => {
+    // The review card carries the `updatedAt` the Copilot's save returned; the dashboard compares it with a later read.
+    it("leave the workflow's updatedAt as the Copilot's save returned it until someone saves", async () => {
+      const before = await createWorkflow();
+      const copilotSave = await saveSteps(before._id, (steps) => steps.map(withBody('Copilot')));
+
+      const read = await getWorkflow(before._id);
+      expect(new Date(read.updatedAt).getTime()).to.equal(new Date(copilotSave.updatedAt).getTime());
+
+      await saveSteps(before._id, (steps) => steps.map(withBody('Edited by hand')));
+
+      const edited = await getWorkflow(before._id);
+      expect(new Date(edited.updatedAt).getTime()).to.be.greaterThan(new Date(copilotSave.updatedAt).getTime());
+    });
+
     it("aren't reported after only the Copilot's own saves", async () => {
       const before = await createWorkflow();
       const snapshot = await copilotSaves(await takeSnapshot(before), (steps) => steps.map(withBody('Copilot')));
       const nextSnapshot = await copilotSaves(snapshot, (steps) => steps.map(withBody('Copilot again')));
 
-      expect(await workflowRevertStrategy.hasChangesAfter(nextSnapshot, user)).to.equal(false);
+      expect(await workflowRevertStrategy.findLaterSave(nextSnapshot, user)).to.equal(undefined);
     });
 
-    it('are reported once the workflow is saved after the Copilot, on any step', async () => {
+    it('are reported once the workflow is saved after the Copilot, on any step, with that save', async () => {
       const before = await createWorkflow();
       const snapshot = await copilotSaves(await takeSnapshot(before), (steps) =>
         steps.map((step) => (step.type === StepTypeEnum.PUSH ? withBody('Copilot')(step) : step))
@@ -217,7 +231,21 @@ describe('Copilot review revert (Discard) #novu-v2', () => {
         steps.map((step) => (step.type === StepTypeEnum.CHAT ? withBody('Edited by hand')(step) : step))
       );
 
-      expect(await workflowRevertStrategy.hasChangesAfter(snapshot, user)).to.equal(true);
+      const laterSave = await workflowRevertStrategy.findLaterSave(snapshot, user);
+      expect(laterSave?.getTime()).to.equal(new Date((await getWorkflow(before._id)).updatedAt).getTime());
+    });
+
+    it('are not reported up to the save the user confirmed undoing, and are after a newer one', async () => {
+      const before = await createWorkflow();
+      const snapshot = await copilotSaves(await takeSnapshot(before), (steps) => steps.map(withBody('Copilot')));
+      await saveSteps(before._id, (steps) => steps.map(withBody('Edited by hand')));
+      const confirmedUpdatedAt = new Date((await getWorkflow(before._id)).updatedAt);
+
+      expect(await workflowRevertStrategy.findLaterSave(snapshot, user, confirmedUpdatedAt)).to.equal(undefined);
+
+      await saveSteps(before._id, (steps) => steps.map(withBody('Edited by hand again')));
+
+      expect(await workflowRevertStrategy.findLaterSave(snapshot, user, confirmedUpdatedAt)).to.be.instanceOf(Date);
     });
 
     it("aren't reported again once the review card's warning moved the snapshot past them", async () => {
@@ -235,11 +263,11 @@ describe('Copilot review revert (Discard) #novu-v2', () => {
         _environmentId: user.environmentId,
       })) as SnapshotEntity;
 
-      expect(await workflowRevertStrategy.hasChangesAfter(warned, user)).to.equal(false);
+      expect(await workflowRevertStrategy.findLaterSave(warned, user)).to.equal(undefined);
 
       await saveSteps(before._id, (steps) => steps.map(withBody('Edited by hand again')));
 
-      expect(await workflowRevertStrategy.hasChangesAfter(warned, user)).to.equal(true);
+      expect(await workflowRevertStrategy.findLaterSave(warned, user)).to.be.instanceOf(Date);
     });
   });
 });
