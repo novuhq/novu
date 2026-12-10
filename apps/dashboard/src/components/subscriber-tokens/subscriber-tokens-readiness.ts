@@ -92,10 +92,10 @@ export function describeStatus(readiness: Readiness, environmentName: string): s
 
 export function describeBanner(readiness: Readiness | undefined, environmentName: string): string {
   if (readiness?.status === 'ready') {
-    return `Every Inbox login in ${environmentName} in the last ${readiness.days} days used a signed token. You're ready to require them.`;
+    return `Your app is ready for the new subscriber tokens. Turn them on in the ${environmentName} environment to keep your users' notifications private.`;
   }
 
-  return `${environmentName} still accepts Inbox logins with HMAC hashes. Switch to signed subscriber tokens.`;
+  return `Switch the ${environmentName} environment to new subscriber tokens, a more secure way to keep your users' notifications private.`;
 }
 
 /** The confirm dialog's lead sentence; the clients that can't log in are listed under it. */
