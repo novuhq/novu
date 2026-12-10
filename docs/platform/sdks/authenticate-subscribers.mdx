@@ -542,6 +542,33 @@ const getToken: GetToken = async (request) => {
 - Throw when the token can't be fetched. The SDK treats it as an outage.
 - For a `{ topicKey }` request, return `null` or throw to refuse the subscription.
 
+You can add your own fields to the body, such as the user's locale. Keep the request object's fields as they are.
+
+On your backend, verify the bearer token with your auth provider, and take the subscriber ID from the verified result:
+
+```ts title="app/api/novu-token/route.ts"
+import { Novu } from '@novu/api';
+import { verifyAccessToken } from '@/lib/auth'; // your auth provider's server-side check
+
+const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
+
+export async function POST(request: Request) {
+  const accessToken = request.headers.get('Authorization')?.replace('Bearer ', '');
+  const user = accessToken ? await verifyAccessToken(accessToken) : null;
+  if (!user) {
+    return new Response(null, { status: 401 });
+  }
+
+  const { result } = await novu.subscribers.tokens.create({}, user.id);
+
+  return Response.json({ token: result.token });
+}
+```
+
+<Warning>
+  Never take the subscriber ID from the request body. Anyone can call your route with another user's ID, and the route would create a token for that user. Take the ID from your verified session or access token. Treat any other field in the body as user input.
+</Warning>
+
 ### Render the first token on the server
 
 If your server renders the page, it can create a token and pass it as `initialToken`. The Inbox then signs in without waiting for a call to your route. The SDK uses `initialToken` once, for the first session. Later tokens come from `tokenEndpoint` or `getToken`. The SDK skips an `initialToken` that has expired or that Novu rejects.
@@ -732,7 +759,7 @@ Your route must check every context type in the request, not only `tenant`. Buil
 
 If your route answers `403` for the new context, the SDK signs out, the same as for any `401` or `403`. The Inbox shows its empty state until the next context change or `signIn()`.
 
-Pass context IDs only: `{ tenant: 'acme' }` or `{ tenant: { id: 'acme' } }`. With a token source, passing `data` in `context` is a TypeScript error. In plain JavaScript, the SDK drops the data and logs a warning. Your route sets the data. See [Set context data](#set-context-data).
+Pass context IDs only: `{ tenant: 'acme' }` or `{ tenant: { id: 'acme' } }`. Passing `data` in `context` is a TypeScript error. In plain JavaScript, the SDK drops the data and logs a warning. Your route sets the data. See [Set context data](#set-context-data).
 
 If you don't pass `context`, the token has no context, and the Inbox shows only notifications triggered without a context. If your route returns a token for a different context than the SDK asked for, the SDK logs a warning once and uses the token. The token decides the context.
 
@@ -765,7 +792,7 @@ Novu reads context data from the stored context each time it handles a message o
 
 If an [agent access rule](/agents/channels/access) checks context data, such as `context.tenant.data.plan`, sign that data in the token or write it through the API. A token that signs only the ID uses whatever data the stored context holds.
 
-With a token source, `novu.context` returns `undefined` in `@novu/js`. Use `novu.contextKey` to read the context of the current session.
+`novu.context` returns `undefined` in `@novu/js`. Use `novu.contextKey` to read the context of the current session.
 
 ## Save profile fields
 
@@ -935,7 +962,7 @@ function SignOutButton() {
 
 The SDK also signs out when your route answers `401` or `403` to a login request, or when `getToken` returns `null`. `novu.isSignedOut` is `true` while the SDK is signed out.
 
-With a token source, `novu.changeSubscriber()` rejects with a `NovuError`, because the token decides the subscriber. Call `signIn()` instead.
+`novu.changeSubscriber()` rejects with a `NovuError`, because the token decides the subscriber. Call `signIn()` instead.
 
 While the SDK is signed out, calls fail with a `NovuError` whose `originalError` is a `SignedOutError`. Check for it to show your own sign-in prompt:
 

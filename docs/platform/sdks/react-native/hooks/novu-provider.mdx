@@ -9,16 +9,16 @@ Usually, it's placed somewhere in the root of your application, which makes the 
 
 ## Props
 
-Pass `applicationIdentifier` and one way to sign in. Use `getToken` to sign in with [subscriber tokens](/platform/sdks/authenticate-subscribers). With a token source, `subscriber`, `subscriberId`, `subscriberHash`, and `contextHash` are TypeScript errors.
+Pass `applicationIdentifier` and one way to sign in. Use `getToken`, so the SDK gets a [subscriber token](/platform/sdks/authenticate-subscribers) from your backend. With `getToken` or `tokenEndpoint`, `subscriber`, `subscriberId`, `subscriberHash`, and `contextHash` are TypeScript errors.
 
 | Prop                  | Type      | Required | Description                                                    |
 | --------------------- | --------- | -------- | -------------------------------------------------------------- |
 | applicationIdentifier | string    | Yes      | Your application identifier from Novu                          |
 | getToken              | `(request: TokenRequest) => Promise<string \| null>` | No | Returns a new subscriber token from your [token route](/platform/sdks/authenticate-subscribers#add-the-token-route). `request` is `{}`, `{ context }`, or `{ topicKey }`. Return `null` when nobody is signed in. Throw when the token can't be fetched. |
 | tokenEndpoint         | string    | No       | Absolute URL of your token route. Sends cookies only, so most apps use `getToken`. Pass either `tokenEndpoint` or `getToken`. |
-| context               | object    | No       | Context for filtering notifications. With a token source, pass IDs only, such as `{ tenant: 'acme' }`. Change it to [switch organizations](/platform/sdks/authenticate-subscribers#switch-organizations). |
-| subscriberId          | string    | No       | The unique identifier of the subscriber. Not allowed with a token source. |
-| ~~subscriberHash~~    | string    | No       | Deprecated. HMAC encryption hash for the subscriber. Not allowed with a token source. |
+| context               | object    | No       | Context for filtering notifications. Pass IDs only, such as `{ tenant: 'acme' }`. Change it to [switch organizations](/platform/sdks/authenticate-subscribers#switch-organizations). |
+| subscriberId          | string    | No       | The unique identifier of the subscriber. Not allowed with `tokenEndpoint` or `getToken`. |
+| ~~subscriberHash~~    | string    | No       | Deprecated. HMAC encryption hash for the subscriber. Not allowed with `tokenEndpoint` or `getToken`. |
 | apiUrl            | string    | No       | Custom api url for self-hosted instances                   |
 | socketUrl             | string    | No       | Custom socket URL for self-hosted instances                    |
 | children              | ReactNode | Yes      | The child components that will have access to the Novu context |

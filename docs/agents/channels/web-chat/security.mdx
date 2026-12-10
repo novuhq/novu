@@ -29,13 +29,13 @@ useWebChat({
 });
 ```
 
-With a token session, `useWebChat` needs no `agentHash`, and Novu doesn't check one. To build the route, see [Add the token route](/platform/sdks/authenticate-subscribers#add-the-token-route).
+`useWebChat` needs no `agentHash`, and Novu doesn't check one. To build the route, see [Add the token route](/platform/sdks/authenticate-subscribers#add-the-token-route).
 
 Web Chat conversations belong to the session's exact context. When the person switches organization or signs out, the chat starts empty. See [Switch organization, sign out, and switch user](/agents/channels/web-chat/conversations#switch-organization-sign-out-and-switch-user).
 
 ## Choose who can message the agent
 
-`agentHash` used to keep an agent private: a browser without the hash couldn't open it. With subscriber tokens, Novu doesn't check `agentHash`. Any subscriber your route signs in can open any agent that has Web Chat.
+`agentHash` used to keep an agent private: a browser without the hash couldn't open it. A session that starts with a token skips the `agentHash` check. Any subscriber your route signs in can open any agent that has Web Chat.
 
 The agent's access mode decides who gets a reply instead. On Web Chat, every person your route signs in is already a subscriber, so `restricted` admits all of them. To limit an agent to some of your users, set `subscriberAccess` to `rule` and write an access rule, for example paid plans only or no guests. See [Control who can message an agent](/agents/channels/access).
 
@@ -63,7 +63,7 @@ The token mint endpoint has the same rate limit as triggers. Add your own limits
 
 ## Trust context data
 
-With a token session, your agent receives the context the token signs as `ctx.context`. The session carries context ids only. Novu reads the context `data` from the stored context record on each message.
+Your agent receives the context the token signs as `ctx.context`. The session carries context ids only. Novu reads the context `data` from the stored context record on each message.
 
 - Your server writes that record with your secret key: when it mints a token that signs context `data`, when it triggers a workflow with context `data`, or when it calls [Update a context](/api-reference/contexts/update-a-context). The browser can't write it.
 - A change made through `PATCH /v2/contexts` reaches the agent on the next message.

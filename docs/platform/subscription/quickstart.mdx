@@ -100,7 +100,7 @@ The [`<Subscription />`](/platform/subscription/quickstart) component is designe
   <Step>
     ### Let your token route decide who can subscribe
 
-    With a token source, a click on **Subscribe** asks your token route for permission. The SDK sends `{ "topicKey": "project-123" }`. Your route checks that the signed-in user may join that topic, then answers with a topic grant: a short-lived token minted with `topic` instead of a login token. To refuse, answer 403. Topic grants need `@novu/api` 3.22.0 or later on your server.
+    A click on **Subscribe** asks your token route for permission. The SDK sends `{ "topicKey": "project-123" }`. Your route checks that the signed-in user may join that topic, then answers with a topic grant: a short-lived token minted with `topic` instead of a login token. To refuse, answer 403. Topic grants need `@novu/api` 3.22.0 or later on your server.
 
     Render `<Subscription />` only for topics the user may join. The check in your route stops anyone who calls it for another topic. See [Topic grants](/platform/subscription/manage-topic-subscriptions#subscribe-from-the-browser-with-subscriber-tokens) for the route code and for how to handle a refusal.
   </Step>

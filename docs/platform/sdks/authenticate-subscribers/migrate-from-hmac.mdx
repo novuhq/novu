@@ -453,7 +453,7 @@ Development environments don't require tokens by default. Turn the setting on th
 ## Deprecated: HMAC reference
 
 <Warning>
-  HMAC is deprecated. Use [subscriber tokens](/platform/sdks/authenticate-subscribers) for new apps. This section is for apps that still compute hashes while they migrate. HMAC works only while **Require signed subscriber tokens** is off for the environment.
+  HMAC is deprecated. Use subscriber tokens for new apps. This section is for apps that still compute hashes while they migrate. HMAC works only while **Require signed subscriber tokens** is off for the environment.
 </Warning>
 
 With HMAC, your backend computes a hash of the subscriber ID with your secret key, and the Inbox sends it with `subscriberHash`. Novu checks the hash, then lets the browser read that subscriber's notifications and update the profile fields passed in the `subscriber` prop (`firstName`, `email`, `locale`, `data`, and so on). Without `subscriberHash`, anyone who knows a subscriber ID can open that subscriber's Inbox with your public `applicationIdentifier`.

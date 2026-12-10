@@ -142,7 +142,7 @@ If you used `npm run setup:project` or Jarvis, default `.env` files are created 
     - `NODE_ENV` (default: local)
     - `PORT` - WebSocket service port (default: 3002)
     - `JWT_SECRET` - Must match the API value
-    - `API_ROOT_URL` - API base URL (default local dev: `http://127.0.0.1:3000`). The service reads the API's public keys from it to verify subscriber token sessions. Without it, token sessions get no real-time updates
+    - `API_ROOT_URL` - API base URL (default local dev: `http://127.0.0.1:3000`). The service reads the API's public keys from it to verify sessions that start with a subscriber token. Without it, those sessions get no real-time updates
     - `REDIS_HOST`, `REDIS_PORT`, `REDIS_DB_INDEX`, `REDIS_PASSWORD`
     - `MONGO_URL`
     - `SENTRY_DSN` - Optional Sentry DSN

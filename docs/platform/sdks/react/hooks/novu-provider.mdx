@@ -8,7 +8,7 @@ Usually, it's placed somewhere in the root of your application, which makes the 
 
 ## Props
 
-Pass `applicationIdentifier` and one way to sign in. Use `tokenEndpoint` or `getToken` to sign in with [subscriber tokens](/platform/sdks/authenticate-subscribers). With a token source, the token decides who the user is, so `subscriber`, `subscriberId`, `subscriberHash`, and `contextHash` are TypeScript errors.
+Pass `applicationIdentifier` and one way to sign in. Use `tokenEndpoint` or `getToken`, so the SDK gets a [subscriber token](/platform/sdks/authenticate-subscribers) from your backend. The token decides who the user is, so `subscriber`, `subscriberId`, `subscriberHash`, and `contextHash` are TypeScript errors.
 
 | Property | Type | Description |
 | --- | --- | --- |
@@ -16,17 +16,17 @@ Pass `applicationIdentifier` and one way to sign in. Use `tokenEndpoint` or `get
 | `tokenEndpoint` | `string` | URL of your [token route](/platform/sdks/authenticate-subscribers#add-the-token-route). The SDK sends it `POST` requests with your app's cookies. Pass either `tokenEndpoint` or `getToken`. |
 | `getToken` | `(request: TokenRequest) => Promise<string \| null>` | Returns a new subscriber token from your backend. Use it when your route needs a header. `request` is `{}`, `{ context }`, or `{ topicKey }`. Return `null` when nobody is signed in. See [Connect the frontend](/platform/sdks/authenticate-subscribers#connect-the-frontend). |
 | `initialToken` | `string` | A subscriber token your server rendered with the page. Used once, for the first session. Needs `tokenEndpoint` or `getToken`. |
-| `context` | `object` | Defines contextual attributes (for example, tenant, app, team) for filtering and personalizing notifications. With a token source, pass IDs only, such as `{ tenant: 'acme' }`. Your token route sets the context data. Change it to [switch organizations](/platform/sdks/authenticate-subscribers#switch-organizations). The provider keeps its client and signs in to the new context. You don't need a `key`. |
-| `subscriber` | `string \| object` | The subscriber ID, or a subscriber object with `subscriberId` and optional profile fields such as `firstName`, `email`, `locale`, and `data`. Replaces the deprecated `subscriberId` prop. Not allowed with a token source. |
-| ~~`subscriberHash`~~ | `string` | Deprecated. HMAC encryption hash for the subscriber. Not allowed with a token source. See [Migrate from HMAC](/platform/sdks/authenticate-subscribers/migrate-from-hmac). |
-| ~~`contextHash`~~ | `string` | Deprecated. The HMAC-SHA256 hash of the context object. Required if context is provided and HMAC is enabled. Not allowed with a token source. |
+| `context` | `object` | Defines contextual attributes (for example, tenant, app, team) for filtering and personalizing notifications. Pass IDs only, such as `{ tenant: 'acme' }`. Your token route sets the context data. Change it to [switch organizations](/platform/sdks/authenticate-subscribers#switch-organizations). The provider keeps its client and signs in to the new context. You don't need a `key`. |
+| `subscriber` | `string \| object` | The subscriber ID, or a subscriber object with `subscriberId` and optional profile fields such as `firstName`, `email`, `locale`, and `data`. Replaces the deprecated `subscriberId` prop. Not allowed with `tokenEndpoint` or `getToken`. |
+| ~~`subscriberHash`~~ | `string` | Deprecated. HMAC encryption hash for the subscriber. Not allowed with `tokenEndpoint` or `getToken`. See [Migrate from HMAC](/platform/sdks/authenticate-subscribers/migrate-from-hmac). |
+| ~~`contextHash`~~ | `string` | Deprecated. The HMAC-SHA256 hash of the context object. Required if context is provided and HMAC is enabled. Not allowed with `tokenEndpoint` or `getToken`. |
 | `apiUrl` | `string` | Custom backend URL for self-hosted instances |
 | `socketUrl` | `string` | Custom socket URL for self-hosted instances |
 | `children` | `ReactNode` | The child components that will have access to the Novu context |
 
 ## Sign out and sign in
 
-`useNovu()` returns the Novu instance of the provider. With a token source, use it to follow your app's sign-in state without a page reload:
+`useNovu()` returns the Novu instance of the provider. Use it to follow your app's sign-in state without a page reload:
 
 - `signOut()` drops the session and cached data and closes the WebSocket. The SDK stays signed out until `signIn()`.
 - `signIn()` asks your token route for a token at once and shows the user the token is for.
@@ -149,7 +149,7 @@ function isSignedOutError(error: unknown) {
     };
     ```
 
-    With a token source, pass context ids only. When `orgId` changes, the provider asks your token route for a token for the new organization.
+    Pass context ids only. When `orgId` changes, the provider asks your token route for a token for the new organization.
   </Tab>
   <Tab title="HMAC (deprecated)">
     <Note>

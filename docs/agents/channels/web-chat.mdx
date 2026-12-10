@@ -77,7 +77,7 @@ Use the **Local try-out** tab only in Development, before you have a token route
 For the EU region, also pass `apiUrl="https://eu.api.novu.co"` and `socketUrl="wss://eu.socket.novu.co"` to `NovuProvider`.
 
 <Note>
-  With a subscriber token, any signed-in subscriber can open any agent that has Web Chat. To choose who can talk to an agent, set its [access mode](/agents/channels/access).
+  Any signed-in subscriber can open any agent that has Web Chat. To choose who can talk to an agent, set its [access mode](/agents/channels/access).
 </Note>
 
 <Note>
@@ -107,7 +107,7 @@ NEVER:
 - Invent a `<WebChat />` component from `@novu/react`. It does not exist.
 - Use `useChat` from `@ai-sdk/react`. Web Chat uses `useWebChat`.
 - Compute HMAC hashes in the browser
-- Pass `subscriberHash`, `contextHash`, or `agentHash` alongside a token source
+- Pass `subscriberHash`, `contextHash`, or `agentHash`
 - Trust a subscriber id sent in the token request body
 - Hardcode real API keys
 </Prompt>

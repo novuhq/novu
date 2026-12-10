@@ -10,7 +10,7 @@ The Novu client provides methods to interact with notifications, preferences, an
 
 ### Constructor Options
 
-To sign in with [subscriber tokens](/platform/sdks/authenticate-subscribers), pass `tokenEndpoint` or `getToken`. With a token source, `subscriber`, `subscriberId`, `subscriberHash`, and `contextHash` are TypeScript errors.
+Pass `tokenEndpoint` or `getToken`. The SDK uses it to get a [subscriber token](/platform/sdks/authenticate-subscribers) from your backend. With either one, `subscriber`, `subscriberId`, `subscriberHash`, and `contextHash` are TypeScript errors.
 
 | Property | Type | Description |
 | --- | --- | --- |
@@ -19,16 +19,16 @@ To sign in with [subscriber tokens](/platform/sdks/authenticate-subscribers), pa
 | `tokenEndpoint` | `string` | URL of your [token route](/platform/sdks/authenticate-subscribers#add-the-token-route). The SDK sends it `POST` requests with `credentials: 'include'`. Pass either `tokenEndpoint` or `getToken`. |
 | `getToken` | `(request: TokenRequest) => Promise<string \| null>` | Returns a new subscriber token from your backend. Use it when your route needs a header. `request` is `{}`, `{ context }`, or `{ topicKey }`. Return `null` when nobody is signed in. Throw when the token can't be fetched. |
 | `initialToken` | `string` | A subscriber token your server rendered with the page. Used once, for the first session. |
-| ~~`subscriberHash`~~ | `string` | Deprecated. HMAC hash of the subscriber ID. Not allowed with a token source. See [Migrate from HMAC](/platform/sdks/authenticate-subscribers/migrate-from-hmac). |
-| ~~`contextHash`~~ | `string` | Deprecated. HMAC hash of the context. Not allowed with a token source. |
+| ~~`subscriberHash`~~ | `string` | Deprecated. HMAC hash of the subscriber ID. Not allowed with `tokenEndpoint` or `getToken`. See [Migrate from HMAC](/platform/sdks/authenticate-subscribers/migrate-from-hmac). |
+| ~~`contextHash`~~ | `string` | Deprecated. HMAC hash of the context. Not allowed with `tokenEndpoint` or `getToken`. |
 | `apiUrl` | `string` |  |
 | `socketUrl` | `string` |  |
 | `socketOptions` | `NovuSocketOptions` | Custom socket configuration options. These options will be merged with the default socket configuration. Use `socketType` to explicitly select the socket implementation: `'cloud'` for PartySocket or `'self-hosted'` for socket.io. For socket.io-client connections, supports all socket.io-client options (e.g., `path`, `reconnectionDelay`, `timeout`, etc.). For PartySocket connections, options are applied to the WebSocket instance. The SDK sends the session in the socket handshake, never in the URL. Fields you set in `auth` are sent too, but the SDK sets `auth.token` to the session. |
 | `useCache` | `boolean` | Caches the results of list calls in memory and returns them for repeated calls with the same arguments. Defaults to `true`. See [Caching](#caching). |
 | `defaultSchedule` | `DefaultSchedule` |  |
-| `context` | `Partial<Record<string, ContextValue>>` | With a token source, pass context IDs only, such as `{ tenant: 'acme' }`. Your token route sets the context data. To switch context later, call [`changeContext`](#switch-context). |
-| `subscriberId` | `string` | Not allowed with a token source. |
-| `subscriber` | `string \| Subscriber` | Not allowed with a token source. |
+| `context` | `Partial<Record<string, ContextValue>>` | Pass context IDs only, such as `{ tenant: 'acme' }`. Your token route sets the context data. To switch context later, call [`changeContext`](#switch-context). |
+| `subscriberId` | `string` | Not allowed with `tokenEndpoint` or `getToken`. |
+| `subscriber` | `string \| Subscriber` | Not allowed with `tokenEndpoint` or `getToken`. |
 
 ### Usage
 
@@ -85,7 +85,7 @@ To sign in with [subscriber tokens](/platform/sdks/authenticate-subscribers), pa
   // → "team:team-456,tenant:org-123"
   ```
 
-  With a token source, pass context ids only. Your token route checks them and sets any context `data` when it mints the token. `novu.context` is `undefined` with a token source, because the token decides the context. Read `novu.contextKey` instead.
+  Pass context ids only. Your token route checks them and sets any context `data` when it mints the token. `novu.context` is `undefined`, because the token decides the context. Read `novu.contextKey` instead.
   </Tab>
   <Tab title="HMAC (deprecated)">
     <Note> HMAC is deprecated. Use a subscriber token for new apps. See [Migrate from HMAC to subscriber tokens](/platform/sdks/authenticate-subscribers/migrate-from-hmac). </Note>
@@ -103,7 +103,7 @@ To sign in with [subscriber tokens](/platform/sdks/authenticate-subscribers), pa
 
 ### Sign out and sign in
 
-With a token source, follow your app's sign-in state without a page reload:
+Follow your app's sign-in state without a page reload:
 
 | Member | Description |
 | --- | --- |
@@ -150,7 +150,7 @@ const novu = new Novu({
 await novu.changeContext({ context: { tenant: 'globex' } });
 ```
 
-With a token source, `changeContext`:
+`changeContext`:
 
 1. Drops the previous context's session, cached data, and socket at once. This happens even if the sign-in to the new context then fails or is refused.
 2. Asks your token route for a token with `{ "context": { "tenant": "globex" } }`.
@@ -158,13 +158,13 @@ With a token source, `changeContext`:
 
 Answers for the previous context that arrive later are ignored. Calling `changeContext` with the context that is already signed in does nothing.
 
-Pass context ids only. Context `data` is a TypeScript error with a token source. In plain JavaScript, the SDK drops it with a console warning. Your token route sets the context data when it mints the token.
+Pass context ids only. Context `data` is a TypeScript error. In plain JavaScript, the SDK drops it with a console warning. Your token route sets the context data when it mints the token.
 
 If your route answers `401` or `403` for the new context, the client signs out. Calls fail with `SignedOutError` until the next `changeContext` or `signIn()`. If your route fails in another way, calls fail for 10 seconds, and the first call after that asks your route again.
 
 With HMAC, pass the new context's hash too: `novu.changeContext({ context, contextHash })`.
 
-`changeSubscriber()` with a token source rejects with a `NovuError`, because the token decides the subscriber. When your app's login changes to another user, call `novu.signIn()`.
+`changeSubscriber()` rejects with a `NovuError`, because the token decides the subscriber. When your app's login changes to another user, call `novu.signIn()`.
 
 ## Notifications
 
@@ -793,7 +793,7 @@ const { data: subscription } = await novu.subscriptions.get({
 
 Create a new subscription to a topic. You can pass a list of preferences to filter specific workflows or tags.
 
-With a token source, `create` first asks your token route for a [topic grant](/platform/sdks/authenticate-subscribers#subscribe-to-a-topic-with-a-topic-grant) with `{ topicKey }`. If your route refuses, `error` in the result is a `SubscriptionNotAllowedError`.
+`create` first asks your token route for a [topic grant](/platform/sdks/authenticate-subscribers#subscribe-to-a-topic-with-a-topic-grant) with `{ topicKey }`. If your route refuses, `error` in the result is a `SubscriptionNotAllowedError`.
 
 | Property | Type | Description |
 | --- | --- | --- |
@@ -934,7 +934,7 @@ Conversations belong to the session's exact context. After `changeContext`, a `c
 | --- | --- | --- |
 | `agentId` | `string` | Public agent identifier from the dashboard. |
 | `conversationId` | `string` | Resume this conversation. Omit this argument to start a new chat. |
-| ~~`agentHash`~~ | `string` | Deprecated. HMAC of `agentId`, for hash sessions when Web Chat HMAC is on. Not checked on a subscriber token session. The agent's [access rule](/agents/channels/access) decides who can message it. |
+| ~~`agentHash`~~ | `string` | Deprecated. HMAC of `agentId`, for hash sessions when Web Chat HMAC is on. Not checked when the session starts with a token. The agent's [access rule](/agents/channels/access) decides who can message it. |
 
 ```typescript
 import { Novu, loadWebChat } from '@novu/js';

@@ -12,7 +12,7 @@ Use it inside [`NovuProvider`](/platform/sdks/react/hooks/novu-provider). See [W
 
 Pass `agentId` (and optional `conversationId`), or pass `conversation`. Do not mix the two.
 
-With a [subscriber token](/platform/sdks/authenticate-subscribers) source on `NovuProvider` (`tokenEndpoint` or `getToken`), you don't need `agentHash`. Novu doesn't check it on a token session. The agent's [access mode](/agents/channels/access) decides who can talk to it.
+You don't need `agentHash`. Novu doesn't check it when `NovuProvider` signs in with a [subscriber token](/platform/sdks/authenticate-subscribers). The agent's [access mode](/agents/channels/access) decides who can talk to it.
 
 The hook starts over when the subscriber or the session's context changes. After a `context` change, the chat starts empty, and a `conversationId` from the previous context can't be resumed. `signOut()` clears the messages. See [Switch organization, sign out, and switch user](/agents/channels/web-chat/conversations#switch-organization-sign-out-and-switch-user).
 
@@ -20,7 +20,7 @@ The hook starts over when the subscriber or the session's context changes. After
 | --- | --- | --- |
 | `agentId` | `string` | Public agent identifier from the dashboard. Required unless you pass `conversation`. |
 | `conversationId` | `string` | Resume this conversation and load history on mount. Omit this prop to start a new chat. The first `sendMessage` creates the conversation. See [Start or resume](/agents/channels/web-chat/conversations#start-or-resume). |
-| `agentHash` | `string` | Deprecated. HMAC-SHA256 of `agentId` with the environment secret. Required for an HMAC session when Security HMAC is on for the Web Chat integration. Not checked on a subscriber token session. See [Migrate from HMAC](/platform/sdks/authenticate-subscribers/migrate-from-hmac). |
+| `agentHash` | `string` | Deprecated. HMAC-SHA256 of `agentId` with the environment secret. Required for an HMAC session when Security HMAC is on for the Web Chat integration. Not checked when the session starts with a token. See [Migrate from HMAC](/platform/sdks/authenticate-subscribers/migrate-from-hmac). |
 | `conversation` | `AgentConversationRuntime` | Share an existing runtime across hook instances. Do not pass `agentId`, `conversationId`, or `agentHash` with this prop. Get the runtime from `loadWebChat(novu)` then `novu.webChat.conversation()`. |
 | `onSuccess` | `(data: LoadConversationResult) => void` | Fires after a history fetch succeeds. |
 | `onError` | `(error: NovuError \| WebChatPlanLimitError) => void` | Fires when a load, send, retry, or action response fails. Also fires when reconnect recovery fails. |

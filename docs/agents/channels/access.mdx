@@ -17,7 +17,7 @@ Every agent has an access mode. Novu checks it on every channel before your agen
 New managed agents start as `open`. New custom code agents start as `restricted`.
 
 <Warning>
-  With [subscriber tokens](/platform/sdks/authenticate-subscribers), Web Chat doesn't check `agentHash`. Any subscriber your token route signs in can open any agent that has Web Chat. To keep an agent private, set its mode to `rule`.
+  Web Chat doesn't check `agentHash`. Any subscriber your token route signs in can open any agent that has Web Chat. To keep an agent private, set its mode to `rule`.
 </Warning>
 
 On Web Chat, every person your token route signs in is already a subscriber. Novu creates the subscriber when the browser exchanges the token. So `restricted` admits everyone your route signs in, guests included. To decide which signed-in people can talk to the agent, use `rule`.

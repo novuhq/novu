@@ -71,7 +71,7 @@ Omit `conversationId` unless that conversation belongs to the new agent. A conve
 
 ## Switch organization, sign out, and switch user
 
-With a [subscriber token](/platform/sdks/authenticate-subscribers) session, a Web Chat conversation belongs to the subscriber and to the session's exact context. `useWebChat` starts over when the subscriber or the context changes.
+A Web Chat conversation belongs to the subscriber and to the session's exact context. `useWebChat` starts over when the subscriber or the context changes.
 
 - **Switch organization.** Change the `context` prop on `NovuProvider`. In `@novu/js`, call `novu.changeContext()`. The chat starts empty. A `conversationId` from the previous organization can't be resumed, and `listConversations` returns only the new organization's conversations. See [Switch organizations](/platform/sdks/authenticate-subscribers#switch-organizations).
 - **Sign out.** Call `signOut()` from `useNovu()`. The visible messages clear at once.

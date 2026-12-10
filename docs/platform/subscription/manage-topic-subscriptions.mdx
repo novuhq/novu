@@ -32,7 +32,7 @@ Both sides must match: key for key and value for value. Passing Context on only 
 **At subscription create time**, Context is stored on the subscription record:
 
 - **Server API**: pass a `context` object in the create request body (same shape as [trigger Context](/platform/concepts/contexts#context-structure)).
-- **`@novu/js` / `@novu/react`**: pass `context` when initializing the Novu client or `<NovuProvider>`. The session inherits that Context for all subscription API calls. With [subscriber tokens](/platform/sdks/authenticate-subscribers), the session's Context comes from the token your route mints.
+- **`@novu/js` / `@novu/react`**: pass `context` when initializing the Novu client or `<NovuProvider>`. The session inherits that Context for all subscription API calls. The session's Context comes from the [subscriber token](/platform/sdks/authenticate-subscribers) your route mints.
 
 **At trigger time**, pass the same Context on the workflow trigger. Novu resolves topic members whose stored Context matches the trigger Context, then evaluates each matching subscription's JSON Logic condition.
 
@@ -659,9 +659,9 @@ See the [quickstart](/platform/subscription/quickstart) for setup steps. For Con
 
 ## Subscribe from the browser with subscriber tokens
 
-When the Novu client signs in with [subscriber tokens](/platform/sdks/authenticate-subscribers) (`tokenEndpoint` or `getToken`), your backend decides which topics a subscriber can join from the browser. Without tokens, the browser can subscribe the user to any `topicKey`.
+Your backend decides which topics a subscriber can join from the browser. Only an environment that doesn't require signed subscriber tokens still lets a browser without a token subscribe the user to any `topicKey`.
 
-When the user subscribes, through `<Subscription />`, `useCreateSubscription`, or `novu.subscriptions.create`, the SDK first asks your token source for a topic grant:
+When the user subscribes, through `<Subscription />`, `useCreateSubscription`, or `novu.subscriptions.create`, the SDK first asks your token route for a topic grant:
 
 1. The SDK sends `{ "topicKey": "billing:acme" }` to your token route, or calls `getToken({ topicKey: 'billing:acme' })`.
 2. Your route checks that the signed-in user may join that topic.

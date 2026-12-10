@@ -24,7 +24,7 @@ You can build your own Inbox UI with Novu's React Native hooks SDK. Novu will ta
 
 <Tabs>
   <Tab title="Subscriber token">
-    Sign users in with [subscriber tokens](/platform/sdks/authenticate-subscribers). Pass `getToken`, and call your [token route](/platform/sdks/authenticate-subscribers#add-the-token-route) with your app's own auth header. `getAccessToken` stands for the function that returns your app's access token.
+    Pass `getToken` to get a [subscriber token](/platform/sdks/authenticate-subscribers) for the signed-in user. Call your [token route](/platform/sdks/authenticate-subscribers#add-the-token-route) with your app's own auth header. `getAccessToken` stands for the function that returns your app's access token.
 
 ```tsx
 import { NovuProvider, type GetToken } from "@novu/react-native";
