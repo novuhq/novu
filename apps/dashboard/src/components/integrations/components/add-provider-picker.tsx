@@ -10,9 +10,7 @@ import { RiArrowRightSLine, RiBracesLine, RiSearch2Line, RiSearchLine } from 're
 import { Button } from '@/components/primitives/button';
 import { Input } from '@/components/primitives/input';
 import { IS_CLOUD } from '@/config';
-import { useEnvironment } from '@/context/environment/hooks';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
-import { useFetchIntegrations } from '@/hooks/use-fetch-integrations';
 import { isChannelVisibleInUi } from '@/utils/channels';
 import { cn } from '@/utils/ui';
 import { INTEGRATION_CHANNELS } from '../utils/channels';
@@ -26,7 +24,6 @@ import { CARD_HOVER_SHADOW, CARD_SHADOW } from './utils/store-styles';
 
 /** Three rows of two; the rest of the channel sits behind "Show all". */
 const SECTION_PREVIEW_COUNT = 6;
-const SUGGESTION_COUNT = 4;
 const HTTP_STEP_DOCS_URL =
   'https://docs.novu.co/platform/workflow/add-and-configure-steps/configure-action-steps/http-step';
 
@@ -74,7 +71,7 @@ type AddProviderPickerProps = {
   onChannelChange: (channel: ChannelFilter) => void;
 };
 
-/** Provider catalog in the "Add a provider" drawer: search, channel chips, suggestions and one section per channel. */
+/** Provider catalog in the "Add a provider" drawer: search, channel chips and one section per channel. */
 export function AddProviderPicker({
   searchQuery,
   onSearchChange,
@@ -84,8 +81,6 @@ export function AddProviderPicker({
   onChannelChange: setChannelFilter,
 }: AddProviderPickerProps) {
   const isToolChannelEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_TOOL_CHANNEL_ENABLED);
-  const { currentEnvironment } = useEnvironment();
-  const { integrations } = useFetchIntegrations();
   const { integrationsByChannel: providersByChannel } = useIntegrationList(searchQuery);
   const { integrationsByChannel: allProvidersByChannel } = useIntegrationList();
 
@@ -100,25 +95,9 @@ export function AddProviderPicker({
 
   const channelFilter: ChannelFilter = channels.find((channel) => channel === selectedChannel) ?? 'all';
 
-  const installedProviderIds = useMemo(
-    () =>
-      new Set(
-        (integrations ?? [])
-          .filter((integration) => integration._environmentId === currentEnvironment?._id)
-          .map((integration) => integration.providerId)
-      ),
-    [integrations, currentEnvironment?._id]
-  );
-
   const isSearching = searchQuery.trim().length > 0;
   const visibleChannels = channelFilter === 'all' ? channels : channels.filter((channel) => channel === channelFilter);
   const sections = visibleChannels.filter((channel) => providersByChannel[channel]?.length > 0);
-  const showSuggestions = channelFilter === 'all' && !isSearching;
-
-  const suggestions = useMemo(
-    () => (showSuggestions ? getSuggestions(channels, allProvidersByChannel, installedProviderIds) : []),
-    [showSuggestions, channels, allProvidersByChannel, installedProviderIds]
-  );
 
   const { isOpen: isRequestOpen, setIsOpen: setIsRequestOpen, requestProvider } = useProviderRequest();
   const hasNoMatches = isSearching && sections.length === 0;
@@ -135,7 +114,7 @@ export function AddProviderPicker({
   // biome-ignore lint/correctness/useExhaustiveDependencies: the list's height changes with the filter and the search.
   useLayoutEffect(() => {
     updateHasMoreBelow();
-  }, [updateHasMoreBelow, channelFilter, searchQuery, suggestions.length]);
+  }, [updateHasMoreBelow, channelFilter, searchQuery]);
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
@@ -184,22 +163,6 @@ export function AddProviderPicker({
           onScroll={updateHasMoreBelow}
           className="scrollbar-custom flex flex-1 flex-col gap-6 overflow-y-auto px-5 pb-5 pt-2"
         >
-          {suggestions.length > 0 && (
-            <section className="flex flex-col gap-2.5">
-              <h3 className="text-label-sm text-text-strong">Suggested for you</h3>
-              <div className="grid grid-cols-2 gap-2">
-                {suggestions.map((provider) => (
-                  <ProviderCard
-                    key={provider.id}
-                    provider={provider}
-                    description={[CHANNEL_LABELS[provider.channel], getAuthLabel(provider)].filter(Boolean).join(' · ')}
-                    onClick={() => onProviderSelect(provider.id)}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-
           {sections.map((channel) => {
             const providers = providersByChannel[channel];
             // Searching or filtering to one channel lists everything; "All" previews each channel.
@@ -365,33 +328,6 @@ function NoProvidersMatch({
       </button>
     </div>
   );
-}
-
-/**
- * Popular providers the environment doesn't have yet, one per channel in turn.
- * Channels with nothing installed go first, since that's where a provider is missing.
- */
-function getSuggestions(
-  channels: readonly ChannelTypeEnum[],
-  providersByChannel: Record<string, IProviderConfig[]>,
-  installedProviderIds: Set<string>
-) {
-  const candidates = channels.map((channel) =>
-    (providersByChannel[channel] ?? []).filter((provider) => !installedProviderIds.has(provider.id))
-  );
-  const isChannelEmpty = channels.map((channel) =>
-    (providersByChannel[channel] ?? []).every((provider) => !installedProviderIds.has(provider.id))
-  );
-  const order = channels.map((_, index) => index).sort((a, b) => Number(isChannelEmpty[b]) - Number(isChannelEmpty[a]));
-
-  const picked: IProviderConfig[] = [];
-  for (let round = 0; picked.length < SUGGESTION_COUNT; round++) {
-    const roundPicks = order.flatMap((index) => candidates[index][round] ?? []);
-    if (roundPicks.length === 0) break;
-    picked.push(...roundPicks);
-  }
-
-  return picked.slice(0, SUGGESTION_COUNT);
 }
 
 function ChannelChip({
