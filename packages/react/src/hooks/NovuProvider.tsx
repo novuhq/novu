@@ -4,8 +4,8 @@ import { createContext, ReactNode, useContext, useEffect, useMemo, useRef } from
 import type { IdentityProps } from '../utils/types';
 import { useDataRef } from './internal/useDataRef';
 import { useDisconnectReleasedNovu } from './internal/useDisconnectReleasedNovu';
-import { useIsomorphicLayoutEffect } from './internal/useIsomorphicLayoutEffect';
 import { useStableValue } from './internal/useStableValue';
+import { useSwitchContext } from './internal/useSwitchContext';
 
 export type NovuProviderProps = NovuOptions & {
   /**
@@ -98,10 +98,10 @@ export const InternalNovuProvider = (props: InternalNovuProviderProps) => {
     return tokenEndpoint ? { tokenEndpoint } : undefined;
   }, [hasGetToken, tokenEndpoint]);
 
-  // Only the first client takes `context` from here; later changes reach it through `changeContext` below.
-  const identityAtCreation = useDataRef({ context, contextHash });
+  // Only the first client is built with `context`; later changes reach it through `useSwitchContext`.
+  const contextAtCreation = useDataRef({ context, contextHash });
   const value = useMemo((): { novu: Novu; realtime: boolean } => {
-    const { context, contextHash } = identityAtCreation.current;
+    const { context, contextHash } = contextAtCreation.current;
     const common = { applicationIdentifier, backendUrl, apiUrl, socketUrl, socketOptions, useCache, defaultSchedule };
     const identityProps = { subscriber: subscriberObj, subscriberHash, contextHash };
 
@@ -137,15 +137,7 @@ export const InternalNovuProvider = (props: InternalNovuProviderProps) => {
 
   useDisconnectReleasedNovu(value.novu);
 
-  // The committed client and context, so StrictMode's repeated effects and abandoned renders switch nothing.
-  const applied = useRef({ novu: value.novu, context, contextHash });
-  useIsomorphicLayoutEffect(() => {
-    const previous = applied.current;
-    applied.current = { novu: value.novu, context, contextHash };
-    if (previous.novu === value.novu && (previous.context !== context || previous.contextHash !== contextHash)) {
-      void value.novu.changeContext({ context: context ?? {}, contextHash });
-    }
-  }, [value.novu, context, contextHash]);
+  useSwitchContext(value.novu, context, contextHash);
 
   return <NovuContext.Provider value={value}>{children}</NovuContext.Provider>;
 };

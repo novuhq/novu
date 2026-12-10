@@ -248,7 +248,6 @@ describe('Inbox components when the app switches context with changeContext', ()
     document.body.innerHTML = '';
   });
 
-  /** A token route that mints for the tenant it is asked for; the API answers with that tenant's data. */
   const createTenantBackend = () => {
     const unread: Record<string, number> = { acme: 3, globex: 1 };
     const heldLists = new Map<string, Promise<void>>();

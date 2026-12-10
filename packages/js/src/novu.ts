@@ -31,13 +31,8 @@ import type { BaseSocketInterface } from './ws/base-socket';
 type KeysOfEach<T> = T extends unknown ? keyof T : never;
 type NovuOptionKey = KeysOfEach<StandardNovuOptions | TokenNovuOptions>;
 
-/**
- * `O` with no key that `NovuOptions` lacks, so an inferred `O` keeps the excess-property checks of `NovuOptions`. An
- * index signature (keyless options) passes as is.
- */
-type Exact<O> = { [K in keyof O]: string extends K ? O[K] : K extends NovuOptionKey ? O[K] : never };
+type KnownOptionKeysOnly<O> = { [K in keyof O]: string extends K ? O[K] : K extends NovuOptionKey ? O[K] : never };
 
-/** A token source takes context ids only: its token route checks them and signs any context data. */
 type ChangeContextOptions<O extends NovuOptions> = O extends TokenNovuOptions
   ? { context: ContextIdsInput; contextHash?: never }
   : { context: Context; contextHash?: string };
@@ -163,7 +158,7 @@ export class Novu<O extends NovuOptions = NovuOptions> {
     return this.#webChatLoad;
   }
 
-  constructor(options: O & Exact<O>) {
+  constructor(options: O & KnownOptionKeysOnly<O>) {
     this.#options = options;
     this.#httpClient = new HttpClient({
       apiUrl: options.apiUrl || options.backendUrl,

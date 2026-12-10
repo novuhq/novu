@@ -129,7 +129,6 @@ const IGNORED_CONTEXT_HASH_WARNING =
   '[Novu] contextHash is ignored because a token source (tokenEndpoint or getToken) is set: the token decides the ' +
   'context. The token is preferred over HMAC hashes, so you can remove it.';
 
-/** The identity after a switch of context. A token source asks for the ids only; its token route signs the data. */
 export function withContext(
   current: SessionIdentity,
   { context, contextHash }: { context: Context | undefined; contextHash?: string }
@@ -144,7 +143,6 @@ export function withContext(
   };
 }
 
-/** The identity after a switch of subscriber. A token source cannot switch: its token decides the subscriber. */
 export function withSubscriber(
   current: SessionIdentity,
   { subscriber, subscriberHash }: { subscriber: Subscriber; subscriberHash?: string }
@@ -160,7 +158,6 @@ export function withSubscriber(
   return { identity: { ...current, subscriber, subscriberHash }, warnings: [] };
 }
 
-/** Whether two identities sign in the same subscriber and context, so switching between them asks nobody. */
 export function isSameIdentity(a: SessionIdentity, b: SessionIdentity): boolean {
   if (a.kind === 'token' && b.kind === 'token') {
     return buildContextKey(a.context) === buildContextKey(b.context);

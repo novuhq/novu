@@ -30,10 +30,7 @@ export const RENEWAL_COOLDOWN_MS = 10_000;
 
 const TOPIC_GRANT_TYP = 'novu-subscriber-topic-grant+jwt';
 
-/**
- * Who the client was last signed in as. `dropped`: its session was dropped (see `onDrop`), so the next sign-in counts
- * as a change of subscriber, the same subscriber and context included.
- */
+/** Who the client was last signed in as. A sign-in after `dropped` counts as a change, the same subscriber included. */
 type SignedInAs =
   | { kind: 'never' }
   | { kind: 'dropped' }
@@ -81,7 +78,6 @@ export class Session {
   #claims: TokenSessionClaims | undefined;
   /** Every token issued for the current subscriber and context; cleared when either changes. */
   #tokens = new Set<string>();
-  /** Who the last session was for, so a session of another subscriber or context is noticed when it resolves. */
   #signedInAs: SignedInAs = { kind: 'never' };
   #status: SessionStatus = { kind: 'active' };
   #onSubscriberChange: () => void;
@@ -103,10 +99,6 @@ export class Session {
        * `changeIdentity` or a renewal, before `session.initialize.resolved` reaches any listener.
        */
       onSubscriberChange: () => void;
-      /**
-       * Called when the session of the subscriber and context is dropped, so their data and socket must go: on
-       * `signOut()`, on a sign-in the token source refused, and on a change of subscriber or context.
-       */
       onDrop: () => void;
     },
     inboxServiceInstance: InboxService,
@@ -201,10 +193,6 @@ export class Session {
     void this.#start(false);
   }
 
-  /**
-   * Switches to the identity `change` returns, dropping the session, data and socket of the current one at once, even
-   * if signing in the new one then fails or is refused. A switch to the identity already signed in does nothing.
-   */
   public async changeIdentity(change: (current: SessionIdentity) => SessionIdentity): Promise<void> {
     const identity = change(this.#identity);
     if (isSameIdentity(this.#identity, identity) && !this.isSignedOut) {
@@ -212,7 +200,7 @@ export class Session {
     }
 
     this.#drop(identity, { kind: 'active' });
-    // The request that runs belongs to the identity before; views reset now, not when it ends.
+    // The running request belongs to the identity before, so views reset now instead of when it ends.
     if (this.#inFlight) {
       this.#emitter.emit('session.initialize.pending', { args: this.#eventArgs(identity) });
     }
@@ -531,7 +519,7 @@ export class Session {
     this.#emitter.emit('session.initialize.resolved', { args, error: new SignedOutError() });
   }
 
-  /** `identity` must be a new object: a session request still running compares against the old one and records nothing. */
+  /** `identity` must be a new object: a request still running compares against the old one and records nothing. */
   #drop(identity: SessionIdentity, status: SessionStatus): void {
     this.#identity = identity;
     this.#session = undefined;
