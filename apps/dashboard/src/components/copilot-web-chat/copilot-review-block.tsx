@@ -18,6 +18,7 @@ import {
   type CopilotReviewCardState,
   canTryAgainReview,
 } from './copilot-web-chat-utils';
+import { useCopilotReviewAction } from './use-copilot-review-action';
 
 type CardButtonChild = Extract<AgentCardChild, { type: 'button' }>;
 
@@ -168,13 +169,13 @@ export function CopilotReviewBlock({
   buttons: CardButtonChild[];
   sourceMessageId: string;
 }) {
-  const { chat, sendCardAction, pendingReviewMessageId, isBusy, open, pageContext } = useCopilotWebChat();
+  const { chat, pendingReviewMessageId, isBusy, open, pageContext } = useCopilotWebChat();
+  // The clicked link locks, so hand the focus back to the composer.
+  const { sendReviewAction, isChecking, confirmDialog } = useCopilotReviewAction({ onSend: open });
   const messages = chat?.messages ?? [];
-  const disabled = isBusy || pendingReviewMessageId === sourceMessageId;
+  const disabled = isBusy || isChecking || pendingReviewMessageId === sourceMessageId;
   const onClick = (button: CardButtonChild) => {
-    void sendCardAction({ actionId: button.id, sourceMessageId, value: button.value });
-    // The clicked link locks, so hand the focus back to the composer.
-    open();
+    void sendReviewAction({ actionId: button.id, sourceMessageId, value: button.value });
   };
 
   switch (state) {
@@ -192,6 +193,7 @@ export function CopilotReviewBlock({
           <p className="text-label-xs text-text-soft">Suggestions are ready. You can discard them if needed.</p>
           {changes.length > 0 && <SuggestedChanges changes={changes} isOpenWorkflow={isOpenWorkflow} />}
           <ReviewLinks buttons={links} disabled={disabled} onClick={onClick} />
+          {confirmDialog}
         </div>
       );
     }

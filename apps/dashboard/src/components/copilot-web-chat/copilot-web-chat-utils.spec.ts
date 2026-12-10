@@ -267,6 +267,14 @@ describe('getReviewCardState', () => {
     expect(getReviewCardState([...turn, noteCardMessage('card_note')], 'card_review')).toBe('answered');
   });
 
+  it("is merged into a later card of the same snapshot whose buttons carry a later save of the Copilot's", () => {
+    const withSave = (snapshotId: string, copilotSavedAt: string) => JSON.stringify({ snapshotId, copilotSavedAt });
+    const first = reviewCardMessage('card_review', withSave('snapshot_1', '2026-12-10T09:00:00.000Z'));
+    const later = reviewCardMessage('card_review_2', withSave('snapshot_1', '2026-12-10T09:05:00.000Z'));
+
+    expect(getReviewCardState([userMessage('msg_1', 'Add an SMS step'), first, later], 'card_review')).toBe('merged');
+  });
+
   it('reads no state for cards without review buttons or that are not in the thread', () => {
     expect(getReviewCardState([...turn, noteCardMessage('card_note')], 'card_note')).toBeUndefined();
     expect(getReviewCardState(turn, 'card_missing')).toBeUndefined();
