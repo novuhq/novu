@@ -1,7 +1,15 @@
 export type * from '@novu/js';
-export { pendingActionKey, PreferenceLevel, SeverityLevelEnum, WorkflowCriticalityEnum } from '@novu/js';
+export {
+  NovuError,
+  PreferenceLevel,
+  pendingActionKey,
+  SeverityLevelEnum,
+  SignedOutError,
+  SubscriptionNotAllowedError,
+  WebChatPlanLimitError,
+  WorkflowCriticalityEnum,
+} from '@novu/js';
 export { NovuProvider, useNovu } from './NovuProvider';
-export * from './useWebChat';
 export * from './useChannelConnection';
 export * from './useChannelConnections';
 export * from './useChannelEndpoint';
@@ -19,3 +27,4 @@ export * from './useSubscription';
 export * from './useSubscriptions';
 export * from './useTelegramSubscriberLink';
 export * from './useUpdateSubscription';
+export * from './useWebChat';
