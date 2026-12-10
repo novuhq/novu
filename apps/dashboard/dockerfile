@@ -1,4 +1,4 @@
-FROM node:24.23.0-alpine3.23 AS builder
+FROM node:24.24.0-alpine3.24 AS builder
 RUN apk add --no-cache g++ make py3-pip bash
 ENV NX_DAEMON=false
 
@@ -37,7 +37,7 @@ ENV VITE_NOVU_ENTERPRISE=${VITE_NOVU_ENTERPRISE}
 
 RUN CI='' pnpm build:dashboard --skip-nx-cache
 
-FROM node:24.23.0-alpine3.23 AS prod
+FROM node:24.24.0-alpine3.24 AS prod
 
 ENV CI=true
 
@@ -52,7 +52,7 @@ ENV NOVU_DASHBOARD_ENTERPRISE=${VITE_NOVU_ENTERPRISE}
 
 RUN apk upgrade --no-cache && \
     # Manually upgrade packages from edge/main to patch CVEs
-    # until fixes are backported to the alpine3.23 stable repo
+    # until fixes are backported to the alpine3.24 stable repo
     apk add --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/edge/main --upgrade libcrypto3 libssl3 musl musl-utils && \
     npm --no-update-notifier --no-fund --global install http-server && \
     rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx

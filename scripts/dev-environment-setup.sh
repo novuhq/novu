@@ -362,7 +362,7 @@ check_nvm () {
 }
 
 install_node () {
-    NODE_JS_VERSION="24.23.0"
+    NODE_JS_VERSION="24.24.0"
 
     SKIP="$(check_nvm)"
 

@@ -1,4 +1,4 @@
-FROM node:24.23.0-alpine3.23 AS dev_base
+FROM node:24.24.0-alpine3.24 AS dev_base
 RUN apk add --no-cache g++ make py3-pip
 ENV NX_DAEMON=false
 
@@ -41,7 +41,7 @@ WORKDIR /usr/src/app
 RUN pnpm --filter @novu/ws deploy --legacy --prod /usr/src/deploy
 
 # ------- PRODUCTION BUILD ----------
-FROM node:24.23.0-alpine3.23 AS prod
+FROM node:24.24.0-alpine3.24 AS prod
 
 ENV CI=true
 

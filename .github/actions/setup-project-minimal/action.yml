@@ -13,7 +13,7 @@ runs:
     - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
       name: ⚙️ Setup Node Version with separate cache
       with:
-        node-version: '24.23.0'
+        node-version: '24.24.0'
         cache: 'pnpm'
         # Use root package.json instead of pnpm-lock.yaml for much smaller cache
         cache-dependency-path: 'package.json'
