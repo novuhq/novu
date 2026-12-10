@@ -64,6 +64,7 @@ import { PlanLimitGateService } from './conversation-runtime/ingress/plan-limit-
 import { ReplyApprovalInterceptor } from './conversation-runtime/ingress/reply-approval-interceptor.service';
 import { SlackAppHomeOpenedIngress } from './conversation-runtime/ingress/slack-app-home-opened.ingress';
 import { SlackAppUninstallIngress } from './conversation-runtime/ingress/slack-app-uninstall.ingress';
+import { SlackUrlVerificationIngress } from './conversation-runtime/ingress/slack-url-verification.ingress';
 import { WorkflowOriginService } from './conversation-runtime/ingress/workflow-origin.service';
 import { ConfirmLinkedAuthCards } from './conversation-runtime/link/confirm-linked-auth-cards.usecase';
 import { PlatformApiController } from './conversation-runtime/platform-events/platform-api/platform-api.controller';
@@ -250,6 +251,7 @@ import { WebChatSessionVerifier } from './web-chat/web-chat-session.verifier';
     InboundDispatcher,
     SlackAppUninstallIngress,
     SlackAppHomeOpenedIngress,
+    SlackUrlVerificationIngress,
     PlatformEventIngress,
     PlatformEventsAccess,
     PlatformApiProxyService,

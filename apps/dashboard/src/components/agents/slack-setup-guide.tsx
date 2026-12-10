@@ -35,6 +35,7 @@ import type { SetupMode } from './setup-guide-primitives';
 import {
   ListeningStatus,
   ProviderSetupStepperRail,
+  ReadOnlyValueRow,
   SetupButton,
   SetupModeToggle,
   SetupStep,
@@ -430,12 +431,22 @@ export function SlackSetupGuide({
                 />
               ) : null
             ) : (
-              <InlineToast
-                className="w-full"
-                variant="success"
-                title="App created!"
-                description="Your Slack app credentials have been saved to the integration."
-              />
+              <>
+                <InlineToast
+                  className="w-full"
+                  variant="success"
+                  title="App created!"
+                  description="Your Slack app credentials have been saved to the integration."
+                />
+                {/* Apps whose credentials were pasted in (not created by Quick Setup) must point
+                    Event Subscriptions and Interactivity at this environment's webhook themselves. */}
+                {selectedIntegrationIdentifier ? (
+                  <ReadOnlyValueRow
+                    label="Request URL (Event Subscriptions & Interactivity)"
+                    value={webhookHandlerUrl}
+                  />
+                ) : null}
+              </>
             )}
           </div>
         }
@@ -500,12 +511,17 @@ export function SlackSetupGuide({
           </span>
         }
         rightContent={
-          <SetupButton
-            leadingIcon={<RiKey2Line className="size-3.5" />}
-            onClick={() => setIsCredentialsSidebarOpen(true)}
-          >
-            Configure credentials
-          </SetupButton>
+          <div className="flex min-w-0 flex-col gap-3 w-full">
+            <SetupButton
+              leadingIcon={<RiKey2Line className="size-3.5" />}
+              onClick={() => setIsCredentialsSidebarOpen(true)}
+            >
+              Configure credentials
+            </SetupButton>
+            {selectedIntegrationIdentifier ? (
+              <ReadOnlyValueRow label="Request URL (Event Subscriptions & Interactivity)" value={webhookHandlerUrl} />
+            ) : null}
+          </div>
         }
       />
 
