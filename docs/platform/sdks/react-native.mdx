@@ -12,6 +12,8 @@ You can build your own Inbox UI with Novu's React Native hooks SDK. Novu will ta
 
 <Steps>
   <Step title="Install the React Native hooks SDK">
+  `@novu/react-native` needs React Native 0.74 or later.
+
   ```bash
   npm install @novu/react-native
   ```
@@ -22,7 +24,7 @@ You can build your own Inbox UI with Novu's React Native hooks SDK. Novu will ta
 
 <Tabs>
   <Tab title="Subscriber token">
-    In production, sign users in with [subscriber tokens](/platform/subscriber-tokens). Pass `getToken`, and call your [token route](/platform/subscriber-tokens/token-route) with your app's own auth header. `getAccessToken` stands for the function that returns your app's access token.
+    Sign users in with [subscriber tokens](/platform/sdks/authenticate-subscribers). Pass `getToken`, and call your [token route](/platform/sdks/authenticate-subscribers#add-the-token-route) with your app's own auth header. `getAccessToken` stands for the function that returns your app's access token.
 
 ```tsx
 import { NovuProvider, type GetToken } from "@novu/react-native";
@@ -96,9 +98,9 @@ function Layout() {
 }
 ```
   </Tab>
-  <Tab title="HMAC (legacy)">
+  <Tab title="HMAC (deprecated)">
     <Note>
-      HMAC is the legacy way to sign subscribers in. Use a subscriber token for new apps. Read more about [HMAC Encryption](/platform/inbox/prepare-for-production#legacy-secure-your-inbox-with-hmac-encryption) and [migrating to subscriber tokens](/platform/subscriber-tokens/migrate-from-hmac).
+      HMAC is deprecated. Use a subscriber token for new apps. See [Migrate from HMAC to subscriber tokens](/platform/sdks/authenticate-subscribers/migrate-from-hmac).
     </Note>
 
     ```tsx
@@ -123,7 +125,7 @@ function Layout() {
       The `subscriberId` is the unique identifier of the user in your application, learn more about subscribers [here](/platform/concepts/subscribers).
     </Note>
     <Note>
-      Subscriber tokens need React Native 0.74 or later and the latest version of `@novu/react-native`. Use `getToken` rather than `tokenEndpoint`: `tokenEndpoint` only sends cookies, and in React Native it must be an absolute URL. When the app returns to the foreground, the SDK reopens the WebSocket and renews an expired token first.
+      Subscriber tokens need `@novu/react-native` `<MIN_VERSION>` or later. Use `getToken` rather than `tokenEndpoint`: `tokenEndpoint` only sends cookies, and in React Native it must be an absolute URL. When the app returns to the foreground, the SDK reopens the WebSocket and renews an expired token first.
     </Note>
   </Step>
 

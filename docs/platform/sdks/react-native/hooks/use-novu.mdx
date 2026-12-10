@@ -46,6 +46,28 @@ function NotificationActions() {
 }
 ```
 
+### Sign out and sign in
+
+With a [subscriber token](/platform/sdks/authenticate-subscribers) source, follow your app's login with `signOut()` and `signIn()`. `signOut()` drops the session and cached data, and closes the WebSocket. `signIn()` asks your token route for a token at once. `isSignedOut` is `true` until the next `signIn()`.
+
+```tsx
+import { Button } from 'react-native';
+import { useNovu } from '@novu/react-native';
+
+function LogOutButton() {
+  const novu = useNovu();
+
+  const logOut = async () => {
+    await appLogOut();
+    await novu.signOut();
+  };
+
+  return <Button title="Log out" onPress={logOut} />;
+}
+```
+
+`appLogOut` stands for your app's own logout code. After the next user logs in, call `novu.signIn()`. Calls made while signed out fail with a `NovuError` whose `originalError` is a `SignedOutError`. See [Sign out and sign in](/platform/sdks/authenticate-subscribers#sign-out-and-sign-in).
+
 ### Accessing Notification Methods
 
 The Novu client provides methods for managing notifications:

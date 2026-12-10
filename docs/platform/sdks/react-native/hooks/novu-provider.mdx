@@ -9,21 +9,23 @@ Usually, it's placed somewhere in the root of your application, which makes the 
 
 ## Props
 
-Pass `applicationIdentifier` and one way to sign in. In production, use `getToken` to sign in with [subscriber tokens](/platform/subscriber-tokens). With a token source, `subscriber`, `subscriberId`, `subscriberHash`, and `contextHash` are TypeScript errors.
+Pass `applicationIdentifier` and one way to sign in. Use `getToken` to sign in with [subscriber tokens](/platform/sdks/authenticate-subscribers). With a token source, `subscriber`, `subscriberId`, `subscriberHash`, and `contextHash` are TypeScript errors.
 
 | Prop                  | Type      | Required | Description                                                    |
 | --------------------- | --------- | -------- | -------------------------------------------------------------- |
 | applicationIdentifier | string    | Yes      | Your application identifier from Novu                          |
-| getToken              | `(request: TokenRequest) => Promise<string \| null>` | No | Returns a new subscriber token from your [token route](/platform/subscriber-tokens/token-route). `request` is `{}`, `{ context }`, or `{ topicKey }`. Return `null` when nobody is signed in. Throw when the token can't be fetched. |
+| getToken              | `(request: TokenRequest) => Promise<string \| null>` | No | Returns a new subscriber token from your [token route](/platform/sdks/authenticate-subscribers#add-the-token-route). `request` is `{}`, `{ context }`, or `{ topicKey }`. Return `null` when nobody is signed in. Throw when the token can't be fetched. |
 | tokenEndpoint         | string    | No       | Absolute URL of your token route. Sends cookies only, so most apps use `getToken`. Pass either `tokenEndpoint` or `getToken`. |
-| context               | object    | No       | Context for filtering notifications. With a token source, pass IDs only, such as `{ tenant: 'acme' }`. |
+| context               | object    | No       | Context for filtering notifications. With a token source, pass IDs only, such as `{ tenant: 'acme' }`. Change it to [switch organizations](/platform/sdks/authenticate-subscribers#switch-organizations). |
 | subscriberId          | string    | No       | The unique identifier of the subscriber. Not allowed with a token source. |
-| subscriberHash        | string    | No       | Legacy. HMAC encryption hash for the subscriber. Not allowed with a token source. |
+| ~~subscriberHash~~    | string    | No       | Deprecated. HMAC encryption hash for the subscriber. Not allowed with a token source. |
 | apiUrl            | string    | No       | Custom api url for self-hosted instances                   |
 | socketUrl             | string    | No       | Custom socket URL for self-hosted instances                    |
 | children              | ReactNode | Yes      | The child components that will have access to the Novu context |
 
-Subscriber tokens need React Native 0.74 or later. To sign out, call `useNovu().signOut()`. After the next user signs in, call `useNovu().signIn()`. See [Sign out and sign in](/platform/subscriber-tokens/token-route#sign-out-and-sign-in).
+`@novu/react-native` needs React Native 0.74 or later. When the app returns to the foreground, the SDK reopens the WebSocket and renews an expired token first.
+
+To sign out, call `useNovu().signOut()`. After the next user signs in, call `useNovu().signIn()`. See [Sign out and sign in](/platform/sdks/authenticate-subscribers#sign-out-and-sign-in). Calls made while signed out fail with a `NovuError` whose `originalError` is a `SignedOutError`. Import both from `@novu/react-native`.
 
 ## Example Usage
 
@@ -99,9 +101,9 @@ function App() {
     ```
 
   </Tab>
-  <Tab title="HMAC (legacy)">
+  <Tab title="HMAC (deprecated)">
     <Note>
-      HMAC is the legacy way to sign subscribers in. Use a subscriber token for new apps. Read more about [HMAC Encryption](/platform/inbox/prepare-for-production#legacy-secure-your-inbox-with-hmac-encryption) and [migrating to subscriber tokens](/platform/subscriber-tokens/migrate-from-hmac).
+      HMAC is deprecated. Use a subscriber token for new apps. See [Migrate from HMAC to subscriber tokens](/platform/sdks/authenticate-subscribers/migrate-from-hmac).
     </Note>
 
     ```tsx

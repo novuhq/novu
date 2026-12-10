@@ -22,7 +22,7 @@ The [`<Subscription />`](/platform/subscription/quickstart) component is designe
 
     Subscriptions are managed at the topic level. You can create a topic manually in the Novu Dashboard or via the API.
     
-    However, you don't have to create it beforehand. If the topic key you provide to the component does not exist, Novu will automatically create it for you.
+    However, you don't have to create it beforehand. If the topic key you provide to the component does not exist, Novu will automatically create it for you. A subscribe from the browser never renames an existing topic. Set topic names from your server.
 
     Topics can represent any category of notifications. To learn more, see the [Topics documentation](/platform/concepts/topics).
   </Step>
@@ -30,7 +30,7 @@ The [`<Subscription />`](/platform/subscription/quickstart) component is designe
   <Step>
     ### Install `@novu/nextjs`
 
-    Ensure you have the latest version of the `@novu/nextjs` package installed in your project.
+    Install `@novu/nextjs` `<MIN_VERSION>` or later. Earlier versions have no `tokenEndpoint`.
 
     ```bash
     npm install @novu/nextjs
@@ -41,7 +41,7 @@ The [`<Subscription />`](/platform/subscription/quickstart) component is designe
   <Step>
     ### Initialize the Novu client
 
-    Wrap your app or the specific section where the subscription component would live with the `<NovuProvider>`. Configure the provider with your `applicationIdentifier` and a `tokenEndpoint`: the route on your backend that mints [subscriber tokens](/platform/subscriber-tokens) for the signed-in user. To add the route, follow the [subscriber tokens quickstart](/platform/subscriber-tokens/quickstart).
+    Wrap your app or the specific section where the subscription component would live with the `<NovuProvider>`. Configure the provider with your `applicationIdentifier` and a `tokenEndpoint`: the route on your backend that mints [subscriber tokens](/platform/sdks/authenticate-subscribers) for the signed-in user. To add the route, follow [Add the token route](/platform/sdks/authenticate-subscribers#add-the-token-route).
 
     <Tabs>
       <Tab title="Subscriber tokens">
@@ -57,7 +57,7 @@ The [`<Subscription />`](/platform/subscription/quickstart) component is designe
     }
     ```
       </Tab>
-      <Tab title="Subscriber ID (legacy)">
+      <Tab title="Subscriber ID (Development only)">
     ```tsx
     import { NovuProvider } from '@novu/nextjs';
 
@@ -69,7 +69,7 @@ The [`<Subscription />`](/platform/subscription/quickstart) component is designe
       );
     }
     ```
-    Use this only to try the component in Development. An environment that requires signed subscriber tokens refuses it. To move an existing app to tokens, see [Migrate from HMAC](/platform/subscriber-tokens/migrate-from-hmac).
+    Use this only to try the component in a Development environment. An environment that requires signed subscriber tokens refuses it. To move an existing app to tokens, see [Migrate from HMAC](/platform/sdks/authenticate-subscribers/migrate-from-hmac).
       </Tab>
     </Tabs>
   </Step>
@@ -100,7 +100,7 @@ The [`<Subscription />`](/platform/subscription/quickstart) component is designe
   <Step>
     ### Let your token route decide who can subscribe
 
-    With a token source, a click on **Subscribe** asks your token route for permission. The SDK sends `{ "topicKey": "project-123" }`. Your route checks that the signed-in user may join that topic, then answers with a topic grant: a short-lived token minted with `topic` instead of a login token. To refuse, answer 403.
+    With a token source, a click on **Subscribe** asks your token route for permission. The SDK sends `{ "topicKey": "project-123" }`. Your route checks that the signed-in user may join that topic, then answers with a topic grant: a short-lived token minted with `topic` instead of a login token. To refuse, answer 403. Topic grants need `@novu/api` 3.22.0 or later on your server.
 
     Render `<Subscription />` only for topics the user may join. The check in your route stops anyone who calls it for another topic. See [Topic grants](/platform/subscription/manage-topic-subscriptions#subscribe-from-the-browser-with-subscriber-tokens) for the route code and for how to handle a refusal.
   </Step>

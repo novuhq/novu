@@ -12,6 +12,33 @@ The `useNovu` hook provides direct access to the [Novu client instance](/platfor
 | --- | --- | --- |
 | `novu` | `Novu` | The Novu client instance that provides access to all Novu API methods |
 
+With a [subscriber token](/platform/sdks/authenticate-subscribers) source, the client also has these members:
+
+| Member | Description |
+| --- | --- |
+| `signOut()` | Drops the session and cached data, and closes the WebSocket. The hooks and the Inbox show no data until `signIn()`. |
+| `signIn()` | Asks your token route for a token at once and shows the user the token is for. Call it after a user logs in without a page reload. |
+| `isSignedOut` | `true` after `signOut()`, or after your token route answered that nobody is signed in. |
+
+Calls made while signed out fail with a `NovuError` whose `originalError` is a `SignedOutError`. See [Sign out and sign in](/platform/sdks/authenticate-subscribers#sign-out-and-sign-in).
+
+```tsx
+import { useNovu } from "@novu/react";
+
+function LogOutButton() {
+  const novu = useNovu();
+
+  const logOut = async () => {
+    await appLogOut();
+    await novu.signOut();
+  };
+
+  return <button onClick={logOut}>Log out</button>;
+}
+```
+
+`appLogOut` stands for your app's own logout code.
+
 ## Example usage
 
 Here's how to use the `useNovu` hook to interact with the Novu client:

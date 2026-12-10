@@ -1,27 +1,42 @@
 ---
 title: 'Subscriber tokens on self-hosted Novu'
 sidebarTitle: 'Subscriber tokens'
-description: 'Turn on signed subscriber tokens in a self-hosted Novu deployment, choose the key that signs them, and rotate signing keys without signing users out.'
+description: 'Run signed subscriber tokens on a self-hosted Novu deployment: upgrade order, the ws service, the signing key, key rotation, and locked Production environments.'
 ---
 
-[Subscriber tokens](/platform/subscriber-tokens) let your backend prove to Novu who the user of the Inbox, the connect buttons, and Web Chat is. This page covers the parts that differ on a self-hosted Community or Enterprise deployment: the feature flag, the signing key, and key rotation.
+[Subscriber tokens](/platform/sdks/authenticate-subscribers) let your backend prove to Novu who the user of the Inbox, the connect buttons, and Web Chat is. This page covers the parts that differ on a self-hosted Community or Enterprise deployment: the upgrade order, the `ws` service, the signing key, key rotation, and locked Production environments.
 
-After you finish here, follow the [quickstart](/platform/subscriber-tokens/quickstart) to add a token route to your app. To move an app that uses HMAC hashes, follow [Migrate from HMAC](/platform/subscriber-tokens/migrate-from-hmac).
+After you finish here, [add a token route](/platform/sdks/authenticate-subscribers#add-the-token-route) to your app. To move an app that uses HMAC hashes, follow [Migrate from HMAC](/platform/sdks/authenticate-subscribers/migrate-from-hmac).
 
-## Turn on the feature flag
+## Upgrade the server before the SDKs
 
-Subscriber tokens are behind the `IS_SUBSCRIBER_TOKENS_ENABLED` feature flag, which is off by default. Self-hosted Novu reads feature flags from environment variables. Set the flag on each service:
+Subscriber tokens need Novu `<MIN_SELF_HOSTED_VERSION>` or later on every service. Upgrade in this order:
+
+1. Upgrade `api`, `worker`, `ws`, and `dashboard` to the same release. A `ws` service older than `api` refuses token sessions.
+2. Then update `@novu/js`, `@novu/react`, `@novu/nextjs`, or `@novu/react-native` in your apps.
+
+The frontend SDKs send the session in the WebSocket handshake, never in the URL. An older `ws` service doesn't read the session there, so an SDK updated before the server loses real-time updates.
+
+If a reverse proxy runs in front of `ws`, it must forward the `Sec-WebSocket-Protocol` header and the socket.io handshake unchanged.
+
+## The feature flag
+
+Subscriber tokens are on by default. To turn the feature off, set the flag to `false` on every service:
 
 | Service | Variable |
 | --- | --- |
-| `api` | `IS_SUBSCRIBER_TOKENS_ENABLED=true` |
-| `worker` | `IS_SUBSCRIBER_TOKENS_ENABLED=true` |
-| `ws` | `IS_SUBSCRIBER_TOKENS_ENABLED=true` |
-| `dashboard` | `VITE_IS_SUBSCRIBER_TOKENS_ENABLED=true` |
+| `api` | `IS_SUBSCRIBER_TOKENS_ENABLED=false` |
+| `worker` | `IS_SUBSCRIBER_TOKENS_ENABLED=false` |
+| `ws` | `IS_SUBSCRIBER_TOKENS_ENABLED=false` |
+| `dashboard` | `VITE_IS_SUBSCRIBER_TOKENS_ENABLED=false` |
 
-The dashboard container passes every `VITE_*` variable to the browser when it starts, so the dashboard flag needs the `VITE_` prefix.
+The dashboard container passes every `VITE_*` variable to the browser when it starts, so the dashboard flag needs the `VITE_` prefix. The community `docker/community/docker-compose.yml` lists the environment of each service by name. A variable in your `.env` file reaches a service only when that service's `environment:` block names it.
 
-The community `docker/community/docker-compose.yml` lists the environment of each service by name. A variable in your `.env` file reaches a service only when that service's `environment:` block names it. Add one line to each of the four blocks:
+With the flag off, the token endpoint and Inbox sessions that carry a token answer `403 subscriber_tokens_disabled`, and the **Signed subscriber tokens** card is hidden. The signing key still signs OAuth state. See [Choose the signing key](#choose-the-signing-key).
+
+## Let the ws service verify token sessions
+
+The `ws` service verifies sessions that started with a subscriber token. It reads the public keys the API publishes at `GET /.well-known/jwks.json`, so it needs `API_ROOT_URL` set to an address where it can reach the API. The compose file sets `API_ROOT_URL: http://api:${API_PORT}` on `ws`:
 
 ```yaml docker-compose.yml
 services:
@@ -29,55 +44,37 @@ services:
     environment:
       # ...existing variables
       NOVU_TOKEN_SIGNING_KEYS: ${NOVU_TOKEN_SIGNING_KEYS:-}
-      IS_SUBSCRIBER_TOKENS_ENABLED: 'true'
-
-  worker:
-    environment:
-      # ...existing variables
-      IS_SUBSCRIBER_TOKENS_ENABLED: 'true'
 
   ws:
     environment:
       # ...existing variables
       API_ROOT_URL: http://api:${API_PORT}
-      IS_SUBSCRIBER_TOKENS_ENABLED: 'true'
-
-  dashboard:
-    environment:
-      # ...existing variables
-      VITE_IS_SUBSCRIBER_TOKENS_ENABLED: 'true'
 ```
 
-The current compose file already passes `NOVU_TOKEN_SIGNING_KEYS` to `api` and sets `API_ROOT_URL` on `ws`. Add those two lines only if your copy of the file doesn't have them.
-
-Restart the services:
-
-```bash
-docker compose up -d
-```
-
-In the dashboard, go to **API Keys**. The **Signed subscriber tokens** card appears with the **Require signed subscriber tokens** switch. The `POST /v2/subscribers/{subscriberId}/tokens` endpoint answers `403 subscriber_tokens_disabled` while the flag is off on `api`.
-
-## Let the ws service verify token sessions
-
-The `ws` service verifies sessions that started with a subscriber token. It reads the public keys the API publishes at `GET /.well-known/jwks.json`, so it needs `API_ROOT_URL` set to an address where it can reach the API. The compose file sets `API_ROOT_URL: http://api:${API_PORT}`.
+Add these two lines only if your copy of the file doesn't have them.
 
 If `ws` has no `API_ROOT_URL`, it refuses every token session and logs `API_ROOT_URL is not set: sessions started with a subscriber token will be refused`. The Inbox then loads but gets no real-time updates.
 
 ## Choose the signing key
 
-The API signs subscriber tokens, and the Inbox sessions started with them, with an ES256 (P-256) key. Every API instance must use the same key. You have two options.
+The API signs subscriber tokens, and the Inbox sessions started with them, with an ES256 (P-256) key. The same key also signs every OAuth `state` (Slack, Microsoft Teams, and Webex connect flows, MCP OAuth, and Azure setup) and provider setup links. It signs these even when `IS_SUBSCRIBER_TOKENS_ENABLED` is `false`.
+
+Every API host must use the same key. That includes the host at `API_ROOT_URL` and a separate agent host at `AGENT_API_HOSTNAME`, if you run one. You have two options.
 
 ### Derived key (default)
 
 When `NOVU_TOKEN_SIGNING_KEYS` is empty, the API derives the key from `JWT_SECRET`. Every API instance with the same `JWT_SECRET` gets the same key, so you need no extra setup.
 
-If you change `JWT_SECRET`, the key changes too. Every token and every Inbox session signed with the old key stops working, and all users are signed out.
+If you change `JWT_SECRET`, the key changes too:
+
+- Every token and every Inbox session signed with the old key stops working, and all users are signed out.
+- Slack, Microsoft Teams, Webex, and MCP connect flows in progress fail once. These flows last up to 15 minutes. The user starts again.
+- Provider setup links fail. These links last up to 24 hours. Create a new link.
 
 <Warning>
   With the derived key, anyone who holds `JWT_SECRET` can sign subscriber tokens and token sessions for any subscriber. That includes every service that has `JWT_SECRET`, such as `ws`. **Require signed subscriber tokens** does not protect against someone who has `JWT_SECRET`.
 
-  HMAC hash sessions have the same exposure today: a holder of `JWT_SECRET` can sign those sessions too. To sign subscriber tokens with a key that doesn't depend on `JWT_SECRET`, set `NOVU_TOKEN_SIGNING_KEYS`.
+  HMAC hash sessions have the same exposure: a holder of `JWT_SECRET` can sign those sessions too. To sign subscriber tokens with a key that doesn't depend on `JWT_SECRET`, set `NOVU_TOKEN_SIGNING_KEYS`.
 </Warning>
 
 ### Your own keys
@@ -102,7 +99,7 @@ NOVU_TOKEN_SIGNING_KEYS=LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0t...
 
 The `ws` service doesn't need the private keys. It reads the public keys from the API.
 
-You can't list the derived key in `NOVU_TOKEN_SIGNING_KEYS`. When you set the variable for the first time, tokens and token sessions signed with the derived key stop working after the restart. Set your own keys before your apps start to use subscriber tokens, or plan for that cut.
+You can't list the derived key in `NOVU_TOKEN_SIGNING_KEYS`. When you set the variable for the first time, everything signed with the derived key stops working after the restart: tokens, token sessions, connect flows in progress, and provider setup links. Set your own keys before your apps start to use subscriber tokens, or plan for that cut.
 
 ## Rotate a signing key
 
@@ -110,7 +107,7 @@ To rotate from key A to key B, roll out each step to every API instance before y
 
 1. Set `NOVU_TOKEN_SIGNING_KEYS=A,B`. Key A still signs. Key B is added for verification.
 2. Set `NOVU_TOKEN_SIGNING_KEYS=B,A`. Key B signs new tokens. Key A still verifies the tokens it signed.
-3. Set `NOVU_TOKEN_SIGNING_KEYS=B` once every token signed with key A has expired, 24 hours after step 2. Subscriber tokens last at most one hour, but the same keys also sign other Novu tokens, such as provider setup links, that last up to 24 hours.
+3. Set `NOVU_TOKEN_SIGNING_KEYS=B` 24 hours after step 2. Subscriber tokens last at most one hour, but provider setup links signed with key A last up to 24 hours.
 
 Keep step 1 rolled out for at least 10 minutes before you start step 2. Socket servers cache the public keys for up to 5 minutes and fetch them again at most every 30 seconds. A socket server that doesn't know key B yet refuses sessions signed with it.
 
@@ -119,3 +116,11 @@ Keep step 1 rolled out for at least 10 minutes before you start step 2. Socket s
 All API instances must share the same `NOVU_TOKEN_SIGNING_KEYS`. When `NOVU_TOKEN_SIGNING_KEYS` is empty, they must share the same `JWT_SECRET`. A token signed by one instance is then accepted by every other instance.
 
 The **Require signed subscriber tokens** setting is stored in the database. Each API instance applies a change within about a minute.
+
+## New Production environments are locked
+
+A Production-type environment created while subscriber tokens are on requires signed subscriber tokens from the moment it exists. Production-type means every environment except Development, including custom environments such as Staging. Nobody can turn the requirement off in the dashboard or through the API. A request to turn it off fails with `403 subscriber_tokens_locked`.
+
+Existing environments and Development environments are not locked.
+
+There is no Novu support to unlock an environment on a self-hosted deployment. An operator who must undo the lock has to edit the environment's `subscriberTokens` field in MongoDB.

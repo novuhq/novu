@@ -32,7 +32,7 @@ Both sides must match: key for key and value for value. Passing Context on only 
 **At subscription create time**, Context is stored on the subscription record:
 
 - **Server API**: pass a `context` object in the create request body (same shape as [trigger Context](/platform/concepts/contexts#context-structure)).
-- **`@novu/js` / `@novu/react`**: pass `context` when initializing the Novu client or `<NovuProvider>`. The session inherits that Context for all subscription API calls. With [subscriber tokens](/platform/subscriber-tokens), the session's Context comes from the token your route mints.
+- **`@novu/js` / `@novu/react`**: pass `context` when initializing the Novu client or `<NovuProvider>`. The session inherits that Context for all subscription API calls. With [subscriber tokens](/platform/sdks/authenticate-subscribers), the session's Context comes from the token your route mints.
 
 **At trigger time**, pass the same Context on the workflow trigger. Novu resolves topic members whose stored Context matches the trigger Context, then evaluates each matching subscription's JSON Logic condition.
 
@@ -659,7 +659,7 @@ See the [quickstart](/platform/subscription/quickstart) for setup steps. For Con
 
 ## Subscribe from the browser with subscriber tokens
 
-When the Novu client signs in with [subscriber tokens](/platform/subscriber-tokens) (`tokenEndpoint` or `getToken`), your backend decides which topics a subscriber can join from the browser. Without tokens, the browser can subscribe the user to any `topicKey`.
+When the Novu client signs in with [subscriber tokens](/platform/sdks/authenticate-subscribers) (`tokenEndpoint` or `getToken`), your backend decides which topics a subscriber can join from the browser. Without tokens, the browser can subscribe the user to any `topicKey`.
 
 When the user subscribes, through `<Subscription />`, `useCreateSubscription`, or `novu.subscriptions.create`, the SDK first asks your token source for a topic grant:
 
@@ -681,10 +681,10 @@ if (body.topicKey) {
 }
 ```
 
-`canJoinTopic` stands for your app's own permission check, and `novu` is a `@novu/api` client created with your secret key. For the rest of the route, see [A complete route](/platform/subscriber-tokens/token-route#a-complete-route).
+`canJoinTopic` stands for your app's own permission check, and `novu` is a `@novu/api` client created with your secret key. For the rest of the route, see [Add the token route](/platform/sdks/authenticate-subscribers#add-the-token-route).
 
 <Note>
-  Topic grants need `@novu/api` 3.22.0 or later. Older versions drop `topic` and return a login token instead. The browser SDK then refuses that token before it sends the subscribe request: it logs `[Novu] The token source answered the request for a grant to <topicKey> with another kind of token`, and the subscribe fails with a `NovuError` whose message is `Failed to create subscription`, not with a `SubscriptionNotAllowedError`. `onCreateError` and the `error` result get that `NovuError`. Its `originalError` holds the warning text. If you see that warning, upgrade `@novu/api` to 3.22.0 or later.
+  Topic grants need `@novu/api` 3.22.0 or later. The Python, Go, .NET, and Java SDKs need their 3.22.0 release. The PHP SDK has no tokens method, so call `POST /v2/subscribers/{subscriberId}/tokens` with `{ "topic": "..." }` directly. Older versions of `@novu/api` drop `topic` and return a login token instead. The browser SDK then refuses that token before it sends the subscribe request: it logs `[Novu] The token source answered the request for a grant to <topicKey> with another kind of token`, and the subscribe fails with a `NovuError` whose message is `Failed to create subscription`, not with a `SubscriptionNotAllowedError`. `onCreateError` and the `error` result get that `NovuError`. Its `originalError` holds the warning text. If you see that warning, upgrade `@novu/api` to 3.22.0 or later.
 </Note>
 
 A refusal doesn't sign the user out. Only the subscribe fails, and the button stays on **Subscribe**. The SDK reports a refusal from your route, or a grant that Novu rejects, as `SubscriptionNotAllowedError`:
@@ -708,10 +708,10 @@ Keep these rules in mind:
 
 - Render `<Subscription />` only for topics the user may join. The check in your route stops a user who calls it for another topic, but the user should not see a button that always fails.
 - Unsubscribing and changing preferences on an existing subscription don't ask for a grant.
-- With a grant, Novu ignores `topicName` from the browser. Set topic names from your server.
+- From the browser, `topicName` only names a topic that doesn't exist yet. It never renames an existing topic, with or without a grant. Set topic names from your server.
 - When the environment requires signed subscriber tokens, a subscribe without a grant fails with `403 topic_grant_required`. An expired grant fails with `topic_grant_expired`, and a grant for another subscriber or topic fails with `topic_grant_invalid`.
 
-If your app subscribed users from the browser before it used tokens, review those subscriptions. See [Migrate from HMAC](/platform/subscriber-tokens/migrate-from-hmac#review-subscriptions-and-shared-connections).
+If your app subscribed users from the browser before it used tokens, review those subscriptions. See [Migrate from HMAC](/platform/sdks/authenticate-subscribers/migrate-from-hmac#review-subscriptions-and-shared-connections).
 
 ## JSON Logic conditions
 
