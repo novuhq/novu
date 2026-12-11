@@ -283,6 +283,25 @@ describe('Inbox components when the environment requires subscriber tokens and t
     novuUI.unmount();
   });
 
+  it.each([
+    ['Development', true, true],
+    ['Production', false, false],
+  ])('the Inbox in %s shows the Development footer after a refusal: %s', async (_, isDevelopmentMode, shows) => {
+    const backend = createBackend({ isDevelopmentMode });
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const novuUI = new NovuUI({ options: HASH });
+    const element = document.createElement('div');
+    document.body.appendChild(element);
+    novuUI.mountComponent({ name: 'Inbox', element, props: { open: true } as never });
+
+    await vi.waitFor(() => expect(novuUI.stores.novu().sessionState.kind).toBe('refused'));
+    await settle();
+
+    expect(element.textContent?.includes('Development mode')).toBe(shows);
+
+    novuUI.unmount();
+  });
+
   const mountSubscriptionButton = () => {
     const novuUI = new NovuUI({ options: HASH });
     const element = document.createElement('div');
