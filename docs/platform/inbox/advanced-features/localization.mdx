@@ -72,11 +72,11 @@ Shown in place of an empty list or preferences page when the client could not si
 
 Shown in a Development environment, in place of the failed sign-in notice and on connect buttons, when the environment requires signed subscriber tokens and the app signs in with a subscriber hash or without one. Production shows the failed sign-in notice instead.
 
-| Key                                   | Default Value                                                                                                      | Description                          |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
-| `subscriberTokenRequired.title`       | `Subscriber token required`                                                                                        | Title of the notice.                 |
-| `subscriberTokenRequired.description` | `This environment requires signed subscriber tokens. Pass tokenEndpoint or getToken so the component signs in with one.` | What the developer needs to change.  |
-| `subscriberTokenRequired.link`        | `How to set it up`                                                                                                 | Text of the link to the setup guide. |
+| Key                                   | Default Value                                              | Description                          |
+| ------------------------------------- | ---------------------------------------------------------- | ------------------------------------ |
+| `subscriberTokenRequired.title`       | `Subscriber token required`                                | Title of the notice.                 |
+| `subscriberTokenRequired.description` | `This environment only accepts signed subscriber tokens.`  | Why the component can't load.        |
+| `subscriberTokenRequired.link`        | `Set up a token route`                                     | Text of the link to the setup guide. |
 
 ### Notifications
 

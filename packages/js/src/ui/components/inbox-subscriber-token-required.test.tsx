@@ -175,6 +175,7 @@ describe('Inbox components when the environment requires subscriber tokens and t
         expect(shown(element, 'subscriberTokenRequired.description')).toBe(true);
         expect(shown(element, 'signInFailed.notice')).toBe(false);
         expect(showsAnEmptyState(element)).toBe(false);
+        expect(element.querySelector('[class*="__skeleton"]')).toBeNull();
         expect(backend.sessionRequests).toHaveLength(1);
 
         backend.acceptSessions();

@@ -8,6 +8,7 @@ import { Button } from '../primitives/Button';
 import { Motion } from '../primitives/Motion';
 import { SkeletonAvatar, SkeletonText } from '../primitives/Skeleton';
 import { SignInFailedNotice } from '../shared/SignInFailedNotice';
+import { SubscriberTokenRequiredNotice } from '../shared/SubscriberTokenRequiredNotice';
 
 type NotificationListSkeletonProps = {
   loading?: boolean;
@@ -19,85 +20,87 @@ export const NotificationListSkeleton = (props: NotificationListSkeletonProps) =
   const { isKeyless } = useInboxContext();
 
   return (
-    <div
-      class={style({
-        key: 'notificationListEmptyNoticeContainer',
-        className:
-          'nt-flex nt-flex-col nt-items-center nt-h-fit nt-w-full nt-text-sm nt-text-foreground-alpha-400 nt-text-center',
-      })}
-    >
-      <Motion.div
-        animate={{
-          scale: props.loading ? 1 : 0.7,
-        }}
-        transition={{ duration: 0.6, easing: [0.39, 0.24, 0.3, 1], delay: 0.3 }}
+    <SubscriberTokenRequiredNotice>
+      <div
         class={style({
-          key: 'notificationList__skeleton',
-          className: 'nt-flex nt-relative nt-mx-auto nt-flex-col nt-w-full nt-mb-4',
+          key: 'notificationListEmptyNoticeContainer',
+          className:
+            'nt-flex nt-flex-col nt-items-center nt-h-fit nt-w-full nt-text-sm nt-text-foreground-alpha-400 nt-text-center',
         })}
       >
-        {Array.from({ length: 5 }).map((_, i) => (
-          <Motion.div
-            animate={{
-              marginBottom: props.loading ? 0 : '16px',
-              borderWidth: props.loading ? 0 : '1px',
-              borderRadius: props.loading ? 0 : 'var(--nv-radius-lg)',
-            }}
-            transition={{ duration: 0.5, delay: 0.3, easing: 'ease-in-out' }}
-            class={style({
-              key: 'notificationList__skeletonContent',
-              className: 'nt-flex nt-border-neutral-alpha-50 nt-items-center nt-gap-3 nt-p-3 nt-bg-neutral-alpha-25',
-            })}
-          >
-            <SkeletonAvatar
-              appearanceKey="notificationList__skeletonAvatar"
-              class="nt-w-8 nt-h-8 nt-rounded-full nt-bg-neutral-alpha-100"
-            />
-            <div
-              class={style({
-                key: 'notificationList__skeletonItem',
-                className: 'nt-flex nt-flex-col nt-gap-2 nt-flex-1',
-              })}
-            >
-              <SkeletonText
-                appearanceKey="notificationList__skeletonText"
-                class="nt-h-2 nt-w-1/3 nt-bg-neutral-alpha-50 nt-rounded"
-              />
-              <SkeletonText
-                appearanceKey="notificationList__skeletonText"
-                class="nt-h-2 nt-w-2/3 nt-bg-neutral-alpha-50 nt-rounded"
-              />
-            </div>
-          </Motion.div>
-        ))}
-        <div
-          class={style({
-            key: 'notificationListEmptyNoticeOverlay',
-            className:
-              'nt-absolute nt-size-full nt-z-10 nt-inset-0 nt-bg-gradient-to-b nt-from-transparent nt-to-background',
-          })}
-        />
-      </Motion.div>
-      <Show when={!props.loading}>
         <Motion.div
-          initial={{ opacity: 0, y: -4, filter: 'blur(4px)' }}
-          animate={{ opacity: props.loading ? 0 : 1, y: 0, filter: 'blur(0px)' }}
-          transition={{ duration: 0.7, easing: [0.39, 0.24, 0.3, 1], delay: 0.6 }}
+          animate={{
+            scale: props.loading ? 1 : 0.7,
+          }}
+          transition={{ duration: 0.6, easing: [0.39, 0.24, 0.3, 1], delay: 0.3 }}
           class={style({
-            key: 'notificationListEmptyNotice',
-            className: 'nt-text-center',
+            key: 'notificationList__skeleton',
+            className: 'nt-flex nt-relative nt-mx-auto nt-flex-col nt-w-full nt-mb-4',
           })}
         >
-          <SignInFailedNotice>
-            {isKeyless() ? (
-              <KeylessEmptyState />
-            ) : (
-              <p data-localization="notifications.emptyNotice">{t('notifications.emptyNotice')}</p>
-            )}
-          </SignInFailedNotice>
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Motion.div
+              animate={{
+                marginBottom: props.loading ? 0 : '16px',
+                borderWidth: props.loading ? 0 : '1px',
+                borderRadius: props.loading ? 0 : 'var(--nv-radius-lg)',
+              }}
+              transition={{ duration: 0.5, delay: 0.3, easing: 'ease-in-out' }}
+              class={style({
+                key: 'notificationList__skeletonContent',
+                className: 'nt-flex nt-border-neutral-alpha-50 nt-items-center nt-gap-3 nt-p-3 nt-bg-neutral-alpha-25',
+              })}
+            >
+              <SkeletonAvatar
+                appearanceKey="notificationList__skeletonAvatar"
+                class="nt-w-8 nt-h-8 nt-rounded-full nt-bg-neutral-alpha-100"
+              />
+              <div
+                class={style({
+                  key: 'notificationList__skeletonItem',
+                  className: 'nt-flex nt-flex-col nt-gap-2 nt-flex-1',
+                })}
+              >
+                <SkeletonText
+                  appearanceKey="notificationList__skeletonText"
+                  class="nt-h-2 nt-w-1/3 nt-bg-neutral-alpha-50 nt-rounded"
+                />
+                <SkeletonText
+                  appearanceKey="notificationList__skeletonText"
+                  class="nt-h-2 nt-w-2/3 nt-bg-neutral-alpha-50 nt-rounded"
+                />
+              </div>
+            </Motion.div>
+          ))}
+          <div
+            class={style({
+              key: 'notificationListEmptyNoticeOverlay',
+              className:
+                'nt-absolute nt-size-full nt-z-10 nt-inset-0 nt-bg-gradient-to-b nt-from-transparent nt-to-background',
+            })}
+          />
         </Motion.div>
-      </Show>
-    </div>
+        <Show when={!props.loading}>
+          <Motion.div
+            initial={{ opacity: 0, y: -4, filter: 'blur(4px)' }}
+            animate={{ opacity: props.loading ? 0 : 1, y: 0, filter: 'blur(0px)' }}
+            transition={{ duration: 0.7, easing: [0.39, 0.24, 0.3, 1], delay: 0.6 }}
+            class={style({
+              key: 'notificationListEmptyNotice',
+              className: 'nt-text-center',
+            })}
+          >
+            <SignInFailedNotice>
+              {isKeyless() ? (
+                <KeylessEmptyState />
+              ) : (
+                <p data-localization="notifications.emptyNotice">{t('notifications.emptyNotice')}</p>
+              )}
+            </SignInFailedNotice>
+          </Motion.div>
+        </Show>
+      </div>
+    </SubscriberTokenRequiredNotice>
   );
 };
 

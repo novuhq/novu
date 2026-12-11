@@ -5,9 +5,8 @@ export const commonLocalization = {
   'signInFailed.notice': "Can't load right now.",
   'signInFailed.retry': 'Try again',
   'subscriberTokenRequired.title': 'Subscriber token required',
-  'subscriberTokenRequired.description':
-    'This environment requires signed subscriber tokens. Pass tokenEndpoint or getToken so the component signs in with one.',
-  'subscriberTokenRequired.link': 'How to set it up',
+  'subscriberTokenRequired.description': 'This environment only accepts signed subscriber tokens.',
+  'subscriberTokenRequired.link': 'Set up a token route',
 } as const;
 
 export const defaultInboxLocalization = {
