@@ -3,12 +3,12 @@ import { DEFAULT_API_VERSION } from '../../../api/http-client';
 import { isBrowser } from '../../../utils/is-browser';
 import { useInboxContext, useNovu } from '../../context';
 import { cn } from '../../helpers';
+import { stripes, stripesBackground } from '../../helpers/stripes';
 import { Novu } from '../../icons';
 import { ArrowUpRight } from '../../icons/ArrowUpRight';
 import { CopyToClipboard } from '../primitives/CopyToClipboard';
 import { Tooltip } from '../primitives/Tooltip';
 
-const stripes = `before:nt-content-[""] before:nt-absolute before:nt-inset-0 before:-nt-right-[calc(0+var(--stripes-size))] before:[mask-image:linear-gradient(transparent_0%,black)] before:nt-bg-dev-stripes-gradient before:nt-bg-[length:var(--stripes-size)_var(--stripes-size)] before:nt-animate-stripes before:hover:[animation-play-state:running]`;
 const commonAfter =
   'after:nt-content-[""] after:nt-absolute after:nt-inset-0 after:-nt-top-12 after:nt-pointer-events-none';
 const devModeGradient = `${commonAfter} after:nt-bg-[linear-gradient(180deg,transparent,oklch(from_var(--nv-color-stripes)_l_c_h_/_0.07)_55%,transparent),linear-gradient(180deg,transparent,oklch(from_var(--nv-color-background)_l_c_h_/_0.9)_55%,transparent)]`;
@@ -36,7 +36,7 @@ export const Footer = (props: { name?: string }) => {
           {
             [stripes]: isDevelopmentMode(),
             [devModeGradient]: isDevelopmentMode(),
-            'nt-bg-[oklch(from_var(--nv-color-stripes)_l_c_h_/_0.1)]': isDevelopmentMode(),
+            [stripesBackground]: isDevelopmentMode(),
             [prodModeGradient]: !isDevelopmentMode(),
           }
         )}
