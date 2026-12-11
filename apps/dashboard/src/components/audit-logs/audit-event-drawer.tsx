@@ -285,8 +285,9 @@ function ResourceDetailRow({
  * element as the link arrives, so the underline fades in under the name instead of the name being swapped.
  */
 function ResourceName({ name, resourceId, path }: { name: string; resourceId?: string; path: string | undefined }) {
-  const { data: summary } = useFetchAuditResourceSummary(path && resourceId ? resourceId : '');
-  const linkedPath = linkedPathOf(path, summary);
+  const { data: summary, isError } = useFetchAuditResourceSummary(path && resourceId ? resourceId : '');
+  // A check that fails links nothing, even when an answer from before is still at hand.
+  const linkedPath = linkedPathOf(path, isError ? undefined : summary);
   const href = useHref(linkedPath ?? '');
   const followLink = useLinkClickHandler(linkedPath ?? '');
 
