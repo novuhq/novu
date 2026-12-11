@@ -1,14 +1,7 @@
 import '../../src/config';
 
-import {
-  DalService,
-  type mongoose,
-  Types,
-  USER_EXTERNAL_ID_INDEX,
-  USER_EXTERNAL_ID_INDEX_KEYS,
-  USER_EXTERNAL_ID_PARTIAL_FILTER,
-} from '@novu/dal';
-import { makeJsonBackup } from '../../admin/make-json-backup';
+import { DalService, type mongoose, Types, USER_EXTERNAL_ID_PARTIAL_FILTER } from '@novu/dal';
+import { writeJsonBackup } from '../../admin/make-json-backup';
 
 type Db = mongoose.mongo.Db;
 type Collection = mongoose.mongo.Collection;
@@ -16,23 +9,26 @@ type AnyBulkWriteOperation = mongoose.mongo.AnyBulkWriteOperation;
 type Document = mongoose.mongo.Document;
 
 /**
- * Merges the Novu users that share one sign-in account (`externalId`), then makes `externalId` unique.
+ * Merges the Novu users that share one sign-in account (`externalId`).
  *
  * A person's first requests made their user with an upsert on `externalId`, which had no unique index, so requests
  * that arrived together each inserted a copy. Of a person's copies this keeps the one Clerk names: Clerk keeps a Novu id
  * as the account's `external_id`, and every sign-in since uses it. When Clerk names none of them (the account is gone,
  * or the id is another region's), it keeps the oldest, the one the API finds first.
  *
- * The other copies are retired rather than deleted. What points at them is moved to the kept user first: API keys,
- * which stop working when their user is missing, and who created or last changed a workflow, step, layout, change,
- * variable, agent or Copilot setting, and Copilot chats. A retired copy keeps its document without `externalId`, with
- * `mergedIntoUserId` and `mergedExternalId`, so what this leaves alone (audit events, jobs on their way, who last saved
- * a preference, an API key session an API pod still caches) still finds a user. Running it again moves what reached a
- * retired copy since.
+ * The other copies are deleted, after what points at them is moved to the kept user: API keys, which stop working when
+ * their user is missing, and who created or last changed a workflow, step, layout, change, variable, agent or Copilot
+ * setting, and Copilot chats. What this leaves alone keeps a deleted copy's id: audit events (which keep the person's
+ * name too), jobs on their way, who last saved a preference or deleted a workflow, and for up to a minute an API key
+ * session an API pod has cached.
  *
- * Dry run by default: it only reads and reports. `--apply` writes, then creates the unique index. On Cloud it needs
- * the region's CLERK_SECRET_KEY; `--without-clerk` is for databases without Clerk, such as self-hosted Better Auth.
- * Each run saves a JSON report (people's emails included) under apps/api/admin/backups/merge-duplicate-users.
+ * Dry run by default: it only reads and reports; `--apply` writes. On Cloud it needs the region's CLERK_SECRET_KEY;
+ * `--without-clerk` is for databases without Clerk, such as self-hosted Better Auth. Each run first saves a JSON report
+ * under apps/api/admin/backups/merge-duplicate-users, with every user it deletes and every reference it moves (people's
+ * emails included), and stops if it can't.
+ *
+ * It doesn't create the unique index on `externalId` (`user_external_id_unique`, as user.schema.ts defines it): that
+ * is made by hand, once a dry run after `--apply` finds nothing left to merge.
  *
  *   pnpm migration ./migrations/merge-duplicate-users/merge-duplicate-users.migration.ts [--apply] [--without-clerk]
  */
@@ -64,7 +60,7 @@ export type Merge = {
   externalId: string;
   keep: UserCopy;
   reason: KeepReason;
-  retire: UserCopy[];
+  delete: UserCopy[];
   /** The kept user's email, when another copy or Clerk has a newer one. */
   email?: { from?: string; to: string };
 };
@@ -85,9 +81,9 @@ type ClerkUserJson = {
 };
 
 /**
- * Members aren't here: Clerk keeps the memberships on Cloud, Better Auth on self-hosted. Neither are places that keep
- * a record of the past or that are deleted (audit events, jobs, who last saved a preference, who deleted a workflow):
- * retired copies keep their document, so those still find a user.
+ * Members aren't here: Clerk keeps the memberships on Cloud, Better Auth on self-hosted. Neither are records of the past
+ * (audit events, who last saved a preference, who deleted a workflow) or jobs on their way: those keep the deleted
+ * copy's id.
  */
 const REFERENCE_SITES: ReferenceSite[] = [
   // An API request acts as its key's user, and a key whose user is missing is refused.
@@ -132,31 +128,33 @@ export async function run({ apply, withoutClerk }: { apply: boolean; withoutCler
     const groups = await findDuplicateGroups(users);
     const accounts = withoutClerk ? undefined : await findClerkAccounts(groups.map((group) => group.externalId));
     const merges = groups.map((group) => planMerge(group, accounts));
-    const keptIdOf = resolveKeptIds(await findRetiredCopies(users), merges);
+    const keptIdOf = new Map(
+      merges.flatMap((merge) => merge.delete.map((copy) => [String(copy._id), merge.keep._id] as const))
+    );
     const referencesBySite = new Map<ReferenceSite, Reference[]>();
 
     for (const site of REFERENCE_SITES) {
       referencesBySite.set(site, await findReferences(db, site, keptIdOf));
     }
 
-    const indexExists = await users.indexExists(USER_EXTERNAL_ID_INDEX);
-    const report = buildReport({ apply, merges, referencesBySite, indexExists });
+    const usersToDelete = await users
+      .find({ _id: { $in: merges.flatMap((merge) => merge.delete.map((copy) => copy._id)) } })
+      .toArray();
+    const report = buildReport({ apply, merges, referencesBySite, usersToDelete });
     printSummary(report);
-    // Saved before anything is written, so a run that stops halfway still says what it set out to do.
-    await makeJsonBackup(REPORT_FOLDER, apply ? 'apply' : 'dry-run', report);
+    // Saved before anything is written, so a run that stops halfway still says what it set out to do, and what it moved
+    // or deleted can be put back. If it can't be saved, this throws and nothing is written.
+    await writeJsonBackup(REPORT_FOLDER, apply ? 'apply' : 'dry-run', report);
 
     if (apply) {
-      // References first: an API key moved to the kept user keeps working while its old user is retired.
+      // References first: an API key moved to the kept user keeps working once its old user is gone.
       for (const [site, references] of referencesBySite) {
         await moveReferences(db, site, references);
       }
 
-      await retireCopies(users, merges);
+      // Copies before emails: on self-hosted, where an email is unique, a copy that has the newest one would refuse it.
+      await deleteCopies(users, merges);
       await updateEmails(users, merges);
-
-      if (!indexExists) {
-        await createExternalIdIndex(users);
-      }
     }
 
     console.log('End migration.');
@@ -245,46 +243,12 @@ export function planMerge(group: DuplicateGroup, accounts: Map<string, ClerkAcco
     externalId: group.externalId,
     keep,
     reason,
-    retire: group.users.filter((user) => user !== keep),
+    delete: group.users.filter((user) => user !== keep),
     ...(newestEmail && newestEmail !== keep.email ? { email: { from: keep.email, to: newestEmail } } : {}),
   };
 }
 
-/** Copies an earlier run retired: their ids, and the user each was merged into. */
-async function findRetiredCopies(users: Collection): Promise<Map<string, Types.ObjectId>> {
-  const retired = await users
-    .find({ mergedIntoUserId: { $exists: true } }, { projection: { mergedIntoUserId: 1 } })
-    .toArray();
-
-  return new Map(retired.map((copy) => [String(copy._id), copy.mergedIntoUserId as Types.ObjectId]));
-}
-
-/** Each retired copy's id, from this run or an earlier one, and the user it ends up merged into. */
-export function resolveKeptIds(earlier: Map<string, Types.ObjectId>, merges: Merge[]): Map<string, Types.ObjectId> {
-  const mergedInto = new Map(earlier);
-  for (const merge of merges) {
-    for (const copy of merge.retire) {
-      mergedInto.set(String(copy._id), merge.keep._id);
-    }
-  }
-
-  // A kept user can be retired by a later run: follow the chain to the user kept last.
-  const keptIdOf = new Map<string, Types.ObjectId>();
-  for (const [copyId, firstKeptId] of mergedInto) {
-    let keptId = firstKeptId;
-    const seen = new Set([copyId]);
-    while (mergedInto.has(String(keptId)) && !seen.has(String(keptId))) {
-      seen.add(String(keptId));
-      keptId = mergedInto.get(String(keptId)) as Types.ObjectId;
-    }
-
-    keptIdOf.set(copyId, keptId);
-  }
-
-  return keptIdOf;
-}
-
-/** The references to retired copies at one site, each with the kept user's id stored the same way (ObjectId or string). */
+/** The references to the copies this deletes at one site, each with the kept user's id stored the same way. */
 export async function findReferences(
   db: Db,
   site: ReferenceSite,
@@ -357,21 +321,13 @@ async function moveReferences(db: Db, site: ReferenceSite, references: Reference
   await bulkWriteInBatches(db.collection(site.collection), operations);
 }
 
-async function retireCopies(users: Collection, merges: Merge[]): Promise<void> {
-  const mergedAt = new Date();
-  const operations: AnyBulkWriteOperation[] = merges.flatMap((merge) =>
-    merge.retire.map((copy) => ({
-      updateOne: {
-        filter: { _id: copy._id, externalId: merge.externalId },
-        update: {
-          $set: { mergedIntoUserId: merge.keep._id, mergedExternalId: merge.externalId, mergedAt },
-          $unset: { externalId: '' },
-        },
-      },
-    }))
+async function deleteCopies(users: Collection, merges: Merge[]): Promise<void> {
+  await bulkWriteInBatches(
+    users,
+    merges.flatMap((merge) =>
+      merge.delete.map((copy) => ({ deleteOne: { filter: { _id: copy._id, externalId: merge.externalId } } }))
+    )
   );
-
-  await bulkWriteInBatches(users, operations);
 }
 
 async function updateEmails(users: Collection, merges: Merge[]): Promise<void> {
@@ -382,44 +338,18 @@ async function updateEmails(users: Collection, merges: Merge[]): Promise<void> {
   await bulkWriteInBatches(users, operations);
 }
 
-async function createExternalIdIndex(users: Collection): Promise<void> {
-  // New sign-ups can still race while this runs; the index can't be built until every copy is merged.
-  const shared = await users
-    .aggregate([
-      { $match: USER_EXTERNAL_ID_PARTIAL_FILTER },
-      { $group: { _id: '$externalId', count: { $sum: 1 } } },
-      { $match: { count: { $gt: 1 } } },
-      { $limit: 20 },
-    ])
-    .toArray();
-
-  if (shared.length > 0) {
-    throw new Error(
-      `${USER_EXTERNAL_ID_INDEX} not created: more than one user still has externalId ` +
-        `${shared.map((group) => JSON.stringify(group._id)).join(', ')}. Run the migration again.`
-    );
-  }
-
-  await users.createIndex(USER_EXTERNAL_ID_INDEX_KEYS, {
-    unique: true,
-    name: USER_EXTERNAL_ID_INDEX,
-    partialFilterExpression: USER_EXTERNAL_ID_PARTIAL_FILTER,
-  });
-  console.log(`Created the ${USER_EXTERNAL_ID_INDEX} index.`);
-}
-
 type Report = ReturnType<typeof buildReport>;
 
 function buildReport({
   apply,
   merges,
   referencesBySite,
-  indexExists,
+  usersToDelete,
 }: {
   apply: boolean;
   merges: Merge[];
   referencesBySite: Map<ReferenceSite, Reference[]>;
-  indexExists: boolean;
+  usersToDelete: Document[];
 }) {
   const referenceCounts: Record<string, number> = {};
   const referencesOf = new Map<string, Record<string, number>>();
@@ -445,17 +375,16 @@ function buildReport({
     ranAt: new Date().toISOString(),
     summary: {
       sharedExternalIds: merges.length,
-      usersToRetire: merges.reduce((count, merge) => count + merge.retire.length, 0),
+      usersToDelete: usersToDelete.length,
       keptBecause,
       referencesToMove: referenceCounts,
       emailsToUpdate: merges.filter((merge) => merge.email).length,
     },
-    indexExists,
     merges: merges.map((merge) => ({
       externalId: merge.externalId,
       keep: String(merge.keep._id),
       keptBecause: merge.reason,
-      retire: merge.retire.map((copy) => ({
+      delete: merge.delete.map((copy) => ({
         id: String(copy._id),
         createdAt: copy.createdAt,
         references: referencesOf.get(String(copy._id)) ?? {},
@@ -473,18 +402,19 @@ function buildReport({
         })),
       ])
     ),
+    // Every user this deletes, whole, to put back if ever needed.
+    documentsToDelete: { users: usersToDelete },
   };
 }
 
 function printSummary(report: Report): void {
   console.log(JSON.stringify(report.summary, null, 2));
-  console.log(`${USER_EXTERNAL_ID_INDEX} index exists: ${report.indexExists}`);
   console.table(
     report.merges.slice(0, 20).map((merge) => ({
       externalId: merge.externalId,
       keep: merge.keep,
       keptBecause: merge.keptBecause,
-      retire: merge.retire.map((copy) => copy.id).join(', '),
+      delete: merge.delete.map((copy) => copy.id).join(', '),
     }))
   );
 }

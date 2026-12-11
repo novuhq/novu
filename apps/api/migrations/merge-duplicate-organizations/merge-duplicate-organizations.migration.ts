@@ -1,15 +1,8 @@
 import '../../src/config';
 
-import {
-  DalService,
-  type mongoose,
-  ORGANIZATION_EXTERNAL_ID_INDEX,
-  ORGANIZATION_EXTERNAL_ID_INDEX_KEYS,
-  ORGANIZATION_EXTERNAL_ID_PARTIAL_FILTER,
-  Types,
-} from '@novu/dal';
+import { DalService, type mongoose, ORGANIZATION_EXTERNAL_ID_PARTIAL_FILTER, Types } from '@novu/dal';
 import { ApiServiceLevelEnum } from '@novu/shared';
-import { makeJsonBackup } from '../../admin/make-json-backup';
+import { writeJsonBackup } from '../../admin/make-json-backup';
 
 type Db = mongoose.mongo.Db;
 type Collection = mongoose.mongo.Collection;
@@ -17,7 +10,7 @@ type AnyBulkWriteOperation = mongoose.mongo.AnyBulkWriteOperation;
 type Document = mongoose.mongo.Document;
 
 /**
- * Retires the extra Novu organizations made for one sign-in organization (`externalId`), then makes `externalId` unique.
+ * Removes the extra Novu organizations made for one sign-in organization (`externalId`).
  *
  * A new Clerk organization's first requests made its Novu organization with an upsert on `externalId`, which had no
  * unique index, so requests that arrived together each inserted a copy, and each copy got its own Development and
@@ -26,18 +19,23 @@ type Document = mongoose.mongo.Document;
  * it. When Clerk names none of the copies (the Clerk organization is gone, or names an id this database doesn't have),
  * it keeps the oldest copy in use, else the oldest.
  *
- * The other copies are retired, not deleted, and nothing is moved out of them: their environments and what is in them
- * stay, and their API keys keep working. Moving their environments over would give the kept organization two of each.
- * A retired copy keeps its document without `externalId`, with `mergedIntoOrganizationId` and `mergedExternalId`.
+ * A copy is in use when it holds something an organization doesn't start with (workflows, subscribers, topics,
+ * integrations of its own, notifications, more environments) or is on a paid plan. Of the other copies:
+ * - A copy not in use is deleted, its document only, as deleting an organization in the dashboard does (which also
+ *   closes its Stripe customer; this doesn't). Its environments, their API keys and what else they started with
+ *   (Novu's integrations, layouts, notification groups) stay behind, as they do after a dashboard deletion.
+ * - A copy in use is retired, with nothing moved out of it: its environments and what is in them stay, and its API keys
+ *   keep working. Moving its environments over would give the kept organization two of each. It keeps its document
+ *   without `externalId`, with `mergedIntoOrganizationId` and `mergedExternalId`. Someone builds in or sends from an
+ *   organization their dashboard doesn't show, or the onboarding ran there before the dashboard settled on the kept
+ *   copy. The report lists these under `retiredInUse` with what each holds: they need a person to look at them.
  *
- * The report says, for every copy, what it holds beyond what each organization starts with: workflows, subscribers,
- * topics, integrations of its own and notifications. A retired copy that holds any, or is on a paid plan, is in use
- * and listed under `retiredInUse`: someone sends to or builds in an organization their dashboard doesn't show, for
- * example with an API key copied before the dashboard settled on the kept copy. Those need a person to look at them.
+ * Dry run by default: it only reads and reports; `--apply` writes. It needs the region's CLERK_SECRET_KEY: removing
+ * the copy Clerk names would break that organization's dashboard. Each run first saves a JSON report under
+ * apps/api/admin/backups/merge-duplicate-organizations, with every organization it deletes, and stops if it can't.
  *
- * Dry run by default: it only reads and reports. `--apply` writes, then creates the unique index. It needs the region's
- * CLERK_SECRET_KEY: retiring the copy Clerk names would break that organization's dashboard. Each run saves a JSON
- * report under apps/api/admin/backups/merge-duplicate-organizations.
+ * It doesn't create the unique index on `externalId` (`organization_external_id_unique`, as organization.schema.ts
+ * defines it): that is made by hand, once a dry run after `--apply` finds nothing left to do.
  *
  *   pnpm migration ./migrations/merge-duplicate-organizations/merge-duplicate-organizations.migration.ts [--apply]
  */
@@ -72,7 +70,18 @@ type DataLabel = 'workflows' | 'subscribers' | 'topics' | 'ownIntegrations' | 'n
 /** What a copy holds beyond what every organization starts with. Counts stop at COUNT_LIMIT. */
 export type CopyData = Record<DataLabel, number> & { environments: number; lastNotificationAt?: Date };
 
-export type Merge = { externalId: string; keep: OrganizationCopy; reason: KeepReason; retire: OrganizationCopy[] };
+export type Merge = {
+  externalId: string;
+  keep: OrganizationCopy;
+  reason: KeepReason;
+  /** Copies not in use: deleted, the organization document only. */
+  delete: OrganizationCopy[];
+  /** Copies in use: retired, for a person to look at. */
+  retire: OrganizationCopy[];
+};
+
+/** The documents deleting the copies not in use removes, whole, to put back if ever needed. */
+type DocumentsToDelete = { organizations: Document[] };
 
 type ClerkOrganizationJson = { id: string; name?: string; public_metadata?: { externalOrgId?: unknown } | null };
 
@@ -95,7 +104,7 @@ export async function run({ apply }: { apply: boolean }): Promise<void> {
 
   if (!process.env.CLERK_SECRET_KEY) {
     throw new Error(
-      "CLERK_SECRET_KEY is not set. Clerk names the copy each organization's dashboard uses, and retiring that one " +
+      "CLERK_SECRET_KEY is not set. Clerk names the copy each organization's dashboard uses, and removing that one " +
         'would break it.'
     );
   }
@@ -119,18 +128,16 @@ export async function run({ apply }: { apply: boolean }): Promise<void> {
       groups.flatMap((group) => group.organizations)
     );
     const merges = groups.map((group) => planMerge(group, clerkOrganizations, dataOf));
-    const indexExists = await organizations.indexExists(ORGANIZATION_EXTERNAL_ID_INDEX);
-    const report = buildReport({ apply, merges, clerkOrganizations, dataOf, indexExists });
+    const documentsToDelete = await findDocumentsToDelete(organizations, merges);
+    const report = buildReport({ apply, merges, clerkOrganizations, dataOf, documentsToDelete });
     printSummary(report);
-    // Saved before anything is written, so a run that stops halfway still says what it set out to do.
-    await makeJsonBackup(REPORT_FOLDER, apply ? 'apply' : 'dry-run', report);
+    // Saved before anything is written, so a run that stops halfway still says what it set out to do, and a deleted
+    // copy can be put back. If it can't be saved, this throws and nothing is written.
+    await writeJsonBackup(REPORT_FOLDER, apply ? 'apply' : 'dry-run', report);
 
     if (apply) {
+      await deleteCopies(organizations, merges);
       await retireCopies(organizations, merges);
-
-      if (!indexExists) {
-        await createExternalIdIndex(organizations);
-      }
     }
 
     console.log('End migration.');
@@ -216,7 +223,7 @@ export async function findCopyData(db: Db, copies: OrganizationCopy[]): Promise<
   const environments = await db
     .collection('environments')
     .find(
-      { _organizationId: { $in: copies.flatMap((copy) => [copy._id, String(copy._id)]) } },
+      { _organizationId: { $in: storedIds(copies.map((copy) => copy._id)) } },
       { projection: { _organizationId: 1 } }
     )
     .toArray();
@@ -297,12 +304,36 @@ export function planMerge(
     reason = clerkOrganization ? KeepReason.CLERK_NAMES_NONE : KeepReason.CLERK_ORGANIZATION_GONE;
   }
 
+  const others = group.organizations.filter((copy) => copy !== keep);
+  const used = (copy: OrganizationCopy) => inUse(copy, dataOf.get(String(copy._id)));
+
   return {
     externalId: group.externalId,
     keep,
     reason,
-    retire: group.organizations.filter((copy) => copy !== keep),
+    delete: others.filter((copy) => !used(copy)),
+    retire: others.filter(used),
   };
+}
+
+async function findDocumentsToDelete(organizations: Collection, merges: Merge[]): Promise<DocumentsToDelete> {
+  const ids = merges.flatMap((merge) => merge.delete.map((copy) => copy._id));
+
+  return { organizations: await organizations.find({ _id: { $in: ids } }).toArray() };
+}
+
+async function deleteCopies(organizations: Collection, merges: Merge[]): Promise<void> {
+  await bulkWriteInBatches(
+    organizations,
+    merges.flatMap((merge) =>
+      merge.delete.map((copy) => ({ deleteOne: { filter: { _id: copy._id, externalId: merge.externalId } } }))
+    )
+  );
+}
+
+/** An organization's id as other documents keep it: an ObjectId, or a string in older documents. */
+function storedIds(ids: Types.ObjectId[]): (Types.ObjectId | string)[] {
+  return ids.flatMap((id) => [id, String(id)]);
 }
 
 async function retireCopies(organizations: Collection, merges: Merge[]): Promise<void> {
@@ -322,32 +353,6 @@ async function retireCopies(organizations: Collection, merges: Merge[]): Promise
   await bulkWriteInBatches(organizations, operations);
 }
 
-async function createExternalIdIndex(organizations: Collection): Promise<void> {
-  // New organizations can still race while this runs; the index can't be built until every copy is retired.
-  const shared = await organizations
-    .aggregate([
-      { $match: ORGANIZATION_EXTERNAL_ID_PARTIAL_FILTER },
-      { $group: { _id: '$externalId', count: { $sum: 1 } } },
-      { $match: { count: { $gt: 1 } } },
-      { $limit: 20 },
-    ])
-    .toArray();
-
-  if (shared.length > 0) {
-    throw new Error(
-      `${ORGANIZATION_EXTERNAL_ID_INDEX} not created: more than one organization still has externalId ` +
-        `${shared.map((group) => JSON.stringify(group._id)).join(', ')}. Run the migration again.`
-    );
-  }
-
-  await organizations.createIndex(ORGANIZATION_EXTERNAL_ID_INDEX_KEYS, {
-    unique: true,
-    name: ORGANIZATION_EXTERNAL_ID_INDEX,
-    partialFilterExpression: ORGANIZATION_EXTERNAL_ID_PARTIAL_FILTER,
-  });
-  console.log(`Created the ${ORGANIZATION_EXTERNAL_ID_INDEX} index.`);
-}
-
 type Report = ReturnType<typeof buildReport>;
 
 function buildReport({
@@ -355,13 +360,13 @@ function buildReport({
   merges,
   clerkOrganizations,
   dataOf,
-  indexExists,
+  documentsToDelete,
 }: {
   apply: boolean;
   merges: Merge[];
   clerkOrganizations: Map<string, ClerkOrganization>;
   dataOf: Map<string, CopyData>;
-  indexExists: boolean;
+  documentsToDelete: DocumentsToDelete;
 }) {
   const keptBecause: Record<string, number> = {};
   for (const merge of merges) {
@@ -383,21 +388,20 @@ function buildReport({
     clerkName: clerkOrganizations.get(merge.externalId)?.name,
     keptBecause: merge.reason,
     keep: describe(merge.keep),
+    delete: merge.delete.map(describe),
     retire: merge.retire.map(describe),
   }));
 
   // Copies someone uses although their dashboard shows the kept one.
   const retiredInUse = reported.flatMap((merge) =>
-    merge.retire
-      .filter((copy) => copy.inUse)
-      .map((copy) => ({
-        externalId: merge.externalId,
-        keep: merge.keep.id,
-        retire: copy.id,
-        usage: copy.usage,
-        apiServiceLevel: copy.apiServiceLevel,
-        data: copy.data,
-      }))
+    merge.retire.map((copy) => ({
+      externalId: merge.externalId,
+      keep: merge.keep.id,
+      retire: copy.id,
+      usage: copy.usage,
+      apiServiceLevel: copy.apiServiceLevel,
+      data: copy.data,
+    }))
   );
 
   return {
@@ -405,19 +409,18 @@ function buildReport({
     ranAt: new Date().toISOString(),
     summary: {
       sharedExternalIds: merges.length,
-      organizationsToRetire: merges.reduce((count, merge) => count + merge.retire.length, 0),
       keptBecause,
-      retiredInUse: retiredInUse.length,
+      organizationsToDelete: documentsToDelete.organizations.length,
+      organizationsToRetire: retiredInUse.length,
     },
-    indexExists,
     retiredInUse,
     merges: reported,
+    documentsToDelete,
   };
 }
 
 function printSummary(report: Report): void {
   console.log(JSON.stringify(report.summary, null, 2));
-  console.log(`${ORGANIZATION_EXTERNAL_ID_INDEX} index exists: ${report.indexExists}`);
 
   if (report.merges.length > 0) {
     console.table(
@@ -425,13 +428,14 @@ function printSummary(report: Report): void {
         externalId: merge.externalId,
         keep: merge.keep.id,
         keptBecause: merge.keptBecause,
+        delete: merge.delete.map((copy) => copy.id).join(', '),
         retire: merge.retire.map((copy) => copy.id).join(', '),
       }))
     );
   }
 
   if (report.retiredInUse.length > 0) {
-    console.log('Retired copies in use, while the dashboard shows the kept one:');
+    console.log('Copies retired, not deleted, because they hold something (a person should look at them):');
     console.table(
       report.retiredInUse.slice(0, 20).map((copy) => ({
         externalId: copy.externalId,

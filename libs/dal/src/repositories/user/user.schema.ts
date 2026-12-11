@@ -57,12 +57,12 @@ if (process.env.IS_SELF_HOSTED === 'true') {
  * Auth on self-hosted). A person's first requests make their user with an upsert on it, often several at once, and only
  * a unique index stops each of them from inserting its own copy. Users from before the sign-in provider have none.
  *
- * Production doesn't build indexes from schemas (MONGO_AUTO_CREATE_INDEXES is off there): the `merge-duplicate-users`
- * migration merges the copies made before this index, then creates it.
+ * Production doesn't build indexes from schemas (MONGO_AUTO_CREATE_INDEXES is off there): it is made there by hand,
+ * once the `merge-duplicate-users` migration has merged the copies made before it.
  */
-export const USER_EXTERNAL_ID_INDEX = 'user_external_id_unique';
+const USER_EXTERNAL_ID_INDEX = 'user_external_id_unique';
 
-export const USER_EXTERNAL_ID_INDEX_KEYS = { externalId: 1 } as const;
+const USER_EXTERNAL_ID_INDEX_KEYS = { externalId: 1 } as const;
 
 /**
  * Non-empty strings. MongoDB finds users by `externalId` with this index, which it doesn't with `$type: 'string'`, and

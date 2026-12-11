@@ -176,12 +176,12 @@ if (process.env.NOVU_ENTERPRISE !== 'true') {
  * only a unique index stops each of them from inserting its own copy, which then gets its own environments and API
  * keys. Community Edition organizations have none.
  *
- * Production doesn't build indexes from schemas (MONGO_AUTO_CREATE_INDEXES is off there): the
- * `merge-duplicate-organizations` migration retires the copies made before this index, then creates it.
+ * Production doesn't build indexes from schemas (MONGO_AUTO_CREATE_INDEXES is off there): it is made there by hand,
+ * once the `merge-duplicate-organizations` migration has retired the copies made before it.
  */
-export const ORGANIZATION_EXTERNAL_ID_INDEX = 'organization_external_id_unique';
+const ORGANIZATION_EXTERNAL_ID_INDEX = 'organization_external_id_unique';
 
-export const ORGANIZATION_EXTERNAL_ID_INDEX_KEYS = { externalId: 1 } as const;
+const ORGANIZATION_EXTERNAL_ID_INDEX_KEYS = { externalId: 1 } as const;
 
 /** Non-empty strings, as for users: MongoDB finds organizations by `externalId` with this index. */
 export const ORGANIZATION_EXTERNAL_ID_PARTIAL_FILTER = { externalId: { $gt: '' } } as const;
