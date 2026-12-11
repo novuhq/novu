@@ -80,7 +80,7 @@ import {
   SubscriberSessionSourceEnum,
 } from '../../../shared/services/subscriber-session-auth-stats.service';
 import { assertSubscriberTokensEnabled } from '../../../shared/utils/assert-subscriber-tokens-enabled';
-import { subscriberTokenRequiredForSession } from '../../../shared/utils/subscriber-token-required.error';
+import { subscriberTokenRequiredForInboxSession } from '../../../shared/utils/subscriber-token-required.error';
 import { SubscriberDto, SubscriberSessionRequestDto } from '../../dtos/subscriber-session-request.dto';
 import { SubscriberSessionResponseDto } from '../../dtos/subscriber-session-response.dto';
 import {
@@ -319,7 +319,7 @@ export class Session {
         environmentId: environment._id,
       })
     ) {
-      throw subscriberTokenRequiredForSession();
+      throw subscriberTokenRequiredForInboxSession(this.isInboxDevelopmentMode(environment));
     }
 
     const inAppIntegration = await this.selectInAppIntegration(environment);

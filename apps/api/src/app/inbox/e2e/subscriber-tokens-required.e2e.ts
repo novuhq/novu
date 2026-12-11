@@ -177,6 +177,33 @@ describe('Require signed subscriber tokens: browser sessions #novu-v2', () => {
       expect(await storedContexts()).to.have.length(contextsBefore.length);
     });
 
+    it('should say in the Inbox session refusal whether the environment is in development mode', async () => {
+      const refusals = async () => {
+        await requireTokens(true);
+        const noProof = await session.testAgent.post('/v1/inbox/session').send({
+          applicationIdentifier: session.environment.identifier,
+          subscriberId: 'sub-mode-no-proof',
+        });
+        const withHash = await hashSessionRequest('sub-mode-hash');
+
+        return [noProof, withHash].map((res) => {
+          expect(res.status, JSON.stringify(res.body)).to.equal(403);
+          expect(res.body).to.include(TOKEN_REQUIRED);
+
+          return res.body.isDevelopmentMode;
+        });
+      };
+
+      expect(await refusals()).to.deep.equal([true, true]);
+
+      await session.switchToProdEnvironment();
+
+      expect(await refusals()).to.deep.equal([false, false]);
+      const legacy = await legacyInit('sub-mode-legacy');
+      expect(legacy.status, JSON.stringify(legacy.body)).to.equal(403);
+      expect(legacy.body).to.not.have.property('isDevelopmentMode');
+    });
+
     it('should refuse a legacy widget session and create no subscriber', async () => {
       await requireTokens(true);
 
