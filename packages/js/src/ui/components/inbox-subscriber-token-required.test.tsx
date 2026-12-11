@@ -298,8 +298,9 @@ describe('Inbox components when the environment requires subscriber tokens and t
 
     await vi.waitFor(() => expect(novuUI.stores.novu().sessionState.kind).toBe('refused'));
     await settle();
-    expect(button()?.disabled).toBe(true);
-    button()?.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(button()?.getAttribute('aria-disabled')).toBe('true');
+    button()?.focus();
+    expect(document.activeElement).toBe(button());
 
     await vi.waitFor(() => expect(tooltipTitle()).not.toBeNull());
     expect(docsLink(document.body)).toBeNull();

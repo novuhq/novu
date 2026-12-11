@@ -51,8 +51,9 @@ export const SubscriptionButton = (props: SubscriptionButtonProps) => {
         >[0],
       })}
       variant="secondary"
-      onClick={props.onClick}
-      disabled={props.loading || !!blocked}
+      disabled={props.loading}
+      aria-disabled={blocked ? true : undefined}
+      onClick={blocked ? undefined : props.onClick}
       {...blocked}
     >
       <span

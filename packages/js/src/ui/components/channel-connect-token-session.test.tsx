@@ -278,7 +278,7 @@ describe('channel connect components on a token session', () => {
     await flush();
 
     const button = findButton(element);
-    expect(button.disabled).toBe(true);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
     button.click();
     await flush();
     expect(backend.requests.some((r) => r.path === '/inbox/channel-connections/oauth')).toBe(false);
@@ -331,7 +331,7 @@ describe('channel connect components on a token session', () => {
     await flush();
 
     const button = findButton(element);
-    expect(button.disabled).toBe(true);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
     button.click();
     await flush();
     expect(backend.requests.some((r) => r.path === '/inbox/channel-connections/oauth')).toBe(false);
@@ -628,9 +628,11 @@ describe('channel connect components when the environment requires subscriber to
 
       await vi.waitFor(() => expect(novuUI.stores.novu().sessionState.kind).toBe('refused'));
       await flush();
-      expect(findButton(element).disabled).toBe(true);
-      findButton(element).click();
-      findButton(element).dispatchEvent(new MouseEvent('mouseenter'));
+      const button = findButton(element);
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      button.click();
+      button.focus();
+      expect(document.activeElement).toBe(button);
       await flush(TOOLTIP_OPEN_DELAY_MS + 50);
 
       expect(document.querySelector('[data-localization="subscriberTokenRequired.title"]')).not.toBeNull();

@@ -327,7 +327,7 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
                     >[0],
                   })}
                   variant="secondary"
-                  disabled={true}
+                  aria-disabled={true}
                   {...triggerProps}
                 >
                   {buttonContent()}

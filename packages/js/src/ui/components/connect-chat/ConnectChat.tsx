@@ -149,7 +149,7 @@ export const ConnectChat = (props: ConnectChatProps) => {
                   className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width] !nt-pointer-events-auto',
                 })}
                 variant="secondary"
-                disabled={true}
+                aria-disabled={true}
                 {...triggerProps}
               >
                 {buttonContent()}

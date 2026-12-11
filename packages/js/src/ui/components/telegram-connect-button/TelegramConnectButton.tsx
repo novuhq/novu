@@ -325,7 +325,7 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
                     >[0],
                   })}
                   variant="secondary"
-                  disabled={true}
+                  aria-disabled={true}
                   {...triggerProps}
                 >
                   {buttonContent()}
