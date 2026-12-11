@@ -247,4 +247,43 @@ describe('Inbox components when the environment requires subscriber tokens and t
 
     novuUI.unmount();
   });
+
+  const mountSubscriptionButton = () => {
+    const novuUI = new NovuUI({ options: HASH });
+    const element = document.createElement('div');
+    document.body.appendChild(element);
+    novuUI.mountComponent({ name: 'SubscriptionButton', element, props: { topicKey: 'release-notes' } as never });
+
+    return { novuUI, button: () => element.querySelector<HTMLButtonElement>('button') };
+  };
+  const tooltipTitle = () => document.querySelector('[data-localization="subscriberTokenRequired.title"]');
+
+  it('the Subscribe button in Development is disabled and its tooltip says what to do', async () => {
+    vi.stubGlobal('fetch', createBackend({ isDevelopmentMode: true }).fetchMock);
+    const { novuUI, button } = mountSubscriptionButton();
+
+    await vi.waitFor(() => expect(novuUI.stores.novu().sessionState.kind).toBe('refused'));
+    await settle();
+    expect(button()?.disabled).toBe(true);
+    button()?.dispatchEvent(new MouseEvent('mouseenter'));
+
+    await vi.waitFor(() => expect(tooltipTitle()).not.toBeNull());
+    expect(docsLink(document.body)).toBeNull();
+
+    novuUI.unmount();
+  });
+
+  it('the Subscribe button in Production stays enabled with no tooltip', async () => {
+    vi.stubGlobal('fetch', createBackend({ isDevelopmentMode: false }).fetchMock);
+    const { novuUI, button } = mountSubscriptionButton();
+
+    await vi.waitFor(() => expect(novuUI.stores.novu().sessionState.kind).toBe('refused'));
+    await vi.waitFor(() => expect(button()?.disabled).toBe(false));
+    button()?.dispatchEvent(new MouseEvent('mouseenter'));
+    await settle();
+
+    expect(tooltipTitle()).toBeNull();
+
+    novuUI.unmount();
+  });
 });

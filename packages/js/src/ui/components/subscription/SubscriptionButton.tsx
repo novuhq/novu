@@ -1,14 +1,20 @@
-import { createMemo, JSXElement } from 'solid-js';
+import { createMemo, JSXElement, Show } from 'solid-js';
 import { JSX as SolidJSX } from 'solid-js/jsx-runtime';
 import { TopicSubscription } from '../../../subscriptions';
+import { useNovu } from '../../context';
 import { useLocalization } from '../../context/LocalizationContext';
+import { createSignInState, isRefusedInDevelopment } from '../../core/stores/events';
+import { cn } from '../../helpers';
 import { useStyle } from '../../helpers/useStyle';
 import { BellCross } from '../../icons/BellCross';
 import { BellPlus } from '../../icons/BellPlus';
 import { Loader } from '../../icons/Loader';
 import { AllIconKey, SubscriptionAppearanceCallback } from '../../types';
 import { Button, Motion } from '../primitives';
+import type { TooltipTriggerChildProps } from '../primitives/Tooltip/TooltipTrigger';
+import { BlockedButton } from '../shared/BlockedButton';
 import { IconRendererWrapper } from '../shared/IconRendererWrapper';
+import { SubscriberTokenRequiredTooltip } from '../shared/SubscriberTokenRequiredHint';
 
 type IconComponentType = (props?: SolidJSX.HTMLAttributes<SVGSVGElement>) => JSXElement;
 
@@ -30,19 +36,24 @@ export const SubscriptionButton = (props: SubscriptionButtonProps) => {
   const subscription = createMemo(() => props.subscription ?? undefined);
   const iconKey = createMemo(() => (props.subscription ? 'bellCross' : 'bellPlus'));
   const IconComponent = createMemo(() => iconKeyToComponentMap[iconKey()]);
+  const signIn = createSignInState(useNovu());
 
-  return (
+  const button = (blocked?: TooltipTriggerChildProps) => (
     <Button
       class={style({
         key: 'subscriptionButton__button',
-        className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width]',
+        className: cn(
+          'nt-transition-[width] nt-duration-800 nt-will-change-[width]',
+          blocked && '!nt-pointer-events-auto'
+        ),
         context: { subscription: subscription() } satisfies Parameters<
           SubscriptionAppearanceCallback['subscriptionButton__button']
         >[0],
       })}
       variant="secondary"
       onClick={props.onClick}
-      disabled={props.loading}
+      disabled={props.loading || !!blocked}
+      {...blocked}
     >
       <span
         class={style({
@@ -125,5 +136,16 @@ export const SubscriptionButton = (props: SubscriptionButtonProps) => {
         </span>
       </span>
     </Button>
+  );
+
+  return (
+    <Show
+      when={!isRefusedInDevelopment(signIn())}
+      fallback={
+        <BlockedButton hint={<SubscriberTokenRequiredTooltip />} appearanceKey="tooltipContent" button={button} />
+      }
+    >
+      {button()}
+    </Show>
   );
 };
