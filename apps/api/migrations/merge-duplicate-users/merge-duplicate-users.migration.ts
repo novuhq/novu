@@ -1,5 +1,6 @@
 import '../../src/config';
 
+import { setTimeout as sleep } from 'node:timers/promises';
 import { DalService, type mongoose, Types, USER_EXTERNAL_ID_PARTIAL_FILTER } from '@novu/dal';
 import { writeJsonBackup } from '../../admin/make-json-backup';
 
@@ -12,20 +13,22 @@ type Document = mongoose.mongo.Document;
  * Merges the Novu users that share one sign-in account (`externalId`).
  *
  * A person's first requests made their user with an upsert on `externalId`, which had no unique index, so requests
- * that arrived together each inserted a copy. Of a person's copies this keeps the one Clerk names: Clerk keeps a Novu id
- * as the account's `external_id`, and every sign-in since uses it. When Clerk names none of them (the account is gone,
- * or the id is another region's), it keeps the oldest, the one the API finds first.
+ * that arrived together each inserted a copy. Of a person's copies this keeps the one Clerk names: Clerk keeps a Novu
+ * id as the account's `external_id`, and every sign-in since uses it. When Clerk names none of them (the account is
+ * gone, or the id is another region's), it keeps the oldest, the one the API finds first.
  *
  * The other copies are deleted, after what points at them is moved to the kept user: API keys, which stop working when
  * their user is missing, and who created or last changed a workflow, step, layout, change, variable, agent or Copilot
- * setting, and Copilot chats. What this leaves alone keeps a deleted copy's id: audit events (which keep the person's
- * name too), jobs on their way, who last saved a preference or deleted a workflow, and for up to a minute an API key
- * session an API pod has cached.
+ * setting, and Copilot chats. An API pod keeps an API key's user for a minute, so for a while after the move a request
+ * can still act as a copy and make something that points at it, such as a new environment's key: `--apply` waits that
+ * out, looks again, and moves what was made meanwhile before it deletes the copies. What this leaves alone keeps a
+ * deleted copy's id: audit events (which keep the person's name too), jobs on their way, who last saved a preference or
+ * deleted a workflow.
  *
  * Dry run by default: it only reads and reports; `--apply` writes. On Cloud it needs the region's CLERK_SECRET_KEY;
  * `--without-clerk` is for databases without Clerk, such as self-hosted Better Auth. Each run first saves a JSON report
  * under apps/api/admin/backups/merge-duplicate-users, with every user it deletes and every reference it moves (people's
- * emails included), and stops if it can't.
+ * emails included), and stops if it can't; what it moves after the wait goes in an `apply-late` report first.
  *
  * It doesn't create the unique index on `externalId` (`user_external_id_unique`, as user.schema.ts defines it): that
  * is made by hand, once a dry run after `--apply` finds nothing left to merge.
@@ -37,6 +40,8 @@ type Document = mongoose.mongo.Document;
 const CLERK_USER_ID_FILTER_LIMIT = 100;
 const BULK_WRITE_BATCH_SIZE = 500;
 const REPORT_FOLDER = 'merge-duplicate-users';
+/** An API pod keeps an API key's user for a minute (InMemoryLRUCacheStore.API_KEY_USER); this leaves room to spare. */
+const SETTLE_MS = 2 * 60 * 1000;
 
 export enum KeepReason {
   /** Clerk's `external_id` is this copy: every sign-in uses it. */
@@ -85,9 +90,9 @@ type ClerkUserJson = {
 };
 
 /**
- * Members aren't here: Clerk keeps the memberships on Cloud, Better Auth on self-hosted. Neither are records of the past
- * (audit events, who last saved a preference, who deleted a workflow) or jobs on their way: those keep the deleted
- * copy's id.
+ * Members aren't here: Clerk keeps the memberships on Cloud, Better Auth on self-hosted. Neither are records of the
+ * past (audit events, who last saved a preference, who deleted a workflow) or jobs on their way: those keep the
+ * deleted copy's id.
  */
 const REFERENCE_SITES: ReferenceSite[] = [
   // An API request acts as its key's user, and a key whose user is missing is refused.
@@ -104,7 +109,16 @@ const REFERENCE_SITES: ReferenceSite[] = [
   { collection: 'organizations', field: 'copilotSettings.enabledBy._userId' },
 ];
 
-export async function run({ apply, withoutClerk }: { apply: boolean; withoutClerk: boolean }): Promise<void> {
+export async function run({
+  apply,
+  withoutClerk,
+  settle = () => sleep(SETTLE_MS),
+}: {
+  apply: boolean;
+  withoutClerk: boolean;
+  /** Waits until no API pod still holds a session as one of the copies. */
+  settle?: () => Promise<void>;
+}): Promise<void> {
   console.log(`Start migration - merge duplicate users (${apply ? 'apply' : 'dry run'})`);
 
   if (!process.env.MONGO_URL) {
@@ -135,12 +149,7 @@ export async function run({ apply, withoutClerk }: { apply: boolean; withoutCler
     const keptIdOf = new Map(
       merges.flatMap((merge) => merge.delete.map((copy) => [String(copy._id), merge.keep._id] as const))
     );
-    const referencesBySite = new Map<ReferenceSite, Reference[]>();
-
-    for (const site of REFERENCE_SITES) {
-      referencesBySite.set(site, await findReferences(db, site, keptIdOf));
-    }
-
+    const referencesBySite = await findAllReferences(db, keptIdOf);
     const usersToDelete = await users
       .find({ _id: { $in: merges.flatMap((merge) => merge.delete.map((copy) => copy._id)) } })
       .toArray();
@@ -152,8 +161,22 @@ export async function run({ apply, withoutClerk }: { apply: boolean; withoutCler
 
     if (apply) {
       // References first: an API key moved to the kept user keeps working once its old user is gone.
-      for (const [site, references] of referencesBySite) {
-        await moveReferences(db, site, references);
+      await moveAllReferences(db, referencesBySite);
+
+      if (merges.length > 0) {
+        console.log(`Waiting ${SETTLE_MS / 1000}s for API key sessions cached as the copies to expire.`);
+        await settle();
+        const lateReferencesBySite = await findAllReferences(db, keptIdOf);
+        await writeJsonBackup(REPORT_FOLDER, 'apply-late', {
+          ranAt: new Date().toISOString(),
+          references: describeReferences(lateReferencesBySite),
+        });
+        await moveAllReferences(db, lateReferencesBySite);
+        const lateCount = [...lateReferencesBySite.values()].reduce(
+          (count, references) => count + references.length,
+          0
+        );
+        console.log(`Moved ${lateCount} references made while waiting.`);
       }
 
       // Copies before emails: on self-hosted, where an email is unique, a copy that has the newest one would refuse it.
@@ -239,7 +262,8 @@ export function planMerge(group: DuplicateGroup, accounts: Map<string, ClerkAcco
     reason = account ? KeepReason.CLERK_NAMES_NONE : KeepReason.CLERK_ACCOUNT_GONE;
   }
 
-  // Clerk's email is the current one. Without it, the copy changed last has it: Clerk's update webhook changes one copy.
+  // Clerk's email is the current one. Without it, the copy changed last has it, since Clerk's update webhook changes
+  // only one copy.
   const changedLast = [...group.users].sort((a, b) => time(b.updatedAt) - time(a.updatedAt));
   const newestEmail = account?.primaryEmail ?? changedLast.find((user) => user.email)?.email;
 
@@ -250,6 +274,19 @@ export function planMerge(group: DuplicateGroup, accounts: Map<string, ClerkAcco
     delete: group.users.filter((user) => user !== keep),
     ...(newestEmail && newestEmail !== keep.email ? { email: { from: keep.email, to: newestEmail } } : {}),
   };
+}
+
+/** The references to the copies this deletes, at every site. */
+async function findAllReferences(
+  db: Db,
+  keptIdOf: Map<string, Types.ObjectId>
+): Promise<Map<ReferenceSite, Reference[]>> {
+  const referencesBySite = new Map<ReferenceSite, Reference[]>();
+  for (const site of REFERENCE_SITES) {
+    referencesBySite.set(site, await findReferences(db, site, keptIdOf));
+  }
+
+  return referencesBySite;
 }
 
 /** The references to the copies this deletes at one site, each with the kept user's id stored the same way. */
@@ -332,6 +369,12 @@ function userIdAt(item: Document, path: string): StoredUserId | undefined {
   }
 
   return typeof value === 'string' || value instanceof Types.ObjectId ? value : undefined;
+}
+
+async function moveAllReferences(db: Db, referencesBySite: Map<ReferenceSite, Reference[]>): Promise<void> {
+  for (const [site, references] of referencesBySite) {
+    await moveReferences(db, site, references);
+  }
 }
 
 async function moveReferences(db: Db, site: ReferenceSite, references: Reference[]): Promise<void> {
@@ -425,23 +468,29 @@ function buildReport({
       })),
       ...(merge.email ? { email: merge.email } : {}),
     })),
-    // Every reference this moves, to undo it if ever needed: how the id is stored, and for an array (API keys) which
-    // items had it.
-    references: Object.fromEntries(
-      [...referencesBySite].map(([site, references]) => [
-        siteLabel(site),
-        references.map((reference) => ({
-          documentId: String(reference.documentId),
-          from: String(reference.from),
-          to: String(reference.to),
-          storedAs: typeof reference.from === 'string' ? 'string' : 'ObjectId',
-          items: reference.items,
-        })),
-      ])
-    ),
+    references: describeReferences(referencesBySite),
     // Every user this deletes, whole, to put back if ever needed.
     documentsToDelete: { users: usersToDelete },
   };
+}
+
+/**
+ * Every reference a run moves, to undo it if ever needed: how the id is stored, and for an array (API keys) which items
+ * had it.
+ */
+function describeReferences(referencesBySite: Map<ReferenceSite, Reference[]>) {
+  return Object.fromEntries(
+    [...referencesBySite].map(([site, references]) => [
+      siteLabel(site),
+      references.map((reference) => ({
+        documentId: String(reference.documentId),
+        from: String(reference.from),
+        to: String(reference.to),
+        storedAs: typeof reference.from === 'string' ? 'string' : 'ObjectId',
+        items: reference.items,
+      })),
+    ])
+  );
 }
 
 function printSummary(report: Report): void {
