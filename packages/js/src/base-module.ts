@@ -20,8 +20,8 @@ const sessionFailure = (error: unknown) => {
   );
 };
 
-const unwrapRefusal = <R extends { error?: unknown }>(result: R): R =>
-  result.error instanceof NovuError && result.error.originalError instanceof SubscriberTokenRequiredError
+const unwrapRefusal = <R extends { error?: unknown } | undefined>(result: R): R =>
+  result?.error instanceof NovuError && result.error.originalError instanceof SubscriberTokenRequiredError
     ? { ...result, error: result.error.originalError }
     : result;
 
@@ -44,7 +44,7 @@ export class BaseModule {
       if (data) {
         this.onSessionSuccess(data);
         this.#callsQueue.forEach(async ({ fn, resolve }) => {
-          resolve(unwrapRefusal((await fn()) as { error?: unknown }));
+          resolve(unwrapRefusal((await fn()) as { error?: unknown } | undefined));
         });
         this.#callsQueue = [];
       } else if (error) {
