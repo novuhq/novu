@@ -65,13 +65,17 @@ export type Merge = {
   email?: { from?: string; to: string };
 };
 
-/** Where a user's id is kept: in `field`, or in `field` of every item of `array`. */
-type ReferenceSite = { collection: string; array?: string; field: string };
+/** Where a user's id is kept: in `field`, or in `field` of every item of `array`, which `itemId` tells apart. */
+type ReferenceSite = { collection: string; array?: string; field: string; itemId?: string };
 
 /** A user's id as a document keeps it: an ObjectId, or a string in older documents and in a few string fields. */
 type StoredUserId = Types.ObjectId | string;
 
-type Reference = { documentId: Types.ObjectId; from: StoredUserId; to: StoredUserId };
+/** An array item a reference moves: its place in the array, and its `itemId` when it has one. */
+type MovedItem = { position: number; id?: string };
+
+/** `items` is set for an array: the items whose user this moves. */
+type Reference = { documentId: Types.ObjectId; from: StoredUserId; to: StoredUserId; items?: MovedItem[] };
 
 type ClerkUserJson = {
   id: string;
@@ -87,7 +91,7 @@ type ClerkUserJson = {
  */
 const REFERENCE_SITES: ReferenceSite[] = [
   // An API request acts as its key's user, and a key whose user is missing is refused.
-  { collection: 'environments', array: 'apiKeys', field: '_userId' },
+  { collection: 'environments', array: 'apiKeys', field: '_userId', itemId: 'hash' },
   { collection: 'notificationtemplates', field: '_creatorId' },
   { collection: 'notificationtemplates', field: '_updatedBy' },
   { collection: 'messagetemplates', field: '_creatorId' },
@@ -261,33 +265,63 @@ export async function findReferences(
   const path = site.array ? `${site.array}.${site.field}` : site.field;
   // Ids are kept as ObjectIds, but older documents may have strings.
   const ids = [...keptIdOf.keys()].flatMap((id) => [new Types.ObjectId(id), id]);
+  const cursor = db
+    .collection(site.collection)
+    .find({ [path]: { $in: ids } }, { projection: projectionOf(site, path) });
   const references: Reference[] = [];
-  const cursor = db.collection(site.collection).find({ [path]: { $in: ids } }, { projection: { [path]: 1 } });
 
   for await (const document of cursor) {
-    const items: Document[] = site.array ? ((document[site.array] as Document[] | undefined) ?? []) : [document];
-    // One reference per id and type in a document: one update moves every item of an array that has it.
-    const userIds = new Map<string, StoredUserId>();
-    for (const item of items) {
-      const userId = userIdAt(item, site.field);
-      if (userId !== undefined) {
-        userIds.set(`${typeof userId}:${String(userId)}`, userId);
-      }
-    }
-
-    for (const userId of userIds.values()) {
-      const keptId = keptIdOf.get(String(userId));
+    for (const named of usersNamedIn(document, site)) {
+      const keptId = keptIdOf.get(String(named.userId));
       if (keptId) {
         references.push({
           documentId: document._id as Types.ObjectId,
-          from: userId,
-          to: typeof userId === 'string' ? String(keptId) : keptId,
+          from: named.userId,
+          to: typeof named.userId === 'string' ? String(keptId) : keptId,
+          items: named.items,
         });
       }
     }
   }
 
   return references;
+}
+
+function projectionOf(site: ReferenceSite, path: string): Document {
+  const projection: Document = { [path]: 1 };
+  if (site.array && site.itemId) {
+    projection[`${site.array}.${site.itemId}`] = 1;
+  }
+
+  return projection;
+}
+
+/**
+ * The users a document names at `site`, once per id and type. For an array, each comes with the items that name it:
+ * one update moves every item that has the id.
+ */
+function usersNamedIn(document: Document, site: ReferenceSite): { userId: StoredUserId; items?: MovedItem[] }[] {
+  if (!site.array) {
+    const userId = userIdAt(document, site.field);
+
+    return userId === undefined ? [] : [{ userId }];
+  }
+
+  const found = new Map<string, { userId: StoredUserId; items: MovedItem[] }>();
+  ((document[site.array] as Document[] | undefined) ?? []).forEach((item, position) => {
+    const userId = userIdAt(item, site.field);
+    if (userId === undefined) {
+      return;
+    }
+
+    const key = `${typeof userId}:${String(userId)}`;
+    const entry = found.get(key) ?? { userId, items: [] };
+    const id = site.itemId ? item[site.itemId] : undefined;
+    entry.items.push({ position, id: typeof id === 'string' ? id : undefined });
+    found.set(key, entry);
+  });
+
+  return [...found.values()];
 }
 
 /** The user id at a dotted path of a document, if one is there. */
@@ -391,7 +425,8 @@ function buildReport({
       })),
       ...(merge.email ? { email: merge.email } : {}),
     })),
-    // Every reference this moves, to undo it if ever needed.
+    // Every reference this moves, to undo it if ever needed: how the id is stored, and for an array (API keys) which
+    // items had it.
     references: Object.fromEntries(
       [...referencesBySite].map(([site, references]) => [
         siteLabel(site),
@@ -399,6 +434,8 @@ function buildReport({
           documentId: String(reference.documentId),
           from: String(reference.from),
           to: String(reference.to),
+          storedAs: typeof reference.from === 'string' ? 'string' : 'ObjectId',
+          items: reference.items,
         })),
       ])
     ),
