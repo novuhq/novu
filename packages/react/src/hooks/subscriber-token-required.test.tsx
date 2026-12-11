@@ -5,22 +5,21 @@ import { SubscriberTokenRequiredError } from '../index';
 import { NovuProvider } from './NovuProvider';
 import { useWebChat } from './useWebChat';
 
+const refuse = async () => ({
+  ok: false,
+  status: 403,
+  json: async () => ({
+    statusCode: 403,
+    error: 'subscriber_token_required',
+    message: 'This environment requires signed subscriber tokens.',
+    isDevelopmentMode: true,
+  }),
+});
+
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.stubGlobal('WebSocket', class {});
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => ({
-      ok: false,
-      status: 403,
-      json: async () => ({
-        statusCode: 403,
-        error: 'subscriber_token_required',
-        message: 'This environment requires signed subscriber tokens.',
-        isDevelopmentMode: true,
-      }),
-    }))
-  );
+  vi.stubGlobal('fetch', vi.fn(refuse));
 });
 
 afterEach(() => {
@@ -51,17 +50,16 @@ it('useWebChat reports a session refused for want of a subscriber token as a Sub
 });
 
 it('a chat that was ready when the session was refused stops loading and reports the refusal', async () => {
-  const refuse = (globalThis.fetch as ReturnType<typeof vi.fn>).getMockImplementation();
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (...args: unknown[]) => {
+    vi.fn(async () => {
       await held;
 
-      return refuse?.(...args);
+      return refuse();
     })
   );
   let chat: ReturnType<typeof useWebChat> | undefined;
