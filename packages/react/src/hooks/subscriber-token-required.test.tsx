@@ -3,6 +3,9 @@ import React from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SubscriberTokenRequiredError } from '../index';
 import { NovuProvider } from './NovuProvider';
+import { useCounts } from './useCounts';
+import { useNotifications } from './useNotifications';
+import { usePreferences } from './usePreferences';
 import { useWebChat } from './useWebChat';
 
 const refuse = async () => ({
@@ -118,4 +121,31 @@ it('a chat mounted after the session was refused reports the refusal at once, th
   expect(chat?.error).toBeInstanceOf(SubscriberTokenRequiredError);
   expect(chat?.isLoading).toBe(false);
   expect(onError.mock.calls.filter(([e]) => e instanceof SubscriberTokenRequiredError)).toHaveLength(1);
+});
+
+it.each([
+  ['usePreferences', () => usePreferences()],
+  ['useNotifications', () => useNotifications()],
+  ['useCounts', () => useCounts({ filters: [{ read: false }] })],
+] as const)('%s stops loading and reports the refusal of a hash session', async (_, useHook) => {
+  let result: { isLoading: boolean; error?: unknown } | undefined;
+  const Probe = () => {
+    result = useHook();
+
+    return null;
+  };
+
+  render(
+    <NovuProvider applicationIdentifier="app" subscriber="user_1" subscriberHash="hash">
+      <Probe />
+    </NovuProvider>
+  );
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 300)));
+
+  expect(result?.isLoading).toBe(false);
+  expect(result?.error).toBeInstanceOf(SubscriberTokenRequiredError);
+  const sessionRequests = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.filter(([url]) =>
+    String(url).includes('/inbox/session')
+  );
+  expect(sessionRequests).toHaveLength(1);
 });

@@ -75,7 +75,7 @@ export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: Identi
       shown = { kind: 'switching' };
     }
   });
-  // Nobody can act: a sign-out, a refused sign-in, or a failed first sign-in or switch.
+  // Nobody is signed in: a sign-out, or a failed first sign-in or switch.
   const onNoSubscriber = () => {
     if (shown.kind === 'signedIn') {
       reset();
@@ -86,7 +86,16 @@ export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: Identi
   };
   const offResolved = subscribeToIdentity(novu, () => {
     const key = getIdentityKey(novu);
-    if (key === undefined || novu.sessionState.kind === 'refused') {
+    if (novu.sessionState.kind === 'refused') {
+      if (shown.kind === 'signedIn') {
+        reset();
+      }
+      refetch();
+      shown = { kind: 'cleared' };
+
+      return;
+    }
+    if (key === undefined) {
       onNoSubscriber();
 
       return;
