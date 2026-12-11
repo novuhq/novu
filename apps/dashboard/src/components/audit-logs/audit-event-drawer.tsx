@@ -1,16 +1,14 @@
 import { AuditActorTypeEnum, AuditResourceTypeEnum, type IAuditEvent, type IEnvironment } from '@novu/shared';
 import { RiArrowDownSLine, RiArrowUpSLine, RiCloseLine } from 'react-icons/ri';
-import { Link } from 'react-router-dom';
+import { useHref, useLinkClickHandler } from 'react-router-dom';
 import { Button } from '@/components/primitives/button';
 import { CompactButton } from '@/components/primitives/button-compact';
-import { Root as LinkButtonRoot } from '@/components/primitives/button-link';
 import { CopyButton } from '@/components/primitives/copy-button';
 import { EnvironmentBranchIcon } from '@/components/primitives/environment-branch-icon';
 import { NonModalSheet, SheetDescription, SheetTitle } from '@/components/primitives/sheet';
 import { Skeleton } from '@/components/primitives/skeleton';
 import { VisuallyHidden } from '@/components/primitives/visually-hidden';
 import { useFetchAuditResourceSummary } from '@/hooks/use-fetch-audit-events';
-import { buildRoute, ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
 import { drawerStateOf } from './audit-event-drawer-state';
 import { AuditEventPayload, CopyPayloadButton } from './audit-event-payload';
@@ -33,6 +31,7 @@ import {
   RESOURCE_DETAILS,
   summarizeUserAgent,
 } from './audit-log-format';
+import { auditResourcePathOf, eventResourcePathOf, linkedPathOf } from './audit-resource-path';
 
 const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
@@ -148,11 +147,6 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
   const isMerged = isMergedUpdate(event);
   const payload = JSON.stringify(event, null, 2);
   const environmentSlug = environments.find((candidate) => candidate._id === event.environment?.id)?.slug;
-  // A duplicated workflow's source opens in the editor of the environment the copy was made in.
-  const sourceWorkflowPath =
-    event.resource.type === AuditResourceTypeEnum.WORKFLOW && environmentSlug
-      ? (id: string) => buildRoute(ROUTES.EDIT_WORKFLOW, { environmentSlug, workflowSlug: id })
-      : undefined;
 
   return (
     <>
@@ -196,9 +190,11 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
             value={
               <span className="flex min-w-0 items-center gap-1.5">
                 <ResourceIcon type={event.resource.type} className="size-4 shrink-0 border-0 bg-transparent" />
-                <span className="min-w-0 truncate" title={auditResourceName(event.resource)}>
-                  {auditResourceName(event.resource)}
-                </span>
+                <ResourceName
+                  name={auditResourceName(event.resource)}
+                  resourceId={event.resource.id}
+                  path={eventResourcePathOf(event, environmentSlug)}
+                />
                 <span className="text-text-soft shrink-0 whitespace-nowrap">
                   {formatAuditResourceType(event.resource.type)}
                 </span>
@@ -209,11 +205,18 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
           {event.resource.identifier && event.resource.identifier !== event.resource.id && (
             <Row label="Identifier" value={event.resource.identifier} code />
           )}
-          <ResourceDetailRow label="Duplicated from" target={duplicatedFromOf(event)} pathOf={sourceWorkflowPath} />
+          {/* A duplicate's source opens in the environment the copy was made in. */}
+          <ResourceDetailRow
+            label="Duplicated from"
+            target={duplicatedFromOf(event)}
+            type={event.resource.type}
+            environmentSlug={environmentSlug}
+          />
           <ResourceDetailRow
             label="Replaced"
             target={previousPrimaryOf(event)}
-            pathOf={(id) => buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId: id })}
+            type={AuditResourceTypeEnum.INTEGRATION}
+            environmentSlug={environmentSlug}
           />
           {isMerged && event.run && (
             <>
@@ -246,39 +249,61 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
 
 /**
  * A detail that names another resource, such as the workflow a duplicate copied or the integration that lost primary.
- * It links to that resource unless the log says it was deleted since.
+ * It links to that resource the way the Resource row does.
  */
 function ResourceDetailRow({
   label,
   target,
-  pathOf,
+  type,
+  environmentSlug,
 }: {
   label: string;
   target: { id?: string; name: string } | undefined;
-  pathOf?: (id: string) => string;
+  type: AuditResourceTypeEnum;
+  environmentSlug: string | undefined;
 }) {
-  const linkedPath = target?.id && pathOf ? pathOf(target.id) : undefined;
-  const { data: summary, isLoading } = useFetchAuditResourceSummary(linkedPath && target?.id ? target.id : '');
-
   if (!target) {
     return null;
   }
-
-  const path = linkedPath && !isLoading && !summary?.isDeleted ? linkedPath : undefined;
 
   return (
     <Row
       label={label}
       value={
-        path ? (
-          <LinkButtonRoot asChild variant="gray" size="sm" underline className="text-paragraph-xs min-w-0 truncate">
-            <Link to={path}>{target.name}</Link>
-          </LinkButtonRoot>
-        ) : (
-          target.name
-        )
+        <ResourceName
+          name={target.name}
+          resourceId={target.id}
+          path={auditResourcePathOf({ ...target, type }, environmentSlug)}
+        />
       }
     />
+  );
+}
+
+/**
+ * A resource's name, which links to the resource's page once the log says the resource is still there. It stays one
+ * element as the link arrives, so the underline fades in under the name instead of the name being swapped.
+ */
+function ResourceName({ name, resourceId, path }: { name: string; resourceId?: string; path: string | undefined }) {
+  const { data: summary } = useFetchAuditResourceSummary(path && resourceId ? resourceId : '');
+  const linkedPath = linkedPathOf(path, summary);
+  const href = useHref(linkedPath ?? '');
+  const followLink = useLinkClickHandler(linkedPath ?? '');
+
+  return (
+    // Without an address the anchor is plain text: it can't be focused and isn't announced as a link.
+    <a
+      href={linkedPath ? href : undefined}
+      onClick={linkedPath ? followLink : undefined}
+      title={name}
+      className={cn(
+        // The gray, underlined LinkButton, whose underline shows only once there is somewhere to go.
+        'min-w-0 truncate underline underline-offset-[3px] outline-hidden transition duration-200 ease-out motion-reduce:transition-none',
+        linkedPath ? 'decoration-current focus-visible:text-text-strong' : 'decoration-transparent'
+      )}
+    >
+      {name}
+    </a>
   );
 }
 
