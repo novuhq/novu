@@ -299,6 +299,16 @@ describe('Inbox components when the environment requires subscriber tokens and t
     await vi.waitFor(() => expect(novuUI.stores.novu().sessionState.kind).toBe('refused'));
     await settle();
     expect(button()?.getAttribute('aria-disabled')).toBe('true');
+    const form = document.createElement('form');
+    const onSubmit = vi.fn((event: Event) => event.preventDefault());
+    form.addEventListener('submit', onSubmit);
+    const host = button()?.closest('div[id], body > div') ?? document.body.lastElementChild;
+    host?.replaceWith(form);
+    if (host) {
+      form.appendChild(host);
+    }
+    button()?.click();
+    expect(onSubmit).not.toHaveBeenCalled();
     button()?.focus();
     expect(document.activeElement).toBe(button());
 

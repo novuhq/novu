@@ -48,6 +48,7 @@ export const Button = (props: ButtonProps) => {
 
   return (
     <button
+      type="button"
       data-variant={props.variant}
       data-size={props.size}
       class={style({

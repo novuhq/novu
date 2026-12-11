@@ -630,7 +630,13 @@ describe('channel connect components when the environment requires subscriber to
       await flush();
       const button = findButton(element);
       expect(button.getAttribute('aria-disabled')).toBe('true');
+      const form = document.createElement('form');
+      const onSubmit = vi.fn((event: Event) => event.preventDefault());
+      form.addEventListener('submit', onSubmit);
+      element.replaceWith(form);
+      form.appendChild(element);
       button.click();
+      expect(onSubmit).not.toHaveBeenCalled();
       button.focus();
       expect(document.activeElement).toBe(button);
       await flush(TOOLTIP_OPEN_DELAY_MS + 50);
