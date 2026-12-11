@@ -5,7 +5,7 @@ import type { Context } from '../../types';
 import { SignedOutError } from '../../utils/errors';
 import { buildDefaultConnectionIdentifier } from '../components/constants';
 import { useNovu } from '../context';
-import { createSignInState } from '../core/stores/events';
+import { createSignInState, isRefusedInDevelopment } from '../core/stores/events';
 import { type SignedInIdentity, useSignedInIdentity } from './useSignedInIdentity';
 
 type ConnectContextProps = {
@@ -40,6 +40,8 @@ const missingSharedContextWarning = (component: string, identity: SignedInIdenti
   return `[Novu] ${component}: "context" is required when connectionMode is "shared". ${advice}`;
 };
 
+export type ConnectBlock = 'missingSharedContext' | 'subscriberTokenRequired';
+
 type ConnectContextOptions = {
   defaultConnectionIdentifierPrefix?: string;
   onError: (error: unknown) => void;
@@ -71,6 +73,14 @@ export const useConnectContext = (
       identity().contextKeys.length === 0 &&
       !context()
   );
+
+  const blockedBy = createMemo((): ConnectBlock | undefined => {
+    if (isRefusedInDevelopment(signInState())) {
+      return 'subscriberTokenRequired';
+    }
+
+    return isMisconfigured() ? 'missingSharedContext' : undefined;
+  });
 
   const ensureSignedIn = (): boolean => {
     const state = signInState();
@@ -124,7 +134,7 @@ export const useConnectContext = (
     connectionIdentifier,
     context,
     contextHash,
-    isMisconfigured,
+    blockedBy,
     isSigningIn,
     ensureSignedIn,
   };

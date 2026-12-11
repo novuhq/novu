@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NovuOptions } from '../../types';
-import { NovuError } from '../../utils/errors';
+import { NovuError, SubscriberTokenRequiredError } from '../../utils/errors';
 import { NovuUI } from '../novuUI';
 import { TOOLTIP_OPEN_DELAY_MS } from './primitives/Tooltip/TooltipRoot';
 import type { novuComponents } from './Renderer';
@@ -568,5 +568,97 @@ describe('channel connect components on a token session', () => {
     novuUI.unmount();
     linkUser.novuUI.unmount();
     warn.mockRestore();
+  });
+});
+
+describe('channel connect components when the environment requires subscriber tokens and the app signs in with a hash', () => {
+  const HASH_OPTIONS: NovuOptions = { applicationIdentifier: 'app', subscriber: 'user_1', subscriberHash: 'sub-hash' };
+  const refusingFetch = (isDevelopmentMode: boolean) => {
+    const requests: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      requests.push(new URL(url).pathname.replace(/^\/v1/, ''));
+
+      return url.includes('/inbox/session')
+        ? ({
+            ok: false,
+            status: 403,
+            json: async () => ({
+              statusCode: 403,
+              error: 'subscriber_token_required',
+              message: 'This environment requires signed subscriber tokens.',
+              isDevelopmentMode,
+            }),
+          } as unknown as Response)
+        : json({ data: [], hasMore: false });
+    });
+
+    return { fetchMock, requests };
+  };
+
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('open', vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    document.body.innerHTML = '';
+  });
+
+  it.each([
+    ['SlackConnectButton', 'onConnectError', {}],
+    ['MsTeamsConnectButton', 'onConnectError', {}],
+    ['TelegramConnectButton', 'onConnectError', {}],
+    ['ConnectChat', 'onConnectError', { connectionIdentifier: 'chat-conn' }],
+    ['SlackLinkUser', 'onLinkError', {}],
+    ['MsTeamsLinkUser', 'onLinkError', {}],
+  ] as const)(
+    '%s in Development is disabled and says what to do, without reporting an error',
+    async (name, onError, props) => {
+      const backend = refusingFetch(true);
+      vi.stubGlobal('fetch', backend.fetchMock);
+      const onErrorSpy = vi.fn();
+      const { novuUI, element } = mount(
+        name,
+        { integrationIdentifier: 'chat-int', ...props, [onError]: onErrorSpy } as never,
+        HASH_OPTIONS
+      );
+
+      await vi.waitFor(() => expect(novuUI.stores.novu().sessionState.kind).toBe('refused'));
+      await flush();
+      expect(findButton(element).disabled).toBe(true);
+      findButton(element).click();
+      findButton(element).dispatchEvent(new MouseEvent('mouseenter'));
+      await flush(TOOLTIP_OPEN_DELAY_MS + 50);
+
+      expect(document.querySelector('[data-localization="subscriberTokenRequired.title"]')).not.toBeNull();
+      expect(document.querySelector('[data-localization="subscriberTokenRequired.description"]')).not.toBeNull();
+      expect(document.querySelector('[data-localization="subscriberTokenRequired.link"]')).toBeNull();
+      expect(backend.requests).toEqual(['/inbox/session']);
+
+      novuUI.unmount();
+    }
+  );
+
+  it('SlackConnectButton in Production stays enabled and reports a SubscriberTokenRequiredError', async () => {
+    const backend = refusingFetch(false);
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const onConnectError = vi.fn();
+    const { novuUI, element } = mount(
+      'SlackConnectButton',
+      { integrationIdentifier: 'slack-int', onConnectError },
+      HASH_OPTIONS
+    );
+
+    await vi.waitFor(() => expect(onConnectError).toHaveBeenCalledTimes(1));
+    const error = onConnectError.mock.calls[0][0];
+    expect(error).toBeInstanceOf(SubscriberTokenRequiredError);
+    expect(error.isDevelopmentMode).toBe(false);
+    expect(findButton(element).disabled).toBe(false);
+    expect(document.body.textContent).not.toContain('Subscriber token required');
+
+    novuUI.unmount();
   });
 });
