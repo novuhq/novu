@@ -1,9 +1,18 @@
 import { createHash } from 'node:crypto';
 import type { MessageTemplateEntity, NotificationStepData, NotificationTemplateEntity } from '@novu/dal';
-import { AuditActionEnum, AuditResourceTypeEnum, type IAuditEventResource, isRecord } from '@novu/shared';
+import {
+  ApiAuthSchemeEnum,
+  AuditActionEnum,
+  AuditActorTypeEnum,
+  AuditResourceTypeEnum,
+  type IAuditEventResource,
+  isRecord,
+  type UserSessionData,
+  WorkflowCreationSourceEnum,
+} from '@novu/shared';
 import type { WorkflowWithPreferencesResponseDto } from '../../dtos/get-workflow-with-preferences.dto';
 import type { WorkflowResponseDto } from '../../dtos/workflow/workflow-response.dto';
-import type { AuditScopedReport } from '../../services/audit-log/audit-log.types';
+import type { AuditActorInput, AuditScopedReport } from '../../services/audit-log/audit-log.types';
 
 type StoredWorkflow = Pick<
   NotificationTemplateEntity,
@@ -28,6 +37,25 @@ export type WorkflowEntityAuditViewOptions = {
   /** Compares the preferences set on the workflow: only when both sides were read for it, as a code sync's aren't. */
   withPreferences?: boolean;
 };
+
+/**
+ * Who the audit log credits with a workflow the dashboard creates for its Copilot to build, which it marks with the
+ * `ai` creation source: the signed-in person through the Copilot, or Novu support while signed in as them. The source
+ * is the client's word, so it changes only how the change reached Novu, and only for a person's own session: a
+ * secret key, MCP or the Copilot's own calls keep the actor and source their request gives them.
+ */
+export function copilotCreationActorOf(
+  user: Pick<UserSessionData, '_id' | 'scheme' | 'impersonatorId'>,
+  creationSource: WorkflowCreationSourceEnum | undefined
+): AuditActorInput | undefined {
+  if (creationSource !== WorkflowCreationSourceEnum.AI || user.scheme !== ApiAuthSchemeEnum.BEARER) {
+    return undefined;
+  }
+
+  return user.impersonatorId
+    ? { type: AuditActorTypeEnum.NOVU_SUPPORT, id: user.impersonatorId, actingAs: { id: user._id } }
+    : { type: AuditActorTypeEnum.MEMBER, id: user._id };
+}
 
 /** A workflow in the audit log, named as people know it: by its identifier and name. */
 export function workflowResource(workflow: {

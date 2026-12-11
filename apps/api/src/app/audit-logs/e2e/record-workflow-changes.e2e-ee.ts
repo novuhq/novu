@@ -1,6 +1,13 @@
 import { MessageTemplateRepository } from '@novu/dal';
 import { workflow } from '@novu/framework';
-import { AuditActionEnum, AuditResourceTypeEnum, StepTypeEnum, WorkflowCreationSourceEnum } from '@novu/shared';
+import {
+  AuditActionEnum,
+  AuditActorTypeEnum,
+  AuditResourceTypeEnum,
+  AuditSourceEnum,
+  StepTypeEnum,
+  WorkflowCreationSourceEnum,
+} from '@novu/shared';
 import { NotificationTemplateService } from '@novu/testing';
 import { expect } from 'chai';
 import getPort from 'get-port';
@@ -78,6 +85,65 @@ describe('Audit log: workflows #novu-v2', () => {
       name: 'Welcome email',
     });
     await expectNoAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+  });
+
+  describe('a workflow the dashboard creates for the Copilot to build', () => {
+    const FROM = { ip: '198.51.100.21', userAgent: 'audit-e2e/1.0' };
+
+    /** The empty workflow the guided tab creates, from `FROM`, marked with `creationSource` as the dashboard marks it. */
+    function createFromDashboard(creationSource?: WorkflowCreationSourceEnum, authorization?: string) {
+      const request = session()
+        .testAgent.post('/v2/workflows')
+        .set('User-Agent', FROM.userAgent)
+        .set('CF-Connecting-IP', FROM.ip)
+        .set('X-Forwarded-For', FROM.ip);
+
+      return (authorization ? request.set('Authorization', authorization) : request)
+        .send({
+          name: 'Forgot password',
+          workflowId: 'forgot-password',
+          active: true,
+          steps: [],
+          ...(creationSource ? { __source: creationSource } : {}),
+        })
+        .expect(201);
+    }
+
+    it('records it as made by the member through the Copilot, from their IP and browser', async () => {
+      await createFromDashboard(WorkflowCreationSourceEnum.AI);
+
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_CREATED);
+      expect(event.actor).to.deep.include({ type: AuditActorTypeEnum.MEMBER, id: session().user._id });
+      expect(event).to.deep.include({ source: AuditSourceEnum.COPILOT, ip: FROM.ip, userAgent: FROM.userAgent });
+      expect(event.resource).to.deep.include({ identifier: 'forgot-password', name: 'Forgot password' });
+    });
+
+    it('records any other creation source as the dashboard', async () => {
+      await createFromDashboard(WorkflowCreationSourceEnum.DASHBOARD);
+
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_CREATED);
+      expectMemberFromDashboard(event, session());
+      expect(event).to.deep.include({ ip: FROM.ip, userAgent: FROM.userAgent });
+    });
+
+    it('records Novu support, signed in as the member, through the Copilot', async () => {
+      await session().updateEETokenClaims({ act: { sub: 'user_novu_staff' } });
+
+      await createFromDashboard(WorkflowCreationSourceEnum.AI);
+
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_CREATED);
+      expect(event.actor).to.deep.include({ type: AuditActorTypeEnum.NOVU_SUPPORT, id: 'user_novu_staff' });
+      expect(event.actor.actingAs).to.deep.include({ id: session().user._id });
+      expect(event).to.deep.include({ source: AuditSourceEnum.COPILOT, ip: FROM.ip, userAgent: FROM.userAgent });
+    });
+
+    it('keeps a secret key as the actor, whatever creation source its request names', async () => {
+      await createFromDashboard(WorkflowCreationSourceEnum.AI, `ApiKey ${session().apiKey}`);
+
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_CREATED);
+      expect(event.actor).to.deep.include({ type: AuditActorTypeEnum.SECRET_KEY });
+      expect(event.source).to.equal(AuditSourceEnum.API);
+    });
   });
 
   it("records a save with the settings and the steps' content it changed", async () => {

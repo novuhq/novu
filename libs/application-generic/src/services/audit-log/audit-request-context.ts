@@ -44,7 +44,7 @@ export function runWithAuditRequest<T>(
  *
  * The request's IP and browser are left out, since such a request is usually Novu's own. Pass
  * `keepRequestOrigin` when the request does come from the person: a setup page opened from a link with no one
- * signed in.
+ * signed in. Inside another actor's run, that is the request the outer actor kept, if it kept one.
  */
 export function runAsAuditActor<T>(
   actor: AuditActorInput,
@@ -53,7 +53,8 @@ export function runAsAuditActor<T>(
   options: { keepRequestOrigin?: boolean } = {}
 ): T {
   const current = storage.getStore();
-  const origin = options.keepRequestOrigin && current?.kind === 'request' ? current : undefined;
+  const request = current?.kind === 'request' ? current : current?.origin;
+  const origin = options.keepRequestOrigin ? request : undefined;
 
   return storage.run({ kind: 'actor', actor, source, ...(origin ? { origin } : {}) }, callback);
 }

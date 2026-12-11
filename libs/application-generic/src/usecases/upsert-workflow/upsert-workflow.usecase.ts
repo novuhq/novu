@@ -11,6 +11,7 @@ import {
 import {
   AGENTS_ORG_FUNNEL_EVENTS,
   AuditActionEnum,
+  AuditSourceEnum,
   buildWorkflowPreferences,
   ControlValuesLevelEnum,
   isRecord,
@@ -32,7 +33,7 @@ import { WorkflowResponseDto } from '../../dtos/workflow/workflow-response.dto';
 import { Instrument, InstrumentUsecase } from '../../instrumentation';
 import { ChatControlType, EmailControlType } from '../../schemas/control';
 import { AnalyticsService } from '../../services';
-import { AuditLogService, type AuditScope, runWithoutAuditRecording } from '../../services/audit-log';
+import { AuditLogService, type AuditScope, runAsAuditActor, runWithoutAuditRecording } from '../../services/audit-log';
 import { ResourceValidatorService } from '../../services/resource-validator.service';
 import {
   computeWorkflowStatus,
@@ -57,6 +58,7 @@ import { PreviewCommand, PreviewUsecase } from '../preview';
 import { UpdateWorkflowCommandV0, UpdateWorkflowV0 } from '../update-workflow-v0';
 import { UpsertControlValuesCommand, UpsertControlValuesUseCase } from '../upsert-control-values';
 import {
+  copilotCreationActorOf,
   GetWorkflowByIdsCommand,
   GetWorkflowByIdsUseCase,
   workflowAuditView,
@@ -199,6 +201,7 @@ export class UpsertWorkflowUseCase {
     } finally {
       await this.recordSave(audit, {
         user: command.user,
+        creationSource: resolvedCommand.workflowDto.__source,
         savedWorkflowId: upsertedWorkflow._id,
         existingWorkflow,
         workflowBefore,
@@ -245,12 +248,14 @@ export class UpsertWorkflowUseCase {
     audit: AuditScope,
     {
       user,
+      creationSource,
       savedWorkflowId,
       existingWorkflow,
       workflowBefore,
       workflowAfter,
     }: {
       user: UpsertWorkflowCommand['user'];
+      creationSource: UpsertWorkflowCommand['workflowDto']['__source'];
       savedWorkflowId: string;
       existingWorkflow: NotificationTemplateEntity | null;
       workflowBefore: WorkflowResponseDto | undefined;
@@ -286,11 +291,18 @@ export class UpsertWorkflowUseCase {
         workflowStatusReport(environmentId, workflowResource(after), existingWorkflow.active, after.active)
       );
     } else {
-      await audit.record(() => ({
-        action: AuditActionEnum.WORKFLOW_CREATED,
-        environmentId,
-        resource: workflowResource(after),
-      }));
+      const recordCreated = () =>
+        audit.record(() => ({
+          action: AuditActionEnum.WORKFLOW_CREATED,
+          environmentId,
+          resource: workflowResource(after),
+        }));
+      const copilotActor = copilotCreationActorOf(user, creationSource);
+
+      // A workflow made for the Copilot to build is the person's own request, so its IP and browser stay on the event.
+      await (copilotActor
+        ? runAsAuditActor(copilotActor, AuditSourceEnum.COPILOT, recordCreated, { keepRequestOrigin: true })
+        : recordCreated());
     }
   }
 
