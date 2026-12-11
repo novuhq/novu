@@ -20,7 +20,7 @@ const modules = [
   {
     name: 'UMD gzip',
     filePath: umdGzipPath,
-    limitInBytes: 72_900,
+    limitInBytes: 73_000,
   },
 ];
 

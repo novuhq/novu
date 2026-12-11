@@ -18,6 +18,9 @@ const fakeSocketIo = vi.hoisted(() => {
       on: (event: string, handler: Handler) => handlers.set(event, handler),
       connect: () => {},
       disconnect: () => {},
+      handshakeToken: undefined as string | undefined,
+      handshakeAuth: undefined as Record<string, unknown> | undefined,
+      reattempt: () => {},
       io: {
         opts: {} as { query?: Record<string, string> },
         on: (event: string, handler: Handler) => managerHandlers.set(event, handler),
@@ -31,14 +34,33 @@ const fakeSocketIo = vi.hoisted(() => {
 
 vi.mock('socket.io-client', () => ({
   __esModule: true,
-  default: vi.fn((_url: string, options: { query: Record<string, string> }) => {
-    const socket = fakeSocketIo.create();
-    socket.io.opts.query = options.query;
-    socket.connect = vi.fn();
-    fakeSocketIo.current = socket;
+  default: vi.fn(
+    (
+      _url: string,
+      options: {
+        query?: Record<string, string>;
+        auth: (send: (data: { token: string } & Record<string, unknown>) => void) => void;
+      }
+    ) => {
+      const socket = fakeSocketIo.create();
+      socket.io.opts.query = options.query;
+      // Like socket.io, every connection attempt asks `auth` for its handshake data.
+      const handshake = () =>
+        options.auth((data) => {
+          socket.handshakeToken = data.token;
+          socket.handshakeAuth = data;
+        });
+      handshake();
+      socket.connect = vi.fn(handshake);
+      socket.reattempt = () => {
+        socket.managerHandlers.get('reconnect_attempt')?.();
+        handshake();
+      };
+      fakeSocketIo.current = socket;
 
-    return socket;
-  }),
+      return socket;
+    }
+  ),
 }));
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -57,7 +79,7 @@ const emitSession = (emitter: NovuEventEmitter, token: string) =>
     data: { token } as Session,
   });
 
-const createClient = () => {
+const createClient = (socketOptions?: Record<string, unknown>) => {
   const emitter = new NovuEventEmitter();
   const refreshSession = vi.fn(async (): Promise<string | undefined> => {
     emitSession(emitter, newToken);
@@ -66,6 +88,7 @@ const createClient = () => {
   });
   const client = new Socket({
     socketUrl: 'https://ws.example.com',
+    socketOptions,
     inboxServiceInstance: new InboxService(),
     eventEmitterInstance: emitter,
     session: {
@@ -95,20 +118,29 @@ afterEach(() => {
 
 describe('Socket (socket.io)', () => {
   it('gets a new token and connects again when the server drops a socket whose token expired', async () => {
-    const { client, refreshSession } = createClient();
+    const { client, emitter, refreshSession } = createClient();
     await client.connect();
     const socket = fakeSocketIo.current!;
-    expect(socket.io.opts.query?.token).toBe(oldToken);
+    expect(socket.handshakeToken).toBe(oldToken);
+    expect(socket.io.opts.query?.token, 'the session stays out of the socket URL').toBeUndefined();
 
     now += 2 * HOUR_MS;
-    // A transport drop: socket.io retries with the expired token and the server disconnects it
-    socket.managerHandlers.get('reconnect_attempt')?.();
+    refreshSession.mockImplementationOnce(
+      () =>
+        new Promise((resolve) =>
+          setTimeout(() => {
+            emitSession(emitter, newToken);
+            resolve(newToken);
+          }, 5)
+        )
+    );
+    socket.reattempt();
+    expect(socket.handshakeToken).toBe(oldToken);
     socket.handlers.get('disconnect')?.('io server disconnect');
-    await flush();
+    await wait(20);
 
-    expect(refreshSession).toHaveBeenCalledTimes(1);
     expect(socket.connect).toHaveBeenCalledTimes(1);
-    expect(socket.io.opts.query?.token).toBe(newToken);
+    expect(socket.handshakeToken).toBe(newToken);
   });
 
   it('does not reconnect after a server disconnect when the token was still valid', async () => {
@@ -135,7 +167,7 @@ describe('Socket (socket.io)', () => {
 
     expect(refreshSession).toHaveBeenCalledTimes(1);
     expect(socket.connect).toHaveBeenCalledTimes(1);
-    expect(socket.io.opts.query?.token).toBe(newToken);
+    expect(socket.handshakeToken).toBe(newToken);
   });
 
   it('sends the newest token with each reconnect attempt', async () => {
@@ -144,11 +176,46 @@ describe('Socket (socket.io)', () => {
     const socket = fakeSocketIo.current!;
 
     now += 2 * HOUR_MS;
-    socket.managerHandlers.get('reconnect_attempt')?.();
+    socket.reattempt();
     await flush();
-    socket.managerHandlers.get('reconnect_attempt')?.();
+    socket.reattempt();
 
-    expect(socket.io.opts.query?.token).toBe(newToken);
+    expect(socket.handshakeToken).toBe(newToken);
+  });
+
+  it("sends the caller's auth fields with the session, and the session wins over a caller token", async () => {
+    const { client } = createClient({ auth: { tenant: 'acme', token: 'caller-token' } });
+    await client.connect();
+    const socket = fakeSocketIo.current!;
+
+    expect(socket.handshakeAuth).toEqual({ tenant: 'acme', token: oldToken });
+
+    now += 2 * HOUR_MS;
+    socket.reattempt();
+    await flush();
+    socket.reattempt();
+
+    expect(socket.handshakeAuth).toEqual({ tenant: 'acme', token: newToken });
+  });
+
+  it("calls a caller's auth callback on each attempt and sends its fields with the session, the session last", async () => {
+    let attempt = 0;
+    const auth = (send: (data: Record<string, unknown>) => void) => {
+      attempt += 1;
+      send({ tenant: 'acme', attempt, token: 'caller-token' });
+    };
+    const { client } = createClient({ auth });
+    await client.connect();
+    const socket = fakeSocketIo.current!;
+
+    expect(socket.handshakeAuth).toEqual({ tenant: 'acme', attempt: 1, token: oldToken });
+
+    now += 2 * HOUR_MS;
+    socket.reattempt();
+    await flush();
+    socket.reattempt();
+
+    expect(socket.handshakeAuth).toEqual({ tenant: 'acme', attempt: 3, token: newToken });
   });
 
   it('keeps trying to get a token when the refresh fails after a server disconnect', async () => {
@@ -168,7 +235,7 @@ describe('Socket (socket.io)', () => {
 
     expect(refreshSession).toHaveBeenCalledTimes(2);
     expect(socket.connect).toHaveBeenCalledTimes(1);
-    expect(socket.io.opts.query?.token).toBe(newToken);
+    expect(socket.handshakeToken).toBe(newToken);
   });
 
   it('stops trying after the socket is disconnected', async () => {

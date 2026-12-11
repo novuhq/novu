@@ -37,14 +37,19 @@ class FakeWebSocket extends EventTarget {
   extensions = '';
   protocol = '';
   url: string;
+  /** The session the SDK offers as the `novu.session.<jwt>` subprotocol, as the socket worker reads it. */
+  token: string | null;
 
-  constructor(url: string) {
+  constructor(url: string, protocols?: string | string[]) {
     super();
     this.url = url;
+    const offered = ([] as string[]).concat(protocols ?? []);
+    this.token = offered.find((p) => p.startsWith('novu.session.'))?.slice('novu.session.'.length) ?? null;
     FakeWebSocket.instances.push(this);
     setTimeout(() => {
       if (this.readyState !== FakeWebSocket.CONNECTING) return;
       this.readyState = FakeWebSocket.OPEN;
+      this.protocol = offered[0] ?? '';
       this.dispatchEvent(new Event('open'));
     }, 0);
   }
@@ -393,7 +398,7 @@ describe('switching the context of a token source', () => {
     expect(state.notifications).toEqual(['globex_dana_notification']);
     expect(acme.socket?.readyState).toBe(FakeWebSocket.CLOSED);
     const openSockets = FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED);
-    expect(openSockets.map((ws) => tenantOf(new URL(ws.url).searchParams.get('token') ?? ''))).toEqual(['globex']);
+    expect(openSockets.map((ws) => tenantOf(ws.token ?? ''))).toEqual(['globex']);
   });
 
   it("shows the token route's refusal instead of the old context's data", async () => {
@@ -836,9 +841,7 @@ describe('hooks under a token source', () => {
     const refetchesAfterEventFor = async (user: string) => {
       const countRequests = () => requests.filter((request) => request.url.includes('/notifications/count'));
       const before = countRequests().length;
-      const socket = FakeWebSocket.instances.find(
-        (ws) => subscriberOf(new URL(ws.url).searchParams.get('token') ?? '') === user
-      );
+      const socket = FakeWebSocket.instances.find((ws) => subscriberOf(ws.token ?? '') === user);
       socket?.dispatchEvent(
         new MessageEvent('message', {
           data: JSON.stringify({ event: 'unread_count_changed', data: { counts: { total: 3, severity: {} } } }),
@@ -1445,7 +1448,7 @@ describe('signing out, a failed sign-in, and the next user, end to end', () => {
         />
       </NovuProvider>
     );
-    const subscriberOfSocket = (ws: FakeWebSocket) => subscriberOf(new URL(ws.url).searchParams.get('token') ?? '');
+    const subscriberOfSocket = (ws: FakeWebSocket) => subscriberOf(ws.token ?? '');
     let socketsBeforeSignOut = Number.POSITIVE_INFINITY;
     const timeline: Array<Record<string, unknown>> = [];
     const record = (stage: string) => {
