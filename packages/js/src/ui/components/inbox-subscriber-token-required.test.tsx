@@ -35,6 +35,7 @@ const REFUSAL = {
 const createBackend = ({ isDevelopmentMode }: { isDevelopmentMode?: boolean }) => {
   let refusing = true;
   let refusingBearer = false;
+  let held: Promise<void> | undefined;
   const sessionRequests: unknown[] = [];
 
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -46,6 +47,7 @@ const createBackend = ({ isDevelopmentMode }: { isDevelopmentMode?: boolean }) =
     if (path === '/inbox/session') {
       const body = JSON.parse(String(init?.body));
       sessionRequests.push(body);
+      await held;
       if (refusing && !body.subscriberToken) {
         return respond(403, {
           statusCode: 403,
@@ -86,6 +88,17 @@ const createBackend = ({ isDevelopmentMode }: { isDevelopmentMode?: boolean }) =
     },
     refuseBearer: (refuse: boolean) => {
       refusingBearer = refuse;
+    },
+    holdSessions: () => {
+      let release = () => {};
+      held = new Promise((resolve) => {
+        release = resolve;
+      });
+
+      return () => {
+        held = undefined;
+        release();
+      };
     },
   };
 };
@@ -192,6 +205,27 @@ describe('Inbox components when the environment requires subscriber tokens and t
       novuUI.unmount();
     });
   });
+
+  it.each(['Notifications', 'Preferences'] as const)(
+    '%s shows neither notice nor empty state while "Try again" runs',
+    async (name) => {
+      const backend = createBackend({ isDevelopmentMode: true });
+      vi.stubGlobal('fetch', backend.fetchMock);
+      const { novuUI, element } = mount(name, HASH);
+      await vi.waitFor(() => expect(docsLink(element)).not.toBeNull());
+
+      const release = backend.holdSessions();
+      retryButton(element)?.click();
+      await settle();
+
+      expect(backend.sessionRequests).toHaveLength(2);
+      expect(showsAnEmptyState(element)).toBe(false);
+      expect(docsLink(element)).toBeNull();
+
+      release();
+      novuUI.unmount();
+    }
+  );
 
   it('does not ask for a session again on its own after a refusal', async () => {
     const backend = createBackend({ isDevelopmentMode: true });

@@ -20,6 +20,11 @@ const sessionFailure = (error: unknown) => {
   );
 };
 
+const unwrapRefusal = <R extends { error?: unknown }>(result: R): R =>
+  result.error instanceof NovuError && result.error.originalError instanceof SubscriberTokenRequiredError
+    ? { ...result, error: result.error.originalError }
+    : result;
+
 export class BaseModule {
   _inboxService: InboxService;
   _emitter: NovuEventEmitter;
@@ -39,7 +44,7 @@ export class BaseModule {
       if (data) {
         this.onSessionSuccess(data);
         this.#callsQueue.forEach(async ({ fn, resolve }) => {
-          resolve(await fn());
+          resolve(unwrapRefusal((await fn()) as { error?: unknown }));
         });
         this.#callsQueue = [];
       } else if (error) {
@@ -56,7 +61,7 @@ export class BaseModule {
 
   async callWithSession<T, E = NovuError>(fn: () => Result<T, E>): Result<T, E> {
     if (this._inboxService.isSessionInitialized) {
-      return fn();
+      return unwrapRefusal(await fn());
     }
 
     this.#sessionError ??= this._inboxService.sessionFailure;

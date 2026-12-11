@@ -80,7 +80,7 @@ export const createIdentityKey = (novu: Accessor<Novu>) => createNovuReading(nov
 const readSignIn = (current: Novu): SessionState => {
   const state = current.sessionState;
 
-  return current.subscriberId === undefined || state.kind === 'refused' ? state : { kind: 'active' };
+  return current.session === undefined || state.kind === 'refused' ? state : { kind: 'active' };
 };
 
 export const isRefusedInDevelopment = (state: SessionState) =>

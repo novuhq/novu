@@ -19,7 +19,7 @@ import type {
   WebChatPlanLimitError,
 } from '@novu/js';
 import { NovuError } from '@novu/js';
-import { getIdentityKey, getSubscriberTokenRefusal } from '@novu/js/internal';
+import { getIdentityKey, getSubscriberTokenRefusal, subscribeToSignIn } from '@novu/js/internal';
 import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useDataRef } from './internal/useDataRef';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
@@ -426,7 +426,16 @@ export const useWebChat = (props: UseWebChatProps): UseWebChatResult => {
   }, [webChatReady, sharedRuntime, novu, agentId, conversationIdProp, agentHash, createEpoch, managedRuntimeKey]);
 
   const runtime = sharedRuntime ?? (managedRuntime?.key === managedRuntimeKey ? managedRuntime.runtime : null);
-  const refusal = runtime ? undefined : getSubscriberTokenRefusal(novu);
+  const refusal = useSyncExternalStore(
+    useCallback((onChange: () => void) => subscribeToSignIn(novu, onChange), [novu]),
+    () => getSubscriberTokenRefusal(novu),
+    () => undefined
+  );
+  useEffect(() => {
+    if (refusal) {
+      propsRef.current.onError?.(refusal);
+    }
+  }, [refusal, propsRef]);
 
   const loadNotifiedRef = useRef(false);
   const replayedActionsRef = useRef(false);
