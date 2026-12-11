@@ -19,7 +19,7 @@ import type {
   WebChatPlanLimitError,
 } from '@novu/js';
 import { NovuError } from '@novu/js';
-import { getIdentityKey } from '@novu/js/internal';
+import { getIdentityKey, getSubscriberTokenRefusal } from '@novu/js/internal';
 import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useDataRef } from './internal/useDataRef';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
@@ -426,6 +426,7 @@ export const useWebChat = (props: UseWebChatProps): UseWebChatResult => {
   }, [webChatReady, sharedRuntime, novu, agentId, conversationIdProp, agentHash, createEpoch, managedRuntimeKey]);
 
   const runtime = sharedRuntime ?? (managedRuntime?.key === managedRuntimeKey ? managedRuntime.runtime : null);
+  const refusal = runtime ? undefined : getSubscriberTokenRefusal(novu);
 
   const loadNotifiedRef = useRef(false);
   const replayedActionsRef = useRef(false);
@@ -483,6 +484,7 @@ export const useWebChat = (props: UseWebChatProps): UseWebChatResult => {
       if (!runtime) {
         const error =
           webChatLoadError ??
+          refusal ??
           new NovuError(
             isWebChatLoading ? 'Web Chat is still loading' : 'Web Chat runtime is unavailable',
             new Error('Web Chat runtime is not ready')
@@ -499,7 +501,7 @@ export const useWebChat = (props: UseWebChatProps): UseWebChatResult => {
 
       return response;
     },
-    [runtime, webChatLoadError, isWebChatLoading, propsRef]
+    [runtime, webChatLoadError, refusal, isWebChatLoading, propsRef]
   );
 
   const refetch = useCallback(async () => {
@@ -572,8 +574,8 @@ export const useWebChat = (props: UseWebChatProps): UseWebChatResult => {
     messages: [...snapshot.messages],
     pendingActions: [...snapshot.pendingActions],
     conversationId: snapshot.conversationId,
-    error: webChatLoadError ?? (snapshot.error as UseWebChatResult['error']),
-    isLoading: !webChatLoadError && (isWebChatLoading || snapshot.status === 'loading'),
+    error: webChatLoadError ?? refusal ?? (snapshot.error as UseWebChatResult['error']),
+    isLoading: !webChatLoadError && !refusal && (isWebChatLoading || snapshot.status === 'loading'),
     isRunning: snapshot.run.isRunning,
     isStopping: snapshot.run.isStopping,
     typing: snapshot.run.typing,

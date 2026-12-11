@@ -214,6 +214,7 @@ export {
   pendingActionKey,
   SeverityLevelEnum,
   SignedOutError,
+  SubscriberTokenRequiredError,
   SubscriptionNotAllowedError,
   WebChatPlanLimitError,
   WorkflowCriticalityEnum,

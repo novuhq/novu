@@ -1,7 +1,7 @@
 import { InboxService } from './api';
 import { NovuEventEmitter } from './event-emitter';
 import { Result, Session } from './types';
-import { NovuError, SignedOutError } from './utils/errors';
+import { NovuError, SignedOutError, SubscriberTokenRequiredError } from './utils/errors';
 
 interface CallQueueItem {
   fn: () => Promise<unknown>;
@@ -9,11 +9,16 @@ interface CallQueueItem {
   reject: (reason?: unknown) => void;
 }
 
-const sessionFailure = (error: unknown) =>
-  new NovuError(
+const sessionFailure = (error: unknown) => {
+  if (error instanceof SubscriberTokenRequiredError) {
+    return error;
+  }
+
+  return new NovuError(
     error instanceof SignedOutError ? error.message : 'Failed to initialize session, please contact the support',
     error
   );
+};
 
 export class BaseModule {
   _inboxService: InboxService;
@@ -54,10 +59,7 @@ export class BaseModule {
       return fn();
     }
 
-    // A module created after the sign-out did not hear it.
-    if (!this.#sessionError && this._inboxService.isSignedOut) {
-      this.#sessionError = new SignedOutError();
-    }
+    this.#sessionError ??= this._inboxService.sessionFailure;
     if (this.#sessionError && this._inboxService.retrySignIn()) {
       this.#sessionError = undefined;
     }

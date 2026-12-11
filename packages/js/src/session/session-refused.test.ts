@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Novu } from '../novu';
+import { SubscriberTokenRequiredError } from '../utils/errors';
 
 const REFUSAL = {
   statusCode: 403,
@@ -7,10 +8,10 @@ const REFUSAL = {
   message: 'This environment requires signed subscriber tokens, and this session has none. See https://docs.novu.co/x',
 };
 
-const refuseEverySession = () => {
+const refuseEverySession = (extra: Record<string, unknown> = {}) => {
   const fetchMock = vi.fn(async (url: string) => {
     if (url.includes('/inbox/session')) {
-      return { ok: false, status: 403, json: async () => REFUSAL } as unknown as Response;
+      return { ok: false, status: 403, json: async () => ({ ...REFUSAL, ...extra }) } as unknown as Response;
     }
 
     return { ok: true, status: 200, json: async () => ({ data: [] }) } as unknown as Response;
@@ -43,6 +44,19 @@ describe('a session refused because the environment requires signed subscriber t
 
     const printed = consoleError.mock.calls.map(([message]: unknown[]) => String(message));
     expect(printed).toEqual([`[Novu] Inbox session refused. ${REFUSAL.message}`]);
+  });
+
+  it.each([
+    ['Development', { isDevelopmentMode: true }, true],
+    ['Production', { isDevelopmentMode: false }, false],
+    ['an API that does not say', {}, false],
+  ])('fails calls with a SubscriberTokenRequiredError for %s', async (_, extra, isDevelopmentMode) => {
+    refuseEverySession(extra);
+
+    const { error } = await createNovu('refused_typed').notifications.list();
+
+    expect(error).toBeInstanceOf(SubscriberTokenRequiredError);
+    expect((error as SubscriberTokenRequiredError).isDevelopmentMode).toBe(isDevelopmentMode);
   });
 
   it('prints nothing for another refusal', async () => {

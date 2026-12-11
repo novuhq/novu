@@ -84,6 +84,7 @@ export const useConnectContext = (
 
         return false;
       case 'unavailable':
+      case 'refused':
         void novu().signIn();
 
         return false;
@@ -97,7 +98,7 @@ export const useConnectContext = (
 
   createEffect(
     on(signInState, (state) => {
-      if (state.kind === 'unavailable') {
+      if (state.kind === 'unavailable' || state.kind === 'refused') {
         untrack(() => onError(state.error));
       }
     })
