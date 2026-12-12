@@ -1,14 +1,15 @@
 import {
 	authorizationServerMetadataHandler,
+	clerkInstrumentHandler,
 	type McpAuthOptions,
-	mcpAuth,
 	protectedResourceMetadataHandler,
 } from "@clerk/mcp-tools/hono";
 import type { Context, MiddlewareHandler } from "hono";
+import { propsFor } from "./server/props";
+import type { ServeMcp } from "./server/stateless";
 import { isOAuthToken, NovuApiUtils } from "./utils/api";
 
-/** `token` is the credential the Durable Object session relays to the Novu API. */
-export type AppEnv = { Bindings: Env; Variables: { token: string | null } };
+export type AppEnv = { Bindings: Env };
 
 // Scopes the 401 challenge asks for, and the protected resource metadata
 // lists. user:org:read first so clients that truncate scope lists still pick
@@ -27,17 +28,22 @@ function isOAuthEnabled(env: Env): boolean {
 }
 
 /**
- * Options shared by `mcpAuth` and the protected resource metadata, so the
- * metadata lists the scopes the challenge asks for.
+ * Options shared by `clerkInstrumentHandler` and the protected resource
+ * metadata, so the metadata lists the scopes the challenge asks for and names
+ * the exact resource tokens are checked against.
  */
 function clerkAuthOptions(origin: string): McpAuthOptions {
 	return {
 		challengeScopes: [...OAUTH_SCOPES],
-		// An unauthenticated `initialize` would open a Durable Object session with
-		// no credential, so every MCP request needs a token.
+		// Every MCP request needs a token: no tool works without a credential.
 		discoverable: false,
-		// RFC 9728: the resource is the MCP endpoint, which is the origin root.
-		// Clerk accepts a token whose `aud` is this URL with or without the slash.
+		// Reports tool calls and 401/403/421 answers to the Clerk instance of
+		// CLERK_SECRET_KEY, in its MCP analytics and audit log.
+		reporting: true,
+		// RFC 9728: the resource is the MCP endpoint, which is the origin root
+		// (https://mcp.novu.co on the US deployment). Clerk requires it in the
+		// token's `aud`, with or without the trailing slash, so a token issued for
+		// another region or server is refused.
 		resourceUrl: origin,
 	};
 }
@@ -59,7 +65,6 @@ function perOrigin<T>(build: (origin: string) => T): (c: Context) => T {
 	};
 }
 
-const clerkAuthFor = perOrigin((origin) => mcpAuth(clerkAuthOptions(origin)));
 const protectedResourceMetadataFor = perOrigin((origin) =>
 	protectedResourceMetadataHandler(clerkAuthOptions(origin)),
 );
@@ -102,7 +107,7 @@ function serviceUnavailableResponse(): Response {
 	);
 }
 
-/** Reads a bearer token the way Clerk's `mcpAuth` does: any case, any whitespace. */
+/** Reads a bearer token the way Clerk does: any case, any whitespace. */
 function readBearerToken(header: string | undefined): string | null {
 	const [scheme, token, ...rest] = (header ?? "").trim().split(/\s+/);
 	return scheme?.toLowerCase() === "bearer" && token && rest.length === 0 ? token : null;
@@ -142,32 +147,68 @@ async function probeApiKey(
 	return null;
 }
 
+/** A compact JWS: three base64url segments. Novu API keys never have dots. */
+const JWT_PATTERN = /^[\w-]+\.[\w-]+\.[\w-]+$/;
+
 /**
- * Decides how the request authenticates and sets `token` for the session.
- * Clerk's `mcpAuth` verifies OAuth access tokens, audience included, and sends
- * the 401 challenge when there is no token. Novu API keys share the `Bearer`
- * scheme, so any token that isn't a Clerk OAuth token is probed against the
- * Novu API instead; with OAuth off, that is every token.
+ * Tokens Clerk judges: opaque OAuth access tokens, and any JWT. A JWT is never
+ * a Novu API key, so it is either a JWT-format OAuth access token or something
+ * Clerk refuses, such as a Clerk session token, which `acceptsToken:
+ * 'oauth_token'` rejects with an `invalid_token` challenge.
  */
-export const authenticate: MiddlewareHandler<AppEnv> = async (c, next) => {
-	const token = readBearerToken(c.req.header("authorization"));
+function isClerkToken(token: string): boolean {
+	return isOAuthToken(token) || JWT_PATTERN.test(token);
+}
 
-	if (isOAuthEnabled(c.env) && (!token || isOAuthToken(token))) {
-		return clerkAuthFor(c)(c, async () => {
-			c.set("token", c.get("mcpAuth")?.token ?? null);
-			await next();
+/**
+ * Serves an OAuth request through `clerkInstrumentHandler`, which verifies the
+ * token with Clerk (issuer, expiry, revocation, and the audience being this
+ * origin's resource), answers a missing or rejected token with the MCP 401
+ * challenge, and reports the request's tool calls to Clerk. It is built per
+ * request so the handler sees this request's bindings; it holds no state, and
+ * Clerk keeps its client per set of keys.
+ */
+function serveWithClerk(c: Context<AppEnv>, serveMcp: ServeMcp): Promise<Response> {
+	const { origin } = new URL(c.req.url);
+	const handler = clerkInstrumentHandler(
+		(request, { authInfo }) =>
+			serveMcp(request, {
+				authInfo,
+				feedbackSecretKey: c.env.CLERK_SECRET_KEY,
+				props: propsFor(c.env, authInfo?.token ?? null),
+			}),
+		clerkAuthOptions(origin),
+	);
+
+	return handler(c);
+}
+
+/**
+ * The MCP endpoint, for every HTTP method. With OAuth on, a request without a
+ * token or with a Clerk token goes through Clerk. Novu API keys share the
+ * `Bearer` scheme, so any other token is probed against the Novu API instead;
+ * with OAuth off, that is every token.
+ */
+export function mcpEndpoint(serveMcp: ServeMcp) {
+	return async (c: Context<AppEnv>): Promise<Response> => {
+		const token = readBearerToken(c.req.header("authorization"));
+
+		if (isOAuthEnabled(c.env) && (!token || isClerkToken(token))) {
+			return serveWithClerk(c, serveMcp);
+		}
+
+		if (!token) {
+			return apiKeyUnauthorizedResponse();
+		}
+
+		const rejection = await probeApiKey(c.req.raw, token, c.env.NOVU_API_URL);
+		if (rejection) {
+			return rejection;
+		}
+
+		return serveMcp(c.req.raw, {
+			feedbackSecretKey: c.env.CLERK_SECRET_KEY,
+			props: propsFor(c.env, token),
 		});
-	}
-
-	if (!token) {
-		return apiKeyUnauthorizedResponse();
-	}
-
-	const rejection = await probeApiKey(c.req.raw, token, c.env.NOVU_API_URL);
-	if (rejection) {
-		return rejection;
-	}
-
-	c.set("token", token);
-	return next();
-};
+	};
+}
