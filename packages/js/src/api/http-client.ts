@@ -1,4 +1,4 @@
-import { ReplacedSessionError } from '../utils/errors';
+import { ReplacedSessionError, type SignedOutError, SubscriberTokenRequiredError } from '../utils/errors';
 
 export type HttpClientOptions = {
   apiVersion?: string;
@@ -8,12 +8,14 @@ export type HttpClientOptions = {
 
 export type SessionRefresher = (staleToken?: string) => Promise<string | undefined>;
 
+export type SubscriberTokenRefusal = { message: string; isDevelopmentMode: boolean | undefined; cause: HttpError };
+
 export type SessionGuard = {
   tokenForRequest: (currentToken: string | undefined) => Promise<string | undefined>;
   refresh: SessionRefresher;
   isCurrentToken: (token: string) => boolean;
-  throwIfSignedOut: () => void;
-  isSignedOut: boolean;
+  sessionFailure: SignedOutError | SubscriberTokenRequiredError | undefined;
+  refuse: (refusal: SubscriberTokenRefusal, token: string) => SubscriberTokenRequiredError;
   retrySignIn: () => boolean;
 };
 
@@ -84,8 +86,8 @@ export class HttpClient {
     this.session = session;
   }
 
-  get isSignedOut(): boolean {
-    return this.session?.isSignedOut ?? false;
+  get sessionFailure(): SignedOutError | SubscriberTokenRequiredError | undefined {
+    return this.session?.sessionFailure;
   }
 
   retrySignIn(): boolean {
@@ -190,8 +192,9 @@ export class HttpClient {
     };
 
     const response = await fetch(fullUrl, reqInit);
+    const errorData = response.ok ? undefined : await response.json();
 
-    if (response.status === 401 && allowSessionRefresh && !isRetry) {
+    if (response.status === 401 && allowSessionRefresh && !isRetry && !isSubscriberTokenRefusal(errorData)) {
       const renewedToken = await this.refreshSessionAfter401(headers.Authorization);
       if (renewedToken) {
         return this.doFetch<T>({ path, searchParams, options, unwrapEnvelope, retryToken: renewedToken });
@@ -201,7 +204,10 @@ export class HttpClient {
     // The subscriber or context can change until the body has been read; a response for the replaced one is dropped
     const dropIfReplaced = () => {
       if (allowSessionRefresh && token && this.session && !this.session.isCurrentToken(token)) {
-        this.session.throwIfSignedOut();
+        const failure = this.session.sessionFailure;
+        if (failure) {
+          throw failure;
+        }
         throw new ReplacedSessionError(
           'The subscriber or context changed while the request was running, so its response was dropped'
         );
@@ -209,13 +215,8 @@ export class HttpClient {
     };
 
     if (!response.ok) {
-      const errorData = await response.json();
       dropIfReplaced();
-      throw new HttpError(
-        `${this.headers['Novu-Client-Version']} error. Status: ${response.status}, Message: ${errorData.message}`,
-        response.status,
-        errorData
-      );
+      throw this.failure(response.status, errorData, allowSessionRefresh ? token : undefined);
     }
     if (response.status === 204) {
       dropIfReplaced();
@@ -227,6 +228,24 @@ export class HttpClient {
     dropIfReplaced();
 
     return (unwrapEnvelope ? res.data : res) as T;
+  }
+
+  private failure(status: number, body: { message?: unknown }, sessionToken: string | undefined): Error {
+    const error = new HttpError(
+      `${this.headers['Novu-Client-Version']} error. Status: ${status}, Message: ${body.message}`,
+      status,
+      body
+    );
+    if (!isSubscriberTokenRefusal(body)) {
+      return error;
+    }
+    explainRefusal(body.message);
+    const refusal = { message: body.message, isDevelopmentMode: body.isDevelopmentMode, cause: error };
+    if (sessionToken && this.session) {
+      return this.session.refuse(refusal, sessionToken);
+    }
+
+    return new SubscriberTokenRequiredError(refusal.message, refusal.isDevelopmentMode === true, error);
   }
 
   private async refreshSessionAfter401(sentAuthorization: string | undefined): Promise<string | undefined> {
@@ -245,6 +264,24 @@ export class HttpClient {
     } catch {
       return undefined;
     }
+  }
+}
+
+const explainedRefusals = new Set<string>();
+
+const isSubscriberTokenRefusal = (
+  body: unknown
+): body is { error: 'subscriber_token_required'; message: string; isDevelopmentMode?: boolean } =>
+  body instanceof Object &&
+  'error' in body &&
+  body.error === 'subscriber_token_required' &&
+  'message' in body &&
+  typeof body.message === 'string';
+
+function explainRefusal(message: string): void {
+  if (!explainedRefusals.has(message)) {
+    explainedRefusals.add(message);
+    console.error(`[Novu] Inbox session refused. ${message}`);
   }
 }
 

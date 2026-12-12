@@ -77,16 +77,21 @@ const createNovuReading = <T>(
 /** The current identity key (`getIdentityKey`), re-read on every sign-in; a renewal for the same identity does not notify. */
 export const createIdentityKey = (novu: Accessor<Novu>) => createNovuReading(novu, subscribeToIdentity, getIdentityKey);
 
-/** A renewal that runs or failed while the subscriber is known does not stop the user from acting. */
-const readSignIn = (current: Novu): SessionState =>
-  current.subscriberId === undefined ? current.sessionState : { kind: 'active' };
+const readSignIn = (current: Novu): SessionState => {
+  const state = current.sessionState;
+
+  return current.session === undefined || state.kind === 'refused' ? state : { kind: 'active' };
+};
+
+export const isRefusedInDevelopment = (state: SessionState) =>
+  state.kind === 'refused' && state.error.isDevelopmentMode;
 
 export const createSignInState = (novu: Accessor<Novu>) =>
   createNovuReading(
     novu,
     subscribeToSignIn,
     readSignIn,
-    (a, b) => a.kind === b.kind && (a.kind !== 'unavailable' || (b.kind === 'unavailable' && a.error === b.error))
+    (a, b) => a.kind === b.kind && ('error' in a ? 'error' in b && a.error === b.error : true)
   );
 
 export const createSocketReconnectEffect = (novu: Accessor<Novu>, onReconnect: () => void) => {

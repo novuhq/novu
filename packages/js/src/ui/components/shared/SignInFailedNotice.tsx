@@ -18,7 +18,7 @@ export const SignInFailedNotice = (props: { children: JSX.Element }) => {
 
   return (
     <Switch fallback={props.children}>
-      <Match when={signIn().kind === 'unavailable'}>
+      <Match when={signIn().kind === 'unavailable' || signIn().kind === 'refused'}>
         <div class={style({ key: 'signInFailedNotice', className: 'nt-flex nt-flex-col nt-items-center nt-gap-2' })}>
           <p data-localization="signInFailed.notice">{t('signInFailed.notice')}</p>
           <Button

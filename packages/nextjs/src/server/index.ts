@@ -12,6 +12,7 @@ export {
   Preferences,
   SeverityLevelEnum,
   SignedOutError,
+  SubscriberTokenRequiredError,
   Subscription,
   SubscriptionButton,
   SubscriptionNotAllowedError,

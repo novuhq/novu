@@ -1,9 +1,15 @@
 import type { InboxService } from '../api';
-import { HttpError } from '../api/http-client';
+import { HttpError, type SubscriberTokenRefusal } from '../api/http-client';
 import { NovuEventEmitter } from '../event-emitter';
 import type { DefaultSchedule, Session as SessionResponse } from '../types';
 import { buildContextKey } from '../utils/build-context-key';
-import { NovuError, ReplacedSessionError, SignedOutError, SubscriptionNotAllowedError } from '../utils/errors';
+import {
+  NovuError,
+  ReplacedSessionError,
+  SignedOutError,
+  SubscriberTokenRequiredError,
+  SubscriptionNotAllowedError,
+} from '../utils/errors';
 import { isBrowser } from '../utils/is-browser';
 import { decodeJwtHeader, decodeJwtPayload, EXPIRY_SKEW_MS, getJwtExpiresAt, isJwtExpired } from '../utils/jwt';
 import {
@@ -40,11 +46,13 @@ export type SessionState =
   | { kind: 'signingIn' }
   | { kind: 'active' }
   | { kind: 'unavailable'; error: unknown }
+  | { kind: 'refused'; error: SubscriberTokenRequiredError }
   | { kind: 'signedOut' };
 
 type SessionStatus =
   | { kind: 'active' }
   | { kind: 'unavailable'; failedAt: number; error: unknown }
+  | { kind: 'refused'; error: SubscriberTokenRequiredError }
   | { kind: 'signedOut' };
 
 function renewalTime({
@@ -315,24 +323,60 @@ export class Session {
   }
 
   /**
-   * `signingIn` while a session request runs (calls made now wait for its answer), `unavailable` after one failed
-   * with an outage, until the next succeeds.
+   * `signingIn` while a session request runs (calls made now wait for its answer), `unavailable` after a token source
+   * failed with an outage, until the next sign-in succeeds, and `refused` after the server refused the session for want
+   * of a subscriber token, until `signIn()` succeeds.
    */
   public get state(): SessionState {
     const status = this.#status;
-    if (status.kind === 'signedOut') {
-      return { kind: 'signedOut' };
-    }
-    if (this.#inFlight) {
+    if (status.kind !== 'signedOut' && this.#inFlight) {
       return { kind: 'signingIn' };
     }
 
-    return status.kind === 'unavailable' ? { kind: 'unavailable', error: status.error } : { kind: 'active' };
+    return status.kind === 'unavailable' ? { kind: 'unavailable', error: status.error } : status;
   }
 
-  /** True after `signOut()` or a refused sign-in, until `signIn()` or a change of subscriber or context. */
+  /**
+   * True after `signOut()`, or after the token source answered that nobody is signed in, until `signIn()` or a change
+   * of subscriber or context.
+   */
   public get isSignedOut(): boolean {
     return this.#status.kind === 'signedOut';
+  }
+
+  public get sessionFailure(): SignedOutError | SubscriberTokenRequiredError | undefined {
+    const status = this.#status;
+    switch (status.kind) {
+      case 'active':
+      case 'unavailable':
+        return undefined;
+      case 'signedOut':
+        return new SignedOutError();
+      case 'refused':
+        return status.error;
+      default: {
+        const unhandled: never = status;
+
+        return unhandled;
+      }
+    }
+  }
+
+  /** A refused call's answer does not say whether the environment is in development mode; the session does. */
+  public refuse(
+    { message, isDevelopmentMode, cause }: SubscriberTokenRefusal,
+    token: string
+  ): SubscriberTokenRequiredError {
+    const error = new SubscriberTokenRequiredError(
+      message,
+      isDevelopmentMode ?? this.#session?.isDevelopmentMode === true,
+      cause
+    );
+    if (this.#tokens.has(token)) {
+      this.#refuse(error);
+    }
+
+    return error;
   }
 
   public throwIfSignedOut(): void {
@@ -400,7 +444,7 @@ export class Session {
     if (this.#inFlight) {
       return this.#inFlight;
     }
-    if (this.#inCooldown() || this.isSignedOut) {
+    if (!this.#maySignInOnItsOwn()) {
       return Promise.resolve(undefined);
     }
 
@@ -409,14 +453,14 @@ export class Session {
 
   /**
    * Lets a call that found no session wait for a sign-in: the one running, or a new one when a token source failed
-   * with an outage more than `RENEWAL_COOLDOWN_MS` ago. While signed out it starts nothing: only `signIn()` (or a
-   * change of subscriber or context) signs in again. A subscriber signed in with a hash never retries.
+   * with an outage more than `RENEWAL_COOLDOWN_MS` ago. While signed out or refused it starts nothing: only `signIn()`
+   * (or a change of subscriber or context) signs in again. A subscriber signed in with a hash never retries.
    */
   public retrySignIn(): boolean {
     if (this.#inFlight) {
       return true;
     }
-    if (this.#identity.kind !== 'token' || this.isSignedOut || this.#inCooldown()) {
+    if (this.#identity.kind !== 'token' || !this.#maySignInOnItsOwn()) {
       return false;
     }
     void this.#start(false);
@@ -424,14 +468,16 @@ export class Session {
     return true;
   }
 
-  #inCooldown(): boolean {
+  #maySignInOnItsOwn(): boolean {
     const status = this.#status;
     switch (status.kind) {
       case 'active':
+        return true;
       case 'signedOut':
+      case 'refused':
         return false;
       case 'unavailable':
-        return Date.now() - status.failedAt < RENEWAL_COOLDOWN_MS;
+        return Date.now() - status.failedAt >= RENEWAL_COOLDOWN_MS;
       default: {
         const unhandled: never = status;
 
@@ -495,18 +541,25 @@ export class Session {
       this.#emitter.emit('session.initialize.resolved', { args, data: response });
 
       return subscriberChanged ? undefined : response.token;
-    } catch (error) {
+    } catch (caught) {
       settle();
       if (identity !== this.#identity) {
         return undefined;
       }
-      if (error instanceof SignedOutError) {
+      if (caught instanceof SignedOutError) {
         this.#signOut();
 
         return undefined;
       }
-      this.#recordFailure(identity, error);
-      this.#emitter.emit('session.initialize.resolved', { args, error });
+      if (caught instanceof SubscriberTokenRequiredError) {
+        this.#refuse(caught);
+
+        return undefined;
+      }
+      if (identity.kind === 'token') {
+        this.#status = { kind: 'unavailable', failedAt: Date.now(), error: caught };
+      }
+      this.#emitter.emit('session.initialize.resolved', { args, error: caught });
 
       return undefined;
     }
@@ -519,6 +572,13 @@ export class Session {
     this.#emitter.emit('session.initialize.resolved', { args, error: new SignedOutError() });
   }
 
+  #refuse(error: SubscriberTokenRequiredError): void {
+    const args = this.#eventArgs(this.#identity);
+    this.#inFlight = undefined;
+    this.#drop({ ...this.#identity }, { kind: 'refused', error });
+    this.#emitter.emit('session.initialize.resolved', { args, error });
+  }
+
   /** `identity` must be a new object: a request still running compares against the old one and records nothing. */
   #drop(identity: SessionIdentity, status: SessionStatus): void {
     this.#identity = identity;
@@ -529,13 +589,6 @@ export class Session {
     this.#status = status;
     this.#inboxService.setSessionToken(undefined);
     this.#onDrop();
-  }
-
-  #recordFailure(identity: SessionIdentity, error: unknown): void {
-    explainRefusal(error);
-    if (identity.kind === 'token') {
-      this.#status = { kind: 'unavailable', failedAt: Date.now(), error };
-    }
   }
 
   #warnOnContextMismatch(identity: TokenIdentity): void {
@@ -659,19 +712,5 @@ export class Session {
     }
 
     return token;
-  }
-}
-
-const explainedRefusals = new Set<string>();
-
-function explainRefusal(error: unknown): void {
-  const body = error instanceof HttpError && error.body instanceof Object ? error.body : {};
-  const message = 'message' in body && body.message;
-  if (!('error' in body) || body.error !== 'subscriber_token_required' || typeof message !== 'string') {
-    return;
-  }
-  if (!explainedRefusals.has(message)) {
-    explainedRefusals.add(message);
-    console.error(`[Novu] Inbox session refused. ${message}`);
   }
 }

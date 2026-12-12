@@ -32,6 +32,7 @@ import type {
   WorkflowCriticalityEnum,
 } from '../types';
 import { SeverityLevelEnum } from '../types';
+import type { SignedOutError, SubscriberTokenRequiredError } from '../utils/errors';
 import { HttpClient, HttpClientOptions } from './http-client';
 
 export type InboxServiceOptions = HttpClientOptions & {
@@ -152,8 +153,8 @@ export class InboxService {
     this.#httpClient.setAuthorizationToken(token);
   }
 
-  get isSignedOut(): boolean {
-    return this.#httpClient.isSignedOut;
+  get sessionFailure(): SignedOutError | SubscriberTokenRequiredError | undefined {
+    return this.#httpClient.sessionFailure;
   }
 
   /** Signs in again after a token source failed to; see `Session.retrySignIn`. */

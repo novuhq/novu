@@ -3,6 +3,7 @@ import type { ChannelEndpointResponse } from '../../../channel-connections/types
 import type { Context } from '../../../types';
 import { useNovu } from '../../context';
 import { createIdentitySwitchEffect } from '../../core/stores/events';
+import { ConnectBlockHint } from '../../helpers/ConnectBlockHint';
 import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
@@ -11,6 +12,7 @@ import { MsTeamsColored } from '../../icons/MsTeamsColored';
 import type { MsTeamsLinkUserAppearanceCallback } from '../../types';
 import { DEFAULT_MSTEAMS_CONNECTION_IDENTIFIER } from '../constants';
 import { Button, Motion } from '../primitives';
+import { BlockedButton } from '../shared/BlockedButton';
 import { IconRendererWrapper } from '../shared/IconRendererWrapper';
 
 export type MsTeamsLinkUserProps = {
@@ -36,14 +38,11 @@ const POLL_TIMEOUT_MS = 120_000;
 export const MsTeamsLinkUser = (props: MsTeamsLinkUserProps) => {
   const style = useStyle();
   const novuAccessor = useNovu();
-  const { subscriberId, connectionIdentifier, context, isSigningIn, ensureSignedIn } = useConnectContext(
-    'MsTeamsLinkUser',
-    props,
-    {
+  const { identity, subscriberId, connectionIdentifier, context, blockedBy, isSigningIn, ensureSignedIn } =
+    useConnectContext('MsTeamsLinkUser', props, {
       defaultConnectionIdentifierPrefix: DEFAULT_MSTEAMS_CONNECTION_IDENTIFIER,
       onError: (error) => props.onLinkError?.(error),
-    }
-  );
+    });
   const integrationIdentifier = () => props.integrationIdentifier;
 
   const [endpoint, setEndpoint] = createSignal<ChannelEndpointResponse | null>(null);
@@ -197,6 +196,101 @@ export const MsTeamsLinkUser = (props: MsTeamsLinkUserProps) => {
 
   const handleClick = () => (isLinked() ? handleDisconnect() : handleConnect());
 
+  const buttonContent = () => (
+    <span
+      class={style({
+        key: 'linkMsTeamsUserButtonContainer',
+        className: 'nt-relative nt-overflow-hidden nt-inline-flex nt-items-center nt-justify-center nt-gap-1',
+        context: { linked: isLinked() } satisfies Parameters<
+          MsTeamsLinkUserAppearanceCallback['linkMsTeamsUserButtonContainer']
+        >[0],
+      })}
+    >
+      <Motion.span
+        initial={{ opacity: 1 }}
+        animate={{ opacity: isLoading() ? 0 : 1 }}
+        transition={{ easing: 'ease-in-out', duration: 0.2 }}
+        class="nt-inline-flex nt-items-center nt-gap-1"
+      >
+        <Show
+          when={isLinked()}
+          fallback={
+            <IconRendererWrapper
+              iconKey="channelConnect"
+              class={style({
+                key: 'linkMsTeamsUserButtonIcon',
+                className: 'nt-size-4 nt-shrink-0',
+                iconKey: 'channelConnect',
+                context: { linked: false } satisfies Parameters<
+                  MsTeamsLinkUserAppearanceCallback['linkMsTeamsUserButtonIcon']
+                >[0],
+              })}
+              fallback={
+                <MsTeamsColored
+                  class={style({
+                    key: 'linkMsTeamsUserButtonIcon',
+                    className: 'nt-size-4 nt-shrink-0',
+                    iconKey: 'channelConnect',
+                    context: { linked: false } satisfies Parameters<
+                      MsTeamsLinkUserAppearanceCallback['linkMsTeamsUserButtonIcon']
+                    >[0],
+                  })}
+                />
+              }
+            />
+          }
+        >
+          <IconRendererWrapper
+            iconKey="channelConnected"
+            class={style({
+              key: 'linkMsTeamsUserButtonIcon',
+              className:
+                'nt-inline-flex nt-items-center nt-justify-center nt-size-4 nt-shrink-0 nt-rounded-full nt-bg-white nt-shadow-[0_1px_2px_0_rgba(10,13,20,0.03)]',
+              iconKey: 'channelConnected',
+              context: { linked: true } satisfies Parameters<
+                MsTeamsLinkUserAppearanceCallback['linkMsTeamsUserButtonIcon']
+              >[0],
+            })}
+            fallback={
+              <span
+                class={style({
+                  key: 'linkMsTeamsUserButtonIcon',
+                  className:
+                    'nt-inline-flex nt-items-center nt-justify-center nt-size-4 nt-shrink-0 nt-rounded-full nt-bg-white nt-shadow-[0_1px_2px_0_rgba(10,13,20,0.03)]',
+                  iconKey: 'channelConnected',
+                  context: { linked: true } satisfies Parameters<
+                    MsTeamsLinkUserAppearanceCallback['linkMsTeamsUserButtonIcon']
+                  >[0],
+                })}
+              >
+                <CheckCircleFill class="nt-size-full" />
+              </span>
+            }
+          />
+        </Show>
+        <span
+          class={style({
+            key: 'linkMsTeamsUserButtonLabel',
+            className: '[line-height:16px]',
+            context: { linked: isLinked() } satisfies Parameters<
+              MsTeamsLinkUserAppearanceCallback['linkMsTeamsUserButtonLabel']
+            >[0],
+          })}
+        >
+          {isLinked() ? (props.unlinkLabel ?? 'Unlink') : (props.linkLabel ?? 'Link Teams User')}
+        </span>
+      </Motion.span>
+      <Motion.span
+        initial={{ opacity: 1 }}
+        animate={{ opacity: isLoading() ? 1 : 0 }}
+        transition={{ easing: 'ease-in-out', duration: 0.2 }}
+        class="nt-absolute nt-left-0 nt-inline-flex nt-items-center"
+      >
+        <Loader class="nt-text-foreground-alpha-600 nt-size-3.5 nt-animate-spin" />
+      </Motion.span>
+    </span>
+  );
+
   return (
     <div
       class={style({
@@ -207,111 +301,48 @@ export const MsTeamsLinkUser = (props: MsTeamsLinkUserProps) => {
         >[0],
       })}
     >
-      <Button
-        class={style({
-          key: 'linkMsTeamsUserButton',
-          className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width]',
-          context: { linked: isLinked() } satisfies Parameters<
-            MsTeamsLinkUserAppearanceCallback['linkMsTeamsUserButton']
-          >[0],
-        })}
-        variant="secondary"
-        onClick={handleClick}
-        disabled={isLoading()}
-      >
-        <span
-          class={style({
-            key: 'linkMsTeamsUserButtonContainer',
-            className: 'nt-relative nt-overflow-hidden nt-inline-flex nt-items-center nt-justify-center nt-gap-1',
-            context: { linked: isLinked() } satisfies Parameters<
-              MsTeamsLinkUserAppearanceCallback['linkMsTeamsUserButtonContainer']
-            >[0],
-          })}
-        >
-          <Motion.span
-            initial={{ opacity: 1 }}
-            animate={{ opacity: isLoading() ? 0 : 1 }}
-            transition={{ easing: 'ease-in-out', duration: 0.2 }}
-            class="nt-inline-flex nt-items-center nt-gap-1"
+      <Show
+        when={blockedBy()}
+        fallback={
+          <Button
+            class={style({
+              key: 'linkMsTeamsUserButton',
+              className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width]',
+              context: { linked: isLinked() } satisfies Parameters<
+                MsTeamsLinkUserAppearanceCallback['linkMsTeamsUserButton']
+              >[0],
+            })}
+            variant="secondary"
+            onClick={handleClick}
+            disabled={isLoading()}
           >
-            <Show
-              when={isLinked()}
-              fallback={
-                <IconRendererWrapper
-                  iconKey="channelConnect"
-                  class={style({
-                    key: 'linkMsTeamsUserButtonIcon',
-                    className: 'nt-size-4 nt-shrink-0',
-                    iconKey: 'channelConnect',
-                    context: { linked: false } satisfies Parameters<
-                      MsTeamsLinkUserAppearanceCallback['linkMsTeamsUserButtonIcon']
-                    >[0],
-                  })}
-                  fallback={
-                    <MsTeamsColored
-                      class={style({
-                        key: 'linkMsTeamsUserButtonIcon',
-                        className: 'nt-size-4 nt-shrink-0',
-                        iconKey: 'channelConnect',
-                        context: { linked: false } satisfies Parameters<
-                          MsTeamsLinkUserAppearanceCallback['linkMsTeamsUserButtonIcon']
-                        >[0],
-                      })}
-                    />
-                  }
-                />
-              }
-            >
-              <IconRendererWrapper
-                iconKey="channelConnected"
+            {buttonContent()}
+          </Button>
+        }
+      >
+        {(block) => (
+          <BlockedButton
+            hint={<ConnectBlockHint block={block()} component="MsTeamsLinkUser" kind={identity().kind} />}
+            button={(triggerProps) => (
+              <Button
                 class={style({
-                  key: 'linkMsTeamsUserButtonIcon',
-                  className:
-                    'nt-inline-flex nt-items-center nt-justify-center nt-size-4 nt-shrink-0 nt-rounded-full nt-bg-white nt-shadow-[0_1px_2px_0_rgba(10,13,20,0.03)]',
-                  iconKey: 'channelConnected',
-                  context: { linked: true } satisfies Parameters<
-                    MsTeamsLinkUserAppearanceCallback['linkMsTeamsUserButtonIcon']
+                  key: 'linkMsTeamsUserButton',
+                  className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width] !nt-pointer-events-auto',
+                  context: { linked: false } satisfies Parameters<
+                    MsTeamsLinkUserAppearanceCallback['linkMsTeamsUserButton']
                   >[0],
                 })}
-                fallback={
-                  <span
-                    class={style({
-                      key: 'linkMsTeamsUserButtonIcon',
-                      className:
-                        'nt-inline-flex nt-items-center nt-justify-center nt-size-4 nt-shrink-0 nt-rounded-full nt-bg-white nt-shadow-[0_1px_2px_0_rgba(10,13,20,0.03)]',
-                      iconKey: 'channelConnected',
-                      context: { linked: true } satisfies Parameters<
-                        MsTeamsLinkUserAppearanceCallback['linkMsTeamsUserButtonIcon']
-                      >[0],
-                    })}
-                  >
-                    <CheckCircleFill class="nt-size-full" />
-                  </span>
-                }
-              />
-            </Show>
-            <span
-              class={style({
-                key: 'linkMsTeamsUserButtonLabel',
-                className: '[line-height:16px]',
-                context: { linked: isLinked() } satisfies Parameters<
-                  MsTeamsLinkUserAppearanceCallback['linkMsTeamsUserButtonLabel']
-                >[0],
-              })}
-            >
-              {isLinked() ? (props.unlinkLabel ?? 'Unlink') : (props.linkLabel ?? 'Link Teams User')}
-            </span>
-          </Motion.span>
-          <Motion.span
-            initial={{ opacity: 1 }}
-            animate={{ opacity: isLoading() ? 1 : 0 }}
-            transition={{ easing: 'ease-in-out', duration: 0.2 }}
-            class="nt-absolute nt-left-0 nt-inline-flex nt-items-center"
-          >
-            <Loader class="nt-text-foreground-alpha-600 nt-size-3.5 nt-animate-spin" />
-          </Motion.span>
-        </span>
-      </Button>
+                variant="secondary"
+                aria-disabled={true}
+                {...triggerProps}
+              >
+                {buttonContent()}
+              </Button>
+            )}
+            appearanceKey="tooltipContent"
+          />
+        )}
+      </Show>
     </div>
   );
 };
