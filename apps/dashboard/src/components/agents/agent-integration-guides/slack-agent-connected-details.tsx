@@ -1,8 +1,15 @@
-import { ChatProviderIdEnum, type ICredentials } from '@novu/shared';
-import { useMemo } from 'react';
-import { RiArrowRightUpLine } from 'react-icons/ri';
+import { buildAgentConnectionIdentifier, ChatProviderIdEnum, type ICredentials, type IEnvironment } from '@novu/shared';
+import { type ReactNode, useMemo, useState } from 'react';
+import { RiArrowRightUpLine, RiLoopLeftLine } from 'react-icons/ri';
 import type { AgentIntegrationLink, AgentResponse } from '@/api/agents';
+import { listChannelConnections } from '@/api/channel-connections';
+import { generateConnectOAuthUrl } from '@/api/integrations';
+import { useConnectSubscriber } from '@/components/connect/connect-subscriber-provider';
+import { showErrorToast } from '@/components/primitives/sonner-helpers';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { API_HOSTNAME } from '@/config';
+import { useAuth } from '@/context/auth/hooks';
+import { useEnvironment } from '@/context/environment/hooks';
 import {
   AgentConnectedDetailsShell,
   DetailSection,
@@ -63,6 +70,7 @@ export function SlackAgentConnectedDetails({
 
         return (
           <SlackDetailSections
+            reinstallAction={<ReinstallSlackAppButton agent={agent} integrationLink={integrationLink} />}
             credentials={credentials}
             isLoading={isLoading}
             applicationId={applicationId}
@@ -76,7 +84,126 @@ export function SlackAgentConnectedDetails({
   );
 }
 
+/**
+ * Re-runs Slack OAuth for the dashboard user's agent connection, so the OAuth callback updates that
+ * connection in place instead of creating another one. Needed whenever the agent asks for scopes the
+ * workspace hasn't granted yet, e.g. after enabling a forwarded platform event such as `link_shared`.
+ * Slack keeps the bot token across reinstalls and adds the new scopes to it, so the grant applies to
+ * every connection holding that workspace's token.
+ */
+/**
+ * The connection the reinstall should update: the one the setup guide's install step created for this
+ * user and agent, else this user's most recent connection for the integration, else the install
+ * step's identifier (the callback then creates it, as a first install would). This flow sends no
+ * context, and the callback only reconnects a connection whose context matches the caller's, so
+ * connections bound to a context are left out.
+ */
+async function resolveReinstallConnectionIdentifier({
+  environment,
+  integrationIdentifier,
+  subscriberId,
+  fallbackIdentifier,
+}: {
+  environment: IEnvironment;
+  integrationIdentifier: string;
+  subscriberId: string;
+  fallbackIdentifier: string;
+}): Promise<string> {
+  const { data: connections } = await listChannelConnections({ environment, integrationIdentifier, subscriberId });
+  const ownConnections = connections.filter(
+    (connection) => connection.subscriberId === subscriberId && connection.contextKeys.length === 0
+  );
+
+  if (ownConnections.some((connection) => connection.identifier === fallbackIdentifier)) {
+    return fallbackIdentifier;
+  }
+
+  const [latest] = [...ownConnections].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+  return latest?.identifier ?? fallbackIdentifier;
+}
+
+function ReinstallSlackAppButton({
+  agent,
+  integrationLink,
+}: {
+  agent: AgentResponse;
+  integrationLink: AgentIntegrationLink;
+}) {
+  const { currentUser } = useAuth();
+  const { currentEnvironment } = useEnvironment();
+  const { subscriberId, isReady } = useConnectSubscriber();
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const canReinstall = isReady && !!currentUser?._id && !!currentEnvironment;
+
+  const handleReinstall = async () => {
+    if (!canReinstall || !currentUser?._id || !currentEnvironment) return;
+
+    setIsGenerating(true);
+    // Open the tab while the click still counts as a user gesture: the requests below can outlast it,
+    // and a window.open after them may be blocked as a popup. The tab is pointed at Slack once the URL
+    // is ready, and closed if anything fails.
+    const consentTab = window.open('', '_blank');
+
+    if (consentTab) {
+      consentTab.opener = null;
+    }
+
+    try {
+      const integrationIdentifier = integrationLink.integration.identifier;
+      const connectionIdentifier = await resolveReinstallConnectionIdentifier({
+        environment: currentEnvironment,
+        integrationIdentifier,
+        subscriberId,
+        fallbackIdentifier: buildAgentConnectionIdentifier(currentUser._id, agent._id),
+      });
+      const url = await generateConnectOAuthUrl({
+        environment: currentEnvironment,
+        integrationIdentifier,
+        subscriberId,
+        connectionIdentifier,
+        autoLinkUser: true,
+      });
+
+      if (consentTab && !consentTab.closed) {
+        consentTab.location.href = url;
+      } else {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
+    } catch (error) {
+      consentTab?.close();
+      console.error(error);
+      showErrorToast('Failed to start the Slack reinstall. Please try again.');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="inline-flex">
+          <SectionLinkButton
+            icon={RiLoopLeftLine}
+            iconPosition="leading"
+            onClick={handleReinstall}
+            disabled={!canReinstall || isGenerating}
+          >
+            Reinstall app
+          </SectionLinkButton>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-xs">
+        Re-run Slack consent to grant scopes your agent now needs, for example after enabling a platform event. Your
+        existing connection is kept.
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 function SlackDetailSections({
+  reinstallAction,
   credentials,
   isLoading,
   applicationId,
@@ -84,6 +211,7 @@ function SlackDetailSections({
   manageSlackAppUrl,
   webhookUrl,
 }: {
+  reinstallAction: ReactNode;
   credentials?: ICredentials;
   isLoading: boolean;
   applicationId: string;
@@ -121,9 +249,12 @@ function SlackDetailSections({
       <DetailSection
         title="Slack app metadata"
         action={
-          <SectionLinkButton icon={RiArrowRightUpLine} href={manageSlackAppUrl}>
-            Manage Slack App
-          </SectionLinkButton>
+          <div className="flex items-center gap-3">
+            {reinstallAction}
+            <SectionLinkButton icon={RiArrowRightUpLine} href={manageSlackAppUrl}>
+              Manage Slack App
+            </SectionLinkButton>
+          </div>
         }
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
