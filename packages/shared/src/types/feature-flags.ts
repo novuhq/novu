@@ -36,8 +36,8 @@ export enum FeatureFlagsKeysEnum {
   IS_EMAIL_INLINE_CSS_DISABLED = 'IS_EMAIL_INLINE_CSS_DISABLED',
   /**
    * Organization-scoped, read by `CompileTemplate` (every Handlebars render) for dashboard previews and test emails
-   * (`/v1/content-templates/preview/*`, `/v1/events/test/email`): refuses to render. Default off. In LaunchDarkly,
-   * serve `true` by default and `false` to the organizations that keep v1 previews.
+   * (`/v1/content-templates/preview/*`, `/v1/events/test/email`): refuses to render. Default off. On Novu Cloud
+   * it serves `true` to every organization; an organization can be exempted with an individual target.
    */
   IS_V1_CONTENT_TEMPLATES_PREVIEW_DISABLED = 'IS_V1_CONTENT_TEMPLATES_PREVIEW_DISABLED',
   /**
