@@ -72,7 +72,8 @@ authorization server (Clerk). The client registers with Clerk directly, opens th
 Novu sign-in + consent screen, you pick an organization, and the client receives
 an access token automatically. The server verifies every token with Clerk,
 including that it was issued for this server's URL, using Clerk's
-[`@clerk/mcp-tools`](https://github.com/clerk/mcp-tools).
+[`@clerk/mcp-tools`](https://github.com/clerk/mcp-tools), which also reports the
+server's tool calls and refused requests to Novu's Clerk instance for MCP analytics.
 
 Any MCP client that supports remote OAuth (Cursor, Claude, ChatGPT, Windsurf, …)
 handles this flow for you — just add the server URL with no header.

@@ -8,7 +8,7 @@ import type { ToolAccessors } from "../src/utils/tool-accessors";
 export const API_URL = "https://api.example.test";
 
 /**
- * Registers the hosted server's tools with the function `NovuMCP` uses, without
+ * Registers the hosted server's tools with the function `createNovuServer` uses, without
  * the Durable Object (which needs the Workers runtime), and connects a client
  * over an in-memory transport.
  */

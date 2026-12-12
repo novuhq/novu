@@ -1511,8 +1511,8 @@ importers:
         specifier: ^3.21.1
         version: 3.21.1(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@clerk/mcp-tools':
-        specifier: ^1.0.0
-        version: 1.0.0(@clerk/backend@3.21.1(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@clerk/nextjs@7.9.9(next@16.4.5(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@playwright/test@1.58.2)(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@modelcontextprotocol/server@2.3.1)(express@5.2.1)(hono@4.13.17)(next@16.4.5(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@playwright/test@1.58.2)(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(zod@4.6.7)
+        specifier: ^1.1.0
+        version: 1.1.0(@clerk/backend@3.21.1(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@clerk/nextjs@7.9.9(next@16.4.5(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@playwright/test@1.58.2)(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@modelcontextprotocol/server@2.3.1)(@opentelemetry/api@1.10.0)(express@5.2.1)(hono@4.13.17)(next@16.4.5(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@playwright/test@1.58.2)(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.0
         version: 1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7)
@@ -7432,14 +7432,16 @@ packages:
     peerDependencies:
       express: ^4.20.0
 
-  '@clerk/mcp-tools@1.0.0':
-    resolution: {integrity: sha512-X6LzFdk6TJodOR8J9USHtkKj2oJvi3E1EPUizuyLL53ZZ/5RGf0gvLJYEPQlPLRyM77bUENCA1LwwsN9w6+zrw==}
+  '@clerk/mcp-tools@1.1.0':
+    resolution: {integrity: sha512-0IuZP2OYDhSczFKigc3514t6hyWA8uJIuMwrFgT73pFLGCgfnazoUJ+CDI7P6zW3Krlg7+arFoXNJTZbz+aeyA==}
     peerDependencies:
       '@clerk/backend': ^3.19.0
       '@clerk/express': ^2.1.70
       '@clerk/nextjs': ^7.9.5
+      '@modelcontextprotocol/node': ^2.1.2
       '@modelcontextprotocol/sdk': ^1.32.0
       '@modelcontextprotocol/server': ^2.3.0
+      '@opentelemetry/api': ^1.9.0
       better-sqlite3: ^8.7.0
       express: ^5.0.0
       hono: ^4.13.16
@@ -7447,7 +7449,6 @@ packages:
       next: ^16.4.5
       pg: ^8.11.0
       redis: ^4.0.0
-      zod: ^4.6.6
     peerDependenciesMeta:
       '@clerk/backend':
         optional: true
@@ -7455,9 +7456,13 @@ packages:
         optional: true
       '@clerk/nextjs':
         optional: true
+      '@modelcontextprotocol/node':
+        optional: true
       '@modelcontextprotocol/sdk':
         optional: true
       '@modelcontextprotocol/server':
+        optional: true
+      '@opentelemetry/api':
         optional: true
       better-sqlite3:
         optional: true
@@ -7472,8 +7477,6 @@ packages:
       pg:
         optional: true
       redis:
-        optional: true
-      zod:
         optional: true
 
   '@clerk/nextjs@7.9.9':
@@ -34407,16 +34410,18 @@ snapshots:
       - react
       - react-dom
 
-  '@clerk/mcp-tools@1.0.0(@clerk/backend@3.21.1(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@clerk/nextjs@7.9.9(next@16.4.5(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@playwright/test@1.58.2)(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@modelcontextprotocol/server@2.3.1)(express@5.2.1)(hono@4.13.17)(next@16.4.5(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@playwright/test@1.58.2)(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(zod@4.6.7)':
+  '@clerk/mcp-tools@1.1.0(@clerk/backend@3.21.1(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@clerk/nextjs@7.9.9(next@16.4.5(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@playwright/test@1.58.2)(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@modelcontextprotocol/server@2.3.1)(@opentelemetry/api@1.10.0)(express@5.2.1)(hono@4.13.17)(next@16.4.5(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@playwright/test@1.58.2)(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))':
+    dependencies:
+      zod: 4.6.7
     optionalDependencies:
       '@clerk/backend': 3.21.1(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@clerk/nextjs': 7.9.9(next@16.4.5(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@playwright/test@1.58.2)(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@modelcontextprotocol/sdk': 1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7)
       '@modelcontextprotocol/server': 2.3.1
+      '@opentelemetry/api': 1.10.0
       express: 5.2.1
       hono: 4.13.17
       next: 16.4.5(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@playwright/test@1.58.2)(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
-      zod: 4.6.7
 
   '@clerk/nextjs@7.9.9(next@16.4.5(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@playwright/test@1.58.2)(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)':
     dependencies:

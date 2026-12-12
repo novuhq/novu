@@ -23,7 +23,7 @@ export type HostedToolsContext = {
 };
 
 /**
- * Registers every tool the hosted server lists, in `tools/list` order. `NovuMCP` and the tests both call this, so the
+ * Registers every tool the hosted server lists, in `tools/list` order. `createNovuServer` and the tests both call this, so the
  * smoke snapshot and the size budget in `test/tool-schemas.spec.ts` check the list clients get. No Worker-only imports
  * here: the tests run it outside the Workers runtime.
  */

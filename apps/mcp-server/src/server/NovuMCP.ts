@@ -4,20 +4,15 @@ import { REGION_DASHBOARD_URLS } from "../regions";
 import type { ToolAccessors } from "../utils/tool-accessors";
 import { FEEDBACK_SERVER_INFO } from "./feedback";
 import { registerHostedTools } from "./hosted-tools";
+import type { NovuProps } from "./props";
+
+export type { NovuProps };
 
 /**
- * Per-session credentials handed off by the worker via `ctx.props` (the
- * McpAgent channel for exactly this — never URL params, which leak into logs).
- * The token may be a Clerk OAuth access token (oat_...) or a legacy Novu API key.
- * `apiUrl` is the Novu API base URL for this deployment's region; `region` is
- * the display label surfaced by `whoami`.
+ * Retired: the Worker now serves MCP statelessly (`./stateless.ts`). The class
+ * is kept only because `wrangler.jsonc` still binds and migrates it; removing
+ * it needs a `deleted_classes` migration, which deletes its stored sessions.
  */
-export type NovuProps = {
-	token: string | null;
-	apiUrl: string;
-	region: string;
-};
-
 export class NovuMCP extends McpAgent<Env, unknown, NovuProps> {
 	server = new McpServer(FEEDBACK_SERVER_INFO);
 
@@ -25,12 +20,6 @@ export class NovuMCP extends McpAgent<Env, unknown, NovuProps> {
 		console.log("Novu MCP Server initializing...");
 		this.registerAllTools();
 		console.log("All Novu tools registered successfully");
-	}
-
-	/** Update session credentials without re-running tool registration. */
-	async updateSessionProps(props: NovuProps): Promise<void> {
-		await this.ctx.storage.put("props", props);
-		this.props = props;
 	}
 
 	private getAccessors = (): ToolAccessors => ({
