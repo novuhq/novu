@@ -8,7 +8,7 @@ import type { IntegrationFormData } from '../types';
 import { CredentialSection } from './credential-section';
 import { parseSmtpCredentials } from './parse-smtp-credentials';
 import { SetupSegmentedControl } from './provider-setup-layout';
-import { UpcomingTestSendStep } from './test-send-step';
+import { CredentialsTestSend } from './test-send-step';
 import { SMTP_ENCRYPTION_FLAGS, SMTP_ENCRYPTION_PORTS, type SmtpEncryption } from './utils/smtp-encryption';
 
 const ENCRYPTION_OPTIONS: { value: SmtpEncryption; label: string }[] = [
@@ -317,6 +317,13 @@ export function CustomSmtpSetup({ credentials, control, setValue, isReadOnly }: 
           <div className="flex flex-col gap-3" onPasteCapture={handlePaste}>
             {renderField(CredentialsKeyEnum.From)}
             {renderField(CredentialsKeyEnum.SenderName)}
+            {/* After the sender: the test needs the server and the address it sends from. */}
+            <CredentialsTestSend
+              providerId={EmailProviderIdEnum.CustomSMTP}
+              providerName="your SMTP server"
+              control={control}
+              requiredKeys={credentials.filter((credential) => credential.required).map((credential) => credential.key)}
+            />
           </div>
         }
       />
@@ -343,7 +350,6 @@ export function CustomSmtpSetup({ credentials, control, setValue, isReadOnly }: 
           )
         }
       />
-      <UpcomingTestSendStep providerId={EmailProviderIdEnum.CustomSMTP} index={4} />
     </SetupStepperRail>
   );
 }

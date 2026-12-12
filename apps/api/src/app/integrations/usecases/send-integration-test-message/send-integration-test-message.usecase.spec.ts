@@ -246,6 +246,63 @@ describe('SendIntegrationTestMessage', () => {
     expect(sendTelegram.called).to.equal(false);
   });
 
+  describe('with unsaved credentials from the connect form', () => {
+    const unsavedCommand = (providerId: string, credentials: Record<string, string>) =>
+      ({
+        ...command,
+        integrationId: undefined,
+        unsaved: { providerId, credentials },
+      }) as SendIntegrationTestMessageCommand;
+
+    it('emails the signed-in user through the typed credentials, without reading or saving an integration', async () => {
+      const { usecase, integrationRepository } = buildHarness();
+
+      const result = await usecase.execute(
+        unsavedCommand(EmailProviderIdEnum.Resend, { apiKey: 're_typed', from: 'hi@example.com' })
+      );
+
+      expect(integrationRepository.findOne.called).to.equal(false);
+      expect(getHandler.firstCall.args[0].credentials).to.deep.include({ apiKey: 're_typed', from: 'hi@example.com' });
+      expect(send.firstCall.args[0].to).to.deep.equal([MOCK_EMAIL]);
+      expect(result).to.deep.equal({ sent: true, to: MOCK_EMAIL });
+    });
+
+    it('texts the typed number through typed SMS credentials', async () => {
+      const { usecase } = buildHarness();
+
+      const result = await usecase.execute({
+        ...unsavedCommand(SmsProviderIdEnum.Twilio, { accountSid: 'AC1', token: 't', from: '+15555550123' }),
+        to: '+14155550123',
+      });
+
+      expect(getHandler.firstCall.args[1]).to.equal('sms');
+      expect(result).to.deep.equal({ sent: true, to: '+14155550123' });
+    });
+
+    it('is not found for a provider Novu does not know', async () => {
+      const { usecase } = buildHarness();
+
+      try {
+        await usecase.execute(unsavedCommand('not-a-provider', {}));
+        expect.fail('Expected NotFoundException');
+      } catch (error) {
+        expect(error).to.be.instanceOf(NotFoundException);
+      }
+      expect(send.called).to.equal(false);
+    });
+
+    it('asks to connect a Telegram bot first: the chat to message is linked to a saved one', async () => {
+      const { usecase } = buildHarness();
+
+      await expectRefused(
+        usecase.execute(unsavedCommand(ChatProviderIdEnum.Telegram, { apiToken: '123:abc' })),
+        'recipient_not_ready',
+        'Connect the bot first'
+      );
+      expect(sendTelegram.called).to.equal(false);
+    });
+  });
+
   it('reports what the provider said, with a hint for an unverified sender', async () => {
     send.rejects(new Error('The from address does not match a verified Sender Identity.'));
     const { usecase } = buildHarness();

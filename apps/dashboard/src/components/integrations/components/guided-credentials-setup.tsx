@@ -28,7 +28,7 @@ import { PostmarkServerFields } from './postmark-server-fields';
 import { type ProviderSetupMode, SetupSegmentedControl } from './provider-setup-layout';
 import { ServiceAccountPaste, ServiceAccountUpload } from './service-account-fields';
 import { SigningSecretField } from './signing-secret-field';
-import { UpcomingTestSendStep } from './test-send-step';
+import { CredentialsTestSend } from './test-send-step';
 import { ACTIVITY_TRACKING_ENABLER, configurationToCredential, type GuidedSetupProviderId } from './utils/helpers';
 import { PROVIDER_KEY_PAGES } from './utils/provider-api-key-links';
 import { GeneratedWebhookSecret } from './webhook-secret-fields';
@@ -843,7 +843,6 @@ export function GuidedCredentialsSetup({
   const { fileUpload } = guide;
   // Source and credentials, then tracking where the provider has it.
   const prepSteps = Number(Boolean(guide.prepStep));
-  const shownSteps = prepSteps + 2 + Number(Boolean(trackingGroup));
   const isQuickSetup = !!fileUpload && (setupMode === 'quick' || !!fileUpload.isOnlyMode);
   const shownCredentials = orderCredentials(credentials, guide.fieldOrder)
     .filter((credential) => !guide.managedFields?.includes(credential.key as CredentialsKeyEnum))
@@ -922,6 +921,19 @@ export function GuidedCredentialsSetup({
     );
   };
 
+  // Under the credentials: try them before connecting, once the ones the provider needs are filled in.
+  const testSend = (
+    <CredentialsTestSend
+      providerId={providerId}
+      providerName={provider.displayName}
+      control={control}
+      requiredKeys={shownCredentials
+        .filter((credential) => credential.required && !trackingFields.some((field) => field.key === credential.key))
+        .map((credential) => credential.key)}
+      shownWhen={guide.shownWhen}
+    />
+  );
+
   return (
     <SetupStepperRail className="-ml-3 pb-4">
       {guide.prepStep && <ProviderLinkStep index={1} step={guide.prepStep} />}
@@ -968,6 +980,7 @@ export function GuidedCredentialsSetup({
                 )
                 .map(renderField)}
               {foundNote}
+              {testSend}
             </div>
           }
         />
@@ -987,6 +1000,7 @@ export function GuidedCredentialsSetup({
                 renderField={renderField}
               />
               {foundNote}
+              {testSend}
             </div>
           }
         />
@@ -1028,7 +1042,6 @@ export function GuidedCredentialsSetup({
           }
         />
       )}
-      <UpcomingTestSendStep providerId={providerId} index={shownSteps + 1} />
     </SetupStepperRail>
   );
 }
