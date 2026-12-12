@@ -170,7 +170,7 @@ The same proxy is available over HTTP as `POST /v1/agents/{agentIdentifier}/inte
 - Calls are scoped to the environment of the secret key and to integrations connected to the agent.
 - Methods that change the installation itself are blocked, such as Slack `oauth.*`, `admin.*`, `apps.uninstall` and `auth.revoke`.
 - Requests are limited to 1 MB, responses to 5 MB, and each call to 10 seconds.
-- Novu logs the method, path, status and latency of every call, never the bodies.
+- Novu's service logs keep the method, path, status and latency of every call, never the bodies. Your environment's [API Logs](#debug-agents-in-api-logs) keep both bodies, up to 64 KB each, with credentials redacted.
 
 ## Delivery
 
@@ -181,6 +181,25 @@ The same proxy is available over HTTP as `POST /v1/agents/{agentIdentifier}/inte
 - An agent without `onPlatformEvent` ignores forwarded events.
 
 Some interactions need an answer in the same HTTP response, such as a Slack `view_submission` that returns validation errors. Novu has already answered the provider by the time your handler runs, so use the provider's API (for example `views.update`) or the interaction's `response_url` instead.
+
+## Debug agents in API Logs
+
+Open **Activity → Requests** in the dashboard to see what happened to a webhook and to the calls your handler made back to the provider.
+
+- **Webhooks** are listed with the `WEBHOOK` method and a path of `<platform> · <event type>`, such as `slack · link_shared` or `slack · message`. Choose **Agent webhooks** in the **Type** filter to list only them. A webhook appears only when Novu acted on it or failed on it: bot messages, chatter the agent ignores, handshakes and provider retries aren't listed. Open one to see its payload (up to 64 KB, signature headers never kept) and its trace: one entry with the outcome (how your bridge answered, or why Novu couldn't act on it), the subscriber it matched and the agent it reached.
+- **Platform API calls** from `ctx.platformApi` are listed as `POST <platform> · <API method>`, such as `slack · chat.unfurl`, with the provider's error code shown next to them. Each one keeps the request and response bodies, up to 64 KB each; the `Authorization` header and bot token are never kept.
+- **Related requests** share a transaction ID: a webhook's is the provider's event ID (for example Slack's `Ev0CQGBE6KN3`), and every `ctx.platformApi` call made while handling it carries the same one. Open either and select **Related requests**, or filter by the transaction ID. Calls made with a standalone `createPlatformApi()` aren't linked.
+
+The status of a row says what happened, not only what Novu answered:
+
+| Status | Row | Meaning |
+| --- | --- | --- |
+| `200` | Webhook | Delivered to your bridge or handed to the agent. |
+| `422` | Webhook | Not handled because of the setup: the agent is inactive, the integration is disconnected, no bot token exists for the event's workspace, the event type isn't forwarded, or the signature check failed. Novu still answers the provider 200 where needed so it doesn't retry. |
+| `502` | Webhook | Your bridge failed or timed out. |
+| `424` | Platform API call | The provider answered but refused the call, such as Slack `ok: false` with `cannot_unfurl_url`. Novu answered your code 200 with the provider's answer inside; the detail panel shows both. |
+| `429` | Platform API call | The provider rate limited the call. |
+| `502` | Platform API call | The provider answered 5xx or didn't answer in time. |
 
 ## Related
 

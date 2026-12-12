@@ -31,6 +31,7 @@ import { relayAcknowledgesMessages } from '../human-relay/relay-acknowledges-mes
 import { AgentPlatformEnum } from '../shared/enums/agent-platform.enum';
 import { AgentInactiveException } from '../shared/errors/agent-inactive.exception';
 import { AgentIntegrationDisconnectedException } from '../shared/errors/agent-integration-disconnected.exception';
+import { AgentSetupIncompleteException } from '../shared/errors/agent-setup-incomplete.exception';
 import { esmImport } from '../shared/util/esm-import';
 import { resolveAgentPlatform } from '../shared/util/provider-to-platform';
 
@@ -167,6 +168,11 @@ const WEBHOOK_SECRET_REJECTIONS: Partial<Record<AgentPlatformEnum, string>> = {
     'Photon inbound webhook rejected: webhook signing secret not yet configured for this integration',
 };
 
+/** The platform an exception's API Logs row is filed under, when the provider maps to one. */
+function platformOf(providerId: string): AgentPlatformEnum | undefined {
+  return resolveAgentPlatform(providerId) ?? undefined;
+}
+
 @Injectable()
 export class AgentConfigResolver {
   constructor(
@@ -226,15 +232,19 @@ export class AgentConfigResolver {
     const botToken = await this.resolveSlackBotToken(environmentId, organizationId, integrationIdentifier);
 
     if (source === 'webhook_message') {
+      const tenant = { organizationId, environmentId, platform };
+
       if (!credentials.signingSecret) {
-        throw new UnprocessableEntityException(
-          'Slack signing secret is missing. Complete Slack app setup (quick setup or paste credentials) for this integration.'
+        throw new AgentSetupIncompleteException(
+          'Slack signing secret is missing. Complete Slack app setup (quick setup or paste credentials) for this integration.',
+          tenant
         );
       }
 
       if (!botToken) {
-        throw new UnprocessableEntityException(
-          'Slack workspace is not installed. Open the agent Slack setup guide and click Install to connect your workspace via OAuth.'
+        throw new AgentSetupIncompleteException(
+          'Slack workspace is not installed. Open the agent Slack setup guide and click Install to connect your workspace via OAuth.',
+          tenant
         );
       }
     }
@@ -253,7 +263,10 @@ export class AgentConfigResolver {
     }
 
     if (agent.active === false) {
-      throw new AgentInactiveException(agentId);
+      throw new AgentInactiveException(agentId, {
+        organizationId: agent._organizationId,
+        environmentId: agent._environmentId,
+      });
     }
 
     const { _environmentId: environmentId, _organizationId: organizationId } = agent;
@@ -305,7 +318,11 @@ export class AgentConfigResolver {
           { agentId, integrationIdentifier },
           'Rejecting resolve for an integration that was deliberately disconnected from the agent'
         );
-        throw new AgentIntegrationDisconnectedException(agentId, integrationIdentifier);
+        throw new AgentIntegrationDisconnectedException(agentId, integrationIdentifier, {
+          organizationId,
+          environmentId,
+          platform: platformOf(integration.providerId),
+        });
       }
 
       agentIntegration = await this.tryHealMissingAgentIntegrationLink({

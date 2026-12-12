@@ -8,10 +8,26 @@ import { WhatsAppFirstMessageStatus } from '../../human-relay/whatsapp-first-mes
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import { sendWebResponse, toWebRequest } from '../../shared/util/express-to-web-request';
 import { PlatformEventIngress } from '../platform-events/platform-event.ingress';
+import { currentAgentWebhookLog } from '../request-logs/agent-webhook-log';
 import { ChatInstanceRegistry, InboundCallbacks, platformAdapterKey } from './chat-instance.registry';
 import { isSlackAppHomeMessagesOpenedBody, SlackAppHomeOpenedIngress } from './slack-app-home-opened.ingress';
 import { isSlackAppUninstalledBody, SlackAppUninstallIngress } from './slack-app-uninstall.ingress';
 import { isSlackUrlVerificationBody, SlackUrlVerificationIngress } from './slack-url-verification.ingress';
+
+/** An adapter that refuses a webhook answers 401/403 for a bad signature or verify token, 400 for a bad payload. */
+function recordAdapterRejection(
+  log: NonNullable<ReturnType<typeof currentAgentWebhookLog>>,
+  method: string,
+  status: number
+): void {
+  if (status === 401 || status === 403) {
+    log.misconfigured(
+      `The platform adapter rejected the webhook (HTTP ${status}): signature or verify token check failed`
+    );
+  } else if (status === 400 && method === 'POST') {
+    log.misconfigured('The platform adapter could not parse the webhook payload (HTTP 400)');
+  }
+}
 
 /**
  * Thrown by `InboundDispatcher.processEmailAction` when a failure is provably pre-dispatch —
@@ -95,6 +111,14 @@ export class InboundDispatcher {
       source: options.source,
     });
     const { platform } = config;
+    const webhookLog = options.webChat ? undefined : currentAgentWebhookLog();
+    webhookLog?.resolved({
+      organizationId: config.organizationId,
+      environmentId: config.environmentId,
+      agentId: config.agentId,
+      integrationIdentifier: config.integrationIdentifier,
+      platform,
+    });
 
     if (platform === AgentPlatformEnum.WEB_CHAT && !options.webChat) {
       throw new NotFoundException('Web Chat messages are accepted only at POST /v1/web-chat/conversations');
@@ -129,7 +153,15 @@ export class InboundDispatcher {
     }
 
     const webRequest = toWebRequest(req);
-    const webResponse = await handler(webRequest);
+    // The Chat SDK runs message handlers in the background; the webhook's log waits for them before it is written.
+    const webResponse = await handler(
+      webRequest,
+      webhookLog ? { waitUntil: (task: Promise<unknown>) => void webhookLog.track(task) } : undefined
+    );
+
+    if (webhookLog) {
+      recordAdapterRejection(webhookLog, req.method, webResponse.status);
+    }
 
     // Only after the adapter verified Meta's signature: the delivery statuses it drops can say a first message failed.
     // Not awaited, so Meta's webhook is answered at once.

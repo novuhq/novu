@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { RiArrowDownSLine, RiArrowUpSLine } from 'react-icons/ri';
+import { Link, useSearchParams } from 'react-router-dom';
 import { TimeDisplayHoverCard } from '@/components/time-display-hover-card';
 import { formatDateSimple } from '@/utils/format-date';
 import { RequestLog, RequestLogSource } from '../../types/logs';
 import { CopyButton } from '../primitives/copy-button';
 import { Separator } from '../primitives/separator';
 import { EditableJsonViewer } from '../workflow-editor/steps/shared/editable-json-viewer/editable-json-viewer';
+import { isAgentLog, isPlatformApiLog, novuStatusOf, platformErrorOf, relatedRequestsSearch } from './agent-logs';
 import { formatApiKeyEnding } from './api-key-ending';
 import { HttpStatusBadge } from './http-status-badge';
 import { TransactionIdDisplay } from './transaction-id-display';
@@ -140,6 +142,11 @@ export function LogsDetailContent({ log }: LogsDetailContentProps) {
   const hasRequestBody = log.requestBody && log.requestBody !== '{}' && log.requestBody.toString().trim() !== '';
   const hasResponseBody = log.responseBody && log.responseBody !== '{}' && log.responseBody.toString().trim() !== '';
   const apiKeyEnding = formatApiKeyEnding(log.apiKeyLast4);
+  const [searchParams] = useSearchParams();
+  const isPlatformApi = isPlatformApiLog(log);
+  const platformError = platformErrorOf(log);
+  const showRelatedRequests =
+    isAgentLog(log) && !!log.transactionId && searchParams.get('transactionId') !== log.transactionId;
 
   return (
     <div className="overflow-auto">
@@ -179,6 +186,36 @@ export function LogsDetailContent({ log }: LogsDetailContentProps) {
               </div>
             )}
 
+            {showRelatedRequests && (
+              <div className="flex items-center justify-between">
+                <span className="text-text-soft font-mono text-xs font-medium tracking-[-0.24px]">
+                  Related requests
+                </span>
+                <Link
+                  to={{ search: relatedRequestsSearch(log, searchParams) }}
+                  className="text-text-sub font-mono text-xs font-normal tracking-[-0.24px] underline underline-offset-2"
+                >
+                  {log.source === RequestLogSource.AGENT_WEBHOOK
+                    ? 'Show the platform API calls it led to'
+                    : 'Show the webhook and its other calls'}
+                </Link>
+              </div>
+            )}
+
+            {isPlatformApi && (
+              <div className="flex items-center justify-between">
+                <span className="text-text-soft font-mono text-xs font-medium tracking-[-0.24px]">Novu response</span>
+                <HttpStatusBadge statusCode={novuStatusOf(log)} className="text-xs" />
+              </div>
+            )}
+
+            {platformError && (
+              <div className="flex items-center justify-between">
+                <span className="text-text-soft font-mono text-xs font-medium tracking-[-0.24px]">Platform error</span>
+                <span className="text-text-sub font-mono text-xs font-normal tracking-[-0.24px]">{platformError}</span>
+              </div>
+            )}
+
             {apiKeyEnding && (
               <div className="flex items-center justify-between">
                 <span className="text-text-soft font-mono text-xs font-medium tracking-[-0.24px]">Secret key</span>
@@ -186,10 +223,12 @@ export function LogsDetailContent({ log }: LogsDetailContentProps) {
               </div>
             )}
 
-            {log.source === RequestLogSource.INBOUND_EMAIL ? (
+            {log.source === RequestLogSource.INBOUND_EMAIL || log.source === RequestLogSource.AGENT_WEBHOOK ? (
               <div className="flex items-center justify-between">
                 <span className="text-text-soft font-mono text-xs font-medium tracking-[-0.24px]">Type</span>
-                <span className="text-text-sub font-mono text-xs font-normal tracking-[-0.24px]">Inbound email</span>
+                <span className="text-text-sub font-mono text-xs font-normal tracking-[-0.24px]">
+                  {log.source === RequestLogSource.AGENT_WEBHOOK ? 'Agent webhook' : 'Inbound email'}
+                </span>
               </div>
             ) : (
               <div className="flex items-center justify-between">

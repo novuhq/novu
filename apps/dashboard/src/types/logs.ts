@@ -1,6 +1,7 @@
 export const RequestLogSource = {
   HTTP: 'http',
   INBOUND_EMAIL: 'inbound_email',
+  AGENT_WEBHOOK: 'agent_webhook',
 } as const;
 
 export type RequestLogSourceType = (typeof RequestLogSource)[keyof typeof RequestLogSource];

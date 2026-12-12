@@ -337,6 +337,14 @@ export enum FeatureFlagsKeysEnum {
    * when self-hosted. Default off.
    */
   IS_API_KEY_REQUEST_LOGS_ENABLED = 'IS_API_KEY_REQUEST_LOGS_ENABLED',
+  /**
+   * Organization-scoped: writes one `requests_v2` row (source `agent_webhook`, method `WEBHOOK`) for each inbound
+   * agent webhook Novu acted on or failed on — handed to the agent (200), misconfigured (422) or the bridge failed
+   * (502) — and shows the "Agent webhooks" option in the Activity → Requests source filter. The API still needs
+   * `IS_ANALYTICS_LOGS_ENABLED=true`. Create the boolean in LaunchDarkly for cloud, or set
+   * `IS_AGENT_WEBHOOK_LOGS_ENABLED=true` when self-hosted. Default off.
+   */
+  IS_AGENT_WEBHOOK_LOGS_ENABLED = 'IS_AGENT_WEBHOOK_LOGS_ENABLED',
 
   // String flags
   USAGE_REPORT_TRIGGER_SECRET = 'USAGE_REPORT_TRIGGER_SECRET',
