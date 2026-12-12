@@ -35,16 +35,17 @@ export enum FeatureFlagsKeysEnum {
   IS_LEGACY_WS_SERVICE_DISABLED = 'IS_LEGACY_WS_SERVICE_DISABLED',
   IS_EMAIL_INLINE_CSS_DISABLED = 'IS_EMAIL_INLINE_CSS_DISABLED',
   /**
-   * Organization-scoped, read by the legacy content-template preview endpoints (`/v1/content-templates/preview/*`):
-   * rejects v1 (Handlebars) previews. Default off. In LaunchDarkly, serve `true` by default and `false` to the
-   * organizations that keep v1 previews.
+   * Organization-scoped, read by `CompileTemplate` (every Handlebars render) for dashboard previews and test emails
+   * (`/v1/content-templates/preview/*`, `/v1/events/test/email`): refuses to render. Default off. In LaunchDarkly,
+   * serve `true` by default and `false` to the organizations that keep v1 previews.
    */
   IS_V1_CONTENT_TEMPLATES_PREVIEW_DISABLED = 'IS_V1_CONTENT_TEMPLATES_PREVIEW_DISABLED',
   /**
-   * Organization-scoped, read by the worker before a channel step renders a v1 (Handlebars) template: fails the
-   * step instead. Default off. The organization context carries `createdAt` (derived from the organization's
-   * ObjectId, no database read), so a LaunchDarkly rule on `organization.createdAt` after a cutoff date disables
-   * v1 rendering for organizations created after it.
+   * Organization-scoped, read by `CompileTemplate` (every Handlebars render) during workflow execution: v1 message
+   * content, step and integration conditions, variants and inbound reply-callback URLs. A v1 channel step fails;
+   * a condition with a templated value fails (literal values still match). Default off. The organization context
+   * carries `createdAt` (derived from the organization's ObjectId, no database read), so a LaunchDarkly rule on
+   * `organization.createdAt` after a cutoff date turns Handlebars off for organizations created after it.
    */
   IS_V1_CONTENT_TEMPLATES_RUNTIME_DISABLED = 'IS_V1_CONTENT_TEMPLATES_RUNTIME_DISABLED',
   IS_EVENT_QUOTA_THROTTLER_ENABLED = 'IS_EVENT_QUOTA_THROTTLER_ENABLED',

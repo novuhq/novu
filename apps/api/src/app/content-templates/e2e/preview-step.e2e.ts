@@ -67,6 +67,13 @@ describe('Preview push - /v1/content-templates/preview/push (POST)', () => {
   });
 });
 
+const EMAIL_PREVIEW_BODY = {
+  contentType: 'customHtml',
+  content: '<p>Hello {{test}}</p>',
+  payload: { test: 'email payload' },
+  subject: 'Subject {{test}}',
+};
+
 describe('Preview v1 templates disabled - /v1/content-templates/preview/* (POST)', () => {
   const FLAG = 'IS_V1_CONTENT_TEMPLATES_PREVIEW_DISABLED';
   const savedFlag = process.env[FLAG];
@@ -97,6 +104,13 @@ describe('Preview v1 templates disabled - /v1/content-templates/preview/* (POST)
       expect(status, channel).to.equal(403);
       expect(body.message).to.include('Legacy (v1) template previews are disabled');
     }
+
+    const { status, body } = await session.testAgent
+      .post(`/v1/content-templates/preview/email`)
+      .send(EMAIL_PREVIEW_BODY);
+
+    expect(status, 'email').to.equal(403);
+    expect(body.message).to.include('Legacy (v1) template previews are disabled');
   });
 
   it('should keep v1 previews working when the flag is off', async () => {
@@ -112,5 +126,14 @@ describe('Preview v1 templates disabled - /v1/content-templates/preview/* (POST)
     });
 
     expect(content).to.include('Hello sms payload');
+
+    const {
+      body: {
+        data: { html, subject },
+      },
+    } = await session.testAgent.post(`/v1/content-templates/preview/email`).send(EMAIL_PREVIEW_BODY);
+
+    expect(html).to.include('Hello email payload');
+    expect(subject).to.equal('Subject email payload');
   });
 });

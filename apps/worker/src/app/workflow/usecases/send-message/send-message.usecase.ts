@@ -15,6 +15,7 @@ import {
   InMemoryLRUCacheService,
   Instrument,
   InstrumentUsecase,
+  isHandlebarsDisabled,
   PlatformException,
 } from '@novu/application-generic';
 import {
@@ -35,12 +36,11 @@ import {
   DeliveryLifecycleStatusEnum,
   ExecutionDetailsSourceEnum,
   ExecutionDetailsStatusEnum,
-  FeatureFlagsKeysEnum,
   IPreferenceChannels,
   PreferencesTypeEnum,
   StepTypeEnum,
 } from '@novu/shared';
-import { buildWorkflowEnvVariables, getCachedEnvironmentVariables, getObjectIdCreatedAt } from '../../../shared/utils';
+import { buildWorkflowEnvVariables, getCachedEnvironmentVariables } from '../../../shared/utils';
 import { ExecuteBridgeJob } from '../execute-bridge-job';
 import { Digest } from './digest';
 import { ExecuteCodeFirstCustomStep } from './execute-code-first-custom-step.usecase';
@@ -142,21 +142,10 @@ export class SendMessage {
       );
     }
 
-    const stepCondition = await this.evaluateStepCondition(command, variables);
-
-    if (!stepCondition?.passed || isBridgeSkipped) {
-      return {
-        status: SendMessageStatus.SKIPPED,
-        deliveryLifecycleState: {
-          status: DeliveryLifecycleStatusEnum.SKIPPED,
-          detail: DeliveryLifecycleDetail.USER_STEP_CONDITION,
-        },
-      };
-    }
-
     /*
      * No bridge output on a channel step means the channel usecase renders the stored v1 (Handlebars) template.
-     * Checked after the skip gates so a step that would be skipped anyway is still reported as skipped.
+     * Checked before step conditions, which also render Handlebars, so the step fails with a clear reason
+     * instead of being reported as skipped by a condition that could not be evaluated.
      */
     if (!bridgeResponse && this.isChannelStep(command.job) && (await this.isV1RenderingDisabled(command))) {
       await this.createExecutionDetails.execute(
@@ -173,6 +162,18 @@ export class SendMessage {
       return {
         status: SendMessageStatus.FAILED,
         errorMessage: DetailEnum.MESSAGE_CONTENT_V1_TEMPLATES_DISABLED,
+      };
+    }
+
+    const stepCondition = await this.evaluateStepCondition(command, variables);
+
+    if (!stepCondition?.passed || isBridgeSkipped) {
+      return {
+        status: SendMessageStatus.SKIPPED,
+        deliveryLifecycleState: {
+          status: DeliveryLifecycleStatusEnum.SKIPPED,
+          detail: DeliveryLifecycleDetail.USER_STEP_CONDITION,
+        },
       };
     }
 
@@ -259,19 +260,10 @@ export class SendMessage {
     }
   }
 
-  /**
-   * The organization's creation time comes from its ObjectId, so a LaunchDarkly rule on
-   * `organization.createdAt` can target organizations created after a cutoff without a database read.
-   */
   private async isV1RenderingDisabled(command: SendMessageCommand): Promise<boolean> {
-    return this.featureFlagsService.getFlag({
-      key: FeatureFlagsKeysEnum.IS_V1_CONTENT_TEMPLATES_RUNTIME_DISABLED,
-      defaultValue: false,
-      organization: {
-        _id: command.organizationId,
-        createdAt: getObjectIdCreatedAt(command.organizationId),
-      },
-      environment: { _id: command.environmentId },
+    return isHandlebarsDisabled(this.featureFlagsService, {
+      organizationId: command.organizationId,
+      source: 'runtime',
     });
   }
 

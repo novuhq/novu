@@ -1,6 +1,7 @@
-import { IsDefined, IsOptional, IsString } from 'class-validator';
+import { IsDefined, IsIn, IsOptional, IsString } from 'class-validator';
 
 import { EnvironmentWithUserCommand } from '../../commands/project.command';
+import type { TemplateRenderSource } from '../compile-template/compile-template.command';
 
 export class CompileStepTemplateCommand extends EnvironmentWithUserCommand {
   @IsDefined()
@@ -10,9 +11,12 @@ export class CompileStepTemplateCommand extends EnvironmentWithUserCommand {
   title?: string;
 
   @IsDefined()
-  payload: any;
+  payload: Record<string, unknown>;
 
   @IsString()
   @IsOptional()
   locale?: string;
+
+  @IsIn(['preview', 'runtime'])
+  source: TemplateRenderSource;
 }

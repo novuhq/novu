@@ -1,23 +1,71 @@
 import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { FeatureFlagsKeysEnum } from '@novu/shared';
 import Handlebars from 'handlebars';
-import { CompileTemplateCommand } from './compile-template.command';
-import { CompileTemplate } from './compile-template.usecase';
+import { FeatureFlagsService } from '../../services/feature-flags';
+import { CompileTemplateCommand, CompileTemplateContext } from './compile-template.command';
+import { CompileTemplate, HandlebarsDisabledException } from './compile-template.usecase';
+
+const ORGANIZATION_ID = '65a1b2c3d4e5f60718293a4b';
+const CONTEXT: CompileTemplateContext = { organizationId: ORGANIZATION_ID, source: 'runtime' };
 
 describe('Compile Template', () => {
   let useCase: CompileTemplate;
+  let getFlag: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
+    getFlag = vi.fn().mockResolvedValue(false);
     const moduleRef = await Test.createTestingModule({
       imports: [],
-      providers: [CompileTemplate],
+      providers: [CompileTemplate, { provide: FeatureFlagsService, useValue: { getFlag } }],
     }).compile();
 
     useCase = moduleRef.get<CompileTemplate>(CompileTemplate);
   });
 
+  describe('Handlebars gate', () => {
+    it('refuses to render when the runtime flag is on, before parsing the template', async () => {
+      getFlag.mockResolvedValue(true);
+
+      await expect(useCase.execute({ context: CONTEXT, template: '{{#if}}', data: {} })).rejects.toThrow(
+        HandlebarsDisabledException
+      );
+      expect(getFlag).toHaveBeenCalledWith({
+        key: FeatureFlagsKeysEnum.IS_V1_CONTENT_TEMPLATES_RUNTIME_DISABLED,
+        defaultValue: false,
+        organization: {
+          _id: ORGANIZATION_ID,
+          createdAt: new Date(0x65a1b2c3 * 1000).toISOString(),
+        },
+      });
+    });
+
+    it('reads the preview flag for preview renders', async () => {
+      getFlag.mockResolvedValue(true);
+
+      await expect(
+        useCase.execute({ context: { ...CONTEXT, source: 'preview' }, template: 'Hi', data: {} })
+      ).rejects.toThrow('Legacy (v1) template previews are disabled for this organization');
+      expect(getFlag.mock.calls[0][0].key).toEqual(FeatureFlagsKeysEnum.IS_V1_CONTENT_TEMPLATES_PREVIEW_DISABLED);
+    });
+
+    it('renders when the flag is off', async () => {
+      await expect(
+        useCase.execute({ context: CONTEXT, template: 'Hi {{name}}', data: { name: 'A' } })
+      ).resolves.toEqual('Hi A');
+    });
+
+    it('refuses a render without an organization', async () => {
+      await expect(useCase.execute({ template: 'Hi', data: {} } as unknown as CompileTemplateCommand)).rejects.toThrow(
+        BadRequestException
+      );
+      expect(getFlag).not.toHaveBeenCalled();
+    });
+  });
+
   it('should render custom html', async () => {
     const result = await useCase.execute({
+      context: CONTEXT,
       data: {
         branding: {
           color: '#e7e7e7e9',
@@ -32,6 +80,7 @@ describe('Compile Template', () => {
 
   it('should render pluralisation in html', async () => {
     const result = await useCase.execute({
+      context: CONTEXT,
       data: {
         branding: {
           color: '#e7e7e7e9',
@@ -48,6 +97,7 @@ describe('Compile Template', () => {
 
   it('should render unique values of array', async () => {
     const result = await useCase.execute({
+      context: CONTEXT,
       data: {
         names: [{ name: 'dog' }, { name: 'cat' }, { name: 'dog' }],
       },
@@ -59,6 +109,7 @@ describe('Compile Template', () => {
 
   it('should render groupBy values of array', async () => {
     const result = await useCase.execute({
+      context: CONTEXT,
       data: {
         names: [
           {
@@ -83,6 +134,7 @@ describe('Compile Template', () => {
 
   it('should render sortBy values of array', async () => {
     const result = await useCase.execute({
+      context: CONTEXT,
       data: {
         people: [
           {
@@ -116,6 +168,7 @@ describe('Compile Template', () => {
 
   it('should allow the user to specify handlebars helpers', async () => {
     const result = await useCase.execute({
+      context: CONTEXT,
       data: {
         branding: {
           color: '#e7e7e7e9',
@@ -131,6 +184,7 @@ describe('Compile Template', () => {
 
   it('should allow apostrophes to be in data', async () => {
     const result = await useCase.execute({
+      context: CONTEXT,
       data: {
         message: "hello' world",
       },
@@ -143,6 +197,7 @@ describe('Compile Template', () => {
   describe('Date Formation', () => {
     it('should allow user to format the date', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: {
           date: '2020-01-01',
         },
@@ -153,6 +208,7 @@ describe('Compile Template', () => {
 
     it('should not fail and return same date for invalid date', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: {
           date: 'ABCD',
         },
@@ -165,6 +221,7 @@ describe('Compile Template', () => {
   describe('Number formating', () => {
     it('should format number', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: { number: 1000000000 },
         template: '<div>{{numberFormat number decimalSep="," decimalLength="2" thousandsSep="|"}}</div>',
       });
@@ -174,6 +231,7 @@ describe('Compile Template', () => {
 
     it('should not fail and return passed value', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: { number: 'Not a number' },
         template: '<div>{{numberFormat number decimalSep="," decimalLength="2" thousandsSep="|"}}</div>',
       });
@@ -186,6 +244,7 @@ describe('Compile Template', () => {
     const template = `{{#gt steps 5 }}<span>gt block</span>{{else}}<span>else block</span>{{/gt}}`;
     it('shoud render gt block', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: { steps: 6 },
         template,
       });
@@ -195,6 +254,7 @@ describe('Compile Template', () => {
 
     it('shoud render alternative block', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: { steps: 5 },
         template,
       });
@@ -207,6 +267,7 @@ describe('Compile Template', () => {
     const template = `{{#gte steps 5 }}<span>gte block</span>{{else}}<span>else block</span>{{/gte}}`;
     it('shoud render gte block', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: { steps: 5 },
         template,
       });
@@ -216,6 +277,7 @@ describe('Compile Template', () => {
 
     it('shoud render alternative block', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: { steps: 4 },
         template,
       });
@@ -228,6 +290,7 @@ describe('Compile Template', () => {
     const template = `{{#lt steps 5 }}<span>lt block</span>{{else}}<span>else block</span>{{/lt}}`;
     it('shoud render lt block', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: { steps: 4 },
         template,
       });
@@ -237,6 +300,7 @@ describe('Compile Template', () => {
 
     it('shoud render alternative block', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: { steps: 5 },
         template,
       });
@@ -249,6 +313,7 @@ describe('Compile Template', () => {
     const template = `{{#lte steps 5 }}<span>lte block</span>{{else}}<span>else block</span>{{/lte}}`;
     it('shoud render lte block', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: { steps: 5 },
         template,
       });
@@ -258,6 +323,7 @@ describe('Compile Template', () => {
 
     it('shoud render alternative block', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: { steps: 6 },
         template,
       });
@@ -270,6 +336,7 @@ describe('Compile Template', () => {
     const template = `{{#eq steps 5 }}<span>eq block</span>{{else}}<span>else block</span>{{/eq}}`;
     it('shoud render eq block', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: { steps: 5 },
         template,
       });
@@ -279,6 +346,7 @@ describe('Compile Template', () => {
 
     it('shoud use strict check and render alternative block', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: { steps: '5' },
         template,
       });
@@ -288,6 +356,7 @@ describe('Compile Template', () => {
 
     it('shoud render alternative block', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: { steps: 6 },
         template,
       });
@@ -300,6 +369,7 @@ describe('Compile Template', () => {
     const template = `{{#ne steps 5 }}<span>ne block</span>{{else}}<span>else block</span>{{/ne}}`;
     it('shoud render ne block', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: { steps: 6 },
         template,
       });
@@ -309,6 +379,7 @@ describe('Compile Template', () => {
 
     it('shoud use strict check and render ne block', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: { steps: '5' },
         template,
       });
@@ -318,6 +389,7 @@ describe('Compile Template', () => {
 
     it('shoud render alternative block', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: { steps: 5 },
         template,
       });
@@ -331,18 +403,30 @@ describe('Compile Template', () => {
 
     it('should refuse to compile a pre-parsed Handlebars AST', async () => {
       await expect(
-        useCase.execute({ data: { name: 'Test Name' }, template: astTemplate as unknown as string })
+        useCase.execute({
+          context: CONTEXT,
+          data: { name: 'Test Name' },
+          template: astTemplate as unknown as string,
+        })
       ).rejects.toThrow(new BadRequestException('Template content must be a string'));
     });
 
     it('should refuse to compile an array', async () => {
       await expect(
-        useCase.execute({ data: {}, template: [{ type: 'text', content: 'hi' }] as unknown as string })
+        useCase.execute({
+          context: CONTEXT,
+          data: {},
+          template: [{ type: 'text', content: 'hi' }] as unknown as string,
+        })
       ).rejects.toThrow(BadRequestException);
     });
 
     it('should render an empty string for missing templates', async () => {
-      const result = await useCase.execute({ data: {}, template: undefined as unknown as string });
+      const result = await useCase.execute({
+        context: CONTEXT,
+        data: {},
+        template: undefined as unknown as string,
+      });
 
       expect(result).toEqual('');
     });
@@ -351,7 +435,11 @@ describe('Compile Template', () => {
   describe('log helper', () => {
     it('should refuse templates that write data to the process output', async () => {
       await expect(
-        useCase.execute({ data: { email: 'a@b.c' }, template: '{{log email level="error"}}' })
+        useCase.execute({
+          context: CONTEXT,
+          data: { email: 'a@b.c' },
+          template: '{{log email level="error"}}',
+        })
       ).rejects.toThrow('unknown helper log');
     });
   });
@@ -360,6 +448,7 @@ describe('Compile Template', () => {
     it('should refuse inline partials', async () => {
       await expect(
         useCase.execute({
+          context: CONTEXT,
           data: { next: { next: {} } },
           template: '{{#*inline "p"}}{{#with next}}{{> p}}{{> p}}{{/with}}{{/inline}}{{> p}}',
         })
@@ -372,6 +461,7 @@ describe('Compile Template', () => {
 
     it('should still render nested loops, block params and else blocks', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: { rows: [{ cells: ['a', 'b'] }, { cells: [] }] },
         template: '{{#each rows as |row r|}}{{r}}:{{#each row.cells}}{{@index}}{{this}}{{else}}none{{/each}};{{/each}}',
       });
@@ -382,6 +472,7 @@ describe('Compile Template', () => {
     it('should stop a render that runs too many iterations', async () => {
       await expect(
         useCase.execute({
+          context: CONTEXT,
           data: { a: items(400) },
           template: '{{#each a}}{{#each @root.a}}{{/each}}{{/each}}',
         })
@@ -389,14 +480,19 @@ describe('Compile Template', () => {
     });
 
     it('should keep the built-in error for an each block without a list', async () => {
-      await expect(useCase.execute({ data: {}, template: '{{#each}}x{{/each}}' })).rejects.toThrow(
-        'Must pass iterator to #each'
-      );
+      await expect(
+        useCase.execute({
+          context: CONTEXT,
+          data: {},
+          template: '{{#each}}x{{/each}}',
+        })
+      ).rejects.toThrow('Must pass iterator to #each');
     });
 
     it('should count implicit array blocks against the same limit', async () => {
       await expect(
         useCase.execute({
+          context: CONTEXT,
           data: { a: items(400) },
           template: '{{#a}}{{#@root.a}}{{/@root.a}}{{/a}}',
         })
@@ -406,6 +502,7 @@ describe('Compile Template', () => {
     it('should stop a render whose loops produce too much output', async () => {
       await expect(
         useCase.execute({
+          context: CONTEXT,
           data: { a: items(11), big: 'x'.repeat(1_000_000) },
           template: '{{#each a}}{{@root.big}}{{/each}}',
         })
@@ -416,6 +513,7 @@ describe('Compile Template', () => {
   describe('groupBy with inherited property names as values', () => {
     it('should group values named like Object.prototype properties', async () => {
       const result = await useCase.execute({
+        context: CONTEXT,
         data: {
           items: [{ type: 'constructor' }, { type: '__proto__' }, { type: 'toString' }, { type: 'constructor' }],
         },

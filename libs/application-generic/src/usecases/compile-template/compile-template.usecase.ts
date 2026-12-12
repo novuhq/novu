@@ -1,9 +1,11 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { HandlebarHelpersEnum } from '@novu/shared';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { FeatureFlagsKeysEnum, HandlebarHelpersEnum } from '@novu/shared';
 import { format } from 'date-fns';
 import Handlebars from 'handlebars';
 import type { i18n } from 'i18next';
-import { CompileTemplateCommand } from './compile-template.command';
+import { FeatureFlagsService } from '../../services/feature-flags';
+import { getObjectIdCreatedAt } from '../../utils/object-id-created-at';
+import { CompileTemplateCommand, CompileTemplateContext } from './compile-template.command';
 
 const assertResult = (condition: boolean, options) => {
   const fn = condition ? options.fn : options.inverse;
@@ -243,13 +245,63 @@ function createHandlebarsInstance(i18next?: i18n) {
   return handlebars;
 }
 
+/** Thrown when Handlebars rendering is turned off for the organization. Wrappers rethrow it as is. */
+export class HandlebarsDisabledException extends ForbiddenException {}
+
+const HANDLEBARS_DISABLED_FLAGS = {
+  preview: FeatureFlagsKeysEnum.IS_V1_CONTENT_TEMPLATES_PREVIEW_DISABLED,
+  runtime: FeatureFlagsKeysEnum.IS_V1_CONTENT_TEMPLATES_RUNTIME_DISABLED,
+} as const;
+
+const HANDLEBARS_DISABLED_MESSAGES = {
+  preview: 'Legacy (v1) template previews are disabled for this organization',
+  runtime: 'Legacy (v1) templates are disabled for this organization',
+} as const;
+
+/**
+ * Whether Handlebars rendering is turned off for the organization. The organization's creation time comes from
+ * its ObjectId (no database read), so a LaunchDarkly rule on `organization.createdAt` can target organizations
+ * created after a cutoff. Both flags default to off, so editions without LaunchDarkly are unaffected.
+ */
+export async function isHandlebarsDisabled(
+  featureFlagsService: FeatureFlagsService,
+  context: CompileTemplateContext
+): Promise<boolean> {
+  return featureFlagsService.getFlag({
+    key: HANDLEBARS_DISABLED_FLAGS[context.source],
+    defaultValue: false,
+    organization: {
+      _id: context.organizationId,
+      createdAt: getObjectIdCreatedAt(context.organizationId),
+    },
+  });
+}
+
+/**
+ * The single place Handlebars templates are rendered. Every render names its organization and source, and is
+ * refused when Handlebars is turned off for that organization.
+ */
 @Injectable()
 export class CompileTemplate {
+  constructor(private featureFlagsService: FeatureFlagsService) {}
+
+  async assertAllowed(context: CompileTemplateContext): Promise<void> {
+    if (!context?.organizationId) {
+      throw new BadRequestException('Template render context is missing the organization');
+    }
+
+    if (await isHandlebarsDisabled(this.featureFlagsService, context)) {
+      throw new HandlebarsDisabledException(HANDLEBARS_DISABLED_MESSAGES[context.source]);
+    }
+  }
+
   async execute(
     command: CompileTemplateCommand,
     // we need i18nInstance outside the command on order to avoid command serialization on it.
     i18nInstance?: i18n
   ): Promise<string> {
+    await this.assertAllowed(command.context);
+
     const templateContent = command.template || '';
 
     // handlebars.compile() also accepts a pre-parsed AST object; user input must only ever reach it as a string.
