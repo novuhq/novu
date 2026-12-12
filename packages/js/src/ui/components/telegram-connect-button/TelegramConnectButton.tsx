@@ -19,6 +19,8 @@ export type TelegramConnectButtonProps = {
    * Context bound to the Telegram endpoint at link time. Falls back to the
    * `context` configured on `NovuProvider`. Ignored with a token source (`tokenEndpoint`/`getToken`), with a
    * console warning: the token decides the context.
+   * @deprecated Sign in with subscriber tokens and set `context` on `NovuProvider` instead; the connection then uses
+   * the session's context. See https://docs.novu.co/platform/subscriber-tokens/migrate-from-hmac
    */
   context?: Context;
   /**
@@ -29,6 +31,8 @@ export type TelegramConnectButtonProps = {
    * the browser.
    * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token's context is
    * already verified.
+   * @deprecated Sign in with subscriber tokens (`tokenEndpoint` or `getToken` on `NovuProvider`) instead; the token
+   * signs the context. See https://docs.novu.co/platform/subscriber-tokens/migrate-from-hmac
    */
   contextHash?: string;
   onConnectSuccess?: (endpointIdentifier: string) => void;

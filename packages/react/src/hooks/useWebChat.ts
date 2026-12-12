@@ -66,6 +66,7 @@ export type UseWebChatProps = UseWebChatCallbacks &
         conversation: AgentConversationRuntime;
         agentId?: never;
         conversationId?: never;
+        /** @deprecated Not used with `conversation`: the runtime already holds it. */
         agentHash?: never;
       }
   );
