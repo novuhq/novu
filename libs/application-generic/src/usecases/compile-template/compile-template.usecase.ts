@@ -49,10 +49,61 @@ const KNOWN_HELPERS: Record<string, boolean> = {
 
     return acc;
   }, {}),
+  // The built-in `log` helper writes its arguments (subscriber data, payload) to the process output.
+  log: false,
 };
+
+/*
+ * Loops multiply: three nested `#each` over a 150-item array run 3.4M iterations from a 73-byte template,
+ * and rendering is synchronous. These cap the work one render may do. Output is counted per iteration,
+ * so the output of a nested loop counts once for each loop around it.
+ */
+const MAX_EACH_ITERATIONS = 100_000;
+const MAX_EACH_OUTPUT_LENGTH = 10_000_000;
+
+function limitEachHelper(handlebars: typeof Handlebars) {
+  const builtInEach = handlebars.helpers.each;
+  let iterations = 0;
+  let outputLength = 0;
+
+  handlebars.registerHelper(
+    'each',
+    function (this: TemplateValue, context: TemplateValue, options?: Handlebars.HelperOptions) {
+      // A bare `{{#each}}` passes no options; the built-in helper rejects it with its own error.
+      const fn = options?.fn;
+      if (!options || typeof fn !== 'function') {
+        return builtInEach.call(this, context, options);
+      }
+
+      const countedFn = (...args: Parameters<Handlebars.TemplateDelegate>) => {
+        iterations += 1;
+        if (iterations > MAX_EACH_ITERATIONS) {
+          throw new Error(`Template exceeds the limit of ${MAX_EACH_ITERATIONS} loop iterations`);
+        }
+
+        const output = fn(...args);
+        outputLength += output.length;
+        if (outputLength > MAX_EACH_OUTPUT_LENGTH) {
+          throw new Error(`Template loops exceed the limit of ${MAX_EACH_OUTPUT_LENGTH} characters of output`);
+        }
+
+        return output;
+      };
+
+      return builtInEach.call(this, context, { ...options, fn: countedFn });
+    }
+  );
+}
 
 function createHandlebarsInstance(i18next?: i18n) {
   const handlebars = Handlebars.create();
+
+  /*
+   * No partials are registered, so `{{#*inline}}` is the only way a template can define one, and a partial
+   * that calls itself recurses with no loop for the budget above to count.
+   */
+  handlebars.unregisterDecorator('inline');
+  limitEachHelper(handlebars);
 
   handlebars.registerHelper('json', (context) => JSON.stringify(context));
 
@@ -111,7 +162,8 @@ function createHandlebarsInstance(i18next?: i18n) {
 
   handlebars.registerHelper(HandlebarHelpersEnum.GROUP_BY, (array, property) => {
     if (!Array.isArray(array)) return [];
-    const map = {};
+    // No prototype: a group named `constructor` or `__proto__` must not resolve to an inherited value.
+    const map: Record<string, unknown[]> = Object.create(null);
     array.forEach((item) => {
       const value = getSafeProperty(item, property);
       if (value) {

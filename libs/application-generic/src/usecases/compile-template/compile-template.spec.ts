@@ -347,4 +347,82 @@ describe('Compile Template', () => {
       expect(result).toEqual('');
     });
   });
+
+  describe('log helper', () => {
+    it('should refuse templates that write data to the process output', async () => {
+      await expect(
+        useCase.execute({ data: { email: 'a@b.c' }, template: '{{log email level="error"}}' })
+      ).rejects.toThrow('unknown helper log');
+    });
+  });
+
+  describe('partials', () => {
+    it('should refuse inline partials', async () => {
+      await expect(
+        useCase.execute({
+          data: { next: { next: {} } },
+          template: '{{#*inline "p"}}{{#with next}}{{> p}}{{> p}}{{/with}}{{/inline}}{{> p}}',
+        })
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('loop limits', () => {
+    const items = (count: number) => Array.from({ length: count }, (_, index) => index);
+
+    it('should still render nested loops, block params and else blocks', async () => {
+      const result = await useCase.execute({
+        data: { rows: [{ cells: ['a', 'b'] }, { cells: [] }] },
+        template: '{{#each rows as |row r|}}{{r}}:{{#each row.cells}}{{@index}}{{this}}{{else}}none{{/each}};{{/each}}',
+      });
+
+      expect(result).toEqual('0:0a1b;1:none;');
+    });
+
+    it('should stop a render that runs too many iterations', async () => {
+      await expect(
+        useCase.execute({
+          data: { a: items(400) },
+          template: '{{#each a}}{{#each @root.a}}{{/each}}{{/each}}',
+        })
+      ).rejects.toThrow('loop iterations');
+    });
+
+    it('should keep the built-in error for an each block without a list', async () => {
+      await expect(useCase.execute({ data: {}, template: '{{#each}}x{{/each}}' })).rejects.toThrow(
+        'Must pass iterator to #each'
+      );
+    });
+
+    it('should count implicit array blocks against the same limit', async () => {
+      await expect(
+        useCase.execute({
+          data: { a: items(400) },
+          template: '{{#a}}{{#@root.a}}{{/@root.a}}{{/a}}',
+        })
+      ).rejects.toThrow('loop iterations');
+    });
+
+    it('should stop a render whose loops produce too much output', async () => {
+      await expect(
+        useCase.execute({
+          data: { a: items(11), big: 'x'.repeat(1_000_000) },
+          template: '{{#each a}}{{@root.big}}{{/each}}',
+        })
+      ).rejects.toThrow('characters of output');
+    });
+  });
+
+  describe('groupBy with inherited property names as values', () => {
+    it('should group values named like Object.prototype properties', async () => {
+      const result = await useCase.execute({
+        data: {
+          items: [{ type: 'constructor' }, { type: '__proto__' }, { type: 'toString' }, { type: 'constructor' }],
+        },
+        template: '{{#each (groupBy items "type")}}{{key}}={{items.length}};{{/each}}',
+      });
+
+      expect(result).toEqual('constructor=2;__proto__=1;toString=1;');
+    });
+  });
 });
