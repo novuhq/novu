@@ -6,6 +6,7 @@ import {
   CreateExecutionDetailsCommand,
   CreateStepConditionEvaluationDetail,
   DetailEnum,
+  FeatureFlagsService,
   GetPreferences,
   GetSubscriberTemplatePreference,
   GetSubscriberTemplatePreferenceCommand,
@@ -34,11 +35,12 @@ import {
   DeliveryLifecycleStatusEnum,
   ExecutionDetailsSourceEnum,
   ExecutionDetailsStatusEnum,
+  FeatureFlagsKeysEnum,
   IPreferenceChannels,
   PreferencesTypeEnum,
   StepTypeEnum,
 } from '@novu/shared';
-import { buildWorkflowEnvVariables, getCachedEnvironmentVariables } from '../../../shared/utils';
+import { buildWorkflowEnvVariables, getCachedEnvironmentVariables, getObjectIdCreatedAt } from '../../../shared/utils';
 import { ExecuteBridgeJob } from '../execute-bridge-job';
 import { Digest } from './digest';
 import { ExecuteCodeFirstCustomStep } from './execute-code-first-custom-step.usecase';
@@ -80,7 +82,8 @@ export class SendMessage {
     private environmentRepository: EnvironmentRepository,
     private executeBridgeJob: ExecuteBridgeJob,
     private inMemoryLRUCacheService: InMemoryLRUCacheService,
-    private createStepConditionEvaluationDetail: CreateStepConditionEvaluationDetail
+    private createStepConditionEvaluationDetail: CreateStepConditionEvaluationDetail,
+    private featureFlagsService: FeatureFlagsService
   ) {}
 
   @InstrumentUsecase()
@@ -148,6 +151,28 @@ export class SendMessage {
           status: DeliveryLifecycleStatusEnum.SKIPPED,
           detail: DeliveryLifecycleDetail.USER_STEP_CONDITION,
         },
+      };
+    }
+
+    /*
+     * No bridge output on a channel step means the channel usecase renders the stored v1 (Handlebars) template.
+     * Checked after the skip gates so a step that would be skipped anyway is still reported as skipped.
+     */
+    if (!bridgeResponse && this.isChannelStep(command.job) && (await this.isV1RenderingDisabled(command))) {
+      await this.createExecutionDetails.execute(
+        CreateExecutionDetailsCommand.create({
+          ...CreateExecutionDetailsCommand.getDetailsFromJob(command.job),
+          detail: DetailEnum.MESSAGE_CONTENT_V1_TEMPLATES_DISABLED,
+          source: ExecutionDetailsSourceEnum.INTERNAL,
+          status: ExecutionDetailsStatusEnum.FAILED,
+          isTest: false,
+          isRetry: false,
+        })
+      );
+
+      return {
+        status: SendMessageStatus.FAILED,
+        errorMessage: DetailEnum.MESSAGE_CONTENT_V1_TEMPLATES_DISABLED,
       };
     }
 
@@ -232,6 +257,22 @@ export class SendMessage {
         throw new Error(`Unsupported step type: ${stepType}`);
       }
     }
+  }
+
+  /**
+   * The organization's creation time comes from its ObjectId, so a LaunchDarkly rule on
+   * `organization.createdAt` can target organizations created after a cutoff without a database read.
+   */
+  private async isV1RenderingDisabled(command: SendMessageCommand): Promise<boolean> {
+    return this.featureFlagsService.getFlag({
+      key: FeatureFlagsKeysEnum.IS_V1_CONTENT_TEMPLATES_RUNTIME_DISABLED,
+      defaultValue: false,
+      organization: {
+        _id: command.organizationId,
+        createdAt: getObjectIdCreatedAt(command.organizationId),
+      },
+      environment: { _id: command.environmentId },
+    });
   }
 
   private async evaluateStepCondition(command: SendMessageCommand, variables: ICompileContext) {

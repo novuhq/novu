@@ -34,6 +34,19 @@ export enum FeatureFlagsKeysEnum {
   IS_CLOUDFLARE_SOCKETS_ENABLED = 'IS_CLOUDFLARE_SOCKETS_ENABLED',
   IS_LEGACY_WS_SERVICE_DISABLED = 'IS_LEGACY_WS_SERVICE_DISABLED',
   IS_EMAIL_INLINE_CSS_DISABLED = 'IS_EMAIL_INLINE_CSS_DISABLED',
+  /**
+   * Organization-scoped, read by the legacy content-template preview endpoints (`/v1/content-templates/preview/*`):
+   * rejects v1 (Handlebars) previews. Default off. In LaunchDarkly, serve `true` by default and `false` to the
+   * organizations that keep v1 previews.
+   */
+  IS_V1_CONTENT_TEMPLATES_PREVIEW_DISABLED = 'IS_V1_CONTENT_TEMPLATES_PREVIEW_DISABLED',
+  /**
+   * Organization-scoped, read by the worker before a channel step renders a v1 (Handlebars) template: fails the
+   * step instead. Default off. The organization context carries `createdAt` (derived from the organization's
+   * ObjectId, no database read), so a LaunchDarkly rule on `organization.createdAt` after a cutoff date disables
+   * v1 rendering for organizations created after it.
+   */
+  IS_V1_CONTENT_TEMPLATES_RUNTIME_DISABLED = 'IS_V1_CONTENT_TEMPLATES_RUNTIME_DISABLED',
   IS_EVENT_QUOTA_THROTTLER_ENABLED = 'IS_EVENT_QUOTA_THROTTLER_ENABLED',
   IS_NEW_MESSAGES_API_RESPONSE_ENABLED = 'IS_NEW_MESSAGES_API_RESPONSE_ENABLED',
   IS_USAGE_ALERTS_ENABLED = 'IS_USAGE_ALERTS_ENABLED',

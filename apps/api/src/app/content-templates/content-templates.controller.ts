@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ParseEnumPipe, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, ParseEnumPipe, Post } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { ApiExcludeController } from '@nestjs/swagger';
 import {
@@ -9,9 +9,16 @@ import {
   CompileStepTemplate,
   CompileStepTemplateCommand,
   createLegacyI18nInstance,
+  FeatureFlagsService,
   PinoLogger,
 } from '@novu/application-generic';
-import { IEmailBlock, IMessageCTA, MessageTemplateContentType, UserSessionData } from '@novu/shared';
+import {
+  FeatureFlagsKeysEnum,
+  IEmailBlock,
+  IMessageCTA,
+  MessageTemplateContentType,
+  UserSessionData,
+} from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { TRANSLATIONS_SERVICE } from '../shared/constants';
 import { UserSession } from '../shared/framework/user.decorator';
@@ -31,6 +38,7 @@ export class ContentTemplatesController {
     private compileInAppTemplate: CompileInAppTemplate,
     private compileStepTemplate: CompileStepTemplate,
     private moduleRef: ModuleRef,
+    private featureFlagsService: FeatureFlagsService,
     private logger: PinoLogger
   ) {
     this.logger.setContext(this.constructor.name);
@@ -46,6 +54,8 @@ export class ContentTemplatesController {
     @Body('layoutId') layoutId: string,
     @Body('locale') locale?: string
   ) {
+    await this.assertV1PreviewAllowed(user);
+
     const i18nInstance = await this.initiateTranslations(user.environmentId, user.organizationId, locale);
 
     return this.compileEmailTemplateUsecase.execute(
@@ -72,6 +82,8 @@ export class ContentTemplatesController {
     @Body('cta') cta: IMessageCTA,
     @Body('locale') locale?: string
   ) {
+    await this.assertV1PreviewAllowed(user);
+
     const i18nInstance = await this.initiateTranslations(user.environmentId, user.organizationId, locale);
 
     return this.compileInAppTemplate.execute(
@@ -95,6 +107,8 @@ export class ContentTemplatesController {
     @Body('payload') payload: Record<string, unknown>,
     @Body('locale') locale?: string
   ) {
+    await this.assertV1PreviewAllowed(user);
+
     const i18nInstance = await this.initiateTranslations(user.environmentId, user.organizationId, locale);
 
     return this.compileStepTemplate.execute(
@@ -117,6 +131,8 @@ export class ContentTemplatesController {
     @Body('payload') payload: Record<string, unknown>,
     @Body('locale') locale?: string
   ) {
+    await this.assertV1PreviewAllowed(user);
+
     const i18nInstance = await this.initiateTranslations(user.environmentId, user.organizationId, locale);
 
     return this.compileStepTemplate.execute(
@@ -140,6 +156,8 @@ export class ContentTemplatesController {
     @Body('payload') payload: Record<string, unknown>,
     @Body('locale') locale?: string
   ) {
+    await this.assertV1PreviewAllowed(user);
+
     const i18nInstance = await this.initiateTranslations(user.environmentId, user.organizationId, locale);
 
     return this.compileStepTemplate.execute(
@@ -154,6 +172,20 @@ export class ContentTemplatesController {
       }),
       i18nInstance
     );
+  }
+
+  private async assertV1PreviewAllowed(user: UserSessionData): Promise<void> {
+    const isDisabled = await this.featureFlagsService.getFlag({
+      key: FeatureFlagsKeysEnum.IS_V1_CONTENT_TEMPLATES_PREVIEW_DISABLED,
+      defaultValue: false,
+      organization: { _id: user.organizationId },
+      environment: { _id: user.environmentId },
+      user: { _id: user._id },
+    });
+
+    if (isDisabled) {
+      throw new ForbiddenException('Legacy (v1) template previews are disabled for this organization');
+    }
   }
 
   protected async initiateTranslations(environmentId: string, organizationId: string, locale: string | undefined) {

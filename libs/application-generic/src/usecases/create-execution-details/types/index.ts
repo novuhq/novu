@@ -20,6 +20,7 @@ export enum DetailEnum {
   STEP_DIGESTED = 'Step digested',
   MESSAGE_CONTENT_NOT_GENERATED = 'Message content could not be generated',
   MESSAGE_CONTENT_SYNTAX_ERROR = 'Message content could not be generated due to syntax error in email editor',
+  MESSAGE_CONTENT_V1_TEMPLATES_DISABLED = 'Message content could not be generated: legacy (v1) templates are disabled for this organization',
   MESSAGE_CREATED = 'Message created',
   MESSAGE_SEEN = 'Message seen',
   MESSAGE_READ = 'Message read',
