@@ -11,6 +11,46 @@ const assertResult = (condition: boolean, options) => {
   return typeof fn === 'function' ? fn(this) : condition;
 };
 
+const UNSAFE_PROPERTY_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
+
+type TemplateValue = string | number | boolean | bigint | object | null | undefined;
+
+const getSafeProperty = (item: unknown, property: unknown): TemplateValue => {
+  if (item === null || typeof item !== 'object') {
+    return undefined;
+  }
+
+  if (typeof property !== 'string' && typeof property !== 'number') {
+    return undefined;
+  }
+
+  const key = String(property);
+  if (UNSAFE_PROPERTY_KEYS.has(key)) {
+    return undefined;
+  }
+
+  if (!Object.prototype.hasOwnProperty.call(item, key)) {
+    return undefined;
+  }
+
+  const value = (item as Record<string, TemplateValue>)[key];
+
+  if (typeof value === 'function') {
+    return undefined;
+  }
+
+  return value;
+};
+
+const KNOWN_HELPERS: Record<string, boolean> = {
+  json: true,
+  ...Object.values(HandlebarHelpersEnum).reduce<Record<string, boolean>>((acc, name) => {
+    acc[name] = true;
+
+    return acc;
+  }, {}),
+};
+
 function createHandlebarsInstance(i18next?: i18n) {
   const handlebars = Handlebars.create();
 
@@ -73,8 +113,8 @@ function createHandlebarsInstance(i18next?: i18n) {
     if (!Array.isArray(array)) return [];
     const map = {};
     array.forEach((item) => {
-      if (item[property]) {
-        const key = item[property];
+      const key = getSafeProperty(item, property);
+      if (key) {
         if (!map[key]) {
           map[key] = [item];
         } else {
@@ -96,8 +136,9 @@ function createHandlebarsInstance(i18next?: i18n) {
 
     return array
       .map((item) => {
-        if (item[property]) {
-          return item[property];
+        const value = getSafeProperty(item, property);
+        if (value) {
+          return value;
         }
       })
       .filter((value, index, self) => self.indexOf(value) === index);
@@ -108,8 +149,8 @@ function createHandlebarsInstance(i18next?: i18n) {
     if (!property) return array.sort();
 
     return array.sort((a, b) => {
-      const _x = a[property];
-      const _y = b[property];
+      const _x = getSafeProperty(a, property);
+      const _y = getSafeProperty(b, property);
 
       return _x < _y ? -1 : _x > _y ? 1 : 0;
     });
@@ -166,7 +207,10 @@ export class CompileTemplate {
     let result = '';
     try {
       const handlebars = createHandlebarsInstance(i18nInstance);
-      const template = handlebars.compile(templateContent);
+      const template = handlebars.compile(templateContent, {
+        knownHelpers: KNOWN_HELPERS,
+        knownHelpersOnly: true,
+      });
 
       result = template(command.data, {});
     } catch (e: unknown) {
