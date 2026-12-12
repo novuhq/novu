@@ -34,7 +34,7 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     return json({ data: isAlice ? { id: 'sub_alice', identifier: url.pathname.split('/').pop() } : null });
   }
   if (url.pathname.includes('/inbox/channel-connections/')) {
-    return isAlice ? json({ identifier: url.pathname.split('/').pop() }) : notFound();
+    return isAlice ? json({ data: { identifier: url.pathname.split('/').pop() } }) : notFound();
   }
   if (url.pathname.endsWith('/inbox/channel-endpoints')) {
     const type = url.searchParams.get('providerId') === 'telegram' ? 'telegram_chat' : 'slack_user';

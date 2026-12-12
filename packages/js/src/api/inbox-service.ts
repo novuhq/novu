@@ -680,7 +680,7 @@ export class InboxService {
       searchParams.append('connectionMode', connectionMode);
     }
 
-    return this.#httpClient.get(`${CHANNEL_CONNECTIONS_ROUTE}/${identifier}`, searchParams, false);
+    return this.#httpClient.get(`${CHANNEL_CONNECTIONS_ROUTE}/${identifier}`, searchParams);
   }
 
   createChannelConnection({

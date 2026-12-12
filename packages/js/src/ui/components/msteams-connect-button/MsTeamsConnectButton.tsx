@@ -1,7 +1,7 @@
 import { createSignal, onCleanup, Show } from 'solid-js';
 import type { ConnectionMode } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
-import { useChannelConnection } from '../../api/hooks/useChannelConnection';
+import { isConnectionOnIntegration, useChannelConnection } from '../../api/hooks/useChannelConnection';
 import { useNovu } from '../../context';
 import { createIdentitySwitchEffect } from '../../core/stores/events';
 import { useConnectContext } from '../../helpers/useConnectContext';
@@ -66,8 +66,10 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
   const integrationIdentifier = () => props.integrationIdentifier;
   const resolvedSubscriberId = () => (connectionMode() === 'subscriber' ? subscriberId() : undefined);
 
-  const { connection, loading, disconnect, mutate, generateConnectOAuthUrl } =
-    useChannelConnection(connectionIdentifier);
+  const { connection, loading, disconnect, mutate, generateConnectOAuthUrl } = useChannelConnection(
+    connectionIdentifier,
+    integrationIdentifier
+  );
 
   const [actionLoading, setActionLoading] = createSignal(false);
 
@@ -109,7 +111,7 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
             return;
           }
 
-          if (response.data) {
+          if (isConnectionOnIntegration(response.data, integrationIdentifier())) {
             timeoutIdRef.current = null;
             setActionLoading(false);
             mutate(response.data);

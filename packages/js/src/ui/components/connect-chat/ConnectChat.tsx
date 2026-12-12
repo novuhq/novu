@@ -37,7 +37,10 @@ export const ConnectChat = (props: ConnectChatProps) => {
     loading: connectionLoading,
     generateConnectOAuthUrl: connect,
     disconnect,
-  } = useChannelConnection(() => props.connectionIdentifier);
+  } = useChannelConnection(
+    () => props.connectionIdentifier,
+    () => props.integrationIdentifier
+  );
 
   const loading = () => isSigningIn() || connectionLoading();
   const isConnected = () => !!connection();

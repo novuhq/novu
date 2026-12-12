@@ -226,7 +226,7 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     await new Promise<void>((resolve) => heldChannelGets.set(path, resolve));
   }
   if (path.includes('/inbox/channel-connections/')) {
-    return json({ identifier: `conn_${caller}` });
+    return json({ data: { identifier: `conn_${caller}` } });
   }
   if (path.endsWith('/inbox/channel-endpoints')) {
     return json({ data: [{ identifier: `ep_${caller}` }] });

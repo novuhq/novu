@@ -2,6 +2,8 @@ import type { Context } from '../types';
 
 export type ChannelConnectionResponse = {
   identifier: string;
+  /** The integration this connection belongs to. Absent from older Novu API versions. */
+  integrationIdentifier?: string;
   /** The provider workspace/team this connection is bound to. */
   workspace?: { id: string; name?: string; botUserId?: string };
   /** ISO timestamp of when the connection was created. */
