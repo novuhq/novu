@@ -388,6 +388,15 @@ describe('Compile Template', () => {
       ).rejects.toThrow('loop iterations');
     });
 
+    it('should count implicit array blocks against the same limit', async () => {
+      await expect(
+        useCase.execute({
+          data: { a: items(400) },
+          template: '{{#a}}{{#@root.a}}{{/@root.a}}{{/a}}',
+        })
+      ).rejects.toThrow('loop iterations');
+    });
+
     it('should stop a render whose loops produce too much output', async () => {
       await expect(
         useCase.execute({
