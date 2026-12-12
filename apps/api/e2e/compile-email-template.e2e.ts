@@ -59,6 +59,7 @@ describe('Compile E-mail Template', () => {
 
     const { html, subject } = await useCase.execute(
       CompileEmailTemplateCommand.create({
+        source: 'runtime',
         organizationId: session.organization._id,
         environmentId: session.environment._id,
         layoutId: layout._id,
@@ -89,6 +90,7 @@ describe('Compile E-mail Template', () => {
 
     const { html, subject } = await useCase.execute(
       CompileEmailTemplateCommand.create({
+        source: 'runtime',
         organizationId: session.organization._id,
         environmentId: session.environment._id,
         layoutId: layout._id,
@@ -117,6 +119,7 @@ describe('Compile E-mail Template', () => {
     const subjectText = 'Novu Test';
     const { html, subject } = await useCase.execute(
       CompileEmailTemplateCommand.create({
+        source: 'runtime',
         organizationId: session.organization._id,
         environmentId: session.environment._id,
         layoutId: null,
@@ -145,6 +148,7 @@ describe('Compile E-mail Template', () => {
     const senderNameTest = 'Novu Test';
     const { html, senderName } = await useCase.execute(
       CompileEmailTemplateCommand.create({
+        source: 'runtime',
         organizationId: session.organization._id,
         environmentId: session.environment._id,
         layoutId: null,
@@ -174,6 +178,7 @@ describe('Compile E-mail Template', () => {
     it('should compile e-mail template for custom html without layouts attached for backwards compatibility', async () => {
       const { html, subject } = await useCase.execute(
         CompileEmailTemplateCommand.create({
+          source: 'runtime',
           organizationId: session.organization._id,
           environmentId: session.environment._id,
           layoutId: null,
@@ -193,6 +198,7 @@ describe('Compile E-mail Template', () => {
     it('should add default novu layout for visual editor templates', async () => {
       const { html, subject } = await useCase.execute(
         CompileEmailTemplateCommand.create({
+          source: 'runtime',
           organizationId: session.organization._id,
           environmentId: session.environment._id,
           layoutId: null,
@@ -222,6 +228,7 @@ describe('Compile E-mail Template', () => {
     it('should escape editor text in double curly braces', async () => {
       const { html } = await useCase.execute(
         CompileEmailTemplateCommand.create({
+          source: 'runtime',
           organizationId: session.organization._id,
           environmentId: session.environment._id,
           layoutId: null,
@@ -247,6 +254,7 @@ describe('Compile E-mail Template', () => {
     it('should not escape editor text in triple curly braces', async () => {
       const { html } = await useCase.execute(
         CompileEmailTemplateCommand.create({
+          source: 'runtime',
           organizationId: session.organization._id,
           environmentId: session.environment._id,
           layoutId: null,
@@ -272,6 +280,7 @@ describe('Compile E-mail Template', () => {
     it('should escape button text in double curly braces', async () => {
       const { html } = await useCase.execute(
         CompileEmailTemplateCommand.create({
+          source: 'runtime',
           organizationId: session.organization._id,
           environmentId: session.environment._id,
           layoutId: null,
@@ -298,6 +307,7 @@ describe('Compile E-mail Template', () => {
     it('should not escape button text in triple curly braces', async () => {
       const { html } = await useCase.execute(
         CompileEmailTemplateCommand.create({
+          source: 'runtime',
           organizationId: session.organization._id,
           environmentId: session.environment._id,
           layoutId: null,
@@ -324,6 +334,7 @@ describe('Compile E-mail Template', () => {
     it('should escape button url in double curly braces', async () => {
       const { html } = await useCase.execute(
         CompileEmailTemplateCommand.create({
+          source: 'runtime',
           organizationId: session.organization._id,
           environmentId: session.environment._id,
           layoutId: null,
@@ -350,6 +361,7 @@ describe('Compile E-mail Template', () => {
     it('should not escape button url in triple curly braces', async () => {
       const { html } = await useCase.execute(
         CompileEmailTemplateCommand.create({
+          source: 'runtime',
           organizationId: session.organization._id,
           environmentId: session.environment._id,
           layoutId: null,

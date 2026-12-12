@@ -269,6 +269,7 @@ export class SendMessageEmail extends SendMessageBase {
             organizationId: command.organizationId,
             userId: command.userId,
             ...payload,
+            source: 'runtime',
           }),
           i18nInstance
         ));

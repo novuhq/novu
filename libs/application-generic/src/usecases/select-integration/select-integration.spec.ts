@@ -80,7 +80,7 @@ describe('select integration', () => {
     new JobRepository(),
     new EnvironmentRepository(),
     new CreateExecutionDetails(new ExecutionDetailsRepository(), TraceLogRepository as any, new FeatureFlagsService()),
-    new CompileTemplate(),
+    new CompileTemplate({ getFlag: vi.fn().mockResolvedValue(false) } as any),
     new FeatureFlagsService(),
     { setContext: vi.fn(), info: vi.fn() } as any
   );

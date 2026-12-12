@@ -33,7 +33,7 @@ describe('Message filter matcher', () => {
     undefined as any,
     undefined as any,
     executionLogQueueService as any,
-    new CompileTemplate(),
+    new CompileTemplate(featureFlagsService as any),
     featureFlagsService as any,
     logger as any
   );
@@ -915,7 +915,7 @@ describe('Message filter matcher', () => {
           undefined as any,
           undefined as any,
           executionLogQueueService as any,
-          new CompileTemplate(),
+          new CompileTemplate(featureFlagsService as any),
           featureFlagsService as any,
           logger as any
         );
@@ -953,7 +953,7 @@ describe('Message filter matcher', () => {
           undefined as any,
           undefined as any,
           executionLogQueueService as any,
-          new CompileTemplate(),
+          new CompileTemplate(featureFlagsService as any),
           featureFlagsService as any,
           logger as any
         );
@@ -985,7 +985,7 @@ describe('Message filter matcher', () => {
           undefined as any,
           undefined as any,
           executionLogQueueService as any,
-          new CompileTemplate(),
+          new CompileTemplate(featureFlagsService as any),
           featureFlagsService as any,
           logger as any
         );
@@ -1011,7 +1011,7 @@ describe('Message filter matcher', () => {
           undefined as any,
           undefined as any,
           executionLogQueueService as any,
-          new CompileTemplate(),
+          new CompileTemplate(featureFlagsService as any),
           featureFlagsService as any,
           logger as any
         );
@@ -1037,7 +1037,7 @@ describe('Message filter matcher', () => {
           undefined as any,
           undefined as any,
           executionLogQueueService as any,
-          new CompileTemplate(),
+          new CompileTemplate(featureFlagsService as any),
           featureFlagsService as any,
           logger as any
         );
@@ -1067,7 +1067,7 @@ describe('Message filter matcher', () => {
           undefined as any,
           undefined as any,
           executionLogQueueService as any,
-          new CompileTemplate(),
+          new CompileTemplate(featureFlagsService as any),
           featureFlagsService as any,
           logger as any
         );
@@ -1106,7 +1106,7 @@ describe('Message filter matcher', () => {
           undefined as any,
           undefined as any,
           executionLogQueueService as any,
-          new CompileTemplate(),
+          new CompileTemplate(featureFlagsService as any),
           featureFlagsService as any,
           logger as any
         );
@@ -1135,7 +1135,7 @@ describe('Message filter matcher', () => {
           undefined as any,
           undefined as any,
           executionLogQueueService as any,
-          new CompileTemplate(),
+          new CompileTemplate(featureFlagsService as any),
           featureFlagsService as any,
           logger as any
         );
@@ -1164,7 +1164,7 @@ describe('Message filter matcher', () => {
           undefined as any,
           undefined as any,
           executionLogQueueService as any,
-          new CompileTemplate(),
+          new CompileTemplate(featureFlagsService as any),
           featureFlagsService as any,
           logger as any
         );
@@ -1193,7 +1193,7 @@ describe('Message filter matcher', () => {
           undefined as any,
           undefined as any,
           executionLogQueueService as any,
-          new CompileTemplate(),
+          new CompileTemplate(featureFlagsService as any),
           featureFlagsService as any,
           logger as any
         );
@@ -1222,7 +1222,7 @@ describe('Message filter matcher', () => {
           undefined as any,
           undefined as any,
           executionLogQueueService as any,
-          new CompileTemplate(),
+          new CompileTemplate(featureFlagsService as any),
           featureFlagsService as any,
           logger as any
         );
@@ -1251,7 +1251,7 @@ describe('Message filter matcher', () => {
           undefined as any,
           undefined as any,
           executionLogQueueService as any,
-          new CompileTemplate(),
+          new CompileTemplate(featureFlagsService as any),
           featureFlagsService as any,
           logger as any
         );
@@ -1420,3 +1420,49 @@ function mapConditionsFilterCommand({
     } as JobEntity,
   };
 }
+
+describe('Message filter matcher - Handlebars turned off for the organization', () => {
+  const featureFlagsService = { getFlag: sinon.stub().resolves(true) };
+  const conditionsFilter = new ConditionsFilter(
+    undefined as any,
+    undefined as any,
+    undefined as any,
+    undefined as any,
+    { add: sinon.stub(), execute: sinon.stub().resolves() } as any,
+    new CompileTemplate(featureFlagsService as any),
+    featureFlagsService as any,
+    { setContext: sinon.stub(), info: sinon.stub() } as any
+  );
+
+  it('still matches a literal value without rendering it', async () => {
+    const result = await conditionsFilter.filter(
+      mapConditionsFilterCommand({
+        step: makeStep('Literal', FieldLogicalOperatorEnum.AND, [
+          { operator: FieldOperatorEnum.EQUAL, value: 'acme', field: 'tenant', on: FilterPartTypeEnum.PAYLOAD },
+        ]),
+        variables: { payload: { tenant: 'acme' } },
+      })
+    );
+
+    expect(result.passed).to.equal(true);
+  });
+
+  it('fails a condition whose value needs Handlebars', async () => {
+    const result = await conditionsFilter.filter(
+      mapConditionsFilterCommand({
+        step: makeStep('Templated', FieldLogicalOperatorEnum.AND, [
+          {
+            operator: FieldOperatorEnum.EQUAL,
+            value: '{{payload.expected}}',
+            field: 'tenant',
+            on: FilterPartTypeEnum.PAYLOAD,
+          },
+        ]),
+        variables: { payload: { tenant: 'acme', expected: 'acme' } },
+      })
+    );
+
+    expect(result.passed).to.equal(false);
+    expect(result.conditions[0].actual).to.include('Legacy (v1) templates are disabled');
+  });
+});

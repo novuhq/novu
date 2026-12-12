@@ -6,6 +6,7 @@ import {
   CreateExecutionDetailsCommand,
   CreateStepConditionEvaluationDetail,
   DetailEnum,
+  FeatureFlagsService,
   GetPreferences,
   GetSubscriberTemplatePreference,
   GetSubscriberTemplatePreferenceCommand,
@@ -14,6 +15,7 @@ import {
   InMemoryLRUCacheService,
   Instrument,
   InstrumentUsecase,
+  isHandlebarsDisabled,
   PlatformException,
 } from '@novu/application-generic';
 import {
@@ -80,7 +82,8 @@ export class SendMessage {
     private environmentRepository: EnvironmentRepository,
     private executeBridgeJob: ExecuteBridgeJob,
     private inMemoryLRUCacheService: InMemoryLRUCacheService,
-    private createStepConditionEvaluationDetail: CreateStepConditionEvaluationDetail
+    private createStepConditionEvaluationDetail: CreateStepConditionEvaluationDetail,
+    private featureFlagsService: FeatureFlagsService
   ) {}
 
   @InstrumentUsecase()
@@ -137,6 +140,29 @@ export class SendMessage {
           raw: JSON.stringify({ skip: isBridgeSkipped }),
         })
       );
+    }
+
+    /*
+     * No bridge output on a channel step means the channel usecase renders the stored v1 (Handlebars) template.
+     * Checked before step conditions, which also render Handlebars, so the step fails with a clear reason
+     * instead of being reported as skipped by a condition that could not be evaluated.
+     */
+    if (!bridgeResponse && this.isChannelStep(command.job) && (await this.isV1RenderingDisabled(command))) {
+      await this.createExecutionDetails.execute(
+        CreateExecutionDetailsCommand.create({
+          ...CreateExecutionDetailsCommand.getDetailsFromJob(command.job),
+          detail: DetailEnum.MESSAGE_CONTENT_V1_TEMPLATES_DISABLED,
+          source: ExecutionDetailsSourceEnum.INTERNAL,
+          status: ExecutionDetailsStatusEnum.FAILED,
+          isTest: false,
+          isRetry: false,
+        })
+      );
+
+      return {
+        status: SendMessageStatus.FAILED,
+        errorMessage: DetailEnum.MESSAGE_CONTENT_V1_TEMPLATES_DISABLED,
+      };
     }
 
     const stepCondition = await this.evaluateStepCondition(command, variables);
@@ -232,6 +258,13 @@ export class SendMessage {
         throw new Error(`Unsupported step type: ${stepType}`);
       }
     }
+  }
+
+  private async isV1RenderingDisabled(command: SendMessageCommand): Promise<boolean> {
+    return isHandlebarsDisabled(this.featureFlagsService, {
+      organizationId: command.organizationId,
+      source: 'runtime',
+    });
   }
 
   private async evaluateStepCondition(command: SendMessageCommand, variables: ICompileContext) {

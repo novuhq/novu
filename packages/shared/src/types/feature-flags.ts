@@ -34,6 +34,20 @@ export enum FeatureFlagsKeysEnum {
   IS_CLOUDFLARE_SOCKETS_ENABLED = 'IS_CLOUDFLARE_SOCKETS_ENABLED',
   IS_LEGACY_WS_SERVICE_DISABLED = 'IS_LEGACY_WS_SERVICE_DISABLED',
   IS_EMAIL_INLINE_CSS_DISABLED = 'IS_EMAIL_INLINE_CSS_DISABLED',
+  /**
+   * Organization-scoped, read by `CompileTemplate` (every Handlebars render) for dashboard previews and test emails
+   * (`/v1/content-templates/preview/*`, `/v1/events/test/email`): refuses to render. Default off. On Novu Cloud
+   * it serves `true` to every organization; an organization can be exempted with an individual target.
+   */
+  IS_V1_CONTENT_TEMPLATES_PREVIEW_DISABLED = 'IS_V1_CONTENT_TEMPLATES_PREVIEW_DISABLED',
+  /**
+   * Organization-scoped, read by `CompileTemplate` (every Handlebars render) during workflow execution: v1 message
+   * content, step and integration conditions, variants and inbound reply-callback URLs. A v1 channel step fails;
+   * a condition with a templated value fails (literal values still match). Default off. The organization context
+   * carries `createdAt` (derived from the organization's ObjectId, no database read), so a LaunchDarkly rule on
+   * `organization.createdAt` after a cutoff date turns Handlebars off for organizations created after it.
+   */
+  IS_V1_CONTENT_TEMPLATES_RUNTIME_DISABLED = 'IS_V1_CONTENT_TEMPLATES_RUNTIME_DISABLED',
   IS_EVENT_QUOTA_THROTTLER_ENABLED = 'IS_EVENT_QUOTA_THROTTLER_ENABLED',
   IS_NEW_MESSAGES_API_RESPONSE_ENABLED = 'IS_NEW_MESSAGES_API_RESPONSE_ENABLED',
   IS_USAGE_ALERTS_ENABLED = 'IS_USAGE_ALERTS_ENABLED',
