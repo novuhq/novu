@@ -113,8 +113,9 @@ function createHandlebarsInstance(i18next?: i18n) {
     if (!Array.isArray(array)) return [];
     const map = {};
     array.forEach((item) => {
-      const key = getSafeProperty(item, property);
-      if (key) {
+      const value = getSafeProperty(item, property);
+      if (value) {
+        const key = String(value);
         if (!map[key]) {
           map[key] = [item];
         } else {
