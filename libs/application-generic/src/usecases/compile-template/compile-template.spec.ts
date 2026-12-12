@@ -388,6 +388,12 @@ describe('Compile Template', () => {
       ).rejects.toThrow('loop iterations');
     });
 
+    it('should keep the built-in error for an each block without a list', async () => {
+      await expect(useCase.execute({ data: {}, template: '{{#each}}x{{/each}}' })).rejects.toThrow(
+        'Must pass iterator to #each'
+      );
+    });
+
     it('should count implicit array blocks against the same limit', async () => {
       await expect(
         useCase.execute({

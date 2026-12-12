@@ -68,13 +68,14 @@ function limitEachHelper(handlebars: typeof Handlebars) {
 
   handlebars.registerHelper(
     'each',
-    function (this: TemplateValue, context: TemplateValue, options: Handlebars.HelperOptions) {
-      const { fn } = options;
-      if (typeof fn !== 'function') {
+    function (this: TemplateValue, context: TemplateValue, options?: Handlebars.HelperOptions) {
+      // A bare `{{#each}}` passes no options; the built-in helper rejects it with its own error.
+      const fn = options?.fn;
+      if (!options || typeof fn !== 'function') {
         return builtInEach.call(this, context, options);
       }
 
-      const countedFn = (...args: Parameters<typeof fn>) => {
+      const countedFn = (...args: Parameters<Handlebars.TemplateDelegate>) => {
         iterations += 1;
         if (iterations > MAX_EACH_ITERATIONS) {
           throw new Error(`Template exceeds the limit of ${MAX_EACH_ITERATIONS} loop iterations`);
