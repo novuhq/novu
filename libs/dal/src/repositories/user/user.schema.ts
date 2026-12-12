@@ -52,5 +52,29 @@ if (process.env.IS_SELF_HOSTED === 'true') {
   );
 }
 
+/**
+ * One Novu user per sign-in account: `externalId` is the account's id at the sign-in provider (Clerk on Cloud, Better
+ * Auth on self-hosted). A person's first requests make their user with an upsert on it, often several at once, and only
+ * a unique index stops each of them from inserting its own copy. Users from before the sign-in provider have none.
+ *
+ * Production doesn't build indexes from schemas (MONGO_AUTO_CREATE_INDEXES is off there): it is made there by hand,
+ * once the `merge-duplicate-users` migration has merged the copies made before it.
+ */
+const USER_EXTERNAL_ID_INDEX = 'user_external_id_unique';
+
+const USER_EXTERNAL_ID_INDEX_KEYS = { externalId: 1 } as const;
+
+/**
+ * Non-empty strings. MongoDB finds users by `externalId` with this index, which it doesn't with `$type: 'string'`, and
+ * users with no `externalId`, or a null one, are left out.
+ */
+export const USER_EXTERNAL_ID_PARTIAL_FILTER = { externalId: { $gt: '' } } as const;
+
+userSchema.index(USER_EXTERNAL_ID_INDEX_KEYS, {
+  unique: true,
+  name: USER_EXTERNAL_ID_INDEX,
+  partialFilterExpression: USER_EXTERNAL_ID_PARTIAL_FILTER,
+});
+
 export const User =
   (mongoose.models.User as mongoose.Model<UserDBModel>) || mongoose.model<UserDBModel>('User', userSchema);

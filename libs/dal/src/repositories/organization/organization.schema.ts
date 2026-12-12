@@ -170,6 +170,28 @@ if (process.env.NOVU_ENTERPRISE !== 'true') {
   );
 }
 
+/**
+ * One Novu organization per sign-in organization: `externalId` is its id at the sign-in provider (Clerk on Cloud, Better
+ * Auth on self-hosted). Its first requests make the Novu organization with an upsert on it, often several at once, and
+ * only a unique index stops each of them from inserting its own copy, which then gets its own environments and API
+ * keys. Community Edition organizations have none.
+ *
+ * Production doesn't build indexes from schemas (MONGO_AUTO_CREATE_INDEXES is off there): it is made there by hand,
+ * once the `merge-duplicate-organizations` migration has retired the copies made before it.
+ */
+const ORGANIZATION_EXTERNAL_ID_INDEX = 'organization_external_id_unique';
+
+const ORGANIZATION_EXTERNAL_ID_INDEX_KEYS = { externalId: 1 } as const;
+
+/** Non-empty strings, as for users: MongoDB finds organizations by `externalId` with this index. */
+export const ORGANIZATION_EXTERNAL_ID_PARTIAL_FILTER = { externalId: { $gt: '' } } as const;
+
+organizationSchema.index(ORGANIZATION_EXTERNAL_ID_INDEX_KEYS, {
+  unique: true,
+  name: ORGANIZATION_EXTERNAL_ID_INDEX,
+  partialFilterExpression: ORGANIZATION_EXTERNAL_ID_PARTIAL_FILTER,
+});
+
 export const Organization =
   (mongoose.models.Organization as mongoose.Model<OrganizationDBModel>) ||
   mongoose.model<OrganizationDBModel>('Organization', organizationSchema);
