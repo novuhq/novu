@@ -105,15 +105,18 @@ export function toDeliveryError(err: unknown): never {
     message: formatDeliveryErrorMessage(err),
   };
 
+  // Keep the upstream error as `cause` so callers can still tell what the platform rejected.
+  const options = { cause: err };
+
   if (status === HttpStatus.BAD_REQUEST) {
-    throw new BadRequestException(payload);
+    throw new BadRequestException(payload, options);
   }
 
   if (status === HttpStatus.BAD_GATEWAY) {
-    throw new BadGatewayException(payload);
+    throw new BadGatewayException(payload, options);
   }
 
-  throw new HttpException(payload, status);
+  throw new HttpException(payload, status, options);
 }
 
 /** Telegram rejects an edit that changes nothing. */
