@@ -2,7 +2,11 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PinoLogger } from '@novu/application-generic';
 import type { Chat } from 'chat';
 import { Request as ExpressRequest, Response as ExpressResponse } from 'express';
-import { AgentConfigResolver, AgentConfigResolveSource } from '../../channels/agent-config-resolver.service';
+import {
+  AgentConfigResolver,
+  AgentConfigResolveSource,
+  ResolvedAgentConfig,
+} from '../../channels/agent-config-resolver.service';
 import type { AgentEmailActionClaims } from '../../email/agent-email-action-token.service';
 import { WhatsAppFirstMessageStatus } from '../../human-relay/whatsapp-first-message-status.service';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
@@ -137,7 +141,9 @@ export class InboundDispatcher {
       platform === AgentPlatformEnum.SLACK &&
       isSlackAppHomeMessagesOpenedBody(req.body)
     ) {
+      // `handle` throws unless the Slack signature is valid.
       await this.slackAppHomeOpened.handle(config, req);
+      await this.agentConfigResolver.persistPendingAgentIntegrationLink(config);
       res.status(200).json({});
 
       return;
@@ -159,8 +165,28 @@ export class InboundDispatcher {
       webhookLog ? { waitUntil: (task: Promise<unknown>) => void webhookLog.track(task) } : undefined
     );
 
+    await this.afterAdapterResponse(config, req, webResponse, webhookLog);
+
+    await sendWebResponse(webResponse, res);
+  }
+
+  /** Follow-up on the adapter's answer to an inbound webhook, before it is sent back to the platform. */
+  private async afterAdapterResponse(
+    config: ResolvedAgentConfig,
+    req: ExpressRequest,
+    webResponse: Response,
+    webhookLog: ReturnType<typeof currentAgentWebhookLog>
+  ): Promise<void> {
+    const { platform, agentId } = config;
+
     if (webhookLog) {
       recordAdapterRejection(webhookLog, req.method, webResponse.status);
+    }
+
+    // The adapter answers ok only after it verified the platform signature, so an unsigned
+    // request to this public URL can never link an orphaned integration to the agent.
+    if (webResponse.ok) {
+      await this.agentConfigResolver.persistPendingAgentIntegrationLink(config);
     }
 
     // Only after the adapter verified Meta's signature: the delivery statuses it drops can say a first message failed.
@@ -170,8 +196,6 @@ export class InboundDispatcher {
         .record(config, req.body ?? (req as ExpressRequest & { rawBody?: Buffer }).rawBody?.toString('utf8'))
         .catch((err) => this.logger.warn({ err, agentId }, 'Could not read WhatsApp delivery statuses'));
     }
-
-    await sendWebResponse(webResponse, res);
   }
 
   /**

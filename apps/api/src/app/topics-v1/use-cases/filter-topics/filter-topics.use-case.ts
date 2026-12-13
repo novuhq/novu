@@ -14,7 +14,7 @@ export class FilterTopicsUseCase {
     const { pageSize = DEFAULT_TOPIC_LIMIT, page = 0 } = command;
 
     if (pageSize > DEFAULT_TOPIC_LIMIT) {
-      throw new BadRequestException(`Page size can not be larger then ${DEFAULT_TOPIC_LIMIT}`);
+      throw new BadRequestException(`Page size can not be larger than ${DEFAULT_TOPIC_LIMIT}`);
     }
 
     const query = this.mapFromCommandToEntity(command);
