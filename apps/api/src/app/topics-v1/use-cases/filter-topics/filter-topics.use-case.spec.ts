@@ -17,7 +17,7 @@ describe('FilterTopicsUseCase', () => {
   beforeEach(() => {
     topicRepoMock = sinon.createStubInstance(TopicRepository);
     topicRepoMock.count.resolves(0);
-    topicRepoMock.filterTopics.resolves([]);
+    topicRepoMock.filterTopics.resolves([] as any);
 
     useCase = new FilterTopicsUseCase(topicRepoMock as unknown as TopicRepository);
   });
