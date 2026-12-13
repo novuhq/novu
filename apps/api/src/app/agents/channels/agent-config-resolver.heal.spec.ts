@@ -10,12 +10,16 @@ const ORG = 'org-1';
 describe('AgentConfigResolver orphaned-integration heal', () => {
   let agentIntegrationFindOne: sinon.SinonStub;
   let agentIntegrationCreate: sinon.SinonStub;
+  let agentIntegrationFind: sinon.SinonStub;
+  let agentIntegrationDelete: sinon.SinonStub;
   let integrationFindOne: sinon.SinonStub;
   let resolver: AgentConfigResolver;
 
   beforeEach(() => {
     agentIntegrationFindOne = sinon.stub().resolves(null);
     agentIntegrationCreate = sinon.stub().resolves({ _id: 'link-1' });
+    agentIntegrationFind = sinon.stub().resolves([{ _id: 'link-1', _agentId: 'agent-1' }]);
+    agentIntegrationDelete = sinon.stub().resolves({ acknowledged: true, deletedCount: 1 });
     integrationFindOne = sinon.stub().resolves({
       _id: 'integration-1',
       identifier: 'teams-1',
@@ -37,7 +41,12 @@ describe('AgentConfigResolver orphaned-integration heal', () => {
 
     resolver = new AgentConfigResolver(
       agentRepository as never,
-      { findOne: agentIntegrationFindOne, create: agentIntegrationCreate } as never,
+      {
+        findOne: agentIntegrationFindOne,
+        create: agentIntegrationCreate,
+        find: agentIntegrationFind,
+        delete: agentIntegrationDelete,
+      } as never,
       { findOne: integrationFindOne } as never,
       { findOne: sinon.stub().resolves(null) } as never,
       { findById: sinon.stub().resolves({ _id: ORG }) } as never,
@@ -62,6 +71,21 @@ describe('AgentConfigResolver orphaned-integration heal', () => {
     expect(agentIntegrationCreate.firstCall.args[0]).to.deep.equal({
       _agentId: 'agent-1',
       _integrationId: 'integration-1',
+      _environmentId: ENV,
+      _organizationId: ORG,
+    });
+    expect(agentIntegrationDelete.called).to.equal(false);
+  });
+
+  it('removes its own link when another agent linked the integration first', async () => {
+    agentIntegrationFind.resolves([{ _id: 'link-0', _agentId: 'agent-2' }]);
+
+    const config = await resolver.resolve('agent-1', 'teams-1', { source: 'webhook_message' });
+    await resolver.persistPendingAgentIntegrationLink(config);
+
+    expect(agentIntegrationDelete.calledOnce).to.equal(true);
+    expect(agentIntegrationDelete.firstCall.args[0]).to.deep.equal({
+      _id: 'link-1',
       _environmentId: ENV,
       _organizationId: ORG,
     });

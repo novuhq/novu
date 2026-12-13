@@ -7,6 +7,7 @@ import {
 } from '@novu/application-generic';
 import {
   type AgentInboxReach,
+  AgentIntegrationEntity,
   AgentIntegrationRepository,
   AgentRepository,
   ChannelConnectionEntity,
@@ -680,8 +681,10 @@ export class AgentConfigResolver {
       integrationId: config.integrationId,
     };
 
+    let created: AgentIntegrationEntity;
+
     try {
-      await this.agentIntegrationRepository.create({
+      created = await this.agentIntegrationRepository.create({
         _agentId: config.agentId,
         _integrationId: config.integrationId,
         _environmentId: config.environmentId,
@@ -690,27 +693,39 @@ export class AgentConfigResolver {
     } catch (err) {
       if (!isDuplicateKeyError(err)) {
         this.logger.warn({ ...logContext, err }, 'Could not auto-link orphaned integration to agent');
-
-        return;
       }
 
-      const winner = await this.agentIntegrationRepository.findOne(
+      return;
+    }
+
+    try {
+      // The unique index is per agent, so two agents healing the same integration at once can both
+      // insert. The oldest link wins; a later one removes itself so the integration keeps one owner.
+      const [owner] = await this.agentIntegrationRepository.find(
         {
           _integrationId: config.integrationId,
           _environmentId: config.environmentId,
           _organizationId: config.organizationId,
         },
-        ['_id', '_agentId']
+        ['_id', '_agentId'],
+        { sort: { _id: 1 }, limit: 1 }
       );
 
-      if (winner && winner._agentId !== config.agentId) {
+      if (owner && owner._agentId !== config.agentId) {
+        await this.agentIntegrationRepository.delete({
+          _id: created._id,
+          _environmentId: config.environmentId,
+          _organizationId: config.organizationId,
+        });
         this.logger.warn(
-          { ...logContext, linkedAgentId: winner._agentId },
-          'Inbound webhook targets an integration already linked to a different agent'
+          { ...logContext, linkedAgentId: owner._agentId },
+          'Another agent linked this integration first; removed the concurrent auto-link'
         );
-      }
 
-      return;
+        return;
+      }
+    } catch (err) {
+      this.logger.warn({ ...logContext, err }, 'Could not check for a concurrent auto-link of the integration');
     }
 
     this.logger.info(logContext, 'Auto-linked orphaned integration to agent on first verified inbound webhook');
