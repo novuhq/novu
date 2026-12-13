@@ -94,8 +94,14 @@ function asActionStep<T_Outputs extends Record<string, unknown>, T_Result extend
   return step as ActionStep<T_Outputs, T_Result>;
 }
 
+/**
+ * Only an explicit development NODE_ENV relaxes signature checks. An unset NODE_ENV
+ * (e.g. AWS Lambda) must fail closed, so strict authentication stays on.
+ */
 function isRuntimeInDevelopment() {
-  return ['development', undefined, 'dev'].includes(process.env.NODE_ENV);
+  const nodeEnv: string | undefined = process.env.NODE_ENV;
+
+  return nodeEnv === 'development' || nodeEnv === 'dev';
 }
 
 function verificationSecretsFor(primary: string, additional: string[]): readonly string[] {
