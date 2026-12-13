@@ -193,10 +193,13 @@ export function SettingsSection({
   title,
   defaultOpen = false,
   action,
+  summary,
   children,
 }: {
   title: string;
   defaultOpen?: boolean;
+  /** Shown next to the title while the section is collapsed, e.g. "Active · 2 conditions · slack-acme-hq". */
+  summary?: ReactNode;
   /** Sits in the header next to the chevron, e.g. "Replace credentials"; clicking it doesn't collapse the section. */
   action?: ReactNode;
   children: ReactNode;
@@ -207,8 +210,13 @@ export function SettingsSection({
       className="bg-bg-weak border-stroke-weak group/section rounded-[10px] border p-1"
     >
       <div className="flex items-center gap-3">
-        <CollapsibleTrigger className="text-code-xs font-code text-text-sub flex flex-1 items-center px-2 py-1.5 text-left uppercase tracking-[-0.24px]">
+        <CollapsibleTrigger className="text-code-xs font-code text-text-sub flex flex-1 items-center gap-2 px-2 py-1.5 text-left uppercase tracking-[-0.24px]">
           <span className="flex-1">{title}</span>
+          {summary && (
+            <span className="text-paragraph-xs text-text-soft min-w-0 truncate font-sans normal-case tracking-normal group-data-[state=open]/section:hidden">
+              {summary}
+            </span>
+          )}
           {!action && (
             <RiArrowRightSLine className="text-text-soft size-4 shrink-0 transition-transform group-data-[state=open]/section:rotate-90" />
           )}

@@ -35,6 +35,7 @@ import { cn } from '../../../utils/ui';
 import { InlineToast } from '../../primitives/inline-toast';
 import { EnvironmentDropdown } from '../../side-navigation/environment-dropdown';
 import { IntegrationFormData } from '../types';
+import { countIntegrationConditions, formatConditionsCount } from '../utils/integration-conditions';
 import { CredentialLinkProvider } from './credential-link-context';
 import { CredentialSection } from './credential-section';
 import { CredentialsReplacementProvider } from './credentials-replacement-context';
@@ -468,6 +469,8 @@ export function IntegrationSettings({
   const name = useWatch({ control, name: 'name' });
   const environmentId = useWatch({ control, name: 'environmentId' });
   const identifier = useWatch({ control, name: 'identifier' });
+  const active = useWatch({ control, name: 'active' });
+  const rules = useWatch({ control, name: 'rules' });
   const selectedEnvironmentIdentifier = environments?.find((env) => env._id === environmentId)?.identifier;
   const authMethod = useWatch({ control, name: `credentials.${CredentialsKeyEnum.AuthMethod}` });
   const slackAppId = useWatch({ control, name: `credentials.${CredentialsKeyEnum.ApplicationId}` });
@@ -772,6 +775,51 @@ export function IntegrationSettings({
               description={`This is a demo ${provider.channel.toLowerCase()} integration intended for testing purposes only. It is limited to 300 notifications per month.`}
             />
           )}
+          <SettingsSection
+            title="General settings"
+            defaultOpen
+            summary={[
+              active ? 'Active' : 'Inactive',
+              formatConditionsCount(countIntegrationConditions(rules, integration?.conditions)),
+              identifier,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          >
+            <GeneralSettings
+              layout="manage"
+              onRequestPrimary={onRequestPrimary}
+              control={control}
+              setValue={setValue}
+              mode={mode}
+              isReadOnly={isReadOnly}
+              hidePrimarySelector={!isChannelSupportPrimary}
+              disabledPrimaryReason={primaryLockReason}
+              configurations={provider.configurations}
+              integrationId={integration?._id}
+              isDemo={isDemo}
+              provider={provider}
+              formData={form.getValues()}
+              onAutoConfigureSuccess={(updatedIntegration) => {
+                setValue('configurations', updatedIntegration.configurations as Record<string, string>);
+                setValue('credentials', updatedIntegration.credentials as Record<string, string>);
+                setValue('name', updatedIntegration.name);
+                setValue('identifier', updatedIntegration.identifier);
+                setValue('active', updatedIntegration.active);
+                setValue('primary', updatedIntegration.primary ?? false);
+              }}
+              conditions={
+                <IntegrationConditionsDrawer
+                  trigger="row"
+                  providerName={provider.displayName}
+                  control={control}
+                  setValue={setValue}
+                  legacyConditions={integration?.conditions}
+                  isReadOnly={isReadOnly}
+                />
+              }
+            />
+          </SettingsSection>
           {hasCredentialFields && (
             <Protect permission={PermissionsEnum.INTEGRATION_WRITE}>
               <SettingsSection
@@ -796,38 +844,6 @@ export function IntegrationSettings({
               </SettingsSection>
             </Protect>
           )}
-          <SettingsSection title="General settings" defaultOpen={!hasCredentialFields}>
-            <div className="flex flex-col gap-3">
-              <GeneralSettings
-                onRequestPrimary={onRequestPrimary}
-                control={control}
-                setValue={setValue}
-                mode={mode}
-                isReadOnly={isReadOnly}
-                hidePrimarySelector={!isChannelSupportPrimary}
-                disabledPrimaryReason={primaryLockReason}
-                configurations={provider.configurations}
-                integrationId={integration?._id}
-                isDemo={isDemo}
-                provider={provider}
-                formData={form.getValues()}
-                onAutoConfigureSuccess={(updatedIntegration) => {
-                  setValue('configurations', updatedIntegration.configurations as Record<string, string>);
-                  setValue('credentials', updatedIntegration.credentials as Record<string, string>);
-                  setValue('name', updatedIntegration.name);
-                  setValue('identifier', updatedIntegration.identifier);
-                  setValue('active', updatedIntegration.active);
-                  setValue('primary', updatedIntegration.primary ?? false);
-                }}
-              />
-              <IntegrationConditionsDrawer
-                control={control}
-                setValue={setValue}
-                legacyConditions={integration?.conditions}
-                isReadOnly={isReadOnly}
-              />
-            </div>
-          </SettingsSection>
         </FormRoot>
       </Form>
     );
