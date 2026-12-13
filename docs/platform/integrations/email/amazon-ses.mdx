@@ -41,6 +41,7 @@ To use the Amazon SES provider in the email channel, you will need to create an 
 - Click on the `Disabled` button and mark it as `Active`.
 - Click on the **Update** button.
 - You should now be able to send notifications using Amazon SES in Novu.
+- To check the setup, open the integration's menu on its card, or the integration itself, and click **Verify integration**. It shows only for a saved, active integration. Novu sends a test email from your From address to the SES mailbox simulator (`success@simulator.amazonses.com`). That catches a key AWS rejects, a key without `ses:SendEmail`, a From address that isn't a verified identity in the region, and a configuration set that doesn't exist. The simulator works in the sandbox and doesn't count toward your daily quota, but AWS bills it as a normal email.
 
 ## FAQs
 

@@ -37,16 +37,22 @@ const SIGNING_KEY = 'inboundWebhookSigningKey';
 /** Stands in for a choice without a value; radio items need one. */
 const NO_VALUE = '__none__';
 
+/** A step done in the provider's console before the credentials, with a link there. */
+type ProviderStep = {
+  title: string;
+  description: string;
+  buttonLabel: string;
+  url: string;
+  copyable?: { label: string; value: string };
+};
+
 type CredentialsGuide = {
-  /** A step before the source step, for what must exist first, such as the IAM policy to give Novu's user. */
-  prepStep?: {
-    title: string;
-    description: string;
-    buttonLabel: string;
-    url: string;
-    copyable?: { label: string; value: string };
-  };
-  /** Where the user gets the credentials for Novu: step 1, or step 2 after a prep step. */
+  /**
+   * Steps before the source step, in order, for what must exist first: the SES identity to send from, the IAM
+   * policy to give Novu's user.
+   */
+  prepSteps?: ProviderStep[];
+  /** Where the user gets the credentials for Novu: step 1, or the step after the prep steps. */
   sourceStep: {
     title: string;
     /** Takes the environment's name, which the key is named after. */
@@ -204,15 +210,17 @@ function awsPolicyGuide({
   policyName: string;
   access: string;
   policy: string;
-}): Pick<CredentialsGuide, 'prepStep' | 'sourceStep'> {
+}): Pick<CredentialsGuide, 'prepSteps' | 'sourceStep'> {
   return {
-    prepStep: {
-      title: `Create a ${access} policy`,
-      description: `In IAM, create a policy, switch the editor to JSON and paste the ${access} policy. Name it “${policyName}”. It lets Novu use ${service} and nothing else in your account. Made it already for another environment? Skip this step.`,
-      buttonLabel: 'Open IAM policies',
-      url: 'https://console.aws.amazon.com/iam/home#/policies/create',
-      copyable: { label: `Copy ${access} policy`, value: policy },
-    },
+    prepSteps: [
+      {
+        title: `Create a ${access} policy`,
+        description: `In IAM, create a policy, switch the editor to JSON and paste the ${access} policy. Name it “${policyName}”. It lets Novu use ${service} and nothing else in your account. Made it already for another environment? Skip this step.`,
+        buttonLabel: 'Open IAM policies',
+        url: 'https://console.aws.amazon.com/iam/home#/policies/create',
+        copyable: { label: `Copy ${access} policy`, value: policy },
+      },
+    ],
     sourceStep: {
       title: 'Create an IAM user for Novu',
       description: (keyName) =>
@@ -221,6 +229,22 @@ function awsPolicyGuide({
       url: 'https://console.aws.amazon.com/iam/home#/users/create',
     },
   };
+}
+
+/**
+ * SES sends only from an identity verified in the sending region, and a key alone doesn't show one is missing, so
+ * the guide starts with it.
+ */
+const SES_IDENTITY_STEP: ProviderStep = {
+  title: 'Verify a sender identity',
+  description:
+    'In SES, switch to the region you’ll send from, open Identities and create one: a domain, verified with the DNS records SES gives you, or a single email address, verified from the email AWS sends. Novu sends from it. A new SES account is in the sandbox and sends only to verified addresses until you request production access. Have one already in that region? Skip this step.',
+  buttonLabel: 'Open SES identities',
+  url: 'https://console.aws.amazon.com/ses/home#/identities',
+};
+
+function withPrepStepFirst<T extends Pick<CredentialsGuide, 'prepSteps'>>(step: ProviderStep, guide: T): T {
+  return { ...guide, prepSteps: [step, ...(guide.prepSteps ?? [])] };
 }
 
 const SENDER_OVERRIDES: Partial<Record<string, Partial<IConfigCredential>>> = {
@@ -310,14 +334,17 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     managedFields: [CredentialsKeyEnum.BaseUrl, CredentialsKeyEnum.User],
   },
   [EmailProviderIdEnum.SES]: {
-    ...awsPolicyGuide({ service: 'SES', policyName: 'Novu-SES-Send', access: 'send-only', policy: SES_SEND_POLICY }),
+    ...withPrepStepFirst(
+      SES_IDENTITY_STEP,
+      awsPolicyGuide({ service: 'SES', policyName: 'Novu-SES-Send', access: 'send-only', policy: SES_SEND_POLICY })
+    ),
     credentialsDescription: 'The From address must be an identity verified in SES in the region you choose.',
     fileUpload: {
       kind: 'awsAccessKey',
       isOnlyMode: true,
       title: 'Add the access key',
       description:
-        'Drop the .csv file AWS downloaded; Novu reads it in your browser. The From address must be an identity verified in SES in the region you choose. A new SES account is in the sandbox and sends only to verified addresses.',
+        'Drop the .csv file AWS downloaded; Novu reads it in your browser. The From address must be an identity verified in SES in the region you choose.',
       fileKeys: [CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.SecretKey],
     },
     tracking: {
@@ -857,7 +884,7 @@ export function GuidedCredentialsSetup({
   const signingKeyConfig = trackingGroup?.configurations.find((config) => config.key === SIGNING_KEY);
   const { fileUpload } = guide;
   // Source and credentials, then tracking where the provider has it.
-  const prepSteps = Number(Boolean(guide.prepStep));
+  const prepSteps = guide.prepSteps?.length ?? 0;
   const isQuickSetup = !!fileUpload && (setupMode === 'quick' || !!fileUpload.isOnlyMode);
   const shownCredentials = orderCredentials(credentials, guide.fieldOrder)
     .filter((credential) => !guide.managedFields?.includes(credential.key as CredentialsKeyEnum))
@@ -951,7 +978,9 @@ export function GuidedCredentialsSetup({
 
   return (
     <SetupStepperRail className="-ml-3 pb-4">
-      {guide.prepStep && <ProviderLinkStep index={1} step={guide.prepStep} />}
+      {guide.prepSteps?.map((step, index) => (
+        <ProviderLinkStep key={step.title} index={index + 1} step={step} />
+      ))}
       <ProviderLinkStep
         index={prepSteps + 1}
         step={{
@@ -1248,7 +1277,7 @@ function ChoiceField({
 
 /** Copies text the user pastes into the provider, and says so for a moment. */
 /** A step done in the provider's console: a link there, and text to copy into it when the step needs some. */
-function ProviderLinkStep({ index, step }: { index: number; step: NonNullable<CredentialsGuide['prepStep']> }) {
+function ProviderLinkStep({ index, step }: { index: number; step: ProviderStep }) {
   return (
     <SetupStep
       index={index}

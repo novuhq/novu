@@ -16,7 +16,11 @@ import nodemailer, { SendMailOptions } from 'nodemailer';
 import MessageValidator from 'sns-validator';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
 import { WithPassthrough } from '../../../utils/types';
-import { classifyHttpStatus, verifyCredentialsWith } from '../../../utils/verify-credentials';
+import {
+  classifyHttpStatus,
+  verifyCredentialsResponse,
+  verifyCredentialsWith,
+} from '../../../utils/verify-credentials';
 import { SESConfig } from './ses.config';
 
 /** AWS error names for an access key it doesn't know or a secret that doesn't match it. */
@@ -38,6 +42,60 @@ function classifySesVerification(_httpStatus: number | undefined, error: unknown
   if (name === 'AccessDeniedException' || name === 'AccessDenied') return VerifyCredentialsStatusEnum.VALID;
 
   return classifyHttpStatus($metadata?.httpStatusCode);
+}
+
+/**
+ * SES's mailbox simulator: it accepts mail from any account, the sandbox included, without verifying the recipient,
+ * and its mail doesn't count toward the daily quota or the bounce and complaint rates. AWS bills it as a normal send.
+ */
+export const SES_VERIFY_RECIPIENT = 'success@simulator.amazonses.com';
+
+/**
+ * Reads the error of the test send. AWS checks the key, then the sender, so each answer says what would break a real
+ * send. Messages are written here from the integration's own settings: AWS's text never reaches the user.
+ */
+function readSesTestSendError(
+  error: unknown,
+  { from, region, configurationSetName }: Pick<SESConfig, 'from' | 'region' | 'configurationSetName'>
+): IVerifyCredentialsResponse {
+  const { name, message, $metadata } = (error ?? {}) as {
+    name?: string;
+    message?: string;
+    $metadata?: { httpStatusCode?: number };
+  };
+  const invalid = (text: string) => ({ status: VerifyCredentialsStatusEnum.INVALID, message: text });
+
+  if (name && SES_REJECTED_CREDENTIAL_ERRORS.has(name)) {
+    return verifyCredentialsResponse(VerifyCredentialsStatusEnum.INVALID);
+  }
+
+  if (name === 'AccessDeniedException' || name === 'AccessDenied') {
+    return invalid('AWS knows this key, but it isn’t allowed to send email through SES. Give it ses:SendEmail.');
+  }
+
+  if (name === 'MessageRejected' && /not verified/i.test(message ?? '')) {
+    return invalid(
+      `${from} isn’t a verified identity in SES in ${region}. Verify the address or its domain in that region, then check again.`
+    );
+  }
+
+  if (name === 'MessageRejected') {
+    return invalid(`SES refused to send from ${from} in ${region}.`);
+  }
+
+  if (name === 'MailFromDomainNotVerifiedException') {
+    return invalid(`The custom MAIL FROM domain of ${from} isn’t verified in SES in ${region}.`);
+  }
+
+  if (name === 'AccountSuspendedException' || name === 'SendingPausedException') {
+    return invalid(`Sending is paused for this SES account or its configuration set in ${region}.`);
+  }
+
+  if (name === 'NotFoundException' && configurationSetName) {
+    return invalid(`SES has no configuration set named ${configurationSetName} in ${region}.`);
+  }
+
+  return verifyCredentialsResponse(classifyHttpStatus($metadata?.httpStatusCode));
 }
 
 export class SESEmailProvider extends BaseProvider implements IEmailProvider {
@@ -220,9 +278,41 @@ export class SESEmailProvider extends BaseProvider implements IEmailProvider {
     }
   }
 
-  /** Reads the SES account: a read-only call that never sends an email. */
+  /**
+   * Sends a test email from the From address to SES's mailbox simulator, the way a real send goes: a key AWS accepts
+   * still can't send from an identity that isn't verified in the region, and only a send shows that.
+   * Without a From address there's no sender to check, so it reads the account to check the key alone.
+   */
   async verifyCredentials(): Promise<IVerifyCredentialsResponse> {
-    return verifyCredentialsWith(() => this.sesClient.send(new GetAccountCommand({})), classifySesVerification);
+    const { from, region, configurationSetName } = this.config;
+
+    if (!from) {
+      return verifyCredentialsWith(() => this.sesClient.send(new GetAccountCommand({})), classifySesVerification);
+    }
+
+    try {
+      await this.sesClient.send(
+        new SendEmailCommand({
+          FromEmailAddress: from,
+          Destination: { ToAddresses: [SES_VERIFY_RECIPIENT] },
+          Content: {
+            Simple: {
+              Subject: { Data: 'Novu: checking your Amazon SES integration' },
+              Body: {
+                Text: {
+                  Data: 'Novu sent this to the SES mailbox simulator to check that it can send from this address.',
+                },
+              },
+            },
+          },
+          ...(configurationSetName && { ConfigurationSetName: configurationSetName }),
+        })
+      );
+
+      return verifyCredentialsResponse(VerifyCredentialsStatusEnum.VALID);
+    } catch (error) {
+      return readSesTestSendError(error, { from, region, configurationSetName });
+    }
   }
 
   async checkIntegration(): Promise<ICheckIntegrationResponse> {

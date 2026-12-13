@@ -1,7 +1,7 @@
-import { GetAccountCommand, SESv2Client } from '@aws-sdk/client-sesv2';
+import { GetAccountCommand, SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { EmailEventStatusEnum, VerifyCredentialsStatusEnum } from '@novu/stateless';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { SESEmailProvider } from './ses.provider';
+import { SES_VERIFY_RECIPIENT, SESEmailProvider } from './ses.provider';
 
 // Restore spies between tests so each `vi.spyOn(SESv2Client.prototype, 'send')` starts with a
 // fresh call history. Without this, repeated spyOn calls share one accumulating mock and
@@ -508,28 +508,90 @@ describe('verifyCredentials', () => {
     vi.restoreAllMocks();
   });
 
-  test('reads the SES account instead of sending an email', async () => {
+  const awsError = (name: string, httpStatusCode: number, message = name) =>
+    Object.assign(new Error(message), { name, $metadata: { httpStatusCode } });
+
+  test('sends a test email from the From address to the SES mailbox simulator', async () => {
     const send = vi.spyOn(SESv2Client.prototype, 'send').mockResolvedValue({} as never);
-    const provider = new SESEmailProvider(mockConfig);
+    const provider = new SESEmailProvider({ ...mockConfig, configurationSetName: 'novu-tracking' });
 
     expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.VALID);
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0][0]).toBeInstanceOf(GetAccountCommand);
+
+    const command = send.mock.calls[0][0] as SendEmailCommand;
+    expect(command).toBeInstanceOf(SendEmailCommand);
+    expect(command.input.FromEmailAddress).toBe(mockConfig.from);
+    expect(command.input.Destination?.ToAddresses).toEqual([SES_VERIFY_RECIPIENT]);
+    expect(command.input.ConfigurationSetName).toBe('novu-tracking');
+  });
+
+  test('says which identity is missing when SES refuses an unverified sender', async () => {
+    vi.spyOn(SESv2Client.prototype, 'send').mockRejectedValue(
+      awsError(
+        'MessageRejected',
+        400,
+        'Email address is not verified. The following identities failed the check in region US-EAST-1: test@test.com'
+      ) as never
+    );
+    const provider = new SESEmailProvider(mockConfig);
+    const result = await provider.verifyCredentials();
+
+    expect(result.status).toBe(VerifyCredentialsStatusEnum.INVALID);
+    expect(result.message).toBe(
+      'test@test.com isn’t a verified identity in SES in us-east-1. Verify the address or its domain in that region, then check again.'
+    );
   });
 
   test.each([
     ['UnrecognizedClientException', 403, VerifyCredentialsStatusEnum.INVALID],
     ['SignatureDoesNotMatch', 403, VerifyCredentialsStatusEnum.INVALID],
-    // A send-only IAM policy can't read the account, but AWS only says so once it knows the key.
-    ['AccessDeniedException', 403, VerifyCredentialsStatusEnum.VALID],
+    // The key is known but can't send, so every real send would fail too.
+    ['AccessDeniedException', 403, VerifyCredentialsStatusEnum.INVALID],
+    ['MailFromDomainNotVerifiedException', 400, VerifyCredentialsStatusEnum.INVALID],
+    ['SendingPausedException', 400, VerifyCredentialsStatusEnum.INVALID],
+    ['AccountSuspendedException', 400, VerifyCredentialsStatusEnum.INVALID],
     ['TooManyRequestsException', 429, VerifyCredentialsStatusEnum.UNREACHABLE],
     ['BadRequestException', 400, VerifyCredentialsStatusEnum.INCONCLUSIVE],
   ])('reports %s as %s', async (name, httpStatusCode, expected) => {
-    vi.spyOn(SESv2Client.prototype, 'send').mockRejectedValue(
-      Object.assign(new Error(name), { name, $metadata: { httpStatusCode } }) as never
-    );
+    vi.spyOn(SESv2Client.prototype, 'send').mockRejectedValue(awsError(name, httpStatusCode) as never);
     const provider = new SESEmailProvider(mockConfig);
 
     expect((await provider.verifyCredentials()).status).toBe(expected);
+  });
+
+  test('names a configuration set SES doesn’t have', async () => {
+    vi.spyOn(SESv2Client.prototype, 'send').mockRejectedValue(awsError('NotFoundException', 404) as never);
+    const provider = new SESEmailProvider({ ...mockConfig, configurationSetName: 'novu-tracking' });
+    const result = await provider.verifyCredentials();
+
+    expect(result.status).toBe(VerifyCredentialsStatusEnum.INVALID);
+    expect(result.message).toContain('novu-tracking');
+  });
+
+  test('never passes AWS’s own error text to the user', async () => {
+    vi.spyOn(SESv2Client.prototype, 'send').mockRejectedValue(
+      awsError('MessageRejected', 400, 'Something AWS said with arn:aws:iam::123456789012:user/x') as never
+    );
+    const result = await new SESEmailProvider(mockConfig).verifyCredentials();
+
+    expect(result.status).toBe(VerifyCredentialsStatusEnum.INVALID);
+    expect(result.message).not.toContain('arn:aws');
+  });
+
+  describe('without a From address', () => {
+    test('reads the account to check the key alone', async () => {
+      const send = vi.spyOn(SESv2Client.prototype, 'send').mockResolvedValue({} as never);
+      const provider = new SESEmailProvider({ ...mockConfig, from: '' });
+
+      expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.VALID);
+      expect(send.mock.calls[0][0]).toBeInstanceOf(GetAccountCommand);
+    });
+
+    test('takes a send-only key AWS knows as valid', async () => {
+      vi.spyOn(SESv2Client.prototype, 'send').mockRejectedValue(awsError('AccessDeniedException', 403) as never);
+      const provider = new SESEmailProvider({ ...mockConfig, from: '' });
+
+      expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.VALID);
+    });
   });
 });
