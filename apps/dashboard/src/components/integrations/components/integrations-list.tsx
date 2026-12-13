@@ -226,6 +226,8 @@ export function IntegrationsList({
         .filter((i) => !channelFilter || (!!i.channel && channelFilter.includes(i.channel)))
         // The store shows the environment picked in the sidebar.
         .filter((i) => i._environmentId === currentEnvironment?._id)
+        // Only integrations that get a card, so each channel's count matches the cards shown.
+        .filter((i) => availableIntegrations.some((provider) => provider.id === i.providerId))
         .filter(matchesSearch)
         // The primary leads its channel.
         .sort((a, b) => Number(!!b.primary) - Number(!!a.primary))
