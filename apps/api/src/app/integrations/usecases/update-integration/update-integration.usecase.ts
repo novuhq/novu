@@ -253,8 +253,9 @@ export class UpdateIntegration {
     existingIntegration: IntegrationEntity;
     identifierHasChanged: boolean;
     environmentId: string;
-  }): Partial<IntegrationEntity> {
+  }): { updatePayload: Partial<IntegrationEntity>; credentialsChanged: boolean } {
     const { command, existingIntegration, identifierHasChanged, environmentId } = params;
+    let credentialsChanged = false;
     const updatePayload: Partial<IntegrationEntity> = {};
     const isActiveDefined = typeof command.active !== 'undefined';
 
@@ -284,6 +285,8 @@ export class UpdateIntegration {
         existingCredentials,
         allowNovuManagedWhatsApp: command.allowNovuManagedWhatsAppCredentials === true,
       });
+      // Compared as they'll be stored, after managed values (e.g. a kept WhatsApp token) are put back.
+      credentialsChanged = hasCredentialChanges(managedCredentials, existingCredentials);
       const stampedCredentials = maybeStampWhatsNextCompletedAt({
         providerId: existingIntegration.providerId,
         existingCredentials,
@@ -315,7 +318,7 @@ export class UpdateIntegration {
       throw new BadRequestException('No properties found for update');
     }
 
-    return updatePayload;
+    return { updatePayload, credentialsChanged };
   }
 
   async execute(command: UpdateIntegrationCommand): Promise<IntegrationEntity> {
@@ -330,17 +333,11 @@ export class UpdateIntegration {
       active: command.active,
     });
 
-    let credentialsChanged = false;
     if (command.credentials) {
-      const savedCredentials = decryptCredentials(existingIntegration.credentials ?? {});
       command.credentials = restoreMaskedIntegrationCredentials(
         existingIntegration.providerId,
         command.credentials,
-        savedCredentials
-      );
-      const sentCredentials = command.credentials as Record<string, unknown>;
-      credentialsChanged = Object.keys(sentCredentials).some(
-        (key) => !isEqual(sentCredentials[key], (savedCredentials as Record<string, unknown>)[key])
+        decryptCredentials(existingIntegration.credentials ?? {})
       );
     }
 
@@ -371,7 +368,7 @@ export class UpdateIntegration {
     }
 
     const isActiveChanged = typeof command.active !== 'undefined' && existingIntegration.active !== command.active;
-    const updatePayload = this.buildUpdatePayload({
+    const { updatePayload, credentialsChanged } = this.buildUpdatePayload({
       command,
       existingIntegration,
       identifierHasChanged,
@@ -412,8 +409,9 @@ export class UpdateIntegration {
         },
         {
           $set: updatePayload,
-          // A rejection was about the credentials it checked; new ones haven't been checked yet.
-          ...(credentialsChanged && existingIntegration.verificationError ? { $unset: { verificationError: '' } } : {}),
+          // A rejection was about the credentials it checked; new ones haven't been checked yet. Unset even when this
+          // read saw no error, as a check may have recorded one since.
+          ...(credentialsChanged ? { $unset: { verificationError: '' } } : {}),
         },
         { session }
       );
@@ -479,4 +477,12 @@ function keepStoredSigningKey(
   }
 
   return { ...configurations, inboundWebhookSigningKey: stored.inboundWebhookSigningKey };
+}
+
+/** Whether saving `next` changes any of the stored credentials it sets. */
+function hasCredentialChanges(next: object, saved: object | undefined): boolean {
+  const nextValues = next as Record<string, unknown>;
+  const savedValues = (saved ?? {}) as Record<string, unknown>;
+
+  return Object.keys(nextValues).some((key) => !isEqual(nextValues[key], savedValues[key]));
 }

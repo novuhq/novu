@@ -148,12 +148,20 @@ export class TestIntegrationConnection {
     return { status, message, attempts: statuses.length };
   }
 
-  /** Records a rejection of the saved credentials on the integration, or clears it once they pass. */
+  /**
+   * Records a rejection of the saved credentials on the integration, or clears it once they pass. Only while the
+   * integration is as the check read it: if it was saved meanwhile (say, with a new key), the outcome is about
+   * credentials it no longer has, so it's dropped.
+   */
   private async keepOutcome(integration: IntegrationEntity, status: IntegrationConnectionStatusEnum, message: string) {
+    const { updatedAt } = integration as IntegrationEntity & { updatedAt?: string | Date };
+    if (!updatedAt) return;
+
     const query = {
       _id: integration._id,
       _environmentId: integration._environmentId,
       _organizationId: integration._organizationId,
+      updatedAt,
     };
 
     try {

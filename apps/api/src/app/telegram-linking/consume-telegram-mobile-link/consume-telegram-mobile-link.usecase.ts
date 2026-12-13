@@ -70,7 +70,8 @@ export class ConsumeTelegramMobileLink {
           _environmentId: payload.env,
           _organizationId: payload.org,
         },
-        { $set: { 'credentials.apiToken': savedToken } }
+        // A new bot token hasn't been checked, so a rejection kept for the old one no longer applies.
+        { $set: { 'credentials.apiToken': savedToken }, $unset: { verificationError: '' } }
       );
 
       // The webhook is part of saving the bot: one change, recorded below once it all worked.

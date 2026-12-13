@@ -16,6 +16,7 @@ import { TestIntegrationConnection } from './test-integration-connection.usecase
 const INTEGRATION_ID = '69f84d848bed9b0a73216d96';
 const ENVIRONMENT_ID = '69f84d848bed9b0a73216d98';
 const ORGANIZATION_ID = '69f84d848bed9b0a73216d99';
+const UPDATED_AT = '2026-12-10T09:00:00.000Z';
 
 const { VALID, INVALID, UNREACHABLE, INCONCLUSIVE } = VerifyCredentialsStatusEnum;
 
@@ -28,6 +29,7 @@ function buildHarness(integration: Record<string, unknown> = {}) {
       providerId: SmsProviderIdEnum.Twilio,
       channel: ChannelTypeEnum.SMS,
       credentials: { accountSid: 'AC123', token: 'secret' },
+      updatedAt: UPDATED_AT,
       ...integration,
     }),
     update: sinon.stub().resolves(),
@@ -250,7 +252,13 @@ describe('TestIntegrationConnection', () => {
   });
 
   describe('keeping the outcome on the integration', () => {
-    const scope = { _id: INTEGRATION_ID, _environmentId: ENVIRONMENT_ID, _organizationId: ORGANIZATION_ID };
+    // Scoped to the tenant, and to the integration as the check read it.
+    const scope = {
+      _id: INTEGRATION_ID,
+      _environmentId: ENVIRONMENT_ID,
+      _organizationId: ORGANIZATION_ID,
+      updatedAt: UPDATED_AT,
+    };
 
     it('records a rejection of the saved credentials', async () => {
       const { usecase, integrationRepository } = buildHarness();

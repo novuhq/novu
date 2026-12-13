@@ -118,6 +118,23 @@ function toVerification(
 }
 
 const VERIFICATION_CACHE_TIME_MS = 10 * 60_000;
+
+/**
+ * The cached check result, while it's still the latest word. A mounted card keeps its query alive past `gcTime`, so
+ * the result is given its own lifetime, and a rejection the API kept since (say, from a teammate's check) wins over it.
+ */
+function currentResult(
+  integration: IIntegration,
+  query: { data?: ITestIntegrationConnectionResponse; dataUpdatedAt: number } | undefined
+): ITestIntegrationConnectionResponse | undefined {
+  if (!query?.data) return undefined;
+  if (Date.now() - query.dataUpdatedAt > VERIFICATION_CACHE_TIME_MS) return undefined;
+
+  const savedAt = integration.verificationError ? Date.parse(integration.verificationError.checkedAt) : Number.NaN;
+  if (savedAt > query.dataUpdatedAt) return undefined;
+
+  return query.data;
+}
 /** The caller of `verify` shows its own error, so the app-wide query error toast stays out of it. */
 const VERIFICATION_QUERY_META = { showError: false };
 
@@ -176,7 +193,7 @@ export function useIntegrationVerification(integrations: IIntegration[], environ
     integrations.map((integration, index) => {
       const query = queries[index];
 
-      return [integration._id, toVerification(integration, query?.data, !!query?.isFetching)];
+      return [integration._id, toVerification(integration, currentResult(integration, query), !!query?.isFetching)];
     })
   );
 

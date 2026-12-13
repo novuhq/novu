@@ -184,6 +184,14 @@ describe('UpdateIntegration - kept verification error', () => {
     expect(updateBody().$unset).to.deep.equal({ verificationError: '' });
   });
 
+  it('removes the error on changed credentials even when this read saw none, as a check may have kept one since', async () => {
+    setup({});
+
+    await save({ credentials: { apiKey: 'new-key', from: 'hello@example.com', senderName: 'Hello' } });
+
+    expect(updateBody().$unset).to.deep.equal({ verificationError: '' });
+  });
+
   it('keeps the error when the same credentials are saved again', async () => {
     setup({ verificationError });
 
