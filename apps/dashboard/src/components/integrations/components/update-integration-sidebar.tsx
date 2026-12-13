@@ -327,7 +327,11 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
   const isIntegrationDeletionAllowed =
     !isDemoIntegration(integration?.providerId) && integration?.channel !== ChannelTypeEnum.IN_APP && !isReadOnly;
 
-  const verification = verificationById.get(integration._id) ?? { tone: 'neutral' as const, label: '' };
+  const verification = verificationById.get(integration._id) ?? {
+    tone: 'neutral' as const,
+    label: '',
+    fromCheck: false,
+  };
   const formId = `integration-configuration-form-${provider.id}`;
   const onMakePrimary = canMakePrimary(integration, isReadOnly, isChannelSupportPrimary) ? makePrimary.open : undefined;
 
