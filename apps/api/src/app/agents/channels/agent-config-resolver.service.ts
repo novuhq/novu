@@ -7,7 +7,6 @@ import {
 } from '@novu/application-generic';
 import {
   type AgentInboxReach,
-  AgentIntegrationEntity,
   AgentIntegrationRepository,
   AgentRepository,
   ChannelConnectionEntity,
@@ -116,6 +115,12 @@ export interface ResolvedAgentConfig {
   creationSource?: AgentAnalyticsSource;
   /** Platform event types forwarded to the bridge as `onPlatformEvent` (`AgentIntegration.platformEvents.forward`). */
   platformEventsForward?: string[];
+  /**
+   * Set when an inbound webhook targets a never-linked integration that no other agent holds.
+   * Nothing is written during resolve: the caller saves the link with `persistPendingAgentIntegrationLink`
+   * only after the platform signature has been verified, so an unsigned request cannot create it.
+   */
+  pendingAgentIntegrationLink?: boolean;
 }
 
 const DEFAULT_REACTION_ON_RESOLVED: WellKnownEmoji = 'check';
@@ -275,7 +280,15 @@ export class AgentConfigResolver {
       throw new UnprocessableEntityException(`Email channel is disabled for agent ${agentId}`);
     }
 
-    let agentIntegration = await this.agentIntegrationRepository.findOne(
+    // Before any link handling, so an integration that is not an agent channel never gets a link.
+    const platform = resolveAgentPlatform(integration.providerId);
+    if (!platform) {
+      throw new UnprocessableEntityException(
+        `Provider ${integration.providerId} is not supported as an agent platform`
+      );
+    }
+
+    const agentIntegration = await this.agentIntegrationRepository.findOne(
       {
         _environmentId: environmentId,
         _organizationId: organizationId,
@@ -285,51 +298,14 @@ export class AgentConfigResolver {
       '*'
     );
     if (!agentIntegration) {
-      // A tombstoned link means the user deliberately disconnected this channel.
-      // Reject instead of consulting the heal, so a still-registered platform
-      // webhook cannot resurrect the link. The explicit `disconnectedAt`
-      // condition bypasses the schema-level tombstone exclusion.
-      const disconnectedLink = await this.agentIntegrationRepository.findOne(
-        {
-          _environmentId: environmentId,
-          _organizationId: organizationId,
-          _agentId: agentId,
-          _integrationId: integration._id,
-          disconnectedAt: { $ne: null },
-        },
-        ['_id']
-      );
-
-      if (disconnectedLink) {
-        this.logger.info(
-          { agentId, integrationIdentifier },
-          'Rejecting resolve for an integration that was deliberately disconnected from the agent'
-        );
-        throw new AgentIntegrationDisconnectedException(agentId, integrationIdentifier);
-      }
-
-      agentIntegration = await this.tryHealMissingAgentIntegrationLink({
+      await this.assertMissingLinkCanHeal({
         agentId,
-        agentIdentifier: agent.identifier,
         integration,
         integrationIdentifier,
         environmentId,
         organizationId,
         source: options.source,
       });
-
-      if (!agentIntegration) {
-        throw new UnprocessableEntityException(
-          `Agent ${agentId} is not linked to integration ${integrationIdentifier}`
-        );
-      }
-    }
-
-    const platform = resolveAgentPlatform(integration.providerId);
-    if (!platform) {
-      throw new UnprocessableEntityException(
-        `Provider ${integration.providerId} is not supported as an agent platform`
-      );
     }
 
     const credentials = decryptCredentials(integration.credentials);
@@ -391,9 +367,10 @@ export class AgentConfigResolver {
       devBridgeUrl: agent.devBridgeUrl,
       devBridgeActive: agent.devBridgeActive,
       creationSource: agent.creationSource,
-      ...(agentIntegration.platformEvents?.forward?.length
+      ...(agentIntegration?.platformEvents?.forward?.length
         ? { platformEventsForward: agentIntegration.platformEvents.forward }
         : {}),
+      ...(agentIntegration ? {} : { pendingAgentIntegrationLink: true }),
     };
   }
 
@@ -599,22 +576,66 @@ export class AgentConfigResolver {
   }
 
   /**
-   * Slack/Telegram setup can persist credentials and register a webhook URL before the
-   * dashboard link step completes, leaving an orphaned integration. On the first real
-   * inbound webhook, attach the integration to the agent when it is not linked anywhere
-   * else in this environment.
+   * The agent has no active link to the integration. Throws unless this inbound webhook may heal it:
+   * never for a deliberately disconnected link, nor for one another agent holds.
    */
-  private async tryHealMissingAgentIntegrationLink(params: {
+  private async assertMissingLinkCanHeal(params: {
     agentId: string;
-    agentIdentifier: string;
     integration: IntegrationEntity;
     integrationIdentifier: string;
     environmentId: string;
     organizationId: string;
     source?: AgentConfigResolveSource;
-  }): Promise<AgentIntegrationEntity | null> {
+  }): Promise<void> {
+    // A tombstoned link means the user deliberately disconnected this channel.
+    // Reject instead of consulting the heal, so a still-registered platform
+    // webhook cannot resurrect the link. The explicit `disconnectedAt`
+    // condition bypasses the schema-level tombstone exclusion.
+    const disconnectedLink = await this.agentIntegrationRepository.findOne(
+      {
+        _environmentId: params.environmentId,
+        _organizationId: params.organizationId,
+        _agentId: params.agentId,
+        _integrationId: params.integration._id,
+        disconnectedAt: { $ne: null },
+      },
+      ['_id']
+    );
+
+    if (disconnectedLink) {
+      this.logger.info(
+        { agentId: params.agentId, integrationIdentifier: params.integrationIdentifier },
+        'Rejecting resolve for an integration that was deliberately disconnected from the agent'
+      );
+      throw new AgentIntegrationDisconnectedException(params.agentId, params.integrationIdentifier);
+    }
+
+    const canHeal = await this.canHealMissingAgentIntegrationLink(params);
+
+    if (!canHeal) {
+      throw new UnprocessableEntityException(
+        `Agent ${params.agentId} is not linked to integration ${params.integrationIdentifier}`
+      );
+    }
+  }
+
+  /**
+   * Slack/Telegram setup can persist credentials and register a webhook URL before the
+   * dashboard link step completes, leaving an orphaned integration. An inbound webhook may
+   * attach it to the agent when it is not linked anywhere else in this environment.
+   * This only checks; the link is written by `persistPendingAgentIntegrationLink` once the
+   * request's platform signature has been verified.
+   */
+  private async canHealMissingAgentIntegrationLink(params: {
+    agentId: string;
+    integration: IntegrationEntity;
+    integrationIdentifier: string;
+    environmentId: string;
+    organizationId: string;
+    source?: AgentConfigResolveSource;
+  }): Promise<boolean> {
     if (params.source !== 'webhook_message') {
-      return null;
+      return false;
     }
 
     const existingForIntegration = await this.agentIntegrationRepository.findOne(
@@ -636,62 +657,62 @@ export class AgentConfigResolver {
         'Inbound webhook targets an integration already linked to a different agent'
       );
 
-      return null;
+      return false;
     }
 
-    let link: AgentIntegrationEntity;
+    return true;
+  }
+
+  /**
+   * Saves the link `resolve` marked as pending. Call it only after the platform signature of the
+   * inbound request has been verified. Fail-soft: the verified message is already being handled,
+   * so a failed write is logged and retried by the next inbound webhook.
+   */
+  async persistPendingAgentIntegrationLink(config: ResolvedAgentConfig): Promise<void> {
+    if (!config.pendingAgentIntegrationLink) {
+      return;
+    }
+
+    const logContext = {
+      agentId: config.agentId,
+      agentIdentifier: config.agentIdentifier,
+      integrationIdentifier: config.integrationIdentifier,
+      integrationId: config.integrationId,
+    };
 
     try {
-      link = await this.agentIntegrationRepository.create({
-        _agentId: params.agentId,
-        _integrationId: params.integration._id,
-        _environmentId: params.environmentId,
-        _organizationId: params.organizationId,
+      await this.agentIntegrationRepository.create({
+        _agentId: config.agentId,
+        _integrationId: config.integrationId,
+        _environmentId: config.environmentId,
+        _organizationId: config.organizationId,
       });
     } catch (err) {
       if (!isDuplicateKeyError(err)) {
-        throw err;
+        this.logger.warn({ ...logContext, err }, 'Could not auto-link orphaned integration to agent');
+
+        return;
       }
 
       const winner = await this.agentIntegrationRepository.findOne(
         {
-          _integrationId: params.integration._id,
-          _environmentId: params.environmentId,
-          _organizationId: params.organizationId,
+          _integrationId: config.integrationId,
+          _environmentId: config.environmentId,
+          _organizationId: config.organizationId,
         },
-        '*'
+        ['_id', '_agentId']
       );
 
-      if (!winner) {
-        throw err;
-      }
-
-      if (winner._agentId !== params.agentId) {
+      if (winner && winner._agentId !== config.agentId) {
         this.logger.warn(
-          {
-            agentId: params.agentId,
-            integrationIdentifier: params.integrationIdentifier,
-            linkedAgentId: winner._agentId,
-          },
+          { ...logContext, linkedAgentId: winner._agentId },
           'Inbound webhook targets an integration already linked to a different agent'
         );
-
-        return null;
       }
 
-      link = winner;
+      return;
     }
 
-    this.logger.info(
-      {
-        agentId: params.agentId,
-        agentIdentifier: params.agentIdentifier,
-        integrationIdentifier: params.integrationIdentifier,
-        integrationId: params.integration._id,
-      },
-      'Auto-linked orphaned integration to agent on first inbound webhook'
-    );
-
-    return link;
+    this.logger.info(logContext, 'Auto-linked orphaned integration to agent on first verified inbound webhook');
   }
 }
