@@ -451,7 +451,7 @@ export function IntegrationDetailsPanel({
         onClick={() => onAddToEnvironment(environment)}
         className={cn(
           rowClassName,
-          'group hover:bg-bg-white/60 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60'
+          'group hover:bg-bg-white/60 cursor-pointer text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60'
         )}
       >
         {content}
@@ -478,9 +478,9 @@ export function IntegrationDetailsPanel({
         disabled={isSwitchDisabled && !isSelected}
         onClick={() => onSelect(item)}
         className={cn(
-          'flex h-10 w-full items-center gap-1.5 rounded-lg px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+          'flex h-10 w-full cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60',
           // The open one is a raised card; the others are outlined, like env/list-item.
-          isSelected ? cn('bg-bg-white', CARD_SHADOW) : 'border-stroke-weak hover:bg-bg-white/60 border'
+          isSelected ? cn('bg-bg-white', CARD_SHADOW) : 'border-stroke-soft hover:bg-bg-white/60 border'
         )}
       >
         <EnvironmentBranchIcon environment={environment} size="sm" />
