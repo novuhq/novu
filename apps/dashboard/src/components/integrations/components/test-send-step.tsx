@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { type Control, useFormState, useWatch } from 'react-hook-form';
-import { RiCheckboxCircleFill, RiErrorWarningFill } from 'react-icons/ri';
+import { RiCheckboxCircleFill, RiErrorWarningFill, RiInformationFill } from 'react-icons/ri';
 import { type IntegrationTestMessageResult, sendUnsavedIntegrationTestMessage } from '@/api/integrations';
 import { SetupButton } from '@/components/agents/setup-guide-primitives';
 import { InputPure, InputRoot, InputWrapper } from '@/components/primitives/input';
@@ -194,6 +194,12 @@ function CredentialsTestSendRow({
         <p className="text-paragraph-xs text-text-sub flex items-start gap-1" aria-live="polite">
           <RiCheckboxCircleFill className="text-success mt-0.5 size-3.5 shrink-0" />
           {describeSent(kind, result)}
+        </p>
+      )}
+      {result?.note && (
+        <p className="text-paragraph-xs text-text-soft flex items-start gap-1 break-words" aria-live="polite">
+          <RiInformationFill className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0">{result.note}</span>
         </p>
       )}
       {failure && (
