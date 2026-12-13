@@ -1,7 +1,16 @@
-import { EnvironmentTypeEnum, IEnvironment, isSubscriberTokensRequired, PermissionsEnum } from '@novu/shared';
+import {
+  EnvironmentTypeEnum,
+  IEnvironment,
+  isSubscriberTokensLocked,
+  isSubscriberTokensRequired,
+  PermissionsEnum,
+  SUBSCRIBER_TOKENS_DOCS_URL,
+} from '@novu/shared';
 import { type ReactNode, useState } from 'react';
 import { RiArrowRightSLine } from 'react-icons/ri';
 import { ConfirmationModal } from '@/components/confirmation-modal';
+import { buildInboxSetupPrompt } from '@/components/integrations/components/utils/inbox-setup-prompt';
+import { Button } from '@/components/primitives/button';
 import { Card, CardContent, CardHeader } from '@/components/primitives/card';
 import { PermissionSwitch } from '@/components/primitives/permission-switch';
 import { showErrorToast, showSuccessToast } from '@/components/primitives/sonner-helpers';
@@ -30,6 +39,51 @@ const SWITCH_ID = 'require-subscriber-tokens';
 const DIALOG_CLIENT_LIMIT = 5;
 
 export function SubscriberTokensCard({ environment }: { environment: IEnvironment }) {
+  if (isSubscriberTokensLocked(environment)) {
+    return <RequiredSubscriberTokensCard environment={environment} />;
+  }
+
+  return <SubscriberTokensSettingCard environment={environment} />;
+}
+
+/** A locked environment has nothing to choose: it states the rule and hands over the setup. */
+function RequiredSubscriberTokensCard({ environment }: { environment: IEnvironment }) {
+  const copySetupPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(buildInboxSetupPrompt(environment.identifier, { auth: 'token' }));
+      showSuccessToast('Token setup prompt copied');
+    } catch {
+      showErrorToast("Couldn't copy the prompt.");
+    }
+  };
+
+  return (
+    <Card className="w-full overflow-hidden shadow-none">
+      <CardHeader>
+        <span className="flex items-center gap-2">
+          Signed subscriber tokens
+          <StatusBadge variant="light" status="completed" className="h-5 font-normal">
+            <StatusBadgeDot />
+            Required
+          </StatusBadge>
+        </span>
+      </CardHeader>
+      <CardContent className="flex items-center justify-between gap-3 rounded-b-xl border-t bg-white p-4">
+        <span className="text-foreground-500 text-xs">
+          {`${environment.name} accepts only Inbox sessions signed by your backend. `}
+          <ExternalLink href={SUBSCRIBER_TOKENS_DOCS_URL} className="text-foreground-500">
+            Learn more
+          </ExternalLink>
+        </span>
+        <Button variant="secondary" mode="outline" size="2xs" className="shrink-0" onClick={copySetupPrompt}>
+          Copy setup prompt
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+function SubscriberTokensSettingCard({ environment }: { environment: IEnvironment }) {
   const isProduction = environment.type === EnvironmentTypeEnum.PROD;
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [days, setDays] = useState<WindowDays>(DEFAULT_WINDOW_DAYS);

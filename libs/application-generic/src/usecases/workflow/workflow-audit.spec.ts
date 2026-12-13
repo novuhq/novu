@@ -1,7 +1,18 @@
 import type { NotificationTemplateEntity } from '@novu/dal';
-import { AuditActionEnum, AuditResourceTypeEnum } from '@novu/shared';
+import {
+  ApiAuthSchemeEnum,
+  AuditActionEnum,
+  AuditActorTypeEnum,
+  AuditResourceTypeEnum,
+  WorkflowCreationSourceEnum,
+} from '@novu/shared';
 import { describe, expect, it } from 'vitest';
-import { workflowEntityAuditView, workflowResource, workflowStatusReport } from './workflow-audit';
+import {
+  copilotCreationActorOf,
+  workflowEntityAuditView,
+  workflowResource,
+  workflowStatusReport,
+} from './workflow-audit';
 
 function storedWorkflow(rawData: unknown): NotificationTemplateEntity {
   return {
@@ -126,5 +137,40 @@ describe('workflow audit views', () => {
       before: { active: true },
       after: { active: false },
     });
+  });
+});
+
+describe('a workflow created for the Copilot', () => {
+  const member = { _id: 'user-1', scheme: ApiAuthSchemeEnum.BEARER };
+
+  it('credits the signed-in member through the Copilot', () => {
+    expect(copilotCreationActorOf(member, WorkflowCreationSourceEnum.AI)).toEqual({
+      type: AuditActorTypeEnum.MEMBER,
+      id: 'user-1',
+    });
+  });
+
+  it('keeps Novu support, signed in as the member', () => {
+    expect(copilotCreationActorOf({ ...member, impersonatorId: 'user_staff' }, WorkflowCreationSourceEnum.AI)).toEqual({
+      type: AuditActorTypeEnum.NOVU_SUPPORT,
+      id: 'user_staff',
+      actingAs: { id: 'user-1' },
+    });
+  });
+
+  it('leaves every other creation source to the request', () => {
+    expect(copilotCreationActorOf(member, WorkflowCreationSourceEnum.DASHBOARD)).toBeUndefined();
+    expect(copilotCreationActorOf(member, undefined)).toBeUndefined();
+  });
+
+  it("leaves a request that isn't a person's own session to its own actor", () => {
+    for (const scheme of [
+      ApiAuthSchemeEnum.API_KEY,
+      ApiAuthSchemeEnum.OAUTH2,
+      ApiAuthSchemeEnum.INTERNAL,
+      ApiAuthSchemeEnum.KEYLESS,
+    ]) {
+      expect(copilotCreationActorOf({ ...member, scheme }, WorkflowCreationSourceEnum.AI)).toBeUndefined();
+    }
   });
 });

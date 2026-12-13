@@ -204,6 +204,18 @@ describe('AuditLogService', () => {
       expect(recorder.record.getCalls().map((call) => call.args[0].organizationId)).to.have.members(['org-1', 'org-3']);
     });
 
+    it('keys the logs that record by organization, for a change whose report differs per organization', async () => {
+      const recorder = recorderRecordingIn(['org-1', 'org-3']);
+      const { service } = build(recorder);
+
+      const logs = await service.logsByOrganization(async () => ['org-1', 'org-2', 'org-3']);
+      await logs.get('org-3')?.record(scopedReport);
+
+      expect([...logs.keys()]).to.deep.equal(['org-1', 'org-3']);
+      expect(recorder.record.calledOnce).to.equal(true);
+      expect(recorder.record.firstCall.args[0].organizationId).to.equal('org-3');
+    });
+
     it('looks nothing up without Enterprise', async () => {
       process.env.NOVU_ENTERPRISE = 'false';
       const findOrganizationIds = sinon.stub().resolves(['org-1']);

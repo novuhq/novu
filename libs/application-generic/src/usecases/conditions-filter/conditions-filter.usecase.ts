@@ -44,7 +44,7 @@ import {
   WEBHOOK_FILTER_REQUEST_FAILED_DATA,
   WEBHOOK_FILTER_SSRF_BLOCKED_DATA,
 } from '../../utils';
-import { CompileTemplate } from '../compile-template';
+import { CompileTemplate, HandlebarsDisabledException } from '../compile-template';
 import { CreateExecutionDetails, CreateExecutionDetailsCommand, DetailEnum } from '../create-execution-details';
 import { ConditionsFilterCommand } from './conditions-filter.command';
 
@@ -415,7 +415,7 @@ export class ConditionsFilter extends Filter {
 
       if (child.on === FilterPartTypeEnum.WEBHOOK) {
         if (process.env.NODE_ENV === 'test') return true;
-        child.value = await this.compileFilter(child.value, variables, command.job);
+        child.value = await this.compileFilter(child.value, variables, command);
         const res = await this.getWebhookResponse(child, variables, command);
         passed = this.processFilterEquality({ payload: undefined, webhook: res }, child, filterProcessingDetails);
       }
@@ -425,7 +425,7 @@ export class ConditionsFilter extends Filter {
         child.on === FilterPartTypeEnum.PAYLOAD ||
         child.on === FilterPartTypeEnum.SUBSCRIBER
       ) {
-        child.value = await this.compileFilter(child.value, variables, command.job);
+        child.value = await this.compileFilter(child.value, variables, command);
 
         passed = this.processFilterEquality(variables, child, filterProcessingDetails);
       }
@@ -553,20 +553,35 @@ export class ConditionsFilter extends Filter {
     ));
   }
 
-  private async compileFilter(value: string, variables: IFilterVariables, job: JobEntity): Promise<string | undefined> {
+  private async compileFilter(
+    value: string,
+    variables: IFilterVariables,
+    command: ConditionsFilterCommand
+  ): Promise<string | undefined> {
     try {
       return await this.compileTemplate.execute({
+        context: { organizationId: command.organizationId, source: 'runtime' },
         template: value,
         data: {
           ...variables,
         },
       });
     } catch (e: unknown) {
+      if (e instanceof HandlebarsDisabledException) {
+        /*
+         * A literal value (e.g. an integration condition on a tenant identifier) needs no rendering, so it still
+         * works with Handlebars off. A templated value is refused, and the caller records the condition as failed.
+         */
+        if (typeof value !== 'string' || !value.includes('{{')) return value;
+        throw e;
+      }
+
       const message = e instanceof Error ? e.message : undefined;
+      const { job } = command;
 
       await this.createExecutionDetails.execute(
         CreateExecutionDetailsCommand.create({
-          ...CreateExecutionDetailsCommand.getDetailsFromJob(job),
+          ...CreateExecutionDetailsCommand.getDetailsFromJob(job as JobEntity),
           detail: DetailEnum.PROCESSING_STEP_FILTER_ERROR,
           source: ExecutionDetailsSourceEnum.INTERNAL,
           status: ExecutionDetailsStatusEnum.FAILED,

@@ -179,6 +179,7 @@ export class SendMessagePush extends SendMessageBase {
         );
         content = await this.compileTemplate.execute(
           CompileTemplateCommand.create({
+            context: { organizationId: command.organizationId, source: 'runtime' },
             template: step.template?.content as string,
             data,
           }),
@@ -187,6 +188,7 @@ export class SendMessagePush extends SendMessageBase {
 
         title = await this.compileTemplate.execute(
           CompileTemplateCommand.create({
+            context: { organizationId: command.organizationId, source: 'runtime' },
             template: step.template?.title as string,
             data,
           }),

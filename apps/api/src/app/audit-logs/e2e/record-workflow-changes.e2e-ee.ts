@@ -1,6 +1,13 @@
 import { MessageTemplateRepository } from '@novu/dal';
 import { workflow } from '@novu/framework';
-import { AuditActionEnum, AuditResourceTypeEnum, StepTypeEnum, WorkflowCreationSourceEnum } from '@novu/shared';
+import {
+  AuditActionEnum,
+  AuditActorTypeEnum,
+  AuditResourceTypeEnum,
+  AuditSourceEnum,
+  StepTypeEnum,
+  WorkflowCreationSourceEnum,
+} from '@novu/shared';
 import { NotificationTemplateService } from '@novu/testing';
 import { expect } from 'chai';
 import getPort from 'get-port';
@@ -24,6 +31,7 @@ const WORKFLOW_ACTIONS = [
   AuditActionEnum.WORKFLOW_CREATED,
   AuditActionEnum.WORKFLOW_UPDATED,
   AuditActionEnum.WORKFLOW_DELETED,
+  AuditActionEnum.WORKFLOW_DUPLICATED,
   AuditActionEnum.WORKFLOW_STATUS_CHANGED,
   AuditActionEnum.WORKFLOW_PUBLISHED,
 ];
@@ -77,6 +85,65 @@ describe('Audit log: workflows #novu-v2', () => {
       name: 'Welcome email',
     });
     await expectNoAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+  });
+
+  describe('a workflow the dashboard creates for the Copilot to build', () => {
+    const FROM = { ip: '198.51.100.21', userAgent: 'audit-e2e/1.0' };
+
+    /** The empty workflow the guided tab creates, from `FROM`, marked with `creationSource` as the dashboard marks it. */
+    function createFromDashboard(creationSource?: WorkflowCreationSourceEnum, authorization?: string) {
+      const request = session()
+        .testAgent.post('/v2/workflows')
+        .set('User-Agent', FROM.userAgent)
+        .set('CF-Connecting-IP', FROM.ip)
+        .set('X-Forwarded-For', FROM.ip);
+
+      return (authorization ? request.set('Authorization', authorization) : request)
+        .send({
+          name: 'Forgot password',
+          workflowId: 'forgot-password',
+          active: true,
+          steps: [],
+          ...(creationSource ? { __source: creationSource } : {}),
+        })
+        .expect(201);
+    }
+
+    it('records it as made by the member through the Copilot, from their IP and browser', async () => {
+      await createFromDashboard(WorkflowCreationSourceEnum.AI);
+
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_CREATED);
+      expect(event.actor).to.deep.include({ type: AuditActorTypeEnum.MEMBER, id: session().user._id });
+      expect(event).to.deep.include({ source: AuditSourceEnum.COPILOT, ip: FROM.ip, userAgent: FROM.userAgent });
+      expect(event.resource).to.deep.include({ identifier: 'forgot-password', name: 'Forgot password' });
+    });
+
+    it('records any other creation source as the dashboard', async () => {
+      await createFromDashboard(WorkflowCreationSourceEnum.DASHBOARD);
+
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_CREATED);
+      expectMemberFromDashboard(event, session());
+      expect(event).to.deep.include({ ip: FROM.ip, userAgent: FROM.userAgent });
+    });
+
+    it('records Novu support, signed in as the member, through the Copilot', async () => {
+      await session().updateEETokenClaims({ act: { sub: 'user_novu_staff' } });
+
+      await createFromDashboard(WorkflowCreationSourceEnum.AI);
+
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_CREATED);
+      expect(event.actor).to.deep.include({ type: AuditActorTypeEnum.NOVU_SUPPORT, id: 'user_novu_staff' });
+      expect(event.actor.actingAs).to.deep.include({ id: session().user._id });
+      expect(event).to.deep.include({ source: AuditSourceEnum.COPILOT, ip: FROM.ip, userAgent: FROM.userAgent });
+    });
+
+    it('keeps a secret key as the actor, whatever creation source its request names', async () => {
+      await createFromDashboard(WorkflowCreationSourceEnum.AI, `ApiKey ${session().apiKey}`);
+
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_CREATED);
+      expect(event.actor).to.deep.include({ type: AuditActorTypeEnum.SECRET_KEY });
+      expect(event.source).to.equal(AuditSourceEnum.API);
+    });
   });
 
   it("records a save with the settings and the steps' content it changed", async () => {
@@ -168,6 +235,48 @@ describe('Audit log: workflows #novu-v2', () => {
     expect(event.resource).to.deep.include({ identifier: 'welcome-email', name: 'Welcome email' });
   });
 
+  it('records a duplicate once, naming the workflow it copies, with no separate created row', async () => {
+    const saved = await createWorkflow();
+
+    const { body } = await session()
+      .testAgent.post(`/v2/workflows/${saved._id}/duplicate`)
+      .send({ name: 'Welcome email (Copy)' })
+      .expect(201);
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_DUPLICATED);
+    expectMemberFromDashboard(event, session());
+    expect(String(event._environmentId)).to.equal(session().environment._id);
+    expect(event.resource).to.deep.include({
+      type: AuditResourceTypeEnum.WORKFLOW,
+      id: body.data._id,
+      name: 'Welcome email (Copy)',
+    });
+    expect(event.details).to.deep.equal({ duplicatedFrom: { id: saved._id, name: 'Welcome email' } });
+    // The original's create is the only one: the copy records nothing of its own.
+    expect(await findAuditEvents(session(), AuditActionEnum.WORKFLOW_CREATED)).to.have.length(1);
+    await expectNoAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+
+    const { body: page } = await session()
+      .testAgent.get(`/v2/audit-logs?actions=${AuditActionEnum.WORKFLOW_DUPLICATED}`)
+      .expect(200);
+    expect(page.data.map((listed: { id: string }) => listed.id)).to.deep.equal([String(event._id)]);
+  });
+
+  it("sums up a workflow the same by its id and by its identifier, and answers 404 for a value the log doesn't know", async () => {
+    const saved = await createWorkflow();
+    await saveWorkflow(saved, { name: 'Welcome' });
+
+    const byId = await session().testAgent.get(`/v2/audit-logs/resources/${saved._id}`).expect(200);
+    const byIdentifier = await session().testAgent.get('/v2/audit-logs/resources/welcome-email').expect(200);
+
+    expect(byIdentifier.body.data).to.deep.equal(byId.body.data);
+    expect(byId.body.data).to.deep.include({
+      environments: [{ id: session().environment._id, name: 'Development' }],
+      isDeleted: false,
+    });
+    await session().testAgent.get('/v2/audit-logs/resources/no-such-workflow').expect(404);
+  });
+
   it('records a publish once, in the environment it went to, and nothing for the copy it saves there', async () => {
     const saved = await createWorkflow();
     const devEnvironmentId = session().environment._id;
@@ -241,6 +350,7 @@ describe('Audit log: workflows #novu-v2', () => {
 
     const saved = await createWorkflow();
     await saveWorkflow(saved, { name: 'Welcome' });
+    await session().testAgent.post(`/v2/workflows/${saved._id}/duplicate`).send({ name: 'Welcome (Copy)' }).expect(201);
     await session().testAgent.delete(`/v2/workflows/${saved._id}`).expect(204);
 
     for (const action of WORKFLOW_ACTIONS) {

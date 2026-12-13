@@ -182,7 +182,7 @@
     "rimraf": "^3.0.2",
     "tailwindcss": "^4.3.0",
     "typescript": "6.0.3",
-    "vite": "^8.3.3",
+    "vite": "^8.3.7",
     "vite-plugin-ejs": "^2.0.0",
     "vite-plugin-static-copy": "^4.1.1",
     "vitest": "^4.1.0"

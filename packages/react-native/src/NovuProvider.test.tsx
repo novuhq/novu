@@ -3,7 +3,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import type { AppStateStatus } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState, appStateListenerCount, changeAppState } from '../test/react-native';
-import { NovuProvider } from './NovuProvider';
+import { NovuError, NovuProvider, SignedOutError } from './index';
 
 type Novu = ReturnType<typeof useNovu>;
 
@@ -86,6 +86,19 @@ describe('NovuProvider on React Native', () => {
 
     expect(reconnects.get(clients[0])).toBe(0);
     expect(reconnects.get(clients[1])).toBe(1);
+  });
+
+  it('fails a call while signed out with errors the app can check with instanceof', async () => {
+    render(
+      <NovuProvider applicationIdentifier="app" getToken={async () => null}>
+        <RecordClient />
+      </NovuProvider>
+    );
+
+    const { error } = await clients[0].notifications.list();
+
+    expect(error).toBeInstanceOf(NovuError);
+    expect(error?.originalError).toBeInstanceOf(SignedOutError);
   });
 
   it('stops listening to app state changes once unmounted', () => {
