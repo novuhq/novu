@@ -226,34 +226,10 @@ const TEST_SEND_KINDS: Partial<Record<string, TestSendKind>> = {
   [ChatProviderIdEnum.WhatsAppBusiness]: 'typed-whatsapp',
 };
 
-/** The test send the connect sheet offers after creating the provider's integration; none for the rest. */
+/** The test send the connect form offers under the credentials; none for the rest. */
 export function getTestSendKind(providerId?: string): TestSendKind | undefined {
   return providerId ? TEST_SEND_KINDS[providerId] : undefined;
 }
-
-/** The test step as the setup steps announce it, before the integration exists. */
-export const TEST_SEND_STEP_COPY: Record<TestSendKind, { title: string; description: string }> = {
-  'self-email': {
-    title: 'Send yourself a test email',
-    description: 'Once the provider is connected, Novu can email you through it, so you see it work.',
-  },
-  'own-endpoint': {
-    title: 'Send a test request',
-    description: 'Once the provider is connected, Novu can send your endpoint a sample request and show its answer.',
-  },
-  'linked-chat': {
-    title: 'Send yourself a test message',
-    description: 'Once the bot is connected, start it in Telegram and Novu messages you from it.',
-  },
-  'typed-sms': {
-    title: 'Text yourself a test',
-    description: 'Once the provider is connected, enter your phone number and Novu texts it through the provider.',
-  },
-  'typed-whatsapp': {
-    title: 'Send yourself a test message',
-    description: 'Once the number is connected, enter your phone number and Novu sends it a WhatsApp template.',
-  },
-};
 
 const SECURE_CREDENTIALS = [
   CredentialsKeyEnum.ApiKey,

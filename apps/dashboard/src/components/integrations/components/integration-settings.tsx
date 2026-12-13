@@ -62,6 +62,7 @@ import { SlackManualSetup } from './slack-manual-setup';
 import { SlackQuickSetup } from './slack-quick-setup';
 import { TelegramCredentialsPaste, type TelegramCredentialsPasteMobileSetup } from './telegram-credentials-paste';
 import { TelegramQuickSetup } from './telegram-quick-setup';
+import { CredentialsTestSend } from './test-send-step';
 import { ToolWebhookSettings } from './tool-webhook-settings';
 import { useSlackCredentialsPasteFallback } from './use-slack-credentials-paste-fallback';
 import { useWhatsAppCredentialsPasteFallback } from './use-whatsapp-credentials-paste-fallback';
@@ -1068,6 +1069,14 @@ export function IntegrationSettings({
                             integrationId={integration?._id}
                           />
                         ))}
+                        <CredentialsTestSend
+                          providerId={provider.id}
+                          providerName={provider.displayName}
+                          control={control}
+                          requiredKeys={providerCredentials
+                            .filter((credential) => credential.required)
+                            .map((credential) => credential.key)}
+                        />
                       </div>
                     }
                   />

@@ -3,6 +3,7 @@ import {
   CacheService,
   ChannelFactory,
   decryptCredentials,
+  encryptCredentials,
   GetDecryptedIntegrations,
   type IMailHandler,
   InstrumentUsecase,
@@ -15,6 +16,7 @@ import {
   ChatProviderIdEnum,
   EmailProviderIdEnum,
   ENDPOINT_TYPES,
+  providers,
   SmsProviderIdEnum,
 } from '@novu/shared';
 import { assertProviderLookupLimit } from '../../utils/assert-provider-lookup-limit';
@@ -190,13 +192,7 @@ export class SendIntegrationTestMessage {
 
   @InstrumentUsecase()
   async execute(command: SendIntegrationTestMessageCommand): Promise<SendIntegrationTestMessageResult> {
-    const encryptedIntegration = await this.integrationRepository.findOne({
-      _id: command.integrationId,
-      _environmentId: command.environmentId,
-      _organizationId: command.organizationId,
-    });
-    if (!encryptedIntegration) throw new NotFoundException('Integration not found.');
-
+    const encryptedIntegration = await this.findIntegration(command);
     const send = this.resolveSend(encryptedIntegration, command);
 
     await assertProviderLookupLimit(this.cacheService, {
@@ -225,6 +221,34 @@ export class SendIntegrationTestMessage {
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  /**
+   * The saved integration, scoped to the caller's environment, or one built in memory from the credentials typed into
+   * the connect form. Built ones are encrypted like saved ones, so both take the same send; nothing is stored.
+   */
+  private async findIntegration(command: SendIntegrationTestMessageCommand): Promise<IntegrationEntity> {
+    if (command.integrationId) {
+      const integration = await this.integrationRepository.findOne({
+        _id: command.integrationId,
+        _environmentId: command.environmentId,
+        _organizationId: command.organizationId,
+      });
+      if (!integration) throw new NotFoundException('Integration not found.');
+
+      return integration;
+    }
+
+    const provider = providers.find((item) => item.id === command.unsaved?.providerId);
+    if (!command.unsaved || !provider) throw new NotFoundException('Provider not found.');
+
+    return {
+      providerId: provider.id,
+      channel: provider.channel,
+      credentials: encryptCredentials(command.unsaved.credentials),
+      _environmentId: command.environmentId,
+      _organizationId: command.organizationId,
+    } as IntegrationEntity;
   }
 
   /** Picks the send for the provider, refusing before anything is decrypted or counted when there is none. */
@@ -262,7 +286,14 @@ export class SendIntegrationTestMessage {
     }
 
     if (providerId === SmsProviderIdEnum.GenericSms) return () => this.sendSms(integration, SAMPLE_PHONE_NUMBER);
-    if (providerId === ChatProviderIdEnum.Telegram) return () => this.sendTelegram(integration, command);
+    if (providerId === ChatProviderIdEnum.Telegram) {
+      // The chat to message is linked to a saved bot: before that, there is no one to send to.
+      if (!integration.identifier) {
+        refuse(TestMessageErrorCodeEnum.RECIPIENT_NOT_READY, 'Connect the bot first, then start it in Telegram.');
+      }
+
+      return () => this.sendTelegram(integration, command);
+    }
 
     return refuse(TestMessageErrorCodeEnum.UNSUPPORTED, 'Test messages aren’t available for this provider yet.');
   }
