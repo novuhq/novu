@@ -30,6 +30,7 @@ function buildHarness(integration: Record<string, unknown> = {}) {
       credentials: { accountSid: 'AC123', token: 'secret' },
       ...integration,
     }),
+    update: sinon.stub().resolves(),
   };
   const msTeamsTokenService = { verifyGraphCredentials: sinon.stub() };
   const logger = { setContext: sinon.stub(), info: sinon.stub(), warn: sinon.stub() };
@@ -246,6 +247,76 @@ describe('TestIntegrationConnection', () => {
     const error = await usecase.execute(command).catch((caught) => caught);
 
     expect(error?.status).to.equal(404);
+  });
+
+  describe('keeping the outcome on the integration', () => {
+    const scope = { _id: INTEGRATION_ID, _environmentId: ENVIRONMENT_ID, _organizationId: ORGANIZATION_ID };
+
+    it('records a rejection of the saved credentials', async () => {
+      const { usecase, integrationRepository } = buildHarness();
+      stubProviderAnswers(INVALID, INVALID, INVALID);
+
+      const result = await usecase.execute(command);
+
+      expect(integrationRepository.update.calledOnce).to.equal(true);
+      const [query, body] = integrationRepository.update.firstCall.args;
+      expect(query).to.deep.equal(scope);
+      expect(body.$set.verificationError.message).to.equal(result.message);
+      expect(new Date(body.$set.verificationError.checkedAt).toString()).to.not.equal('Invalid Date');
+    });
+
+    it('clears a kept rejection once the saved credentials pass', async () => {
+      const { usecase, integrationRepository } = buildHarness({
+        verificationError: { message: 'Bad key', checkedAt: '2026-12-01T00:00:00.000Z' },
+      });
+      stubProviderAnswers(VALID);
+
+      await usecase.execute(command);
+
+      expect(integrationRepository.update.calledOnceWith(scope, { $unset: { verificationError: '' } })).to.equal(true);
+    });
+
+    it('writes nothing when a pass has no rejection to clear', async () => {
+      const { usecase, integrationRepository } = buildHarness();
+      stubProviderAnswers(VALID);
+
+      await usecase.execute(command);
+
+      expect(integrationRepository.update.called).to.equal(false);
+    });
+
+    it('leaves a kept rejection alone when the provider is unreachable', async () => {
+      const { usecase, integrationRepository } = buildHarness({
+        verificationError: { message: 'Bad key', checkedAt: '2026-12-01T00:00:00.000Z' },
+      });
+      stubProviderAnswers(UNREACHABLE, UNREACHABLE, UNREACHABLE);
+
+      await usecase.execute(command);
+
+      expect(integrationRepository.update.called).to.equal(false);
+    });
+
+    it('writes nothing for credentials sent with the request', async () => {
+      const { usecase, integrationRepository } = buildHarness();
+      stubProviderAnswers(INVALID, INVALID, INVALID);
+
+      await usecase.execute({
+        ...command,
+        credentials: { accountSid: 'AC999', token: 'unsaved' },
+      } as TestIntegrationConnectionCommand);
+
+      expect(integrationRepository.update.called).to.equal(false);
+    });
+
+    it('still answers when recording the outcome fails', async () => {
+      const { usecase, integrationRepository } = buildHarness();
+      integrationRepository.update.rejects(new Error('write failed'));
+      stubProviderAnswers(INVALID, INVALID, INVALID);
+
+      const result = await usecase.execute(command);
+
+      expect(result.status).to.equal(IntegrationConnectionStatusEnum.INVALID);
+    });
   });
 
   describe('MS Teams', () => {

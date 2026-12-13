@@ -33,6 +33,9 @@ const NOVU_MANAGED_PROVIDERS: ReadonlySet<string> = new Set([
   ChatProviderIdEnum.Novu,
 ]);
 
+/** Longest provider message kept on the integration. */
+const MAX_VERIFICATION_ERROR_LENGTH = 500;
+
 const AZURE_AD_INVALID_CREDENTIAL_ERRORS = new Set(['invalid_client', 'unauthorized_client']);
 
 const MESSAGES: Record<IntegrationConnectionStatusEnum, string> = {
@@ -48,8 +51,11 @@ const MESSAGES: Record<IntegrationConnectionStatusEnum, string> = {
  *
  * A single failure is never trusted. The check runs up to `RETRY_DELAYS_MS.length + 1` times and stops early on a
  * conclusive answer (valid / inconclusive / unsupported). It reports INVALID only when *every* attempt was rejected,
- * so a flaky network or a provider blip isn't reported as bad credentials. It only reports: it never changes the
- * integration.
+ * so a flaky network or a provider blip isn't reported as bad credentials.
+ *
+ * A check of the saved credentials keeps its outcome on the integration as `verificationError`: set when they're
+ * INVALID, removed when they're VALID, left as it is otherwise (an outage says nothing about the credentials). A check
+ * of credentials sent with the request (not saved yet) writes nothing.
  *
  * Runs only on an explicit user click, never on the trigger → worker → provider path.
  */
@@ -133,11 +139,43 @@ export class TestIntegrationConnection {
       'Tested integration connection'
     );
 
-    return {
-      status,
-      message: status === (last?.status as string) && last?.message ? last.message : MESSAGES[status],
-      attempts: statuses.length,
+    const message = status === (last?.status as string) && last?.message ? last.message : MESSAGES[status];
+
+    if (!command.credentials) {
+      await this.keepOutcome(encryptedIntegration, status, message);
+    }
+
+    return { status, message, attempts: statuses.length };
+  }
+
+  /** Records a rejection of the saved credentials on the integration, or clears it once they pass. */
+  private async keepOutcome(integration: IntegrationEntity, status: IntegrationConnectionStatusEnum, message: string) {
+    const query = {
+      _id: integration._id,
+      _environmentId: integration._environmentId,
+      _organizationId: integration._organizationId,
     };
+
+    try {
+      if (status === IntegrationConnectionStatusEnum.INVALID) {
+        await this.integrationRepository.update(query, {
+          $set: {
+            verificationError: {
+              message: message.slice(0, MAX_VERIFICATION_ERROR_LENGTH),
+              checkedAt: new Date().toISOString(),
+            },
+          },
+        });
+      } else if (status === IntegrationConnectionStatusEnum.VALID && integration.verificationError) {
+        await this.integrationRepository.update(query, { $unset: { verificationError: '' } });
+      }
+    } catch (error) {
+      // The check itself succeeded; failing to keep its outcome shouldn't hide the answer from the user.
+      this.logger.warn(
+        { integrationId: integration._id, error: (error as Error)?.name },
+        'Could not record integration verification outcome'
+      );
+    }
   }
 
   /** INVALID only when every attempt said so; a mix of rejections and outages is treated as an outage. */

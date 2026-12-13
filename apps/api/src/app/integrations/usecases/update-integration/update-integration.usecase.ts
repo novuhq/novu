@@ -22,6 +22,7 @@ import {
   type IConfigurations,
   isAgentInboxProvider,
 } from '@novu/shared';
+import isEqual from 'lodash/isEqual';
 import { assertIntegrationEnvironmentScope } from '../../utils/assert-integration-environment-scope';
 import { assertValidIntegrationRules } from '../../utils/assert-integration-rules';
 import { integrationAuditView, integrationResource, integrationSecretFields } from '../../utils/integration-audit';
@@ -329,11 +330,17 @@ export class UpdateIntegration {
       active: command.active,
     });
 
+    let credentialsChanged = false;
     if (command.credentials) {
+      const savedCredentials = decryptCredentials(existingIntegration.credentials ?? {});
       command.credentials = restoreMaskedIntegrationCredentials(
         existingIntegration.providerId,
         command.credentials,
-        decryptCredentials(existingIntegration.credentials ?? {})
+        savedCredentials
+      );
+      const sentCredentials = command.credentials as Record<string, unknown>;
+      credentialsChanged = Object.keys(sentCredentials).some(
+        (key) => !isEqual(sentCredentials[key], (savedCredentials as Record<string, unknown>)[key])
       );
     }
 
@@ -405,6 +412,8 @@ export class UpdateIntegration {
         },
         {
           $set: updatePayload,
+          // A rejection was about the credentials it checked; new ones haven't been checked yet.
+          ...(credentialsChanged && existingIntegration.verificationError ? { $unset: { verificationError: '' } } : {}),
         },
         { session }
       );

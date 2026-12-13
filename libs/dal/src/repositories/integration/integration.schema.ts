@@ -160,6 +160,10 @@ const integrationSchema = new Schema<IntegrationDBModel>(
       required: false,
     },
     connected: Schema.Types.Boolean,
+    verificationError: {
+      message: Schema.Types.String,
+      checkedAt: Schema.Types.String,
+    },
     _parentId: {
       type: Schema.Types.ObjectId,
       required: false,
