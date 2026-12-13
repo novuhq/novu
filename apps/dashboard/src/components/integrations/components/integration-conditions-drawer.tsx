@@ -2,7 +2,7 @@ import { IMessageFilter } from '@novu/shared';
 import { useCallback, useMemo, useState } from 'react';
 import { Control, UseFormSetValue, useForm, useWatch } from 'react-hook-form';
 import { RiArrowRightSLine, RiGuideFill, RiInputField } from 'react-icons/ri';
-import { RQBJsonLogic, RuleGroupType } from 'react-querybuilder';
+import { RuleGroupType } from 'react-querybuilder';
 import { ConditionsEditor } from '@/components/conditions-editor/conditions-editor';
 import {
   createEmptyConditionsQuery,
@@ -18,11 +18,12 @@ import { NonModalSheet, SheetDescription, SheetTitle } from '@/components/primit
 import { VisuallyHidden } from '@/components/primitives/visually-hidden';
 import { useContextTypeVariables } from '@/hooks/use-context-type-variables';
 import { useDataRef } from '@/hooks/use-data-ref';
-import { countConditions } from '@/utils/conditions';
 import { cn } from '@/utils/ui';
 import { IntegrationFormData } from '../types';
 import {
+  countIntegrationConditions,
   countLegacyIntegrationConditions,
+  formatConditionsCount,
   INTEGRATION_CONDITION_VARIABLES,
   isAllowedIntegrationConditionVariable,
   parseIntegrationRules,
@@ -83,7 +84,7 @@ export function IntegrationConditionsDrawer({
   const [pendingQuery, setPendingQuery] = useState<RuleGroupType | null>(null);
 
   const query = form.watch('query');
-  const conditionsCount = rules ? countConditions(rules as RQBJsonLogic) : legacyConditionsCount;
+  const conditionsCount = countIntegrationConditions(rules, legacyConditions);
 
   const applyQuery = (nextQuery: RuleGroupType, unsetPrimary = false) => {
     form.setValue('query', nextQuery);
@@ -131,7 +132,7 @@ export function IntegrationConditionsDrawer({
             </span>
           </span>
           <span className="text-label-xs text-text-sub group-hover/conditions:text-text-strong flex shrink-0 items-center gap-1">
-            {conditionsCount > 0 ? `${conditionsCount} condition${conditionsCount === 1 ? '' : 's'}` : 'No conditions'}
+            {formatConditionsCount(conditionsCount)}
             <RiArrowRightSLine className="size-5" />
           </span>
         </button>

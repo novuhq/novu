@@ -35,6 +35,7 @@ import { cn } from '../../../utils/ui';
 import { InlineToast } from '../../primitives/inline-toast';
 import { EnvironmentDropdown } from '../../side-navigation/environment-dropdown';
 import { IntegrationFormData } from '../types';
+import { countIntegrationConditions, formatConditionsCount } from '../utils/integration-conditions';
 import { CredentialLinkProvider } from './credential-link-context';
 import { CredentialSection } from './credential-section';
 import { CredentialsReplacementProvider } from './credentials-replacement-context';
@@ -468,6 +469,8 @@ export function IntegrationSettings({
   const name = useWatch({ control, name: 'name' });
   const environmentId = useWatch({ control, name: 'environmentId' });
   const identifier = useWatch({ control, name: 'identifier' });
+  const active = useWatch({ control, name: 'active' });
+  const rules = useWatch({ control, name: 'rules' });
   const selectedEnvironmentIdentifier = environments?.find((env) => env._id === environmentId)?.identifier;
   const authMethod = useWatch({ control, name: `credentials.${CredentialsKeyEnum.AuthMethod}` });
   const slackAppId = useWatch({ control, name: `credentials.${CredentialsKeyEnum.ApplicationId}` });
@@ -772,7 +775,17 @@ export function IntegrationSettings({
               description={`This is a demo ${provider.channel.toLowerCase()} integration intended for testing purposes only. It is limited to 300 notifications per month.`}
             />
           )}
-          <SettingsSection title="General settings" defaultOpen>
+          <SettingsSection
+            title="General settings"
+            defaultOpen
+            summary={[
+              active ? 'Active' : 'Inactive',
+              formatConditionsCount(countIntegrationConditions(rules, integration?.conditions)),
+              identifier,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          >
             <GeneralSettings
               layout="manage"
               onRequestPrimary={onRequestPrimary}
