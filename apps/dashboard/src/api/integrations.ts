@@ -212,6 +212,8 @@ export type IntegrationTestMessageResult = {
   sent: true;
   /** Where the test went: the signed-in user's own address, or the phone number they typed. */
   to?: string;
+  /** Something to know although the provider took the message, such as a check Novu couldn't run. */
+  note?: string;
 };
 
 /**

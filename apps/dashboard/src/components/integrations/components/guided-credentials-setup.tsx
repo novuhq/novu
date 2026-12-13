@@ -150,11 +150,26 @@ const ONESIGNAL_PASTED: PastedCredentials = {
   },
 };
 
-/** What the IAM user Novu texts with may do: publish through SNS, which a text to a phone number needs on "*". */
+/**
+ * What the IAM user Novu texts with may do: publish through SNS, which a text to a phone number needs on "*", and
+ * read what makes SNS drop a text it accepted: the SMS sandbox, its verified numbers and opt-outs. The test send
+ * checks those first.
+ */
 const SNS_SEND_POLICY = JSON.stringify(
   {
     Version: '2012-10-17',
-    Statement: [{ Effect: 'Allow', Action: ['sns:Publish'], Resource: '*' }],
+    Statement: [
+      {
+        Effect: 'Allow',
+        Action: [
+          'sns:Publish',
+          'sns:GetSMSSandboxAccountStatus',
+          'sns:ListSMSSandboxPhoneNumbers',
+          'sns:CheckIfPhoneNumberIsOptedOut',
+        ],
+        Resource: '*',
+      },
+    ],
   },
   null,
   2
@@ -567,7 +582,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     ...awsPolicyGuide({
       service: 'SNS',
       policyName: 'Novu-SNS-Publish',
-      access: 'publish-only',
+      access: 'text-messaging',
       policy: SNS_SEND_POLICY,
     }),
     credentialsDescription: 'Choose the region you send text messages from.',

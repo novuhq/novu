@@ -10,12 +10,13 @@ import {
   type ISmsHandler,
 } from '@novu/application-generic';
 import { ChannelEndpointRepository, IntegrationEntity, IntegrationRepository } from '@novu/dal';
-import { TelegramChatProvider } from '@novu/providers';
+import { SNSSmsProvider, type SnsDestinationCheck, TelegramChatProvider } from '@novu/providers';
 import {
   ChannelTypeEnum,
   ChatProviderIdEnum,
   EmailProviderIdEnum,
   ENDPOINT_TYPES,
+  type ICredentials,
   providers,
   SmsProviderIdEnum,
 } from '@novu/shared';
@@ -27,6 +28,8 @@ export type SendIntegrationTestMessageResult = {
   sent: true;
   /** Where the message went: the signed-in user's own address, or the number they typed. */
   to?: string;
+  /** Something the sender should know although the provider took the message, such as a check Novu couldn't run. */
+  note?: string;
 };
 
 /** Why a test couldn't be sent, for the dashboard to tell apart from a provider's refusal. */
@@ -39,6 +42,19 @@ export enum TestMessageErrorCodeEnum {
   PROVIDER_REJECTED = 'provider_rejected',
   /** No answer in time. */
   TIMEOUT = 'timeout',
+}
+
+/** Shown when an SNS key may publish but not read the account's SMS status: the usual reasons can't be ruled out. */
+const SNS_UNCHECKED_NOTE =
+  'Novu couldn’t check the SMS sandbox or opt-outs with this key. Add the status-check actions to its IAM policy to see why a text doesn’t arrive.';
+
+/** Asks AWS about the number with the integration's own credentials. Read-only. */
+function checkSnsDestination(credentials: ICredentials, to: string): Promise<SnsDestinationCheck> {
+  return new SNSSmsProvider({
+    accessKeyId: credentials.apiKey,
+    secretAccessKey: credentials.secretKey,
+    region: credentials.region,
+  }).checkDestination(to);
 }
 
 const TEST_SUBJECT = 'Your Novu test email';
@@ -184,6 +200,9 @@ export class SendIntegrationTestMessage {
   /** The call to Meta, here so tests can replace it. */
   static sendWhatsAppTemplate = sendWhatsAppTemplate;
 
+  /** The calls to AWS about an SNS number, here so tests can replace them. */
+  static checkSnsDestination = checkSnsDestination;
+
   constructor(
     private integrationRepository: IntegrationRepository,
     private channelEndpointRepository: ChannelEndpointRepository,
@@ -320,11 +339,42 @@ export class SendIntegrationTestMessage {
   /** To the typed number, or for SMS Webhook a sample one: that request only reaches the user's endpoint. */
   private async sendSms(integration: IntegrationEntity, to: string): Promise<SendIntegrationTestMessageResult> {
     const decrypted = GetDecryptedIntegrations.getDecryptedCredentials(integration);
+    const note =
+      integration.providerId === SmsProviderIdEnum.SNS
+        ? await this.checkSnsBeforeSend(decrypted.credentials ?? {}, to)
+        : undefined;
     const handler = new ChannelFactory().getHandler(decrypted, 'sms') as ISmsHandler;
 
     await handler.send({ to, content: TEST_TEXT, from: decrypted.credentials?.from });
 
-    return to === SAMPLE_PHONE_NUMBER ? { sent: true } : { sent: true, to };
+    if (to === SAMPLE_PHONE_NUMBER) return { sent: true };
+
+    return note ? { sent: true, to, note } : { sent: true, to };
+  }
+
+  /**
+   * SNS accepts a text it will then drop: to a number its SMS sandbox hasn't verified, or to one that opted out.
+   * Refuses those here, naming the reason, since the send itself would report success. Returns a note when the key
+   * may not ask AWS either question, as a publish-only one may not.
+   */
+  private async checkSnsBeforeSend(credentials: ICredentials, to: string): Promise<string | undefined> {
+    const check = await SendIntegrationTestMessage.checkSnsDestination(credentials, to);
+
+    if (check.isOptedOut) {
+      refuse(
+        TestMessageErrorCodeEnum.RECIPIENT_NOT_READY,
+        `${to} has opted out of SMS from this AWS account, so SNS won’t deliver to it. Opt it back in under SNS, Text messaging (SMS), or try another number.`
+      );
+    }
+
+    if (check.isInSandbox && check.isVerifiedInSandbox === false) {
+      refuse(
+        TestMessageErrorCodeEnum.RECIPIENT_NOT_READY,
+        `Your AWS account is in the SMS sandbox in this region, and ${to} isn’t a verified number there. Verify it under SNS, Text messaging (SMS), or request production access.`
+      );
+    }
+
+    return check.isInSandbox === undefined && check.isOptedOut === undefined ? SNS_UNCHECKED_NOTE : undefined;
   }
 
   /** A template to the typed number, so it arrives without that person having messaged the business first. */
