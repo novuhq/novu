@@ -89,7 +89,7 @@ Report failures; fix before push when deterministic. Keep each check and what it
 
 ### 6. Open or update PR
 
-Read `.cursor/rules/pullrequest.mdc` before creating.
+Follow the [novu-pr](../novu-pr/SKILL.md) skill for the title and description; where it differs from the points below, it wins. Read `.cursor/rules/pullrequest.mdc` before creating.
 
 - Base branch: `**next`**
 - Title: `type(scope): Description fixes NV-XXX`
