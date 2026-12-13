@@ -1,7 +1,6 @@
 import {
   ChatProviderIdEnum,
   EmailProviderIdEnum,
-  EnvironmentTypeEnum,
   PermissionsEnum,
   PushProviderIdEnum,
   SmsProviderIdEnum,
@@ -15,6 +14,7 @@ import { Button } from '@/components/primitives/button';
 import { PermissionButton } from '@/components/primitives/permission-button';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { useEnvironment } from '@/context/environment/hooks';
+import { useInboxAuth } from '@/hooks/use-inbox-auth';
 import { buildCursorPromptLink } from '@/utils/cursor-prompt-link';
 import { StepTypeEnum } from '@/utils/enums';
 import { buildRoute, ROUTES } from '@/utils/routes';
@@ -120,10 +120,8 @@ function OrbitRing({ size, className }: { size: number; className: string }) {
 function InboxCard({ isHmacEnabled }: { isHmacEnabled?: boolean }) {
   const { currentEnvironment } = useEnvironment();
   const [isCopied, setIsCopied] = useState(false);
-  // The Inbox's saved HMAC setting decides; without it, go by new Production environments turning HMAC on.
-  const prompt = buildInboxSetupPrompt(currentEnvironment?.identifier ?? 'YOUR_APPLICATION_IDENTIFIER', {
-    requiresHmac: isHmacEnabled ?? currentEnvironment?.type === EnvironmentTypeEnum.PROD,
-  });
+  const auth = useInboxAuth(currentEnvironment, isHmacEnabled);
+  const prompt = buildInboxSetupPrompt(currentEnvironment?.identifier ?? 'YOUR_APPLICATION_IDENTIFIER', { auth });
 
   const copyPrompt = async () => {
     try {

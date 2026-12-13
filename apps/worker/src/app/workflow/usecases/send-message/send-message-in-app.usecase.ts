@@ -124,6 +124,7 @@ export class SendMessageInApp extends SendMessageBase {
 
         const compiled = await this.compileInAppTemplate.execute(
           CompileInAppTemplateCommand.create({
+            source: 'runtime',
             organizationId: command.organizationId,
             environmentId: command.environmentId,
             payload: this.getCompilePayload(command.compileContext),

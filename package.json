@@ -96,7 +96,7 @@
     "@swc/core": "1.16.21",
     "@types/inquirer": "8.2.10",
     "@types/jest": "30.0.0",
-    "@types/node": "^22.0.0",
+    "@types/node": "^24.0.0",
     "auto": "^10.36.5",
     "chalk": "4.1.2",
     "chalk-animation": "^1.6.0",
@@ -149,7 +149,7 @@
     ]
   },
   "engines": {
-    "node": ">=22 <23",
+    "node": ">=24 <25",
     "pnpm": "^11.28.0"
   },
   "dependencies": {

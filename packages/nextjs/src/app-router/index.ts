@@ -9,10 +9,12 @@ export {
   MsTeamsLinkUser,
   NotificationItem,
   Notifications,
+  NovuError,
   NovuProvider,
   PreferenceLevel,
   Preferences,
   SeverityLevelEnum,
+  SignedOutError,
   SlackConnectButton,
   SlackLinkUser,
   SubscriptionButton,
@@ -20,6 +22,7 @@ export {
   SubscriptionPreferences,
   TelegramConnectButton,
   useNovu,
+  WebChatPlanLimitError,
   WorkflowCriticalityEnum,
 } from '@novu/react';
 export { Inbox } from './Inbox';

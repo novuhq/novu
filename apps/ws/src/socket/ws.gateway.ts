@@ -1,17 +1,15 @@
 import { Logger, OnModuleDestroy } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { OnGatewayConnection, OnGatewayDisconnect, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
-import { IDestroy, SubscriberTokensRequirement } from '@novu/application-generic';
+import { IDestroy, SubscriberTokensRequirement, VerifiedSubscriberSession } from '@novu/application-generic';
 import {
-  ISubscriberJwt,
   ObservabilityBackgroundTransactionEnum,
   SubscriberSessionAuthMethodEnum,
   WebSocketEventEnum,
 } from '@novu/shared';
-import { instrument } from '@socket.io/admin-ui';
 import { DefaultEventsMap, RemoteSocket, Server, Socket } from 'socket.io';
 
 import { SubscriberOnlineService } from '../shared/subscriber-online';
+import { SubscriberSessionVerifier } from '../shared/subscriber-sessions';
 
 const nr = require('newrelic');
 
@@ -20,12 +18,10 @@ const LOG_CONTEXT = 'WSGateway';
 // Longer delays overflow setTimeout's 32-bit signed int and fire at once.
 const MAX_TIMEOUT_DELAY_MS = 2 ** 31 - 1;
 
-type SubscriberSession = ISubscriberJwt & { exp?: number };
-
 // socket.io's Redis adapter serializes this across instances, so it must stay plain JSON.
 type ConnectionData = {
   contextKeys?: string[];
-  session?: SubscriberSession;
+  session?: VerifiedSubscriberSession;
 };
 
 type Connection = Socket<DefaultEventsMap, DefaultEventsMap, DefaultEventsMap, ConnectionData>;
@@ -36,7 +32,7 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
   private isShutdown = false;
 
   constructor(
-    private jwtService: JwtService,
+    private sessionVerifier: SubscriberSessionVerifier,
     private subscriberOnlineService: SubscriberOnlineService,
     private subscriberTokensRequirement: SubscriberTokensRequirement
   ) {}
@@ -96,21 +92,6 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
     return connection.handshake.auth?.token || connection.handshake.query?.token;
   }
 
-  private async getSubscriber(token: string): Promise<SubscriberSession | undefined> {
-    let subscriber: SubscriberSession;
-
-    try {
-      subscriber = await this.jwtService.verify(token as string);
-      if (subscriber.aud !== 'widget_user') {
-        return;
-      }
-
-      return subscriber;
-    } catch (e) {
-      /* empty */
-    }
-  }
-
   /*
    * This method is called when a client disconnects from the server.
    * * When a shutdown is in progress, we opt out of updating the subscriber status,
@@ -154,7 +135,7 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
       return this.disconnect(connection);
     }
 
-    const subscriber = await this.getSubscriber(token);
+    const subscriber = await this.sessionVerifier.verify(token);
     if (!subscriber) {
       Logger.warn(`No subscriber was found for specified token ${connection.id}`, LOG_CONTEXT);
 
@@ -225,7 +206,11 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
   }
 
   // Connect only: a session without a token is refused when the requirement cannot be read
-  private async refusesSession({ authMethod, organizationId, environmentId }: SubscriberSession): Promise<boolean> {
+  private async refusesSession({
+    authMethod,
+    organizationId,
+    environmentId,
+  }: VerifiedSubscriberSession): Promise<boolean> {
     try {
       if (!(await this.subscriberTokensRequirement.refusesSession({ authMethod, organizationId, environmentId }))) {
         return false;
@@ -330,20 +315,5 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
   async onModuleDestroy(): Promise<void> {
     this.isShutdown = true;
     await this.gracefulShutdown();
-  }
-
-  afterInit() {
-    if (!!process.env.SOCKET_IO_ADMIN_USERNAME && !!process.env.SOCKET_IO_ADMIN_PASSWORD_HASH) {
-      // For more information on how to use the admin UI, see https://socket.io/docs/v4/admin-ui/
-      instrument(this.server, {
-        auth: {
-          type: 'basic',
-          username: process.env.SOCKET_IO_ADMIN_USERNAME,
-          password: process.env.SOCKET_IO_ADMIN_PASSWORD_HASH,
-        },
-        mode: process.env.NODE_ENV === 'production' ? 'production' : 'development',
-        namespaceName: '/admin',
-      });
-    }
   }
 }

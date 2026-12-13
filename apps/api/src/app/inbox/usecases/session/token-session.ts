@@ -1,8 +1,8 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { SubscriberEntity } from '@novu/dal';
 import { ContextPayload, SubscriberSessionAuthMethodEnum } from '@novu/shared';
-import jwt from 'jsonwebtoken';
 import {
+  NovuTokens,
   SubscriberLoginProfile,
   SubscriberTokenScopeEnum,
   TokenVerification,
@@ -79,26 +79,27 @@ function isValidScope(scope: unknown): boolean {
 }
 
 export function signTokenSession(
+  novuTokens: NovuTokens,
   subscriber: SubscriberEntity,
-  contextKeys: string[],
-  expiresAt: number,
-  scope: SubscriberTokenScopeEnum[]
+  { contextKeys, expiresAt, scope }: { contextKeys: string[]; expiresAt: number; scope: SubscriberTokenScopeEnum[] }
 ): string {
-  return jwt.sign(
+  if (expiresAt <= Math.floor(Date.now() / 1000)) {
+    throw subscriberTokenExpiredError();
+  }
+
+  return novuTokens.sign(
+    'subscriberSession',
     {
       _id: subscriber._id,
-      firstName: subscriber.firstName,
-      lastName: subscriber.lastName,
-      email: subscriber.email,
       organizationId: subscriber._organizationId,
       environmentId: subscriber._environmentId,
       subscriberId: subscriber.subscriberId,
       contextKeys,
       authMethod: SubscriberSessionAuthMethodEnum.TOKEN,
       scope,
-      exp: expiresAt,
+      aud: 'widget_user',
+      iss: 'novu_api',
     },
-    `${process.env.JWT_SECRET}`,
-    { algorithm: 'HS256', issuer: 'novu_api', audience: 'widget_user' }
-  );
+    { at: expiresAt }
+  ).token;
 }

@@ -120,11 +120,16 @@ describe('Novu', () => {
           reconnectionDelay: 5000,
           reconnectionDelayMax: 10000,
           transports: ['websocket'],
-          query: {
-            token: sessionToken,
-          },
         })
       );
+      const options = mockIO.mock.calls.at(-1)?.[1] as {
+        query?: unknown;
+        auth: (send: (data: unknown) => void) => void;
+      };
+      expect(options.query, 'the session stays out of the socket URL').toBeUndefined();
+      const handshake = vi.fn();
+      options.auth(handshake);
+      expect(handshake).toHaveBeenCalledWith({ token: sessionToken });
     });
   });
 });

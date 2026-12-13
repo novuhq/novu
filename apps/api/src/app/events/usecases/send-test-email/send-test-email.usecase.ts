@@ -96,6 +96,7 @@ export class SendTestEmail {
       const template = await this.compileEmailTemplateUsecase.execute(
         CompileEmailTemplateCommand.create({
           ...command,
+          source: 'preview',
           payload: {
             ...command.payload,
             step: {

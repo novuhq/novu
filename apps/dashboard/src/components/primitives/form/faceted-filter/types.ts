@@ -8,6 +8,8 @@ export interface FilterOption {
   value: string;
   disabled?: boolean;
   icon?: ComponentType<{ className?: string }>;
+  /** Options that share a group are listed under its heading, in the order given. */
+  group?: string;
 }
 
 export interface FacetedFilterProps {
@@ -33,4 +35,13 @@ export interface FacetedFilterProps {
   searchQuery?: string;
   onSearchQueryChange?: (query: string) => void;
   isLoading?: boolean;
+  /** Shown in place of the options when they couldn't be loaded, with a way to try again. */
+  loadError?: FilterLoadError;
+  /** Extra classes for each option's label, such as a code font. */
+  optionLabelClassName?: string;
+}
+
+export interface FilterLoadError {
+  message: string;
+  onRetry: () => void;
 }

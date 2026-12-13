@@ -37,14 +37,19 @@ class FakeWebSocket extends EventTarget {
   extensions = '';
   protocol = '';
   url: string;
+  /** The session the SDK offers as the `novu.session.<jwt>` subprotocol, as the socket worker reads it. */
+  token: string | null;
 
-  constructor(url: string) {
+  constructor(url: string, protocols?: string | string[]) {
     super();
     this.url = url;
+    const offered = ([] as string[]).concat(protocols ?? []);
+    this.token = offered.find((p) => p.startsWith('novu.session.'))?.slice('novu.session.'.length) ?? null;
     FakeWebSocket.instances.push(this);
     setTimeout(() => {
       if (this.readyState !== FakeWebSocket.CONNECTING) return;
       this.readyState = FakeWebSocket.OPEN;
+      this.protocol = offered[0] ?? '';
       this.dispatchEvent(new Event('open'));
     }, 0);
   }
@@ -388,12 +393,12 @@ describe('switching the context of a token source', () => {
     await flush();
 
     expect(tokenEndpointBodies).toEqual([{ context: { tenant: 'acme' } }, { context: { tenant: 'globex' } }]);
-    expect(state.novu).not.toBe(acme.novu);
+    expect(state.novu).toBe(acme.novu);
     expect(state.novu?.contextKey).toBe('tenant:globex');
     expect(state.notifications).toEqual(['globex_dana_notification']);
     expect(acme.socket?.readyState).toBe(FakeWebSocket.CLOSED);
     const openSockets = FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED);
-    expect(openSockets.map((ws) => tenantOf(new URL(ws.url).searchParams.get('token') ?? ''))).toEqual(['globex']);
+    expect(openSockets.map((ws) => tenantOf(ws.token ?? ''))).toEqual(['globex']);
   });
 
   it("shows the token route's refusal instead of the old context's data", async () => {
@@ -836,9 +841,7 @@ describe('hooks under a token source', () => {
     const refetchesAfterEventFor = async (user: string) => {
       const countRequests = () => requests.filter((request) => request.url.includes('/notifications/count'));
       const before = countRequests().length;
-      const socket = FakeWebSocket.instances.find(
-        (ws) => subscriberOf(new URL(ws.url).searchParams.get('token') ?? '') === user
-      );
+      const socket = FakeWebSocket.instances.find((ws) => subscriberOf(ws.token ?? '') === user);
       socket?.dispatchEvent(
         new MessageEvent('message', {
           data: JSON.stringify({ event: 'unread_count_changed', data: { counts: { total: 3, severity: {} } } }),
@@ -1445,7 +1448,7 @@ describe('signing out, a failed sign-in, and the next user, end to end', () => {
         />
       </NovuProvider>
     );
-    const subscriberOfSocket = (ws: FakeWebSocket) => subscriberOf(new URL(ws.url).searchParams.get('token') ?? '');
+    const subscriberOfSocket = (ws: FakeWebSocket) => subscriberOf(ws.token ?? '');
     let socketsBeforeSignOut = Number.POSITIVE_INFINITY;
     const timeline: Array<Record<string, unknown>> = [];
     const record = (stage: string) => {
@@ -1573,7 +1576,7 @@ describe('a token route that never answers', () => {
   const ARTIFACT = resolve('test-artifacts/token-timeout-timeline.json');
   const TIMEOUT_MS = 10_000;
 
-  it('shows the loading Inbox for 10 s, then what a refused sign-in shows while staying signed in, and recovers', async () => {
+  it('shows the loading Inbox for 10 s, then a failed sign-in (not the refused empty state) while staying signed in, and recovers', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
     try {
       const timeline: Array<Record<string, unknown>> = [];
@@ -1636,6 +1639,7 @@ describe('a token route that never answers', () => {
             bell: view.getByTestId('bell').textContent,
             skeleton: document.querySelector('.nv-notificationList__skeleton') !== null,
             emptyNotice: document.querySelector('[data-localization="notifications.emptyNotice"]')?.textContent,
+            signInFailed: document.querySelector('[data-localization="signInFailed.notice"]')?.textContent,
             inboxText: document.body.textContent,
           };
           timeline.push(entry);
@@ -1645,21 +1649,13 @@ describe('a token route that never answers', () => {
           return { ...entry, novu, refetch, mountLate };
         };
       };
-      const shownState = ({
-        hooks,
-        bell,
-        skeleton,
-        emptyNotice,
-        inboxText,
-      }: ReturnType<ReturnType<typeof renderInbox>>) => ({
+      const shownState = ({ hooks, bell, skeleton }: ReturnType<ReturnType<typeof renderInbox>>) => ({
         notifications: hooks.notifications,
         unread: hooks.unread,
         loading: hooks.loading,
         hasErrors: Boolean(hooks.errors?.length),
         bell,
         skeleton,
-        emptyNotice,
-        inboxText,
       });
 
       authRoute.status = 401;
@@ -1679,7 +1675,12 @@ describe('a token route that never answers', () => {
 
       await elapse(1500);
       const timedOut = record('hung: 11 s, the token fetch timed out');
+      // The hooks end as after a refusal, but the Inbox says it can't load instead of looking empty: the user is
+      // still signed in, and "Try again" is offered.
       expect(shownState(timedOut)).toEqual(shownState(refused));
+      expect([refused.emptyNotice, refused.signInFailed]).toEqual(['Quiet for now. Check back later.', undefined]);
+      expect([timedOut.emptyNotice, timedOut.signInFailed]).toEqual([undefined, "Can't load right now."]);
+      expect(timedOut.inboxText).toContain('Try again');
       expect(timedOut.hooks.loading).toEqual([false, false]);
       expect(timedOut.isSignedOut).toBe(false);
       expect(refused.isSignedOut).toBe(true);

@@ -1,4 +1,19 @@
 import type { Context } from 'hono';
+import { offeredProtocols, SOCKET_PROTOCOL } from '../session';
+
+function withoutSession(request: Request): { url: string; headers: Headers } {
+  const url = new URL(request.url);
+  url.searchParams.delete('token');
+  const headers = new Headers(request.headers);
+  const protocols = offeredProtocols(request).filter((protocol) => protocol === SOCKET_PROTOCOL);
+  if (protocols.length) {
+    headers.set('Sec-WebSocket-Protocol', protocols.join(', '));
+  } else {
+    headers.delete('Sec-WebSocket-Protocol');
+  }
+
+  return { url: url.toString(), headers };
+}
 
 export async function handleWebSocketUpgrade(context: Context) {
   const userId = context.get('userId');
@@ -7,8 +22,7 @@ export async function handleWebSocketUpgrade(context: Context) {
   const environmentId = context.get('environmentId');
   const contextKeys = context.get('contextKeys') ?? [];
 
-  // Extract JWT token from query parameter
-  const jwtToken = context.req.query('token');
+  const jwtToken: string = context.get('sessionToken');
 
   const roomId = `${environmentId}:${userId}`;
 
@@ -20,17 +34,16 @@ export async function handleWebSocketUpgrade(context: Context) {
   const stub = namespace.get(id);
 
   // Forward the request to the Durable Object with user info and JWT token
-  const requestWithUserInfo = new Request(context.req.raw.url, {
+  const { url, headers } = withoutSession(context.req.raw);
+  headers.set('X-User-Id', userId);
+  headers.set('X-Subscriber-Id', subscriberId);
+  headers.set('X-Organization-Id', organizationId);
+  headers.set('X-Environment-Id', environmentId);
+  headers.set('X-JWT-Token', jwtToken);
+  headers.set('X-Context-Keys', JSON.stringify(contextKeys));
+  const requestWithUserInfo = new Request(url, {
     method: context.req.method,
-    headers: {
-      ...Object.fromEntries(context.req.raw.headers.entries()),
-      'X-User-Id': userId,
-      'X-Subscriber-Id': subscriberId,
-      'X-Organization-Id': organizationId,
-      'X-Environment-Id': environmentId,
-      'X-JWT-Token': jwtToken || '',
-      'X-Context-Keys': JSON.stringify(contextKeys),
-    },
+    headers,
     body: context.req.raw.body,
   });
 

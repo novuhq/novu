@@ -12,6 +12,7 @@ import { currentAgentWebhookLog } from '../request-logs/agent-webhook-log';
 import { ChatInstanceRegistry, InboundCallbacks, platformAdapterKey } from './chat-instance.registry';
 import { isSlackAppHomeMessagesOpenedBody, SlackAppHomeOpenedIngress } from './slack-app-home-opened.ingress';
 import { isSlackAppUninstalledBody, SlackAppUninstallIngress } from './slack-app-uninstall.ingress';
+import { isSlackUrlVerificationBody, SlackUrlVerificationIngress } from './slack-url-verification.ingress';
 
 /** An adapter that refuses a webhook answers 401/403 for a bad signature or verify token, 400 for a bad payload. */
 function recordAdapterRejection(
@@ -56,7 +57,8 @@ export class InboundDispatcher {
     private readonly whatsAppFirstMessageStatus: WhatsAppFirstMessageStatus,
     private readonly slackAppUninstall: SlackAppUninstallIngress,
     private readonly slackAppHomeOpened: SlackAppHomeOpenedIngress,
-    private readonly platformEventIngress: PlatformEventIngress
+    private readonly platformEventIngress: PlatformEventIngress,
+    private readonly slackUrlVerification: SlackUrlVerificationIngress
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -90,6 +92,16 @@ export class InboundDispatcher {
     if (options.source === 'webhook_message' && isSlackAppUninstalledBody(req.body)) {
       if (await this.slackAppUninstall.handle(agentId, integrationIdentifier, req)) {
         res.status(200).json({});
+
+        return;
+      }
+    }
+
+    // Slack checks a request URL when it is saved, which can be before the agent is active or the workspace installed.
+    if (options.source === 'webhook_message' && !options.webChat && isSlackUrlVerificationBody(req.body)) {
+      const challenge = await this.slackUrlVerification.handle(agentId, integrationIdentifier, req);
+      if (challenge !== null) {
+        res.status(200).json({ challenge });
 
         return;
       }

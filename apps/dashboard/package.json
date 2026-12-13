@@ -167,7 +167,7 @@
     "@types/lodash.isequal": "^4.5.8",
     "@types/lodash.merge": "^4.6.6",
     "@types/mixpanel-browser": "^2.49.0",
-    "@types/node": "^22.7.0",
+    "@types/node": "^24.0.0",
     "@types/react": "^19.2.8",
     "@types/react-dom": "^19.2.3",
     "@types/react-window": "^1.8.8",

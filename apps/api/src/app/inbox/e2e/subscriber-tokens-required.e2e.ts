@@ -170,6 +170,7 @@ describe('Require signed subscriber tokens: browser sessions #novu-v2', () => {
         expect(res.status, JSON.stringify(res.body)).to.equal(403);
         expect(res.body).to.include(TOKEN_REQUIRED);
       }
+      expect(noHash.body.message).to.include('tokenEndpoint').and.to.include('https://docs.novu.co/');
       expect(await storedSubscriber('sub-no-hash')).to.equal(null);
       expect(await storedSubscriber('sub-valid-hash')).to.equal(null);
       expect(await storedSubscriber('sub-valid-context')).to.equal(null);
@@ -217,6 +218,21 @@ describe('Require signed subscriber tokens: browser sessions #novu-v2', () => {
         const res = await call(bearer);
         expect(res.status, `${name}: ${JSON.stringify(res.body)}`).to.equal(401);
         expect(res.body, name).to.include(TOKEN_REQUIRED);
+      }
+    });
+
+    it('should refuse an HS256 session that claims to be a token session on Inbox, legacy, Web Chat and connect routes', async () => {
+      const forged = jwt.sign(
+        { ...(jwt.decode(await hashSession('sub-forged')) as JwtPayload), authMethod: 'token', scope: [] },
+        `${process.env.JWT_SECRET}`,
+        { algorithm: 'HS256' }
+      );
+      await requireTokens(true);
+
+      for (const [name, call] of Object.entries(bearerRoutes)) {
+        const res = await call(forged);
+        expect(res.status, `${name}: ${JSON.stringify(res.body)}`).to.equal(401);
+        expect(res.body, name).to.not.include(TOKEN_REQUIRED);
       }
     });
 

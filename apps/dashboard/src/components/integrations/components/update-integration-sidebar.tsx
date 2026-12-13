@@ -5,6 +5,7 @@ import {
   FeatureFlagsKeysEnum,
   type IEnvironment,
   type IIntegration,
+  isAgentInboxProvider,
   providers as novuProviders,
   PermissionsEnum,
 } from '@novu/shared';
@@ -430,6 +431,7 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
         channelIntegrations={integrations?.filter(
           (i) =>
             i._id !== integration?._id &&
+            !isAgentInboxProvider(i.providerId) &&
             i.channel === integration?.channel &&
             i._environmentId === integration?._environmentId
         )}
@@ -543,6 +545,7 @@ function PrimaryIntegrationModal({
         otherIntegrations={integrations.filter(
           (other) =>
             other._id !== integration._id &&
+            !isAgentInboxProvider(other.providerId) &&
             other.channel === integration.channel &&
             other.active &&
             other._environmentId === integration._environmentId

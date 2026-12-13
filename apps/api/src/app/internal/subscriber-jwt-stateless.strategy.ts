@@ -1,7 +1,8 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
-import { ISubscriberJwt } from '@novu/shared';
-import { ExtractJwt, Strategy } from 'passport-jwt';
+import { VerifiedSubscriberSession } from '@novu/application-generic';
+import { BearerTokenStrategy } from '../auth/services/passport/bearer-token.strategy';
+import { SubscriberSessionVerifier } from '../shared/services/subscriber-session-verifier.service';
 
 export const SUBSCRIBER_JWT_STATELESS_STRATEGY = 'subscriberJwtStateless';
 
@@ -12,26 +13,28 @@ export interface StatelessSubscriberSession {
 }
 
 /**
- * Verifies the subscriber JWT signature, expiry and audience without loading the subscriber.
+ * Verifies the subscriber session's signature, expiry and audience without loading the subscriber.
  * Use only on endpoints whose writes are already scoped by the token's subscriberId and environmentId,
  * so a token for a deleted subscriber matches nothing instead of needing a lookup to reject it.
  */
 @Injectable()
-export class SubscriberJwtStatelessStrategy extends PassportStrategy(Strategy, SUBSCRIBER_JWT_STATELESS_STRATEGY) {
-  constructor() {
-    super({
-      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-      secretOrKey: process.env.JWT_SECRET,
-    });
+export class SubscriberJwtStatelessStrategy extends PassportStrategy(
+  BearerTokenStrategy,
+  SUBSCRIBER_JWT_STATELESS_STRATEGY
+) {
+  constructor(private readonly sessionVerifier: SubscriberSessionVerifier) {
+    super();
   }
 
-  validate(payload: ISubscriberJwt): StatelessSubscriberSession {
-    return toStatelessSubscriberSession(payload);
+  async validate(token: string): Promise<StatelessSubscriberSession> {
+    return toStatelessSubscriberSession(await this.sessionVerifier.verify(token));
   }
 }
 
-export function toStatelessSubscriberSession(payload: ISubscriberJwt): StatelessSubscriberSession {
-  if (payload.aud !== 'widget_user' || !payload.subscriberId || !payload.environmentId) {
+export function toStatelessSubscriberSession(
+  payload: VerifiedSubscriberSession | undefined
+): StatelessSubscriberSession {
+  if (!payload?.subscriberId || !payload.environmentId) {
     throw new UnauthorizedException();
   }
 

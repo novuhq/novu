@@ -53,7 +53,7 @@
     "@nestjs/testing": "11.1.27",
     "@types/chai": "^4.2.11",
     "@types/mocha": "^10.0.8",
-    "@types/node": "^22.0.0",
+    "@types/node": "^24.0.0",
     "@types/sinon": "^9.0.0",
     "chai": "^4.2.0",
     "mocha": "^11.7.6",

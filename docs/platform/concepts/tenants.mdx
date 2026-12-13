@@ -1,325 +1,632 @@
 ---
-title: 'Multi-tenancy'
-description: "Learn how to implement multi-tenant notifications in Novu using contexts to isolate Inbox feeds, scope preferences, and personalize workflow content per tenant."
+title: 'Multi-tenant notifications in Novu'
+sidebarTitle: 'Multi-tenancy'
+description: 'Learn how Novu supports multi-tenant notifications through Contexts, with tenant-specific Inbox feeds, preferences, branding, workflow conditions, and delivery provider routing.'
 ---
 
-Multi-tenancy is a common requirement for applications that serve multiple organizations, workspaces, or customers from a single Novu project. Tenants are also commonly called workspaces or organizations.
+Multi-tenancy allows applications to serve multiple organizations, workspaces, or customers using shared notification infrastructure while maintaining distinct notification experiences for each tenant.
 
-Typical multi-tenancy goals include:
+Novu provides built-in multi-tenancy support through [Contexts](/platform/concepts/contexts). A `tenant` context identifies the organization associated with a notification and makes tenant-specific data available during workflow execution.
 
-- Grouping each subscriber's Inbox feed by tenant
-- Scoping notification preferences per tenant
-- Adjusting notification content and branding per tenant
+You can reuse subscribers, workflows, and notification templates across tenants while maintaining separate Inbox feeds, notification preferences, branding, and delivery provider configurations.
+## Multi-tenancy capabilities
 
-Novu supports multi-tenancy through [contexts](/platform/concepts/contexts). Use a `tenant` context to define tenant boundaries instead of duplicating subscribers, prefixing subscriber IDs, or maintaining separate workflows per tenant.
+Novu supports the following capabilities for multi-tenant applications:
 
-<Note>
-  New to contexts? Start with [Contexts](/platform/concepts/contexts) to understand how context scoping, persistence, and Inbox filtering work.
-</Note>
+| Capability | Description |
+| --- | --- |
+| Shared subscribers | Maintain a single subscriber identity for a user who belongs to multiple tenants. |
+| Shared workflows | Reuse notification workflows across tenants and customize their behavior using context data. |
+| Tenant-specific Inbox feeds | Display notifications associated with a subscriber's active tenant. |
+| Tenant-specific preferences | Manage subscriber notification preferences independently across tenants. |
+| Per-tenant branding | Personalize notification content, logos, organization names, and links using tenant metadata. |
+| Tenant-specific workflow conditions | Control which workflow steps execute based on tenant data. |
+| Tenant-specific provider routing | Select email or SMS provider integrations based on the tenant associated with a notification. |
+| Tenant context management | Create, retrieve, update, and delete tenant contexts through the Novu dashboard or API. |
 
 ## How multi-tenancy works in Novu
 
-Multi-tenancy in Novu is built on top of contexts. A `tenant` context identifies which organization a notification belongs to.
+Multi-tenancy in Novu is built on Contexts. You can use a `tenant` context to represent an organization within your application and associate notifications with that organization.
 
-When you trigger a workflow with a tenant context:
+Consider an application that serves two organizations, Acme and Globex. A subscriber belongs to both organizations and receives notifications whenever an invoice is paid.
 
-- Notifications are associated with that tenant
-- The same subscriber can receive different notifications per tenant
-- [Inbox](/platform/inbox) preferences are scoped to the subscriber and tenant context combination
+Instead of creating separate subscriber records or duplicating the invoice notification workflow for each organization, you can reuse the same subscriber and workflow and pass the relevant tenant context when triggering a notification.
 
-When you initialize the Inbox with the same tenant context, the subscriber sees only notifications for that tenant.
+![Diagram of multi-tenancy with a tenant context: your app triggers the same invoice-paid workflow for subscriber user-123 twice, once with tenant acme-corp and once with tenant globex. Novu scopes the Inbox feed, preferences, and content and branding by tenant, so the subscriber sees a separate Acme Corp and Globex Inbox.](/images/concepts/tenants/multi-tenancy-tenant-context.png)
+
+When you trigger a workflow with a tenant context, Novu associates the resulting notifications with that context. You can use the context to scope Inbox feeds and preferences, personalize notification content, and determine how notifications are delivered.
+
+The following table shows how resources are shared or scoped in a multi-tenant application.
+
+| Resource | Scope |
+| --- | --- |
+| Subscriber | Can be shared across tenants. |
+| Workflow | Can be shared across tenants. |
+| Notification template | Can be shared, with content that varies by tenant. |
+| Tenant context | Identifies a specific tenant within your application. |
+| Inbox feed | Scoped to the subscriber and context combination. |
+| Notification preferences | Scoped to the subscriber and context combination. |
+| Provider integration | Configured within a Novu environment and selected using integration conditions. |
+
+Your application remains responsible for managing tenants, their members, and access permissions. Novu uses the context you provide to scope and personalize notifications.
+
+To understand how contexts are structured, stored, and resolved, see [How Contexts work in Novu](/platform/concepts/contexts).
 
 ## Implement multi-tenancy with contexts
 
-<Steps>
-  <Step title="Define a tenant context">
-    A tenant context identifies a specific tenant. Use a simple string for the tenant ID, or a rich object when you need metadata such as company name, logo, or plan type.
+To implement multi-tenancy, pass a tenant context when triggering workflows and use the matching context when retrieving in-app notifications or managing context-specific preferences.
 
-    ```ts
-    const tenantContext = {
-      tenant: {
-        id: "acme-corp",
-        data: {
-          name: "Acme Corporation",
-          plan: "enterprise",
-          logo: "https://cdn.acme.com/logo.png",
-        },
-      },
-    };
-    ```
+### 1. Define a tenant context
 
-    Contexts are auto-created on first use. Manage them from the **Contexts** section in the Novu dashboard or through the [Contexts API](/api-reference/contexts/context-schema).
-  </Step>
+Use an existing identifier from your application to represent each tenant in Novu. For example, if your application assigns an organization ID to each customer, use that ID as the tenant context ID.
 
-  <Step title="Trigger workflows with a tenant context">
-    Pass the tenant context when triggering a workflow. Keep the subscriber ID stable - use your application's user ID, not a tenant-prefixed value.
+A tenant context can be a string identifier:
 
-    <Tabs>
-      <Tab title="Node.js">
 ```ts
-import { Novu } from "@novu/api";
+const tenantContext = {
+  tenant: "acme-corp",
+};
+```
 
-const novu = new Novu({ secretKey: "<YOUR_SECRET_KEY_HERE>" });
+If you need to store tenant-specific metadata, such as the organization's name, logo, or subscription plan, use an object containing `id` and `data`:
 
-await novu.trigger({
-  workflowId: "invoice-paid",
-  to: { subscriberId: "user-123" },
-  payload: { amount: "$250" },
-  context: {
-    tenant: {
-      id: "acme-corp",
-      data: {
-        name: "Acme Corporation",
-        plan: "enterprise",
-      },
+```ts
+const tenantContext = {
+  tenant: {
+    id: "acme-corp",
+    data: {
+      name: "Acme Corporation",
+      plan: "enterprise",
+      logo: "https://cdn.example.com/acme/logo.png",
     },
   },
-});
+};
 ```
-      </Tab>
-      <Tab title="Python">
-```python
-import os
-import novu_py
-from novu_py import Novu
 
-with Novu(secret_key=os.getenv("NOVU_SECRET_KEY", "")) as novu:
-    novu.trigger(trigger_event_request_dto=novu_py.TriggerEventRequestDto(
-        workflow_id="invoice-paid",
-        to={"subscriber_id": "user-123"},
-        payload={"amount": "$250"},
-        context={
-            "tenant": {
+The `id` identifies the tenant, while the optional `data` object contains metadata that you can reference in notification templates and conditions.
+
+Novu automatically creates contexts on first use. You can also create and manage them from the **Contexts** section of the Novu dashboard or through the [Contexts API](/api-reference/contexts/context-schema).
+
+Context data persists across workflow executions. When you include `data` for an existing context in a workflow trigger, Novu replaces the stored metadata. Passing only the context ID references the existing context without modifying its data.
+
+### 2. Trigger workflows with a tenant context
+
+When triggering a workflow, include the tenant associated with the notification in the `context` property.
+
+Keep the subscriber ID consistent across tenants by using your application's existing user ID.
+
+<Tabs>
+  <Tab title="Node.js">
+    ```ts
+    import { Novu } from "@novu/api";
+
+    const novu = new Novu({
+      secretKey: process.env.NOVU_SECRET_KEY,
+    });
+
+    await novu.trigger({
+      workflowId: "invoice-paid",
+      to: {
+        subscriberId: "user-123",
+      },
+      payload: {
+        amount: "$250",
+      },
+      context: {
+        tenant: {
+          id: "acme-corp",
+          data: {
+            name: "Acme Corporation",
+            plan: "enterprise",
+          },
+        },
+      },
+    });
+    ```
+  </Tab>
+
+  <Tab title="Python">
+    ```python
+    import os
+    import novu_py
+    from novu_py import Novu
+
+    with Novu(secret_key=os.getenv("NOVU_SECRET_KEY", "")) as novu:
+        novu.trigger(trigger_event_request_dto=novu_py.TriggerEventRequestDto(
+            workflow_id="invoice-paid",
+            to={"subscriber_id": "user-123"},
+            payload={"amount": "$250"},
+            context={
+                "tenant": {
+                    "id": "acme-corp",
+                    "data": {
+                        "name": "Acme Corporation",
+                        "plan": "enterprise",
+                    },
+                },
+            },
+        ))
+    ```
+  </Tab>
+
+  <Tab title="Go">
+    ```go
+    import (
+        "context"
+        "os"
+
+        novugo "github.com/novuhq/novu-go"
+        "github.com/novuhq/novu-go/models/components"
+    )
+
+    s := novugo.New(novugo.WithSecurity(os.Getenv("NOVU_SECRET_KEY")))
+
+    s.Trigger(context.Background(), components.TriggerEventRequestDto{
+        WorkflowID: "invoice-paid",
+        To: components.CreateToSubscriberPayloadDto(components.SubscriberPayloadDto{
+            SubscriberID: "user-123",
+        }),
+        Payload: map[string]any{"amount": "$250"},
+        Context: map[string]any{
+            "tenant": map[string]any{
                 "id": "acme-corp",
-                "data": {
+                "data": map[string]any{
                     "name": "Acme Corporation",
                     "plan": "enterprise",
                 },
             },
         },
-    ))
-```
-      </Tab>
-      <Tab title="Go">
-```go
-import (
-    "context"
-    "os"
+    }, nil)
+    ```
+  </Tab>
 
-    novugo "github.com/novuhq/novu-go"
-    "github.com/novuhq/novu-go/models/components"
-)
+  <Tab title="PHP">
+    ```php
+    use novu;
+    use novu\Models\Components;
 
-s := novugo.New(novugo.WithSecurity(os.Getenv("NOVU_SECRET_KEY")))
+    $sdk = novu\Novu::builder()
+        ->setSecurity('<YOUR_SECRET_KEY_HERE>')
+        ->build();
 
-s.Trigger(context.Background(), components.TriggerEventRequestDto{
-    WorkflowID: "invoice-paid",
-    To: components.CreateToSubscriberPayloadDto(components.SubscriberPayloadDto{
-        SubscriberID: "user-123",
-    }),
-    Payload: map[string]any{"amount": "$250"},
-    Context: map[string]any{
-        "tenant": map[string]any{
-            "id": "acme-corp",
-            "data": map[string]any{
-                "name": "Acme Corporation",
-                "plan": "enterprise",
-            },
-        },
-    },
-}, nil)
-```
-      </Tab>
-      <Tab title="PHP">
-```php
-use novu;
-use novu\Models\Components;
-
-$sdk = novu\Novu::builder()
-    ->setSecurity('<YOUR_SECRET_KEY_HERE>')
-    ->build();
-
-$sdk->trigger(
-    triggerEventRequestDto: new Components\TriggerEventRequestDto(
-        workflowId: 'invoice-paid',
-        to: new Components\SubscriberPayloadDto(subscriberId: 'user-123'),
-        payload: ['amount' => '$250'],
-        context: [
-            'tenant' => [
-                'id' => 'acme-corp',
-                'data' => [
-                    'name' => 'Acme Corporation',
-                    'plan' => 'enterprise',
+    $sdk->trigger(
+        triggerEventRequestDto: new Components\TriggerEventRequestDto(
+            workflowId: 'invoice-paid',
+            to: new Components\SubscriberPayloadDto(subscriberId: 'user-123'),
+            payload: ['amount' => '$250'],
+            context: [
+                'tenant' => [
+                    'id' => 'acme-corp',
+                    'data' => [
+                        'name' => 'Acme Corporation',
+                        'plan' => 'enterprise',
+                    ],
                 ],
             ],
-        ],
-    ),
-);
-```
-      </Tab>
-      <Tab title=".NET">
-```csharp
-using Novu;
-using Novu.Models.Components;
-using System.Collections.Generic;
+        ),
+    );
+    ```
+  </Tab>
 
-var sdk = new NovuSDK(secretKey: "<YOUR_SECRET_KEY_HERE>");
+  <Tab title=".NET">
+    ```csharp
+    using Novu;
+    using Novu.Models.Components;
+    using System.Collections.Generic;
 
-await sdk.TriggerAsync(triggerEventRequestDto: new TriggerEventRequestDto() {
-    WorkflowId = "invoice-paid",
-    To = To.CreateSubscriberPayloadDto(new SubscriberPayloadDto() {
-        SubscriberId = "user-123",
-    }),
-    Payload = new Dictionary<string, object>() {
-        { "amount", "$250" },
-    },
-    Context = new Dictionary<string, object>() {
-        { "tenant", new Dictionary<string, object>() {
-            { "id", "acme-corp" },
-            { "data", new Dictionary<string, object>() {
-                { "name", "Acme Corporation" },
-                { "plan", "enterprise" },
+    var sdk = new NovuSDK(secretKey: "<YOUR_SECRET_KEY_HERE>");
+
+    await sdk.TriggerAsync(triggerEventRequestDto: new TriggerEventRequestDto() {
+        WorkflowId = "invoice-paid",
+        To = To.CreateSubscriberPayloadDto(new SubscriberPayloadDto() {
+            SubscriberId = "user-123",
+        }),
+        Payload = new Dictionary<string, object>() {
+            { "amount", "$250" },
+        },
+        Context = new Dictionary<string, object>() {
+            { "tenant", new Dictionary<string, object>() {
+                { "id", "acme-corp" },
+                { "data", new Dictionary<string, object>() {
+                    { "name", "Acme Corporation" },
+                    { "plan", "enterprise" },
+                } },
             } },
-        } },
-    },
-});
-```
-      </Tab>
-      <Tab title="Java">
-```java
-import co.novu.Novu;
-import co.novu.models.components.*;
-import java.util.Map;
+        },
+    });
+    ```
+  </Tab>
 
-Novu novu = Novu.builder()
-    .secretKey("<YOUR_SECRET_KEY_HERE>")
-    .build();
+  <Tab title="Java">
+    ```java
+    import co.novu.Novu;
+    import co.novu.models.components.*;
+    import java.util.Map;
 
-novu.trigger()
-    .body(TriggerEventRequestDto.builder()
-        .workflowId("invoice-paid")
-        .to(To2.of(SubscriberPayloadDto.builder()
-            .subscriberId("user-123")
-            .build()))
-        .payload(Map.of("amount", "$250"))
-        .context(Map.ofEntries(
-            Map.entry("tenant", TriggerEventRequestDtoContextUnion.of(
-                TriggerEventRequestDtoContext2.builder()
-                    .id("acme-corp")
-                    .data(Map.ofEntries(
-                        Map.entry("name", "Acme Corporation"),
-                        Map.entry("plan", "enterprise")))
-                    .build()))))
-        .build())
-    .call();
-```
-      </Tab>
-      <Tab title="cURL">
-```bash
-curl -L -g -X POST 'https://api.novu.co/v1/events/trigger' \
--H 'Content-Type: application/json' \
--H 'Accept: application/json' \
--H 'Authorization: ApiKey <NOVU_SECRET_KEY>' \
--d '{
-    "name": "invoice-paid",
-    "to": { "subscriberId": "user-123" },
-    "payload": { "amount": "$250" },
-    "context": {
-        "tenant": {
+    Novu novu = Novu.builder()
+        .secretKey("<YOUR_SECRET_KEY_HERE>")
+        .build();
+
+    novu.trigger()
+        .body(TriggerEventRequestDto.builder()
+            .workflowId("invoice-paid")
+            .to(To2.of(SubscriberPayloadDto.builder()
+                .subscriberId("user-123")
+                .build()))
+            .payload(Map.of("amount", "$250"))
+            .context(Map.ofEntries(
+                Map.entry("tenant", TriggerEventRequestDtoContextUnion.of(
+                    TriggerEventRequestDtoContext2.builder()
+                        .id("acme-corp")
+                        .data(Map.ofEntries(
+                            Map.entry("name", "Acme Corporation"),
+                            Map.entry("plan", "enterprise")))
+                        .build()))))
+            .build())
+        .call();
+    ```
+  </Tab>
+
+  <Tab title="cURL">
+    ```bash
+    curl -L -g -X POST 'https://api.novu.co/v1/events/trigger' \
+      -H 'Content-Type: application/json' \
+      -H 'Accept: application/json' \
+      -H "Authorization: ApiKey $NOVU_SECRET_KEY" \
+      -d '{
+        "name": "invoice-paid",
+        "to": { "subscriberId": "user-123" },
+        "payload": { "amount": "$250" },
+        "context": {
+          "tenant": {
             "id": "acme-corp",
             "data": {
-                "name": "Acme Corporation",
-                "plan": "enterprise"
+              "name": "Acme Corporation",
+              "plan": "enterprise"
             }
+          }
         }
-    }
-}'
+      }'
+    ```
+  </Tab>
+</Tabs>
+
+To send a notification to the same subscriber in another tenant, trigger the same workflow with a different tenant context:
+
+```ts
+await novu.trigger({
+  workflowId: "invoice-paid",
+  to: {
+    subscriberId: "user-123",
+  },
+  payload: {
+    amount: "$500",
+  },
+  context: {
+    tenant: {
+      id: "globex",
+      data: {
+        name: "Globex",
+        plan: "pro",
+      },
+    },
+  },
+});
 ```
-      </Tab>
-    </Tabs>
-  </Step>
 
-  <Step title="Filter the Inbox by tenant">
-    Pass the same tenant context to the Inbox so each subscriber sees only notifications for their active tenant.
+Both triggers use the same workflow and subscriber ID. The tenant context associates each notification with its respective organization.
 
-    ```tsx
-    import { Inbox } from "@novu/react";
+As you onboard additional tenants, you can continue to reuse the existing workflow and subscriber identities.
 
-    function TenantInbox({ userId, tenant }) {
-      return (
-        <Inbox
-          applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-          subscriberId={userId}
-          context={{
-            tenant: {
-              id: tenant.id,
-              data: tenant.data,
-            },
-          }}
-        />
-      );
-    }
-    ```
+### 3. Filter the Inbox by tenant
 
-    When a subscriber switches tenants, re-render the Inbox with the new context. Novu refetches notifications and reconnects the WebSocket scope.
+To display notifications for a specific tenant, pass the tenant context to the Inbox component.
 
-    <Note>
-      Secure tenant context in production with `contextHash`. See [Inbox with context](/platform/inbox/configuration/inbox-with-context).
-    </Note>
-  </Step>
+For example, the following React component uses the subscriber's ID and the active tenant's ID to scope the Inbox:
 
-  <Step title="Personalize content per tenant">
-    Use tenant metadata in templates with the `{{context}}` helper:
+```tsx
+import { Inbox } from "@novu/react";
 
-    ```liquid
-    Hello {{subscriber.firstName}}, your {{context.tenant.data.plan}} plan
-    on {{context.tenant.data.name}} just renewed.
-    ```
+function TenantInbox({ userId, tenantId }) {
+  return (
+    <Inbox
+      applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+      subscriberId={userId}
+      context={{
+        tenant: tenantId,
+      }}
+    />
+  );
+}
+```
 
-    You can also branch workflow logic on tenant data in [step conditions](/platform/workflow/add-and-configure-steps/step-conditions). To use a different provider per tenant, see [a separate email provider for one tenant](/platform/integrations/integration-conditions#example-a-separate-email-provider-for-one-tenant).
-  </Step>
-</Steps>
+When the subscriber switches tenants in your application, update the `tenantId` passed to the component. Novu refetches notifications and reconnects the real-time connection using the new context.
+
+For example, when the subscriber switches from Acme to Globex, the Inbox displays notifications associated with the Globex context.
+
+The Inbox context must match the context used when triggering the workflow. See [Tenant context in the Inbox](#tenant-context-in-the-inbox) for more information about context matching.
+
+You can also retrieve context-specific notifications using Novu's headless hooks or subscriber-facing APIs when building a custom notification center.
+
+Before deploying a tenant-scoped Inbox to production, secure the context using `contextHash`. See [Security and tenant authorization](#security-and-tenant-authorization).
+
+### 4. Personalize content per tenant
+
+You can use tenant metadata to personalize notification content and branding while reusing the same workflow and notification template.
+
+For example, if your tenant context contains the organization's name and subscription plan, reference those values in your notification content using the `context` variable:
+
+```liquid
+Hi {{ subscriber.firstName }},
+
+Your payment of {{ payload.amount }} to
+{{ context.tenant.data.name }} was successful.
+
+Your {{ context.tenant.data.plan }} plan is active.
+```
+
+When you trigger the workflow with different tenant contexts, Novu renders the notification using the metadata associated with each tenant.
+
+You can also reference tenant metadata in HTML email templates to personalize branding:
+
+```html
+<img
+  src="{{ context.tenant.data.logo }}"
+  alt="{{ context.tenant.data.name }}"
+  width="120"
+/>
+
+<p>Hi {{ subscriber.firstName }},</p>
+
+<p>
+  Your payment of {{ payload.amount }} to
+  {{ context.tenant.data.name }} was successful.
+</p>
+```
+
+Ensure each tenant has the metadata required by the template.
+
+You can also use tenant data in [step conditions](/platform/workflow/add-and-configure-steps/step-conditions) to control which notification steps execute.
+
+For example, you can configure an Email step to execute only for tenants whose `context.tenant.data.plan` is `enterprise`.
+
+See [Personalize Content](/platform/workflow/add-notification-content/personalize-content) for more information about using context variables in notification templates.
+
+## Tenant-specific notification preferences
+
+In a multi-tenant application, a subscriber may want to receive notifications through different channels depending on the organization associated with the notification.
+
+Novu supports tenant-specific notification preferences by storing preferences for each subscriber and context combination.
+
+For example, a subscriber belonging to two organization, Acme and Globex can configure different channel preferences for the same workflow:
+
+| Tenant | In-app notifications | Email notifications |
+| --- | --- | --- |
+| Acme | Enabled | Enabled |
+| Globex | Enabled | Disabled |
+
+When the `invoice-paid` workflow is triggered with the Acme context, both the In-App and Email steps are eligible for delivery.
+
+When the same workflow is triggered with the Globex context, Novu skips the Email step according to the subscriber's preferences.
+
+You can manage tenant-specific preferences using Novu's prebuilt components, headless hooks, or the Subscriber Preferences API. Use the relevant tenant context when retrieving or updating subscriber preferences and when triggering workflows.
+
+Novu evaluates the applicable preferences during workflow execution. Your application can reuse the same subscriber ID and workflow without maintaining separate preference records for every tenant.
+
+Fallback stays within the tenant context. If the subscriber has no per-workflow preference for the tenant, Novu uses their global preferences for that tenant. If neither exists, Novu uses the workflow's default channel preferences. Preferences the subscriber saved without a context, or for another tenant, don't apply. Workflow-level channel restrictions and critical workflow settings continue to apply when resolving tenant-specific preferences.
+
+See [Context-specific preferences](/platform/concepts/preferences#context-specific-preferences) to learn more about preference scoping and resolution.
+
+## Tenant-specific provider routing
+
+Different tenants may use their own email or SMS provider accounts, sender identities, or sending domains.
+
+Novu supports tenant-specific provider routing through [integration conditions](/platform/integrations/integration-conditions). You can configure multiple provider integrations within an environment and define conditions that determine which integration handles a notification.
+
+For example, consider an application with the following email integrations:
+
+| Integration | Integration condition |
+| --- | --- |
+| Default SendGrid integration | Primary integration, without conditions |
+| Acme SendGrid integration | `context.tenant.id` equals `acme-corp` |
+| Globex Amazon SES integration | `context.tenant.id` equals `globex` |
+
+Configure the primary integration first, then configure additional integrations using each tenant's provider credentials and the corresponding integration conditions.
+
+When you trigger a workflow with a tenant context:
+
+- Notifications associated with `acme-corp` use the Acme SendGrid integration.
+- Notifications associated with `globex` use the Globex Amazon SES integration.
+- Notifications that don't match an integration condition use the primary integration, unless an explicit integration override applies.
+
+You can reuse notification workflows across tenants while delivering messages through different provider accounts.
+
+Integration conditions determine which integration handles delivery. Use step conditions to determine whether a notification step should execute.
+
+Provider selection behavior varies by channel. Integration conditions for email and SMS select one integration per message, while supported chat channel endpoints are evaluated individually. Push delivery depends on the integration associated with the subscriber's stored credentials.
+
+<Note>
+  Conditional provider routing doesn't provide automatic provider failover. If a send fails, Novu doesn't automatically retry it through another provider.
+
+  If a tenant requires exclusive use of its own provider, account for the primary integration fallback when configuring and validating your routing rules.
+</Note>
+
+See [Integration conditions](/platform/integrations/integration-conditions) for configuration instructions, evaluation order, and channel-specific behavior.
 
 ## Tenant context in the Inbox
 
-The Inbox uses exact-match context filtering. The tenant context on `<Inbox />` must match the context used at trigger time.
+The Inbox uses exact-match context filtering to determine which notifications to display.
 
-| Workflow context | Inbox context | Displayed? |
+When you initialize the Inbox with a context, the context types and IDs must match the context used when triggering the workflow.
+
+For example:
+
+| Workflow context | Inbox context | Notification displayed? |
 | --- | --- | --- |
-| `{ tenant: { id: "acme-corp" } }` | `{ tenant: { id: "acme-corp" } }` | Yes |
-| `{ tenant: { id: "acme-corp" } }` | `{ tenant: { id: "globex" } }` | No |
-| `{ tenant: { id: "acme-corp" } }` | `{}` | No |
+| `tenant: acme-corp` | `tenant: acme-corp` | Yes |
+| `tenant: acme-corp` | `tenant: globex` | No |
+| `tenant: acme-corp` | No context | No |
+| No context | `tenant: acme-corp` | No |
+| No context | No context | Yes |
+| `tenant: acme-corp, app: billing` | `tenant: acme-corp` | No |
+| `tenant: acme-corp, app: billing` | `tenant: acme-corp, app: billing` | Yes |
 
-Each subscriber gets a separate Inbox feed and preference configuration per tenant context.
+Context metadata stored in the `data` object doesn't affect notification matching. Novu matches notifications using the context types and IDs.
+
+For example, the following two context objects are equivalent for Inbox filtering:
+
+```ts
+// Context used when triggering the workflow
+const triggerContext = {
+  tenant: {
+    id: "acme-corp",
+    data: {
+      name: "Acme Corporation",
+    },
+  },
+};
+
+// Context used when initializing the Inbox
+const inboxContext = {
+  tenant: "acme-corp",
+};
+```
+
+You can combine tenant context with other context types to scope notifications further. For example, if your application contains multiple products, you can use both `tenant` and `app` contexts.
+
+```ts
+const context = {
+  tenant: "acme-corp",
+  app: "billing",
+};
+```
+
+Novu supports up to five context keys per workflow trigger. When using multiple context keys, initialize the Inbox with the same combination of context types and IDs.
+
+See [Scope the Inbox with contexts](/platform/inbox/configuration/inbox-with-context) for more information about context matching and configuration.
+
+## Security and tenant authorization
+
+Your application is responsible for authenticating subscribers and determining which tenants they can access.
+
+Because the Inbox's `context` prop is set on the client, a user could attempt to modify it to access notifications associated with another tenant.
+
+To secure tenant-scoped notifications in production:
+
+1. Enable HMAC authentication on your Novu In-App integration.
+2. Authenticate the subscriber on your backend.
+3. Verify that the subscriber has permission to access the requested tenant.
+4. Generate the `subscriberHash` and `contextHash` on your backend.
+5. Return the verified subscriber identity, context, and hashes to your frontend.
+
+Pass these values when initializing the Inbox:
+
+```tsx
+<Inbox
+  applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+  subscriberId={credentials.subscriberId}
+  subscriberHash={credentials.subscriberHash}
+  context={credentials.context}
+  contextHash={credentials.contextHash}
+/>
+```
+
+The `subscriberHash` verifies the subscriber's identity, while the `contextHash` verifies the context object supplied to the Inbox.
+
+When generating the `contextHash`, sign the exact context object passed to the Inbox, including any metadata it contains.
+
+When a subscriber switches tenants, verify their access to the new tenant and generate the corresponding credentials before initializing the Inbox with the new context.
+
+<Warning>
+  Generate authentication hashes on your backend using your Novu secret key. Never expose the secret key in client-side code or issue context credentials without verifying the subscriber's tenant membership.
+</Warning>
+
+For implementation instructions, see [Secure your context](/platform/inbox/configuration/inbox-with-context#how-to-secure-your-context) and [Prepare for Production](/platform/inbox/prepare-for-production).
 
 ## Frequently asked questions
 
 <AccordionGroup>
+  <Accordion title="Does Novu support native multi-tenancy?">
+    Yes. Novu provides built-in multi-tenancy support through Contexts. You can share subscribers, workflows, and templates across tenants while maintaining tenant-specific Inbox feeds, preferences, branding, and provider routing.
+  </Accordion>
+
+  <Accordion title="Do I need to create a separate subscriber for each tenant?">
+    No. Use your application's existing user ID as the subscriber ID and pass the relevant tenant context when triggering workflows. A single subscriber can receive notifications across multiple tenants.
+  </Accordion>
+
+  <Accordion title="Do I need separate workflows for each tenant?">
+    No. You can reuse workflows across tenants and use context data to personalize content, evaluate step conditions, and select provider integrations.
+  </Accordion>
+
   <Accordion title="Can subscribers manage different preferences per tenant?">
-    Yes. When you scope the Inbox with a tenant context, preferences are stored per subscriber and tenant context combination. A subscriber can enable email for one tenant and disable it for another.
+    Yes. Preferences are scoped to the subscriber and context combination. A subscriber can enable email notifications for a workflow in one tenant and disable them for the same workflow in another tenant.
+  </Accordion>
+
+  <Accordion title="Can I use a different delivery provider for each tenant?">
+    Yes. For email and SMS, configure multiple provider integrations and use integration conditions to select the appropriate integration based on tenant context. Provider selection behavior varies by channel.
+  </Accordion>
+
+  <Accordion title="Can I customize notification branding per tenant?">
+    Yes. Store organization-specific branding information in context data and reference it in notification templates. You can personalize logos, organization names, links, and other notification content using a shared template.
   </Accordion>
 
   <Accordion title="Can I combine tenant context with other context types?">
-    Yes. You can pass up to five context keys per trigger - for example, `tenant` and `app` together. The Inbox must declare the same combined context to display those notifications. See [Contexts](/platform/concepts/contexts).
+    Yes. You can pass up to five context keys per workflow trigger. For example, combine tenant and app contexts to scope notifications to a specific organization and application. The Inbox must use the matching combination of contexts.
+  </Accordion>
+
+  <Accordion title="Do I need to create tenants in Novu before triggering notifications?">
+    No. Novu automatically creates contexts on first use. You can also create and manage contexts in advance through the Novu dashboard or Contexts API.
   </Accordion>
 </AccordionGroup>
 
 ## Related guides
 
 <CardGroup cols={2}>
-  <Card title="Contexts" icon="layers" href="/platform/concepts/contexts">
-    Learn what contexts are and how they work across Novu.
+  <Card
+    title="Contexts"
+    icon="layers"
+    href="/platform/concepts/contexts"
+  >
+    Understand how contexts are structured, stored, and used across Novu.
   </Card>
-  <Card title="Multi-tenancy in the Inbox" icon="inbox" href="/platform/inbox/advanced-features/multi-tenancy">
-    End-to-end Inbox setup for multi-tenant applications.
+
+  <Card
+    title="Scope the Inbox with contexts"
+    icon="inbox"
+    href="/platform/inbox/configuration/inbox-with-context"
+  >
+    Configure and secure tenant-scoped notification feeds.
   </Card>
-  <Card title="Manage contexts" icon="database" href="/platform/workflow/advanced-features/contexts/manage-contexts">
-    Create, update, and delete tenant contexts through the API.
+
+  <Card
+    title="Preferences"
+    icon="sliders-horizontal"
+    href="/platform/concepts/preferences"
+  >
+    Understand notification preference types and how Novu resolves them.
   </Card>
-  <Card title="Inbox with context" icon="shield" href="/platform/inbox/configuration/inbox-with-context">
-    Secure tenant context with `contextHash`.
+
+  <Card
+    title="Integration conditions"
+    icon="git-branch"
+    href="/platform/integrations/integration-conditions"
+  >
+    Configure conditional provider routing for different tenants.
   </Card>
-  <Card title="Integration conditions" icon="git-branch" href="/platform/integrations/integration-conditions">
-    Route each tenant to a different email, SMS, chat, or push integration.
+
+  <Card
+    title="Personalize Content"
+    icon="palette"
+    href="/platform/workflow/add-notification-content/personalize-content"
+  >
+    Personalize notification templates using tenant metadata.
+  </Card>
+
+  <Card
+    title="Prepare for Production"
+    icon="shield-check"
+    href="/platform/inbox/prepare-for-production"
+  >
+    Configure authentication and secure your Inbox implementation.
   </Card>
 </CardGroup>

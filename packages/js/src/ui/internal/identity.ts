@@ -35,10 +35,15 @@ export type IdentitySwitchHandlers = {
 /**
  * What a view shows. `mounting`: its mount fetch waits on the sign-in that is running, so that sign-in needs no
  * refetch. `cleared`: a sign-out or a failed sign-in left it empty, so the next sign-in refetches, the same user
- * included. `stale`: a renewal failed while it showed the user, so its loads may have failed; the next sign-in of the
- * same user refetches without clearing it.
+ * included. `switching`: it was cleared when a switch of subscriber or context started, so the end of that sign-in
+ * refetches, whether it succeeded or not, and a failure shows as the view's error. `stale`: a renewal failed while it
+ * showed the user, so its loads may have failed; the next sign-in of the same user refetches without clearing it.
  */
-type ShownIdentity = { kind: 'mounting' } | { kind: 'signedIn'; key: string; stale: boolean } | { kind: 'cleared' };
+type ShownIdentity =
+  | { kind: 'mounting' }
+  | { kind: 'signedIn'; key: string; stale: boolean }
+  | { kind: 'switching' }
+  | { kind: 'cleared' };
 
 function shownAtMount(novu: Novu): ShownIdentity {
   const state = novu.sessionState.kind;
@@ -56,13 +61,26 @@ function shownAtMount(novu: Novu): ShownIdentity {
 export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: IdentitySwitchHandlers): () => void {
   let shown = shownAtMount(novu);
 
-  return subscribeToIdentity(novu, () => {
+  // A switch of subscriber or context drops the data it showed when it starts, so it never shows while the next loads.
+  const offPending = novu.on('session.initialize.pending', () => {
+    if (shown.kind === 'signedIn' && getIdentityKey(novu) !== shown.key) {
+      reset();
+      shown = { kind: 'switching' };
+    }
+  });
+  // Nobody is signed in: a sign-out, a refused sign-in, or a failed first sign-in or switch.
+  const onNoSubscriber = () => {
+    if (shown.kind === 'signedIn') {
+      reset();
+    } else if (shown.kind === 'switching') {
+      refetch();
+    }
+    shown = { kind: 'cleared' };
+  };
+  const offResolved = subscribeToIdentity(novu, () => {
     const key = getIdentityKey(novu);
     if (key === undefined) {
-      if (shown.kind === 'signedIn') {
-        reset();
-      }
-      shown = { kind: 'cleared' };
+      onNoSubscriber();
 
       return;
     }
@@ -88,4 +106,9 @@ export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: Identi
     reset();
     refetch();
   });
+
+  return () => {
+    offPending();
+    offResolved();
+  };
 }

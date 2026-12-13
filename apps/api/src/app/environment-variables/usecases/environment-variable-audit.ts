@@ -15,25 +15,63 @@ export function environmentVariableResource(variable: { _id: string; key: string
 }
 
 /**
- * A variable as the audit log compares it: its values decrypted, since each save encrypts them anew, and named by
- * environment. A secret variable's values are passed as secret fields, so the event shows only that they changed.
+ * What the audit log keeps of a variable update. The values are decrypted, since each save encrypts them anew, and kept
+ * by environment id, so adding, changing or removing an environment's value is one change, `values.<environmentId>`.
+ * The names of the environments whose value changed go in `details.environments`, apart from the changes, so the
+ * dashboard can name them. A secret variable's values are secret fields: the event shows only that each one changed.
  */
-export function environmentVariableAuditView(variable: AuditedVariable, environmentNames: Map<string, string>) {
+export function environmentVariableUpdate(
+  before: AuditedVariable,
+  after: AuditedVariable,
+  environmentNames: Map<string, string>
+) {
+  const beforeValues = valuesOf(before);
+  const afterValues = valuesOf(after);
+  const environmentIds = [...new Set([...Object.keys(beforeValues), ...Object.keys(afterValues)])];
+  const changedIds = environmentIds.filter((id) => beforeValues[id] !== afterValues[id]);
+
   return {
-    key: variable.key,
-    type: variable.type,
-    isSecret: variable.isSecret,
-    values: variable.values.map((entry) => ({
-      id: entry._environmentId,
-      name: environmentNames.get(entry._environmentId),
-      value: readValue(entry.value),
-    })),
+    before: { key: before.key, type: before.type, isSecret: before.isSecret, values: beforeValues },
+    after: { key: after.key, type: after.type, isSecret: after.isSecret, values: afterValues },
+    secretFields: before.isSecret || after.isSecret ? environmentIds.map((id) => `values.${id}`) : [],
+    ...touchedEnvironments(changedIds, environmentNames),
   };
 }
 
-/** The secret fields of an update: the values, when the variable is secret before or after it. */
-export function environmentVariableSecretFields(...variables: AuditedVariable[]): string[] {
-  return variables.some((variable) => variable.isSecret) ? ['value'] : [];
+/**
+ * The environments a variable holds values for, for a create or a delete: the event is found under each of them, and
+ * names them in `details.environments`. A variable without values touches none.
+ */
+export function environmentVariableEnvironments(
+  variable: Pick<AuditedVariable, 'values'>,
+  environmentNames: Map<string, string>
+) {
+  return touchedEnvironments(
+    [...new Set(variable.values.map((entry) => String(entry._environmentId)))],
+    environmentNames
+  );
+}
+
+/**
+ * An organization-wide variable event is tagged with the environments it touched, so the Environment filter finds it
+ * under each, and names them apart from the changes.
+ */
+function touchedEnvironments(ids: string[], environmentNames: Map<string, string>) {
+  const named = ids.flatMap((id) => {
+    const name = environmentNames.get(id);
+
+    return name ? [[id, name] as const] : [];
+  });
+
+  return {
+    ...(ids.length > 0 ? { environmentIds: ids } : {}),
+    ...(named.length > 0 ? { details: { environments: Object.fromEntries(named) } } : {}),
+  };
+}
+
+/** Each environment's value, decrypted, by environment id. */
+function valuesOf(variable: AuditedVariable): Record<string, string> {
+  return Object.fromEntries(variable.values.map((entry) => [String(entry._environmentId), readValue(entry.value)]));
 }
 
 /** The names of the environments `variables` hold values for, to label each value in the audit log. */

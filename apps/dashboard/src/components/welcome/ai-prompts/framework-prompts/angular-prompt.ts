@@ -1,6 +1,42 @@
+import { type GuideIdentity, TOKEN_ENDPOINT_PATH } from '@/utils/subscriber-token-setup';
 import { PromptConfig, replaceConfigVariables } from './types';
 
-const KITCHEN_SINK_INBOX_SNIPPET = `import { Component, OnInit } from '@angular/core';
+type IdentityParts = {
+  componentField: string;
+  componentGuard: string;
+  envEntry: string;
+  serviceAction: string;
+  serviceOption: string;
+  show: string;
+};
+
+const PARTS: Record<GuideIdentity['kind'], IdentityParts> = {
+  subscriberId: {
+    componentField: '\n  subscriberId = environment.novuSubscriberId;',
+    componentGuard: '!this.applicationIdentifier || !this.subscriberId',
+    envEntry: "\n  novuSubscriberId: 'YOUR_SUBSCRIBER_ID',",
+    serviceAction: 'Handle subscriber identification',
+    serviceOption: '',
+    show: `    if (!this.novu || !environment.novuSubscriberId) return;
+
+    this.novu.showNotificationCenter(\`#\${elementId}\`, {
+      subscriberId: environment.novuSubscriberId,
+    });`,
+  },
+  token: {
+    componentField: '',
+    componentGuard: '!this.applicationIdentifier',
+    envEntry: '',
+    serviceAction: `Sign the user in through the \`${TOKEN_ENDPOINT_PATH}\` token route`,
+    serviceOption: `\n      tokenEndpoint: '${TOKEN_ENDPOINT_PATH}',`,
+    show: `    if (!this.novu) return;
+
+    this.novu.showNotificationCenter(\`#\${elementId}\`);`,
+  },
+};
+
+function kitchenSinkInboxSnippet(parts: IdentityParts): string {
+  return `import { Component, OnInit } from '@angular/core';
 import { NovuService } from '../services/novu.service';
 import { environment } from '../environments/environment';
 
@@ -15,8 +51,7 @@ import { environment } from '../environments/environment';
   \`
 })
 export class NotificationCenterComponent implements OnInit {
-  applicationIdentifier = environment.novuAppIdentifier;
-  subscriberId = environment.novuSubscriberId;
+  applicationIdentifier = environment.novuAppIdentifier;${parts.componentField}
 
   // Backend configuration (for EU region use https://eu.api.novu.co and https://eu.ws.novu.co)
   backendUrl = '';
@@ -58,7 +93,7 @@ export class NotificationCenterComponent implements OnInit {
   constructor(private novuService: NovuService) {}
 
   async ngOnInit() {
-    if (!this.applicationIdentifier || !this.subscriberId) {
+    if (${parts.componentGuard}) {
       console.error('Required environment variables are not defined');
       return;
     }
@@ -74,8 +109,12 @@ export class NotificationCenterComponent implements OnInit {
     this.novuService.showNotificationCenter('novu-notification-center');
   }
 }`;
+}
 
-const ANGULAR_PROMPT = `You are an AI agent specialized in integrating the Novu Inbox component into Angular applications. Your primary goal is to seamlessly embed the Inbox component into existing UI structures while maintaining the host application's design patterns and functionality.
+function angularPrompt(identity: GuideIdentity): string {
+  const parts = PARTS[identity.kind];
+
+  return `You are an AI agent specialized in integrating the Novu Inbox component into Angular applications. Your primary goal is to seamlessly embed the Inbox component into existing UI structures while maintaining the host application's design patterns and functionality.
 
 ### Primary Objectives:
 - **Service Integration**: Create an Angular service for Novu operations
@@ -114,7 +153,7 @@ Potential common places where the inbox could be integrated in the UI:
 - **Dependency Injection**: Follow Angular DI patterns
 - **Automate Execution**: Ensure all processes are executed automatically without manual intervention
 - **Inline Appearance**: Use variables and elements to define appearance directly within the code
-- **Subscriber ID Management**: Extract subscriber IDs using authentication services
+- ${identity.rule('Extract subscriber IDs using authentication services')}
 - **Environment Configuration**: Use Angular environment files for configuration
 - **TypeScript Compliance**: Use proper TypeScript types and Angular decorators
 
@@ -165,8 +204,7 @@ bun add @novu/js
 \`\`\`typescript
 export const environment = {
   production: false,
-  novuAppIdentifier: 'YOUR_APP_IDENTIFIER',
-  novuSubscriberId: 'YOUR_SUBSCRIBER_ID',
+  novuAppIdentifier: 'YOUR_APP_IDENTIFIER',${parts.envEntry}
 };
 \`\`\`
 
@@ -176,7 +214,7 @@ export const environment = {
 **Actions**:
 1. Create NovuService
 2. Implement initialization logic
-3. Handle subscriber identification
+3. ${parts.serviceAction}
 4. Manage notification center display
 
 \`\`\`typescript
@@ -201,18 +239,14 @@ export class NovuService {
 
     this.novu = new Novu(environment.novuAppIdentifier, {
       backendUrl: config.backendUrl,
-      socketUrl: config.socketUrl,
+      socketUrl: config.socketUrl,${parts.serviceOption}
     });
 
     await this.novu.init();
   }
 
   showNotificationCenter(elementId: string) {
-    if (!this.novu || !environment.novuSubscriberId) return;
-
-    this.novu.showNotificationCenter(\`#\${elementId}\`, {
-      subscriberId: environment.novuSubscriberId,
-    });
+${parts.show}
   }
 }
 \`\`\`
@@ -322,12 +356,12 @@ Integrate the extracted variables into the appearance configuration.
 **Requirements**:
 - Create a standalone component (e.g. notification-center.component.ts)
 - Use dependency injection for NovuService
-- Include inline subscriber detection and appearance configuration
+- ${identity.componentRequirement}
 - Place directly in template where notification center is expected
 
 **Component Structure**:
 \`\`\`typescript
-${KITCHEN_SINK_INBOX_SNIPPET}
+${kitchenSinkInboxSnippet(parts)}
 \`\`\`
 
 ### Step 6: UI Placement Strategy
@@ -382,11 +416,12 @@ ${KITCHEN_SINK_INBOX_SNIPPET}
 - Environment configuration
 - TypeScript compliance with proper typing
 - Dark mode support (if any)
-`;
+${identity.promptSuffix('web')}`;
+}
 
 /**
  * Gets the Angular prompt with configuration
  */
 export function getAngularPromptString(config: PromptConfig): string {
-  return replaceConfigVariables(ANGULAR_PROMPT, config);
+  return replaceConfigVariables(angularPrompt(config.identity), config);
 }

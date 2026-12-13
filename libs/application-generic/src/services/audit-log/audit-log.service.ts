@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
+import { Instrument } from '../../instrumentation';
 import { PinoLogger } from '../../logging';
 import { AUDIT_LOG_RECORDER } from '../../utils/constants';
 import type {
@@ -37,6 +38,7 @@ export class AuditLogService {
   async record(organizationId: string, build: AuditReportBuilder): Promise<void>;
   /** Records a report built up front, when the organization's changes are recorded. */
   async record(report: AuditReport): Promise<void>;
+  @Instrument()
   async record(reportOrOrganizationId: AuditReport | string, build?: AuditReportBuilder): Promise<void> {
     if (typeof reportOrOrganizationId !== 'string') {
       const { organizationId, ...report } = reportOrOrganizationId;
@@ -96,8 +98,13 @@ export class AuditLogService {
    * found organizations whose changes are recorded.
    */
   async forOrganizations(findOrganizationIds: () => Promise<string[]>): Promise<AuditScope[]> {
+    return [...(await this.logsByOrganization(findOrganizationIds)).values()];
+  }
+
+  /** `forOrganizations`, keyed by organization id, for a change whose report differs per organization. */
+  async logsByOrganization(findOrganizationIds: () => Promise<string[]>): Promise<Map<string, AuditScope>> {
     if (!this.activeRecorder()) {
-      return [];
+      return new Map();
     }
 
     let organizationIds: string[];
@@ -110,12 +117,15 @@ export class AuditLogService {
         'Audit log lookup failed; the change is not recorded'
       );
 
-      return [];
+      return new Map();
     }
 
-    const scopes = await Promise.all([...new Set(organizationIds)].map((id) => this.forOrganization(id)));
+    const ids = [...new Set(organizationIds)];
+    const scopes = await Promise.all(ids.map((id) => this.forOrganization(id)));
 
-    return scopes.filter((scope) => scope.isRecording);
+    return new Map(
+      ids.flatMap((id, index) => (scopes[index].isRecording ? [[id, scopes[index]] as [string, AuditScope]] : []))
+    );
   }
 
   private async handOver(

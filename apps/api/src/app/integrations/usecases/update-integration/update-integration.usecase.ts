@@ -15,7 +15,13 @@ import {
   IntegrationEntity,
   IntegrationRepository,
 } from '@novu/dal';
-import { AuditActionEnum, CHANNELS_WITH_PRIMARY, ControlValuesLevelEnum, type IConfigurations } from '@novu/shared';
+import {
+  AuditActionEnum,
+  CHANNELS_WITH_PRIMARY,
+  ControlValuesLevelEnum,
+  type IConfigurations,
+  isAgentInboxProvider,
+} from '@novu/shared';
 import { assertIntegrationEnvironmentScope } from '../../utils/assert-integration-environment-scope';
 import { assertValidIntegrationRules } from '../../utils/assert-integration-rules';
 import { integrationAuditView, integrationResource, integrationSecretFields } from '../../utils/integration-audit';
@@ -369,7 +375,9 @@ export class UpdateIntegration {
       hasIntegrationRules(updatePayload.rules) || hasLegacyIntegrationConditions(updatePayload.conditions);
 
     const isChannelSupportsPrimary =
-      !!existingIntegration.channel && CHANNELS_WITH_PRIMARY.includes(existingIntegration.channel);
+      !!existingIntegration.channel &&
+      CHANNELS_WITH_PRIMARY.includes(existingIntegration.channel) &&
+      !isAgentInboxProvider(existingIntegration.providerId);
     if (isActiveChanged && isChannelSupportsPrimary) {
       const { primary, priority } = await this.calculatePriorityAndPrimary({
         existingIntegration,

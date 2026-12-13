@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { SubscriberTokensRequirement } from '@novu/application-generic';
 import type { WebChatSession } from '@novu/chat-adapter-web-chat';
-import { type ISubscriberJwt, SubscriberSessionAuthMethodEnum } from '@novu/shared';
-import jwt from 'jsonwebtoken';
+import { SubscriberSessionAuthMethodEnum } from '@novu/shared';
 import { AuthService } from '../../auth/services/auth.service';
+import { SubscriberSessionVerifier } from '../../shared/services/subscriber-session-verifier.service';
 import { subscriberTokenRequiredForBearer } from '../../shared/utils/subscriber-token-required.error';
 
 /** Inbox subscriber JWT verification for web-chat POST ingress. */
@@ -11,7 +11,8 @@ import { subscriberTokenRequiredForBearer } from '../../shared/utils/subscriber-
 export class WebChatSessionVerifier {
   constructor(
     private readonly authService: AuthService,
-    private readonly subscriberTokensRequirement: SubscriberTokensRequirement
+    private readonly subscriberTokensRequirement: SubscriberTokensRequirement,
+    private readonly sessionVerifier: SubscriberSessionVerifier
   ) {}
 
   /**
@@ -35,7 +36,7 @@ export class WebChatSessionVerifier {
    * Throws `subscriber_token_required` (401) for a session without a token while the environment requires one.
    */
   async verifySession(request: Request): Promise<WebChatSession | null> {
-    const payload = this.decode(request);
+    const payload = await this.verifyBearer(request);
     if (!payload) {
       return null;
     }
@@ -64,23 +65,14 @@ export class WebChatSessionVerifier {
     };
   }
 
-  private decode(request: Request): ISubscriberJwt | null {
+  private async verifyBearer(request: Request) {
     const header = request.headers.get('authorization');
     if (!header?.toLowerCase().startsWith('bearer ')) {
-      return null;
+      return undefined;
     }
 
     const token = header.slice('Bearer '.length).trim();
-    if (!token || !process.env.JWT_SECRET) {
-      return null;
-    }
 
-    try {
-      const payload = jwt.verify(token, process.env.JWT_SECRET) as ISubscriberJwt;
-
-      return payload.aud === 'widget_user' ? payload : null;
-    } catch {
-      return null;
-    }
+    return token ? this.sessionVerifier.verify(token) : undefined;
   }
 }

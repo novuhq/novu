@@ -230,6 +230,43 @@ describe('Agent Webhook - inbound flow #novu-v2', () => {
       expect(res.status).to.equal(200);
       expect(res.text).to.contain('my-challenge-value');
     });
+
+    // Publishing creates the target environment's agent inactive, and its request URL must still verify.
+    it('should respond to the challenge while the agent is inactive', async () => {
+      await new AgentRepository().update(
+        {
+          _id: ctx.agentId,
+          _environmentId: ctx.session.environment._id,
+          _organizationId: ctx.session.organization._id,
+        },
+        { $set: { active: false } }
+      );
+      const body = JSON.stringify(buildSlackChallenge('inactive-challenge'));
+      const headers = signSlackRequest(ctx.signingSecret, Math.floor(Date.now() / 1000), body);
+
+      const res = await ctx.session.testAgent
+        .post(`/v1/agents/${ctx.agentId}/webhook/${ctx.integrationIdentifier}`)
+        .set(headers)
+        .set('content-type', 'application/json')
+        .send(body);
+
+      expect(res.status).to.equal(200);
+      expect(res.body).to.deep.equal({ challenge: 'inactive-challenge' });
+    });
+
+    it('should reject a challenge with an invalid signature', async () => {
+      const body = JSON.stringify(buildSlackChallenge('forged-challenge'));
+      const headers = signSlackRequest('wrong-secret', Math.floor(Date.now() / 1000), body);
+
+      const res = await ctx.session.testAgent
+        .post(`/v1/agents/${ctx.agentId}/webhook/${ctx.integrationIdentifier}`)
+        .set(headers)
+        .set('content-type', 'application/json')
+        .send(body);
+
+      expect(res.status).to.equal(401);
+      expect(res.text).to.not.contain('forged-challenge');
+    });
   });
 
   describe('Conversation creation', () => {

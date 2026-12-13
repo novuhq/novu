@@ -3,12 +3,14 @@ import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { SUBSCRIBER_SESSION_TYP } from '@novu/application-generic';
 import { SubscriberEntity, SubscriberRepository } from '@novu/dal';
 import { WebSocketEventEnum } from '@novu/shared';
 import { wsTestServer } from '@novu/testing';
 import { expect } from 'chai';
 import jwt from 'jsonwebtoken';
 import { io, Socket } from 'socket.io-client';
+import { fakeJwks } from '../../e2e/fake-jwks';
 import { WSGateway } from './ws.gateway';
 
 const LOG_PATH = process.env.WS_SESSION_EXPIRY_LOG ?? join(tmpdir(), 'ws-session-expiry.log');
@@ -32,22 +34,29 @@ async function createSubscriber(): Promise<SubscriberEntity> {
 }
 
 function signSession(subscriber: SubscriberEntity, exp: number, authMethod?: 'token') {
-  return jwt.sign(
-    {
-      _id: subscriber._id,
-      subscriberId: subscriber.subscriberId,
-      organizationId: subscriber._organizationId,
-      environmentId: subscriber._environmentId,
-      contextKeys: [],
-      firstName: '',
-      lastName: '',
-      email: '',
-      exp,
-      ...(authMethod && { authMethod }),
-    },
-    process.env.JWT_SECRET as string,
-    { algorithm: 'HS256', audience: 'widget_user', issuer: 'novu_api' }
-  );
+  const claims = {
+    _id: subscriber._id,
+    subscriberId: subscriber.subscriberId,
+    organizationId: subscriber._organizationId,
+    environmentId: subscriber._environmentId,
+    contextKeys: [],
+    firstName: '',
+    lastName: '',
+    email: '',
+    exp,
+    aud: 'widget_user',
+    iss: 'novu_api',
+  };
+  if (!authMethod) {
+    return jwt.sign(claims, process.env.JWT_SECRET as string, { algorithm: 'HS256' });
+  }
+
+  const { kid, privateKey } = fakeJwks.signingKey;
+
+  return jwt.sign({ ...claims, authMethod, scope: [] }, privateKey, {
+    algorithm: 'ES256',
+    header: { alg: 'ES256', typ: SUBSCRIBER_SESSION_TYP, kid },
+  });
 }
 
 function nowInSeconds() {

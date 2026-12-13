@@ -3,34 +3,17 @@ import type { ReactNode } from 'react';
 import { RiArrowRightSLine } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
 import { UPGRADE_CTA_LABEL, usePlanUpgradeClick } from '@/components/billing/use-plan-upgrade-click';
+import { NoticeStrip, type NoticeTone, noticeActionClassName } from '@/components/notice-strip';
 import { LinkButton, Icon as LinkButtonIcon } from '@/components/primitives/button-link';
 import { useContactSupport } from '@/hooks/use-contact-support';
 import { formatShortDate } from '@/utils/format-date';
-import { cn } from '@/utils/ui';
 import { isNearingOverageLimit, OVERAGE_WARNING_RATIO } from './usage-limits-view';
 import { useUsageLimitsView } from './use-usage-limits-view';
 
-type UsageNoticeTone = 'paused' | 'warning';
-
-const NOTICE_TONE_CLASS_NAME: Record<UsageNoticeTone, { strip: string; action: string }> = {
-  paused: {
-    strip: 'bg-error-base text-static-white',
-    action: 'text-static-white',
-  },
-  warning: {
-    strip: 'bg-warning-base text-static-black',
-    action: 'text-static-black',
-  },
-};
-
 const OVERAGE_WARNING_PERCENT = Math.round(OVERAGE_WARNING_RATIO * 100);
 
-function getNoticeActionClassName(tone: UsageNoticeTone): string {
-  return cn('text-label-xs gap-0.5', NOTICE_TONE_CLASS_NAME[tone].action);
-}
-
 type UsageNoticeStripProps = {
-  tone: UsageNoticeTone;
+  tone: NoticeTone;
   message: string;
   primaryAction?: ReactNode;
 };
@@ -39,28 +22,30 @@ function UsageNoticeStrip({ tone, message, primaryAction }: UsageNoticeStripProp
   const contactSupport = useContactSupport();
 
   return (
-    <div
-      className={cn(
-        NOTICE_TONE_CLASS_NAME[tone].strip,
-        'text-label-xs flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 bg-[linear-gradient(180deg,rgba(255,255,255,0.24)_0%,rgba(255,255,255,0)_100%)] px-3 py-1.5 text-center'
-      )}
-    >
-      <span>{message}</span>
-      <div className="flex items-center gap-1.5">
-        {primaryAction}
-        {primaryAction && <span aria-hidden="true">·</span>}
-        <LinkButton variant="modifiable" size="sm" className={getNoticeActionClassName(tone)} onClick={contactSupport}>
+    <NoticeStrip
+      tone={tone}
+      actions={[
+        primaryAction,
+        <LinkButton
+          key="contact-support"
+          variant="modifiable"
+          size="sm"
+          className={noticeActionClassName(tone)}
+          onClick={contactSupport}
+        >
           Contact support
-        </LinkButton>
-      </div>
-    </div>
+        </LinkButton>,
+      ].filter(Boolean)}
+    >
+      {message}
+    </NoticeStrip>
   );
 }
 
-function EditLimitsAction({ tone }: { tone: UsageNoticeTone }) {
+function EditLimitsAction({ tone }: { tone: NoticeTone }) {
   return (
     // `asChild` keeps only the first child, so the icon goes inside the link instead of `trailingIcon`.
-    <LinkButton asChild variant="modifiable" size="sm" className={getNoticeActionClassName(tone)}>
+    <LinkButton asChild variant="modifiable" size="sm" className={noticeActionClassName(tone)}>
       <Link to={USAGE_LIMITS_DASHBOARD_PATH}>
         Edit limits
         <LinkButtonIcon as={RiArrowRightSLine} />
@@ -72,9 +57,9 @@ function EditLimitsAction({ tone }: { tone: UsageNoticeTone }) {
 function PaidUsagePausedBanner({ canEdit }: { canEdit: boolean }) {
   return (
     <UsageNoticeStrip
-      tone="paused"
+      tone="error"
       message="You've hit your usage limit. Your included usage and allowed overages have been fully used. New workflow runs are currently paused."
-      primaryAction={canEdit && <EditLimitsAction tone="paused" />}
+      primaryAction={canEdit && <EditLimitsAction tone="error" />}
     />
   );
 }
@@ -95,13 +80,13 @@ function FreeUsagePausedBanner({ resetsAt }: { resetsAt: string | null }) {
 
   return (
     <UsageNoticeStrip
-      tone="paused"
+      tone="error"
       message={`You've used all workflow runs included in your plan. New workflow runs are paused until your usage resets${resetSuffix}.`}
       primaryAction={
         <LinkButton
           variant="modifiable"
           size="sm"
-          className={getNoticeActionClassName('paused')}
+          className={noticeActionClassName('error')}
           trailingIcon={RiArrowRightSLine}
           onClick={planUpgradeClick}
         >
@@ -117,13 +102,13 @@ function TrialUsagePausedBanner() {
 
   return (
     <UsageNoticeStrip
-      tone="paused"
+      tone="error"
       message="You've used all workflow runs included in your trial. New workflow runs are paused. Upgrade to keep sending."
       primaryAction={
         <LinkButton
           variant="modifiable"
           size="sm"
-          className={getNoticeActionClassName('paused')}
+          className={noticeActionClassName('error')}
           trailingIcon={RiArrowRightSLine}
           onClick={planUpgradeClick}
         >

@@ -104,6 +104,30 @@ describe('UpdatePreferences', () => {
     }
   });
 
+  it('should read the subscriber from the primary', async () => {
+    const command = {
+      environmentId: 'env-1',
+      organizationId: 'org-1',
+      subscriberId: 'test-mockSubscriber',
+      contextKeys: [],
+      level: PreferenceLevelEnum.GLOBAL,
+      chat: true,
+      includeInactiveChannels: false,
+    };
+
+    subscriberRepositoryMock.findBySubscriberId.resolves(mockedSubscriber);
+    getSubscriberGlobalPreferenceMock.execute.resolves(mockedGlobalPreference);
+
+    await updatePreferences.execute(command);
+
+    expect(subscriberRepositoryMock.findBySubscriberId.lastCall.args).to.deep.equal([
+      command.environmentId,
+      command.subscriberId,
+      false,
+      '_id',
+    ]);
+  });
+
   it('should update subscriber preference', async () => {
     const command = {
       environmentId: 'env-1',

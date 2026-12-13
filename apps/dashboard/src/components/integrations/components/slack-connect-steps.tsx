@@ -1,5 +1,5 @@
 import { SlackConnectButton } from '@novu/react';
-import { ChannelTypeEnum, EnvironmentTypeEnum, isAgentInboxProvider } from '@novu/shared';
+import { ChannelTypeEnum, isAgentInboxProvider } from '@novu/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { sendSlackTestMessage } from '@/api/integrations';
@@ -11,7 +11,9 @@ import { InlineToast } from '@/components/primitives/inline-toast';
 import { showErrorToast, showSuccessToast } from '@/components/primitives/sonner-helpers';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useFetchIntegrations } from '@/hooks/use-fetch-integrations';
+import { useInboxAuth } from '@/hooks/use-inbox-auth';
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
+import { INBOX_IDENTITY, type InboxAuth } from '@/utils/subscriber-token-setup';
 
 const SLACK_REACT_PACKAGE = '@novu/react';
 const ADD_TO_SLACK_LABEL = 'Add to Slack ↗';
@@ -23,8 +25,7 @@ const DEFAULT_SOCKET_URL = 'https://ws.novu.co';
 type SnippetOptions = {
   integrationIdentifier: string;
   applicationIdentifier: string;
-  /** The environment checks a subscriber hash (Inbox HMAC), so the provider needs one from the server. */
-  requiresHmac: boolean;
+  auth: InboxAuth;
 };
 
 /**
@@ -41,12 +42,6 @@ function getServerProps(): string[] {
   ].filter(Boolean);
 }
 
-const HMAC_INSTRUCTIONS =
-  'compute subscriberHash on the server as the hex HMAC-SHA256 of the subscriber id, keyed with the Novu secret key from an environment variable (NOVU_SECRET_KEY), and pass it to the client. Never put the secret key in browser code. Docs: https://docs.novu.co/platform/inbox/prepare-for-production';
-const HMAC_SNIPPET_COMMENT = `
-// This environment requires HMAC: compute subscriberHash on your server (HMAC-SHA256 of the subscriber id,
-// keyed with your Novu secret key) and pass it in. Never put the secret key in browser code.`;
-
 /**
  * A JSX attribute for a value from the integration. JSX strings take no escapes, so anything beyond plain identifier
  * characters goes in as a JSON string expression instead.
@@ -60,24 +55,19 @@ function templateLiteralText(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
 }
 
-function buildSlackConnectSnippet({
-  integrationIdentifier,
-  applicationIdentifier,
-  requiresHmac,
-}: SnippetOptions): string {
+function buildSlackConnectSnippet({ integrationIdentifier, applicationIdentifier, auth }: SnippetOptions): string {
+  const identity = INBOX_IDENTITY[auth].slack;
   const providerProps = [
     jsxAttribute('applicationIdentifier', applicationIdentifier),
-    'subscriberId={subscriberId}',
-    ...(requiresHmac ? ['subscriberHash={subscriberHash}'] : []),
+    ...identity.providerProps,
     ...getServerProps(),
   ]
     .map((prop) => `  ${prop}`)
     .join('\n');
-  const hmacComment = requiresHmac ? HMAC_SNIPPET_COMMENT : '';
 
   return `import { NovuProvider, SlackConnectButton } from '${SLACK_REACT_PACKAGE}';
 
-// Render it for the signed-in user: each user connects their own Slack workspace.${hmacComment}
+// Render it for the signed-in user: each user connects their own Slack workspace.${identity.snippetComment}
 // connectionIdentifier keeps one connection per Slack integration, so another Slack app's button never reuses it.
 const subscriberId = 'YOUR_SUBSCRIBER_ID';
 
@@ -91,32 +81,23 @@ ${providerProps}
 </NovuProvider>;`;
 }
 
-function buildSlackConnectPrompt({
-  integrationIdentifier,
-  applicationIdentifier,
-  requiresHmac,
-}: SnippetOptions): string {
+function buildSlackConnectPrompt({ integrationIdentifier, applicationIdentifier, auth }: SnippetOptions): string {
   const serverProps = getServerProps();
   const serverRequirement = serverProps.length
     ? `\n- Also pass ${serverProps.join(' and ')} to <NovuProvider>: they point it at this Novu server.`
     : '';
-  const hmacRequirement = requiresHmac
-    ? `\n- This environment requires HMAC: ${HMAC_INSTRUCTIONS} Pass it to <NovuProvider> as subscriberHash.`
-    : '';
-  const scope = requiresHmac
-    ? 'Change the frontend, plus one server endpoint or loader for the subscriber hash'
-    : 'This is a frontend change only';
+  const identity = INBOX_IDENTITY[auth].slack;
 
   return `Add the Novu SlackConnectButton from @novu/react to my app so each of my users can connect their own Slack workspace and get notifications there.
 
-Context: the Slack integration already exists in Novu. ${scope}: do NOT run the Novu CLI or keyless mode.
+Context: the Slack integration already exists in Novu. ${identity.scope}: do NOT run the Novu CLI or keyless mode.
 
 Requirements:
 - Install @novu/react with my project's package manager.
 - Render <SlackConnectButton /> inside a <NovuProvider> configured for the signed-in user.
 - Use applicationIdentifier="${applicationIdentifier}" and integrationIdentifier="${integrationIdentifier}". Read applicationIdentifier from an environment variable rather than hardcoding it.
-- Pass the signed-in user's id as subscriberId, from my app's existing auth; don't hardcode it.
-- Pass connectionIdentifier as \`chconn-slack-${templateLiteralText(integrationIdentifier)}-\${subscriberId}\`, so each Slack integration keeps its own connection per user.${serverRequirement}${hmacRequirement}
+- Take the signed-in user's id from my app's existing auth; don't hardcode it.${identity.userIdUsage}
+- Pass connectionIdentifier as \`chconn-slack-${templateLiteralText(integrationIdentifier)}-\${subscriberId}\`, so each Slack integration keeps its own connection per user.${serverRequirement}${identity.requirement}
 - Follow my app's framework, routing, styling and TypeScript conventions, and put the button somewhere sensible, such as notification settings.
 
 Reference: https://docs.novu.co/platform/integrations/chat/slack`;
@@ -299,11 +280,12 @@ function useSnippetOptions({
       !isAgentInboxProvider(item.providerId)
   );
   const savedHmac = inbox?.credentials?.hmac;
+  const auth = useInboxAuth(environment, typeof savedHmac === 'boolean' ? savedHmac : undefined);
 
   return {
     integrationIdentifier: integrationIdentifier?.trim() || INTEGRATION_IDENTIFIER_PLACEHOLDER,
     applicationIdentifier: applicationIdentifier || APPLICATION_IDENTIFIER_PLACEHOLDER,
-    requiresHmac: typeof savedHmac === 'boolean' ? savedHmac : environment?.type === EnvironmentTypeEnum.PROD,
+    auth,
   };
 }
 

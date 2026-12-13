@@ -1,7 +1,12 @@
 import { Liquid } from 'liquidjs';
 import { describe, expect, it } from 'vitest';
 import { renderLiquidJson } from './compile-json-control-values';
-import { createLiquidEngine, defaultOutputEscape, stringifyDataStructureWithSingleQuotes } from './liquid.utils';
+import {
+  createLiquidEngine,
+  defaultOutputEscape,
+  LIQUID_ENGINE_LIMITS,
+  stringifyDataStructureWithSingleQuotes,
+} from './liquid.utils';
 
 describe('createLiquidEngine', () => {
   it('should create a Liquid instance with default configuration', () => {
@@ -31,6 +36,59 @@ describe('createLiquidEngine', () => {
       const engine = createLiquidEngine({ root: [process.cwd()], partials: [process.cwd()] });
 
       await expect(engine.parseAndRender("{% render 'package.json' %}", {})).rejects.toThrow(/ENOENT/);
+    });
+  });
+
+  describe('DoS limits', () => {
+    it('should stop an unbounded render with the default render limit', async () => {
+      const engine = createLiquidEngine();
+      const template = '{% for a in (1..100000) %}{% for b in (1..100000) %}{{ b }}{% endfor %}{% endfor %}';
+      const startedAt = Date.now();
+
+      await expect(engine.parseAndRender(template, {})).rejects.toThrow(/template render limit exceeded/);
+      expect(Date.now() - startedAt).toBeLessThan(LIQUID_ENGINE_LIMITS.renderLimit + 1_000);
+    });
+
+    it('should stop a huge range with the memory limit', async () => {
+      const engine = createLiquidEngine();
+
+      await expect(engine.parseAndRender('{% for i in (1..1000000000) %}{% endfor %}', {})).rejects.toThrow(
+        /memory alloc limit exceeded/
+      );
+    });
+
+    it('should reject templates over the parse limit', () => {
+      const engine = createLiquidEngine();
+
+      expect(() => engine.parse('a'.repeat(LIQUID_ENGINE_LIMITS.parseLimit + 1))).toThrow(
+        /parse length limit exceeded/
+      );
+    });
+
+    it('should not let options loosen or remove the limits', () => {
+      const engine = createLiquidEngine({ parseLimit: Infinity, renderLimit: Infinity, memoryLimit: 1e12 });
+
+      expect(engine.options.parseLimit).toBe(LIQUID_ENGINE_LIMITS.parseLimit);
+      expect(engine.options.renderLimit).toBe(LIQUID_ENGINE_LIMITS.renderLimit);
+      expect(engine.options.memoryLimit).toBe(LIQUID_ENGINE_LIMITS.memoryLimit);
+    });
+
+    it('should let options tighten the limits', async () => {
+      const engine = createLiquidEngine({ renderLimit: 50 });
+
+      expect(engine.options.renderLimit).toBe(50);
+      await expect(
+        engine.parseAndRender('{% for a in (1..100000) %}{% for b in (1..100000) %}{% endfor %}{% endfor %}', {})
+      ).rejects.toThrow(/template render limit exceeded/);
+    });
+
+    it('should still render normal templates', async () => {
+      const engine = createLiquidEngine();
+      const items = Array.from({ length: 1_000 }, (_, i) => ({ name: `item ${i}` }));
+
+      const result = await engine.parseAndRender('{% for item in items %}{{ item.name }},{% endfor %}', { items });
+
+      expect(result.split(',')).toHaveLength(1_001);
     });
   });
 
