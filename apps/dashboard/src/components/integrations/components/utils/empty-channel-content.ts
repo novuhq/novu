@@ -72,7 +72,7 @@ export const EMPTY_CHANNEL_CONTENT: Record<ChannelTypeEnum, EmptyChannelContent>
       'Tool steps in your workflows are skipped until a provider is connected. Page on-call with PagerDuty or Opsgenie, or call any endpoint with a webhook.',
     actionLabel: 'Add tool provider',
     docsUrl: 'https://docs.novu.co/platform/integrations',
-    docsLabel: 'Integration docs',
+    docsLabel: 'How tool works',
     providers: [ToolProviderIdEnum.PagerDuty, ToolProviderIdEnum.Opsgenie, ToolProviderIdEnum.Webhook],
   },
 };
