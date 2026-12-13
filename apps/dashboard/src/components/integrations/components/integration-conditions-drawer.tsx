@@ -37,6 +37,10 @@ type IntegrationConditionsDrawerProps = {
   setValue: UseFormSetValue<IntegrationFormData>;
   legacyConditions?: IMessageFilter[];
   isReadOnly?: boolean;
+  /** `row` is the general settings row in the integration drawer: a title, a description and the condition count. */
+  trigger?: 'action' | 'row';
+  /** Names the provider in the `row` description. */
+  providerName?: string;
 };
 
 type ConditionsFormValues = {
@@ -48,6 +52,8 @@ export function IntegrationConditionsDrawer({
   setValue,
   legacyConditions,
   isReadOnly,
+  trigger = 'action',
+  providerName,
 }: IntegrationConditionsDrawerProps) {
   const rules = useWatch({ control, name: 'rules' });
   const primary = useWatch({ control, name: 'primary' });
@@ -112,18 +118,37 @@ export function IntegrationConditionsDrawer({
 
   return (
     <>
-      <Button
-        type="button"
-        variant="secondary"
-        mode="ghost"
-        className={cn(SIDEPANEL_ACTION_ROW_CLASS, 'border-t border-stroke-soft')}
-        leadingIcon={RiGuideFill}
-        trailingIcon={RiArrowRightSLine}
-        onClick={() => handleOpenChange(true)}
-      >
-        Integration conditions
-        <span className="text-text-soft ml-auto">{conditionsCount > 0 ? conditionsCount : ''}</span>
-      </Button>
+      {trigger === 'row' ? (
+        <button
+          type="button"
+          className="focus-visible:ring-stroke-strong group/conditions flex w-full items-center gap-2 rounded-md py-1 text-left outline-none focus-visible:ring-2"
+          onClick={() => handleOpenChange(true)}
+        >
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="text-label-sm text-text-strong">Integration conditions</span>
+            <span className="text-paragraph-xs text-text-sub">
+              Use {providerName || 'this integration'} only when the conditions match.
+            </span>
+          </span>
+          <span className="text-label-xs text-text-sub group-hover/conditions:text-text-strong flex shrink-0 items-center gap-1">
+            {conditionsCount > 0 ? `${conditionsCount} condition${conditionsCount === 1 ? '' : 's'}` : 'No conditions'}
+            <RiArrowRightSLine className="size-5" />
+          </span>
+        </button>
+      ) : (
+        <Button
+          type="button"
+          variant="secondary"
+          mode="ghost"
+          className={cn(SIDEPANEL_ACTION_ROW_CLASS, 'border-t border-stroke-soft')}
+          leadingIcon={RiGuideFill}
+          trailingIcon={RiArrowRightSLine}
+          onClick={() => handleOpenChange(true)}
+        >
+          Integration conditions
+          <span className="text-text-soft ml-auto">{conditionsCount > 0 ? conditionsCount : ''}</span>
+        </Button>
+      )}
 
       <NonModalSheet open={isOpen} onOpenChange={handleOpenChange} className="w-full sm:max-w-[600px]">
         <header className="flex h-12 w-full shrink-0 items-center gap-2.5 border-b py-4 pl-3 pr-12">

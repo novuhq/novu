@@ -772,6 +772,41 @@ export function IntegrationSettings({
               description={`This is a demo ${provider.channel.toLowerCase()} integration intended for testing purposes only. It is limited to 300 notifications per month.`}
             />
           )}
+          <SettingsSection title="General settings" defaultOpen>
+            <GeneralSettings
+              layout="manage"
+              onRequestPrimary={onRequestPrimary}
+              control={control}
+              setValue={setValue}
+              mode={mode}
+              isReadOnly={isReadOnly}
+              hidePrimarySelector={!isChannelSupportPrimary}
+              disabledPrimaryReason={primaryLockReason}
+              configurations={provider.configurations}
+              integrationId={integration?._id}
+              isDemo={isDemo}
+              provider={provider}
+              formData={form.getValues()}
+              onAutoConfigureSuccess={(updatedIntegration) => {
+                setValue('configurations', updatedIntegration.configurations as Record<string, string>);
+                setValue('credentials', updatedIntegration.credentials as Record<string, string>);
+                setValue('name', updatedIntegration.name);
+                setValue('identifier', updatedIntegration.identifier);
+                setValue('active', updatedIntegration.active);
+                setValue('primary', updatedIntegration.primary ?? false);
+              }}
+              conditions={
+                <IntegrationConditionsDrawer
+                  trigger="row"
+                  providerName={provider.displayName}
+                  control={control}
+                  setValue={setValue}
+                  legacyConditions={integration?.conditions}
+                  isReadOnly={isReadOnly}
+                />
+              }
+            />
+          </SettingsSection>
           {hasCredentialFields && (
             <Protect permission={PermissionsEnum.INTEGRATION_WRITE}>
               <SettingsSection
@@ -796,38 +831,6 @@ export function IntegrationSettings({
               </SettingsSection>
             </Protect>
           )}
-          <SettingsSection title="General settings" defaultOpen={!hasCredentialFields}>
-            <div className="flex flex-col gap-3">
-              <GeneralSettings
-                onRequestPrimary={onRequestPrimary}
-                control={control}
-                setValue={setValue}
-                mode={mode}
-                isReadOnly={isReadOnly}
-                hidePrimarySelector={!isChannelSupportPrimary}
-                disabledPrimaryReason={primaryLockReason}
-                configurations={provider.configurations}
-                integrationId={integration?._id}
-                isDemo={isDemo}
-                provider={provider}
-                formData={form.getValues()}
-                onAutoConfigureSuccess={(updatedIntegration) => {
-                  setValue('configurations', updatedIntegration.configurations as Record<string, string>);
-                  setValue('credentials', updatedIntegration.credentials as Record<string, string>);
-                  setValue('name', updatedIntegration.name);
-                  setValue('identifier', updatedIntegration.identifier);
-                  setValue('active', updatedIntegration.active);
-                  setValue('primary', updatedIntegration.primary ?? false);
-                }}
-              />
-              <IntegrationConditionsDrawer
-                control={control}
-                setValue={setValue}
-                legacyConditions={integration?.conditions}
-                isReadOnly={isReadOnly}
-              />
-            </div>
-          </SettingsSection>
         </FormRoot>
       </Form>
     );
