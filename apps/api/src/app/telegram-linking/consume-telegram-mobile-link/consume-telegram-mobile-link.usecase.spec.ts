@@ -15,10 +15,12 @@ describe('ConsumeTelegramMobileLink', () => {
 
   function makeUsecase({
     credentials = {},
+    verificationError,
     configure = sinon.stub().resolves({ botUsername: 'atlas_bot', webhookUrl: 'https://api.test/webhook' }),
     update = sinon.stub().resolves({ matched: 1, modified: 1 }),
   }: {
     credentials?: Record<string, string>;
+    verificationError?: { message: string; checkedAt: string };
     configure?: sinon.SinonStub;
     update?: sinon.SinonStub;
   } = {}) {
@@ -29,6 +31,7 @@ describe('ConsumeTelegramMobileLink', () => {
         identifier: 'telegram-atlas',
         providerId: ChatProviderIdEnum.Telegram,
         credentials,
+        verificationError,
       }),
       update,
     };
@@ -142,6 +145,24 @@ describe('ConsumeTelegramMobileLink', () => {
       await failure(usecase);
 
       expect(update.secondCall.args[1]).to.deep.equal({ $set: { 'credentials.apiToken': 'earlier-encrypted-token' } });
+    });
+
+    it('puts back the rejection kept for the earlier token along with it', async () => {
+      const update = sinon.stub().resolves({ matched: 1, modified: 1 });
+      const verificationError = { message: 'Unauthorized', checkedAt: '2026-12-01T00:00:00.000Z' };
+      const { usecase } = makeUsecase({
+        update,
+        credentials: { apiToken: 'earlier-encrypted-token' },
+        verificationError,
+        configure: sinon.stub().rejects(refused),
+      });
+
+      await failure(usecase);
+
+      expect(update.firstCall.args[1].$unset).to.deep.equal({ verificationError: '' });
+      expect(update.secondCall.args[1]).to.deep.equal({
+        $set: { 'credentials.apiToken': 'earlier-encrypted-token', verificationError },
+      });
     });
 
     it('gives the link back and passes on what Telegram said', async () => {

@@ -51,7 +51,7 @@ export class ConsumeTelegramMobileLink {
           _environmentId: payload.env,
           _organizationId: payload.org,
         },
-        '_id identifier name providerId credentials'
+        '_id identifier name providerId credentials verificationError'
       );
 
       if (!integration) {
@@ -159,11 +159,15 @@ export class ConsumeTelegramMobileLink {
    * a token that another setup saved in the meantime.
    */
   private async takeBackBotToken(
-    integration: Pick<IntegrationEntity, '_id' | 'credentials'>,
+    integration: Pick<IntegrationEntity, '_id' | 'credentials' | 'verificationError'>,
     payload: TelegramMobileLinkTokenPayload,
     savedToken: string
   ): Promise<void> {
     const previousToken = integration.credentials?.apiToken;
+    // Saving the new token cleared a kept rejection; the old token comes back, so its rejection does too.
+    const previousError = integration.verificationError;
+    const restoreToken = previousToken ? { 'credentials.apiToken': previousToken } : undefined;
+    const restore = { ...restoreToken, ...(previousError ? { verificationError: previousError } : {}) };
 
     try {
       await this.integrationRepository.update(
@@ -173,7 +177,10 @@ export class ConsumeTelegramMobileLink {
           _organizationId: payload.org,
           'credentials.apiToken': savedToken,
         },
-        previousToken ? { $set: { 'credentials.apiToken': previousToken } } : { $unset: { 'credentials.apiToken': '' } }
+        {
+          ...(Object.keys(restore).length ? { $set: restore } : {}),
+          ...(previousToken ? {} : { $unset: { 'credentials.apiToken': '' } }),
+        }
       );
     } catch (err) {
       this.logger.error(`Telegram mobile setup bot token rollback failed: ${(err as Error).message}`);
