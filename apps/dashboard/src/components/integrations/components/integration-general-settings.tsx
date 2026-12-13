@@ -114,7 +114,7 @@ export function GeneralSettings({
           <ToggleRow
             htmlFor="active"
             title="Active"
-            description={`Turn off to pause ${channel ? `${channel} ` : ''}steps without removing credentials.`}
+            description="Turn off to stop sending through this integration without removing credentials."
             control={activeSwitch}
           />
         ) : (
