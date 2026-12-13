@@ -235,6 +235,94 @@ jobs:
       runner: ${{ github.event.inputs.runner }}
     secrets: inherit
 
+  # Starts the Claude "US prod post-deploy monitor" routine once prod-us has
+  # shipped. It compares New Relic errors, logs and golden metrics before and
+  # after the deploy and reports back, so there's a health read on prod-us
+  # before the remaining regions are approved. Skipped until the
+  # ROUTINE_FIRE_URL and ROUTINE_FIRE_TOKEN secrets are set, and never fails
+  # the deploy.
+  post_deploy_monitor:
+    name: Trigger post-deploy monitor (prod-us)
+    needs: [prepare-matrix, wave-1]
+    if: |
+      !cancelled() &&
+      needs.wave-1.result == 'success' &&
+      (
+        github.event.inputs.environment == 'production' ||
+        github.event.inputs.environment == 'production-us'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    continue-on-error: true
+    steps:
+      - name: Fire the post-deploy monitor routine
+        env:
+          ROUTINE_FIRE_URL: ${{ secrets.ROUTINE_FIRE_URL }}
+          ROUTINE_FIRE_TOKEN: ${{ secrets.ROUTINE_FIRE_TOKEN }}
+          DEPLOY_ENVIRONMENT: ${{ github.event.inputs.environment }}
+          DEPLOY_SERVICES: ${{ needs.prepare-matrix.outputs.build_services }}
+          DEPLOY_API: ${{ github.event.inputs.deploy_api }}
+          DEPLOY_WORKER: ${{ github.event.inputs.deploy_worker }}
+          DEPLOY_WS: ${{ github.event.inputs.deploy_ws }}
+          DEPLOY_WEBHOOK: ${{ github.event.inputs.deploy_webhook }}
+          DEPLOY_INBOUND_MAIL: ${{ github.event.inputs.deploy_inbound_mail }}
+          DEPLOY_THALAMUS_OBSERVER: ${{ github.event.inputs.deploy_thalamus_observer }}
+          DEPLOY_SOCKET_WORKER: ${{ github.event.inputs.deploy_socket_worker }}
+          DEPLOY_MCP_SERVER: ${{ github.event.inputs.deploy_mcp_server }}
+          DEPLOY_SHA: ${{ github.sha }}
+          DEPLOY_REF: ${{ github.ref_name }}
+          DEPLOY_ACTOR: ${{ github.actor }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$ROUTINE_FIRE_URL" ] || [ -z "$ROUTINE_FIRE_TOKEN" ]; then
+            echo "::notice::ROUTINE_FIRE_URL or ROUTINE_FIRE_TOKEN is not set; skipping the post-deploy monitor."
+            exit 0
+          fi
+
+          selected=""
+          for pair in \
+            "api:$DEPLOY_API" "worker:$DEPLOY_WORKER" "ws:$DEPLOY_WS" "webhook:$DEPLOY_WEBHOOK" \
+            "inbound-mail:$DEPLOY_INBOUND_MAIL" "thalamus-observer:$DEPLOY_THALAMUS_OBSERVER" \
+            "socket-worker:$DEPLOY_SOCKET_WORKER" "mcp-server:$DEPLOY_MCP_SERVER"; do
+            if [ "${pair#*:}" = "true" ]; then
+              selected="${selected:+$selected, }${pair%%:*}"
+            fi
+          done
+
+          finished_at="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          text="US prod deployment finished (prod-us, us-east-1).
+          Environment input: ${DEPLOY_ENVIRONMENT}
+          Services deployed: ${selected:-none}
+          ECS images built: ${DEPLOY_SERVICES}
+          Commit: ${DEPLOY_SHA} (ref ${DEPLOY_REF})
+          Deployed by: ${DEPLOY_ACTOR}
+          Finished at: ${finished_at}
+          Workflow run: ${RUN_URL}
+          Analyze this deployment."
+
+          body="$(jq -n --arg text "$text" '{text: $text}')"
+
+          status="$(curl -sS -o response.json -w '%{http_code}' --max-time 30 \
+            -X POST "$ROUTINE_FIRE_URL" \
+            -H "Authorization: Bearer $ROUTINE_FIRE_TOKEN" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
+            -H "Content-Type: application/json" \
+            --data "$body")" || status="000"
+
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::warning::Post-deploy monitor routine was not started (HTTP $status)."
+            cat response.json 2>/dev/null || true
+            exit 0
+          fi
+
+          session_url="$(jq -r '.claude_code_session_url // empty' response.json)"
+          echo "Post-deploy monitor started: ${session_url:-see claude.ai/code/routines}"
+          if [ -n "$session_url" ]; then
+            echo "Post-deploy monitor session: $session_url" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   sentry_release:
     needs: [prepare-matrix, wave-1]
     if: |
