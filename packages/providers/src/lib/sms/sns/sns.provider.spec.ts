@@ -1,6 +1,7 @@
 import { SNSClient } from '@aws-sdk/client-sns';
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { AWS_ROLE_NOT_ASSUMED_MESSAGE, AwsRoleAssumeError } from '../../../utils/aws-role-credentials';
 import { SNSSmsProvider } from './sns.provider';
 
 afterEach(() => {
@@ -181,4 +182,28 @@ test('checkDestination throws errors other than a denied action', async () => {
   });
 
   await expect(new SNSSmsProvider(CONFIG).checkDestination('+14155550132')).rejects.toThrow('InvalidClientTokenId');
+});
+
+test('verifyCredentials is invalid, naming the trust policy, when AWS refuses the IAM role', async () => {
+  mockSns({ GetSMSSandboxAccountStatusCommand: new AwsRoleAssumeError(AWS_ROLE_NOT_ASSUMED_MESSAGE, true, 403) });
+
+  const response = await new SNSSmsProvider({
+    roleArn: 'arn:aws:iam::123456789012:role/Novu-SNS',
+    externalId: 'org_1',
+    region: 'test-1',
+  }).verifyCredentials();
+
+  expect(response).toEqual({ status: 'invalid', message: AWS_ROLE_NOT_ASSUMED_MESSAGE });
+});
+
+test('verifyCredentials is unreachable when AWS could not be asked for the role session', async () => {
+  mockSns({ GetSMSSandboxAccountStatusCommand: new AwsRoleAssumeError('unreachable', false) });
+
+  const response = await new SNSSmsProvider({
+    roleArn: 'arn:aws:iam::123456789012:role/Novu-SNS',
+    externalId: 'org_1',
+    region: 'test-1',
+  }).verifyCredentials();
+
+  expect(response.status).toBe('unreachable');
 });

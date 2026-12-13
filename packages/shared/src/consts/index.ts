@@ -3,6 +3,7 @@ export * from './agent-content-flagged';
 export * from './agent-inbox-analytics';
 export * from './agent-platform-events';
 export * from './agents-org-funnel';
+export * from './aws-auth-methods';
 export * from './aws-claude-regions';
 export * from './connect-claim';
 export * from './copilot-events';

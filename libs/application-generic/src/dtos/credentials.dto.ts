@@ -1,5 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { ICredentials, TWILIO_AUTH_METHODS, TwilioAuthMethod } from '@novu/shared';
+import {
+  AWS_AUTH_METHODS,
+  AWS_ROLE_ARN_PATTERN,
+  AwsAuthMethod,
+  ICredentials,
+  TWILIO_AUTH_METHODS,
+  TwilioAuthMethod,
+} from '@novu/shared';
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsEmail, IsIn, IsObject, IsOptional, IsString, Matches, ValidateIf } from 'class-validator';
 import { TransformToBoolean } from '../decorators/to-boolean';
@@ -40,13 +47,28 @@ export class CredentialsDto implements ICredentials {
   @ApiPropertyOptional({
     description:
       'Twilio: `apiKey` authenticates with `apiKey` (API Key SID) and `secretKey` (API Key Secret) ' +
-      'on behalf of `accountSid`. When omitted, `token` (Auth Token) is used.',
-    enum: [...TWILIO_AUTH_METHODS],
+      'on behalf of `accountSid`. When omitted, `token` (Auth Token) is used. ' +
+      'Amazon SES and SNS: `iamRole` has Novu assume `roleArn`. When omitted, `apiKey` (access key ID) and ' +
+      '`secretKey` are used.',
+    enum: [...TWILIO_AUTH_METHODS, ...AWS_AUTH_METHODS],
   })
   @IsString()
-  @IsIn(TWILIO_AUTH_METHODS)
+  @IsIn([...TWILIO_AUTH_METHODS, ...AWS_AUTH_METHODS])
   @IsOptional()
-  authMethod?: TwilioAuthMethod;
+  authMethod?: TwilioAuthMethod | AwsAuthMethod;
+
+  @ApiPropertyOptional({
+    description:
+      'Amazon SES and SNS with `authMethod: iamRole`: the IAM role in your AWS account that trusts Novu. ' +
+      'Novu assumes it with your organization ID as the external ID.',
+    example: 'arn:aws:iam::123456789012:role/Novu-SES',
+  })
+  @IsString()
+  @Matches(AWS_ROLE_ARN_PATTERN, {
+    message: 'roleArn must be an IAM role ARN, like arn:aws:iam::123456789012:role/Novu',
+  })
+  @IsOptional()
+  roleArn?: string;
 
   @ApiPropertyOptional()
   @IsString()

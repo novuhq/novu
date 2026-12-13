@@ -14,6 +14,8 @@ import { SetupButton, SetupStep, SetupStepperRail } from '@/components/agents/se
 import { FormControl, FormField, FormItem } from '@/components/primitives/form/form';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { Switch } from '@/components/primitives/switch';
+import { NOVU_AWS_ACCOUNT_ID } from '@/config';
+import { useAuth } from '@/context/auth/hooks';
 import { cn } from '@/utils/ui';
 import type { IntegrationFormData } from '../types';
 import { ApnsEnvironmentField, ApnsKeyPaste, ApnsKeyUpload } from './apns-key-fields';
@@ -111,6 +113,17 @@ type CredentialsGuide = {
   moreOptions?: CredentialsKeyEnum[];
   /** Fields shown only while a switch credential is on, by the switch's key (SMS Webhook's token authentication). */
   shownWhen?: Partial<Record<CredentialsKeyEnum, CredentialsKeyEnum>>;
+  /**
+   * For SES and SNS: what the guide says once "IAM role" is the authentication method. The user creates a role that
+   * trusts Novu's AWS account in place of a user with an access key, and pastes the role's ARN.
+   */
+  iamRole?: {
+    /** The role name the guide suggests. */
+    roleName: string;
+    /** The policy from the prep step, which the role gets. */
+    policyName: string;
+    credentialsDescription: string;
+  };
 };
 
 type PastedCredentials = {
@@ -184,6 +197,57 @@ const SES_SEND_POLICY = JSON.stringify(
   null,
   2
 );
+
+/**
+ * Who may assume the role: Novu's AWS account, and only when it names this organization. The external ID is what
+ * stops another Novu organization from using the role by pasting its ARN.
+ */
+function awsTrustPolicy(organizationId: string): string {
+  return JSON.stringify(
+    {
+      Version: '2012-10-17',
+      Statement: [
+        {
+          Effect: 'Allow',
+          Principal: { AWS: `arn:aws:iam::${NOVU_AWS_ACCOUNT_ID}:root` },
+          Action: 'sts:AssumeRole',
+          Condition: { StringEquals: { 'sts:ExternalId': organizationId } },
+        },
+      ],
+    },
+    null,
+    2
+  );
+}
+
+/** The guide with its IAM role steps in place of the IAM user and access key ones. */
+function withIamRole(guide: CredentialsGuide, organizationId: string): CredentialsGuide {
+  const { iamRole } = guide;
+  if (!iamRole) return guide;
+
+  return {
+    ...guide,
+    sourceStep: {
+      title: 'Create an IAM role for Novu',
+      description: () =>
+        `Create a role, choose Custom trust policy and paste the trust policy: it lets only Novu assume the role, and only for your organization. Attach “${iamRole.policyName}”, name the role “${iamRole.roleName}”, then copy its ARN.`,
+      buttonLabel: 'Open IAM roles',
+      url: 'https://console.aws.amazon.com/iam/home#/roles/create',
+      copyable: { label: 'Copy trust policy', value: awsTrustPolicy(organizationId) },
+    },
+    credentialsTitle: 'Add the role',
+    credentialsDescription: iamRole.credentialsDescription,
+    fileUpload: undefined,
+    pasted: undefined,
+    fieldOrder: [
+      CredentialsKeyEnum.AuthMethod,
+      CredentialsKeyEnum.RoleArn,
+      ...(guide.fieldOrder ?? []).filter(
+        (key) => key !== CredentialsKeyEnum.ApiKey && key !== CredentialsKeyEnum.SecretKey
+      ),
+    ],
+  };
+}
 
 /** IAM user names take no spaces or dashes other than the hyphen, so "Novu – Development" is "Novu-Development". */
 function toIamName(keyName: string): string {
@@ -340,8 +404,16 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       [CredentialsKeyEnum.ApiKey]: { placeholder: 'AKIA…' },
       [CredentialsKeyEnum.Region]: { placeholder: 'us-east-1' },
       [CredentialsKeyEnum.ConfigurationSetName]: { placeholder: 'novu-tracking' },
+      [CredentialsKeyEnum.RoleArn]: { placeholder: 'arn:aws:iam::123456789012:role/Novu-SES', description: undefined },
     },
     pasted: AWS_PASTED,
+    segmentedFields: [CredentialsKeyEnum.AuthMethod],
+    iamRole: {
+      roleName: 'Novu-SES',
+      policyName: 'Novu-SES-Send',
+      credentialsDescription:
+        'Paste the role’s ARN. The From address must be an identity verified in SES in the region you choose. A new SES account is in the sandbox and sends only to verified addresses.',
+    },
   },
   [EmailProviderIdEnum.Postmark]: {
     sourceStep: {
@@ -599,8 +671,16 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     fieldOverrides: {
       [CredentialsKeyEnum.ApiKey]: { placeholder: 'AKIA…' },
       [CredentialsKeyEnum.Region]: { displayName: 'Region', placeholder: 'us-east-1' },
+      [CredentialsKeyEnum.RoleArn]: { placeholder: 'arn:aws:iam::123456789012:role/Novu-SNS', description: undefined },
     },
     pasted: AWS_PASTED,
+    segmentedFields: [CredentialsKeyEnum.AuthMethod],
+    iamRole: {
+      roleName: 'Novu-SNS',
+      policyName: 'Novu-SNS-Publish',
+      credentialsDescription:
+        'Paste the role’s ARN and choose the region you send text messages from. A new account is in the SMS sandbox: it texts only verified numbers, under a USD 1 monthly spend limit, until you request production access in that region.',
+    },
   },
   [SmsProviderIdEnum.Twilio]: {
     sourceStep: {
@@ -783,6 +863,39 @@ function orderCredentials(credentials: IConfigCredential[], order?: CredentialsK
   return [...credentials].sort((a, b) => rank(a.key) - rank(b.key));
 }
 
+/**
+ * The guide for the provider as the form stands: SES and SNS swap their IAM user and access key steps for the IAM
+ * role ones once that method is chosen. Both list AWS regions to pick from, in either method.
+ */
+function useGuide(
+  providerId: GuidedSetupProviderId,
+  setupMode: ProviderSetupMode | undefined,
+  control: Control<IntegrationFormData>
+) {
+  const authMethod = useWatch({ control, name: `credentials.${CredentialsKeyEnum.AuthMethod}` });
+  const { currentOrganization } = useAuth();
+  const baseGuide = resolveGuide(providerId, setupMode);
+  const isIamRole = !!baseGuide.iamRole && authMethod === 'iamRole';
+  const guide = isIamRole ? withIamRole(baseGuide, currentOrganization?._id ?? '') : baseGuide;
+  const isAwsKeyUpload = baseGuide.fileUpload?.kind === 'awsAccessKey';
+
+  return {
+    guide,
+    isIamRole,
+    regionPlaceholder: {
+      text: baseGuide.fileUpload?.regionPlaceholder,
+      isListed: (isQuickSetup: boolean) => isIamRole || (isQuickSetup && isAwsKeyUpload),
+    },
+  };
+}
+
+/** The choice between ways to authenticate, for the guides that have one to lead their credentials step with. */
+function findMethodChoices(guide: CredentialsGuide, credentials: IConfigCredential[]): IConfigCredential[] {
+  if (!guide.iamRole) return [];
+
+  return credentials.filter((credential) => credential.key === CredentialsKeyEnum.AuthMethod);
+}
+
 type GuidedCredentialsSetupProps = {
   providerId: GuidedSetupProviderId;
   provider: IProviderConfig;
@@ -815,7 +928,7 @@ export function GuidedCredentialsSetup({
   setupMode,
   isReadOnly,
 }: GuidedCredentialsSetupProps) {
-  const guide = resolveGuide(providerId, setupMode);
+  const { guide, isIamRole, regionPlaceholder } = useGuide(providerId, setupMode, control);
   const { pasted } = guide;
   const [foundFields, setFoundFields] = useState<CredentialsKeyEnum[]>([]);
 
@@ -868,7 +981,7 @@ export function GuidedCredentialsSetup({
 
   // Quick setup moves the credentials only tracking needs into the tracking step; without that step they stay put.
   const trackingFields =
-    isQuickSetup && trackingGroup
+    (isQuickSetup || isIamRole) && trackingGroup
       ? shownCredentials.filter((credential) =>
           guide.tracking?.quickSetupFields?.includes(credential.key as CredentialsKeyEnum)
         )
@@ -901,13 +1014,13 @@ export function GuidedCredentialsSetup({
       );
     }
 
-    if (isQuickSetup && fileUpload.kind === 'awsAccessKey' && credential.key === CredentialsKeyEnum.Region) {
+    if (regionPlaceholder.isListed(isQuickSetup) && credential.key === CredentialsKeyEnum.Region) {
       return (
         <AwsRegionField
           key={credential.key}
           control={control}
           label={credential.displayName}
-          placeholder={fileUpload.regionPlaceholder}
+          placeholder={regionPlaceholder.text}
           isReadOnly={isReadOnly}
         />
       );
@@ -935,6 +1048,9 @@ export function GuidedCredentialsSetup({
       <CredentialSection key={credential.key} credential={credential} control={control} isReadOnly={isReadOnly} />
     );
   };
+
+  // The choice between ways to authenticate (SES and SNS: IAM role or access key) leads the step it changes.
+  const methodChoices = findMethodChoices(guide, shownCredentials);
 
   // Under the credentials: try them before connecting, once the ones the provider needs are filled in.
   const testSend = (
@@ -967,6 +1083,7 @@ export function GuidedCredentialsSetup({
           description={fileUpload.description}
           extraContent={
             <div className="flex flex-col gap-3" onPasteCapture={handlePaste}>
+              {methodChoices.map(renderField)}
               {fileUpload.kind === 'awsAccessKey' ? (
                 <AwsAccessKeyUpload
                   control={control}
@@ -991,6 +1108,7 @@ export function GuidedCredentialsSetup({
                 .filter(
                   (credential) =>
                     !fileUpload.fileKeys.includes(credential.key as CredentialsKeyEnum) &&
+                    !methodChoices.includes(credential) &&
                     !trackingFields.some((field) => field.key === credential.key)
                 )
                 .map(renderField)}

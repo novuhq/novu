@@ -51,6 +51,24 @@ A policy with all four permissions:
 - Click on the **Save** button.
 - You should now be able to send SMS notifications using **Amazon SNS** in Novu.
 
+## Connect with an IAM role instead of an access key
+
+<Note>
+  IAM role authentication is rolling out on Novu Cloud. If the **Authentication method** choice isn't shown when you connect Amazon SNS, use an access key. Self-hosted Novu uses access keys.
+</Note>
+
+With an IAM role, Novu holds no long-lived credentials for your AWS account. You create a role that trusts Novu's AWS account, and Novu assumes it for a short session each time it needs to send.
+
+- In the integration store, choose **Amazon SNS**, then **IAM role** as the authentication method.
+- In AWS IAM, create the permissions policy from the dashboard (`Novu-SNS-Publish`). It allows `sns:Publish` and the three read-only actions above.
+- Create a role with a **Custom trust policy**, and paste the trust policy the dashboard gives you. It names Novu's AWS account as the principal, and your Novu organization ID as the `sts:ExternalId` condition.
+- Attach the policy to the role, name it (for example `Novu-SNS`), and copy the role's ARN.
+- Paste the ARN into **Role ARN**, choose the region you send text messages from, and connect.
+
+Novu always sends your organization ID as the external ID, so the role can't be used from another Novu organization, even by someone who knows its ARN. Keep the `sts:ExternalId` condition in the trust policy.
+
+If **Verify** reports that Novu couldn't assume the role, check that the trust policy's principal is the account the dashboard shows, and that the external ID is your organization ID.
+
 ## Troubleshooting
 
 ### The test message was sent, but nothing arrived

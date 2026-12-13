@@ -1,4 +1,4 @@
-import { IntegrationEntity } from '@novu/dal';
+import { FactoryIntegration, HandlerContext } from '../shared/aws-auth';
 import {
   AfricasTalkingSmsHandler,
   AfroSmsHandler,
@@ -85,13 +85,13 @@ export class SmsFactory implements ISmsFactory {
     new RuachSmsHandler(),
   ];
 
-  getHandler(integration: Pick<IntegrationEntity, 'credentials' | 'channel' | 'providerId' | 'configurations'>) {
+  getHandler(integration: FactoryIntegration, context: HandlerContext = {}) {
     const handler =
       this.handlers.find((handlerItem) => handlerItem.canHandle(integration.providerId, integration.channel)) ?? null;
 
     if (!handler) return null;
 
-    handler.buildProvider(integration.credentials);
+    handler.buildProvider(integration.credentials, { organizationId: integration._organizationId, ...context });
 
     return handler;
   }

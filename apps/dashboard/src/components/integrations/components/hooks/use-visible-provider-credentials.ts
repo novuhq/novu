@@ -1,7 +1,9 @@
 import {
   ChatProviderIdEnum,
   CredentialsKeyEnum,
+  EmailProviderIdEnum,
   FeatureFlagsKeysEnum,
+  getUnusedAwsAuthCredentialKeys,
   getUnusedTwilioAuthCredentialKeys,
   IIntegration,
   IProviderConfig,
@@ -12,6 +14,17 @@ import {
 import { useMemo } from 'react';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
+import { useIsAwsRoleAuthAvailable } from './use-is-aws-role-auth-available';
+
+/**
+ * SES and SNS show the fields of the chosen authentication method. The choice itself shows where an IAM role can be
+ * set up, and on an integration that already uses one, so it can still be read and moved back to an access key.
+ */
+function getHiddenAwsAuthKeys(authMethod: string | undefined, isRoleAuthAvailable: boolean): CredentialsKeyEnum[] {
+  const unused = getUnusedAwsAuthCredentialKeys(authMethod);
+
+  return isRoleAuthAvailable || authMethod === 'iamRole' ? unused : [...unused, CredentialsKeyEnum.AuthMethod];
+}
 
 /**
  * The credential fields the integration form renders. Hidden fields keep their stored values: the form still holds
@@ -37,6 +50,7 @@ export function useVisibleProviderCredentials({
   const requiresSubscriberTokens =
     isSubscriberTokensEnabled &&
     isSubscriberTokensRequired(environments?.find((environment) => environment._id === environmentId));
+  const isAwsRoleAuthAvailable = useIsAwsRoleAuthAvailable();
   const showsLegacySlackHmac = mode === 'update' && integration?.credentials?.hmac === true;
 
   return useMemo(() => {
@@ -44,6 +58,9 @@ export function useVisibleProviderCredentials({
       provider.id === ChatProviderIdEnum.Slack && !showsLegacySlackHmac ? slackConfig : provider.credentials;
     const hiddenKeys = new Set<string>([
       ...(provider.id === SmsProviderIdEnum.Twilio ? getUnusedTwilioAuthCredentialKeys(authMethod) : []),
+      ...(provider.id === EmailProviderIdEnum.SES || provider.id === SmsProviderIdEnum.SNS
+        ? getHiddenAwsAuthKeys(authMethod, isAwsRoleAuthAvailable)
+        : []),
       ...(requiresSubscriberTokens ? [CredentialsKeyEnum.Hmac] : []),
       ...(isAgentOnboarding ? [CredentialsKeyEnum.RedirectUrl] : []),
     ]);
@@ -54,6 +71,7 @@ export function useVisibleProviderCredentials({
     provider.credentials,
     showsLegacySlackHmac,
     authMethod,
+    isAwsRoleAuthAvailable,
     requiresSubscriberTokens,
     isAgentOnboarding,
   ]);

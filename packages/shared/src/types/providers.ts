@@ -70,8 +70,10 @@ export enum CredentialsKeyEnum {
   RoutingMode = 'routingMode',
   /** Email webhook: how the HMAC secret key value is interpreted when signing webhook calls. */
   HmacSecretKeyEncoding = 'hmacSecretKeyEncoding',
-  /** Twilio: which credentials authenticate requests. */
+  /** Twilio, SES and SNS: which credentials authenticate requests. */
   AuthMethod = 'authMethod',
+  /** SES and SNS: the IAM role Novu assumes in the customer's AWS account, in place of an access key. */
+  RoleArn = 'roleArn',
 }
 
 export type ConfigurationKey = keyof IConfigurations;

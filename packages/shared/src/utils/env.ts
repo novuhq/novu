@@ -90,3 +90,19 @@ export const isOutboundSsrfProtectionEnabled = (): boolean => {
 
   return isEnterprise && !isSelfHosted;
 };
+
+/**
+ * The AWS account Novu's own services run in, which a customer's IAM role trusts so Novu can assume it. Set as
+ * `NOVU_AWS_ACCOUNT_ID` where the API and worker run with an AWS identity that may call `sts:AssumeRole`
+ * (Novu Cloud). Unset, as on Community and most self-hosted installs, IAM role authentication is off and SES and
+ * SNS take access keys only.
+ */
+export function getNovuAwsAccountId(): string | undefined {
+  const accountId = getEnvVariable('NOVU_AWS_ACCOUNT_ID')?.trim();
+
+  return accountId && /^\d{12}$/.test(accountId) ? accountId : undefined;
+}
+
+export function isAwsRoleAuthEnabled(): boolean {
+  return getNovuAwsAccountId() !== undefined;
+}

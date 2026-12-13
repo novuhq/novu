@@ -1,11 +1,11 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { IntegrationEntity } from '@novu/dal';
 import { ChatFactory } from './chat/chat.factory';
 import { IChatHandler } from './chat/interfaces';
 import { IMailHandler } from './mail/interfaces';
 import { MailFactory } from './mail/mail.factory';
 import { IPushHandler } from './push/interfaces';
 import { PushFactory } from './push/push.factory';
+import { FactoryIntegration } from './shared/aws-auth';
 import { ISmsHandler } from './sms/interfaces';
 import { SmsFactory } from './sms/sms.factory';
 import { IToolHandler } from './tool/interfaces';
@@ -15,11 +15,13 @@ export type ChannelHandler = IMailHandler | ISmsHandler | IChatHandler | IPushHa
 
 export interface IChannelHandlerOptions {
   from?: string;
+  /** SES and SNS on an IAM role: ask AWS for a new role session, for checking credentials. */
+  isFreshRoleSession?: boolean;
 }
 
 export interface IChannelFactory {
   getHandler(
-    integration: Pick<IntegrationEntity, 'credentials' | 'channel' | 'providerId' | 'configurations'>,
+    integration: FactoryIntegration,
     channelType: 'email' | 'sms' | 'chat' | 'push' | 'tool',
     options?: IChannelHandlerOptions
   ): ChannelHandler;
@@ -43,7 +45,7 @@ export class ChannelFactory implements IChannelFactory {
 
   // Each getHandler call creates a new provider instance
   getHandler(
-    integration: Pick<IntegrationEntity, 'credentials' | 'channel' | 'providerId' | 'configurations'>,
+    integration: FactoryIntegration,
     channelType: 'email' | 'sms' | 'chat' | 'push' | 'tool',
     options: IChannelHandlerOptions = {}
   ): ChannelHandler {
@@ -51,11 +53,13 @@ export class ChannelFactory implements IChannelFactory {
 
     switch (channelType) {
       case 'email': {
-        handler = this.mailFactory.getHandler(integration, options.from);
+        handler = this.mailFactory.getHandler(integration, options.from, {
+          isFreshRoleSession: options.isFreshRoleSession,
+        });
         break;
       }
       case 'sms': {
-        handler = this.smsFactory.getHandler(integration);
+        handler = this.smsFactory.getHandler(integration, { isFreshRoleSession: options.isFreshRoleSession });
         break;
       }
       case 'chat': {

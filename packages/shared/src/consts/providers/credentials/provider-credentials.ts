@@ -338,6 +338,25 @@ export const sendinblueConfig: IConfigCredential[] = [
 
 export const sesConfig: IConfigCredential[] = [
   {
+    key: CredentialsKeyEnum.AuthMethod,
+    displayName: 'Authentication method',
+    description: 'An IAM role lets Novu send without a long-lived access key in your account.',
+    type: 'dropdown',
+    required: false,
+    value: null,
+    dropdown: [
+      { name: 'Access key', value: null },
+      { name: 'IAM role', value: 'iamRole' },
+    ],
+  },
+  {
+    key: CredentialsKeyEnum.RoleArn,
+    displayName: 'Role ARN',
+    description: 'The IAM role that trusts Novu, such as arn:aws:iam::123456789012:role/Novu-SES.',
+    type: 'string',
+    required: true,
+  },
+  {
     key: CredentialsKeyEnum.ApiKey,
     displayName: 'Access key ID',
     type: 'string',
@@ -480,6 +499,25 @@ export const clickatellConfig: IConfigCredential[] = [
 ];
 
 export const snsConfig: IConfigCredential[] = [
+  {
+    key: CredentialsKeyEnum.AuthMethod,
+    displayName: 'Authentication method',
+    description: 'An IAM role lets Novu send without a long-lived access key in your account.',
+    type: 'dropdown',
+    required: false,
+    value: null,
+    dropdown: [
+      { name: 'Access key', value: null },
+      { name: 'IAM role', value: 'iamRole' },
+    ],
+  },
+  {
+    key: CredentialsKeyEnum.RoleArn,
+    displayName: 'Role ARN',
+    description: 'The IAM role that trusts Novu, such as arn:aws:iam::123456789012:role/Novu-SNS.',
+    type: 'string',
+    required: true,
+  },
   {
     key: CredentialsKeyEnum.ApiKey,
     displayName: 'Access key ID',

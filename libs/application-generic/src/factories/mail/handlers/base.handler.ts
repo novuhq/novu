@@ -12,7 +12,7 @@ export abstract class BaseEmailHandler extends BaseHandler<IEmailProvider> imple
     super(providerId, channelType);
   }
 
-  abstract buildProvider(credentials, options);
+  abstract buildProvider(credentials, options, context?);
 
   async send(mailData: IEmailOptions) {
     if (process.env.NODE_ENV === 'test') {

@@ -4329,6 +4329,9 @@ importers:
       '@aws-sdk/client-sns':
         specifier: ^3.723.0
         version: 3.1022.0
+      '@aws-sdk/credential-providers':
+        specifier: ^3.1052.0
+        version: 3.1052.0
       '@azure/communication-sms':
         specifier: ^1.0.0
         version: 1.0.0
@@ -14795,6 +14798,9 @@ packages:
   '@smithy/core@3.24.3':
     resolution: {integrity: sha512-Ep/7tPamGY8mgESE3LyLKtxJyy6U52WWAqr/3wial47Sj4u3PiIF73AOGI27UyLy9duTkhZbgzodOfLV4TduZg==}
     engines: {node: '>=18.0.0'}
+    deprecated: |-
+      Deprecated due to a bug in custom logger data redaction. Upgrade to the latest version. If you used a custom logger with this
+        version, review your logs and rotate any credentials or other secrets. See https://github.com/aws/aws-sdk-js-v3/issues/8393.
 
   '@smithy/core@3.31.1':
     resolution: {integrity: sha512-CyogUINxvi7C7LDsh8Syo6hVJOT9ckz4rG8dRZfTJ8r91HkMY59PnNooaj7WcHyxEkxPfBAmbgztZU+xTo76lg==}

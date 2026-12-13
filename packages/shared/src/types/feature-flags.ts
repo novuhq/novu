@@ -414,6 +414,12 @@ export enum FeatureFlagsKeysEnum {
    */
   IS_INTEGRATION_STORE_V_2_ENABLED = 'IS_INTEGRATION_STORE_V_2_ENABLED',
   /**
+   * Offers "IAM role" next to "Access key" when connecting Amazon SES or SNS in the dashboard. Needs the Novu AWS
+   * account ID too (`VITE_NOVU_AWS_ACCOUNT_ID` on the dashboard, `NOVU_AWS_ACCOUNT_ID` on the API and worker), so it
+   * does nothing where those are unset. Create the boolean in LaunchDarkly for cloud. Default off.
+   */
+  IS_AWS_ROLE_AUTH_ENABLED = 'IS_AWS_ROLE_AUTH_ENABLED',
+  /**
    * Records config and access changes in the audit log, for an organization whose plan includes audit logs, and
    * shows the Audit logs tab under Activity. Organization-scoped. Create the boolean in LaunchDarkly for cloud and
    * make it available to client-side SDKs. Self-hosted Enterprise, set `IS_AUDIT_LOGS_ENABLED=true` (API) and

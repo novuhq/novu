@@ -1,3 +1,4 @@
+import type { AwsAuthMethod } from '../../consts/aws-auth-methods';
 import type { TwilioAuthMethod } from '../../consts/twilio-auth-methods';
 
 export interface ICredentials {
@@ -173,6 +174,13 @@ export interface ICredentials {
   /**
    * Twilio: `'apiKey'` authenticates with `apiKey` (API Key SID) and `secretKey`
    * (API Key Secret) on behalf of `accountSid`. Missing uses `token` (Auth Token).
+   *
+   * SES and SNS: `'iamRole'` has Novu assume `roleArn`. Missing uses `apiKey` (access key ID) and `secretKey`.
    */
-  authMethod?: TwilioAuthMethod;
+  authMethod?: TwilioAuthMethod | AwsAuthMethod;
+  /**
+   * SES and SNS with `authMethod: 'iamRole'`: the role in the customer's AWS account that trusts Novu's account.
+   * Novu assumes it with the integration's organization ID as the external ID. Not a secret.
+   */
+  roleArn?: string;
 }

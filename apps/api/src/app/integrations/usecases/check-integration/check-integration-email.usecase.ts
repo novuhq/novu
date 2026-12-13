@@ -12,8 +12,11 @@ export class CheckIntegrationEMail {
         channel: command.channel,
         credentials: command.credentials ?? {},
         providerId: command.providerId,
+        // SES on an IAM role assumes it for this organization.
+        _organizationId: command.organizationId,
       },
-      command.credentials?.from
+      command.credentials?.from,
+      { isFreshRoleSession: true }
     );
 
     return await mailHandler.check();

@@ -36,6 +36,7 @@
   "dependencies": {
     "@aws-sdk/client-sesv2": "^3.723.0",
     "@aws-sdk/client-sns": "^3.723.0",
+    "@aws-sdk/credential-providers": "^3.1052.0",
     "@azure/communication-sms": "^1.0.0",
     "@bandwidth/messaging": "^4.1.3",
     "@chat-adapter/slack": "4.45.0",

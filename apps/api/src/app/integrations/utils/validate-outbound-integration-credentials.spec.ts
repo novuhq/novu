@@ -231,4 +231,62 @@ describe('validateOutboundIntegrationCredentials', () => {
       port: '13013',
     });
   });
+
+  describe('SES and SNS on an IAM role', () => {
+    const ORIGINAL_ACCOUNT_ID = process.env.NOVU_AWS_ACCOUNT_ID;
+    const role = (roleArn?: string) => ({ authMethod: 'iamRole' as const, roleArn, region: 'us-east-1' });
+
+    beforeEach(() => {
+      process.env.NOVU_AWS_ACCOUNT_ID = '999999999999';
+    });
+
+    afterEach(() => restoreEnv('NOVU_AWS_ACCOUNT_ID', ORIGINAL_ACCOUNT_ID));
+
+    it('accepts a role in the customer’s own account', async () => {
+      const credentials = role('arn:aws:iam::123456789012:role/Novu-SES');
+
+      await validateOutboundIntegrationCredentials(EmailProviderIdEnum.SES, credentials);
+      await validateOutboundIntegrationCredentials(SmsProviderIdEnum.SNS, credentials);
+    });
+
+    it('rejects a role in Novu’s own account', async () => {
+      await expectRejection(
+        validateOutboundIntegrationCredentials(SmsProviderIdEnum.SNS, role('arn:aws:iam::999999999999:role/internal')),
+        'your own AWS account'
+      );
+    });
+
+    it('rejects a missing or malformed role ARN', async () => {
+      await expectRejection(
+        validateOutboundIntegrationCredentials(EmailProviderIdEnum.SES, role()),
+        'requires roleArn'
+      );
+      await expectRejection(
+        validateOutboundIntegrationCredentials(EmailProviderIdEnum.SES, role('arn:aws:iam::123456789012:user/me')),
+        'requires roleArn'
+      );
+    });
+
+    it('rejects a role where Novu has no AWS account for it to trust', async () => {
+      delete process.env.NOVU_AWS_ACCOUNT_ID;
+
+      await expectRejection(
+        validateOutboundIntegrationCredentials(
+          EmailProviderIdEnum.SES,
+          role('arn:aws:iam::123456789012:role/Novu-SES')
+        ),
+        'isn’t available on this installation'
+      );
+    });
+
+    it('leaves access-key integrations alone, with or without the account ID', async () => {
+      delete process.env.NOVU_AWS_ACCOUNT_ID;
+
+      await validateOutboundIntegrationCredentials(SmsProviderIdEnum.SNS, {
+        apiKey: 'AKIA',
+        secretKey: 'secret',
+        region: 'us-east-1',
+      });
+    });
+  });
 });

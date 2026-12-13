@@ -1,4 +1,5 @@
 export * from './lib/index';
+export { AWS_ROLE_NOT_ASSUMED_MESSAGE, clearAwsRoleCredentialsCache } from './utils/aws-role-credentials';
 export * from './utils/http';
 export { resolveSafeInfobipBaseUrl } from './utils/safe-infobip-base-url';
 export { resolveSafeProviderUrl } from './utils/safe-provider-url';

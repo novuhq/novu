@@ -3,6 +3,8 @@ import { resolveSafeInfobipBaseUrl, resolveSafeProviderUrl } from '@novu/provide
 import {
   assertAllowedSinchSmsRegion,
   EmailProviderIdEnum,
+  getAwsRoleAccountId,
+  getNovuAwsAccountId,
   ICredentials,
   PushProviderIdEnum,
   SmsProviderIdEnum,
@@ -63,6 +65,31 @@ async function assertSafeWebhookDestinations(providerId: string, credentials: IC
   }
 }
 
+/**
+ * An SES or SNS integration on an IAM role: only where Novu has an AWS account for the role to trust, and never a
+ * role in that account, which Novu would assume with its own standing there instead of a customer's.
+ */
+function assertAssumableAwsRole(providerId: string, credentials: ICredentials): void {
+  const isAws = providerId === EmailProviderIdEnum.SES || providerId === SmsProviderIdEnum.SNS;
+  if (!isAws || credentials.authMethod !== 'iamRole') {
+    return;
+  }
+
+  const novuAccountId = getNovuAwsAccountId();
+  if (!novuAccountId) {
+    throw new Error('IAM role authentication isn’t available on this installation. Use an access key.');
+  }
+
+  const roleAccountId = getAwsRoleAccountId(credentials.roleArn);
+  if (!roleAccountId) {
+    throw new Error('IAM role authentication requires roleArn, like arn:aws:iam::123456789012:role/Novu.');
+  }
+
+  if (roleAccountId === novuAccountId) {
+    throw new Error('The IAM role must be in your own AWS account.');
+  }
+}
+
 export async function validateOutboundIntegrationCredentials(
   providerId: string,
   credentials?: ICredentials
@@ -85,6 +112,7 @@ export async function validateOutboundIntegrationCredentials(
     }
 
     await assertSafeWebhookDestinations(providerId, credentials);
+    assertAssumableAwsRole(providerId, credentials);
 
     if (
       providerId === SmsProviderIdEnum.Twilio &&

@@ -1,5 +1,6 @@
 import { ICredentials, SmsProviderIdEnum } from '@novu/shared';
 import { ISmsOptions, ISmsProvider } from '@novu/stateless';
+import { HandlerContext } from '../../shared/aws-auth';
 import { BaseHandler } from '../../shared/interfaces';
 import { ISmsHandler } from '../interfaces';
 
@@ -24,5 +25,5 @@ export abstract class BaseSmsHandler extends BaseHandler<ISmsProvider> implement
     return await this.provider.sendMessage(otherOptions, bridgeProviderData);
   }
 
-  abstract buildProvider(credentials: ICredentials);
+  abstract buildProvider(credentials: ICredentials, context?: HandlerContext);
 }

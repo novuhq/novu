@@ -1,4 +1,4 @@
-import { IntegrationEntity } from '@novu/dal';
+import { FactoryIntegration, HandlerContext } from '../shared/aws-auth';
 import {
   AnypostHandler,
   BrazeEmailHandler,
@@ -49,16 +49,16 @@ export class MailFactory implements IMailFactory {
     new AnypostHandler(),
   ];
 
-  getHandler(
-    integration: Pick<IntegrationEntity, 'credentials' | 'channel' | 'providerId' | 'configurations'>,
-    from?: string
-  ): IMailHandler {
+  getHandler(integration: FactoryIntegration, from?: string, context: HandlerContext = {}): IMailHandler {
     const handler =
       this.handlers.find((handlerItem) => handlerItem.canHandle(integration.providerId, integration.channel)) ?? null;
 
     if (!handler) throw new Error('Handler for provider was not found');
 
-    handler.buildProvider({ ...integration.credentials, ...integration.configurations }, from);
+    handler.buildProvider({ ...integration.credentials, ...integration.configurations }, from, {
+      organizationId: integration._organizationId,
+      ...context,
+    });
 
     return handler;
   }

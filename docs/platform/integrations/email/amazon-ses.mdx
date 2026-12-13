@@ -42,6 +42,24 @@ To use the Amazon SES provider in the email channel, you will need to create an 
 - Click on the **Update** button.
 - You should now be able to send notifications using Amazon SES in Novu.
 
+## Connect with an IAM role instead of an access key
+
+<Note>
+  IAM role authentication is rolling out on Novu Cloud. If the **Authentication method** choice isn't shown when you connect Amazon SES, use an access key. Self-hosted Novu uses access keys.
+</Note>
+
+With an IAM role, Novu holds no long-lived credentials for your AWS account. You create a role that trusts Novu's AWS account, and Novu assumes it for a short session each time it needs to send.
+
+- In the integration store, choose **Amazon SES**, then **IAM role** as the authentication method.
+- In AWS IAM, create the permissions policy from the dashboard (`Novu-SES-Send`). It allows `ses:SendEmail` and `ses:SendRawEmail`.
+- Create a role with a **Custom trust policy**, and paste the trust policy the dashboard gives you. It names Novu's AWS account as the principal, and your Novu organization ID as the `sts:ExternalId` condition.
+- Attach the policy to the role, name it (for example `Novu-SES`), and copy the role's ARN.
+- Paste the ARN into **Role ARN**, choose the region your sender identity is verified in, and connect.
+
+Novu always sends your organization ID as the external ID, so the role can't be used from another Novu organization, even by someone who knows its ARN. Keep the `sts:ExternalId` condition in the trust policy.
+
+If **Verify** reports that Novu couldn't assume the role, check that the trust policy's principal is the account the dashboard shows, and that the external ID is your organization ID.
+
 ## FAQs
 
 <AccordionGroup>

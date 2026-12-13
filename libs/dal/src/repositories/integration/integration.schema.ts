@@ -52,6 +52,7 @@ const integrationSchema = new Schema<IntegrationDBModel>(
       body: Schema.Types.String,
       routingMode: Schema.Types.String,
       authMethod: Schema.Types.String,
+      roleArn: Schema.Types.String,
       requireTls: Schema.Types.Boolean,
       ignoreTls: Schema.Types.Boolean,
       tlsOptions: Schema.Types.Mixed,

@@ -1,7 +1,9 @@
 import {
   ChatProviderIdEnum,
   CredentialsKeyEnum,
+  EmailProviderIdEnum,
   EnvironmentTypeEnum,
+  getUnusedAwsAuthCredentialKeys,
   getUnusedTwilioAuthCredentialKeys,
   type IConfigurations,
   type ICredentials,
@@ -81,11 +83,13 @@ function getCopiedCredentials(integration: IIntegration, provider: IProviderConf
 
   // A secret the source uses didn't come along, even an optional one (MS Teams' bot app needs its secretKey).
   const droppedSecret = source.some(([key]) => !hasValue(credentials[key]));
-  // Members who can't read credentials get them back empty. Twilio needs only its chosen auth method's keys.
+  // Members who can't read credentials get them back empty. Twilio, SES and SNS need only their chosen auth method's keys.
   const unusedKeys = new Set<string>(
     provider.id === SmsProviderIdEnum.Twilio
       ? getUnusedTwilioAuthCredentialKeys(credentials.authMethod as string | undefined)
-      : []
+      : provider.id === EmailProviderIdEnum.SES || provider.id === SmsProviderIdEnum.SNS
+        ? getUnusedAwsAuthCredentialKeys(credentials.authMethod as string | undefined)
+        : []
   );
   // A WhatsApp number connected by Embedded Signup runs on Novu's Meta app, whose secret the copy uses too.
   if (provider.id === ChatProviderIdEnum.WhatsAppBusiness && credentials.isNovuManaged === true) {

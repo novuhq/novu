@@ -5,6 +5,7 @@ export * from './mail/interfaces';
 export * from './mail/mail.factory';
 export * from './push/interfaces/push.handler.interface';
 export * from './push/push.factory';
+export * from './shared/aws-auth';
 export * from './sms/interfaces';
 export * from './sms/sms.factory';
 export * from './tool/interfaces';

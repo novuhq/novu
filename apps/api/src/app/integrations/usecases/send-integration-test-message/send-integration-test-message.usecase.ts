@@ -8,6 +8,7 @@ import {
   type IMailHandler,
   InstrumentUsecase,
   type ISmsHandler,
+  toAwsAuthConfig,
 } from '@novu/application-generic';
 import { ChannelEndpointRepository, IntegrationEntity, IntegrationRepository } from '@novu/dal';
 import { SNSSmsProvider, type SnsDestinationCheck, TelegramChatProvider } from '@novu/providers';
@@ -49,10 +50,13 @@ const SNS_UNCHECKED_NOTE =
   'Novu couldn’t check the SMS sandbox or opt-outs with this key. Add the status-check actions to its IAM policy to see why a text doesn’t arrive.';
 
 /** Asks AWS about the number with the integration's own credentials. Read-only. */
-function checkSnsDestination(credentials: ICredentials, to: string): Promise<SnsDestinationCheck> {
+function checkSnsDestination(
+  credentials: ICredentials,
+  to: string,
+  organizationId: string
+): Promise<SnsDestinationCheck> {
   return new SNSSmsProvider({
-    accessKeyId: credentials.apiKey,
-    secretAccessKey: credentials.secretKey,
+    ...toAwsAuthConfig(credentials, { organizationId }),
     region: credentials.region,
   }).checkDestination(to);
 }
@@ -341,7 +345,7 @@ export class SendIntegrationTestMessage {
     const decrypted = GetDecryptedIntegrations.getDecryptedCredentials(integration);
     const note =
       integration.providerId === SmsProviderIdEnum.SNS
-        ? await this.checkSnsBeforeSend(decrypted.credentials ?? {}, to)
+        ? await this.checkSnsBeforeSend(decrypted.credentials ?? {}, to, integration._organizationId)
         : undefined;
     const handler = new ChannelFactory().getHandler(decrypted, 'sms') as ISmsHandler;
 
@@ -357,8 +361,12 @@ export class SendIntegrationTestMessage {
    * Refuses those here, naming the reason, since the send itself would report success. Returns a note when the key
    * may not ask AWS either question, as a publish-only one may not.
    */
-  private async checkSnsBeforeSend(credentials: ICredentials, to: string): Promise<string | undefined> {
-    const check = await SendIntegrationTestMessage.checkSnsDestination(credentials, to);
+  private async checkSnsBeforeSend(
+    credentials: ICredentials,
+    to: string,
+    organizationId: string
+  ): Promise<string | undefined> {
+    const check = await SendIntegrationTestMessage.checkSnsDestination(credentials, to, organizationId);
 
     if (check.isOptedOut) {
       refuse(

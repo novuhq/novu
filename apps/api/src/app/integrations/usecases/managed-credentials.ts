@@ -1,4 +1,10 @@
-import { getUnusedTwilioAuthCredentialKeys, type ICredentials, SmsProviderIdEnum } from '@novu/shared';
+import {
+  EmailProviderIdEnum,
+  getUnusedAwsAuthCredentialKeys,
+  getUnusedTwilioAuthCredentialKeys,
+  type ICredentials,
+  SmsProviderIdEnum,
+} from '@novu/shared';
 import {
   mergeAgentInboxCredentialsForUpdate,
   sanitizeAgentInboxCredentialsForCreate,
@@ -22,7 +28,7 @@ export function applyManagedCredentialsOnCreate(
     existingCredentials: getCopiedManagedMode(credentials, copiedFrom),
   });
 
-  return dropUnusedTwilioAuthCredentials(providerId, sanitizeAgentInboxCredentialsForCreate(providerId, whatsApp));
+  return dropUnusedAuthMethodCredentials(providerId, sanitizeAgentInboxCredentialsForCreate(providerId, whatsApp));
 }
 
 export function applyManagedCredentialsOnUpdate(params: {
@@ -39,7 +45,7 @@ export function applyManagedCredentialsOnUpdate(params: {
     allowManagedFlagChange: params.allowNovuManagedWhatsApp,
   });
 
-  return dropUnusedTwilioAuthCredentials(
+  return dropUnusedAuthMethodCredentials(
     params.providerId,
     mergeAgentInboxCredentialsForUpdate(params.providerId, whatsApp, params.existingCredentials)
   );
@@ -59,13 +65,21 @@ function getCopiedManagedMode(
   return { isNovuManaged: copiedFrom.isNovuManaged };
 }
 
-/** A Twilio integration stores only the credentials of its selected authentication method. */
-function dropUnusedTwilioAuthCredentials(providerId: string, credentials: ICredentials): ICredentials {
-  if (providerId !== SmsProviderIdEnum.Twilio) {
+/**
+ * A Twilio, SES or SNS integration stores only the credentials of its selected authentication method. For AWS that
+ * also means an access key isn't left behind, encrypted but unused, once the integration is on an IAM role.
+ */
+function dropUnusedAuthMethodCredentials(providerId: string, credentials: ICredentials): ICredentials {
+  const unusedKeys: string[] | undefined =
+    providerId === SmsProviderIdEnum.Twilio
+      ? getUnusedTwilioAuthCredentialKeys(credentials.authMethod)
+      : providerId === EmailProviderIdEnum.SES || providerId === SmsProviderIdEnum.SNS
+        ? getUnusedAwsAuthCredentialKeys(credentials.authMethod)
+        : undefined;
+
+  if (!unusedKeys) {
     return credentials;
   }
-
-  const unusedKeys: string[] = getUnusedTwilioAuthCredentialKeys(credentials.authMethod);
 
   return Object.fromEntries(Object.entries(credentials).filter(([key]) => !unusedKeys.includes(key)));
 }

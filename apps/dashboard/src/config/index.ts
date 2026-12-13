@@ -29,6 +29,14 @@ export const NOVU_COPILOT_SLACK_INTEGRATION_IDENTIFIER = getEnvVar('VITE_NOVU_CO
  */
 export const NOVU_COPILOT_AGENT_ID = getEnvVar('VITE_NOVU_COPILOT_AGENT_ID') || 'novu-copilot';
 
+/**
+ * The AWS account Novu's API and worker run in, which a customer's IAM role trusts so Novu can send through their
+ * Amazon SES or SNS without an access key. Empty wherever Novu has no such account: IAM role setup is then hidden.
+ */
+export const NOVU_AWS_ACCOUNT_ID = /^\d{12}$/.test(getEnvVar('VITE_NOVU_AWS_ACCOUNT_ID') ?? '')
+  ? (getEnvVar('VITE_NOVU_AWS_ACCOUNT_ID') as string)
+  : '';
+
 export const API_HOSTNAME = window._env_?.VITE_API_HOSTNAME || import.meta.env.VITE_API_HOSTNAME;
 
 /** Publicly reachable API host for agent webhooks/OAuth (e.g. ngrok). Falls back to `API_HOSTNAME`. */

@@ -87,7 +87,7 @@ describe('TestIntegrationConnection', () => {
     });
   });
 
-  it('passes the saved email sender to the handler', async () => {
+  it('passes the saved email sender to the handler, and asks for a fresh role session', async () => {
     const { usecase } = buildHarness({
       providerId: EmailProviderIdEnum.Postmark,
       channel: ChannelTypeEnum.EMAIL,
@@ -98,7 +98,7 @@ describe('TestIntegrationConnection', () => {
     await usecase.execute(command);
 
     const getHandler = ChannelFactory.prototype.getHandler as sinon.SinonStub;
-    expect(getHandler.firstCall.args[2]).to.deep.equal({ from: 'hello@example.com' });
+    expect(getHandler.firstCall.args[2]).to.deep.equal({ from: 'hello@example.com', isFreshRoleSession: true });
   });
 
   it('checks unsaved credentials as saving would store them, keeping saved secrets that arrive masked', async () => {

@@ -15,6 +15,11 @@ import {
 import nodemailer, { SendMailOptions } from 'nodemailer';
 import MessageValidator from 'sns-validator';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
+import {
+  AWS_ROLE_NOT_ASSUMED_MESSAGE,
+  awsRoleCredentials,
+  isAwsRoleAssumeError,
+} from '../../../utils/aws-role-credentials';
 import { WithPassthrough } from '../../../utils/types';
 import { classifyHttpStatus, verifyCredentialsWith } from '../../../utils/verify-credentials';
 import { SESConfig } from './ses.config';
@@ -27,11 +32,18 @@ const SES_REJECTED_CREDENTIAL_ERRORS = new Set([
   'InvalidSignatureException',
 ]);
 
+/** All Novu does through SES: a role session is held to these, whatever the role itself allows. */
+const SES_ROLE_SESSION_ACTIONS = ['ses:SendEmail', 'ses:SendRawEmail', 'ses:GetAccount'];
+
 /**
  * Reads the error of `GetAccount`. AWS authenticates the key before it checks permissions, so `AccessDenied`
  * means the key is known and only lacks `ses:GetAccount`, which a send-only IAM policy leaves out.
  */
 function classifySesVerification(_httpStatus: number | undefined, error: unknown): VerifyCredentialsStatusEnum {
+  if (isAwsRoleAssumeError(error)) {
+    return error.isAccessDenied ? VerifyCredentialsStatusEnum.INVALID : classifyHttpStatus(error.httpStatusCode);
+  }
+
   const { name, $metadata } = (error ?? {}) as { name?: string; $metadata?: { httpStatusCode?: number } };
 
   if (name && SES_REJECTED_CREDENTIAL_ERRORS.has(name)) return VerifyCredentialsStatusEnum.INVALID;
@@ -50,10 +62,18 @@ export class SESEmailProvider extends BaseProvider implements IEmailProvider {
     super();
     this.sesClient = new SESv2Client({
       region: this.config.region,
-      credentials: {
-        accessKeyId: this.config.accessKeyId,
-        secretAccessKey: this.config.secretAccessKey,
-      },
+      credentials: this.config.roleArn
+        ? awsRoleCredentials({
+            roleArn: this.config.roleArn,
+            externalId: this.config.externalId,
+            region: this.config.region,
+            allowedActions: SES_ROLE_SESSION_ACTIONS,
+            isFresh: this.config.isFreshRoleSession,
+          })
+        : {
+            accessKeyId: this.config.accessKeyId,
+            secretAccessKey: this.config.secretAccessKey,
+          },
     });
   }
 
@@ -222,7 +242,17 @@ export class SESEmailProvider extends BaseProvider implements IEmailProvider {
 
   /** Reads the SES account: a read-only call that never sends an email. */
   async verifyCredentials(): Promise<IVerifyCredentialsResponse> {
-    return verifyCredentialsWith(() => this.sesClient.send(new GetAccountCommand({})), classifySesVerification);
+    let isRoleRefused = false;
+    const response = await verifyCredentialsWith(
+      () => this.sesClient.send(new GetAccountCommand({})),
+      (httpStatus, error) => {
+        isRoleRefused = isAwsRoleAssumeError(error) && error.isAccessDenied;
+
+        return classifySesVerification(httpStatus, error);
+      }
+    );
+
+    return isRoleRefused ? { ...response, message: AWS_ROLE_NOT_ASSUMED_MESSAGE } : response;
   }
 
   async checkIntegration(): Promise<ICheckIntegrationResponse> {

@@ -1,12 +1,12 @@
-import { IntegrationEntity } from '@novu/dal';
 import { ChannelTypeEnum, IConfigurations, ICredentials, IEmailOptions } from '@novu/shared';
 import { ICheckIntegrationResponse, IEmailProvider, ISendMessageSuccessResponse } from '@novu/stateless';
+import { FactoryIntegration, HandlerContext } from '../../shared/aws-auth';
 import { IHandler } from '../../shared/interfaces';
 
 export interface IMailHandler extends IHandler {
   canHandle(providerId: string, channelType: ChannelTypeEnum);
 
-  buildProvider(credentials: ICredentials & IConfigurations, from?: string);
+  buildProvider(credentials: ICredentials & IConfigurations, from?: string, context?: HandlerContext);
 
   send(mailData: IEmailOptions): Promise<ISendMessageSuccessResponse>;
 
@@ -16,7 +16,5 @@ export interface IMailHandler extends IHandler {
 }
 
 export interface IMailFactory {
-  getHandler(
-    integration: Pick<IntegrationEntity, 'credentials' | 'channel' | 'providerId' | 'configurations'>
-  ): IMailHandler | null;
+  getHandler(integration: FactoryIntegration, from?: string, context?: HandlerContext): IMailHandler | null;
 }

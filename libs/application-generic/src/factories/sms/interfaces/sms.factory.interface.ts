@@ -1,8 +1,6 @@
-import { IntegrationEntity } from '@novu/dal';
+import { FactoryIntegration, HandlerContext } from '../../shared/aws-auth';
 import { ISmsHandler } from './sms.handler.interface';
 
 export interface ISmsFactory {
-  getHandler(
-    integration: Pick<IntegrationEntity, 'credentials' | 'channel' | 'providerId' | 'configurations'>
-  ): ISmsHandler | null;
+  getHandler(integration: FactoryIntegration, context?: HandlerContext): ISmsHandler | null;
 }

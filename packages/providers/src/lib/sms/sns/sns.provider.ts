@@ -16,6 +16,11 @@ import {
   VerifyCredentialsStatusEnum,
 } from '@novu/stateless';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
+import {
+  AWS_ROLE_NOT_ASSUMED_MESSAGE,
+  awsRoleCredentials,
+  isAwsRoleAssumeError,
+} from '../../../utils/aws-role-credentials';
 import { WithPassthrough } from '../../../utils/types';
 import { classifyHttpStatus, verifyCredentialsWith } from '../../../utils/verify-credentials';
 import { SNSConfig } from './sns.config';
@@ -42,11 +47,23 @@ function isAccessDenied(error: unknown): boolean {
   return !!name && SNS_ACCESS_DENIED_ERRORS.has(name);
 }
 
+/** All Novu does through SNS: a role session is held to these, whatever the role itself allows. */
+const SNS_ROLE_SESSION_ACTIONS = [
+  'sns:Publish',
+  'sns:GetSMSSandboxAccountStatus',
+  'sns:ListSMSSandboxPhoneNumbers',
+  'sns:CheckIfPhoneNumberIsOptedOut',
+];
+
 /**
  * Reads the error of `GetSMSSandboxAccountStatus`. AWS authenticates the key before it checks permissions, so an
  * authorization error means the key is known and only lacks that action.
  */
 function classifySnsVerification(_httpStatus: number | undefined, error: unknown): VerifyCredentialsStatusEnum {
+  if (isAwsRoleAssumeError(error)) {
+    return error.isAccessDenied ? VerifyCredentialsStatusEnum.INVALID : classifyHttpStatus(error.httpStatusCode);
+  }
+
   const { name, $metadata } = (error ?? {}) as { name?: string; $metadata?: { httpStatusCode?: number } };
 
   if (name && SNS_REJECTED_CREDENTIAL_ERRORS.has(name)) return VerifyCredentialsStatusEnum.INVALID;
@@ -78,10 +95,18 @@ export class SNSSmsProvider extends BaseProvider implements ISmsProvider {
     super();
     this.client = new SNSClient({
       region: this.config.region,
-      credentials: {
-        accessKeyId: this.config.accessKeyId,
-        secretAccessKey: this.config.secretAccessKey,
-      },
+      credentials: this.config.roleArn
+        ? awsRoleCredentials({
+            roleArn: this.config.roleArn,
+            externalId: this.config.externalId,
+            region: this.config.region,
+            allowedActions: SNS_ROLE_SESSION_ACTIONS,
+            isFresh: this.config.isFreshRoleSession,
+          })
+        : {
+            accessKeyId: this.config.accessKeyId,
+            secretAccessKey: this.config.secretAccessKey,
+          },
     });
   }
 
@@ -108,10 +133,17 @@ export class SNSSmsProvider extends BaseProvider implements ISmsProvider {
 
   /** Reads the account's SMS sandbox status: a read-only call that never sends a text. */
   async verifyCredentials(): Promise<IVerifyCredentialsResponse> {
-    return verifyCredentialsWith(
+    let isRoleRefused = false;
+    const response = await verifyCredentialsWith(
       () => this.client.send(new GetSMSSandboxAccountStatusCommand({})),
-      classifySnsVerification
+      (httpStatus, error) => {
+        isRoleRefused = isAwsRoleAssumeError(error) && error.isAccessDenied;
+
+        return classifySnsVerification(httpStatus, error);
+      }
     );
+
+    return isRoleRefused ? { ...response, message: AWS_ROLE_NOT_ASSUMED_MESSAGE } : response;
   }
 
   /**

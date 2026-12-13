@@ -169,6 +169,8 @@ export class TestIntegrationConnection {
       // Email handlers take the sender through options, as sends and `CheckIntegrationEMail` do.
       handler = new ChannelFactory().getHandler(integration, integration.channel as HandlerChannel, {
         from: integration.credentials?.from,
+        // SES and SNS on an IAM role: a session kept from an earlier send would hide a trust policy changed since.
+        isFreshRoleSession: true,
       });
     } catch (error) {
       // No handler for this provider, or its constructor refused the stored credentials.
