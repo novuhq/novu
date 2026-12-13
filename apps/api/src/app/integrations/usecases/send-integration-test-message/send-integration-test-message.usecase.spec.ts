@@ -194,10 +194,45 @@ describe('SendIntegrationTestMessage', () => {
       expect(send.calledOnce).to.equal(true);
     });
 
-    it('sends when the sandbox list is the only thing the key may not read', async () => {
+    it('sends with a note when, in the sandbox, the key may not read its verified numbers', async () => {
       sinon.stub(SendIntegrationTestMessage, 'checkSnsDestination').resolves({ isInSandbox: true, isOptedOut: false });
 
+      const result = await sns().usecase.execute({ ...command, to: TO });
+
+      expect(result).to.include({ sent: true, to: TO });
+      expect(result.note).to.include('couldn’t check the SMS sandbox');
+    });
+
+    it('sends with a note when the opt-out check is the only one the key may not make', async () => {
+      sinon.stub(SendIntegrationTestMessage, 'checkSnsDestination').resolves({ isInSandbox: false });
+
+      expect((await sns().usecase.execute({ ...command, to: TO })).note).to.include('couldn’t check the SMS sandbox');
+    });
+
+    it('sends no note when the account is out of the sandbox and the number has not opted out', async () => {
+      sinon.stub(SendIntegrationTestMessage, 'checkSnsDestination').resolves({ isInSandbox: false, isOptedOut: false });
+
       expect(await sns().usecase.execute({ ...command, to: TO })).to.deep.equal({ sent: true, to: TO });
+    });
+
+    it('does not send after the check outlasted the timeout the user was already told about', async () => {
+      const original = SendIntegrationTestMessage.SEND_TIMEOUT_MS;
+      SendIntegrationTestMessage.SEND_TIMEOUT_MS = 5;
+      let finishCheck: () => void = () => {};
+      sinon.stub(SendIntegrationTestMessage, 'checkSnsDestination').returns(
+        new Promise((resolve) => {
+          finishCheck = () => resolve({ isInSandbox: false, isOptedOut: false });
+        })
+      );
+
+      try {
+        await expectRefused(sns().usecase.execute({ ...command, to: TO }), 'timeout', 'didn’t answer in time');
+        finishCheck();
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(send.called).to.equal(false);
+      } finally {
+        SendIntegrationTestMessage.SEND_TIMEOUT_MS = original;
+      }
     });
 
     it('reports credentials AWS rejects as the provider’s refusal, without sending', async () => {

@@ -222,12 +222,17 @@ export class SendIntegrationTestMessage {
     });
 
     let timer: NodeJS.Timeout | undefined;
+    let expired = false;
     const deadline = new Promise<'timeout'>((resolve) => {
-      timer = setTimeout(() => resolve('timeout'), SendIntegrationTestMessage.SEND_TIMEOUT_MS);
+      timer = setTimeout(() => {
+        expired = true;
+        resolve('timeout');
+      }, SendIntegrationTestMessage.SEND_TIMEOUT_MS);
     });
 
     try {
-      const outcome = await Promise.race([send(), deadline]);
+      // The race doesn't stop the send: a slow check must not start one after the user was told it timed out.
+      const outcome = await Promise.race([send(() => expired), deadline]);
       if (outcome === 'timeout') {
         refuse(TestMessageErrorCodeEnum.TIMEOUT, 'The provider didn’t answer in time. Try again in a moment.');
       }
@@ -274,7 +279,7 @@ export class SendIntegrationTestMessage {
   private resolveSend(
     integration: IntegrationEntity,
     command: SendIntegrationTestMessageCommand
-  ): () => Promise<SendIntegrationTestMessageResult> {
+  ): (isExpired: () => boolean) => Promise<SendIntegrationTestMessageResult> {
     const { providerId, channel } = integration;
 
     if (NOVU_MANAGED_PROVIDERS.has(providerId)) {
@@ -301,7 +306,7 @@ export class SendIntegrationTestMessage {
 
       return providerId === ChatProviderIdEnum.WhatsAppBusiness
         ? () => this.sendWhatsApp(integration, to)
-        : () => this.sendSms(integration, to);
+        : (isExpired) => this.sendSms(integration, to, isExpired);
     }
 
     if (providerId === SmsProviderIdEnum.GenericSms) return () => this.sendSms(integration, SAMPLE_PHONE_NUMBER);
@@ -337,12 +342,19 @@ export class SendIntegrationTestMessage {
   }
 
   /** To the typed number, or for SMS Webhook a sample one: that request only reaches the user's endpoint. */
-  private async sendSms(integration: IntegrationEntity, to: string): Promise<SendIntegrationTestMessageResult> {
+  private async sendSms(
+    integration: IntegrationEntity,
+    to: string,
+    isExpired: () => boolean = () => false
+  ): Promise<SendIntegrationTestMessageResult> {
     const decrypted = GetDecryptedIntegrations.getDecryptedCredentials(integration);
     const note =
       integration.providerId === SmsProviderIdEnum.SNS
         ? await this.checkSnsBeforeSend(decrypted.credentials ?? {}, to)
         : undefined;
+    if (isExpired()) {
+      refuse(TestMessageErrorCodeEnum.TIMEOUT, 'The provider didn’t answer in time. Try again in a moment.');
+    }
     const handler = new ChannelFactory().getHandler(decrypted, 'sms') as ISmsHandler;
 
     await handler.send({ to, content: TEST_TEXT, from: decrypted.credentials?.from });
@@ -355,7 +367,7 @@ export class SendIntegrationTestMessage {
   /**
    * SNS accepts a text it will then drop: to a number its SMS sandbox hasn't verified, or to one that opted out.
    * Refuses those here, naming the reason, since the send itself would report success. Returns a note when the key
-   * may not ask AWS either question, as a publish-only one may not.
+   * may not ask AWS something the answer depends on, as a publish-only one may not.
    */
   private async checkSnsBeforeSend(credentials: ICredentials, to: string): Promise<string | undefined> {
     const check = await SendIntegrationTestMessage.checkSnsDestination(credentials, to);
@@ -374,7 +386,12 @@ export class SendIntegrationTestMessage {
       );
     }
 
-    return check.isInSandbox === undefined && check.isOptedOut === undefined ? SNS_UNCHECKED_NOTE : undefined;
+    const unchecked =
+      check.isOptedOut === undefined ||
+      check.isInSandbox === undefined ||
+      (check.isInSandbox && check.isVerifiedInSandbox === undefined);
+
+    return unchecked ? SNS_UNCHECKED_NOTE : undefined;
   }
 
   /** A template to the typed number, so it arrives without that person having messaged the business first. */
