@@ -30,6 +30,27 @@ export function isMissingReadToolForSkillsError(err: unknown): boolean {
   return /skills require the read tool/i.test(message);
 }
 
+export const LINKED_AGENT_NOT_FOUND_REPLY =
+  'The Claude agent linked to this agent no longer exists in the connected Anthropic workspace. ' +
+  'It may have been deleted in Claude Console, or the integration now uses an API key from another workspace. ' +
+  'Re-link the agent or create it again, then send your message again.';
+
+/**
+ * Anthropic Managed Agents return 404 when the stored `externalAgentId` is not in the
+ * workspace behind the integration's credentials:
+ *   404 {"type":"error","error":{"type":"not_found_error","message":"Agent not found: agent_..."}}
+ * Matching the `agent_` id prefix keeps Novu's own "agent not found" errors out.
+ */
+export function isLinkedAgentNotFoundError(err: unknown): boolean {
+  const message = extractErrorMessage(err);
+
+  if (!message) {
+    return false;
+  }
+
+  return /Agent not found: agent_/i.test(message);
+}
+
 export const CONTENT_FLAGGED_REPLY =
   'Your message was flagged by our content safety check. Try rephrasing it and send it again.';
 
@@ -70,6 +91,10 @@ export function buildErrorMessage(err: unknown): string {
 
   if (isMissingReadToolForSkillsError(err)) {
     return MISSING_READ_TOOL_FOR_SKILLS_REPLY;
+  }
+
+  if (isLinkedAgentNotFoundError(err)) {
+    return LINKED_AGENT_NOT_FOUND_REPLY;
   }
 
   if (isContentFlaggedError(err)) {
