@@ -46,10 +46,12 @@ export class ResendWorkflowRun {
       throw new NotFoundException('Workflow run not found');
     }
 
-    await this.activityRetentionService.assertWithinRetention({
-      organizationId: command.organizationId,
-      createdAt: new Date(notification.createdAt),
-    });
+    if (notification.createdAt) {
+      await this.activityRetentionService.assertWithinRetention({
+        organizationId: command.organizationId,
+        createdAt: new Date(notification.createdAt),
+      });
+    }
 
     const [workflow, subscriber, overrides] = await Promise.all([
       this.notificationTemplateRepository.findOne(
