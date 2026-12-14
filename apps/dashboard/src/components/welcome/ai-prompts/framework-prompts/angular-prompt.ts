@@ -27,7 +27,7 @@ const PARTS: Record<GuideIdentity['kind'], IdentityParts> = {
 };
 
 function kitchenSinkInboxSnippet(parts: IdentityParts): string {
-  return `import { Component, OnInit } from '@angular/core';
+  return `import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
 import { dark } from '@novu/js/themes';
 import type { AllAppearance, InboxProps } from '@novu/js/ui';
 import { NovuService } from '../services/novu.service';
@@ -37,18 +37,21 @@ import { environment } from '../environments/environment';
   selector: 'app-notification-center',
   template: \`
     <!-- Ensure the environment variable is available -->
-    <div *ngIf="applicationIdentifier" id="novu-notification-center"></div>
-    <div *ngIf="!applicationIdentifier">
+    @if (applicationIdentifier) {
+      <div #notificationCenter></div>
+    } @else {
       <p>NOVU_APP_IDENTIFIER is not defined in environment</p>
-    </div>
+    }
   \`
 })
-export class NotificationCenterComponent implements OnInit {
+export class NotificationCenterComponent implements AfterViewInit, OnDestroy {
+  @ViewChild('notificationCenter') notificationCenter?: ElementRef<HTMLElement>;
+
   applicationIdentifier = environment.novuAppIdentifier;${parts.componentField}
 
-  // Backend configuration (for EU region use https://eu.api.novu.co and https://eu.ws.novu.co)
-  backendUrl = '';
-  socketUrl = '';
+  // Backend configuration: leave undefined for the US region; for EU use https://eu.api.novu.co and wss://eu.socket.novu.co
+  backendUrl?: string;
+  socketUrl?: string;
 
   // Appearance configuration
   appearance: AllAppearance = {
@@ -85,21 +88,23 @@ export class NotificationCenterComponent implements OnInit {
 
   constructor(private novuService: NovuService) {}
 
-  ngOnInit() {
-    if (${parts.componentGuard}) {
+  ngAfterViewInit() {
+    if (${parts.componentGuard} || !this.notificationCenter) {
       console.error('Required environment variables are not defined');
       return;
     }
 
-    this.novuService.initialize({
+    this.novuService.mount(this.notificationCenter.nativeElement, {
       backendUrl: this.backendUrl,
       socketUrl: this.socketUrl,
       appearance: this.appearance,
       placement: this.placement,
       placementOffset: this.placementOffset,
     });
+  }
 
-    this.novuService.showNotificationCenter('novu-notification-center');
+  ngOnDestroy() {
+    this.novuService.unmount();
   }
 }`;
 }
@@ -220,15 +225,15 @@ import { environment } from '../environments/environment';
 })
 export class NovuService {
   private novu: NovuUI | null = null;
-  private inboxProps: InboxProps = {};
 
-  initialize(config: {
+  mount(element: HTMLElement, config: {
     backendUrl?: string;
     socketUrl?: string;
     appearance?: AllAppearance;
     placement?: InboxProps['placement'];
     placementOffset?: InboxProps['placementOffset'];
   }) {
+    this.unmount();
     if (!environment.novuAppIdentifier) return;
 
     this.novu = new NovuUI({
@@ -239,14 +244,16 @@ export class NovuService {
       },
       appearance: config.appearance,
     });
-    this.inboxProps = { placement: config.placement, placementOffset: config.placementOffset };
+    this.novu.mountComponent({
+      name: 'Inbox',
+      props: { placement: config.placement, placementOffset: config.placementOffset },
+      element,
+    });
   }
 
-  showNotificationCenter(elementId: string) {
-    const element = document.getElementById(elementId);
-    if (!this.novu || !element) return;
-
-    this.novu.mountComponent({ name: 'Inbox', props: this.inboxProps, element });
+  unmount() {
+    this.novu?.unmount();
+    this.novu = null;
   }
 }
 \`\`\`

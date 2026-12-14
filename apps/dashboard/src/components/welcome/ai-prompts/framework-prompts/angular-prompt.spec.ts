@@ -15,7 +15,10 @@ const ANGULAR_IMPORT_STUBS: Record<string, string> = {
   [`${ANGULAR_APP_DIR}/node_modules/@angular/core/index.d.ts`]: `
     export declare function Injectable(options?: object): ClassDecorator;
     export declare function Component(options: object): ClassDecorator;
-    export interface OnInit { ngOnInit(): void; }`,
+    export declare function ViewChild(selector: string): PropertyDecorator;
+    export declare class ElementRef<T> { nativeElement: T; }
+    export interface AfterViewInit { ngAfterViewInit(): void; }
+    export interface OnDestroy { ngOnDestroy(): void; }`,
   [`${ANGULAR_SRC_DIR}/environments/environment.ts`]: `
     export const environment = { novuAppIdentifier: 'app', novuSubscriberId: 'subscriber' };`,
 };
