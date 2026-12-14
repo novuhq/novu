@@ -1427,6 +1427,34 @@ describe('a channel request in flight at signOut', () => {
   });
 });
 
+describe('a subscriber signed in with a hash whose first sign-in fails', () => {
+  it('shows the error in the subscription hook instead of loading forever', async () => {
+    let shown: { isLoading?: boolean; error?: string } = {};
+    const onError = vi.fn();
+    const Probe = () => {
+      const { isLoading, error } = useSubscription({ topicKey: 'news', onError });
+      shown = { isLoading, error: error?.message };
+
+      return null;
+    };
+    render(
+      <NovuProvider
+        applicationIdentifier="app"
+        subscriberId="carol"
+        subscriberHash="carol_hash"
+        context={{ tenant: 'acme' }}
+        contextHash="wrong_hash"
+      >
+        <Probe />
+      </NovuProvider>
+    );
+    await flush(200);
+
+    expect(shown).toEqual({ isLoading: false, error: expect.any(String) });
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('switching the context of a subscriber signed in with a hash', () => {
   it("shows the new context's subscription once its hash arrives after a refused switch, without an error", async () => {
     const Probe = ({ tenant, contextHash }: { tenant: string; contextHash: string }) => (
