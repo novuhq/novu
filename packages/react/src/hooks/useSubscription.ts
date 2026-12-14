@@ -1,5 +1,5 @@
 import { NovuError, SignedOutError, TopicSubscription } from '@novu/js';
-import { buildSubscriptionIdentifier, ReplacedSessionError } from '@novu/js/internal';
+import { buildSubscriptionIdentifier, isSameSubscriptionIdentifier, ReplacedSessionError } from '@novu/js/internal';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
 import { useNovu } from './NovuProvider';
@@ -98,7 +98,11 @@ export const useSubscription = (props: UseSubscriptionProps): UseSubscriptionRes
   useEffect(() => {
     const listener = ({ data: subscription }: { data?: TopicSubscription }) => {
       const { topicKey } = propsRef.current;
-      if (!subscription || subscription.topicKey !== topicKey || subscription.identifier !== currentIdentifier()) {
+      if (
+        !subscription ||
+        subscription.topicKey !== topicKey ||
+        !isSameSubscriptionIdentifier(subscription.identifier, currentIdentifier())
+      ) {
         return;
       }
 

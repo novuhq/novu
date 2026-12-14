@@ -16,3 +16,11 @@ export function buildSubscriptionIdentifier({
 
   return base;
 }
+
+/**
+ * Whether the server's identifier names the subscription asked for as `identifier`. With context preferences off
+ * (`IS_CONTEXT_PREFERENCES_ENABLED`, off by default when self-hosted), the server drops the `:ctx_` part.
+ */
+export function isSameSubscriptionIdentifier(serverIdentifier: string, identifier: string) {
+  return serverIdentifier === identifier || serverIdentifier === identifier.split(':ctx_')[0];
+}
