@@ -4,9 +4,8 @@ import {
   type DataPrivacySettings,
   PermissionsEnum,
 } from '@novu/shared';
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { RiArrowRightUpLine, RiTerminalFill } from 'react-icons/ri';
-import { useLocation } from 'react-router-dom';
 import type { DataPrivacySettingsResponse } from '@/api/organization';
 import { ConfirmationModal } from '@/components/confirmation-modal';
 import { Badge, BadgeIcon } from '@/components/primitives/badge';
@@ -29,33 +28,12 @@ import {
   isDataPrivacyFormDirty,
 } from './data-privacy-settings-utils';
 import { DataPrivacyUpsell } from './data-privacy-upsell';
+import { useScrollToSettingsSection } from './use-scroll-to-settings-section';
 
 const HIDE_SWITCH_ID = 'data-privacy-hide';
 const FILTER_SWITCH_ID = 'data-privacy-filter';
 
 type PayloadFields = Exclude<DataPrivacyPayloadMode, 'off'>;
-
-/**
- * Scrolls the section into view when the URL names it, once it shows: on a fresh visit the flags and the settings that
- * show it may load after the page.
- */
-function useScrollToDataPrivacySettings(sectionRef: RefObject<HTMLElement | null>, isShown: boolean) {
-  const { hash, key } = useLocation();
-  const isNamed = hash === `#${DATA_PRIVACY_SETTINGS_ANCHOR}`;
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` scrolls again when the same link is opened again.
-  useEffect(() => {
-    if (!isNamed || !isShown) {
-      return;
-    }
-
-    const frame = requestAnimationFrame(() => {
-      sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-
-    return () => cancelAnimationFrame(frame);
-  }, [isNamed, isShown, key, sectionRef]);
-}
 
 function WhatStaysVisible() {
   return (
@@ -353,7 +331,7 @@ export function DataPrivacySection() {
   const sectionRef = useRef<HTMLDivElement>(null);
   const isShown = gate.state !== 'hidden';
 
-  useScrollToDataPrivacySettings(sectionRef, isShown);
+  useScrollToSettingsSection(DATA_PRIVACY_SETTINGS_ANCHOR, sectionRef, isShown);
 
   if (!isShown) {
     return null;
