@@ -77,36 +77,15 @@ export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: Identi
   });
   // Nobody is signed in: a sign-out, or a failed first sign-in or switch.
   const onNoSubscriber = () => {
-    if (shown.kind === 'signedIn') {
+    // A mount fetch that waited on a sign-in the app signed out of fails with nobody to show it to.
+    if (shown.kind === 'signedIn' || (shown.kind === 'mounting' && novu.sessionState.kind === 'signedOut')) {
       reset();
     } else if (shown.kind === 'switching') {
       refetch();
     }
     shown = { kind: 'cleared' };
   };
-  const offResolved = subscribeToIdentity(novu, () => {
-    const key = getIdentityKey(novu);
-    if (novu.sessionState.kind === 'refused') {
-      if (shown.kind === 'signedIn') {
-        reset();
-      }
-      refetch();
-      shown = { kind: 'cleared' };
-
-      return;
-    }
-    if (key === undefined) {
-      onNoSubscriber();
-
-      return;
-    }
-    if (novu.sessionState.kind === 'unavailable') {
-      if (shown.kind === 'signedIn') {
-        shown = { ...shown, stale: true };
-      }
-
-      return;
-    }
+  const onSignedIn = (key: string) => {
     const previous = shown;
     shown = { kind: 'signedIn', key, stale: false };
     if (previous.kind === 'mounting') {
@@ -121,6 +100,32 @@ export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: Identi
     }
     reset();
     refetch();
+  };
+  const offResolved = subscribeToIdentity(novu, () => {
+    const key = getIdentityKey(novu);
+    if (novu.sessionState.kind === 'refused') {
+      if (shown.kind === 'signedIn') {
+        reset();
+      }
+      refetch();
+      shown = { kind: 'cleared' };
+
+      return;
+    }
+    // A subscriber signed in with a hash names its identity before the server accepts it.
+    if (key === undefined || novu.session === undefined) {
+      onNoSubscriber();
+
+      return;
+    }
+    if (novu.sessionState.kind === 'unavailable') {
+      if (shown.kind === 'signedIn') {
+        shown = { ...shown, stale: true };
+      }
+
+      return;
+    }
+    onSignedIn(key);
   });
 
   return () => {
