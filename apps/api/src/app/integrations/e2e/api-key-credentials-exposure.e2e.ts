@@ -417,7 +417,7 @@ describe('Integration credentials exposure to API-key auth - /integrations #novu
   });
 });
 
-describe('Integration credentials with the integration store v2 flag off - /integrations #novu-v2', () => {
+describe('Integration credentials with the credentials mask flag off - /integrations #novu-v2', () => {
   withIntegrationCredentialsMaskFlag(false);
 
   const storedKey = 'whsec_flag_off';
