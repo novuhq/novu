@@ -28,7 +28,8 @@ const PARTS: Record<GuideIdentity['kind'], IdentityParts> = {
 
 function kitchenSinkInboxSnippet(parts: IdentityParts): string {
   return `import { Component, OnInit } from '@angular/core';
-import type { InboxProps } from '@novu/js/ui';
+import { dark } from '@novu/js/themes';
+import type { AllAppearance, InboxProps } from '@novu/js/ui';
 import { NovuService } from '../services/novu.service';
 import { environment } from '../environments/environment';
 
@@ -50,9 +51,9 @@ export class NotificationCenterComponent implements OnInit {
   socketUrl = '';
 
   // Appearance configuration
-  appearance = {
+  appearance: AllAppearance = {
     // Base theme configuration
-    baseTheme: 'dark', // Or undefined for light theme
+    baseTheme: dark, // Or undefined for light theme
 
     // Variables for global styling
     variables: {
@@ -84,13 +85,13 @@ export class NotificationCenterComponent implements OnInit {
 
   constructor(private novuService: NovuService) {}
 
-  async ngOnInit() {
+  ngOnInit() {
     if (${parts.componentGuard}) {
       console.error('Required environment variables are not defined');
       return;
     }
 
-    await this.novuService.initialize({
+    this.novuService.initialize({
       backendUrl: this.backendUrl,
       socketUrl: this.socketUrl,
       appearance: this.appearance,
@@ -211,7 +212,7 @@ export const environment = {
 
 \`\`\`typescript
 import { Injectable } from '@angular/core';
-import { type InboxProps, NovuUI } from '@novu/js/ui';
+import { type AllAppearance, type InboxProps, NovuUI } from '@novu/js/ui';
 import { environment } from '../environments/environment';
 
 @Injectable({
@@ -221,10 +222,10 @@ export class NovuService {
   private novu: NovuUI | null = null;
   private inboxProps: InboxProps = {};
 
-  async initialize(config: {
+  initialize(config: {
     backendUrl?: string;
     socketUrl?: string;
-    appearance?: any;
+    appearance?: AllAppearance;
     placement?: InboxProps['placement'];
     placementOffset?: InboxProps['placementOffset'];
   }) {

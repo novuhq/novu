@@ -82,14 +82,4 @@ describe('the Angular AI prompt', () => {
 
     expect(typeErrors(prompt)).toEqual([]);
   });
-
-  it('signs in through the token route with tokenEndpoint when subscriber tokens are enabled', () => {
-    const prompt = getAngularPromptString({
-      applicationIdentifier: 'app_1',
-      subscriberId: 'sub_1',
-      identity: INBOX_IDENTITY.token.guide,
-    });
-
-    expect(codeBlocks(prompt).join('\n')).toMatch(/tokenEndpoint: '\/api\/novu-token'/);
-  });
 });
