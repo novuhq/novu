@@ -12,6 +12,37 @@ import { ActorTypeEnum, ChannelTypeEnum, sanitizeMessageCta } from '@novu/shared
 import { FeedResponseDto } from '../../dtos/feeds-response.dto';
 import { GetNotificationsFeedCommand } from './get-notifications-feed.command';
 
+/** Matches MAX_PAYLOAD_QUERY_DEPTH in MessageRepository: `payload.a.b.c` is the deepest filterable path. */
+const MAX_PAYLOAD_FILTER_DEPTH = 3;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The payload filter is flattened into dot-path equality matches. Reject operator keys and
+ * objects nested past the max depth, which Mongo would otherwise read as query operators.
+ */
+function assertPayloadFilter(value: Record<string, unknown>, depth: number): void {
+  for (const [key, nested] of Object.entries(value)) {
+    if (key.startsWith('$')) {
+      throw new BadRequestException(`Invalid payload filter, key "${key}" is not allowed.`);
+    }
+
+    if (!isPlainObject(nested)) {
+      continue;
+    }
+
+    if (depth >= MAX_PAYLOAD_FILTER_DEPTH) {
+      throw new BadRequestException(
+        `Invalid payload filter, objects can be nested at most ${MAX_PAYLOAD_FILTER_DEPTH} levels deep.`
+      );
+    }
+
+    assertPayloadFilter(nested, depth + 1);
+  }
+}
+
 @Injectable()
 export class GetNotificationsFeed {
   constructor(
@@ -25,11 +56,20 @@ export class GetNotificationsFeed {
       return;
     }
 
+    let parsed: unknown;
     try {
-      return JSON.parse(Buffer.from(payload, 'base64').toString());
+      parsed = JSON.parse(Buffer.from(payload, 'base64').toString());
     } catch (e) {
       throw new BadRequestException('Invalid payload, the JSON object should be encoded to base64 string.');
     }
+
+    if (!isPlainObject(parsed)) {
+      throw new BadRequestException('Invalid payload, it should be a base64 encoded JSON object.');
+    }
+
+    assertPayloadFilter(parsed, 1);
+
+    return parsed;
   }
 
   @InstrumentUsecase()

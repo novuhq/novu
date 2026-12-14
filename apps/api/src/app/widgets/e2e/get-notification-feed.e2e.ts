@@ -177,6 +177,19 @@ describe('GET /widget/notifications/feed #novu-v0', () => {
     expect.fail('Should have thrown an bad request exception');
   });
 
+  it('should reject a payload filter with an operator object past the max depth', async () => {
+    for (const filter of [{ a: { b: { c: { $regex: '(a+)+$' } } } }, { a: { $ne: 1 } }, { $where: '1' }]) {
+      const payloadQueryValue = Buffer.from(JSON.stringify(filter)).toString('base64');
+
+      try {
+        await getSubscriberFeed({ payload: payloadQueryValue });
+        expect.fail(`Should have rejected ${JSON.stringify(filter)}`);
+      } catch (err) {
+        expect(err.response?.status, JSON.stringify(filter)).to.equal(400);
+      }
+    }
+  });
+
   it('should allow filtering by custom data from the payload', async () => {
     const partialPayload = { foo: 123 };
     const payload = { ...partialPayload, bar: 'bar' };

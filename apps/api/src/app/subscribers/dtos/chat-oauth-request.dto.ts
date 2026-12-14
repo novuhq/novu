@@ -6,6 +6,7 @@ export class ChatOauthRequestDto {
     description: 'HMAC hash for the request',
     type: String,
   })
+  @IsString()
   hmacHash: string;
 
   @ApiProperty({
