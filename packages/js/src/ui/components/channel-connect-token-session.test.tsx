@@ -532,6 +532,38 @@ describe('channel connect components on a token session', () => {
     novuUI.unmount();
   });
 
+  it('SlackConnectButton shows the sign-in the app started after a sign-out, and reports no error on a click during it', async () => {
+    const backend = createBackend();
+    backend.setTokenRouteStatus(401);
+    vi.stubGlobal('fetch', backend.fetchMock);
+    const onConnectError = vi.fn();
+    const { novuUI, element } = mount(
+      'SlackConnectButton',
+      { integrationIdentifier: 'slack-int', onConnectError },
+      TOKEN_ENDPOINT_OPTIONS
+    );
+    await flush();
+    expect(novuUI.stores.novu().isSignedOut).toBe(true);
+
+    backend.setTokenRouteStatus(200);
+    const signingIn = novuUI.stores.novu().signIn();
+    await flush();
+    element.querySelector('button')?.click();
+    await flush();
+
+    expect(element.querySelector('button')).toBeNull();
+    expect(onConnectError).not.toHaveBeenCalled();
+
+    backend.releaseSession();
+    await signingIn;
+    await flush();
+
+    expect(findButton(element).textContent).toBe('Connect Slack');
+    expect(onConnectError).not.toHaveBeenCalled();
+
+    novuUI.unmount();
+  });
+
   it('connect components with a hash use their context prop and do not warn', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const backend = createBackend({ contextKeys: [] });

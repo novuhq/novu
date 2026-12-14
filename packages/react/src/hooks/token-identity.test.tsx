@@ -115,6 +115,8 @@ const newNotificationsOf = (subscriberId?: string) => (subscriberId && newNotifi
 const heldPreferences = new Map<string, () => void>();
 /** A subscription request of this subscriber (`dana@acme` with a tenant) waits for the test to release it. */
 const heldSubscriptions = new Map<string, () => void>();
+/** Subscriptions created through the API, by identifier. */
+const createdSubscriptions = new Map<string, { id: string; identifier: string }>();
 /** Unread counts on top of the built-in ones, per subscriber. */
 const extraUnread = new Map<string, number>();
 /** Tab count requests (filters with tags) of these subscribers wait until the test calls the release function. */
@@ -235,6 +237,10 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     return json({ data: { identifier: `ep_${caller}` } });
   }
   if (url.includes('/subscriptions/')) {
+    const stored = createdSubscriptions.get(decodeURIComponent(path.split('/').pop() ?? ''));
+    if (stored) {
+      return json({ data: stored });
+    }
     if (callerKey && heldSubscriptions.get(callerKey)) {
       await new Promise<void>((resolve) => heldSubscriptions.set(callerKey, resolve));
     }
@@ -310,8 +316,13 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     return json({ data: ids.map((id) => ({ id })), hasMore: false, filter: {} });
   }
   if (url.endsWith('/topics/news/subscriptions') && init?.method === 'POST') {
-    // With context preferences off, the server stores the identifier without the context.
-    return json({ data: { id: 'sub_1', identifier: `tk_news:si_${subscriberOf(bearer)}` } });
+    // As with IS_CONTEXT_PREFERENCES_ENABLED on, the default identifier names the session's context.
+    const { contextKeys } = JSON.parse(atob(bearer.split('.')[1])) as { contextKeys?: string[] };
+    const context = contextKeys?.length ? `:ctx_${[...contextKeys].sort().join(',')}` : '';
+    const subscription = { id: 'sub_1', identifier: `tk_news:si_${subscriberOf(bearer)}${context}` };
+    createdSubscriptions.set(subscription.identifier, subscription);
+
+    return json({ data: subscription });
   }
 
   return json({ data: [], hasMore: false, filter: {} });
@@ -336,6 +347,7 @@ beforeEach(() => {
   newNotifications.clear();
   heldPreferences.clear();
   heldSubscriptions.clear();
+  createdSubscriptions.clear();
   extraUnread.clear();
   heldTabCounts.clear();
   heldChannelDeletes.clear();
@@ -793,7 +805,7 @@ describe('hooks under a token source', () => {
 
     const subscriptionRequests = requests.filter((request) => request.url.includes('/topics/news/subscriptions/'));
     expect(subscriptionRequests.map((request) => new URL(request.url).pathname.split('/').pop())).toEqual([
-      'tk_news:si_alice',
+      'tk_news:si_alice:ctx_tenant:acme',
     ]);
   });
 
@@ -818,7 +830,28 @@ describe('hooks under a token source', () => {
       await state.create?.({ topicKey: 'news' });
     });
 
-    expect(state.subscription).toMatchObject({ id: 'sub_1', identifier: 'tk_news:si_carol' });
+    expect(state.subscription).toMatchObject({ id: 'sub_1', identifier: 'tk_news:si_carol:ctx_tenant:acme' });
+  });
+
+  it('finds the subscription of a subscriber with a context that exists when it mounts', async () => {
+    createdSubscriptions.set('tk_news:si_carol:ctx_tenant:acme', {
+      id: 'sub_1',
+      identifier: 'tk_news:si_carol:ctx_tenant:acme',
+    });
+    let subscription: unknown;
+    const Probe = () => {
+      subscription = useSubscription({ topicKey: 'news' }).subscription;
+
+      return null;
+    };
+    render(
+      <NovuProvider applicationIdentifier="app" subscriberId="carol" context={{ tenant: 'acme' }}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush();
+
+    expect(subscription).toMatchObject({ id: 'sub_1', identifier: 'tk_news:si_carol:ctx_tenant:acme' });
   });
 
   it('keeps the counts of two subscribers apart in one browser', async () => {
@@ -1360,6 +1393,45 @@ describe('a channel request in flight at signOut', () => {
     await flush(200);
 
     expect(shown.error).toBeUndefined();
+    expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+describe('a subscription request in flight at signOut', () => {
+  it('does not bring back an error into useSubscription with an identifier, nor into the next user', async () => {
+    let user: string | null = 'alice';
+    let shown: { subscription?: unknown; error?: unknown } = {};
+    const onError = vi.fn();
+    let novu: ReturnType<typeof useNovu> | undefined;
+    const Probe = () => {
+      novu = useNovu();
+      const { subscription, error } = useSubscription({ topicKey: 'news', identifier: 'news-digest', onError });
+      shown = { subscription, error };
+
+      return null;
+    };
+    heldSubscriptions.set('alice', () => {});
+    render(
+      <NovuProvider applicationIdentifier="app" getToken={async () => (user ? `login:${user}` : null)}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush(200);
+
+    await act(async () => {
+      await novu?.signOut();
+    });
+    heldSubscriptions.get('alice')?.();
+    await flush(200);
+    expect(shown).toEqual({ subscription: undefined, error: undefined });
+
+    user = 'bob';
+    await act(async () => {
+      await novu?.signIn();
+    });
+    await flush(200);
+
+    expect(shown).toEqual({ subscription: expect.objectContaining({ id: 'sub_bob' }), error: undefined });
     expect(onError).not.toHaveBeenCalled();
   });
 });
