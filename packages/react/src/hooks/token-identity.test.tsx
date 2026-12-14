@@ -95,9 +95,10 @@ const createJwt = (claims: Record<string, unknown>) =>
 
 const subscriberOf = (token: string) => JSON.parse(atob(token.split('.')[1])).subscriberId as string;
 
-const contextScopedSubscriptionIdentifier = (topicKey: string, token: string) => {
+/** The default identifier the server stores, `buildDefaultSubscriptionIdentifier` with the flag it reads. */
+const serverSubscriptionIdentifier = (topicKey: string, token: string) => {
   const { contextKeys } = JSON.parse(atob(token.split('.')[1])) as { contextKeys?: string[] };
-  const context = contextKeys?.length ? `:ctx_${[...contextKeys].sort().join(',')}` : '';
+  const context = server.contextPreferences && contextKeys?.length ? `:ctx_${[...contextKeys].sort().join(',')}` : '';
 
   return `tk_${topicKey}:si_${subscriberOf(token)}${context}`;
 };
@@ -124,6 +125,8 @@ const heldPreferences = new Map<string, () => void>();
 const heldSubscriptions = new Map<string, () => void>();
 const heldSubscriptionLists = new Map<string, () => void>();
 const createdSubscriptions = new Map<string, { id: string; identifier: string }>();
+/** IS_CONTEXT_PREFERENCES_ENABLED: on in Cloud, off by default when self-hosted. */
+const server = { contextPreferences: true };
 /** Unread counts on top of the built-in ones, per subscriber. */
 const extraUnread = new Map<string, number>();
 /** Tab count requests (filters with tags) of these subscribers wait until the test calls the release function. */
@@ -247,7 +250,9 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     return json({ data: { identifier: `ep_${caller}` } });
   }
   if (url.includes('/subscriptions/')) {
-    const stored = createdSubscriptions.get(decodeURIComponent(path.split('/').pop() ?? ''));
+    const requested = decodeURIComponent(path.split('/').pop() ?? '');
+    // With the flag off, the server strips the context the client puts in an identifier.
+    const stored = createdSubscriptions.get(server.contextPreferences ? requested : requested.split(':ctx_')[0]);
     if (stored) {
       return json({ data: stored });
     }
@@ -326,7 +331,7 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     return json({ data: ids.map((id) => ({ id })), hasMore: false, filter: {} });
   }
   if (url.endsWith('/topics/news/subscriptions') && init?.method === 'POST') {
-    const subscription = { id: 'sub_1', identifier: contextScopedSubscriptionIdentifier('news', bearer) };
+    const subscription = { id: 'sub_1', identifier: serverSubscriptionIdentifier('news', bearer) };
     createdSubscriptions.set(subscription.identifier, subscription);
 
     return json({ data: subscription });
@@ -355,6 +360,7 @@ beforeEach(() => {
   heldPreferences.clear();
   heldSubscriptions.clear();
   createdSubscriptions.clear();
+  server.contextPreferences = true;
   heldSubscriptionLists.clear();
   extraUnread.clear();
   heldTabCounts.clear();
@@ -817,50 +823,61 @@ describe('hooks under a token source', () => {
     ]);
   });
 
-  it('shows a subscription created for a subscriber with a context', async () => {
-    let state: { subscription?: unknown; create?: ReturnType<typeof useCreateSubscription>['create'] } = {};
-    const Probe = () => {
-      const { subscription } = useSubscription({ topicKey: 'news' });
-      const { create } = useCreateSubscription();
-      state = { subscription, create };
+  it.each([
+    { flag: 'on', stored: 'tk_news:si_carol:ctx_tenant:acme' },
+    { flag: 'off', stored: 'tk_news:si_carol' },
+  ])(
+    'shows a subscription created for a subscriber with a context, with context preferences $flag',
+    async ({ flag, stored }) => {
+      server.contextPreferences = flag === 'on';
+      let state: { subscription?: unknown; create?: ReturnType<typeof useCreateSubscription>['create'] } = {};
+      const Probe = () => {
+        const { subscription } = useSubscription({ topicKey: 'news' });
+        const { create } = useCreateSubscription();
+        state = { subscription, create };
 
-      return null;
-    };
-    render(
-      <NovuProvider applicationIdentifier="app" subscriberId="carol" context={{ tenant: 'acme' }}>
-        <Probe />
-      </NovuProvider>
-    );
-    await flush();
-    expect(state.subscription).toBeNull();
+        return null;
+      };
+      render(
+        <NovuProvider applicationIdentifier="app" subscriberId="carol" context={{ tenant: 'acme' }}>
+          <Probe />
+        </NovuProvider>
+      );
+      await flush();
+      expect(state.subscription).toBeNull();
 
-    await act(async () => {
-      await state.create?.({ topicKey: 'news' });
-    });
+      await act(async () => {
+        await state.create?.({ topicKey: 'news' });
+      });
 
-    expect(state.subscription).toMatchObject({ id: 'sub_1', identifier: 'tk_news:si_carol:ctx_tenant:acme' });
-  });
+      expect(state.subscription).toMatchObject({ id: 'sub_1', identifier: stored });
+    }
+  );
 
-  it('finds the subscription of a subscriber with a context that exists when it mounts', async () => {
-    createdSubscriptions.set('tk_news:si_carol:ctx_tenant:acme', {
-      id: 'sub_1',
-      identifier: 'tk_news:si_carol:ctx_tenant:acme',
-    });
-    let subscription: unknown;
-    const Probe = () => {
-      subscription = useSubscription({ topicKey: 'news' }).subscription;
+  it.each([
+    { flag: 'on', stored: 'tk_news:si_carol:ctx_tenant:acme' },
+    { flag: 'off', stored: 'tk_news:si_carol' },
+  ])(
+    'finds the subscription of a subscriber with a context that exists when it mounts, with context preferences $flag',
+    async ({ flag, stored }) => {
+      server.contextPreferences = flag === 'on';
+      createdSubscriptions.set(stored, { id: 'sub_1', identifier: stored });
+      let subscription: unknown;
+      const Probe = () => {
+        subscription = useSubscription({ topicKey: 'news' }).subscription;
 
-      return null;
-    };
-    render(
-      <NovuProvider applicationIdentifier="app" subscriberId="carol" context={{ tenant: 'acme' }}>
-        <Probe />
-      </NovuProvider>
-    );
-    await flush();
+        return null;
+      };
+      render(
+        <NovuProvider applicationIdentifier="app" subscriberId="carol" context={{ tenant: 'acme' }}>
+          <Probe />
+        </NovuProvider>
+      );
+      await flush();
 
-    expect(subscription).toMatchObject({ id: 'sub_1', identifier: 'tk_news:si_carol:ctx_tenant:acme' });
-  });
+      expect(subscription).toMatchObject({ id: 'sub_1', identifier: stored });
+    }
+  );
 
   it('keeps the counts of two subscribers apart in one browser', async () => {
     const Counts = () => {
