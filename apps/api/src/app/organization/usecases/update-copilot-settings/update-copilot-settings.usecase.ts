@@ -4,6 +4,7 @@ import { CommunityOrganizationRepository } from '@novu/dal';
 import { AuditActionEnum, AuditResourceTypeEnum, type CopilotSwitches, resolveCopilotSettings } from '@novu/shared';
 import { CopilotSettingsDto } from '../../dtos/copilot-settings.dto';
 import { mapCopilotSettingsToDto } from '../../dtos/dto.mapper';
+import { getUserName } from '../../utils/get-user-name';
 import { UpdateCopilotSettingsCommand } from './update-copilot-settings.command';
 
 const COPILOT_SETTING_KEYS = ['dashboardEnabled', 'slackEnabled', 'editsEnabled'] as const;
@@ -125,16 +126,4 @@ export class UpdateCopilotSettings {
 /** Copilot is on for the organization while it is on in the dashboard or in Slack. */
 function isCopilotOn(settings: CopilotSwitches): boolean {
   return settings.dashboardEnabled || settings.slackEnabled;
-}
-
-/**
- * A snapshot of the member's name, so reading who turned Copilot on never needs a user lookup. Novu staff signed in as
- * the member show as Novu support, as in the audit log.
- */
-function getUserName(user: UpdateCopilotSettingsCommand['user']): string {
-  if (user.impersonatorId) {
-    return 'Novu support';
-  }
-
-  return `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || user.email || '';
 }
