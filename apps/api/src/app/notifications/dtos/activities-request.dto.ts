@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ChannelTypeEnum, SeverityLevelEnum } from '@novu/shared';
 import { Transform, Type } from 'class-transformer';
 import { IsArray, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { parseQueryList } from '../../shared/utils/parse-query-list';
 import { IsEnumOrArray } from '../../shared/validators/is-enum-or-array';
 
 export class ActivitiesRequestDto {
@@ -12,7 +13,10 @@ export class ActivitiesRequestDto {
     description: 'Array of channel types',
   })
   @IsOptional()
-  channels?: ChannelTypeEnum[] | ChannelTypeEnum;
+  @Transform(({ value }) => parseQueryList(value))
+  @IsArray()
+  @IsEnumOrArray(ChannelTypeEnum)
+  channels?: ChannelTypeEnum[];
 
   @ApiPropertyOptional({
     type: String,
@@ -20,7 +24,10 @@ export class ActivitiesRequestDto {
     description: 'Array of template IDs or a single template ID',
   })
   @IsOptional()
-  templates?: string[] | string;
+  @Transform(({ value }) => parseQueryList(value))
+  @IsArray()
+  @IsString({ each: true })
+  templates?: string[];
 
   @ApiPropertyOptional({
     type: String,
@@ -28,8 +35,10 @@ export class ActivitiesRequestDto {
     description: 'Array of email addresses or a single email address',
   })
   @IsOptional()
+  @Transform(({ value }) => parseQueryList(value))
+  @IsArray()
   @IsString({ each: true })
-  emails?: string | string[];
+  emails?: string[];
 
   @ApiPropertyOptional({
     type: String,
@@ -45,8 +54,10 @@ export class ActivitiesRequestDto {
     description: 'Array of subscriber IDs or a single subscriber ID',
   })
   @IsOptional()
+  @Transform(({ value }) => parseQueryList(value))
+  @IsArray()
   @IsString({ each: true })
-  subscriberIds?: string | string[];
+  subscriberIds?: string[];
 
   @ApiPropertyOptional({
     type: String,
@@ -54,8 +65,10 @@ export class ActivitiesRequestDto {
     description: 'Array of severity levels or a single severity level',
   })
   @IsOptional()
+  @Transform(({ value }) => parseQueryList(value))
+  @IsArray()
   @IsEnumOrArray(SeverityLevelEnum)
-  severity?: SeverityLevelEnum[] | SeverityLevelEnum;
+  severity?: SeverityLevelEnum[];
 
   @ApiPropertyOptional({
     type: Number,
@@ -87,7 +100,10 @@ export class ActivitiesRequestDto {
     description: 'The transaction ID to filter by',
   })
   @IsOptional()
-  transactionId?: string[] | string;
+  @Transform(({ value }) => parseQueryList(value))
+  @IsArray()
+  @IsString({ each: true })
+  transactionId?: string[];
 
   @ApiPropertyOptional({
     type: String,
