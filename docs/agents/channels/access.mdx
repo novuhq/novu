@@ -1,0 +1,350 @@
+---
+title: "Control who can message an agent"
+sidebarTitle: "Access"
+description: "Choose who can message a Novu agent on every channel: open, restricted, or an access rule in JSON Logic over subscriber data, context data, and the channel."
+---
+
+Every agent has an access mode. Novu checks it on every channel before your agent sees a message. You set it in the dashboard as **Who can message the agent**, or through the API as `behavior.subscriberAccess`.
+
+## Access modes
+
+| Mode | Dashboard label | Who can message the agent |
+| --- | --- | --- |
+| `open` | **Open** | Anyone. Managed agents create a subscriber for an unknown sender. Custom code agents get the message with a `null` subscriber. An email that fails DKIM or SPF checks is refused even in this mode. |
+| `restricted` | **Restricted** | Only people who are already subscribers. |
+| `rule` | **Rule** | Subscribers whose data matches your access rule, for example paid plans only. |
+
+New managed agents start as `open`. New custom code agents start as `restricted`.
+
+<Warning>
+  Web Chat doesn't check `agentHash`. Any subscriber your token route signs in can open any agent that has Web Chat. To keep an agent private, set its mode to `rule`.
+</Warning>
+
+On Web Chat, every person your token route signs in is already a subscriber. Novu creates the subscriber when the browser exchanges the token. So `restricted` admits everyone your route signs in, guests included. To decide which signed-in people can talk to the agent, use `rule`.
+
+## Set the mode in the dashboard
+
+1. Open the agent in the [Novu dashboard](https://dashboard.novu.co/agents).
+2. On the **Overview** tab, find **Agent behavior**.
+3. Select a mode in **Who can message the agent**.
+4. If you selected **Rule**, choose **Reply to** or **Don't reply to**, add conditions, and click **Save rule**.
+
+**Don't reply to** saves your conditions as `{ "!": <conditions> }`. Switching from **Rule** to another mode deletes the rule.
+
+A rule written through the API with operators that the editor doesn't show, such as `notIn`, opens read-only. Edit that rule through the API.
+
+Rule values are literal text. The dashboard refuses a value such as `{{payload.email}}`, and the API stores it as written. Novu never renders it.
+
+<Note>
+  Agent behavior is read-only in Production. Change it in Development, then use **Publish changes** to copy it to Production. The API refuses behavior changes in a Production environment too.
+</Note>
+
+## Set the mode through the API
+
+Call [Update an agent](/api-reference/agents/update-an-agent) with `behavior.subscriberAccess` and, for `rule`, `behavior.accessRule`. This example lets in only subscribers whose tenant is on the `pro` or `enterprise` plan.
+
+<Tabs>
+  <Tab title="Node.js">
+```ts
+import { Novu } from '@novu/api';
+
+const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
+
+await novu.agents.update(
+  {
+    behavior: {
+      subscriberAccess: 'rule',
+      accessRule: {
+        in: [{ var: 'context.tenant.data.plan' }, ['pro', 'enterprise']],
+      },
+    },
+  },
+  'YOUR_AGENT_IDENTIFIER'
+);
+```
+  </Tab>
+  <Tab title="Python">
+```python
+import os
+from novu_py import Novu
+
+with Novu(secret_key=os.getenv("NOVU_SECRET_KEY", "")) as novu:
+  novu.agents.update(identifier="YOUR_AGENT_IDENTIFIER", update_agent_request_dto={
+    "behavior": {
+      "subscriber_access": "rule",
+      "access_rule": {
+        "in": [{"var": "context.tenant.data.plan"}, ["pro", "enterprise"]],
+      },
+    },
+  })
+```
+  </Tab>
+  <Tab title="Go">
+```go
+import (
+  "context"
+  "log"
+  "os"
+
+  novugo "github.com/novuhq/novu-go/v3"
+  "github.com/novuhq/novu-go/v3/models/components"
+)
+
+s := novugo.New(novugo.WithSecurity(os.Getenv("NOVU_SECRET_KEY")))
+
+_, err := s.Agents.Update(context.Background(), "YOUR_AGENT_IDENTIFIER", components.UpdateAgentRequestDto{
+  Behavior: &components.AgentBehaviorDto{
+    SubscriberAccess: components.SubscriberAccessRule.ToPointer(),
+    AccessRule: map[string]any{
+      "in": []any{
+        map[string]any{"var": "context.tenant.data.plan"},
+        []any{"pro", "enterprise"},
+      },
+    },
+  },
+}, nil)
+if err != nil {
+  log.Fatal(err)
+}
+```
+  </Tab>
+  <Tab title="PHP">
+```php
+// The PHP SDK has no accessRule field yet, so call the API over HTTP.
+$client = new GuzzleHttp\Client(['base_uri' => 'https://api.novu.co']);
+
+$client->patch('/v1/agents/YOUR_AGENT_IDENTIFIER', [
+  'headers' => ['Authorization' => 'ApiKey ' . getenv('NOVU_SECRET_KEY')],
+  'json' => [
+    'behavior' => [
+      'subscriberAccess' => 'rule',
+      'accessRule' => [
+        'in' => [['var' => 'context.tenant.data.plan'], ['pro', 'enterprise']],
+      ],
+    ],
+  ],
+]);
+```
+  </Tab>
+  <Tab title=".NET">
+```csharp
+using Novu;
+using Novu.Models.Components;
+using System;
+using System.Collections.Generic;
+
+var sdk = new NovuSDK(secretKey: Environment.GetEnvironmentVariable("NOVU_SECRET_KEY"));
+
+await sdk.Agents.UpdateAsync(
+  identifier: "YOUR_AGENT_IDENTIFIER",
+  updateAgentRequestDto: new UpdateAgentRequestDto() {
+    Behavior = new AgentBehaviorDto() {
+      SubscriberAccess = SubscriberAccess.Rule,
+      AccessRule = new Dictionary<string, object>() {
+        { "in", new List<object>() {
+          new Dictionary<string, object>() { { "var", "context.tenant.data.plan" } },
+          new List<object>() { "pro", "enterprise" },
+        } },
+      },
+    },
+  }
+);
+```
+  </Tab>
+  <Tab title="Java">
+```java
+import co.novu.Novu;
+import co.novu.models.components.AgentBehaviorDto;
+import co.novu.models.components.SubscriberAccess;
+import co.novu.models.components.UpdateAgentRequestDto;
+import java.util.List;
+import java.util.Map;
+
+Novu novu = Novu.builder()
+  .secretKey(System.getenv("NOVU_SECRET_KEY"))
+  .build();
+
+novu.agents().update()
+  .identifier("YOUR_AGENT_IDENTIFIER")
+  .body(UpdateAgentRequestDto.builder()
+    .behavior(AgentBehaviorDto.builder()
+      .subscriberAccess(SubscriberAccess.RULE)
+      .accessRule(Map.of(
+        "in", List.of(
+          Map.of("var", "context.tenant.data.plan"),
+          List.of("pro", "enterprise"))))
+      .build())
+    .build())
+  .call();
+```
+  </Tab>
+  <Tab title="cURL">
+```bash
+curl -X PATCH 'https://api.novu.co/v1/agents/YOUR_AGENT_IDENTIFIER' \
+  -H 'Authorization: ApiKey <NOVU_SECRET_KEY>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "behavior": {
+      "subscriberAccess": "rule",
+      "accessRule": {
+        "in": [{ "var": "context.tenant.data.plan" }, ["pro", "enterprise"]]
+      }
+    }
+  }'
+```
+  </Tab>
+</Tabs>
+
+To switch back to `open` or `restricted`, send only `subscriberAccess`. Novu deletes the stored rule. If the agent is not in rule mode, a request with `accessRule` and no `subscriberAccess: "rule"` returns `400`.
+
+<Warning>
+  Rule mode needs `@novu/api` 3.21.0 or later, or the matching release of the Python, Go, .NET, or Java SDK. Older versions can't parse an agent in rule mode, so `agents.list` and `agents.retrieve` throw for the whole environment. Upgrade every server that reads agents before you switch an agent to `rule`.
+</Warning>
+
+<Note>
+  Rule mode needs the subscriber tokens feature. On a self-hosted deployment that turns it off with `IS_SUBSCRIBER_TOKENS_ENABLED=false`, the dashboard shows the older **Accept messages from anonymous** switch, and the API refuses `rule` with `403 subscriber_tokens_disabled`. An agent that is already in rule mode then refuses every message until you choose another mode.
+</Note>
+
+## Write an access rule
+
+An access rule is a [JSON Logic](https://jsonlogic.com) object. Novu lets the message through when the rule returns a truthy value.
+
+### Variables
+
+| Variable | Value |
+| --- | --- |
+| `subscriber.subscriberId`, `subscriber.firstName`, `subscriber.lastName`, `subscriber.email`, `subscriber.phone`, `subscriber.locale`, `subscriber.avatar`, `subscriber.timezone` | The sender's subscriber profile field. |
+| `subscriber.data.<key>` | A key in the sender's subscriber `data`. |
+| `context.<type>.id` | The id of the conversation's context of that type, for example `context.tenant.id`. |
+| `context.<type>.data.<key>` | A key in that context's stored `data`, for example `context.tenant.data.plan`. |
+| `channel.platform` | The platform the message arrived on: `slack`, `teams`, `whatsapp`, `email`, `telegram`, `sendblue`, `photon_imessage`, or `web_chat`. |
+
+Novu refuses a rule that uses any other variable.
+
+### Operators
+
+`and`, `or`, `!`, `==`, `!=`, `>`, `<`, `>=`, `<=`, `in`, `var`, `startsWith`, `endsWith`, `contains`, `doesNotContain`, `doesNotBeginWith`, `doesNotEndWith`, `containsAny`, `doesNotContainAny`, `isEmpty`, `isNonEmpty`, `null`, `notNull`, and `notIn`.
+
+### How Novu checks a rule
+
+- Novu checks the rule on every message, edit, delete, button click, and reaction, on every channel, before the agent sees the event.
+- The sender must already be a subscriber. Novu refuses an unknown sender, even when the rule is a **Don't reply to** rule.
+- `==` and `!=` compare strictly, without type conversion. `"1"` does not equal `1`.
+- A missing field follows JSON Logic. It reads as `null`, and `null` is less than any positive number.
+- A rule that Novu can't evaluate refuses every message. Novu fails closed.
+- A rule can be at most 16 KB. Objects and arrays can nest at most 32 levels deep.
+- **Preview chat** in the dashboard signs in as the subscriber `novu-dashboard-web-chat:<your user id>`, and Novu checks the rule for it like for anyone else. A rule on `subscriber.email` or `subscriber.data.*` refuses it. Allow that subscriber in your rule while you test.
+
+### What a refused person sees
+
+| Situation | Reply |
+| --- | --- |
+| The rule refuses the sender. | "You don't have access to this agent. Contact the team that owns it if you think this is a mistake." |
+| The sender isn't a subscriber. | "We couldn't match your identity to a known user, so this agent can't reply yet. Sign in or link your account in the app that owns this agent, then try again." |
+| Novu can't evaluate the rule or read the context. | "We couldn't process your message because of a temporary issue on our side. Please try again in a few minutes." |
+
+An email that fails DKIM or SPF checks gets a reply that says Novu couldn't verify the sender.
+
+Novu replies to a refused message, edit, or click. It refuses a reaction or a delete without a reply. In a shared Slack or Teams thread, a refused message that doesn't mention the agent gets no reply. The agent never receives a refused event.
+
+### Refused messages and history
+
+Novu stores a refused message but keeps it away from the agent:
+
+- The dashboard conversation timeline and the sender's own Web Chat show the message.
+- `ctx.history` and the managed agent's transcript leave it out.
+- Novu marks a message as refused when it arrives, and the mark doesn't change. If you admit the sender later, the earlier refused messages stay hidden from the agent. If you refuse the sender later, the earlier admitted messages stay visible.
+- A refused delete still removes the message, and no turn starts.
+- A refused edit leaves the agent's copy of the message unchanged.
+- A refused sender can't approve or deny a [tool call](/agents/custom-code-agent/building-blocks/tool-approval).
+- A refused message doesn't change the conversation's last message, unread time, or message count.
+
+## Examples
+
+### Paid plans only
+
+```json
+{ "in": [{ "var": "context.tenant.data.plan" }, ["pro", "enterprise"]] }
+```
+
+The tenant's `plan` must be in its stored context data. See [Gate an agent on context data](#gate-an-agent-on-context-data).
+
+### Refuse guests
+
+```json
+{ "!": { "var": "subscriber.data.guest" } }
+```
+
+This rule refuses any subscriber whose `data.guest` is `true`. To sign in Web Chat visitors as guests, see [Let visitors who aren't signed in use Web Chat](/agents/channels/web-chat/security#let-visitors-who-arent-signed-in-use-web-chat).
+
+### Staff only
+
+```json
+{ "endsWith": [{ "var": "subscriber.email" }, "@yourcompany.com"] }
+```
+
+### Paid plans on Web Chat, everyone on Slack
+
+```json
+{
+  "or": [
+    { "==": [{ "var": "channel.platform" }, "slack"] },
+    { "in": [{ "var": "context.tenant.data.plan" }, ["pro", "enterprise"]] }
+  ]
+}
+```
+
+## Gate an agent on context data
+
+A Web Chat session carries context ids only. Novu reads context `data` from the stored context record on each message. Three things write that record, and all of them use your secret key:
+
+- [Update a context](/api-reference/contexts/update-a-context) (`PATCH /v2/contexts/{type}/{id}`) and the rest of the Contexts API.
+- A workflow trigger that sends `context` with `data`.
+- Minting a subscriber token that signs `context` with `data`.
+
+To gate an agent on context data, put that data in the stored record in one of two ways:
+
+- **Sign the data in the token.** Your token route mints with `context: { tenant: { id: 'acme', data: { plan: 'pro' } } }`.
+- **Write the data through the API.** Call `PATCH /v2/contexts/tenant/acme` when the plan changes.
+
+A token that signs only the id uses whatever data the stored record holds.
+
+```ts
+const { result } = await novu.subscribers.tokens.create(
+  {
+    context: {
+      tenant: { id: org.id, data: { plan: org.plan } },
+    },
+  },
+  user.id
+);
+```
+
+Keep these rules in mind:
+
+- Minting a token stores its context like a trigger does. Novu creates a missing context. When the token signs `data`, Novu replaces the stored data. It does not merge it.
+- Every subscriber of a tenant shares the tenant's context, and the last write wins. Sign tenant facts, such as plan or region. Don't sign per-user facts. Put those in the subscriber's own `data`.
+- A change made through `PATCH /v2/contexts` applies on the next message, also in a conversation that is already open.
+
+For the full token route, including how to check each context id before you sign it, see [Set context data](/platform/sdks/authenticate-subscribers#set-context-data).
+
+### Channels without context
+
+WhatsApp, email, Sendblue, and Photon iMessage messages carry no context. A rule that needs `context.*` refuses them. To let them through, add a `channel.platform` branch, as in [Paid plans on Web Chat, everyone on Slack](#paid-plans-on-web-chat-everyone-on-slack).
+
+## Related
+
+<Columns cols={2}>
+  <Card href="/agents/channels/web-chat/security" title="Web Chat security">
+    Subscriber tokens, guests, and the deprecated HMAC hashes for Web Chat.
+  </Card>
+  <Card href="/platform/sdks/authenticate-subscribers" title="Authenticate subscribers">
+    Mint subscriber tokens and sign context in your backend.
+  </Card>
+  <Card href="/api-reference/agents/update-an-agent" title="Update an agent">
+    API reference for `PATCH /v1/agents/{identifier}`.
+  </Card>
+  <Card href="/api-reference/agents/agent-schema" title="Agent schema">
+    Every field on the agent, including `behavior`.
+  </Card>
+</Columns>

@@ -107,25 +107,19 @@ Novu does not turn this on for you. Public Distribution is a manual setting in S
 
 ## Connect component
 
-Use `SlackConnectButton` from `@novu/react` so end users can install the Slack app and link it to your agent from your product UI. Render it on an authenticated page and pass the signed-in user's id as `subscriberId`. See [Connect components in production](/agents/custom-code-agent/connect-components#use-connect-components-in-production).
+Use `SlackConnectButton` from `@novu/react` so end users can install the Slack app and link it to your agent from your product UI. Render it on an authenticated page, inside a `NovuProvider` that signs the user in with a [subscriber token](/platform/sdks/authenticate-subscribers). The token decides the subscriber, so you don't pass `subscriberId`. See [Connect components in production](/agents/custom-code-agent/connect-components#use-connect-components-in-production).
 
 ```tsx
 import { NovuProvider, SlackConnectButton } from '@novu/react';
 
-// userId: the signed-in user's id from your app's auth session
-export function SlackConnect({ userId }: { userId: string }) {
-  const subscriberId = userId;
-  const integrationIdentifier = 'slack-integration-identifier';
-  const agentIdentifier = 'agent-identifier';
-
+export function SlackConnect() {
   return (
     <NovuProvider
       applicationIdentifier={process.env.NEXT_PUBLIC_NOVU_APPLICATION_IDENTIFIER!}
-      subscriberId={subscriberId}
+      tokenEndpoint="/api/novu-token"
     >
       <SlackConnectButton
-        integrationIdentifier={integrationIdentifier}
-        connectionIdentifier={`${subscriberId}:${integrationIdentifier}:${agentIdentifier}`}
+        integrationIdentifier="YOUR_INTEGRATION_IDENTIFIER"
         connectionMode="subscriber"
         connectLabel="Install agent ↗"
         connectedLabel="Connected to Slack"

@@ -1,0 +1,683 @@
+---
+title: 'Migrate from HMAC to subscriber tokens'
+sidebarTitle: 'Migrate from HMAC'
+description: 'Move an app that signs Inbox, connect button, and Web Chat sessions with subscriberHash, contextHash, or agentHash to signed subscriber tokens, then require tokens in Production.'
+---
+
+This guide moves an app that uses HMAC hashes (`subscriberHash`, `contextHash`, `agentHash`) to [subscriber tokens](/platform/sdks/authenticate-subscribers). Your backend mints a short-lived token for the signed-in user, and the frontend SDK asks for a new one before the old one expires.
+
+HMAC is deprecated. After you update the frontend SDK, your editor shows `subscriberHash`, `contextHash`, `agentHash`, and the connect buttons' `context` and `contextHash` props struck through.
+
+You migrate one environment at a time. Hashes keep working in an environment until you turn on **Require signed subscriber tokens** for it. Until then, Novu accepts tokens and hashes side by side, so you can ship the new frontend first and turn the setting on later.
+
+In a Production environment that still accepts hashes, the Novu dashboard shows a banner on every page except **API Keys**: "Switch the Production environment to new subscriber tokens, a more secure way to keep your users' notifications private." **Review setting** opens the **API Keys** page. Only members who can edit environments see the banner. Dismissing it hides it for you in that environment, in this browser only.
+
+## What changes
+
+| Surface | With HMAC (deprecated) | With subscriber tokens |
+| --- | --- | --- |
+| Inbox and `NovuProvider` sign-in | `subscriber` and `subscriberHash` props. The hash never expires. | `tokenEndpoint` or `getToken` prop. Your route mints a token that expires, one hour by default. |
+| Context | `context` prop with `data`, signed with `contextHash`. | `context` prop with ids only, such as `{ tenant: 'acme' }`. Your route checks each id and sets context `data` when it mints. |
+| Subscriber profile fields | `subscriber` object prop, saved when `subscriberHash` is valid. | Your route mints with `subscriber` profile fields. Novu saves them on the subscriber when the token is exchanged for a session. |
+| Topic subscribe from `<Subscription />` | The browser can subscribe the user to any `topicKey`. | The SDK asks your route with `{ topicKey }`. Your route decides and answers with a topic grant or a 403. |
+| Slack, Microsoft Teams, and Telegram connect buttons | `context` and `contextHash` props on each button. | The buttons use the provider's session. Subscriber and context come from the token. |
+| Shared (tenant-level) chat connections | Any signed-in browser can create or replace a shared connection. | Needs a login token minted with `scope: ['channels:shared']`. Mint it only for the tenant's admins. |
+| Web Chat (`useWebChat`) | `agentHash` decides who can find a private agent. | `agentHash` is not checked. The agent's [access rule](/agents/channels/access) decides who can message it. |
+| Revoking access | Rotate the secret key. Every hash for every user stops working. | Stop minting tokens for that user. Access ends when their current token expires. Rotating the secret key doesn't end tokens already minted. |
+
+After you turn on **Require signed subscriber tokens**, the per-integration HMAC switches are hidden in the dashboard. Novu keeps their stored values, so turning the setting off restores them.
+
+<Prompt description="Migrate my app from Novu HMAC to subscriber tokens" icon="sparkles" actions={["copy", "cursor"]}>
+# Migrate my app from Novu HMAC to subscriber tokens
+
+My app signs Novu frontend sessions with `subscriberHash`, `contextHash`, or `agentHash`. Move it to Novu subscriber tokens:
+
+1. Install `@novu/api` 3.22.0 or later on my backend. Add a backend route at `/api/novu-token` that answers `POST` for the user signed in to my app. Read the user from my app's own session, never from the request body. Mint the token with `novu.subscribers.tokens.create(body, subscriberId)` and my secret key, read from the `NOVU_SECRET_KEY` server environment variable (`POST https://api.novu.co/v2/subscribers/{subscriberId}/tokens` in other languages). Answer `200 { "token": "..." }`. Answer 401 when nobody is signed in.
+2. When the body has `context`, check that the user may use every context id in it, build the context from the checked ids plus any `data` my server owns, and mint with that `context`. Answer 403 otherwise.
+3. When the body has `topicKey`, check that the user may join that topic, then mint a topic grant with `novu.subscribers.tokens.create({ topic: topicKey }, subscriberId)`. Answer 403 otherwise.
+4. On `NovuProvider` (or the standalone `Inbox`), replace `subscriber`, `subscriberHash`, and `contextHash` with `tokenEndpoint="/api/novu-token"`. Keep `applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"`. Pass `context` with ids only.
+5. Remove `context` and `contextHash` from Slack, Microsoft Teams, and Telegram connect buttons, and remove `agentHash` from `useWebChat`.
+6. When the user logs out without a page reload, call `useNovu().signOut()`. When a user logs in, call `useNovu().signIn()`.
+7. Keep the HMAC code on my backend for now. Do not delete it.
+
+Follow https://docs.novu.co/platform/sdks/authenticate-subscribers for the route contract.
+</Prompt>
+
+<Note>
+  Replace `YOUR_APPLICATION_IDENTIFIER`, and set the `NOVU_SECRET_KEY` server environment variable, with the values on the **API Keys** page in the Novu dashboard.
+</Note>
+
+## Before you start
+
+- **Move off the legacy widget.** Subscriber tokens work with the Inbox SDKs: `@novu/react`, `@novu/nextjs`, `@novu/js`, and `@novu/react-native`. Novu refuses token sessions on the legacy `/v1/widgets` routes. If your app still uses the legacy `@novu/notification-center` widget, move it to the [Inbox](/platform/inbox) first.
+- **Update every server that reads agents.** If you plan to set an agent's access to `rule`, every server that reads agents through a Novu server SDK needs `@novu/api` 3.21.0 or later, or the matching release of the Python, Go, .NET, or Java SDK. Version 3.20.0 and earlier can't read an agent in `rule` mode, so `agents.list` and `agents.retrieve` throw for that environment.
+
+## Migrate an environment
+
+<Steps>
+  <Step>
+    ### Restrict private Web Chat agents
+
+    Skip this step if you don't use Web Chat, or if you never used `agentHash` to hide an agent.
+
+    A token session ignores `agentHash`. Once your frontend signs in with a token, any user your route mints a token for can open a Web Chat with any agent you published to Web Chat. Only the agent's access setting can refuse them. Before you ship the token frontend, set each private agent's **Who can message the agent** to `rule`, with an access rule that matches only the people who may use the agent. `restricted` is not enough on Web Chat. Novu creates a subscriber for everyone your route signs in, so `restricted` admits all of them.
+
+    See [Control who can message an agent](/agents/channels/access) for the dashboard steps, the `PATCH /v1/agents/{identifier}` request, and access rule examples.
+  </Step>
+
+  <Step>
+    ### Add the token route
+
+    Add a backend route that mints a subscriber token for the signed-in user. It handles three request bodies: `{}` for a login token, `{ "context": { ... } }` when the app passes `context`, and `{ "topicKey": "..." }` when the user clicks **Subscribe**.
+
+    Follow [Add the token route](/platform/sdks/authenticate-subscribers#add-the-token-route) for the route code in every server language.
+
+    Keep your HMAC code. You need it until the migration is done and for a [roll back](#roll-back).
+  </Step>
+
+  <Step>
+    ### Switch the frontend
+
+    Update `@novu/react`, `@novu/nextjs`, `@novu/js`, or `@novu/react-native` to `<MIN_VERSION>` or later. Then replace the hash props with a token source.
+
+    ```diff
+     <NovuProvider
+       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+    -  subscriber={user.id}
+    -  subscriberHash={user.novuSubscriberHash}
+    -  context={{ tenant: { id: org.id, data: { plan: org.plan } } }}
+    -  contextHash={org.novuContextHash}
+    +  tokenEndpoint="/api/novu-token"
+    +  context={{ tenant: org.id }}
+     >
+       <Inbox />
+     </NovuProvider>
+    ```
+
+    With a token source, TypeScript rejects `subscriber`, `subscriberId`, `subscriberHash`, and `contextHash`. It also rejects `data` on the `context` prop, because the browser sends context ids only. Move the context data to your token route: mint the token with `context: { tenant: { id: org.id, data: { plan: org.plan } } }`.
+
+    Moving context data changes how Novu stores it:
+
+    - **No data migration.** Contexts and their stored data stay as they are.
+    - **The old prop set data only once.** With a hash, Novu saved the prop's `data` only when it created the context. Later logins didn't change it.
+    - **The token route replaces data on every login.** A token minted with `data` replaces the stored data of that context each time a user signs in. Send the full data object every time, not part of it.
+    - **If something else owns the data,** such as `PATCH /v2/contexts` or your triggers, mint the token with the context ID only, for example `context: { tenant: org.id }`. Novu then keeps the stored data, and your other writer stays the only one.
+    - **Plain JavaScript doesn't fail.** In `@novu/js` without TypeScript, `data` on the `context` option is dropped with one console warning. Search your code for it.
+
+    See [Set context data](/platform/sdks/authenticate-subscribers#set-context-data).
+
+    Remove the hash props from the connect buttons and Web Chat:
+
+    ```diff
+    -<SlackConnectButton integrationIdentifier="slack" context={{ tenant: org.id }} contextHash={org.novuContextHash} />
+    +<SlackConnectButton integrationIdentifier="slack" />
+
+    -const chat = useWebChat({ agentId: 'support', agentHash: novuAgentHash });
+    +const chat = useWebChat({ agentId: 'support' });
+    ```
+
+    If your tenant admins connect a shared Slack or Microsoft Teams workspace, mint their login token with `scope: ['channels:shared']`. See [Let admins manage shared connections](/platform/sdks/authenticate-subscribers#let-admins-manage-shared-connections).
+
+    With HMAC, a new user or organization needed a new hash, so many apps reload the page or remount `NovuProvider` on login. With a token source, keep the provider and follow your app's login instead:
+
+    - When the user switches organization, change the `context` prop. In `@novu/js`, call `novu.changeContext()`. See [Switch organizations](/platform/sdks/authenticate-subscribers#switch-organizations).
+    - When the user logs out without a page reload, call `useNovu().signOut()`. When a user logs in, call `useNovu().signIn()`. See [Sign out and sign in](/platform/sdks/authenticate-subscribers#sign-out-and-sign-in).
+
+    While **Require signed subscriber tokens** is off, Novu accepts hash sessions too, so clients that still send a hash keep working.
+  </Step>
+
+  <Step>
+    ### Test against a Development environment
+
+    1. Deploy the new frontend and token route to the app that uses your Development environment.
+    2. In the Novu dashboard, go to **API Keys** in the Development environment. In the **Signed subscriber tokens** card, turn on **Require signed subscriber tokens**, and confirm.
+    3. Sign in to your app. Open the Inbox, subscribe to a topic, and use each connect button and Web Chat agent your app shows.
+    4. Search your frontend code for `subscriberHash`, `contextHash`, and `agentHash`. Remove every one that is left.
+
+    Each screen should work as it did with HMAC. A screen that fails with `subscriber_token_required` or `topic_grant_required` still sends a hash, a plain `subscriberId`, or a topic request without a grant. See [Errors](/platform/sdks/authenticate-subscribers#errors) for `subscriber_token_required`, `topic_grant_required`, and the other error codes.
+  </Step>
+
+  <Step>
+    ### Ship and watch readiness in Production
+
+    Deploy the new frontend and token route to Production. Leave **Require signed subscriber tokens** off for now.
+
+    In the Novu dashboard, switch to the Production environment and go to **API Keys**. The **Signed subscriber tokens** card shows a readiness status next to the switch. The card appears on every Production-type environment: every environment except Development, including custom environments such as Staging.
+
+    | Status | Meaning |
+    | --- | --- |
+    | **No logins yet** | No Inbox logins in the selected period. |
+    | **In progress** | Less than 99% of Inbox logins used a signed token. |
+    | **Almost ready** | 99% or more of Inbox logins used a signed token. Some clients still log in without one. |
+    | **Ready** | Every Inbox login in the selected period used a signed token. |
+    | **On** | The setting is on. Only signed tokens are accepted. |
+
+    The card also shows the share of Inbox logins that used a token. Click **View N clients** (**View logins** once the setting is on) to see a table with one row per SDK client. Each row shows logins with a signed token, logins without a token, and the last day the client logged in without one. The table covers the last 30 days by default. Switch to the last 7 days to see recent changes. Logins from the dashboard's own Inbox previews are not counted.
+
+    Most rows name the SDK and its version, such as `@novu/js@3.14.0`. Three rows have other names:
+
+    - `unknown`: Inbox logins from a client that sent no SDK version, such as a custom integration.
+    - `legacy-widget`: logins through the legacy `/v1/widgets` routes. Move these clients to the Inbox SDK. See [Before you start](#before-you-start).
+    - `other`: logins from clients past the number of rows the table keeps.
+
+    Changing the switch needs permission to edit environments. Reading the login counts needs permission to read API keys. Members without these permissions see the card read-only.
+
+    Wait for **Ready** before you turn the setting on.
+  </Step>
+
+  <Step>
+    ### Handle old tabs and mobile apps
+
+    Two kinds of clients can keep using hashes after you deploy:
+
+    - **Open browser tabs.** A hash session lasts 15 days by default. A tab loaded before your deploy keeps its hash session. After you turn the setting on, that session gets a `401` and the old code can't recover, because it has no token source. The user reloads the page and gets the new version.
+    - **Mobile apps.** Old app versions keep sending hashes until users update. Find their `@novu/js` version in the clients table. Wait until those logins stop, or accept that users on old versions lose the Inbox until they update.
+  </Step>
+
+  <Step>
+    ### Turn on the setting
+
+    1. In the Production environment, go to **API Keys**.
+    2. On the **Signed subscriber tokens** card, turn on **Require signed subscriber tokens**.
+    3. Read the confirm dialog. It lists each client that still logs in without a token, with its login count and the last day it was seen. Those clients can't log in until they are updated.
+    4. Click **Turn on**.
+
+    Each Novu server applies the change within about a minute. The audit log records each change.
+
+    From then on, in that environment:
+
+    - A new session without a token fails with `403 subscriber_token_required`, even with a valid hash. The SDK logs `[Novu] Inbox session refused.` with the reason once in the browser console.
+    - An existing hash session fails with `401 subscriber_token_required` on every request.
+    - The legacy `/v1/widgets/*` routes are closed.
+    - Sockets without a token are refused, and an open hash socket is closed with code `4003` on its next event.
+    - A topic subscribe without a grant fails with `403 topic_grant_required`.
+    - The browser can no longer create subscribers or write context data.
+  </Step>
+
+  <Step>
+    ### Review subscriptions and shared connections
+
+    Until the setting was on, a browser without a token could subscribe its subscriber to any topic key, and could create or replace a shared Slack or Microsoft Teams connection. Now that the setting is on, nothing new of that kind can be created. Check the data that already exists. The dashboard has no review list, so use the API.
+
+    List the subscribers of each topic that users subscribe to from the browser. Remove any subscription you don't expect with `DELETE /v2/topics/{topicKey}/subscriptions`.
+
+    <Tabs>
+      <Tab title="Node.js">
+    ```ts
+    import { Novu } from '@novu/api';
+
+    const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
+
+    const { result } = await novu.topics.subscriptions.list({ topicKey: 'billing:acme', limit: 100 });
+    for (const subscription of result.data) {
+      console.log(subscription.identifier, subscription.subscriber.subscriberId);
+    }
+
+    await novu.topics.subscriptions.delete(
+      { subscriptions: [{ identifier: 'UNEXPECTED_SUBSCRIPTION_IDENTIFIER' }] },
+      'billing:acme'
+    );
+    ```
+      </Tab>
+      <Tab title="Python">
+    ```python
+    import os
+    from novu_py import Novu
+
+    with Novu(secret_key=os.getenv("NOVU_SECRET_KEY", "")) as novu:
+        res = novu.topics.subscriptions.list(request={
+            "topic_key": "billing:acme",
+            "limit": 100,
+        })
+        print(res)
+
+        novu.topics.subscriptions.delete(topic_key="billing:acme", delete_topic_subscriptions_request_dto={
+            "subscriptions": [
+                {"identifier": "UNEXPECTED_SUBSCRIPTION_IDENTIFIER"},
+            ],
+        })
+    ```
+      </Tab>
+      <Tab title="Go">
+    ```go
+    res, err := s.Topics.Subscriptions.List(ctx, operations.TopicsControllerListTopicSubscriptionsRequest{
+        TopicKey: "billing:acme",
+        Limit:    v3.Pointer[float64](100),
+    })
+    if err != nil {
+        log.Fatal(err)
+    }
+    log.Println(res.ListTopicSubscriptionsResponseDto)
+
+    _, err = s.Topics.Subscriptions.Delete(ctx, "billing:acme", components.DeleteTopicSubscriptionsRequestDto{
+        Subscriptions: []components.DeleteTopicSubscriptionsRequestDtoSubscriptions{
+            components.CreateDeleteTopicSubscriptionsRequestDtoSubscriptionsDeleteTopicSubscriberIdentifierDto(
+                components.DeleteTopicSubscriberIdentifierDto{
+                    Identifier: v3.Pointer("UNEXPECTED_SUBSCRIPTION_IDENTIFIER"),
+                },
+            ),
+        },
+    }, nil)
+    ```
+      </Tab>
+      <Tab title="PHP">
+    ```php
+    $response = $sdk->topics->subscriptions->list(
+        request: new Operations\TopicsControllerListTopicSubscriptionsRequest(
+            topicKey: 'billing:acme',
+            limit: 100,
+        )
+    );
+    print_r($response->listTopicSubscriptionsResponseDto);
+
+    $sdk->topics->subscriptions->delete(
+        topicKey: 'billing:acme',
+        deleteTopicSubscriptionsRequestDto: new Components\DeleteTopicSubscriptionsRequestDto(
+            subscriptions: [
+                new Components\DeleteTopicSubscriberIdentifierDto(
+                    identifier: 'UNEXPECTED_SUBSCRIPTION_IDENTIFIER',
+                ),
+            ],
+        ),
+    );
+    ```
+      </Tab>
+      <Tab title=".NET">
+    ```csharp
+    var res = await sdk.Topics.Subscriptions.ListAsync(new TopicsControllerListTopicSubscriptionsRequest() {
+        TopicKey = "billing:acme",
+        Limit = 100D,
+    });
+
+    await sdk.Topics.Subscriptions.DeleteAsync(
+        topicKey: "billing:acme",
+        deleteTopicSubscriptionsRequestDto: new DeleteTopicSubscriptionsRequestDto() {
+            Subscriptions = new List<DeleteTopicSubscriptionsRequestDtoSubscriptions>() {
+                DeleteTopicSubscriptionsRequestDtoSubscriptions.CreateDeleteTopicSubscriberIdentifierDto(
+                    new DeleteTopicSubscriberIdentifierDto() {
+                        Identifier = "UNEXPECTED_SUBSCRIPTION_IDENTIFIER",
+                    }
+                ),
+            },
+        }
+    );
+    ```
+      </Tab>
+      <Tab title="Java">
+    ```java
+    TopicsControllerListTopicSubscriptionsResponse res = sdk.topics().subscriptions().list()
+        .request(TopicsControllerListTopicSubscriptionsRequest.builder()
+            .topicKey("billing:acme")
+            .limit(100d)
+            .build())
+        .call();
+    res.listTopicSubscriptionsResponseDto().ifPresent(System.out::println);
+
+    sdk.topics().subscriptions().delete()
+        .topicKey("billing:acme")
+        .body(DeleteTopicSubscriptionsRequestDto.builder()
+            .subscriptions(List.of(
+                DeleteTopicSubscriptionsRequestDtoSubscription.of(DeleteTopicSubscriberIdentifierDto.builder()
+                    .identifier("UNEXPECTED_SUBSCRIPTION_IDENTIFIER")
+                    .build())))
+            .build())
+        .call();
+    ```
+      </Tab>
+      <Tab title="cURL">
+    ```bash
+    curl 'https://api.novu.co/v2/topics/billing:acme/subscriptions?limit=100' \
+      -H 'Authorization: ApiKey <NOVU_SECRET_KEY>'
+
+    curl -X DELETE 'https://api.novu.co/v2/topics/billing:acme/subscriptions' \
+      -H 'Authorization: ApiKey <NOVU_SECRET_KEY>' \
+      -H 'Content-Type: application/json' \
+      -d '{ "subscriptions": [{ "identifier": "UNEXPECTED_SUBSCRIPTION_IDENTIFIER" }] }'
+    ```
+      </Tab>
+    </Tabs>
+
+    List the shared connections. Each one shows its `contextKeys`, `workspace`, and `createdAt`. Delete any connection you don't expect with `DELETE /v1/channel-connections/{identifier}`.
+
+    <Tabs>
+      <Tab title="Node.js">
+    ```ts
+    const { result } = await novu.channelConnections.list({ connectionMode: 'shared', limit: 100 });
+    for (const connection of result.data) {
+      console.log(connection.identifier, connection.contextKeys, connection.workspace, connection.createdAt);
+    }
+
+    await novu.channelConnections.delete('UNEXPECTED_CONNECTION_IDENTIFIER');
+    ```
+      </Tab>
+      <Tab title="Python">
+    ```python
+    import novu_py
+
+    res = novu.channel_connections.list(request={
+        "connection_mode": novu_py.QueryParamConnectionMode.SHARED,
+        "limit": 100,
+    })
+    print(res)
+
+    novu.channel_connections.delete(identifier="UNEXPECTED_CONNECTION_IDENTIFIER")
+    ```
+      </Tab>
+      <Tab title="Go">
+    ```go
+    res, err := s.ChannelConnections.List(ctx, operations.ChannelConnectionsControllerListChannelConnectionsRequest{
+        ConnectionMode: operations.ConnectionModeShared.ToPointer(),
+        Limit:          v3.Pointer[float64](100),
+    })
+    if err != nil {
+        log.Fatal(err)
+    }
+    log.Println(res.ListChannelConnectionsResponseDto)
+
+    _, err = s.ChannelConnections.Delete(ctx, "UNEXPECTED_CONNECTION_IDENTIFIER", nil)
+    ```
+      </Tab>
+      <Tab title="PHP">
+    ```php
+    $response = $sdk->channelConnections->list(
+        request: new Operations\ChannelConnectionsControllerListChannelConnectionsRequest(
+            connectionMode: Operations\ConnectionMode::Shared,
+            limit: 100,
+        )
+    );
+    print_r($response->listChannelConnectionsResponseDto);
+
+    $sdk->channelConnections->delete(identifier: 'UNEXPECTED_CONNECTION_IDENTIFIER');
+    ```
+      </Tab>
+      <Tab title=".NET">
+    ```csharp
+    var res = await sdk.ChannelConnections.ListAsync(new ChannelConnectionsControllerListChannelConnectionsRequest() {
+        ConnectionMode = Novu.Models.Requests.ConnectionMode.Shared,
+        Limit = 100D,
+    });
+
+    await sdk.ChannelConnections.DeleteAsync(identifier: "UNEXPECTED_CONNECTION_IDENTIFIER");
+    ```
+      </Tab>
+      <Tab title="Java">
+    ```java
+    ChannelConnectionsControllerListChannelConnectionsResponse res = sdk.channelConnections().list()
+        .request(ChannelConnectionsControllerListChannelConnectionsRequest.builder()
+            .connectionMode(ConnectionMode.SHARED)
+            .limit(100d)
+            .build())
+        .call();
+    res.listChannelConnectionsResponseDto().ifPresent(System.out::println);
+
+    sdk.channelConnections().delete()
+        .identifier("UNEXPECTED_CONNECTION_IDENTIFIER")
+        .call();
+    ```
+      </Tab>
+      <Tab title="cURL">
+    ```bash
+    curl 'https://api.novu.co/v1/channel-connections?connectionMode=shared&limit=100' \
+      -H 'Authorization: ApiKey <NOVU_SECRET_KEY>'
+
+    curl -X DELETE 'https://api.novu.co/v1/channel-connections/UNEXPECTED_CONNECTION_IDENTIFIER' \
+      -H 'Authorization: ApiKey <NOVU_SECRET_KEY>'
+    ```
+      </Tab>
+    </Tabs>
+
+    Both lists return up to 100 items per page. When the response has a `next` cursor, pass it as `after` to read the next page.
+  </Step>
+
+  <Step>
+    ### Clean up hash code
+
+    Wait until you are sure you won't roll back. Then delete the code that computes `subscriberHash`, `contextHash`, and `agentHash` on your backend, and any place that passes them to the frontend.
+  </Step>
+</Steps>
+
+## Roll back
+
+Turn off **Require signed subscriber tokens** on the **API Keys** page. The change needs no confirmation, and each Novu server applies it within about a minute. Hash sessions work again, and the HMAC switches on your integrations return with their stored values.
+
+A roll back helps only while your backend still computes hashes and an app version still sends them. Keep the hash code until you no longer need a way back.
+
+## New Production environments
+
+Existing Production environments keep working with hashes until you turn the setting on, and you can turn it off again.
+
+New Production-type environments require signed subscriber tokens from the moment they're created. That covers the Production environment of a new organization, and any new environment other than Development, such as Staging. You can't turn the requirement off in the dashboard or through the API: a request to turn it off fails with `403 subscriber_tokens_locked`. Apps that use such an environment must use subscriber tokens from day one. In an emergency, Novu support can turn the requirement off for you. On self-hosted Novu, see [Subscriber tokens on self-hosted Novu](/community/self-hosting-novu/subscriber-tokens#new-production-environments-are-locked).
+
+Development environments don't require tokens by default. Turn the setting on there to test your app before you deploy it.
+
+## Deprecated: HMAC reference
+
+<Warning>
+  HMAC is deprecated. Use subscriber tokens for new apps. This section is for apps that still compute hashes while they migrate. HMAC works only while **Require signed subscriber tokens** is off for the environment.
+</Warning>
+
+With HMAC, your backend computes a hash of the subscriber ID with your secret key, and the Inbox sends it with `subscriberHash`. Novu checks the hash, then lets the browser read that subscriber's notifications and update the profile fields passed in the `subscriber` prop (`firstName`, `email`, `locale`, `data`, and so on). Without `subscriberHash`, anyone who knows a subscriber ID can open that subscriber's Inbox with your public `applicationIdentifier`.
+
+A hash never expires. To revoke it, you rotate the secret key, which breaks every hash in the environment at once.
+
+For Web Chat's `agentHash`, see [Web Chat security](/agents/channels/web-chat/security).
+
+### Turn on HMAC for the In-App integration
+
+1. Go to the [Integrations Store](https://dashboard.novu.co/integrations) in the Novu dashboard.
+2. Click **Novu In-App** for your environment.
+3. In **Integration Credentials**, turn on **Security HMAC encryption**.
+
+![Enabling HMAC in the Novu dashboard](/images/inbox/hmac.png)
+
+<Note>
+  This switch is hidden while **Require signed subscriber tokens** is on, and it never shows in a Production environment that requires tokens from creation. Novu keeps its stored value.
+</Note>
+
+### Compute the subscriber hash
+
+Compute the hash on your server with the secret key from the [API Keys](https://dashboard.novu.co/api-keys) page. The hash is `HMAC-SHA256(secretKey, subscriberId)`, as a lowercase hex string.
+
+<Tabs>
+  <Tab title="Node.js">
+```typescript title="utils/hmac-hash.ts"
+import { createHmac } from 'crypto';
+
+// The subscriberId of the logged-in user
+const subscriberId = 'REPLACE_WITH_SUBSCRIBER_ID';
+
+// The secret key from your Novu API Keys page
+const novuSecretKey = process.env.NOVU_SECRET_KEY;
+
+// Generate the HMAC hash
+const subscriberHash = createHmac('sha256', novuSecretKey)
+  .update(subscriberId)
+  .digest('hex');
+```
+  </Tab>
+  <Tab title="Python">
+```python title="utils/hmac_hash.py"
+import hashlib
+import hmac
+import os
+
+# The subscriberId of the logged-in user
+subscriber_id = 'REPLACE_WITH_SUBSCRIBER_ID'
+
+# The secret key from your Novu API Keys page
+novu_secret_key = os.environ['NOVU_SECRET_KEY']
+
+# Generate the HMAC hash
+subscriber_hash = hmac.new(
+    novu_secret_key.encode('utf-8'),
+    subscriber_id.encode('utf-8'),
+    hashlib.sha256
+).hexdigest()
+```
+  </Tab>
+  <Tab title="Go">
+```go title="utils/hmac_hash.go"
+import (
+    "crypto/hmac"
+    "crypto/sha256"
+    "encoding/hex"
+    "os"
+)
+
+// The subscriberId of the logged-in user
+subscriberID := "REPLACE_WITH_SUBSCRIBER_ID"
+
+// The secret key from your Novu API Keys page
+novuSecretKey := os.Getenv("NOVU_SECRET_KEY")
+
+mac := hmac.New(sha256.New, []byte(novuSecretKey))
+mac.Write([]byte(subscriberID))
+subscriberHash := hex.EncodeToString(mac.Sum(nil))
+```
+  </Tab>
+  <Tab title="PHP">
+```php title="utils/hmac-hash.php"
+<?php
+
+// The subscriberId of the logged-in user
+$subscriberId = 'REPLACE_WITH_SUBSCRIBER_ID';
+
+// The secret key from your Novu API Keys page
+$novuSecretKey = getenv('NOVU_SECRET_KEY');
+
+// Generate the HMAC hash
+$subscriberHash = hash_hmac('sha256', $subscriberId, $novuSecretKey);
+```
+  </Tab>
+  <Tab title=".NET">
+```csharp title="Utils/HmacHash.cs"
+using System.Security.Cryptography;
+using System.Text;
+
+// The subscriberId of the logged-in user
+string subscriberId = "REPLACE_WITH_SUBSCRIBER_ID";
+
+// The secret key from your Novu API Keys page
+string novuSecretKey = Environment.GetEnvironmentVariable("NOVU_SECRET_KEY");
+
+using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(novuSecretKey));
+byte[] hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(subscriberId));
+string subscriberHash = BitConverter.ToString(hash).Replace("-", "").ToLower();
+```
+  </Tab>
+  <Tab title="Java">
+```java title="utils/HmacHash.java"
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+
+public class HmacHash {
+  public static String getSubscriberHash(String subscriberId, String novuSecretKey) throws Exception {
+    Mac mac = Mac.getInstance("HmacSHA256");
+    mac.init(new SecretKeySpec(novuSecretKey.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+
+    byte[] hash = mac.doFinal(subscriberId.getBytes(StandardCharsets.UTF_8));
+
+    return String.format("%064x", new BigInteger(1, hash));
+  }
+}
+```
+  </Tab>
+  <Tab title="Ruby">
+```ruby title="utils/hmac_hash.rb"
+require 'openssl'
+
+# The subscriberId of the logged-in user
+subscriber_id = 'REPLACE_WITH_SUBSCRIBER_ID'
+
+# The secret key from your Novu API Keys page
+novu_secret_key = ENV['NOVU_SECRET_KEY']
+
+# Generate the HMAC hash
+subscriber_hash = OpenSSL::HMAC.hexdigest('SHA256', novu_secret_key, subscriber_id)
+```
+  </Tab>
+</Tabs>
+
+<Warning>
+  Keep `NOVU_SECRET_KEY` on your server. Never send it to the browser.
+</Warning>
+
+### Compute the context hash
+
+If you use [Inbox with context](/platform/inbox/configuration/inbox-with-context), also compute a hash of the context object. Serialize the context as canonical JSON ([RFC 8259](https://datatracker.ietf.org/doc/html/rfc8259)), so key order and whitespace don't change the hash.
+
+```typescript title="utils/hmac-hash.ts"
+import { createHmac } from 'crypto';
+import { canonicalize } from '@tufjs/canonical-json';
+
+const novuSecretKey = process.env.NOVU_SECRET_KEY;
+
+const context = {
+  tenant: {
+    id: 'acme-corp',
+    data: {
+      name: 'Acme Corporation',
+      plan: 'enterprise',
+    },
+  },
+};
+
+const contextHash = createHmac('sha256', novuSecretKey)
+  .update(canonicalize(context))
+  .digest('hex');
+```
+
+### Pass the hashes to the Inbox
+
+Send the hashes to the browser, for example with the user object after login. Pass them to the Inbox with `subscriberHash` and `contextHash`.
+
+<Tabs>
+  <Tab title="Without context">
+```tsx title="components/InboxWithSubscriberHash.tsx"
+import { Inbox } from '@novu/react';
+
+// The backend sends the hash with the user object after login
+const { user } = currentUser();
+
+<Inbox
+  applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+  subscriber={{
+    subscriberId: user.id,
+    firstName: user.firstName,
+    email: user.email,
+    locale: user.locale,
+  }}
+  subscriberHash={user.novuSubscriberHash}
+/>;
+```
+  </Tab>
+  <Tab title="With context">
+```tsx title="components/InboxWithSubscriberAndContextHashes.tsx"
+import { Inbox } from '@novu/react';
+
+const { user } = currentUser();
+
+const context = {
+  tenant: {
+    id: 'acme-corp',
+    data: {
+      name: 'Acme Corporation',
+      plan: 'enterprise',
+    },
+  },
+};
+
+<Inbox
+  applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+  subscriber={user.id}
+  subscriberHash={user.novuSubscriberHash}
+  context={context}
+  contextHash={user.novuContextHash}
+/>;
+```
+  </Tab>
+</Tabs>
+
+When HMAC is on for the In-App integration and `subscriberHash` is missing, the Inbox doesn't load. To update an existing subscriber's profile fields from the `subscriber` prop, `subscriberHash` is also required.

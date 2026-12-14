@@ -48,6 +48,11 @@ An environment can have at most **two active secret keys** at a time, and at lea
 
 Rotation replaces only the secret key. The [application identifier](#application-identifier) stays the same, so you don't need to update `<Inbox />` or other client SDKs. Update only the server code, bridge endpoints, and integrations that use the secret key.
 
+Rotation affects frontend sign-in in two ways:
+
+- [Subscriber tokens](/platform/sdks/authenticate-subscribers) that your backend already minted stay valid until they expire, one hour at most. Rotation doesn't revoke them. Mint new tokens with the new key.
+- Deprecated HMAC hashes (`subscriberHash`, `contextHash`, `agentHash`) are computed with the secret key. Every hash computed with a deleted key stops working at once. To stop depending on the secret key in the frontend, [migrate from HMAC](/platform/sdks/authenticate-subscribers/migrate-from-hmac).
+
 | Method | What happens to the old key | When to use it |
 | --- | --- | --- |
 | [Rolling rotation](#rolling-rotation) (recommended) | It stays valid until you delete it | You can update your applications before the old key is cut off |
@@ -90,6 +95,10 @@ Requests that use a replaced key fail until your applications send the new key. 
 
 2. In the dialog, type the environment name to confirm, then click **Regenerate Keys**.
 3. Copy the new key and update your applications right away.
+
+## Signed subscriber tokens
+
+The **API Keys** page also shows the **Signed subscriber tokens** card. On Development and existing Production environments, its **Require signed subscriber tokens** switch makes Novu refuse every Inbox, connect button, and Web Chat session that doesn't start with a subscriber token. New Production environments require tokens from creation: their card is read-only, shows **Required**, and has a **Copy setup prompt** button that copies an AI prompt for the token setup. See [The Require signed subscriber tokens setting](/platform/sdks/authenticate-subscribers#the-require-signed-subscriber-tokens-setting).
 
 ## API URLs
 
