@@ -1,0 +1,76 @@
+import type { CommunityOrganizationRepository } from '@novu/dal';
+import { ApiServiceLevelEnum, FeatureFlagsKeysEnum, FeatureNameEnum, getFeatureForTierAsBoolean } from '@novu/shared';
+import type { FeatureFlagsService } from '../feature-flags';
+
+export enum DataPrivacyAccessEnum {
+  ENABLED = 'enabled',
+  /** Enterprise isn't loaded. */
+  COMMUNITY = 'community',
+  /** The `IS_DATA_PRIVACY_ENABLED` flag is off for the organization. */
+  TURNED_OFF = 'turned_off',
+  /** On Cloud, the organization's plan doesn't include Data privacy. */
+  NOT_IN_PLAN = 'not_in_plan',
+  /** RBAC is off, so any member can read the API key and Hide would protect nothing. */
+  RBAC_OFF = 'rbac_off',
+}
+
+type AccessDependencies = {
+  featureFlagsService: Pick<FeatureFlagsService, 'getFlag'>;
+  organizationRepository: Pick<CommunityOrganizationRepository, 'findById'>;
+};
+
+type AccessContext = {
+  organizationId: string;
+  /** The member asking, for the user-scoped RBAC flag; the organization alone when no member is asking. */
+  userId?: string;
+};
+
+/**
+ * Whether an organization can use Data privacy: Enterprise loaded, the rollout flag, on Cloud a plan that includes it,
+ * and RBAC on. RBAC follows the permissions guard: the `IS_RBAC_ENABLED` flag plus a plan with RBAC, or the flag alone
+ * on self-hosted Enterprise, which has no plans. The settings and everything that applies them use this one answer.
+ */
+export async function checkDataPrivacyAccess(
+  { featureFlagsService, organizationRepository }: AccessDependencies,
+  { organizationId, userId }: AccessContext
+): Promise<DataPrivacyAccessEnum> {
+  if (process.env.NOVU_ENTERPRISE !== 'true') {
+    return DataPrivacyAccessEnum.COMMUNITY;
+  }
+
+  const [isEnabled, isRbacFlagOn] = await Promise.all([
+    featureFlagsService.getFlag({
+      key: FeatureFlagsKeysEnum.IS_DATA_PRIVACY_ENABLED,
+      defaultValue: false,
+      organization: { _id: organizationId },
+    }),
+    featureFlagsService.getFlag({
+      key: FeatureFlagsKeysEnum.IS_RBAC_ENABLED,
+      defaultValue: false,
+      organization: { _id: organizationId },
+      ...(userId && { user: { _id: userId } }),
+    }),
+  ]);
+
+  if (!isEnabled) {
+    return DataPrivacyAccessEnum.TURNED_OFF;
+  }
+
+  if (process.env.IS_SELF_HOSTED === 'true') {
+    return isRbacFlagOn ? DataPrivacyAccessEnum.ENABLED : DataPrivacyAccessEnum.RBAC_OFF;
+  }
+
+  const organization = await organizationRepository.findById(organizationId, 'apiServiceLevel');
+  const apiServiceLevel = organization?.apiServiceLevel || ApiServiceLevelEnum.FREE;
+
+  if (!getFeatureForTierAsBoolean(FeatureNameEnum.COMPLIANCE_DATA_PRIVACY_BOOLEAN, apiServiceLevel)) {
+    return DataPrivacyAccessEnum.NOT_IN_PLAN;
+  }
+
+  const isRbacInPlan = getFeatureForTierAsBoolean(
+    FeatureNameEnum.ACCOUNT_ROLE_BASED_ACCESS_CONTROL_BOOLEAN,
+    apiServiceLevel
+  );
+
+  return isRbacFlagOn && isRbacInPlan ? DataPrivacyAccessEnum.ENABLED : DataPrivacyAccessEnum.RBAC_OFF;
+}

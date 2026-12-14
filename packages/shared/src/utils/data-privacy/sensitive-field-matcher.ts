@@ -1,0 +1,127 @@
+/**
+ * Marks the point in a path where a string that holds JSON was parsed to keep looking, so whoever changes the value
+ * parses that string, changes it and serializes it back.
+ */
+export type SensitiveFieldJsonSegment = { json: true };
+
+export type SensitiveFieldPathSegment = string | number | SensitiveFieldJsonSegment;
+
+export type SensitiveFieldMatch = {
+  /** Keys and array indexes from the root of the value to the matching key. */
+  path: SensitiveFieldPathSegment[];
+  /** The sensitive field entry the key matched. */
+  word: string;
+};
+
+export type SensitiveFieldMatcher = {
+  /** The first entry whose words appear next to each other, in order, in the field name. */
+  match(fieldName: string): string | undefined;
+};
+
+const JSON_SEGMENT: SensitiveFieldJsonSegment = { json: true };
+
+/**
+ * The words in a field name, lower-cased: split at anything other than a letter or a digit, at a lower-case letter
+ * followed by a capital, before the last capital of an acronym (`APIKey` is api, key) and between letters and digits.
+ */
+export function splitFieldName(name: string): string[] {
+  return name
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .replace(/([A-Za-z])([0-9])/g, '$1 $2')
+    .replace(/([0-9])([A-Za-z])/g, '$1 $2')
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((word) => word.toLowerCase());
+}
+
+/** Matches field names against the organization's sensitive fields. Values are never checked. */
+export function createSensitiveFieldMatcher(words: readonly string[]): SensitiveFieldMatcher {
+  const entries = words
+    .map((word) => ({ word, parts: splitFieldName(word) }))
+    .filter((entry) => entry.parts.length > 0);
+
+  return {
+    match(fieldName) {
+      if (entries.length === 0) {
+        return undefined;
+      }
+
+      const parts = splitFieldName(fieldName);
+
+      return entries.find((entry) => containsRun(parts, entry.parts))?.word;
+    },
+  };
+}
+
+/**
+ * Every key in the value that matches a sensitive field, at any depth: inside objects, arrays and strings that hold a
+ * JSON object or array. A matching key's value isn't searched further, since all of it is sensitive.
+ */
+export function findSensitiveFields(value: unknown, matcher: SensitiveFieldMatcher): SensitiveFieldMatch[] {
+  const matches: SensitiveFieldMatch[] = [];
+  collect(value, [], matcher, matches);
+
+  return matches;
+}
+
+function collect(
+  value: unknown,
+  path: SensitiveFieldPathSegment[],
+  matcher: SensitiveFieldMatcher,
+  matches: SensitiveFieldMatch[]
+): void {
+  if (typeof value === 'string') {
+    const parsed = parseJsonContainer(value);
+    if (parsed !== undefined) {
+      collect(parsed, [...path, JSON_SEGMENT], matcher, matches);
+    }
+
+    return;
+  }
+
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => collect(item, [...path, index], matcher, matches));
+
+    return;
+  }
+
+  if (value === null || typeof value !== 'object') {
+    return;
+  }
+
+  for (const [key, child] of Object.entries(value)) {
+    const word = matcher.match(key);
+    if (word) {
+      matches.push({ path: [...path, key], word });
+    } else {
+      collect(child, [...path, key], matcher, matches);
+    }
+  }
+}
+
+/** The object or array a string holds as JSON, or undefined for any other string. */
+function parseJsonContainer(value: string): object | undefined {
+  const trimmed = value.trim();
+  if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) {
+    return undefined;
+  }
+
+  try {
+    const parsed = JSON.parse(trimmed);
+
+    return parsed !== null && typeof parsed === 'object' ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function containsRun(parts: string[], run: string[]): boolean {
+  for (let start = 0; start + run.length <= parts.length; start += 1) {
+    if (run.every((part, offset) => parts[start + offset] === part)) {
+      return true;
+    }
+  }
+
+  return false;
+}

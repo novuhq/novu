@@ -10,6 +10,7 @@ export * from './connect-web-chat-dashboard-url';
 export * from './copilot-settings';
 export * from './dashboard-web-chat-subscriber';
 export * from './data-filter';
+export * from './data-privacy';
 export * from './env';
 export * from './in-app-redirect-url';
 export * from './issues';
