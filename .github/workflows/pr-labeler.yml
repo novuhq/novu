@@ -22,12 +22,12 @@ jobs:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
 
       - name: PR Labels
-        uses: actions/labeler@ac9175f8a1f3625fd0d4fb234536d26811351594 # v4
+        uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: PR Metrics
-        uses: microsoft/PR-Metrics@e86b71aff6f8115577697864c63856d151bb6b33 # v1.5.7
+        uses: microsoft/PR-Metrics@4b3f8521280a97e66ed665a5a259c0b430752e20 # v1.8.4
         env:
           PR_METRICS_ACCESS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
