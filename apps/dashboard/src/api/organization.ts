@@ -1,4 +1,10 @@
-import type { CopilotSwitches, IEnvironment, UpdateExternalOrganizationDto } from '@novu/shared';
+import type {
+  CopilotSwitches,
+  DataPrivacySettings,
+  IEnvironment,
+  IOrganizationDataPrivacyUpdatedBy,
+  UpdateExternalOrganizationDto,
+} from '@novu/shared';
 import { get, patch, post } from './api.client';
 
 export type GetOrganizationSettingsDto = {
@@ -81,6 +87,53 @@ export async function getCopilotPreviousUse({
   signal?: AbortSignal;
 }): Promise<{ data: { hasUsedPreviousCopilot: boolean } }> {
   return get('/organizations/settings/copilot/previous-use', { environment, signal });
+}
+
+/** The organization's Data privacy settings, who saved them last and when, and whether RBAC is on, which they need. */
+export type DataPrivacySettingsResponse = DataPrivacySettings & {
+  updatedBy?: IOrganizationDataPrivacyUpdatedBy;
+  /** ISO date. */
+  updatedAt?: string;
+  isRbacEnabled: boolean;
+};
+
+/** What a save changes. The API merges it onto the saved settings. */
+export type DataPrivacySettingsChanges = {
+  hide?: Partial<DataPrivacySettings['hide']>;
+  filter?: Partial<DataPrivacySettings['filter']>;
+  sensitiveFields?: string[];
+};
+
+/** Owners and admins only: the API refuses other members, and organizations without Data privacy. */
+export async function getDataPrivacySettings({
+  environment,
+  signal,
+}: {
+  environment: IEnvironment;
+  signal?: AbortSignal;
+}): Promise<{ data: DataPrivacySettingsResponse }> {
+  return get('/organizations/settings/data-privacy', { environment, signal });
+}
+
+export async function updateDataPrivacySettings({
+  data,
+  environment,
+}: {
+  data: DataPrivacySettingsChanges;
+  environment: IEnvironment;
+}): Promise<{ data: DataPrivacySettingsResponse }> {
+  return patch('/organizations/settings/data-privacy', { environment, body: data });
+}
+
+/** The words matched against field names, for any member. Empty while no setting uses them. */
+export async function getSensitiveFields({
+  environment,
+  signal,
+}: {
+  environment: IEnvironment;
+  signal?: AbortSignal;
+}): Promise<{ data: { words: string[] } }> {
+  return get('/organizations/settings/sensitive-fields', { environment, signal });
 }
 
 // Writes onboarding metadata (e.g. productUseCases) onto the external (Clerk) organization
