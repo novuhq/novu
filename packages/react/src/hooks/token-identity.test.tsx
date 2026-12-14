@@ -165,13 +165,18 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     return json({ token: `login:dana@${body.context?.tenant}` });
   }
   if (url.includes('/inbox/session')) {
-    const { subscriberToken, subscriber } = JSON.parse(String(init?.body)) as {
+    const { subscriberToken, subscriber, context, contextHash } = JSON.parse(String(init?.body)) as {
       subscriberToken?: string;
       subscriber?: { subscriberId: string };
+      context?: { tenant?: string };
+      contextHash?: string;
     };
+    if (contextHash && contextHash !== `hash_${context?.tenant}`) {
+      return { ok: false, status: 400, json: async () => ({ statusCode: 400, message: 'Invalid context hash' }) };
+    }
     const [subscriberId, tenant] =
       (subscriber?.subscriberId ?? subscriberToken?.replace('login:', ''))?.split('@') ?? [];
-    const contextKeys = [`tenant:${tenant ?? 'acme'}`];
+    const contextKeys = [`tenant:${tenant ?? context?.tenant ?? 'acme'}`];
 
     return json({
       data: {
@@ -1419,6 +1424,43 @@ describe('a channel request in flight at signOut', () => {
 
     expect(shown.error).toBeUndefined();
     expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+describe('switching the context of a subscriber signed in with a hash', () => {
+  it("shows the new context's subscription once its hash arrives after a refused switch, without an error", async () => {
+    const Probe = ({ tenant, contextHash }: { tenant: string; contextHash: string }) => (
+      <NovuProvider
+        applicationIdentifier="app"
+        subscriberId="carol"
+        subscriberHash="carol_hash"
+        context={{ tenant }}
+        contextHash={contextHash}
+      >
+        <Shown />
+      </NovuProvider>
+    );
+    let shown: { subscription?: string; error?: string } = {};
+    const Shown = () => {
+      const { subscription, error } = useSubscription({ topicKey: 'news' });
+      shown = { subscription: subscription?.identifier, error: error?.message };
+
+      return null;
+    };
+    for (const tenant of ['acme', 'globex']) {
+      const identifier = `tk_news:si_carol:ctx_tenant:${tenant}`;
+      createdSubscriptions.set(identifier, { id: `sub_${tenant}`, identifier });
+    }
+    const view = render(<Probe tenant="acme" contextHash="hash_acme" />);
+    await flush(200);
+    expect(shown).toEqual({ subscription: 'tk_news:si_carol:ctx_tenant:acme', error: undefined });
+
+    view.rerender(<Probe tenant="globex" contextHash="hash_acme" />);
+    await flush(200);
+    view.rerender(<Probe tenant="globex" contextHash="hash_globex" />);
+    await flush(200);
+
+    expect(shown).toEqual({ subscription: 'tk_news:si_carol:ctx_tenant:globex', error: undefined });
   });
 });
 
