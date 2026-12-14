@@ -1416,14 +1416,14 @@ export const whatsAppBusinessConfig: IConfigCredential[] = [
   {
     key: CredentialsKeyEnum.ApiToken,
     displayName: 'Access API token',
-    description: 'Your WhatsApp Business access API token',
+    description: 'Click "Generate access token" on the API Setup page in your Meta app, or use a System User token',
     type: 'string',
     required: true,
   },
   {
     key: CredentialsKeyEnum.phoneNumberIdentification,
     displayName: 'Phone Number Identification',
-    description: 'Your WhatsApp Business phone number identification',
+    description: 'Shown under the selected phone number on the API Setup page in your Meta app',
     type: 'string',
     required: true,
   },

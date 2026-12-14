@@ -205,7 +205,7 @@ export function WhatsAppAgentIntegrationGuide({
         <AgentIntegrationGuideStep
           step={1}
           title="Create a Meta app and get credentials"
-          description="Go to developers.facebook.com/apps, create a Business-type app, and add the WhatsApp product. Copy the Access Token and Phone Number ID from WhatsApp > API Setup, and the App Secret from App Settings > Basic. For production, generate a permanent System User Token instead of the temporary access token."
+          description="Go to developers.facebook.com/apps, create a Business-type app, and add the WhatsApp product. In the app, open Use cases > Customize > API Setup to copy the Access Token, Phone Number ID and WhatsApp Business Account ID, and App settings > Basic for the App Secret. For production, generate a permanent System User Token instead of the temporary access token."
         />
         <AgentIntegrationGuideStep
           step={2}
