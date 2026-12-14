@@ -1,59 +1,39 @@
 import { type GuideIdentity, TOKEN_ENDPOINT_OPTION } from '@/utils/subscriber-token-setup';
 import { PromptConfig, replaceConfigVariables } from './types';
 
-type IdentityParts = { option: string; env: string; manager: string };
+type IdentityParts = { option: string; env: string };
 
 const PARTS: Record<GuideIdentity['kind'], IdentityParts> = {
   subscriberId: {
-    option: "subscriber: 'YOUR_SUBSCRIBER_ID',",
+    option: 'subscriber: process.env.NOVU_SUBSCRIBER_ID,',
     env: '\nNOVU_SUBSCRIBER_ID=YOUR_SUBSCRIBER_ID',
-    manager: `    this.novu = new Novu(process.env.NOVU_APP_IDENTIFIER);
-    await this.novu.init();
-  }
-
-  showNotificationCenter(elementId) {
-    if (!this.novu || !process.env.NOVU_SUBSCRIBER_ID) return;
-
-    this.novu.showNotificationCenter(\`#\${elementId}\`, {
-      subscriberId: process.env.NOVU_SUBSCRIBER_ID,
-    });
-  }`,
   },
   token: {
     option: TOKEN_ENDPOINT_OPTION,
     env: '',
-    manager: `    this.novu = new Novu({
-      applicationIdentifier: process.env.NOVU_APP_IDENTIFIER,
-      ${TOKEN_ENDPOINT_OPTION}
-    });
-    await this.novu.init();
-  }
-
-  showNotificationCenter(elementId) {
-    if (!this.novu) return;
-
-    this.novu.showNotificationCenter(\`#\${elementId}\`);
-  }`,
   },
 };
 
-function kitchenSinkInboxSnippet(parts: IdentityParts): string {
-  return `import { NovuUI } from '@novu/js/ui';
+function kitchenSinkInboxSnippet(): string {
+  return `import { novuManager } from './novu-manager.js';
 
-const novu = new NovuUI({
-  options: {
-    applicationIdentifier: 'YOUR_APP_IDENTIFIER',
-    ${parts.option}
-    backendUrl: '',
-    socketUrl: '',
-  },
-});
+function mountInbox() {
+  const element = document.getElementById('notification-inbox');
+  if (!element) return;
 
-novu.mountComponent({
-  name: 'Inbox',
-  props: {},
-  element: document.getElementById('notification-inbox'),
-});`;
+  novuManager.mount(element, {
+    // Backend configuration: leave undefined for the US region; for EU use https://eu.api.novu.co and wss://eu.socket.novu.co
+    backendUrl: undefined,
+    socketUrl: undefined,
+    appearance: {},
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', mountInbox);
+} else {
+  mountInbox();
+}`;
 }
 
 function javaScriptPrompt(identity: GuideIdentity): string {
@@ -154,23 +134,39 @@ NOVU_APP_IDENTIFIER=YOUR_APP_IDENTIFIER${parts.env}
 **Objective**: Set up proper module loading and initialization
 
 **Actions**:
-1. Create initialization module
+1. Create the initialization module in \`novu-manager.js\`
 2. Handle environment variables
 3. Set up error handling
 4. Manage DOM ready state
 
 \`\`\`javascript
-import { Novu } from '@novu/js';
+import { NovuUI } from '@novu/js/ui';
 
 class NovuManager {
   constructor() {
     this.novu = null;
   }
 
-  async initialize() {
+  mount(element, { backendUrl, socketUrl, appearance, placement, placementOffset } = {}) {
+    this.unmount();
     if (!process.env.NOVU_APP_IDENTIFIER) return;
 
-${parts.manager}
+    this.novu = new NovuUI({
+      options: {
+        applicationIdentifier: process.env.NOVU_APP_IDENTIFIER,
+        ${parts.option}
+        backendUrl,
+        socketUrl,
+      },
+      appearance,
+    });
+    this.novu.mountComponent({ name: 'Inbox', props: { placement, placementOffset }, element });
+  }
+
+  unmount() {
+    this.novu?.unmount();
+    this.novu = null;
+  }
 }
 
 export const novuManager = new NovuManager();
@@ -283,7 +279,7 @@ Integrate the extracted variables into the appearance configuration.
 
 **Implementation Structure**:
 \`\`\`javascript
-${kitchenSinkInboxSnippet(parts)}
+${kitchenSinkInboxSnippet()}
 \`\`\`
 
 ### Step 6: UI Placement Strategy
