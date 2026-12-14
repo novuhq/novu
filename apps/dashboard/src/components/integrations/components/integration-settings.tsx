@@ -624,8 +624,8 @@ export function IntegrationSettings({
 
   const hasCredentialFields = !isDemo && (isToolWebhookProvider || providerCredentials.length > 0);
 
-  // Credentials that work together (an access key ID and its secret) must change together, so the section stays
-  // read-only and is replaced as a whole rather than one field at a time.
+  // Secrets that work together (an access key ID and its secret) must change together, so the saved secrets stay
+  // read-only and are replaced as a whole rather than one at a time; the plain settings beside them stay editable.
   // Held against the saved credentials it began on: saving brings new masks back, which ends the replacement.
   // Only the saved credentials count: a Copilot change to another setting keeps the replacement going.
   const savedCredentialsKey = JSON.stringify(integration?.credentials ?? {});
