@@ -1464,6 +1464,50 @@ describe('switching the context of a subscriber signed in with a hash', () => {
   });
 });
 
+describe('signOut while the first token request runs', () => {
+  it('reports no error from the subscription hooks, and loads them for the next user', async () => {
+    authRoute.delayMs = 100;
+    let shown: { subscription?: unknown; subscriptions?: unknown; errors: unknown[] } = { errors: [] };
+    const onError = vi.fn();
+    let novu: ReturnType<typeof useNovu> | undefined;
+    const Probe = () => {
+      novu = useNovu();
+      const one = useSubscription({ topicKey: 'news', identifier: 'news-digest', onError });
+      const all = useSubscriptions({ topicKey: 'news', onError });
+      shown = {
+        subscription: one.subscription?.id,
+        subscriptions: all.subscriptions?.map((subscription) => subscription.id),
+        errors: [one.error, all.error].filter(Boolean),
+      };
+
+      return null;
+    };
+    render(
+      <NovuProvider applicationIdentifier="app" tokenEndpoint={AUTH_ROUTE}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush(20);
+
+    await act(async () => {
+      await novu?.signOut();
+    });
+    await flush(200);
+
+    expect(shown.errors).toEqual([]);
+    expect(onError).not.toHaveBeenCalled();
+
+    authRoute.user = 'bob';
+    await act(async () => {
+      await novu?.signIn();
+    });
+    await flush(300);
+
+    expect(shown).toEqual({ subscription: 'sub_bob', subscriptions: ['sub_bob'], errors: [] });
+    expect(onError).not.toHaveBeenCalled();
+  });
+});
+
 describe('a subscription request in flight at signOut', () => {
   it('does not bring back an error into useSubscription with an identifier, nor into the next user', async () => {
     let user: string | null = 'alice';
@@ -1851,9 +1895,10 @@ describe('a token route that never answers', () => {
 
       await elapse(1500);
       const timedOut = record('hung: 11 s, the token fetch timed out');
-      // The hooks end as after a refusal, but the Inbox says it can't load instead of looking empty: the user is
-      // still signed in, and "Try again" is offered.
-      expect(shownState(timedOut)).toEqual(shownState(refused));
+      // The hooks end empty as after a refusal, but report the failed sign-in, and the Inbox says it can't load
+      // instead of looking empty: the user is still signed in, and "Try again" is offered.
+      expect({ ...shownState(timedOut), hasErrors: false }).toEqual(shownState(refused));
+      expect(timedOut.hooks.errors?.length).toBeGreaterThan(0);
       expect([refused.emptyNotice, refused.signInFailed]).toEqual(['Quiet for now. Check back later.', undefined]);
       expect([timedOut.emptyNotice, timedOut.signInFailed]).toEqual([undefined, "Can't load right now."]);
       expect(timedOut.inboxText).toContain('Try again');
