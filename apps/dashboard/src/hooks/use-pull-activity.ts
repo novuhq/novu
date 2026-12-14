@@ -79,7 +79,6 @@ export const usePullActivity = (activityId?: string | null) => {
   return {
     activity,
     isPending,
-    isPlaceholderData,
     error,
   };
 };
