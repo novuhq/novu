@@ -2,7 +2,6 @@ import { MAX_SENSITIVE_FIELDS, resolveDataPrivacySettings } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
 import {
   DATA_PRIVACY_SETTINGS_ANCHOR,
-  getAddSensitiveFieldDisabledReason,
   getDataPrivacyForm,
   getNewSensitiveFieldError,
   getSensitiveFieldListBadge,
@@ -90,7 +89,11 @@ describe('getDataPrivacyForm', () => {
   };
 
   it('shows the saved settings without a draft or a Filter change, and nothing the read alone carries', () => {
-    expect(getDataPrivacyForm({ saved, draft: null, pendingFilter: null })).toEqual(resolveDataPrivacySettings(saved));
+    expect(getDataPrivacyForm({ saved, draft: null, pendingFilter: null })).toEqual({
+      hide: saved.hide,
+      filter: saved.filter,
+      sensitiveFields: saved.sensitiveFields,
+    });
   });
 
   it('takes Hide and the words from the draft, and Filter from its open confirmation', () => {
@@ -126,15 +129,5 @@ describe('getNewSensitiveFieldError', () => {
 
   it('refuses a new word once the list is full', () => {
     expect(getNewSensitiveFieldError('pin', FULL_LIST)).toBe(LIST_FULL);
-  });
-});
-
-describe('getAddSensitiveFieldDisabledReason', () => {
-  it('lets members add a word below the cap', () => {
-    expect(getAddSensitiveFieldDisabledReason(FULL_LIST.slice(1))).toBeUndefined();
-  });
-
-  it('says why Add is off at the cap', () => {
-    expect(getAddSensitiveFieldDisabledReason(FULL_LIST)).toBe(LIST_FULL);
   });
 });

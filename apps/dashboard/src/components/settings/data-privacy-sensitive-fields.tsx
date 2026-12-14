@@ -1,3 +1,4 @@
+import { getSensitiveFieldListFullError } from '@novu/shared';
 import { type KeyboardEvent, useState } from 'react';
 import { RiAddLine } from 'react-icons/ri';
 import { Button } from '@/components/primitives/button';
@@ -6,7 +7,7 @@ import { Kbd } from '@/components/primitives/kbd';
 import { DismissButton as TagDismissButton, Root as TagRoot } from '@/components/primitives/tag';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { Code, DataPrivacyInfo } from './data-privacy-info';
-import { getAddSensitiveFieldDisabledReason, getNewSensitiveFieldError } from './data-privacy-settings-utils';
+import { getNewSensitiveFieldError } from './data-privacy-settings-utils';
 
 /** The `~` before a word: it matches anywhere in a field name, as a whole word. */
 function Wildcard() {
@@ -72,7 +73,7 @@ function AddSensitiveField({
   const [isAdding, setIsAdding] = useState(false);
   const [value, setValue] = useState('');
   const error = getNewSensitiveFieldError(value, words);
-  const disabledReason = getAddSensitiveFieldDisabledReason(words);
+  const disabledReason = getSensitiveFieldListFullError(words);
 
   const close = () => {
     setIsAdding(false);
@@ -100,7 +101,7 @@ function AddSensitiveField({
     onAdd(value);
     setValue('');
 
-    if (getAddSensitiveFieldDisabledReason([...words, value])) {
+    if (getSensitiveFieldListFullError([...words, value])) {
       setIsAdding(false);
     }
   };

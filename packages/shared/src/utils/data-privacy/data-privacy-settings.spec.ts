@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SENSITIVE_FIELDS,
   getSensitiveFieldError,
+  getSensitiveFieldListFullError,
   isSensitiveFieldListInUse,
   MAX_SENSITIVE_FIELDS,
   resolveDataPrivacySettings,
@@ -95,6 +96,18 @@ describe('getSensitiveFieldError', () => {
     const full = Array.from({ length: MAX_SENSITIVE_FIELDS }, (_, index) => `word${index}`);
 
     expect(getSensitiveFieldError('otp', full)).toBe('You can add up to 50 words. Remove one to add another.');
+  });
+});
+
+describe('getSensitiveFieldListFullError', () => {
+  const full = Array.from({ length: MAX_SENSITIVE_FIELDS }, (_, index) => `word${index}`);
+
+  it('says nothing while the list has room', () => {
+    expect(getSensitiveFieldListFullError(full.slice(1))).toBeUndefined();
+  });
+
+  it(`says the list is full at ${MAX_SENSITIVE_FIELDS} words`, () => {
+    expect(getSensitiveFieldListFullError(full)).toBe('You can add up to 50 words. Remove one to add another.');
   });
 });
 

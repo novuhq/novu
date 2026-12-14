@@ -1,9 +1,4 @@
-import {
-  type DataPrivacySettings,
-  getSensitiveFieldError,
-  isSensitiveFieldListInUse,
-  MAX_SENSITIVE_FIELDS,
-} from '@novu/shared';
+import { type DataPrivacySettings, getSensitiveFieldError, isSensitiveFieldListInUse } from '@novu/shared';
 import isEqual from 'lodash.isequal';
 
 /** What the form edits before Save changes. Filter saves through its own confirmation, so it never waits in a draft. */
@@ -70,11 +65,4 @@ export function getDataPrivacyForm({
 /** Why the word typed can't be added, shown as it's typed; nothing while the input is empty. */
 export function getNewSensitiveFieldError(word: string, list: readonly string[]): string | undefined {
   return word === '' ? undefined : getSensitiveFieldError(word, list);
-}
-
-/** Why Add is off, for its tooltip, or undefined while the list has room. */
-export function getAddSensitiveFieldDisabledReason(list: readonly string[]): string | undefined {
-  return list.length >= MAX_SENSITIVE_FIELDS
-    ? `You can add up to ${MAX_SENSITIVE_FIELDS} words. Remove one to add another.`
-    : undefined;
 }

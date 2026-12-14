@@ -79,8 +79,10 @@ export interface IOrganizationCopilotSettings {
   enabledAt?: string;
 }
 
+export const DATA_PRIVACY_PAYLOAD_MODES = ['off', 'all', 'sensitive'] as const;
+
 /** What Hide covers in payloads and step results: nothing, every field, or only the fields that match a sensitive field. */
-export type DataPrivacyPayloadMode = 'off' | 'all' | 'sensitive';
+export type DataPrivacyPayloadMode = (typeof DATA_PRIVACY_PAYLOAD_MODES)[number];
 
 /** The Owner or Admin who last saved the Data privacy settings, with their name as it was then. */
 export interface IOrganizationDataPrivacyUpdatedBy {

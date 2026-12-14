@@ -1,16 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import type { DataPrivacyPayloadMode } from '@novu/shared';
+import { DATA_PRIVACY_PAYLOAD_MODES, type DataPrivacyPayloadMode } from '@novu/shared';
 import { Type } from 'class-transformer';
 import { IsArray, IsBoolean, IsIn, IsOptional, IsString, ValidateNested } from 'class-validator';
-
-const PAYLOAD_MODES: DataPrivacyPayloadMode[] = ['off', 'all', 'sensitive'];
 
 export class DataPrivacyHideDto {
   @ApiProperty({ description: 'Hide masks customer data from Authors and Viewers in Production.' })
   enabled: boolean;
 
   @ApiProperty({
-    enum: PAYLOAD_MODES,
+    enum: DATA_PRIVACY_PAYLOAD_MODES,
     description: 'What Hide covers in payloads and step results: nothing, every field, or only the sensitive fields.',
   })
   payload: DataPrivacyPayloadMode;
@@ -58,9 +56,9 @@ export class UpdateDataPrivacyHideDto {
   @IsBoolean()
   enabled?: boolean;
 
-  @ApiPropertyOptional({ enum: PAYLOAD_MODES })
+  @ApiPropertyOptional({ enum: DATA_PRIVACY_PAYLOAD_MODES })
   @IsOptional()
-  @IsIn(PAYLOAD_MODES)
+  @IsIn(DATA_PRIVACY_PAYLOAD_MODES)
   payload?: DataPrivacyPayloadMode;
 
   @ApiPropertyOptional()

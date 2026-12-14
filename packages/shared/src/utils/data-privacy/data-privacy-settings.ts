@@ -72,11 +72,12 @@ export function getSensitiveFieldError(word: string, list: readonly string[]): s
     return `${word} is already in the list.`;
   }
 
-  if (list.length >= MAX_SENSITIVE_FIELDS) {
-    return LIST_FULL_MESSAGE;
-  }
+  return getSensitiveFieldListFullError(list);
+}
 
-  return undefined;
+/** Why no word can be added to the list, or undefined while it has room. */
+export function getSensitiveFieldListFullError(list: readonly string[]): string | undefined {
+  return list.length >= MAX_SENSITIVE_FIELDS ? LIST_FULL_MESSAGE : undefined;
 }
 
 /** Why a whole word list can't be saved, naming the first word at fault, or undefined when it can. */
@@ -86,11 +87,11 @@ export function validateSensitiveFields(words: readonly string[]): string | unde
   }
 
   for (const [index, word] of words.entries()) {
-    const error = getSensitiveFieldError(word, words.slice(0, index));
-
-    if (error === INVALID_WORD_MESSAGE) {
+    if (!SENSITIVE_FIELD_PATTERN.test(word)) {
       return `"${word}": use letters and numbers only, no spaces.`;
     }
+
+    const error = getSensitiveFieldError(word, words.slice(0, index));
 
     if (error) {
       return error;
