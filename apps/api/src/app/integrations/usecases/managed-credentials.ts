@@ -1,4 +1,4 @@
-import { getUnusedTwilioAuthCredentialKeys, type ICredentials, SmsProviderIdEnum } from '@novu/shared';
+import { getUnusedAuthCredentialKeys, type ICredentials } from '@novu/shared';
 import {
   mergeAgentInboxCredentialsForUpdate,
   sanitizeAgentInboxCredentialsForCreate,
@@ -22,7 +22,7 @@ export function applyManagedCredentialsOnCreate(
     existingCredentials: getCopiedManagedMode(credentials, copiedFrom),
   });
 
-  return dropUnusedTwilioAuthCredentials(providerId, sanitizeAgentInboxCredentialsForCreate(providerId, whatsApp));
+  return dropUnusedAuthCredentials(providerId, sanitizeAgentInboxCredentialsForCreate(providerId, whatsApp));
 }
 
 export function applyManagedCredentialsOnUpdate(params: {
@@ -39,7 +39,7 @@ export function applyManagedCredentialsOnUpdate(params: {
     allowManagedFlagChange: params.allowNovuManagedWhatsApp,
   });
 
-  return dropUnusedTwilioAuthCredentials(
+  return dropUnusedAuthCredentials(
     params.providerId,
     mergeAgentInboxCredentialsForUpdate(params.providerId, whatsApp, params.existingCredentials)
   );
@@ -59,13 +59,12 @@ function getCopiedManagedMode(
   return { isNovuManaged: copiedFrom.isNovuManaged };
 }
 
-/** A Twilio integration stores only the credentials of its selected authentication method. */
-function dropUnusedTwilioAuthCredentials(providerId: string, credentials: ICredentials): ICredentials {
-  if (providerId !== SmsProviderIdEnum.Twilio) {
+/** A provider with more than one authentication method (Twilio, SES) stores only the selected method's credentials. */
+function dropUnusedAuthCredentials(providerId: string, credentials: ICredentials): ICredentials {
+  const unusedKeys: string[] = getUnusedAuthCredentialKeys(providerId, credentials.authMethod);
+  if (unusedKeys.length === 0) {
     return credentials;
   }
-
-  const unusedKeys: string[] = getUnusedTwilioAuthCredentialKeys(credentials.authMethod);
 
   return Object.fromEntries(Object.entries(credentials).filter(([key]) => !unusedKeys.includes(key)));
 }
