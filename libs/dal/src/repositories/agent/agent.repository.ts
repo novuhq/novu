@@ -89,9 +89,12 @@ export class AgentRepository extends BaseRepositoryV2<AgentDBModel, AgentEntity,
 
   /**
    * Unscoped lookup by _id — used exclusively for inbound webhook bootstrap
-   * where _environmentId / _organizationId are not yet known.
+   * where _environmentId / _organizationId are not yet known. The id comes from a
+   * public URL, so anything that is not an ObjectId is treated as not found.
    */
   async findByIdForWebhook(agentId: string): Promise<AgentEntity | null> {
+    if (!AgentRepository.isInternalId(agentId)) return null;
+
     const doc = await this.MongooseModel.findById(agentId).lean();
     if (!doc) return null;
 

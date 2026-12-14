@@ -602,6 +602,14 @@ describe('Agent Webhook - inbound flow #novu-v2', () => {
 
       expect(res.status).to.not.equal(200);
     });
+
+    it('should return 404 for an agent id that is not an ObjectId', async () => {
+      const probe = encodeURIComponent('{"$ne":""}');
+
+      const res = await ctx.session.testAgent.get(`/v1/agents/${probe}/webhook/${probe}`);
+
+      expect(res.status).to.equal(404);
+    });
   });
 
   describe('Inactive agent', () => {
