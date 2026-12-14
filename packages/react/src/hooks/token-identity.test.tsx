@@ -122,6 +122,7 @@ const newNotificationsOf = (subscriberId?: string) => (subscriberId && newNotifi
 const heldPreferences = new Map<string, () => void>();
 /** A subscription request of this subscriber (`dana@acme` with a tenant) waits for the test to release it. */
 const heldSubscriptions = new Map<string, () => void>();
+const heldSubscriptionLists = new Map<string, () => void>();
 const createdSubscriptions = new Map<string, { id: string; identifier: string }>();
 /** Unread counts on top of the built-in ones, per subscriber. */
 const extraUnread = new Map<string, number>();
@@ -214,6 +215,9 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     return { ok: true, status: 204, json: async () => undefined };
   }
   if (path.endsWith('/topics/news/subscriptions') && (init?.method ?? 'GET') === 'GET') {
+    if (caller && heldSubscriptionLists.has(caller)) {
+      await new Promise<void>((resolve) => heldSubscriptionLists.set(caller, resolve));
+    }
     return json({ data: [{ id: `sub_${caller}`, identifier: `tk_news:si_${caller}` }] });
   }
   if (path.endsWith('/inbox/preferences/global')) {
@@ -351,6 +355,7 @@ beforeEach(() => {
   heldPreferences.clear();
   heldSubscriptions.clear();
   createdSubscriptions.clear();
+  heldSubscriptionLists.clear();
   extraUnread.clear();
   heldTabCounts.clear();
   heldChannelDeletes.clear();
@@ -1435,6 +1440,43 @@ describe('a subscription request in flight at signOut', () => {
     await flush(200);
 
     expect(shown).toEqual({ subscription: expect.objectContaining({ id: 'sub_bob' }), error: undefined });
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('does not bring back an error into useSubscriptions, nor into the next user', async () => {
+    let user: string | null = 'alice';
+    let shown: { subscriptions?: string[]; error?: unknown } = {};
+    const onError = vi.fn();
+    let novu: ReturnType<typeof useNovu> | undefined;
+    const Probe = () => {
+      novu = useNovu();
+      const { subscriptions, error } = useSubscriptions({ topicKey: 'news', onError });
+      shown = { subscriptions: subscriptions?.map((subscription) => subscription.id), error };
+
+      return null;
+    };
+    heldSubscriptionLists.set('alice', () => {});
+    render(
+      <NovuProvider applicationIdentifier="app" getToken={async () => (user ? `login:${user}` : null)}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush(200);
+
+    await act(async () => {
+      await novu?.signOut();
+    });
+    heldSubscriptionLists.get('alice')?.();
+    await flush(200);
+    expect(shown.error).toBeUndefined();
+
+    user = 'bob';
+    await act(async () => {
+      await novu?.signIn();
+    });
+    await flush(200);
+
+    expect(shown).toEqual({ subscriptions: ['sub_bob'], error: undefined });
     expect(onError).not.toHaveBeenCalled();
   });
 });
