@@ -5,6 +5,7 @@ import {
   NotificationTemplateEntity,
   NotificationTemplateRepository,
   SubscriberEntity,
+  SubscriberRepository,
 } from '@novu/dal';
 import { ApiServiceLevelEnum, MemberRoleEnum, ROLE_PERMISSIONS, StepTypeEnum } from '@novu/shared';
 import { SubscribersService, UserSession } from '@novu/testing';
@@ -14,6 +15,7 @@ describe('Resend workflow run - POST /v1/activity/workflow-runs/:workflowRunId/r
   const notificationRepository = new NotificationRepository();
   const notificationTemplateRepository = new NotificationTemplateRepository();
   const environmentRepository = new EnvironmentRepository();
+  const subscriberRepository = new SubscriberRepository();
 
   let session: UserSession;
   let template: NotificationTemplateEntity;
@@ -72,8 +74,11 @@ describe('Resend workflow run - POST /v1/activity/workflow-runs/:workflowRunId/r
       transactionId: triggered.data.transactionId,
     });
     expect(original, 'original run').to.be.ok;
+    expect(original!.contextKeys).to.have.members(['tenant:org-acme', 'app:jira']);
 
+    const requestedAt = new Date();
     const { body } = await resend(original!._id).expect(201);
+    const respondedAt = new Date();
 
     expect(body.data).to.include({ acknowledged: true, status: 'processed' });
     expect(body.data.transactionId).to.be.a('string').and.not.equal(original!.transactionId);
@@ -93,10 +98,9 @@ describe('Resend workflow run - POST /v1/activity/workflow-runs/:workflowRunId/r
       __source: 'dashboard',
       __resent_transaction_id: original!.transactionId,
     });
-    expect(new Date(resent!.payload.__resent_at).getTime()).to.be.closeTo(Date.now(), 60_000);
+    expect(new Date(resent!.payload.__resent_at)).to.be.within(requestedAt, respondedAt);
     expect(resent!.overrides).to.deep.equal(overrides);
     expect(resent!.contextKeys).to.have.members(original!.contextKeys!);
-    expect(resent!.contextKeys).to.have.members(['tenant:org-acme', 'app:jira']);
   });
 
   it("refuses another environment's run and another organization's run as not found", async () => {
@@ -140,16 +144,16 @@ describe('Resend workflow run - POST /v1/activity/workflow-runs/:workflowRunId/r
   });
 
   it('refuses a run whose subscriber was deleted as not found, instead of creating the subscriber again', async () => {
-    const run = await createStoredRun({
-      environmentId: session.environment._id,
-      organizationId: session.organization._id,
-      templateId: template._id,
-      subscriberId: NotificationRepository.createObjectId(),
-    });
+    const run = await createStoredRun();
+    await subscriberRepository.delete({ _id: subscriber._id, _environmentId: session.environment._id });
 
     const { body } = await resend(run._id).expect(404);
 
     expect(body.message).to.equal('The subscriber of this run no longer exists');
+  });
+
+  it('refuses an ID that is not a run ID as invalid', async () => {
+    await resend('not-a-run-id').expect(422);
   });
 
   describe('with RBAC on', () => {

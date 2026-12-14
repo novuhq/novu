@@ -215,10 +215,17 @@ export class GetWorkflowRun {
       );
     }
 
-    return getRunOverrides(
-      { jobRepository: this.jobRepository, logger: this.logger },
-      { notificationOverrides: notification?.overrides, transactionId, environmentId: command.environmentId }
-    );
+    try {
+      return await getRunOverrides(this.jobRepository, {
+        notificationOverrides: notification?.overrides,
+        transactionId,
+        environmentId: command.environmentId,
+      });
+    } catch (error) {
+      this.logger.warn({ error: error.message, transactionId }, 'Failed to get job overrides data');
+
+      return {};
+    }
   }
 
   private async getStepRunsForWorkflowRun(

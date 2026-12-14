@@ -359,7 +359,7 @@ export async function getWorkflowRun(workflowRunId: string, environment: IEnviro
   return mapWorkflowRunToActivity(data.data);
 }
 
-/** Triggers the run again from what the server stored, so only its ID leaves the dashboard. */
+/** The server triggers the run again from what it stored; the dashboard may only hold masked values. */
 export function resendWorkflowRun(workflowRunId: string, environment: IEnvironment) {
   return post<{ data: { transactionId?: string } }>(`/activity/workflow-runs/${workflowRunId}/resend`, {
     environment,

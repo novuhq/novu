@@ -1,8 +1,8 @@
-import { IsString } from 'class-validator';
+import { IsMongoId, IsString } from 'class-validator';
 import { EnvironmentWithUserCommand } from '../../../shared/commands/project.command';
 
 export class ResendWorkflowRunCommand extends EnvironmentWithUserCommand {
-  @IsString()
+  @IsMongoId()
   workflowRunId: string;
 
   @IsString()

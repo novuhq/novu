@@ -1,11 +1,13 @@
 import { ClassSerializerInterceptor, Controller, Get, Param, Post, Query, Req, UseInterceptors } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation } from '@nestjs/swagger';
-import { FeatureFlagsService, RequirePermissions, UserSession } from '@novu/application-generic';
-import { PermissionsEnum, UserSessionData } from '@novu/shared';
+import { FeatureFlagsService, RequirePermissions, ResourceCategory, UserSession } from '@novu/application-generic';
+import { ApiRateLimitCategoryEnum, PermissionsEnum, ResourceEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible, OAuthAccessible } from '../auth/framework/external-api.decorator';
 import { TriggerEventResponseDto } from '../events/dtos';
 import { checkTriggerKillSwitch } from '../events/utils/trigger-kill-switch';
+import { ThrottlerCategory } from '../rate-limiting/guards';
+import { AnalyticsStrategyEnum, LogAnalytics } from '../shared/framework/analytics-logs.interceptor';
 import { ApiCommonResponses, ApiOkResponse, ApiResponse } from '../shared/framework/response.decorator';
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { RequestWithReqId } from '../shared/middleware/request-id.middleware';
@@ -146,9 +148,12 @@ export class ActivityController {
     );
   }
 
-  /** Dashboard-only: triggers the stored run again, so the dashboard never sends its payload back. */
+  /** Dashboard-only. A trigger like /v1/events/trigger: same quota, rate limit, request log and kill switch. */
   @Post('workflow-runs/:workflowRunId/resend')
   @ApiExcludeEndpoint()
+  @ThrottlerCategory(ApiRateLimitCategoryEnum.TRIGGER)
+  @ResourceCategory(ResourceEnum.EVENTS)
+  @LogAnalytics(AnalyticsStrategyEnum.EVENTS)
   @RequirePermissions(PermissionsEnum.EVENT_WRITE)
   async resendWorkflowRun(
     @UserSession() user: UserSessionData,

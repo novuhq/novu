@@ -1,5 +1,4 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PinoLogger } from '@novu/application-generic';
 import {
   JobRepository,
   NotificationEntity,
@@ -7,15 +6,16 @@ import {
   NotificationTemplateRepository,
   SubscriberRepository,
 } from '@novu/dal';
-import { AddressingTypeEnum, ContextPayload, TriggerOverrides, TriggerRequestCategoryEnum } from '@novu/shared';
+import { AddressingTypeEnum, ContextPayload, TriggerRequestCategoryEnum } from '@novu/shared';
 import { TriggerEventResponseDto } from '../../../events/dtos';
 import { ParseEventRequest, ParseEventRequestMulticastCommand } from '../../../events/usecases/parse-event-request';
 import { getRunOverrides } from '../../shared/run-overrides';
 import { ResendWorkflowRunCommand } from './resend-workflow-run.command';
 
 /**
- * Triggers a stored workflow run again, to the same subscriber with the same payload, overrides and context,
- * so the dashboard sends only the run's ID.
+ * Triggers a stored workflow run again, to the same subscriber with the same payload, overrides and context.
+ * The run is read here rather than sent by the dashboard, because the dashboard may only hold the masked
+ * values of the organization's Data privacy settings, and resending those would deliver the masks.
  */
 @Injectable()
 export class ResendWorkflowRun {
@@ -24,11 +24,8 @@ export class ResendWorkflowRun {
     private notificationTemplateRepository: NotificationTemplateRepository,
     private subscriberRepository: SubscriberRepository,
     private jobRepository: JobRepository,
-    private parseEventRequest: ParseEventRequest,
-    private logger: PinoLogger
-  ) {
-    this.logger.setContext(this.constructor.name);
-  }
+    private parseEventRequest: ParseEventRequest
+  ) {}
 
   async execute(command: ResendWorkflowRunCommand): Promise<TriggerEventResponseDto> {
     const notification: Pick<
@@ -50,20 +47,17 @@ export class ResendWorkflowRun {
     const [workflow, subscriber, overrides] = await Promise.all([
       this.notificationTemplateRepository.findOne(
         { _id: notification._templateId, _environmentId: command.environmentId },
-        'triggers'
+        '_id active payloadSchema validatePayload triggers steps._id'
       ),
       this.subscriberRepository.findOne(
         { _id: notification._subscriberId, _environmentId: command.environmentId },
         'subscriberId'
       ),
-      getRunOverrides(
-        { jobRepository: this.jobRepository, logger: this.logger },
-        {
-          notificationOverrides: notification.overrides,
-          transactionId: notification.transactionId,
-          environmentId: command.environmentId,
-        }
-      ),
+      getRunOverrides(this.jobRepository, {
+        notificationOverrides: notification.overrides,
+        transactionId: notification.transactionId,
+        environmentId: command.environmentId,
+      }),
     ]);
 
     if (!workflow) {
@@ -76,21 +70,22 @@ export class ResendWorkflowRun {
 
     const payload = notification.payload ?? {};
 
-    // The same values the dashboard sent through /v1/events/trigger before Resend moved to the server.
     return this.parseEventRequest.execute(
       ParseEventRequestMulticastCommand.create({
         userId: command.userId,
         environmentId: command.environmentId,
         organizationId: command.organizationId,
         identifier: workflow.triggers[0].identifier,
+        workflow,
         to: subscriber.subscriberId,
+        // `__resent_*` link the new run to the one it repeats; `__source` keeps the run's own, else the dashboard.
         payload: {
           ...payload,
           __resent_transaction_id: notification.transactionId,
           __resent_at: new Date().toISOString(),
           __source: payload.__source ?? 'dashboard',
         },
-        overrides: overrides as TriggerOverrides,
+        overrides,
         context: contextKeysToContextPayload(notification.contextKeys),
         addressingType: AddressingTypeEnum.MULTICAST,
         requestCategory: TriggerRequestCategoryEnum.SINGLE,

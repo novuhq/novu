@@ -40,7 +40,6 @@ export const ActivityHeader = ({
         throw new Error('No environment selected');
       }
 
-      // The server reads the run's payload, overrides and context itself, so only the ID is sent.
       const {
         data: { transactionId: newTransactionId },
       } = await resendWorkflowRun(activity._id, currentEnvironment);
