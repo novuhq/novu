@@ -46,7 +46,7 @@ export function CopilotConsentDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent hideCloseButton className="w-[520px] gap-0 overflow-hidden rounded-xl! p-0">
+      <DialogContent hideCloseButton className="flex w-[520px] flex-col gap-0 overflow-hidden rounded-xl! p-0">
         <div className="flex items-center gap-2.5 border-b border-stroke-soft py-3 pl-5 pr-3">
           <BroomSparkle className="size-5 shrink-0" aria-hidden />
           <DialogTitle className="min-w-0 flex-1 text-label-md font-medium tracking-normal text-text-strong">
@@ -92,11 +92,28 @@ export function CopilotConsentDialog({
             <RiUser3Line className="size-3.5 shrink-0" aria-hidden />
             <span className="truncate">Approving as an Admin for all of {organizationName}</span>
           </span>
-          <Button type="button" variant="secondary" mode="outline" size="2xs" onClick={onCancel} disabled={isSaving}>
+          <Button
+            type="button"
+            variant="secondary"
+            mode="outline"
+            size="2xs"
+            className="shrink-0"
+            onClick={onCancel}
+            disabled={isSaving}
+          >
             Cancel
           </Button>
-          <Button type="button" variant="secondary" mode="filled" size="2xs" onClick={onApprove} isLoading={isSaving}>
-            Allow for {organizationName}
+          <Button
+            type="button"
+            variant="secondary"
+            mode="filled"
+            size="2xs"
+            className="min-w-0"
+            title={`Allow for ${organizationName}`}
+            onClick={onApprove}
+            isLoading={isSaving}
+          >
+            <span className="truncate">Allow for {organizationName}</span>
           </Button>
         </div>
       </DialogContent>
