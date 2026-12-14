@@ -1,25 +1,31 @@
 // Entrypoint of ./dockerfile, which has no shell. Keep in step with
 // docker-entrypoint.sh (./dockerfile.community).
 import { spawn } from 'node:child_process';
-import { copyFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
-const INDEX_HTML = path.join(APP_DIR, 'dist', 'index.html');
-const NOT_FOUND_HTML = path.join(APP_DIR, 'dist', '404.html');
-const HTTP_SERVER_INSTALL_DIR = '/opt/http-server';
+const SCRIPT_PATH = realpathSync(fileURLToPath(import.meta.url));
+const APP_DIR = path.dirname(SCRIPT_PATH);
 const MODULE_SCRIPT_TAG = '<script type="module"';
 
-class EntrypointError extends Error {}
+// Exported so the tests can point the entrypoint at a scratch folder.
+export const paths = {
+  indexHtml: path.join(APP_DIR, 'dist', 'index.html'),
+  notFoundHtml: path.join(APP_DIR, 'dist', '404.html'),
+  httpServerInstallDir: '/opt/http-server',
+  tlsDirectory: path.join(tmpdir(), 'novu-tls'),
+};
+
+export class EntrypointError extends Error {}
 
 function isTruthy(value) {
   return ['true', '1', 'yes'].includes((value ?? '').trim().toLowerCase());
 }
 
-function toJavaScriptString(value) {
+export function toJavaScriptString(value) {
   const escaped = value
     .replaceAll('\\', '\\\\')
     .replaceAll("'", "\\'")
@@ -31,21 +37,21 @@ function toJavaScriptString(value) {
   return `'${escaped}'`;
 }
 
-function injectRuntimeEnvironment() {
+export function injectRuntimeEnvironment() {
   const entries = Object.entries(process.env)
     .filter(([name]) => name.startsWith('VITE_'))
     .map(([name, value]) => `    ${name}: ${toJavaScriptString(value ?? '')},\n`)
     .join('');
 
   const environmentScript = `<script>\n  window._env_ = {\n${entries}  };\n</script>\n`;
-  const html = readFileSync(INDEX_HTML, 'utf8');
+  const html = readFileSync(paths.indexHtml, 'utf8');
   const position = html.indexOf(MODULE_SCRIPT_TAG);
 
   if (position === -1) {
     return;
   }
 
-  writeFileSync(INDEX_HTML, `${html.slice(0, position)}${environmentScript}${html.slice(position)}`);
+  writeFileSync(paths.indexHtml, `${html.slice(0, position)}${environmentScript}${html.slice(position)}`);
 }
 
 function isNonEmptyFile(filePath) {
@@ -119,7 +125,7 @@ function withoutProxyArguments(serverArguments) {
   return remaining;
 }
 
-function configureTls(command) {
+export function configureTls(command) {
   if (process.env.NOVU_DASHBOARD_ENTERPRISE !== 'true' || process.env.NOVU_DASHBOARD_SELF_HOSTED !== 'true') {
     throw new EntrypointError(
       'NOVU_TLS_ENABLED is only supported on enterprise self-hosted dashboard images. Unset it, or use an enterprise self-hosted build.'
@@ -127,9 +133,9 @@ function configureTls(command) {
   }
 
   // Client-side routes: 404.html replaces the self-proxy, which cannot speak TLS.
-  copyFileSync(INDEX_HTML, NOT_FOUND_HTML);
+  copyFileSync(paths.indexHtml, paths.notFoundHtml);
 
-  const tlsDirectory = path.join(tmpdir(), 'novu-tls');
+  const { tlsDirectory } = paths;
   mkdirSync(tlsDirectory, { recursive: true, mode: 0o700 });
 
   const certificatePath = resolveTlsMaterial('NOVU_TLS_CERT', path.join(tlsDirectory, 'cert.pem'));
@@ -149,8 +155,8 @@ function configureTls(command) {
 }
 
 // In-process, so the server stays PID 1 and receives the container's signals.
-function runHttpServer(serverArguments) {
-  const requireFromInstall = createRequire(path.join(HTTP_SERVER_INSTALL_DIR, 'package.json'));
+export function runHttpServer(serverArguments) {
+  const requireFromInstall = createRequire(path.join(paths.httpServerInstallDir, 'package.json'));
   const packageJsonPath = requireFromInstall.resolve('http-server/package.json');
   const { bin } = requireFromInstall(packageJsonPath);
   const binPath = path.join(path.dirname(packageJsonPath), typeof bin === 'string' ? bin : bin['http-server']);
@@ -198,13 +204,16 @@ function main() {
   runCommand(command);
 }
 
-try {
-  main();
-} catch (error) {
-  if (error instanceof EntrypointError) {
-    console.error(error.message);
-    process.exit(1);
-  }
+// Not when a test imports this file.
+if (process.argv[1] && realpathSync(process.argv[1]) === SCRIPT_PATH) {
+  try {
+    main();
+  } catch (error) {
+    if (error instanceof EntrypointError) {
+      console.error(error.message);
+      process.exit(1);
+    }
 
-  throw error;
+    throw error;
+  }
 }
