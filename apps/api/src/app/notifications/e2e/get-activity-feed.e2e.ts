@@ -64,9 +64,16 @@ describe('Get activity feed - /notifications (GET) #novu-v2', async () => {
   });
 
   it('should filter by more than 20 subscriberIds', async () => {
+    const subscriberOutsideFilter = SubscriberRepository.createObjectId();
+
     await novuClient.trigger({
       workflowId: template.triggers[0].identifier,
       to: subscriberId,
+      payload: { firstName: 'Test' },
+    });
+    await novuClient.trigger({
+      workflowId: template.triggers[0].identifier,
+      to: subscriberOutsideFilter,
       payload: { firstName: 'Test' },
     });
 
@@ -76,15 +83,17 @@ describe('Get activity feed - /notifications (GET) #novu-v2', async () => {
     const subscriberIds = [...Array.from({ length: 24 }, () => SubscriberRepository.createObjectId()), subscriberId];
     const query = subscriberIds.map((id) => `subscriberIds=${encodeURIComponent(id)}`).join('&');
     const { body } = await session.testAgent.get(`/v1/notifications?page=0&${query}`).expect(200);
+    const { body: unfiltered } = await session.testAgent.get('/v1/notifications?page=0').expect(200);
 
+    expect(unfiltered.data.length).to.equal(2);
     expect(body.data.length).to.equal(1);
     expect(body.data[0].subscriber.subscriberId).to.equal(subscriberId);
   });
 
-  it('should reject more than 100 subscriberIds', async () => {
+  it('should reject more than 100 subscriberIds with a validation error', async () => {
     const subscriberIds = Array.from({ length: 101 }, () => SubscriberRepository.createObjectId());
     const query = subscriberIds.map((id) => `subscriberIds=${id}`).join('&');
-    const { body } = await session.testAgent.get(`/v1/notifications?page=0&${query}`).expect(400);
+    const { body } = await session.testAgent.get(`/v1/notifications?page=0&${query}`).expect(422);
 
     expect(JSON.stringify(body)).to.contain('subscriberIds accepts at most 100 values');
   });
