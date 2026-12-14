@@ -3,6 +3,7 @@ import {
   ChatProviderIdEnum,
   CredentialsKeyEnum,
   EmailProviderIdEnum,
+  getNewIntegrationAuthCredentials,
   IIntegration,
   IntegrationConnectionStatusEnum,
   IProviderConfig,
@@ -373,10 +374,12 @@ export function IntegrationSettings({
           active: true,
           primary: true,
           // Only the setup layout reads these; agent onboarding shows the plain form, which starts empty.
-          credentials:
-            setupLayout && !(agentOnboarding || searchParams.get('agent_onboarding') === 'true')
+          credentials: {
+            ...(setupLayout && !(agentOnboarding || searchParams.get('agent_onboarding') === 'true')
               ? getSetupDefaultCredentials(provider?.id)
-              : {},
+              : {}),
+            ...getNewIntegrationAuthCredentials(provider?.id),
+          },
           // The email setup guides turn on activity tracking where it is available.
           // A string, as the form types it; the integration schema stores it as a boolean.
           configurations:
