@@ -1,10 +1,4 @@
-import type {
-  CopilotSwitches,
-  DataPrivacySettings,
-  IEnvironment,
-  IOrganizationDataPrivacyUpdatedBy,
-  UpdateExternalOrganizationDto,
-} from '@novu/shared';
+import type { CopilotSwitches, DataPrivacySettings, IEnvironment, UpdateExternalOrganizationDto } from '@novu/shared';
 import { get, patch, post } from './api.client';
 
 export type GetOrganizationSettingsDto = {
@@ -91,7 +85,7 @@ export async function getCopilotPreviousUse({
 
 /** The organization's Data privacy settings, who saved them last and when, and whether RBAC is on, which they need. */
 export type DataPrivacySettingsResponse = DataPrivacySettings & {
-  updatedBy?: IOrganizationDataPrivacyUpdatedBy;
+  updatedBy?: { name: string };
   /** ISO date. */
   updatedAt?: string;
   isRbacEnabled: boolean;

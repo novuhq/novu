@@ -91,7 +91,7 @@ describe('Data privacy settings - /organizations/settings/data-privacy #novu-v2'
       hide: { enabled: true, payload: 'sensitive', messageContent: true, subscriber: false },
       filter: { enabled: true },
       sensitiveFields: ['secret', 'otp', 'iban'],
-      updatedBy: { _userId: session.user._id, name: 'Ada Lovelace' },
+      updatedBy: { name: 'Ada Lovelace' },
       isRbacEnabled: true,
     });
     expect(new Date(saved.data.updatedAt).getTime()).to.be.within(before, Date.now());
@@ -189,7 +189,10 @@ describe('Data privacy settings - /organizations/settings/data-privacy #novu-v2'
       .send({ filter: { enabled: true } })
       .expect(200);
 
-    expect(body.data.updatedBy).to.deep.equal({ _userId: 'user_novu_staff', name: 'Novu support' });
+    expect(body.data.updatedBy).to.deep.equal({ name: 'Novu support' });
+
+    const stored = await organizationRepository.findById(session.organization._id, 'dataPrivacySettings');
+    expect(stored?.dataPrivacySettings?.updatedBy).to.deep.equal({ _userId: 'user_novu_staff', name: 'Novu support' });
   });
 
   describe('validating the words', () => {

@@ -23,14 +23,17 @@ export function mapCopilotSettingsToDto(settings: IOrganizationCopilotSettings |
   };
 }
 
-/** The Data privacy settings with every value resolved, who saved them last and when, and whether RBAC is on. */
+/**
+ * The Data privacy settings with every value resolved, who saved them last and when, and whether RBAC is on. Never the
+ * user id.
+ */
 export function mapDataPrivacySettingsToDto(
   settings: IOrganizationDataPrivacySettings | null | undefined,
   isRbacEnabled: boolean
 ): DataPrivacySettingsDto {
   return {
     ...resolveDataPrivacySettings(settings),
-    ...(settings?.updatedBy && { updatedBy: { _userId: settings.updatedBy._userId, name: settings.updatedBy.name } }),
+    ...(settings?.updatedBy && { updatedBy: { name: settings.updatedBy.name } }),
     ...(settings?.updatedAt && { updatedAt: settings.updatedAt }),
     isRbacEnabled,
   };

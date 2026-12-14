@@ -80,7 +80,7 @@ describe('isDataPrivacyFormDirty', () => {
 describe('getDataPrivacyForm', () => {
   const saved = {
     ...resolveDataPrivacySettings({ filter: { enabled: true } }),
-    updatedBy: { _userId: 'user-1', name: 'Dima' },
+    updatedBy: { name: 'Dima' },
     updatedAt: '2026-12-14T10:00:00.000Z',
     isRbacEnabled: true,
   };

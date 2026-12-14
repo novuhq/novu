@@ -28,9 +28,6 @@ export class DataPrivacyFilterDto {
 }
 
 export class DataPrivacyUpdatedByDto {
-  @ApiProperty()
-  _userId: string;
-
   @ApiProperty({ description: 'The member’s name when they saved.' })
   name: string;
 }
