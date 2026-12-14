@@ -624,8 +624,8 @@ export function IntegrationSettings({
 
   const hasCredentialFields = !isDemo && (isToolWebhookProvider || providerCredentials.length > 0);
 
-  // Credentials that work together (an access key ID and its secret) must change together, so the section stays
-  // read-only and is replaced as a whole rather than one field at a time.
+  // Secrets that work together (an access key ID and its secret) must change together, so the saved secrets stay
+  // read-only and are replaced as a whole rather than one at a time; the plain settings beside them stay editable.
   // Held against the saved credentials it began on: saving brings new masks back, which ends the replacement.
   // Only the saved credentials count: a Copilot change to another setting keeps the replacement going.
   const savedCredentialsKey = JSON.stringify(integration?.credentials ?? {});
@@ -656,7 +656,11 @@ export function IntegrationSettings({
   const [isSavingVerifiedCredentials, setIsSavingVerifiedCredentials] = useState(false);
   const isCheckingCredentials = isVerifyingCredentials || isSavingVerifiedCredentials;
 
+  // What the fields held when the replacement began: plain settings can be edited before it, and Cancel keeps those.
+  const credentialsBeforeReplacingRef = useRef<Record<string, unknown>>({});
+
   const startReplacingCredentials = () => {
+    credentialsBeforeReplacingRef.current = { ...form.getValues('credentials') };
     // A required secret has to be entered again; an optional one left empty keeps its saved value.
     for (const credential of providerCredentials) {
       const savedValue = integration?.credentials?.[credential.key as keyof IIntegration['credentials']];
@@ -672,6 +676,13 @@ export function IntegrationSettings({
     resetVerification();
     // Every credential, not only the visible ones: switching Twilio's auth method while replacing hides the token.
     form.resetField('credentials');
+    // Back to how the fields were before the replacement, not to the saved values: an unsaved sender address stays.
+    for (const [key, value] of Object.entries(credentialsBeforeReplacingRef.current)) {
+      const path = `credentials.${key}` as const;
+      if (JSON.stringify(form.getValues(path) ?? null) !== JSON.stringify(value ?? null)) {
+        setValue(path, value as string, { shouldDirty: true });
+      }
+    }
     setReplacingSavedCredentialsKey(null);
   };
 

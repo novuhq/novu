@@ -52,11 +52,18 @@ const getEntries = (obj: object, prefix = '', currentDepth = 0, maxDepth: number
 
     const newKeySegment = prefix ? `${prefix}.${key}` : key;
 
-    if (currentDepth < maxDepth && typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    const isNestedObject = typeof value === 'object' && value !== null && !Array.isArray(value);
+
+    if (isNestedObject && currentDepth < maxDepth) {
       return getEntries(value, newKeySegment, currentDepth + 1, maxDepth);
-    } else {
-      return [[newKeySegment, value]];
     }
+
+    // An object past max depth would be read by Mongo as an operator expression (e.g. `{ $regex }`), so drop it.
+    if (isNestedObject) {
+      return [];
+    }
+
+    return [[newKeySegment, value]];
   });
 
 const getFlatObject = (obj: object) => {
