@@ -190,6 +190,34 @@ describe('GET /widget/notifications/feed #novu-v0', () => {
     }
   });
 
+  it('should drop a payload filter object past the max depth in the repository and keep scalar matches', async () => {
+    await novuClient.trigger({
+      workflowId: template.triggers[0].identifier,
+      to: subscriberId,
+      payload: { a: { b: { c: 'match' } } },
+    });
+    await novuClient.trigger({
+      workflowId: template.triggers[0].identifier,
+      to: subscriberId,
+      payload: { a: { b: { c: 'other' } } },
+    });
+    await session.waitForJobCompletion(template._id);
+
+    const subscriber = await new SubscriberRepository().findBySubscriberId(session.environment._id, subscriberId);
+    if (!subscriber) throw new Error('Subscriber not found');
+
+    // `d` sits at payload.a.b.d; if `{ $exists: true }` were applied as an operator nothing would match.
+    const messages = await messageRepository.findBySubscriberChannel(
+      session.environment._id,
+      subscriber._id,
+      ChannelTypeEnum.IN_APP,
+      { payload: { a: { b: { c: 'match', d: { $exists: true } } } } }
+    );
+
+    expect(messages.length).to.equal(1);
+    expect(messages[0].payload).to.deep.equal({ a: { b: { c: 'match' } } });
+  });
+
   it('should allow filtering by custom data from the payload', async () => {
     const partialPayload = { foo: 123 };
     const payload = { ...partialPayload, bar: 'bar' };
