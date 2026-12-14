@@ -1,9 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ChannelTypeEnum, SeverityLevelEnum } from '@novu/shared';
 import { Transform, Type } from 'class-transformer';
-import { IsArray, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { parseQueryList } from '../../shared/utils/parse-query-list';
 import { IsEnumOrArray } from '../../shared/validators/is-enum-or-array';
+
+const MAX_FILTER_VALUES = 100;
+const maxFilterValues = { message: `$property accepts at most ${MAX_FILTER_VALUES} values` };
 
 export class ActivitiesRequestDto {
   @ApiPropertyOptional({
@@ -26,6 +29,7 @@ export class ActivitiesRequestDto {
   @IsOptional()
   @Transform(({ value }) => parseQueryList(value))
   @IsArray()
+  @ArrayMaxSize(MAX_FILTER_VALUES, maxFilterValues)
   @IsString({ each: true })
   templates?: string[];
 
@@ -37,6 +41,7 @@ export class ActivitiesRequestDto {
   @IsOptional()
   @Transform(({ value }) => parseQueryList(value))
   @IsArray()
+  @ArrayMaxSize(MAX_FILTER_VALUES, maxFilterValues)
   @IsString({ each: true })
   emails?: string[];
 
@@ -56,6 +61,7 @@ export class ActivitiesRequestDto {
   @IsOptional()
   @Transform(({ value }) => parseQueryList(value))
   @IsArray()
+  @ArrayMaxSize(MAX_FILTER_VALUES, maxFilterValues)
   @IsString({ each: true })
   subscriberIds?: string[];
 
@@ -102,6 +108,7 @@ export class ActivitiesRequestDto {
   @IsOptional()
   @Transform(({ value }) => parseQueryList(value))
   @IsArray()
+  @ArrayMaxSize(MAX_FILTER_VALUES, maxFilterValues)
   @IsString({ each: true })
   transactionId?: string[];
 
@@ -135,10 +142,12 @@ export class ActivitiesRequestDto {
     if (value === '') return [];
 
     // Normalize to array and remove empty strings
-    const array = Array.isArray(value) ? value : [value];
-    return array.filter((v) => v !== '');
+    const list = parseQueryList(value);
+
+    return Array.isArray(list) ? list.filter((v) => v !== '') : list;
   })
   @IsArray()
+  @ArrayMaxSize(MAX_FILTER_VALUES, maxFilterValues)
   @IsString({ each: true })
   contextKeys?: string[];
 

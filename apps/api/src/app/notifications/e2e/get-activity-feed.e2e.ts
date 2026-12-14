@@ -81,6 +81,14 @@ describe('Get activity feed - /notifications (GET) #novu-v2', async () => {
     expect(body.data[0].subscriber.subscriberId).to.equal(subscriberId);
   });
 
+  it('should reject more than 100 subscriberIds', async () => {
+    const subscriberIds = Array.from({ length: 101 }, () => SubscriberRepository.createObjectId());
+    const query = subscriberIds.map((id) => `subscriberIds=${id}`).join('&');
+    const { body } = await session.testAgent.get(`/v1/notifications?page=0&${query}`).expect(400);
+
+    expect(JSON.stringify(body)).to.contain('subscriberIds accepts at most 100 values');
+  });
+
   it('should list notifications when the subscriber has no phone number', async () => {
     await novuClient.subscribers.patch({ phone: null }, subscriberId);
 
