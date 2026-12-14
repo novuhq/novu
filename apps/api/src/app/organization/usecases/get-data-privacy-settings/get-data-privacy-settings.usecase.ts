@@ -20,7 +20,7 @@ export class GetDataPrivacySettings {
     );
     assertDataPrivacySettingsAvailable(access);
 
-    // From the primary: the dashboard reads the settings again right after a save.
+    // From the primary, so a read right after a save sees it.
     const organization = await this.organizationRepository.findOne(
       { _id: command.organizationId },
       'dataPrivacySettings',
