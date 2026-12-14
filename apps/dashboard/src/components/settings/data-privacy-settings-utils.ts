@@ -1,5 +1,13 @@
-import { type DataPrivacySettings, getSensitiveFieldError, MAX_SENSITIVE_FIELDS } from '@novu/shared';
-import type { DataPrivacySettingsChanges } from '@/api/organization';
+import {
+  type DataPrivacySettings,
+  getSensitiveFieldError,
+  isSensitiveFieldListInUse,
+  MAX_SENSITIVE_FIELDS,
+} from '@novu/shared';
+import isEqual from 'lodash.isequal';
+
+/** What the form edits before Save changes. Filter saves through its own confirmation, so it never waits in a draft. */
+export type DataPrivacyDraft = Pick<DataPrivacySettings, 'hide' | 'sensitiveFields'>;
 
 /**
  * The id of the Data privacy section in Organization settings. Link to it with
@@ -16,29 +24,20 @@ export const DATA_PRIVACY_DOCS_URL = 'https://docs.novu.co/platform/account/data
  * Hide: a filtered value is gone for everyone, so hiding it too changes nothing.
  */
 export function getSensitiveFieldListBadge(settings: DataPrivacySettings): string {
-  if (settings.filter.enabled) {
-    return 'Filtered for everyone';
+  if (!isSensitiveFieldListInUse(settings)) {
+    return 'Not in use';
   }
 
-  if (settings.hide.enabled && settings.hide.payload === 'sensitive') {
-    return 'Hidden for authors and viewers';
-  }
-
-  return 'Not in use';
+  return settings.filter.enabled ? 'Filtered for everyone' : 'Hidden for authors and viewers';
 }
 
 /**
- * Whether the form holds changes to save. The words count in any order, since the order doesn't change which fields
+ * Whether the draft holds changes to save. The words count in any order, since the order doesn't change which fields
  * match: removing a word and adding it back leaves nothing to save.
  */
-export function isDataPrivacyFormDirty(form: DataPrivacySettings, saved: DataPrivacySettings): boolean {
+export function isDataPrivacyFormDirty(draft: DataPrivacyDraft | null, saved: DataPrivacySettings): boolean {
   return (
-    form.hide.enabled !== saved.hide.enabled ||
-    form.hide.payload !== saved.hide.payload ||
-    form.hide.messageContent !== saved.hide.messageContent ||
-    form.hide.subscriber !== saved.hide.subscriber ||
-    form.filter.enabled !== saved.filter.enabled ||
-    !hasSameWords(form.sensitiveFields, saved.sensitiveFields)
+    draft !== null && (!isEqual(draft.hide, saved.hide) || !hasSameWords(draft.sensitiveFields, saved.sensitiveFields))
   );
 }
 
@@ -48,12 +47,23 @@ function hasSameWords(words: readonly string[], others: readonly string[]): bool
   return words.length === others.length && words.every((word) => otherWords.has(word));
 }
 
-/** The save: Hide, Filter and the word list together, so one request stores what the form shows. */
-export function getDataPrivacySettingsChanges(form: DataPrivacySettings): DataPrivacySettingsChanges {
+/**
+ * The settings the form shows, and the ones a save sends: Hide and the words from the draft, Filter from its open
+ * confirmation, the saved settings for the rest. Only the settings, never what the read alone carries.
+ */
+export function getDataPrivacyForm({
+  saved,
+  draft,
+  pendingFilter,
+}: {
+  saved: DataPrivacySettings;
+  draft: DataPrivacyDraft | null;
+  pendingFilter: boolean | null;
+}): DataPrivacySettings {
   return {
-    hide: { ...form.hide },
-    filter: { ...form.filter },
-    sensitiveFields: [...form.sensitiveFields],
+    hide: draft?.hide ?? saved.hide,
+    filter: { enabled: pendingFilter ?? saved.filter.enabled },
+    sensitiveFields: draft?.sensitiveFields ?? saved.sensitiveFields,
   };
 }
 

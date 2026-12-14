@@ -5,7 +5,7 @@ import { Badge } from '@/components/primitives/badge';
 import { Button } from '@/components/primitives/button';
 import { Root as LinkButtonRoot } from '@/components/primitives/button-link';
 import { ROUTES } from '@/utils/routes';
-import { Code } from './data-privacy-sensitive-fields';
+import { Code } from './data-privacy-info';
 import { DATA_PRIVACY_DOCS_URL } from './data-privacy-settings-utils';
 
 /** A payload as an Author or Viewer would see it: one value hidden, one filtered, one left alone. */

@@ -1,4 +1,9 @@
-import { type DataPrivacySettings, PermissionsEnum } from '@novu/shared';
+import {
+  type DataPrivacyHideOption,
+  type DataPrivacyPayloadMode,
+  type DataPrivacySettings,
+  PermissionsEnum,
+} from '@novu/shared';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { RiArrowRightUpLine, RiTerminalFill } from 'react-icons/ri';
 import { useLocation } from 'react-router-dom';
@@ -13,11 +18,13 @@ import { Switch } from '@/components/primitives/switch';
 import { useDataPrivacyGate } from '@/hooks/use-data-privacy-gate';
 import { useUpdateDataPrivacySettings } from '@/hooks/use-data-privacy-settings';
 import { useHasPermission } from '@/hooks/use-has-permission';
-import { Code, DataPrivacyInfo, DataPrivacySensitiveFields } from './data-privacy-sensitive-fields';
+import { Code, DataPrivacyInfo } from './data-privacy-info';
+import { DataPrivacySensitiveFields } from './data-privacy-sensitive-fields';
 import {
   DATA_PRIVACY_DOCS_URL,
   DATA_PRIVACY_SETTINGS_ANCHOR,
-  getDataPrivacySettingsChanges,
+  type DataPrivacyDraft,
+  getDataPrivacyForm,
   getSensitiveFieldListBadge,
   isDataPrivacyFormDirty,
 } from './data-privacy-settings-utils';
@@ -26,8 +33,7 @@ import { DataPrivacyUpsell } from './data-privacy-upsell';
 const HIDE_SWITCH_ID = 'data-privacy-hide';
 const FILTER_SWITCH_ID = 'data-privacy-filter';
 
-type HideOption = 'payload' | 'messageContent' | 'subscriber';
-type PayloadFields = 'all' | 'sensitive';
+type PayloadFields = Exclude<DataPrivacyPayloadMode, 'off'>;
 
 /**
  * Scrolls the section into view when the URL names it, once it shows: on a fresh visit the flags and the settings that
@@ -134,7 +140,7 @@ function HideOptionRow({
   onCheckedChange,
   children,
 }: {
-  option: HideOption;
+  option: DataPrivacyHideOption;
   title: string;
   description: string;
   checked: boolean;
@@ -223,38 +229,38 @@ function HideOptions({
 }
 
 /**
- * Hide, Filter and the word list, edited together and saved in one request. Turning Filter on or off asks first and
- * saves the whole form, since filtered values can't be recovered. Members without the org settings permission see the
- * settings without changing them.
+ * Hide, Filter and the word list, saved together in one request. Hide and the words wait in a draft for Save changes;
+ * turning Filter on or off asks first and saves the whole form, since filtered values can't be recovered. The settings
+ * stay read only without the org settings write permission, which every member who can read them holds today.
  */
 function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettingsResponse }) {
   const has = useHasPermission();
   const updateSettings = useUpdateDataPrivacySettings();
-  const [draft, setDraft] = useState<DataPrivacySettings | null>(null);
+  const [draft, setDraft] = useState<DataPrivacyDraft | null>(null);
   // Filter's new value while its confirmation is open; the switch shows it until the save lands or is cancelled.
   const [pendingFilter, setPendingFilter] = useState<boolean | null>(null);
   const canChange = has({ permission: PermissionsEnum.ORG_SETTINGS_WRITE });
-  const form = draft ?? saved;
-  const shown: DataPrivacySettings =
-    pendingFilter === null ? form : { ...form, filter: { ...form.filter, enabled: pendingFilter } };
-  const isDirty = isDataPrivacyFormDirty(form, saved);
+  const form = getDataPrivacyForm({ saved, draft, pendingFilter });
+  const isDirty = isDataPrivacyFormDirty(draft, saved);
   const disabled = !canChange || updateSettings.isPending;
 
-  const edit = (changes: Partial<DataPrivacySettings>) => setDraft({ ...form, ...changes });
+  const edit = (changes: Partial<DataPrivacyDraft>) =>
+    setDraft({ hide: form.hide, sensitiveFields: form.sensitiveFields, ...changes });
 
   // A failed save keeps the form, and an open confirmation, as they are; the hook shows the error.
-  const save = (settings: DataPrivacySettings, onSaved?: () => void) => {
-    updateSettings.mutate(getDataPrivacySettingsChanges(settings), {
+  const save = () => {
+    updateSettings.mutate(form, {
       onSuccess: () => {
         setDraft(null);
-        onSaved?.();
+        setPendingFilter(null);
       },
     });
   };
 
-  const confirmFilter = () => {
-    if (pendingFilter !== null) {
-      save(shown, () => setPendingFilter(null));
+  // Closing the confirmation mid-save would flip the switch back, then the save would flip it again.
+  const cancelFilter = (open: boolean) => {
+    if (!open && !updateSettings.isPending) {
+      setPendingFilter(null);
     }
   };
 
@@ -266,11 +272,11 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettingsResponse
           title="Hide customer data"
           info={<WhatStaysVisible />}
           description="In Production, Authors and Viewers see ••••••. Owners and Admins see everything. Nothing is deleted."
-          checked={shown.hide.enabled}
+          checked={form.hide.enabled}
           disabled={disabled}
           onCheckedChange={(enabled) => edit({ hide: { ...form.hide, enabled } })}
         />
-        {shown.hide.enabled && <HideOptions hide={form.hide} disabled={disabled} onChange={(hide) => edit({ hide })} />}
+        {form.hide.enabled && <HideOptions hide={form.hide} disabled={disabled} onChange={(hide) => edit({ hide })} />}
         <div className="border-stroke-soft border-t">
           <SettingRow
             switchId={FILTER_SWITCH_ID}
@@ -282,7 +288,7 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettingsResponse
                 don’t change.
               </>
             }
-            checked={shown.filter.enabled}
+            checked={form.filter.enabled}
             disabled={disabled}
             onCheckedChange={setPendingFilter}
           />
@@ -290,7 +296,7 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettingsResponse
       </div>
       <DataPrivacySensitiveFields
         words={form.sensitiveFields}
-        badge={getSensitiveFieldListBadge(shown)}
+        badge={getSensitiveFieldListBadge(form)}
         disabled={disabled}
         onChange={(sensitiveFields) => edit({ sensitiveFields })}
       />
@@ -305,15 +311,15 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettingsResponse
           >
             Reset
           </Button>
-          <Button variant="primary" size="2xs" isLoading={updateSettings.isPending} onClick={() => save(form)}>
+          <Button variant="primary" size="2xs" isLoading={updateSettings.isPending} onClick={save}>
             Save changes
           </Button>
         </div>
       )}
       <ConfirmationModal
         open={pendingFilter === true}
-        onOpenChange={(open) => !open && setPendingFilter(null)}
-        onConfirm={confirmFilter}
+        onOpenChange={cancelFilter}
+        onConfirm={save}
         title="Turn on Filter sensitive fields?"
         description={
           <>
@@ -326,8 +332,8 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettingsResponse
       />
       <ConfirmationModal
         open={pendingFilter === false}
-        onOpenChange={(open) => !open && setPendingFilter(null)}
-        onConfirm={confirmFilter}
+        onOpenChange={cancelFilter}
+        onConfirm={save}
         title="Turn off Filter sensitive fields?"
         description="New sensitive values will show in the dashboard and API again. Values filtered while this was on stay filtered."
         confirmButtonText="Turn off and save"
@@ -345,7 +351,7 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettingsResponse
 export function DataPrivacySection() {
   const gate = useDataPrivacyGate();
   const sectionRef = useRef<HTMLDivElement>(null);
-  const isShown = gate.state === 'open' || gate.state === 'upgrade';
+  const isShown = gate.state !== 'hidden';
 
   useScrollToDataPrivacySettings(sectionRef, isShown);
 

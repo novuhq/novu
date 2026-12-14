@@ -1,33 +1,12 @@
-import { type KeyboardEvent, type ReactNode, useState } from 'react';
-import { RiAddLine, RiInformation2Line } from 'react-icons/ri';
+import { type KeyboardEvent, useState } from 'react';
+import { RiAddLine } from 'react-icons/ri';
 import { Button } from '@/components/primitives/button';
 import { InputPure, InputRoot, InputWrapper } from '@/components/primitives/input';
 import { Kbd } from '@/components/primitives/kbd';
 import { DismissButton as TagDismissButton, Root as TagRoot } from '@/components/primitives/tag';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
+import { Code, DataPrivacyInfo } from './data-privacy-info';
 import { getAddSensitiveFieldDisabledReason, getNewSensitiveFieldError } from './data-privacy-settings-utils';
-
-/** An ⓘ that explains a setting on hover, with a title over the explanation. */
-export function DataPrivacyInfo({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button type="button" aria-label={title} className="text-icon-soft hover:text-icon-sub shrink-0">
-          <RiInformation2Line className="size-4" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent variant="light" size="lg" className="text-paragraph-xs text-text-sub flex flex-col gap-2">
-        <span className="text-label-xs text-text-strong">{title}</span>
-        {children}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
-/** A word or a field name, in code type. */
-export function Code({ children }: { children: ReactNode }) {
-  return <code className="font-code text-code-xs text-text-sub">{children}</code>;
-}
 
 /** The `~` before a word: it matches anywhere in a field name, as a whole word. */
 function Wildcard() {
@@ -66,18 +45,20 @@ function HowMatchingWorks() {
 }
 
 function SensitiveFieldTag({ word, disabled, onRemove }: { word: string; disabled: boolean; onRemove: () => void }) {
+  // The root passes `disabled` to the remove button, which only styles it, so the click checks it too.
   return (
-    <TagRoot variant="stroke" className="font-code text-code-xs gap-1 px-1.5">
+    <TagRoot variant="stroke" disabled={disabled} className="font-code text-code-xs gap-1 px-1.5">
       <Wildcard />
       <span className="text-text-strong">{word}</span>
-      <TagDismissButton aria-label={`Remove ${word}`} disabled={disabled} onClick={onRemove} />
+      <TagDismissButton aria-label={`Remove ${word}`} onClick={disabled ? undefined : onRemove} />
     </TagRoot>
   );
 }
 
 /**
  * Add, then an inline input. The error shows as the word is typed; Enter adds a word that has none and keeps the input
- * open for the next one while the list has room. Escape or leaving the input drops what was typed.
+ * open for the next one while the list has room. Escape drops what was typed; leaving the input closes it only when it's
+ * empty, so a word typed but not added stays in view.
  */
 function AddSensitiveField({
   words,
@@ -138,7 +119,7 @@ function AddSensitiveField({
                 value={value}
                 onChange={(event) => setValue(event.target.value)}
                 onKeyDown={handleKeyDown}
-                onBlur={close}
+                onBlur={() => value === '' && close()}
                 className="font-code text-code-xs h-6"
               />
               <Kbd variant="flat" aria-hidden>

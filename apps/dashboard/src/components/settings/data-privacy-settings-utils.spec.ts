@@ -1,27 +1,13 @@
-import { type DataPrivacySettings, MAX_SENSITIVE_FIELDS, resolveDataPrivacySettings } from '@novu/shared';
+import { MAX_SENSITIVE_FIELDS, resolveDataPrivacySettings } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
 import {
   DATA_PRIVACY_SETTINGS_ANCHOR,
   getAddSensitiveFieldDisabledReason,
-  getDataPrivacySettingsChanges,
+  getDataPrivacyForm,
   getNewSensitiveFieldError,
   getSensitiveFieldListBadge,
   isDataPrivacyFormDirty,
 } from './data-privacy-settings-utils';
-
-function settingsWith(changes: {
-  hide?: Partial<DataPrivacySettings['hide']>;
-  filter?: Partial<DataPrivacySettings['filter']>;
-  sensitiveFields?: string[];
-}): DataPrivacySettings {
-  const defaults = resolveDataPrivacySettings(undefined);
-
-  return {
-    hide: { ...defaults.hide, ...changes.hide },
-    filter: { ...defaults.filter, ...changes.filter },
-    sensitiveFields: changes.sensitiveFields ?? defaults.sensitiveFields,
-  };
-}
 
 describe('DATA_PRIVACY_SETTINGS_ANCHOR', () => {
   it('is not a Clerk route, so the organization profile keeps its general page', () => {
@@ -30,95 +16,89 @@ describe('DATA_PRIVACY_SETTINGS_ANCHOR', () => {
 });
 
 describe('getSensitiveFieldListBadge', () => {
-  it('says the list is not in use while both settings are off', () => {
-    expect(getSensitiveFieldListBadge(settingsWith({}))).toBe('Not in use');
-  });
-
-  it('says the list is not in use while Hide covers every payload field', () => {
-    expect(getSensitiveFieldListBadge(settingsWith({ hide: { enabled: true, payload: 'all' } }))).toBe('Not in use');
-  });
-
-  it('says the list is not in use while Hide is off, even with "Sensitive fields only" kept', () => {
-    expect(getSensitiveFieldListBadge(settingsWith({ hide: { enabled: false, payload: 'sensitive' } }))).toBe(
+  it('says the list is not in use while no setting reads it', () => {
+    expect(getSensitiveFieldListBadge(resolveDataPrivacySettings({}))).toBe('Not in use');
+    expect(getSensitiveFieldListBadge(resolveDataPrivacySettings({ hide: { enabled: true, payload: 'all' } }))).toBe(
       'Not in use'
     );
   });
 
   it('says matching fields are hidden while Hide is on with "Sensitive fields only"', () => {
-    expect(getSensitiveFieldListBadge(settingsWith({ hide: { enabled: true, payload: 'sensitive' } }))).toBe(
-      'Hidden for authors and viewers'
-    );
+    expect(
+      getSensitiveFieldListBadge(resolveDataPrivacySettings({ hide: { enabled: true, payload: 'sensitive' } }))
+    ).toBe('Hidden for authors and viewers');
   });
 
   it('says matching fields are filtered while Filter is on', () => {
-    expect(getSensitiveFieldListBadge(settingsWith({ filter: { enabled: true } }))).toBe('Filtered for everyone');
+    expect(getSensitiveFieldListBadge(resolveDataPrivacySettings({ filter: { enabled: true } }))).toBe(
+      'Filtered for everyone'
+    );
   });
 
   it('says filtered when both use the list, since filtered values are gone for everyone', () => {
     expect(
       getSensitiveFieldListBadge(
-        settingsWith({ hide: { enabled: true, payload: 'sensitive' }, filter: { enabled: true } })
+        resolveDataPrivacySettings({ hide: { enabled: true, payload: 'sensitive' }, filter: { enabled: true } })
       )
     ).toBe('Filtered for everyone');
   });
 });
 
 describe('isDataPrivacyFormDirty', () => {
-  const saved = settingsWith({ hide: { enabled: true, payload: 'sensitive' }, sensitiveFields: ['otp', 'token'] });
+  const saved = resolveDataPrivacySettings({
+    hide: { enabled: true, payload: 'sensitive' },
+    sensitiveFields: ['otp', 'token'],
+  });
+  const draft = { hide: saved.hide, sensitiveFields: saved.sensitiveFields };
 
-  it('is clean while the form holds the saved settings', () => {
-    expect(isDataPrivacyFormDirty(settingsWith({ ...saved }), saved)).toBe(false);
+  it('is clean without a draft, and with a draft that holds the saved settings', () => {
+    expect(isDataPrivacyFormDirty(null, saved)).toBe(false);
+    expect(isDataPrivacyFormDirty({ ...draft, hide: { ...saved.hide } }, saved)).toBe(false);
   });
 
   it('is dirty once a Hide option changes', () => {
-    expect(isDataPrivacyFormDirty({ ...saved, hide: { ...saved.hide, enabled: false } }, saved)).toBe(true);
-    expect(isDataPrivacyFormDirty({ ...saved, hide: { ...saved.hide, payload: 'all' } }, saved)).toBe(true);
-    expect(isDataPrivacyFormDirty({ ...saved, hide: { ...saved.hide, messageContent: false } }, saved)).toBe(true);
-    expect(isDataPrivacyFormDirty({ ...saved, hide: { ...saved.hide, subscriber: false } }, saved)).toBe(true);
-  });
-
-  it('is dirty once Filter changes', () => {
-    expect(isDataPrivacyFormDirty({ ...saved, filter: { enabled: true } }, saved)).toBe(true);
+    expect(isDataPrivacyFormDirty({ ...draft, hide: { ...saved.hide, enabled: false } }, saved)).toBe(true);
+    expect(isDataPrivacyFormDirty({ ...draft, hide: { ...saved.hide, payload: 'all' } }, saved)).toBe(true);
+    expect(isDataPrivacyFormDirty({ ...draft, hide: { ...saved.hide, messageContent: false } }, saved)).toBe(true);
+    expect(isDataPrivacyFormDirty({ ...draft, hide: { ...saved.hide, subscriber: false } }, saved)).toBe(true);
   });
 
   it('is dirty once a word is added or removed', () => {
-    expect(isDataPrivacyFormDirty({ ...saved, sensitiveFields: ['otp', 'token', 'pin'] }, saved)).toBe(true);
-    expect(isDataPrivacyFormDirty({ ...saved, sensitiveFields: ['otp'] }, saved)).toBe(true);
+    expect(isDataPrivacyFormDirty({ ...draft, sensitiveFields: ['otp', 'token', 'pin'] }, saved)).toBe(true);
+    expect(isDataPrivacyFormDirty({ ...draft, sensitiveFields: ['otp'] }, saved)).toBe(true);
   });
 
   it("is clean when a word is removed and added back, since the order doesn't change which fields match", () => {
-    expect(isDataPrivacyFormDirty({ ...saved, sensitiveFields: ['token', 'otp'] }, saved)).toBe(false);
+    expect(isDataPrivacyFormDirty({ ...draft, sensitiveFields: ['token', 'otp'] }, saved)).toBe(false);
   });
 
   it('is dirty when a word only changes case, since the list shows it as typed', () => {
-    expect(isDataPrivacyFormDirty({ ...saved, sensitiveFields: ['OTP', 'token'] }, saved)).toBe(true);
+    expect(isDataPrivacyFormDirty({ ...draft, sensitiveFields: ['OTP', 'token'] }, saved)).toBe(true);
   });
 });
 
-describe('getDataPrivacySettingsChanges', () => {
-  const form = settingsWith({
-    hide: { enabled: true, payload: 'sensitive', messageContent: false },
-    filter: { enabled: true },
+describe('getDataPrivacyForm', () => {
+  const saved = {
+    ...resolveDataPrivacySettings({ filter: { enabled: true } }),
+    updatedBy: { _userId: 'user-1', name: 'Dima' },
+    updatedAt: '2026-12-14T10:00:00.000Z',
+    isRbacEnabled: true,
+  };
+  const draft = {
+    hide: { enabled: true, payload: 'sensitive' as const, messageContent: false, subscriber: true },
     sensitiveFields: ['otp', 'pin'],
+  };
+
+  it('shows the saved settings without a draft or a Filter change, and nothing the read alone carries', () => {
+    expect(getDataPrivacyForm({ saved, draft: null, pendingFilter: null })).toEqual(resolveDataPrivacySettings(saved));
   });
 
-  it('sends Hide, Filter and the word list together, as the form holds them', () => {
-    expect(getDataPrivacySettingsChanges(form)).toEqual({
-      hide: { enabled: true, payload: 'sensitive', messageContent: false, subscriber: true },
-      filter: { enabled: true },
+  it('takes Hide and the words from the draft, and Filter from its open confirmation', () => {
+    expect(getDataPrivacyForm({ saved, draft, pendingFilter: false })).toEqual({
+      hide: draft.hide,
+      filter: { enabled: false },
       sensitiveFields: ['otp', 'pin'],
     });
-  });
-
-  it("leaves out what only the read carries, which the API doesn't take", () => {
-    const read = {
-      ...form,
-      updatedBy: { _userId: 'user-1', name: 'Dima' },
-      updatedAt: '2026-12-14',
-      isRbacEnabled: true,
-    };
-
-    expect(Object.keys(getDataPrivacySettingsChanges(read)).sort()).toEqual(['filter', 'hide', 'sensitiveFields']);
   });
 });
 

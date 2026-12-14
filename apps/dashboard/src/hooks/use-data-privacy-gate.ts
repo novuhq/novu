@@ -14,15 +14,14 @@ import { useHasPermission } from '@/hooks/use-has-permission';
 
 export type DataPrivacyGate =
   | { state: 'hidden' }
-  | { state: 'loading' }
-  | { state: 'upgrade'; apiServiceLevel: ApiServiceLevelEnum }
+  | { state: 'upgrade' }
   | { state: 'open'; settings: DataPrivacySettingsResponse };
 
 /**
  * Whether this organization and member get the Data privacy section, and its settings once they do. Hidden on
  * Community, with the flag off and for members without the org settings permission; the upgrade card on Cloud plans
  * below Enterprise. RBAC comes from the settings read, not `useIsRbacEnabled`, which misses self-hosted Enterprise
- * where the flag alone turns RBAC on. A refused read keeps the section hidden.
+ * where the flag alone turns RBAC on. Hidden too while the plan or the settings load, and when the read is refused.
  */
 export function useDataPrivacyGate(): DataPrivacyGate {
   const isFlagOn = useFeatureFlag(FeatureFlagsKeysEnum.IS_DATA_PRIVACY_ENABLED, false);
@@ -36,20 +35,12 @@ export function useDataPrivacyGate(): DataPrivacyGate {
     !IS_CLOUD || getFeatureForTierAsBoolean(FeatureNameEnum.COMPLIANCE_DATA_PRIVACY_BOOLEAN, apiServiceLevel);
   const settingsQuery = useDataPrivacySettings({ enabled: isAvailable && !isLoadingPlan && isInPlan });
 
-  if (!isAvailable) {
+  if (!isAvailable || isLoadingPlan) {
     return { state: 'hidden' };
   }
 
-  if (isLoadingPlan) {
-    return { state: 'loading' };
-  }
-
   if (!isInPlan) {
-    return { state: 'upgrade', apiServiceLevel };
-  }
-
-  if (settingsQuery.isLoading) {
-    return { state: 'loading' };
+    return { state: 'upgrade' };
   }
 
   if (!settingsQuery.data?.isRbacEnabled) {
