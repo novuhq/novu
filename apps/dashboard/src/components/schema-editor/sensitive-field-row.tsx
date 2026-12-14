@@ -2,11 +2,11 @@ import { createSensitiveFieldMatcher, PermissionsEnum } from '@novu/shared';
 import { useMemo } from 'react';
 import { RiArrowRightUpLine } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
+import { Code, DataPrivacyInfo } from '@/components/settings/data-privacy-info';
+import { DATA_PRIVACY_SETTINGS_ANCHOR } from '@/components/settings/data-privacy-settings-utils';
 import { useHasPermission } from '@/hooks/use-has-permission';
 import { useSensitiveFields } from '@/hooks/use-sensitive-fields';
 import { ROUTES } from '@/utils/routes';
-import { Code, DataPrivacyInfo } from './data-privacy-info';
-import { DATA_PRIVACY_SETTINGS_ANCHOR } from './data-privacy-settings-utils';
 
 /** Why the property matches the organization's sensitive fields or doesn't, and who manages the list. */
 function getSensitiveFieldExplanation(fieldName: string, word: string | undefined, canManage: boolean): string {

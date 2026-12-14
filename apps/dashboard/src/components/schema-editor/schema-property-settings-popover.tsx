@@ -7,12 +7,12 @@ import { Input, InputPure, InputRoot, InputWrapper } from '@/components/primitiv
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/primitives/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/primitives/select';
 import { Switch } from '@/components/primitives/switch';
-import { SensitiveFieldRow } from '@/components/settings/data-privacy-field-row';
 import { cn } from '@/utils/ui';
 import { Code2 } from '../icons/code-2';
 import { Separator } from '../primitives/separator';
 import { useSchemaPropertyType } from './hooks/use-schema-property-type';
 import type { JSONSchema7, JSONSchema7TypeName } from './json-schema';
+import { SensitiveFieldRow } from './sensitive-field-row';
 import type { VariableUsageInfo } from './utils/check-variable-usage';
 import type { SchemaEditorFormValues } from './utils/validation-schema';
 
