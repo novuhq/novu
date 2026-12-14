@@ -17,6 +17,7 @@ export {
   SignedOutError,
   SlackConnectButton,
   SlackLinkUser,
+  SubscriberTokenRequiredError,
   SubscriptionButton,
   SubscriptionNotAllowedError,
   SubscriptionPreferences,

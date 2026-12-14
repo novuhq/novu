@@ -28,6 +28,7 @@ export class ActivitiesRequestDto {
     description: 'Array of email addresses or a single email address',
   })
   @IsOptional()
+  @IsString({ each: true })
   emails?: string | string[];
 
   @ApiPropertyOptional({
@@ -44,6 +45,7 @@ export class ActivitiesRequestDto {
     description: 'Array of subscriber IDs or a single subscriber ID',
   })
   @IsOptional()
+  @IsString({ each: true })
   subscriberIds?: string | string[];
 
   @ApiPropertyOptional({

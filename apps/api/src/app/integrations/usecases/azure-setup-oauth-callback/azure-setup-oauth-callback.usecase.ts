@@ -383,7 +383,8 @@ export class AzureSetupOauthCallback {
         _environmentId: stateData.environmentId,
         _organizationId: stateData.organizationId,
       },
-      { $set: { credentials } }
+      // New credentials haven't been checked, so a rejection kept for the old ones no longer applies.
+      { $set: { credentials }, $unset: { verificationError: '' } }
     );
 
     return credentials;

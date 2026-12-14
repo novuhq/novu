@@ -82,6 +82,10 @@ export function createEnvValidators() {
     INBOUND_ATTACHMENT_URL_TTL_SECONDS: num({ default: 604800 }),
     // Set to 'true' to SMTP-reject emails when an attachment upload fails (instead of dropping the attachment and continuing)
     INBOUND_FAIL_ON_ATTACHMENT_UPLOAD_ERROR: bool({ default: false }),
+    // Largest SMTP DATA body accepted, in bytes. Larger messages get a permanent 552 and are never written past the limit.
+    INBOUND_MAIL_MAX_MESSAGE_SIZE_BYTES: num({ default: 30 * 1024 * 1024 }),
+    // Optional cap on concurrent SMTP connections. Unset keeps smtp-server's default (unlimited).
+    INBOUND_MAIL_MAX_CLIENTS: num({ default: undefined }),
     // New Relic credentials are only required for Novu Cloud / Enterprise builds.
     ...(processEnv.IS_SELF_HOSTED !== 'true' &&
       processEnv.NOVU_ENTERPRISE === 'true' && {

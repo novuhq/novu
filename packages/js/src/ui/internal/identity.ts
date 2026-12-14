@@ -1,4 +1,5 @@
 import type { Novu } from '../../novu';
+import type { SubscriberTokenRequiredError } from '../../utils/errors';
 
 /**
  * Names the app, subscriber and context a client is signed in as, or `undefined` until the subscriber is known.
@@ -11,6 +12,12 @@ export function getIdentityKey(novu: Novu): string | undefined {
   }
 
   return JSON.stringify([novu.applicationIdentifier, subscriberId, novu.contextKey]);
+}
+
+export function getSubscriberTokenRefusal(novu: Novu): SubscriberTokenRequiredError | undefined {
+  const state = novu.sessionState;
+
+  return state.kind === 'refused' ? state.error : undefined;
 }
 
 export function subscribeToIdentity(novu: Novu, onChange: () => void): () => void {
@@ -48,7 +55,7 @@ type ShownIdentity =
 function shownAtMount(novu: Novu): ShownIdentity {
   const state = novu.sessionState.kind;
   const key = getIdentityKey(novu);
-  if (state === 'signedOut') {
+  if (state === 'signedOut' || state === 'refused') {
     return { kind: 'cleared' };
   }
   if (key !== undefined) {
@@ -68,7 +75,7 @@ export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: Identi
       shown = { kind: 'switching' };
     }
   });
-  // Nobody is signed in: a sign-out, a refused sign-in, or a failed first sign-in or switch.
+  // Nobody is signed in: a sign-out, or a failed first sign-in or switch.
   const onNoSubscriber = () => {
     if (shown.kind === 'signedIn') {
       reset();
@@ -79,6 +86,15 @@ export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: Identi
   };
   const offResolved = subscribeToIdentity(novu, () => {
     const key = getIdentityKey(novu);
+    if (novu.sessionState.kind === 'refused') {
+      if (shown.kind === 'signedIn') {
+        reset();
+      }
+      refetch();
+      shown = { kind: 'cleared' };
+
+      return;
+    }
     if (key === undefined) {
       onNoSubscriber();
 

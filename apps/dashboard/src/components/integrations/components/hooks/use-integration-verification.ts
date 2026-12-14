@@ -12,6 +12,7 @@ import {
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { testIntegrationConnection } from '@/api/integrations';
 import { useEnvironment } from '@/context/environment/hooks';
+import { QueryKeys } from '@/utils/query-keys';
 import type { StatusTone } from '../status-dot';
 import { isDemoIntegration } from '../utils/helpers';
 
@@ -22,6 +23,8 @@ export type IntegrationVerification = {
   label: string;
   /** What the provider said, when the check didn't pass. */
   message?: string;
+  /** Whether this comes from a check, running or done, rather than from the integration being on or paused. */
+  fromCheck: boolean;
 };
 
 export function getIntegrationVerificationQueryKey(integrationId: string) {
@@ -83,26 +86,55 @@ function toVerification(
   result: ITestIntegrationConnectionResponse | undefined,
   isChecking: boolean
 ): IntegrationVerification {
-  if (!integration.active) return { tone: 'neutral', label: 'Paused' };
-  if (isChecking) return { tone: 'neutral', label: 'Verifying…' };
+  if (!integration.active) return { tone: 'neutral', label: 'Paused', fromCheck: false };
+  if (isChecking) return { tone: 'neutral', label: 'Verifying…', fromCheck: true };
 
   switch (result?.status) {
     case IntegrationConnectionStatusEnum.VALID:
-      return { tone: 'success', label: 'Connected' };
+      return { tone: 'success', label: 'Connected', fromCheck: true };
     case IntegrationConnectionStatusEnum.INVALID:
-      return { tone: 'error', label: 'Verification failed', message: result.message };
+      return { tone: 'error', label: 'Verification failed', message: result.message, fromCheck: true };
     case IntegrationConnectionStatusEnum.UNREACHABLE:
-      return { tone: 'warning', label: 'Provider unreachable', message: result.message };
+      return { tone: 'warning', label: 'Provider unreachable', message: result.message, fromCheck: true };
     case IntegrationConnectionStatusEnum.INCONCLUSIVE:
-      return { tone: 'neutral', label: 'Verification inconclusive' };
+      return { tone: 'neutral', label: 'Verification inconclusive', fromCheck: true };
+    case undefined:
+      // Nothing checked in this browser lately: show the last rejection the API kept, if there is one.
+      if (integration.verificationError) {
+        return {
+          tone: 'error',
+          label: 'Verification failed',
+          message: integration.verificationError.message,
+          fromCheck: true,
+        };
+      }
+
+      return { tone: 'success', label: 'Active', fromCheck: false };
     default:
       // Not verified yet, the provider can't be verified, or the check couldn't run: the integration is on, so it
-      // shows as active, in green like its card. A failed check is what turns it red or amber.
-      return { tone: 'success', label: 'Active' };
+      // shows as active, in green on its card too. A failed check is what turns it red or amber, here and on the card.
+      return { tone: 'success', label: 'Active', fromCheck: false };
   }
 }
 
 const VERIFICATION_CACHE_TIME_MS = 10 * 60_000;
+
+/**
+ * The cached check result, while it's still the latest word. A mounted card keeps its query alive past `gcTime`, so
+ * the result is given its own lifetime, and a rejection the API kept since (say, from a teammate's check) wins over it.
+ */
+function currentResult(
+  integration: IIntegration,
+  query: { data?: ITestIntegrationConnectionResponse; dataUpdatedAt: number } | undefined
+): ITestIntegrationConnectionResponse | undefined {
+  if (!query?.data) return undefined;
+  if (Date.now() - query.dataUpdatedAt > VERIFICATION_CACHE_TIME_MS) return undefined;
+
+  const savedAt = integration.verificationError ? Date.parse(integration.verificationError.checkedAt) : Number.NaN;
+  if (savedAt > query.dataUpdatedAt) return undefined;
+
+  return query.data;
+}
 /** The caller of `verify` shows its own error, so the app-wide query error toast stays out of it. */
 const VERIFICATION_QUERY_META = { showError: false };
 
@@ -121,8 +153,8 @@ export function useVerifyIntegration() {
   const queryClient = useQueryClient();
   const { environments } = useEnvironment();
 
-  return (integration: IIntegration) =>
-    queryClient.fetchQuery({
+  return async (integration: IIntegration) => {
+    const result = await queryClient.fetchQuery({
       queryKey: getIntegrationVerificationQueryKey(integration._id),
       queryFn: () => runCheck(integration, environments),
       staleTime: 0,
@@ -130,6 +162,11 @@ export function useVerifyIntegration() {
       retry: false,
       meta: VERIFICATION_QUERY_META,
     });
+    // The API keeps a rejection on the integration and clears it on a pass, so reload the list to pick that up.
+    void queryClient.invalidateQueries({ queryKey: [QueryKeys.fetchIntegrations] });
+
+    return result;
+  };
 }
 
 /**
@@ -156,7 +193,7 @@ export function useIntegrationVerification(integrations: IIntegration[], environ
     integrations.map((integration, index) => {
       const query = queries[index];
 
-      return [integration._id, toVerification(integration, query?.data, !!query?.isFetching)];
+      return [integration._id, toVerification(integration, currentResult(integration, query), !!query?.isFetching)];
     })
   );
 

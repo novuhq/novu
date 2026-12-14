@@ -51,6 +51,12 @@ describe('Get Message - /messages (GET) #novu-v2', () => {
     expect(response.result.data.length).to.be.equal(2);
   });
 
+  it('should reject a query operator object in channel', async () => {
+    await session.testAgent.get('/v1/messages?channel[$ne]=email').expect(422);
+    await session.testAgent.get('/v1/messages?subscriberId[$ne]=x').expect(422);
+    await session.testAgent.get('/v1/messages?channel=not-a-channel').expect(422);
+  });
+
   it('should fetch messages using transactionId filter', async () => {
     const subscriber3 = await subscriberService.createSubscriber();
 

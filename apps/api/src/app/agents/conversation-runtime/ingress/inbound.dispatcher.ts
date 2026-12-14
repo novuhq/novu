@@ -113,7 +113,9 @@ export class InboundDispatcher {
       platform === AgentPlatformEnum.SLACK &&
       isSlackAppHomeMessagesOpenedBody(req.body)
     ) {
+      // `handle` throws unless the Slack signature is valid.
       await this.slackAppHomeOpened.handle(config, req);
+      await this.agentConfigResolver.persistPendingAgentIntegrationLink(config);
       res.status(200).json({});
 
       return;
@@ -130,6 +132,12 @@ export class InboundDispatcher {
 
     const webRequest = toWebRequest(req);
     const webResponse = await handler(webRequest);
+
+    // The adapter answers ok only after it verified the platform signature, so an unsigned
+    // request to this public URL can never link an orphaned integration to the agent.
+    if (webResponse.ok) {
+      await this.agentConfigResolver.persistPendingAgentIntegrationLink(config);
+    }
 
     // Only after the adapter verified Meta's signature: the delivery statuses it drops can say a first message failed.
     // Not awaited, so Meta's webhook is answered at once.

@@ -6,6 +6,9 @@ export class ChatOauthRequestDto {
     description: 'HMAC hash for the request',
     type: String,
   })
+  // Optional at the boundary: Slack callbacks carry a signed `state` in its place; the usecases decide when it is required.
+  @IsOptional()
+  @IsString()
   hmacHash: string;
 
   @ApiProperty({
