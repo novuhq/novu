@@ -163,7 +163,10 @@ export function isSameIdentity(a: SessionIdentity, b: SessionIdentity): boolean 
   }
   if (a.kind === 'subscriber' && b.kind === 'subscriber') {
     return (
-      a.subscriber.subscriberId === b.subscriber.subscriberId && JSON.stringify(a.context) === JSON.stringify(b.context)
+      a.subscriber.subscriberId === b.subscriber.subscriberId &&
+      a.subscriberHash === b.subscriberHash &&
+      JSON.stringify(a.context) === JSON.stringify(b.context) &&
+      a.contextHash === b.contextHash
     );
   }
 
