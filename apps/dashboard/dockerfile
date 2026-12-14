@@ -1,10 +1,16 @@
-FROM node:24.24.0-alpine3.24 AS builder
-RUN apk add --no-cache g++ make py3-pip bash
+# Dashboard image for Enterprise self-hosted. Community: dockerfile.community.
+
+ARG BASE_REGISTRY=cgr.dev/novu.co
+ARG NODE_VERSION=24
+
+FROM ${BASE_REGISTRY}/node:${NODE_VERSION}-dev AS builder
 ENV NX_DAEMON=false
 
-WORKDIR /usr/src/app
+USER root
+RUN apk add --no-cache build-base libstdc++-dev python3 bash && \
+    npm --no-update-notifier --no-fund --global install pnpm@11.28.2
 
-RUN npm --no-update-notifier --no-fund --global install pnpm@11.28.2
+WORKDIR /usr/src/app
 
 COPY package.json .
 
@@ -24,8 +30,7 @@ COPY patches ./patches
 # dashboard with its workspace dependencies. An unfiltered frozen install fails
 # because pnpm requires every importer in pnpm-lock.yaml (apps/api, apps/worker, ...)
 # to have its package.json present.
-RUN --mount=type=cache,id=pnpm-store-dashboard,target=/root/.pnpm-store\
-  pnpm install --frozen-lockfile --unsafe-perm --filter root --filter "@novu/dashboard..."
+RUN pnpm install --frozen-lockfile --unsafe-perm --filter root --filter "@novu/dashboard..."
 
 ARG VITE_EE_AUTH_PROVIDER
 ARG VITE_SELF_HOSTED=true
@@ -37,7 +42,10 @@ ENV VITE_NOVU_ENTERPRISE=${VITE_NOVU_ENTERPRISE}
 
 RUN CI='' pnpm build:dashboard --skip-nx-cache
 
-FROM node:24.24.0-alpine3.24 AS prod
+# The static file server: the runtime image has no npm.
+RUN npm --no-update-notifier --no-fund --no-audit install --omit=dev --prefix /opt/http-server http-server@14.1.1
+
+FROM ${BASE_REGISTRY}/node:${NODE_VERSION}-slim AS prod
 
 ENV CI=true
 
@@ -50,21 +58,17 @@ ARG VITE_NOVU_ENTERPRISE=false
 ENV NOVU_DASHBOARD_SELF_HOSTED=${VITE_SELF_HOSTED}
 ENV NOVU_DASHBOARD_ENTERPRISE=${VITE_NOVU_ENTERPRISE}
 
-RUN apk upgrade --no-cache && \
-    # Manually upgrade packages from edge/main to patch CVEs
-    # until fixes are backported to the alpine3.24 stable repo
-    apk add --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/edge/main --upgrade libcrypto3 libssl3 musl musl-utils && \
-    npm --no-update-notifier --no-fund --global install http-server && \
-    rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
-
-USER 1000
+USER 65532:65532
 WORKDIR /app
 
-COPY --chown=1000:1000 --from=builder /usr/src/app/apps/dashboard/dist /app/dist
-COPY --chown=1000:1000 --from=builder /usr/src/app/apps/dashboard/package.json /app/package.json
-COPY --chown=1000:1000 --from=builder /usr/src/app/apps/dashboard/docker-entrypoint.sh /app/docker-entrypoint.sh
+COPY --from=builder /opt/http-server /opt/http-server
 
-RUN chmod +x /app/docker-entrypoint.sh
-ENTRYPOINT [ "/app/docker-entrypoint.sh" ]
+# Owned by the runtime user: the entrypoint rewrites dist/index.html at startup.
+COPY --chown=65532:65532 --from=builder /usr/src/app/apps/dashboard/dist /app/dist
+COPY --chown=65532:65532 --from=builder /usr/src/app/apps/dashboard/package.json /app/package.json
+COPY --chown=65532:65532 --from=builder /usr/src/app/apps/dashboard/docker-entrypoint.mjs /app/docker-entrypoint.mjs
+
+# `http-server` in CMD is resolved by the entrypoint to the copy in /opt/http-server.
+ENTRYPOINT [ "node", "/app/docker-entrypoint.mjs" ]
 EXPOSE 4000
 CMD [ "http-server", "dist", "-p", "4000", "-d", "false", "--proxy", "http://localhost:4000?" ]

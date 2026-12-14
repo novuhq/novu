@@ -284,6 +284,11 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@fa648b43de3d4d023bcb3f89ed6940096949c419 # v2
 
+      - name: Login to the base image registry
+        uses: chainguard-dev/setup-chainctl@bfe7503a12660737d9d66d02d2610a399d804316 # v0.6.0
+        with:
+          identity: ${{ vars.BASE_IMAGE_PULL_IDENTITY }}
+
       - name: Build, tag, and push image to Amazon ECR
         shell: bash
         env:
@@ -300,10 +305,10 @@ jobs:
             cd src/ && echo -e "\nIS_SELF_HOSTED=true\nNOVU_ENTERPRISE=true" >> .example.env && cd ..
           fi
 
-          # Switch from PM2 cluster mode to single node process to support K8s deployments
+          # Single node process instead of PM2 cluster mode, to support K8s deployments
           if [[ "$SERVICE_COMMON_NAME" =~ ^(api|worker|ws)$ ]]; then
-            echo "Switching $SERVICE_COMMON_NAME from PM2 cluster mode to single node process to support K8s deployments"
-            sed -i.bak 's/pm2-runtime start dist\/main\.js -i max/node dist\/main.js/g' Dockerfile && rm -f Dockerfile.bak
+            echo "Building the single node process target of $SERVICE_COMMON_NAME"
+            export DOCKER_BUILD_ARGUMENTS="$DOCKER_BUILD_ARGUMENTS --target prod"
           fi
 
           # Build dashboard with auth provider build args

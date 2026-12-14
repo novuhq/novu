@@ -1,24 +1,27 @@
-FROM node:24.24.0-alpine3.24 AS dev_base
-RUN apk add --no-cache g++ make py3-pip
+# Image for Novu Cloud and Enterprise self-hosted. Community: Dockerfile.community.
+# Targets: prod (one process, Enterprise), prod-cluster (pm2, Cloud, the default).
+
+ARG BASE_REGISTRY=cgr.dev/novu.co
+ARG NODE_VERSION=24
+
+# ------- BUILD ----------
+FROM ${BASE_REGISTRY}/node:${NODE_VERSION}-dev AS build
+ARG PACKAGE_PATH
 ENV NX_DAEMON=false
 
-# Install global dependencies
-RUN npm --no-update-notifier --no-fund --global install pm2@6.0.14 pnpm@11.28.2&& \
+# Toolchain for native addons (bcrypt).
+USER root
+RUN apk add --no-cache build-base libstdc++-dev python3 && \
+    npm --no-update-notifier --no-fund --global install pnpm@11.28.2 && \
     pnpm --version
 
-# Set non-root user
-USER 1000
 WORKDIR /usr/src/app
 
-FROM dev_base AS dev
-ARG PACKAGE_PATH
+COPY ./meta .
+COPY ./deps .
+COPY ./pkg .
 
-COPY --chown=1000:1000 ./meta .
-COPY --chown=1000:1000 ./deps .
-COPY --chown=1000:1000 ./pkg .
-
-RUN --mount=type=cache,id=pnpm-store-api,target=/root/.pnpm-store \
- pnpm install --filter "novuhq" --filter "{${PACKAGE_PATH}}..."\
+RUN pnpm install --filter "novuhq" --filter "{${PACKAGE_PATH}}..."\
  --frozen-lockfile\
  --unsafe-perm
 
@@ -26,43 +29,13 @@ RUN NODE_ENV=production NX_DAEMON=false pnpm build:api
 
 WORKDIR /usr/src/app/apps/api
 
-RUN cp src/.example.env dist/.env
-RUN cp src/.env.development dist/.env.development
-RUN cp src/.env.production dist/.env.production
-RUN rm -f dist/.env.test dist/.env.ci
+RUN cp src/.example.env dist/.env && \
+    cp src/.env.development dist/.env.development && \
+    cp src/.env.production dist/.env.production && \
+    rm -f dist/.env.test dist/.env.ci
 
-WORKDIR /usr/src/app
-
-# ------- DEPLOY ----------
-FROM dev AS deploy
-
-WORKDIR /usr/src/app
-RUN pnpm --filter @novu/api-service deploy --legacy --prod /usr/src/deploy
-
-# ------- PRODUCTION BUILD ----------
-FROM node:24.24.0-alpine3.24 AS prod
-
-ENV CI=true
-
-RUN apk upgrade --no-cache && \
-    apk add --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/edge/main --upgrade libcrypto3 libssl3 musl musl-utils && \
-    npm --no-update-notifier --no-fund --global install pm2@6.0.14 && \
-    rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
-
-# Set non-root user
-USER 1000
-WORKDIR /usr/src/app
-
-# Flat node_modules from pnpm deploy (no symlinks, no hoisting issues)
-COPY --chown=1000:1000 --from=deploy /usr/src/deploy .
-
-# Built output (not included by pnpm deploy because dist is gitignored)
-COPY --chown=1000:1000 --from=dev /usr/src/app/apps/api/dist ./dist
-
-# The NestJS swagger plugin generates dist/metadata.js with hardcoded
-# monorepo-relative paths (e.g. ../../../packages/shared/dist/...).
-# These break in the flat pnpm-deploy layout. Rewrite them so they
-# resolve against node_modules instead.
+# The NestJS swagger plugin generates dist/metadata.js with monorepo-relative
+# paths that break in the flat pnpm-deploy layout. Point them at node_modules.
 RUN if [ -f dist/metadata.js ]; then \
       sed -i \
         -e 's|../../../packages/shared/dist|../node_modules/@novu/shared/dist|g' \
@@ -71,6 +44,45 @@ RUN if [ -f dist/metadata.js ]; then \
         dist/metadata.js; \
     fi
 
-ENV NEW_RELIC_NO_CONFIG_FILE=true
+WORKDIR /usr/src/app
 
-ENTRYPOINT [ "sh", "-c", "pm2-runtime start dist/main.js -i max" ]
+# Flat node_modules (no symlinks, no hoisting issues)
+RUN pnpm --filter @novu/api-service deploy --legacy --prod /usr/src/deploy
+
+# pm2 for the prod-cluster target: the runtime image has no npm.
+RUN npm --no-update-notifier --no-fund --no-audit install --omit=dev --prefix /opt/pm2 pm2@6.0.14
+
+# ------- PRODUCTION: SINGLE PROCESS ----------
+FROM ${BASE_REGISTRY}/node:${NODE_VERSION}-slim AS prod
+
+ENV CI=true
+ENV NEW_RELIC_NO_CONFIG_FILE=true
+# The default (the working directory) is read-only here.
+ENV NEW_RELIC_LOG=/tmp/newrelic_agent.log
+
+# App files are owned by root, so the runtime user cannot change them.
+USER root
+WORKDIR /usr/src/app
+
+COPY --chown=0:0 --from=build /usr/src/deploy .
+
+# Built output (not included by pnpm deploy because dist is gitignored)
+COPY --chown=0:0 --from=build /usr/src/app/apps/api/dist ./dist
+
+# Health probe: ["CMD", "node", "healthcheck.mjs"]
+COPY --chown=0:0 --from=build /usr/src/app/apps/api/healthcheck.mjs ./healthcheck.mjs
+
+USER 65532:65532
+
+ENTRYPOINT [ "node", "dist/main.js" ]
+
+# ------- PRODUCTION: PM2 CLUSTER ----------
+FROM prod AS prod-cluster
+
+COPY --from=build /opt/pm2 /opt/pm2
+
+ENV PM2_HOME=/tmp/.pm2
+# pm2 runs `getconf` through a shell at start; without one it logs two errors.
+ENV PIDUSAGE_SILENT=1
+
+ENTRYPOINT [ "node", "/opt/pm2/node_modules/pm2/bin/pm2-runtime", "start", "dist/main.js", "-i", "max" ]
