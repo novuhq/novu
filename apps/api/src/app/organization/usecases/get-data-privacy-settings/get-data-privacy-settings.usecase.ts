@@ -31,6 +31,6 @@ export class GetDataPrivacySettings {
       throw new NotFoundException('Organization not found');
     }
 
-    return mapDataPrivacySettingsToDto(organization.dataPrivacySettings, access !== DataPrivacyAccessEnum.RBAC_OFF);
+    return mapDataPrivacySettingsToDto(organization.dataPrivacySettings, access === DataPrivacyAccessEnum.ENABLED);
   }
 }

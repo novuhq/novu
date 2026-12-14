@@ -35,7 +35,7 @@ export class UpdateDataPrivacySettings {
       { organizationId: command.organizationId, userId: command.userId }
     );
     assertDataPrivacySettingsAvailable(access);
-    const isRbacEnabled = access !== DataPrivacyAccessEnum.RBAC_OFF;
+    const isRbacEnabled = access === DataPrivacyAccessEnum.ENABLED;
 
     const wordsError = command.sensitiveFields && validateSensitiveFields(command.sensitiveFields);
     if (wordsError) {
@@ -72,12 +72,12 @@ export class UpdateDataPrivacySettings {
     };
 
     // Without RBAC every member can read the API key, so Hide and Filter would protect nothing. They can still be
-    // turned off, and the words edited.
+    // turned off, with the words; nothing else saves while either stays on.
     if (!isRbacEnabled && (after.hide.enabled || after.filter.enabled)) {
       throw new ForbiddenException('Hide and Filter need role-based access control. Turn it on to use them.');
     }
 
-    // The whole settings are written, so the last save wins, as with the other organization settings.
+    // The whole settings are written: the dashboard sends the whole form, so the last save wins.
     const saved = await this.organizationRepository.findOneAndUpdate(
       { _id: command.organizationId },
       {

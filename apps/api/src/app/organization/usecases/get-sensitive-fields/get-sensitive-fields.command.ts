@@ -1,7 +1,3 @@
-import { AuthenticatedCommand } from '@novu/application-generic';
-import { IsNotEmpty } from 'class-validator';
+import { OrganizationCommand } from '@novu/application-generic';
 
-export class GetSensitiveFieldsCommand extends AuthenticatedCommand {
-  @IsNotEmpty()
-  readonly organizationId: string;
-}
+export class GetSensitiveFieldsCommand extends OrganizationCommand {}

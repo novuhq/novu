@@ -5,6 +5,7 @@ import {
   ApiServiceLevelEnum,
   AuditActionEnum,
   DEFAULT_SENSITIVE_FIELDS,
+  type IOrganizationDataPrivacySettings,
   MemberRoleEnum,
   ROLE_PERMISSIONS,
 } from '@novu/shared';
@@ -55,15 +56,16 @@ describe('Data privacy settings - /organizations/settings/data-privacy #novu-v2'
     }
   });
 
-  function storeSettings(dataPrivacySettings: Record<string, unknown>) {
-    return organizationRepository.update({ _id: session.organization._id }, { $set: { dataPrivacySettings } });
+  async function storeSettings(dataPrivacySettings: IOrganizationDataPrivacySettings) {
+    const result = await organizationRepository.update(
+      { _id: session.organization._id },
+      { $set: { dataPrivacySettings } }
+    );
+    expect(result.modified).to.equal(1);
   }
 
-  function signInAsAuthor() {
-    return session.updateEETokenClaims({
-      org_role: MemberRoleEnum.AUTHOR,
-      org_permissions: ROLE_PERMISSIONS[MemberRoleEnum.AUTHOR],
-    });
+  function signInAs(role: MemberRoleEnum.ADMIN | MemberRoleEnum.AUTHOR) {
+    return session.updateEETokenClaims({ org_role: role, org_permissions: ROLE_PERMISSIONS[role] });
   }
 
   it('returns both settings off and the default words for an organization that never saved them', async () => {
@@ -167,6 +169,18 @@ describe('Data privacy settings - /organizations/settings/data-privacy #novu-v2'
     ]);
   });
 
+  it('lets an Admin read and save the settings', async () => {
+    await signInAs(MemberRoleEnum.ADMIN);
+
+    await session.testAgent.get(SETTINGS_PATH).expect(200);
+    const { body } = await session.testAgent
+      .patch(SETTINGS_PATH)
+      .send({ filter: { enabled: true } })
+      .expect(200);
+
+    expect(body.data.filter).to.deep.equal({ enabled: true });
+  });
+
   it('names Novu support when Novu staff signed in as the Owner save', async () => {
     await session.updateEETokenClaims({ firstName: 'Ada', lastName: 'Lovelace', act: { sub: 'user_novu_staff' } });
 
@@ -226,7 +240,7 @@ describe('Data privacy settings - /organizations/settings/data-privacy #novu-v2'
 
   describe('an Author', () => {
     beforeEach(async () => {
-      await signInAsAuthor();
+      await signInAs(MemberRoleEnum.AUTHOR);
     });
 
     it('can neither read nor save the settings', async () => {
@@ -302,6 +316,18 @@ describe('Data privacy settings - /organizations/settings/data-privacy #novu-v2'
         sensitiveFields: ['otp'],
         isRbacEnabled: false,
       });
+    });
+
+    it('saves nothing while Hide or Filter stays on', async () => {
+      await storeSettings({ filter: { enabled: true } });
+
+      await session.testAgent
+        .patch(SETTINGS_PATH)
+        .send({ sensitiveFields: ['otp'] })
+        .expect(403);
+
+      const { body } = await session.testAgent.get(SETTINGS_PATH).expect(200);
+      expect(body.data.sensitiveFields).to.deep.equal([...DEFAULT_SENSITIVE_FIELDS]);
     });
 
     it('gives no words to anyone', async () => {

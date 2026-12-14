@@ -44,10 +44,11 @@ describe('Get my organization - /organizations/me (GET) #novu-v0-os', async () =
     it('should not expose the Data privacy settings, and keep every other field', async () => {
       const { body: before } = await session.testAgent.get('/v1/organizations/me').expect(200);
 
-      await organizationRepository.update(
+      const stored = await organizationRepository.update(
         { _id: session.organization._id },
         { $set: { dataPrivacySettings: { filter: { enabled: true }, sensitiveFields: ['otp'] } } }
       );
+      expect(stored.modified).to.equal(1);
 
       const { body } = await session.testAgent.get('/v1/organizations/me').expect(200);
 

@@ -1,11 +1,8 @@
-import { AuthenticatedCommand } from '@novu/application-generic';
+import { OrganizationCommand } from '@novu/application-generic';
 import type { DataPrivacySettings, UserSessionData } from '@novu/shared';
-import { IsArray, IsDefined, IsNotEmpty, IsOptional } from 'class-validator';
+import { IsArray, IsDefined, IsOptional } from 'class-validator';
 
-export class UpdateDataPrivacySettingsCommand extends AuthenticatedCommand {
-  @IsNotEmpty()
-  readonly organizationId: string;
-
+export class UpdateDataPrivacySettingsCommand extends OrganizationCommand {
   /** The member saving, recorded by name. */
   @IsDefined()
   readonly user: Pick<UserSessionData, 'firstName' | 'lastName' | 'email' | 'impersonatorId'>;
