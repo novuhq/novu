@@ -1,6 +1,7 @@
 import { Accessor, createEffect, createMemo, createSignal, Setter, untrack } from 'solid-js';
 import type { Novu } from '../../../novu';
 import { NotificationFilter, Redirect, Session } from '../../../types';
+import { SubscriberTokenRequiredError } from '../../../utils/errors';
 import { isValidInAppRedirectTarget, isValidInAppRedirectUrl } from '../../../utils/in-app-redirect-url';
 import {
   NotificationStatus,
@@ -195,9 +196,16 @@ export const createInboxStore = (args: CreateInboxStoreArgs): InboxStore => {
     if (session) {
       untrack(() => applySession(session));
     }
+    const state = args.novu().sessionState;
+    if (state.kind === 'refused') {
+      setIsDevelopmentMode(state.error.isDevelopmentMode);
+    }
   });
 
-  createNovuEventEffect(args.novu, 'session.initialize.resolved', ({ data }) => {
+  createNovuEventEffect(args.novu, 'session.initialize.resolved', ({ data, error }) => {
+    if (error instanceof SubscriberTokenRequiredError) {
+      setIsDevelopmentMode(error.isDevelopmentMode);
+    }
     if (!data) {
       return;
     }
