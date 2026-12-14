@@ -349,6 +349,27 @@ describe('Count - GET /widget/notifications/count #novu-v0', () => {
     expect(seenCount).to.equal(2);
   });
 
+  it('should reject query operator objects in seen, read and feedIdentifier', async () => {
+    for (const query of ['seen[$ne]=x', 'read[$ne]=x', 'feedIdentifier[$ne]=x']) {
+      const response = await axios.get(`http://127.0.0.1:${process.env.PORT}/v1/widgets/notifications/count?${query}`, {
+        headers: { Authorization: `Bearer ${subscriberToken}` },
+        validateStatus: () => true,
+      });
+
+      expect(response.status, query).to.equal(422);
+    }
+  });
+
+  it('should accept seen and read as true/false query strings', async () => {
+    const response = await axios.get(
+      `http://127.0.0.1:${process.env.PORT}/v1/widgets/notifications/count?seen=false&read=true&feedIdentifier=a&feedIdentifier=b`,
+      { headers: { Authorization: `Bearer ${subscriberToken}` } }
+    );
+
+    expect(response.status).to.equal(200);
+    expect(response.data.data.count).to.equal(0);
+  });
+
   async function getFeedCount(query = {}) {
     const response = await axios.get(`http://127.0.0.1:${process.env.PORT}/v1/widgets/notifications/count`, {
       params: {
