@@ -18,9 +18,24 @@ export function buildSubscriptionIdentifier({
 }
 
 /**
- * Whether the server's identifier names the subscription asked for as `identifier`. With context preferences off
- * (`IS_CONTEXT_PREFERENCES_ENABLED`, off by default when self-hosted), the server drops the `:ctx_` part.
+ * Whether a subscription the server returned is the one a hook shows. A hook that names its own `identifier` matches
+ * it exactly. A hook on the default identifier also matches the default without context: the server stores that when
+ * context preferences (`IS_CONTEXT_PREFERENCES_ENABLED`, off by default when self-hosted) are off.
  */
-export function isSameSubscriptionIdentifier(serverIdentifier: string, identifier: string) {
-  return serverIdentifier === identifier || serverIdentifier === identifier.split(':ctx_')[0];
+export function isShownSubscription(
+  subscription: { topicKey: string; identifier: string },
+  shown: { topicKey: string; identifier?: string; subscriberId?: string; contextKey?: string }
+) {
+  if (subscription.topicKey !== shown.topicKey) {
+    return false;
+  }
+  if (shown.identifier !== undefined) {
+    return subscription.identifier === shown.identifier;
+  }
+
+  return [shown.contextKey, undefined].some(
+    (contextKey) =>
+      subscription.identifier ===
+      buildSubscriptionIdentifier({ topicKey: shown.topicKey, subscriberId: shown.subscriberId, contextKey })
+  );
 }
