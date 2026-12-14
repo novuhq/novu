@@ -21,6 +21,7 @@ run-name: >
 description: |
   This workflow deploys the Novu Cloud application to different environments and services based on the selected options.
   It builds Docker images, pushes them to Amazon ECR, and deploys them to Amazon ECS.
+  `staging` deploys both staging regions (staging-eu and staging-apse1) at once; `staging-eu` and `staging-sg` deploy one of them.
   `production` deploys every production region: prod-us first, then the other regions once the
   `prod-rollout-approval` environment is approved. A single region (`production-us`, `production-eu`, ...) deploys without approval.
   Optionally deploys the thalamus-observer, socket and MCP server Cloudflare Workers via Wrangler.
@@ -58,12 +59,13 @@ on:
   workflow_dispatch:
     inputs:
       environment:
-        description: "Environment to deploy to. production = all regions: US first, the rest after approval"
+        description: "Environment to deploy to. staging = both staging regions. production = all regions: US first, the rest after approval"
         required: true
         type: choice
         default: staging
         options:
           - staging
+          - staging-eu
           - staging-sg
           - production
           - production-us
@@ -98,27 +100,27 @@ on:
         type: boolean
         default: false
       deploy_webhook:
-        description: "Deploy Webhook (staging, US and EU only)"
+        description: "Deploy Webhook (staging EU, US and EU only)"
         required: true
         type: boolean
         default: false
       deploy_inbound_mail:
-        description: "Deploy Inbound Mail (staging, US and EU only)"
+        description: "Deploy Inbound Mail (staging EU, US and EU only)"
         required: true
         type: boolean
         default: false
       deploy_thalamus_observer:
-        description: "Deploy thalamus-observer Cloudflare Worker (staging and US only)"
+        description: "Deploy thalamus-observer Cloudflare Worker (staging EU and US only)"
         required: true
         type: boolean
         default: false
       deploy_socket_worker:
-        description: "Deploy socket Cloudflare Worker (staging, US and EU only)"
+        description: "Deploy socket Cloudflare Worker (staging EU, US and EU only)"
         required: true
         type: boolean
         default: false
       deploy_mcp_server:
-        description: "Deploy MCP server Cloudflare Worker (staging, US and EU only)"
+        description: "Deploy MCP server Cloudflare Worker (staging EU, US and EU only)"
         required: true
         type: boolean
         default: false
@@ -183,7 +185,7 @@ jobs:
 
           echo "$APPROVAL_ENVIRONMENT has $reviewers required reviewer(s)."
 
-  # Wave 1: everything for staging or a single region; prod-us only for `production`.
+  # Wave 1: everything for staging (both regions) or a single region; prod-us only for `production`.
   wave-1:
     name: Wave 1
     needs: prepare-matrix
@@ -304,8 +306,7 @@ jobs:
       needs.wave-1.result == 'success' &&
       (needs.prepare-matrix.outputs.staged != 'true' || needs.wave-2.result == 'success') &&
       (
-        github.event.inputs.environment == 'staging' ||
-        github.event.inputs.environment == 'staging-sg' ||
+        startsWith(github.event.inputs.environment, 'staging') ||
         contains(github.event.inputs.environment, 'production')
       )
     permissions:
@@ -325,9 +326,7 @@ jobs:
           echo "name=${release_name}" >> "$GITHUB_OUTPUT"
 
       - name: Sync staging release to Linear
-        if: |
-          github.event.inputs.environment == 'staging' ||
-          github.event.inputs.environment == 'staging-sg'
+        if: startsWith(github.event.inputs.environment, 'staging')
         uses: linear/linear-release-action@0353b5fa8c00326913966f00557d68f8f30b8b6b # pinned v0 ref
         with:
           access_key: ${{ secrets.LINEAR_ACCESS_KEY_CLOUD_STAGING }}

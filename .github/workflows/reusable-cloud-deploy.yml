@@ -183,8 +183,9 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: gha-deploy-${{ github.run_id }}
 
-      # Production images are built in us-east-1 and reach the other regions
-      # through ECR replication, which can trail the push by a few minutes.
+      # Production images are built in us-east-1 and staging images in
+      # eu-central-1; they reach the other regions through ECR replication,
+      # which can trail the push by a few minutes.
       - name: Wait for the image in this region
         env:
           REPOSITORY: ${{ vars.ECR_PREFIX }}/${{ matrix.target.image }}
