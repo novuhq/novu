@@ -92,11 +92,28 @@ export function CopilotConsentDialog({
             <RiUser3Line className="size-3.5 shrink-0" aria-hidden />
             <span className="truncate">Approving as an Admin for all of {organizationName}</span>
           </span>
-          <Button type="button" variant="secondary" mode="outline" size="2xs" onClick={onCancel} disabled={isSaving}>
+          <Button
+            type="button"
+            variant="secondary"
+            mode="outline"
+            size="2xs"
+            className="shrink-0"
+            onClick={onCancel}
+            disabled={isSaving}
+          >
             Cancel
           </Button>
-          <Button type="button" variant="secondary" mode="filled" size="2xs" onClick={onApprove} isLoading={isSaving}>
-            Allow for {organizationName}
+          <Button
+            type="button"
+            variant="secondary"
+            mode="filled"
+            size="2xs"
+            className="min-w-0"
+            title={`Allow for ${organizationName}`}
+            onClick={onApprove}
+            isLoading={isSaving}
+          >
+            <span className="truncate">Allow for {organizationName}</span>
           </Button>
         </div>
       </DialogContent>
