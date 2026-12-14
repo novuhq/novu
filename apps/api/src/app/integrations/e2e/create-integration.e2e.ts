@@ -15,10 +15,10 @@ import {
 } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
-import { withIntegrationStoreV2Flag } from './integration-store-v2-flag';
+import { withIntegrationCredentialsMaskFlag } from './integration-credentials-mask-flag';
 
 describe('Create Integration - /integration (POST) #novu-v2', () => {
-  withIntegrationStoreV2Flag(true);
+  withIntegrationCredentialsMaskFlag(true);
 
   let session: UserSession;
   const integrationRepository = new IntegrationRepository();

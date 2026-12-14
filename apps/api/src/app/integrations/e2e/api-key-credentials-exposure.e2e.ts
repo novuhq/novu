@@ -4,7 +4,7 @@ import { ChannelTypeEnum, EmailProviderIdEnum, maskSecret, SmsProviderIdEnum } f
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import sinon from 'sinon';
-import { withIntegrationStoreV2Flag } from './integration-store-v2-flag';
+import { withIntegrationCredentialsMaskFlag } from './integration-credentials-mask-flag';
 
 /**
  * Regression coverage for GHSA-rgr9-mpmj-mpw8 / NV-7640:
@@ -13,14 +13,14 @@ import { withIntegrationStoreV2Flag } from './integration-store-v2-flag';
  * gated the same way.
  *
  * Session-token (JWT/dashboard) callers with access to credentials receive them with every secret masked
- * while IS_INTEGRATION_STORE_V_2_ENABLED is on: non-secret settings as stored, secrets (and the inbound webhook
+ * while IS_INTEGRATION_CREDENTIALS_MASK_ENABLED is on: non-secret settings as stored, secrets (and the inbound webhook
  * signing key) as a mask of their first and last characters. With the flag off they receive them decrypted, for
  * the previous integration store. Callers that may not see credentials never get the signing key. The exception is DELETE:
  * it answers with the environment's remaining integrations, which nobody reads credentials from, so it
  * returns none to any caller.
  */
 describe('Integration credentials exposure to API-key auth - /integrations #novu-v2', () => {
-  withIntegrationStoreV2Flag(true);
+  withIntegrationCredentialsMaskFlag(true);
 
   let session: UserSession;
   const integrationRepository = new IntegrationRepository();
@@ -418,7 +418,7 @@ describe('Integration credentials exposure to API-key auth - /integrations #novu
 });
 
 describe('Integration credentials with the integration store v2 flag off - /integrations #novu-v2', () => {
-  withIntegrationStoreV2Flag(false);
+  withIntegrationCredentialsMaskFlag(false);
 
   const storedKey = 'whsec_flag_off';
   let session: UserSession;

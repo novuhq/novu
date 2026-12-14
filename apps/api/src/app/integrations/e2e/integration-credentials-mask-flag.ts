@@ -1,12 +1,12 @@
 import { FeatureFlagsKeysEnum } from '@novu/shared';
 
-const FLAG = FeatureFlagsKeysEnum.IS_INTEGRATION_STORE_V_2_ENABLED;
+const FLAG = FeatureFlagsKeysEnum.IS_INTEGRATION_CREDENTIALS_MASK_ENABLED;
 
 /**
- * Sets `IS_INTEGRATION_STORE_V_2_ENABLED` for the enclosing suite, where the API masks secrets for the redesigned
- * integration store (on) or returns them decrypted for the previous one (off). Call it inside a `describe`.
+ * Sets `IS_INTEGRATION_CREDENTIALS_MASK_ENABLED` for the enclosing suite, where the API returns saved secrets masked
+ * (on) or decrypted (off). Call it inside a `describe`.
  */
-export function withIntegrationStoreV2Flag(enabled: boolean) {
+export function withIntegrationCredentialsMaskFlag(enabled: boolean) {
   let previousValue: string | undefined;
 
   before(() => {
