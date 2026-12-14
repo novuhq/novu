@@ -58,7 +58,8 @@ function shownAtMount(novu: Novu): ShownIdentity {
   if (state === 'signedOut' || state === 'refused') {
     return { kind: 'cleared' };
   }
-  if (key !== undefined) {
+  // A subscriber signed in with a hash names its identity before the server accepts it.
+  if (key !== undefined && novu.session !== undefined) {
     return { kind: 'signedIn', key, stale: state === 'unavailable' };
   }
 
@@ -112,7 +113,6 @@ export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: Identi
 
       return;
     }
-    // A subscriber signed in with a hash names its identity before the server accepts it.
     if (key === undefined || novu.session === undefined) {
       onNoSubscriber();
 
