@@ -6,7 +6,6 @@ import {
   SubscriberSessionAuthMethodEnum,
   WebSocketEventEnum,
 } from '@novu/shared';
-import { instrument } from '@socket.io/admin-ui';
 import { DefaultEventsMap, RemoteSocket, Server, Socket } from 'socket.io';
 
 import { SubscriberOnlineService } from '../shared/subscriber-online';
@@ -316,20 +315,5 @@ export class WSGateway implements OnGatewayConnection, OnGatewayDisconnect, IDes
   async onModuleDestroy(): Promise<void> {
     this.isShutdown = true;
     await this.gracefulShutdown();
-  }
-
-  afterInit() {
-    if (!!process.env.SOCKET_IO_ADMIN_USERNAME && !!process.env.SOCKET_IO_ADMIN_PASSWORD_HASH) {
-      // For more information on how to use the admin UI, see https://socket.io/docs/v4/admin-ui/
-      instrument(this.server, {
-        auth: {
-          type: 'basic',
-          username: process.env.SOCKET_IO_ADMIN_USERNAME,
-          password: process.env.SOCKET_IO_ADMIN_PASSWORD_HASH,
-        },
-        mode: process.env.NODE_ENV === 'production' ? 'production' : 'development',
-        namespaceName: '/admin',
-      });
-    }
   }
 }

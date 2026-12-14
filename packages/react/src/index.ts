@@ -1,9 +1,12 @@
 export type * from '@novu/js';
 export {
+  NovuError,
   PreferenceLevel,
   pendingActionKey,
   SeverityLevelEnum,
+  SignedOutError,
   SubscriptionNotAllowedError,
+  WebChatPlanLimitError,
   WorkflowCriticalityEnum,
 } from '@novu/js';
 

@@ -99,6 +99,48 @@ describe('Audit log: environments, variables, API keys and CLI logins #novu-v2',
       const layoutsCreated = await findAuditEvents(session(), AuditActionEnum.LAYOUT_CREATED);
       expect(layoutsCreated.map((created) => created._environmentId)).to.deep.equal([session().environment._id]);
     });
+
+    describe('a Production environment locked to signed subscriber tokens', () => {
+      const savedFlag = process.env.IS_SUBSCRIBER_TOKENS_ENABLED;
+
+      beforeEach(() => {
+        process.env.IS_SUBSCRIBER_TOKENS_ENABLED = 'true';
+      });
+
+      afterEach(() => {
+        if (savedFlag === undefined) {
+          delete process.env.IS_SUBSCRIBER_TOKENS_ENABLED;
+        } else {
+          process.env.IS_SUBSCRIBER_TOKENS_ENABLED = savedFlag;
+        }
+      });
+
+      it('records Novu support, acting as the member, unlocking it', async () => {
+        const id = await createEnvironment();
+        await session().updateEETokenClaims({ act: { sub: 'user_novu_staff' } });
+
+        await session().testAgent.put(`/v1/environments/${id}/subscriber-tokens`).send({ required: false }).expect(200);
+
+        const [event] = (await findAuditEvents(session(), AuditActionEnum.ENVIRONMENT_UPDATED)).filter(
+          (updated) => updated._environmentId === id
+        );
+        expect(event.actor).to.deep.include({ type: AuditActorTypeEnum.NOVU_SUPPORT, id: 'user_novu_staff' });
+        expect(event.actor.actingAs).to.deep.include({ id: session().user._id });
+        expect(changesByField(event)).to.deep.equal({
+          subscriberTokensRequired: { field: 'subscriberTokensRequired', before: true, after: false },
+          subscriberTokensLocked: { field: 'subscriberTokensLocked', before: true, after: false },
+        });
+      });
+
+      it('records nothing when a member is refused', async () => {
+        const id = await createEnvironment();
+
+        await session().testAgent.put(`/v1/environments/${id}/subscriber-tokens`).send({ required: false }).expect(403);
+
+        const updates = await findAuditEvents(session(), AuditActionEnum.ENVIRONMENT_UPDATED);
+        expect(updates.filter((updated) => updated._environmentId === id)).to.have.length(0);
+      });
+    });
   });
 
   describe('environment variables', () => {
@@ -141,13 +183,79 @@ describe('Audit log: environments, variables, API keys and CLI logins #novu-v2',
         'sk_live_rotated_1234',
       ]);
       expectMemberFromDashboard(event, session());
-      expect(event.changes).to.deep.equal([
-        {
-          field: `values.${session().environment._id}.value`,
-          label: 'values.Development.value',
-          secret: true,
-        },
+      expect(event.changes).to.deep.equal([{ field: `values.${session().environment._id}`, secret: true }]);
+      expect(event.details).to.deep.equal({ environments: { [session().environment._id]: 'Development' } });
+    });
+
+    it('records a value added for another environment as one change, naming that environment apart', async () => {
+      await createVariable(false);
+      const productionId = await productionEnvironmentId();
+
+      await session()
+        .testAgent.patch('/v1/environment-variables/PAYMENTS_KEY')
+        .send({
+          values: [
+            { _environmentId: session().environment._id, value: SECRET_VALUE },
+            { _environmentId: productionId, value: 'pk_live_production' },
+          ],
+        })
+        .expect(200);
+
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.ENVIRONMENT_VARIABLE_UPDATED);
+
+      expect(event.changes).to.deep.equal([{ field: `values.${productionId}`, after: 'pk_live_production' }]);
+      expect(event.details).to.deep.equal({ environments: { [productionId]: 'Production' } });
+    });
+
+    it("finds a value change under that value's environment only, and a secret switch under none", async () => {
+      await createVariable(false);
+      const productionId = await productionEnvironmentId();
+      const developmentId = session().environment._id;
+
+      await session()
+        .testAgent.patch('/v1/environment-variables/PAYMENTS_KEY')
+        .send({
+          values: [
+            { _environmentId: developmentId, value: SECRET_VALUE },
+            { _environmentId: productionId, value: 'pk_live_production' },
+          ],
+        })
+        .expect(200);
+      await session().testAgent.patch('/v1/environment-variables/PAYMENTS_KEY').send({ isSecret: true }).expect(200);
+
+      const updates = await findAuditEvents(session(), AuditActionEnum.ENVIRONMENT_VARIABLE_UPDATED);
+      const valueChange = updates.find((event) => event.changes.some((change) => change.field.startsWith('values.')));
+      const secretSwitch = updates.find((event) => event.changes.some((change) => change.field === 'isSecret'));
+      const [created] = await findAuditEvents(session(), AuditActionEnum.ENVIRONMENT_VARIABLE_CREATED);
+
+      expect(updates).to.have.length(2);
+      expect(valueChange?.environmentIds?.map(String)).to.deep.equal([productionId]);
+      expect(secretSwitch?.environmentIds).to.equal(undefined);
+      // A variable made with a value is found under the environment that value is for.
+      expect(created.environmentIds?.map(String)).to.deep.equal([developmentId]);
+
+      async function listedUnder(environmentId: string) {
+        const { body } = await session()
+          .testAgent.get(`/v2/audit-logs?environmentIds=${environmentId}&limit=100`)
+          .expect(200);
+
+        return body.data as Array<{ id: string; environmentIds?: string[] }>;
+      }
+
+      const underProduction = await listedUnder(productionId);
+      const underDevelopment = (await listedUnder(developmentId)).map((event) => event.id);
+
+      expect(underProduction.map((event) => event.id))
+        .to.include(String(valueChange?._id))
+        .and.not.include(String(secretSwitch?._id))
+        .and.not.include(String(created._id));
+      expect(underProduction.find((event) => event.id === String(valueChange?._id))?.environmentIds).to.deep.equal([
+        productionId,
       ]);
+      expect(underDevelopment)
+        .to.include(String(created._id))
+        .and.not.include(String(valueChange?._id))
+        .and.not.include(String(secretSwitch?._id));
     });
 
     it('records nothing when a save leaves the values as they were', async () => {

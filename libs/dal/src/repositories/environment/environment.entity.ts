@@ -56,7 +56,7 @@ export class EnvironmentEntity {
 
   webhookAppId?: string;
 
-  subscriberTokens?: { requiredAt: Date };
+  subscriberTokens?: { requiredAt: Date; lockedAt?: Date };
 
   createdAt?: string;
 

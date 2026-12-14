@@ -53,7 +53,11 @@ export function safeSetPath(root: Record<string, unknown>, path: string, value: 
     const segment = segments[index];
     const isIndex = isIndexSegment(segment);
 
-    if (isIndex && !Array.isArray(node)) {
+    /*
+     * Index segments only apply to arrays, and named segments never write onto an
+     * array: assigning e.g. `length` would throw "Invalid array length".
+     */
+    if (isIndex !== Array.isArray(node)) {
       return;
     }
 

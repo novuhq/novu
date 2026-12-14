@@ -45,6 +45,24 @@ export const stringifyDataStructureWithSingleQuotes = (value: unknown, spaces: n
 };
 
 /**
+ * DoS limits for rendering untrusted templates. LiquidJS renders on the event loop, so an
+ * unbounded loop or range blocks the whole process. Each limit applies per `parse()`/`render()` call.
+ */
+export const LIQUID_ENGINE_LIMITS = {
+  /** Max template length in characters per `parse()` call. */
+  parseLimit: 10_000_000,
+  /** Max wall-clock milliseconds per `render()` call. */
+  renderLimit: 2_000,
+  /** Max allocation units (string chars, array items, range size) per `render()` call. */
+  memoryLimit: 20_000_000,
+} as const;
+
+/** Callers may tighten a limit, never loosen or remove it. */
+function capLimit(requested: number | undefined, max: number): number {
+  return typeof requested === 'number' && requested > 0 ? Math.min(requested, max) : max;
+}
+
+/**
  * Creates a configured Liquid instance with Novu's default settings.
  *
  * @param options - LiquidJS options. Note: By default, this uses a custom outputEscape function
@@ -54,12 +72,17 @@ export const stringifyDataStructureWithSingleQuotes = (value: unknown, spaces: n
  * Templates come from untrusted control values, so file tags (`render`, `include`, `layout`) must
  * never reach the disk. An empty in-memory `templates` map replaces liquidjs's default Node
  * filesystem (rooted at the process cwd); it is set after `options` so callers cannot re-enable it.
+ * For the same reason `parseLimit`, `renderLimit` and `memoryLimit` are capped at
+ * {@link LIQUID_ENGINE_LIMITS}: a render that exceeds them throws instead of holding the event loop.
  */
 export function createLiquidEngine(options?: LiquidOptions): Liquid {
   const liquidEngine = new Liquid({
     outputEscape: defaultOutputEscape,
     ...options,
     templates: Object.create(null),
+    parseLimit: capLimit(options?.parseLimit, LIQUID_ENGINE_LIMITS.parseLimit),
+    renderLimit: capLimit(options?.renderLimit, LIQUID_ENGINE_LIMITS.renderLimit),
+    memoryLimit: capLimit(options?.memoryLimit, LIQUID_ENGINE_LIMITS.memoryLimit),
   });
 
   // Register default filters

@@ -80,7 +80,7 @@ describe('select integration', () => {
     new JobRepository(),
     new EnvironmentRepository(),
     new CreateExecutionDetails(new ExecutionDetailsRepository(), TraceLogRepository as any, new FeatureFlagsService()),
-    new CompileTemplate(),
+    new CompileTemplate({ getFlag: vi.fn().mockResolvedValue(false) } as any),
     new FeatureFlagsService(),
     { setContext: vi.fn(), info: vi.fn() } as any
   );
@@ -109,6 +109,26 @@ describe('select integration', () => {
       ...testIntegration,
       providerId: EmailProviderIdEnum.AgentEmailInbox,
       identifier: 'agent-email-inbox-id',
+    });
+
+    const integration = await useCase.execute(
+      SelectIntegrationCommand.create({
+        channelType: ChannelTypeEnum.EMAIL,
+        environmentId: 'environmentId',
+        organizationId: 'organizationId',
+        userId: 'userId',
+        filterData: {},
+      })
+    );
+
+    expect(integration).toBeUndefined();
+  });
+
+  it('does not select a Novu agent email integration for a workflow', async () => {
+    findOneMock.mockReturnValue({
+      ...testIntegration,
+      providerId: EmailProviderIdEnum.NovuAgent,
+      identifier: 'novu-email-agent-id',
     });
 
     const integration = await useCase.execute(

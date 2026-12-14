@@ -88,11 +88,20 @@ export class Socket extends BaseModule implements BaseSocketInterface {
     });
   };
 
-  /** Sends the current token with the next connection attempt. */
-  #useCurrentToken(socket: SocketIO): void {
-    socket.io.opts.query = { ...socket.io.opts.query, token: this.#token };
-    this.#handshakeToken = this.#token;
-  }
+  /** socket.io asks for this on every connection attempt, so each one carries the newest session. */
+  #sendCurrentToken = (send: (auth: Record<string, unknown>) => void): void => {
+    const callerAuth = this.#socketOptions?.auth;
+    const sendWithSession = (fields: unknown = {}) => {
+      this.#handshakeToken = this.#token;
+      send({ ...(typeof fields === 'object' && fields !== null ? fields : {}), token: this.#token });
+    };
+
+    if (typeof callerAuth === 'function') {
+      callerAuth(sendWithSession);
+    } else {
+      sendWithSession(callerAuth);
+    }
+  };
 
   /**
    * The server checks the token only when the socket connects. When it rejects an expired token it disconnects
@@ -138,7 +147,6 @@ export class Socket extends BaseModule implements BaseSocketInterface {
       return;
     }
 
-    this.#useCurrentToken(socket);
     socket.connect();
   }
 
@@ -153,18 +161,13 @@ export class Socket extends BaseModule implements BaseSocketInterface {
     this.#socketIo = io(this.#socketUrl, {
       reconnectionDelayMax: 10000,
       transports: ['websocket'],
-      query: {
-        token: this.#token,
-      },
       ...(this.#socketOptions ?? {}),
+      auth: this.#sendCurrentToken,
     });
 
     const socket = this.#socketIo;
-    this.#handshakeToken = this.#token;
 
     socket.io.on('reconnect_attempt', () => {
-      this.#useCurrentToken(socket);
-
       if (this.#session?.isExpired(this.#token)) {
         // This attempt still carries the expired token; the next one picks up the new token.
         this.#session.refresh().catch(() => undefined);
@@ -185,7 +188,6 @@ export class Socket extends BaseModule implements BaseSocketInterface {
         reconnect: () => {
           handingOver = true;
           socket.disconnect();
-          this.#useCurrentToken(socket);
           socket.connect();
         },
       });

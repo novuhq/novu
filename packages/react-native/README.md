@@ -31,6 +31,8 @@ export function App({ authToken }: { authToken: string }) {
           headers: { Authorization: `Bearer ${authToken}`, 'Content-Type': 'application/json' },
           body: JSON.stringify(request),
         });
+        // 401 or 403: nobody is signed in, or the topic grant was refused, so Novu signs the Inbox out.
+        if (response.status === 401 || response.status === 403) return null;
         if (!response.ok) throw new Error(`Novu token request failed with ${response.status}`);
 
         return (await response.json()).token;

@@ -1,0 +1,314 @@
+import type { IAuditEvent, IAuditEventsPage } from '@novu/shared';
+import { useMemo, useState } from 'react';
+import { RiWebhookLine } from 'react-icons/ri';
+import { useNavigate } from 'react-router-dom';
+import type { AuditEventsQuery } from '@/api/audit-logs';
+import { Button } from '@/components/primitives/button';
+import { Skeleton } from '@/components/primitives/skeleton';
+import { IS_CLOUD } from '@/config';
+import { useAuth } from '@/context/auth/hooks';
+import { useEnvironment } from '@/context/environment/hooks';
+import { useAuditLogsGate } from '@/hooks/use-audit-logs-gate';
+import {
+  AUDIT_LOG_PAGE_SIZES,
+  type AuditLogFilters,
+  isNarrowedBy,
+  useAuditLogsUrlState,
+} from '@/hooks/use-audit-logs-url-state';
+import { useCanReadAuditLogs } from '@/hooks/use-can-read-audit-logs';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { useDelayedLoading } from '@/hooks/use-delayed-loading';
+import { useFetchAuditEvent, useFetchAuditEvents } from '@/hooks/use-fetch-audit-events';
+import { LONGEST_AUDIT_LOG_DATE_RANGE, occurredRangeOf, timeRangePhraseOf } from '@/utils/audit-log-time-range';
+import { buildRoute, ROUTES } from '@/utils/routes';
+import { cn } from '@/utils/ui';
+import { AuditEventDrawer } from './audit-event-drawer';
+import { parseAuditActorFilterValue } from './audit-log-format';
+import { AuditLogsFilters } from './audit-logs-filters';
+import { isIpSearch, listEndLabelOf, listStateOf, pageCursorsOf } from './audit-logs-list-state';
+import { AuditLogsPagination } from './audit-logs-pagination';
+import {
+  AuditLogsEmptyState,
+  AuditLogsErrorState,
+  AuditLogsListEnd,
+  AuditLogsNoAccessState,
+  AuditLogsNoMatchState,
+} from './audit-logs-states';
+import { AuditLogsTable } from './audit-logs-table';
+import { AuditLogsUpgrade } from './audit-logs-upgrade';
+
+/**
+ * A view fades in as it replaces the last one. It is a CSS animation: Motion's opacity fades leave a frame at their end
+ * where the view shows at full opacity, or none, which made the list blink as it switched to "No events".
+ */
+const VIEW_FADE_IN = 'animate-in fade-in-0 duration-150 ease-out motion-reduce:animate-none';
+
+type AuditLogsContentProps = { contentHeight?: string };
+
+/**
+ * The Audit logs tab of the Activity page: the organization's audit log from every environment. Community installs
+ * and Cloud plans below Enterprise see what it offers; only owners and admins can read it.
+ */
+export function AuditLogsContent({ contentHeight = 'h-[calc(100vh-170px)]' }: AuditLogsContentProps) {
+  const { currentOrganization } = useAuth();
+  const gate = useAuditLogsGate();
+
+  if (gate.state === 'community') {
+    return <AuditLogsUpgrade edition="community" />;
+  }
+
+  if (gate.state === 'loading') {
+    return (
+      <div className="flex flex-col gap-2 p-2.5">
+        <Skeleton className="h-8 w-1/2" />
+        <Skeleton className="h-[480px] w-full" />
+      </div>
+    );
+  }
+
+  if (gate.state === 'upgrade') {
+    return <AuditLogsUpgrade edition="cloud" apiServiceLevel={gate.apiServiceLevel} />;
+  }
+
+  if (gate.state === 'no-access') {
+    return (
+      <div className={cn('flex flex-col p-2.5', contentHeight)}>
+        <AuditLogsNoAccessState organizationName={currentOrganization?.name} />
+      </div>
+    );
+  }
+
+  return <AuditLogList contentHeight={contentHeight} />;
+}
+
+/** What the API is asked for: the URL's filters, with the typed ones settled and the time range fixed. */
+function useAuditLogQuery(urlState: ReturnType<typeof useAuditLogsUrlState>) {
+  const { filters, limit, cursor } = urlState;
+  const { dateRange, from, to } = filters;
+  const resourceId = useDebouncedValue(filters.resourceId, 400);
+  const ip = useDebouncedValue(filters.ip, 400);
+  // A preset range starts from when it was picked, so the rows don't move while someone reads them.
+  const occurredRange = useMemo(() => occurredRangeOf({ dateRange, from, to }), [dateRange, from, to]);
+
+  const query = useMemo<AuditEventsQuery>(
+    () => ({
+      limit,
+      cursor,
+      ...occurredRange,
+      environmentIds: filters.environmentId ? [filters.environmentId] : undefined,
+      actions: filters.actions.length ? filters.actions : undefined,
+      sources: filters.sources.length ? filters.sources : undefined,
+      resourceId: resourceId || undefined,
+      // IPv6 addresses are kept in lowercase.
+      ip: ip.toLowerCase() || undefined,
+      ...parseAuditActorFilterValue(filters.actor),
+    }),
+    [limit, cursor, occurredRange, filters, resourceId, ip]
+  );
+
+  return {
+    query,
+    occurredRange,
+    isIpUnsearchable: Boolean(ip) && !isIpSearch(ip),
+    // The URL holds what is typed at once; the query takes it once typing stops.
+    isSettling: resourceId !== filters.resourceId || ip !== filters.ip,
+  };
+}
+
+/**
+ * The filters the shown page was read with. While the next page loads, the last one stays on screen, so its state and
+ * wording stay with it rather than flashing those of the new filters, such as "No events in the last 30 days" over a
+ * custom range's empty page.
+ */
+function useShownFilters(filters: AuditLogFilters, isShowingLastPage: boolean): AuditLogFilters {
+  const [shown, setShown] = useState(filters);
+
+  if (!isShowingLastPage && shown !== filters) {
+    setShown(filters);
+  }
+
+  return isShowingLastPage ? shown : filters;
+}
+
+/** The event open in the drawer: from the page when it is on it, or fetched when a link opened it. */
+function useSelectedAuditEvent(events: IAuditEvent[], selectedEventId: string | null, isPagePending: boolean) {
+  const selectedIndex = events.findIndex((event) => event.id === selectedEventId);
+  const selectedFromPage = selectedIndex >= 0 ? events[selectedIndex] : undefined;
+  const {
+    data: selectedFromLink,
+    isLoading,
+    error,
+    refetch,
+  } = useFetchAuditEvent(selectedEventId, {
+    enabled: Boolean(selectedEventId) && !selectedFromPage && !isPagePending,
+  });
+
+  return {
+    selectedIndex,
+    selectedEvent: selectedFromPage ?? selectedFromLink,
+    isLoading: isLoading || (isPagePending && !selectedFromPage),
+    error: selectedFromPage ? null : error,
+    retry: () => refetch(),
+  };
+}
+
+function AuditLogList({ contentHeight }: { contentHeight: string }) {
+  const { currentOrganization } = useAuth();
+  const { environments = [] } = useEnvironment();
+  const urlState = useAuditLogsUrlState();
+  const { filters, setFilters, clearFilters, hasActiveFilters, cursor, selectedEventId, selectEvent } = urlState;
+  const { query, occurredRange, isIpUnsearchable, isSettling } = useAuditLogQuery(urlState);
+  const {
+    data: page,
+    isPending,
+    error,
+    isPlaceholderData,
+    refetch,
+  } = useFetchAuditEvents(query, {
+    enabled: !isIpUnsearchable,
+  });
+  // A quick refresh swaps the rows in place; only a slow one dims them, so changing a filter doesn't make the list blink.
+  const isRefreshing = useDelayedLoading(isPlaceholderData, 500) && isPlaceholderData;
+  const events = isIpUnsearchable ? [] : (page?.data ?? []);
+  const isLoading = isPending && !isIpUnsearchable;
+  const selected = useSelectedAuditEvent(events, selectedEventId, isPending);
+  // What the shown page says about itself follows the filters it was read with, until the next page arrives.
+  const shownFilters = useShownFilters(filters, isPlaceholderData && !isIpUnsearchable);
+  const isShownNarrowed = isNarrowedBy(shownFilters);
+  const state = listStateOf({
+    error,
+    isEmpty: !isLoading && events.length === 0,
+    isNarrowed: isShownNarrowed || Boolean(cursor),
+  });
+  const rangePhrase = timeRangePhraseOf(shownFilters);
+  const isLongestRange = shownFilters.dateRange === LONGEST_AUDIT_LOG_DATE_RANGE;
+
+  // Access ended while the tab was open, such as the plan or the role changing: shown as the tab shows it on a reload.
+  if (state === 'upgrade') {
+    return <AuditLogsUpgrade edition="cloud" />;
+  }
+
+  if (state === 'no-access') {
+    return (
+      <div className={cn('flex flex-col p-2.5', contentHeight)}>
+        <AuditLogsNoAccessState organizationName={currentOrganization?.name} />
+      </div>
+    );
+  }
+
+  return (
+    <div className={cn('flex flex-col gap-2 px-2.5 pb-2.5 pt-1.5', contentHeight)}>
+      <div className="flex items-center justify-between gap-2">
+        <AuditLogsFilters
+          filters={filters}
+          onFiltersChange={setFilters}
+          onReset={clearFilters}
+          showReset={hasActiveFilters}
+          environments={environments}
+          occurredRange={occurredRange}
+        />
+        <AuditWebhooksButton />
+      </div>
+
+      <div key={state} className={cn('flex min-h-0 flex-1 flex-col', VIEW_FADE_IN)}>
+        {state === 'error' && <AuditLogsErrorState onRetry={() => refetch()} />}
+        {state === 'empty' && (
+          <AuditLogsEmptyState
+            rangePhrase={rangePhrase}
+            onShowLongest={
+              isLongestRange
+                ? undefined
+                : () => setFilters({ dateRange: LONGEST_AUDIT_LOG_DATE_RANGE, from: '', to: '' })
+            }
+          />
+        )}
+        {state === 'no-match' && <AuditLogsNoMatchState tag={shownFilters.actions[0]} onClear={clearFilters} />}
+        {state === 'list' && (
+          <div className="flex min-h-0 flex-col gap-2">
+            <div
+              className={cn(
+                'min-h-0 overflow-auto transition-opacity duration-200 ease-out',
+                isRefreshing && 'opacity-60'
+              )}
+            >
+              <AuditLogsTable
+                events={events}
+                environments={environments}
+                isLoading={isLoading}
+                selectedEventId={selectedEventId}
+                onSelect={(event) => selectEvent(event.id)}
+                onFilter={setFilters}
+              />
+              {!isLoading && events.length > 0 && !page?.next && (
+                <AuditLogsListEnd
+                  label={listEndLabelOf({ rangePhrase, isLongestRange, isNarrowed: isShownNarrowed })}
+                />
+              )}
+            </div>
+            <AuditLogsFooter urlState={urlState} cursors={pageCursorsOf(page, isPlaceholderData || isSettling)} />
+          </div>
+        )}
+      </div>
+
+      <AuditEventDrawer
+        isOpen={Boolean(selectedEventId)}
+        event={selected.selectedEvent}
+        isLoading={selected.isLoading}
+        error={selected.error}
+        onRetry={selected.retry}
+        environments={environments}
+        onClose={() => selectEvent(null)}
+        onPrevious={selected.selectedIndex > 0 ? () => selectEvent(events[selected.selectedIndex - 1].id) : undefined}
+        onNext={
+          selected.selectedIndex >= 0 && selected.selectedIndex < events.length - 1
+            ? () => selectEvent(events[selected.selectedIndex + 1].id)
+            : undefined
+        }
+      />
+    </div>
+  );
+}
+
+function AuditLogsFooter({
+  urlState,
+  cursors,
+}: {
+  urlState: ReturnType<typeof useAuditLogsUrlState>;
+  cursors: Pick<IAuditEventsPage, 'previous' | 'next'>;
+}) {
+  return (
+    <AuditLogsPagination
+      pageSize={urlState.limit}
+      pageSizeOptions={AUDIT_LOG_PAGE_SIZES}
+      hasPreviousPage={Boolean(cursors.previous)}
+      hasNextPage={Boolean(cursors.next)}
+      onPreviousPage={() => urlState.setCursor(cursors.previous)}
+      onNextPage={() => urlState.setCursor(cursors.next)}
+      onPageSizeChange={urlState.setLimit}
+    />
+  );
+}
+
+/** Opens the organization's audit webhooks; Cloud only, for owners and admins. */
+function AuditWebhooksButton() {
+  const navigate = useNavigate();
+  const { canRead } = useCanReadAuditLogs();
+  const { currentEnvironment } = useEnvironment();
+  const environmentSlug = currentEnvironment?.slug;
+
+  if (!IS_CLOUD || !canRead || !environmentSlug) {
+    return null;
+  }
+
+  return (
+    <Button
+      variant="secondary"
+      mode="outline"
+      size="xs"
+      leadingIcon={RiWebhookLine}
+      onClick={() => navigate(buildRoute(ROUTES.ACTIVITY_AUDIT_LOGS_WEBHOOKS, { environmentSlug }))}
+    >
+      Webhooks
+    </Button>
+  );
+}

@@ -31,6 +31,7 @@ import {
   ICredentialsDto,
   InAppProviderIdEnum,
   IntegrationKindEnum,
+  isAgentInboxProvider,
   providers,
   SmsProviderIdEnum,
   slugify,
@@ -323,8 +324,13 @@ export class CreateIntegration {
         query.channel = command.channel;
       }
 
+      // Agent inboxes never take part in primary or priority: workflows don't send through them.
       const isActiveAndChannelSupportsPrimary =
-        !isAgentKind && command.active && command.channel && CHANNELS_WITH_PRIMARY.includes(command.channel);
+        !isAgentKind &&
+        !isAgentInboxProvider(command.providerId) &&
+        command.active &&
+        command.channel &&
+        CHANNELS_WITH_PRIMARY.includes(command.channel);
 
       if (isActiveAndChannelSupportsPrimary) {
         const { primary, priority } = await this.calculatePriorityAndPrimary(command);
