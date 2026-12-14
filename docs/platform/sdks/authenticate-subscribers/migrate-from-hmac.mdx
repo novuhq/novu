@@ -130,11 +130,11 @@ Follow https://docs.novu.co/platform/sdks/authenticate-subscribers for the route
     ### Test against a Development environment
 
     1. Deploy the new frontend and token route to the app that uses your Development environment.
-    2. In the Novu dashboard, go to **API Keys** in the Development environment. In the **Signed subscriber tokens** card, turn on **Require signed subscriber tokens**, and confirm.
+    2. In the Novu dashboard, go to **API Keys** in the Development environment. In the **Signed subscriber tokens** card, turn on **Require signed subscriber tokens**, and confirm. Wait about a minute for the change to take effect.
     3. Sign in to your app. Open the Inbox, subscribe to a topic, and use each connect button and Web Chat agent your app shows.
     4. Search your frontend code for `subscriberHash`, `contextHash`, and `agentHash`. Remove every one that is left.
 
-    Each screen should work as it did with HMAC. A screen that fails with `subscriber_token_required` or `topic_grant_required` still sends a hash, a plain `subscriberId`, or a topic request without a grant. See [Errors](/platform/sdks/authenticate-subscribers#errors) for `subscriber_token_required`, `topic_grant_required`, and the other error codes.
+    Each screen should work as it did with HMAC. A screen that fails with `subscriber_token_required` or `topic_grant_required` still sends a hash, a plain `subscriberId`, or a topic request without a grant. In Development, a component that still signs in without a token shows **Subscriber token required** with a **Set up a token route** link, and buttons that need a session are disabled. See [Errors](/platform/sdks/authenticate-subscribers#errors) for `subscriber_token_required`, `topic_grant_required`, and the other error codes.
   </Step>
 
   <Step>
@@ -186,7 +186,7 @@ Follow https://docs.novu.co/platform/sdks/authenticate-subscribers for the route
 
     From then on, in that environment:
 
-    - A new session without a token fails with `403 subscriber_token_required`, even with a valid hash. The SDK logs `[Novu] Inbox session refused.` with the reason once in the browser console.
+    - A new session without a token fails with `403 subscriber_token_required`, even with a valid hash. The SDK logs `[Novu] Inbox session refused.` with the reason once in the browser console. Your users see **Can't load right now.** with **Try again**, and headless code gets a `SubscriberTokenRequiredError`.
     - An existing hash session fails with `401 subscriber_token_required` on every request.
     - The legacy `/v1/widgets/*` routes are closed.
     - Sockets without a token are refused, and an open hash socket is closed with code `4003` on its next event.

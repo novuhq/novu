@@ -48,6 +48,7 @@ export function SlackSettings({ orgId }: { orgId: string }) {
 - In shared mode (`connectionMode="shared"`), the connection belongs to the token's context. A token without a context leaves the button disabled, with a console warning.
 - If the sign-in fails, for example because your token route answered 500, the button still shows. Novu calls `onConnectError` (or `onLinkError` on the link-user components) once. The next click signs in again, and the click after that connects.
 - If your token route signed the user out (it answered 401 or 403), or your app called `signOut()`, a click calls `onConnectError` with a `SignedOutError`.
+- If the environment requires signed subscriber tokens and the app signs in without one, the button is disabled with a tooltip, and `onConnectError` gets a `SubscriberTokenRequiredError`. See [When Novu refuses a session without a token](/platform/sdks/authenticate-subscribers#when-novu-refuses-a-session-without-a-token).
 
 ```tsx
 import { SignedOutError, SlackConnectButton } from '@novu/react';

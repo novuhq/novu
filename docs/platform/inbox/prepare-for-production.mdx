@@ -11,7 +11,27 @@ This ensures that your end users receive notifications safely, without exposure 
 
 The browser knows your public `applicationIdentifier`, and anyone can guess a subscriber ID. A [subscriber token](/platform/sdks/authenticate-subscribers) proves who the user is. Your backend gets the token from Novu for the user who is signed in to your app, and the Inbox signs in with it.
 
-1. Add a token route to your backend. It finds the signed-in user and calls `subscribers.tokens.create` with your secret key. See [Add the token route](/platform/sdks/authenticate-subscribers#add-the-token-route).
+1. Add a token route to your backend. It finds the signed-in user from your app's own session and creates a token for them with your secret key:
+
+```ts title="app/api/novu-token/route.ts"
+import { Novu } from '@novu/api';
+
+const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
+
+export async function POST() {
+  const user = await getCurrentUser(); // your app's auth
+  if (!user) {
+    return new Response(null, { status: 401 });
+  }
+
+  const { result } = await novu.subscribers.tokens.create({}, user.id);
+
+  return Response.json({ token: result.token });
+}
+```
+
+For other frameworks and server languages, organizations, and topics, see [Add the token route](/platform/sdks/authenticate-subscribers#add-the-token-route).
+
 2. Pass the route to the Inbox:
 
 ```tsx
@@ -39,7 +59,7 @@ Novu then refuses every Inbox that signs in without a token. The change reaches 
 
 ### Inbox doesn't load: `subscriber_token_required`
 
-If the environment requires signed subscriber tokens and the Inbox signs in without one, the Inbox doesn't load. The request to `/v1/inbox/session` answers `403` with the error `subscriber_token_required`, and the browser console shows:
+If the environment requires signed subscriber tokens and the Inbox signs in without one, the Inbox doesn't load. In a Development environment, the Inbox shows **Subscriber token required** with a **Set up a token route** link to this page. In Production, it shows **Can't load right now.** with **Try again**. The request to `/v1/inbox/session` answers `403` with the error `subscriber_token_required`, and the browser console shows:
 
 ```text
 [Novu] Inbox session refused. This environment requires signed subscriber tokens, and this session has none. Pass tokenEndpoint (or getToken) to the Inbox so it gets a subscriber token from your backend, which creates it with the Novu secret key. How to set it up: https://docs.novu.co/platform/inbox/prepare-for-production

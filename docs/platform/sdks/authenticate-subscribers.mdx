@@ -699,9 +699,9 @@ To see what Production will do, turn on **Require signed subscriber tokens** in 
 
 1. In the Novu dashboard, go to [API Keys](https://dashboard.novu.co/api-keys) in your **Development** environment.
 2. In the **Signed subscriber tokens** card, turn on **Require signed subscriber tokens**, and confirm.
-3. Reload your app. The Inbox still loads, because it signs in with a token. A page that still passes a plain `subscriberId` now gets the `403` above.
+3. Wait about a minute: each Novu server applies the change within that time. Then reload your app. The Inbox still loads, because it signs in with a token. A page that still passes a plain `subscriberId` now gets the `403` above.
 
-Turn the setting off again whenever you need to.
+Turn the setting off again whenever you need to. That change also takes effect within about a minute.
 
 ## Switch organizations
 
@@ -1012,6 +1012,30 @@ To change the text, use the localization keys `signInFailed.notice` and `signInF
 
 Connect buttons show the button and call `onConnectError` or `onLinkError` once. A click signs in again, and the next click connects.
 
+## When Novu refuses a session without a token
+
+An app that still signs in with a deprecated hash, or with a plain subscriber ID, gets `subscriber_token_required` in an environment that requires signed subscriber tokens. The components then show:
+
+- **In a Development environment:** the Inbox, its preferences view, and `<SubscriptionPreferences />` show **Subscriber token required**, "This environment only accepts signed subscriber tokens.", a **Set up a token route** link to this guide, and **Try again**. The **Subscribe** button and every connect button are disabled, with a tooltip that gives the same short text.
+- **In a Production environment:** your users see only **Can't load right now.** with **Try again**. They see no developer text.
+
+**Try again** asks Novu for a session again, for example after you turn the setting off or deploy your token route.
+
+Headless code gets a typed `SubscriberTokenRequiredError`. Every `novu.*` call returns it as `error`, `useWebChat` passes it to `error` and `onError`, and the connect buttons pass it to `onConnectError` and `onLinkError`. Its `isDevelopmentMode` is `true` in a Development environment:
+
+```tsx
+import { SubscriberTokenRequiredError } from '@novu/react';
+
+const { data, error } = await novu.notifications.list();
+if (error instanceof SubscriberTokenRequiredError) {
+  showMessage(error.isDevelopmentMode ? 'Set up a token route.' : "Can't load right now.");
+}
+```
+
+`SubscriberTokenRequiredError` is exported from `@novu/js`, `@novu/react`, and `@novu/nextjs`. Unlike a sign-out, it isn't wrapped in another `NovuError`, so check `error` itself. `showMessage` stands for your app's own code.
+
+To change the text, use the localization keys `subscriberTokenRequired.title`, `subscriberTokenRequired.description`, and `subscriberTokenRequired.link`. To style it, use the appearance keys `subscriberTokenRequiredNotice` and `subscriberTokenRequiredNoticeLink`.
+
 ## The Require signed subscriber tokens setting
 
 **Require signed subscriber tokens** decides whether an environment accepts only subscriber tokens.
@@ -1032,7 +1056,7 @@ How it applies depends on the environment:
 1. Deploy your token route and the frontend that uses `tokenEndpoint` or `getToken`.
 2. In the dashboard, go to [API Keys](https://dashboard.novu.co/api-keys) and select the Production environment.
 3. In the **Signed subscriber tokens** card, check the status next to **Require signed subscriber tokens**.
-4. Turn on **Require signed subscriber tokens**, and confirm.
+4. Turn on **Require signed subscriber tokens**, and confirm. The change takes effect on every Novu server within about a minute.
 
 The card shows how ready your app is, from the Inbox logins of the last 30 days. Choose 7 or 30 days.
 
@@ -1062,7 +1086,7 @@ On a self-hosted deployment, the API signs tokens with its own key, and the same
 | --- | --- | --- | --- | --- |
 | `422` | Validation error | Token request | The body has an unknown field, a bad value, or `topic` combined with login fields. | Send only the fields in the [field table](#create-a-token-in-your-server-language). |
 | `403` | `subscriber_tokens_disabled` | Token request, new session | Subscriber tokens are turned off for this deployment. | On self-hosted Novu, see [Subscriber tokens on self-hosted Novu](/community/self-hosting-novu/subscriber-tokens). |
-| `403` | `subscriber_token_required` | New session | The environment requires signed subscriber tokens, and the browser sent no token. A valid HMAC hash doesn't help. The SDK logs `[Novu] Inbox session refused.` | Pass `tokenEndpoint` or `getToken`. |
+| `403` | `subscriber_token_required` | New session | The environment requires signed subscriber tokens, and the browser sent no token. A valid HMAC hash doesn't help. The SDK logs `[Novu] Inbox session refused.` and returns a `SubscriberTokenRequiredError`. See [When Novu refuses a session without a token](#when-novu-refuses-a-session-without-a-token). | Pass `tokenEndpoint` or `getToken`. |
 | `401` | `subscriber_token_required` | Any request on an existing session | The environment now requires tokens, and the session started without one. | Reload the page with a version of your app that uses tokens. |
 | `401` | `subscriber_token_invalid` | New session | The token is malformed, was signed for another environment, or isn't a login token. | Create the token with the secret key of the same environment as the `applicationIdentifier`. |
 | `401` | `subscriber_token_expired` | New session | The token has expired. | Create a new token on every call. Don't cache tokens. |

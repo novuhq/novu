@@ -509,17 +509,15 @@ You typically do not call these endpoints directly. Use the SDKs below instead.
 
 ## `@novu/js`
 
-Initialize the client with the subscriber's credentials. Pass `context` when the subscription belongs to a specific tenant or app scope:
+Initialize the client with your token route. Pass `context` when the subscription belongs to a specific tenant or app scope. Pass only the context IDs: your [token route](/platform/sdks/authenticate-subscribers#switch-organizations) checks them and sets any context `data`.
 
 ```typescript
 import { Novu } from '@novu/js';
 
 const novu = new Novu({
-  subscriberId: 'user-123',
   applicationIdentifier: 'YOUR_APPLICATION_IDENTIFIER',
-  context: {
-    tenant: { id: 'acme-corp', data: { name: 'Acme Corporation', plan: 'enterprise' } },
-  },
+  tokenEndpoint: '/api/novu-token',
+  context: { tenant: 'acme-corp' },
 });
 ```
 

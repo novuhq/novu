@@ -44,23 +44,13 @@ Pass `tokenEndpoint` or `getToken`. The SDK uses it to get a [subscriber token](
     });
     ```
   </Tab>
-  <Tab title="US">
-    ```typescript
-    import { Novu } from "@novu/js";
-
-    const novu = new Novu({
-      subscriberId: "SUBSCRIBER_ID",
-      applicationIdentifier: "APPLICATION_IDENTIFIER",
-    });
-    ```
-  </Tab>
   <Tab title="EU">
     ```typescript
     import { Novu } from "@novu/js";
 
     const novu = new Novu({
-      subscriberId: "SUBSCRIBER_ID",
       applicationIdentifier: "APPLICATION_IDENTIFIER",
+      tokenEndpoint: "/api/novu-token",
       apiUrl: "https://eu.api.novu.co",
       socketUrl: "wss://eu.socket.novu.co",
     });
@@ -132,6 +122,19 @@ if (error instanceof NovuError && error.originalError instanceof SignedOutError)
 ```
 
 `showSignInPrompt` stands for your app's own code.
+
+When the environment requires signed subscriber tokens and the client signs in with a deprecated hash or a plain subscriber ID, calls return a `SubscriberTokenRequiredError` as `error`. It isn't wrapped in another `NovuError`. Its `isDevelopmentMode` is `true` in a Development environment:
+
+```typescript
+import { SubscriberTokenRequiredError } from '@novu/js';
+
+const { error } = await novu.notifications.list();
+if (error instanceof SubscriberTokenRequiredError) {
+  console.warn(error.isDevelopmentMode ? 'Set up a token route' : "Can't load right now");
+}
+```
+
+See [When Novu refuses a session without a token](/platform/sdks/authenticate-subscribers#when-novu-refuses-a-session-without-a-token).
 
 ### Switch context
 
@@ -253,7 +256,7 @@ await novu.notifications.list({ limit: 30, useCache: false });
 // turn the cache off for every call
 const novu = new Novu({
   applicationIdentifier: 'APPLICATION_IDENTIFIER',
-  subscriberId: 'SUBSCRIBER_ID',
+  tokenEndpoint: '/api/novu-token',
   useCache: false,
 });
 ```
@@ -687,7 +690,7 @@ To reopen the socket at once, call `novu.socket.reconnect()`. It closes the open
 #### Session events
 
 - `session.initialize.pending`: Triggered when the SDK starts a session.
-- `session.initialize.resolved`: Triggered when the session starts, with the session in `data`. When the sign-in fails, the payload has an `error` and no `data`. The `error` is a `SignedOutError` when nobody is signed in, or the token source's error during an outage.
+- `session.initialize.resolved`: Triggered when the session starts, with the session in `data`. When the sign-in fails, the payload has an `error` and no `data`. The `error` is a `SignedOutError` when nobody is signed in, a `SubscriberTokenRequiredError` when the environment refuses a session without a token, or the token source's error during an outage.
 
 ### Usage
 
