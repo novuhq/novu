@@ -8,17 +8,15 @@ import { describe, expect, it } from 'vitest';
 import { INBOX_IDENTITY, type InboxAuth } from '@/utils/subscriber-token-setup';
 import { getAngularPromptString } from './angular-prompt';
 
-/** The Angular app sits in the dashboard folder, so `@novu/js` resolves to the workspace package's built types. */
-const APP = resolve(__dirname, '../../../../../angular-app');
-const ROOT = `${APP}/src/app`;
+const ANGULAR_APP_DIR = resolve(__dirname, '../../../../../angular-app');
+const ANGULAR_SRC_DIR = `${ANGULAR_APP_DIR}/src/app`;
 
-/** What the prompt's code imports besides @novu/js, which compiles against its real types. */
-const STUBS: Record<string, string> = {
-  [`${APP}/node_modules/@angular/core/index.d.ts`]: `
+const ANGULAR_IMPORT_STUBS: Record<string, string> = {
+  [`${ANGULAR_APP_DIR}/node_modules/@angular/core/index.d.ts`]: `
     export declare function Injectable(options?: object): ClassDecorator;
     export declare function Component(options: object): ClassDecorator;
     export interface OnInit { ngOnInit(): void; }`,
-  [`${ROOT}/environments/environment.ts`]: `
+  [`${ANGULAR_SRC_DIR}/environments/environment.ts`]: `
     export const environment = { novuAppIdentifier: 'app', novuSubscriberId: 'subscriber' };`,
 };
 
@@ -26,14 +24,13 @@ function codeBlocks(prompt: string): string[] {
   return [...prompt.matchAll(/```typescript\n([\s\S]*?)```/g)].map(([, code]) => code);
 }
 
-/** Compiles the prompt's service and component as an Angular app would, and returns the type errors. */
 function typeErrors(prompt: string): string[] {
   const service = codeBlocks(prompt).find((code) => code.includes('export class NovuService'));
   const component = codeBlocks(prompt).find((code) => code.includes('export class NotificationCenterComponent'));
   const files: Record<string, string> = {
-    ...STUBS,
-    [`${ROOT}/services/novu.service.ts`]: service ?? '',
-    [`${ROOT}/notification-center/notification-center.component.ts`]: component ?? '',
+    ...ANGULAR_IMPORT_STUBS,
+    [`${ANGULAR_SRC_DIR}/services/novu.service.ts`]: service ?? '',
+    [`${ANGULAR_SRC_DIR}/notification-center/notification-center.component.ts`]: component ?? '',
   };
   const options: ts.CompilerOptions = {
     target: ts.ScriptTarget.ES2022,
@@ -58,14 +55,17 @@ function typeErrors(prompt: string): string[] {
       ? ts.createSourceFile(fileName, files[fileName], languageVersion)
       : getSourceFile(fileName, languageVersion, ...rest);
 
-  const roots = [`${ROOT}/services/novu.service.ts`, `${ROOT}/notification-center/notification-center.component.ts`];
+  const roots = [
+    `${ANGULAR_SRC_DIR}/services/novu.service.ts`,
+    `${ANGULAR_SRC_DIR}/notification-center/notification-center.component.ts`,
+  ];
   const program = ts.createProgram(roots, options, host);
 
   return [
     ...(service ? [] : ['no NovuService block']),
     ...(component ? [] : ['no NotificationCenterComponent block']),
     ...ts.getPreEmitDiagnostics(program).map((diagnostic) => {
-      const where = diagnostic.file?.fileName.replace(`${APP}/`, '') ?? '';
+      const where = diagnostic.file?.fileName.replace(`${ANGULAR_APP_DIR}/`, '') ?? '';
 
       return `${where}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')}`;
     }),

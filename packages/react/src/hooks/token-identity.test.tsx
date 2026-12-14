@@ -95,6 +95,13 @@ const createJwt = (claims: Record<string, unknown>) =>
 
 const subscriberOf = (token: string) => JSON.parse(atob(token.split('.')[1])).subscriberId as string;
 
+const contextScopedSubscriptionIdentifier = (topicKey: string, token: string) => {
+  const { contextKeys } = JSON.parse(atob(token.split('.')[1])) as { contextKeys?: string[] };
+  const context = contextKeys?.length ? `:ctx_${[...contextKeys].sort().join(',')}` : '';
+
+  return `tk_${topicKey}:si_${subscriberOf(token)}${context}`;
+};
+
 const tenantOf = (token: string) => JSON.parse(atob(token.split('.')[1])).tenant as string | undefined;
 
 const TOKEN_ENDPOINT = '/api/novu-token';
@@ -115,7 +122,6 @@ const newNotificationsOf = (subscriberId?: string) => (subscriberId && newNotifi
 const heldPreferences = new Map<string, () => void>();
 /** A subscription request of this subscriber (`dana@acme` with a tenant) waits for the test to release it. */
 const heldSubscriptions = new Map<string, () => void>();
-/** Subscriptions created through the API, by identifier. */
 const createdSubscriptions = new Map<string, { id: string; identifier: string }>();
 /** Unread counts on top of the built-in ones, per subscriber. */
 const extraUnread = new Map<string, number>();
@@ -316,10 +322,7 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     return json({ data: ids.map((id) => ({ id })), hasMore: false, filter: {} });
   }
   if (url.endsWith('/topics/news/subscriptions') && init?.method === 'POST') {
-    // As with IS_CONTEXT_PREFERENCES_ENABLED on, the default identifier names the session's context.
-    const { contextKeys } = JSON.parse(atob(bearer.split('.')[1])) as { contextKeys?: string[] };
-    const context = contextKeys?.length ? `:ctx_${[...contextKeys].sort().join(',')}` : '';
-    const subscription = { id: 'sub_1', identifier: `tk_news:si_${subscriberOf(bearer)}${context}` };
+    const subscription = { id: 'sub_1', identifier: contextScopedSubscriptionIdentifier('news', bearer) };
     createdSubscriptions.set(subscription.identifier, subscription);
 
     return json({ data: subscription });
