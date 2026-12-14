@@ -138,12 +138,13 @@ function readSesSmtpTestSendError(
     );
   }
 
-  if (configurationSetName && /configuration set/i.test(reply)) {
-    return invalid(`SES has no configuration set named ${configurationSetName} in ${region}.`);
-  }
-
+  // Before the missing-set check: a paused set's reply names the configuration set too.
   if (/paused|suspended/i.test(reply)) {
     return invalid(`Sending is paused for this SES account or its configuration set in ${region}.`);
+  }
+
+  if (configurationSetName && /configuration set/i.test(reply)) {
+    return invalid(`SES has no configuration set named ${configurationSetName} in ${region}.`);
   }
 
   return invalid(`SES refused to send from ${from} in ${region}.`);

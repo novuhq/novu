@@ -747,6 +747,21 @@ describe('SMTP credentials', () => {
       );
     });
 
+    test('says sending is paused when SES pauses the configuration set', async () => {
+      mockTransport({
+        sendMail: vi
+          .fn()
+          .mockRejectedValue(smtpError(554, '554 Message rejected: Sending paused for this configuration set.')),
+      });
+      const result = await new SESEmailProvider({
+        ...smtpConfig,
+        configurationSetName: 'novu-tracking',
+      }).verifyCredentials();
+
+      expect(result.status).toBe(VerifyCredentialsStatusEnum.INVALID);
+      expect(result.message).toContain('Sending is paused');
+    });
+
     test('treats a temporary SMTP reply as unreachable', async () => {
       mockTransport({ sendMail: vi.fn().mockRejectedValue(smtpError(454, '454 Throttling failure')) });
 

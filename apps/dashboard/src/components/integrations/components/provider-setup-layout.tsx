@@ -121,7 +121,7 @@ export function SetupSegmentedControl<T extends string>({
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
       className={cn(
-        'inline-grid min-w-[188px] auto-cols-fr grid-flow-col gap-px rounded-[7px] bg-[#f4f4f5] p-px',
+        'inline-grid w-fit min-w-[188px] auto-cols-fr grid-flow-col gap-px rounded-[7px] bg-[#f4f4f5] p-px',
         className
       )}
     >
