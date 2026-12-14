@@ -656,7 +656,11 @@ export function IntegrationSettings({
   const [isSavingVerifiedCredentials, setIsSavingVerifiedCredentials] = useState(false);
   const isCheckingCredentials = isVerifyingCredentials || isSavingVerifiedCredentials;
 
+  // What the fields held when the replacement began: plain settings can be edited before it, and Cancel keeps those.
+  const credentialsBeforeReplacingRef = useRef<Record<string, unknown>>({});
+
   const startReplacingCredentials = () => {
+    credentialsBeforeReplacingRef.current = { ...form.getValues('credentials') };
     // A required secret has to be entered again; an optional one left empty keeps its saved value.
     for (const credential of providerCredentials) {
       const savedValue = integration?.credentials?.[credential.key as keyof IIntegration['credentials']];
@@ -672,6 +676,13 @@ export function IntegrationSettings({
     resetVerification();
     // Every credential, not only the visible ones: switching Twilio's auth method while replacing hides the token.
     form.resetField('credentials');
+    // Back to how the fields were before the replacement, not to the saved values: an unsaved sender address stays.
+    for (const [key, value] of Object.entries(credentialsBeforeReplacingRef.current)) {
+      const path = `credentials.${key}` as const;
+      if (JSON.stringify(form.getValues(path) ?? null) !== JSON.stringify(value ?? null)) {
+        setValue(path, value as string, { shouldDirty: true });
+      }
+    }
     setReplacingSavedCredentialsKey(null);
   };
 
