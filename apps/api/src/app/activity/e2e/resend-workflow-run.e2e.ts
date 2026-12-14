@@ -10,6 +10,8 @@ import {
 import { ApiServiceLevelEnum, MemberRoleEnum, ROLE_PERMISSIONS, StepTypeEnum } from '@novu/shared';
 import { SubscribersService, UserSession } from '@novu/testing';
 import { expect } from 'chai';
+import { subDays } from 'date-fns';
+import { Types } from 'mongoose';
 
 describe('Resend workflow run - POST /v1/activity/workflow-runs/:workflowRunId/resend #novu-v2', () => {
   const notificationRepository = new NotificationRepository();
@@ -150,6 +152,22 @@ describe('Resend workflow run - POST /v1/activity/workflow-runs/:workflowRunId/r
     const { body } = await resend(run._id).expect(404);
 
     expect(body.message).to.equal('The subscriber of this run no longer exists');
+  });
+
+  it("refuses a run older than the plan's retention window", async () => {
+    const run = await createStoredRun();
+    await notificationRepository._model.collection.updateOne(
+      { _id: new Types.ObjectId(run._id) },
+      { $set: { createdAt: subDays(new Date(), 3) } }
+    );
+
+    const { body } = await resend(run._id).expect(402);
+
+    expect(body.message).to.contain("older than your plan's retention period");
+
+    await session.updateOrganizationServiceLevel(ApiServiceLevelEnum.BUSINESS);
+
+    await resend(run._id).expect(201);
   });
 
   it('refuses an ID that is not a run ID as invalid', async () => {

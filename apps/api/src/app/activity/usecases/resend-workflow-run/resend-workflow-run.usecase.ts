@@ -9,6 +9,7 @@ import {
 import { AddressingTypeEnum, ContextPayload, TriggerRequestCategoryEnum } from '@novu/shared';
 import { TriggerEventResponseDto } from '../../../events/dtos';
 import { ParseEventRequest, ParseEventRequestMulticastCommand } from '../../../events/usecases/parse-event-request';
+import { ActivityRetentionService } from '../../../shared/services/activity-retention.service';
 import { getRunOverrides } from '../../shared/run-overrides';
 import { ResendWorkflowRunCommand } from './resend-workflow-run.command';
 
@@ -24,25 +25,31 @@ export class ResendWorkflowRun {
     private notificationTemplateRepository: NotificationTemplateRepository,
     private subscriberRepository: SubscriberRepository,
     private jobRepository: JobRepository,
-    private parseEventRequest: ParseEventRequest
+    private parseEventRequest: ParseEventRequest,
+    private activityRetentionService: ActivityRetentionService
   ) {}
 
   async execute(command: ResendWorkflowRunCommand): Promise<TriggerEventResponseDto> {
     const notification: Pick<
       NotificationEntity,
-      '_templateId' | '_subscriberId' | 'transactionId' | 'payload' | 'overrides' | 'contextKeys'
+      '_templateId' | '_subscriberId' | 'transactionId' | 'payload' | 'overrides' | 'contextKeys' | 'createdAt'
     > | null = await this.notificationRepository.findOne(
       {
         _id: command.workflowRunId,
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       },
-      '_templateId _subscriberId transactionId payload overrides contextKeys'
+      '_templateId _subscriberId transactionId payload overrides contextKeys createdAt'
     );
 
     if (!notification) {
       throw new NotFoundException('Workflow run not found');
     }
+
+    await this.activityRetentionService.assertWithinRetention({
+      organizationId: command.organizationId,
+      createdAt: new Date(notification.createdAt),
+    });
 
     const [workflow, subscriber, overrides] = await Promise.all([
       this.notificationTemplateRepository.findOne(
