@@ -43,6 +43,7 @@ export * from './parse-step-variables';
 export * from './payload';
 export * from './provider-overrides';
 export * from './resolve-chat-editor-type';
+export * from './resolve-environment-for-organization';
 export * from './safe-set-path';
 export * from './sanitize-control-values';
 export * from './shorten-environment-name';

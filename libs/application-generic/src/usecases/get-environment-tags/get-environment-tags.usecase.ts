@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { BaseRepository, EnvironmentEntity, EnvironmentRepository, NotificationTemplateRepository } from '@novu/dal';
+import { EnvironmentRepository, NotificationTemplateRepository } from '@novu/dal';
 import { GetEnvironmentTagsDto } from '../../dtos/get-environment-tags.dto';
+import { resolveEnvironmentForOrganization } from '../../utils/resolve-environment-for-organization';
 import { GetEnvironmentTagsCommand } from './get-environment-tags.command';
 
 @Injectable()
@@ -35,28 +36,12 @@ export class GetEnvironmentTags {
     return this.sanitizeTags(uniqueTags);
   }
 
-  private async resolveEnvironment(command: GetEnvironmentTagsCommand): Promise<EnvironmentEntity | null> {
-    const isInternalId = BaseRepository.isInternalId(command.environmentIdOrIdentifier);
-
-    if (isInternalId) {
-      return await this.environmentRepository.findOne(
-        {
-          _id: command.environmentIdOrIdentifier,
-          _organizationId: command.organizationId,
-        },
-        '-apiKeys'
-      );
-    } else {
-      const environment = await this.environmentRepository.findEnvironmentByIdentifier(
-        command.environmentIdOrIdentifier
-      );
-
-      if (environment && environment._organizationId === command.organizationId) {
-        return environment;
-      }
-
-      return null;
-    }
+  private resolveEnvironment(command: GetEnvironmentTagsCommand) {
+    return resolveEnvironmentForOrganization(
+      this.environmentRepository,
+      command.environmentIdOrIdentifier,
+      command.organizationId
+    );
   }
 
   private sanitizeTags(tags: string[]): GetEnvironmentTagsDto[] {

@@ -1,12 +1,5 @@
+import { HttpException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import {
-  BadRequestException,
-  HttpException,
-  Injectable,
-  InternalServerErrorException,
-  NotFoundException,
-} from '@nestjs/common';
-import {
-  BaseRepository,
   EnvironmentRepository,
   IntegrationEntity,
   IntegrationRepository,
@@ -26,9 +19,11 @@ import { StepIssuesDto } from '../../dtos/step-issues.dto';
 import { StepResponseDto } from '../../dtos/workflow/step.response.dto';
 import { WorkflowResponseDto } from '../../dtos/workflow/workflow-response.dto';
 import { Instrument, InstrumentUsecase } from '../../instrumentation';
+import { parseSlugId } from '../../pipes/parse-slug-id';
 import { WorkflowDataContainer } from '../../services/workflow-data.container';
 import { generatePayloadExample } from '../../utils/generate-payload-example';
 import { toResponseWorkflowDto } from '../../utils/notification-template-mapper';
+import { resolveEnvironmentForOrganization } from '../../utils/resolve-environment-for-organization';
 import { BuildStepDataCommand, BuildStepDataUsecase, WorkflowStepSharedContext } from '../build-step-data';
 import { GetWorkflowWithPreferencesCommand, GetWorkflowWithPreferencesUseCase } from '../get-workflow-with-preferences';
 import { GetWorkflowCommand } from './get-workflow.command';
@@ -86,26 +81,23 @@ export class GetWorkflowUseCase {
   }
 
   private async resolveEnvironmentId(command: GetWorkflowCommand): Promise<string> {
-    const { environmentId } = command;
+    const requestedEnvironmentId = command.environmentId ? parseSlugId(command.environmentId) : undefined;
 
-    if (!environmentId || environmentId === command.user.environmentId) {
+    if (!requestedEnvironmentId || requestedEnvironmentId === command.user.environmentId) {
       return command.user.environmentId;
     }
 
-    if (!BaseRepository.isInternalId(environmentId)) {
-      throw new BadRequestException(`Invalid environment ID format: ${environmentId}`);
-    }
-
-    const environment = await this.environmentRepository.findByIdAndOrganization(
-      environmentId,
+    const environment = await resolveEnvironmentForOrganization(
+      this.environmentRepository,
+      command.environmentId ?? requestedEnvironmentId,
       command.user.organizationId
     );
 
     if (!environment) {
-      throw new NotFoundException(`Environment ${environmentId} not found`);
+      throw new NotFoundException(`Environment ${command.environmentId} not found`);
     }
 
-    return environmentId;
+    return environment._id;
   }
 
   private async getFullWorkflowSteps(

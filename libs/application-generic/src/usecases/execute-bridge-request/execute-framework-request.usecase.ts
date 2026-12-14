@@ -1,5 +1,5 @@
 import { BadRequestException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { EnvironmentRepository } from '@novu/dal';
+import { BaseRepository, EnvironmentRepository } from '@novu/dal';
 import {
   DiscoverOutput,
   GetActionEnum,
@@ -13,6 +13,7 @@ import { decryptApiKey } from '../../encryption';
 import { HttpRequestHeaderKeysEnum } from '../../http';
 import { Instrument, InstrumentUsecase } from '../../instrumentation';
 import { PinoLogger } from '../../logging';
+import { parseSlugId } from '../../pipes/parse-slug-id';
 import {
   DEFAULT_RETRIES_LIMIT,
   DEFAULT_TIMEOUT,
@@ -67,11 +68,19 @@ export class ExecuteFrameworkRequest {
   async execute<T extends PostActionEnum | GetActionEnum>(
     command: ExecuteBridgeRequestCommand
   ): Promise<ExecuteBridgeRequestDto<T>> {
-    const environment =
-      command.environment ??
-      (await this.environmentRepository.findOne({
-        _id: command.environmentId,
-      }));
+    let environment = command.environment;
+
+    if (!environment) {
+      const environmentId = parseSlugId(command.environmentId);
+
+      if (!BaseRepository.isInternalId(environmentId)) {
+        throw new NotFoundException(`Environment ${command.environmentId} not found`);
+      }
+
+      environment = await this.environmentRepository.findOne({
+        _id: environmentId,
+      });
+    }
 
     if (!environment) {
       throw new NotFoundException(`Environment ${command.environmentId} not found`);
