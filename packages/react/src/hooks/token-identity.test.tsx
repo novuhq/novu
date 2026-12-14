@@ -336,7 +336,8 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     return json({ data: ids.map((id) => ({ id })), hasMore: false, filter: {} });
   }
   if (url.endsWith('/topics/news/subscriptions') && init?.method === 'POST') {
-    const subscription = { id: 'sub_1', identifier: serverSubscriptionIdentifier('news', bearer) };
+    const requested = (JSON.parse(String(init?.body)) as { identifier?: string }).identifier;
+    const subscription = { id: 'sub_1', identifier: requested || serverSubscriptionIdentifier('news', bearer) };
     createdSubscriptions.set(subscription.identifier, subscription);
 
     return json({ data: subscription });
@@ -1424,6 +1425,33 @@ describe('a channel request in flight at signOut', () => {
 
     expect(shown.error).toBeUndefined();
     expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+describe('subscriptions with their own identifiers', () => {
+  it('keeps showing its own subscription when another identifier is created on the same topic', async () => {
+    createdSubscriptions.set('digest:ctx_daily', { id: 'sub_daily', identifier: 'digest:ctx_daily' });
+    let state: { subscription?: string; create?: ReturnType<typeof useCreateSubscription>['create'] } = {};
+    const Probe = () => {
+      const { subscription } = useSubscription({ topicKey: 'news', identifier: 'digest:ctx_daily' });
+      const { create } = useCreateSubscription();
+      state = { subscription: subscription?.id, create };
+
+      return null;
+    };
+    render(
+      <NovuProvider applicationIdentifier="app" subscriberId="carol" context={{ tenant: 'acme' }}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush();
+    expect(state.subscription).toBe('sub_daily');
+
+    await act(async () => {
+      await state.create?.({ topicKey: 'news', identifier: 'digest' });
+    });
+
+    expect(state.subscription).toBe('sub_daily');
   });
 });
 

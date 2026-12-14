@@ -108,3 +108,51 @@ describe('Subscription for a subscriber with a context', () => {
     novuUI.unmount();
   });
 });
+
+describe('Subscription with its own identifier', () => {
+  const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as unknown as Response;
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps Unsubscribe for its own subscription when another identifier is created on the same topic', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input), 'http://localhost');
+        if (url.pathname.endsWith('/inbox/session')) {
+          return json({ data: { token: 'header.eyJzdWJzY3JpYmVySWQiOiJjYXJvbCJ9.sig', unreadCount: { total: 0 } } });
+        }
+        if (url.pathname.endsWith('/topics/news/subscriptions') && init?.method === 'POST') {
+          return json({ data: { id: 'sub_digest', identifier: 'digest' } });
+        }
+        if (decodeURIComponent(url.pathname).endsWith('/topics/news/subscriptions/digest:ctx_daily')) {
+          return json({ data: { id: 'sub_daily', identifier: 'digest:ctx_daily' } });
+        }
+
+        return json({ data: [], hasMore: false });
+      })
+    );
+    const novuUI = new NovuUI({
+      options: { applicationIdentifier: 'app', subscriber: 'carol', subscriberHash: 'hash' },
+    });
+    const mountPoint = document.createElement('div');
+    document.body.appendChild(mountPoint);
+    novuUI.mountComponent({
+      name: 'Subscription',
+      element: mountPoint,
+      props: { topicKey: 'news', identifier: 'digest:ctx_daily' },
+    });
+    const label = () => mountPoint.querySelector('.nv-subscriptionButtonLabel')?.textContent;
+    await vi.waitFor(() => expect(label()).toBe('Unsubscribe'));
+
+    await novuUI.stores.novu().subscriptions.create({ topicKey: 'news', identifier: 'digest' });
+    const remove = vi.spyOn(novuUI.stores.novu().subscriptions, 'delete');
+    mountPoint.querySelector<HTMLButtonElement>('.nv-subscriptionButton__button')?.click();
+
+    await vi.waitFor(() => expect(remove).toHaveBeenCalled());
+    expect(remove.mock.calls[0][0]).toMatchObject({ subscription: { id: 'sub_daily' } });
+    novuUI.unmount();
+  });
+});
