@@ -43,7 +43,7 @@ const getToken: GetToken = async (request) => {
     },
     body: JSON.stringify(request),
   });
-  if (response.status === 401) {
+  if (response.status === 401 || response.status === 403) {
     return null;
   }
   if (!response.ok) {
