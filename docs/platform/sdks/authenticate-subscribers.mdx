@@ -15,7 +15,11 @@ Every Novu frontend component signs in this way:
 - The real-time WebSocket
 - [`@novu/react-native`](/platform/sdks/react-native)
 
-You need `@novu/js`, `@novu/react`, `@novu/nextjs`, or `@novu/react-native` `<MIN_VERSION>` or later in the browser, and a server that can call the Novu API with your secret key. If your app uses `subscriberHash` today, follow [Migrate from HMAC to subscriber tokens](/platform/sdks/authenticate-subscribers/migrate-from-hmac).
+You need `@novu/js`, `@novu/react`, `@novu/nextjs`, or `@novu/react-native` at the latest version in the browser, and a server that can call the Novu API with your secret key. If your app uses `subscriberHash` today, follow [Migrate from HMAC to subscriber tokens](/platform/sdks/authenticate-subscribers/migrate-from-hmac).
+
+<Note>
+  Subscriber tokens are rolling out on Novu Cloud. If the **Signed subscriber tokens** card doesn't appear on your **API Keys** page, or your token route gets `403 subscriber_tokens_disabled`, they aren't turned on for your organization yet. Contact Novu support to get access.
+</Note>
 
 <Prompt description="Sign the Novu Inbox in with subscriber tokens" icon="sparkles" actions={["copy", "cursor"]}>
 # Sign the Novu Inbox in with subscriber tokens
@@ -1048,7 +1052,7 @@ Each change reaches every Novu server within about a minute.
 How it applies depends on the environment:
 
 - **Development environments** don't require tokens by default. They accept a plain subscriber ID, so you can build before your token route exists. Turn the setting on to test your token setup before you deploy it.
-- **Production environments created now** require tokens from the moment they're created, and you can't turn the requirement off in the dashboard or through the API. This covers the Production environment of a new organization and every new environment of Production type, such as `Staging`. Every environment whose name isn't `Development` has Production type. Turning the requirement off fails with `403 subscriber_tokens_locked`. Their **Signed subscriber tokens** card shows **Required** instead of a switch, and a **Copy setup prompt** button that copies an AI prompt for the token setup. On Novu Cloud, contact Novu support if you must unlock one in an emergency.
+- **Production environments created after subscriber tokens are turned on for your organization** require tokens from the moment they're created, and you can't turn the requirement off in the dashboard or through the API. This covers the Production environment of a new organization and every new environment of Production type, such as `Staging`. Every environment whose name isn't `Development` has Production type. Turning the requirement off fails with `403 subscriber_tokens_locked`. Their **Signed subscriber tokens** card shows **Required** instead of a switch, and a **Copy setup prompt** button that copies an AI prompt for the token setup. On Novu Cloud, contact Novu support if you must unlock one in an emergency.
 - **Existing Production environments** keep the setting off until you turn it on, and you can turn it off again at any time. Turn it on after your token route is deployed.
 
 ### Turn the setting on in an existing Production environment
@@ -1085,7 +1089,7 @@ On a self-hosted deployment, the API signs tokens with its own key, and the same
 | Status | Error | Where | Meaning | Fix |
 | --- | --- | --- | --- | --- |
 | `422` | Validation error | Token request | The body has an unknown field, a bad value, or `topic` combined with login fields. | Send only the fields in the [field table](#create-a-token-in-your-server-language). |
-| `403` | `subscriber_tokens_disabled` | Token request, new session | Subscriber tokens are turned off for this deployment. | On self-hosted Novu, see [Subscriber tokens on self-hosted Novu](/community/self-hosting-novu/subscriber-tokens). |
+| `403` | `subscriber_tokens_disabled` | Token request, new session | Subscriber tokens aren't turned on for your organization or deployment yet. | On Novu Cloud, contact Novu support to get access. On self-hosted Novu, see [Subscriber tokens on self-hosted Novu](/community/self-hosting-novu/subscriber-tokens). |
 | `403` | `subscriber_token_required` | New session | The environment requires signed subscriber tokens, and the browser sent no token. A valid HMAC hash doesn't help. The SDK logs `[Novu] Inbox session refused.` and returns a `SubscriberTokenRequiredError`. See [When Novu refuses a session without a token](#when-novu-refuses-a-session-without-a-token). | Pass `tokenEndpoint` or `getToken`. |
 | `401` | `subscriber_token_required` | Any request on an existing session | The environment now requires tokens, and the session started without one. | Reload the page with a version of your app that uses tokens. |
 | `401` | `subscriber_token_invalid` | New session | The token is malformed, was signed for another environment, or isn't a login token. | Create the token with the secret key of the same environment as the `applicationIdentifier`. |

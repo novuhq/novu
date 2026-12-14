@@ -6,7 +6,7 @@ description: 'Move an app that signs Inbox, connect button, and Web Chat session
 
 This guide moves an app that uses HMAC hashes (`subscriberHash`, `contextHash`, `agentHash`) to [subscriber tokens](/platform/sdks/authenticate-subscribers). Your backend mints a short-lived token for the signed-in user, and the frontend SDK asks for a new one before the old one expires.
 
-HMAC is deprecated. After you update the frontend SDK, your editor shows `subscriberHash`, `contextHash`, `agentHash`, and the connect buttons' `context` and `contextHash` props struck through.
+HMAC is deprecated. Plan to remove `subscriberHash`, `contextHash`, `agentHash`, and the connect buttons' `context` and `contextHash` props from your app.
 
 You migrate one environment at a time. Hashes keep working in an environment until you turn on **Require signed subscriber tokens** for it. Until then, Novu accepts tokens and hashes side by side, so you can ship the new frontend first and turn the setting on later.
 
@@ -78,7 +78,7 @@ Follow https://docs.novu.co/platform/sdks/authenticate-subscribers for the route
   <Step>
     ### Switch the frontend
 
-    Update `@novu/react`, `@novu/nextjs`, `@novu/js`, or `@novu/react-native` to `<MIN_VERSION>` or later. Then replace the hash props with a token source.
+    Update `@novu/react`, `@novu/nextjs`, `@novu/js`, or `@novu/react-native` to the latest version. Then replace the hash props with a token source.
 
     ```diff
      <NovuProvider
@@ -446,7 +446,7 @@ A roll back helps only while your backend still computes hashes and an app versi
 
 Existing Production environments keep working with hashes until you turn the setting on, and you can turn it off again.
 
-New Production-type environments require signed subscriber tokens from the moment they're created. That covers the Production environment of a new organization, and any new environment other than Development, such as Staging. You can't turn the requirement off in the dashboard or through the API: a request to turn it off fails with `403 subscriber_tokens_locked`. Apps that use such an environment must use subscriber tokens from day one. In an emergency, Novu support can turn the requirement off for you. On self-hosted Novu, see [Subscriber tokens on self-hosted Novu](/community/self-hosting-novu/subscriber-tokens#new-production-environments-are-locked).
+New Production-type environments created after subscriber tokens are turned on for your organization require signed subscriber tokens from the moment they're created. That covers the Production environment of a new organization, and any new environment other than Development, such as Staging. You can't turn the requirement off in the dashboard or through the API: a request to turn it off fails with `403 subscriber_tokens_locked`. Apps that use such an environment must use subscriber tokens from day one. In an emergency, Novu support can turn the requirement off for you. On self-hosted Novu, see [Subscriber tokens on self-hosted Novu](/community/self-hosting-novu/subscriber-tokens#new-production-environments-are-locked).
 
 Development environments don't require tokens by default. Turn the setting on there to test your app before you deploy it.
 

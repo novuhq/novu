@@ -10,7 +10,7 @@ After you finish here, [add a token route](/platform/sdks/authenticate-subscribe
 
 ## Upgrade the server before the SDKs
 
-Subscriber tokens need Novu `<MIN_SELF_HOSTED_VERSION>` or later on every service. Upgrade in this order:
+Subscriber tokens need the latest Novu release on every service. Upgrade in this order:
 
 1. Upgrade `api`, `worker`, `ws`, and `dashboard` to the same release. A `ws` service older than `api` refuses token sessions.
 2. Then update `@novu/js`, `@novu/react`, `@novu/nextjs`, or `@novu/react-native` in your apps.
@@ -21,14 +21,14 @@ If a reverse proxy runs in front of `ws`, it must forward the `Sec-WebSocket-Pro
 
 ## The feature flag
 
-Subscriber tokens are on by default. To turn the feature off, set the flag to `false` on every service:
+Subscriber tokens are off by default on self-hosted Novu. To turn the feature on, set the flag to `true` on every service:
 
 | Service | Variable |
 | --- | --- |
-| `api` | `IS_SUBSCRIBER_TOKENS_ENABLED=false` |
-| `worker` | `IS_SUBSCRIBER_TOKENS_ENABLED=false` |
-| `ws` | `IS_SUBSCRIBER_TOKENS_ENABLED=false` |
-| `dashboard` | `VITE_IS_SUBSCRIBER_TOKENS_ENABLED=false` |
+| `api` | `IS_SUBSCRIBER_TOKENS_ENABLED=true` |
+| `worker` | `IS_SUBSCRIBER_TOKENS_ENABLED=true` |
+| `ws` | `IS_SUBSCRIBER_TOKENS_ENABLED=true` |
+| `dashboard` | `VITE_IS_SUBSCRIBER_TOKENS_ENABLED=true` |
 
 The dashboard container passes every `VITE_*` variable to the browser when it starts, so the dashboard flag needs the `VITE_` prefix. The community `docker/community/docker-compose.yml` lists the environment of each service by name. A variable in your `.env` file reaches a service only when that service's `environment:` block names it.
 
