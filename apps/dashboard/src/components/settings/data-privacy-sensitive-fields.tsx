@@ -94,7 +94,8 @@ function AddSensitiveField({
 
     event.preventDefault();
 
-    if (value === '' || error) {
+    // A word added while a save runs would be dropped when the saved settings replace the draft.
+    if (disabled || value === '' || error) {
       return;
     }
 
