@@ -91,9 +91,11 @@ describe('createSensitiveFieldMatcher', () => {
     expect(createSensitiveFieldMatcher(['code', 'otp']).match('otpCode')).toBe('code');
   });
 
-  it('answers quickly for very long names', () => {
+  it('answers quickly for very long names and entries', () => {
     expect(matcher.match('A'.repeat(50_000))).toBeUndefined();
     expect(matcher.match(`${'word_'.repeat(10_000)}otp`)).toBe('otp');
+    expect(createSensitiveFieldMatcher(['a'.repeat(64_000)]).match('a'.repeat(128_000))).toBeUndefined();
+    expect(createSensitiveFieldMatcher(['aab']).match('a_aaab_aab')).toBe('aab');
   });
 
   it('matches nothing with an empty list', () => {

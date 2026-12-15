@@ -41,7 +41,11 @@ export function splitFieldName(name: string): string[] {
 /** Matches field names against the organization's sensitive fields. Values are never checked. */
 export function createSensitiveFieldMatcher(words: readonly string[]): SensitiveFieldMatcher {
   const entries = words
-    .map((word) => ({ word, joined: splitFieldName(word).join('') }))
+    .map((word) => {
+      const joined = splitFieldName(word).join('');
+
+      return { word, joined, fallbacks: getFallbacks(joined) };
+    })
     .filter((entry) => entry.joined !== '');
 
   return {
@@ -59,7 +63,7 @@ export function createSensitiveFieldMatcher(words: readonly string[]): Sensitive
         boundaries.add(offset);
       }
 
-      return entries.find((entry) => isRunOfWords(joined, entry.joined, boundaries))?.word;
+      return entries.find((entry) => isRunOfWords(joined, entry, boundaries))?.word;
     },
   };
 }
@@ -148,15 +152,54 @@ function parseJsonContainer(value: string): object | undefined {
 
 /**
  * Whether the entry is a run of adjacent words of the field name, written together: in `userapikey` (user, api, key),
- * `apikey` starts and ends where words do, `pik` doesn't. Linear in the name's length, so a long key can't stall a
- * caller.
+ * `apikey` starts and ends where words do, `pik` doesn't. One pass over the name (Knuth–Morris–Pratt), so neither a
+ * long key nor a long entry can stall a caller.
  */
-function isRunOfWords(joinedName: string, joinedEntry: string, boundaries: Set<number>): boolean {
-  for (let index = joinedName.indexOf(joinedEntry); index !== -1; index = joinedName.indexOf(joinedEntry, index + 1)) {
-    if (boundaries.has(index) && boundaries.has(index + joinedEntry.length)) {
-      return true;
+function isRunOfWords(
+  joinedName: string,
+  entry: { joined: string; fallbacks: number[] },
+  boundaries: Set<number>
+): boolean {
+  const { joined, fallbacks } = entry;
+  let matched = 0;
+
+  for (let index = 0; index < joinedName.length; index += 1) {
+    while (matched > 0 && joinedName[index] !== joined[matched]) {
+      matched = fallbacks[matched - 1] ?? 0;
+    }
+
+    if (joinedName[index] === joined[matched]) {
+      matched += 1;
+    }
+
+    if (matched === joined.length) {
+      if (boundaries.has(index + 1 - matched) && boundaries.has(index + 1)) {
+        return true;
+      }
+
+      matched = fallbacks[matched - 1] ?? 0;
     }
   }
 
   return false;
+}
+
+/** For each prefix of the entry, the length of its longest proper prefix that is also its suffix. */
+function getFallbacks(joined: string): number[] {
+  const fallbacks = new Array<number>(joined.length).fill(0);
+  let length = 0;
+
+  for (let index = 1; index < joined.length; index += 1) {
+    while (length > 0 && joined[index] !== joined[length]) {
+      length = fallbacks[length - 1] ?? 0;
+    }
+
+    if (joined[index] === joined[length]) {
+      length += 1;
+    }
+
+    fallbacks[index] = length;
+  }
+
+  return fallbacks;
 }
