@@ -44,11 +44,11 @@ When you use multiple context types, the Inbox context must contain the same set
 
 ### Context creation during Inbox initialization
 
-When you pass a context to the Inbox, Novu retrieves the existing context or creates it if it doesn't exist. You don't need to create contexts before initializing the Inbox.
+You don't need to create contexts before you use them. When the Inbox asks for a context that doesn't exist yet, your token route creates it when it creates the [subscriber token](/platform/sdks/authenticate-subscribers). The browser can't create contexts or write context data.
 
-If the context already exists, Novu reuses it without updating its stored `data`. This prevents client-side Inbox initialization from overwriting existing context metadata.
+When your route sends context `data` with the token, Novu replaces the stored data, the same way a workflow trigger does. When it sends only the context ID, Novu keeps the stored data. See [Set context data](/platform/sdks/authenticate-subscribers#set-context-data).
 
-To update metadata for an existing context, use one of the following methods:
+To update metadata for an existing context, you can also use one of the following methods:
 
 - The [Contexts API](/api-reference/contexts/context-schema).
 - The **Contexts** section of the Novu dashboard.
@@ -58,7 +58,7 @@ You can view automatically created contexts in the **Contexts** section of the N
 
 ## Configure the Inbox with a context
 
-Pass the `context` prop to the `<Inbox />` component to scope notifications to a specific context.
+Pass the `context` prop to the `<Inbox />` component to scope notifications to a specific context. Pass only the context IDs. Your token route checks them and sets any context `data`.
 
 The following example initializes the Inbox with a tenant context:
 
@@ -66,19 +66,13 @@ The following example initializes the Inbox with a tenant context:
 import { Inbox } from '@novu/react';
 
 <Inbox
-  applicationIdentifier="APPLICATION_IDENTIFIER"
-  subscriberId="SUBSCRIBER_ID"
-  context={{
-    tenant: {
-      id: "acme-corp",
-      data: {
-        name: "Acme Corporation",
-        plan: "enterprise",
-      },
-    },
-  }}
+  applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+  tokenEndpoint="/api/novu-token"
+  context={{ tenant: 'acme-corp' }}
 />
 ```
+
+`{ tenant: { id: 'acme-corp' } }` is the same context. Passing `data` in the `context` prop is a TypeScript error.
 
 When triggering a workflow, include the matching tenant context:
 
@@ -88,19 +82,7 @@ Notifications associated with the `acme-corp` tenant context appear in the Inbox
 
 ![Inbox with context](/images/inbox/context.png)
 
-If you don't need to pass context metadata, you can use the string representation of the context instead:
-
-```tsx
-<Inbox
-  applicationIdentifier="APPLICATION_IDENTIFIER"
-  subscriberId="SUBSCRIBER_ID"
-  context={{
-    tenant: "acme-corp",
-  }}
-/>
-```
-
-Both examples scope the Inbox to the same tenant. To learn how to include contexts in workflow triggers using the Novu SDKs, see [Contexts](/platform/concepts/contexts).
+To learn how to include contexts in workflow triggers using the Novu SDKs, see [Contexts](/platform/concepts/contexts).
 
 ## Switch between contexts
 
@@ -108,49 +90,36 @@ In applications where subscribers can switch between organizations, workspaces, 
 
 For example, consider a project management application where a subscriber belongs to both the Engineering and Design workspaces.
 
-Create a reusable component that accepts the subscriber ID and the active workspace ID:
+Create a reusable component that accepts the active workspace ID:
 
 ```tsx
 import { Inbox } from '@novu/react';
 
-type WorkspaceInboxProps = {
-  subscriberId: string;
-  workspaceId: string;
-};
-
-export function WorkspaceInbox({
-  subscriberId,
-  workspaceId,
-}: WorkspaceInboxProps) {
+export function WorkspaceInbox({ workspaceId }: { workspaceId: string }) {
   return (
     <Inbox
-      applicationIdentifier="APPLICATION_IDENTIFIER"
-      subscriberId={subscriberId}
-      context={{
-        tenant: workspaceId,
-      }}
+      applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+      tokenEndpoint="/api/novu-token"
+      context={{ tenant: workspaceId }}
     />
   );
 }
 ```
 
-Pass the current subscriber ID and active workspace ID when rendering the component:
+Pass the active workspace ID when rendering the component:
 
 ```tsx
-<WorkspaceInbox
-  subscriberId={currentUser.id}
-  workspaceId={activeWorkspace.id}
-/>
+<WorkspaceInbox workspaceId={activeWorkspace.id} />
 ```
 
-In this example, `currentUser` and `activeWorkspace` represent the authenticated user and selected workspace in your application.
+In this example, `activeWorkspace` represents the selected workspace in your application.
 
-When the subscriber switches from the Engineering workspace to the Design workspace, update `activeWorkspace.id`. The Inbox updates its notification feed to match the new context.
+When the subscriber switches from the Engineering workspace to the Design workspace, update `activeWorkspace.id`. The SDK asks your token route for a token for the new workspace, and the Inbox updates its notification feed to match the new context. In `@novu/js`, call `novu.changeContext()` instead.
 
-The subscriber ID remains unchanged across workspaces.
+The subscriber stays the same across workspaces. Your token route decides who the subscriber is.
 
 <Warning>
-  Before deploying this implementation to production, verify the subscriber's access to the requested workspace and generate the corresponding authentication hashes on your backend.
+  Your token route must verify the subscriber's access to the requested workspace before it signs the context. If it answers `403`, the SDK signs out until the next context change or `signIn()`.
 
   See [How to secure your context](#how-to-secure-your-context).
 </Warning>
@@ -173,140 +142,59 @@ For more information, see [Context-specific preferences](/platform/concepts/pref
 
 ## How to secure your context
 
-The `context` prop is set on the client. Without additional security, a user could modify the context to attempt to access notifications associated with another organization or workspace.
+The `context` prop is set on the client. Without additional security, a user could modify the context to attempt to access notifications associated with another organization or workspace. A subscriber token stops that: the token carries the context, and the browser can't change it.
 
-Use HMAC authentication to verify both the subscriber's identity and the context passed to the Inbox.
+Your application is responsible for authenticating users and verifying their access to the requested context before it creates the token.
 
-Your application is responsible for authenticating users and verifying their access to the requested context before generating authentication hashes.
+### Sign the context into a subscriber token
 
-When HMAC authentication is enabled on your In-App integration, the following requirements apply:
+1. Pass only the context IDs to `NovuProvider` or `Inbox`, together with `tokenEndpoint` or `getToken`.
+2. The SDK sends the IDs to your token route: `{ "context": { "tenant": "acme-corp" } }`.
+3. Your route authenticates the user from your app's own session, and checks that the user may use every context ID in the request, not only `tenant`. It creates the token for the checked IDs, or answers `403`.
+4. Your route sets context `data` when it creates the token. The browser can't send `data`.
 
-| Inbox configuration | Required authentication hashes |
-| --- | --- |
-| Without a context | `subscriberHash` |
-| With a context | `subscriberHash` and `contextHash` |
+```tsx title="components/Notifications.tsx"
+import { Inbox, NovuProvider } from '@novu/react';
 
-The `subscriberHash` authenticates the subscriber identity, while the `contextHash` verifies the context object passed to the Inbox.
-
-Context authentication and notification filtering use different matching rules:
-
-- **Notification filtering:** Matches context types and IDs.
-- **Context authentication:** Verifies the exact context object, including any nested `data` fields.
-
-Generate the `contextHash` using the same context object that you pass to the Inbox.
-
-### Step 1: Generate authentication hashes on your backend
-
-Before generating authentication hashes:
-
-1. Authenticate the user.
-2. Verify that the user has access to the requested organization, workspace, or other context.
-3. Construct the context object using verified application data.
-
-Install the canonical JSON package:
-
-```bash
-npm install @tufjs/canonical-json
+<NovuProvider
+  applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
+  tokenEndpoint="/api/novu-token"
+  context={{ tenant: 'acme-corp' }}
+>
+  <Inbox />
+</NovuProvider>
 ```
 
-Use `canonicalize` to serialize the context object consistently before generating the hash. Canonical serialization ensures that differences in object key order and JSON formatting don't affect the generated hash.
-
-The following example generates authentication hashes for a subscriber and tenant context:
-
-```ts title="utils/context-hash.ts"
-import { createHmac } from 'node:crypto';
-import { canonicalize } from '@tufjs/canonical-json';
-
-export function generateInboxCredentials(
-  subscriberId: string,
-  workspaceId: string,
-) {
-  const secretKey = process.env.NOVU_SECRET_KEY;
-
-  if (!secretKey) {
-    throw new Error('NOVU_SECRET_KEY is not configured');
-  }
-
-  const context = {
-    tenant: workspaceId,
-  };
-
-  const subscriberHash = createHmac('sha256', secretKey)
-    .update(subscriberId)
-    .digest('hex');
-
-  const contextHash = createHmac('sha256', secretKey)
-    .update(canonicalize(context))
-    .digest('hex');
-
-  return {
-    subscriberId,
-    subscriberHash,
-    context,
-    contextHash,
-  };
+```ts title="app/api/novu-token/route.ts"
+const organization = await findOrganization(user, body.context.tenant);
+if (!organization) {
+  return Response.json({ error: 'Forbidden' }, { status: 403 });
 }
+
+const { result } = await novu.subscribers.tokens.create(
+  {
+    context: {
+      tenant: {
+        id: organization.id,
+        data: { name: organization.name, plan: organization.plan },
+      },
+    },
+  },
+  user.id
+);
 ```
 
-Call this function from your backend after authenticating the user and verifying their access to the requested workspace.
-
-Return the generated credentials to your frontend.
-
-<Warning>
-  Generate authentication hashes on your backend using your Novu secret key. Never expose the secret key in client-side code.
-
-  Don't generate a `subscriberHash` or `contextHash` for a user or context that the requesting user isn't authorized to access.
-</Warning>
-
-### Step 2: Pass the authentication hashes to the Inbox
-
-Use the credentials returned by your backend to initialize the Inbox:
-
-```tsx title="components/InboxWithContextHash.tsx"
-import { Inbox } from '@novu/react';
-
-type InboxCredentials = {
-  subscriberId: string;
-  subscriberHash: string;
-  context: {
-    tenant: string;
-  };
-  contextHash: string;
-};
-
-export function InboxWithContextHash({
-  credentials,
-}: {
-  credentials: InboxCredentials;
-}) {
-  return (
-    <Inbox
-      applicationIdentifier="APPLICATION_IDENTIFIER"
-      subscriberId={credentials.subscriberId}
-      subscriberHash={credentials.subscriberHash}
-      context={credentials.context}
-      contextHash={credentials.contextHash}
-    />
-  );
-}
-```
-
-Pass the context object returned by your backend directly to the Inbox. Don't modify the context after generating its hash.
-
-When a subscriber switches contexts:
-
-1. Request updated Inbox credentials from your backend.
-2. Verify the subscriber's access to the requested context on your backend.
-3. Generate a new `contextHash` for the requested context.
-4. Initialize the Inbox with the updated context and authentication hashes.
-
-The subscriber's identity remains the same, but the context and its corresponding hash change.
+Sending `data` replaces the context's stored data, the same way a trigger does. When the user switches organizations, change the `context` prop, or call `novu.changeContext()` in `@novu/js`. The SDK asks your route for a new token. For the full route, see [Switch organizations](/platform/sdks/authenticate-subscribers#switch-organizations) and [Set context data](/platform/sdks/authenticate-subscribers#set-context-data).
 
 <Important>
-  Context authentication verifies the signed context provided by your application. Your backend must still determine which organizations, workspaces, or other contexts a subscriber can access.
+  The token proves which context your route signed. Your backend must still determine which organizations, workspaces, or other contexts a subscriber can access.
 </Important>
 
-For instructions on enabling HMAC authentication for your In-App integration, see [Prepare for Production](/platform/inbox/prepare-for-production).
+<div id="legacy-secure-your-context-with-contexthash" />
+
+### Deprecated: `contextHash`
+
+`contextHash` is deprecated. It works only in environments that don't require signed subscriber tokens. To move to tokens, follow [Migrate from HMAC to subscriber tokens](/platform/sdks/authenticate-subscribers/migrate-from-hmac). The hash setup is in the [deprecated HMAC reference](/platform/sdks/authenticate-subscribers/migrate-from-hmac#deprecated-hmac-reference).
 
 ## Frequently asked questions
 
@@ -321,7 +209,7 @@ For instructions on enabling HMAC authentication for your In-App integration, se
     1. Check the context included in the workflow trigger.
     2. Verify that the Inbox uses the same set of context types and IDs.
     3. If you triggered the workflow without a context, initialize the Inbox without a `context` prop.
-    4. If the subscriber switched contexts, verify that the Inbox uses the updated context and, when HMAC authentication is enabled, the corresponding `contextHash`.
+    4. If the subscriber switched contexts, verify that the Inbox uses the updated context, and that your token route answered with a token for it.
 
     See [How context works in the Inbox](#how-context-works-in-the-inbox) for examples of matching and non-matching contexts.
   </Accordion>
@@ -331,7 +219,7 @@ For instructions on enabling HMAC authentication for your In-App integration, se
 
     For example, an Inbox initialized with `{ tenant: { id: "engineering" } }` displays notifications triggered with `{ tenant: { id: "engineering", data: { name: "Engineering" } } }`.
 
-    However, when using `contextHash`, generate the hash from the exact context object passed to the Inbox, including any nested `data` fields.
+    You pass only context IDs to the Inbox. Your token route sets `data` when it creates the token.
   </Accordion>
 
   <Accordion title="Can the same subscriber have separate notification feeds across multiple contexts?">
@@ -341,9 +229,9 @@ For instructions on enabling HMAC authentication for your In-App integration, se
   </Accordion>
 
   <Accordion title="Do I need to create a context before initializing the Inbox?">
-    No. Novu creates the context during Inbox initialization if it doesn't already exist.
+    No. Your token route creates the context when it creates the subscriber token, if it doesn't already exist.
 
-    If the context exists, Novu reuses it without modifying its stored metadata.
+    If the context exists and the route sends only its ID, Novu keeps its stored metadata.
 
     See [Context creation during Inbox initialization](#context-creation-during-inbox-initialization).
   </Accordion>

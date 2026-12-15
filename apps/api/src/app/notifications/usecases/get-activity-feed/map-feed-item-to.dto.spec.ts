@@ -34,6 +34,25 @@ describe('mapFeedItemToDto', () => {
     expect(mapFeedItemToDto(entity).overrides).to.equal(undefined);
   });
 
+  it("returns each job's step identifier and name", () => {
+    const entity = {
+      _id: 'notification-id',
+      jobs: [
+        {
+          _id: 'job-id',
+          type: StepTypeEnum.EMAIL,
+          executionDetails: [],
+          step: { _id: 'step-id', stepId: 'email-step', name: 'Email' },
+        },
+      ],
+    } as unknown as NotificationFeedItemEntity;
+
+    const step = mapFeedItemToDto(entity).jobs?.[0]?.step;
+
+    expect(step?.stepId).to.equal('email-step');
+    expect(step?.name).to.equal('Email');
+  });
+
   it('maps nested step filter groups in filter children without throwing', () => {
     const entity = {
       _id: 'notification-id',
