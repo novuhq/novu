@@ -322,25 +322,25 @@ As you onboard additional tenants, you can continue to reuse the existing workfl
 
 To display notifications for a specific tenant, pass the tenant context to the Inbox component.
 
-For example, the following React component uses the subscriber's ID and the active tenant's ID to scope the Inbox:
+For example, the following React component scopes the Inbox to the active tenant. The Inbox signs in through your token route, so it passes only the tenant ID:
 
 ```tsx
 import { Inbox } from "@novu/react";
 
-function TenantInbox({ userId, tenantId }) {
+function TenantInbox({ tenantId }: { tenantId: string }) {
   return (
     <Inbox
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      subscriberId={userId}
-      context={{
-        tenant: tenantId,
-      }}
+      tokenEndpoint="/api/novu-token"
+      context={{ tenant: tenantId }}
     />
   );
 }
 ```
 
-When the subscriber switches tenants in your application, update the `tenantId` passed to the component. Novu refetches notifications and reconnects the real-time connection using the new context.
+Your token route at `/api/novu-token` checks that the user belongs to the tenant, signs it into the subscriber token, and sets the tenant's `data`. See [Switch organizations](/platform/sdks/authenticate-subscribers#switch-organizations).
+
+When the subscriber switches tenants in your application, update the `tenantId` passed to the component. Novu asks your token route for a token for the new tenant, refetches notifications, and reconnects the real-time connection using the new context.
 
 For example, when the subscriber switches from Acme to Globex, the Inbox displays notifications associated with the Globex context.
 
@@ -348,7 +348,7 @@ The Inbox context must match the context used when triggering the workflow. See 
 
 You can also retrieve context-specific notifications using Novu's headless hooks or subscriber-facing APIs when building a custom notification center.
 
-Before deploying a tenant-scoped Inbox to production, secure the context using `contextHash`. See [Security and tenant authorization](#security-and-tenant-authorization).
+Your token route decides which tenants a subscriber can open. See [Security and tenant authorization](#security-and-tenant-authorization).
 
 ### 4. Personalize content per tenant
 
@@ -509,39 +509,34 @@ See [Scope the Inbox with contexts](/platform/inbox/configuration/inbox-with-con
 
 Your application is responsible for authenticating subscribers and determining which tenants they can access.
 
-Because the Inbox's `context` prop is set on the client, a user could attempt to modify it to access notifications associated with another tenant.
+Because the Inbox's `context` prop is set on the client, a user could attempt to modify it to access notifications associated with another tenant. The Inbox sends only the tenant ID it asks for, and your token route decides:
 
-To secure tenant-scoped notifications in production:
+1. Authenticate the subscriber on your backend, from your app's own session.
+2. Verify that the subscriber has permission to access every requested context, not only `tenant`.
+3. Create the subscriber token with the checked context, and any tenant `data` your server owns. Answer `403` for a context the subscriber can't use.
 
-1. Enable HMAC authentication on your Novu In-App integration.
-2. Authenticate the subscriber on your backend.
-3. Verify that the subscriber has permission to access the requested tenant.
-4. Generate the `subscriberHash` and `contextHash` on your backend.
-5. Return the verified subscriber identity, context, and hashes to your frontend.
+```ts title="app/api/novu-token/route.ts"
+const { context } = await request.json().catch(() => ({}));
+const tenantId = context?.tenant;
+if (tenantId && !(await userBelongsToTenant(user, tenantId))) {
+  return new Response(null, { status: 403 });
+}
 
-Pass these values when initializing the Inbox:
+const { result } = await novu.subscribers.tokens.create(
+  tenantId ? { context: { tenant: tenantId } } : {},
+  user.id
+);
 
-```tsx
-<Inbox
-  applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-  subscriberId={credentials.subscriberId}
-  subscriberHash={credentials.subscriberHash}
-  context={credentials.context}
-  contextHash={credentials.contextHash}
-/>
+return Response.json({ token: result.token });
 ```
 
-The `subscriberHash` verifies the subscriber's identity, while the `contextHash` verifies the context object supplied to the Inbox.
-
-When generating the `contextHash`, sign the exact context object passed to the Inbox, including any metadata it contains.
-
-When a subscriber switches tenants, verify their access to the new tenant and generate the corresponding credentials before initializing the Inbox with the new context.
+The token carries the subscriber and the context, and the browser can't change either. When a subscriber switches tenants, the Inbox asks your route for a token for the new tenant.
 
 <Warning>
-  Generate authentication hashes on your backend using your Novu secret key. Never expose the secret key in client-side code or issue context credentials without verifying the subscriber's tenant membership.
+  Create subscriber tokens on your backend with your Novu secret key. Never expose the secret key in client-side code, and never sign a context without checking the subscriber's tenant membership.
 </Warning>
 
-For implementation instructions, see [Secure your context](/platform/inbox/configuration/inbox-with-context#how-to-secure-your-context) and [Prepare for Production](/platform/inbox/prepare-for-production).
+For the full route, see [Switch organizations](/platform/sdks/authenticate-subscribers#switch-organizations). Apps that still sign in with deprecated HMAC hashes can follow [Migrate from HMAC](/platform/sdks/authenticate-subscribers/migrate-from-hmac).
 
 ## Frequently asked questions
 
