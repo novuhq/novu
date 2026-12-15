@@ -447,7 +447,7 @@ A roll back helps only while your backend still computes hashes and an app versi
 
 Existing Production environments keep working with hashes until you turn the setting on, and you can turn it off again.
 
-New Production-type environments created after subscriber tokens are turned on for your organization require signed subscriber tokens from the moment they're created. That covers the Production environment of a new organization, and any new environment other than Development, such as Staging. You can't turn the requirement off in the dashboard or through the API: a request to turn it off fails with `403 subscriber_tokens_locked`. Apps that use such an environment must use subscriber tokens from day one. In an emergency, Novu support can turn the requirement off for you. On self-hosted Novu, unset the environment's `subscriberTokens` field in MongoDB.
+New Production-type environments created after subscriber tokens are turned on for your organization require signed subscriber tokens from the moment they're created. That covers the Production environment of a new organization, and any new environment other than Development, such as Staging. You can't turn the requirement off in the dashboard or through the API: a request to turn it off fails with `403 subscriber_tokens_locked`. Apps that use such an environment must use subscriber tokens from day one.
 
 Development environments don't require tokens by default. Turn the setting on there to test your app before you deploy it.
 

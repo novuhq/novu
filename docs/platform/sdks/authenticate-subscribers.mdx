@@ -1052,7 +1052,7 @@ Each change reaches every Novu server within about a minute.
 How it applies depends on the environment:
 
 - **Development environments** don't require tokens by default. They accept a plain subscriber ID, so you can build before your token route exists. Turn the setting on to test your token setup before you deploy it.
-- **Production environments created after subscriber tokens are turned on for your organization** require tokens from the moment they're created, and you can't turn the requirement off in the dashboard or through the API. This covers the Production environment of a new organization and every new environment of Production type, such as `Staging`. Every environment whose name isn't `Development` has Production type. Turning the requirement off fails with `403 subscriber_tokens_locked`. Their **Signed subscriber tokens** card shows **Required** instead of a switch, and a **Copy setup prompt** button that copies an AI prompt for the token setup. On Novu Cloud, contact Novu support if you must unlock one in an emergency. On self-hosted Novu, unset the environment's `subscriberTokens` field in MongoDB.
+- **Production environments created after subscriber tokens are turned on for your organization** require tokens from the moment they're created, and you can't turn the requirement off in the dashboard or through the API. This covers the Production environment of a new organization and every new environment of Production type, such as `Staging`. Every environment whose name isn't `Development` has Production type. Turning the requirement off fails with `403 subscriber_tokens_locked`. Their **Signed subscriber tokens** card shows **Required** instead of a switch, and a **Copy setup prompt** button that copies an AI prompt for the token setup.
 - **Existing Production environments** keep the setting off until you turn it on, and you can turn it off again at any time. Turn it on after your token route is deployed.
 
 ### Turn the setting on in an existing Production environment
@@ -1094,7 +1094,7 @@ In a Production environment that doesn't require tokens yet, members who can edi
 | `403` | `topic_grant_invalid` | Subscribe | The grant is malformed, or is for another subscriber or topic. | Create the grant with `topic` set to the requested `topicKey`, for the signed-in user. |
 | `403` | `topic_grant_expired` | Subscribe | The grant has expired. | Create a new grant for each request. |
 | `403` | `channels_shared_scope_required` | Shared connection | The token has no `channels:shared` scope. | Add `scope: ['channels:shared']` for admins. |
-| `403` | `subscriber_tokens_locked` | Turning the setting off | The Production environment was created with tokens required. | Keep the setting on. On Novu Cloud, contact Novu support in an emergency. |
+| `403` | `subscriber_tokens_locked` | Turning the setting off | The Production environment was created with tokens required. | Keep the setting on. |
 | `4003` | `subscriber_token_required` | WebSocket | The environment requires tokens. Novu refuses a socket without a token, and closes an open one on its next event. | Sign in with a token. |
 | `503` | `subscriber_tokens_requirement_unavailable` | WebSocket | The socket server couldn't read the setting. | None. The SDK tries again. |
 
