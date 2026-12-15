@@ -1,9 +1,4 @@
-import {
-  type DataPrivacyHideOption,
-  type DataPrivacyPayloadMode,
-  type DataPrivacySettings,
-  PermissionsEnum,
-} from '@novu/shared';
+import { type DataPrivacyHideOption, type DataPrivacyPayloadMode, type DataPrivacySettings } from '@novu/shared';
 import { type ReactNode, useRef, useState } from 'react';
 import { RiArrowRightUpLine, RiTerminalFill } from 'react-icons/ri';
 import { ConfirmationModal } from '@/components/confirmation-modal';
@@ -14,9 +9,8 @@ import { Checkbox } from '@/components/primitives/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/primitives/select';
 import { Switch } from '@/components/primitives/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
-import { useDataPrivacyGate } from '@/hooks/use-data-privacy-gate';
+import { useCanChangeDataPrivacy, useDataPrivacyGate } from '@/hooks/use-data-privacy-gate';
 import { useUpdateDataPrivacySettings } from '@/hooks/use-data-privacy-settings';
-import { useHasPermission } from '@/hooks/use-has-permission';
 import { Code, DataPrivacyInfo } from './data-privacy-info';
 import { DataPrivacySensitiveFields } from './data-privacy-sensitive-fields';
 import {
@@ -80,9 +74,9 @@ function InfoItem({ title, children }: { title: string; children: ReactNode }) {
  * events, so the control lets them through to a wrapper that takes the hover.
  */
 function OwnersAndAdminsOnly({ children }: { children: ReactNode }) {
-  const has = useHasPermission();
+  const canChange = useCanChangeDataPrivacy();
 
-  if (has({ permission: PermissionsEnum.ORG_SETTINGS_WRITE })) {
+  if (canChange) {
     return children;
   }
 
@@ -240,12 +234,11 @@ function HideOptions({
  * write permission see the settings read only.
  */
 function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
-  const has = useHasPermission();
+  const isReadOnly = !useCanChangeDataPrivacy();
   const updateSettings = useUpdateDataPrivacySettings();
   const [draft, setDraft] = useState<DataPrivacySettings | null>(null);
   // Filter's new value while its confirmation is open; the switch shows it until it's confirmed or cancelled.
   const [pendingFilter, setPendingFilter] = useState<boolean | null>(null);
-  const isReadOnly = !has({ permission: PermissionsEnum.ORG_SETTINGS_WRITE });
   const form = getDataPrivacyForm({ saved, draft, pendingFilter });
   const isDirty = isDataPrivacyFormDirty(draft, saved);
   const disabled = isReadOnly || updateSettings.isPending;

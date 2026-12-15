@@ -1,9 +1,11 @@
+import { useAuth } from '@clerk/react';
 import {
   ApiServiceLevelEnum,
   type DataPrivacySettings,
   FeatureFlagsKeysEnum,
   FeatureNameEnum,
   getFeatureForTierAsBoolean,
+  PermissionsEnum,
 } from '@novu/shared';
 import { IS_CLOUD, IS_SELF_HOSTED_CE } from '@/config';
 import { useDataPrivacySettings } from '@/hooks/use-data-privacy-settings';
@@ -45,4 +47,17 @@ export function useDataPrivacyGate(): DataPrivacyGate {
   }
 
   return { state: 'open', settings: settingsQuery.data };
+}
+
+/**
+ * Whether the signed-in member can change Data privacy: Owners and Admins, who hold the org settings write permission.
+ * It asks for the member's own permission, not `useHasPermission`, which lets everyone through wherever the dashboard
+ * thinks RBAC is off and misses self-hosted Enterprise, where the flag alone turns it on. The gate only opens once the
+ * API saw RBAC on, so this is all that decides. `@clerk/react` is Clerk on Cloud and Better Auth on self-hosted
+ * Enterprise; both answer from the member's role, as the API does.
+ */
+export function useCanChangeDataPrivacy(): boolean {
+  const { has, isLoaded } = useAuth();
+
+  return isLoaded && has({ permission: PermissionsEnum.ORG_SETTINGS_WRITE });
 }

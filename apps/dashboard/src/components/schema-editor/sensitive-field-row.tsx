@@ -1,9 +1,8 @@
-import { PermissionsEnum } from '@novu/shared';
 import { RiArrowRightUpLine, RiEyeLine } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
 import { Code, DataPrivacyInfo } from '@/components/settings/data-privacy-info';
 import { DATA_PRIVACY_SETTINGS_ANCHOR } from '@/components/settings/data-privacy-settings-utils';
-import { useHasPermission } from '@/hooks/use-has-permission';
+import { useCanChangeDataPrivacy } from '@/hooks/use-data-privacy-gate';
 import { type SensitivePropertyMatch, useSensitiveFieldMatch } from '@/hooks/use-sensitive-field-match';
 import { ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
@@ -67,13 +66,11 @@ function SettingsLink() {
  */
 export function SensitiveFieldRow({ propertyPath }: { propertyPath: readonly string[] }) {
   const { isInUse, match } = useSensitiveFieldMatch(propertyPath);
-  const has = useHasPermission();
+  const canManage = useCanChangeDataPrivacy();
 
   if (!isInUse) {
     return null;
   }
-
-  const canManage = has({ permission: PermissionsEnum.ORG_SETTINGS_WRITE });
 
   return (
     <div className="flex flex-col gap-0.5 py-1">
@@ -110,7 +107,7 @@ export function SensitiveFieldNudge({
   className?: string;
 }) {
   const { match } = useSensitiveFieldMatch(propertyPath);
-  const has = useHasPermission();
+  const canManage = useCanChangeDataPrivacy();
 
   if (!match) {
     return null;
@@ -122,7 +119,7 @@ export function SensitiveFieldNudge({
       <span className="min-w-0 truncate">
         <SensitiveMatchText match={match} />
       </span>
-      {has({ permission: PermissionsEnum.ORG_SETTINGS_WRITE }) && <SettingsLink />}
+      {canManage && <SettingsLink />}
     </div>
   );
 }
