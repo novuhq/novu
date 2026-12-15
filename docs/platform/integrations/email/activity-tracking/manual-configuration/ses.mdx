@@ -43,7 +43,7 @@ First, you need to create a dedicated IAM user in AWS that Novu will use to inte
 Now, use the keys you just downloaded to connect your SES account to Novu.
 
 1. In the Novu dashboard, go to the Integration Store.
-2. Click **Connect provider** and select **SES**.
+2. Click **Add provider** and select **SES**.
 3. Under **Delivery Provider Credentials**, open the .csv file you downloaded in [Step 2](/platform/integrations/email/activity-tracking/manual-configuration/ses#step-2-generate-access-keys).
 4. Copy the **Access key** into the **Access key ID** field.
 5. Copy the **Secret access key** into the **Secret access key** field.
@@ -67,7 +67,7 @@ Next, you'll set up an SNS (Simple Notification Service) topic to receive events
 
 1. On the topic's page, click **Create subscription**.
   ![Create subscription](/images/channels-and-providers/email/activity-tracking/ses/subscription.png)
-2. In another browser tab, return to your **SES integration settings in Novu**. To open them, go to the Integrations Store and click the card of the SES integration you created in [Step 3](/platform/integrations/email/activity-tracking/manual-configuration/ses#step-3-set-up-the-ses-integration-in-novu). Enable the **Email Activity Tracking** toggle.
+2. In another browser tab, return to your **SES integration settings in Novu**. To open them, go to the Integration Store and click the card of the SES integration you created in [Step 3](/platform/integrations/email/activity-tracking/manual-configuration/ses#step-3-set-up-the-ses-integration-in-novu). Enable the **Email Activity Tracking** toggle.
 3. Copy the **Inbound Webhook URL** it provides.
   ![Inbound Webhook URL](/images/channels-and-providers/email/activity-tracking/ses/ses-inbound-webhook.png)
 4. Go back to your AWS SNS subscription page.

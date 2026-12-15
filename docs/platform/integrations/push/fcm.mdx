@@ -43,16 +43,46 @@ Get your project's service account credentials from the Firebase Console.
 
 ## Step 2: Connect FCM to Novu
 
-Add the credentials to your FCM integration in the Novu dashboard.
+Add the service account key to an FCM integration in the Novu dashboard. FCM has two setup modes. **Quick setup** takes the JSON file as it is, and **Manual** lets you paste its content.
 
-1. Log in to the Novu dashboard.
-2. Navigate to the **Integration Store**.
-3. Click **Connect provider**.
-4. Click the **Push** tab, then select **Firebase Cloud Messaging (FCM)**.
-5. Open the JSON file you downloaded from Firebase in [Step 1](/platform/integrations/push/fcm#step-1-generate-your-service-account-key-from-firebase).
-6.  Copy the entire content of the JSON file and paste it into the **Service Account** field in the FCM integration modal.
-![FCM integration](/images/channels-and-providers/push/fcm-integration.png)
-7.  Click **Create Integration** to save the integration.
+<Steps>
+  <Step title="Open the FCM setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-push-fcm) and click **Add provider**. Search for **Firebase Cloud Messaging** and select it.
+
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
+  </Step>
+  <Step title="Generate a private key in Firebase">
+    If you have not downloaded the service account key yet, click **Open Firebase console** and follow [Step 1](#step-1-generate-your-service-account-key-from-firebase).
+  </Step>
+  <Step title="Add the service account key">
+    <Tabs>
+      <Tab title="Quick setup">
+        Drop the JSON file you downloaded from Firebase on **Service account file**, or click to choose it. Novu reads the Firebase project from the file.
+      </Tab>
+      <Tab title="Manual">
+        Open the JSON file, copy its entire content, including the private key, and paste it into the **Service Account** field.
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Track delivery and opens (optional)">
+    Leave **Push Activity Tracking** on to see delivered and opened events in the Activity Feed. Every push carries `__nvMessageId`. After you connect, your app reports events to Novu with the Environment ID and Integration ID shown on the integration. See [Activity tracking](#activity-tracking).
+  </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
+
+    To change the integration name or identifier before connecting, open **Advanced settings**.
+  </Step>
+</Steps>
+
+<Frame>
+  <img src="/images/channels-and-providers/push/fcm-integration.png" alt="Connect Firebase Cloud Messaging panel in the Novu dashboard with the service account file upload" width="520" />
+</Frame>
+
+To check the key after you connect, open the integration and choose **Verify integration** from its menu.
+
+<Note>
+  After you connect, Novu stores the service account key encrypted and shows it fully masked. To change it later, use **Replace credentials** on the integration. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+</Note>
 
 ## Step 3: Register a subscriber's device token
 
