@@ -68,7 +68,7 @@ export class UpdateDataPrivacySettings {
     };
 
     // The whole settings are written: the dashboard sends the whole form, so the last save wins.
-    const saved = await this.organizationRepository.findOneAndUpdate(
+    const { matched } = await this.organizationRepository.update(
       { _id: command.organizationId },
       {
         $set: {
@@ -78,11 +78,10 @@ export class UpdateDataPrivacySettings {
             updatedAt: new Date().toISOString(),
           },
         },
-      },
-      { new: true, projection: 'dataPrivacySettings' }
+      }
     );
 
-    if (!saved) {
+    if (!matched) {
       throw new NotFoundException('Organization not found');
     }
 
@@ -101,7 +100,7 @@ export class UpdateDataPrivacySettings {
       wordsRemoved: countMissing(before.sensitiveFields, after.sensitiveFields),
     });
 
-    return resolveDataPrivacySettings(saved.dataPrivacySettings);
+    return after;
   }
 }
 

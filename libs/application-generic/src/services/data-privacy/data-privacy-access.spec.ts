@@ -40,18 +40,18 @@ const ALL_ON = {
   [FeatureFlagsKeysEnum.IS_RBAC_ENABLED]: true,
 };
 
+const originalEnv = { ...process.env };
+
+beforeEach(() => {
+  process.env.NOVU_ENTERPRISE = 'true';
+  delete process.env.IS_SELF_HOSTED;
+});
+
+afterEach(() => {
+  process.env = { ...originalEnv };
+});
+
 describe('checkDataPrivacyAccess', () => {
-  const originalEnv = { ...process.env };
-
-  beforeEach(() => {
-    process.env.NOVU_ENTERPRISE = 'true';
-    delete process.env.IS_SELF_HOSTED;
-  });
-
-  afterEach(() => {
-    process.env = { ...originalEnv };
-  });
-
   it('is enabled for an Enterprise organization with the flag and RBAC on', async () => {
     const { dependencies } = createDependencies({ flags: ALL_ON, apiServiceLevel: ApiServiceLevelEnum.ENTERPRISE });
 
@@ -121,17 +121,6 @@ describe('checkDataPrivacyAccess', () => {
 });
 
 describe('assertDataPrivacyEnabled', () => {
-  const originalEnv = { ...process.env };
-
-  beforeEach(() => {
-    process.env.NOVU_ENTERPRISE = 'true';
-    delete process.env.IS_SELF_HOSTED;
-  });
-
-  afterEach(() => {
-    process.env = { ...originalEnv };
-  });
-
   /** The status and message the assert throws with. */
   async function getRefusal(assertion: Promise<void>) {
     const error = await assertion.then(
