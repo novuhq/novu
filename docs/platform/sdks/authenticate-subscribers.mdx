@@ -18,7 +18,7 @@ Every Novu frontend component signs in this way:
 You need `@novu/js`, `@novu/react`, `@novu/nextjs`, or `@novu/react-native` at the latest version in the browser, and a server that can call the Novu API with your secret key. If your app uses `subscriberHash` today, follow [Migrate from HMAC to subscriber tokens](/platform/sdks/authenticate-subscribers/migrate-from-hmac).
 
 <Note>
-  Subscriber tokens are rolling out on Novu Cloud. If the **Signed subscriber tokens** card doesn't appear on your **API Keys** page, or your token route gets `403 subscriber_tokens_disabled`, they aren't turned on for your organization yet. Contact Novu support to get access.
+  Subscriber tokens are rolling out on Novu Cloud. If the **Signed subscriber tokens** card doesn't appear on your **API Keys** page, or your token route gets `403 subscriber_tokens_disabled`, they aren't turned on for your organization yet. Contact Novu support to get access. On self-hosted Novu, see [Subscriber tokens on self-hosted Novu](/community/self-hosting-novu/subscriber-tokens).
 </Note>
 
 <Prompt description="Sign the Novu Inbox in with subscriber tokens" icon="sparkles" actions={["copy", "cursor"]}>
@@ -1085,7 +1085,7 @@ In a Production environment that doesn't require tokens yet, members who can edi
 | Status | Error | Where | Meaning | Fix |
 | --- | --- | --- | --- | --- |
 | `422` | Validation error | Token request | The body has an unknown field, a bad value, or `topic` combined with login fields. | Send only the fields in the [field table](#create-a-token-in-your-server-language). |
-| `403` | `subscriber_tokens_disabled` | Token request, new session | Subscriber tokens aren't turned on for your organization yet. | Contact Novu support to get access. |
+| `403` | `subscriber_tokens_disabled` | Token request, new session | Subscriber tokens aren't turned on for your organization yet. | Contact Novu support to get access. On self-hosted Novu, turn on `IS_SUBSCRIBER_TOKENS_ENABLED`. See [Subscriber tokens on self-hosted Novu](/community/self-hosting-novu/subscriber-tokens). |
 | `403` | `subscriber_token_required` | New session | The environment requires signed subscriber tokens, and the browser sent no token. A valid HMAC hash doesn't help. The SDK logs `[Novu] Inbox session refused.` and returns a `SubscriberTokenRequiredError`. See [When Novu refuses a session without a token](#when-novu-refuses-a-session-without-a-token). | Pass `tokenEndpoint` or `getToken`. |
 | `401` | `subscriber_token_required` | Any request on an existing session | The environment now requires tokens, and the session started without one. | Reload the page with a version of your app that uses tokens. |
 | `401` | `subscriber_token_invalid` | New session | The token is malformed, was signed for another environment, or isn't a login token. | Create the token with the secret key of the same environment as the `applicationIdentifier`. |

@@ -4,7 +4,7 @@ sidebarTitle: 'Subscriber tokens'
 description: 'Turn on signed subscriber tokens on a self-hosted Novu deployment: the minimum version, the feature flag, the ws service, the signing key, key rotation, and locked Production environments.'
 ---
 
-Subscriber tokens let your backend prove to Novu which subscriber uses the Inbox, the connect buttons, and Web Chat. Your backend calls `POST /v2/subscribers/{subscriberId}/tokens` with your secret key, and the Inbox gets the token through its `tokenEndpoint` or `getToken` option.
+Subscriber tokens let your backend prove to Novu which subscriber uses the Inbox, the connect buttons, and Web Chat. To add the token route to your app, see [Authenticate subscribers](/platform/sdks/authenticate-subscribers). To move an app that uses HMAC hashes, see [Migrate from HMAC](/platform/sdks/authenticate-subscribers/migrate-from-hmac).
 
 This page covers what differs on a self-hosted Community or Enterprise deployment.
 
