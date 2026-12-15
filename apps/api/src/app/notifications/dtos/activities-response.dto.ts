@@ -173,6 +173,12 @@ export class ActivityNotificationStepResponseDto {
   @ApiPropertyOptional({ description: 'The name of the step', type: String })
   name?: string;
 
+  @ApiPropertyOptional({
+    description: 'The step identifier within its workflow, e.g. email-step',
+    type: String,
+  })
+  stepId?: string;
+
   @ApiPropertyOptional({ description: 'The unique identifier for the parent step', type: String })
   _parentId?: string | null;
 }

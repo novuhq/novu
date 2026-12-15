@@ -209,23 +209,57 @@ function pickExecutionDetails(details: JsonRecord[]): JsonRecord[] {
 	return details.filter((detail) => keep.has(detail));
 }
 
-function toStepDetail(step: JsonRecord) {
-	const details = asArray(step.executionDetails)
+/** A run's steps: the jobs of its notification, without the trigger. */
+function runSteps(notification: JsonRecord): JsonRecord[] {
+	return asArray(notification.jobs)
+		.map(asRecord)
+		.filter((job): job is JsonRecord => job !== undefined && job.type !== "trigger");
+}
+
+const ENDED_STEP_STATUSES = new Set(["completed", "failed", "canceled", "merged", "skipped"]);
+
+export type RunStatus = "processing" | "completed" | "error";
+
+/**
+ * A run's status from its steps: processing while a step is pending, queued, running or delayed; error once every
+ * step has ended and one of them failed; otherwise completed.
+ */
+export function runStatus(notification: JsonRecord): RunStatus {
+	const statuses = runSteps(notification).map((job) => String(job.status));
+	if (statuses.some((status) => !ENDED_STEP_STATUSES.has(status))) return "processing";
+
+	return statuses.includes("failed") ? "error" : "completed";
+}
+
+function stepFields(job: JsonRecord) {
+	const step = asRecord(job.step);
+
+	return {
+		status: asString(job.status),
+		stepId: asString(step?.stepId),
+		stepName: asString(step?.name),
+		stepType: asString(job.type),
+	};
+}
+
+function toStepDetail(job: JsonRecord) {
+	const details = asArray(job.executionDetails)
 		.map(asRecord)
 		.filter((detail): detail is JsonRecord => detail !== undefined);
 	const kept = pickExecutionDetails(details);
-	const errorMessage = asString(step.errorMessage);
+	const failure =
+		job.status === "failed"
+			? [...details].reverse().find((detail) => detail.status === "Failed")
+			: undefined;
+	const errorMessage = asString(failure?.detail);
 
 	return {
-		errorCode: asString(step.errorCode),
+		...stepFields(job),
 		errorMessage: errorMessage ? scrub(errorMessage) : undefined,
 		executionDetails: kept.map(toExecutionDetail),
 		executionDetailsOmitted:
 			details.length > kept.length ? details.length - kept.length : undefined,
-		providerId: asString(step.providerId),
-		status: asString(step.status),
-		stepId: asString(step.stepId),
-		stepType: asString(step.stepType),
+		providerId: asString(job.providerId),
 	};
 }
 
@@ -333,49 +367,45 @@ function workflowDashboardPath(workflowId: string | undefined): string | undefin
 	return workflowId ? `/workflows/${encodeURIComponent(workflowId)}` : undefined;
 }
 
-function runFields(run: JsonRecord) {
-	const id = asString(run.id);
-	const subscriberId = asString(run.subscriberId);
+/** The workflow's database _id: `_templateId`, or the populated template's `_id`. */
+function runWorkflowId(notification: JsonRecord): string | undefined {
+	return asString(notification._templateId) ?? asString(asRecord(notification.template)?._id);
+}
+
+/** A workflow run is one notification of `/v1/notifications`: one trigger for one subscriber. */
+function runFields(notification: JsonRecord) {
+	const id = asString(notification._id);
+	const subscriberId = asString(asRecord(notification.subscriber)?.subscriberId);
+	const template = asRecord(notification.template);
+	const trigger = asRecord(asArray(template?.triggers)[0]);
 
 	return {
-		createdAt: asString(run.createdAt),
+		createdAt: asString(notification.createdAt),
 		dashboardPath: runDashboardPath(id),
-		deliveryLifecycleDetail: asString(run.deliveryLifecycleDetail),
-		deliveryLifecycleStatus: asString(run.deliveryLifecycleStatus),
 		id,
-		status: asString(run.status),
+		status: runStatus(notification),
 		subscriberDashboardPath: subscriberId ? subscriberDashboardPath(subscriberId) : undefined,
 		subscriberId,
-		transactionId: asString(run.transactionId),
-		workflowDashboardPath: workflowDashboardPath(asString(run.workflowId)),
-		workflowIdentifier: asString(run.triggerIdentifier),
-		workflowName: asString(run.workflowName),
+		transactionId: asString(notification.transactionId),
+		workflowDashboardPath: workflowDashboardPath(runWorkflowId(notification)),
+		workflowIdentifier: asString(trigger?.identifier),
+		workflowName: asString(template?.name),
 	};
 }
 
-/** One row of `GET /v1/activity/workflow-runs`. */
-export function toRunSummary(run: JsonRecord) {
+/** One notification of `GET /v1/notifications`, without payload, overrides or execution details. */
+export function toRunSummary(notification: JsonRecord) {
 	return {
-		...runFields(run),
-		steps: asArray(run.steps)
-			.map(asRecord)
-			.filter((step): step is JsonRecord => step !== undefined)
-			.map((step) => ({
-				status: asString(step.status),
-				stepId: asString(step.stepId),
-				stepType: asString(step.stepType),
-			})),
+		...runFields(notification),
+		steps: runSteps(notification).map(stepFields),
 	};
 }
 
-/** `GET /v1/activity/workflow-runs/:id` without payload, overrides or raw provider data. */
-export function toRunDetail(run: JsonRecord) {
+/** `GET /v1/notifications/:id` without payload, overrides or raw provider data. */
+export function toRunDetail(notification: JsonRecord) {
 	return {
-		run: { ...runFields(run), workflowId: asString(run.workflowId) },
-		steps: asArray(run.steps)
-			.map(asRecord)
-			.filter((step): step is JsonRecord => step !== undefined)
-			.map(toStepDetail),
+		run: { ...runFields(notification), workflowId: runWorkflowId(notification) },
+		steps: runSteps(notification).map(toStepDetail),
 	};
 }
 
