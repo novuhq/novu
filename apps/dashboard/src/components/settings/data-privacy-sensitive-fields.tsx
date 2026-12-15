@@ -352,8 +352,8 @@ function AddSensitiveField({
 
 /**
  * The Sensitive fields word list in `settings`, the form's: which settings use it, the words with a remove each, and
- * Add. Changes stay in the form until Save changes. Read only, the words show without remove buttons or Add; `disabled` holds
- * changes while a save runs.
+ * Add. Changes stay in the form until Save changes. Read only, the words show without remove buttons or Add;
+ * `disabled` holds changes while a save runs.
  */
 export function DataPrivacySensitiveFields({
   settings,

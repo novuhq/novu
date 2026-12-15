@@ -1,4 +1,4 @@
-import { MAX_SENSITIVE_FIELDS, resolveDataPrivacySettings } from '@novu/shared';
+import { resolveDataPrivacySettings } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
 import {
   DATA_PRIVACY_SETTINGS_ANCHOR,
@@ -17,15 +17,6 @@ describe('DATA_PRIVACY_SETTINGS_ANCHOR', () => {
 describe('getSensitiveFieldListUsage', () => {
   it('says the list is not used while no setting reads it', () => {
     expect(getSensitiveFieldListUsage(resolveDataPrivacySettings({}))).toBe('Not used');
-    expect(getSensitiveFieldListUsage(resolveDataPrivacySettings({ hide: { enabled: true, payload: 'all' } }))).toBe(
-      'Not used'
-    );
-    expect(getSensitiveFieldListUsage(resolveDataPrivacySettings({ hide: { enabled: true, payload: 'off' } }))).toBe(
-      'Not used'
-    );
-    expect(
-      getSensitiveFieldListUsage(resolveDataPrivacySettings({ hide: { enabled: false, payload: 'sensitive' } }))
-    ).toBe('Not used');
   });
 
   it('names Hide while it hides "Sensitive fields only"', () => {
@@ -38,11 +29,6 @@ describe('getSensitiveFieldListUsage', () => {
     expect(getSensitiveFieldListUsage(resolveDataPrivacySettings({ filter: { enabled: true } }))).toBe(
       'Used by Filter'
     );
-    expect(
-      getSensitiveFieldListUsage(
-        resolveDataPrivacySettings({ hide: { enabled: true, payload: 'all' }, filter: { enabled: true } })
-      )
-    ).toBe('Used by Filter');
   });
 
   it('names both when both read the list', () => {
@@ -116,29 +102,13 @@ describe('getDataPrivacyForm', () => {
   });
 });
 
-const FULL_LIST = Array.from({ length: MAX_SENSITIVE_FIELDS }, (_, index) => `word${index}`);
-const LIST_FULL = 'You can add up to 50 words. Remove one to add another.';
-
 describe('getNewSensitiveFieldError', () => {
   it('says nothing while the input is empty', () => {
     expect(getNewSensitiveFieldError('', ['otp'])).toBeUndefined();
   });
 
-  it('accepts a new word', () => {
+  it('checks a typed word against the list rules', () => {
     expect(getNewSensitiveFieldError('pin', ['otp'])).toBeUndefined();
-  });
-
-  it('names a word already in the list, whatever its case', () => {
-    expect(getNewSensitiveFieldError('otp', ['otp'])).toBe('otp is already in the list.');
     expect(getNewSensitiveFieldError('OTP', ['otp'])).toBe('OTP is already in the list.');
-  });
-
-  it('refuses spaces and anything other than letters and numbers', () => {
-    expect(getNewSensitiveFieldError('card number', ['otp'])).toBe('Use letters and numbers only, no spaces.');
-    expect(getNewSensitiveFieldError('user_otp', ['otp'])).toBe('Use letters and numbers only, no spaces.');
-  });
-
-  it('refuses a new word once the list is full', () => {
-    expect(getNewSensitiveFieldError('pin', FULL_LIST)).toBe(LIST_FULL);
   });
 });

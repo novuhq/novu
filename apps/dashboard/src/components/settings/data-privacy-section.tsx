@@ -1,4 +1,4 @@
-import { type DataPrivacyHideOption, type DataPrivacyPayloadMode, type DataPrivacySettings } from '@novu/shared';
+import type { DataPrivacyHideOption, DataPrivacyPayloadMode, DataPrivacySettings } from '@novu/shared';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { type ReactNode, useRef, useState } from 'react';
 import { RiArrowRightUpLine, RiExpandUpDownLine, RiTerminalFill } from 'react-icons/ri';

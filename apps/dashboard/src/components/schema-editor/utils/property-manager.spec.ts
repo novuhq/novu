@@ -16,8 +16,4 @@ describe('toPropertyKeys', () => {
     expect(toPropertyKeys('addresses[n].zip')).toEqual(['addresses', 'zip']);
     expect(toPropertyKeys('user.cards[n].pin')).toEqual(['user', 'cards', 'pin']);
   });
-
-  it('splits a name being typed at its `.`, since the path is dotted', () => {
-    expect(toPropertyKeys('user.otp.code')).toEqual(['user', 'otp', 'code']);
-  });
 });

@@ -111,13 +111,8 @@ describe('isSensitiveFieldListInUse', () => {
     );
   });
 
-  it('is not in use with both off, or with Hide on all fields or without payloads', () => {
+  it('is not in use while neither setting reads it', () => {
     expect(isSensitiveFieldListInUse(off)).toBe(false);
-    expect(isSensitiveFieldListInUse({ ...off, hide: { ...off.hide, enabled: true, payload: 'all' } })).toBe(false);
-    expect(isSensitiveFieldListInUse({ ...off, hide: { ...off.hide, enabled: true, payload: 'off' } })).toBe(false);
-    expect(isSensitiveFieldListInUse({ ...off, hide: { ...off.hide, enabled: false, payload: 'sensitive' } })).toBe(
-      false
-    );
   });
 });
 

@@ -15,8 +15,8 @@ import { ResendWorkflowRunCommand } from './resend-workflow-run.command';
 
 /**
  * Triggers a stored workflow run again, to the same subscriber with the same payload, overrides and context.
- * The run is read here rather than sent by the dashboard, because the dashboard may only hold the masked
- * values of the organization's Data privacy settings, and resending those would deliver the masks.
+ * The run is read here rather than sent by the dashboard, because the dashboard may only hold the values Hide
+ * replaced with ••••••, and resending those would deliver ••••••.
  */
 @Injectable()
 export class ResendWorkflowRun {
