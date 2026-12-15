@@ -1,3 +1,13 @@
+## v3.22.1 (2026-12-15)
+
+### 🚀 Features
+
+- **js,react:** deprecate hash props in favour of subscriber tokens, do not merge before GA fixes NV-9812 ([#13687](https://github.com/novuhq/novu/pull/13687))
+
+### ❤️ Thank You
+
+- Adam Chmara @ChmaraX
+
 ## v3.22.0 (2026-12-15)
 
 ### 🚀 Features

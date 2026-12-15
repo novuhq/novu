@@ -1,3 +1,14 @@
+## v3.22.1 (2026-12-15)
+
+### 🚀 Features
+
+- **dashboard,shared:** add the agent setup onboarding feature flag fixes NV-9907 ([#13762](https://github.com/novuhq/novu/pull/13762))
+
+### ❤️ Thank You
+
+- Claude Fable 5.2
+- Nikita Grossman @nikitagrossman
+
 ## v3.21.1 (2026-11-30)
 
 ### 🚀 Features
