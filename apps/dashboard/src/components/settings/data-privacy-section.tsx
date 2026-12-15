@@ -228,9 +228,9 @@ function HideOptions({
 }
 
 /**
- * Hide, Filter and the word list, saved together with Save changes. Turning Filter on or off asks first, since filtered
- * values can't be recovered; the answer waits in the draft like any other change. Members without the org settings
- * write permission see the settings read only.
+ * Hide, Filter and the word list, saved together with Save changes. Turning Filter away from its saved value asks
+ * first, since filtered values can't be recovered; the answer waits in the draft like any other change. Turning it
+ * back to its saved value doesn't ask. Members without the org settings write permission see the settings read only.
  */
 function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
   const isReadOnly = !useCanChangeDataPrivacy();
@@ -244,16 +244,21 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
 
   const edit = (changes: Partial<DataPrivacySettings>) => setDraft({ ...form, ...changes });
 
+  const changeFilter = (enabled: boolean) => {
+    if (enabled === saved.filter.enabled) {
+      edit({ filter: { enabled } });
+    } else {
+      setPendingFilter(enabled);
+    }
+  };
+
+  // The form already shows the pending value, so confirming keeps it.
   const confirmFilter = () => {
-    edit({ filter: { enabled: pendingFilter === true } });
+    setDraft(form);
     setPendingFilter(null);
   };
 
-  const cancelFilter = (open: boolean) => {
-    if (!open) {
-      setPendingFilter(null);
-    }
-  };
+  const cancelFilter = () => setPendingFilter(null);
 
   // A failed save keeps the draft; the hook shows the error.
   const save = () => {
@@ -286,7 +291,7 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
             }
             checked={form.filter.enabled}
             disabled={disabled}
-            onCheckedChange={setPendingFilter}
+            onCheckedChange={changeFilter}
           />
         </div>
       </div>
