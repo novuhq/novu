@@ -1,7 +1,7 @@
-import { useOrganizationList } from '@clerk/react';
+import { useOrganizationList, useUser } from '@clerk/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { RiAddCircleLine, RiArrowRightSLine, RiLoader4Line } from 'react-icons/ri';
+import { RiAddCircleLine, RiArrowRightSLine, RiLoader4Line, RiPlayFill } from 'react-icons/ri';
 import { useNavigate } from 'react-router-dom';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/primitives/avatar';
@@ -9,10 +9,21 @@ import { Button } from '@/components/primitives/button';
 import { Input } from '@/components/primitives/input';
 import { ScrollArea } from '@/components/primitives/scroll-area';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
+import { SUPPORT_EMAIL } from '@/config';
 import { RegionSelector, useShouldShowRegionSelector } from '@/context/region';
+import { useLaunchDarklyUserIdentified } from '@/hooks/use-feature-flag';
+import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { isAbsoluteUrl } from '@/utils/apps';
 import { clearOnboardingProvisioning } from '@/utils/connect';
+import {
+  clearPendingOrganizationDomain,
+  getOrganizationDomainFromEmail,
+  getOrganizationNameFromEmail,
+  isValidOrganizationDomain,
+  normalizeOrganizationDomain,
+  storePendingOrganizationDomain,
+} from '@/utils/organization-domain';
 import { TelemetryEvent } from '@/utils/telemetry';
 import { cn } from '@/utils/ui';
 
@@ -28,6 +39,24 @@ const ORG_LIST_SCROLL_HEIGHT = 'h-[336px]';
 // decide whether to auto-switch to the create view. Bumping to 100 (well under Clerk's 500 cap)
 // puts virtually every real-world user on a single round trip.
 const MEMBERSHIPS_PAGE_SIZE = 100;
+
+// A blocked or slow LaunchDarkly never holds sign-up on the spinner: past this, the flags as they stand are used.
+const FLAG_CONTEXT_TIMEOUT_MS = 3000;
+
+function useLaunchDarklyIdentifiedWithin(timeoutMs: number): boolean {
+  const isIdentified = useLaunchDarklyUserIdentified();
+  const [hasTimedOut, setHasTimedOut] = useState(false);
+
+  useEffect(() => {
+    if (isIdentified) return;
+
+    const timeout = window.setTimeout(() => setHasTimedOut(true), timeoutMs);
+
+    return () => window.clearTimeout(timeout);
+  }, [isIdentified, timeoutMs]);
+
+  return isIdentified || hasTimedOut;
+}
 
 type OrganizationMembershipLike = {
   id: string;
@@ -95,6 +124,29 @@ function isSlugTakenError(error: unknown): boolean {
   );
 }
 
+// Retry with a numeric suffix on slug collision so common names don't need manual renames.
+async function createWithSlugRetry<T>(
+  create: (slug: string) => Promise<T>,
+  slug: string
+): Promise<{ created: T | null; error: unknown }> {
+  let error: unknown = null;
+
+  for (let attempt = 0; attempt < SLUG_RETRY_LIMIT; attempt += 1) {
+    const candidateSlug = attempt === 0 ? slug : `${slug}-${Math.floor(Math.random() * 9000 + 1000)}`;
+
+    try {
+      return { created: await create(candidateSlug), error: null };
+    } catch (caught) {
+      error = caught;
+      if (!isSlugTakenError(caught)) {
+        break;
+      }
+    }
+  }
+
+  return { created: null, error };
+}
+
 function readClerkErrorMessage(error: unknown, fallback: string): string {
   if (!error || typeof error !== 'object') return fallback;
   const errors = (error as { errors?: Array<{ message?: string; longMessage?: string }> }).errors;
@@ -149,15 +201,13 @@ function OrganizationRow({ membership, onSelect, isBusy, busyId }: OrganizationR
       onClick={() => onSelect(membership.organization.id)}
       disabled={isBusy}
       className={cn(
-        'group flex w-full items-center gap-3 px-1 py-3 text-left transition-colors',
+        'group flex w-full items-center gap-3 px-2.5 py-3 text-left transition-colors',
         'border-t border-stroke-soft first:border-t-0',
-        'hover:bg-bg-weak/40 disabled:cursor-default disabled:opacity-60'
+        'hover:bg-bg-weak disabled:cursor-default disabled:opacity-60'
       )}
     >
       <OrganizationAvatar imageUrl={membership.organization.imageUrl} name={membership.organization.name} />
-      <span className="text-label-sm text-text-strong min-w-0 flex-1 truncate font-medium">
-        {membership.organization.name}
-      </span>
+      <span className="text-label-sm text-text-strong min-w-0 flex-1 truncate">{membership.organization.name}</span>
       {isCurrentlySelecting ? (
         <RiLoader4Line className="text-text-sub size-4 shrink-0 animate-spin" />
       ) : (
@@ -176,6 +226,187 @@ type OrganizationSuggestionRowProps = {
 };
 
 function OrganizationSuggestionRow({
+  suggestion,
+  onRequestJoin,
+  isBusy,
+  isRequesting,
+  isAccepted,
+}: OrganizationSuggestionRowProps) {
+  const organization = suggestion.publicOrganizationData;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -4 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -4 }}
+      transition={{ duration: 0.15 }}
+      className="border-stroke-soft flex w-full items-center gap-3 border-t px-2.5 py-3 first:border-t-0"
+    >
+      <OrganizationAvatar imageUrl={organization.imageUrl} name={organization.name} />
+      <div className="min-w-0 flex-1">
+        <p className="text-label-sm text-text-strong truncate">{organization.name}</p>
+        <p className="text-label-xs text-text-sub">Suggested for your verified email domain</p>
+      </div>
+      {isAccepted ? (
+        <span className="text-label-xs text-text-sub shrink-0">Request sent</span>
+      ) : (
+        <Button
+          type="button"
+          variant="secondary"
+          mode="outline"
+          size="xs"
+          onClick={() => onRequestJoin(suggestion)}
+          disabled={isBusy}
+        >
+          {isRequesting ? (
+            <>
+              <RiLoader4Line className="size-3.5 animate-spin" />
+              Requesting…
+            </>
+          ) : (
+            'Request to join'
+          )}
+        </Button>
+      )}
+    </motion.div>
+  );
+}
+
+type OrganizationListViewProps = {
+  memberships: OrganizationMembershipLike[];
+  suggestions: OrganizationSuggestionLike[];
+  onSelect: (organizationId: string) => void;
+  onRequestJoin: (suggestion: OrganizationSuggestionLike) => void;
+  onCreateClick: () => void;
+  onSignOut: () => void | Promise<void>;
+  isBusy: boolean;
+  busyId: string | null;
+  requestingSuggestionId: string | null;
+  acceptedSuggestionIds: Set<string>;
+  // True while additional pages are streaming in from Clerk after page 1 has rendered.
+  isLoadingMore: boolean;
+};
+
+function OrganizationListView({
+  memberships,
+  suggestions,
+  onSelect,
+  onRequestJoin,
+  onCreateClick,
+  onSignOut,
+  isBusy,
+  busyId,
+  requestingSuggestionId,
+  acceptedSuggestionIds,
+  isLoadingMore,
+}: OrganizationListViewProps) {
+  const shouldScroll = memberships.length + suggestions.length > ORG_LIST_VISIBLE_ROWS || isLoadingMore;
+
+  return (
+    <div className={CREATE_FORM_CLASS}>
+      <SignedInHeader title="Choose an organization" />
+
+      <div className="flex flex-col gap-3">
+        <div className="border-stroke-soft bg-bg-white flex min-h-0 flex-col overflow-hidden rounded-lg border shadow-xs">
+          <ScrollArea className={cn('w-full', shouldScroll && ORG_LIST_SCROLL_HEIGHT)}>
+            <div className="flex flex-col">
+              {suggestions.length > 0 ? (
+                <div className="flex flex-col">
+                  <p className="text-label-xs text-text-sub px-2.5 pt-2.5 pb-1">Suggested organizations</p>
+                  <AnimatePresence initial={false} mode="popLayout">
+                    {suggestions.map((suggestion) => (
+                      <OrganizationSuggestionRow
+                        key={suggestion.id}
+                        suggestion={suggestion}
+                        onRequestJoin={onRequestJoin}
+                        isBusy={isBusy}
+                        isRequesting={requestingSuggestionId === suggestion.id}
+                        isAccepted={suggestion.status === 'accepted' || acceptedSuggestionIds.has(suggestion.id)}
+                      />
+                    ))}
+                  </AnimatePresence>
+                </div>
+              ) : null}
+
+              <AnimatePresence initial={false} mode="popLayout">
+                {memberships.map((membership) => (
+                  <OrganizationRow
+                    key={membership.id}
+                    membership={membership}
+                    onSelect={onSelect}
+                    isBusy={isBusy}
+                    busyId={busyId}
+                  />
+                ))}
+              </AnimatePresence>
+
+              {isLoadingMore ? (
+                <div
+                  className="border-stroke-soft flex items-center justify-center gap-2 border-t py-3"
+                  aria-live="polite"
+                >
+                  <RiLoader4Line className="text-text-sub size-4 animate-spin" />
+                  <span className="text-label-xs text-text-sub">Loading more organizations…</span>
+                </div>
+              ) : null}
+            </div>
+          </ScrollArea>
+
+          <button
+            type="button"
+            onClick={onCreateClick}
+            disabled={isBusy}
+            className={cn(
+              'group flex w-full shrink-0 items-center gap-3 px-2.5 py-3 text-left transition-colors',
+              'border-t border-stroke-soft',
+              'hover:bg-bg-weak disabled:cursor-default disabled:opacity-60'
+            )}
+          >
+            <span className="border-stroke-soft flex size-8 items-center justify-center rounded-full border border-dashed">
+              <RiAddCircleLine className="text-text-sub size-4" />
+            </span>
+            <span className="text-label-sm text-text-sub flex-1">Create organization</span>
+          </button>
+        </div>
+        <HelpAndExitLinks exitLabel="Sign out" onExit={() => void onSignOut()} disabled={isBusy} />
+      </div>
+    </div>
+  );
+}
+
+// The list and its rows as they are without the agent setup onboarding flag.
+function LegacyOrganizationRow({ membership, onSelect, isBusy, busyId }: OrganizationRowProps) {
+  const isCurrentlySelecting = busyId === membership.organization.id;
+
+  return (
+    <motion.button
+      type="button"
+      initial={{ opacity: 0, y: -4 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -4 }}
+      transition={{ duration: 0.15 }}
+      onClick={() => onSelect(membership.organization.id)}
+      disabled={isBusy}
+      className={cn(
+        'group flex w-full items-center gap-3 px-1 py-3 text-left transition-colors',
+        'border-t border-stroke-soft first:border-t-0',
+        'hover:bg-bg-weak/40 disabled:cursor-default disabled:opacity-60'
+      )}
+    >
+      <OrganizationAvatar imageUrl={membership.organization.imageUrl} name={membership.organization.name} />
+      <span className="text-label-sm text-text-strong min-w-0 flex-1 truncate font-medium">
+        {membership.organization.name}
+      </span>
+      {isCurrentlySelecting ? (
+        <RiLoader4Line className="text-text-sub size-4 shrink-0 animate-spin" />
+      ) : (
+        <RiArrowRightSLine className="text-text-soft size-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
+      )}
+    </motion.button>
+  );
+}
+
+function LegacyOrganizationSuggestionRow({
   suggestion,
   onRequestJoin,
   isBusy,
@@ -222,21 +453,7 @@ function OrganizationSuggestionRow({
   );
 }
 
-type OrganizationListViewProps = {
-  memberships: OrganizationMembershipLike[];
-  suggestions: OrganizationSuggestionLike[];
-  onSelect: (organizationId: string) => void;
-  onRequestJoin: (suggestion: OrganizationSuggestionLike) => void;
-  onCreateClick: () => void;
-  isBusy: boolean;
-  busyId: string | null;
-  requestingSuggestionId: string | null;
-  acceptedSuggestionIds: Set<string>;
-  // True while additional pages are streaming in from Clerk after page 1 has rendered.
-  isLoadingMore: boolean;
-};
-
-function OrganizationListView({
+function LegacyOrganizationListView({
   memberships,
   suggestions,
   onSelect,
@@ -247,7 +464,7 @@ function OrganizationListView({
   requestingSuggestionId,
   acceptedSuggestionIds,
   isLoadingMore,
-}: OrganizationListViewProps) {
+}: Omit<OrganizationListViewProps, 'onSignOut'>) {
   const productLabel = 'Novu Cloud';
   const shouldScroll = memberships.length + suggestions.length > ORG_LIST_VISIBLE_ROWS || isLoadingMore;
 
@@ -267,7 +484,7 @@ function OrganizationListView({
                 <p className="text-label-xs text-text-sub px-1 pb-1 font-medium">Suggested organizations</p>
                 <AnimatePresence initial={false} mode="popLayout">
                   {suggestions.map((suggestion) => (
-                    <OrganizationSuggestionRow
+                    <LegacyOrganizationSuggestionRow
                       key={suggestion.id}
                       suggestion={suggestion}
                       onRequestJoin={onRequestJoin}
@@ -282,7 +499,7 @@ function OrganizationListView({
 
             <AnimatePresence initial={false} mode="popLayout">
               {memberships.map((membership) => (
-                <OrganizationRow
+                <LegacyOrganizationRow
                   key={membership.id}
                   membership={membership}
                   onSelect={onSelect}
@@ -332,6 +549,113 @@ type CreateOrganizationViewProps = {
   isSubmitting: boolean;
 };
 
+const CREATE_FORM_CLASS =
+  "flex w-full max-w-[350px] flex-col gap-8 self-center [font-feature-settings:'cv09'_1,'ss11'_1,'calt'_0,'liga'_0]";
+const CREATE_FIELD_INPUT_CLASS = 'text-paragraph-sm h-[34px] pl-0.5';
+
+function SignedInHeader({ title }: { title: string }) {
+  const { user } = useUser();
+  const email = user?.primaryEmailAddress?.emailAddress ?? '';
+
+  return (
+    <div className="flex flex-col gap-1">
+      {email ? (
+        <p className="text-label-xs text-text-sub">
+          <span className="text-text-soft">Signed in as </span>
+          {email}
+        </p>
+      ) : null}
+      <h1 className="text-label-lg tracking-[-0.27px] text-[#232529]">{title}</h1>
+    </div>
+  );
+}
+
+type HelpAndExitLinksProps = {
+  exitLabel: string;
+  onExit: () => void;
+  disabled: boolean;
+};
+
+function HelpAndExitLinks({ exitLabel, onExit, disabled }: HelpAndExitLinksProps) {
+  return (
+    <div className="text-label-xs flex items-center justify-center gap-2">
+      <p className="text-text-sub">
+        Need help?{' '}
+        <a href={`mailto:${SUPPORT_EMAIL}`} className="text-text-strong hover:underline">
+          Contact support
+        </a>
+      </p>
+      <span aria-hidden className="size-0.5 rounded-full bg-black/30" />
+      <button
+        type="button"
+        onClick={onExit}
+        disabled={disabled}
+        className="text-text-strong hover:underline disabled:opacity-60"
+      >
+        {exitLabel}
+      </button>
+    </div>
+  );
+}
+
+type CreateOrganizationActionsProps = {
+  isSubmitting: boolean;
+  cancelLabel: string;
+  onCancel: () => void;
+};
+
+function CreateOrganizationActions({ isSubmitting, cancelLabel, onCancel }: CreateOrganizationActionsProps) {
+  return (
+    <div className="flex flex-col gap-3">
+      <Button
+        type="submit"
+        variant="secondary"
+        mode="gradient"
+        size="xs"
+        // The design's dark button: #0E121B with a 16% white sheen, a hairline border and white text.
+        className="text-static-white h-[34px] w-full gap-2 border border-white/[0.12] bg-linear-to-b [background-color:#0e121b] from-white/16 to-white/0 shadow-[0px_1px_2px_0px_#1b1c1d7a,0px_0px_0px_1px_#242628]"
+        disabled={isSubmitting}
+      >
+        {isSubmitting ? (
+          <>
+            <RiLoader4Line className="size-4 animate-spin" />
+            Creating…
+          </>
+        ) : (
+          <>
+            Create organization
+            <RiPlayFill aria-hidden className="size-2.5 opacity-60" />
+          </>
+        )}
+      </Button>
+      <HelpAndExitLinks exitLabel={cancelLabel} onExit={onCancel} disabled={isSubmitting} />
+    </div>
+  );
+}
+
+// The name field starts as the company name the user's email suggests. The user can load after the first render, so
+// it is prefilled until the field is touched.
+function useOrganizationNameField() {
+  const { user } = useUser();
+  const suggestedName = getOrganizationNameFromEmail(user?.primaryEmailAddress?.emailAddress);
+  const [name, setNameState] = useState(suggestedName);
+  const [isManuallyEdited, setIsManuallyEdited] = useState(false);
+
+  useEffect(() => {
+    if (!isManuallyEdited) {
+      setNameState(suggestedName);
+    }
+  }, [suggestedName, isManuallyEdited]);
+
+  const setName = useCallback((value: string) => {
+    setIsManuallyEdited(true);
+    setNameState(value);
+  }, []);
+
+  return [name, setName] as const;
+}
+
+// The create form as it is without the agent setup onboarding flag.
 function CreateOrganizationView({
   defaultName = '',
   hasExistingOrgs,
@@ -438,6 +762,132 @@ function CreateOrganizationView({
   );
 }
 
+// The create form of the agent setup onboarding: the domain replaces the slug field, which is derived from the name.
+function CreateOrganizationWithDomainView({
+  hasExistingOrgs,
+  onCancel,
+  onSubmit,
+  isSubmitting,
+}: CreateOrganizationViewProps) {
+  const { user } = useUser();
+  const email = user?.primaryEmailAddress?.emailAddress ?? '';
+  const emailDomain = getOrganizationDomainFromEmail(email);
+  const [name, setName] = useOrganizationNameField();
+  const [domain, setDomain] = useState(emailDomain);
+  const [domainManuallyEdited, setDomainManuallyEdited] = useState(false);
+  const [showDomainError, setShowDomainError] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const nameId = useId();
+  const domainId = useId();
+  const domainErrorId = useId();
+
+  // The user can load after the first render, so prefill until the field is touched.
+  useEffect(() => {
+    if (!domainManuallyEdited) {
+      setDomain(emailDomain);
+    }
+  }, [emailDomain, domainManuallyEdited]);
+
+  const trimmedName = name.trim();
+  const slug = slugify(trimmedName);
+  const normalizedDomain = normalizeOrganizationDomain(domain);
+  const isDomainValid = normalizedDomain.length === 0 || isValidOrganizationDomain(normalizedDomain);
+  const canSubmit = trimmedName.length > 0 && slug.length > 0 && !isSubmitting;
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (isSubmitting) return;
+
+    // The button stays enabled, as on the design, so an empty name sends the user back to the field.
+    if (!canSubmit) {
+      nameInputRef.current?.focus();
+
+      return;
+    }
+
+    if (!isDomainValid) {
+      setShowDomainError(true);
+
+      return;
+    }
+
+    // The API already defaults the domain to the email's, so only a different one needs saving.
+    if (normalizedDomain && normalizedDomain !== emailDomain) {
+      storePendingOrganizationDomain(normalizedDomain);
+    } else {
+      clearPendingOrganizationDomain();
+    }
+
+    await onSubmit({ name: trimmedName, slug });
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className={CREATE_FORM_CLASS} noValidate>
+      <SignedInHeader title="Create your organization" />
+
+      <div className="flex flex-col gap-7">
+        <div className="flex flex-col gap-1">
+          <label htmlFor={nameId} className="text-label-xs text-text-sub">
+            Organization name
+          </label>
+          <Input
+            ref={nameInputRef}
+            id={nameId}
+            name="name"
+            size="xs"
+            className={CREATE_FIELD_INPUT_CLASS}
+            placeholder="Acme"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            disabled={isSubmitting}
+            autoFocus
+            required
+            maxLength={100}
+          />
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label htmlFor={domainId} className="text-label-xs text-text-sub">
+            Organization domain URL
+          </label>
+          <Input
+            id={domainId}
+            name="domain"
+            size="xs"
+            className={CREATE_FIELD_INPUT_CLASS}
+            placeholder="acme.com"
+            value={domain}
+            onChange={(event) => {
+              setDomainManuallyEdited(true);
+              setShowDomainError(false);
+              setDomain(event.target.value);
+            }}
+            disabled={isSubmitting}
+            hasError={showDomainError}
+            aria-invalid={showDomainError}
+            aria-describedby={showDomainError ? domainErrorId : undefined}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={253}
+          />
+          {showDomainError ? (
+            <p id={domainErrorId} className="text-label-xs text-error-base">
+              Enter a domain like acme.com, or leave it empty.
+            </p>
+          ) : null}
+        </div>
+
+        <CreateOrganizationActions
+          isSubmitting={isSubmitting}
+          cancelLabel={hasExistingOrgs ? 'Cancel' : 'Sign out'}
+          onCancel={onCancel}
+        />
+      </div>
+    </form>
+  );
+}
+
 // Replacement for Clerk's <OrganizationList/> with custom create/select UX.
 export function OrganizationPicker({
   afterCreateOrganizationUrl,
@@ -446,6 +896,9 @@ export function OrganizationPicker({
 }: OrganizationPickerProps) {
   const track = useTelemetry();
   const navigate = useNavigate();
+  const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
+  // The flag picks the create form, so wait until it is evaluated for this user rather than the anonymous context.
+  const isFlagContextReady = useLaunchDarklyIdentifiedWithin(FLAG_CONTEXT_TIMEOUT_MS);
 
   const { isLoaded, userMemberships, userSuggestions, createOrganization, setActive } = useOrganizationList({
     userMemberships: { infinite: true, pageSize: MEMBERSHIPS_PAGE_SIZE },
@@ -586,23 +1039,10 @@ export function OrganizationPicker({
       setIsCreating(true);
       clearOnboardingProvisioning();
 
-      let createdOrg: Awaited<ReturnType<typeof createOrganization>> | null = null;
-      let lastError: unknown = null;
-
-      // Retry with a numeric suffix on slug collision so common names don't need manual renames.
-      for (let attempt = 0; attempt < SLUG_RETRY_LIMIT; attempt += 1) {
-        const candidateSlug = attempt === 0 ? slug : `${slug}-${Math.floor(Math.random() * 9000 + 1000)}`;
-
-        try {
-          createdOrg = await createOrganization({ name, slug: candidateSlug });
-          break;
-        } catch (error) {
-          lastError = error;
-          if (!isSlugTakenError(error)) {
-            break;
-          }
-        }
-      }
+      const { created: createdOrg, error: lastError } = await createWithSlugRetry(
+        (candidateSlug) => createOrganization({ name, slug: candidateSlug }),
+        slug
+      );
 
       if (!createdOrg) {
         clearOnboardingProvisioning();
@@ -681,7 +1121,7 @@ export function OrganizationPicker({
   const shouldWaitForMorePages =
     isStreamingMorePages && filteredMemberships.length === 0 && filteredSuggestions.length === 0;
 
-  if (!isFirstPageReady || shouldWaitForMorePages) {
+  if (!isFirstPageReady || shouldWaitForMorePages || !isFlagContextReady) {
     return (
       <div className="flex min-h-[280px] w-full items-center justify-center">
         <RiLoader4Line className="text-text-sub size-5 animate-spin" />
@@ -690,12 +1130,31 @@ export function OrganizationPicker({
   }
 
   if (view === 'create') {
+    const CreateView = isAgentSetupOnboardingEnabled ? CreateOrganizationWithDomainView : CreateOrganizationView;
+
     return (
-      <CreateOrganizationView
+      <CreateView
         hasExistingOrgs={filteredMemberships.length > 0 || filteredSuggestions.length > 0}
         onCancel={handleCancel}
         onSubmit={handleCreate}
         isSubmitting={isCreating}
+      />
+    );
+  }
+
+  if (!isAgentSetupOnboardingEnabled) {
+    return (
+      <LegacyOrganizationListView
+        memberships={filteredMemberships}
+        suggestions={filteredSuggestions}
+        onSelect={handleSelect}
+        onRequestJoin={handleRequestJoin}
+        onCreateClick={() => setView('create')}
+        isBusy={isSelecting || isCreating || requestingSuggestionId !== null}
+        busyId={selectingId}
+        requestingSuggestionId={requestingSuggestionId}
+        acceptedSuggestionIds={acceptedSuggestionIds}
+        isLoadingMore={isStreamingMorePages}
       />
     );
   }
@@ -707,6 +1166,7 @@ export function OrganizationPicker({
       onSelect={handleSelect}
       onRequestJoin={handleRequestJoin}
       onCreateClick={() => setView('create')}
+      onSignOut={onSignOut}
       isBusy={isSelecting || isCreating || requestingSuggestionId !== null}
       busyId={selectingId}
       requestingSuggestionId={requestingSuggestionId}
