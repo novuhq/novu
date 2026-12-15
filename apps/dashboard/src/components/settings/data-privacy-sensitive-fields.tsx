@@ -1,4 +1,4 @@
-import { getSensitiveFieldListFullError } from '@novu/shared';
+import { type DataPrivacySettings, getSensitiveFieldListFullError } from '@novu/shared';
 import { type KeyboardEvent, type ReactNode, useState } from 'react';
 import { RiAddLine } from 'react-icons/ri';
 import { Button } from '@/components/primitives/button';
@@ -7,7 +7,7 @@ import { Kbd } from '@/components/primitives/kbd';
 import { DismissButton as TagDismissButton, Root as TagRoot } from '@/components/primitives/tag';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { Code, DataPrivacyInfo } from './data-privacy-info';
-import { getNewSensitiveFieldHint, type NewSensitiveFieldHint } from './data-privacy-settings-utils';
+import { getNewSensitiveFieldError, getSensitiveFieldListUsage } from './data-privacy-settings-utils';
 
 /** The `~` before a word: it matches anywhere in a field name, as a whole word. */
 function Wildcard() {
@@ -85,18 +85,6 @@ function SensitiveFieldTag({ word, disabled, onRemove }: { word: string; disable
   );
 }
 
-function NewSensitiveFieldHintText({ hint }: { hint: NewSensitiveFieldHint }) {
-  if (hint.type === 'error') {
-    return hint.message;
-  }
-
-  return (
-    <>
-      Matching values become <Code>[filtered]</Code> once each workflow run finishes.
-    </>
-  );
-}
-
 /**
  * Add, then an inline input. As the word is typed, a hint over the input says why it can't be added or, while Filter
  * is on, what Filter will do with it; Enter adds a word without an error and keeps the input open for the next one
@@ -116,8 +104,8 @@ function AddSensitiveField({
 }) {
   const [isAdding, setIsAdding] = useState(false);
   const [value, setValue] = useState('');
-  const hint = getNewSensitiveFieldHint(value, words, { isFilterOn });
-  const isInvalid = hint?.type === 'error';
+  const error = getNewSensitiveFieldError(value, words);
+  const showFilterHint = value !== '' && !error && isFilterOn;
   const disabledReason = getSensitiveFieldListFullError(words);
 
   const close = () => {
@@ -140,7 +128,7 @@ function AddSensitiveField({
     event.preventDefault();
 
     // A word added while a save runs would be dropped when the saved settings replace the draft.
-    if (disabled || value === '' || isInvalid) {
+    if (disabled || value === '' || error) {
       return;
     }
 
@@ -154,15 +142,15 @@ function AddSensitiveField({
 
   if (isAdding) {
     return (
-      <Tooltip open={!!hint}>
+      <Tooltip open={!!error || showFilterHint}>
         <TooltipTrigger asChild>
-          <InputRoot size="2xs" hasError={isInvalid} className="h-6 w-36">
+          <InputRoot size="2xs" hasError={!!error} className="h-6 w-36">
             <InputWrapper className="font-code text-code-xs gap-1 px-1.5">
               <Wildcard />
               <InputPure
                 autoFocus
                 aria-label="New sensitive field"
-                aria-invalid={isInvalid}
+                aria-invalid={!!error}
                 value={value}
                 onChange={(event) => setValue(event.target.value)}
                 onKeyDown={handleKeyDown}
@@ -176,7 +164,11 @@ function AddSensitiveField({
           </InputRoot>
         </TooltipTrigger>
         <TooltipContent variant="light" side="top" className="text-paragraph-xs text-text-sub">
-          {hint && <NewSensitiveFieldHintText hint={hint} />}
+          {error ?? (
+            <>
+              Matching values become <Code>[filtered]</Code> once each workflow run finishes.
+            </>
+          )}
         </TooltipContent>
       </Tooltip>
     );
@@ -219,25 +211,23 @@ function AddSensitiveField({
 }
 
 /**
- * The Sensitive fields word list: which settings in the form use it, the words with a remove each, and Add. Changes
- * stay in the form until Save changes. Read only, the words show without remove buttons or Add; `disabled` holds
+ * The Sensitive fields word list in `settings`, the form's: which settings use it, the words with a remove each, and
+ * Add. Changes stay in the form until Save changes. Read only, the words show without remove buttons or Add; `disabled` holds
  * changes while a save runs.
  */
 export function DataPrivacySensitiveFields({
-  words,
-  usage,
-  isFilterOn,
+  settings,
   isReadOnly,
   disabled,
   onChange,
 }: {
-  words: string[];
-  usage: string;
-  isFilterOn: boolean;
+  settings: DataPrivacySettings;
   isReadOnly: boolean;
   disabled: boolean;
   onChange: (words: string[]) => void;
 }) {
+  const words = settings.sensitiveFields;
+
   return (
     <>
       <span className="font-code text-code-xs text-text-sub px-1 pb-1.5 pt-3 uppercase">Sensitive fields</span>
@@ -246,7 +236,7 @@ export function DataPrivacySensitiveFields({
           <div className="flex items-center gap-1">
             <span className="text-label-xs text-text-strong">Matched by name</span>
             <HowMatchingWorks />
-            <span className="text-paragraph-xs text-text-soft ml-auto">{usage}</span>
+            <span className="text-paragraph-xs text-text-soft ml-auto">{getSensitiveFieldListUsage(settings)}</span>
             <WhatUsesTheList />
           </div>
           <p className="text-paragraph-xs text-text-soft">Matches whole words in field names.</p>
@@ -263,7 +253,7 @@ export function DataPrivacySensitiveFields({
           {!isReadOnly && (
             <AddSensitiveField
               words={words}
-              isFilterOn={isFilterOn}
+              isFilterOn={settings.filter.enabled}
               disabled={disabled}
               onAdd={(word) => onChange([...words, word])}
             />

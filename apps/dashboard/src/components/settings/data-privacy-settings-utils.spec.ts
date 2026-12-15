@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DATA_PRIVACY_SETTINGS_ANCHOR,
   getDataPrivacyForm,
-  getNewSensitiveFieldHint,
+  getNewSensitiveFieldError,
   getSensitiveFieldListUsage,
   isDataPrivacyFormDirty,
 } from './data-privacy-settings-utils';
@@ -119,45 +119,26 @@ describe('getDataPrivacyForm', () => {
 const FULL_LIST = Array.from({ length: MAX_SENSITIVE_FIELDS }, (_, index) => `word${index}`);
 const LIST_FULL = 'You can add up to 50 words. Remove one to add another.';
 
-describe('getNewSensitiveFieldHint', () => {
+describe('getNewSensitiveFieldError', () => {
   it('says nothing while the input is empty', () => {
-    expect(getNewSensitiveFieldHint('', ['otp'], { isFilterOn: true })).toBeUndefined();
+    expect(getNewSensitiveFieldError('', ['otp'])).toBeUndefined();
   });
 
-  it('says nothing about a new word while Filter is off', () => {
-    expect(getNewSensitiveFieldHint('pin', ['otp'], { isFilterOn: false })).toBeUndefined();
+  it('accepts a new word', () => {
+    expect(getNewSensitiveFieldError('pin', ['otp'])).toBeUndefined();
   });
 
-  it('says what Filter will do with a new word while Filter is on', () => {
-    expect(getNewSensitiveFieldHint('pin', ['otp'], { isFilterOn: true })).toEqual({ type: 'filter' });
-  });
-
-  it('names a word already in the list, whatever its case, instead', () => {
-    expect(getNewSensitiveFieldHint('otp', ['otp'], { isFilterOn: true })).toEqual({
-      type: 'error',
-      message: 'otp is already in the list.',
-    });
-    expect(getNewSensitiveFieldHint('OTP', ['otp'], { isFilterOn: false })).toEqual({
-      type: 'error',
-      message: 'OTP is already in the list.',
-    });
+  it('names a word already in the list, whatever its case', () => {
+    expect(getNewSensitiveFieldError('otp', ['otp'])).toBe('otp is already in the list.');
+    expect(getNewSensitiveFieldError('OTP', ['otp'])).toBe('OTP is already in the list.');
   });
 
   it('refuses spaces and anything other than letters and numbers', () => {
-    expect(getNewSensitiveFieldHint('card number', ['otp'], { isFilterOn: true })).toEqual({
-      type: 'error',
-      message: 'Use letters and numbers only, no spaces.',
-    });
-    expect(getNewSensitiveFieldHint('user_otp', ['otp'], { isFilterOn: false })).toEqual({
-      type: 'error',
-      message: 'Use letters and numbers only, no spaces.',
-    });
+    expect(getNewSensitiveFieldError('card number', ['otp'])).toBe('Use letters and numbers only, no spaces.');
+    expect(getNewSensitiveFieldError('user_otp', ['otp'])).toBe('Use letters and numbers only, no spaces.');
   });
 
   it('refuses a new word once the list is full', () => {
-    expect(getNewSensitiveFieldHint('pin', FULL_LIST, { isFilterOn: true })).toEqual({
-      type: 'error',
-      message: LIST_FULL,
-    });
+    expect(getNewSensitiveFieldError('pin', FULL_LIST)).toBe(LIST_FULL);
   });
 });

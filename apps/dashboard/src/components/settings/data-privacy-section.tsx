@@ -17,7 +17,6 @@ import {
   DATA_PRIVACY_DOCS_URL,
   DATA_PRIVACY_SETTINGS_ANCHOR,
   getDataPrivacyForm,
-  getSensitiveFieldListUsage,
   isDataPrivacyFormDirty,
 } from './data-privacy-settings-utils';
 import { DataPrivacyUpsell } from './data-privacy-upsell';
@@ -292,9 +291,7 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
         </div>
       </div>
       <DataPrivacySensitiveFields
-        words={form.sensitiveFields}
-        usage={getSensitiveFieldListUsage(form)}
-        isFilterOn={form.filter.enabled}
+        settings={form}
         isReadOnly={isReadOnly}
         disabled={updateSettings.isPending}
         onChange={(sensitiveFields) => edit({ sensitiveFields })}

@@ -63,26 +63,7 @@ export function getDataPrivacyForm({
   return pendingFilter === null ? form : { ...form, filter: { enabled: pendingFilter } };
 }
 
-export type NewSensitiveFieldHint = { type: 'error'; message: string } | { type: 'filter' };
-
-/**
- * What the input shows over a word as it's typed: why it can't be added, or, while Filter is on, that matching values
- * will be filtered. Nothing while the input is empty.
- */
-export function getNewSensitiveFieldHint(
-  word: string,
-  list: readonly string[],
-  { isFilterOn }: { isFilterOn: boolean }
-): NewSensitiveFieldHint | undefined {
-  if (word === '') {
-    return undefined;
-  }
-
-  const message = getSensitiveFieldError(word, list);
-
-  if (message) {
-    return { type: 'error', message };
-  }
-
-  return isFilterOn ? { type: 'filter' } : undefined;
+/** Why the word typed can't be added, shown as it's typed; nothing while the input is empty. */
+export function getNewSensitiveFieldError(word: string, list: readonly string[]): string | undefined {
+  return word === '' ? undefined : getSensitiveFieldError(word, list);
 }
