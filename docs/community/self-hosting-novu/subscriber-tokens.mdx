@@ -12,12 +12,12 @@ After you finish here, [add a token route](/platform/sdks/authenticate-subscribe
 
 Subscriber tokens need the latest Novu release on every service. Upgrade in this order:
 
-1. Upgrade `api`, `worker`, `ws`, and `dashboard` to the same release. A `ws` service older than `api` refuses token sessions.
+1. Upgrade `api`, `worker`, `ws`, and `dashboard` to the same release. A 3.21 or older `ws` verifies only HMAC hash sessions, so it can't verify token sessions.
 2. Then update `@novu/js`, `@novu/react`, `@novu/nextjs`, or `@novu/react-native` in your apps.
 
-The frontend SDKs send the session in the WebSocket handshake, never in the URL. An older `ws` service doesn't read the session there, so an SDK updated before the server loses real-time updates.
+Turn the flag on only after every service runs the new release.
 
-If a reverse proxy runs in front of `ws`, it must forward the `Sec-WebSocket-Protocol` header and the socket.io handshake unchanged.
+Apps that still use HMAC hashes can update the SDKs in any order. Every self-hosted `ws` reads the session from the socket.io handshake, where the SDKs send it.
 
 ## The feature flag
 
@@ -26,17 +26,20 @@ Subscriber tokens are off by default on self-hosted Novu. To turn the feature on
 | Service | Variable |
 | --- | --- |
 | `api` | `IS_SUBSCRIBER_TOKENS_ENABLED=true` |
-| `worker` | `IS_SUBSCRIBER_TOKENS_ENABLED=true` |
 | `ws` | `IS_SUBSCRIBER_TOKENS_ENABLED=true` |
 | `dashboard` | `VITE_IS_SUBSCRIBER_TOKENS_ENABLED=true` |
 
-The dashboard container passes every `VITE_*` variable to the browser when it starts, so the dashboard flag needs the `VITE_` prefix. The community `docker/community/docker-compose.yml` lists the environment of each service by name. A variable in your `.env` file reaches a service only when that service's `environment:` block names it.
+The dashboard container passes every `VITE_*` variable to the browser when it starts, so the dashboard flag needs the `VITE_` prefix. `worker` doesn't need the flag. The community `docker/community/docker-compose.yml` lists the environment of each service by name. A variable in your `.env` file reaches a service only when that service's `environment:` block names it.
+
+The API flag and the dashboard flag must match. With the API on and the dashboard off, the **Signed subscriber tokens** card is hidden while new Production environments are still locked. With the API off and the dashboard on, the Inbox inside the dashboard fails with `403 subscriber_tokens_disabled`.
 
 With the flag off, the token endpoint and Inbox sessions that carry a token answer `403 subscriber_tokens_disabled`, and the **Signed subscriber tokens** card is hidden. The signing key still signs OAuth state. See [Choose the signing key](#choose-the-signing-key).
 
+Turning the flag off also lifts every **Require signed subscriber tokens** requirement and every lock, so it is the way out if you need to back out.
+
 ## Let the ws service verify token sessions
 
-The `ws` service verifies sessions that started with a subscriber token. It reads the public keys the API publishes at `GET /.well-known/jwks.json`, so it needs `API_ROOT_URL` set to an address where it can reach the API. The compose file sets `API_ROOT_URL: http://api:${API_PORT}` on `ws`:
+The `ws` service verifies sessions that started with a subscriber token. It reads the public keys the API publishes at `GET /.well-known/jwks.json`, so it needs `API_ROOT_URL` set to an address where it can reach `${API_ROOT_URL}/.well-known/jwks.json`. Use the internal API origin, with no path. If `ws` can't reach the keys, it refuses token sessions. The compose file sets `API_ROOT_URL: http://api:${API_PORT}` on `ws`:
 
 ```yaml docker-compose.yml
 services:
@@ -119,8 +122,8 @@ The **Require signed subscriber tokens** setting is stored in the database. Each
 
 ## New Production environments are locked
 
-A Production-type environment created while subscriber tokens are on requires signed subscriber tokens from the moment it exists. Production-type means every environment except Development, including custom environments such as Staging. Nobody can turn the requirement off in the dashboard or through the API. A request to turn it off fails with `403 subscriber_tokens_locked`.
+While the flag is on, every new Production-type environment, including those of new organizations, requires signed subscriber tokens from the moment it exists. Production-type means every environment except Development, including custom environments such as Staging. Nobody can turn the requirement off in the dashboard or through the API. A request to turn it off fails with `403 subscriber_tokens_locked`.
 
 Existing environments and Development environments are not locked.
 
-There is no Novu support to unlock an environment on a self-hosted deployment. An operator who must undo the lock has to edit the environment's `subscriberTokens` field in MongoDB.
+There is no Novu support to unlock a single environment on a self-hosted deployment. To lift every lock, turn the flag off. To unlock one environment, an operator has to edit its `subscriberTokens` field in MongoDB.
