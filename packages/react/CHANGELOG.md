@@ -1,3 +1,29 @@
+## v3.22.0 (2026-12-15)
+
+### 🚀 Features
+
+- **js,react,api-service:** show a subscriber token notice in Novu components fixes NV-9833 ([#13712](https://github.com/novuhq/novu/pull/13712))
+- **js:** keep the Inbox session out of the socket URL fixes NV-9448 ([#13657](https://github.com/novuhq/novu/pull/13657))
+- **js,react:** switch context on a token session with novu.changeContext() fixes NV-9822 ([#13708](https://github.com/novuhq/novu/pull/13708))
+- **js:** time out a token source that never answers fixes NV-9685 ([#13664](https://github.com/novuhq/novu/pull/13664))
+- **js,react:** sign out with signOut(), sign in with signIn(), and treat a refused token route as signed out fixes NV-9686 ([#13599](https://github.com/novuhq/novu/pull/13599))
+- **react-native,js:** sign in with subscriber tokens and reconnect on app foreground fixes NV-9440 ([#13582](https://github.com/novuhq/novu/pull/13582))
+- **js,react:** reject subscriber and hash props with a token source, warn on ignored connect context fixes NV-9719 ([#13595](https://github.com/novuhq/novu/pull/13595))
+- **js,react:** request a context from the token route with a context prop fixes NV-9707 ([#13579](https://github.com/novuhq/novu/pull/13579))
+- **js,react:** keep the Inbox live across a session expiry and socket reconnects fixes NV-9656 ([#13563](https://github.com/novuhq/novu/pull/13563))
+
+### 🩹 Fixes
+
+- **js,react,dashboard:** fix subscriber token bugs and AI prompts before the 3.22.0 release fixes NV-9851 ([#13752](https://github.com/novuhq/novu/pull/13752))
+- **react,nextjs,react-native:** export SignedOutError and NovuError as values fixes NV-9823 ([#13707](https://github.com/novuhq/novu/pull/13707))
+- **js:** Inbox shows a failed token sign-in with a retry instead of its empty state fixes NV-9811 ([#13689](https://github.com/novuhq/novu/pull/13689))
+- **js:** connect buttons show a failed token sign-in instead of spinning fixes NV-9687 ([#13665](https://github.com/novuhq/novu/pull/13665))
+- **react:** keep earlier pages on fetchMore and ignore out-of-date list responses in useNotifications fixes NV-9716 ([#13661](https://github.com/novuhq/novu/pull/13661))
+
+### ❤️ Thank You
+
+- Adam Chmara @ChmaraX
+
 ## v3.21.1 (2026-11-30)
 
 ### 🚀 Features
