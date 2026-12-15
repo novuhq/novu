@@ -579,10 +579,7 @@ export function CredentialSection({
   integrationId?: string;
 }) {
   const integrationEnvironmentId = useWatch({ control, name: 'environmentId' });
-  // In a group replaced as one, every field stays read-only until "Replace credentials" is clicked.
   const group = useCredentialsReplacement();
-  // While new credentials are checked they stay as they were sent, so the answer matches what Save would store.
-  const isLocked = isReadOnly || (!!group && (!group.isReplacing || !!group.isVerifying));
 
   return (
     <FormField
@@ -606,6 +603,12 @@ export function CredentialSection({
       render={({ field, fieldState, formState }) => {
         const defaultValue = formState.defaultValues?.[name]?.[credential.key];
         const savedValue = isMaskedSecret(defaultValue) ? defaultValue : undefined;
+        // In a group replaced as one, a saved secret stays read-only until "Replace credentials" is clicked; the
+        // plain settings next to it (a sender address, a region) can be changed without entering the secrets again.
+        // While new credentials are checked every field stays as it was sent, so the answer matches what Save stores.
+        const isGroupLocked =
+          !!group && (!!group.isVerifying || (!group.isReplacing && (!!savedValue || isMaskedSecret(field.value))));
+        const isLocked = isReadOnly || isGroupLocked;
 
         return (
           <FormItem
@@ -613,8 +616,7 @@ export function CredentialSection({
               'mb-2',
               // A locked value is still read, so it shows in the same grey as a saved secret's mask, not the faded
               // disabled one; an empty field keeps its faded placeholder.
-              group &&
-                (!group.isReplacing || group.isVerifying) &&
+              isGroupLocked &&
                 '[&_input:disabled]:text-text-sub [&_textarea:disabled]:text-text-sub [&_[role=combobox]:disabled]:opacity-100 [&_[role=combobox]:disabled]:text-text-sub'
             )}
           >

@@ -329,7 +329,7 @@ export class Session {
    */
   public get state(): SessionState {
     const status = this.#status;
-    if (status.kind !== 'signedOut' && this.#inFlight) {
+    if (this.#inFlight) {
       return { kind: 'signingIn' };
     }
 

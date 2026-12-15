@@ -1,4 +1,4 @@
-import { CredentialsKeyEnum, IConfigCredential } from '@novu/shared';
+import { CredentialsKeyEnum, IConfigCredential, isMaskedSecret } from '@novu/shared';
 import { ReactNode } from 'react';
 import { Control, ControllerFieldState, ControllerRenderProps, useWatch } from 'react-hook-form';
 import { DescriptionWithLinks } from '@/components/integrations/components/description-with-links';
@@ -386,7 +386,8 @@ export function CredentialSection({
       name={`${name}.${credential.key}`}
       rules={{
         required: credential.required ? `${credential.displayName} is required` : false,
-        validate: credential.validation?.validate,
+        // With `IS_INTEGRATION_CREDENTIALS_MASK_ENABLED` on a saved secret arrives masked; the API restores it on save.
+        validate: (value) => isMaskedSecret(value) || (credential.validation?.validate?.(value) ?? true),
         pattern: credential.validation?.pattern
           ? {
               value: credential.validation.pattern,

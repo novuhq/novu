@@ -223,6 +223,43 @@ describe('validateOutboundIntegrationCredentials', () => {
     });
   });
 
+  describe('Amazon SES SMTP', () => {
+    const smtp = { authMethod: 'smtp' as const, user: 'smtp-user', password: 'smtp-password', region: 'us-east-1' };
+
+    it('accepts SMTP credentials on the region’s endpoint', async () => {
+      await validateOutboundIntegrationCredentials(EmailProviderIdEnum.SES, smtp);
+    });
+
+    it('accepts a Mail Manager SMTP endpoint', async () => {
+      await validateOutboundIntegrationCredentials(EmailProviderIdEnum.SES, {
+        ...smtp,
+        host: 'inp-abc123.fips.wmjb.mail-manager-smtp.amazonaws.com',
+      });
+    });
+
+    it('requires the SMTP username and password', async () => {
+      await expectRejection(
+        validateOutboundIntegrationCredentials(EmailProviderIdEnum.SES, { ...smtp, password: '' }),
+        'requires user (SMTP username) and password'
+      );
+    });
+
+    it('rejects a host that isn’t an AWS SMTP endpoint', async () => {
+      await expectRejection(
+        validateOutboundIntegrationCredentials(EmailProviderIdEnum.SES, { ...smtp, host: 'private.example.test' }),
+        'must be an SES SMTP endpoint'
+      );
+    });
+
+    it('ignores the host for the access key method', async () => {
+      await validateOutboundIntegrationCredentials(EmailProviderIdEnum.SES, {
+        apiKey: 'AKIA',
+        secretKey: 'secret',
+        host: 'private.example.test',
+      });
+    });
+  });
+
   it('preserves private Kannel targets for self-hosted deployments', async () => {
     process.env.IS_SELF_HOSTED = 'true';
 

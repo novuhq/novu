@@ -84,8 +84,8 @@ type CredentialsGuide = {
     description: string;
     switchLabel: string;
     switchDescription: string;
-    /** Credentials only tracking needs: Quick setup shows them here once the switch is on, not in step 2. */
-    quickSetupFields?: CredentialsKeyEnum[];
+    /** Credentials only tracking needs: shown here once the switch is on, not in step 2. */
+    fields?: CredentialsKeyEnum[];
     /** Novu reads the webhook signing key from the provider itself, so the step doesn't ask for it. */
     fetchesSigningKey?: boolean;
     /** Novu makes up the secret the user adds as a header on the webhook (Postmark, which doesn't sign its own). */
@@ -117,6 +117,16 @@ type CredentialsGuide = {
   moreOptions?: CredentialsKeyEnum[];
   /** Fields shown only while a switch credential is on, by the switch's key (SMS Webhook's token authentication). */
   shownWhen?: Partial<Record<CredentialsKeyEnum, CredentialsKeyEnum>>;
+  /**
+   * Choices shown above the steps rather than in step 2, because they change the steps themselves (SES's
+   * authentication method: an IAM user and its key file, or SMTP credentials).
+   */
+  topFields?: CredentialsKeyEnum[];
+  /**
+   * What the guide says instead for an authentication method other than the default, by its `authMethod` value
+   * (SES's SMTP credentials, which come as a username and password rather than a key file).
+   */
+  authMethods?: Partial<Record<string, Partial<CredentialsGuide>>>;
 };
 
 type PastedCredentials = {
@@ -243,6 +253,36 @@ const SES_IDENTITY_STEP: ProviderStep = {
   url: 'https://console.aws.amazon.com/ses/home#/identities',
 };
 
+/**
+ * SES with SMTP credentials: no IAM user or policy to make, since SES makes the credentials send-only, and no key
+ * file: AWS shows the username and password once.
+ */
+const SES_SMTP_GUIDE: Partial<CredentialsGuide> = {
+  prepSteps: [SES_IDENTITY_STEP],
+  sourceStep: {
+    title: 'Create SMTP credentials in SES',
+    description: () =>
+      'In SES, switch to the region you’ll send from, open SMTP settings and create SMTP credentials. AWS shows the username and password once. They can only send email, and they aren’t an access key. Using Mail Manager SMTP? Create its credentials and copy the endpoint’s host.',
+    buttonLabel: 'Open SES SMTP settings',
+    url: 'https://console.aws.amazon.com/ses/home#/smtp',
+  },
+  credentialsDescription:
+    'Choose the region you created the SMTP credentials in: they work only there. The From address must be an identity verified in SES in that region.',
+  fileUpload: undefined,
+  pasted: undefined,
+  fieldOrder: [
+    CredentialsKeyEnum.AuthMethod,
+    CredentialsKeyEnum.User,
+    CredentialsKeyEnum.Password,
+    CredentialsKeyEnum.Region,
+    CredentialsKeyEnum.From,
+    CredentialsKeyEnum.SenderName,
+    CredentialsKeyEnum.ConfigurationSetName,
+    CredentialsKeyEnum.Host,
+  ],
+  moreOptions: [CredentialsKeyEnum.Host],
+};
+
 function withPrepStepFirst<T extends Pick<CredentialsGuide, 'prepSteps'>>(step: ProviderStep, guide: T): T {
   return { ...guide, prepSteps: [step, ...(guide.prepSteps ?? [])] };
 }
@@ -339,6 +379,9 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       awsPolicyGuide({ service: 'SES', policyName: 'Novu-SES-Send', access: 'send-only', policy: SES_SEND_POLICY })
     ),
     credentialsDescription: 'The From address must be an identity verified in SES in the region you choose.',
+    topFields: [CredentialsKeyEnum.AuthMethod],
+    segmentedFields: [CredentialsKeyEnum.AuthMethod],
+    authMethods: { smtp: SES_SMTP_GUIDE },
     fileUpload: {
       kind: 'awsAccessKey',
       isOnlyMode: true,
@@ -352,9 +395,10 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
         'SES reports delivery through a configuration set and an SNS topic. After you connect, Novu gives you a webhook URL to subscribe the topic to. Delivered, opened, clicked and bounced then show in the Activity Feed.',
       switchLabel: 'Email Activity Tracking',
       switchDescription: 'Shows delivery events sent through your SNS topic.',
-      quickSetupFields: [CredentialsKeyEnum.ConfigurationSetName],
+      fields: [CredentialsKeyEnum.ConfigurationSetName],
     },
     fieldOrder: [
+      CredentialsKeyEnum.AuthMethod,
       CredentialsKeyEnum.ApiKey,
       CredentialsKeyEnum.SecretKey,
       CredentialsKeyEnum.Region,
@@ -364,6 +408,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     ],
     fieldOverrides: {
       ...SENDER_OVERRIDES,
+      [CredentialsKeyEnum.AuthMethod]: { description: undefined },
       [CredentialsKeyEnum.ApiKey]: { placeholder: 'AKIA…' },
       [CredentialsKeyEnum.Region]: { placeholder: 'us-east-1' },
       [CredentialsKeyEnum.ConfigurationSetName]: { placeholder: 'novu-tracking' },
@@ -786,10 +831,16 @@ function getSenderLookupFields(providerId: GuidedSetupProviderId, setupMode?: Pr
 }
 
 /** The provider's guide, with what Manual says instead where its setup has Quick setup and Manual. */
-function resolveGuide(providerId: GuidedSetupProviderId, setupMode?: ProviderSetupMode): CredentialsGuide {
+function resolveGuide(
+  providerId: GuidedSetupProviderId,
+  setupMode?: ProviderSetupMode,
+  authMethod?: string
+): CredentialsGuide {
   const guide = GUIDES[providerId];
+  const withMode = guide.manual && setupMode === 'manual' ? { ...guide, ...guide.manual } : guide;
+  const forAuthMethod = authMethod ? guide.authMethods?.[authMethod] : undefined;
 
-  return guide.manual && setupMode === 'manual' ? { ...guide, ...guide.manual } : guide;
+  return forAuthMethod ? { ...withMode, ...forAuthMethod } : withMode;
 }
 
 function formatList(items: string[]): string {
@@ -842,7 +893,8 @@ export function GuidedCredentialsSetup({
   setupMode,
   isReadOnly,
 }: GuidedCredentialsSetupProps) {
-  const guide = resolveGuide(providerId, setupMode);
+  const authMethod = useWatch({ control, name: `credentials.${CredentialsKeyEnum.AuthMethod}` });
+  const guide = resolveGuide(providerId, setupMode, typeof authMethod === 'string' ? authMethod : undefined);
   const { pasted } = guide;
   const [foundFields, setFoundFields] = useState<CredentialsKeyEnum[]>([]);
 
@@ -886,20 +938,22 @@ export function GuidedCredentialsSetup({
   // Source and credentials, then tracking where the provider has it.
   const prepSteps = guide.prepSteps?.length ?? 0;
   const isQuickSetup = !!fileUpload && (setupMode === 'quick' || !!fileUpload.isOnlyMode);
-  const shownCredentials = orderCredentials(credentials, guide.fieldOrder)
+  const isTopField = (credential: IConfigCredential) =>
+    !!guide.topFields?.includes(credential.key as CredentialsKeyEnum);
+  const guideCredentials = orderCredentials(credentials, guide.fieldOrder)
     .filter((credential) => !guide.managedFields?.includes(credential.key as CredentialsKeyEnum))
     .map((credential) => ({
       ...credential,
       ...guide.fieldOverrides?.[credential.key],
     }));
+  // The choices above the steps; every other field is in a step.
+  const topCredentials = guideCredentials.filter(isTopField);
+  const shownCredentials = guideCredentials.filter((credential) => !isTopField(credential));
 
-  // Quick setup moves the credentials only tracking needs into the tracking step; without that step they stay put.
-  const trackingFields =
-    isQuickSetup && trackingGroup
-      ? shownCredentials.filter((credential) =>
-          guide.tracking?.quickSetupFields?.includes(credential.key as CredentialsKeyEnum)
-        )
-      : [];
+  // The credentials only tracking needs go in the tracking step; without that step they stay in step 2.
+  const trackingFields = trackingGroup
+    ? shownCredentials.filter((credential) => guide.tracking?.fields?.includes(credential.key as CredentialsKeyEnum))
+    : [];
 
   const renderField = (credential: IConfigCredential) => {
     if (providerId === EmailProviderIdEnum.Mailgun && credential.key === CredentialsKeyEnum.Domain) {
@@ -976,7 +1030,7 @@ export function GuidedCredentialsSetup({
     />
   );
 
-  return (
+  const stepperRail = (
     <SetupStepperRail className="-ml-3 pb-4">
       {guide.prepSteps?.map((step, index) => (
         <ProviderLinkStep key={step.title} index={index + 1} step={step} />
@@ -1037,7 +1091,9 @@ export function GuidedCredentialsSetup({
           extraContent={
             <div className="flex flex-col gap-3" onPasteCapture={handlePaste}>
               <CredentialFields
-                credentials={shownCredentials}
+                credentials={shownCredentials.filter(
+                  (credential) => !trackingFields.some((field) => field.key === credential.key)
+                )}
                 moreOptions={guide.moreOptions}
                 shownWhen={guide.shownWhen}
                 control={control}
@@ -1087,6 +1143,20 @@ export function GuidedCredentialsSetup({
         />
       )}
     </SetupStepperRail>
+  );
+
+  return <WithTopFields fields={topCredentials.map(renderField)}>{stepperRail}</WithTopFields>;
+}
+
+/** The guide's top choices, above its steps; the steps alone when it has none. */
+function WithTopFields({ fields, children }: { fields: ReactNode[]; children: ReactNode }) {
+  if (fields.length === 0) return children;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {fields}
+      {children}
+    </div>
   );
 }
 

@@ -1,4 +1,5 @@
-import { NovuError, TopicSubscription } from '@novu/js';
+import { NovuError, SignedOutError, TopicSubscription } from '@novu/js';
+import { ReplacedSessionError } from '@novu/js/internal';
 import { useCallback, useEffect, useState } from 'react';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
 import { useNovu } from './NovuProvider';
@@ -93,7 +94,7 @@ export const useSubscriptions = ({ topicKey, onSuccess, onError }: UseSubscripti
     });
 
     const cleanupListResolved = novu.on('subscriptions.list.resolved', ({ args, data, error }) => {
-      if (args.topicKey !== topicKey) {
+      if (args.topicKey !== topicKey || error instanceof SignedOutError || error instanceof ReplacedSessionError) {
         return;
       }
       if (error) {

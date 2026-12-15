@@ -1866,6 +1866,28 @@ describe('signing out', () => {
     expect(fakeSocketIo.instances).toHaveLength(socketsBefore);
   });
 
+  it('reads as signing in while a signIn after signOut runs, and as signed out again once a second signOut cancels it', async () => {
+    const backend = createFakeBackend({ subscriberId: 'alice' });
+    const novu = createNovu();
+    await novu.notifications.list();
+    await novu.signOut();
+    expect(novu.sessionState).toEqual({ kind: 'signedOut' });
+
+    backend.state.sessionDelayMs = 100;
+    const signingIn = novu.signIn();
+    await wait(10);
+
+    expect(novu.sessionState).toEqual({ kind: 'signingIn' });
+
+    await novu.signOut();
+
+    expect(novu.sessionState).toEqual({ kind: 'signedOut' });
+
+    await signingIn;
+
+    expect(novu.sessionState).toEqual({ kind: 'signedOut' });
+  });
+
   it('stays signed out when a signIn after signOut answers after a second signOut', async () => {
     const backend = createFakeBackend({ subscriberId: 'alice' });
     const novu = createNovu({ useCache: true });
