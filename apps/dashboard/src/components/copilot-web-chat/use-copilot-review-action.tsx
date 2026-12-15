@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { getWorkflow } from '@/api/workflows';
 import { ConfirmationModal } from '@/components/confirmation-modal';
 import { useEnvironment } from '@/context/environment/hooks';
@@ -32,6 +32,16 @@ export function useCopilotReviewAction({ onSend }: { onSend?: () => void } = {})
   const { currentEnvironment } = useEnvironment();
   const [isChecking, setIsChecking] = useState(false);
   const [pending, setPending] = useState<PendingConfirm>();
+  // The chat the card or toast shows, unset once it unmounts: a click still being checked when the user switches chats
+  // is dropped, as `sendCardAction` sends to whichever chat is open by then.
+  const conversationIdRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    conversationIdRef.current = chat?.conversationId;
+
+    return () => {
+      conversationIdRef.current = undefined;
+    };
+  }, [chat?.conversationId]);
 
   const send = (action: CopilotCardAction) => {
     void sendCardAction(action);
@@ -59,8 +69,10 @@ export function useCopilotReviewAction({ onSend }: { onSend?: () => void } = {})
 
   const sendReviewAction = async (action: CopilotCardAction) => {
     const { actionId, value } = action;
+    const conversationId = conversationIdRef.current;
     const updatedAt =
       isUndoingReviewAction(actionId) && value ? await findLaterSave(value, action.sourceMessageId) : undefined;
+    if (conversationIdRef.current !== conversationId) return;
     if (!updatedAt || !value || !isUndoingReviewAction(actionId)) {
       send(action);
 
