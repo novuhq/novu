@@ -112,6 +112,12 @@ function slugify(input: string): string {
     .slice(0, SLUG_MAX_LENGTH);
 }
 
+// A name with no Latin letters or digits ("你好世界") slugifies to nothing, and the form that hides the slug field
+// cannot ask for one, so it gets a generated slug.
+function slugifyOrGenerate(input: string): string {
+  return slugify(input) || `org-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 function isSlugTakenError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const errors = (error as { errors?: Array<{ code?: string; meta?: { paramName?: string } }> }).errors;
@@ -545,7 +551,7 @@ type CreateOrganizationViewProps = {
   defaultName?: string;
   hasExistingOrgs: boolean;
   onCancel: () => void;
-  onSubmit: (input: { name: string; slug: string }) => Promise<void>;
+  onSubmit: (input: { name: string; slug: string; domain?: string }) => Promise<void>;
   isSubmitting: boolean;
 };
 
@@ -789,10 +795,9 @@ function CreateOrganizationWithDomainView({
   }, [emailDomain, domainManuallyEdited]);
 
   const trimmedName = name.trim();
-  const slug = slugify(trimmedName);
   const normalizedDomain = normalizeOrganizationDomain(domain);
   const isDomainValid = normalizedDomain.length === 0 || isValidOrganizationDomain(normalizedDomain);
-  const canSubmit = trimmedName.length > 0 && slug.length > 0 && !isSubmitting;
+  const canSubmit = trimmedName.length > 0 && !isSubmitting;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -812,13 +817,9 @@ function CreateOrganizationWithDomainView({
     }
 
     // The API already defaults the domain to the email's, so only a different one needs saving.
-    if (normalizedDomain && normalizedDomain !== emailDomain) {
-      storePendingOrganizationDomain(normalizedDomain);
-    } else {
-      clearPendingOrganizationDomain();
-    }
+    const editedDomain = normalizedDomain && normalizedDomain !== emailDomain ? normalizedDomain : undefined;
 
-    await onSubmit({ name: trimmedName, slug });
+    await onSubmit({ name: trimmedName, slug: slugifyOrGenerate(trimmedName), domain: editedDomain });
   };
 
   return (
@@ -1033,7 +1034,7 @@ export function OrganizationPicker({
   );
 
   const handleCreate = useCallback(
-    async ({ name, slug }: { name: string; slug: string }) => {
+    async ({ name, slug, domain }: { name: string; slug: string; domain?: string }) => {
       if (!createOrganization || !setActive) return;
 
       setIsCreating(true);
@@ -1062,6 +1063,13 @@ export function OrganizationPicker({
         setIsCreating(false);
 
         return;
+      }
+
+      // Saved by `useSavePendingOrganizationDomain` once the organization is provisioned, wherever the user lands.
+      if (domain) {
+        storePendingOrganizationDomain(domain, createdOrg.id);
+      } else {
+        clearPendingOrganizationDomain();
       }
 
       track(TelemetryEvent.CREATE_ORGANIZATION_FORM_SUBMITTED, {

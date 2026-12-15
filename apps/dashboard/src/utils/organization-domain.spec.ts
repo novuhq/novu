@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  clearPendingOrganizationDomain,
   getOrganizationDomainFromEmail,
   getOrganizationNameFromEmail,
   isValidOrganizationDomain,
   normalizeOrganizationDomain,
+  readPendingOrganizationDomain,
+  storePendingOrganizationDomain,
 } from './organization-domain';
 
 describe('normalizeOrganizationDomain', () => {
@@ -49,5 +52,37 @@ describe('getOrganizationNameFromEmail', () => {
     expect(getOrganizationNameFromEmail('dana@gmail.com')).toBe('');
     expect(getOrganizationNameFromEmail('dana')).toBe('');
     expect(getOrganizationNameFromEmail(undefined)).toBe('');
+  });
+});
+
+describe('pending organization domain', () => {
+  // The suite runs in node, so the browser storage is a map.
+  beforeEach(() => {
+    const items = new Map<string, string>();
+
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => items.set(key, value),
+      removeItem: (key: string) => items.delete(key),
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('returns the domain only for the organization it was typed for', () => {
+    storePendingOrganizationDomain('acme.com', 'org_1');
+
+    expect(readPendingOrganizationDomain('org_1')).toBe('acme.com');
+    expect(readPendingOrganizationDomain('org_2')).toBeNull();
+  });
+
+  it('returns nothing once cleared', () => {
+    storePendingOrganizationDomain('acme.com', 'org_1');
+    clearPendingOrganizationDomain();
+
+    expect(readPendingOrganizationDomain('org_1')).toBeNull();
   });
 });

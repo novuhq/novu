@@ -22,7 +22,6 @@ import { useTelemetry } from '@/hooks/use-telemetry';
 import { useUpdateProductUseCases } from '@/hooks/use-update-product-use-cases';
 import { trackAgentsUsecaseSelected } from '@/utils/agents-org-funnel';
 import { beginOnboardingProvisioning } from '@/utils/connect/onboarding-session';
-import { clearPendingOrganizationDomain, readPendingOrganizationDomain } from '@/utils/organization-domain';
 import { ROUTES } from '@/utils/routes';
 import { TelemetryEvent } from '@/utils/telemetry';
 
@@ -315,12 +314,7 @@ function ChoosePathStep() {
 
   const saveChoice = useMutation({
     mutationFn: async (path: OnboardingPath) => {
-      // A domain typed on the create form that differs from the email's; the API has no organization to save it on
-      // until now.
-      const domain = readPendingOrganizationDomain() ?? undefined;
-
       await updateExternalOrganization({
-        domain,
         productUseCases: {
           [ProductUseCasesEnum.IN_APP]: path === 'inbox',
           [ProductUseCasesEnum.AGENTS]: path === 'agents',
@@ -328,7 +322,6 @@ function ChoosePathStep() {
       });
     },
     onSuccess: async () => {
-      clearPendingOrganizationDomain();
       await organization?.reload();
     },
   });

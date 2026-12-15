@@ -77,17 +77,28 @@ export function getOrganizationNameFromEmail(email: string | null | undefined): 
 }
 
 // The domain is saved on the organization by the API, which only knows the organization once it is provisioned.
-// So the create form keeps it here and the next onboarding step sends it.
-export function storePendingOrganizationDomain(domain: string): void {
+// So it is kept here, with the organization it was typed for, and `useSavePendingOrganizationDomain` sends it.
+export function storePendingOrganizationDomain(domain: string, externalOrganizationId: string): void {
   if (typeof window === 'undefined') return;
 
-  sessionStorage.setItem(STORAGE_KEY, domain);
+  sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ domain, externalOrganizationId }));
 }
 
-export function readPendingOrganizationDomain(): string | null {
+/** The pending domain of this organization, or `null` when there is none or it belongs to another one. */
+export function readPendingOrganizationDomain(externalOrganizationId: string): string | null {
   if (typeof window === 'undefined') return null;
 
-  return sessionStorage.getItem(STORAGE_KEY);
+  try {
+    const pending = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null');
+
+    if (pending?.externalOrganizationId !== externalOrganizationId || typeof pending.domain !== 'string') {
+      return null;
+    }
+
+    return pending.domain;
+  } catch {
+    return null;
+  }
 }
 
 export function clearPendingOrganizationDomain(): void {
