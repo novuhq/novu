@@ -1,6 +1,5 @@
 import { useAuth } from '@clerk/react';
 import {
-  ApiServiceLevelEnum,
   type DataPrivacySettings,
   FeatureFlagsKeysEnum,
   FeatureNameEnum,
@@ -27,14 +26,16 @@ export function useDataPrivacyGate(): DataPrivacyGate {
   const isFlagOn = useFeatureFlag(FeatureFlagsKeysEnum.IS_DATA_PRIVACY_ENABLED, false);
   const isAvailable = !IS_SELF_HOSTED_CE && isFlagOn;
   // Only Cloud has plans, and the plan matters only once Data privacy is available.
-  const { subscription, isLoading: isLoadingSubscription } = useFetchSubscription({ enabled: isAvailable && IS_CLOUD });
-  const isLoadingPlan = IS_CLOUD && isLoadingSubscription;
-  const apiServiceLevel = subscription?.apiServiceLevel ?? ApiServiceLevelEnum.FREE;
+  const { subscription } = useFetchSubscription({ enabled: isAvailable && IS_CLOUD });
+  // Until the plan is known, loading or a failed read, nothing shows: a failed read isn't a plan without Data privacy.
+  const isPlanKnown = !IS_CLOUD || subscription !== undefined;
   const isInPlan =
-    !IS_CLOUD || getFeatureForTierAsBoolean(FeatureNameEnum.COMPLIANCE_DATA_PRIVACY_BOOLEAN, apiServiceLevel);
-  const settingsQuery = useDataPrivacySettings({ enabled: isAvailable && !isLoadingPlan && isInPlan });
+    !IS_CLOUD ||
+    (subscription !== undefined &&
+      getFeatureForTierAsBoolean(FeatureNameEnum.COMPLIANCE_DATA_PRIVACY_BOOLEAN, subscription.apiServiceLevel));
+  const settingsQuery = useDataPrivacySettings({ enabled: isAvailable && isInPlan });
 
-  if (!isAvailable || isLoadingPlan) {
+  if (!isAvailable || !isPlanKnown) {
     return { state: 'hidden' };
   }
 
