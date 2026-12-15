@@ -63,6 +63,25 @@ describe('createSensitiveFieldMatcher', () => {
     expect(createSensitiveFieldMatcher(['otp2']).match('otp2Code')).toBe('otp2');
   });
 
+  it('matches a multi-word entry whose words the field writes together', () => {
+    const apiKey = createSensitiveFieldMatcher(['apiKey']);
+
+    expect(apiKey.match('apikey')).toBe('apiKey');
+    expect(apiKey.match('APIKEY')).toBe('apiKey');
+    expect(apiKey.match('x-apikey')).toBe('apiKey');
+    expect(apiKey.match('userApikey')).toBe('apiKey');
+    expect(apiKey.match('apiSecretKey')).toBeUndefined();
+    expect(apiKey.match('apikeys')).toBeUndefined();
+  });
+
+  it('matches a one-word entry that the field splits into words', () => {
+    const apikey = createSensitiveFieldMatcher(['apikey']);
+
+    expect(apikey.match('apiKey')).toBe('apikey');
+    expect(apikey.match('user_api_key')).toBe('apikey');
+    expect(apikey.match('apiSecretKey')).toBeUndefined();
+  });
+
   it('answers with the first entry that matches', () => {
     expect(createSensitiveFieldMatcher(['code', 'otp']).match('otpCode')).toBe('code');
   });

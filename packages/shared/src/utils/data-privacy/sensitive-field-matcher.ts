@@ -14,7 +14,10 @@ export type SensitiveFieldMatch = {
 };
 
 export type SensitiveFieldMatcher = {
-  /** The first entry whose words appear next to each other, in order, in the field name. */
+  /**
+   * The first entry whose words appear next to each other, in order, in the field name, written apart or together:
+   * `apiKey` matches `userApiKey` and `apikey`, not `apiSecretKey`.
+   */
   match(fieldName: string): string | undefined;
 };
 
@@ -38,8 +41,8 @@ export function splitFieldName(name: string): string[] {
 /** Matches field names against the organization's sensitive fields. Values are never checked. */
 export function createSensitiveFieldMatcher(words: readonly string[]): SensitiveFieldMatcher {
   const entries = words
-    .map((word) => ({ word, parts: splitFieldName(word) }))
-    .filter((entry) => entry.parts.length > 0);
+    .map((word) => ({ word, joined: splitFieldName(word).join('') }))
+    .filter((entry) => entry.joined !== '');
 
   return {
     match(fieldName) {
@@ -47,9 +50,9 @@ export function createSensitiveFieldMatcher(words: readonly string[]): Sensitive
         return undefined;
       }
 
-      const parts = splitFieldName(fieldName);
+      const runs = getJoinedRuns(splitFieldName(fieldName));
 
-      return entries.find((entry) => containsRun(parts, entry.parts))?.word;
+      return entries.find((entry) => runs.has(entry.joined))?.word;
     },
   };
 }
@@ -134,12 +137,18 @@ function parseJsonContainer(value: string): object | undefined {
   }
 }
 
-function containsRun(parts: string[], run: string[]): boolean {
-  for (let start = 0; start + run.length <= parts.length; start += 1) {
-    if (run.every((part, offset) => parts[start + offset] === part)) {
-      return true;
+/** Every run of adjacent words, written together: for user, api, key that's `user`, `userapi`, `userapikey`, `api`, `apikey` and `key`. */
+function getJoinedRuns(parts: string[]): Set<string> {
+  const runs = new Set<string>();
+
+  for (let start = 0; start < parts.length; start += 1) {
+    let run = '';
+
+    for (let end = start; end < parts.length; end += 1) {
+      run += parts[end];
+      runs.add(run);
     }
   }
 
-  return false;
+  return runs;
 }
