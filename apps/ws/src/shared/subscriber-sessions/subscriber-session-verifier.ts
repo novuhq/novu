@@ -17,7 +17,10 @@ export class SubscriberSessionVerifier {
     if (apiRootUrl) {
       this.publicKey = createJwksPublicKeys(apiRootUrl);
     } else {
-      Logger.error('API_ROOT_URL is not set: sessions started with a subscriber token will be refused', LOG_CONTEXT);
+      Logger.warn(
+        'API_ROOT_URL is not set, so sessions started with a subscriber token will be refused. Sessions with a subscriber hash are not affected.',
+        LOG_CONTEXT
+      );
       this.publicKey = () => undefined;
     }
   }
