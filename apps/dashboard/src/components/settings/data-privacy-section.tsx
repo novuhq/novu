@@ -1,6 +1,7 @@
 import { type DataPrivacyHideOption, type DataPrivacyPayloadMode, type DataPrivacySettings } from '@novu/shared';
 import { type ReactNode, useRef, useState } from 'react';
 import { RiArrowRightUpLine, RiTerminalFill } from 'react-icons/ri';
+import { useBlocker } from 'react-router-dom';
 import { ConfirmationModal } from '@/components/confirmation-modal';
 import { Badge, BadgeIcon } from '@/components/primitives/badge';
 import { Button } from '@/components/primitives/button';
@@ -9,6 +10,8 @@ import { Checkbox } from '@/components/primitives/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/primitives/select';
 import { Switch } from '@/components/primitives/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
+import { UnsavedChangesAlertDialog } from '@/components/unsaved-changes-alert-dialog';
+import { useBeforeUnload } from '@/hooks/use-before-unload';
 import { useCanChangeDataPrivacy, useDataPrivacyGate } from '@/hooks/use-data-privacy-gate';
 import { useUpdateDataPrivacySettings } from '@/hooks/use-data-privacy-settings';
 import { Code, DataPrivacyInfo } from './data-privacy-info';
@@ -230,7 +233,8 @@ function HideOptions({
 /**
  * Hide, Filter and the word list, saved together with Save changes. Turning Filter away from its saved value asks
  * first, since filtered values can't be recovered; the answer waits in the draft like any other change. Turning it
- * back to its saved value doesn't ask. Members without the org settings write permission see the settings read only.
+ * back to its saved value doesn't ask. Leaving the page with unsaved changes asks first. Members without the org
+ * settings write permission see the settings read only.
  */
 function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
   const isReadOnly = !useCanChangeDataPrivacy();
@@ -241,6 +245,12 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
   const form = getDataPrivacyForm({ saved, draft, pendingFilter });
   const isDirty = isDataPrivacyFormDirty(draft, saved);
   const disabled = isReadOnly || updateSettings.isPending;
+
+  useBeforeUnload(isDirty);
+  // Only leaving the page: the Organization tab's own hash routes keep the form mounted.
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) => isDirty && currentLocation.pathname !== nextLocation.pathname
+  );
 
   const edit = (changes: Partial<DataPrivacySettings>) => setDraft({ ...form, ...changes });
 
@@ -301,22 +311,28 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
         disabled={updateSettings.isPending}
         onChange={(sensitiveFields) => edit({ sensitiveFields })}
       />
-      {!isReadOnly && isDirty && (
+      {!isReadOnly && (
         <div className="flex justify-end gap-2 px-1 pt-1.5">
           <Button
             variant="secondary"
             mode="outline"
             size="2xs"
-            disabled={updateSettings.isPending}
+            disabled={!isDirty || updateSettings.isPending}
             onClick={() => setDraft(null)}
           >
             Reset
           </Button>
-          <Button variant="primary" size="2xs" isLoading={updateSettings.isPending} onClick={save}>
+          <Button variant="primary" size="2xs" disabled={!isDirty} isLoading={updateSettings.isPending} onClick={save}>
             Save changes
           </Button>
         </div>
       )}
+      <UnsavedChangesAlertDialog
+        show={blocker.state === 'blocked'}
+        description="You have unsaved changes to the Data privacy settings. They'll be lost if you leave this page."
+        onCancel={() => blocker.reset?.()}
+        onProceed={() => blocker.proceed?.()}
+      />
       <ConfirmationModal
         open={pendingFilter === true}
         onOpenChange={cancelFilter}
