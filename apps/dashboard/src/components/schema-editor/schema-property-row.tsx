@@ -88,6 +88,7 @@ export const SchemaPropertyRow = memo<SchemaPropertyRowProps>(function SchemaPro
           control={control}
           autoFocus={isKeyNameEmpty}
           isDisabled={readOnly}
+          propertyPath={propertyPath}
         />
         <PropertyTypeSelector
           definitionPath={paths.definition}

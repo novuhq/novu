@@ -64,6 +64,7 @@ function render(): string {
 }
 
 const countNudges = (html: string) => html.match(/Sensitive in Production/g)?.length ?? 0;
+const countMarkers = (html: string) => html.match(/aria-label="Sensitive field"/g)?.length ?? 0;
 
 describe('SchemaEditor sensitive fields', () => {
   beforeEach(() => {
@@ -81,8 +82,9 @@ describe('SchemaEditor sensitive fields', () => {
     const html = render();
 
     expect(countNudges(html)).toBe(3);
-    expect(html).toContain('Matches <code class="font-code text-code-xs text-text-sub">otp</code>');
-    expect(html).toContain('Inside <code class="font-code text-code-xs text-text-sub">token</code>');
+    expect(countMarkers(html)).toBe(3);
+    expect(html).toMatch(/Matches <code class="[^"]*">otp<\/code>/);
+    expect(html).toMatch(/Inside <code class="[^"]*">token<\/code>/);
   });
 
   it('links to Settings only for members who can change the list', () => {
