@@ -73,7 +73,7 @@ Novu can authenticate with SES in two ways. Pick one with **Authentication metho
     Click **Send test email** under the credentials. Novu sends one email through SES to the address you are signed in to Novu with. Nothing is saved at this point, so you can fix the key or the sender and try again.
   </Step>
   <Step title="Track delivery and opens (optional)">
-    SES reports delivery through a configuration set and an SNS topic. Leave **Email Activity Tracking** on and enter the **Configuration Set Name** to apply that [SES configuration set](https://docs.aws.amazon.com/ses/latest/dg/using-configuration-sets.html) to every email Novu sends through this integration. After you connect, Novu gives you a webhook URL to subscribe the SNS topic to. See [Email activity tracking for SES](/platform/integrations/email/activity-tracking/manual-configuration/ses).
+    SES reports delivery through a configuration set and an SNS topic. Turn on **Email Activity Tracking** and enter the **Configuration Set Name** to apply that [SES configuration set](https://docs.aws.amazon.com/ses/latest/dg/using-configuration-sets.html) to every email Novu sends through this integration. After you connect, Novu gives you a webhook URL to subscribe the SNS topic to. See [Email activity tracking for SES](/platform/integrations/email/activity-tracking/manual-configuration/ses).
 
     With SMTP credentials, Novu adds the `X-SES-CONFIGURATION-SET` header to every email, so tracking works the same way in both methods.
   </Step>

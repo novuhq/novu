@@ -28,7 +28,7 @@ Here is the step-by-step process for sending a push notification with Novu:
 Start by adding a push channel provider integration in the **Integration Store** on your Novu dashboard.
 You can connect one or more integrations for the same provider, each with its own credentials and environment configuration.
 
-The setup panel in the Integration Store walks you through where to get each credential, and for many providers lets you send a test before you connect. See [Connect a provider](/platform/integrations#connect-a-provider). Saved credentials are stored encrypted and shown as masks. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+For providers with a guided setup, the panel in the Integration Store walks you through where to get each credential, and for many of them lets you send a test before you connect. Other providers use a standard form. See [Connect a provider](/platform/integrations#connect-a-provider). Saved credentials are stored encrypted and shown as masks. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
 </Step>
 
 <Step>
@@ -594,12 +594,12 @@ To remove device tokens from subscriber credentials, follow this process:
   Device tokens live on `channels[]`, not a top-level `credentials` map. See [Add device tokens for specific integrations](#add-device-tokens-for-specific-integrations).
 </Note>
 
-Each entry in `channels` identifies its integration by `_integrationId`, which the server-side SDKs expose as `integrationId`. The subscriber response does not include `integrationIdentifier`, so you cannot match a channel on it. When you have multiple active integrations for the same provider, use both values so you do not replace tokens on a different integration:
+Each entry in `channels` identifies its integration by `_integrationId`, which the server-side SDKs expose as `integrationId`. The subscriber response does not include `integrationIdentifier`, so you cannot match a channel on it. Use both values so you do not replace tokens on a different integration:
 
 - Match the channel on `_integrationId`. This is the `_id` of the integration, which the [List integrations](/api-reference/integrations/list-all-integrations) endpoint returns together with its `identifier`.
 - Send `integrationIdentifier` in the update request.
 
-If you have a single active integration for the provider, match on `providerId` alone and omit `integrationIdentifier` from the update.
+Do this even if only one integration for that provider is active. The subscriber can still have channels for paused integrations of the same provider, and an update without `integrationIdentifier` goes to the most recently created active integration, so tokens read from a paused integration's channel would replace the tokens of the active one.
 
 <Warning>
   Make sure the channel lookup finds the integration before you update. The update replaces the stored `deviceTokens`, so sending a list built from a failed lookup removes every token for that integration.

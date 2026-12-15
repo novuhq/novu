@@ -41,7 +41,16 @@ Click a card to open the integration. The menu on each card has the common actio
 
 ## Connect a provider
 
-Every provider follows the same flow in the dashboard. The steps inside the setup panel change per provider, and the provider guides linked at the end of this page cover each one.
+Every provider starts the same way: you pick it from the provider list and choose the environment. What you see next depends on the provider:
+
+- **Guided setup**: a panel with numbered steps that ends with **Connect provider**. These providers have it:
+  - Email: Resend, SendGrid, Mailgun, Amazon SES, Postmark, Mailjet, Mandrill, Brevo, Outlook 365, Custom SMTP, and Email Webhook
+  - SMS: Twilio, AWS SNS, and SMS Webhook
+  - Push: FCM, APNs, Expo Push, OneSignal, and Push Webhook
+  - Chat: Slack, Microsoft Teams, Telegram, and WhatsApp Business
+- **Standard form**: one form with the general settings and the provider credentials that ends with **Create Integration**. Every other provider uses it.
+
+The provider guides linked at the end of this page cover the fields of each provider.
 
 <Steps>
   <Step title="Open the provider list">
@@ -59,7 +68,7 @@ Every provider follows the same flow in the dashboard. The steps inside the setu
   <Step title="Choose the environment">
     The panel connects the provider to the environment you are working in. Change it with the **Environment** selector at the top of the panel if you need a different one.
   </Step>
-  <Step title="Follow the setup steps">
+  <Step title="Follow the setup steps (guided setup)">
     The setup panel walks you through the provider in numbered steps. The first steps link to the page in the provider's console where you create the key or token, and the next step takes the credentials.
 
     <Frame>
@@ -68,14 +77,22 @@ Every provider follows the same flow in the dashboard. The steps inside the setu
 
     Some providers offer two modes. **Quick setup** takes a file, a pasted block of credentials, or a sign-in to the provider, and Novu fills in the rest. **Manual** lets you enter each value yourself.
   </Step>
-  <Step title="Send a test">
+  <Step title="Send a test (guided setup)">
     Where the provider supports it, a test button sits under the credential fields and becomes active once the required credentials are filled in. Use it to try the credentials before anything is saved. See [Test before you connect](#test-before-you-connect).
   </Step>
-  <Step title="Review advanced settings (optional)">
+  <Step title="Review advanced settings (guided setup, optional)">
     Open **Advanced settings** to change the integration name and identifier, turn the integration off, make it primary, or add [integration conditions](/platform/integrations/integration-conditions). The defaults work for most setups.
   </Step>
+  <Step title="Fill in the form (standard form)">
+    For a provider without a guided setup, the form has two parts:
+
+    - **General Settings**: the **Active Integration** switch, which is on by default, the **Primary Integration** switch for email and SMS providers, and the integration **Name** and **Identifier**.
+    - **Delivery Provider Credentials**: the credentials of the provider, with a link to the page in the provider's console where you find them. A few providers have no credentials to enter.
+
+    You can also add [integration conditions](/platform/integrations/integration-conditions) at the bottom of the form.
+  </Step>
   <Step title="Connect">
-    Click **Connect provider**. The integration appears on the **Channels** tab and is ready to send.
+    Click **Connect provider** in a guided setup, or **Create Integration** in the standard form. The integration appears on the **Channels** tab and is ready to send.
   </Step>
 </Steps>
 
@@ -194,9 +211,11 @@ What happens to the secrets depends on the direction of the copy:
 
 | From | To | Result |
 | --- | --- | --- |
-| Development | Production or another live environment | Settings and credentials are copied. The copy is ready to send. |
-| A live environment | Another live environment | Settings and credentials are copied. The copy is ready to send. |
+| Development | Production or another live environment | Settings and credentials are copied. The copy is active if the source is active, and paused if the source is paused. |
+| A live environment | Another live environment | Settings and credentials are copied. The copy is active if the source is active, and paused if the source is paused. |
 | A live environment | Development | Only the settings are copied. Secrets stay in the live environment, so the copy is paused until you paste the credentials and resume it. |
+
+A copy of a paused integration stays paused in every direction. Open it in the target environment and resume it when you want it to send.
 
 After the copy, the two integrations are independent. A change in one environment does not sync to the other.
 
