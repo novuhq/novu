@@ -10,43 +10,60 @@ description: "Connect WhatsApp Business to Novu to send chat notifications throu
 
 ## Getting Started
 
-To integrate WhatsApp Business with Novu, You will have to create a facebook developer app and obtain the necessary credentials.
+WhatsApp Business has two setup modes in the Novu dashboard:
+
+- **Quick setup**: you log in with Facebook, pick your business and phone number, and Novu saves the credentials.
+- **Manual**: you create a Meta app yourself and paste its credentials.
 
 <Steps>
-<Step title="Create a Facebook developer app">
-Visit the [Facebook Developer Portal](https://developers.facebook.com/apps/) and create a new app.
+  <Step title="Open the WhatsApp Business setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-chat-whatsapp) and click **Add provider**. Search for **WhatsApp Business** and select it.
 
-Select "Other" for "What do you want your app to do?" and select "Business" for "Select an app type".
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
+  </Step>
+  <Step title="Connect your WhatsApp Business account">
+    <Tabs>
+      <Tab title="Quick setup">
+        Click **Log in with Facebook**, then pick your business and the phone number to send from. When you finish, the panel shows the connected number and Novu saves its credentials on the integration.
+      </Tab>
+      <Tab title="Manual">
+        1. **Create a Meta app.** Click **Meta App Dashboard**, click **Create App**, and select the **Connect with customers through WhatsApp** use case. See [Meta's get started guide](https://developers.facebook.com/docs/whatsapp/cloud-api/get-started). You need to create or add a Meta Business Account to your app.
+        2. **Paste your API credentials.** These live in your app on the Meta App Dashboard, not in Meta Business Suite. Open the app and go to **Use cases** > **Customize** > **API Setup**, then copy:
+            - **Access API token**: the access token.
+            - **Phone Number Identification**: the Phone Number ID.
+            - **WhatsApp Business Account ID**: the ID of the WhatsApp Business Account.
 
-</Step>
+            The **App Secret** is under **App settings** > **Basic**.
 
-<Step title="Setup WhatsApp product">
-  On the App Setup page, click on "Set Up" under the "WhatsApp" product. You will need to create or
-  add a Facebook Business Account to your app.
-</Step>
+        <Warning>
+          The token from **API Setup** is temporary and expires in 24 hours. Before you go live, create a System User token in Meta Business Settings. See [Going to production](#going-to-production).
+        </Warning>
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Send a test message (Manual)">
+    Enter your phone number with the country code, like `+14155550123`, and click **Send test message**. Novu sends one WhatsApp template message from your business number. Nothing is saved at this point.
 
-<Step title="Send a sandbox message">
-Copy the following pieces and paste them in the Novu WhatsApp Business integration settings:
+    Novu sends a template, so you don't have to message the business number first. While your Meta app is in development mode, the number has to be on the app's test recipient list. Add it with the **Add Phone Number** button in **API Setup**.
+  </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
 
-- Temporary access token - Access API token field
-- Phone Number ID - Phone number identification field
+    To change the integration name or identifier before connecting, open **Advanced settings**.
+  </Step>
+</Steps>
 
-<Warning>
-  It's important to note that the test credentials for whatsapp cannot be used
-  in production and will expire in 24 hours. You will need to submit your app
-  for review to obtain production credentials.
-</Warning>
-</Step>
+<Frame>
+  <img src="/images/channels-and-providers/chat/whatsapp/connect-whatsapp.png" alt="Connect WhatsApp Business panel in the Novu dashboard with Quick setup and Manual modes" width="520" />
+</Frame>
 
-<Step title="Add a test phone number">
-  You can add a test phone number to the sandbox by clicking on the **"Add Phone Number"** button.
-  This number can be used to test your integration with Novu before submitting for a review.
-</Step>
+<Note>
+  After you connect, Novu stores the access token and app secret encrypted and shows each as a mask. To change them later, use **Replace credentials** on the integration. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+</Note>
 
-<Step title="Send a test notification from Novu">
-You can now create a new workflow with a "chat" node, and add your content. Save your workflow, and click on **"Trigger Notification"** button.
+### Send a test notification from a workflow
 
-In the to field, specify the phone number you added in the sandbox, and click on "Send Notification".
+Create a workflow with a Chat step, add your content, and trigger it. In the `to` field, use a subscriber whose phone number is on your test recipient list:
 
 ```json
 {
@@ -71,10 +88,8 @@ and in the `overrides` field, add the following:
 ```
 
 <Note>
-  For test credentials you can only used the built in Whats App Template.
+  With test credentials, you can only use the built-in WhatsApp template.
 </Note>
-</Step>
-</Steps>
 
 ## Going to production
 

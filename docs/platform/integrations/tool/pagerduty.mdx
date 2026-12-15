@@ -41,12 +41,12 @@ Every subscriber routes to their own PagerDuty service, so each subscriber needs
 ## Add PagerDuty in Novu
 
 <Steps>
-  <Step title="Open the Integrations Store">
-    In the Novu dashboard, click **Integrations Store** in the sidebar.
+  <Step title="Open the Integration Store">
+    In the Novu dashboard, click **Integration Store** in the sidebar.
   </Step>
 
   <Step title="Add PagerDuty">
-    Click **Connect Provider**, select **Tool**, then choose **PagerDuty**.
+    Click **Add provider**, select **Tool**, then choose **PagerDuty**.
   </Step>
 
   <Step title="Create the integration">
@@ -230,7 +230,7 @@ curl -L -X POST 'https://api.novu.co/v1/channel-endpoints' \
 | Field | Type | Description |
 | --- | --- | --- |
 | `type` | `"pagerduty_service"` | Discriminator for the endpoint variant. |
-| `integrationIdentifier` | `string` | Identifier of the PagerDuty integration created in the Integrations Store. |
+| `integrationIdentifier` | `string` | Identifier of the PagerDuty integration created in the Integration Store. |
 | `subscriberId` | `string` | The subscriber to page when a workflow selects this endpoint. |
 | `createSubscriberIfMissing` | `boolean` | Optional. When `true`, Novu creates the subscriber on the fly if it does not exist yet. Existing subscribers are never modified. Defaults to `false`. |
 | `endpoint.routingKey` | `string` | The 32-character Events API v2 integration key from PagerDuty. Stored encrypted. |

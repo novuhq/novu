@@ -12,13 +12,11 @@ To use the Mailjet provider in the email channel, you will need to create a Mail
 
 ## Generating an API Key
 
-To generate a new API key in Mailjet, you can follow these steps:
+To find your API key in Mailjet, follow these steps:
 
 - Log in to your Mailjet account.
-- Click on **Settings** in the top-right corner of the screen, and then click **API KEYS & TRACKING** from the drop-down menu.
-- On the API Keys page, click the **Create an API Key** button.
-- Give the API key a name and choose the access level **Write and Read**
-- Click the **Generate Key** button to create the new key. Once generated you can see the key but it will be hidden after the refresh
+- Open **Account settings**, then [API key management](https://app.mailjet.com/account/apikeys).
+- Copy the **API key** and its **Secret key**.
 
 ## Authenticating your sender identity
 
@@ -31,14 +29,39 @@ Mailjet allows you to authenticate your sender identity using one of the followi
 
 ## Creating a Mailjet integration with Novu
 
-- Visit the [Integrations](https://dashboard.novu.co/integrations?utm_campaign=docs-mailjet) page on Novu.
-- Click on Add a Provider.
-- Select Mailjet service.
-- Enter your Mailjet API key.
-- Fill in the `From email address` field using the authenticated email from the previous step.
-- Click on the `Disabled` button and mark it as `Active`.
-- Click on the **Update** button.
-- You should now be able to send notifications using Mailjet in Novu.
+<Steps>
+  <Step title="Open the Mailjet setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-mailjet) and click **Add provider**. Search for **Mailjet** and select it.
+
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
+  </Step>
+  <Step title="Copy your API key and secret">
+    Click **Open Mailjet API keys**. In Mailjet, open **Account settings**, then **API key management**, and copy the API key and its secret key.
+  </Step>
+  <Step title="Paste the API key and secret">
+    Fill in the following fields:
+
+    - **API Key** and **Secret key**: the pair you copied from Mailjet.
+    - **From email address**: a sender or an address on a domain you have validated in Mailjet.
+    - **Sender name**: the name recipients see next to the From address.
+  </Step>
+  <Step title="Send a test email">
+    Click **Send test email** under the credentials. Novu sends one email through Mailjet to the address you are signed in to Novu with. Nothing is saved at this point, so you can fix the key or the sender and try again.
+  </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
+
+    To change the integration name or identifier before connecting, open **Advanced settings**.
+  </Step>
+</Steps>
+
+<Frame>
+  <img src="/images/channels-and-providers/email/mailjet/connect-mailjet.png" alt="Connect Mailjet panel in the Novu dashboard with setup steps and credential fields" width="520" />
+</Frame>
+
+<Note>
+  After you connect, Novu stores the credentials encrypted and shows each secret as a mask. To change them later, use **Replace credentials** on the integration. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+</Note>
 
 ## Next Steps
 

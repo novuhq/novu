@@ -27,6 +27,8 @@ Here is the step-by-step process for sending a push notification with Novu:
 
 Start by adding a push channel provider integration in the **Integration Store** on your Novu dashboard.
 You can connect one or more integrations for the same provider, each with its own credentials and environment configuration.
+
+For providers with a guided setup, the panel in the Integration Store walks you through where to get each credential, and for many of them lets you send a test before you connect. Other providers use a standard form. See [Connect a provider](/platform/integrations#connect-a-provider). Saved credentials are stored encrypted and shown as masks. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
 </Step>
 
 <Step>
@@ -417,7 +419,7 @@ Novu supports multiple active integrations per provider for the push channel. Fo
 
 By default, device tokens are stored for the most recently created integration. To store device tokens for a specific integration, you must use the `integrationIdentifier` field. This is the identifier for the integration, which you can find in the Novu dashboard.
 
-![Integration identifier](/images/channels-and-providers/push/integration-identifier.png)
+![Integration details in the Novu dashboard with the integration identifier](/images/channels-and-providers/integration-store/manage-integration.png)
 
 <Tabs>
   <Tab title="Node.js">
@@ -589,8 +591,19 @@ To remove device tokens from subscriber credentials, follow this process:
 3. Update the subscriber with the new, filtered list.
 
 <Note>
-  Device tokens live on `channels[]`, not a top-level `credentials` map. When you have multiple active integrations for the same provider, match and update with `integrationIdentifier` so you do not replace tokens on a different integration. See [Add device tokens for specific integrations](#add-device-tokens-for-specific-integrations).
+  Device tokens live on `channels[]`, not a top-level `credentials` map. See [Add device tokens for specific integrations](#add-device-tokens-for-specific-integrations).
 </Note>
+
+Each entry in `channels` identifies its integration by `_integrationId`, which the server-side SDKs expose as `integrationId`. The subscriber response does not include `integrationIdentifier`, so you cannot match a channel on it. Use both values so you do not replace tokens on a different integration:
+
+- Match the channel on `_integrationId`. This is the `_id` of the integration, which the [List integrations](/api-reference/integrations/list-all-integrations) endpoint returns together with its `identifier`.
+- Send `integrationIdentifier` in the update request.
+
+Do this even if only one integration for that provider is active. The subscriber can still have channels for paused integrations of the same provider, and an update without `integrationIdentifier` goes to the most recently created active integration, so tokens read from a paused integration's channel would replace the tokens of the active one.
+
+<Warning>
+  Make sure the channel lookup finds the integration before you update. The update replaces the stored `deviceTokens`, so sending a list built from a failed lookup removes every token for that integration.
+</Warning>
 
 <Tabs>
   <Tab title="Node.js">
@@ -605,6 +618,8 @@ const novu = new Novu({
 const subscriberId = "subscriberId";
 const providerId = ChatOrPushProviderEnum.Fcm;
 const integrationIdentifier = "fcm-MnGLxp8uy";
+// The _id of the same integration
+const integrationId = "<INTEGRATION_ID>";
 
 // 1. Fetch current credentials from channels
 const { result: subscriber } = await novu.subscribers.retrieve(subscriberId);
@@ -612,7 +627,7 @@ const currentTokens =
   subscriber.channels?.find(
     (channel) =>
       channel.providerId === providerId &&
-      channel.integrationIdentifier === integrationIdentifier
+      channel.integrationId === integrationId
   )?.credentials?.deviceTokens ?? [];
 
 // 2. Remove the specific token
@@ -640,6 +655,8 @@ from novu_py import Novu
 subscriber_id = "subscriberId"
 provider_id = novu_py.ChatOrPushProviderEnum.FCM
 integration_identifier = "fcm-MnGLxp8uy"
+# The _id of the same integration
+integration_id = "<INTEGRATION_ID>"
 
 with Novu(secret_key=os.getenv("NOVU_SECRET_KEY", "")) as novu:
     # 1. Fetch current credentials from channels
@@ -650,7 +667,7 @@ with Novu(secret_key=os.getenv("NOVU_SECRET_KEY", "")) as novu:
             channel.credentials.device_tokens or []
             for channel in (subscriber.channels or [])
             if channel.provider_id == provider_id
-            and channel.integration_identifier == integration_identifier
+            and channel.integration_id == integration_id
         ),
         [],
     )
@@ -684,6 +701,8 @@ import (
 subscriberID := "subscriberId"
 providerID := components.ChatOrPushProviderEnumFcm
 integrationIdentifier := "fcm-MnGLxp8uy"
+// The _id of the same integration
+integrationID := "<INTEGRATION_ID>"
 
 s := novugo.New(novugo.WithSecurity(os.Getenv("NOVU_SECRET_KEY")))
 
@@ -697,8 +716,7 @@ currentTokens := []string{}
 if res.SubscriberResponseDto != nil {
     for _, channel := range res.SubscriberResponseDto.Channels {
         if channel.ProviderID == providerID &&
-            channel.IntegrationIdentifier != nil &&
-            *channel.IntegrationIdentifier == integrationIdentifier {
+            channel.IntegrationID == integrationID {
             currentTokens = channel.Credentials.DeviceTokens
             break
         }
@@ -731,6 +749,8 @@ use novu\Models\Components;
 $subscriberId = 'subscriberId';
 $providerId = Components\ChatOrPushProviderEnum::Fcm;
 $integrationIdentifier = 'fcm-MnGLxp8uy';
+// The _id of the same integration
+$integrationId = '<INTEGRATION_ID>';
 
 $sdk = novu\Novu::builder()
     ->setSecurity('<NOVU_SECRET_KEY>')
@@ -743,7 +763,7 @@ $currentTokens = [];
 foreach ($response->subscriberResponseDto->channels ?? [] as $channel) {
     if (
         $channel->providerId === $providerId &&
-        ($channel->integrationIdentifier ?? null) === $integrationIdentifier
+        $channel->integrationId === $integrationId
     ) {
         $currentTokens = $channel->credentials->deviceTokens ?? [];
         break;
@@ -781,13 +801,15 @@ var sdk = new NovuSDK(secretKey: "<NOVU_SECRET_KEY>");
 var subscriberId = "subscriberId";
 var providerId = ChatOrPushProviderEnum.Fcm;
 var integrationIdentifier = "fcm-MnGLxp8uy";
+// The _id of the same integration
+var integrationId = "<INTEGRATION_ID>";
 
 // 1. Fetch current credentials from channels
 var response = await sdk.Subscribers.RetrieveAsync(subscriberId: subscriberId);
 var currentTokens = response.SubscriberResponseDto.Channels?
     .FirstOrDefault(channel =>
         channel.ProviderId == providerId &&
-        channel.IntegrationIdentifier == integrationIdentifier
+        channel.IntegrationId == integrationId
     )?.Credentials?.DeviceTokens ?? new List<string>();
 
 // 2. Remove the specific token
@@ -822,6 +844,8 @@ Novu novu = Novu.builder()
 
 String subscriberId = "subscriberId";
 String integrationIdentifier = "fcm-MnGLxp8uy";
+// The _id of the same integration
+String integrationId = "<INTEGRATION_ID>";
 
 // 1. Fetch current credentials from channels
 var subscriber = novu.subscribers().retrieve()
@@ -832,7 +856,7 @@ var subscriber = novu.subscribers().retrieve()
 
 List<String> currentTokens = subscriber.channels().orElse(Collections.emptyList()).stream()
     .filter(channel -> channel.providerId() == ChatOrPushProviderEnum.FCM
-        && integrationIdentifier.equals(channel.integrationIdentifier().orElse(null)))
+        && integrationId.equals(channel.integrationId()))
     .findFirst()
     .map(channel -> channel.credentials().deviceTokens().orElse(Collections.emptyList()))
     .orElse(Collections.emptyList());
@@ -857,7 +881,7 @@ novu.subscribers().updateCredentials()
   </Tab>
   <Tab title="cURL">
 ```bash
-# 1. Fetch current credentials (read deviceTokens from channels[] for the target integration)
+# 1. Fetch current credentials (read deviceTokens from the channels[] entry whose _integrationId is the _id of the target integration)
 curl -L -X GET 'https://api.novu.co/v2/subscribers/subscriberId' \
 -H 'Accept: application/json' \
 -H 'Authorization: ApiKey <NOVU_SECRET_KEY>'

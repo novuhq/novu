@@ -14,10 +14,9 @@ To use the Resend provider in the email channel, you will need to create a Resen
 
 To generate a new API key in Resend, you can follow these steps:
 
-- [Sign up](https://resend.com/secret) or [Log in](https://resend.com/login) to your Resend account.
-- Click on the **API Keys** link in the left sidebar, and then click the "Create API Key" button on the top right part of the page.
-- On the [API Keys](https://resend.com/api-keys) page, click the **Create API Key** button.
-- Give the API key a name and click on the **Add** button.
+- [Sign up](https://resend.com/signup) or [Log in](https://resend.com/login) to your Resend account.
+- Open the [API Keys](https://resend.com/api-keys) page and click the **Create API Key** button.
+- Give the API key a name, select **Sending access** as the permission, and click the **Add** button.
 - Copy the generated API Key.
 
 ## Authenticating your Sender Identity
@@ -28,16 +27,46 @@ Resend allows you to authenticate your sender identity using [Domain Authentica
 
 ## Creating a Resend integration with Novu
 
-- Visit the [Integrations](https://dashboard.novu.co/integrations?utm_campaign=docs-resend) page on Novu.
-- Click on Add a Provider.
-- Select Resend service.
-- Enter your Resend API Key.
-- Fill in the `From email address` field using the authenticated email from the previous step.
-  - For testing, you can use `onboarding@resend.dev` if you have not authenticated your sender identity.
-- Fill in the `Sender's name`.
-- Click on the `Disabled` button and mark it as `Active`.
-- Click on the **Update** button.
-- You should now be able to send notifications using Resend in Novu.
+<Steps>
+  <Step title="Open the Resend setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-resend) and click **Add provider**. Search for **Resend** and select it.
+
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
+  </Step>
+  <Step title="Create a dedicated API key for Novu">
+    Click **Open Resend API keys** and create a key for Novu. Name it after the environment, for example `Novu - Development`, and give it **Sending access** only. A separate key can be rotated or revoked without touching the rest of your app.
+  </Step>
+  <Step title="Enter your credentials">
+    Fill in the following fields:
+
+    - **API Key**: the key you created.
+    - **From email address**: an address on a domain you have verified in Resend. For testing, you can use `onboarding@resend.dev` if you have not verified a domain yet.
+    - **Sender name**: the name recipients see next to the From address.
+
+    <Tip>
+      If you keep these values in a `.env` file, paste the whole block into any field. Novu reads the API key, From address, and sender name from it and fills in the fields.
+    </Tip>
+  </Step>
+  <Step title="Send a test email">
+    Click **Send test email** under the credentials. Novu sends one email through Resend to the address you are signed in to Novu with. Nothing is saved at this point, so you can fix the key or the sender and try again.
+  </Step>
+  <Step title="Track delivery and opens (optional)">
+    Leave **Email Activity Tracking** on to see delivered, opened, clicked, and bounced events in the Activity Feed. After you connect, Novu gives you a webhook URL to add in Resend. See [Email activity tracking for Resend](/platform/integrations/email/activity-tracking/manual-configuration/resend).
+  </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
+
+    To change the integration name or identifier before connecting, open **Advanced settings**.
+  </Step>
+</Steps>
+
+<Frame>
+  <img src="/images/channels-and-providers/email/resend/connect-resend.png" alt="Connect Resend panel in the Novu dashboard with setup steps and credential fields" width="520" />
+</Frame>
+
+<Note>
+  After you connect, Novu stores the credentials encrypted and shows each secret as a mask. To change them later, use **Replace credentials** on the integration. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+</Note>
 
 ## React Email with Code Steps
 
@@ -45,7 +74,7 @@ Resend allows you to authenticate your sender identity using [Domain Authentica
   Resend maintains [React Email](https://react.email). Use Novu [Code Steps](/platform/workflow/add-and-configure-steps/code-steps) to author templates in React Email and deliver them through your Resend integration - no dashboard HTML editor required.
 </Tip>
 
-1. Connect Resend in Novu (steps below).
+1. Connect Resend in Novu (steps above).
 2. Add an email step and switch it to **Custom Code**.
 3. Publish a handler linked to your React Email template:
 

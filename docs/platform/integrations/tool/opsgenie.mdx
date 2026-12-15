@@ -44,12 +44,12 @@ Every subscriber routes to their own Opsgenie account or team, so each subscribe
 ## Add Opsgenie in Novu
 
 <Steps>
-  <Step title="Open the Integrations Store">
-    In the Novu dashboard, click **Integrations Store** in the sidebar.
+  <Step title="Open the Integration Store">
+    In the Novu dashboard, click **Integration Store** in the sidebar.
   </Step>
 
   <Step title="Add Opsgenie">
-    Click **Connect Provider**, select **Tool**, then choose **Opsgenie**.
+    Click **Add provider**, select **Tool**, then choose **Opsgenie**.
   </Step>
 
   <Step title="Create the integration">
@@ -233,7 +233,7 @@ curl -L -X POST 'https://api.novu.co/v1/channel-endpoints' \
 | Field | Type | Description |
 | --- | --- | --- |
 | `type` | `"opsgenie_integration"` | Discriminator for the endpoint variant. |
-| `integrationIdentifier` | `string` | Identifier of the Opsgenie integration created in the Integrations Store. |
+| `integrationIdentifier` | `string` | Identifier of the Opsgenie integration created in the Integration Store. |
 | `subscriberId` | `string` | The subscriber to alert when a workflow selects this endpoint. |
 | `createSubscriberIfMissing` | `boolean` | Optional. When `true`, Novu creates the subscriber on the fly if it does not exist yet. Existing subscribers are never modified. Defaults to `false`. |
 | `endpoint.apiKey` | `string` | The UUID-format API key from an Opsgenie API integration. Stored encrypted. |
