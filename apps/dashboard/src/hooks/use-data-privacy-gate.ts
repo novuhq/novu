@@ -18,12 +18,14 @@ export type DataPrivacyGate =
 
 /**
  * Whether this organization gets Data privacy, and its settings once it does. Hidden on Community and with the flag
- * off; the upgrade card on Cloud plans below Enterprise, without asking the API. Otherwise the settings read decides:
- * the API refuses it wherever Data privacy isn't usable, RBAC off included, so a refused read stays hidden, like one
- * still loading.
+ * off; the upgrade card on Cloud plans below Enterprise with RBAC on, without asking the API. Otherwise the settings
+ * read decides: the API refuses it wherever Data privacy isn't usable, RBAC off included, so a refused read stays
+ * hidden, like one still loading.
  */
 export function useDataPrivacyGate(): DataPrivacyGate {
   const isFlagOn = useFeatureFlag(FeatureFlagsKeysEnum.IS_DATA_PRIVACY_ENABLED, false);
+  // The flag alone, not `useIsRbacEnabled`: that one also asks the plan, and the plans the upgrade card is for lack RBAC.
+  const isRbacFlagOn = useFeatureFlag(FeatureFlagsKeysEnum.IS_RBAC_ENABLED, false);
   const isAvailable = !IS_SELF_HOSTED_CE && isFlagOn;
   // Only Cloud has plans, and the plan matters only once Data privacy is available.
   const { subscription } = useFetchSubscription({ enabled: isAvailable && IS_CLOUD });
@@ -39,8 +41,9 @@ export function useDataPrivacyGate(): DataPrivacyGate {
     return { state: 'hidden' };
   }
 
+  // Upgrading wouldn't help with RBAC off, where Data privacy stays off on every plan.
   if (!isInPlan) {
-    return { state: 'upgrade' };
+    return isRbacFlagOn ? { state: 'upgrade' } : { state: 'hidden' };
   }
 
   if (!settingsQuery.data) {

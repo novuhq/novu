@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/primitives/switch';
 import { Tooltip, TooltipTrigger } from '@/components/primitives/tooltip';
 import { UnsavedChangesAlertDialog } from '@/components/unsaved-changes-alert-dialog';
+import { useAuth } from '@/context/auth/hooks';
 import { useBeforeUnload } from '@/hooks/use-before-unload';
 import { useCanChangeDataPrivacy, useDataPrivacyGate } from '@/hooks/use-data-privacy-gate';
 import { useUpdateDataPrivacySettings } from '@/hooks/use-data-privacy-settings';
@@ -443,6 +444,7 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
  */
 export function DataPrivacySection() {
   const gate = useDataPrivacyGate();
+  const { currentOrganization } = useAuth();
   const sectionRef = useRef<HTMLDivElement>(null);
   const isShown = gate.state !== 'hidden';
 
@@ -470,7 +472,12 @@ export function DataPrivacySection() {
             </LinkButtonRoot>
           )}
         </div>
-        {gate.state === 'open' ? <DataPrivacySettingsForm saved={gate.settings} /> : <DataPrivacyUpsell />}
+        {/* Keyed by organization, so switching organizations drops the other one's unsaved changes. */}
+        {gate.state === 'open' ? (
+          <DataPrivacySettingsForm key={currentOrganization?._id} saved={gate.settings} />
+        ) : (
+          <DataPrivacyUpsell />
+        )}
       </div>
     </div>
   );
