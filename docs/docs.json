@@ -1182,6 +1182,7 @@
                       "community/self-hosting-novu/deploy-with-docker",
                       "community/self-hosting-novu/telemetry",
                       "community/self-hosting-novu/data-migrations",
+                      "community/self-hosting-novu/subscriber-tokens",
                       "community/self-hosting-novu/v0-to-v2-migration"
                     ]
                   },
