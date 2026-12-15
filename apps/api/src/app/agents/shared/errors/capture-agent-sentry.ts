@@ -27,7 +27,52 @@ function toError(err: unknown): Error {
   return err instanceof Error ? err : new Error(String(err));
 }
 
-function shouldSkipCapture(err: unknown): boolean {
+/**
+ * Slack Web API errors meaning the stored bot token is no longer accepted (app reinstalled,
+ * token revoked, workspace deactivated). Customer setup, not a Novu bug: log it, don't report it.
+ */
+const SLACK_CREDENTIAL_ERROR_CODES = new Set([
+  'invalid_auth',
+  'not_authed',
+  'token_revoked',
+  'token_expired',
+  'account_inactive',
+]);
+
+const MAX_CAUSE_DEPTH = 5;
+
+function getSlackApiErrorCode(err: unknown): string | undefined {
+  if (!err || typeof err !== 'object') {
+    return undefined;
+  }
+
+  const error = (err as { data?: { error?: unknown } }).data?.error;
+
+  return typeof error === 'string' ? error : undefined;
+}
+
+/** True when the error, or anything in its `cause` chain, is a Slack credential rejection. */
+function isSlackCredentialError(err: unknown): boolean {
+  let current: unknown = err;
+
+  for (let depth = 0; depth < MAX_CAUSE_DEPTH && current && typeof current === 'object'; depth++) {
+    const code = getSlackApiErrorCode(current);
+
+    if (code && SLACK_CREDENTIAL_ERROR_CODES.has(code)) {
+      return true;
+    }
+
+    current = (current as { cause?: unknown }).cause;
+  }
+
+  return false;
+}
+
+export function shouldSkipCapture(err: unknown): boolean {
+  if (isSlackCredentialError(err)) {
+    return true;
+  }
+
   if (err instanceof HttpException) {
     const status = err.getStatus();
 

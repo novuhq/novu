@@ -1,4 +1,11 @@
-import { DeliveryLifecycleDetail, DeliveryLifecycleStatusEnum, PreferencesTypeEnum, StepTypeEnum } from '@novu/shared';
+import { DetailEnum } from '@novu/application-generic';
+import {
+  DeliveryLifecycleDetail,
+  DeliveryLifecycleStatusEnum,
+  FeatureFlagsKeysEnum,
+  PreferencesTypeEnum,
+  StepTypeEnum,
+} from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { SendMessageCommand } from './send-message.command';
@@ -46,9 +53,14 @@ function buildCommand(overrides: Partial<SendMessageCommand> = {}): SendMessageC
   } as unknown as SendMessageCommand;
 }
 
-function buildUsecase(channelEnabled: boolean) {
+function buildUsecase(
+  channelEnabled: boolean,
+  { bridgeOutput = { outputs: {}, options: {} } as unknown, v1Disabled = false } = {}
+) {
   const subscriberRepository = { findOne: sinon.stub().resolves(SUBSCRIBER) };
-  const executeBridgeJob = { execute: sinon.stub().resolves({ outputs: {}, options: {} }) };
+  const executeBridgeJob = { execute: sinon.stub().resolves(bridgeOutput) };
+  const featureFlagsService = { getFlag: sinon.stub().resolves(v1Disabled) };
+  const createExecutionDetails = { execute: sinon.stub().resolves() };
   const sendMessagePush = { execute: sinon.stub().resolves({ status: SendMessageStatus.SUCCESS }) };
   const getSubscriberTemplatePreference = {
     execute: sinon.stub().resolves({
@@ -63,7 +75,7 @@ function buildUsecase(channelEnabled: boolean) {
 
   const usecase = Object.assign(Object.create(SendMessage.prototype), {
     sendMessagePush,
-    createExecutionDetails: { execute: sinon.stub().resolves() },
+    createExecutionDetails,
     getSubscriberTemplatePreferenceUsecase: getSubscriberTemplatePreference,
     conditionsFilter: { filter: sinon.stub().resolves({ passed: true, conditions: [] }) },
     subscriberRepository,
@@ -75,6 +87,7 @@ function buildUsecase(channelEnabled: boolean) {
     executeBridgeJob,
     inMemoryLRUCacheService: passThroughCache,
     createStepConditionEvaluationDetail: { execute: sinon.stub().resolves() },
+    featureFlagsService,
   }) as SendMessage;
 
   return {
@@ -84,6 +97,8 @@ function buildUsecase(channelEnabled: boolean) {
     sendMessagePush,
     subscriberRepository,
     getSubscriberTemplatePreference,
+    featureFlagsService,
+    createExecutionDetails,
   };
 }
 
@@ -135,5 +150,63 @@ describe('SendMessage - preference gate', () => {
     await usecase.execute(buildCommand({ subscriber: undefined }));
 
     expect(subscriberRepository.findOne.calledOnce).to.equal(true);
+  });
+});
+
+describe('SendMessage - v1 template rendering gate', () => {
+  const ORG_ID = '5f5f5f5f0000000000000000';
+
+  it('fails a v1 channel step when the runtime flag is on for the organization', async () => {
+    const { usecase, sendMessagePush, featureFlagsService, createExecutionDetails } = buildUsecase(true, {
+      bridgeOutput: null,
+      v1Disabled: true,
+    });
+
+    const result = await usecase.execute(buildCommand({ organizationId: ORG_ID }));
+
+    expect(result).to.deep.equal({
+      status: SendMessageStatus.FAILED,
+      errorMessage: DetailEnum.MESSAGE_CONTENT_V1_TEMPLATES_DISABLED,
+    });
+    expect(sendMessagePush.execute.called).to.equal(false);
+    expect(createExecutionDetails.execute.firstCall.args[0].detail).to.equal(
+      DetailEnum.MESSAGE_CONTENT_V1_TEMPLATES_DISABLED
+    );
+
+    const flagContext = featureFlagsService.getFlag.firstCall.args[0];
+    expect(flagContext.key).to.equal(FeatureFlagsKeysEnum.IS_V1_CONTENT_TEMPLATES_RUNTIME_DISABLED);
+    expect(flagContext.defaultValue).to.equal(false);
+    expect(flagContext.organization).to.deep.equal({
+      _id: ORG_ID,
+      createdAt: new Date(0x5f5f5f5f * 1000).toISOString(),
+    });
+  });
+
+  it('delivers a v1 channel step when the runtime flag is off', async () => {
+    const { usecase, sendMessagePush } = buildUsecase(true, { bridgeOutput: null, v1Disabled: false });
+
+    const result = await usecase.execute(buildCommand({ organizationId: ORG_ID }));
+
+    expect(result.status).to.equal(SendMessageStatus.SUCCESS);
+    expect(sendMessagePush.execute.calledOnce).to.equal(true);
+  });
+
+  it('does not read the flag for steps rendered by the bridge', async () => {
+    const { usecase, sendMessagePush, featureFlagsService } = buildUsecase(true, { v1Disabled: true });
+
+    const result = await usecase.execute(buildCommand({ organizationId: ORG_ID }));
+
+    expect(result.status).to.equal(SendMessageStatus.SUCCESS);
+    expect(sendMessagePush.execute.calledOnce).to.equal(true);
+    expect(featureFlagsService.getFlag.called).to.equal(false);
+  });
+
+  it('still reports a step skipped by preferences as skipped', async () => {
+    const { usecase, featureFlagsService } = buildUsecase(false, { bridgeOutput: null, v1Disabled: true });
+
+    const result = await usecase.execute(buildCommand({ organizationId: ORG_ID }));
+
+    expect(result.status).to.equal(SendMessageStatus.SKIPPED);
+    expect(featureFlagsService.getFlag.called).to.equal(false);
   });
 });

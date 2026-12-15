@@ -16,9 +16,30 @@ To create a user, log in to AWS Console and follow these steps:
 
 - Go to the `IAM` service page.
 - Create a new user with `sns:Publish` permission, or add `sns:Publish` permission to an existing user.
+- Optionally, also allow `sns:GetSMSSandboxAccountStatus`, `sns:ListSMSSandboxPhoneNumbers` and `sns:CheckIfPhoneNumberIsOptedOut`. These are read-only, and let Novu tell you why a test message won't arrive (see [Troubleshooting](#troubleshooting)).
 - Add the `Access Key` credential to the user and copy the `Access key ID` and the `Secret access key`.
 
 For security reasons, it is suggested that you create a new User to use with Novu.
+
+A policy with all four permissions:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "sns:Publish",
+        "sns:GetSMSSandboxAccountStatus",
+        "sns:ListSMSSandboxPhoneNumbers",
+        "sns:CheckIfPhoneNumberIsOptedOut"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
+```
 
 ## Create an AWS SNS integration with Novu
 
@@ -29,3 +50,19 @@ For security reasons, it is suggested that you create a new User to use with Nov
 - Click on the `Disabled` button and mark it as `Active`.
 - Click on the **Save** button.
 - You should now be able to send SMS notifications using **Amazon SNS** in Novu.
+
+## Troubleshooting
+
+### The test message was sent, but nothing arrived
+
+AWS SNS accepts a message first and delivers it afterwards. A successful send means AWS accepted the message, not that the phone received it. AWS drops an accepted message without an error when:
+
+- **The account is in the SMS sandbox.** A new AWS account can text only the phone numbers verified in its sandbox, in each region separately. Verify the number under **SNS → Text messaging (SMS) → Sandbox destination phone numbers**, or request production access.
+- **The number has opted out.** Someone who replied STOP no longer receives messages from your account. See **SNS → Text messaging (SMS) → Opted-out phone numbers**.
+- **The monthly spend limit is reached.** The default limit is USD 1.
+- **The number isn't in E.164 format**, such as `+14155550132`.
+- **The destination country needs a sender ID or an origination number** that the account doesn't have.
+
+When the IAM user has the three read-only permissions above, the test send in the integration store checks the sandbox and opt-outs before it sends, and names the problem instead of reporting success. Without them, Novu sends the message and tells you it couldn't check.
+
+For other cases, turn on **Delivery status logging** under **SNS → Text messaging (SMS) → Text messaging preferences**. AWS then writes the result of each message, with the carrier's reason on failure, to CloudWatch Logs.

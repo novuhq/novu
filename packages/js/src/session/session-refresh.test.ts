@@ -24,9 +24,12 @@ class FakeWebSocket extends EventTarget {
   binaryType = 'blob';
   url: string;
 
-  constructor(url: string) {
+  protocols: string[];
+
+  constructor(url: string, protocols?: string | string[]) {
     super();
     this.url = url;
+    this.protocols = typeof protocols === 'string' ? [protocols] : (protocols ?? []);
     FakeWebSocket.instances.push(this);
     setTimeout(() => {
       if (this.readyState !== FakeWebSocket.CONNECTING) return;
@@ -52,7 +55,11 @@ class FakeWebSocket extends EventTarget {
 
 const wait = (ms = 50) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const tokenOf = (url: string) => new URL(url).searchParams.get('token');
+const tokenOf = (ws: FakeWebSocket) => {
+  expect(new URL(ws.url).searchParams.has('token')).toBe(false);
+
+  return ws.protocols.find((protocol) => protocol.startsWith('novu.session.'))?.slice('novu.session.'.length);
+};
 
 /**
  * A fake API: every `POST /inbox/session` issues a new token that expires in one hour,
@@ -62,7 +69,13 @@ const createFakeApi = () => {
   let now = Date.now();
   const issuedTokens: string[] = [];
   const notificationRequests: string[] = [];
-  const sessionBodies: Array<{ subscriber: Record<string, unknown>; defaultSchedule?: unknown }> = [];
+  const sessionBodies: Array<{
+    subscriber: Record<string, unknown>;
+    defaultSchedule?: unknown;
+    context?: unknown;
+    contextHash?: string;
+    subscriberHash?: string;
+  }> = [];
   /** The subscriber each issued token belongs to. */
   const tokenSubscribers = new Map<string, string>();
   let sessionResponseDelayMs = 0;
@@ -149,7 +162,7 @@ describe('session refresh after the subscriber token expires', () => {
     await novu.socket.connect();
     await wait();
     expect(FakeWebSocket.instances).toHaveLength(1);
-    expect(tokenOf(FakeWebSocket.instances[0].url)).toBe(api.issuedTokens[0]);
+    expect(tokenOf(FakeWebSocket.instances[0])).toBe(api.issuedTokens[0]);
 
     api.advanceTime(2 * HOUR_MS);
     FakeWebSocket.instances[0].drop();
@@ -157,7 +170,7 @@ describe('session refresh after the subscriber token expires', () => {
 
     expect(api.sessionCalls()).toBe(2);
     expect(FakeWebSocket.instances).toHaveLength(2);
-    expect(tokenOf(FakeWebSocket.instances[1].url)).toBe(api.issuedTokens[1]);
+    expect(tokenOf(FakeWebSocket.instances[1])).toBe(api.issuedTokens[1]);
     // Modules read the token from the session event, so the refresh must emit it like the first initialize
     expect(tokens).toEqual(api.issuedTokens);
 
@@ -174,7 +187,7 @@ describe('session refresh after the subscriber token expires', () => {
     await wait();
 
     expect(api.sessionCalls()).toBe(1);
-    expect(tokenOf(FakeWebSocket.instances[1].url)).toBe(api.issuedTokens[0]);
+    expect(tokenOf(FakeWebSocket.instances[1])).toBe(api.issuedTokens[0]);
 
     await novu.socket.disconnect();
   });
@@ -211,7 +224,7 @@ describe('session refresh after the subscriber token expires', () => {
 
     expect(results.map((result) => result.error)).toEqual([undefined, undefined, undefined]);
     expect(api.sessionCalls()).toBe(2);
-    expect(tokenOf(FakeWebSocket.instances[1].url)).toBe(api.issuedTokens[1]);
+    expect(tokenOf(FakeWebSocket.instances[1])).toBe(api.issuedTokens[1]);
 
     await novu.socket.disconnect();
   });
@@ -319,9 +332,48 @@ describe('changing the subscriber or context', () => {
 
     expect(cachedOnResolve).toEqual([undefined, undefined]);
     const openSockets = FakeWebSocket.instances.filter((ws) => ws.readyState !== FakeWebSocket.CLOSED);
-    expect(openSockets.map((ws) => tokenOf(ws.url))).toEqual([api.issuedTokens[2]]);
+    expect(openSockets.map((ws) => tokenOf(ws))).toEqual([api.issuedTokens[2]]);
 
     await novu.socket.disconnect();
+  });
+
+  it('signs in again with a new contextHash that arrives after its context, as when an app switches tenant', async () => {
+    const api = createFakeApi();
+    const novu = new Novu({
+      applicationIdentifier: 'app',
+      subscriber: { subscriberId: 'subscriber_1' },
+      subscriberHash: 'subscriber_hash',
+      context: { tenant: 'org_1' },
+      contextHash: 'hash_org_1',
+    });
+    await wait();
+
+    await novu.changeContext({ context: { tenant: 'org_2' }, contextHash: 'hash_org_1' });
+    await novu.changeContext({ context: { tenant: 'org_2' }, contextHash: 'hash_org_2' });
+    await wait();
+
+    expect(api.sessionBodies.map((body) => [body.context, body.contextHash])).toEqual([
+      [{ tenant: 'org_1' }, 'hash_org_1'],
+      [{ tenant: 'org_2' }, 'hash_org_1'],
+      [{ tenant: 'org_2' }, 'hash_org_2'],
+    ]);
+    expect(novu.contextHash).toBe('hash_org_2');
+    expect(novu.session?.token).toBe(api.issuedTokens[2]);
+  });
+
+  it('signs in again when only the subscriberHash changes', async () => {
+    const api = createFakeApi();
+    const novu = new Novu({
+      applicationIdentifier: 'app',
+      subscriber: { subscriberId: 'subscriber_1' },
+      subscriberHash: 'old_hash',
+    });
+    await wait();
+
+    await novu.changeSubscriber({ subscriber: { subscriberId: 'subscriber_1' }, subscriberHash: 'new_hash' });
+
+    expect(api.sessionBodies.map((body) => body.subscriberHash)).toEqual(['old_hash', 'new_hash']);
+    expect(novu.session?.token).toBe(api.issuedTokens[1]);
   });
 });
 

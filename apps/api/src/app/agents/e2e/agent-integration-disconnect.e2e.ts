@@ -2,7 +2,7 @@
  * Regression coverage for the "disconnected channel resurrects itself" bug:
  * disconnecting an integration on the Agent Channels page tombstones the
  * agent-integration link (soft delete). A Slack webhook that still targets the
- * old URL must NOT re-create the link via tryHealMissingAgentIntegrationLink —
+ * old URL must NOT re-create the link via the orphaned-integration heal —
  * the heal only applies to never-linked (mid-setup orphan) integrations.
  */
 import { encryptCredentials } from '@novu/application-generic';
@@ -180,6 +180,50 @@ describe('Agent integration disconnect tombstone #novu-v2', () => {
     );
     if (!healedLink) throw new Error('Orphan integration should be auto-linked by the heal');
     expect(healedLink.disconnectedAt ?? null).to.equal(null);
+  });
+
+  it('does not link an orphan integration from a request with a bad signature', async () => {
+    const orphanSigningSecret = 'orphan-slack-signing-secret';
+    const orphanIntegration = await integrationRepository.create({
+      _environmentId: ctx.session.environment._id,
+      _organizationId: ctx.session.organization._id,
+      providerId: ChatProviderIdEnum.Slack,
+      channel: ChannelTypeEnum.CHAT,
+      credentials: encryptCredentials({ signingSecret: orphanSigningSecret }),
+      active: true,
+      name: 'Slack Orphan Unsigned E2E',
+      identifier: `slack-orphan-unsigned-e2e-${Date.now()}`,
+      priority: 1,
+      primary: false,
+      deleted: false,
+    });
+
+    await channelConnectionRepository.create({
+      identifier: `conn-orphan-unsigned-e2e-${Date.now()}`,
+      _environmentId: ctx.session.environment._id,
+      _organizationId: ctx.session.organization._id,
+      integrationIdentifier: orphanIntegration.identifier,
+      providerId: ChatProviderIdEnum.Slack,
+      channel: ChannelTypeEnum.CHAT,
+      contextKeys: [],
+      workspace: { id: 'W_TEAM', name: 'Test Workspace' },
+      auth: { accessToken: 'xoxb-fake-bot-token-for-e2e' },
+    });
+
+    const webhookRes = await postSlackWebhook(orphanIntegration.identifier, 'not-the-signing-secret');
+
+    expect(webhookRes.status).to.not.equal(200);
+    expect(bridgeCalls.length).to.equal(0);
+
+    const link = await agentIntegrationRepository.findOne(
+      {
+        _integrationId: orphanIntegration._id,
+        _environmentId: ctx.session.environment._id,
+        _organizationId: ctx.session.organization._id,
+      },
+      ['_id']
+    );
+    expect(link).to.equal(null);
   });
 
   it('revives the tombstoned link when the integration is re-added', async () => {

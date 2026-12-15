@@ -28,7 +28,7 @@ import { PostmarkServerFields } from './postmark-server-fields';
 import { type ProviderSetupMode, SetupSegmentedControl } from './provider-setup-layout';
 import { ServiceAccountPaste, ServiceAccountUpload } from './service-account-fields';
 import { SigningSecretField } from './signing-secret-field';
-import { UpcomingTestSendStep } from './test-send-step';
+import { CredentialsTestSend } from './test-send-step';
 import { ACTIVITY_TRACKING_ENABLER, configurationToCredential, type GuidedSetupProviderId } from './utils/helpers';
 import { PROVIDER_KEY_PAGES } from './utils/provider-api-key-links';
 import { GeneratedWebhookSecret } from './webhook-secret-fields';
@@ -37,16 +37,22 @@ const SIGNING_KEY = 'inboundWebhookSigningKey';
 /** Stands in for a choice without a value; radio items need one. */
 const NO_VALUE = '__none__';
 
+/** A step done in the provider's console before the credentials, with a link there. */
+type ProviderStep = {
+  title: string;
+  description: string;
+  buttonLabel: string;
+  url: string;
+  copyable?: { label: string; value: string };
+};
+
 type CredentialsGuide = {
-  /** A step before the source step, for what must exist first, such as the IAM policy to give Novu's user. */
-  prepStep?: {
-    title: string;
-    description: string;
-    buttonLabel: string;
-    url: string;
-    copyable?: { label: string; value: string };
-  };
-  /** Where the user gets the credentials for Novu: step 1, or step 2 after a prep step. */
+  /**
+   * Steps before the source step, in order, for what must exist first: the SES identity to send from, the IAM
+   * policy to give Novu's user.
+   */
+  prepSteps?: ProviderStep[];
+  /** Where the user gets the credentials for Novu: step 1, or the step after the prep steps. */
   sourceStep: {
     title: string;
     /** Takes the environment's name, which the key is named after. */
@@ -78,8 +84,8 @@ type CredentialsGuide = {
     description: string;
     switchLabel: string;
     switchDescription: string;
-    /** Credentials only tracking needs: Quick setup shows them here once the switch is on, not in step 2. */
-    quickSetupFields?: CredentialsKeyEnum[];
+    /** Credentials only tracking needs: shown here once the switch is on, not in step 2. */
+    fields?: CredentialsKeyEnum[];
     /** Novu reads the webhook signing key from the provider itself, so the step doesn't ask for it. */
     fetchesSigningKey?: boolean;
     /** Novu makes up the secret the user adds as a header on the webhook (Postmark, which doesn't sign its own). */
@@ -105,12 +111,22 @@ type CredentialsGuide = {
   /** Fills in the fields from a pasted block, such as environment variables or a key file's contents. */
   pasted?: PastedCredentials;
   /**
-   * Fields most setups leave as they are, folded under "More options" in step 2 (SMS Webhook). The section opens by
-   * itself when one of them holds a value or an error.
+   * Fields most setups leave as they are, folded under "More options" in step 2 (SMS Webhook, SendGrid's IP pool,
+   * Email Webhook's secret encoding). The section opens by itself when one of them holds a value or an error.
    */
   moreOptions?: CredentialsKeyEnum[];
   /** Fields shown only while a switch credential is on, by the switch's key (SMS Webhook's token authentication). */
   shownWhen?: Partial<Record<CredentialsKeyEnum, CredentialsKeyEnum>>;
+  /**
+   * Choices shown above the steps rather than in step 2, because they change the steps themselves (SES's
+   * authentication method: an IAM user and its key file, or SMTP credentials).
+   */
+  topFields?: CredentialsKeyEnum[];
+  /**
+   * What the guide says instead for an authentication method other than the default, by its `authMethod` value
+   * (SES's SMTP credentials, which come as a username and password rather than a key file).
+   */
+  authMethods?: Partial<Record<string, Partial<CredentialsGuide>>>;
 };
 
 type PastedCredentials = {
@@ -150,11 +166,26 @@ const ONESIGNAL_PASTED: PastedCredentials = {
   },
 };
 
-/** What the IAM user Novu texts with may do: publish through SNS, which a text to a phone number needs on "*". */
+/**
+ * What the IAM user Novu texts with may do: publish through SNS, which a text to a phone number needs on "*", and
+ * read what makes SNS drop a text it accepted: the SMS sandbox, its verified numbers and opt-outs. The test send
+ * checks those first.
+ */
 const SNS_SEND_POLICY = JSON.stringify(
   {
     Version: '2012-10-17',
-    Statement: [{ Effect: 'Allow', Action: ['sns:Publish'], Resource: '*' }],
+    Statement: [
+      {
+        Effect: 'Allow',
+        Action: [
+          'sns:Publish',
+          'sns:GetSMSSandboxAccountStatus',
+          'sns:ListSMSSandboxPhoneNumbers',
+          'sns:CheckIfPhoneNumberIsOptedOut',
+        ],
+        Resource: '*',
+      },
+    ],
   },
   null,
   2
@@ -189,15 +220,17 @@ function awsPolicyGuide({
   policyName: string;
   access: string;
   policy: string;
-}): Pick<CredentialsGuide, 'prepStep' | 'sourceStep'> {
+}): Pick<CredentialsGuide, 'prepSteps' | 'sourceStep'> {
   return {
-    prepStep: {
-      title: `Create a ${access} policy`,
-      description: `In IAM, create a policy, switch the editor to JSON and paste the ${access} policy. Name it “${policyName}”. It lets Novu use ${service} and nothing else in your account. Made it already for another environment? Skip this step.`,
-      buttonLabel: 'Open IAM policies',
-      url: 'https://console.aws.amazon.com/iam/home#/policies/create',
-      copyable: { label: `Copy ${access} policy`, value: policy },
-    },
+    prepSteps: [
+      {
+        title: `Create a ${access} policy`,
+        description: `In IAM, create a policy, switch the editor to JSON and paste the ${access} policy. Name it “${policyName}”. It lets Novu use ${service} and nothing else in your account. Made it already for another environment? Skip this step.`,
+        buttonLabel: 'Open IAM policies',
+        url: 'https://console.aws.amazon.com/iam/home#/policies/create',
+        copyable: { label: `Copy ${access} policy`, value: policy },
+      },
+    ],
     sourceStep: {
       title: 'Create an IAM user for Novu',
       description: (keyName) =>
@@ -206,6 +239,52 @@ function awsPolicyGuide({
       url: 'https://console.aws.amazon.com/iam/home#/users/create',
     },
   };
+}
+
+/**
+ * SES sends only from an identity verified in the sending region, and a key alone doesn't show one is missing, so
+ * the guide starts with it.
+ */
+const SES_IDENTITY_STEP: ProviderStep = {
+  title: 'Verify a sender identity',
+  description:
+    'In SES, switch to the region you’ll send from, open Identities and create one: a domain, verified with the DNS records SES gives you, or a single email address, verified from the email AWS sends. Novu sends from it. A new SES account is in the sandbox and sends only to verified addresses until you request production access. Have one already in that region? Skip this step.',
+  buttonLabel: 'Open SES identities',
+  url: 'https://console.aws.amazon.com/ses/home#/identities',
+};
+
+/**
+ * SES with SMTP credentials: no IAM user or policy to make, since SES makes the credentials send-only, and no key
+ * file: AWS shows the username and password once.
+ */
+const SES_SMTP_GUIDE: Partial<CredentialsGuide> = {
+  prepSteps: [SES_IDENTITY_STEP],
+  sourceStep: {
+    title: 'Create SMTP credentials in SES',
+    description: () =>
+      'In SES, switch to the region you’ll send from, open SMTP settings and create SMTP credentials. AWS shows the username and password once. They can only send email, and they aren’t an access key. Using Mail Manager SMTP? Create its credentials and copy the endpoint’s host.',
+    buttonLabel: 'Open SES SMTP settings',
+    url: 'https://console.aws.amazon.com/ses/home#/smtp',
+  },
+  credentialsDescription:
+    'Choose the region you created the SMTP credentials in: they work only there. The From address must be an identity verified in SES in that region.',
+  fileUpload: undefined,
+  pasted: undefined,
+  fieldOrder: [
+    CredentialsKeyEnum.AuthMethod,
+    CredentialsKeyEnum.User,
+    CredentialsKeyEnum.Password,
+    CredentialsKeyEnum.Region,
+    CredentialsKeyEnum.From,
+    CredentialsKeyEnum.SenderName,
+    CredentialsKeyEnum.ConfigurationSetName,
+    CredentialsKeyEnum.Host,
+  ],
+  moreOptions: [CredentialsKeyEnum.Host],
+};
+
+function withPrepStepFirst<T extends Pick<CredentialsGuide, 'prepSteps'>>(step: ProviderStep, guide: T): T {
+  return { ...guide, prepSteps: [step, ...(guide.prepSteps ?? [])] };
 }
 
 const SENDER_OVERRIDES: Partial<Record<string, Partial<IConfigCredential>>> = {
@@ -264,6 +343,8 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       [CredentialsKeyEnum.IpPoolName]: { placeholder: 'transactional' },
     },
     segmentedFields: [CredentialsKeyEnum.Region],
+    // Region stays in view: an EU account's key is refused on Global.
+    moreOptions: [CredentialsKeyEnum.IpPoolName],
   },
   [EmailProviderIdEnum.Mailgun]: {
     sourceStep: {
@@ -293,14 +374,20 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     managedFields: [CredentialsKeyEnum.BaseUrl, CredentialsKeyEnum.User],
   },
   [EmailProviderIdEnum.SES]: {
-    ...awsPolicyGuide({ service: 'SES', policyName: 'Novu-SES-Send', access: 'send-only', policy: SES_SEND_POLICY }),
+    ...withPrepStepFirst(
+      SES_IDENTITY_STEP,
+      awsPolicyGuide({ service: 'SES', policyName: 'Novu-SES-Send', access: 'send-only', policy: SES_SEND_POLICY })
+    ),
     credentialsDescription: 'The From address must be an identity verified in SES in the region you choose.',
+    topFields: [CredentialsKeyEnum.AuthMethod],
+    segmentedFields: [CredentialsKeyEnum.AuthMethod],
+    authMethods: { smtp: SES_SMTP_GUIDE },
     fileUpload: {
       kind: 'awsAccessKey',
       isOnlyMode: true,
       title: 'Add the access key',
       description:
-        'Drop the .csv file AWS downloaded; Novu reads it in your browser. The From address must be an identity verified in SES in the region you choose. A new SES account is in the sandbox and sends only to verified addresses.',
+        'Drop the .csv file AWS downloaded; Novu reads it in your browser. The From address must be an identity verified in SES in the region you choose.',
       fileKeys: [CredentialsKeyEnum.ApiKey, CredentialsKeyEnum.SecretKey],
     },
     tracking: {
@@ -308,9 +395,10 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
         'SES reports delivery through a configuration set and an SNS topic. After you connect, Novu gives you a webhook URL to subscribe the topic to. Delivered, opened, clicked and bounced then show in the Activity Feed.',
       switchLabel: 'Email Activity Tracking',
       switchDescription: 'Shows delivery events sent through your SNS topic.',
-      quickSetupFields: [CredentialsKeyEnum.ConfigurationSetName],
+      fields: [CredentialsKeyEnum.ConfigurationSetName],
     },
     fieldOrder: [
+      CredentialsKeyEnum.AuthMethod,
       CredentialsKeyEnum.ApiKey,
       CredentialsKeyEnum.SecretKey,
       CredentialsKeyEnum.Region,
@@ -320,6 +408,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     ],
     fieldOverrides: {
       ...SENDER_OVERRIDES,
+      [CredentialsKeyEnum.AuthMethod]: { description: undefined },
       [CredentialsKeyEnum.ApiKey]: { placeholder: 'AKIA…' },
       [CredentialsKeyEnum.Region]: { placeholder: 'us-east-1' },
       [CredentialsKeyEnum.ConfigurationSetName]: { placeholder: 'novu-tracking' },
@@ -453,7 +542,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     },
     credentialsTitle: 'Enter the endpoint and sender',
     credentialsDescription:
-      'Novu signs every call with the secret: an HMAC-SHA256 of the raw body, in hex. Keep a copy on your server to check that a call came from Novu. Choose Base-64 or HEX only for a binary key, such as one held in AWS KMS.',
+      'Novu signs every call with the secret: an HMAC-SHA256 of the raw body, in hex. Keep a copy on your server to check that a call came from Novu. For a binary key, such as one held in AWS KMS, set its encoding under More options.',
     generatedSecret: CredentialsKeyEnum.SecretKey,
     generatedSecretEncoding: CredentialsKeyEnum.HmacSecretKeyEncoding,
     fieldOrder: [
@@ -474,6 +563,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
       [CredentialsKeyEnum.HmacSecretKeyEncoding]: { displayName: 'Secret encoding', description: undefined },
     },
     segmentedFields: [CredentialsKeyEnum.HmacSecretKeyEncoding],
+    moreOptions: [CredentialsKeyEnum.HmacSecretKeyEncoding],
   },
   [SmsProviderIdEnum.GenericSms]: {
     sourceStep: {
@@ -564,7 +654,7 @@ const GUIDES: Record<GuidedSetupProviderId, CredentialsGuide> = {
     ...awsPolicyGuide({
       service: 'SNS',
       policyName: 'Novu-SNS-Publish',
-      access: 'publish-only',
+      access: 'text-messaging',
       policy: SNS_SEND_POLICY,
     }),
     credentialsDescription: 'Choose the region you send text messages from.',
@@ -741,10 +831,16 @@ function getSenderLookupFields(providerId: GuidedSetupProviderId, setupMode?: Pr
 }
 
 /** The provider's guide, with what Manual says instead where its setup has Quick setup and Manual. */
-function resolveGuide(providerId: GuidedSetupProviderId, setupMode?: ProviderSetupMode): CredentialsGuide {
+function resolveGuide(
+  providerId: GuidedSetupProviderId,
+  setupMode?: ProviderSetupMode,
+  authMethod?: string
+): CredentialsGuide {
   const guide = GUIDES[providerId];
+  const withMode = guide.manual && setupMode === 'manual' ? { ...guide, ...guide.manual } : guide;
+  const forAuthMethod = authMethod ? guide.authMethods?.[authMethod] : undefined;
 
-  return guide.manual && setupMode === 'manual' ? { ...guide, ...guide.manual } : guide;
+  return forAuthMethod ? { ...withMode, ...forAuthMethod } : withMode;
 }
 
 function formatList(items: string[]): string {
@@ -797,7 +893,8 @@ export function GuidedCredentialsSetup({
   setupMode,
   isReadOnly,
 }: GuidedCredentialsSetupProps) {
-  const guide = resolveGuide(providerId, setupMode);
+  const authMethod = useWatch({ control, name: `credentials.${CredentialsKeyEnum.AuthMethod}` });
+  const guide = resolveGuide(providerId, setupMode, typeof authMethod === 'string' ? authMethod : undefined);
   const { pasted } = guide;
   const [foundFields, setFoundFields] = useState<CredentialsKeyEnum[]>([]);
 
@@ -839,23 +936,24 @@ export function GuidedCredentialsSetup({
   const signingKeyConfig = trackingGroup?.configurations.find((config) => config.key === SIGNING_KEY);
   const { fileUpload } = guide;
   // Source and credentials, then tracking where the provider has it.
-  const prepSteps = Number(Boolean(guide.prepStep));
-  const shownSteps = prepSteps + 2 + Number(Boolean(trackingGroup));
+  const prepSteps = guide.prepSteps?.length ?? 0;
   const isQuickSetup = !!fileUpload && (setupMode === 'quick' || !!fileUpload.isOnlyMode);
-  const shownCredentials = orderCredentials(credentials, guide.fieldOrder)
+  const isTopField = (credential: IConfigCredential) =>
+    !!guide.topFields?.includes(credential.key as CredentialsKeyEnum);
+  const guideCredentials = orderCredentials(credentials, guide.fieldOrder)
     .filter((credential) => !guide.managedFields?.includes(credential.key as CredentialsKeyEnum))
     .map((credential) => ({
       ...credential,
       ...guide.fieldOverrides?.[credential.key],
     }));
+  // The choices above the steps; every other field is in a step.
+  const topCredentials = guideCredentials.filter(isTopField);
+  const shownCredentials = guideCredentials.filter((credential) => !isTopField(credential));
 
-  // Quick setup moves the credentials only tracking needs into the tracking step; without that step they stay put.
-  const trackingFields =
-    isQuickSetup && trackingGroup
-      ? shownCredentials.filter((credential) =>
-          guide.tracking?.quickSetupFields?.includes(credential.key as CredentialsKeyEnum)
-        )
-      : [];
+  // The credentials only tracking needs go in the tracking step; without that step they stay in step 2.
+  const trackingFields = trackingGroup
+    ? shownCredentials.filter((credential) => guide.tracking?.fields?.includes(credential.key as CredentialsKeyEnum))
+    : [];
 
   const renderField = (credential: IConfigCredential) => {
     if (providerId === EmailProviderIdEnum.Mailgun && credential.key === CredentialsKeyEnum.Domain) {
@@ -919,9 +1017,24 @@ export function GuidedCredentialsSetup({
     );
   };
 
-  return (
+  // Under the credentials: try them before connecting, once the ones the provider needs are filled in.
+  const testSend = (
+    <CredentialsTestSend
+      providerId={providerId}
+      providerName={provider.displayName}
+      control={control}
+      requiredKeys={shownCredentials
+        .filter((credential) => credential.required && !trackingFields.some((field) => field.key === credential.key))
+        .map((credential) => credential.key)}
+      shownWhen={guide.shownWhen}
+    />
+  );
+
+  const stepperRail = (
     <SetupStepperRail className="-ml-3 pb-4">
-      {guide.prepStep && <ProviderLinkStep index={1} step={guide.prepStep} />}
+      {guide.prepSteps?.map((step, index) => (
+        <ProviderLinkStep key={step.title} index={index + 1} step={step} />
+      ))}
       <ProviderLinkStep
         index={prepSteps + 1}
         step={{
@@ -965,6 +1078,7 @@ export function GuidedCredentialsSetup({
                 )
                 .map(renderField)}
               {foundNote}
+              {testSend}
             </div>
           }
         />
@@ -977,13 +1091,16 @@ export function GuidedCredentialsSetup({
           extraContent={
             <div className="flex flex-col gap-3" onPasteCapture={handlePaste}>
               <CredentialFields
-                credentials={shownCredentials}
+                credentials={shownCredentials.filter(
+                  (credential) => !trackingFields.some((field) => field.key === credential.key)
+                )}
                 moreOptions={guide.moreOptions}
                 shownWhen={guide.shownWhen}
                 control={control}
                 renderField={renderField}
               />
               {foundNote}
+              {testSend}
             </div>
           }
         />
@@ -1025,8 +1142,21 @@ export function GuidedCredentialsSetup({
           }
         />
       )}
-      <UpcomingTestSendStep providerId={providerId} index={shownSteps + 1} />
     </SetupStepperRail>
+  );
+
+  return <WithTopFields fields={topCredentials.map(renderField)}>{stepperRail}</WithTopFields>;
+}
+
+/** The guide's top choices, above its steps; the steps alone when it has none. */
+function WithTopFields({ fields, children }: { fields: ReactNode[]; children: ReactNode }) {
+  if (fields.length === 0) return children;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {fields}
+      {children}
+    </div>
   );
 }
 
@@ -1041,9 +1171,9 @@ function hasValue(value: unknown): boolean {
 
 /**
  * Step 2's fields: those shown only while their switch is on are left out until it is, and the guide's
- * `moreOptions` fold under a "More options" section. It starts open when one of them holds a value, and the user can
- * close it; only an error among them keeps it open. Closing hides its fields but keeps them mounted, so they are
- * still validated.
+ * `moreOptions` fold under a "More options" section. It starts open when one of them is set off its default, and the
+ * user can close it; only an error among them keeps it open. Closing hides its fields but keeps them mounted, so they
+ * are still validated.
  */
 function CredentialFields({
   credentials,
@@ -1071,9 +1201,11 @@ function CredentialFields({
   const errorKeys = Object.keys((errors.credentials as Record<string, unknown> | undefined) ?? {});
   // A field the user must fix keeps the section open, so the error stays in view.
   const hasError = more.some((credential) => errorKeys.includes(credential.key));
-  // Values only decide how the section starts: open when one of the options is already in use. After that the user
-  // opens and closes it.
-  const [isOpen, setIsOpen] = useState(() => more.some((credential) => hasValue(values?.[credential.key])));
+  // Values only decide how the section starts: open when one of the options is set to something other than its
+  // default. After that the user opens and closes it.
+  const [isOpen, setIsOpen] = useState(() =>
+    more.some((credential) => hasValue(values?.[credential.key]) && values?.[credential.key] !== credential.value)
+  );
   const isShownOpen = isOpen || hasError;
   const contentId = useId();
 
@@ -1215,7 +1347,7 @@ function ChoiceField({
 
 /** Copies text the user pastes into the provider, and says so for a moment. */
 /** A step done in the provider's console: a link there, and text to copy into it when the step needs some. */
-function ProviderLinkStep({ index, step }: { index: number; step: NonNullable<CredentialsGuide['prepStep']> }) {
+function ProviderLinkStep({ index, step }: { index: number; step: ProviderStep }) {
   return (
     <SetupStep
       index={index}

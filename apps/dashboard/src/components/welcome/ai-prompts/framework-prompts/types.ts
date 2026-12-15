@@ -1,9 +1,12 @@
+import type { GuideIdentity } from '@/utils/subscriber-token-setup';
+
 /**
  * Configuration interface for prompt generation
  */
 export interface PromptConfig {
   applicationIdentifier: string;
   subscriberId: string;
+  identity: GuideIdentity;
   backendUrl?: string;
   socketUrl?: string;
 }

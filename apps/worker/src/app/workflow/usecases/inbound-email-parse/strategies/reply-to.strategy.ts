@@ -1,5 +1,11 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { AttachmentRehydrator, CompileTemplate, createHash, getEffectiveJobPayload } from '@novu/application-generic';
+import {
+  AttachmentRehydrator,
+  CompileTemplate,
+  createHash,
+  getEffectiveJobPayload,
+  HandlebarsDisabledException,
+} from '@novu/application-generic';
 import {
   JobEntity,
   JobRepository,
@@ -79,10 +85,19 @@ export class ReplyToStrategy {
     // the parent notification's payload for template compilation and webhook.
     const effectivePayload = getEffectiveJobPayload(job, notification) ?? {};
 
-    const compiledDomain = await this.compileTemplate.execute({
-      template: currentParseWebhook as string,
-      data: effectivePayload,
-    });
+    let compiledDomain: string;
+    try {
+      compiledDomain = await this.compileTemplate.execute({
+        context: { organizationId: job._organizationId, source: 'runtime' },
+        template: currentParseWebhook as string,
+        data: effectivePayload,
+      });
+    } catch (err) {
+      if (err instanceof HandlebarsDisabledException) {
+        this.fail(resolved, 422, `Reply callback URL could not be rendered: ${err.message}`);
+      }
+      throw err;
+    }
 
     const requestUrl = normalizeOutboundHttpUrl(compiledDomain);
 

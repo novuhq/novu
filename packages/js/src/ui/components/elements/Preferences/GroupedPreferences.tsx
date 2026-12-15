@@ -13,7 +13,10 @@ export const GroupedPreferences = (props: {
   const groups = () => props.groups;
 
   return (
-    <Show when={props.groups.length && !props.loading} fallback={<PreferencesListSkeleton loading={props.loading} />}>
+    <Show
+      when={props.groups.some((group) => group.preferences.length) && !props.loading}
+      fallback={<PreferencesListSkeleton loading={props.loading} />}
+    >
       <Index each={groups()}>
         {(group) => {
           return (

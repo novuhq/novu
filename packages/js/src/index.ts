@@ -147,7 +147,12 @@ export {
   WeeklySchedule,
   WorkflowCriticalityEnum,
 } from './types';
-export { NovuError, SignedOutError, SubscriptionNotAllowedError } from './utils/errors';
+export {
+  NovuError,
+  SignedOutError,
+  SubscriberTokenRequiredError,
+  SubscriptionNotAllowedError,
+} from './utils/errors';
 export {
   areSeveritiesEqual,
   areTagsEqual,

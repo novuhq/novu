@@ -21,6 +21,9 @@ import { type CancelHandover, scheduleSessionHandover } from './session-handover
 
 export const PRODUCTION_SOCKET_URL = 'wss://socket.novu.co';
 
+const SOCKET_PROTOCOL = 'novu.v1';
+const SESSION_PROTOCOL_PREFIX = 'novu.session.';
+
 const HIBERNATION_HEARTBEAT_MS = 25_000;
 const HIBERNATION_PING_PAYLOAD = 'ping';
 
@@ -208,16 +211,14 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
    * The socket only checks the token when it connects, so an open socket keeps working after the token expires.
    * A reconnect with the expired token would be rejected on every attempt, so get a new token first.
    */
-  #getSocketUrl = async (): Promise<string> => {
+  #getProtocols = async (): Promise<string[]> => {
     if (this.#session?.isExpired(this.#token)) {
       await this.#session.refresh().catch(() => undefined);
     }
 
     this.#handshakeToken = this.#token;
-    // Not URLSearchParams.set: React Native before 0.80 throws 'not implemented'.
-    const separator = this.#socketUrl.includes('?') ? '&' : '?';
 
-    return `${this.#socketUrl}${separator}token=${encodeURIComponent(this.#token)}`;
+    return [SOCKET_PROTOCOL, `${SESSION_PROTOCOL_PREFIX}${this.#token}`];
   };
 
   async #initializeSocket(): Promise<void> {
@@ -235,8 +236,8 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
     this.#emitter.emit('socket.connect.pending', { args });
 
     installMessageEventPolyfill();
-    // PartySocket calls the URL provider before every connection attempt, including reconnects.
-    this.#partySocket = new WebSocket(this.#getSocketUrl, undefined, this.#socketOptions);
+    // PartySocket calls the protocols provider before every connection attempt, including reconnects.
+    this.#partySocket = new WebSocket(this.#socketUrl, this.#getProtocols, this.#socketOptions);
 
     const socket = this.#partySocket;
     this.#lastRetryCount = socket.retryCount;

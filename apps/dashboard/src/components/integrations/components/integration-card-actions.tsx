@@ -5,6 +5,7 @@ import {
   type IIntegration,
   IntegrationConnectionStatusEnum,
   type ITestIntegrationConnectionResponse,
+  isAgentInboxProvider,
   PermissionsEnum,
 } from '@novu/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -76,10 +77,14 @@ export function IntegrationCardActions({ integration, onEdit }: IntegrationCardA
   // One toast per card, so the "Verifying…" toast is replaced by its result instead of stacking.
   const verifyToastId = `verify-integration-${useId()}`;
 
-  /** The other integrations on the channel in this environment; the active ones can take over as primary. */
+  /**
+   * The other integrations on the channel in this environment; the active ones can take over as primary.
+   * Agent inbox integrations are left out: the list hides them, so they must not become the channel's primary.
+   */
   const otherInChannel = integrations.filter(
     (other) =>
       other._id !== integration._id &&
+      !isAgentInboxProvider(other.providerId) &&
       other.channel === integration.channel &&
       other._environmentId === integration._environmentId
   );
@@ -197,18 +202,14 @@ export function IntegrationCardActions({ integration, onEdit }: IntegrationCardA
           <button
             type="button"
             aria-label="Integration actions"
-            // Collapsed to nothing until hover; -ml-3 cancels the row's gap so the star sits flush right,
-            // then the button grows in and slides the star left.
+            // Always shown, so the menu is discoverable and the star next to it never moves.
             className={cn(
-              'text-text-sub -ml-3 flex h-7 w-0 shrink-0 items-center justify-center overflow-hidden rounded-md bg-[#f4f4f5] opacity-0',
-              'transition-[width,margin,opacity] duration-200 ease-out',
-              'group-hover:ml-0 group-hover:w-7 group-hover:opacity-100',
-              'focus-visible:ml-0 focus-visible:w-7 focus-visible:opacity-100',
-              'data-[state=open]:ml-0 data-[state=open]:w-7 data-[state=open]:opacity-100'
+              'text-text-sub hover:text-text-strong flex size-7 shrink-0 items-center justify-center rounded-lg',
+              'transition-colors hover:bg-[#f4f4f5] data-[state=open]:bg-[#f4f4f5]'
             )}
             onClick={(event) => event.stopPropagation()}
           >
-            <RiMoreFill className="size-4" />
+            <RiMoreFill className="size-5" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className={cn(MENU_CLASS, 'min-w-[220px]')}>

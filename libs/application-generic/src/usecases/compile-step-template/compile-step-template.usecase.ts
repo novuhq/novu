@@ -1,7 +1,13 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { CommunityOrganizationRepository } from '@novu/dal';
-import { CompileTemplate, CompileTemplateBase } from '../compile-template';
+import type { i18n } from 'i18next';
+import {
+  CompileTemplate,
+  CompileTemplateBase,
+  CompileTemplateContext,
+  HandlebarsDisabledException,
+} from '../compile-template';
 import { CompileStepTemplateCommand } from './compile-step-template.command';
 
 @Injectable()
@@ -17,8 +23,11 @@ export class CompileStepTemplate extends CompileTemplateBase {
   public async execute(
     command: CompileStepTemplateCommand,
     // we need i18nInstance outside the command on order to avoid command serialization on it.
-    i18nInstance?: any
+    i18nInstance?: i18n
   ) {
+    const context: CompileTemplateContext = { organizationId: command.organizationId, source: command.source };
+    await this.compileTemplate.assertAllowed(context);
+
     const payload = command.payload || {};
 
     let content = '';
@@ -26,21 +35,29 @@ export class CompileStepTemplate extends CompileTemplateBase {
     let title: string | undefined;
 
     try {
-      content = await this.compileStepTemplate(command.content, payload, i18nInstance);
+      content = await this.compileStepTemplate(command.content, payload, context, i18nInstance);
 
       if (command.title) {
-        title = await this.compileStepTemplate(command.title, payload, i18nInstance);
+        title = await this.compileStepTemplate(command.title, payload, context, i18nInstance);
       }
-    } catch (e: any) {
-      throw new BadRequestException(e?.message || `Compile step content failed to generate`);
+    } catch (e: unknown) {
+      if (e instanceof HandlebarsDisabledException) throw e;
+      const message = e instanceof Error ? e.message : undefined;
+      throw new BadRequestException(message || `Compile step content failed to generate`);
     }
 
     return { content, title };
   }
 
-  private async compileStepTemplate(content: string, payload: any, i18nInstance?: any): Promise<string> {
+  private async compileStepTemplate(
+    content: string,
+    payload: Record<string, unknown>,
+    context: CompileTemplateContext,
+    i18nInstance?: i18n
+  ): Promise<string> {
     return await this.compileTemplate.execute(
       {
+        context,
         template: content as string,
         data: {
           ...payload,

@@ -2,7 +2,7 @@ import { IMessageFilter } from '@novu/shared';
 import { useCallback, useMemo, useState } from 'react';
 import { Control, UseFormSetValue, useForm, useWatch } from 'react-hook-form';
 import { RiArrowRightSLine, RiGuideFill, RiInputField } from 'react-icons/ri';
-import { RQBJsonLogic, RuleGroupType } from 'react-querybuilder';
+import { RuleGroupType } from 'react-querybuilder';
 import { ConditionsEditor } from '@/components/conditions-editor/conditions-editor';
 import {
   createEmptyConditionsQuery,
@@ -18,11 +18,12 @@ import { NonModalSheet, SheetDescription, SheetTitle } from '@/components/primit
 import { VisuallyHidden } from '@/components/primitives/visually-hidden';
 import { useContextTypeVariables } from '@/hooks/use-context-type-variables';
 import { useDataRef } from '@/hooks/use-data-ref';
-import { countConditions } from '@/utils/conditions';
 import { cn } from '@/utils/ui';
 import { IntegrationFormData } from '../types';
 import {
+  countIntegrationConditions,
   countLegacyIntegrationConditions,
+  formatConditionsCount,
   INTEGRATION_CONDITION_VARIABLES,
   isAllowedIntegrationConditionVariable,
   parseIntegrationRules,
@@ -37,6 +38,10 @@ type IntegrationConditionsDrawerProps = {
   setValue: UseFormSetValue<IntegrationFormData>;
   legacyConditions?: IMessageFilter[];
   isReadOnly?: boolean;
+  /** `row` is the general settings row in the integration drawer: a title, a description and the condition count. */
+  trigger?: 'action' | 'row';
+  /** Names the provider in the `row` description. */
+  providerName?: string;
 };
 
 type ConditionsFormValues = {
@@ -48,6 +53,8 @@ export function IntegrationConditionsDrawer({
   setValue,
   legacyConditions,
   isReadOnly,
+  trigger = 'action',
+  providerName,
 }: IntegrationConditionsDrawerProps) {
   const rules = useWatch({ control, name: 'rules' });
   const primary = useWatch({ control, name: 'primary' });
@@ -77,7 +84,7 @@ export function IntegrationConditionsDrawer({
   const [pendingQuery, setPendingQuery] = useState<RuleGroupType | null>(null);
 
   const query = form.watch('query');
-  const conditionsCount = rules ? countConditions(rules as RQBJsonLogic) : legacyConditionsCount;
+  const conditionsCount = countIntegrationConditions(rules, legacyConditions);
 
   const applyQuery = (nextQuery: RuleGroupType, unsetPrimary = false) => {
     form.setValue('query', nextQuery);
@@ -112,18 +119,37 @@ export function IntegrationConditionsDrawer({
 
   return (
     <>
-      <Button
-        type="button"
-        variant="secondary"
-        mode="ghost"
-        className={cn(SIDEPANEL_ACTION_ROW_CLASS, 'border-t border-stroke-soft')}
-        leadingIcon={RiGuideFill}
-        trailingIcon={RiArrowRightSLine}
-        onClick={() => handleOpenChange(true)}
-      >
-        Integration conditions
-        <span className="text-text-soft ml-auto">{conditionsCount > 0 ? conditionsCount : ''}</span>
-      </Button>
+      {trigger === 'row' ? (
+        <button
+          type="button"
+          className="focus-visible:ring-stroke-strong group/conditions flex w-full items-center gap-2 rounded-md py-1 text-left outline-none focus-visible:ring-2"
+          onClick={() => handleOpenChange(true)}
+        >
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="text-label-sm text-text-strong">Integration conditions</span>
+            <span className="text-paragraph-xs text-text-sub">
+              Use {providerName || 'this integration'} only when the conditions match.
+            </span>
+          </span>
+          <span className="text-label-xs text-text-sub group-hover/conditions:text-text-strong flex shrink-0 items-center gap-1">
+            {formatConditionsCount(conditionsCount)}
+            <RiArrowRightSLine className="size-5" />
+          </span>
+        </button>
+      ) : (
+        <Button
+          type="button"
+          variant="secondary"
+          mode="ghost"
+          className={cn(SIDEPANEL_ACTION_ROW_CLASS, 'border-t border-stroke-soft')}
+          leadingIcon={RiGuideFill}
+          trailingIcon={RiArrowRightSLine}
+          onClick={() => handleOpenChange(true)}
+        >
+          Integration conditions
+          <span className="text-text-soft ml-auto">{conditionsCount > 0 ? conditionsCount : ''}</span>
+        </Button>
+      )}
 
       <NonModalSheet open={isOpen} onOpenChange={handleOpenChange} className="w-full sm:max-w-[600px]">
         <header className="flex h-12 w-full shrink-0 items-center gap-2.5 border-b py-4 pl-3 pr-12">

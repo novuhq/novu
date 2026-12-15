@@ -177,6 +177,47 @@ describe('GET /widget/notifications/feed #novu-v0', () => {
     expect.fail('Should have thrown an bad request exception');
   });
 
+  it('should reject a payload filter with an operator object past the max depth', async () => {
+    for (const filter of [{ a: { b: { c: { $regex: '(a+)+$' } } } }, { a: { $ne: 1 } }, { $where: '1' }]) {
+      const payloadQueryValue = Buffer.from(JSON.stringify(filter)).toString('base64');
+
+      try {
+        await getSubscriberFeed({ payload: payloadQueryValue });
+        expect.fail(`Should have rejected ${JSON.stringify(filter)}`);
+      } catch (err) {
+        expect(err.response?.status, JSON.stringify(filter)).to.equal(400);
+      }
+    }
+  });
+
+  it('should drop a payload filter object past the max depth in the repository and keep scalar matches', async () => {
+    await novuClient.trigger({
+      workflowId: template.triggers[0].identifier,
+      to: subscriberId,
+      payload: { a: { b: { c: 'match' } } },
+    });
+    await novuClient.trigger({
+      workflowId: template.triggers[0].identifier,
+      to: subscriberId,
+      payload: { a: { b: { c: 'other' } } },
+    });
+    await session.waitForJobCompletion(template._id);
+
+    const subscriber = await new SubscriberRepository().findBySubscriberId(session.environment._id, subscriberId);
+    if (!subscriber) throw new Error('Subscriber not found');
+
+    // `d` sits at payload.a.b.d; if `{ $exists: true }` were applied as an operator nothing would match.
+    const messages = await messageRepository.findBySubscriberChannel(
+      session.environment._id,
+      subscriber._id,
+      ChannelTypeEnum.IN_APP,
+      { payload: { a: { b: { c: 'match', d: { $exists: true } } } } }
+    );
+
+    expect(messages.length).to.equal(1);
+    expect(messages[0].payload).to.deep.equal({ a: { b: { c: 'match' } } });
+  });
+
   it('should allow filtering by custom data from the payload', async () => {
     const partialPayload = { foo: 123 };
     const payload = { ...partialPayload, bar: 'bar' };

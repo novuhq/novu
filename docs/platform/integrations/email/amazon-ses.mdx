@@ -1,7 +1,7 @@
 ---
 title: "Amazon SES Email Integration with Novu"
 sidebarTitle: "Amazon SES"
-description: "Connect Amazon SES to Novu to send transactional emails through workflows. Configure IAM credentials, verified sender identities, and the SES region."
+description: "Connect Amazon SES to Novu to send transactional emails through workflows. Authenticate with an IAM access key or SES SMTP credentials, and configure verified sender identities and the SES region."
 ---
 
 You can use the [Amazon SES](https://aws.amazon.com/ses/) provider to send transactional emails to your customers using the Novu Platform with a single API to create multi-channel experiences.
@@ -29,7 +29,7 @@ To use the Amazon SES provider in the email channel, you will need to create an 
 - Visit the [Integrations](https://dashboard.novu.co/integrations?utm_campaign=docs-integrations-ses) page on Novu.
 - Click on Add a Provider.
 - Select Amazon SES service.
-- Enter previously saved `ACCESS_KEY_ID` and `ACCESS_SECRET_KEY`.
+- Select **Access key** under **Authentication method** and enter the previously saved `ACCESS_KEY_ID` and `ACCESS_SECRET_KEY`. New integrations start on **SMTP credentials**, which avoids giving Novu an access key. To keep that method instead, [authenticate with SMTP credentials](#authenticate-with-smtp-credentials).
 - Fill in the `From email address` field using the authenticated sender email id in the previous step.
 - Enter `region` and `Sender name` also.
 - Optionally, set a **Configuration Set Name** to apply an [SES configuration set](https://docs.aws.amazon.com/ses/latest/dg/using-configuration-sets.html) to every email Novu sends through this integration. Leave it empty if you don't use configuration sets. This value is required to enable [Email Activity Tracking](/platform/integrations/email/activity-tracking/manual-configuration/ses).
@@ -41,6 +41,31 @@ To use the Amazon SES provider in the email channel, you will need to create an 
 - Click on the `Disabled` button and mark it as `Active`.
 - Click on the **Update** button.
 - You should now be able to send notifications using Amazon SES in Novu.
+- To check the setup, open the integration's menu on its card, or the integration itself, and click **Verify integration**. It shows only for a saved, active integration. Novu sends a test email from your From address to the SES mailbox simulator (`success@simulator.amazonses.com`). That catches a key AWS rejects, a key without `ses:SendEmail`, a From address that isn't a verified identity in the region, and a configuration set that doesn't exist. The simulator works in the sandbox and doesn't count toward your daily quota, but AWS bills it as a normal email.
+
+## Authenticate with SMTP credentials
+
+Use SES SMTP credentials instead of an IAM access key when you don't want to give Novu an access key. SMTP credentials can only send email through SES: they can't call any other AWS API.
+
+<Steps>
+<Step title="Create SMTP credentials in SES">
+In the SES console, switch to the region you send from, open **SMTP settings** and click **Create SMTP credentials**. Copy the **SMTP username** and **SMTP password**. AWS shows the password only once.
+</Step>
+
+<Step title="Select SMTP credentials in Novu">
+In your Amazon SES integration, set **Authentication method** to **SMTP credentials**, then enter the `SMTP username`, `SMTP password`, and the `Region` you created them in. Novu sends through `email-smtp.<region>.amazonaws.com` on port 587 and requires TLS. Novu removes the stored access key when you save.
+</Step>
+</Steps>
+
+<Note>
+  SES SMTP credentials work only in the region they were created in. If **Verify integration** says SES refused the username and password, check that the region matches.
+</Note>
+
+To send through a Mail Manager SMTP endpoint, enter its host in **SMTP host**. Novu accepts only Amazon SES and Mail Manager SMTP endpoints there.
+
+A configuration set still applies in this mode: Novu adds the `X-SES-CONFIGURATION-SET` header to every email, so [Email Activity Tracking](/platform/integrations/email/activity-tracking/manual-configuration/ses) works the same way.
+
+To configure SMTP authentication through the Novu API, set `authMethod` to `smtp` and send `user` (SMTP username), `password` (SMTP password) and `region` inside `credentials`, plus `host` for a Mail Manager endpoint. Novu doesn't store `apiKey` or `secretKey` in this mode. To use an access key, leave `authMethod` out.
 
 ## FAQs
 
@@ -53,7 +78,7 @@ To use the Amazon SES provider in the email channel, you will need to create an 
   </Accordion>
 
 <Accordion title="SignatureDoesNotMatch error with SES">
-    - Ensure that the `ACCESS_KEY_ID` and `ACCESS_SECRET_KEY` values are correct and have the necessary permissions. If using SMTP credentials, change it with IAM role credentials.
+    - Ensure that the `ACCESS_KEY_ID` and `ACCESS_SECRET_KEY` values are correct and have the necessary permissions. SMTP credentials don't work as an access key: to use them, set **Authentication method** to **SMTP credentials**.
     - If the issue persists, regenerate the credentials and update the integration with new credentials.
   </Accordion>
 </AccordionGroup>

@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NovuProvider, useNovu } from '../hooks/NovuProvider';
-import { SubscriptionNotAllowedError } from '../index';
+import { NovuError, SignedOutError, SubscriptionNotAllowedError } from '../index';
 import { Inbox } from './Inbox';
 import { Subscription } from './subscription/Subscription';
 import { SubscriptionButton } from './subscription/SubscriptionButton';
@@ -235,6 +235,29 @@ describe('NovuProvider with a token source', () => {
     expect(received).toHaveLength(1);
     expect(received[0]).toBeInstanceOf(SubscriptionNotAllowedError);
     expect(other).toEqual([]);
+  });
+
+  it('fails a call while signed out with errors the app can check with instanceof', async () => {
+    let novu: ReturnType<typeof useNovu> | undefined;
+    const Probe = () => {
+      novu = useNovu();
+
+      return null;
+    };
+    render(
+      <NovuProvider applicationIdentifier="app" getToken={async () => null}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush();
+
+    let result: Awaited<ReturnType<NonNullable<typeof novu>['notifications']['list']>> | undefined;
+    await act(async () => {
+      result = await novu?.notifications.list();
+    });
+
+    expect(result?.error).toBeInstanceOf(NovuError);
+    expect(result?.error?.originalError).toBeInstanceOf(SignedOutError);
   });
 
   it('uses the initial token only for the first Novu instance, not one made for a new token endpoint', async () => {

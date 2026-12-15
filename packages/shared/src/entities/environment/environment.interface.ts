@@ -36,15 +36,25 @@ export interface IEnvironment {
   updatedAt: Date;
 }
 
+export const SUBSCRIBER_TOKENS_DOCS_URL = 'https://docs.novu.co/platform/inbox/prepare-for-production';
+
 /** Present only while the environment requires signed subscriber tokens; absent means off. */
 export interface ISubscriberTokensSettings {
   requiredAt: string | Date;
+  /** Set on a Production environment created with tokens required: only Novu support can turn the setting off. */
+  lockedAt?: string | Date;
 }
 
 export function isSubscriberTokensRequired(
   environment: { subscriberTokens?: { requiredAt?: unknown } | null } | null | undefined
 ): boolean {
   return Boolean(environment?.subscriberTokens?.requiredAt);
+}
+
+export function isSubscriberTokensLocked(
+  environment: { subscriberTokens?: { lockedAt?: unknown } | null } | null | undefined
+): boolean {
+  return Boolean(environment?.subscriberTokens?.lockedAt);
 }
 
 export interface IWidgetSettings {

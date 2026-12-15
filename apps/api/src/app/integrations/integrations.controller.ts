@@ -85,7 +85,10 @@ import { IssueIntegrationStoreTelegramMobileLinkResponseDto } from './dtos/issue
 import { LinkChannelEndpointRequestDto } from './dtos/link-channel-endpoint-request.dto';
 import { LinkChannelEndpointResponseDto } from './dtos/link-channel-endpoint-response.dto';
 import { ListMailgunDomainsRequestDto, ListMailgunDomainsResponseDto } from './dtos/list-mailgun-domains.dto';
-import { SendIntegrationTestMessageRequestDto } from './dtos/send-integration-test-message-request.dto';
+import {
+  SendIntegrationTestMessageRequestDto,
+  SendUnsavedIntegrationTestMessageRequestDto,
+} from './dtos/send-integration-test-message-request.dto';
 import { SlackQuickSetupRequestDto, SlackQuickSetupResponseDto } from './dtos/slack-quick-setup.dto';
 import { TestIntegrationConnectionRequestDto } from './dtos/test-integration-connection-request.dto';
 import { TestIntegrationConnectionResponseDto } from './dtos/test-integration-connection-response.dto';
@@ -1344,6 +1347,32 @@ export class IntegrationsController {
   }
 
   /**
+   * "Send test" from the connect form, before the integration exists: the same fixed message as the saved test, through
+   * the provider and credentials the form holds. Nothing is saved, and the same recipients and per-user limit apply.
+   */
+  @Post('/test-message')
+  @HttpCode(HttpStatus.OK)
+  @ApiExcludeEndpoint()
+  @RequireAuthentication()
+  @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
+  async sendUnsavedIntegrationTestMessage(
+    @UserSession() user: UserSessionData,
+    @Body() body: SendUnsavedIntegrationTestMessageRequestDto
+  ): Promise<SendIntegrationTestMessageResult> {
+    return this.sendIntegrationTestMessageUsecase.execute(
+      SendIntegrationTestMessageCommand.create({
+        environmentId: user.environmentId,
+        organizationId: user.organizationId,
+        userId: user._id,
+        unsaved: { providerId: body.providerId, credentials: body.credentials },
+        email: user.email,
+        to: body.to,
+        subscriberId: user._id,
+      })
+    );
+  }
+
+  /**
    * "Send a test" from the integration store: sends a fixed test message through the integration to the signed-in
    * user (their email, their linked chat), to the integration's own endpoint, or, for SMS and WhatsApp, to a phone
    * number they type. The caller never picks the content.
@@ -1404,23 +1433,22 @@ export class IntegrationsController {
   }
 
   /**
-   * How this caller sees stored secrets: not at all, masked (the redesigned integration store), or in full (the
-   * previous store, which edits the decrypted values). Masking follows `IS_INTEGRATION_STORE_V_2_ENABLED` so the
-   * store that reads the response is the one that understands it.
+   * How this caller sees stored secrets: not at all, masked (`IS_INTEGRATION_CREDENTIALS_MASK_ENABLED` on), or in
+   * full. Independent of which Integration Store the dashboard renders; a mask sent back on save is restored.
    */
   private async getCredentialsView(user: UserSessionData): Promise<CredentialsView> {
     if (!(await this.canUserAccessCredentials(user))) {
       return 'none';
     }
 
-    const isIntegrationStoreV2Enabled = await this.featureFlagsService.getFlag({
+    const isCredentialsMaskEnabled = await this.featureFlagsService.getFlag({
       organization: { _id: user.organizationId },
       user: { _id: user._id },
-      key: FeatureFlagsKeysEnum.IS_INTEGRATION_STORE_V_2_ENABLED,
+      key: FeatureFlagsKeysEnum.IS_INTEGRATION_CREDENTIALS_MASK_ENABLED,
       defaultValue: false,
     });
 
-    return isIntegrationStoreV2Enabled ? 'masked' : 'full';
+    return isCredentialsMaskEnabled ? 'masked' : 'full';
   }
 
   private async canUserAccessCredentials(user: UserSessionData): Promise<boolean> {

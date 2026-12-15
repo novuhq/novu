@@ -126,7 +126,7 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
-    "@langchain/core": "^0.3.0",
+    "@langchain/core": "^1.1.44",
     "@types/node": "^20.15.0",
     "ai": "^6.0.0",
     "openai": "^4.0.0",

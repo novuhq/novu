@@ -40,9 +40,8 @@ cp .dev.vars.example .dev.vars
 
 ### Sessions
 
-The worker takes the Inbox session from the URL as `?token=<jwt>`, which every SDK released so far sends, or from the
-WebSocket subprotocol `novu.session.<jwt>` offered after `novu.v1`, which keeps it out of URLs. For the subprotocol, the
-worker answers with `Sec-WebSocket-Protocol: novu.v1`.
+The SDK offers the Inbox session as a WebSocket subprotocol, `novu.v1, novu.session.<jwt>`, so it stays out of URLs.
+The worker answers with `Sec-WebSocket-Protocol: novu.v1`. Older SDKs send `?token=<jwt>`, which is still accepted.
 
 - **Hash sessions** (HMAC or keyless Inbox) are HS256, verified with `JWT_SECRET`.
 - **Token sessions** (started with a subscriber token) are signed by the API's token keyring (ES256 by default) and

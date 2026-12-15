@@ -3,7 +3,19 @@ import { useQuery } from '@tanstack/react-query';
 import { getSubscriberSessionStats } from '@/api/environments';
 import { QueryKeys } from '@/utils/query-keys';
 
-export function useFetchSubscriberSessionStats(environment: IEnvironment, days: number, enabled = true) {
+export function useFetchSubscriberSessionStats({
+  environment,
+  days,
+  enabled = true,
+  staleTime,
+  showError = true,
+}: {
+  environment: IEnvironment;
+  days: number;
+  enabled?: boolean;
+  staleTime?: number;
+  showError?: boolean;
+}) {
   return useQuery({
     queryKey: [QueryKeys.subscriberSessionStats, environment._id, days],
     queryFn: ({ signal }) => getSubscriberSessionStats({ environment, days, signal }),
@@ -11,5 +23,7 @@ export function useFetchSubscriberSessionStats(environment: IEnvironment, days: 
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === environment._id ? previous : undefined,
     enabled,
+    staleTime,
+    meta: { showError },
   });
 }

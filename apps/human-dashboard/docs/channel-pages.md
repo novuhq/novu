@@ -78,7 +78,7 @@ carousel. No signed Figma asset URLs are used at runtime.
 
 ## Local setup
 
-Run from the monorepo root with Node 22 and the pinned pnpm:
+Run from the monorepo root with Node 24 and the pinned pnpm:
 
 ```sh
 CI=true npx --yes pnpm@11.28.2 --filter @novu/human-dashboard... install --frozen-lockfile

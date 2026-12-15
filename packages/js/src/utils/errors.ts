@@ -37,3 +37,17 @@ export class SignedOutError extends NovuError {
     this.name = 'SignedOutError';
   }
 }
+
+/**
+ * The environment requires signed subscriber tokens, and the client signed in with a subscriber hash or no proof.
+ * Sign in with `tokenEndpoint` or `getToken`. `isDevelopmentMode` is false when the API does not say.
+ */
+export class SubscriberTokenRequiredError extends NovuError {
+  readonly isDevelopmentMode: boolean;
+
+  constructor(message: string, isDevelopmentMode: boolean, originalError: unknown) {
+    super(message, originalError);
+    this.name = 'SubscriberTokenRequiredError';
+    this.isDevelopmentMode = isDevelopmentMode;
+  }
+}

@@ -59,6 +59,25 @@ Here is a list of [all the keys available for localization](https://github.com/n
 | `inbox.filters.labels.archived`          | `Archived`      | Label for the archived tab.            |
 | `inbox.filters.labels.snoozed`           | `Snoozed`       | Label for the snoozed tab.             |
 
+### Failed sign-in
+
+Shown in place of an empty list or preferences page when the client could not sign in, for example because your token endpoint failed or did not answer.
+
+| Key                   | Default Value          | Description                                          |
+| --------------------- | ---------------------- | ---------------------------------------------------- |
+| `signInFailed.notice` | `Can't load right now.` | Message shown when the sign-in failed.               |
+| `signInFailed.retry`  | `Try again`            | Text for the button that tries to sign in again.     |
+
+### Subscriber token required
+
+Shown in a Development environment, in place of the failed sign-in notice and on connect buttons, when the environment requires signed subscriber tokens and the app signs in with a subscriber hash or without one. Production shows the failed sign-in notice instead.
+
+| Key                                   | Default Value                                              | Description                          |
+| ------------------------------------- | ---------------------------------------------------------- | ------------------------------------ |
+| `subscriberTokenRequired.title`       | `Subscriber token required`                                | Title of the notice.                 |
+| `subscriberTokenRequired.description` | `This environment only accepts signed subscriber tokens.`  | Why the component can't load.        |
+| `subscriberTokenRequired.link`        | `Set up a token route`                                     | Text of the link to the setup guide. |
+
 ### Notifications
 
 | Key                                 | Default Value                                                                   | Description                                                             |

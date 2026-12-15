@@ -10,8 +10,9 @@ export class SESHandler extends BaseEmailHandler {
   buildProvider(credentials: ICredentials & IConfigurations, from?: string) {
     const config: SESConfig = {
       region: credentials.region as string,
-      accessKeyId: credentials.apiKey as string,
-      secretAccessKey: credentials.secretKey as string,
+      ...(credentials.authMethod === 'smtp'
+        ? { authMethod: 'smtp', user: credentials.user, password: credentials.password, host: credentials.host }
+        : { accessKeyId: credentials.apiKey as string, secretAccessKey: credentials.secretKey as string }),
       senderName: credentials.senderName ?? 'no-reply',
       from: from as string,
       configurationSetName: credentials.configurationSetName,

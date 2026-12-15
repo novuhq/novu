@@ -1,5 +1,5 @@
 import { AuditLogService, encryptSecret, runWithAuditRequest } from '@novu/application-generic';
-import { AuditEventRepository } from '@novu/dal';
+import { AuditEventRepository, IntegrationRepository } from '@novu/dal';
 import {
   ApiAuthSchemeEnum,
   AuditActionEnum,
@@ -20,13 +20,14 @@ import {
 
 describe('Audit log: integrations #novu-v2', () => {
   const session = useAuditedSession();
+  const integrationRepository = new IntegrationRepository();
   const API_KEY = 'SG.first-secret-value-1234';
 
-  async function createSendGrid(identifier: string): Promise<string> {
+  async function createSendGrid(identifier: string, name = 'SendGrid'): Promise<string> {
     const { body } = await session()
       .testAgent.post('/v1/integrations')
       .send({
-        name: 'SendGrid',
+        name,
         identifier,
         providerId: EmailProviderIdEnum.SendGrid,
         channel: ChannelTypeEnum.EMAIL,
@@ -93,9 +94,21 @@ describe('Audit log: integrations #novu-v2', () => {
     expect(event.resource).to.deep.include({ id, name: 'SendGrid' });
   });
 
-  it('records an integration set as primary', async () => {
-    await createSendGrid('sendgrid-first');
-    const secondId = await createSendGrid('sendgrid-second');
+  /** Makes `integrationId`, or no email integration when it is `null`, the environment's primary one. */
+  async function setEmailPrimaryDirectly(integrationId: string | null) {
+    const scope = { _organizationId: session().organization._id, _environmentId: session().environment._id };
+
+    await integrationRepository.update({ ...scope, channel: ChannelTypeEnum.EMAIL }, { $set: { primary: false } });
+
+    if (integrationId) {
+      await integrationRepository.update({ ...scope, _id: integrationId }, { $set: { primary: true } });
+    }
+  }
+
+  it('records an integration set as primary, naming the one that was primary before', async () => {
+    const firstId = await createSendGrid('sendgrid-first', 'SendGrid first');
+    const secondId = await createSendGrid('sendgrid-second', 'SendGrid second');
+    await setEmailPrimaryDirectly(firstId);
 
     await session().testAgent.post(`/v1/integrations/${secondId}/set-primary`).send({}).expect(200);
 
@@ -105,6 +118,21 @@ describe('Audit log: integrations #novu-v2', () => {
     expect(changesByField(event)).to.deep.include({
       primary: { field: 'primary', before: false, after: true },
     });
+    expect(event.details).to.deep.equal({
+      providerId: EmailProviderIdEnum.SendGrid,
+      channel: ChannelTypeEnum.EMAIL,
+      previousPrimary: { id: firstId, name: 'SendGrid first' },
+    });
+  });
+
+  it("records a channel's first primary without naming one it replaced", async () => {
+    const id = await createSendGrid('sendgrid-only');
+    await setEmailPrimaryDirectly(null);
+
+    await session().testAgent.post(`/v1/integrations/${id}/set-primary`).send({}).expect(200);
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.INTEGRATION_PRIMARY_SET);
+    expect(event.details).to.deep.equal({ providerId: EmailProviderIdEnum.SendGrid, channel: ChannelTypeEnum.EMAIL });
   });
 
   it('keeps a channel token set outside the integration update only as changed', async () => {

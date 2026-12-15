@@ -14,7 +14,7 @@ void runWithHydratedSecrets(async () => {
   // queue backend that cannot be reached fails the boot instead of surfacing as
   // rejected SMTP transactions.
   const { validateEnv } = await import('./config/env.validators');
-  validateEnv();
+  const validatedEnv = validateEnv();
 
   const { default: mailin } = await import('./server/index');
   const { default: logger } = await import('./server/logger');
@@ -33,6 +33,8 @@ void runWithHydratedSecrets(async () => {
       profile: env.profile,
       disableDNSValidation: !env.enableDnsValidation,
       smtpOptions: env.smtpOptions,
+      maxMessageSizeBytes: validatedEnv.INBOUND_MAIL_MAX_MESSAGE_SIZE_BYTES,
+      maxClients: validatedEnv.INBOUND_MAIL_MAX_CLIENTS,
     },
     (err) => {
       if (err) {

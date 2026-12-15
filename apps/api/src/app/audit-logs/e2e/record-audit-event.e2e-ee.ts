@@ -15,6 +15,7 @@ import {
   AuditActorTypeEnum,
   AuditResourceTypeEnum,
   AuditSourceEnum,
+  MemberRoleEnum,
   type UserSessionData,
 } from '@novu/shared';
 import { testServer, UserSession } from '@novu/testing';
@@ -47,9 +48,10 @@ describe('Recording an audit event #novu-v2', () => {
       firstName: session.user.firstName,
       lastName: session.user.lastName ?? undefined,
       email: session.user.email,
+      profilePicture: 'https://img.example.com/emma.png',
       organizationId: session.organization._id,
       environmentId: session.environment._id,
-      roles: [],
+      roles: [MemberRoleEnum.ADMIN],
       permissions: [],
       scheme: ApiAuthSchemeEnum.BEARER,
     };
@@ -77,7 +79,7 @@ describe('Recording an audit event #novu-v2', () => {
     );
   }
 
-  it('saves a change through the enterprise recorder, credited to the member signed in to the dashboard', async () => {
+  it('saves a change through the enterprise recorder, credited to the member signed in to the dashboard, with their role and photo', async () => {
     await recordInRequest(workflowRename());
 
     const events = await auditEventRepository.find({ _organizationId: session.organization._id }, '*');
@@ -94,7 +96,13 @@ describe('Recording an audit event #novu-v2', () => {
       ip: '192.0.2.10',
       userAgent: 'Mozilla/5.0',
     });
-    expect(event.actor).to.deep.include({ type: AuditActorTypeEnum.MEMBER, id: session.user._id, name });
+    expect(event.actor).to.deep.include({
+      type: AuditActorTypeEnum.MEMBER,
+      id: session.user._id,
+      name,
+      role: MemberRoleEnum.ADMIN,
+      imageUrl: 'https://img.example.com/emma.png',
+    });
     expect(event.resource).to.deep.include({ type: AuditResourceTypeEnum.WORKFLOW, id: 'wf-1' });
     expect(event.changes).to.deep.equal([{ field: 'name', before: 'Welcome', after: 'Welcome email' }]);
     expect(event.run?.saves).to.equal(1);
@@ -162,7 +170,11 @@ describe('Recording an audit event #novu-v2', () => {
      * follows the headers a moment later, as a slow or large upload does, so the request reaches the route only
      * after the body parser resumes it on a later socket event.
      */
-    async function send(subscriberId: string, from: { ip: string; userAgent: string }): Promise<void> {
+    async function send(
+      subscriberId: string,
+      from: { ip: string; userAgent: string },
+      authorization = session.token
+    ): Promise<void> {
       const { port } = testServer.getHttpServer().address() as AddressInfo;
       const body = JSON.stringify({ subscriberId });
       const request = http.request({
@@ -171,7 +183,7 @@ describe('Recording an audit event #novu-v2', () => {
         method: 'POST',
         path: '/v2/subscribers',
         headers: {
-          Authorization: session.token,
+          Authorization: authorization,
           'Novu-Environment-Id': session.environment._id,
           'Content-Type': 'application/json',
           'Content-Length': Buffer.byteLength(body),
@@ -215,6 +227,19 @@ describe('Recording an audit event #novu-v2', () => {
         ip: '198.51.100.7',
         userAgent: 'audit-e2e/1.0',
       });
+    });
+
+    it('credits a request made with a secret key to the key, with the person who created it beside it', async () => {
+      recordFromCreateSubscriberRoute();
+
+      await send('wf-key', { ip: '198.51.100.8', userAgent: 'audit-e2e/1.0' }, `ApiKey ${session.apiKey}`);
+
+      const event = await eventFor('wf-key');
+
+      expect(event?.actor).to.deep.include({ type: AuditActorTypeEnum.SECRET_KEY, keyLast4: session.apiKey.slice(-4) });
+      // The creator's name and email are looked up in Clerk, which this API can't reach; the recorder's spec covers it.
+      expect(event?.actor.createdBy?.id).to.equal(session.user._id);
+      expect(event?.source).to.equal(AuditSourceEnum.API);
     });
 
     it('keeps the facts of overlapping requests apart', async () => {
