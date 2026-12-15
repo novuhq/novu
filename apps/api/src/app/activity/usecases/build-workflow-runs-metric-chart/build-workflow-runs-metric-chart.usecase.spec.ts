@@ -41,17 +41,40 @@ describe('BuildWorkflowRunsMetricChart', () => {
     ]);
   });
 
-  it('ends the previous period on the UTC day before the current period starts', async () => {
+  async function previousPeriodDays(startDate: string, endDate: string) {
     await usecase.execute(
       Object.assign(new BuildWorkflowRunsMetricChartCommand(), {
         ...baseCommand,
-        startDate: new Date('2026-01-08T15:30:00.000Z'),
+        startDate: new Date(startDate),
+        endDate: new Date(endDate),
       })
     );
 
     const [, , previousStart, previousEnd] = workflowRunCountRepositoryMock.getTotalRunsCount.secondCall.args;
-    expect(previousEnd.toISOString().split('T')[0]).to.equal('2026-01-07');
-    expect(previousStart.getTime()).to.be.lessThan(previousEnd.getTime());
+
+    return [previousStart.toISOString().split('T')[0], previousEnd.toISOString().split('T')[0]];
+  }
+
+  it('compares a whole-day range with the same number of days before it', async () => {
+    expect(await previousPeriodDays('2026-01-08T00:00:00.000Z', '2026-01-14T23:59:59.999Z')).to.deep.equal([
+      '2026-01-01',
+      '2026-01-07',
+    ]);
+  });
+
+  it('counts every UTC day a partial-day range touches', async () => {
+    // Jan 8 to Jan 15 touches eight UTC days, so the previous period is the eight days before it.
+    expect(await previousPeriodDays('2026-01-08T15:30:00.000Z', '2026-01-15T09:00:00.000Z')).to.deep.equal([
+      '2025-12-31',
+      '2026-01-07',
+    ]);
+  });
+
+  it('compares a single day with the day before it', async () => {
+    expect(await previousPeriodDays('2026-03-01T00:00:00.000Z', '2026-03-01T18:00:00.000Z')).to.deep.equal([
+      '2026-02-28',
+      '2026-02-28',
+    ]);
   });
 
   it('ignores the workflow filter, like the workflow runs trend chart', async () => {

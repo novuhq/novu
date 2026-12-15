@@ -1,8 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InstrumentUsecase, PinoLogger, WorkflowRunCountRepository } from '@novu/application-generic';
-import { subDays } from 'date-fns';
 import { WorkflowRunsMetricDataPointDto } from '../../dtos/get-charts.response.dto';
 import { BuildWorkflowRunsMetricChartCommand } from './build-workflow-runs-metric-chart.command';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function startOfUtcDay(date: Date): number {
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+}
 
 @Injectable()
 export class BuildWorkflowRunsMetricChart {
@@ -22,10 +27,10 @@ export class BuildWorkflowRunsMetricChart {
   async execute(command: BuildWorkflowRunsMetricChartCommand): Promise<WorkflowRunsMetricDataPointDto> {
     const { environmentId, organizationId, startDate, endDate } = command;
 
-    // The previous period ends on the UTC day before the current one starts, so no day is counted twice.
-    const periodDuration = endDate.getTime() - startDate.getTime();
-    const previousEndDate = subDays(startDate, 1);
-    const previousStartDate = new Date(previousEndDate.getTime() - periodDuration);
+    // Both periods are whole UTC days of the same length; the previous one ends the day before the current one starts.
+    const currentDayCount = (startOfUtcDay(endDate) - startOfUtcDay(startDate)) / DAY_MS + 1;
+    const previousEndDate = new Date(startOfUtcDay(startDate) - DAY_MS);
+    const previousStartDate = new Date(previousEndDate.getTime() - (currentDayCount - 1) * DAY_MS);
 
     const [currentPeriod, previousPeriod] = await Promise.all([
       this.workflowRunCountRepository.getTotalRunsCount(environmentId, organizationId, startDate, endDate),
