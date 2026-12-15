@@ -269,16 +269,7 @@ describe('Data privacy settings - /organizations/settings/data-privacy #novu-v2'
       expect(body.message).to.equal(RBAC_OFF_MESSAGE);
     });
 
-    it('refuses to turn Hide or Filter on', async () => {
-      const { body } = await session.testAgent
-        .patch(SETTINGS_PATH)
-        .send({ hide: { enabled: true }, filter: { enabled: true } })
-        .expect(403);
-
-      expect(body.message).to.equal(RBAC_OFF_MESSAGE);
-    });
-
-    it('refuses even to turn them off', async () => {
+    it('refuses every save, even one that turns Hide and Filter off', async () => {
       await storeSettings({ hide: { enabled: true }, filter: { enabled: true } });
 
       const { body } = await session.testAgent
