@@ -1,11 +1,16 @@
 import { type DataPrivacySettings, getSensitiveFieldListFullError } from '@novu/shared';
 import { type KeyboardEvent, type ReactNode, useState } from 'react';
-import { RiAddLine } from 'react-icons/ri';
+import { RiAddLine, RiCloseFill } from 'react-icons/ri';
 import { Button } from '@/components/primitives/button';
 import { InputPure, InputRoot, InputWrapper } from '@/components/primitives/input';
 import { Kbd } from '@/components/primitives/kbd';
-import { DismissButton as TagDismissButton, Root as TagRoot } from '@/components/primitives/tag';
+import {
+  DismissButton as TagDismissButton,
+  DismissIcon as TagDismissIcon,
+  Root as TagRoot,
+} from '@/components/primitives/tag';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
+import { cn } from '@/utils/ui';
 import { Code, DataPrivacyInfo } from './data-privacy-info';
 import { getNewSensitiveFieldError, getSensitiveFieldListUsage } from './data-privacy-settings-utils';
 
@@ -77,10 +82,24 @@ function WhatUsesTheList() {
 function SensitiveFieldTag({ word, disabled, onRemove }: { word: string; disabled: boolean; onRemove?: () => void }) {
   // The root passes `disabled` to the remove button, which only styles it, so the click checks it too.
   return (
-    <TagRoot variant="stroke" disabled={disabled} className="font-code text-code-xs gap-1 px-1.5">
-      <Wildcard />
-      <span className="text-text-strong">{word}</span>
-      {onRemove && <TagDismissButton aria-label={`Remove ${word}`} onClick={disabled ? undefined : onRemove} />}
+    <TagRoot
+      variant="stroke"
+      disabled={disabled}
+      className={cn('font-code text-code-xs h-5.5 gap-0.5 pl-1.5', onRemove ? 'pr-0.5' : 'pr-1.5')}
+    >
+      <span>
+        <Wildcard />
+        <span className="text-text-strong">{word}</span>
+      </span>
+      {onRemove && (
+        <TagDismissButton
+          aria-label={`Remove ${word}`}
+          className="mx-0 flex items-center justify-center rounded"
+          onClick={disabled ? undefined : onRemove}
+        >
+          <TagDismissIcon as={RiCloseFill} className="size-3" />
+        </TagDismissButton>
+      )}
     </TagRoot>
   );
 }
