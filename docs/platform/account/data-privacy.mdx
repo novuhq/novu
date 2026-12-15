@@ -163,7 +163,7 @@ The list starts with seven words: `secret`, `token`, `apiKey`, `otp`, `passcode`
 A field matches when a word from the list is a whole word in its name:
 
 - Novu splits field names into words at camelCase, snake_case, kebab-case, acronyms, and between letters and digits. Case is ignored.
-- A word with several parts, such as `apiKey`, matches when its parts appear next to each other, in that order.
+- A word with several parts, such as `apiKey`, matches when its parts appear next to each other, in that order, written apart or together.
 - Novu checks keys at any depth, inside arrays, and inside strings that hold JSON.
 - Everything inside a matching field is sensitive too. If `otp` matches, so does `otp.code`.
 - Values are never checked.
@@ -171,7 +171,7 @@ A field matches when a word from the list is a whole word in its name:
 | Word | Matches | Doesn't match |
 | --- | --- | --- |
 | `otp` | `otpCode`, `user_otp`, `otp-code`, `otp2` | `footprint` |
-| `apiKey` | `userApiKey`, `API_KEY`, `x-api-key` | `apiSecretKey` |
+| `apiKey` | `userApiKey`, `API_KEY`, `x-api-key`, `apikey`, `x-apikey` | `apiSecretKey` |
 | `verificationCode` | `verificationCodeExpiry` | `verification` |
 
 With the default list, `apiSecretKey` is still sensitive, because it matches `secret`.
