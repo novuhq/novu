@@ -139,7 +139,9 @@ export class GetRequestsDto {
   createdGte?: number;
 
   @ApiPropertyOptional({
-    description: "Filter by request origin: 'http' for API requests or 'inbound_email' for inbound mail",
+    description:
+      "Filter by request origin: 'http' for API requests, 'inbound_email' for inbound mail or 'agent_webhook' for " +
+      'chat platform webhooks to an agent',
     enum: Object.values(RequestLogSourceEnum),
   })
   @IsOptional()

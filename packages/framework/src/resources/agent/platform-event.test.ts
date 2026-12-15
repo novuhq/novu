@@ -106,6 +106,54 @@ describe('onPlatformEvent', () => {
     });
   });
 
+  it('sends the webhook transaction id on every ctx.platformApi call', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ data: { status: 200, headers: {}, body: { ok: true } } }));
+    const support = agent('support', {
+      onMessage: () => undefined,
+      onPlatformEvent: async (_platform, _event, ctx) => {
+        await ctx.platformApi.call('chat.unfurl', { channel: 'C1' });
+        await ctx.platformApi.request({ method: 'GET', path: '/conversations.info', query: { channel: 'C1' } });
+      },
+    });
+
+    await dispatchPlatformEvent({
+      agent: support,
+      bridge: { ...bridge, transactionId: 'Ev0CQGBE6KN3' },
+      secretKey: 'sk',
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    for (const [, init] of fetchMock.mock.calls as unknown as [string, RequestInit][]) {
+      expect((init.headers as Record<string, string>)['novu-transaction-id']).toBe('Ev0CQGBE6KN3');
+    }
+  });
+
+  it('reads the transaction id from the bridge request', () => {
+    expect(parsePlatformEventBridgeRequest({ ...bridge, transactionId: 'Ev9' })?.transactionId).toBe('Ev9');
+    expect(parsePlatformEventBridgeRequest(bridge)).not.toHaveProperty('transactionId');
+  });
+
+  it('sends no transaction id when the bridge request has none', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ data: { status: 200, headers: {}, body: { ok: true } } }));
+    const support = agent('support', {
+      onMessage: () => undefined,
+      onPlatformEvent: async (_platform, _event, ctx) => {
+        await ctx.platformApi.call('chat.unfurl');
+      },
+    });
+
+    await dispatchPlatformEvent({
+      agent: support,
+      bridge,
+      secretKey: 'sk',
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers as Record<string, string>).not.toHaveProperty('novu-transaction-id');
+  });
+
   it('passes the resolved subscriber on the event, and null when none is linked', async () => {
     const seen: Array<string | null> = [];
     const support = agent('support', {
@@ -171,5 +219,21 @@ describe('createPlatformApi', () => {
 
     await expect(api.call('auth.revoke')).rejects.toBeInstanceOf(PlatformApiError);
     expect(await api.call('chat.unfurl')).toEqual({ ok: false, error: 'x' });
+  });
+
+  it('stays unlinked when used on its own', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ data: { status: 200, headers: {}, body: { ok: true } } }));
+    const api = createPlatformApi({
+      apiUrl: 'https://api.novu.test',
+      secretKey: 'sk',
+      agentId: 'support',
+      integrationIdentifier: 'slack-prod',
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+
+    await api.call('chat.unfurl');
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers as Record<string, string>).not.toHaveProperty('novu-transaction-id');
   });
 });

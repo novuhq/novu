@@ -97,11 +97,13 @@ export type RequestLog = Prettify<
 
 /**
  * How a logged request came in, not which endpoint it hit. `http` marks a request to the NestJS HTTP API;
- * `inbound_email` marks inbound mail processed by the worker.
+ * `inbound_email` marks inbound mail processed by the worker; `agent_webhook` marks a chat platform's webhook to an
+ * agent (Slack, Teams, Telegram, WhatsApp, …).
  */
 export const RequestLogSourceEnum = {
   HTTP: 'http',
   INBOUND_EMAIL: 'inbound_email',
+  AGENT_WEBHOOK: 'agent_webhook',
 } as const;
 
 export type RequestLogSource = (typeof RequestLogSourceEnum)[keyof typeof RequestLogSourceEnum];

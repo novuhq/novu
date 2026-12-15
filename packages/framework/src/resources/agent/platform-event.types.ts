@@ -179,5 +179,10 @@ export interface AgentPlatformEventBridgeRequest {
   platform: string;
   /** Novu API origin the bridge calls back for `platformApi`. */
   apiUrl: string;
+  /**
+   * The API Logs transaction id of the webhook that raised the event (the platform's event id). `ctx.platformApi`
+   * sends it back with every call, so the calls are listed with the webhook. Absent from older Novu versions.
+   */
+  transactionId?: string;
   platformEvent: PlatformEventData;
 }

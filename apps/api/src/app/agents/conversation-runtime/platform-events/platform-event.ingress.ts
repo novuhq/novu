@@ -1,12 +1,13 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { CacheService, PinoLogger } from '@novu/application-generic';
-import { isAgentPlatformEventForwarded } from '@novu/shared';
+import { isAgentPlatformEventForwarded, isAgentPlatformEventNovuHandled } from '@novu/shared';
 import { Request as ExpressRequest } from 'express';
 import { ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import { esmImport } from '../../shared/util/esm-import';
 import { toWebRequest } from '../../shared/util/express-to-web-request';
 import { AgentSubscriberResolver } from '../conversation/agent-subscriber-resolver.service';
+import { currentAgentWebhookLog } from '../request-logs/agent-webhook-log';
 import { BridgeExecutorService } from '../runtime/bridge-executor.service';
 import { PlatformEventsAccess, platformEventsIneligibleReason } from './platform-events-access.service';
 import { type ExtractedPlatformEvent, extractSlackPlatformEvent, parseSlackBody } from './slack-platform-events';
@@ -41,20 +42,41 @@ export class PlatformEventIngress {
    * `false` leaves it to the Chat SDK. Reads nothing unless the integration forwards at least one event type.
    */
   async tryHandle(config: ResolvedAgentConfig, req: ExpressRequest): Promise<boolean> {
-    if (!config.platformEventsForward?.length || config.platform !== AgentPlatformEnum.SLACK) {
+    if (config.platform !== AgentPlatformEnum.SLACK) {
       return false;
     }
+
+    const webhookLog = currentAgentWebhookLog(config.agentId);
 
     // Cheap check on the parsed body; the signature is verified before anything is trusted.
-    const candidate = extractSlackPlatformEvent(req.body);
-    if (!candidate || !isAgentPlatformEventForwarded(config.platform, config.platformEventsForward, candidate.type)) {
+    const candidate = config.platformEventsForward?.length || webhookLog ? extractSlackPlatformEvent(req.body) : null;
+    if (!candidate) {
       return false;
     }
 
-    if (
-      platformEventsIneligibleReason(config) ||
-      !(await this.platformEventsAccess.isEnabled(config.organizationId, config.environmentId))
-    ) {
+    // A Slack retry of an event already logged gets no second 422 row.
+    const setupLog = isSlackRetry(req) ? undefined : webhookLog;
+
+    if (!isAgentPlatformEventForwarded(config.platform, config.platformEventsForward, candidate.type)) {
+      // Only the API Logs row needs this: the event goes on to the Chat SDK, which drops it.
+      if (setupLog && !isAgentPlatformEventNovuHandled(config.platform, candidate.type)) {
+        setupLog.setEvent({ type: candidate.type, id: candidate.id });
+        setupLog.misconfigured(
+          `Slack sent a ${candidate.type} event, but this integration does not forward it to onPlatformEvent. ` +
+            'Add it to the platform events the integration forwards.'
+        );
+      }
+
+      return false;
+    }
+
+    const ineligibleReason = platformEventsIneligibleReason(config);
+    if (ineligibleReason || !(await this.platformEventsAccess.isEnabled(config.organizationId, config.environmentId))) {
+      setupLog?.setEvent({ type: candidate.type, id: candidate.id });
+      setupLog?.misconfigured(
+        `Platform event ${candidate.type} was not forwarded: ${ineligibleReason ?? 'platform events are not enabled for this organization'}`
+      );
+
       return false;
     }
 
@@ -74,7 +96,10 @@ export class PlatformEventIngress {
       return true;
     }
 
-    void this.deliver(config, verified, new Date().toISOString());
+    // The event id is the webhook row's transaction id, and the SDK sends it back on each `ctx.platformApi` call.
+    webhookLog?.setEvent({ type: verified.type, id: verified.id });
+    const delivery = this.deliver(config, verified, new Date().toISOString());
+    webhookLog?.track(delivery);
 
     return true;
   }
@@ -82,16 +107,31 @@ export class PlatformEventIngress {
   /** After the ack: resolves who caused the event, then hands it to the bridge. */
   private async deliver(config: ResolvedAgentConfig, event: ExtractedPlatformEvent, receivedAt: string): Promise<void> {
     const subscriberId = await this.subscriberIdOf(config, event.platformUserId, event.workspaceId);
+    const webhookLog = currentAgentWebhookLog(config.agentId);
+    if (subscriberId) {
+      webhookLog?.subscriberMatched(subscriberId);
+    } else {
+      webhookLog?.subscriberNotMatched(
+        event.platformUserId
+          ? `no subscriber linked to Slack user ${event.platformUserId}; delivered without one`
+          : 'the event names no user; delivered without a subscriber'
+      );
+    }
 
-    void this.bridgeExecutor.deliverPlatformEvent(config, {
-      id: event.id,
-      type: event.type,
-      payload: event.payload,
-      ...(event.workspaceId ? { workspaceId: event.workspaceId } : {}),
-      subscriberId,
-      integrationIdentifier: config.integrationIdentifier,
-      receivedAt,
-    });
+    const bridgeDelivery = this.bridgeExecutor.deliverPlatformEvent(
+      config,
+      {
+        id: event.id,
+        type: event.type,
+        payload: event.payload,
+        ...(event.workspaceId ? { workspaceId: event.workspaceId } : {}),
+        subscriberId,
+        integrationIdentifier: config.integrationIdentifier,
+        receivedAt,
+      },
+      event.id
+    );
+    webhookLog?.track(bridgeDelivery);
 
     this.logger.info(
       {
@@ -172,4 +212,8 @@ export class PlatformEventIngress {
       throw err;
     }
   }
+}
+
+function isSlackRetry(req: ExpressRequest): boolean {
+  return Number(req.headers?.['x-slack-retry-num'] ?? 0) > 0;
 }

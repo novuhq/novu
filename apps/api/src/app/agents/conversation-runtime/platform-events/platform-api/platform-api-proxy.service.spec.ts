@@ -98,6 +98,22 @@ describe('PlatformApiProxyService', () => {
     expect(pulled.length).to.be.lessThan(10);
   });
 
+  it('keeps the platform status for the API Logs row when the body is too large', async () => {
+    const chunk = new Uint8Array(1024 * 1024);
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.enqueue(chunk);
+      },
+    });
+    fetchStub.resolves(new Response(body, { status: 503 }));
+    const info: { platformStatus?: number; timedOut?: boolean } = {};
+
+    await service.call(scope, { method: 'POST', path: '/chat.unfurl', body: { channel: 'C1' } }, info).catch(() => {});
+
+    expect(info).to.deep.include({ platformStatus: 503 });
+    expect(info.timedOut).to.equal(undefined);
+  });
+
   it('reports a body that stalls after the headers as a timeout', async () => {
     const realTimeout = AbortSignal.timeout.bind(AbortSignal);
     sinon.stub(AbortSignal, 'timeout').callsFake(() => realTimeout(50));

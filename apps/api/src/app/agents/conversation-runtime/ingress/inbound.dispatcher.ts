@@ -2,16 +2,36 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PinoLogger } from '@novu/application-generic';
 import type { Chat } from 'chat';
 import { Request as ExpressRequest, Response as ExpressResponse } from 'express';
-import { AgentConfigResolver, AgentConfigResolveSource } from '../../channels/agent-config-resolver.service';
+import {
+  AgentConfigResolver,
+  AgentConfigResolveSource,
+  ResolvedAgentConfig,
+} from '../../channels/agent-config-resolver.service';
 import type { AgentEmailActionClaims } from '../../email/agent-email-action-token.service';
 import { WhatsAppFirstMessageStatus } from '../../human-relay/whatsapp-first-message-status.service';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import { sendWebResponse, toWebRequest } from '../../shared/util/express-to-web-request';
 import { PlatformEventIngress } from '../platform-events/platform-event.ingress';
+import { currentAgentWebhookLog } from '../request-logs/agent-webhook-log';
 import { ChatInstanceRegistry, InboundCallbacks, platformAdapterKey } from './chat-instance.registry';
 import { isSlackAppHomeMessagesOpenedBody, SlackAppHomeOpenedIngress } from './slack-app-home-opened.ingress';
 import { isSlackAppUninstalledBody, SlackAppUninstallIngress } from './slack-app-uninstall.ingress';
 import { isSlackUrlVerificationBody, SlackUrlVerificationIngress } from './slack-url-verification.ingress';
+
+/** An adapter that refuses a webhook answers 401/403 for a bad signature or verify token, 400 for a bad payload. */
+function recordAdapterRejection(
+  log: NonNullable<ReturnType<typeof currentAgentWebhookLog>>,
+  method: string,
+  status: number
+): void {
+  if (status === 401 || status === 403) {
+    log.misconfigured(
+      `The platform adapter rejected the webhook (HTTP ${status}): signature or verify token check failed`
+    );
+  } else if (status === 400 && method === 'POST') {
+    log.misconfigured('The platform adapter could not parse the webhook payload (HTTP 400)');
+  }
+}
 
 /**
  * Thrown by `InboundDispatcher.processEmailAction` when a failure is provably pre-dispatch —
@@ -95,6 +115,14 @@ export class InboundDispatcher {
       source: options.source,
     });
     const { platform } = config;
+    const webhookLog = options.webChat ? undefined : currentAgentWebhookLog();
+    webhookLog?.resolved({
+      organizationId: config.organizationId,
+      environmentId: config.environmentId,
+      agentId: config.agentId,
+      integrationIdentifier: config.integrationIdentifier,
+      platform,
+    });
 
     if (platform === AgentPlatformEnum.WEB_CHAT && !options.webChat) {
       throw new NotFoundException('Web Chat messages are accepted only at POST /v1/web-chat/conversations');
@@ -131,7 +159,29 @@ export class InboundDispatcher {
     }
 
     const webRequest = toWebRequest(req);
-    const webResponse = await handler(webRequest);
+    // The Chat SDK runs message handlers in the background; the webhook's log waits for them before it is written.
+    const webResponse = await handler(
+      webRequest,
+      webhookLog ? { waitUntil: (task: Promise<unknown>) => void webhookLog.track(task) } : undefined
+    );
+
+    await this.afterAdapterResponse(config, req, webResponse, webhookLog);
+
+    await sendWebResponse(webResponse, res);
+  }
+
+  /** Follow-up on the adapter's answer to an inbound webhook, before it is sent back to the platform. */
+  private async afterAdapterResponse(
+    config: ResolvedAgentConfig,
+    req: ExpressRequest,
+    webResponse: Response,
+    webhookLog: ReturnType<typeof currentAgentWebhookLog>
+  ): Promise<void> {
+    const { platform, agentId } = config;
+
+    if (webhookLog) {
+      recordAdapterRejection(webhookLog, req.method, webResponse.status);
+    }
 
     // The adapter answers ok only after it verified the platform signature, so an unsigned
     // request to this public URL can never link an orphaned integration to the agent.
@@ -146,8 +196,6 @@ export class InboundDispatcher {
         .record(config, req.body ?? (req as ExpressRequest & { rawBody?: Buffer }).rawBody?.toString('utf8'))
         .catch((err) => this.logger.warn({ err, agentId }, 'Could not read WhatsApp delivery statuses'));
     }
-
-    await sendWebResponse(webResponse, res);
   }
 
   /**

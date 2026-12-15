@@ -18,6 +18,8 @@ export type AnalyticsLogsRequest = RequestWithReqId & {
   _shouldLogAnalytics?: boolean;
   /** The error the exception filter answered with, for the row of a request made with a secret API key. */
   _requestLogErrorDto?: ErrorDto;
+  /** Set by a route that writes its own row (the agent platform API proxy), so no generic row is added. */
+  _agentRequestLogged?: boolean;
 };
 
 /**
@@ -89,6 +91,7 @@ export class AnalyticsLogsGuard implements CanActivate {
     const { user } = req;
 
     if (user?.scheme !== ApiAuthSchemeEnum.API_KEY) return;
+    if (req._agentRequestLogged) return;
 
     const isEnabled = await this.featureFlagsService.getFlag({
       key: FeatureFlagsKeysEnum.IS_API_KEY_REQUEST_LOGS_ENABLED,

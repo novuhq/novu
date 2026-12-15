@@ -28,6 +28,7 @@ import { RequestLogsEmptyState } from './logs-empty-state';
 import { RequestsFilters } from './logs-filters';
 import { LogsTableRow } from './logs-table-row';
 import { LogsTableSkeletonRow } from './logs-table-skeleton-row';
+import { getSourceOptions } from './logs-url-params';
 
 type RequestsTableProps = {
   onLogClick?: (log: RequestLog) => void;
@@ -36,6 +37,12 @@ type RequestsTableProps = {
 export function RequestsTable({ onLogClick }: RequestsTableProps) {
   const track = useTelemetry();
   const isInboundLogsEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_INBOUND_LOGS_ENABLED, false);
+  const isAgentWebhookLogsEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_AGENT_WEBHOOK_LOGS_ENABLED, false);
+  const sourceOptions = useMemo(
+    () => getSourceOptions({ isInboundLogsEnabled, isAgentWebhookLogsEnabled }),
+    [isInboundLogsEnabled, isAgentWebhookLogsEnabled]
+  );
+  const isSourceFilterEnabled = sourceOptions.length > 1;
 
   const {
     selectedLogId,
@@ -49,7 +56,7 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
     currentPage,
     limit,
     filters,
-  } = useLogsUrlState({ isSourceFilterEnabled: isInboundLogsEnabled });
+  } = useLogsUrlState({ isSourceFilterEnabled });
 
   const {
     data: logsResponse,
@@ -65,10 +72,10 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
     method: filters.method || undefined,
     apiKeyLast4: filters.apiKeyLast4 || undefined,
     dateRange: filters.dateRange,
-    // When inbound logs are disabled, only HTTP rows are requested so the
-    // existing experience is unchanged. When enabled, an empty source means
+    // With no source but HTTP to choose from, only HTTP rows are requested so the
+    // existing experience is unchanged. Otherwise an empty source means
     // "all sources" and a chosen value narrows the list.
-    source: isInboundLogsEnabled ? filters.source || undefined : 'http',
+    source: isSourceFilterEnabled ? filters.source || undefined : 'http',
   });
 
   // Remounting the filters on Clear filters drops a text report still waiting for its typing pause.
@@ -137,7 +144,7 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
           onFiltersChange={handleFiltersChange}
           onClearFilters={handleClearFilters}
           hasActiveFilters={hasActiveFilters}
-          showSourceFilter={isInboundLogsEnabled}
+          sourceOptions={sourceOptions}
         />
         <UpdatedAgo lastUpdated={lastUpdated} onRefresh={handleRefresh} />
       </div>

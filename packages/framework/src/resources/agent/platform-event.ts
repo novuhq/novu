@@ -1,3 +1,4 @@
+import { HttpHeaderKeysEnum } from '../../constants/http-headers.constants';
 import type { Agent } from './agent.types';
 import type {
   AgentPlatformEventBridgeRequest,
@@ -33,7 +34,18 @@ interface PlatformApiClientOptions {
   agentId: string;
   integrationIdentifier: string;
   workspaceId?: string;
+  /** Sent as the `novu-transaction-id` header, so each call is listed with the webhook that raised the event. */
+  transactionId?: string;
   fetch?: FetchLike;
+}
+
+function platformApiHeaders(options: PlatformApiClientOptions): Record<string, string> {
+  return {
+    'Content-Type': 'application/json',
+    Authorization: `ApiKey ${options.secretKey}`,
+    // Links the call to the webhook that started the handler in the API Logs.
+    ...(options.transactionId ? { [HttpHeaderKeysEnum.NOVU_TRANSACTION_ID]: options.transactionId } : {}),
+  };
 }
 
 /** `ctx.platformApi`, also usable on its own outside a handler. */
@@ -47,7 +59,7 @@ export function createPlatformApi(options: PlatformApiClientOptions): PlatformAp
     const workspaceId = req.workspaceId ?? options.workspaceId;
     const response = await doFetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `ApiKey ${options.secretKey}` },
+      headers: platformApiHeaders(options),
       body: JSON.stringify({
         method: req.method ?? 'POST',
         path: req.path,
@@ -119,6 +131,7 @@ export function parsePlatformEventBridgeRequest(body: unknown): AgentPlatformEve
 
   const workspaceId = nonEmptyString(platformEvent.workspaceId);
   const subscriberId = nonEmptyString(platformEvent.subscriberId) ?? null;
+  const transactionId = nonEmptyString(body.transactionId);
 
   return {
     version: typeof body.version === 'number' ? body.version : 1,
@@ -129,6 +142,7 @@ export function parsePlatformEventBridgeRequest(body: unknown): AgentPlatformEve
     integrationIdentifier,
     platform,
     apiUrl,
+    ...(transactionId ? { transactionId } : {}),
     platformEvent: {
       id,
       type,
@@ -166,6 +180,7 @@ function createContext(bridge: AgentPlatformEventBridgeRequest, secretKey: strin
       agentId: bridge.agentId,
       integrationIdentifier: bridge.integrationIdentifier,
       workspaceId: bridge.platformEvent.workspaceId,
+      transactionId: bridge.transactionId,
       fetch: fetchImpl,
     }),
   };

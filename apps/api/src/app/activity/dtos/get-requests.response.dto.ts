@@ -87,7 +87,9 @@ export class RequestLogResponseDto {
   durationMs: number;
 
   @ApiProperty({
-    description: "Origin of the request: 'http' for API requests or 'inbound_email' for inbound mail",
+    description:
+      "Origin of the request: 'http' for API requests, 'inbound_email' for inbound mail or 'agent_webhook' for " +
+      'chat platform webhooks to an agent',
     enum: Object.values(RequestLogSourceEnum),
   })
   @IsString()

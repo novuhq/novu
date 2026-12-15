@@ -620,6 +620,18 @@ export function mapEventTypeToTitle(eventType: EventType): string {
     case 'request_payload_validation_failed':
       return 'Payload validation failed';
 
+    // Agent webhook events
+    case 'agent_webhook_handed_off':
+      return 'Handed to the agent';
+    case 'agent_webhook_bridge_responded':
+      return 'Bridge responded';
+    case 'agent_webhook_bridge_failed':
+      return 'Bridge failed';
+    case 'agent_webhook_misconfigured':
+      return 'Not handled: misconfigured';
+    case 'agent_platform_api_responded':
+      return 'Platform API responded';
+
     // Workflow events
     case 'workflow_execution_started':
       return 'Workflow execution started';

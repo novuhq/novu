@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
 import { RequestLog, RequestLogSource } from '../../types/logs';
+import { isAgentLog } from './agent-logs';
 import { InboundMailTracesContent } from './inbound-mail-traces-content';
 import { LogsDetailContent } from './logs-detail-content';
 import { RequestLogDetailEmptyState } from './logs-detail-empty';
@@ -32,7 +33,8 @@ export function LogsDetailPanel({ log, isLoading, error }: LogsDetailPanelProps)
     log.path === '/v1/events/trigger/bulk' ||
     log.path === '/v1/events/trigger/broadcast';
 
-  const shouldShowInboundMailTraces = log.source === RequestLogSource.INBOUND_EMAIL;
+  // Inbound email and agent rows (webhooks, platform API calls) carry their own traces.
+  const shouldShowRequestTraces = log.source === RequestLogSource.INBOUND_EMAIL || isAgentLog(log);
 
   return (
     <motion.div
@@ -44,7 +46,7 @@ export function LogsDetailPanel({ log, isLoading, error }: LogsDetailPanelProps)
       <LogsDetailHeader />
       <LogsDetailContent log={log} />
       {shouldShowWorkflowRuns && <WorkflowRunsContent log={log} />}
-      {shouldShowInboundMailTraces && <InboundMailTracesContent log={log} />}
+      {shouldShowRequestTraces && <InboundMailTracesContent log={log} />}
     </motion.div>
   );
 }

@@ -72,6 +72,7 @@ import { PlatformApiProxyService } from './conversation-runtime/platform-events/
 import { PlatformEventIngress } from './conversation-runtime/platform-events/platform-event.ingress';
 import { PlatformEventsAccess } from './conversation-runtime/platform-events/platform-events-access.service';
 import { AgentReplyController } from './conversation-runtime/reply/agent-reply.controller';
+import { AgentRequestLogWriter } from './conversation-runtime/request-logs/agent-request-log.writer';
 import { AgentTurnAbortStore } from './conversation-runtime/runtime/agent-turn-abort.store';
 import { BridgeRuntime } from './conversation-runtime/runtime/bridge.runtime';
 import { BridgeExecutorService } from './conversation-runtime/runtime/bridge-executor.service';
@@ -255,6 +256,7 @@ import { WebChatSessionVerifier } from './web-chat/web-chat-session.verifier';
     PlatformEventIngress,
     PlatformEventsAccess,
     PlatformApiProxyService,
+    AgentRequestLogWriter,
     InboundConnectionContextResolver,
     FileMaterializer,
     AgentEmailSender,
