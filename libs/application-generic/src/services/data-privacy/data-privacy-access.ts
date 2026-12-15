@@ -88,17 +88,19 @@ export async function assertDataPrivacyEnabled(
 ): Promise<void> {
   const access = await checkDataPrivacyAccess(dependencies, context);
 
-  if (access === DataPrivacyAccessEnum.ENABLED) {
-    return;
+  switch (access) {
+    case DataPrivacyAccessEnum.ENABLED:
+      return;
+    case DataPrivacyAccessEnum.NOT_IN_PLAN:
+      throw new HttpException('Data privacy is part of the Enterprise plan.', HttpStatus.PAYMENT_REQUIRED);
+    case DataPrivacyAccessEnum.RBAC_OFF:
+      throw new ForbiddenException('Data privacy needs role-based access control.');
+    case DataPrivacyAccessEnum.COMMUNITY:
+    case DataPrivacyAccessEnum.TURNED_OFF:
+      throw new ForbiddenException('Data privacy is not enabled for this organization.');
+    default: {
+      const unhandled: never = access;
+      throw new Error(`Unhandled Data privacy access: ${unhandled}`);
+    }
   }
-
-  if (access === DataPrivacyAccessEnum.NOT_IN_PLAN) {
-    throw new HttpException('Data privacy is part of the Enterprise plan.', HttpStatus.PAYMENT_REQUIRED);
-  }
-
-  if (access === DataPrivacyAccessEnum.RBAC_OFF) {
-    throw new ForbiddenException('Data privacy needs role-based access control.');
-  }
-
-  throw new ForbiddenException('Data privacy is not enabled for this organization.');
 }

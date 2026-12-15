@@ -1,4 +1,3 @@
-import { HttpException } from '@nestjs/common';
 import { ApiServiceLevelEnum, FeatureFlagsKeysEnum } from '@novu/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { assertDataPrivacyEnabled, checkDataPrivacyAccess, DataPrivacyAccessEnum } from './data-privacy-access';
@@ -121,17 +120,6 @@ describe('checkDataPrivacyAccess', () => {
 });
 
 describe('assertDataPrivacyEnabled', () => {
-  /** The status and message the assert throws with. */
-  async function getRefusal(assertion: Promise<void>) {
-    const error = await assertion.then(
-      () => undefined,
-      (refusal: unknown) => refusal
-    );
-    expect(error).toBeInstanceOf(HttpException);
-
-    return { status: (error as HttpException).getStatus(), message: (error as HttpException).message };
-  }
-
   it('lets an Enterprise organization with the flag and RBAC on through', async () => {
     const { dependencies } = createDependencies({ flags: ALL_ON, apiServiceLevel: ApiServiceLevelEnum.ENTERPRISE });
 
@@ -142,7 +130,7 @@ describe('assertDataPrivacyEnabled', () => {
     delete process.env.NOVU_ENTERPRISE;
     const { dependencies } = createDependencies({ flags: ALL_ON, apiServiceLevel: ApiServiceLevelEnum.ENTERPRISE });
 
-    expect(await getRefusal(assertDataPrivacyEnabled(dependencies, CONTEXT))).toEqual({
+    await expect(assertDataPrivacyEnabled(dependencies, CONTEXT)).rejects.toMatchObject({
       status: 403,
       message: 'Data privacy is not enabled for this organization.',
     });
@@ -154,7 +142,7 @@ describe('assertDataPrivacyEnabled', () => {
       apiServiceLevel: ApiServiceLevelEnum.ENTERPRISE,
     });
 
-    expect(await getRefusal(assertDataPrivacyEnabled(dependencies, CONTEXT))).toEqual({
+    await expect(assertDataPrivacyEnabled(dependencies, CONTEXT)).rejects.toMatchObject({
       status: 403,
       message: 'Data privacy is not enabled for this organization.',
     });
@@ -163,7 +151,7 @@ describe('assertDataPrivacyEnabled', () => {
   it('asks for the Enterprise plan on Cloud', async () => {
     const { dependencies } = createDependencies({ flags: ALL_ON, apiServiceLevel: ApiServiceLevelEnum.BUSINESS });
 
-    expect(await getRefusal(assertDataPrivacyEnabled(dependencies, CONTEXT))).toEqual({
+    await expect(assertDataPrivacyEnabled(dependencies, CONTEXT)).rejects.toMatchObject({
       status: 402,
       message: 'Data privacy is part of the Enterprise plan.',
     });
@@ -174,11 +162,11 @@ describe('assertDataPrivacyEnabled', () => {
     const cloud = createDependencies({ flags, apiServiceLevel: ApiServiceLevelEnum.ENTERPRISE });
     const rbacRefusal = { status: 403, message: 'Data privacy needs role-based access control.' };
 
-    expect(await getRefusal(assertDataPrivacyEnabled(cloud.dependencies, CONTEXT))).toEqual(rbacRefusal);
+    await expect(assertDataPrivacyEnabled(cloud.dependencies, CONTEXT)).rejects.toMatchObject(rbacRefusal);
 
     process.env.IS_SELF_HOSTED = 'true';
     const selfHosted = createDependencies({ flags });
 
-    expect(await getRefusal(assertDataPrivacyEnabled(selfHosted.dependencies, CONTEXT))).toEqual(rbacRefusal);
+    await expect(assertDataPrivacyEnabled(selfHosted.dependencies, CONTEXT)).rejects.toMatchObject(rbacRefusal);
   });
 });
