@@ -166,13 +166,14 @@ describe('Access log #novu-v2', () => {
       );
     }
 
-    function signIn(body: Record<string, unknown>, sdkHeader: string | undefined = SDK_HEADER) {
+    /** `sdkHeader: null` sends no `novu-client-version` header at all, as an SDK that doesn't say its version. */
+    function signIn(body: Record<string, unknown>, { sdkHeader = SDK_HEADER }: { sdkHeader?: string | null } = {}) {
       const request = session.testAgent
         .post('/v1/inbox/session')
         .unset(HttpRequestHeaderKeysEnum.AUTHORIZATION)
         .set(HttpRequestHeaderKeysEnum.USER_AGENT, userAgent);
 
-      return (sdkHeader ? request.set('novu-client-version', sdkHeader) : request).send(body);
+      return (sdkHeader === null ? request : request.set('novu-client-version', sdkHeader)).send(body);
     }
 
     async function mintLoginToken(subscriberId: string, expiresIn?: number): Promise<string> {
@@ -239,7 +240,10 @@ describe('Access log #novu-v2', () => {
     it('records a sign-in without proof, from an SDK that sent no version', async () => {
       const subscriberId = `access-log-none-${randomUUID()}`;
 
-      const response = await signIn({ applicationIdentifier: session.environment.identifier, subscriberId }, undefined);
+      const response = await signIn(
+        { applicationIdentifier: session.environment.identifier, subscriberId },
+        { sdkHeader: null }
+      );
       const [line] = await accessLines(1);
 
       expect(response.statusCode, JSON.stringify(response.body)).to.equal(201);
