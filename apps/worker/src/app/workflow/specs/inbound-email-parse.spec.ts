@@ -356,6 +356,23 @@ describe('Should handle the new arrived mail', () => {
       sinon.assert.calledOnce(safeRequestStub);
     });
 
+    it('uses the reply callback of the parent step when the email was sent from a variant', async () => {
+      const { template } = entities();
+      const variantTemplateId = '657ec2402c5ac81fb1e0fffe';
+      (template.steps[0] as Record<string, unknown>).variants = [{ _templateId: variantTemplateId }];
+      stubRunResolvedFromMessage({
+        message: { _messageTemplateId: variantTemplateId, stepId: undefined },
+        template,
+      });
+      const safeRequestStub = stubSuccessfulWebhook();
+
+      await inboundEmailParseUsecase.execute(InboundEmailParseCommand.create(getMailData()));
+
+      sinon.assert.calledOnce(safeRequestStub);
+      const logArg = logInboundEmailRequest.execute.getCall(0).args[0];
+      expect(logArg.outcome.status).to.equal(200);
+    });
+
     it('fails with 422 when no step of the workflow has the reply callback of the message', async () => {
       stubRunResolvedFromMessage({ message: { _messageTemplateId: '657ec2402c5ac81fb1e0ffff', stepId: undefined } });
       const safeRequestStub = stubSuccessfulWebhook();

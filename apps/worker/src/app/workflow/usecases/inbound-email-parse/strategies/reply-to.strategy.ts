@@ -263,7 +263,8 @@ export class ReplyToStrategy {
 
   /**
    * Resolves the run from the email message it sent, so a reply still works after the run's jobs are gone.
-   * The step is matched by the message template the email was rendered from, then by step identifier.
+   * The step is matched by the message template the email was rendered from (its own or one of its variants'),
+   * then by step identifier.
    */
   private async getEntitiesFromMessage(message: MessageEntity): Promise<ReplyToEntities> {
     const environmentId = message._environmentId;
@@ -283,8 +284,11 @@ export class ReplyToStrategy {
     }
 
     const messageTemplateId = message._messageTemplateId?.toString();
+    const isRenderedFrom = (candidate?: { _templateId?: string }) =>
+      !!messageTemplateId && candidate?._templateId?.toString() === messageTemplateId;
+    // An email sent from a variant stores the variant's template; the reply callback is on its parent step.
     const replyStep =
-      template?.steps?.find((step) => !!messageTemplateId && step?._templateId?.toString() === messageTemplateId) ??
+      template?.steps?.find((step) => isRenderedFrom(step) || step?.variants?.some(isRenderedFrom)) ??
       template?.steps?.find((step) => !!message.stepId && step?.stepId === message.stepId);
 
     return {
