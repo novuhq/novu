@@ -203,6 +203,7 @@ function convertStepToResponse(step: NotificationStepEntity): ActivityNotificati
   responseDto.issues = step.issues;
   responseDto._templateId = step._templateId || '';
   responseDto.name = step.name;
+  responseDto.stepId = step.stepId;
   responseDto._parentId = step._parentId || null;
 
   // Map filters

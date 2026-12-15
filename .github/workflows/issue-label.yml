@@ -10,6 +10,9 @@ concurrency:
 
 jobs:
   check:
+    permissions:
+      contents: read
+      issues: write
     name: Verify
     runs-on: ubuntu-latest
     steps:

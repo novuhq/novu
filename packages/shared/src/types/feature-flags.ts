@@ -328,6 +328,14 @@ export enum FeatureFlagsKeysEnum {
    */
   IS_AGENT_INBOX_NEW_ONBOARDING_ENABLED = 'IS_AGENT_INBOX_NEW_ONBOARDING_ENABLED',
   /**
+   * Organization-scoped, Novu Cloud only: the onboarding a new organization gets right after sign-up, where the
+   * user's own coding agent sets up workflows and `<Inbox />` from one prompt and the dashboard shows its progress
+   * until the first notification is delivered. Off keeps today's onboarding. Organizations that already finished
+   * onboarding are not affected. Create the boolean in LaunchDarkly; self-hosted deployments ignore this flag.
+   * Default off.
+   */
+  IS_AGENT_SETUP_ONBOARDING_ENABLED = 'IS_AGENT_SETUP_ONBOARDING_ENABLED',
+  /**
    * Organization-scoped: short-lived subscriber tokens signed by Novu (ES256) for the browser components, accepted
    * alongside `subscriberHash`. Create the boolean in LaunchDarkly for cloud, or set
    * `IS_SUBSCRIBER_TOKENS_ENABLED=true` for the API when self-hosted. Default off.

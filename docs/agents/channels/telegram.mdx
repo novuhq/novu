@@ -47,23 +47,20 @@ Gated tools post Approve once / Deny / Always allow. The handler resumes after t
 
 ## Connect component
 
-Use `TelegramConnectButton` from `@novu/react` so end users can link their Telegram chat to your agent. The button issues a `t.me/<bot>?start=<code>` deep link, opens it, and polls until the user presses **Start** in Telegram. Render it on an authenticated page and pass the signed-in user's id as `subscriberId`. See [Connect components in production](/agents/custom-code-agent/connect-components#use-connect-components-in-production).
+Use `TelegramConnectButton` from `@novu/react` so end users can link their Telegram chat to your agent. The button issues a `t.me/<bot>?start=<code>` deep link, opens it, and polls until the user presses **Start** in Telegram. Render it on an authenticated page, inside a `NovuProvider` that signs the user in with a [subscriber token](/platform/sdks/authenticate-subscribers). The token decides the subscriber, so you don't pass `subscriberId`. See [Connect components in production](/agents/custom-code-agent/connect-components#use-connect-components-in-production).
 
 ```tsx
 import { NovuProvider, TelegramConnectButton } from '@novu/react';
 
-// userId: the signed-in user's id from your app's auth session
-export function TelegramConnect({ userId }: { userId: string }) {
-  const subscriberId = userId;
-  const integrationIdentifier = 'telegram-integration-identifier';
+export function TelegramConnect() {
 
   return (
     <NovuProvider
       applicationIdentifier={process.env.NEXT_PUBLIC_NOVU_APPLICATION_IDENTIFIER!}
-      subscriberId={subscriberId}
+      tokenEndpoint="/api/novu-token"
     >
       <TelegramConnectButton
-        integrationIdentifier={integrationIdentifier}
+        integrationIdentifier="YOUR_INTEGRATION_IDENTIFIER"
         connectLabel="Connect Telegram"
         connectedLabel="Connected to Telegram"
         onConnectSuccess={(endpointIdentifier) => {
