@@ -3,6 +3,7 @@ import {
   DEFAULT_SENSITIVE_FIELDS,
   getSensitiveFieldError,
   getSensitiveFieldListFullError,
+  getSensitiveFieldListUsers,
   isSensitiveFieldListInUse,
   MAX_SENSITIVE_FIELDS,
   resolveDataPrivacySettings,
@@ -51,6 +52,49 @@ describe('resolveDataPrivacySettings', () => {
     resolveDataPrivacySettings(undefined).sensitiveFields.push('code');
 
     expect(resolveDataPrivacySettings(undefined).sensitiveFields).toEqual([...DEFAULT_SENSITIVE_FIELDS]);
+  });
+});
+
+describe('getSensitiveFieldListUsers', () => {
+  const off = resolveDataPrivacySettings(undefined);
+  const hideSensitive = { ...off.hide, enabled: true, payload: 'sensitive' as const };
+
+  it('names neither while both settings are off', () => {
+    expect(getSensitiveFieldListUsers(off)).toEqual({ hide: false, filter: false });
+  });
+
+  it('names Hide only while it covers sensitive fields only', () => {
+    expect(getSensitiveFieldListUsers({ ...off, hide: hideSensitive })).toEqual({ hide: true, filter: false });
+    expect(getSensitiveFieldListUsers({ ...off, hide: { ...off.hide, enabled: true, payload: 'all' } })).toEqual({
+      hide: false,
+      filter: false,
+    });
+    expect(getSensitiveFieldListUsers({ ...off, hide: { ...off.hide, enabled: true, payload: 'off' } })).toEqual({
+      hide: false,
+      filter: false,
+    });
+    expect(getSensitiveFieldListUsers({ ...off, hide: { ...hideSensitive, enabled: false } })).toEqual({
+      hide: false,
+      filter: false,
+    });
+  });
+
+  it('names Filter whenever it is on, whatever Hide covers', () => {
+    expect(getSensitiveFieldListUsers({ ...off, filter: { enabled: true } })).toEqual({ hide: false, filter: true });
+    expect(
+      getSensitiveFieldListUsers({
+        ...off,
+        hide: { ...off.hide, enabled: true, payload: 'all' },
+        filter: { enabled: true },
+      })
+    ).toEqual({ hide: false, filter: true });
+  });
+
+  it('names both while Hide covers sensitive fields only and Filter is on', () => {
+    expect(getSensitiveFieldListUsers({ ...off, hide: hideSensitive, filter: { enabled: true } })).toEqual({
+      hide: true,
+      filter: true,
+    });
   });
 });
 

@@ -57,9 +57,19 @@ export function resolveDataPrivacySettings(
   };
 }
 
-/** Whether a setting reads the word list: Filter, or Hide on payloads with "Sensitive fields only". */
+/** Which settings read the word list: Hide only on payloads with "Sensitive fields only", Filter whenever it's on. */
+export function getSensitiveFieldListUsers(settings: DataPrivacySettings): { hide: boolean; filter: boolean } {
+  return {
+    hide: settings.hide.enabled && settings.hide.payload === 'sensitive',
+    filter: settings.filter.enabled,
+  };
+}
+
+/** Whether a setting reads the word list. */
 export function isSensitiveFieldListInUse(settings: DataPrivacySettings): boolean {
-  return settings.filter.enabled || (settings.hide.enabled && settings.hide.payload === 'sensitive');
+  const { hide, filter } = getSensitiveFieldListUsers(settings);
+
+  return hide || filter;
 }
 
 /** Why a word can't be added to the list, in the words the Data privacy settings show, or undefined when it can. */
