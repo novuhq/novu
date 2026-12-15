@@ -40,6 +40,10 @@ jobs:
   sync:
     name: Sync skills and open PR
     runs-on: ubuntu-latest
+    # The release GitHub App credentials live in this environment, which only
+    # allows the next and main branches. Scheduled and repository_dispatch runs
+    # use the default branch (next).
+    environment: release-bot
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5

@@ -14,6 +14,9 @@ on:
 jobs:
   prepare-cloud-release:
     runs-on: ubuntu-latest
+    # The release GitHub App credentials live in this environment, which only
+    # allows the next and main branches.
+    environment: release-bot
     # Branch pushes, PR creation, closing superseded PRs and auto-merge all use
     # the release GitHub App token below, not GITHUB_TOKEN. This lets the
     # "Allow GitHub Actions to create and approve pull requests" setting stay

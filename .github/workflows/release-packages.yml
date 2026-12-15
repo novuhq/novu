@@ -42,6 +42,11 @@ jobs:
   release:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    # Only stable releases open a PR, so only they use the release-bot
+    # environment that holds the release GitHub App credentials (next and main
+    # only). Nightly and rc runs get no environment and keep working from any
+    # branch.
+    environment: ${{ github.event.inputs.release_type == 'stable' && 'release-bot' || '' }}
     # The stable release PR is opened with the release GitHub App token, not
     # GITHUB_TOKEN, so this job needs no write access of its own. id-token is
     # for npm trusted publishing (nightly and rc).
