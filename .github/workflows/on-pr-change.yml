@@ -1,11 +1,15 @@
 name: Check pull request source branch
+# `pull_request`, not `pull_request_target`: GitHub blocks `pull_request_target` on public
+# repositories unless an Actions policy allows it, and this check only compares two branch
+# names, so it needs no secrets, checkout or write access.
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - reopened
       - synchronize
       - edited
+permissions: {}
 jobs:
   check-branches:
     runs-on: ubuntu-latest
@@ -15,7 +19,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           BASE_REF: ${{ github.base_ref }}
         run: |
-          if [ $HEAD_REF != "next" ] && [ $BASE_REF == "prod" ]; then
+          if [ "$HEAD_REF" != "next" ] && [ "$BASE_REF" == "prod" ]; then
             echo "Merge requests to prod branch are only allowed from next branch."
             exit 1
           fi

@@ -34,6 +34,20 @@ export enum FeatureFlagsKeysEnum {
   IS_CLOUDFLARE_SOCKETS_ENABLED = 'IS_CLOUDFLARE_SOCKETS_ENABLED',
   IS_LEGACY_WS_SERVICE_DISABLED = 'IS_LEGACY_WS_SERVICE_DISABLED',
   IS_EMAIL_INLINE_CSS_DISABLED = 'IS_EMAIL_INLINE_CSS_DISABLED',
+  /**
+   * Organization-scoped, read by `CompileTemplate` (every Handlebars render) for dashboard previews and test emails
+   * (`/v1/content-templates/preview/*`, `/v1/events/test/email`): refuses to render. Default off. On Novu Cloud
+   * it serves `true` to every organization; an organization can be exempted with an individual target.
+   */
+  IS_V1_CONTENT_TEMPLATES_PREVIEW_DISABLED = 'IS_V1_CONTENT_TEMPLATES_PREVIEW_DISABLED',
+  /**
+   * Organization-scoped, read by `CompileTemplate` (every Handlebars render) during workflow execution: v1 message
+   * content, step and integration conditions, variants and inbound reply-callback URLs. A v1 channel step fails;
+   * a condition with a templated value fails (literal values still match). Default off. The organization context
+   * carries `createdAt` (derived from the organization's ObjectId, no database read), so a LaunchDarkly rule on
+   * `organization.createdAt` after a cutoff date turns Handlebars off for organizations created after it.
+   */
+  IS_V1_CONTENT_TEMPLATES_RUNTIME_DISABLED = 'IS_V1_CONTENT_TEMPLATES_RUNTIME_DISABLED',
   IS_EVENT_QUOTA_THROTTLER_ENABLED = 'IS_EVENT_QUOTA_THROTTLER_ENABLED',
   IS_NEW_MESSAGES_API_RESPONSE_ENABLED = 'IS_NEW_MESSAGES_API_RESPONSE_ENABLED',
   IS_USAGE_ALERTS_ENABLED = 'IS_USAGE_ALERTS_ENABLED',
@@ -393,16 +407,23 @@ export enum FeatureFlagsKeysEnum {
   IS_LEGACY_SELECTOR_BUTTON_VISIBLE = 'IS_LEGACY_SELECTOR_BUTTON_VISIBLE',
   /**
    * Shows the redesigned Integration Store (tabs, new cards, the manage drawer, connection tests) in place of the
-   * previous one, on the same routes, and has the API return saved secrets masked to dashboard members instead of
-   * decrypted. Create the boolean in LaunchDarkly for cloud. Self-hosted, set both
-   * `VITE_IS_INTEGRATION_STORE_V_2_ENABLED=true` (dashboard) and `IS_INTEGRATION_STORE_V_2_ENABLED=true` (API).
-   * Default off.
+   * previous one, on the same routes. Dashboard only; masking saved secrets is `IS_INTEGRATION_CREDENTIALS_MASK_ENABLED`.
+   * Create the boolean in LaunchDarkly for cloud and make it available to client-side SDKs. Self-hosted, set
+   * `VITE_IS_INTEGRATION_STORE_V_2_ENABLED=true` (dashboard). Default off.
    */
   IS_INTEGRATION_STORE_V_2_ENABLED = 'IS_INTEGRATION_STORE_V_2_ENABLED',
   /**
-   * Records config and access changes in the audit log, for an organization whose plan includes audit logs.
-   * Organization-scoped. Create the boolean in LaunchDarkly for cloud. Self-hosted Enterprise, set
-   * `IS_AUDIT_LOGS_ENABLED=true` (API). Default off.
+   * Has the API return saved integration secrets masked to dashboard members instead of decrypted. Either
+   * Integration Store works with it on or off: a mask sent back on save is restored to the stored value. Create the
+   * boolean in LaunchDarkly for cloud. Self-hosted, set `IS_INTEGRATION_CREDENTIALS_MASK_ENABLED=true` (API).
+   * Default off.
+   */
+  IS_INTEGRATION_CREDENTIALS_MASK_ENABLED = 'IS_INTEGRATION_CREDENTIALS_MASK_ENABLED',
+  /**
+   * Records config and access changes in the audit log, for an organization whose plan includes audit logs, and
+   * shows the Audit logs tab under Activity. Organization-scoped. Create the boolean in LaunchDarkly for cloud and
+   * make it available to client-side SDKs. Self-hosted Enterprise, set `IS_AUDIT_LOGS_ENABLED=true` (API) and
+   * `VITE_IS_AUDIT_LOGS_ENABLED=true` (dashboard). Default off.
    */
   IS_AUDIT_LOGS_ENABLED = 'IS_AUDIT_LOGS_ENABLED',
 }

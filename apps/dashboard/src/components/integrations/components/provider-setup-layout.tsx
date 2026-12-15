@@ -102,7 +102,7 @@ export function SetupSegmentedControl<T extends string>({
   options: { value: T; label: string }[];
   disabled?: boolean;
   id?: string;
-  /** For a width other than the default, which fits two or three short labels. */
+  /** For a width other than the default: at least 188px, wider when a label needs it, every option the same width. */
   className?: string;
   'aria-label'?: string;
   'aria-labelledby'?: string;
@@ -120,14 +120,17 @@ export function SetupSegmentedControl<T extends string>({
       orientation="horizontal"
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
-      className={cn('inline-flex w-[188px] gap-px rounded-[7px] bg-[#f4f4f5] p-px', className)}
+      className={cn(
+        'inline-grid w-fit min-w-[188px] auto-cols-fr grid-flow-col gap-px rounded-[7px] bg-[#f4f4f5] p-px',
+        className
+      )}
     >
       {options.map((option) => (
         <RadioGroupPrimitive.Item
           key={option.value}
           value={option.value}
           className={cn(
-            'text-text-sub hover:text-text-strong flex h-7 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-md px-2 text-[13px] font-medium leading-[1.1] transition-colors disabled:cursor-not-allowed',
+            'text-text-sub hover:text-text-strong flex h-7 items-center justify-center whitespace-nowrap rounded-md px-2 text-[13px] font-medium leading-[1.1] transition-colors disabled:cursor-not-allowed',
             'data-[state=checked]:bg-bg-white data-[state=checked]:text-text-strong',
             'data-[state=checked]:shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]',
             'focus-visible:ring-stroke-strong outline-none focus-visible:ring-2'
@@ -193,10 +196,13 @@ export function SettingsSection({
   title,
   defaultOpen = false,
   action,
+  summary,
   children,
 }: {
   title: string;
   defaultOpen?: boolean;
+  /** Shown next to the title while the section is collapsed, e.g. "Active · 2 conditions · slack-acme-hq". */
+  summary?: ReactNode;
   /** Sits in the header next to the chevron, e.g. "Replace credentials"; clicking it doesn't collapse the section. */
   action?: ReactNode;
   children: ReactNode;
@@ -207,8 +213,13 @@ export function SettingsSection({
       className="bg-bg-weak border-stroke-weak group/section rounded-[10px] border p-1"
     >
       <div className="flex items-center gap-3">
-        <CollapsibleTrigger className="text-code-xs font-code text-text-sub flex flex-1 items-center px-2 py-1.5 text-left uppercase tracking-[-0.24px]">
+        <CollapsibleTrigger className="text-code-xs font-code text-text-sub flex flex-1 items-center gap-2 px-2 py-1.5 text-left uppercase tracking-[-0.24px]">
           <span className="flex-1">{title}</span>
+          {summary && (
+            <span className="text-paragraph-xs text-text-soft min-w-0 truncate font-sans normal-case tracking-normal group-data-[state=open]/section:hidden">
+              {summary}
+            </span>
+          )}
           {!action && (
             <RiArrowRightSLine className="text-text-soft size-4 shrink-0 transition-transform group-data-[state=open]/section:rotate-90" />
           )}

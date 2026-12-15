@@ -60,12 +60,12 @@ describe('Novu Client', () => {
       process.env = { ...process.env, NODE_ENV: originalEnv };
     });
 
-    it('should set strictAuthentication to false when NODE_ENV is not defined', () => {
+    it('should set strictAuthentication to true when NODE_ENV is not defined', () => {
       const originalEnv = process.env.NODE_ENV;
       // @ts-expect-error - NODE_ENV should not be undefined
       process.env = { ...process.env, NODE_ENV: undefined };
       const newClient = new Client({ secretKey: 'some-secret-key' });
-      expect(newClient.strictAuthentication).toBe(false);
+      expect(newClient.strictAuthentication).toBe(true);
       process.env = { ...process.env, NODE_ENV: originalEnv };
     });
 

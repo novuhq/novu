@@ -13,8 +13,6 @@ import { KeylessAbuseGuardService } from '../../../../keyless/keyless-abuse-guar
 import { GenerateManagedAgentCommand } from './generate-managed-agent.command';
 import { type ManagedAgentGenerationOutput, managedAgentGenerationSchema } from './managed-agent-generation.schema';
 
-const GENERATION_MODEL = 'gpt-5-mini';
-const GENERATION_PROVIDER = 'openai' as const;
 const GENERATION_SOURCE = 'managed-agent-generation';
 const MAX_OUTPUT_TOKENS = 4096;
 
@@ -33,8 +31,6 @@ type EeAiModule = {
     ...args: unknown[]
   ) => {
     generateObject(input: {
-      model: string;
-      provider: 'openai' | 'anthropic';
       systemPrompt: string;
       userPrompt: string;
       schema: typeof managedAgentGenerationSchema;
@@ -46,7 +42,7 @@ type EeAiModule = {
         cachedInputTokens?: number;
       }) => void;
     }): Promise<ManagedAgentGenerationOutput>;
-    getConfig(): { serviceTier?: string };
+    getConfig(): { model: string; serviceTier?: string };
   };
   TokenUsageTracker: new () => {
     addEntry(entry: {
@@ -217,16 +213,17 @@ export class GenerateManagedAgent {
     const isManagedRuntime = runtime === 'managed';
     const systemPrompt = isManagedRuntime ? buildSystemPrompt() : buildSelfHostedSystemPrompt();
 
+    // No model or provider: the LlmService default applies, which comes from AI_LLM_PROVIDER and AI_LLM_MODEL.
+    const generationModel = llmService.getConfig().model;
+
     const generated = await llmService.generateObject({
-      model: GENERATION_MODEL,
-      provider: GENERATION_PROVIDER,
       systemPrompt,
       userPrompt: buildUserPrompt(prompt),
       schema: managedAgentGenerationSchema,
       maxOutputTokens: MAX_OUTPUT_TOKENS,
       onTokenUsage: (usage) => {
         tokenUsageTracker.addEntry({
-          model: GENERATION_MODEL,
+          model: generationModel,
           source: GENERATION_SOURCE,
           inputTokens: usage.inputTokens,
           outputTokens: usage.outputTokens,

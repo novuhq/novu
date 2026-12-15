@@ -27,9 +27,10 @@ on:
   repository_dispatch:
     types: [skills-updated]
 
+# The sync PR is pushed and opened with the release GitHub App token, so
+# GITHUB_TOKEN only needs to read the repository.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: sync-skills
@@ -39,6 +40,10 @@ jobs:
   sync:
     name: Sync skills and open PR
     runs-on: ubuntu-latest
+    # The release GitHub App credentials live in this environment, which only
+    # allows the next and main branches. Scheduled and repository_dispatch runs
+    # use the default branch (next).
+    environment: release-bot
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
@@ -63,10 +68,19 @@ jobs:
           chmod +x scripts/sync-skills.sh
           scripts/sync-skills.sh
 
-      - name: Create or update pull request
-        uses: peter-evans/create-pull-request@4e1beaa7521e8b457b572c090b25bd3db56bf1c5 # v5
+      - name: Create release GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          token: ${{ secrets.SKILLS_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Create or update pull request
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          token: ${{ steps.app-token.outputs.token }}
           base: ${{ steps.resolve.outputs.base }}
           branch: chore/sync-agent-skills
           delete-branch: true

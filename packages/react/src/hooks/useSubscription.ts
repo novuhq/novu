@@ -1,5 +1,5 @@
-import { NovuError, TopicSubscription } from '@novu/js';
-import { buildSubscriptionIdentifier, ReplacedSessionError } from '@novu/js/internal';
+import { NovuError, SignedOutError, TopicSubscription } from '@novu/js';
+import { buildSubscriptionIdentifier, isShownSubscription, ReplacedSessionError } from '@novu/js/internal';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
 import { useNovu } from './NovuProvider';
@@ -29,7 +29,11 @@ export const useSubscription = (props: UseSubscriptionProps): UseSubscriptionRes
   const currentIdentifier = useCallback(
     () =>
       propsRef.current.identifier ??
-      buildSubscriptionIdentifier({ topicKey: propsRef.current.topicKey, subscriberId: novu.subscriberId }),
+      buildSubscriptionIdentifier({
+        topicKey: propsRef.current.topicKey,
+        subscriberId: novu.subscriberId,
+        contextKey: novu.contextKey,
+      }),
     [novu]
   );
   const [subscription, setSubscription] = useState<TopicSubscription | null>();
@@ -93,8 +97,9 @@ export const useSubscription = (props: UseSubscriptionProps): UseSubscriptionRes
 
   useEffect(() => {
     const listener = ({ data: subscription }: { data?: TopicSubscription }) => {
-      const { topicKey } = propsRef.current;
-      if (!subscription || subscription.topicKey !== topicKey || subscription.identifier !== currentIdentifier()) {
+      const { topicKey, identifier } = propsRef.current;
+      const shown = { topicKey, identifier, subscriberId: novu.subscriberId, contextKey: novu.contextKey };
+      if (!subscription || !isShownSubscription(subscription, shown)) {
         return;
       }
 
@@ -116,6 +121,7 @@ export const useSubscription = (props: UseSubscriptionProps): UseSubscriptionRes
         !args ||
         args.topicKey !== topicKey ||
         args.identifier !== currentIdentifier() ||
+        error instanceof SignedOutError ||
         error instanceof ReplacedSessionError
       ) {
         return;

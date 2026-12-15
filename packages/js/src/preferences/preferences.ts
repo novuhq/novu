@@ -4,6 +4,7 @@ import { PreferencesCache } from '../cache/preferences-cache';
 import { ScheduleCache } from '../cache/schedule-cache';
 import { NovuEventEmitter } from '../event-emitter';
 import { Result, WorkflowCriticalityEnum } from '../types';
+import { NovuError } from '../utils/errors';
 import { bulkUpdatePreference, updatePreference } from './helpers';
 import { Preference } from './preference';
 import { PreferenceSchedule } from './preference-schedule';
@@ -78,7 +79,8 @@ export class Preferences extends BaseModule {
         return { data };
       } catch (error) {
         this._emitter.emit('preferences.list.resolved', { args, error });
-        throw error;
+
+        return { error: new NovuError('Failed to fetch preferences', error) };
       }
     });
   }

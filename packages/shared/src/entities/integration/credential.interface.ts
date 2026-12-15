@@ -1,3 +1,4 @@
+import type { SesAuthMethod } from '../../consts/ses-auth-methods';
 import type { TwilioAuthMethod } from '../../consts/twilio-auth-methods';
 
 export interface ICredentials {
@@ -173,6 +174,8 @@ export interface ICredentials {
   /**
    * Twilio: `'apiKey'` authenticates with `apiKey` (API Key SID) and `secretKey`
    * (API Key Secret) on behalf of `accountSid`. Missing uses `token` (Auth Token).
+   * Amazon SES: `'smtp'` sends through SES's SMTP interface with `user` and `password` (SMTP credentials), at `host`
+   * or the region's SES SMTP endpoint. Missing uses `apiKey` and `secretKey` (IAM access key).
    */
-  authMethod?: TwilioAuthMethod;
+  authMethod?: TwilioAuthMethod | SesAuthMethod;
 }

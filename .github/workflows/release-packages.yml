@@ -42,9 +42,16 @@ jobs:
   release:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    # Only stable releases open a PR, so only they use the release-bot
+    # environment that holds the release GitHub App credentials (next and main
+    # only). Nightly and rc runs get no environment and keep working from any
+    # branch.
+    environment: ${{ github.event.inputs.release_type == 'stable' && 'release-bot' || '' }}
+    # The stable release PR is opened with the release GitHub App token, not
+    # GITHUB_TOKEN, so this job needs no write access of its own. id-token is
+    # for npm trusted publishing (nightly and rc).
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
       id-token: write
     outputs:
       pr_number: ${{ github.event.inputs.release_type == 'stable' && steps.create-pr.outputs.pull-request-number || '' }}
@@ -78,7 +85,7 @@ jobs:
           run_install: false
 
       - name: Setup Node Version
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.24.0"
           cache: "pnpm"
@@ -167,12 +174,22 @@ jobs:
             echo "📦 Publishing RC release with OIDC trusted publishing..."
             pnpm nx run-many -t nx-release-publish --projects="$INPUT_PACKAGES" -- --tag=next --provenance
           fi
+      - name: Create release GitHub App token
+        id: app-token
+        if: github.event.inputs.release_type == 'stable'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Create Pull Request
         if: github.event.inputs.release_type == 'stable'
         id: create-pr
-        uses: peter-evans/create-pull-request@4e1beaa7521e8b457b572c090b25bd3db56bf1c5 # v5
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
           commit-message: "chore: release v${{ env.RELEASE_SEMVER }} (${{ github.event.inputs.packages }})"
           title: "🚀 Release v${{ env.RELEASE_SEMVER }} - ${{ github.event.inputs.packages }}"
           body: |
@@ -255,7 +272,7 @@ jobs:
           run_install: false
 
       - name: Setup Node Version
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.24.0"
           cache: "pnpm"

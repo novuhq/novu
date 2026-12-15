@@ -63,6 +63,41 @@ describe('Get activity feed - /notifications (GET) #novu-v2', async () => {
     expect(activity.channels).to.include.oneOf(Object.keys(ChannelTypeEnum).map((i) => ChannelTypeEnum[i]));
   });
 
+  it('should filter by more than 20 subscriberIds', async () => {
+    const subscriberOutsideFilter = SubscriberRepository.createObjectId();
+
+    await novuClient.trigger({
+      workflowId: template.triggers[0].identifier,
+      to: subscriberId,
+      payload: { firstName: 'Test' },
+    });
+    await novuClient.trigger({
+      workflowId: template.triggers[0].identifier,
+      to: subscriberOutsideFilter,
+      payload: { firstName: 'Test' },
+    });
+
+    await session.waitForJobCompletion(template._id);
+
+    // Above 20 items the API's query parser (qs) returns an index-keyed object instead of an array.
+    const subscriberIds = [...Array.from({ length: 24 }, () => SubscriberRepository.createObjectId()), subscriberId];
+    const query = subscriberIds.map((id) => `subscriberIds=${encodeURIComponent(id)}`).join('&');
+    const { body } = await session.testAgent.get(`/v1/notifications?page=0&${query}`).expect(200);
+    const { body: unfiltered } = await session.testAgent.get('/v1/notifications?page=0').expect(200);
+
+    expect(unfiltered.data.length).to.equal(2);
+    expect(body.data.length).to.equal(1);
+    expect(body.data[0].subscriber.subscriberId).to.equal(subscriberId);
+  });
+
+  it('should reject more than 100 subscriberIds with a validation error', async () => {
+    const subscriberIds = Array.from({ length: 101 }, () => SubscriberRepository.createObjectId());
+    const query = subscriberIds.map((id) => `subscriberIds=${id}`).join('&');
+    const { body } = await session.testAgent.get(`/v1/notifications?page=0&${query}`).expect(422);
+
+    expect(JSON.stringify(body)).to.contain('subscriberIds accepts at most 100 values');
+  });
+
   it('should list notifications when the subscriber has no phone number', async () => {
     await novuClient.subscribers.patch({ phone: null }, subscriberId);
 

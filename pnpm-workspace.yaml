@@ -175,7 +175,12 @@ overrides:
   # `<6.4.4` floor so transitive 6.4.4 resolutions (via vitest, @vitest/mocker,
   # @sveltejs/kit, maily-core/render) pick up the fix; the dashboard's vite
   # 8.x is unaffected.
-  vite@>=5.0.0 <6.4.5: ^6.4.5
+  # CVE-2026-140097 / GHSA-p4f5-76q4-ffq7 (critical): RCE and arbitrary file
+  # read via the `__vite-browser-external` virtual module on a network-exposed
+  # dev server, affecting vite <=6.4.5. Patched in 6.4.6, so widen the floor to
+  # `<6.4.6`. The dashboard's direct vite 8.x dependency is bumped to ^8.3.7
+  # for the same advisory.
+  vite@>=5.0.0 <6.4.6: ^6.4.6
   # GHSA-q3jh-wrc6-jgq8 (high): follow-redirects array-form headers bypass
   # cross-origin credential stripping. GHSA-8r9p-f939-6h3c (high):
   # sensitiveHeaders regex escaping can expose credential headers. Both are
@@ -791,6 +796,15 @@ overrides:
   # the advisory against zod@3.x because its `<4.6.6` range matches semver,
   # but zod 3's bundled `zod/v4` preview subpath is unused in this tree.
   zod@>=4.0.0 <4.6.6: ^4.6.6
+  # Same advisory: Dependabot matches every zod below 4.6.6, so the lockfile
+  # alert stays open while any zod 3 copy is resolved, and zod 3 has no
+  # patched release. These two packages pin an exact zod 3 version and have
+  # no release on zod 4 (@team-plain/typescript-sdk through 5.12.1,
+  # @novu/ntfr-client through 0.0.6). Both only build plain object, record,
+  # union and enum schemas through the root `zod` export, which zod 4 still
+  # provides. Drop each line once the package ships on zod 4.
+  '@novu/ntfr-client>zod': ^4.6.6
+  '@team-plain/typescript-sdk>zod': ^4.6.6
   # GHSA-834v-8h66-3h79 (high): happy-dom 17.x-21.0.3 has an incomplete fix
   # for CVE-2026-33943 — an unsanitized import alias in the module registry
   # still allows host code execution when test code evaluates attacker-

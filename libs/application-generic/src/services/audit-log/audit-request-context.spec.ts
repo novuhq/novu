@@ -128,6 +128,34 @@ describe('audit request context', () => {
     });
   });
 
+  it('keeps, inside another actor, the IP and browser that actor kept, and only those', () => {
+    const member = { type: AuditActorTypeEnum.MEMBER, id: 'user-1' };
+    const fromBrowser = { headers: { 'user-agent': 'Mozilla/5.0' } };
+    const nested = (keepOuterOrigin: boolean) =>
+      runWithAuditRequest(
+        fromBrowser,
+        () => '198.51.100.7',
+        () =>
+          runAsAuditActor(
+            member,
+            AuditSourceEnum.COPILOT,
+            () =>
+              runAsAuditActor(member, AuditSourceEnum.COPILOT, () => readAuditRequestFacts(), {
+                keepRequestOrigin: true,
+              }),
+            { keepRequestOrigin: keepOuterOrigin }
+          )
+      );
+
+    expect(nested(true)).to.deep.equal({
+      actor: member,
+      source: AuditSourceEnum.COPILOT,
+      ip: '198.51.100.7',
+      userAgent: 'Mozilla/5.0',
+    });
+    expect(nested(false)).to.deep.equal({ actor: member, source: AuditSourceEnum.COPILOT });
+  });
+
   it('mutes recording only inside runWithoutAuditRecording, across awaits, and keeps the request', async () => {
     const request: AuditRequest = { headers: { 'user-agent': 'Mozilla/5.0' }, user: session };
 

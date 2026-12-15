@@ -22,6 +22,7 @@ import { ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
 import { getMinimumTierForFeature } from '@/utils/upgrade-tier';
 import { TableIntegration } from '../types';
+import { type IntegrationVerification, useIntegrationVerification } from './hooks/use-integration-verification';
 import { useMakePrimary } from './hooks/use-make-primary';
 import { IntegrationCardActions } from './integration-card-actions';
 import { MakePrimaryModal } from './modals/make-primary-modal';
@@ -61,8 +62,11 @@ type IntegrationStoreCardProps = {
 /** One installed integration in the current environment. */
 export function IntegrationStoreCard({ integration, provider, onClick }: IntegrationStoreCardProps) {
   const navigate = useNavigate();
-  const { currentEnvironment } = useEnvironment();
+  const { currentEnvironment, environments } = useEnvironment();
   const status = getCardStatus(integration);
+  // The same last "Verify integration" result the drawer shows, so a failed check turns the card's dot red too.
+  const { verificationById } = useIntegrationVerification([integration], environments);
+  const verification = verificationById.get(integration._id);
   const supportsPrimary = !!integration.channel && CHANNELS_WITH_PRIMARY.includes(integration.channel);
   const channel = integration.channel ?? provider.channel;
 
@@ -142,23 +146,34 @@ export function IntegrationStoreCard({ integration, provider, onClick }: Integra
         </div>
       </div>
 
-      <CardFooter status={status} integration={integration} />
+      <CardFooter status={status} integration={integration} verification={verification} />
     </div>
   );
 }
 
 /** Status dot and line on the left; the one action that fits the status on the right. */
-function CardFooter({ status, integration }: { status: CardStatus; integration: IIntegration }) {
+function CardFooter({
+  status,
+  integration,
+  verification,
+}: {
+  status: CardStatus;
+  integration: IIntegration;
+  verification?: IntegrationVerification;
+}) {
   const updatedAt = getIntegrationTimestamp(integration, 'updatedAt');
   const updatedLabel = updatedAt ? `Updated ${formatDateSimple(updatedAt)}` : undefined;
+  // Once it has been checked, an active card says what the check found, as the drawer does.
+  const check = status === 'active' && verification?.fromCheck ? verification : undefined;
   let label = 'Setup incomplete';
   if (status === 'inactive') label = 'Paused';
+  else if (check) label = check.label;
   else if (status === 'active') label = updatedLabel ?? 'Active';
 
   return (
     <div className="bg-bg-weak border-stroke-soft mt-auto flex h-10 items-center justify-between gap-2 border-t pl-3 pr-2.5">
       <div className="flex min-w-0 items-center gap-1.5">
-        <StatusDot tone={STATUS_TONE[status]} />
+        <StatusDot tone={check?.tone ?? STATUS_TONE[status]} />
         <span className="text-label-xs text-text-sub truncate">{label}</span>
       </div>
       {status === 'inactive' ? (

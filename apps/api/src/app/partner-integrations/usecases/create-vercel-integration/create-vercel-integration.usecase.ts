@@ -1,10 +1,12 @@
 import { HttpService } from '@nestjs/axios';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { AnalyticsService } from '@novu/application-generic';
+import { AnalyticsService, AuditLogService } from '@novu/application-generic';
 import { OrganizationRepository, PartnerTypeEnum } from '@novu/dal';
+import { AuditActionEnum } from '@novu/shared';
 import { lastValueFrom } from 'rxjs';
 
 import { CreateVercelIntegrationResponseDto } from '../../dtos/create-vercel-integration-response.dto';
+import { vercelIntegrationResource } from '../vercel-audit';
 import { CreateVercelIntegrationCommand } from './create-vercel-integration.command';
 
 @Injectable()
@@ -12,7 +14,8 @@ export class CreateVercelIntegration {
   constructor(
     private httpService: HttpService,
     private organizationRepository: OrganizationRepository,
-    private analyticsService: AnalyticsService
+    private analyticsService: AnalyticsService,
+    private auditLogService: AuditLogService
   ) {}
 
   async execute(command: CreateVercelIntegrationCommand): Promise<CreateVercelIntegrationResponseDto> {
@@ -29,6 +32,17 @@ export class CreateVercelIntegration {
       await this.organizationRepository.upsertPartnerConfiguration({
         organizationId: command.organizationId,
         configuration,
+      });
+
+      // Which configuration and Vercel team were connected; never the access token.
+      await this.auditLogService.record({
+        organizationId: command.organizationId,
+        action: AuditActionEnum.VERCEL_CONNECTED,
+        resource: vercelIntegrationResource(command.configurationId),
+        details: {
+          configurationId: command.configurationId,
+          ...(tokenData.teamId ? { teamId: tokenData.teamId } : {}),
+        },
       });
 
       this.analyticsService.track('Create Vercel Integration - [Partner Integrations]', command.userId, {

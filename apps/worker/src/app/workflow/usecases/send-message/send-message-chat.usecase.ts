@@ -305,6 +305,7 @@ export class SendMessageChat extends SendMessageBase {
         );
         content = await this.compileTemplate.execute(
           CompileTemplateCommand.create({
+            context: { organizationId: command.organizationId, source: 'runtime' },
             template: step.template.content as string,
             data: this.getCompilePayload(command.compileContext),
           }),

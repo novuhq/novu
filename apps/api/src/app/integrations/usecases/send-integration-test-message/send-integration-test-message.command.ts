@@ -1,4 +1,5 @@
-import { IsDefined, IsMongoId, IsOptional, IsString } from 'class-validator';
+import type { ICredentialsDto } from '@novu/shared';
+import { IsDefined, IsMongoId, IsObject, IsOptional, IsString } from 'class-validator';
 
 import { OrganizationCommand } from '../../../shared/commands/organization.command';
 
@@ -7,9 +8,15 @@ export class SendIntegrationTestMessageCommand extends OrganizationCommand {
   @IsMongoId()
   environmentId: string;
 
-  @IsDefined()
+  /** The saved integration to send through. Left out, `unsaved` names the provider and its credentials instead. */
+  @IsOptional()
   @IsMongoId()
-  integrationId: string;
+  integrationId?: string;
+
+  /** A provider being set up, with the credentials typed into the connect form: nothing is saved. */
+  @IsOptional()
+  @IsObject()
+  unsaved?: { providerId: string; credentials: ICredentialsDto };
 
   /** The signed-in user's email, from their session: where a test email goes. */
   @IsOptional()

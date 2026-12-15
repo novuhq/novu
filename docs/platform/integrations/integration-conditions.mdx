@@ -1,48 +1,79 @@
 ---
 title: 'Integration conditions'
-description: 'Choose which provider integration sends a notification based on subscriber, context, and workflow data.'
+description: 'Configure conditional provider routing in Novu using subscriber, context, and workflow data.'
 ---
 
-Integration conditions let you choose which integration sends a message when you have more than one active integration on the same channel. For example, you might send email for one tenant through their own SendGrid account, and send everyone else's email through your default provider.
+Integration conditions is used to determine which provider integration sends a notification when you have multiple active integrations for the same channel.
 
-Integration conditions only pick the provider. They don't decide whether a step runs. If you want to skip a step, use [step conditions](/platform/workflow/add-and-configure-steps/step-conditions).
+For example, you can route notifications through different provider accounts based on a subscriber's region, subscription plan, or the tenant associated with a notification.
 
-Some common reasons to use them:
+Common use cases for integration conditions include:
 
-- Each tenant has its own email or SMS provider account.
-- You use different sender credentials for different locales or subscriber plans.
-- A chat connection, such as Slack or Teams, should only receive messages for a specific tenant.
+- Routing notifications through tenant-specific email or SMS provider accounts.
+- Selecting sender credentials based on a subscriber's locale or region.
+- Using different delivery providers based on a subscriber's subscription plan.
+- Routing chat notifications to connections associated with a specific organization or workspace.
+- Selecting a provider based on the workflow or its severity.
+
+Integration conditions and step conditions serve different purposes:
+
+| Condition type | Purpose |
+| --- | --- |
+| Integration conditions | Determine which provider integration handles notification delivery. |
+| [Step conditions](/platform/workflow/add-and-configure-steps/step-conditions) | Determine whether a workflow step executes. |
 
 ## Add conditions in the dashboard
 
-1. Go to **Integrations** and open an integration, or add a new one.
-2. In the side panel, click **Integration conditions**.
-3. Add your rules using **AND** and **OR** groups, then click **Done**.
-4. Save the integration.
+To configure integration conditions:
 
-The rule builder is the same one used for [step conditions](/platform/workflow/add-and-configure-steps/step-conditions#how-the-condition-builder-works), so you can nest groups and use the same operators, such as equals, contains, in, and is empty.
+<Steps>
+  <Step title="Select an integration">
+    Go to **Integration Store** in the Novu dashboard. Open an existing integration or add a new one.
+  </Step>
+
+  <Step title="Open integration conditions">
+    In the integration's side panel, click **Integration conditions**.
+  </Step>
+
+  <Step title="Configure conditions">
+    Add your rules using **AND** and **OR** groups, then click **Done**.
+
+    ![Integration conditions panel for an Amazon SES integration with a condition where context.tenant.id equals northstar](/images/channels-and-providers/integration-conditions.png)
+  </Step>
+
+  <Step title="Save the integration">
+    Save the integration to apply your conditions.
+  </Step>
+</Steps>
+
+The integration condition builder uses the same operators and grouping behavior as the step condition builder. You can nest condition groups and use operators such as equals, contains, in, and is empty. For more information, see [How the condition builder works](/platform/workflow/add-and-configure-steps/step-conditions#how-the-condition-builder-works).
 
 <Note>
-  An integration with conditions can't be the primary integration. Saving conditions removes the primary flag, and marking an integration as primary removes its conditions. For email and SMS, keep one primary integration without conditions so Novu has something to fall back to.
+  An integration with conditions can't be the primary integration. Saving conditions removes the integration's primary flag. Marking an integration as primary removes its conditions.
+
+  For email and SMS, configure a primary integration without conditions to handle notifications that don't match any integration conditions.
 </Note>
 
-If the integration still has conditions from the older dashboard, you'll see a warning in the panel. Saving new conditions replaces the old ones.
+If an integration contains conditions configured using an earlier version of the dashboard, a warning appears in the integration conditions panel. Saving new conditions replaces the existing ones.
 
 ## How Novu picks the integration
 
-Novu checks conditions at the moment the step sends a message, not when you save the integration. The behavior depends on the channel.
+Novu evaluates integration conditions when a workflow step sends a notification. Provider selection behavior varies by channel.
 
 ### Email and SMS
 
-Email and SMS send through one integration per message. Novu picks it in this order:
+Email and SMS use one integration per message.
 
-1. If the trigger passes `integrationIdentifier` in `overrides.email` or `overrides.sms`, Novu uses that integration. Conditions aren't checked at all for that step, including any conditions on the integration you passed.
-2. If the trigger doesn't pass `integrationIdentifier`, Novu goes through the active integrations that have conditions, starting with the highest priority. When two have the same priority, the newer one goes first. The first integration whose conditions match sends the message.
-3. If no conditions match, Novu uses the primary integration.
+Novu selects the integration in the following order:
 
-Active integrations that have no conditions and aren't primary are never picked in steps 2 and 3.
+1. **Explicit integration override:** If the workflow trigger specifies an `integrationIdentifier` in `overrides.email` or `overrides.sms`, Novu uses the specified integration without evaluating its conditions or the conditions of other integrations.
+2. **Matching integration conditions:** If the trigger doesn't specify an `integrationIdentifier`, Novu evaluates active integrations with conditions in descending priority order. If multiple integrations have the same priority, Novu evaluates the most recently created integration first. The first integration with matching conditions sends the notification.
+3. **Primary integration:** If no integration conditions match, Novu uses the primary integration.
 
-Here's a trigger that sends email through a specific integration, no matter what conditions are set up:
+Active integrations without conditions that aren't marked as primary are excluded from conditional provider selection. You can still target these integrations explicitly using an integration override.
+
+
+The following example targets a specific email integration regardless of its configured conditions:
 
 ```ts
 await novu.trigger({
@@ -56,85 +87,222 @@ await novu.trigger({
 });
 ```
 
-If `sendgrid-acme` doesn't exist or isn't active, Novu doesn't fall back to conditions or the primary integration. The step fails, and the activity feed shows that no active integration was found.
+If `sendgrid-acme` doesn't exist or isn't active, the step fails. Novu doesn't evaluate other integration conditions or use the primary integration. The Activity Feed reports that no active integration was found.
 
-For more on passing an integration in overrides, see [Targeting a specific provider](/platform/integrations/email#targeting-a-specific-provider) for email and [Target a specific provider](/platform/integrations/sms#target-a-specific-provider) for SMS.
+For more information about targeting specific integrations, see:
+
+- [Targeting a specific email provider](/platform/integrations/email#targeting-a-specific-provider)
+- [Target a specific SMS provider](/platform/integrations/sms#target-a-specific-provider)
+
+<Note>
+  Primary integration fallback occurs when no integration conditions match, before notification delivery.
+
+  Integration conditions don't provide automatic provider failover. If the selected provider fails to send a notification, Novu doesn't automatically send the notification through another provider.
+</Note>
 
 ### Chat and push
 
-Chat and push can send through more than one integration for the same subscriber, so there's no single integration to pick and no primary fallback.
+Unlike email and SMS, chat and push can send notifications through multiple integrations for the same subscriber. These channels don't use a single primary integration as a fallback.
 
-For chat connections stored as channel endpoints, such as Slack, Teams, and Telegram, Novu checks each integration before sending. Endpoints on integrations without conditions always receive the message. Endpoints on integrations whose conditions don't match are skipped. If every integration has conditions and none match, nothing is sent.
+For chat connections stored as channel endpoints, such as Slack, Microsoft Teams, and Telegram, Novu evaluates the conditions of each integration before sending.
 
-For push, and for older chat setups where the webhook URL or token is saved on the subscriber, Novu sends through whichever integration holds those credentials. Conditions on that integration don't stop the send. If you don't want a tenant to receive push or chat through an integration, don't save their credentials on it.
+| Integration conditions | Delivery behavior |
+| --- | --- |
+| No conditions | Novu sends the notification to the associated endpoint. |
+| Conditions match | Novu sends the notification to the associated endpoint. |
+| Conditions don't match | Novu skips the associated endpoint. |
 
-Passing `integrationIdentifier` in the email or SMS overrides has no effect on chat. Chat endpoints still go through their own condition checks.
+If every associated integration has conditions and none match, Novu doesn't send the chat notification. For push notifications and older chat configurations where webhook URLs or tokens are stored on the subscriber, Novu sends notifications through the integrations associated with those credentials.
+
+Integration conditions on these integrations don't prevent delivery. To prevent notifications from being sent through a particular integration, don't associate the subscriber's credentials with that integration.
+
+Passing an `integrationIdentifier` in email or SMS overrides doesn't affect chat delivery. Novu continues to evaluate chat endpoints according to their associated integration conditions.
 
 ## What conditions can use
 
-Conditions can read subscriber, context, and workflow data. They can't use payload values or results from earlier steps. If you need those, use [step conditions](/platform/workflow/add-and-configure-steps/step-conditions) instead.
+Integration conditions can reference subscriber, context, and workflow data.
 
-Integrations that already had `payload.*` rules saved before this change will keep working, but you can't add new ones.
+You can't use payload values or results from previous workflow steps in integration conditions. To control step execution using these values, use [step conditions](/platform/workflow/add-and-configure-steps/step-conditions).
 
-These fields are available in the dashboard:
+The following fields are available when configuring integration conditions:
 
 | Field | Example use |
 | --- | --- |
-| `context.tenant.id` | Send through a tenant's own provider account |
-| `subscriber.subscriberId` | Use an integration for one specific subscriber |
-| `subscriber.email`, `subscriber.phone` | Match on contact details |
-| `subscriber.firstName`, `subscriber.lastName` | Match on name |
-| `subscriber.locale` | Pick a provider by language or region |
-| `subscriber.data` | Match custom attributes, such as `subscriber.data.plan` |
-| `workflow.workflowId` | Pick a provider for a specific workflow |
-| `workflow.name` | Match on the workflow name |
-| `workflow.description` | Match on the workflow description |
-| `workflow.tags` | Match on workflow tags, using operators like contains any of |
-| `workflow.severity` | Pick a provider by workflow severity |
+| `context.tenant.id` | Select a tenant-specific provider integration. |
+| `subscriber.subscriberId` | Select an integration for a specific subscriber. |
+| `subscriber.email`, `subscriber.phone` | Select an integration based on contact details. |
+| `subscriber.firstName`, `subscriber.lastName` | Match subscribers by name. |
+| `subscriber.locale` | Select a provider based on the subscriber's locale. |
+| `subscriber.data` | Match custom subscriber attributes, such as `subscriber.data.plan`. |
+| `workflow.workflowId` | Select a provider for a specific workflow. |
+| `workflow.name` | Match the workflow name. |
+| `workflow.description` | Match the workflow description. |
+| `workflow.tags` | Match workflow tags using operators such as contains any of. |
+| `workflow.severity` | Select a provider based on workflow severity. |
 
-You can also use other `context.*` and `subscriber.*` paths, like `context.tenant.data.plan` or `subscriber.data.region`. Payload paths and `workflow.*` fields not listed above are rejected.
+You can also reference other `context.*` and `subscriber.*` paths, such as:
 
-To set `context.tenant.id`, pass a tenant in the trigger's context:
+- `context.tenant.data.plan`
+- `context.tenant.data.region`
+- `subscriber.data.region`
+- `subscriber.data.subscriptionTier`
+
+Novu rejects payload paths and `workflow.*` fields that aren't listed in the preceding table.
+
+<Note>
+  Existing integrations with previously configured `payload.*` conditions continue to support those conditions. You can't add new payload-based integration conditions.
+</Note>
+
+### Use context data in integration conditions
+
+To reference context data in an integration condition, include the corresponding context when triggering the workflow.
+
+For example, the following trigger associates a notification with the `northstar` tenant:
 
 ```ts
 await novu.trigger({
   workflowId: "invoice-paid",
   to: { subscriberId: "user-123" },
   context: {
-    tenant: "acme-corp",
+    tenant: "northstar",
   },
 });
 ```
 
-Passing `"acme-corp"` or `{ id: "acme-corp" }` both set `context.tenant.id` to `acme-corp`. See [Contexts](/platform/concepts/contexts) and [Multi-tenancy](/platform/concepts/tenants) for more.
+You can reference the tenant ID using `context.tenant.id` when configuring an integration condition.
 
-## Example: a separate email provider for one tenant
+Both `tenant: "northstar"` and `tenant: { id: "northstar" }` resolve to the same context ID.
 
-You can use different providers per tenant. Say your default email provider is SendGrid, and your customer Acme wants their emails sent from their own account.
+You can also include custom context data:
 
-1. Keep your default SendGrid integration active and primary, with no conditions.
-2. Add a second email integration using Acme's credentials. Don't make it primary.
-3. Open **Integration conditions** on the Acme integration and add `context.tenant.id` equals `acme-corp`.
-4. Trigger your workflow with `context: { tenant: "acme-corp" }`. Those emails go through Acme's integration, and everything else goes through your default SendGrid integration.
+```ts
+await novu.trigger({
+  workflowId: "invoice-paid",
+  to: { subscriberId: "user-123" },
+  context: {
+    tenant: {
+      id: "northstar",
+      data: {
+        plan: "enterprise",
+        region: "eu",
+      },
+    },
+  },
+});
+```
+
+For this trigger, you can configure integration conditions using `context.tenant.id`, `context.tenant.data.plan`, or `context.tenant.data.region`.
+
+For more information about storing and referencing context data, see [Contexts](/platform/concepts/contexts).
+
+## How to configure a separate email provider for one tenant
+
+In a multi-tenant application, different customers might use their own email or SMS provider accounts, sender identities, or sending domains.
+
+Use integration conditions to route notifications through tenant-specific provider integrations while reusing the same notification workflows across tenants.
+
+For example, your application uses SendGrid as its default email provider. One of your customers, Northstar, requires emails to be delivered through its own Amazon SES account.
+
+Configure the following integrations in the same Novu environment:
+
+| Integration | Primary | Integration condition |
+| --- | --- | --- |
+| Default SendGrid integration | Yes | None |
+| Northstar Amazon SES integration | No | `context.tenant.id` equals `northstar` |
+
+To configure tenant-specific provider routing:
+
+<Steps>
+  <Step title="Configure the primary integration">
+    Configure your default SendGrid integration. Keep it active and marked as primary, without conditions.
+  </Step>
+
+  <Step title="Add the tenant's integration">
+    Add an Amazon SES integration using Northstar's provider credentials and sender identity. Don't mark it as primary.
+  </Step>
+
+  <Step title="Configure the integration condition">
+    Open **Integration conditions** on the Northstar integration.
+
+    Add a condition where `context.tenant.id` equals `northstar`, then save the integration.
+  </Step>
+
+  <Step title="Trigger the workflow with a tenant context">
+    Include the tenant associated with the notification when triggering the workflow.
+
+    ```ts
+    await novu.trigger({
+      workflowId: "invoice-paid",
+      to: { subscriberId: "user-123" },
+      payload: {
+        amount: "$250",
+      },
+      context: {
+        tenant: "northstar",
+      },
+    });
+    ```
+  </Step>
+</Steps>
+
+When the Email step executes, Novu evaluates the integration conditions and selects the Northstar Amazon SES integration.
+
+If you trigger the same workflow with a different tenant context that doesn't match any integration conditions, Novu uses the primary SendGrid integration, unless the trigger specifies an integration override.
+
+To support additional customers with their own provider accounts, configure their integrations with the corresponding tenant conditions.
+
+<Note>
+  If a customer requires notifications to be sent exclusively through their own provider, account for the primary integration fallback when configuring and testing your integration conditions.
+</Note>
+
+You can use the Activity Feed to inspect workflow executions and investigate delivery failures. For information about other tenant-specific notification capabilities, such as notification preferences and content personalization, see [Multi-tenancy](/platform/concepts/tenants).
 
 ## Manage conditions with the API
 
-Conditions are saved as JSON Logic in the integration's `rules` field. You can set `rules` when you create or update an integration with the [Integrations API](/api-reference/integrations/create-an-integration).
+Novu stores integration conditions as JSON Logic in the integration's `rules` field. You can configure `rules` when creating or updating an integration using the Integrations API.
+
+The following example defines a condition that matches notifications associated with the `northstar` tenant when the subscriber's locale is `fr`:
 
 ```json
 {
   "and": [
-    { "==": [{ "var": "context.tenant.id" }, "acme-corp"] },
+    { "==": [{ "var": "context.tenant.id" }, "northstar"] },
     { "==": [{ "var": "subscriber.locale" }, "fr"] }
   ]
 }
 ```
 
-The API accepts the same fields as the dashboard. Payload paths and unknown `workflow.*` fields are rejected.
+The API supports the same fields as the dashboard. Payload paths and unsupported `workflow.*` fields are rejected.
 
-Updating an integration with `rules` removes its primary flag and replaces any older conditions. Creating an integration is different. If it's the first active email or SMS integration in the environment, Novu can still make it primary even if you pass `rules`. When that happens and the rules don't match, Novu still sends through it as the primary fallback. To avoid this, create your primary integration first without conditions, then add the integrations that have conditions.
+Updating an integration with `rules` removes its primary flag and replaces its existing conditions.
 
-## Related
+When creating an integration, the behavior differs. If the integration is the first active email or SMS integration in the environment, Novu can mark it as primary even when you include `rules` in the request.
+
+If the integration becomes primary and its conditions don't match, Novu can still select it as the primary fallback.
+
+<Note>
+  To avoid an integration with conditions becoming the primary fallback, create your primary integration without conditions before creating additional integrations with conditions.
+</Note>
+
+For request parameters and response details, see:
+
+<Columns cols={2}>
+  <Card
+    title="Create an integration"
+    href="/api-reference/integrations/create-an-integration"
+  >
+    Create a provider integration and configure its conditions.
+  </Card>
+
+  <Card
+    title="Update an integration"
+    href="/api-reference/integrations/update-an-integration"
+  >
+    Update an existing integration and its conditions.
+  </Card>
+</Columns>
+
+## Related topics
 
 <Columns cols={2}>
   <Card title="Integrations" href="/platform/concepts/integrations">

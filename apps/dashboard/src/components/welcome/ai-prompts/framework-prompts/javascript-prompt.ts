@@ -1,23 +1,45 @@
+import { type GuideIdentity, TOKEN_ENDPOINT_OPTION } from '@/utils/subscriber-token-setup';
 import { PromptConfig, replaceConfigVariables } from './types';
 
-const KITCHEN_SINK_INBOX_SNIPPET = `import { NovuUI } from '@novu/js/ui';
+type IdentityParts = { option: string; env: string };
 
-const novu = new NovuUI({
-  options: {
-    applicationIdentifier: 'YOUR_APP_IDENTIFIER',
-    subscriber: 'YOUR_SUBSCRIBER_ID',
-    backendUrl: '',
-    socketUrl: '',
+const PARTS: Record<GuideIdentity['kind'], IdentityParts> = {
+  subscriberId: {
+    option: 'subscriber: process.env.NOVU_SUBSCRIBER_ID,',
+    env: '\nNOVU_SUBSCRIBER_ID=YOUR_SUBSCRIBER_ID',
   },
-});
+  token: {
+    option: TOKEN_ENDPOINT_OPTION,
+    env: '',
+  },
+};
 
-novu.mountComponent({
-  name: 'Inbox',
-  props: {},
-  element: document.getElementById('notification-inbox'),
-});`;
+function kitchenSinkInboxSnippet(): string {
+  return `import { novuManager } from './novu-manager.js';
 
-const JAVASCRIPT_PROMPT = `You are an AI agent specialized in integrating the Novu Inbox component into vanilla JavaScript applications. Your primary goal is to seamlessly embed the Inbox component into existing UI structures while maintaining the host application's design patterns and functionality.
+function mountInbox() {
+  const element = document.getElementById('notification-inbox');
+  if (!element) return;
+
+  novuManager.mount(element, {
+    // Backend configuration: leave undefined for the US region; for EU use https://eu.api.novu.co and wss://eu.socket.novu.co
+    backendUrl: undefined,
+    socketUrl: undefined,
+    appearance: {},
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', mountInbox);
+} else {
+  mountInbox();
+}`;
+}
+
+function javaScriptPrompt(identity: GuideIdentity): string {
+  const parts = PARTS[identity.kind];
+
+  return `You are an AI agent specialized in integrating the Novu Inbox component into vanilla JavaScript applications. Your primary goal is to seamlessly embed the Inbox component into existing UI structures while maintaining the host application's design patterns and functionality.
 
 ### Primary Objectives:
 - **Vanilla Integration**: Implement Novu without any framework dependencies
@@ -57,7 +79,7 @@ Potential common places where the inbox could be integrated in the UI:
 - **Error Handling**: Implement proper error handling and fallbacks
 - **Automate Execution**: Ensure all processes are executed automatically without manual intervention
 - **Inline Appearance**: Use variables and elements to define appearance directly within the code
-- **Subscriber ID Management**: Extract subscriber IDs using authentication system
+- ${identity.rule('Extract subscriber IDs using authentication system')}
 - **Environment Variables**: Use proper environment variable handling
 
 ### Never Do:
@@ -105,40 +127,45 @@ bun add @novu/js
    - Create new .env with the required variables
 
 \`\`\`env
-NOVU_APP_IDENTIFIER=YOUR_APP_IDENTIFIER
-NOVU_SUBSCRIBER_ID=YOUR_SUBSCRIBER_ID
+NOVU_APP_IDENTIFIER=YOUR_APP_IDENTIFIER${parts.env}
 \`\`\`
 
 ### Step 3: Module Setup
 **Objective**: Set up proper module loading and initialization
 
 **Actions**:
-1. Create initialization module
+1. Create the initialization module in \`novu-manager.js\`
 2. Handle environment variables
 3. Set up error handling
 4. Manage DOM ready state
 
 \`\`\`javascript
-import { Novu } from '@novu/js';
+import { NovuUI } from '@novu/js/ui';
 
 class NovuManager {
   constructor() {
     this.novu = null;
   }
 
-  async initialize() {
+  mount(element, { backendUrl, socketUrl, appearance, placement, placementOffset } = {}) {
+    this.unmount();
     if (!process.env.NOVU_APP_IDENTIFIER) return;
 
-    this.novu = new Novu(process.env.NOVU_APP_IDENTIFIER);
-    await this.novu.init();
+    this.novu = new NovuUI({
+      options: {
+        applicationIdentifier: process.env.NOVU_APP_IDENTIFIER,
+        ${parts.option}
+        backendUrl,
+        socketUrl,
+      },
+      appearance,
+    });
+    this.novu.mountComponent({ name: 'Inbox', props: { placement, placementOffset }, element });
   }
 
-  showNotificationCenter(elementId) {
-    if (!this.novu || !process.env.NOVU_SUBSCRIBER_ID) return;
-
-    this.novu.showNotificationCenter(\`#\${elementId}\`, {
-      subscriberId: process.env.NOVU_SUBSCRIBER_ID,
-    });
+  unmount() {
+    this.novu?.unmount();
+    this.novu = null;
   }
 }
 
@@ -247,12 +274,12 @@ Integrate the extracted variables into the appearance configuration.
 **Requirements**:
 - Create a standalone module
 - Handle DOM ready state
-- Include inline subscriber detection and appearance configuration
+- ${identity.componentRequirement}
 - Place directly in HTML where notification center is expected
 
 **Implementation Structure**:
 \`\`\`javascript
-${KITCHEN_SINK_INBOX_SNIPPET}
+${kitchenSinkInboxSnippet()}
 \`\`\`
 
 ### Step 6: UI Placement Strategy
@@ -307,11 +334,12 @@ ${KITCHEN_SINK_INBOX_SNIPPET}
 - Environment variable configuration
 - Error handling and fallbacks
 - Dark mode support (if any)
-`;
+${identity.promptSuffix('web')}`;
+}
 
 /**
  * Gets the JavaScript prompt with configuration
  */
 export function getJavaScriptPromptString(config: PromptConfig): string {
-  return replaceConfigVariables(JAVASCRIPT_PROMPT, config);
+  return replaceConfigVariables(javaScriptPrompt(config.identity), config);
 }

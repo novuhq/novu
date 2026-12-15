@@ -1,9 +1,36 @@
+import { type GuideIdentity, TOKEN_ENDPOINT_OPTION, TOKEN_ENDPOINT_PATH } from '@/utils/subscriber-token-setup';
 import { PromptConfig, replaceConfigVariables } from './types';
 
-const KITCHEN_SINK_INBOX_SNIPPET = `<template>
+type IdentityParts = {
+  componentConst: string;
+  componentGuard: string;
+  identityOption: string;
+  env: string;
+  composableAction: string;
+};
+
+const PARTS: Record<GuideIdentity['kind'], IdentityParts> = {
+  subscriberId: {
+    componentConst: '\nconst subscriberId = import.meta.env.VITE_NOVU_SUBSCRIBER_ID;',
+    componentGuard: '!applicationIdentifier || !subscriberId',
+    identityOption: '\n        subscriber: import.meta.env.VITE_NOVU_SUBSCRIBER_ID,',
+    env: '\nVITE_NOVU_SUBSCRIBER_ID=YOUR_SUBSCRIBER_ID',
+    composableAction: 'Handle subscriber identification',
+  },
+  token: {
+    componentConst: '',
+    componentGuard: '!applicationIdentifier',
+    identityOption: `\n        ${TOKEN_ENDPOINT_OPTION}`,
+    env: '',
+    composableAction: `Sign the user in through the \`${TOKEN_ENDPOINT_PATH}\` token route`,
+  },
+};
+
+function kitchenSinkInboxSnippet(parts: IdentityParts): string {
+  return `<template>
   <div>
     <!-- Ensure the environment variable is available -->
-    <div v-if="applicationIdentifier" id="novu-notification-center"></div>
+    <div v-if="applicationIdentifier" ref="notificationCenter"></div>
     <div v-else>
       <p>VITE_NOVU_APP_IDENTIFIER is not defined</p>
     </div>
@@ -11,21 +38,22 @@ const KITCHEN_SINK_INBOX_SNIPPET = `<template>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
-import { Novu } from '@novu/js';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { dark } from '@novu/js/themes';
+import type { AllAppearance, InboxProps } from '@novu/js/ui';
+import { useNovu } from '../composables/useNovu';
 
 // Core configuration
-const applicationIdentifier = import.meta.env.VITE_NOVU_APP_IDENTIFIER;
-const subscriberId = import.meta.env.VITE_NOVU_SUBSCRIBER_ID;
+const applicationIdentifier = import.meta.env.VITE_NOVU_APP_IDENTIFIER;${parts.componentConst}
 
-// Backend configuration (for EU region use https://eu.api.novu.co and https://eu.ws.novu.co)
-const backendUrl = '';
-const socketUrl = '';
+// Backend configuration: leave undefined for the US region; for EU use https://eu.api.novu.co and wss://eu.socket.novu.co
+const backendUrl: string | undefined = undefined;
+const socketUrl: string | undefined = undefined;
 
 // Appearance configuration
-const appearance = {
+const appearance: AllAppearance = {
   // Base theme configuration
-  baseTheme: 'dark', // Or undefined for light theme
+  baseTheme: dark, // Or undefined for light theme
 
   // Variables for global styling
   variables: {
@@ -52,34 +80,26 @@ const appearance = {
 };
 
 // Layout configuration
-const placement = '';
-const placementOffset = {};
+const placement: InboxProps['placement'] = undefined;
+const placementOffset: InboxProps['placementOffset'] = undefined;
 
-const novu = ref<Novu | null>(null);
-const isInitialized = ref(false);
+const notificationCenter = ref<HTMLElement | null>(null);
+const { mount, unmount } = useNovu();
 
-onMounted(async () => {
-  if (!applicationIdentifier || !subscriberId) return;
+onMounted(() => {
+  if (${parts.componentGuard} || !notificationCenter.value) return;
 
-  novu.value = new Novu(applicationIdentifier, {
-    backendUrl,
-    socketUrl,
-  });
-
-  await novu.value.init();
-  
-  novu.value.showNotificationCenter('#novu-notification-center', {
-    subscriberId,
-    appearance,
-    placement,
-    placementOffset,
-  });
-
-  isInitialized.value = true;
+  mount(notificationCenter.value, { backendUrl, socketUrl, appearance, placement, placementOffset });
 });
-</script>`;
 
-const VUE_PROMPT = `You are an AI agent specialized in integrating the Novu Inbox component into Vue applications. Your primary goal is to seamlessly embed the Inbox component into existing UI structures while maintaining the host application's design patterns and functionality.
+onBeforeUnmount(unmount);
+</script>`;
+}
+
+function vuePrompt(identity: GuideIdentity): string {
+  const parts = PARTS[identity.kind];
+
+  return `You are an AI agent specialized in integrating the Novu Inbox component into Vue applications. Your primary goal is to seamlessly embed the Inbox component into existing UI structures while maintaining the host application's design patterns and functionality.
 
 ### Primary Objectives:
 - **Composable Integration**: Create a Vue composable for Novu operations
@@ -119,7 +139,7 @@ Potential common places where the inbox could be integrated in the UI:
 - **Create Composables**: Encapsulate Novu logic in dedicated composables
 - **Automate Execution**: Ensure all processes are executed automatically without manual intervention
 - **Inline Appearance**: Use variables and elements to define appearance directly within the code
-- **Subscriber ID Management**: Extract subscriber IDs using authentication composables
+- ${identity.rule('Extract subscriber IDs using authentication composables')}
 - **Environment Variables**: Use VITE_ prefix for all environment variables
 - **TypeScript Compliance**: Use proper TypeScript types and Vue type inference
 
@@ -168,44 +188,56 @@ bun add @novu/js
    - Create new .env with the required variables
 
 \`\`\`env
-VITE_NOVU_APP_IDENTIFIER=YOUR_APP_IDENTIFIER
-VITE_NOVU_SUBSCRIBER_ID=YOUR_SUBSCRIBER_ID
+VITE_NOVU_APP_IDENTIFIER=YOUR_APP_IDENTIFIER${parts.env}
 \`\`\`
 
 ### Step 3: Composable Creation
 **Objective**: Create a dedicated composable for Novu operations
 
 **Actions**:
-1. Create useNovu composable
+1. Create the useNovu composable in \`src/composables/useNovu.ts\`
 2. Implement initialization logic
-3. Handle subscriber identification
+3. ${parts.composableAction}
 4. Manage notification center display
 
 \`\`\`typescript
-import { ref } from 'vue';
-import { Novu } from '@novu/js';
+import { NovuUI, type AllAppearance, type InboxProps } from '@novu/js/ui';
 
 export function useNovu() {
-  const novu = ref<Novu | null>(null);
-  const isInitialized = ref(false);
+  let novu: NovuUI | null = null;
 
-  const initialize = async () => {
-    const appIdentifier = import.meta.env.VITE_NOVU_APP_IDENTIFIER;
-    const subscriberId = import.meta.env.VITE_NOVU_SUBSCRIBER_ID;
-    
-    if (!appIdentifier || !subscriberId) return;
-    
-    novu.value = new Novu(appIdentifier);
-    await novu.value.init();
-    
-    isInitialized.value = true;
+  const unmount = () => {
+    novu?.unmount();
+    novu = null;
   };
 
-  return {
-    novu,
-    initialize,
-    isInitialized,
+  const mount = (
+    element: HTMLElement,
+    config: {
+      backendUrl?: string;
+      socketUrl?: string;
+      appearance?: AllAppearance;
+      placement?: InboxProps['placement'];
+      placementOffset?: InboxProps['placementOffset'];
+    }
+  ) => {
+    unmount();
+    novu = new NovuUI({
+      options: {
+        applicationIdentifier: import.meta.env.VITE_NOVU_APP_IDENTIFIER,
+        backendUrl: config.backendUrl,
+        socketUrl: config.socketUrl,${parts.identityOption}
+      },
+      appearance: config.appearance,
+    });
+    novu.mountComponent({
+      name: 'Inbox',
+      props: { placement: config.placement, placementOffset: config.placementOffset },
+      element,
+    });
   };
+
+  return { mount, unmount };
 }
 \`\`\`
 
@@ -314,12 +346,12 @@ Integrate the extracted variables into the appearance configuration.
 **Requirements**:
 - Create a standalone component (e.g. NotificationCenter.vue)
 - Use Composition API with <script setup>
-- Include inline subscriber detection and appearance configuration
+- ${identity.componentRequirement}
 - Place directly in template where notification center is expected
 
 **Component Structure**:
 \`\`\`vue
-${KITCHEN_SINK_INBOX_SNIPPET}
+${kitchenSinkInboxSnippet(parts)}
 \`\`\`
 
 ### Step 6: UI Placement Strategy
@@ -374,11 +406,12 @@ ${KITCHEN_SINK_INBOX_SNIPPET}
 - Environment variable reference via .env
 - TypeScript compliance with proper typing
 - Dark mode support (if any)
-`;
+${identity.promptSuffix('web')}`;
+}
 
 /**
  * Gets the Vue prompt with configuration
  */
 export function getVuePromptString(config: PromptConfig): string {
-  return replaceConfigVariables(VUE_PROMPT, config);
+  return replaceConfigVariables(vuePrompt(config.identity), config);
 }

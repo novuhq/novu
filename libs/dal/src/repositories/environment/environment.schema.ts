@@ -58,6 +58,7 @@ const environmentSchema = new Schema<EnvironmentDBModel>(
     },
     subscriberTokens: {
       requiredAt: Schema.Types.Date,
+      lockedAt: Schema.Types.Date,
     },
     _parentId: {
       type: Schema.Types.ObjectId,

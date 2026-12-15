@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { generateWebhookAppId } from '@novu/application-generic';
+import { generateWebhookAppId, webhookSecretFingerprint } from '@novu/application-generic';
 import { EnvironmentRepository } from '@novu/dal';
 import { AuditActionEnum, AuditActorTypeEnum, AuditResourceTypeEnum, AuditSourceEnum } from '@novu/shared';
+import { testServer } from '@novu/testing';
 import { expect } from 'chai';
+import sinon from 'sinon';
 import { Webhook } from 'svix';
-import { expectOneAuditEvent, findAuditEvents, useAuditedSession } from './audit-e2e.helpers';
+import { GetWebhookPortalTokenUsecase } from '../../outbound-webhooks/usecases/get-webhook-portal-token/get-webhook-portal-token.usecase';
+import { RecordSvixEndpointEvent } from '../../outbound-webhooks/usecases/record-svix-endpoint-event/record-svix-endpoint-event.usecase';
+import { expectNoSecretValues, expectOneAuditEvent, findAuditEvents, useAuditedSession } from './audit-e2e.helpers';
 
 describe('Audit log: webhook endpoints, from Svix operational webhooks #novu-v2', () => {
   const session = useAuditedSession();
@@ -103,11 +107,155 @@ describe('Audit log: webhook endpoints, from Svix operational webhooks #novu-v2'
     expect(await findAuditEvents(session(), AuditActionEnum.WEBHOOK_ENDPOINT_CREATED)).to.have.length(0);
   });
 
+  it("records a change to the audit log's own endpoints for the organization, apart from any environment", async () => {
+    appUid = `o-${session().organization._id}-audit`;
+
+    await sendEvent('endpoint.created', { endpointUid: 'siem' }).expect(204);
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.WEBHOOK_ENDPOINT_CREATED);
+    expect(event.actor).to.deep.equal({ type: AuditActorTypeEnum.UNKNOWN });
+    expect(event.source).to.equal(AuditSourceEnum.DASHBOARD);
+    expect(event._environmentId).to.equal(undefined);
+    expect(event.resource).to.deep.include({
+      type: AuditResourceTypeEnum.WEBHOOK_ENDPOINT,
+      id: 'ep_audit',
+      identifier: 'siem',
+    });
+    expect(event.details).to.deep.equal({ webhooks: 'Audit logs' });
+  });
+
+  it("ignores the audit log endpoints of an organization this deployment doesn't hold", async () => {
+    appUid = 'o-ffffffffffffffffffffffff-audit';
+
+    await sendEvent('endpoint.created').expect(204);
+
+    expect(await findAuditEvents(session(), AuditActionEnum.WEBHOOK_ENDPOINT_CREATED)).to.have.length(0);
+  });
+
   it("ignores events about apps this deployment doesn't hold", async () => {
     appUid = 'o-ffffffffffffffffffffffff-e-ffffffffffffffffffffffff';
 
     await sendEvent('endpoint.created').expect(204);
 
     expect(await findAuditEvents(session(), AuditActionEnum.WEBHOOK_ENDPOINT_CREATED)).to.have.length(0);
+  });
+
+  describe('compared with what Svix says each endpoint is now', () => {
+    const FIRST_SECRET = 'whsec_C2FVsBQIhrscChlQIMV+b5sSYspob7oD';
+    const ROTATED_SECRET = 'whsec_9Nh4bNyoW1sOvqzVJm2AyvJ3uE3G2rGK';
+    let endpointId: string;
+    let endpoint: { url: string; description: string; disabled: boolean; filterTypes: string[] | null };
+    let signingSecret: string;
+
+    beforeEach(() => {
+      // Each test's endpoint is new to the audit log's memory of endpoints.
+      endpointId = `ep_${randomUUID().replace(/-/g, '')}`;
+      endpoint = { url: 'https://hooks.acme.com/novu', description: 'SIEM', disabled: false, filterTypes: null };
+      signingSecret = FIRST_SECRET;
+
+      const svix = {
+        endpoint: {
+          get: async () => ({ id: endpointId, ...endpoint }),
+          getSecret: async () => ({ key: signingSecret }),
+          list: async () => ({ data: [{ id: endpointId, ...endpoint }], done: true, iterator: null }),
+        },
+        authentication: {
+          appPortalAccess: async () => ({ url: 'https://app.svix.com/login#key=e2e', token: 'appsk_e2e' }),
+        },
+      };
+      const recorder = testServer.getService(RecordSvixEndpointEvent);
+      const portal = testServer.getService(GetWebhookPortalTokenUsecase);
+
+      // biome-ignore lint/plugin: the use case keeps its Svix client private, so the test swaps it in place
+      sinon.replace(recorder as unknown as { svix: typeof svix }, 'svix', svix);
+      // biome-ignore lint/plugin: the use case keeps its Svix client private, so the test swaps it in place
+      sinon.replace(portal as unknown as { svix: typeof svix }, 'svix', svix);
+      sinon.replace(recorder, 'toggleWaitMs', 200);
+    });
+
+    function sendAbout(type: string, data: Record<string, unknown> = {}) {
+      return sendEvent(type, { endpointId, ...data }).expect(204);
+    }
+
+    /** Every webhook endpoint action recorded in the session's organization, oldest first. */
+    async function actionsRecorded(): Promise<string[]> {
+      const events = await Promise.all(
+        Object.values(AuditActionEnum)
+          .filter((action) => action.startsWith('webhook_endpoint.'))
+          .map((action) => findAuditEvents(session(), action))
+      );
+
+      return events
+        .flat()
+        .sort((a, b) => new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime())
+        .map((event) => event.action);
+    }
+
+    it('records turning an endpoint off and on once each, whichever of the two events Svix sends arrives first', async () => {
+      await sendAbout('endpoint.created');
+      endpoint.disabled = true;
+      await sendAbout('endpoint.updated');
+      await sendAbout('endpoint.disabled', { trigger: 'manual' });
+      endpoint.disabled = false;
+      await sendAbout('endpoint.enabled');
+      await sendAbout('endpoint.updated');
+
+      expect(await actionsRecorded()).to.deep.equal([
+        AuditActionEnum.WEBHOOK_ENDPOINT_CREATED,
+        AuditActionEnum.WEBHOOK_ENDPOINT_DISABLED,
+        AuditActionEnum.WEBHOOK_ENDPOINT_ENABLED,
+      ]);
+    });
+
+    it("does the same for the audit log's own endpoints, and for an endpoint it has no state for", async () => {
+      appUid = `o-${session().organization._id}-audit`;
+      endpoint.disabled = true;
+
+      await Promise.all([sendAbout('endpoint.updated'), sendAbout('endpoint.disabled', { trigger: 'manual' })]);
+
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.WEBHOOK_ENDPOINT_DISABLED);
+      expect(event.details).to.deep.equal({ webhooks: 'Audit logs' });
+      expect(await findAuditEvents(session(), AuditActionEnum.WEBHOOK_ENDPOINT_UPDATED)).to.have.length(0);
+    });
+
+    it('records a rotated signing secret as a rotation, never with the secret or a fingerprint of it', async () => {
+      await sendAbout('endpoint.created');
+      signingSecret = ROTATED_SECRET;
+      await sendAbout('endpoint.updated');
+
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.WEBHOOK_ENDPOINT_SECRET_ROTATED, [
+        FIRST_SECRET,
+        ROTATED_SECRET,
+        webhookSecretFingerprint(FIRST_SECRET),
+        webhookSecretFingerprint(ROTATED_SECRET),
+      ]);
+      expect(event.actor).to.deep.equal({ type: AuditActorTypeEnum.UNKNOWN });
+      expect(event.source).to.equal(AuditSourceEnum.DASHBOARD);
+      expect(event.resource).to.deep.include({ id: endpointId, name: 'https://hooks.acme.com/novu' });
+      expect(event.changes).to.deep.equal([]);
+      expect(await findAuditEvents(session(), AuditActionEnum.WEBHOOK_ENDPOINT_UPDATED)).to.have.length(0);
+    });
+
+    it('records the settings an update changed, with their values', async () => {
+      await sendAbout('endpoint.created');
+      endpoint.url = 'https://hooks.acme.com/v2';
+      await sendAbout('endpoint.updated');
+
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.WEBHOOK_ENDPOINT_UPDATED);
+      expect(event.changes).to.deep.equal([
+        { field: 'url', before: 'https://hooks.acme.com/novu', after: 'https://hooks.acme.com/v2' },
+      ]);
+      expect(event.resource.name).to.equal('https://hooks.acme.com/v2');
+    });
+
+    it("remembers an environment's endpoints as its portal opens, so a rotation on an older endpoint is told apart", async () => {
+      await session().testAgent.get('/v2/outbound-webhooks/portal/token').expect(200);
+      signingSecret = ROTATED_SECRET;
+      await sendAbout('endpoint.updated');
+
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.WEBHOOK_ENDPOINT_SECRET_ROTATED);
+      expectNoSecretValues(event, [FIRST_SECRET, ROTATED_SECRET]);
+      expect(await findAuditEvents(session(), AuditActionEnum.WEBHOOK_ENDPOINT_UPDATED)).to.have.length(0);
+    });
   });
 });

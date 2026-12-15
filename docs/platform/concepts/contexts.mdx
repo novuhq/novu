@@ -1,55 +1,63 @@
 ---
-title: 'How do contexts work in Novu?'
+title: 'How Contexts work in Novu'
 sidebarTitle: 'Contexts'
-description: "Learn how contexts work in Novu, how they differ from payloads, and how they scope, personalize, and filter notifications across workflows and Inbox."
+description: "Learn how contexts work in Novu, how they differ from payloads, and how to use them to scope notifications, personalize content, and configure notification delivery."
 ---
 
-A _context_ is user-defined metadata you attach when triggering a workflow. Contexts let you scope, personalize, and filter notifications without duplicating subscribers, workflows, or templates.
+A _context_ is a persistent entity that represents a scope within your application, such as an organization, workspace, application, or region. Each context has a type, an identifier, and optional metadata.
 
-Common context types include `tenant`, `app`, `region`, or any key that matches your product model. Each context entry is either a simple identifier or a rich object with an `id` and optional `data` fields.
+Use contexts to scope notifications, manage context-specific subscriber preferences, personalize notification content, and control notification delivery while reusing subscribers, workflows, and templates.
 
-![Novu contexts feature showing tenant-scoped notification isolation in the dashboard](/images/inbox/Contexts.png)
+Common context types include `tenant`, `app`, and `region`. You can define context types that correspond to your application's data model.
+
+![Contexts in the Novu dashboard](/images/inbox/Contexts.png)
 
 ## How contexts fit into Novu's model
 
-When you [trigger](/platform/concepts/trigger) a workflow, you pass:
+When you [trigger](/platform/concepts/trigger) a workflow, you can provide the following information:
 
-- A **subscriber** (who receives the notification)
-- A **payload** (event-specific data for this run)
-- An optional **context** (shared metadata that scopes and personalizes the notification)
+- **Subscriber:** Identifies who receives the notification.
+- **Payload:** Contains event-specific data for the workflow execution.
+- **Context:** Identifies the scope associated with the notification and provides access to reusable metadata.
 
-Contexts are persistent. Unlike a payload, which exists only for a single workflow execution, context data is stored in Novu and reused across triggers, templates, the [Inbox](/platform/inbox), and the Activity Feed.
+Contexts are persistent. Unlike payload data, which belongs to an individual workflow execution, Novu stores context data and reuses it across workflow triggers.
+
+When you include a context in a workflow trigger, its metadata becomes available during workflow execution. Novu also associates the resulting notifications with that context for filtering in the Inbox.
 
 <Note>
-  You can pass up to five context keys per trigger. Each context `data` object is limited to 64KB. See [Manage contexts](/platform/workflow/advanced-features/contexts/manage-contexts) for schema details.
+  You can pass up to five context keys per workflow trigger. Each context `data` object has a maximum size of 64 KB. See [Manage contexts](/platform/workflow/advanced-features/contexts/manage-contexts) for schema details.
 </Note>
 
 ## Context vs payload
 
+Both contexts and payloads provide data that you can reference during workflow execution. They differ in their purpose, scope, and persistence.
+
 | | Payload | Context |
 | --- | --- | --- |
-| **Scope** | Single workflow execution | Persistent across triggers |
-| **Typical use** | Order ID, message text, action URL | Tenant name, app branding, region |
-| **In templates** | `{{payload.field}}` | `{{context.tenant.data.name}}` |
-| **Inbox filtering** | Not used for scoping | Exact-match filtering |
-| **Auto-created** | No | Yes, on first reference |
-| **Data upsert on reuse** | No | Yes on workflow trigger when `data` is provided; no on Inbox |
+| **Scope** | Individual workflow execution | Persistent across workflow executions |
+| **Typical use** | Order ID, message text, action URL | Organization name, application branding, region |
+| **In templates** | `{{ payload.field }}` | `{{ context.tenant.data.name }}` |
+| **Inbox filtering** | Not used for scoping | Exact-match filtering by context type and ID |
+| **Automatic creation** | Not applicable | Created on first reference |
+| **Metadata updates** | Not applicable | Updated when a workflow trigger includes `data`; unchanged during Inbox initialization |
 
-Use the payload for data that changes on every event. Use context for metadata that defines _where_ or _for whom_ a notification belongs.
+Use payload data for information specific to an event. Use context data for reusable information associated with an entity or scope in your application.
+
+For example, when sending a booking confirmation, the booking reference belongs in the payload, while the hotel's name, logo, and support contact details can be stored in a context and reused across multiple notifications.
 
 ## Context structure
 
-Each key in the `context` object is a context type. Novu supports three formats per key:
+Each key in the `context` object represents a context type. Novu supports three formats for each context entry:
 
 ```ts
 context: {
-  // Simple string: type and id only
-  tenant: "acme-corp",
+  // String identifier
+  tenant: "northstar",
 
-  // Object with id
+  // Object with an identifier
   app: { id: "billing" },
 
-  // Object with id and metadata
+  // Object with an identifier and metadata
   region: {
     id: "us-east",
     data: {
@@ -60,32 +68,62 @@ context: {
 }
 ```
 
-Contexts are **auto-created** the first time Novu sees them (via a workflow trigger or the Inbox).
+The context type and identifier together identify a context. For example, `tenant: "northstar"` identifies the `northstar` context of type `tenant`.
 
-During **workflow triggers**, existing context `data` is **upserted** when you include a `data` object inline - similar to subscriber fields. Passing only a string identifier (for example, `tenant: "acme-corp"`) references the context without changing stored `data`.
+The optional `data` object stores metadata that you can reference in notification templates, step conditions, and integration conditions.
 
-**Inbox** and other subscriber-facing APIs only find or create contexts and do **not** update existing `data`. You can also manage context data through the [Contexts API](/api-reference/contexts/context-schema) or the Novu dashboard.
+### Context creation and updates
+
+Novu automatically creates contexts when they are first referenced in a workflow trigger or during Inbox initialization.
+
+The behavior for existing contexts depends on how you reference them:
+
+| Operation | Context behavior |
+| --- | --- |
+| Trigger a workflow with a context ID | Creates the context if it doesn't exist. Preserves existing metadata. |
+| Trigger a workflow with a context ID and `data` | Creates the context if it doesn't exist or replaces its stored `data`. |
+| Initialize the Inbox with a context | Creates the context if it doesn't exist. Preserves existing metadata. |
+| Update a context through the API or dashboard | Updates the stored context metadata. |
+
+The Inbox and other subscriber-facing APIs retrieve or create contexts without updating the metadata of existing contexts. This prevents client-side operations from overwriting stored context data.
+
+<Important>
+  When you include a `data` object for an existing context in a workflow trigger, Novu replaces the stored `data` object.
+
+  To reuse existing metadata without modifying it, pass only the context identifier.
+</Important>
+
+You can also create, update, and delete contexts through the [Contexts API](/api-reference/contexts/context-schema) or the **Contexts** section of the Novu dashboard.
 
 ## What you can use contexts for
 
 <CardGroup cols={2}>
   <Card title="Multi-tenancy" icon="building-2" href="/platform/concepts/tenants">
-    Isolate notifications per organization, workspace, or customer using a `tenant` context, without prefixing subscriber IDs or duplicating workflows.
+    Scope notifications to individual organizations, workspaces, or customers while reusing subscribers and workflows.
   </Card>
-  <Card title="App or feature scoping" icon="layout-grid">
-    Route notifications to the right Inbox by scoping with an `app` or feature key when one subscriber uses multiple products.
+
+  <Card title="App or feature scoping" icon="layout-grid" href="/platform/inbox/configuration/inbox-with-context">
+    Maintain separate notification feeds for different applications or features that share the same subscriber.
   </Card>
-  <Card title="Dynamic branding" icon="palette" href="/platform/workflow/advanced-features/contexts/contexts-in-workflows">
-    Store logos, colors, and plan names in context `data` and reference them in templates with `{{context}}`.
+
+  <Card title="Context-specific preferences" icon="sliders" href="/platform/concepts/preferences#context-specific-preferences">
+    Manage subscriber notification preferences independently across organizations, workspaces, or applications.
   </Card>
+
+  <Card title="Dynamic branding" icon="palette" href="/platform/workflow/add-notification-content/personalize-content#context-variables">
+    Store organization names, logos, and other branding information in context data and reference them in shared notification templates.
+  </Card>
+
   <Card title="Conditional workflow logic" icon="git-branch" href="/platform/workflow/add-and-configure-steps/step-conditions">
-    Branch workflow steps based on context values, such as sending enterprise-only emails when `context.tenant.data.plan` is `enterprise`.
+    Control which workflow steps execute based on context values, such as an organization's subscription plan.
   </Card>
+
   <Card title="Provider routing" icon="plug-zap" href="/platform/integrations/integration-conditions">
-    Select a tenant-specific email, SMS, chat, or push integration with conditions on `context.tenant.id`.
+    Select email or SMS provider integrations based on context data. You can also use conditions to control delivery to supported chat channel endpoints.
   </Card>
+
   <Card title="Topic subscriptions" icon="bell-ring" href="/platform/subscription/manage-topic-subscriptions#context-scoped-subscriptions">
-    Scope topic subscriptions per tenant or app, match them to workflow triggers using the same Context keys, and filter delivery with payload-based JSON Logic conditions.
+    Scope topic subscriptions to specific tenants or applications. Novu matches these subscriptions against the context included in workflow triggers.
   </Card>
 </CardGroup>
 
@@ -93,250 +131,315 @@ During **workflow triggers**, existing context `data` is **upserted** when you i
 
 ### In workflows and templates
 
-Context data is available in every template editor through the `{{context}}` helper. The same paths work in [step conditions](/platform/workflow/add-and-configure-steps/step-conditions).
+When you trigger a workflow with a context, you can reference its data using the `context` namespace in channel template editors.
+
+For example, the following template references the name and subscription plan stored in a tenant context:
 
 ```liquid
-Welcome to {{context.tenant.data.name}}! Your {{context.tenant.data.plan}} plan is active.
+Welcome to {{ context.tenant.data.name }}!
+Your {{ context.tenant.data.plan }} plan is active.
 ```
+
+You can reuse the same notification template across contexts. Novu renders the notification using the metadata associated with the context included in the workflow trigger.
+
+The same context paths are available in [step conditions](/platform/workflow/add-and-configure-steps/step-conditions) and [integration conditions](/platform/integrations/integration-conditions).
 
 ### In the Inbox
 
-The [Inbox](/platform/inbox) uses **exact-match** filtering. The `context` prop on `<Inbox />` must match the context used at trigger time, key for key and value for value. Notifications triggered with a tenant context only appear in an Inbox initialized with the same tenant context.
+The [Inbox](/platform/inbox) uses exact-match filtering. The context types and IDs passed to the `<Inbox />` component must match those used when triggering the workflow.
 
-| Workflow context | Inbox context | Displayed? |
+Context metadata stored in the `data` object doesn't affect notification filtering.
+
+For example:
+
+| Workflow context | Inbox context | Notification displayed? |
 | --- | --- | --- |
-| `{ tenant: "acme" }` | `{ tenant: "acme" }` | Yes |
-| `{ tenant: "acme" }` | `{ tenant: "globex" }` | No |
-| `{ tenant: "acme" }` | `{}` | No |
+| `{ tenant: "northstar" }` | `{ tenant: "northstar" }` | Yes |
+| `{ tenant: "northstar" }` | `{ tenant: "summit" }` | No |
+| `{ tenant: "northstar" }` | No context | No |
+| No context | `{ tenant: "northstar" }` | No |
+| `{ tenant: "northstar", app: "billing" }` | `{ tenant: "northstar" }` | No |
+| `{ tenant: "northstar", app: "billing" }` | `{ tenant: "northstar", app: "billing" }` | Yes |
 
-When a subscriber switches tenants in your app, re-render the Inbox with the new context. Novu refetches notifications and reconnects the WebSocket scope automatically.
+When a subscriber switches contexts in your application, update the `context` prop passed to the Inbox. Novu retrieves notifications and reconnects the real-time connection using the new context.
 
 <Warning>
-  Because `context` is set on the client, secure it with `contextHash` in production. See [Inbox with context](/platform/inbox/configuration/inbox-with-context).
+  Your application is responsible for determining which contexts a subscriber can access.
+
+  In production, verify the subscriber's access to the requested context on your backend and secure the Inbox using `subscriberHash` and `contextHash`.
+
+  See [How to secure your context](/platform/inbox/configuration/inbox-with-context#how-to-secure-your-context) for implementation instructions.
 </Warning>
+
+### In subscriber preferences
+
+Novu stores context-specific notification preferences for each subscriber and context combination.
+
+For example, a subscriber who uses multiple applications can configure different channel preferences for the same workflow in each application.
+
+When you trigger a workflow with a context, Novu evaluates the subscriber preferences associated with that context.
+
+Updating preferences in one context doesn't change the preferences stored for another context.
+
+See [Context-specific preferences](/platform/concepts/preferences#context-specific-preferences) for more information about preference scoping and resolution.
 
 ## Trigger a workflow with context
 
+Include the `context` property when triggering a workflow to associate the resulting notifications with one or more contexts.
+
+The following examples trigger the `invoice-paid` workflow with a tenant context that contains an organization's name and subscription plan.
+
 <Tabs>
   <Tab title="Node.js">
-```ts
-import { Novu } from "@novu/api";
+    ```ts
+    import { Novu } from "@novu/api";
 
-const novu = new Novu({ secretKey: "<YOUR_SECRET_KEY_HERE>" });
+    const novu = new Novu({
+      secretKey: process.env.NOVU_SECRET_KEY,
+    });
 
-await novu.trigger({
-  workflowId: "invoice-paid",
-  to: { subscriberId: "user-123" },
-  payload: { amount: "$250" },
-  context: {
-    tenant: {
-      id: "acme-corp",
-      data: { name: "Acme Corporation", plan: "enterprise" },
-    },
-  },
-});
-```
+    await novu.trigger({
+      workflowId: "invoice-paid",
+      to: { subscriberId: "user-123" },
+      payload: { amount: "$250" },
+      context: {
+        tenant: {
+          id: "northstar",
+          data: {
+            name: "Northstar",
+            plan: "enterprise",
+          },
+        },
+      },
+    });
+    ```
   </Tab>
-  <Tab title="Python">
-```python
-import os
-import novu_py
-from novu_py import Novu
 
-with Novu(secret_key=os.getenv("NOVU_SECRET_KEY", "")) as novu:
-    novu.trigger(trigger_event_request_dto=novu_py.TriggerEventRequestDto(
-        workflow_id="invoice-paid",
-        to={"subscriber_id": "user-123"},
-        payload={"amount": "$250"},
-        context={
-            "tenant": {
-                "id": "acme-corp",
-                "data": {
-                    "name": "Acme Corporation",
+  <Tab title="Python">
+    ```python
+    import os
+    import novu_py
+    from novu_py import Novu
+
+    with Novu(secret_key=os.getenv("NOVU_SECRET_KEY", "")) as novu:
+        novu.trigger(trigger_event_request_dto=novu_py.TriggerEventRequestDto(
+            workflow_id="invoice-paid",
+            to={"subscriber_id": "user-123"},
+            payload={"amount": "$250"},
+            context={
+                "tenant": {
+                    "id": "northstar",
+                    "data": {
+                        "name": "Northstar",
+                        "plan": "enterprise",
+                    },
+                },
+            },
+        ))
+    ```
+  </Tab>
+
+  <Tab title="Go">
+    ```go
+    import (
+        "context"
+        "os"
+
+        novugo "github.com/novuhq/novu-go"
+        "github.com/novuhq/novu-go/models/components"
+    )
+
+    s := novugo.New(novugo.WithSecurity(os.Getenv("NOVU_SECRET_KEY")))
+
+    s.Trigger(context.Background(), components.TriggerEventRequestDto{
+        WorkflowID: "invoice-paid",
+        To: components.CreateToSubscriberPayloadDto(components.SubscriberPayloadDto{
+            SubscriberID: "user-123",
+        }),
+        Payload: map[string]any{"amount": "$250"},
+        Context: map[string]any{
+            "tenant": map[string]any{
+                "id": "northstar",
+                "data": map[string]any{
+                    "name": "Northstar",
                     "plan": "enterprise",
                 },
             },
         },
-    ))
-```
+    }, nil)
+    ```
   </Tab>
-  <Tab title="Go">
-```go
-import (
-    "context"
-    "os"
 
-    novugo "github.com/novuhq/novu-go"
-    "github.com/novuhq/novu-go/models/components"
-)
-
-s := novugo.New(novugo.WithSecurity(os.Getenv("NOVU_SECRET_KEY")))
-
-s.Trigger(context.Background(), components.TriggerEventRequestDto{
-    WorkflowID: "invoice-paid",
-    To: components.CreateToSubscriberPayloadDto(components.SubscriberPayloadDto{
-        SubscriberID: "user-123",
-    }),
-    Payload: map[string]any{"amount": "$250"},
-    Context: map[string]any{
-        "tenant": map[string]any{
-            "id": "acme-corp",
-            "data": map[string]any{
-                "name": "Acme Corporation",
-                "plan": "enterprise",
-            },
-        },
-    },
-}, nil)
-```
-  </Tab>
   <Tab title="PHP">
-```php
-use novu;
-use novu\Models\Components;
+    ```php
+    use novu;
+    use novu\Models\Components;
 
-$sdk = novu\Novu::builder()
-    ->setSecurity('<YOUR_SECRET_KEY_HERE>')
-    ->build();
+    $sdk = novu\Novu::builder()
+        ->setSecurity('<YOUR_SECRET_KEY_HERE>')
+        ->build();
 
-$sdk->trigger(
-    triggerEventRequestDto: new Components\TriggerEventRequestDto(
-        workflowId: 'invoice-paid',
-        to: new Components\SubscriberPayloadDto(subscriberId: 'user-123'),
-        payload: ['amount' => '$250'],
-        context: [
-            'tenant' => [
-                'id' => 'acme-corp',
-                'data' => [
-                    'name' => 'Acme Corporation',
-                    'plan' => 'enterprise',
+    $sdk->trigger(
+        triggerEventRequestDto: new Components\TriggerEventRequestDto(
+            workflowId: 'invoice-paid',
+            to: new Components\SubscriberPayloadDto(subscriberId: 'user-123'),
+            payload: ['amount' => '$250'],
+            context: [
+                'tenant' => [
+                    'id' => 'northstar',
+                    'data' => [
+                        'name' => 'Northstar',
+                        'plan' => 'enterprise',
+                    ],
                 ],
             ],
-        ],
-    ),
-);
-```
+        ),
+    );
+    ```
   </Tab>
+
   <Tab title=".NET">
-```csharp
-using Novu;
-using Novu.Models.Components;
-using System.Collections.Generic;
+    ```csharp
+    using Novu;
+    using Novu.Models.Components;
+    using System.Collections.Generic;
 
-var sdk = new NovuSDK(secretKey: "<YOUR_SECRET_KEY_HERE>");
+    var sdk = new NovuSDK(secretKey: "<YOUR_SECRET_KEY_HERE>");
 
-await sdk.TriggerAsync(triggerEventRequestDto: new TriggerEventRequestDto() {
-    WorkflowId = "invoice-paid",
-    To = To.CreateSubscriberPayloadDto(new SubscriberPayloadDto() {
-        SubscriberId = "user-123",
-    }),
-    Payload = new Dictionary<string, object>() {
-        { "amount", "$250" },
-    },
-    Context = new Dictionary<string, object>() {
-        { "tenant", new Dictionary<string, object>() {
-            { "id", "acme-corp" },
-            { "data", new Dictionary<string, object>() {
-                { "name", "Acme Corporation" },
-                { "plan", "enterprise" },
+    await sdk.TriggerAsync(triggerEventRequestDto: new TriggerEventRequestDto() {
+        WorkflowId = "invoice-paid",
+        To = To.CreateSubscriberPayloadDto(new SubscriberPayloadDto() {
+            SubscriberId = "user-123",
+        }),
+        Payload = new Dictionary<string, object>() {
+            { "amount", "$250" },
+        },
+        Context = new Dictionary<string, object>() {
+            { "tenant", new Dictionary<string, object>() {
+                { "id", "northstar" },
+                { "data", new Dictionary<string, object>() {
+                    { "name", "Northstar" },
+                    { "plan", "enterprise" },
+                } },
             } },
-        } },
-    },
-});
-```
+        },
+    });
+    ```
   </Tab>
+
   <Tab title="Java">
-```java
-import co.novu.Novu;
-import co.novu.models.components.*;
-import java.util.Map;
+    ```java
+    import co.novu.Novu;
+    import co.novu.models.components.*;
+    import java.util.Map;
 
-Novu novu = Novu.builder()
-    .secretKey("<YOUR_SECRET_KEY_HERE>")
-    .build();
+    Novu novu = Novu.builder()
+        .secretKey("<YOUR_SECRET_KEY_HERE>")
+        .build();
 
-novu.trigger()
-    .body(TriggerEventRequestDto.builder()
-        .workflowId("invoice-paid")
-        .to(To2.of(SubscriberPayloadDto.builder()
-            .subscriberId("user-123")
-            .build()))
-        .payload(Map.of("amount", "$250"))
-        .context(Map.ofEntries(
-            Map.entry("tenant", TriggerEventRequestDtoContextUnion.of(
-                TriggerEventRequestDtoContext2.builder()
-                    .id("acme-corp")
-                    .data(Map.ofEntries(
-                        Map.entry("name", "Acme Corporation"),
-                        Map.entry("plan", "enterprise")))
-                    .build()))))
-        .build())
-    .call();
-```
+    novu.trigger()
+        .body(TriggerEventRequestDto.builder()
+            .workflowId("invoice-paid")
+            .to(To2.of(SubscriberPayloadDto.builder()
+                .subscriberId("user-123")
+                .build()))
+            .payload(Map.of("amount", "$250"))
+            .context(Map.ofEntries(
+                Map.entry("tenant", TriggerEventRequestDtoContextUnion.of(
+                    TriggerEventRequestDtoContext2.builder()
+                        .id("northstar")
+                        .data(Map.ofEntries(
+                            Map.entry("name", "Northstar"),
+                            Map.entry("plan", "enterprise")))
+                        .build()))))
+            .build())
+        .call();
+    ```
   </Tab>
+
   <Tab title="cURL">
-```bash
-curl -L -g -X POST 'https://api.novu.co/v1/events/trigger' \
--H 'Content-Type: application/json' \
--H 'Accept: application/json' \
--H 'Authorization: ApiKey <NOVU_SECRET_KEY>' \
--d '{
-    "name": "invoice-paid",
-    "to": { "subscriberId": "user-123" },
-    "payload": { "amount": "$250" },
-    "context": {
-        "tenant": {
-            "id": "acme-corp",
+    ```bash
+    curl -L -g -X POST 'https://api.novu.co/v1/events/trigger' \
+      -H 'Content-Type: application/json' \
+      -H 'Accept: application/json' \
+      -H "Authorization: ApiKey $NOVU_SECRET_KEY" \
+      -d '{
+        "name": "invoice-paid",
+        "to": { "subscriberId": "user-123" },
+        "payload": { "amount": "$250" },
+        "context": {
+          "tenant": {
+            "id": "northstar",
             "data": {
-                "name": "Acme Corporation",
-                "plan": "enterprise"
+              "name": "Northstar",
+              "plan": "enterprise"
             }
+          }
         }
-    }
-}'
-```
+      }'
+    ```
   </Tab>
 </Tabs>
+
+Replace the example workflow identifier, subscriber ID, context ID, and metadata with values from your application. The `invoice-paid` workflow and the recipient must be configured in your Novu environment.
+
+<Warning>
+  Make workflow trigger requests from your backend. Never expose your Novu secret key in client-side code.
+</Warning>
+
+After creating the context, subsequent workflow triggers can reference it by its identifier without resending its metadata.
+
+```ts
+await novu.trigger({
+  workflowId: "invoice-paid",
+  to: { subscriberId: "user-123" },
+  payload: { amount: "$500" },
+  context: {
+    tenant: "northstar",
+  },
+});
+```
+
+Novu uses the existing context and its stored metadata during workflow execution.
 
 ## Next steps
 
 <CardGroup cols={2}>
-  <Card title="Multi-tenancy" icon="building-2" href="/platform/concepts/tenants">
-    Implement tenant isolation with contexts end to end.
-  </Card>
   <Card title="Manage contexts" icon="database" href="/platform/workflow/advanced-features/contexts/manage-contexts">
-    Create, update, and delete contexts through the API or dashboard.
+    Create, retrieve, update, and delete contexts through the API or dashboard.
   </Card>
+
   <Card title="Contexts in workflows" icon="git-branch" href="/platform/workflow/advanced-features/contexts/contexts-in-workflows">
-    Personalize templates and add conditional logic with context data.
+    Reference context data in notification templates and workflow conditions.
   </Card>
-  <Card title="Inbox with context" icon="inbox" href="/platform/inbox/configuration/inbox-with-context">
-    Filter the Inbox by context and secure it with `contextHash`.
+
+  <Card title="Scope the Inbox with contexts" icon="inbox" href="/platform/inbox/configuration/inbox-with-context">
+    Configure context-specific notification feeds and secure them using HMAC authentication.
   </Card>
 </CardGroup>
 
 ## Frequently asked questions
 
 <AccordionGroup>
-  <Accordion title="Should I create and update contexts ahead of time or pass context data on every trigger?">
-    Both patterns are supported.
+  <Accordion title="Should I create contexts ahead of time or pass context data when triggering workflows?">
+    Both approaches are supported. Choose an approach based on how your application manages metadata.
 
-    **Inline on workflow trigger (server-side):** When you trigger a workflow with a rich context object that includes `data`, Novu creates the context if it is missing or replaces stored `data` if it already exists. This works like subscriber upsert and is useful when your backend already has the latest tenant metadata at trigger time. Pass only the context `id` as a string when you want to reference existing data without changing it.
+    **Include data in workflow triggers:** Pass a context object containing `id` and `data` when triggering a workflow from your backend. Novu creates the context if it doesn't exist or replaces its stored metadata if it already exists. Use this approach when your backend has the current metadata at trigger time.
 
-    **Ahead of time via API or dashboard:** Create contexts with initial `data` before you need them, then [update context data](/api-reference/contexts/update-a-context) when metadata changes (for example, tenant name or plan). Use this when you want a single source of truth outside of triggers.
+    **Create contexts ahead of time:** Create contexts through the API or dashboard before triggering workflows. When metadata changes, [update the context](/api-reference/contexts/update-a-context). Reference the context by its identifier in subsequent workflow triggers.
 
-    **Inbox:** Session initialization can auto-create missing contexts but never updates existing context `data`. Do not rely on the Inbox to refresh tenant metadata.
+    **Create contexts during Inbox initialization:** Novu creates missing contexts when initializing the Inbox but doesn't update existing context metadata. Use the API, dashboard, or server-side workflow triggers to update metadata.
 
-    Recommended approach for multi-tenant apps:
-
-    1. [Create the context](/api-reference/contexts/create-a-context) with initial `data` before you need it, or pass `data` on your first server-side trigger.
-    2. Keep metadata current through [workflow triggers with inline `data`](/platform/workflow/trigger-workflow#trigger-a-workflow-with-context), the Contexts API, or the dashboard.
-    3. Pass only context keys and `id` values to the Inbox unless you are creating a context for the first time.
+    For metadata that changes independently of notification events, such as organization branding or subscription plans, create or update the context when that information changes. Pass only the context identifier when triggering notifications that use the stored metadata.
   </Accordion>
 
-  <Accordion title="Why are notifications sent but not showing in the Inbox after I added context?">
-    Inbox notifications are scoped per context. If you trigger a workflow with `context` but initialize `<Inbox />` without the same context (or vice versa), the notification will not appear in that Inbox session, even though the in-app job may report success.
+  <Accordion title="Why are notifications sent but not appearing in the Inbox after I added a context?">
+    The Inbox displays notifications whose context types and IDs match those passed to the `<Inbox />` component.
 
-    Pass the same context to both your workflow trigger and the Inbox `context` prop. See [Inbox with context](/platform/inbox/configuration/inbox-with-context) for the matching rules and troubleshooting steps.
+    If you trigger a workflow with a context but initialize the Inbox without the matching context, the notification doesn't appear in that Inbox session, even if the In-App step reports a successful execution.
+
+    Pass the same set of context types and IDs to the workflow trigger and the Inbox.
+
+    See [Scope the Inbox with contexts](/platform/inbox/configuration/inbox-with-context) for context matching rules and troubleshooting instructions.
   </Accordion>
 </AccordionGroup>

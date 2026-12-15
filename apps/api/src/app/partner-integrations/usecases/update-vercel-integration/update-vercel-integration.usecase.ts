@@ -1,6 +1,6 @@
 import { HttpService } from '@nestjs/axios';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { AnalyticsService, decryptApiKey, PinoLogger } from '@novu/application-generic';
+import { AnalyticsService, AuditLogService, decryptApiKey, PinoLogger } from '@novu/application-generic';
 import {
   CommunityUserRepository,
   EnvironmentEntity,
@@ -11,6 +11,7 @@ import {
 } from '@novu/dal';
 import { lastValueFrom } from 'rxjs';
 import { Sync } from '../../../bridge/usecases/sync';
+import { vercelProjectLinksReport } from '../vercel-audit';
 import { UpdateVercelIntegrationCommand } from './update-vercel-integration.command';
 
 interface ISetEnvironment {
@@ -30,11 +31,13 @@ interface IRemoveEnvironment {
 
 type VercelProject = {
   id: string;
+  name?: string;
   env?: { id: string; key: string; target: string[] }[];
 };
 
 type ProjectDetails = {
   projectId: string;
+  name?: string;
   clientAppIdEnv?: string;
   secretKeyEnv?: string;
   nextClientAppIdEnv?: string;
@@ -51,7 +54,8 @@ export class UpdateVercelIntegration {
     private environmentRepository: EnvironmentRepository,
     private syncUsecase: Sync,
     private analyticsService: AnalyticsService,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -76,13 +80,13 @@ export class UpdateVercelIntegration {
         projectIds: requestedProjectIds,
       });
 
-      await this.validateProjectsBelongToConfiguration({
+      const requestedProjectNames = await this.validateProjectsBelongToConfiguration({
         projectIds: requestedProjectIds,
         token: configuration.accessToken,
         teamId: configuration.teamId,
       });
 
-      await this.removeEnvVariablesFromProjects({
+      const previousProjectNames = await this.removeEnvVariablesFromProjects({
         teamId: configuration.teamId,
         token: configuration.accessToken,
         previousProjectIds: configuration.projectIds ?? [],
@@ -96,6 +100,16 @@ export class UpdateVercelIntegration {
 
       const organizationIds = Object.keys(orgIdsToProjectIds);
       const environments = await this.getEnvironments(organizationIds);
+
+      await this.auditLogService.record(organizationId, () =>
+        vercelProjectLinksReport({
+          configurationId,
+          previousProjectIds: configuration.projectIds ?? [],
+          projectIds: orgIdsToProjectIds[organizationId],
+          projectNames: new Map([...previousProjectNames, ...requestedProjectNames]),
+          environments: environments.filter((environment) => String(environment._organizationId) === organizationId),
+        })
+      );
 
       for (const env of environments) {
         const projectIds = orgIdsToProjectIds[env._organizationId];
@@ -377,6 +391,7 @@ export class UpdateVercelIntegration {
     }
   }
 
+  /** Checks each project is one the configuration's team owns, and returns the names Vercel gives them. */
   private async validateProjectsBelongToConfiguration({
     projectIds,
     token,
@@ -385,10 +400,10 @@ export class UpdateVercelIntegration {
     projectIds: string[];
     token: string;
     teamId: string | null;
-  }): Promise<void> {
-    await Promise.all(
+  }): Promise<Map<string, string>> {
+    const projects = await Promise.all(
       projectIds.map(async (projectId) => {
-        let project: { id?: string; accountId?: string } | undefined;
+        let project: { id?: string; accountId?: string; name?: string } | undefined;
 
         try {
           const response = await lastValueFrom(
@@ -413,8 +428,12 @@ export class UpdateVercelIntegration {
         if (!project || project.id !== projectId || !belongsToTeam) {
           throw new BadRequestException('One or more projects are not accessible.');
         }
+
+        return project;
       })
     );
+
+    return projectNamesOf(projects);
   }
 
   private async getVercelLinkedProjects(
@@ -453,6 +472,7 @@ export class UpdateVercelIntegration {
 
         return {
           projectId: id,
+          name: project.name,
           clientAppIdEnv: clientAppIdEnv?.id,
           secretKeyEnv: secretKeyEnv?.id,
           nextClientAppIdEnv: nextClientAppIdEnv?.id,
@@ -462,15 +482,16 @@ export class UpdateVercelIntegration {
     );
   }
 
+  /** Removes Novu's keys from the projects linked before, and returns the names Vercel gives those projects. */
   private async removeEnvVariablesFromProjects({
     teamId,
     token,
     previousProjectIds,
-  }: IRemoveEnvironment): Promise<void> {
+  }: IRemoveEnvironment): Promise<Map<string, string>> {
     const allOldProjectIds = [...new Set(previousProjectIds)];
 
     if (allOldProjectIds.length === 0) {
-      return;
+      return new Map();
     }
 
     const vercelLinkedProjects = await this.getVercelLinkedProjects(token, teamId, allOldProjectIds);
@@ -517,5 +538,14 @@ export class UpdateVercelIntegration {
         return Promise.all(requests);
       })
     );
+
+    return projectNamesOf(vercelLinkedProjects.map((detail) => ({ id: detail.projectId, name: detail.name })));
   }
+}
+
+/** The names Vercel gives the projects it returned, by project id. */
+function projectNamesOf(projects: Array<{ id?: string; name?: string }>): Map<string, string> {
+  return new Map(
+    projects.flatMap((project) => (project.id && project.name ? [[project.id, project.name] as const] : []))
+  );
 }

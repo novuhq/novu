@@ -3,6 +3,7 @@ import type { ChannelEndpointResponse } from '../../../channel-connections/types
 import type { Context } from '../../../types';
 import { useNovu } from '../../context';
 import { createIdentitySwitchEffect } from '../../core/stores/events';
+import { ConnectBlockHint } from '../../helpers/ConnectBlockHint';
 import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
@@ -11,6 +12,7 @@ import { SlackColored } from '../../icons/SlackColored';
 import type { SlackLinkUserAppearanceCallback } from '../../types';
 import { DEFAULT_SLACK_CONNECTION_IDENTIFIER } from '../constants';
 import { Button, Motion } from '../primitives';
+import { BlockedButton } from '../shared/BlockedButton';
 import { IconRendererWrapper } from '../shared/IconRendererWrapper';
 
 export type SlackLinkUserProps = {
@@ -36,14 +38,11 @@ const POLL_TIMEOUT_MS = 120_000;
 export const SlackLinkUser = (props: SlackLinkUserProps) => {
   const style = useStyle();
   const novuAccessor = useNovu();
-  const { subscriberId, connectionIdentifier, context, isSigningIn, ensureSignedIn } = useConnectContext(
-    'SlackLinkUser',
-    props,
-    {
+  const { identity, subscriberId, connectionIdentifier, context, blockedBy, isSigningIn, ensureSignedIn } =
+    useConnectContext('SlackLinkUser', props, {
       defaultConnectionIdentifierPrefix: DEFAULT_SLACK_CONNECTION_IDENTIFIER,
       onError: (error) => props.onLinkError?.(error),
-    }
-  );
+    });
   const integrationIdentifier = () => props.integrationIdentifier;
 
   const [endpoint, setEndpoint] = createSignal<ChannelEndpointResponse | null>(null);
@@ -198,6 +197,101 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
 
   const handleClick = () => (isLinked() ? handleDisconnect() : handleConnect());
 
+  const buttonContent = () => (
+    <span
+      class={style({
+        key: 'linkSlackUserButtonContainer',
+        className: 'nt-relative nt-overflow-hidden nt-inline-flex nt-items-center nt-justify-center nt-gap-1',
+        context: { linked: isLinked() } satisfies Parameters<
+          SlackLinkUserAppearanceCallback['linkSlackUserButtonContainer']
+        >[0],
+      })}
+    >
+      <Motion.span
+        initial={{ opacity: 1 }}
+        animate={{ opacity: isLoading() ? 0 : 1 }}
+        transition={{ easing: 'ease-in-out', duration: 0.2 }}
+        class="nt-inline-flex nt-items-center nt-gap-1"
+      >
+        <Show
+          when={isLinked()}
+          fallback={
+            <IconRendererWrapper
+              iconKey="channelConnect"
+              class={style({
+                key: 'linkSlackUserButtonIcon',
+                className: 'nt-size-4 nt-shrink-0',
+                iconKey: 'channelConnect',
+                context: { linked: false } satisfies Parameters<
+                  SlackLinkUserAppearanceCallback['linkSlackUserButtonIcon']
+                >[0],
+              })}
+              fallback={
+                <SlackColored
+                  class={style({
+                    key: 'linkSlackUserButtonIcon',
+                    className: 'nt-size-4 nt-shrink-0',
+                    iconKey: 'channelConnect',
+                    context: { linked: false } satisfies Parameters<
+                      SlackLinkUserAppearanceCallback['linkSlackUserButtonIcon']
+                    >[0],
+                  })}
+                />
+              }
+            />
+          }
+        >
+          <IconRendererWrapper
+            iconKey="channelConnected"
+            class={style({
+              key: 'linkSlackUserButtonIcon',
+              className:
+                'nt-inline-flex nt-items-center nt-justify-center nt-size-4 nt-shrink-0 nt-rounded-full nt-bg-white nt-shadow-[0_1px_2px_0_rgba(10,13,20,0.03)]',
+              iconKey: 'channelConnected',
+              context: { linked: true } satisfies Parameters<
+                SlackLinkUserAppearanceCallback['linkSlackUserButtonIcon']
+              >[0],
+            })}
+            fallback={
+              <span
+                class={style({
+                  key: 'linkSlackUserButtonIcon',
+                  className:
+                    'nt-inline-flex nt-items-center nt-justify-center nt-size-4 nt-shrink-0 nt-rounded-full nt-bg-white nt-shadow-[0_1px_2px_0_rgba(10,13,20,0.03)]',
+                  iconKey: 'channelConnected',
+                  context: { linked: true } satisfies Parameters<
+                    SlackLinkUserAppearanceCallback['linkSlackUserButtonIcon']
+                  >[0],
+                })}
+              >
+                <CheckCircleFill class="nt-size-full" />
+              </span>
+            }
+          />
+        </Show>
+        <span
+          class={style({
+            key: 'linkSlackUserButtonLabel',
+            className: '[line-height:16px]',
+            context: { linked: isLinked() } satisfies Parameters<
+              SlackLinkUserAppearanceCallback['linkSlackUserButtonLabel']
+            >[0],
+          })}
+        >
+          {isLinked() ? (props.unlinkLabel ?? 'Unlink') : (props.linkLabel ?? 'Link User')}
+        </span>
+      </Motion.span>
+      <Motion.span
+        initial={{ opacity: 1 }}
+        animate={{ opacity: isLoading() ? 1 : 0 }}
+        transition={{ easing: 'ease-in-out', duration: 0.2 }}
+        class="nt-absolute nt-left-0 nt-inline-flex nt-items-center"
+      >
+        <Loader class="nt-text-foreground-alpha-600 nt-size-3.5 nt-animate-spin" />
+      </Motion.span>
+    </span>
+  );
+
   return (
     <div
       class={style({
@@ -208,111 +302,48 @@ export const SlackLinkUser = (props: SlackLinkUserProps) => {
         >[0],
       })}
     >
-      <Button
-        class={style({
-          key: 'linkSlackUserButton',
-          className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width]',
-          context: { linked: isLinked() } satisfies Parameters<
-            SlackLinkUserAppearanceCallback['linkSlackUserButton']
-          >[0],
-        })}
-        variant="secondary"
-        onClick={handleClick}
-        disabled={isLoading()}
-      >
-        <span
-          class={style({
-            key: 'linkSlackUserButtonContainer',
-            className: 'nt-relative nt-overflow-hidden nt-inline-flex nt-items-center nt-justify-center nt-gap-1',
-            context: { linked: isLinked() } satisfies Parameters<
-              SlackLinkUserAppearanceCallback['linkSlackUserButtonContainer']
-            >[0],
-          })}
-        >
-          <Motion.span
-            initial={{ opacity: 1 }}
-            animate={{ opacity: isLoading() ? 0 : 1 }}
-            transition={{ easing: 'ease-in-out', duration: 0.2 }}
-            class="nt-inline-flex nt-items-center nt-gap-1"
+      <Show
+        when={blockedBy()}
+        fallback={
+          <Button
+            class={style({
+              key: 'linkSlackUserButton',
+              className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width]',
+              context: { linked: isLinked() } satisfies Parameters<
+                SlackLinkUserAppearanceCallback['linkSlackUserButton']
+              >[0],
+            })}
+            variant="secondary"
+            onClick={handleClick}
+            disabled={isLoading()}
           >
-            <Show
-              when={isLinked()}
-              fallback={
-                <IconRendererWrapper
-                  iconKey="channelConnect"
-                  class={style({
-                    key: 'linkSlackUserButtonIcon',
-                    className: 'nt-size-4 nt-shrink-0',
-                    iconKey: 'channelConnect',
-                    context: { linked: false } satisfies Parameters<
-                      SlackLinkUserAppearanceCallback['linkSlackUserButtonIcon']
-                    >[0],
-                  })}
-                  fallback={
-                    <SlackColored
-                      class={style({
-                        key: 'linkSlackUserButtonIcon',
-                        className: 'nt-size-4 nt-shrink-0',
-                        iconKey: 'channelConnect',
-                        context: { linked: false } satisfies Parameters<
-                          SlackLinkUserAppearanceCallback['linkSlackUserButtonIcon']
-                        >[0],
-                      })}
-                    />
-                  }
-                />
-              }
-            >
-              <IconRendererWrapper
-                iconKey="channelConnected"
+            {buttonContent()}
+          </Button>
+        }
+      >
+        {(block) => (
+          <BlockedButton
+            hint={<ConnectBlockHint block={block()} component="SlackLinkUser" kind={identity().kind} />}
+            button={(triggerProps) => (
+              <Button
                 class={style({
-                  key: 'linkSlackUserButtonIcon',
-                  className:
-                    'nt-inline-flex nt-items-center nt-justify-center nt-size-4 nt-shrink-0 nt-rounded-full nt-bg-white nt-shadow-[0_1px_2px_0_rgba(10,13,20,0.03)]',
-                  iconKey: 'channelConnected',
-                  context: { linked: true } satisfies Parameters<
-                    SlackLinkUserAppearanceCallback['linkSlackUserButtonIcon']
+                  key: 'linkSlackUserButton',
+                  className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width] !nt-pointer-events-auto',
+                  context: { linked: false } satisfies Parameters<
+                    SlackLinkUserAppearanceCallback['linkSlackUserButton']
                   >[0],
                 })}
-                fallback={
-                  <span
-                    class={style({
-                      key: 'linkSlackUserButtonIcon',
-                      className:
-                        'nt-inline-flex nt-items-center nt-justify-center nt-size-4 nt-shrink-0 nt-rounded-full nt-bg-white nt-shadow-[0_1px_2px_0_rgba(10,13,20,0.03)]',
-                      iconKey: 'channelConnected',
-                      context: { linked: true } satisfies Parameters<
-                        SlackLinkUserAppearanceCallback['linkSlackUserButtonIcon']
-                      >[0],
-                    })}
-                  >
-                    <CheckCircleFill class="nt-size-full" />
-                  </span>
-                }
-              />
-            </Show>
-            <span
-              class={style({
-                key: 'linkSlackUserButtonLabel',
-                className: '[line-height:16px]',
-                context: { linked: isLinked() } satisfies Parameters<
-                  SlackLinkUserAppearanceCallback['linkSlackUserButtonLabel']
-                >[0],
-              })}
-            >
-              {isLinked() ? (props.unlinkLabel ?? 'Unlink') : (props.linkLabel ?? 'Link User')}
-            </span>
-          </Motion.span>
-          <Motion.span
-            initial={{ opacity: 1 }}
-            animate={{ opacity: isLoading() ? 1 : 0 }}
-            transition={{ easing: 'ease-in-out', duration: 0.2 }}
-            class="nt-absolute nt-left-0 nt-inline-flex nt-items-center"
-          >
-            <Loader class="nt-text-foreground-alpha-600 nt-size-3.5 nt-animate-spin" />
-          </Motion.span>
-        </span>
-      </Button>
+                variant="secondary"
+                aria-disabled={true}
+                {...triggerProps}
+              >
+                {buttonContent()}
+              </Button>
+            )}
+            appearanceKey="tooltipContent"
+          />
+        )}
+      </Show>
     </div>
   );
 };

@@ -1,4 +1,10 @@
-import { ChannelTypeEnum, IConfigurations, ICredentials, IntegrationKindEnum } from '@novu/shared';
+import {
+  ChannelTypeEnum,
+  IConfigurations,
+  ICredentials,
+  IIntegrationVerificationError,
+  IntegrationKindEnum,
+} from '@novu/shared';
 import { ChangePropsValueType } from '../../types/helpers';
 import type { EnvironmentId } from '../environment';
 import { StepFilter } from '../notification-template';
@@ -63,6 +69,9 @@ export class IntegrationEntity {
   rules?: object | null;
 
   connected?: boolean;
+
+  /** Set by "Verify integration" when the provider rejects the saved credentials; removed once they pass or change. */
+  verificationError?: IIntegrationVerificationError;
 
   _parentId?: string;
 }

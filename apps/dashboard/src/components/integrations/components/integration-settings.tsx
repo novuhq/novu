@@ -3,6 +3,7 @@ import {
   ChatProviderIdEnum,
   CredentialsKeyEnum,
   EmailProviderIdEnum,
+  getNewIntegrationAuthCredentials,
   IIntegration,
   IntegrationConnectionStatusEnum,
   IProviderConfig,
@@ -35,6 +36,7 @@ import { cn } from '../../../utils/ui';
 import { InlineToast } from '../../primitives/inline-toast';
 import { EnvironmentDropdown } from '../../side-navigation/environment-dropdown';
 import { IntegrationFormData } from '../types';
+import { countIntegrationConditions, formatConditionsCount } from '../utils/integration-conditions';
 import { CredentialLinkProvider } from './credential-link-context';
 import { CredentialSection } from './credential-section';
 import { CredentialsReplacementProvider } from './credentials-replacement-context';
@@ -62,6 +64,7 @@ import { SlackManualSetup } from './slack-manual-setup';
 import { SlackQuickSetup } from './slack-quick-setup';
 import { TelegramCredentialsPaste, type TelegramCredentialsPasteMobileSetup } from './telegram-credentials-paste';
 import { TelegramQuickSetup } from './telegram-quick-setup';
+import { CredentialsTestSend } from './test-send-step';
 import { ToolWebhookSettings } from './tool-webhook-settings';
 import { useSlackCredentialsPasteFallback } from './use-slack-credentials-paste-fallback';
 import { useWhatsAppCredentialsPasteFallback } from './use-whatsapp-credentials-paste-fallback';
@@ -371,10 +374,12 @@ export function IntegrationSettings({
           active: true,
           primary: true,
           // Only the setup layout reads these; agent onboarding shows the plain form, which starts empty.
-          credentials:
-            setupLayout && !(agentOnboarding || searchParams.get('agent_onboarding') === 'true')
+          credentials: {
+            ...(setupLayout && !(agentOnboarding || searchParams.get('agent_onboarding') === 'true')
               ? getSetupDefaultCredentials(provider?.id)
-              : {},
+              : {}),
+            ...getNewIntegrationAuthCredentials(provider?.id),
+          },
           // The email setup guides turn on activity tracking where it is available.
           // A string, as the form types it; the integration schema stores it as a boolean.
           configurations:
@@ -467,6 +472,8 @@ export function IntegrationSettings({
   const name = useWatch({ control, name: 'name' });
   const environmentId = useWatch({ control, name: 'environmentId' });
   const identifier = useWatch({ control, name: 'identifier' });
+  const active = useWatch({ control, name: 'active' });
+  const rules = useWatch({ control, name: 'rules' });
   const selectedEnvironmentIdentifier = environments?.find((env) => env._id === environmentId)?.identifier;
   const authMethod = useWatch({ control, name: `credentials.${CredentialsKeyEnum.AuthMethod}` });
   const slackAppId = useWatch({ control, name: `credentials.${CredentialsKeyEnum.ApplicationId}` });
@@ -620,8 +627,8 @@ export function IntegrationSettings({
 
   const hasCredentialFields = !isDemo && (isToolWebhookProvider || providerCredentials.length > 0);
 
-  // Credentials that work together (an access key ID and its secret) must change together, so the section stays
-  // read-only and is replaced as a whole rather than one field at a time.
+  // Secrets that work together (an access key ID and its secret) must change together, so the saved secrets stay
+  // read-only and are replaced as a whole rather than one at a time; the plain settings beside them stay editable.
   // Held against the saved credentials it began on: saving brings new masks back, which ends the replacement.
   // Only the saved credentials count: a Copilot change to another setting keeps the replacement going.
   const savedCredentialsKey = JSON.stringify(integration?.credentials ?? {});
@@ -652,7 +659,11 @@ export function IntegrationSettings({
   const [isSavingVerifiedCredentials, setIsSavingVerifiedCredentials] = useState(false);
   const isCheckingCredentials = isVerifyingCredentials || isSavingVerifiedCredentials;
 
+  // What the fields held when the replacement began: plain settings can be edited before it, and Cancel keeps those.
+  const credentialsBeforeReplacingRef = useRef<Record<string, unknown>>({});
+
   const startReplacingCredentials = () => {
+    credentialsBeforeReplacingRef.current = { ...form.getValues('credentials') };
     // A required secret has to be entered again; an optional one left empty keeps its saved value.
     for (const credential of providerCredentials) {
       const savedValue = integration?.credentials?.[credential.key as keyof IIntegration['credentials']];
@@ -668,6 +679,13 @@ export function IntegrationSettings({
     resetVerification();
     // Every credential, not only the visible ones: switching Twilio's auth method while replacing hides the token.
     form.resetField('credentials');
+    // Back to how the fields were before the replacement, not to the saved values: an unsaved sender address stays.
+    for (const [key, value] of Object.entries(credentialsBeforeReplacingRef.current)) {
+      const path = `credentials.${key}` as const;
+      if (JSON.stringify(form.getValues(path) ?? null) !== JSON.stringify(value ?? null)) {
+        setValue(path, value as string, { shouldDirty: true });
+      }
+    }
     setReplacingSavedCredentialsKey(null);
   };
 
@@ -771,6 +789,51 @@ export function IntegrationSettings({
               description={`This is a demo ${provider.channel.toLowerCase()} integration intended for testing purposes only. It is limited to 300 notifications per month.`}
             />
           )}
+          <SettingsSection
+            title="General settings"
+            defaultOpen
+            summary={[
+              active ? 'Active' : 'Inactive',
+              formatConditionsCount(countIntegrationConditions(rules, integration?.conditions)),
+              identifier,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          >
+            <GeneralSettings
+              layout="manage"
+              onRequestPrimary={onRequestPrimary}
+              control={control}
+              setValue={setValue}
+              mode={mode}
+              isReadOnly={isReadOnly}
+              hidePrimarySelector={!isChannelSupportPrimary}
+              disabledPrimaryReason={primaryLockReason}
+              configurations={provider.configurations}
+              integrationId={integration?._id}
+              isDemo={isDemo}
+              provider={provider}
+              formData={form.getValues()}
+              onAutoConfigureSuccess={(updatedIntegration) => {
+                setValue('configurations', updatedIntegration.configurations as Record<string, string>);
+                setValue('credentials', updatedIntegration.credentials as Record<string, string>);
+                setValue('name', updatedIntegration.name);
+                setValue('identifier', updatedIntegration.identifier);
+                setValue('active', updatedIntegration.active);
+                setValue('primary', updatedIntegration.primary ?? false);
+              }}
+              conditions={
+                <IntegrationConditionsDrawer
+                  trigger="row"
+                  providerName={provider.displayName}
+                  control={control}
+                  setValue={setValue}
+                  legacyConditions={integration?.conditions}
+                  isReadOnly={isReadOnly}
+                />
+              }
+            />
+          </SettingsSection>
           {hasCredentialFields && (
             <Protect permission={PermissionsEnum.INTEGRATION_WRITE}>
               <SettingsSection
@@ -795,38 +858,6 @@ export function IntegrationSettings({
               </SettingsSection>
             </Protect>
           )}
-          <SettingsSection title="General settings" defaultOpen={!hasCredentialFields}>
-            <div className="flex flex-col gap-3">
-              <GeneralSettings
-                onRequestPrimary={onRequestPrimary}
-                control={control}
-                setValue={setValue}
-                mode={mode}
-                isReadOnly={isReadOnly}
-                hidePrimarySelector={!isChannelSupportPrimary}
-                disabledPrimaryReason={primaryLockReason}
-                configurations={provider.configurations}
-                integrationId={integration?._id}
-                isDemo={isDemo}
-                provider={provider}
-                formData={form.getValues()}
-                onAutoConfigureSuccess={(updatedIntegration) => {
-                  setValue('configurations', updatedIntegration.configurations as Record<string, string>);
-                  setValue('credentials', updatedIntegration.credentials as Record<string, string>);
-                  setValue('name', updatedIntegration.name);
-                  setValue('identifier', updatedIntegration.identifier);
-                  setValue('active', updatedIntegration.active);
-                  setValue('primary', updatedIntegration.primary ?? false);
-                }}
-              />
-              <IntegrationConditionsDrawer
-                control={control}
-                setValue={setValue}
-                legacyConditions={integration?.conditions}
-                isReadOnly={isReadOnly}
-              />
-            </div>
-          </SettingsSection>
         </FormRoot>
       </Form>
     );
@@ -1068,6 +1099,14 @@ export function IntegrationSettings({
                             integrationId={integration?._id}
                           />
                         ))}
+                        <CredentialsTestSend
+                          providerId={provider.id}
+                          providerName={provider.displayName}
+                          control={control}
+                          requiredKeys={providerCredentials
+                            .filter((credential) => credential.required)
+                            .map((credential) => credential.key)}
+                        />
                       </div>
                     }
                   />

@@ -43,6 +43,7 @@ const mapDetailToEventType = {
   [DetailEnum.MESSAGE_UNSNOOZE_FAILED]: 'message_unsnooze_failed',
   [DetailEnum.MESSAGE_CONTENT_NOT_GENERATED]: 'message_content_failed',
   [DetailEnum.MESSAGE_CONTENT_SYNTAX_ERROR]: 'message_content_failed',
+  [DetailEnum.MESSAGE_CONTENT_V1_TEMPLATES_DISABLED]: 'message_content_failed',
   [DetailEnum.MESSAGE_SEVERITY_OVERRIDDEN]: 'message_severity_overridden',
 
   // Subscriber events
