@@ -1,4 +1,4 @@
-import { type DataPrivacySettings, getSensitiveFieldError } from '@novu/shared';
+import { type DataPrivacySettings, getSensitiveFieldError, getSensitiveFieldListUsers } from '@novu/shared';
 import isEqual from 'lodash.isequal';
 
 /**
@@ -13,18 +13,17 @@ export const DATA_PRIVACY_DOCS_URL = 'https://docs.novu.co/platform/account/data
 
 /** Which settings read the Sensitive fields list, as they stand in the form, saved or not. */
 export function getSensitiveFieldListUsage(settings: DataPrivacySettings): string {
-  const isUsedByHide = settings.hide.enabled && settings.hide.payload === 'sensitive';
-  const isUsedByFilter = settings.filter.enabled;
+  const { hide, filter } = getSensitiveFieldListUsers(settings);
 
-  if (isUsedByHide && isUsedByFilter) {
+  if (hide && filter) {
     return 'Used by Hide and Filter';
   }
 
-  if (isUsedByHide) {
+  if (hide) {
     return 'Used by Hide';
   }
 
-  return isUsedByFilter ? 'Used by Filter' : 'Not used';
+  return filter ? 'Used by Filter' : 'Not used';
 }
 
 /**
