@@ -1,7 +1,9 @@
+import { ForbiddenException, HttpException, HttpStatus } from '@nestjs/common';
 import type { CommunityOrganizationRepository } from '@novu/dal';
 import { ApiServiceLevelEnum, FeatureFlagsKeysEnum, FeatureNameEnum, getFeatureForTierAsBoolean } from '@novu/shared';
 import type { FeatureFlagsService } from '../feature-flags';
 
+/** Why an organization can or can't use Data privacy. `ENABLED` is the only state in which its settings apply. */
 export enum DataPrivacyAccessEnum {
   ENABLED = 'enabled',
   /** Enterprise isn't loaded. */
@@ -10,7 +12,7 @@ export enum DataPrivacyAccessEnum {
   TURNED_OFF = 'turned_off',
   /** On Cloud, the organization's plan doesn't include Data privacy. */
   NOT_IN_PLAN = 'not_in_plan',
-  /** RBAC is off, so any member can read the API key and Hide would protect nothing. */
+  /** RBAC is off, so every member holds every permission and Hide would hide from nobody. */
   RBAC_OFF = 'rbac_off',
 }
 
@@ -73,4 +75,30 @@ export async function checkDataPrivacyAccess(
   );
 
   return isRbacFlagOn && isRbacInPlan ? DataPrivacyAccessEnum.ENABLED : DataPrivacyAccessEnum.RBAC_OFF;
+}
+
+/**
+ * Throws unless the organization can use Data privacy: 402 when its plan lacks it, 403 when RBAC is off, 403 when it's
+ * not enabled. For the routes that read or change the settings; code that only applies them reads
+ * `checkDataPrivacyAccess` and treats anything but `ENABLED` as off.
+ */
+export async function assertDataPrivacyEnabled(
+  dependencies: AccessDependencies,
+  context: AccessContext
+): Promise<void> {
+  const access = await checkDataPrivacyAccess(dependencies, context);
+
+  if (access === DataPrivacyAccessEnum.ENABLED) {
+    return;
+  }
+
+  if (access === DataPrivacyAccessEnum.NOT_IN_PLAN) {
+    throw new HttpException('Data privacy is part of the Enterprise plan.', HttpStatus.PAYMENT_REQUIRED);
+  }
+
+  if (access === DataPrivacyAccessEnum.RBAC_OFF) {
+    throw new ForbiddenException('Data privacy needs role-based access control.');
+  }
+
+  throw new ForbiddenException('Data privacy is not enabled for this organization.');
 }
