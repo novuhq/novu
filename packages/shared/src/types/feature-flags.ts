@@ -434,6 +434,13 @@ export enum FeatureFlagsKeysEnum {
    * `VITE_IS_AUDIT_LOGS_ENABLED=true` (dashboard). Default off.
    */
   IS_AUDIT_LOGS_ENABLED = 'IS_AUDIT_LOGS_ENABLED',
+  /**
+   * Shows the Data privacy section in Organization settings and lets Owners and Admins turn on Hide and Filter, for an
+   * organization whose plan includes Data privacy and that has RBAC on. Organization-scoped. Create the boolean in
+   * LaunchDarkly for cloud and make it available to client-side SDKs. Self-hosted Enterprise, set
+   * `IS_DATA_PRIVACY_ENABLED=true` (API) and `VITE_IS_DATA_PRIVACY_ENABLED=true` (dashboard). Default off.
+   */
+  IS_DATA_PRIVACY_ENABLED = 'IS_DATA_PRIVACY_ENABLED',
 }
 
 export type FeatureFlags = {

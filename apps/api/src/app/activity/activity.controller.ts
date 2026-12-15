@@ -1,11 +1,15 @@
-import { ClassSerializerInterceptor, Controller, Get, Param, Query, UseInterceptors } from '@nestjs/common';
-import { ApiOperation } from '@nestjs/swagger';
-import { RequirePermissions, UserSession } from '@novu/application-generic';
-import { PermissionsEnum, UserSessionData } from '@novu/shared';
+import { ClassSerializerInterceptor, Controller, Get, Param, Post, Query, Req, UseInterceptors } from '@nestjs/common';
+import { ApiExcludeEndpoint, ApiOperation } from '@nestjs/swagger';
+import { FeatureFlagsService, RequirePermissions, ResourceCategory, UserSession } from '@novu/application-generic';
+import { PermissionsEnum, ResourceEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible, OAuthAccessible } from '../auth/framework/external-api.decorator';
+import { TriggerEventResponseDto } from '../events/dtos';
+import { checkTriggerKillSwitch } from '../events/utils/trigger-kill-switch';
+import { AnalyticsStrategyEnum, LogAnalytics } from '../shared/framework/analytics-logs.interceptor';
 import { ApiCommonResponses, ApiOkResponse, ApiResponse } from '../shared/framework/response.decorator';
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
+import { RequestWithReqId } from '../shared/middleware/request-id.middleware';
 import { canReadRawTraces } from '../shared/utils/auth.utils';
 import { GetChartsRequestDto } from './dtos/get-charts.request.dto';
 import { GetChartsResponseDto } from './dtos/get-charts.response.dto';
@@ -25,6 +29,8 @@ import { GetWorkflowRunCommand } from './usecases/get-workflow-run/get-workflow-
 import { GetWorkflowRun } from './usecases/get-workflow-run/get-workflow-run.usecase';
 import { GetWorkflowRunsCommand } from './usecases/get-workflow-runs/get-workflow-runs.command';
 import { GetWorkflowRuns } from './usecases/get-workflow-runs/get-workflow-runs.usecase';
+import { ResendWorkflowRunCommand } from './usecases/resend-workflow-run/resend-workflow-run.command';
+import { ResendWorkflowRun } from './usecases/resend-workflow-run/resend-workflow-run.usecase';
 
 @Controller('/activity')
 @UseInterceptors(ClassSerializerInterceptor)
@@ -36,7 +42,9 @@ export class ActivityController {
     private getWorkflowRunsUsecase: GetWorkflowRuns,
     private getWorkflowRunUsecase: GetWorkflowRun,
     private getRequestUsecase: GetRequest,
-    private getChartsUsecase: GetCharts
+    private getChartsUsecase: GetCharts,
+    private resendWorkflowRunUsecase: ResendWorkflowRun,
+    private featureFlagsService: FeatureFlagsService
   ) {}
 
   @Get('requests')
@@ -135,6 +143,33 @@ export class ActivityController {
         environmentId: user.environmentId,
         userId: user._id,
         includeRawTraces: canReadRawTraces(user.scheme),
+      })
+    );
+  }
+
+  /**
+   * Dashboard-only. A trigger like /v1/events/trigger: same event quota, request log and kill switch. The API rate limit
+   * covers API keys only, so it doesn't apply here.
+   */
+  @Post('workflow-runs/:workflowRunId/resend')
+  @ApiExcludeEndpoint()
+  @ResourceCategory(ResourceEnum.EVENTS)
+  @LogAnalytics(AnalyticsStrategyEnum.EVENTS)
+  @RequirePermissions(PermissionsEnum.EVENT_WRITE)
+  async resendWorkflowRun(
+    @UserSession() user: UserSessionData,
+    @Req() req: RequestWithReqId,
+    @Param('workflowRunId') workflowRunId: string
+  ): Promise<TriggerEventResponseDto> {
+    await checkTriggerKillSwitch(this.featureFlagsService, user);
+
+    return this.resendWorkflowRunUsecase.execute(
+      ResendWorkflowRunCommand.create({
+        workflowRunId,
+        organizationId: user.organizationId,
+        environmentId: user.environmentId,
+        userId: user._id,
+        requestId: req._nvRequestId,
       })
     );
   }
