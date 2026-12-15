@@ -2,7 +2,6 @@ import { RiArrowRightUpLine, RiEyeLine } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
 import { Code, DataPrivacyInfo } from '@/components/settings/data-privacy-info';
 import { DATA_PRIVACY_SETTINGS_ANCHOR } from '@/components/settings/data-privacy-settings-utils';
-import { useCanChangeDataPrivacy } from '@/hooks/use-data-privacy-gate';
 import { type SensitivePropertyMatch, useSensitiveFieldMatch } from '@/hooks/use-sensitive-field-match';
 import { ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
@@ -65,8 +64,7 @@ function SettingsLink() {
  * and managed in Settings. Not shown while no setting uses the list.
  */
 export function SensitiveFieldRow({ propertyPath }: { propertyPath: readonly string[] }) {
-  const { isInUse, match } = useSensitiveFieldMatch(propertyPath);
-  const canManage = useCanChangeDataPrivacy();
+  const { isInUse, canManage, match } = useSensitiveFieldMatch(propertyPath);
 
   if (!isInUse) {
     return null;
@@ -106,8 +104,7 @@ export function SensitiveFieldNudge({
   propertyPath: readonly string[];
   className?: string;
 }) {
-  const { match } = useSensitiveFieldMatch(propertyPath);
-  const canManage = useCanChangeDataPrivacy();
+  const { canManage, match } = useSensitiveFieldMatch(propertyPath);
 
   if (!match) {
     return null;

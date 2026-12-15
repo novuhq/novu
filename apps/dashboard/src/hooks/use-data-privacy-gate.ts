@@ -25,9 +25,9 @@ export type DataPrivacyGate =
  */
 export function useDataPrivacyGate(): DataPrivacyGate {
   const isFlagOn = useFeatureFlag(FeatureFlagsKeysEnum.IS_DATA_PRIVACY_ENABLED, false);
-  const { subscription, isLoading: isLoadingSubscription } = useFetchSubscription();
-
   const isAvailable = !IS_SELF_HOSTED_CE && isFlagOn;
+  // Only Cloud has plans, and the plan matters only once Data privacy is available.
+  const { subscription, isLoading: isLoadingSubscription } = useFetchSubscription({ enabled: isAvailable && IS_CLOUD });
   const isLoadingPlan = IS_CLOUD && isLoadingSubscription;
   const apiServiceLevel = subscription?.apiServiceLevel ?? ApiServiceLevelEnum.FREE;
   const isInPlan =

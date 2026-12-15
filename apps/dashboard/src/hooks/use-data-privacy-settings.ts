@@ -6,6 +6,8 @@ import { useAuth } from '@/context/auth/hooks';
 import { requireEnvironment, useEnvironment } from '@/context/environment/hooks';
 import { QueryKeys } from '@/utils/query-keys';
 
+const SETTINGS_STALE_TIME_MS = 5 * 60 * 1000;
+
 function useDataPrivacySettingsQueryKey() {
   const { currentOrganization } = useAuth();
 
@@ -14,7 +16,9 @@ function useDataPrivacySettingsQueryKey() {
 
 /**
  * The organization's Data privacy settings, for every member. Read only while `enabled`, which the gate turns on once
- * the edition, the flag and the plan allow it. A refused read isn't retried: Data privacy stays hidden.
+ * the edition, the flag and the plan allow it. Every schema editor reads them too, so a read stays fresh for five
+ * minutes and a save replaces it. A refused read isn't retried, not even when another reader mounts: Data privacy
+ * stays hidden.
  */
 export function useDataPrivacySettings({ enabled }: { enabled: boolean }) {
   const { currentEnvironment } = useEnvironment();
@@ -30,7 +34,9 @@ export function useDataPrivacySettings({ enabled }: { enabled: boolean }) {
       return data;
     },
     enabled: enabled && !!currentEnvironment?._id && !!currentOrganization?._id,
+    staleTime: SETTINGS_STALE_TIME_MS,
     retry: false,
+    retryOnMount: false,
     meta: { showError: false },
   });
 }
