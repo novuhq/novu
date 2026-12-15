@@ -65,6 +65,24 @@ export function findSensitiveFields(value: unknown, matcher: SensitiveFieldMatch
   return matches;
 }
 
+/**
+ * The first key along a value's path that matches a sensitive field: the key itself or a parent, whose whole value is
+ * sensitive. The same match `findSensitiveFields` reports for the value, or undefined when it reports none.
+ */
+export function findSensitiveFieldInPath(
+  path: readonly SensitiveFieldPathSegment[],
+  matcher: SensitiveFieldMatcher
+): SensitiveFieldMatch | undefined {
+  for (const [index, segment] of path.entries()) {
+    const word = typeof segment === 'string' ? matcher.match(segment) : undefined;
+    if (word) {
+      return { path: path.slice(0, index + 1), word };
+    }
+  }
+
+  return undefined;
+}
+
 function collect(
   value: unknown,
   path: SensitiveFieldPathSegment[],

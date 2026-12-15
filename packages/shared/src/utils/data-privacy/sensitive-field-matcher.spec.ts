@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { createSensitiveFieldMatcher, findSensitiveFields, splitFieldName } from './sensitive-field-matcher';
+import {
+  createSensitiveFieldMatcher,
+  findSensitiveFieldInPath,
+  findSensitiveFields,
+  type SensitiveFieldPathSegment,
+  splitFieldName,
+} from './sensitive-field-matcher';
+
+const isEqual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 describe('splitFieldName', () => {
   it('splits camelCase, snake_case and kebab-case into lower-case words', () => {
@@ -107,5 +115,67 @@ describe('findSensitiveFields', () => {
     expect(findSensitiveFields(null, matcher)).toEqual([]);
     expect(findSensitiveFields(42, matcher)).toEqual([]);
     expect(findSensitiveFields({}, matcher)).toEqual([]);
+  });
+});
+
+describe('findSensitiveFieldInPath', () => {
+  const matcher = createSensitiveFieldMatcher(['otp', 'token']);
+
+  it('matches the property itself', () => {
+    expect(findSensitiveFieldInPath(['otpCode'], matcher)).toEqual({ path: ['otpCode'], word: 'otp' });
+    expect(findSensitiveFieldInPath(['user', 'resetToken'], matcher)).toEqual({
+      path: ['user', 'resetToken'],
+      word: 'token',
+    });
+  });
+
+  it('matches the first parent along the path, since a matching key holds only sensitive values', () => {
+    expect(findSensitiveFieldInPath(['otp', 'code'], matcher)).toEqual({ path: ['otp'], word: 'otp' });
+    expect(findSensitiveFieldInPath(['otp', 'resetToken'], matcher)).toEqual({ path: ['otp'], word: 'otp' });
+    expect(findSensitiveFieldInPath(['auth', 'tokens', 'otp'], matcher)).toEqual({
+      path: ['auth', 'tokens', 'otp'],
+      word: 'otp',
+    });
+  });
+
+  it('skips array indexes and the points where JSON was parsed, which have no name', () => {
+    expect(findSensitiveFieldInPath(['codes', 0, 'otp'], matcher)).toEqual({ path: ['codes', 0, 'otp'], word: 'otp' });
+    expect(findSensitiveFieldInPath(['raw', { json: true }, 'token'], matcher)).toEqual({
+      path: ['raw', { json: true }, 'token'],
+      word: 'token',
+    });
+  });
+
+  it('matches nothing when no key along the path matches, or the path is empty', () => {
+    expect(findSensitiveFieldInPath(['user', 'name'], matcher)).toBeUndefined();
+    expect(findSensitiveFieldInPath(['footprint'], matcher)).toBeUndefined();
+    expect(findSensitiveFieldInPath([], matcher)).toBeUndefined();
+    expect(findSensitiveFieldInPath(['otp'], createSensitiveFieldMatcher([]))).toBeUndefined();
+  });
+
+  it('agrees with findSensitiveFields on every value in a payload', () => {
+    const payload = {
+      otp: { code: '1', expiry: 2 },
+      user: { name: 'Maria', resetToken: 'abc', addresses: [{ city: 'Lisbon', otp: '3' }] },
+      raw: JSON.stringify({ request: { token: 'x', id: 4 } }),
+    };
+    const leaves: SensitiveFieldPathSegment[][] = [
+      ['otp', 'code'],
+      ['otp', 'expiry'],
+      ['user', 'name'],
+      ['user', 'resetToken'],
+      ['user', 'addresses', 0, 'city'],
+      ['user', 'addresses', 0, 'otp'],
+      ['raw', { json: true }, 'request', 'token'],
+      ['raw', { json: true }, 'request', 'id'],
+    ];
+    const found = findSensitiveFields(payload, matcher);
+
+    for (const leaf of leaves) {
+      const inPath = findSensitiveFieldInPath(leaf, matcher);
+      const covering = found.find((match) => match.path.every((segment, index) => isEqual(segment, leaf[index])));
+
+      expect(inPath).toEqual(covering);
+    }
   });
 });
