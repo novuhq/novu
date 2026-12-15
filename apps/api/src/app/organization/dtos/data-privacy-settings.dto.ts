@@ -25,11 +25,6 @@ export class DataPrivacyFilterDto {
   enabled: boolean;
 }
 
-export class DataPrivacyUpdatedByDto {
-  @ApiProperty({ description: 'The member’s name when they saved.' })
-  name: string;
-}
-
 export class DataPrivacySettingsDto {
   @ApiProperty({ type: DataPrivacyHideDto })
   hide: DataPrivacyHideDto;
@@ -39,15 +34,6 @@ export class DataPrivacySettingsDto {
 
   @ApiProperty({ type: [String], description: 'Words matched against field names.' })
   sensitiveFields: string[];
-
-  @ApiPropertyOptional({ type: DataPrivacyUpdatedByDto, description: 'The Owner or Admin who saved last.' })
-  updatedBy?: DataPrivacyUpdatedByDto;
-
-  @ApiPropertyOptional({ description: 'When they saved, as an ISO 8601 date.' })
-  updatedAt?: string;
-
-  @ApiProperty({ description: 'Whether RBAC is on. Hide and Filter can only be turned on with it.' })
-  isRbacEnabled: boolean;
 }
 
 export class UpdateDataPrivacyHideDto {
@@ -98,12 +84,4 @@ export class UpdateDataPrivacySettingsDto {
   @IsArray()
   @IsString({ each: true })
   sensitiveFields?: string[];
-}
-
-export class SensitiveFieldsDto {
-  @ApiProperty({
-    type: [String],
-    description: 'The sensitive fields word list. Empty while Data privacy is unavailable or no setting uses the list.',
-  })
-  words: string[];
 }

@@ -11,11 +11,7 @@ import {
   CopilotSettingsDto,
   UpdateCopilotSettingsDto,
 } from './dtos/copilot-settings.dto';
-import {
-  DataPrivacySettingsDto,
-  SensitiveFieldsDto,
-  UpdateDataPrivacySettingsDto,
-} from './dtos/data-privacy-settings.dto';
+import { DataPrivacySettingsDto, UpdateDataPrivacySettingsDto } from './dtos/data-privacy-settings.dto';
 import { IGetMyOrganizationDto } from './dtos/get-my-organization.dto';
 import { GetOrganizationSettingsDto } from './dtos/get-organization-settings.dto';
 import { OrganizationBrandingResponseDto, OrganizationResponseDto } from './dtos/organization-response.dto';
@@ -34,8 +30,6 @@ import { GetMyOrganizationCommand } from './usecases/get-my-organization/get-my-
 import { GetMyOrganization } from './usecases/get-my-organization/get-my-organization.usecase';
 import { GetOrganizationSettingsCommand } from './usecases/get-organization-settings/get-organization-settings.command';
 import { GetOrganizationSettings } from './usecases/get-organization-settings/get-organization-settings.usecase';
-import { GetSensitiveFieldsCommand } from './usecases/get-sensitive-fields/get-sensitive-fields.command';
-import { GetSensitiveFields } from './usecases/get-sensitive-fields/get-sensitive-fields.usecase';
 import { RenameOrganization } from './usecases/rename-organization/rename-organization.usecase';
 import { RenameOrganizationCommand } from './usecases/rename-organization/rename-organization-command';
 import { UpdateBrandingDetailsCommand } from './usecases/update-branding-details/update-branding-details.command';
@@ -65,8 +59,7 @@ export class EEOrganizationController {
     private getCopilotAdminsUsecase: GetCopilotAdmins,
     private getCopilotPreviousUseUsecase: GetCopilotPreviousUse,
     private getDataPrivacySettingsUsecase: GetDataPrivacySettings,
-    private updateDataPrivacySettingsUsecase: UpdateDataPrivacySettings,
-    private getSensitiveFieldsUsecase: GetSensitiveFields
+    private updateDataPrivacySettingsUsecase: UpdateDataPrivacySettings
   ) {}
 
   /**
@@ -242,27 +235,13 @@ export class EEOrganizationController {
   @ApiResponse(DataPrivacySettingsDto)
   @ApiOperation({
     summary: 'Get Data privacy settings',
+    description:
+      'Every member reads them: Authors and Viewers see them read-only, and the payload schema shows which fields match a word.',
   })
-  @RequirePermissions(PermissionsEnum.ORG_SETTINGS_READ)
+  @SkipPermissionsCheck()
   async getDataPrivacySettings(@UserSession() user: UserSessionData): Promise<DataPrivacySettingsDto> {
     return await this.getDataPrivacySettingsUsecase.execute(
       GetDataPrivacySettingsCommand.create({
-        userId: user._id,
-        organizationId: user.organizationId,
-      })
-    );
-  }
-
-  @Get('/settings/sensitive-fields')
-  @ApiResponse(SensitiveFieldsDto)
-  @ApiOperation({
-    summary: 'Get the sensitive fields word list',
-    description: 'Every member reads it: the payload schema shows which fields match a word while a setting uses them.',
-  })
-  @SkipPermissionsCheck()
-  async getSensitiveFields(@UserSession() user: UserSessionData): Promise<SensitiveFieldsDto> {
-    return await this.getSensitiveFieldsUsecase.execute(
-      GetSensitiveFieldsCommand.create({
         userId: user._id,
         organizationId: user.organizationId,
       })

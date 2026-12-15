@@ -12,7 +12,6 @@ import { GetMyOrganization } from './get-my-organization/get-my-organization.use
 import { GetOrganization } from './get-organization/get-organization.usecase';
 import { GetOrganizationSettings } from './get-organization-settings/get-organization-settings.usecase';
 import { GetOrganizations } from './get-organizations/get-organizations.usecase';
-import { GetSensitiveFields } from './get-sensitive-fields/get-sensitive-fields.usecase';
 import { AddMember } from './membership/add-member/add-member.usecase';
 import { GetMembers } from './membership/get-members/get-members.usecase';
 import { RenameOrganization } from './rename-organization/rename-organization.usecase';
@@ -69,6 +68,5 @@ export const USE_CASES = [
   GetCopilotPreviousUse,
   GetDataPrivacySettings,
   UpdateDataPrivacySettings,
-  GetSensitiveFields,
   ...getEnterpriseUsecases(),
 ];

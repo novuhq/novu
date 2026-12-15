@@ -14,7 +14,7 @@ import { expect } from 'chai';
 import sinon from 'sinon';
 
 const SETTINGS_PATH = '/v1/organizations/settings/data-privacy';
-const SENSITIVE_FIELDS_PATH = '/v1/organizations/settings/sensitive-fields';
+const RBAC_OFF_MESSAGE = 'Data privacy needs role-based access control.';
 
 const DEFAULT_SETTINGS = {
   hide: { enabled: false, payload: 'all', messageContent: true, subscriber: true },
@@ -64,17 +64,17 @@ describe('Data privacy settings - /organizations/settings/data-privacy #novu-v2'
     expect(result.modified).to.equal(1);
   }
 
-  function signInAs(role: MemberRoleEnum.ADMIN | MemberRoleEnum.AUTHOR) {
+  function signInAs(role: MemberRoleEnum.ADMIN | MemberRoleEnum.AUTHOR | MemberRoleEnum.VIEWER) {
     return session.updateEETokenClaims({ org_role: role, org_permissions: ROLE_PERMISSIONS[role] });
   }
 
   it('returns both settings off and the default words for an organization that never saved them', async () => {
     const { body } = await session.testAgent.get(SETTINGS_PATH).expect(200);
 
-    expect(body.data).to.deep.equal({ ...DEFAULT_SETTINGS, isRbacEnabled: true });
+    expect(body.data).to.deep.equal(DEFAULT_SETTINGS);
   });
 
-  it('saves Hide, Filter and the words an Owner sends, and records who saved them', async () => {
+  it('saves Hide, Filter and the words an Owner sends, and stores who saved them without returning it', async () => {
     await session.updateEETokenClaims({ firstName: 'Ada', lastName: 'Lovelace' });
     const before = Date.now();
 
@@ -87,17 +87,18 @@ describe('Data privacy settings - /organizations/settings/data-privacy #novu-v2'
       })
       .expect(200);
 
-    expect(saved.data).to.deep.include({
+    expect(saved.data).to.deep.equal({
       hide: { enabled: true, payload: 'sensitive', messageContent: true, subscriber: false },
       filter: { enabled: true },
       sensitiveFields: ['secret', 'otp', 'iban'],
-      updatedBy: { name: 'Ada Lovelace' },
-      isRbacEnabled: true,
     });
-    expect(new Date(saved.data.updatedAt).getTime()).to.be.within(before, Date.now());
 
     const { body } = await session.testAgent.get(SETTINGS_PATH).expect(200);
     expect(body.data).to.deep.equal(saved.data);
+
+    const stored = await organizationRepository.findById(session.organization._id, 'dataPrivacySettings');
+    expect(stored?.dataPrivacySettings?.updatedBy).to.deep.equal({ _userId: session.user._id, name: 'Ada Lovelace' });
+    expect(new Date(stored?.dataPrivacySettings?.updatedAt ?? 0).getTime()).to.be.within(before, Date.now());
   });
 
   it('records the change in the audit log with the settings before and after', async () => {
@@ -184,12 +185,10 @@ describe('Data privacy settings - /organizations/settings/data-privacy #novu-v2'
   it('names Novu support when Novu staff signed in as the Owner save', async () => {
     await session.updateEETokenClaims({ firstName: 'Ada', lastName: 'Lovelace', act: { sub: 'user_novu_staff' } });
 
-    const { body } = await session.testAgent
+    await session.testAgent
       .patch(SETTINGS_PATH)
       .send({ filter: { enabled: true } })
       .expect(200);
-
-    expect(body.data.updatedBy).to.deep.equal({ name: 'Novu support' });
 
     const stored = await organizationRepository.findById(session.organization._id, 'dataPrivacySettings');
     expect(stored?.dataPrivacySettings?.updatedBy).to.deep.equal({ _userId: 'user_novu_staff', name: 'Novu support' });
@@ -241,42 +240,22 @@ describe('Data privacy settings - /organizations/settings/data-privacy #novu-v2'
     });
   });
 
-  describe('an Author', () => {
-    beforeEach(async () => {
-      await signInAs(MemberRoleEnum.AUTHOR);
-    });
+  describe('an Author or a Viewer', () => {
+    for (const role of [MemberRoleEnum.AUTHOR, MemberRoleEnum.VIEWER] as const) {
+      it(`reads the settings an Owner reads, but can't save them (${role})`, async () => {
+        await storeSettings({ filter: { enabled: true }, sensitiveFields: ['otp', 'iban'] });
+        const { body: ownerView } = await session.testAgent.get(SETTINGS_PATH).expect(200);
+        await signInAs(role);
 
-    it('can neither read nor save the settings', async () => {
-      await session.testAgent.get(SETTINGS_PATH).expect(403);
-      await session.testAgent
-        .patch(SETTINGS_PATH)
-        .send({ filter: { enabled: true } })
-        .expect(403);
-    });
+        const { body } = await session.testAgent.get(SETTINGS_PATH).expect(200);
+        expect(body.data).to.deep.equal(ownerView.data);
 
-    it('gets no words while no setting uses the list', async () => {
-      await storeSettings({ hide: { enabled: true, payload: 'all' }, sensitiveFields: ['otp'] });
-
-      const { body } = await session.testAgent.get(SENSITIVE_FIELDS_PATH).expect(200);
-
-      expect(body.data).to.deep.equal({ words: [] });
-    });
-
-    it('gets the words once Filter is on', async () => {
-      await storeSettings({ filter: { enabled: true }, sensitiveFields: ['otp', 'iban'] });
-
-      const { body } = await session.testAgent.get(SENSITIVE_FIELDS_PATH).expect(200);
-
-      expect(body.data).to.deep.equal({ words: ['otp', 'iban'] });
-    });
-
-    it('gets the default words once Hide is on for sensitive fields only', async () => {
-      await storeSettings({ hide: { enabled: true, payload: 'sensitive' } });
-
-      const { body } = await session.testAgent.get(SENSITIVE_FIELDS_PATH).expect(200);
-
-      expect(body.data).to.deep.equal({ words: [...DEFAULT_SENSITIVE_FIELDS] });
-    });
+        await session.testAgent
+          .patch(SETTINGS_PATH)
+          .send({ filter: { enabled: false } })
+          .expect(403);
+      });
+    }
   });
 
   describe('while RBAC is off', () => {
@@ -284,61 +263,32 @@ describe('Data privacy settings - /organizations/settings/data-privacy #novu-v2'
       process.env.IS_RBAC_ENABLED = 'false';
     });
 
-    it('says so when the settings are read', async () => {
-      const { body } = await session.testAgent.get(SETTINGS_PATH).expect(200);
+    it('refuses to read the settings', async () => {
+      const { body } = await session.testAgent.get(SETTINGS_PATH).expect(403);
 
-      expect(body.data).to.deep.equal({ ...DEFAULT_SETTINGS, isRbacEnabled: false });
+      expect(body.message).to.equal(RBAC_OFF_MESSAGE);
     });
 
     it('refuses to turn Hide or Filter on', async () => {
-      const { body: refused } = await session.testAgent
+      const { body } = await session.testAgent
         .patch(SETTINGS_PATH)
-        .send({ hide: { enabled: true } })
-        .expect(403);
-      expect(refused.message).to.equal('Hide and Filter need role-based access control. Turn it on to use them.');
-      await session.testAgent
-        .patch(SETTINGS_PATH)
-        .send({ filter: { enabled: true } })
+        .send({ hide: { enabled: true }, filter: { enabled: true } })
         .expect(403);
 
-      const { body } = await session.testAgent.get(SETTINGS_PATH).expect(200);
-      expect(body.data).to.deep.include({ hide: DEFAULT_SETTINGS.hide, filter: DEFAULT_SETTINGS.filter });
+      expect(body.message).to.equal(RBAC_OFF_MESSAGE);
     });
 
-    it('turns Hide and Filter off and saves the words', async () => {
+    it('refuses even to turn them off', async () => {
       await storeSettings({ hide: { enabled: true }, filter: { enabled: true } });
 
       const { body } = await session.testAgent
         .patch(SETTINGS_PATH)
-        .send({ hide: { enabled: false }, filter: { enabled: false }, sensitiveFields: ['otp'] })
-        .expect(200);
-
-      expect(body.data).to.deep.include({
-        hide: { ...DEFAULT_SETTINGS.hide, enabled: false },
-        filter: { enabled: false },
-        sensitiveFields: ['otp'],
-        isRbacEnabled: false,
-      });
-    });
-
-    it('saves nothing while Hide or Filter stays on', async () => {
-      await storeSettings({ filter: { enabled: true } });
-
-      await session.testAgent
-        .patch(SETTINGS_PATH)
-        .send({ sensitiveFields: ['otp'] })
+        .send({ hide: { enabled: false }, filter: { enabled: false } })
         .expect(403);
+      expect(body.message).to.equal(RBAC_OFF_MESSAGE);
 
-      const { body } = await session.testAgent.get(SETTINGS_PATH).expect(200);
-      expect(body.data.sensitiveFields).to.deep.equal([...DEFAULT_SENSITIVE_FIELDS]);
-    });
-
-    it('gives no words to anyone', async () => {
-      await storeSettings({ filter: { enabled: true } });
-
-      const { body } = await session.testAgent.get(SENSITIVE_FIELDS_PATH).expect(200);
-
-      expect(body.data).to.deep.equal({ words: [] });
+      const stored = await organizationRepository.findById(session.organization._id, 'dataPrivacySettings');
+      expect(stored?.dataPrivacySettings).to.deep.equal({ hide: { enabled: true }, filter: { enabled: true } });
     });
   });
 
@@ -356,14 +306,6 @@ describe('Data privacy settings - /organizations/settings/data-privacy #novu-v2'
         .send({ filter: { enabled: false } })
         .expect(403);
     });
-
-    it('gives no words', async () => {
-      await storeSettings({ filter: { enabled: true } });
-
-      const { body } = await session.testAgent.get(SENSITIVE_FIELDS_PATH).expect(200);
-
-      expect(body.data).to.deep.equal({ words: [] });
-    });
   });
 
   describe('outside the Enterprise plan', () => {
@@ -379,14 +321,6 @@ describe('Data privacy settings - /organizations/settings/data-privacy #novu-v2'
         .patch(SETTINGS_PATH)
         .send({ filter: { enabled: true } })
         .expect(402);
-    });
-
-    it('gives no words', async () => {
-      await storeSettings({ filter: { enabled: true } });
-
-      const { body } = await session.testAgent.get(SENSITIVE_FIELDS_PATH).expect(200);
-
-      expect(body.data).to.deep.equal({ words: [] });
     });
   });
 

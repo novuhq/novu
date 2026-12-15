@@ -1,9 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { checkDataPrivacyAccess, DataPrivacyAccessEnum, FeatureFlagsService } from '@novu/application-generic';
+import { assertDataPrivacyEnabled, FeatureFlagsService } from '@novu/application-generic';
 import { CommunityOrganizationRepository } from '@novu/dal';
+import { resolveDataPrivacySettings } from '@novu/shared';
 import { DataPrivacySettingsDto } from '../../dtos/data-privacy-settings.dto';
-import { mapDataPrivacySettingsToDto } from '../../dtos/dto.mapper';
-import { assertDataPrivacySettingsAvailable } from '../../utils/data-privacy-access';
 import { GetDataPrivacySettingsCommand } from './get-data-privacy-settings.command';
 
 @Injectable()
@@ -14,11 +13,10 @@ export class GetDataPrivacySettings {
   ) {}
 
   async execute(command: GetDataPrivacySettingsCommand): Promise<DataPrivacySettingsDto> {
-    const access = await checkDataPrivacyAccess(
+    await assertDataPrivacyEnabled(
       { featureFlagsService: this.featureFlagsService, organizationRepository: this.organizationRepository },
       { organizationId: command.organizationId, userId: command.userId }
     );
-    assertDataPrivacySettingsAvailable(access);
 
     // From the primary, so a read right after a save sees it.
     const organization = await this.organizationRepository.findOne(
@@ -31,6 +29,6 @@ export class GetDataPrivacySettings {
       throw new NotFoundException('Organization not found');
     }
 
-    return mapDataPrivacySettingsToDto(organization.dataPrivacySettings, access === DataPrivacyAccessEnum.ENABLED);
+    return resolveDataPrivacySettings(organization.dataPrivacySettings);
   }
 }

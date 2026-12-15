@@ -1,9 +1,8 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   AnalyticsService,
   AuditLogService,
-  checkDataPrivacyAccess,
-  DataPrivacyAccessEnum,
+  assertDataPrivacyEnabled,
   FeatureFlagsService,
 } from '@novu/application-generic';
 import { CommunityOrganizationRepository } from '@novu/dal';
@@ -15,8 +14,6 @@ import {
   validateSensitiveFields,
 } from '@novu/shared';
 import { DataPrivacySettingsDto } from '../../dtos/data-privacy-settings.dto';
-import { mapDataPrivacySettingsToDto } from '../../dtos/dto.mapper';
-import { assertDataPrivacySettingsAvailable } from '../../utils/data-privacy-access';
 import { getUserName } from '../../utils/get-user-name';
 import { UpdateDataPrivacySettingsCommand } from './update-data-privacy-settings.command';
 
@@ -30,12 +27,10 @@ export class UpdateDataPrivacySettings {
   ) {}
 
   async execute(command: UpdateDataPrivacySettingsCommand): Promise<DataPrivacySettingsDto> {
-    const access = await checkDataPrivacyAccess(
+    await assertDataPrivacyEnabled(
       { featureFlagsService: this.featureFlagsService, organizationRepository: this.organizationRepository },
       { organizationId: command.organizationId, userId: command.userId }
     );
-    assertDataPrivacySettingsAvailable(access);
-    const isRbacEnabled = access === DataPrivacyAccessEnum.ENABLED;
 
     const wordsError = command.sensitiveFields && validateSensitiveFields(command.sensitiveFields);
     if (wordsError) {
@@ -53,11 +48,12 @@ export class UpdateDataPrivacySettings {
       throw new NotFoundException('Organization not found');
     }
 
+    const before = resolveDataPrivacySettings(organization.dataPrivacySettings);
+
     if (!command.hide && !command.filter && !command.sensitiveFields) {
-      return mapDataPrivacySettingsToDto(organization.dataPrivacySettings, isRbacEnabled);
+      return before;
     }
 
-    const before = resolveDataPrivacySettings(organization.dataPrivacySettings);
     const after: DataPrivacySettings = {
       hide: {
         enabled: command.hide?.enabled ?? before.hide.enabled,
@@ -70,12 +66,6 @@ export class UpdateDataPrivacySettings {
       },
       sensitiveFields: command.sensitiveFields ?? before.sensitiveFields,
     };
-
-    // Without RBAC every member can read the API key, so Hide and Filter would protect nothing. They can still be
-    // turned off, with the words; nothing else saves while either stays on.
-    if (!isRbacEnabled && (after.hide.enabled || after.filter.enabled)) {
-      throw new ForbiddenException('Hide and Filter need role-based access control. Turn it on to use them.');
-    }
 
     // The whole settings are written: the dashboard sends the whole form, so the last save wins.
     const saved = await this.organizationRepository.findOneAndUpdate(
@@ -111,7 +101,7 @@ export class UpdateDataPrivacySettings {
       wordsRemoved: countMissing(before.sensitiveFields, after.sensitiveFields),
     });
 
-    return mapDataPrivacySettingsToDto(saved.dataPrivacySettings, isRbacEnabled);
+    return resolveDataPrivacySettings(saved.dataPrivacySettings);
   }
 }
 
