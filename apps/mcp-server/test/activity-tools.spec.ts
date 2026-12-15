@@ -234,7 +234,9 @@ describe("get_workflow_runs", () => {
 		);
 
 		const query = api.urls[0].searchParams;
-		expect(query.getAll("contextKeys")).toEqual(["tenant:acme", "region:eu"]);
+		// The API matches contexts exactly, so the tool keeps runs with all of them itself.
+		expect(query.has("contextKeys")).toBe(false);
+		expect(query.get("limit")).toBe("50");
 		expect(query.getAll("severity")).toEqual(["high", "none"]);
 		expect(query.get("subscriptionId")).toBe("sub_1");
 		expect(query.get("topicKey")).toBe("news");
@@ -253,6 +255,35 @@ describe("get_workflow_runs", () => {
 		expect(link.searchParams.getAll("contextKeys")).toEqual(["tenant:acme", "region:eu"]);
 		expect(link.searchParams.get("severity")).toBe("high,none");
 		expect(link.searchParams.get("subscriptionId")).toBe("sub_1");
+	});
+
+	it("keeps runs with all of the contexts asked for, also when they have more", async () => {
+		fakeApi(
+			path(
+				"/v1/notifications",
+				page([
+					notification({ _id: "6750a1b2c3d4e5f607182941", contextKeys: ["tenant:acme"] }),
+					notification({
+						_id: "6750a1b2c3d4e5f607182942",
+						contextKeys: ["region:eu", "tenant:acme"],
+					}),
+					notification({
+						_id: "6750a1b2c3d4e5f607182943",
+						contextKeys: ["tenant:other"],
+					}),
+					notification({ _id: "6750a1b2c3d4e5f607182944" }),
+				]),
+			),
+		);
+
+		const result = output(
+			await callTool(await client(), "get_workflow_runs", { contextKeys: ["tenant:acme"] }),
+		);
+
+		expect(result.runs.map((run: Json) => run.id)).toEqual([
+			"6750a1b2c3d4e5f607182941",
+			"6750a1b2c3d4e5f607182942",
+		]);
 	});
 
 	it("filters and links runs without a context, and runs with a tool step", async () => {
@@ -328,19 +359,25 @@ describe("get_workflow_runs", () => {
 		]);
 	});
 
-	it("returns next as a cursor for the following page", async () => {
+	it("returns next as a cursor for the following page, ending where the first page ended", async () => {
+		vi.useFakeTimers({ now: new Date("2026-12-15T10:00:00.000Z"), toFake: ["Date"] });
 		const api = fakeApi(
 			path("/v1/notifications", page([notification(), notification()], true, 0, 2)),
 		);
 
 		const first = output(await callTool(await client(), "get_workflow_runs", { limit: 2 }));
-		expect(first.next).toBe("2.1.0");
+		expect(api.urls[0].searchParams.get("before")).toBe("2026-12-15T10:00:00.000Z");
+		expect(first.next).toBe(`2.1.0.${Date.parse("2026-12-15T10:00:00.000Z")}`);
 		expect(api.urls).toHaveLength(1);
 
+		// Runs created since the first page don't shift the next one.
+		vi.setSystemTime(new Date("2026-12-15T10:05:00.000Z"));
 		await callTool(await client(), "get_workflow_runs", { cursor: first.next, limit: 2 });
+		vi.useRealTimers();
 
 		expect(api.urls[1].searchParams.get("page")).toBe("1");
 		expect(api.urls[1].searchParams.get("limit")).toBe("2");
+		expect(api.urls[1].searchParams.get("before")).toBe("2026-12-15T10:00:00.000Z");
 	});
 
 	it("filters by status in pages of 50, resuming inside a page from its cursor", async () => {
@@ -363,7 +400,7 @@ describe("get_workflow_runs", () => {
 		expect(api.urls[0].searchParams.get("limit")).toBe("50");
 		expect(api.urls[0].searchParams.has("statuses")).toBe(false);
 		expect(first.runs.map((run: Json) => run.id)).toEqual(["6750a1b2c3d4e5f60718293a"]);
-		expect(first.next).toBe("50.0.2");
+		expect(first.next).toMatch(/^50\.0\.2\.\d+$/);
 
 		const second = output(
 			await callTool(await client(), "get_workflow_runs", {
@@ -390,7 +427,7 @@ describe("get_workflow_runs", () => {
 
 		expect(api.urls).toHaveLength(10);
 		expect(result.runs).toEqual([]);
-		expect(result.next).toBe("50.10.0");
+		expect(result.next).toMatch(/^50\.10\.0\.\d+$/);
 		expect(result.note).toBe(
 			"Scanned 500 runs and stopped at the cap of 500. Pass next as cursor to scan older runs.",
 		);

@@ -34,12 +34,12 @@ const [GET_WORKFLOW_RUNS, GET_WORKFLOW_RUN, GET_TRIGGER_REQUESTS] = ACTIVITY_TOO
 const READ_ONLY = { destructiveHint: false, openWorldHint: false, readOnlyHint: true } as const;
 
 const DEFAULT_RUNS_LIMIT = 10;
-// A statuses filter is applied here, not by the API, so runs are read in pages of 50, at most 500 per call.
+// Statuses and contexts are filtered here, not by the API, so runs are read in pages of 50, at most 500 per call.
 const RUNS_SCAN_PAGE_SIZE = 50;
 const RUNS_SCAN_CAP = 500;
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
-// `<page size>.<page>.<runs of that page already returned>`
-const RUNS_CURSOR = /^(\d{1,3})\.(\d{1,6})\.(\d{1,3})$/;
+// `<page size>.<page>.<runs of that page already returned>.<search's createdBefore, epoch ms>`
+const RUNS_CURSOR = /^(\d{1,3})\.(\d{1,6})\.(\d{1,3})\.(\d{1,15})$/;
 const DEFAULT_REQUESTS_LIMIT = 20;
 const RUN_REQUESTS_LIMIT = 5;
 // The API matches transactionId as a substring, so fetch more and keep the exact matches.
@@ -65,7 +65,7 @@ const getWorkflowRunsSchema = z.object({
 		.array(z.string())
 		.optional()
 		.describe(
-			'Only runs with all of these contexts, as type:id (e.g. tenant:acme); [""] for runs without a context',
+			'Only runs with all of these contexts, as type:id (e.g. tenant:acme); [""] for runs without a context. Scans at most 500 runs per call',
 		),
 	createdAfter: isoDate("Only runs created at or after this ISO 8601 date"),
 	createdBefore: isoDate("Only runs created at or before this ISO 8601 date"),
@@ -176,20 +176,31 @@ async function listInsideRetention(
 	};
 }
 
-type RunsPosition = { page: number; pageSize: number; skip: number };
+/**
+ * Where a search of runs stands. `before` pins the search's end, so runs created after the first page don't shift
+ * later pages.
+ */
+type RunsPosition = { before: number; page: number; pageSize: number; skip: number };
 
-function encodeRunsCursor({ page, pageSize, skip }: RunsPosition): string {
-	return `${pageSize}.${page}.${skip}`;
+function encodeRunsCursor({ before, page, pageSize, skip }: RunsPosition): string {
+	return `${pageSize}.${page}.${skip}.${before}`;
 }
 
 /** The position a `next` cursor points at, or undefined for anything else (such as a cursor of an older version). */
 function decodeRunsCursor(cursor: string): RunsPosition | undefined {
 	const match = RUNS_CURSOR.exec(cursor);
 	if (!match) return undefined;
-	const [pageSize, page, skip] = match.slice(1).map(Number);
+	const [pageSize, page, skip, before] = match.slice(1).map(Number);
 	if (pageSize < 1 || pageSize > RUNS_SCAN_PAGE_SIZE || skip >= pageSize) return undefined;
 
-	return { page, pageSize, skip };
+	return { before, page, pageSize, skip };
+}
+
+/** Whether a notification has every one of these contexts, as `get_workflow_runs` has always matched them. */
+function hasAllContexts(notification: Record<string, unknown>, contextKeys: string[]): boolean {
+	const own = Array.isArray(notification.contextKeys) ? notification.contextKeys : [];
+
+	return contextKeys.every((key) => own.includes(key));
 }
 
 function json(value: unknown): ApiResponse {
@@ -271,15 +282,26 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 					status: 400,
 				});
 			}
-			// A cursor keeps its page size, so its page index still points at the same runs.
-			const pageSize = position?.pageSize ?? (statuses ? RUNS_SCAN_PAGE_SIZE : limit);
+			/*
+			 * `/v1/notifications` matches contexts exactly, so runs with all of these contexts and more are filtered here.
+			 * `[""]` (runs without a context) is an exact match, so the API filters that.
+			 */
+			const contextKeys = input.contextKeys?.filter((key) => key !== "");
+			const withContexts = contextKeys?.length ? contextKeys : undefined;
+			const isFilteredHere = Boolean(statuses || withContexts);
+			// A cursor keeps its page size and end, so its page index still points at the same runs.
+			const pageSize = position?.pageSize ?? (isFilteredHere ? RUNS_SCAN_PAGE_SIZE : limit);
+			const before = position
+				? new Date(position.before).toISOString()
+				: (input.createdBefore ?? new Date().toISOString());
+			const beforeMs = Date.parse(before);
 
 			const listPage = (page: number, after: string | undefined) => {
 				const query = NovuApiUtils.buildQueryParams({
 					after,
-					before: input.createdBefore,
+					before,
 					channels: input.channels,
-					contextKeys: input.contextKeys,
+					contextKeys: withContexts ? undefined : input.contextKeys,
 					limit: pageSize,
 					page,
 					severity: input.severity,
@@ -319,11 +341,13 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 				let index = skip;
 				for (; index < rows.length && matches.length < limit; index++) {
 					scanned++;
-					if (!statuses || statuses.has(runStatus(rows[index])))
-						matches.push(rows[index]);
+					const row = rows[index];
+					if (statuses && !statuses.has(runStatus(row))) continue;
+					if (withContexts && !hasAllContexts(row, withContexts)) continue;
+					matches.push(row);
 				}
 				if (index < rows.length) {
-					next = encodeRunsCursor({ page, pageSize, skip: index });
+					next = encodeRunsCursor({ before: beforeMs, page, pageSize, skip: index });
 					break;
 				}
 				if (rows.length === 0 || asRecord(result.data)?.hasMore !== true) break;
@@ -331,7 +355,7 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 				page++;
 				skip = 0;
 				if (matches.length >= limit || scanned >= RUNS_SCAN_CAP) {
-					next = encodeRunsCursor({ page, pageSize, skip: 0 });
+					next = encodeRunsCursor({ before: beforeMs, page, pageSize, skip: 0 });
 					break;
 				}
 			}
@@ -339,7 +363,7 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 			const searched = { ...input, createdAfter };
 			const runs = matches.map(toRunSummary);
 			const scanNote =
-				statuses && next && runs.length < limit
+				isFilteredHere && next && runs.length < limit
 					? `Scanned ${scanned} runs and stopped at the cap of ${RUNS_SCAN_CAP}. Pass next as cursor to scan older runs.`
 					: undefined;
 
