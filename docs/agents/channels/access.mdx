@@ -202,7 +202,7 @@ To switch back to `open` or `restricted`, send only `subscriberAccess`. Novu del
 </Warning>
 
 <Note>
-  Rule mode needs the subscriber tokens feature. On a self-hosted deployment that turns it off with `IS_SUBSCRIBER_TOKENS_ENABLED=false`, the dashboard shows the older **Accept messages from anonymous** switch, and the API refuses `rule` with `403 subscriber_tokens_disabled`. An agent that is already in rule mode then refuses every message until you choose another mode.
+  Rule mode needs the subscriber tokens feature. If subscriber tokens aren't turned on for your organization, the dashboard shows the older **Accept messages from anonymous** switch, and the API refuses `rule` with `403 subscriber_tokens_disabled`. An agent that is already in rule mode then refuses every message until you choose another mode.
 </Note>
 
 ## Write an access rule

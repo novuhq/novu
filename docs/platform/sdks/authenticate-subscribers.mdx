@@ -1080,16 +1080,12 @@ To change the setting, you need permission to edit environments. To see the logi
 
 In a Production environment that doesn't require tokens yet, members who can edit environments see a banner on every page except **API Keys**: "Switch the {environment} environment to new subscriber tokens, a more secure way to keep your users' notifications private." When every Inbox login of the last 30 days used a token, the banner says your app is ready. **Review setting** opens **API Keys**. Dismissing the banner hides it for you in this browser only.
 
-### Self-hosted Novu
-
-On a self-hosted deployment, the API signs tokens with its own key, and the same rules apply. See [Subscriber tokens on self-hosted Novu](/community/self-hosting-novu/subscriber-tokens).
-
 ## Errors
 
 | Status | Error | Where | Meaning | Fix |
 | --- | --- | --- | --- | --- |
 | `422` | Validation error | Token request | The body has an unknown field, a bad value, or `topic` combined with login fields. | Send only the fields in the [field table](#create-a-token-in-your-server-language). |
-| `403` | `subscriber_tokens_disabled` | Token request, new session | Subscriber tokens aren't turned on for your organization or deployment yet. | On Novu Cloud, contact Novu support to get access. On self-hosted Novu, see [Subscriber tokens on self-hosted Novu](/community/self-hosting-novu/subscriber-tokens). |
+| `403` | `subscriber_tokens_disabled` | Token request, new session | Subscriber tokens aren't turned on for your organization yet. | Contact Novu support to get access. |
 | `403` | `subscriber_token_required` | New session | The environment requires signed subscriber tokens, and the browser sent no token. A valid HMAC hash doesn't help. The SDK logs `[Novu] Inbox session refused.` and returns a `SubscriberTokenRequiredError`. See [When Novu refuses a session without a token](#when-novu-refuses-a-session-without-a-token). | Pass `tokenEndpoint` or `getToken`. |
 | `401` | `subscriber_token_required` | Any request on an existing session | The environment now requires tokens, and the session started without one. | Reload the page with a version of your app that uses tokens. |
 | `401` | `subscriber_token_invalid` | New session | The token is malformed, was signed for another environment, or isn't a login token. | Create the token with the secret key of the same environment as the `applicationIdentifier`. |
@@ -1112,9 +1108,6 @@ While **Require signed subscriber tokens** is on, Novu also refuses the legacy `
   </Card>
   <Card title="Prepare for production" href="/platform/inbox/prepare-for-production">
     Check your environment and keys before you deploy the Inbox.
-  </Card>
-  <Card title="Self-hosted Novu" href="/community/self-hosting-novu/subscriber-tokens">
-    Manage signing keys on your own deployment.
   </Card>
   <Card title="Create a subscriber token" href="/api-reference/subscribers/create-a-subscriber-token">
     The API reference for the token endpoint.
