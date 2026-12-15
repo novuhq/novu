@@ -3,10 +3,11 @@ import { z } from "zod";
 import type { ApiResponse } from "../types";
 import {
 	asRecord,
-	asString,
 	hasTransactionId,
 	listRows,
 	matchTriggerRequest,
+	type RunStatus,
+	runStatus,
 	TRIGGER_ROUTES_FILTER,
 	TRIGGER_URL_PATTERNS,
 	toRunDetail,
@@ -33,6 +34,12 @@ const [GET_WORKFLOW_RUNS, GET_WORKFLOW_RUN, GET_TRIGGER_REQUESTS] = ACTIVITY_TOO
 const READ_ONLY = { destructiveHint: false, openWorldHint: false, readOnlyHint: true } as const;
 
 const DEFAULT_RUNS_LIMIT = 10;
+// A statuses filter is applied here, not by the API, so runs are read in pages of 50, at most 500 per call.
+const RUNS_SCAN_PAGE_SIZE = 50;
+const RUNS_SCAN_CAP = 500;
+const OBJECT_ID = /^[a-f0-9]{24}$/i;
+// `<page size>.<page>.<runs of that page already returned>`
+const RUNS_CURSOR = /^(\d{1,3})\.(\d{1,6})\.(\d{1,3})$/;
 const DEFAULT_REQUESTS_LIMIT = 20;
 const RUN_REQUESTS_LIMIT = 5;
 // The API matches transactionId as a substring, so fetch more and keep the exact matches.
@@ -72,7 +79,7 @@ const getWorkflowRunsSchema = z.object({
 		.array(z.enum(["processing", "completed", "error"]))
 		.optional()
 		.describe(
-			"Only runs with one of these statuses. A run with a failed step can stay processing, so to find failed runs omit this and check step statuses",
+			"Only runs with one of these statuses: processing while a step is pending, queued, running or delayed; error once every step ended and one failed; otherwise completed. Scans at most 500 runs per call",
 		),
 	subscriberId: z.string().optional().describe("Only runs for this subscriberId"),
 	subscriptionId: z
@@ -169,6 +176,22 @@ async function listInsideRetention(
 	};
 }
 
+type RunsPosition = { page: number; pageSize: number; skip: number };
+
+function encodeRunsCursor({ page, pageSize, skip }: RunsPosition): string {
+	return `${pageSize}.${page}.${skip}`;
+}
+
+/** The position a `next` cursor points at, or undefined for anything else (such as a cursor of an older version). */
+function decodeRunsCursor(cursor: string): RunsPosition | undefined {
+	const match = RUNS_CURSOR.exec(cursor);
+	if (!match) return undefined;
+	const [pageSize, page, skip] = match.slice(1).map(Number);
+	if (pageSize < 1 || pageSize > RUNS_SCAN_PAGE_SIZE || skip >= pageSize) return undefined;
+
+	return { page, pageSize, skip };
+}
+
 function json(value: unknown): ApiResponse {
 	return { content: [{ text: JSON.stringify(value), type: "text" }] };
 }
@@ -236,37 +259,89 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 				: undefined;
 			if (workflow && "error" in workflow) return workflow.error;
 
-			const listRuns = (createdAfter: string | undefined) => {
+			const limit = input.limit ?? DEFAULT_RUNS_LIMIT;
+			const statuses = input.statuses?.length
+				? new Set<RunStatus>(input.statuses)
+				: undefined;
+			const position =
+				input.cursor === undefined ? undefined : decodeRunsCursor(input.cursor);
+			if (input.cursor !== undefined && !position) {
+				return ToolFactory.errorResult({
+					message: `Error: cursor "${input.cursor}" is not a next value from ${GET_WORKFLOW_RUNS}, or it is from an older version of this tool. Call ${GET_WORKFLOW_RUNS} again without cursor to start from the newest run.`,
+					status: 400,
+				});
+			}
+			// A cursor keeps its page size, so its page index still points at the same runs.
+			const pageSize = position?.pageSize ?? (statuses ? RUNS_SCAN_PAGE_SIZE : limit);
+
+			const listPage = (page: number, after: string | undefined) => {
 				const query = NovuApiUtils.buildQueryParams({
+					after,
+					before: input.createdBefore,
 					channels: input.channels,
 					contextKeys: input.contextKeys,
-					createdGte: createdAfter,
-					createdLte: input.createdBefore,
-					cursor: input.cursor,
-					limit: input.limit ?? DEFAULT_RUNS_LIMIT,
+					limit: pageSize,
+					page,
 					severity: input.severity,
-					statuses: input.statuses,
 					subscriberIds: input.subscriberId,
 					subscriptionId: input.subscriptionId,
+					templates: workflow?.id,
 					topicKey: input.topicKey,
-					transactionIds: input.transactionId,
-					workflowIds: workflow?.id,
+					transactionId: input.transactionId,
 				});
 
 				return ToolFactory.callApi(context, {
-					endpoint: `/v1/activity/workflow-runs?${query}`,
+					endpoint: `/v1/notifications?${query}`,
 					method: "GET",
 					unwrapData: false,
 				});
 			};
-			const { createdAfter, note, result } = await listInsideRetention(
-				input.createdAfter,
-				listRuns,
-			);
-			if (!result.ok) return activityListError("list workflow runs", result);
+
+			let page = position?.page ?? 0;
+			let skip = position?.skip ?? 0;
+			let createdAfter = input.createdAfter;
+			let retentionNote: string | undefined;
+			let next: string | null = null;
+			let scanned = 0;
+			const matches: Record<string, unknown>[] = [];
+
+			for (;;) {
+				// Once a page falls back to the window's start, later pages search from there too.
+				const listed = await listInsideRetention(createdAfter, (after) =>
+					listPage(page, after),
+				);
+				createdAfter = listed.createdAfter;
+				retentionNote ??= listed.note;
+				const { result } = listed;
+				if (!result.ok) return activityListError("list workflow runs", result);
+
+				const rows = listRows(result.data);
+				let index = skip;
+				for (; index < rows.length && matches.length < limit; index++) {
+					scanned++;
+					if (!statuses || statuses.has(runStatus(rows[index])))
+						matches.push(rows[index]);
+				}
+				if (index < rows.length) {
+					next = encodeRunsCursor({ page, pageSize, skip: index });
+					break;
+				}
+				if (rows.length === 0 || asRecord(result.data)?.hasMore !== true) break;
+
+				page++;
+				skip = 0;
+				if (matches.length >= limit || scanned >= RUNS_SCAN_CAP) {
+					next = encodeRunsCursor({ page, pageSize, skip: 0 });
+					break;
+				}
+			}
 
 			const searched = { ...input, createdAfter };
-			const runs = listRows(result.data).map(toRunSummary);
+			const runs = matches.map(toRunSummary);
+			const scanNote =
+				statuses && next && runs.length < limit
+					? `Scanned ${scanned} runs and stopped at the cap of ${RUNS_SCAN_CAP}. Pass next as cursor to scan older runs.`
+					: undefined;
 
 			return json({
 				dashboardPath: workflowRunsDashboardPath({ ...searched, workflowId: workflow?.id }),
@@ -284,9 +359,13 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 					workflowId: workflow?.id,
 					workflowIdentifier: workflow?.identifier,
 				},
-				next: asString(asRecord(result.data)?.next) ?? null,
+				next,
 				note:
-					[note, runs.length === 0 ? emptyRunsNote(searched) : undefined]
+					[
+						retentionNote,
+						runs.length === 0 && !next ? emptyRunsNote(searched) : undefined,
+						scanNote,
+					]
 						.filter(Boolean)
 						.join(" ") || undefined,
 				runs,
@@ -299,10 +378,18 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 
 	ToolFactory.createTool(server, accessors, {
 		annotations: READ_ONLY,
-		description: `Get one workflow run: each step's status, error code and message, and the execution details that explain the outcome (provider responses trimmed to status and error fields), plus the trigger request for its transactionId. Use a run id from ${GET_WORKFLOW_RUNS}.`,
+		description: `Get one workflow run: each step's status and error message, and the execution details that explain the outcome (provider responses trimmed to status and error fields), plus the trigger request for its transactionId. Use a run id from ${GET_WORKFLOW_RUNS}.`,
 		handler: async (input, context) => {
+			// A run id is its notification's database id; anything else can't be a run.
+			if (!OBJECT_ID.test(input.workflowRunId)) {
+				return ToolFactory.errorResult({
+					message: `Error: Workflow run ${input.workflowRunId} not found. Use a run id from ${GET_WORKFLOW_RUNS}.`,
+					status: 404,
+				});
+			}
+
 			const result = await ToolFactory.callApi(context, {
-				endpoint: `/v1/activity/workflow-runs/${encodeURIComponent(input.workflowRunId)}`,
+				endpoint: `/v1/notifications/${encodeURIComponent(input.workflowRunId)}`,
 				method: "GET",
 			});
 			if (!result.ok) {
