@@ -10,12 +10,13 @@ const JWT_SECRET = 'subscriber-session-verifier-spec-secret';
 const claims = { _id: 'sub-id', subscriberId: 'sub', organizationId: 'org', environmentId: 'env' };
 
 describe('SubscriberSessionVerifier without API_ROOT_URL', () => {
-  const savedEnv = { API_ROOT_URL: process.env.API_ROOT_URL, JWT_SECRET: process.env.JWT_SECRET };
+  let savedEnv: Record<string, string | undefined>;
   let warn: sinon.SinonStub;
   let error: sinon.SinonStub;
   let verifier: SubscriberSessionVerifier;
 
   beforeEach(() => {
+    savedEnv = { API_ROOT_URL: process.env.API_ROOT_URL, JWT_SECRET: process.env.JWT_SECRET };
     delete process.env.API_ROOT_URL;
     process.env.JWT_SECRET = JWT_SECRET;
     warn = sinon.stub(Logger, 'warn');
