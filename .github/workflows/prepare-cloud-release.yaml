@@ -14,15 +14,29 @@ on:
 jobs:
   prepare-cloud-release:
     runs-on: ubuntu-latest
+    # Branch pushes, PR creation, closing superseded PRs and auto-merge all use
+    # the release GitHub App token below, not GITHUB_TOKEN. This lets the
+    # "Allow GitHub Actions to create and approve pull requests" setting stay
+    # off, and makes the release PR trigger the usual pull_request workflows.
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     timeout-minutes: 10
     steps:
+      - name: Create release GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Checkout repo
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
           fetch-depth: 0
+          # git push below authenticates with the App token persisted here.
+          token: ${{ steps.app-token.outputs.token }}
 
       - name: Configure git user
         run: |
@@ -59,7 +73,7 @@ jobs:
       - name: Create Novu Cloud hotfix branch
         if: ${{ steps.output-variables.outputs.release_type == 'hotfix' }}
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR_NUMBERS: ${{ steps.output-variables.outputs.pr_numbers }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
@@ -131,7 +145,7 @@ jobs:
       - name: Create Novu Cloud release PR
         id: create-pr
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR_NUMBERS: ${{ steps.output-variables.outputs.pr_numbers }}
         run: |
           if [ "${{ steps.output-variables.outputs.release_type }}" = "hotfix" ]; then
@@ -150,7 +164,7 @@ jobs:
         id: close-existing-prs
         if: ${{ steps.create-pr.outputs.pr_url != '' }}
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           NEW_BRANCH: ${{ steps.output-variables.outputs.branch_name }}
         run: |
           gh pr list --base prod --state open --json number,headRefName | \
@@ -168,7 +182,7 @@ jobs:
         run: |
           gh pr merge --auto -m ${{steps.create-pr.outputs.pr_url}}
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
 
       # Only clean up the branch when no release PR was created for it. Once the
       # PR exists it must survive later failures (superseded-PR cleanup,

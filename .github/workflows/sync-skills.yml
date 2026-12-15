@@ -27,9 +27,10 @@ on:
   repository_dispatch:
     types: [skills-updated]
 
+# The sync PR is pushed and opened with the release GitHub App token, so
+# GITHUB_TOKEN only needs to read the repository.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: sync-skills
@@ -63,10 +64,19 @@ jobs:
           chmod +x scripts/sync-skills.sh
           scripts/sync-skills.sh
 
+      - name: Create release GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Create or update pull request
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
-          token: ${{ secrets.SKILLS_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
           base: ${{ steps.resolve.outputs.base }}
           branch: chore/sync-agent-skills
           delete-branch: true
