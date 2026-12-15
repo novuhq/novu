@@ -30,7 +30,7 @@ const JSON_SEGMENT: SensitiveFieldJsonSegment = { json: true };
 export function splitFieldName(name: string): string[] {
   return name
     .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .replace(/([A-Z])(?=[A-Z][a-z])/g, '$1 ')
     .replace(/([A-Za-z])([0-9])/g, '$1 $2')
     .replace(/([0-9])([A-Za-z])/g, '$1 $2')
     .split(/[^A-Za-z0-9]+/)
@@ -50,9 +50,16 @@ export function createSensitiveFieldMatcher(words: readonly string[]): Sensitive
         return undefined;
       }
 
-      const runs = getJoinedRuns(splitFieldName(fieldName));
+      const parts = splitFieldName(fieldName);
+      const joined = parts.join('');
+      const boundaries = new Set([0]);
+      let offset = 0;
+      for (const part of parts) {
+        offset += part.length;
+        boundaries.add(offset);
+      }
 
-      return entries.find((entry) => runs.has(entry.joined))?.word;
+      return entries.find((entry) => isRunOfWords(joined, entry.joined, boundaries))?.word;
     },
   };
 }
@@ -102,7 +109,9 @@ function collect(
   }
 
   if (Array.isArray(value)) {
-    value.forEach((item, index) => collect(item, [...path, index], matcher, matches));
+    value.forEach((item, index) => {
+      collect(item, [...path, index], matcher, matches);
+    });
 
     return;
   }
@@ -137,18 +146,17 @@ function parseJsonContainer(value: string): object | undefined {
   }
 }
 
-/** Every run of adjacent words, written together: for user, api, key that's `user`, `userapi`, `userapikey`, `api`, `apikey` and `key`. */
-function getJoinedRuns(parts: string[]): Set<string> {
-  const runs = new Set<string>();
-
-  for (let start = 0; start < parts.length; start += 1) {
-    let run = '';
-
-    for (let end = start; end < parts.length; end += 1) {
-      run += parts[end];
-      runs.add(run);
+/**
+ * Whether the entry is a run of adjacent words of the field name, written together: in `userapikey` (user, api, key),
+ * `apikey` starts and ends where words do, `pik` doesn't. Linear in the name's length, so a long key can't stall a
+ * caller.
+ */
+function isRunOfWords(joinedName: string, joinedEntry: string, boundaries: Set<number>): boolean {
+  for (let index = joinedName.indexOf(joinedEntry); index !== -1; index = joinedName.indexOf(joinedEntry, index + 1)) {
+    if (boundaries.has(index) && boundaries.has(index + joinedEntry.length)) {
+      return true;
     }
   }
 
-  return runs;
+  return false;
 }

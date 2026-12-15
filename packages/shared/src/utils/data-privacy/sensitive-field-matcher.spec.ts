@@ -82,8 +82,18 @@ describe('createSensitiveFieldMatcher', () => {
     expect(apikey.match('apiSecretKey')).toBeUndefined();
   });
 
+  it('matches a word that the name also holds inside another word', () => {
+    expect(matcher.match('footp_otp')).toBe('otp');
+    expect(matcher.match('footpotp')).toBeUndefined();
+  });
+
   it('answers with the first entry that matches', () => {
     expect(createSensitiveFieldMatcher(['code', 'otp']).match('otpCode')).toBe('code');
+  });
+
+  it('answers quickly for very long names', () => {
+    expect(matcher.match('A'.repeat(50_000))).toBeUndefined();
+    expect(matcher.match(`${'word_'.repeat(10_000)}otp`)).toBe('otp');
   });
 
   it('matches nothing with an empty list', () => {
