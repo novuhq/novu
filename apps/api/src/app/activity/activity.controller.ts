@@ -12,19 +12,12 @@ import { GetChartsResponseDto } from './dtos/get-charts.response.dto';
 import { GetRequestResponseDto } from './dtos/get-request.response.dto';
 import { GetRequestsDto } from './dtos/get-requests.dto';
 import { GetRequestsResponseDto } from './dtos/get-requests.response.dto';
-import { GetWorkflowRunResponseDto } from './dtos/workflow-run-response.dto';
-import { GetWorkflowRunsRequestDto } from './dtos/workflow-runs-request.dto';
-import { GetWorkflowRunsResponseDto } from './dtos/workflow-runs-response.dto';
 import { GetChartsCommand } from './usecases/get-charts/get-charts.command';
 import { GetCharts } from './usecases/get-charts/get-charts.usecase';
 import { GetRequestCommand } from './usecases/get-request/get-request.command';
 import { GetRequest } from './usecases/get-request/get-request.usecase';
 import { GetRequestsCommand } from './usecases/get-requests/get-requests.command';
 import { GetRequests } from './usecases/get-requests/get-requests.usecase';
-import { GetWorkflowRunCommand } from './usecases/get-workflow-run/get-workflow-run.command';
-import { GetWorkflowRun } from './usecases/get-workflow-run/get-workflow-run.usecase';
-import { GetWorkflowRunsCommand } from './usecases/get-workflow-runs/get-workflow-runs.command';
-import { GetWorkflowRuns } from './usecases/get-workflow-runs/get-workflow-runs.usecase';
 
 @Controller('/activity')
 @UseInterceptors(ClassSerializerInterceptor)
@@ -33,8 +26,6 @@ import { GetWorkflowRuns } from './usecases/get-workflow-runs/get-workflow-runs.
 export class ActivityController {
   constructor(
     private getRequestsUsecase: GetRequests,
-    private getWorkflowRunsUsecase: GetWorkflowRuns,
-    private getWorkflowRunUsecase: GetWorkflowRun,
     private getRequestUsecase: GetRequest,
     private getChartsUsecase: GetCharts
   ) {}
@@ -80,60 +71,6 @@ export class ActivityController {
         requestId,
         organizationId: user.organizationId,
         environmentId: user.environmentId,
-        includeRawTraces: canReadRawTraces(user.scheme),
-      })
-    );
-  }
-
-  @Get('workflow-runs')
-  @ExternalApiAccessible()
-  @OAuthAccessible()
-  @ApiCommonResponses()
-  @ApiOkResponse({ type: GetWorkflowRunsResponseDto })
-  @RequirePermissions(PermissionsEnum.NOTIFICATION_READ)
-  @SdkGroupName('Activity.WorkflowRuns')
-  @SdkMethodName('list')
-  @ApiOperation({
-    summary: 'List workflow runs',
-    description: 'Retrieve a list of workflow runs with optional filtering and pagination.',
-  })
-  async getWorkflowRuns(
-    @UserSession() user: UserSessionData,
-    @Query() query: GetWorkflowRunsRequestDto
-  ): Promise<GetWorkflowRunsResponseDto> {
-    return this.getWorkflowRunsUsecase.execute(
-      GetWorkflowRunsCommand.create({
-        ...query,
-        organizationId: user.organizationId,
-        environmentId: user.environmentId,
-        userId: user._id,
-        contextKeys: query.contextKeys,
-      })
-    );
-  }
-
-  @Get('workflow-runs/:workflowRunId')
-  @ExternalApiAccessible()
-  @OAuthAccessible()
-  @ApiCommonResponses()
-  @ApiResponse(GetWorkflowRunResponseDto)
-  @RequirePermissions(PermissionsEnum.NOTIFICATION_READ)
-  @SdkGroupName('Activity.WorkflowRuns')
-  @SdkMethodName('retrieve')
-  @ApiOperation({
-    summary: 'Retrieve workflow run',
-    description: 'Retrieve detailed information for a specific workflow run by ID.',
-  })
-  async getWorkflowRun(
-    @UserSession() user: UserSessionData,
-    @Param('workflowRunId') workflowRunId: string
-  ): Promise<GetWorkflowRunResponseDto> {
-    return this.getWorkflowRunUsecase.execute(
-      GetWorkflowRunCommand.create({
-        workflowRunId,
-        organizationId: user.organizationId,
-        environmentId: user.environmentId,
-        userId: user._id,
         includeRawTraces: canReadRawTraces(user.scheme),
       })
     );

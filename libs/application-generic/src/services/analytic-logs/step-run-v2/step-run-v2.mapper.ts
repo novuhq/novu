@@ -1,7 +1,7 @@
 import { JobEntity, JobStatusEnum } from '@novu/dal';
 import { IWorkflowStepMetadata, StepTypeEnum } from '@novu/shared';
 import { mapStepTypeEnumToStepType } from '../map-step-type';
-import { StepRunStatus } from '../step-run/step-run.schema';
+import { StepRunStatus } from '../types';
 import {
   STEP_RUN_V2_TERMINAL_STATUSES,
   StepRunV2Row,

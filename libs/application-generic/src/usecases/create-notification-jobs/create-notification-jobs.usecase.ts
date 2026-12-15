@@ -7,7 +7,6 @@ import {
   NotificationStepEntity,
 } from '@novu/dal';
 import {
-  DeliveryLifecycleStatusEnum,
   DigestTypeEnum,
   FeatureFlagsKeysEnum,
   IDigestBaseMetadata,
@@ -19,12 +18,7 @@ import {
 } from '@novu/shared';
 import { InstrumentUsecase } from '../../instrumentation';
 import { PinoLogger } from '../../logging';
-import {
-  TraceLogRepository,
-  WorkflowRunRepository,
-  WorkflowRunStatusEnum,
-  WorkflowRunTraceInput,
-} from '../../services/analytic-logs';
+import { TraceLogRepository, WorkflowRunTraceInput } from '../../services/analytic-logs';
 import { LogRepository } from '../../services/analytic-logs/log.repository';
 import { buildUsageKey, CacheService } from '../../services/cache';
 import { FeatureFlagsService } from '../../services/feature-flags';
@@ -44,7 +38,6 @@ export class CreateNotificationJobs {
   constructor(
     private digestFilterSteps: DigestFilterSteps,
     private notificationRepository: NotificationRepository,
-    private workflowRunRepository: WorkflowRunRepository,
     private traceLogRepository: TraceLogRepository,
     private featureFlagsService: FeatureFlagsService,
     private cacheService: CacheService,
@@ -164,13 +157,6 @@ export class CreateNotificationJobs {
 
   private async createWorkflowRun(notification: NotificationEntity, command: CreateNotificationJobsCommand) {
     try {
-      await this.workflowRunRepository.create(notification, command.template, {
-        status: WorkflowRunStatusEnum.PROCESSING,
-        deliveryLifecycleStatus: DeliveryLifecycleStatusEnum.PENDING,
-        userId: command.userId,
-        externalSubscriberId: command.subscriber.subscriberId,
-      });
-
       const isTracesWriteEnabled = await this.featureFlagsService.getFlag({
         key: FeatureFlagsKeysEnum.IS_WORKFLOW_RUN_TRACES_WRITE_ENABLED,
         organization: { _id: command.organizationId },

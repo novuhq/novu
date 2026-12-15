@@ -202,16 +202,12 @@ The script generates realistic workflow patterns:
 ## Data Tables Populated
 
 ### Primary Tables (Direct Insert)
-1. **workflow_runs**: Workflow execution records
-2. **step_runs**: Individual step executions
-3. **traces**: Event traces and logs
+1. **traces**: Event traces and logs
+
+The seeder still generates workflow and step run records in memory, but only to build the traces; it does not insert them.
 
 ### Materialized Views (Auto-Populated)
-1. **workflow_runs_daily**: Daily aggregations of workflow runs
-2. **step_runs_daily**: Daily aggregations of step runs
-3. **traces_daily**: Daily aggregations of trace events
-
-The materialized views are automatically populated by ClickHouse as data is inserted into the primary tables.
+The materialized views that read `traces` (`trace_rollup`, `delivery_trend_counts`, `workflow_run_count`) are populated by ClickHouse as the traces are inserted.
 
 ## Status Distributions
 
@@ -281,10 +277,7 @@ Phase 5: Inserting Data into ClickHouse
 ============================================================
 Insertion Statistics
 ============================================================
-Workflow Runs: 2,847,593
-Step Runs:     7,119,483
 Traces:        21,358,449
-Total Records: 31,325,525
 Duration:      127.34s
 ============================================================
 

@@ -17,13 +17,9 @@ import { BuildWorkflowRunsTrendChart } from './usecases/build-workflow-runs-tren
 import { GetCharts } from './usecases/get-charts/get-charts.usecase';
 import { GetRequest } from './usecases/get-request/get-request.usecase';
 import { GetRequests } from './usecases/get-requests/get-requests.usecase';
-import { GetWorkflowRun } from './usecases/get-workflow-run/get-workflow-run.usecase';
-import { GetWorkflowRuns } from './usecases/get-workflow-runs/get-workflow-runs.usecase';
 
 const USE_CASES = [
   GetRequests,
-  GetWorkflowRuns,
-  GetWorkflowRun,
   GetCharts,
   BuildDeliveryTrendChart,
   BuildInteractionTrendChart,
