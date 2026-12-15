@@ -419,20 +419,20 @@ importers:
         specifier: 3.996.0
         version: 3.996.0
       '@chat-adapter/slack':
-        specifier: 4.45.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(debug@4.4.3)(zod@4.6.7)
+        specifier: 4.48.0
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(debug@4.4.3)(zod@4.6.7)
       '@chat-adapter/state-ioredis':
-        specifier: 4.45.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+        specifier: 4.48.0
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       '@chat-adapter/teams':
-        specifier: 4.45.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(debug@4.4.3)(zod@4.6.7)
+        specifier: 4.48.0
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(debug@4.4.3)(zod@4.6.7)
       '@chat-adapter/telegram':
-        specifier: 4.45.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+        specifier: 4.48.0
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       '@chat-adapter/whatsapp':
-        specifier: 4.45.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+        specifier: 4.48.0
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       '@godaddy/terminus':
         specifier: ^4.12.1
         version: 4.12.1
@@ -566,8 +566,8 @@ importers:
         specifier: ^4.2.1
         version: 4.10.4
       chat:
-        specifier: 4.45.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+        specifier: 4.48.0
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       class-transformer:
         specifier: 0.5.1
         version: 0.5.1
@@ -1520,7 +1520,7 @@ importers:
         version: 1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7)
       agents:
         specifier: ^0.21.0
-        version: 0.21.0(@ai-sdk/react@4.0.34(react@19.2.3)(zod@4.6.7))(@babel/core@7.29.7)(@babel/runtime@7.29.7)(@cloudflare/workers-types@5.20261029.1)(@modelcontextprotocol/client@2.3.1)(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@modelcontextprotocol/server@2.3.1)(ai@7.0.31(zod@4.6.7))(chat@4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7))(react@19.2.3)(rolldown@1.4.0)(vite@6.4.6(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.0))(zod@4.6.7)
+        version: 0.21.0(@ai-sdk/react@4.0.34(react@19.2.3)(zod@4.6.7))(@babel/core@7.29.7)(@babel/runtime@7.29.7)(@cloudflare/workers-types@5.20261029.1)(@modelcontextprotocol/client@2.3.1)(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@modelcontextprotocol/server@2.3.1)(ai@7.0.31(zod@4.6.7))(chat@4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7))(react@19.2.3)(rolldown@1.4.0)(vite@6.4.6(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.0))(zod@4.6.7)
       hono:
         specifier: ^4.13.17
         version: 4.13.17
@@ -2746,7 +2746,7 @@ importers:
         version: 0.1.0-alpha.21(@anthropic-ai/aws-sdk@1.1.2(zod@4.6.7))(@anthropic-ai/sdk@1.6.0(zod@4.6.7))(@aws-sdk/credential-provider-node@3.972.78)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.5)(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.78)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.5)(ws@8.23.0)(zod@4.6.7))
       agents:
         specifier: ^0.21.0
-        version: 0.21.0(@ai-sdk/react@4.0.34(react@19.2.3)(zod@4.6.7))(@babel/core@7.29.7)(@babel/runtime@7.29.7)(@cloudflare/workers-types@4.20260702.1)(@modelcontextprotocol/client@2.3.1)(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@modelcontextprotocol/server@2.3.1)(ai@7.0.31(zod@4.6.7))(chat@4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7))(react@19.2.3)(rolldown@1.4.0)(zod@4.6.7)
+        version: 0.21.0(@ai-sdk/react@4.0.34(react@19.2.3)(zod@4.6.7))(@babel/core@7.29.7)(@babel/runtime@7.29.7)(@cloudflare/workers-types@4.20260702.1)(@modelcontextprotocol/client@2.3.1)(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@modelcontextprotocol/server@2.3.1)(ai@7.0.31(zod@4.6.7))(chat@4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7))(react@19.2.3)(rolldown@1.4.0)(zod@4.6.7)
       eventsource-parser:
         specifier: ^3.0.8
         version: 3.1.0
@@ -3711,18 +3711,18 @@ importers:
   packages/chat-adapter:
     dependencies:
       '@chat-adapter/shared':
-        specifier: 4.45.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+        specifier: 4.48.0
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       chat:
         specifier: ^4.44.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       react:
         specifier: '>=18.0.0 || >=19.0.0'
         version: 19.2.3
     devDependencies:
       '@chat-adapter/state-memory':
-        specifier: 4.45.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+        specifier: 4.48.0
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       '@novu/agent-event-protocol':
         specifier: workspace:*
         version: link:../agent-event-protocol
@@ -3764,8 +3764,8 @@ importers:
         specifier: ^19.0.0
         version: 19.2.8
       chat:
-        specifier: ^4.45.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+        specifier: ^4.48.0
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       react:
         specifier: ^19.2.3
         version: 19.2.3
@@ -3786,11 +3786,11 @@ importers:
     dependencies:
       '@photon-ai/chat-adapter-imessage':
         specifier: ^3.2.0
-        version: 3.2.0(ai@7.0.31(zod@4.6.7))(chat@4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7))(typescript@6.0.3)(zod@4.6.7)
+        version: 3.2.0(ai@7.0.31(zod@4.6.7))(chat@4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7))(typescript@6.0.3)(zod@4.6.7)
     devDependencies:
       chat:
-        specifier: ^4.45.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+        specifier: ^4.48.0
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       rimraf:
         specifier: ~3.0.2
         version: 3.0.2
@@ -3805,11 +3805,11 @@ importers:
     dependencies:
       chat-adapter-sendblue:
         specifier: ^0.2.0
-        version: 0.2.0(chat@4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7))
+        version: 0.2.0(chat@4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7))
     devDependencies:
       chat:
-        specifier: ^4.45.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+        specifier: ^4.48.0
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       rimraf:
         specifier: ~3.0.2
         version: 3.0.2
@@ -3830,8 +3830,8 @@ importers:
         version: 3.3.18
     devDependencies:
       chat:
-        specifier: ^4.45.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+        specifier: ^4.48.0
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       rimraf:
         specifier: ~3.0.2
         version: 3.0.2
@@ -3860,8 +3860,8 @@ importers:
         specifier: ^4.1.2
         version: 4.1.2
       chat:
-        specifier: 4.45.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+        specifier: 4.48.0
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       cross-fetch:
         specifier: ^4.0.0
         version: 4.0.0
@@ -4338,11 +4338,11 @@ importers:
         specifier: ^4.1.3
         version: 4.1.3(debug@4.4.3)
       '@chat-adapter/slack':
-        specifier: 4.45.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(debug@4.4.3)(zod@4.6.7)
+        specifier: 4.48.0
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(debug@4.4.3)(zod@4.6.7)
       '@chat-adapter/teams':
-        specifier: 4.45.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(debug@4.4.3)(zod@4.6.7)
+        specifier: 4.48.0
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(debug@4.4.3)(zod@4.6.7)
       '@infobip-api/sdk':
         specifier: ^0.3.2
         version: 0.3.2(debug@4.4.3)
@@ -4789,8 +4789,8 @@ importers:
         specifier: 4.0.34
         version: 4.0.34(react@18.3.1)(zod@4.6.7)
       '@chat-adapter/state-memory':
-        specifier: 4.45.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+        specifier: 4.48.0
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       '@clerk/react':
         specifier: ^6.6.6
         version: 6.6.6(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -4903,8 +4903,8 @@ importers:
         specifier: ^6.2.6
         version: 6.2.6(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       chat:
-        specifier: 4.45.0
-        version: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+        specifier: 4.48.0
+        version: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -7389,36 +7389,36 @@ packages:
   '@cfworker/json-schema@4.1.1':
     resolution: {integrity: sha512-gAmrUZSGtKc3AiBL71iNWxDsyUC5uMaKKGdvzYsBoTW/xi42JQHl7eKV2OYzCUqvc+D2RCcf7EXY2iCyFIk6og==}
 
-  '@chat-adapter/catalog@4.45.0':
-    resolution: {integrity: sha512-oP8ySvXTYRVRIusTehLTvpwynMLkEcaFZBASZRDDfNFZzSO02xQX1kVgMAz4VbtiMTMU6k01tjZE4KEDbrmonA==}
+  '@chat-adapter/catalog@4.48.0':
+    resolution: {integrity: sha512-nCnX1Dmzm9Olz2u2IQOQw5WzDtovmV4y/3Uo6Ayk/xLrKAHjJE46vsAyENqGweqPhjiNr39HoZ0eNvPyVClIIw==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/shared@4.45.0':
-    resolution: {integrity: sha512-q2V7uNMqIcT1OE6E0ckz9QLtHj2rCyn/XA9apNz0u0XP5Iex7KQBqnXytUyCLEncHD4R9tNTES6AWfjpRESrKQ==}
+  '@chat-adapter/shared@4.48.0':
+    resolution: {integrity: sha512-4zDIU747zIyBN0wzKppnc8oFRvhLAocmTE4q4oXDv36WsABfJn1sy1x5UY8FHogyUnTnmh3lXmfpBZHHWEiSmA==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/slack@4.45.0':
-    resolution: {integrity: sha512-SJZ/XOclZjXFd4iUXL9uvkLZdb8IfQ4E4WmR52j5B2hdFrBV8j3DzkdorvupKgNTYUhD73vBIFVaSZKwqkuexA==}
+  '@chat-adapter/slack@4.48.0':
+    resolution: {integrity: sha512-+HqzKUihIsrNj9tUmJIcZWvP9aWpP/wiP8h2WoU2HTkUpEzeGeK8DpRrc7e1nl0VQ3DfisBhqzneUngWbq3QGw==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/state-ioredis@4.45.0':
-    resolution: {integrity: sha512-/8oI/iLmjeHeqCLl8HT+Cf4jDnsupBHwdmZjMOG+llejOr+CNeIyARJ+/NXvMLuXOCRyHKVYER/dOCvYVzDsCQ==}
+  '@chat-adapter/state-ioredis@4.48.0':
+    resolution: {integrity: sha512-oM5rZ6u197dVPfYn3sjpxrGMYN+ogFM4vpwlf+sWFdP05rqMf3AL5U8M5i/MFG2zieU5Uedmewm8MOPK4LDQCg==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/state-memory@4.45.0':
-    resolution: {integrity: sha512-50wq0veX52i5ayyz01coPJI/XRNt/DlncGUFB0MEFqtJVg4qSRLM/W7lCKDj9TCvJeUvyLgkF4yLmmaNEuUB/w==}
+  '@chat-adapter/state-memory@4.48.0':
+    resolution: {integrity: sha512-BYsy4zG2PcGfCHMTB1G2KW6MPoeC59YnDrNCUTliC2IovKt2U6i1WRD6bs/+SaNHyYKDV1i6JPVnuF8pa+f6rg==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/teams@4.45.0':
-    resolution: {integrity: sha512-wFaTzTuPcRfF68a2xGakYghyDxdpSm3NZtvqemtMFEpvZAdkfpiwHonV9A8EBxbdtTI60MuNuc7VPRMLIeWlrQ==}
+  '@chat-adapter/teams@4.48.0':
+    resolution: {integrity: sha512-nIUcmNAkmce5aNWkvJrg6TdZoDdtEKiWJUwwElKRMgbcx2JGOAgX1xkFVok6EiI+x18XeHBEZs+HO4Ef8djVuQ==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/telegram@4.45.0':
-    resolution: {integrity: sha512-4tRBVxwG6xdoDtC+rdDfU5e+ZXs0MHVk/URu2lP49JLk3rtGgSMFfhWQH9HcTNwIdCmuDy2R64kHzoigDa1MDA==}
+  '@chat-adapter/telegram@4.48.0':
+    resolution: {integrity: sha512-o7agaekUQtxuVpPzydKJ+jLdLT9J6xqQJ4y/ZQ9K8pQrSJQa7JT6c1UurgEUjsOnvv/wBZkOFvICxJV3kQ+Bbg==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/whatsapp@4.45.0':
-    resolution: {integrity: sha512-LUO31Rjgssf0pE03GUx4zmk9keeRlV6AcXzEwvIoUmDlpqnwjvJiKfhVXaQRi1ma4CxD/o5lIJCBIcPOXB2DAw==}
+  '@chat-adapter/whatsapp@4.48.0':
+    resolution: {integrity: sha512-vHjKNM8m3r9laCfUtoruzM1g5pG1pzVeEpA22vp0Uekpxxwq3g1DqcKIemp88srHDln+zKzR4Zm1i7PZgQdEow==}
     engines: {node: '>=20'}
 
   '@chevrotain/types@11.1.2':
@@ -19082,8 +19082,8 @@ packages:
     peerDependencies:
       chat: '>=4.0.0'
 
-  chat@4.45.0:
-    resolution: {integrity: sha512-7p1fkEupHEqYhXmSxLnHcK4hWEg93182/F2YxHSwqc7xtF4mekmG9EuJjRYX3aNEJJa2Rvu48A1f3ulOxxHIrA==}
+  chat@4.48.0:
+    resolution: {integrity: sha512-kt3CgVzwddgTn7v95ldiYboi4boJrMUGh1Vs3lCZ2vPzIKoFf5ZqokZLGfdZ0swIbROLD433rgpL/DgC09Hv9g==}
     engines: {node: '>=20'}
     peerDependencies:
       ai: ^6.0.182 || ^7.0.0
@@ -34287,22 +34287,22 @@ snapshots:
 
   '@cfworker/json-schema@4.1.1': {}
 
-  '@chat-adapter/catalog@4.45.0': {}
+  '@chat-adapter/catalog@4.48.0': {}
 
-  '@chat-adapter/shared@4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)':
+  '@chat-adapter/shared@4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      chat: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+      chat: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
     transitivePeerDependencies:
       - ai
       - workflow
       - zod
 
-  '@chat-adapter/slack@4.45.0(ai@7.0.31(zod@4.6.7))(debug@4.4.3)(zod@4.6.7)':
+  '@chat-adapter/slack@4.48.0(ai@7.0.31(zod@4.6.7))(debug@4.4.3)(zod@4.6.7)':
     dependencies:
-      '@chat-adapter/shared': 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+      '@chat-adapter/shared': 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       '@slack/socket-mode': 2.0.7(debug@4.4.3)
       '@slack/web-api': 7.17.0(debug@4.4.3)
-      chat: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+      chat: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
     transitivePeerDependencies:
       - ai
       - bufferutil
@@ -34311,51 +34311,51 @@ snapshots:
       - workflow
       - zod
 
-  '@chat-adapter/state-ioredis@4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)':
+  '@chat-adapter/state-ioredis@4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      chat: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+      chat: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       ioredis: 5.11.1
     transitivePeerDependencies:
       - ai
       - workflow
       - zod
 
-  '@chat-adapter/state-memory@4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)':
+  '@chat-adapter/state-memory@4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      chat: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+      chat: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
     transitivePeerDependencies:
       - ai
       - workflow
       - zod
 
-  '@chat-adapter/teams@4.45.0(ai@7.0.31(zod@4.6.7))(debug@4.4.3)(zod@4.6.7)':
+  '@chat-adapter/teams@4.48.0(ai@7.0.31(zod@4.6.7))(debug@4.4.3)(zod@4.6.7)':
     dependencies:
-      '@chat-adapter/shared': 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+      '@chat-adapter/shared': 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       '@microsoft/teams.api': 2.0.16(debug@4.4.3)
       '@microsoft/teams.apps': 2.0.16(debug@4.4.3)
       '@microsoft/teams.cards': 2.0.16
       '@microsoft/teams.graph': 2.0.16(debug@4.4.3)
       '@microsoft/teams.graph-endpoints': 2.0.16
-      chat: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+      chat: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
     transitivePeerDependencies:
       - ai
       - debug
       - workflow
       - zod
 
-  '@chat-adapter/telegram@4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)':
+  '@chat-adapter/telegram@4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@chat-adapter/shared': 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
-      chat: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+      '@chat-adapter/shared': 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+      chat: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
     transitivePeerDependencies:
       - ai
       - workflow
       - zod
 
-  '@chat-adapter/whatsapp@4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)':
+  '@chat-adapter/whatsapp@4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@chat-adapter/shared': 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
-      chat: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+      '@chat-adapter/shared': 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+      chat: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
     transitivePeerDependencies:
       - ai
       - workflow
@@ -39564,12 +39564,12 @@ snapshots:
       nice-grpc: 2.1.17
       nice-grpc-common: 2.0.4
 
-  '@photon-ai/chat-adapter-imessage@3.2.0(ai@7.0.31(zod@4.6.7))(chat@4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7))(typescript@6.0.3)(zod@4.6.7)':
+  '@photon-ai/chat-adapter-imessage@3.2.0(ai@7.0.31(zod@4.6.7))(chat@4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7))(typescript@6.0.3)(zod@4.6.7)':
     dependencies:
-      '@chat-adapter/shared': 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+      '@chat-adapter/shared': 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       '@spectrum-ts/core': 10.0.0(typescript@6.0.3)
       '@spectrum-ts/imessage': 10.0.0(@spectrum-ts/core@10.0.0(typescript@6.0.3))(typescript@6.0.3)
-      chat: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+      chat: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       mime-types: 3.0.2
     transitivePeerDependencies:
       - ai
@@ -48813,7 +48813,7 @@ snapshots:
     dependencies:
       humanize-ms: 1.2.1
 
-  agents@0.21.0(@ai-sdk/react@4.0.34(react@19.2.3)(zod@4.6.7))(@babel/core@7.29.7)(@babel/runtime@7.29.7)(@cloudflare/workers-types@4.20260702.1)(@modelcontextprotocol/client@2.3.1)(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@modelcontextprotocol/server@2.3.1)(ai@7.0.31(zod@4.6.7))(chat@4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7))(react@19.2.3)(rolldown@1.4.0)(zod@4.6.7):
+  agents@0.21.0(@ai-sdk/react@4.0.34(react@19.2.3)(zod@4.6.7))(@babel/core@7.29.7)(@babel/runtime@7.29.7)(@cloudflare/workers-types@4.20260702.1)(@modelcontextprotocol/client@2.3.1)(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@modelcontextprotocol/server@2.3.1)(ai@7.0.31(zod@4.6.7))(chat@4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7))(react@19.2.3)(rolldown@1.4.0)(zod@4.6.7):
     dependencies:
       '@babel/plugin-proposal-decorators': 8.0.2(@babel/core@7.29.7)
       '@cfworker/json-schema': 4.1.1
@@ -48833,7 +48833,7 @@ snapshots:
     optionalDependencies:
       '@ai-sdk/react': 4.0.34(react@19.2.3)(zod@4.6.7)
       ai: 7.0.31(zod@4.6.7)
-      chat: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+      chat: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       react: 19.2.3
     transitivePeerDependencies:
       - '@babel/core'
@@ -48842,7 +48842,7 @@ snapshots:
       - '@cloudflare/workers-types'
       - rolldown
 
-  agents@0.21.0(@ai-sdk/react@4.0.34(react@19.2.3)(zod@4.6.7))(@babel/core@7.29.7)(@babel/runtime@7.29.7)(@cloudflare/workers-types@5.20261029.1)(@modelcontextprotocol/client@2.3.1)(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@modelcontextprotocol/server@2.3.1)(ai@7.0.31(zod@4.6.7))(chat@4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7))(react@19.2.3)(rolldown@1.4.0)(vite@6.4.6(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.0))(zod@4.6.7):
+  agents@0.21.0(@ai-sdk/react@4.0.34(react@19.2.3)(zod@4.6.7))(@babel/core@7.29.7)(@babel/runtime@7.29.7)(@cloudflare/workers-types@5.20261029.1)(@modelcontextprotocol/client@2.3.1)(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@modelcontextprotocol/server@2.3.1)(ai@7.0.31(zod@4.6.7))(chat@4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7))(react@19.2.3)(rolldown@1.4.0)(vite@6.4.6(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.0))(zod@4.6.7):
     dependencies:
       '@babel/plugin-proposal-decorators': 8.0.2(@babel/core@7.29.7)
       '@cfworker/json-schema': 4.1.1
@@ -48862,7 +48862,7 @@ snapshots:
     optionalDependencies:
       '@ai-sdk/react': 4.0.34(react@19.2.3)(zod@4.6.7)
       ai: 7.0.31(zod@4.6.7)
-      chat: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+      chat: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       react: 19.2.3
       vite: 6.4.6(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.0)
     transitivePeerDependencies:
@@ -50031,14 +50031,14 @@ snapshots:
 
   chardet@2.2.0: {}
 
-  chat-adapter-sendblue@0.2.0(chat@4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)):
+  chat-adapter-sendblue@0.2.0(chat@4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)):
     dependencies:
-      chat: 4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
+      chat: 4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7)
       sendblue: 3.10.1
 
-  chat@4.45.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7):
+  chat@4.48.0(ai@7.0.31(zod@4.6.7))(zod@4.6.7):
     dependencies:
-      '@chat-adapter/catalog': 4.45.0
+      '@chat-adapter/catalog': 4.48.0
       '@workflow/serde': 4.1.0-beta.2
       mdast-util-to-string: 4.0.0
       remark-gfm: 4.0.1
