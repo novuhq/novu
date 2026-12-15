@@ -49,15 +49,15 @@ export function DataPrivacyUpsell() {
       <PayloadPreview />
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex items-center gap-2">
-          <h3 className="text-label-sm text-text-strong">Control what your team sees and what Novu keeps</h3>
+          <h3 className="text-label-sm text-text-strong">Control who can see customer data</h3>
           <Badge color="gray" variant="lighter" size="md">
             Enterprise
           </Badge>
         </div>
         <Benefit title="Hide customer data">Authors and Viewers see ••••••. Owners and Admins see everything.</Benefit>
         <Benefit title="Filter sensitive fields">
-          In Production, sensitive values show as <Code>[filtered]</Code> in the dashboard and API. Inbox messages don’t
-          change.
+          Once a workflow run finishes, values in sensitive fields become <Code>[filtered]</Code> for everyone. Can’t be
+          undone.
         </Benefit>
         <div className="flex items-center gap-3">
           <Button

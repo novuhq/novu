@@ -83,14 +83,6 @@ export async function getCopilotPreviousUse({
   return get('/organizations/settings/copilot/previous-use', { environment, signal });
 }
 
-/** The organization's Data privacy settings, who saved them last and when, and whether RBAC is on, which they need. */
-export type DataPrivacySettingsResponse = DataPrivacySettings & {
-  updatedBy?: { name: string };
-  /** ISO date. */
-  updatedAt?: string;
-  isRbacEnabled: boolean;
-};
-
 /** What a save changes. The API merges it onto the saved settings. */
 export type DataPrivacySettingsChanges = {
   hide?: Partial<DataPrivacySettings['hide']>;
@@ -98,36 +90,26 @@ export type DataPrivacySettingsChanges = {
   sensitiveFields?: string[];
 };
 
-/** Owners and admins only: the API refuses other members, and organizations without Data privacy. */
+/** For every member. The API refuses organizations where Data privacy isn't usable, RBAC off included. */
 export async function getDataPrivacySettings({
   environment,
   signal,
 }: {
   environment: IEnvironment;
   signal?: AbortSignal;
-}): Promise<{ data: DataPrivacySettingsResponse }> {
+}): Promise<{ data: DataPrivacySettings }> {
   return get('/organizations/settings/data-privacy', { environment, signal });
 }
 
+/** Owners and Admins only. */
 export async function updateDataPrivacySettings({
   data,
   environment,
 }: {
   data: DataPrivacySettingsChanges;
   environment: IEnvironment;
-}): Promise<{ data: DataPrivacySettingsResponse }> {
+}): Promise<{ data: DataPrivacySettings }> {
   return patch('/organizations/settings/data-privacy', { environment, body: data });
-}
-
-/** The words matched against field names, for any member. Empty while no setting uses them. */
-export async function getSensitiveFields({
-  environment,
-  signal,
-}: {
-  environment: IEnvironment;
-  signal?: AbortSignal;
-}): Promise<{ data: { words: string[] } }> {
-  return get('/organizations/settings/sensitive-fields', { environment, signal });
 }
 
 // Writes onboarding metadata (e.g. productUseCases) onto the external (Clerk) organization

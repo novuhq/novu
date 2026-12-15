@@ -1,40 +1,57 @@
-import { createSensitiveFieldMatcher, PermissionsEnum } from '@novu/shared';
-import { useMemo } from 'react';
-import { RiArrowRightUpLine } from 'react-icons/ri';
+import { PermissionsEnum } from '@novu/shared';
+import { RiArrowRightUpLine, RiEyeLine } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
 import { Code, DataPrivacyInfo } from '@/components/settings/data-privacy-info';
 import { DATA_PRIVACY_SETTINGS_ANCHOR } from '@/components/settings/data-privacy-settings-utils';
 import { useHasPermission } from '@/hooks/use-has-permission';
-import { useSensitiveFields } from '@/hooks/use-sensitive-fields';
+import { type SensitivePropertyMatch, useSensitiveFieldMatch } from '@/hooks/use-sensitive-field-match';
 import { ROUTES } from '@/utils/routes';
+import { cn } from '@/utils/ui';
 
-/** Why the property matches the organization's sensitive fields or doesn't, and who manages the list. */
-function getSensitiveFieldExplanation(fieldName: string, word: string | undefined, canManage: boolean): string {
-  if (word) {
-    return canManage
-      ? `The name matches ${word} in Sensitive fields, which apply in Production only. The list is shared by every workflow, so it’s managed in Settings.`
-      : `The name matches ${word} in Sensitive fields, which apply in Production only. Owners and Admins manage it in Settings.`;
+/** Why the property is sensitive: its own name matches, or it's inside a parent whose name does. */
+function SensitiveMatchText({ match }: { match: SensitivePropertyMatch }) {
+  if (match.isInsideMatch) {
+    return (
+      <>
+        Sensitive in Production. Inside <Code>{match.key}</Code>, which matches <Code>{match.word}</Code>.
+      </>
+    );
   }
 
-  return canManage
-    ? `Nothing in Sensitive fields matches ${fieldName}. The list applies in Production only and is shared by every workflow, so it’s managed in Settings.`
-    : `Nothing in Sensitive fields matches ${fieldName}. The list applies in Production only. Owners and Admins manage it in Settings.`;
+  return (
+    <>
+      Sensitive in Production. Matches <Code>{match.word}</Code>.
+    </>
+  );
+}
+
+/** The Data privacy settings, where Owners and Admins manage the list, in a new tab so the schema stays open. */
+function SettingsLink() {
+  return (
+    <Link
+      to={`${ROUTES.SETTINGS_ORGANIZATION}#${DATA_PRIVACY_SETTINGS_ANCHOR}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-label-xs text-text-strong flex shrink-0 items-center gap-0.5 hover:underline"
+    >
+      Settings
+      <RiArrowRightUpLine className="size-3.5" />
+    </Link>
+  );
 }
 
 /**
- * Whether a payload schema property's name matches the organization's sensitive fields, read only: the list is shared
- * by every workflow and managed in Settings. Not shown while no setting uses the list.
+ * Whether a payload schema property is sensitive, in its settings, read only: the list is shared by every workflow
+ * and managed in Settings. Not shown while no setting uses the list.
  */
-export function SensitiveFieldRow({ fieldName }: { fieldName: string }) {
-  const { words } = useSensitiveFields();
+export function SensitiveFieldRow({ propertyPath }: { propertyPath: readonly string[] }) {
+  const { isInUse, match } = useSensitiveFieldMatch(propertyPath);
   const has = useHasPermission();
-  const matcher = useMemo(() => createSensitiveFieldMatcher(words), [words]);
 
-  if (words.length === 0) {
+  if (!isInUse) {
     return null;
   }
 
-  const word = matcher.match(fieldName);
   const canManage = has({ permission: PermissionsEnum.ORG_SETTINGS_WRITE });
 
   return (
@@ -42,27 +59,59 @@ export function SensitiveFieldRow({ fieldName }: { fieldName: string }) {
       <div className="flex items-center gap-1">
         <span className="text-label-xs text-foreground-950">Sensitive field</span>
         <DataPrivacyInfo title="Sensitive field">
-          <p>{getSensitiveFieldExplanation(fieldName, word, canManage)}</p>
+          <p>
+            {match && <SensitiveMatchText match={match} />}
+            {!match &&
+              (canManage
+                ? 'Not sensitive. No word in the list matches this name.'
+                : 'Not sensitive. Only Owners and Admins can change the list.')}
+          </p>
         </DataPrivacyInfo>
-        <Link
-          to={`${ROUTES.SETTINGS_ORGANIZATION}#${DATA_PRIVACY_SETTINGS_ANCHOR}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-label-xs text-text-strong ml-auto flex items-center gap-0.5 hover:underline"
-        >
-          Settings
-          <RiArrowRightUpLine className="size-3.5" />
-        </Link>
+        {canManage && (
+          <span className="ml-auto">
+            <SettingsLink />
+          </span>
+        )}
       </div>
       <span className="text-paragraph-xs text-text-soft">
-        {word ? (
+        {match?.isInsideMatch && (
           <>
-            In Production, matches <Code>{word}</Code>
+            In Production, inside <Code>{match.key}</Code>, which matches <Code>{match.word}</Code>
           </>
-        ) : (
-          'No match'
         )}
+        {match && !match.isInsideMatch && (
+          <>
+            In Production, matches <Code>{match.word}</Code>
+          </>
+        )}
+        {!match && 'No match'}
       </span>
+    </div>
+  );
+}
+
+/** Under a sensitive property in the payload schema list, so it shows without opening the property's settings. */
+export function SensitiveFieldNudge({
+  propertyPath,
+  className,
+}: {
+  propertyPath: readonly string[];
+  className?: string;
+}) {
+  const { match } = useSensitiveFieldMatch(propertyPath);
+  const has = useHasPermission();
+
+  if (!match) {
+    return null;
+  }
+
+  return (
+    <div className={cn('text-paragraph-xs text-text-soft flex items-center gap-1.5 pl-2', className)}>
+      <RiEyeLine className="text-icon-soft size-3.5 shrink-0" aria-hidden />
+      <span className="min-w-0 truncate">
+        <SensitiveMatchText match={match} />
+      </span>
+      {has({ permission: PermissionsEnum.ORG_SETTINGS_WRITE }) && <SettingsLink />}
     </div>
   );
 }

@@ -6,7 +6,6 @@ import {
 } from '@novu/shared';
 import { type ReactNode, useRef, useState } from 'react';
 import { RiArrowRightUpLine, RiTerminalFill } from 'react-icons/ri';
-import type { DataPrivacySettingsResponse } from '@/api/organization';
 import { ConfirmationModal } from '@/components/confirmation-modal';
 import { Badge, BadgeIcon } from '@/components/primitives/badge';
 import { Button } from '@/components/primitives/button';
@@ -14,6 +13,7 @@ import { Root as LinkButtonRoot } from '@/components/primitives/button-link';
 import { Checkbox } from '@/components/primitives/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/primitives/select';
 import { Switch } from '@/components/primitives/switch';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { useDataPrivacyGate } from '@/hooks/use-data-privacy-gate';
 import { useUpdateDataPrivacySettings } from '@/hooks/use-data-privacy-settings';
 import { useHasPermission } from '@/hooks/use-has-permission';
@@ -22,9 +22,8 @@ import { DataPrivacySensitiveFields } from './data-privacy-sensitive-fields';
 import {
   DATA_PRIVACY_DOCS_URL,
   DATA_PRIVACY_SETTINGS_ANCHOR,
-  type DataPrivacyDraft,
   getDataPrivacyForm,
-  getSensitiveFieldListBadge,
+  getSensitiveFieldListUsage,
   isDataPrivacyFormDirty,
 } from './data-privacy-settings-utils';
 import { DataPrivacyUpsell } from './data-privacy-upsell';
@@ -57,10 +56,10 @@ function WhereValuesAreFiltered() {
       <div className="border-stroke-soft flex flex-col gap-0.5 border-t pt-2">
         <span className="text-label-xs text-text-strong">Not covered</span>
         <ul className="flex flex-col gap-0.5">
-          <li>Subscriber data. Hide controls who sees it.</li>
-          <li>Messages in your subscribers’ Inbox</li>
+          <li>Subscriber details. Use Hide.</li>
+          <li>Delivered messages</li>
           <li>Your providers’ own logs</li>
-          <li>Data stored before its word was added</li>
+          <li>Workflow runs that finished before the field was added</li>
         </ul>
       </div>
     </DataPrivacyInfo>
@@ -76,12 +75,34 @@ function InfoItem({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/**
+ * Says why a control is disabled for members who can't change Data privacy. A disabled control may swallow pointer
+ * events, so the control lets them through to a wrapper that takes the hover.
+ */
+function OwnersAndAdminsOnly({ isReadOnly, children }: { isReadOnly: boolean; children: ReactNode }) {
+  if (!isReadOnly) {
+    return children;
+  }
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="inline-flex shrink-0 [&>*]:pointer-events-none">{children}</span>
+      </TooltipTrigger>
+      <TooltipContent variant="light" side="left" className="text-paragraph-xs text-text-strong">
+        Only Owners and Admins can change this.
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 function SettingRow({
   switchId,
   title,
   info,
   description,
   checked,
+  isReadOnly,
   disabled,
   onCheckedChange,
 }: {
@@ -90,6 +111,7 @@ function SettingRow({
   info: ReactNode;
   description: ReactNode;
   checked: boolean;
+  isReadOnly: boolean;
   disabled: boolean;
   onCheckedChange: (checked: boolean) => void;
 }) {
@@ -104,7 +126,9 @@ function SettingRow({
         </span>
         <span className="text-paragraph-xs text-text-soft">{description}</span>
       </div>
-      <Switch id={switchId} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
+      <OwnersAndAdminsOnly isReadOnly={isReadOnly}>
+        <Switch id={switchId} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
+      </OwnersAndAdminsOnly>
     </div>
   );
 }
@@ -114,6 +138,7 @@ function HideOptionRow({
   title,
   description,
   checked,
+  isReadOnly,
   disabled,
   onCheckedChange,
   children,
@@ -122,6 +147,7 @@ function HideOptionRow({
   title: string;
   description: string;
   checked: boolean;
+  isReadOnly: boolean;
   disabled: boolean;
   onCheckedChange: (checked: boolean) => void;
   children?: ReactNode;
@@ -130,12 +156,14 @@ function HideOptionRow({
 
   return (
     <div className="flex items-start gap-2.5 py-2.5">
-      <Checkbox
-        id={checkboxId}
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={(value) => onCheckedChange(value === true)}
-      />
+      <OwnersAndAdminsOnly isReadOnly={isReadOnly}>
+        <Checkbox
+          id={checkboxId}
+          checked={checked}
+          disabled={disabled}
+          onCheckedChange={(value) => onCheckedChange(value === true)}
+        />
+      </OwnersAndAdminsOnly>
       <label htmlFor={checkboxId} className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-label-sm text-text-strong">{title}</span>
         <span className="text-paragraph-xs text-text-soft">{description}</span>
@@ -148,10 +176,12 @@ function HideOptionRow({
 /** Hide's three options. Payloads also choose between every field and the fields that match the word list. */
 function HideOptions({
   hide,
+  isReadOnly,
   disabled,
   onChange,
 }: {
   hide: DataPrivacySettings['hide'];
+  isReadOnly: boolean;
   disabled: boolean;
   onChange: (hide: DataPrivacySettings['hide']) => void;
 }) {
@@ -165,6 +195,7 @@ function HideOptions({
         title="Payloads and step results"
         description="Hides values in trigger payloads, step results, overrides and API request bodies."
         checked={isPayloadHidden}
+        isReadOnly={isReadOnly}
         disabled={disabled}
         onCheckedChange={(checked) => onChange({ ...hide, payload: checked ? 'all' : 'off' })}
       >
@@ -173,14 +204,16 @@ function HideOptions({
           disabled={disabled || !isPayloadHidden}
           onValueChange={(value) => onChange({ ...hide, payload: value as PayloadFields })}
         >
-          <SelectTrigger size="2xs" className="w-44 shrink-0" aria-label="Payload fields to hide">
-            <SelectValue />
-          </SelectTrigger>
+          <OwnersAndAdminsOnly isReadOnly={isReadOnly}>
+            <SelectTrigger size="2xs" className="w-44 shrink-0" aria-label="Payload fields to hide">
+              <SelectValue />
+            </SelectTrigger>
+          </OwnersAndAdminsOnly>
           <SelectContent>
             <SelectItem value="all" description="Every payload field.">
               All fields
             </SelectItem>
-            <SelectItem value="sensitive" description="Only fields that match Sensitive fields.">
+            <SelectItem value="sensitive" description="Only fields whose name matches the list.">
               Sensitive fields only
             </SelectItem>
           </SelectContent>
@@ -189,8 +222,9 @@ function HideOptions({
       <HideOptionRow
         option="messageContent"
         title="Message content and agent conversations"
-        description="Hides rendered messages, agent messages, tool inputs and tool results."
+        description="Hides sent messages, agent messages, tool inputs and tool results."
         checked={hide.messageContent}
+        isReadOnly={isReadOnly}
         disabled={disabled}
         onCheckedChange={(checked) => onChange({ ...hide, messageContent: checked })}
       />
@@ -199,6 +233,7 @@ function HideOptions({
         title="Subscriber details"
         description="Hides name, email, phone, avatar, custom data and credentials. The subscriber ID stays visible."
         checked={hide.subscriber}
+        isReadOnly={isReadOnly}
         disabled={disabled}
         onCheckedChange={(checked) => onChange({ ...hide, subscriber: checked })}
       />
@@ -207,39 +242,37 @@ function HideOptions({
 }
 
 /**
- * Hide, Filter and the word list, saved together in one request. Hide and the words wait in a draft for Save changes;
- * turning Filter on or off asks first and saves the whole form, since filtered values can't be recovered. The settings
- * stay read only without the org settings write permission, which every member who can read them holds today.
+ * Hide, Filter and the word list, saved together with Save changes. Turning Filter on or off asks first, since filtered
+ * values can't be recovered; the answer waits in the draft like any other change. Members without the org settings
+ * write permission see the settings read only.
  */
-function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettingsResponse }) {
+function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
   const has = useHasPermission();
   const updateSettings = useUpdateDataPrivacySettings();
-  const [draft, setDraft] = useState<DataPrivacyDraft | null>(null);
-  // Filter's new value while its confirmation is open; the switch shows it until the save lands or is cancelled.
+  const [draft, setDraft] = useState<DataPrivacySettings | null>(null);
+  // Filter's new value while its confirmation is open; the switch shows it until it's confirmed or cancelled.
   const [pendingFilter, setPendingFilter] = useState<boolean | null>(null);
-  const canChange = has({ permission: PermissionsEnum.ORG_SETTINGS_WRITE });
+  const isReadOnly = !has({ permission: PermissionsEnum.ORG_SETTINGS_WRITE });
   const form = getDataPrivacyForm({ saved, draft, pendingFilter });
   const isDirty = isDataPrivacyFormDirty(draft, saved);
-  const disabled = !canChange || updateSettings.isPending;
+  const disabled = isReadOnly || updateSettings.isPending;
 
-  const edit = (changes: Partial<DataPrivacyDraft>) =>
-    setDraft({ hide: form.hide, sensitiveFields: form.sensitiveFields, ...changes });
+  const edit = (changes: Partial<DataPrivacySettings>) => setDraft({ ...form, ...changes });
 
-  // A failed save keeps the form, and an open confirmation, as they are; the hook shows the error.
-  const save = () => {
-    updateSettings.mutate(form, {
-      onSuccess: () => {
-        setDraft(null);
-        setPendingFilter(null);
-      },
-    });
+  const confirmFilter = () => {
+    edit({ filter: { enabled: pendingFilter === true } });
+    setPendingFilter(null);
   };
 
-  // Closing the confirmation mid-save would flip the switch back, then the save would flip it again.
   const cancelFilter = (open: boolean) => {
-    if (!open && !updateSettings.isPending) {
+    if (!open) {
       setPendingFilter(null);
     }
+  };
+
+  // A failed save keeps the draft; the hook shows the error.
+  const save = () => {
+    updateSettings.mutate(form, { onSuccess: () => setDraft(null) });
   };
 
   return (
@@ -249,12 +282,20 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettingsResponse
           switchId={HIDE_SWITCH_ID}
           title="Hide customer data"
           info={<WhatStaysVisible />}
-          description="In Production, Authors and Viewers see ••••••. Owners and Admins see everything. Nothing is deleted."
+          description="Authors and Viewers see ••••••. Owners and Admins see everything."
           checked={form.hide.enabled}
+          isReadOnly={isReadOnly}
           disabled={disabled}
           onCheckedChange={(enabled) => edit({ hide: { ...form.hide, enabled } })}
         />
-        {form.hide.enabled && <HideOptions hide={form.hide} disabled={disabled} onChange={(hide) => edit({ hide })} />}
+        {form.hide.enabled && (
+          <HideOptions
+            hide={form.hide}
+            isReadOnly={isReadOnly}
+            disabled={disabled}
+            onChange={(hide) => edit({ hide })}
+          />
+        )}
         <div className="border-stroke-soft border-t">
           <SettingRow
             switchId={FILTER_SWITCH_ID}
@@ -262,11 +303,12 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettingsResponse
             info={<WhereValuesAreFiltered />}
             description={
               <>
-                In Production, sensitive values show as <Code>[filtered]</Code> in the dashboard and API. Inbox messages
-                don’t change.
+                Once a workflow run finishes, values in sensitive fields become <Code>[filtered]</Code> for everyone.
+                Can’t be undone.
               </>
             }
             checked={form.filter.enabled}
+            isReadOnly={isReadOnly}
             disabled={disabled}
             onCheckedChange={setPendingFilter}
           />
@@ -274,11 +316,13 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettingsResponse
       </div>
       <DataPrivacySensitiveFields
         words={form.sensitiveFields}
-        badge={getSensitiveFieldListBadge(form)}
-        disabled={disabled}
+        usage={getSensitiveFieldListUsage(form)}
+        isFilterOn={form.filter.enabled}
+        isReadOnly={isReadOnly}
+        disabled={updateSettings.isPending}
         onChange={(sensitiveFields) => edit({ sensitiveFields })}
       />
-      {canChange && isDirty && (
+      {!isReadOnly && isDirty && (
         <div className="flex justify-end gap-2 px-1 pt-1.5">
           <Button
             variant="secondary"
@@ -297,25 +341,31 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettingsResponse
       <ConfirmationModal
         open={pendingFilter === true}
         onOpenChange={cancelFilter}
-        onConfirm={save}
+        onConfirm={confirmFilter}
         title="Turn on Filter sensitive fields?"
         description={
-          <>
-            From now on, sensitive values in Production show as <Code>[filtered]</Code> in the dashboard and API after
-            delivery. Values filtered while this is on can’t be recovered, even if you turn it off later.
-          </>
+          form.sensitiveFields.length === 0 ? (
+            'Nothing is filtered until you add a sensitive field. Filtering can’t be undone.'
+          ) : (
+            <>
+              Once a workflow run finishes, values in sensitive fields become <Code>[filtered]</Code> for everyone,
+              Owners included. Those workflow runs can’t be resent. This can’t be undone.
+            </>
+          )
         }
-        confirmButtonText="Turn on and save"
-        isLoading={updateSettings.isPending}
+        confirmButtonText="Turn on"
       />
       <ConfirmationModal
         open={pendingFilter === false}
         onOpenChange={cancelFilter}
-        onConfirm={save}
+        onConfirm={confirmFilter}
         title="Turn off Filter sensitive fields?"
-        description="New sensitive values will show in the dashboard and API again. Values filtered while this was on stay filtered."
-        confirmButtonText="Turn off and save"
-        isLoading={updateSettings.isPending}
+        description={
+          <>
+            Values already filtered stay <Code>[filtered]</Code>. New workflow runs keep their values.
+          </>
+        }
+        confirmButtonText="Turn off"
       />
     </>
   );
@@ -323,8 +373,8 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettingsResponse
 
 /**
  * Organization settings for what Authors and Viewers see in Production (Hide) and what Novu keeps (Filter), with the
- * word list both read. Owners and admins of Enterprise organizations with RBAC on get the settings; Cloud plans below
- * Enterprise get what Data privacy offers.
+ * word list both read. Every member of an Enterprise organization with RBAC on sees the settings, which only Owners and
+ * Admins change; Cloud plans below Enterprise get what Data privacy offers.
  */
 export function DataPrivacySection() {
   const gate = useDataPrivacyGate();

@@ -1,10 +1,6 @@
+import type { DataPrivacySettings } from '@novu/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  type DataPrivacySettingsChanges,
-  type DataPrivacySettingsResponse,
-  getDataPrivacySettings,
-  updateDataPrivacySettings,
-} from '@/api/organization';
+import { type DataPrivacySettingsChanges, getDataPrivacySettings, updateDataPrivacySettings } from '@/api/organization';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { useAuth } from '@/context/auth/hooks';
 import { requireEnvironment, useEnvironment } from '@/context/environment/hooks';
@@ -17,9 +13,8 @@ function useDataPrivacySettingsQueryKey() {
 }
 
 /**
- * The organization's Data privacy settings, for owners and admins. Read only while `enabled`, which the gate turns on
- * once the edition, the flag, the plan and the member's permissions allow it. A refused read isn't retried: the
- * section stays hidden.
+ * The organization's Data privacy settings, for every member. Read only while `enabled`, which the gate turns on once
+ * the edition, the flag and the plan allow it. A refused read isn't retried: Data privacy stays hidden.
  */
 export function useDataPrivacySettings({ enabled }: { enabled: boolean }) {
   const { currentEnvironment } = useEnvironment();
@@ -40,16 +35,13 @@ export function useDataPrivacySettings({ enabled }: { enabled: boolean }) {
   });
 }
 
-/**
- * Saves Hide, Filter and the word list. The reply is the saved settings. The sensitive fields every member reads
- * depend on all three, so they're read again.
- */
+/** Saves Hide, Filter and the word list. The reply is the saved settings, which every reader of the query then sees. */
 export function useUpdateDataPrivacySettings() {
   const { currentEnvironment } = useEnvironment();
   const queryClient = useQueryClient();
   const queryKey = useDataPrivacySettingsQueryKey();
 
-  return useMutation<DataPrivacySettingsResponse, Error, DataPrivacySettingsChanges>({
+  return useMutation<DataPrivacySettings, Error, DataPrivacySettingsChanges>({
     mutationFn: async (changes) => {
       const environment = requireEnvironment(currentEnvironment, 'No current environment selected');
       const { data } = await updateDataPrivacySettings({ data: changes, environment });
@@ -57,8 +49,7 @@ export function useUpdateDataPrivacySettings() {
       return data;
     },
     onSuccess: (saved) => {
-      queryClient.setQueryData<DataPrivacySettingsResponse>(queryKey, saved);
-      void queryClient.invalidateQueries({ queryKey: [QueryKeys.sensitiveFields] });
+      queryClient.setQueryData<DataPrivacySettings>(queryKey, saved);
     },
     onError: (error) => {
       showErrorToast(

@@ -25,6 +25,8 @@ interface SchemaPropertySettingsPopoverProps {
   onOpenChange: (open: boolean) => void;
   onDeleteProperty: () => void;
   variableUsageInfo?: VariableUsageInfo;
+  /** The keys from the top-level property down to this one. */
+  propertyPath: readonly string[];
 }
 
 function parseDefaultValue(value: string | undefined, type: JSONSchema7TypeName | 'enum' | undefined) {
@@ -89,6 +91,7 @@ export const SchemaPropertySettingsPopover = forwardRef<HTMLDivElement, SchemaPr
       onOpenChange,
       onDeleteProperty,
       variableUsageInfo,
+      propertyPath,
     } = props;
 
     const { control, watch } = useFormContext<SchemaEditorFormValues>();
@@ -285,7 +288,7 @@ export const SchemaPropertySettingsPopover = forwardRef<HTMLDivElement, SchemaPr
               />
             </FormItem>
 
-            <SensitiveFieldRow fieldName={propertyKeyForDisplay} />
+            <SensitiveFieldRow propertyPath={propertyPath} />
           </div>
           <Separator />
 

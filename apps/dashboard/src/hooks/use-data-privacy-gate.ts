@@ -1,34 +1,31 @@
 import {
   ApiServiceLevelEnum,
+  type DataPrivacySettings,
   FeatureFlagsKeysEnum,
   FeatureNameEnum,
   getFeatureForTierAsBoolean,
-  PermissionsEnum,
 } from '@novu/shared';
-import type { DataPrivacySettingsResponse } from '@/api/organization';
 import { IS_CLOUD, IS_SELF_HOSTED_CE } from '@/config';
 import { useDataPrivacySettings } from '@/hooks/use-data-privacy-settings';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import { useFetchSubscription } from '@/hooks/use-fetch-subscription';
-import { useHasPermission } from '@/hooks/use-has-permission';
 
 export type DataPrivacyGate =
   | { state: 'hidden' }
   | { state: 'upgrade' }
-  | { state: 'open'; settings: DataPrivacySettingsResponse };
+  | { state: 'open'; settings: DataPrivacySettings };
 
 /**
- * Whether this organization and member get the Data privacy section, and its settings once they do. Hidden on
- * Community, with the flag off and for members without the org settings permission; the upgrade card on Cloud plans
- * below Enterprise. RBAC comes from the settings read, not `useIsRbacEnabled`, which misses self-hosted Enterprise
- * where the flag alone turns RBAC on. Hidden too while the plan or the settings load, and when the read is refused.
+ * Whether this organization gets Data privacy, and its settings once it does. Hidden on Community and with the flag
+ * off; the upgrade card on Cloud plans below Enterprise, without asking the API. Otherwise the settings read decides:
+ * the API refuses it wherever Data privacy isn't usable, RBAC off included, so a refused read stays hidden, like one
+ * still loading.
  */
 export function useDataPrivacyGate(): DataPrivacyGate {
   const isFlagOn = useFeatureFlag(FeatureFlagsKeysEnum.IS_DATA_PRIVACY_ENABLED, false);
-  const has = useHasPermission();
   const { subscription, isLoading: isLoadingSubscription } = useFetchSubscription();
 
-  const isAvailable = !IS_SELF_HOSTED_CE && isFlagOn && has({ permission: PermissionsEnum.ORG_SETTINGS_READ });
+  const isAvailable = !IS_SELF_HOSTED_CE && isFlagOn;
   const isLoadingPlan = IS_CLOUD && isLoadingSubscription;
   const apiServiceLevel = subscription?.apiServiceLevel ?? ApiServiceLevelEnum.FREE;
   const isInPlan =
@@ -43,7 +40,7 @@ export function useDataPrivacyGate(): DataPrivacyGate {
     return { state: 'upgrade' };
   }
 
-  if (!settingsQuery.data?.isRbacEnabled) {
+  if (!settingsQuery.data) {
     return { state: 'hidden' };
   }
 

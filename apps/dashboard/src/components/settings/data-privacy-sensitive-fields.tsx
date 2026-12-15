@@ -1,5 +1,5 @@
 import { getSensitiveFieldListFullError } from '@novu/shared';
-import { type KeyboardEvent, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useState } from 'react';
 import { RiAddLine } from 'react-icons/ri';
 import { Button } from '@/components/primitives/button';
 import { InputPure, InputRoot, InputWrapper } from '@/components/primitives/input';
@@ -7,7 +7,7 @@ import { Kbd } from '@/components/primitives/kbd';
 import { DismissButton as TagDismissButton, Root as TagRoot } from '@/components/primitives/tag';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { Code, DataPrivacyInfo } from './data-privacy-info';
-import { getNewSensitiveFieldError } from './data-privacy-settings-utils';
+import { getNewSensitiveFieldHint, type NewSensitiveFieldHint } from './data-privacy-settings-utils';
 
 /** The `~` before a word: it matches anywhere in a field name, as a whole word. */
 function Wildcard() {
@@ -45,34 +45,79 @@ function HowMatchingWorks() {
   );
 }
 
-function SensitiveFieldTag({ word, disabled, onRemove }: { word: string; disabled: boolean; onRemove: () => void }) {
+function UsedBySection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-label-xs text-text-strong">{title}</span>
+      {children}
+    </div>
+  );
+}
+
+function WhatUsesTheList() {
+  return (
+    <DataPrivacyInfo label="What uses Sensitive fields">
+      <UsedBySection title="Hide">
+        <span>Authors and Viewers see ••••••</span>
+        <span>Payloads set to Sensitive fields only</span>
+      </UsedBySection>
+      <div className="border-stroke-soft border-t pt-2">
+        <UsedBySection title="Filter">
+          <span>
+            <Code>[filtered]</Code> once each workflow run finishes
+          </span>
+          <span>For everyone, Owners included</span>
+        </UsedBySection>
+      </div>
+    </DataPrivacyInfo>
+  );
+}
+
+/** A word in the list. Without `onRemove` it has no remove button, for members who can't change the list. */
+function SensitiveFieldTag({ word, disabled, onRemove }: { word: string; disabled: boolean; onRemove?: () => void }) {
   // The root passes `disabled` to the remove button, which only styles it, so the click checks it too.
   return (
     <TagRoot variant="stroke" disabled={disabled} className="font-code text-code-xs gap-1 px-1.5">
       <Wildcard />
       <span className="text-text-strong">{word}</span>
-      <TagDismissButton aria-label={`Remove ${word}`} onClick={disabled ? undefined : onRemove} />
+      {onRemove && <TagDismissButton aria-label={`Remove ${word}`} onClick={disabled ? undefined : onRemove} />}
     </TagRoot>
   );
 }
 
+function NewSensitiveFieldHintText({ hint }: { hint: NewSensitiveFieldHint }) {
+  if (hint.type === 'error') {
+    return hint.message;
+  }
+
+  return (
+    <>
+      Matching values become <Code>[filtered]</Code> once each workflow run finishes.
+    </>
+  );
+}
+
 /**
- * Add, then an inline input. The error shows as the word is typed; Enter adds a word that has none and keeps the input
- * open for the next one while the list has room. Escape drops what was typed; leaving the input closes it only when it's
- * empty, so a word typed but not added stays in view.
+ * Add, then an inline input. As the word is typed, a hint over the input says why it can't be added or, while Filter
+ * is on, what Filter will do with it; Enter adds a word without an error and keeps the input open for the next one
+ * while the list has room. Escape drops what was typed; leaving the input closes it only when it's empty, so a word
+ * typed but not added stays in view.
  */
 function AddSensitiveField({
   words,
+  isFilterOn,
   disabled,
   onAdd,
 }: {
   words: string[];
+  isFilterOn: boolean;
   disabled: boolean;
   onAdd: (word: string) => void;
 }) {
   const [isAdding, setIsAdding] = useState(false);
   const [value, setValue] = useState('');
-  const error = getNewSensitiveFieldError(value, words);
+  const hint = getNewSensitiveFieldHint(value, words, { isFilterOn });
+  const isInvalid = hint?.type === 'error';
   const disabledReason = getSensitiveFieldListFullError(words);
 
   const close = () => {
@@ -95,7 +140,7 @@ function AddSensitiveField({
     event.preventDefault();
 
     // A word added while a save runs would be dropped when the saved settings replace the draft.
-    if (disabled || value === '' || error) {
+    if (disabled || value === '' || isInvalid) {
       return;
     }
 
@@ -109,15 +154,15 @@ function AddSensitiveField({
 
   if (isAdding) {
     return (
-      <Tooltip open={!!error}>
+      <Tooltip open={!!hint}>
         <TooltipTrigger asChild>
-          <InputRoot size="2xs" hasError={!!error} className="h-6 w-36">
+          <InputRoot size="2xs" hasError={isInvalid} className="h-6 w-36">
             <InputWrapper className="font-code text-code-xs gap-1 px-1.5">
               <Wildcard />
               <InputPure
                 autoFocus
                 aria-label="New sensitive field"
-                aria-invalid={!!error}
+                aria-invalid={isInvalid}
                 value={value}
                 onChange={(event) => setValue(event.target.value)}
                 onKeyDown={handleKeyDown}
@@ -131,7 +176,7 @@ function AddSensitiveField({
           </InputRoot>
         </TooltipTrigger>
         <TooltipContent variant="light" side="top" className="text-paragraph-xs text-text-sub">
-          {error}
+          {hint && <NewSensitiveFieldHintText hint={hint} />}
         </TooltipContent>
       </Tooltip>
     );
@@ -174,17 +219,22 @@ function AddSensitiveField({
 }
 
 /**
- * The Sensitive fields word list: what it does with the settings in the form, the words with a remove each, and Add.
- * Changes stay in the form until Save changes.
+ * The Sensitive fields word list: which settings in the form use it, the words with a remove each, and Add. Changes
+ * stay in the form until Save changes. Read only, the words show without remove buttons or Add; `disabled` holds
+ * changes while a save runs.
  */
 export function DataPrivacySensitiveFields({
   words,
-  badge,
+  usage,
+  isFilterOn,
+  isReadOnly,
   disabled,
   onChange,
 }: {
   words: string[];
-  badge: string;
+  usage: string;
+  isFilterOn: boolean;
+  isReadOnly: boolean;
   disabled: boolean;
   onChange: (words: string[]) => void;
 }) {
@@ -196,12 +246,10 @@ export function DataPrivacySensitiveFields({
           <div className="flex items-center gap-1">
             <span className="text-label-xs text-text-strong">Matched by name</span>
             <HowMatchingWorks />
-            <span className="text-paragraph-xs text-text-soft ml-auto">{badge}</span>
+            <span className="text-paragraph-xs text-text-soft ml-auto">{usage}</span>
+            <WhatUsesTheList />
           </div>
-          <p className="text-paragraph-xs text-text-soft">
-            Matches whole words in field names. <Code>otp</Code> matches <Code>otpCode</Code> and <Code>user_otp</Code>,
-            not <Code>footprint</Code>.
-          </p>
+          <p className="text-paragraph-xs text-text-soft">Matches whole words in field names.</p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {words.map((word) => (
@@ -209,10 +257,17 @@ export function DataPrivacySensitiveFields({
               key={word}
               word={word}
               disabled={disabled}
-              onRemove={() => onChange(words.filter((entry) => entry !== word))}
+              onRemove={isReadOnly ? undefined : () => onChange(words.filter((entry) => entry !== word))}
             />
           ))}
-          <AddSensitiveField words={words} disabled={disabled} onAdd={(word) => onChange([...words, word])} />
+          {!isReadOnly && (
+            <AddSensitiveField
+              words={words}
+              isFilterOn={isFilterOn}
+              disabled={disabled}
+              onAdd={(word) => onChange([...words, word])}
+            />
+          )}
         </div>
       </div>
     </>

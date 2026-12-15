@@ -14,6 +14,7 @@ import { PropertyTypeSelector } from './components/property-type-selector';
 import { usePropertyPaths } from './hooks/use-property-paths';
 import { useSchemaPropertyType } from './hooks/use-schema-property-type';
 import type { JSONSchema7 } from './json-schema';
+import { SensitiveFieldNudge } from './sensitive-field-row';
 import type { VariableUsageInfo } from './utils/check-variable-usage';
 import { getMarginClassPx } from './utils/ui-helpers';
 import type { PropertyListItem, SchemaEditorFormValues } from './utils/validation-schema';
@@ -62,6 +63,13 @@ export const SchemaPropertyRow = memo<SchemaPropertyRowProps>(function SchemaPro
   const currentFullPath = useMemo(() => {
     return parentPath ? `${parentPath}.${currentKeyName}` : currentKeyName;
   }, [parentPath, currentKeyName]);
+
+  // The keys from the top-level property down to this one. Property names can't hold `.` or `[`, so splitting the full
+  // path is safe; array items add `[n]` to their array's key.
+  const propertyPath = useMemo(
+    () => (currentFullPath ? currentFullPath.split('.').map((key) => key.replace(/\[n\]$/, '')) : []),
+    [currentFullPath]
+  );
 
   const isHighlighted = currentKeyName && currentKeyName === highlightedPropertyKey;
   const isKeyNameEmpty = !currentKeyName || currentKeyName.trim() === '';
@@ -126,8 +134,11 @@ export const SchemaPropertyRow = memo<SchemaPropertyRowProps>(function SchemaPro
           isDisabled={isKeyNameEmpty || readOnly}
           isDeleteDisabled={readOnly}
           variableUsageInfo={variableUsageInfo}
+          propertyPath={propertyPath}
         />
       </div>
+
+      <SensitiveFieldNudge propertyPath={propertyPath} className={cn('pt-1', getMarginClassPx(indentationLevel))} />
 
       {/* Type-specific sections */}
       {currentType === 'enum' && (
