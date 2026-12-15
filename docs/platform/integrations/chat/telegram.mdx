@@ -46,24 +46,33 @@ Every Telegram integration uses one bot. Create it with BotFather before adding 
 ## Configure Telegram in Novu
 
 <Steps>
-  <Step title="Open the Integrations Store">
-    In the Novu dashboard, click **Integrations Store** in the sidebar.
+  <Step title="Open the Telegram setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-chat-telegram) and click **Add provider**. Search for **Telegram** and select it.
+
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
   </Step>
-
-  <Step title="Add Telegram">
-    Click **Connect Provider**, select **Chat**, then choose **Telegram**.
+  <Step title="Create a bot with BotFather">
+    If you have not created the bot yet, click **Open BotFather**, or scan the QR code with your phone to open BotFather in Telegram, and run `/newbot`. See [Create a Telegram bot](#create-a-telegram-bot).
   </Step>
+  <Step title="Paste the BotFather message">
+    Paste the full BotFather confirmation message into the **Bot token** field. Novu finds the token in it. You can also paste the token on its own.
 
-  <Step title="Save the bot token">
-    Paste the full BotFather confirmation message into the credentials form, or paste the token directly into the **API Token** field.
-
-    On mobile, scan the QR code in the form to open a setup page and paste the BotFather message from the device where you received it.
+    If you created the bot on your phone, use **Setup from your phone** instead. Scan the QR code or click **Copy link** to open a setup page on the phone, then paste the BotFather message there. The link refreshes every 5 minutes.
   </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
 
-  <Step title="Create the integration">
-    Review your credentials, then click **Create Integration** to save.
+    To change the integration name or identifier before connecting, open **Advanced settings**.
   </Step>
 </Steps>
+
+<Frame>
+  <img src="/images/channels-and-providers/chat/telegram/connect-telegram.png" alt="Connect Telegram panel in the Novu dashboard with the BotFather steps and bot token field" width="520" />
+</Frame>
+
+<Note>
+  After you connect, Novu stores the bot token encrypted and shows it as a mask. To change it later, use **Replace credentials** on the integration. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+</Note>
 
 If you add Telegram to an [agent](/agents), the dashboard also walks you through connecting your bot and sending a test message.
 

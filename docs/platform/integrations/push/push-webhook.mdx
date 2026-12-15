@@ -10,9 +10,9 @@ The Push Webhook provider is different from other push providers because it does
 
 ## Configure Push Webhook with Novu
 
-To configure Push Webhook, you must provide an endpoint URL for Novu to call and a secret HMAC key to verify the request's authenticity.
+To configure Push Webhook, you must provide an endpoint URL for Novu to call and a signing secret to verify the request's authenticity.
 
-### Step 1: Get your webhook URL and secret key
+### Step 1: Prepare your endpoint and signing secret
 
 Before connecting to Novu, you need two things:
 
@@ -20,40 +20,42 @@ Before connecting to Novu, you need two things:
 * **Secret HMAC Key:** This is a self-generated secret string. Novu will use it to encrypt the payload using the `HMAC SHA256` algorithm and send the hash in the `x-novu-signature` header. This lets you verify that the request is genuinely from Novu. See [Checking authenticity](#checking-authenticity).
 
 <Note>
-  Your webhook URL endpoint must be able to accept `POST` requests.
+  Your endpoint must be able to accept `POST` requests.
 </Note>
 
 ### Step 2: Connect Push Webhook to Novu
 
-Next, add these keys to your Push Webhook integration in the Novu dashboard:
+Next, add these values to a Push Webhook integration in the Novu dashboard:
 
 <Steps>
-  <Step title="Log in to the Novu dashboard">
-    Open the [Novu Dashboard](https://dashboard.novu.co).
-  </Step>
+  <Step title="Open the Push Webhook setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-push-webhook) and click **Add provider**. Search for **Push Webhook** and select it.
 
-<Step title="Open Integration Store">
-    On the Novu dashboard, navigate to the **Integration Store**.
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
   </Step>
+  <Step title="Enter the endpoint">
+    Fill in the following fields:
 
-<Step title="Connect a provider">
-    In the **Integration Store**, click **Connect provider** to begin setup.
+    * **Endpoint URL:** The endpoint that you prepared in Step 1, for example `https://api.acme.com/novu/push`.
+    * **Signing secret:** The secret used to sign webhook calls. Paste your own, or click **Generate a secret** and copy the value to your server.
   </Step>
-
-<Step title="Select Push Webhook">
-    In the **Push** tab, choose **Push Webhook** from the provider list.
+  <Step title="Track delivery and opens (optional)">
+    **Push Activity Tracking** is off by default. Turn it on to see delivered and opened events in the Activity Feed. Every push carries `__nvMessageId`. After you connect, your app reports events to Novu with the Environment ID and Integration ID shown on the integration. See [Activity tracking](#activity-tracking).
   </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
 
-<Step title="Fill in integration fields">
-    * **Webhook URL:** The endpoint URL that you prepared in Step 1.
-    * **Secret HMAC Key:** The secret key used to sign webhook calls.
-    ![Push Webhook Integration in Novu](/images/channels-and-providers/push/push-webhook/push-webhook-integration.png)
-  </Step>
-
-<Step title="Create the integration">
-    Review your credentials, then click **Create Integration** to save.
+    To change the integration name or identifier before connecting, open **Advanced settings**.
   </Step>
 </Steps>
+
+<Frame>
+  <img src="/images/channels-and-providers/push/push-webhook/push-webhook-integration.png" alt="Connect Push Webhook panel in the Novu dashboard with endpoint URL and signing secret fields" width="520" />
+</Frame>
+
+<Note>
+  After you connect, Novu shows the signing secret as a mask. Copy it to your server before you connect, or generate a new one later with **Replace credentials**. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+</Note>
 
 ## Using Push Webhook with Novu
 
@@ -415,14 +417,14 @@ Accepted `eventType` values are `delivered`, `opened`, `clicked`, `dismissed`, a
 
 ## Checking authenticity
 
-If you provided a secret HMAC key during configuration, then Novu will include a `x-novu-signature` header in the request. You can use this header to verify that the request is from Novu and not a malicious third party.
+Novu signs each request with the signing secret of the integration and includes the result in the `x-novu-signature` header. You can use this header to verify that the request is from Novu and not a malicious third party.
 
 Here is an example of how to validate the hash:
 
 ```typescript
 import crypto from 'crypto';
 
-// secret key added in step 3
+// signing secret from the Push Webhook integration
 const secretKey = 'YOUR_HMAC_SECRET_KEY';
 
 // function to handle webhook url route request

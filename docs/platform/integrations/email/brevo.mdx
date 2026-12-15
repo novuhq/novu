@@ -12,7 +12,12 @@ To use the Brevo provider in the email channel, you will need to create a Brevo 
 
 ## Finding the API Key
 
-- To find your Brevo API key, log into your Brevo account and navigate to the [API Keys](https://account.brevo.com/advanced/api) page.
+- Log in to your Brevo account, open **SMTP & API**, then the [API keys](https://app.brevo.com/settings/keys/api) tab.
+- Generate a new API key for Novu and copy it.
+
+<Note>
+  Use an API key, which starts with `xkeysib-`. An SMTP key only works with Brevo's SMTP relay and Novu rejects it.
+</Note>
 
 ## Authenticating your sender identity
 
@@ -25,14 +30,42 @@ Brevo allows you to authenticate your sender identity using one of the following
 
 ## Creating a Brevo integration with Novu
 
-- Visit the [Integrations store](https://dashboard.novu.co/integrations?utm_campaign=docs-brevo) on the Novu web dashboard.
-- Click on Add a Provider.
-- Select Brevo service.
-- Enter your Brevo API key.
-- Fill in the `From email address` field using the authenticated email from the previous step.
-- Click on the `Disabled` button and mark it as `Active`.
-- Click on the **Update** button.
-- You should now be able to send notifications using Brevo in Novu.
+<Steps>
+  <Step title="Open the Brevo setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-brevo) and click **Add provider**. Search for **Brevo** and select it.
+
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
+  </Step>
+  <Step title="Create an API key for Novu">
+    Click **Open Brevo API keys**. In Brevo, open **SMTP & API**, then **API keys**, and generate a key named after the environment, for example `Novu - Development`.
+  </Step>
+  <Step title="Paste the API key">
+    Fill in the following fields:
+
+    - **API Key**: paste the key. Novu checks it with Brevo and loads the active senders of the account.
+    - **From email address**: pick one of the listed senders, or choose **Enter another address…** to type one. Brevo refuses email from addresses that are not set up as senders.
+    - **Sender name**: the name recipients see next to the From address.
+  </Step>
+  <Step title="Send a test email">
+    Click **Send test email** under the credentials. Novu sends one email through Brevo to the address you are signed in to Novu with. Nothing is saved at this point, so you can fix the key or the sender and try again.
+  </Step>
+  <Step title="Track delivery and opens (optional)">
+    Leave **Email Activity Tracking** on to see delivered, opened, clicked, and bounced events in the Activity Feed. After you connect, Novu adds a transactional webhook in Brevo with your API key, along with a token that Novu checks on every event. If the key cannot do that, Novu gives you a webhook URL to add yourself. See [Email activity tracking](/platform/integrations/email/activity-tracking).
+  </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
+
+    To change the integration name or identifier before connecting, open **Advanced settings**.
+  </Step>
+</Steps>
+
+<Frame>
+  <img src="/images/channels-and-providers/email/brevo/connect-brevo.png" alt="Connect Brevo panel in the Novu dashboard with setup steps and credential fields" width="520" />
+</Frame>
+
+<Note>
+  After you connect, Novu stores the credentials encrypted and shows each secret as a mask. To change them later, use **Replace credentials** on the integration. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+</Note>
 
 ## Next Steps
 
