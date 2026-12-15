@@ -16,11 +16,13 @@ Apps that use HMAC hashes can update the SDKs in any order.
 
 ## Turn on the flag
 
-Subscriber tokens are off by default. With Docker Compose, set the flag once in your `.env` file and restart:
+Subscriber tokens are off by default. With Docker Compose, set the flag once in your `.env` file:
 
 ```bash .env
 IS_SUBSCRIBER_TOKENS_ENABLED=true
 ```
+
+Then run `docker compose up -d`. It recreates the containers whose environment changed. `docker compose restart` keeps the old environment, so it doesn't apply the flag.
 
 `docker/community/docker-compose.yml` passes it to `api` and `ws`, and to `dashboard` as `VITE_IS_SUBSCRIBER_TOKENS_ENABLED`. If your copy of the compose file is older than 3.22.0, copy those three lines from the current file. With your own manifests, such as Kubernetes, set:
 
@@ -62,7 +64,7 @@ With `NOVU_TOKEN_SIGNING_KEYS` empty, the API derives the key from `JWT_SECRET`.
 
 ### Your own keys
 
-Set `NOVU_TOKEN_SIGNING_KEYS` on every API instance to base64-encoded PEM P-256 private keys, separated by commas. The first key signs, and every key verifies. The API reads the list at startup, so restart it after a change. `ws` needs no private key.
+Set `NOVU_TOKEN_SIGNING_KEYS` on every API instance to base64-encoded PEM P-256 private keys, separated by commas. The first key signs, and every key verifies. The API reads the list at startup. After a change, recreate the API container, for example with `docker compose up -d`. `ws` needs no private key.
 
 ```bash
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | base64 | tr -d '\n'
