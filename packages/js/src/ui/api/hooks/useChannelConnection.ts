@@ -8,11 +8,21 @@ import type {
 import { useNovu } from '../../context';
 import { createIdentitySwitchEffect } from '../../core/stores/events';
 
-export const useChannelConnection = (connectionIdentifier: Accessor<string | undefined>) => {
+/** Whether a connection belongs to this integration. Older Novu APIs don't return the integration, so they count as yes. */
+export const isConnectionOnIntegration = (
+  connection: ChannelConnectionResponse | null | undefined,
+  integrationIdentifier: string
+): connection is ChannelConnectionResponse =>
+  !!connection && (!connection.integrationIdentifier || connection.integrationIdentifier === integrationIdentifier);
+
+export const useChannelConnection = (
+  connectionIdentifier: Accessor<string | undefined>,
+  integrationIdentifier: Accessor<string>
+) => {
   const novuAccessor = useNovu();
   const [loading, setLoading] = createSignal(true);
 
-  const [connection, { mutate, refetch }] = createResource(connectionIdentifier, async (identifier) => {
+  const [fetchedConnection, { mutate, refetch }] = createResource(connectionIdentifier, async (identifier) => {
     try {
       const response = await novuAccessor().channelConnections.get({
         identifier,
@@ -95,8 +105,15 @@ export const useChannelConnection = (connectionIdentifier: Accessor<string | und
   });
 
   createEffect(() => {
-    setLoading(connection.loading);
+    setLoading(fetchedConnection.loading);
   });
+
+  // A connection with this identifier on another integration is not this component's to show as connected or to disconnect.
+  const connection = () => {
+    const current = fetchedConnection();
+
+    return isConnectionOnIntegration(current, integrationIdentifier()) ? current : null;
+  };
 
   return { connection, loading, mutate, refetch, generateConnectOAuthUrl, disconnect };
 };
