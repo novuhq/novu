@@ -13,6 +13,10 @@ permissions:
 jobs:
   main:
     name: Validate PR titles
+    # Release PRs opened by the release bot (package releases into next and
+    # cloud releases into prod) use fixed titles that release-packages.yml
+    # parses, so they are not conventional commits. Skip them.
+    if: github.event.pull_request.user.login != 'novu-release-bot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
