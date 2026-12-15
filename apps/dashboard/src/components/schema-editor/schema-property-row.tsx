@@ -16,6 +16,7 @@ import { useSchemaPropertyType } from './hooks/use-schema-property-type';
 import type { JSONSchema7 } from './json-schema';
 import { SensitiveFieldNudge } from './sensitive-field-row';
 import type { VariableUsageInfo } from './utils/check-variable-usage';
+import { toPropertyKeys } from './utils/property-manager';
 import { getMarginClassPx } from './utils/ui-helpers';
 import type { PropertyListItem, SchemaEditorFormValues } from './utils/validation-schema';
 
@@ -64,12 +65,7 @@ export const SchemaPropertyRow = memo<SchemaPropertyRowProps>(function SchemaPro
     return parentPath ? `${parentPath}.${currentKeyName}` : currentKeyName;
   }, [parentPath, currentKeyName]);
 
-  // The keys from the top-level property down to this one. Property names can't hold `.` or `[`, so splitting the full
-  // path is safe; array items add `[n]` to their array's key.
-  const propertyPath = useMemo(
-    () => (currentFullPath ? currentFullPath.split('.').map((key) => key.replace(/\[n\]$/, '')) : []),
-    [currentFullPath]
-  );
+  const propertyPath = useMemo(() => toPropertyKeys(currentFullPath), [currentFullPath]);
 
   const isHighlighted = currentKeyName && currentKeyName === highlightedPropertyKey;
   const isKeyNameEmpty = !currentKeyName || currentKeyName.trim() === '';
