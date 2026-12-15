@@ -31,12 +31,6 @@ Keep the API and dashboard values the same. If only the API has the flag, the da
 
 Apps that still use HMAC hashes keep working, and can update the SDKs in any order.
 
-## New Production environments are locked
-
-While the flag is on, every new Production-type environment requires subscriber tokens from the start, and you can't turn that off in the dashboard or the API. Existing environments are not locked. See [The Require signed subscriber tokens setting](/platform/sdks/authenticate-subscribers#the-require-signed-subscriber-tokens-setting).
-
-To unlock an environment, unset its `subscriberTokens` field in MongoDB.
-
 ## Turn off subscriber tokens
 
 Set `IS_SUBSCRIBER_TOKENS_ENABLED=false` and run `docker compose up -d`. The token endpoint then answers `403 subscriber_tokens_disabled`, and Novu stops enforcing **Require signed subscriber tokens** in every environment. The settings stay stored, and apply again when you turn the flag back on.
