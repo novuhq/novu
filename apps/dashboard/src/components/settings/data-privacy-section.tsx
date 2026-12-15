@@ -1,23 +1,27 @@
 import { type DataPrivacyHideOption, type DataPrivacyPayloadMode, type DataPrivacySettings } from '@novu/shared';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { type ReactNode, useRef, useState } from 'react';
-import { RiArrowRightUpLine, RiTerminalFill } from 'react-icons/ri';
+import { RiArrowRightUpLine, RiExpandUpDownLine, RiTerminalFill } from 'react-icons/ri';
 import { useBlocker } from 'react-router-dom';
-import { ConfirmationModal } from '@/components/confirmation-modal';
+import { COPILOT_RAISED_SURFACE_SHADOW } from '@/components/copilot-web-chat/copilot-web-chat-utils';
 import { Badge, BadgeIcon } from '@/components/primitives/badge';
 import { Button } from '@/components/primitives/button';
 import { Root as LinkButtonRoot } from '@/components/primitives/button-link';
 import { Checkbox } from '@/components/primitives/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/primitives/select';
 import { Switch } from '@/components/primitives/switch';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
+import { Tooltip, TooltipTrigger } from '@/components/primitives/tooltip';
 import { UnsavedChangesAlertDialog } from '@/components/unsaved-changes-alert-dialog';
 import { useBeforeUnload } from '@/hooks/use-before-unload';
 import { useCanChangeDataPrivacy, useDataPrivacyGate } from '@/hooks/use-data-privacy-gate';
 import { useUpdateDataPrivacySettings } from '@/hooks/use-data-privacy-settings';
-import { Code, DataPrivacyInfo } from './data-privacy-info';
+import { cn } from '@/utils/ui';
+import { DataPrivacyConfirmDialog } from './data-privacy-confirm-dialog';
+import { Code, DataPrivacyInfo, DataPrivacyTooltipContent } from './data-privacy-info';
 import { DataPrivacySensitiveFields } from './data-privacy-sensitive-fields';
 import {
   DATA_PRIVACY_DOCS_URL,
+  DATA_PRIVACY_LABEL_13,
   DATA_PRIVACY_SETTINGS_ANCHOR,
   getDataPrivacyForm,
   isDataPrivacyFormDirty,
@@ -29,6 +33,13 @@ const HIDE_SWITCH_ID = 'data-privacy-hide';
 const FILTER_SWITCH_ID = 'data-privacy-filter';
 
 type PayloadFields = Exclude<DataPrivacyPayloadMode, 'off'>;
+
+const PAYLOAD_FIELDS_OPTIONS: Record<PayloadFields, { label: string; description: string }> = {
+  all: { label: 'All fields', description: 'Every payload field.' },
+  sensitive: { label: 'Sensitive fields only', description: 'Only fields whose name matches the list.' },
+};
+
+const HIDE_OPTIONS_TRANSITION = { duration: 0.2, ease: 'easeInOut' } as const;
 
 function WhatStaysVisible() {
   return (
@@ -50,7 +61,7 @@ function WhereValuesAreFiltered() {
         <li>Agent tool data</li>
       </ul>
       <div className="border-stroke-soft flex flex-col gap-0.5 border-t pt-2">
-        <span className="text-label-xs text-text-strong">Not covered</span>
+        <span className="text-text-strong leading-4">Not covered</span>
         <ul className="flex flex-col gap-0.5">
           <li>Subscriber details. Use Hide.</li>
           <li>Delivered messages</li>
@@ -65,7 +76,7 @@ function WhereValuesAreFiltered() {
 function InfoItem({ title, children }: { title: string; children: ReactNode }) {
   return (
     <span className="flex flex-col">
-      <span className="text-text-strong">{title}</span>
+      <span className="text-text-strong leading-4">{title}</span>
       {children}
     </span>
   );
@@ -87,9 +98,7 @@ function OwnersAndAdminsOnly({ children }: { children: ReactNode }) {
       <TooltipTrigger asChild>
         <span className="inline-flex shrink-0 [&>*]:pointer-events-none">{children}</span>
       </TooltipTrigger>
-      <TooltipContent variant="light" side="left" className="text-paragraph-xs text-text-strong">
-        Only Owners and Admins can change this.
-      </TooltipContent>
+      <DataPrivacyTooltipContent side="left">Only Owners and Admins can change this.</DataPrivacyTooltipContent>
     </Tooltip>
   );
 }
@@ -102,6 +111,7 @@ function SettingRow({
   checked,
   disabled,
   onCheckedChange,
+  className,
 }: {
   switchId: string;
   title: string;
@@ -110,9 +120,10 @@ function SettingRow({
   checked: boolean;
   disabled: boolean;
   onCheckedChange: (checked: boolean) => void;
+  className?: string;
 }) {
   return (
-    <div className="flex items-start gap-4 px-4 py-3.5">
+    <div className={cn('flex items-start gap-4 px-4 py-3.5', className)}>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-1">
           <label htmlFor={switchId} className="text-label-sm text-text-strong">
@@ -120,11 +131,20 @@ function SettingRow({
           </label>
           {info}
         </span>
-        <span className="text-paragraph-xs text-text-soft">{description}</span>
+        <span className="text-paragraph-xs text-text-sub leading-[1.4]">{description}</span>
       </div>
-      <OwnersAndAdminsOnly>
-        <Switch id={switchId} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
-      </OwnersAndAdminsOnly>
+      <div className="flex h-5 shrink-0 items-center">
+        <OwnersAndAdminsOnly>
+          {/* Read only, an on switch keeps its colour, faded, so it still reads as on. */}
+          <Switch
+            id={switchId}
+            checked={checked}
+            disabled={disabled}
+            onCheckedChange={onCheckedChange}
+            className={cn(disabled && 'data-[state=checked]:bg-primary-base! data-[state=checked]:opacity-50')}
+          />
+        </OwnersAndAdminsOnly>
+      </div>
     </div>
   );
 }
@@ -159,8 +179,8 @@ function HideOptionRow({
         />
       </OwnersAndAdminsOnly>
       <label htmlFor={checkboxId} className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-label-sm text-text-strong">{title}</span>
-        <span className="text-paragraph-xs text-text-soft">{description}</span>
+        <span className={cn(DATA_PRIVACY_LABEL_13, 'text-text-strong')}>{title}</span>
+        <span className="text-paragraph-xs text-text-sub leading-[1.6]">{description}</span>
       </label>
       {children}
     </div>
@@ -181,7 +201,7 @@ function HideOptions({
   const payloadFields: PayloadFields = hide.payload === 'sensitive' ? 'sensitive' : 'all';
 
   return (
-    <div className="flex flex-col px-4 pb-2">
+    <div className="flex flex-col px-4">
       <HideOptionRow
         option="payload"
         title="Payloads and step results"
@@ -196,17 +216,38 @@ function HideOptions({
           onValueChange={(value) => onChange({ ...hide, payload: value as PayloadFields })}
         >
           <OwnersAndAdminsOnly>
-            <SelectTrigger size="2xs" className="w-44 shrink-0" aria-label="Payload fields to hide">
-              <SelectValue />
+            <SelectTrigger
+              size="2xs"
+              aria-label="Payload fields to hide"
+              className={cn(
+                DATA_PRIVACY_LABEL_13,
+                'rounded-6 bg-bg-weak text-text-strong group w-[180px] shrink-0 border-transparent shadow-[0_1px_2px_#0000001f,0_0_0_1px_#00000014]',
+                'disabled:border-stroke-soft disabled:text-text-soft disabled:opacity-100 disabled:shadow-none'
+              )}
+              rightIcon={
+                <RiExpandUpDownLine className="text-icon-sub group-disabled:text-icon-disabled size-[15px] shrink-0" />
+              }
+            >
+              <SelectValue>{PAYLOAD_FIELDS_OPTIONS[payloadFields].label}</SelectValue>
             </SelectTrigger>
           </OwnersAndAdminsOnly>
-          <SelectContent>
-            <SelectItem value="all" description="Every payload field.">
-              All fields
-            </SelectItem>
-            <SelectItem value="sensitive" description="Only fields whose name matches the list.">
-              Sensitive fields only
-            </SelectItem>
+          <SelectContent
+            align="end"
+            className="rounded-10 border-stroke-soft bg-bg-white shadow-[0_1px_2px_#0d121a0a,0_12px_28px_#0d121a1a]"
+          >
+            {(Object.keys(PAYLOAD_FIELDS_OPTIONS) as PayloadFields[]).map((value) => (
+              <SelectItem
+                key={value}
+                value={value}
+                textValue={PAYLOAD_FIELDS_OPTIONS[value].label}
+                className="rounded-6 hover:bg-bg-weak focus:bg-bg-weak data-[state=checked]:bg-bg-weak px-2.5 py-2 [&>span:first-child]:hidden"
+              >
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-label-xs text-text-strong">{PAYLOAD_FIELDS_OPTIONS[value].label}</span>
+                  <span className="text-paragraph-xs text-text-sub">{PAYLOAD_FIELDS_OPTIONS[value].description}</span>
+                </span>
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </HideOptionRow>
@@ -245,6 +286,7 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
   const form = getDataPrivacyForm({ saved, draft, pendingFilter });
   const isDirty = isDataPrivacyFormDirty(draft, saved);
   const disabled = isReadOnly || updateSettings.isPending;
+  const shouldReduceMotion = useReducedMotion();
 
   useBeforeUnload(isDirty);
   // Only leaving the page: the Organization tab's own hash routes keep the form mounted.
@@ -277,18 +319,34 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
 
   return (
     <>
-      <div className="bg-bg-white shadow-box-xs flex flex-col rounded-md">
-        <SettingRow
-          switchId={HIDE_SWITCH_ID}
-          title="Hide customer data"
-          info={<WhatStaysVisible />}
-          description="Authors and Viewers see ••••••. Owners and Admins see everything."
-          checked={form.hide.enabled}
-          disabled={disabled}
-          onCheckedChange={(enabled) => edit({ hide: { ...form.hide, enabled } })}
-        />
-        {form.hide.enabled && <HideOptions hide={form.hide} disabled={disabled} onChange={(hide) => edit({ hide })} />}
-        <div className="border-stroke-soft border-t">
+      <div className={cn('bg-bg-white flex flex-col rounded-md', COPILOT_RAISED_SURFACE_SHADOW)}>
+        <div className="pb-1.5">
+          <SettingRow
+            switchId={HIDE_SWITCH_ID}
+            title="Hide customer data"
+            info={<WhatStaysVisible />}
+            description="Authors and Viewers see ••••••. Owners and Admins see everything."
+            checked={form.hide.enabled}
+            disabled={disabled}
+            onCheckedChange={(enabled) => edit({ hide: { ...form.hide, enabled } })}
+            className="pb-2"
+          />
+          <AnimatePresence initial={false}>
+            {form.hide.enabled && (
+              <motion.div
+                key="hide-options"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={shouldReduceMotion ? { duration: 0 } : HIDE_OPTIONS_TRANSITION}
+                className="overflow-hidden"
+              >
+                <HideOptions hide={form.hide} disabled={disabled} onChange={(hide) => edit({ hide })} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+        <div className="border-stroke-weak border-t">
           <SettingRow
             switchId={FILTER_SWITCH_ID}
             title="Filter sensitive fields"
@@ -312,31 +370,42 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
         onChange={(sensitiveFields) => edit({ sensitiveFields })}
       />
       {!isReadOnly && (
-        <div className="flex justify-end gap-2 px-1 pt-1.5">
+        <div className="flex justify-end gap-2 px-1 py-1.5">
           <Button
             variant="secondary"
             mode="outline"
             size="2xs"
+            className={cn(DATA_PRIVACY_LABEL_13, 'rounded-6 text-text-strong')}
             disabled={!isDirty || updateSettings.isPending}
             onClick={() => setDraft(null)}
           >
             Reset
           </Button>
-          <Button variant="primary" size="2xs" disabled={!isDirty} isLoading={updateSettings.isPending} onClick={save}>
+          <Button
+            variant="primary"
+            mode="gradient"
+            size="2xs"
+            // The gradient variant's disabled look keeps its gradient image; clear it like the other disabled buttons.
+            className={cn(DATA_PRIVACY_LABEL_13, 'rounded-6 after:rounded-6 [&:disabled:not(.loading)]:bg-none')}
+            disabled={!isDirty}
+            isLoading={updateSettings.isPending}
+            onClick={save}
+          >
             Save changes
           </Button>
         </div>
       )}
       <UnsavedChangesAlertDialog
         show={blocker.state === 'blocked'}
-        description="You have unsaved changes to the Data privacy settings. They'll be lost if you leave this page."
+        description="You have unsaved changes to the Data privacy settings. They’ll be lost if you leave this page."
         onCancel={() => blocker.reset?.()}
         onProceed={() => blocker.proceed?.()}
       />
-      <ConfirmationModal
+      <DataPrivacyConfirmDialog
         open={pendingFilter === true}
-        onOpenChange={cancelFilter}
+        onCancel={cancelFilter}
         onConfirm={confirmFilter}
+        returnFocusId={FILTER_SWITCH_ID}
         title="Turn on Filter sensitive fields?"
         description={
           form.sensitiveFields.length === 0 ? (
@@ -350,10 +419,11 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
         }
         confirmButtonText="Turn on"
       />
-      <ConfirmationModal
+      <DataPrivacyConfirmDialog
         open={pendingFilter === false}
-        onOpenChange={cancelFilter}
+        onCancel={cancelFilter}
         onConfirm={confirmFilter}
+        returnFocusId={FILTER_SWITCH_ID}
         title="Turn off Filter sensitive fields?"
         description={
           <>
@@ -384,18 +454,18 @@ export function DataPrivacySection() {
 
   return (
     <div id={DATA_PRIVACY_SETTINGS_ANCHOR} ref={sectionRef} className="scroll-mt-4">
-      <div className="border-stroke-white bg-bg-weak flex flex-col rounded-[10px] border p-1">
-        <div className="flex items-center gap-2 px-1 py-1.5">
+      <div className="border-stroke-white bg-bg-weak flex flex-col gap-0.5 rounded-[10px] border p-1">
+        <div className="flex items-center gap-2 px-1 py-1">
           <span className="font-code text-code-xs text-text-sub uppercase">Data privacy</span>
-          <Badge color="purple" variant="lighter" size="md" className="rounded-md">
+          <Badge color="purple" variant="lighter" size="md" className="rounded-md pr-1.5">
             <BadgeIcon as={RiTerminalFill} />
             Production
           </Badge>
           {gate.state === 'open' && (
-            <LinkButtonRoot asChild variant="black" size="sm" className="text-label-xs ml-auto">
+            <LinkButtonRoot asChild variant="black" size="sm" className="text-label-xs ml-auto gap-0.5">
               <a href={DATA_PRIVACY_DOCS_URL} target="_blank" rel="noopener noreferrer">
                 Learn more
-                <RiArrowRightUpLine className="text-icon-sub size-3.5 shrink-0" />
+                <RiArrowRightUpLine className="text-icon-sub size-3 shrink-0 opacity-75" />
               </a>
             </LinkButtonRoot>
           )}

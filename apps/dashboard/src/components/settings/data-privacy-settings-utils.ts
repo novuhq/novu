@@ -11,6 +11,9 @@ export const DATA_PRIVACY_SETTINGS_ANCHOR = 'data-privacy';
 /** The Data privacy guide in the docs. */
 export const DATA_PRIVACY_DOCS_URL = 'https://docs.novu.co/platform/account/data-privacy';
 
+/** Data privacy's 13px medium type: option titles, the payload select and the footer buttons. */
+export const DATA_PRIVACY_LABEL_13 = 'text-[13px] font-medium leading-[1.1]';
+
 /** Which settings read the Sensitive fields list, as they stand in the form, saved or not. */
 export function getSensitiveFieldListUsage(settings: DataPrivacySettings): string {
   const { hide, filter } = getSensitiveFieldListUsers(settings);
