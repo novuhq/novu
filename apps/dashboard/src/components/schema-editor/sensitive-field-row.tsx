@@ -25,6 +25,27 @@ function SensitiveMatchText({ match }: { match: SensitivePropertyMatch }) {
   );
 }
 
+/** The short form under the row's label: where the property matches, or that nothing does. */
+function SensitiveMatchLine({ match }: { match: SensitivePropertyMatch | undefined }) {
+  if (!match) {
+    return 'No match';
+  }
+
+  if (match.isInsideMatch) {
+    return (
+      <>
+        In Production, inside <Code>{match.key}</Code>, which matches <Code>{match.word}</Code>
+      </>
+    );
+  }
+
+  return (
+    <>
+      In Production, matches <Code>{match.word}</Code>
+    </>
+  );
+}
+
 /** The Data privacy settings, where Owners and Admins manage the list, in a new tab so the schema stays open. */
 function SettingsLink() {
   return (
@@ -74,17 +95,7 @@ export function SensitiveFieldRow({ propertyPath }: { propertyPath: readonly str
         )}
       </div>
       <span className="text-paragraph-xs text-text-soft">
-        {match?.isInsideMatch && (
-          <>
-            In Production, inside <Code>{match.key}</Code>, which matches <Code>{match.word}</Code>
-          </>
-        )}
-        {match && !match.isInsideMatch && (
-          <>
-            In Production, matches <Code>{match.word}</Code>
-          </>
-        )}
-        {!match && 'No match'}
+        <SensitiveMatchLine match={match} />
       </span>
     </div>
   );

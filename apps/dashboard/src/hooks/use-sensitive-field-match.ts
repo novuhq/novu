@@ -27,17 +27,17 @@ export function useSensitiveFieldMatch(propertyPath: readonly string[]): {
   const words =
     gate.state === 'open' && isSensitiveFieldListInUse(gate.settings) ? gate.settings.sensitiveFields : NO_WORDS;
   const matcher = useMemo(() => createSensitiveFieldMatcher(words), [words]);
-
-  return useMemo(() => {
+  const match = useMemo((): SensitivePropertyMatch | undefined => {
     const found = findSensitiveFieldInPath(propertyPath, matcher);
 
-    return {
-      isInUse: words.length > 0,
-      match: found && {
-        key: String(found.path[found.path.length - 1]),
-        word: found.word,
-        isInsideMatch: found.path.length < propertyPath.length,
-      },
-    };
-  }, [propertyPath, matcher, words]);
+    if (!found) {
+      return undefined;
+    }
+
+    const matchedIndex = found.path.length - 1;
+
+    return { key: propertyPath[matchedIndex], word: found.word, isInsideMatch: matchedIndex < propertyPath.length - 1 };
+  }, [propertyPath, matcher]);
+
+  return { isInUse: words.length > 0, match };
 }

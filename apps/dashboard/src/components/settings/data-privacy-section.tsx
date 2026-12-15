@@ -79,8 +79,10 @@ function InfoItem({ title, children }: { title: string; children: ReactNode }) {
  * Says why a control is disabled for members who can't change Data privacy. A disabled control may swallow pointer
  * events, so the control lets them through to a wrapper that takes the hover.
  */
-function OwnersAndAdminsOnly({ isReadOnly, children }: { isReadOnly: boolean; children: ReactNode }) {
-  if (!isReadOnly) {
+function OwnersAndAdminsOnly({ children }: { children: ReactNode }) {
+  const has = useHasPermission();
+
+  if (has({ permission: PermissionsEnum.ORG_SETTINGS_WRITE })) {
     return children;
   }
 
@@ -102,7 +104,6 @@ function SettingRow({
   info,
   description,
   checked,
-  isReadOnly,
   disabled,
   onCheckedChange,
 }: {
@@ -111,7 +112,6 @@ function SettingRow({
   info: ReactNode;
   description: ReactNode;
   checked: boolean;
-  isReadOnly: boolean;
   disabled: boolean;
   onCheckedChange: (checked: boolean) => void;
 }) {
@@ -126,7 +126,7 @@ function SettingRow({
         </span>
         <span className="text-paragraph-xs text-text-soft">{description}</span>
       </div>
-      <OwnersAndAdminsOnly isReadOnly={isReadOnly}>
+      <OwnersAndAdminsOnly>
         <Switch id={switchId} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
       </OwnersAndAdminsOnly>
     </div>
@@ -138,7 +138,6 @@ function HideOptionRow({
   title,
   description,
   checked,
-  isReadOnly,
   disabled,
   onCheckedChange,
   children,
@@ -147,7 +146,6 @@ function HideOptionRow({
   title: string;
   description: string;
   checked: boolean;
-  isReadOnly: boolean;
   disabled: boolean;
   onCheckedChange: (checked: boolean) => void;
   children?: ReactNode;
@@ -156,7 +154,7 @@ function HideOptionRow({
 
   return (
     <div className="flex items-start gap-2.5 py-2.5">
-      <OwnersAndAdminsOnly isReadOnly={isReadOnly}>
+      <OwnersAndAdminsOnly>
         <Checkbox
           id={checkboxId}
           checked={checked}
@@ -176,12 +174,10 @@ function HideOptionRow({
 /** Hide's three options. Payloads also choose between every field and the fields that match the word list. */
 function HideOptions({
   hide,
-  isReadOnly,
   disabled,
   onChange,
 }: {
   hide: DataPrivacySettings['hide'];
-  isReadOnly: boolean;
   disabled: boolean;
   onChange: (hide: DataPrivacySettings['hide']) => void;
 }) {
@@ -195,7 +191,6 @@ function HideOptions({
         title="Payloads and step results"
         description="Hides values in trigger payloads, step results, overrides and API request bodies."
         checked={isPayloadHidden}
-        isReadOnly={isReadOnly}
         disabled={disabled}
         onCheckedChange={(checked) => onChange({ ...hide, payload: checked ? 'all' : 'off' })}
       >
@@ -204,7 +199,7 @@ function HideOptions({
           disabled={disabled || !isPayloadHidden}
           onValueChange={(value) => onChange({ ...hide, payload: value as PayloadFields })}
         >
-          <OwnersAndAdminsOnly isReadOnly={isReadOnly}>
+          <OwnersAndAdminsOnly>
             <SelectTrigger size="2xs" className="w-44 shrink-0" aria-label="Payload fields to hide">
               <SelectValue />
             </SelectTrigger>
@@ -224,7 +219,6 @@ function HideOptions({
         title="Message content and agent conversations"
         description="Hides sent messages, agent messages, tool inputs and tool results."
         checked={hide.messageContent}
-        isReadOnly={isReadOnly}
         disabled={disabled}
         onCheckedChange={(checked) => onChange({ ...hide, messageContent: checked })}
       />
@@ -233,7 +227,6 @@ function HideOptions({
         title="Subscriber details"
         description="Hides name, email, phone, avatar, custom data and credentials. The subscriber ID stays visible."
         checked={hide.subscriber}
-        isReadOnly={isReadOnly}
         disabled={disabled}
         onCheckedChange={(checked) => onChange({ ...hide, subscriber: checked })}
       />
@@ -284,18 +277,10 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
           info={<WhatStaysVisible />}
           description="Authors and Viewers see ••••••. Owners and Admins see everything."
           checked={form.hide.enabled}
-          isReadOnly={isReadOnly}
           disabled={disabled}
           onCheckedChange={(enabled) => edit({ hide: { ...form.hide, enabled } })}
         />
-        {form.hide.enabled && (
-          <HideOptions
-            hide={form.hide}
-            isReadOnly={isReadOnly}
-            disabled={disabled}
-            onChange={(hide) => edit({ hide })}
-          />
-        )}
+        {form.hide.enabled && <HideOptions hide={form.hide} disabled={disabled} onChange={(hide) => edit({ hide })} />}
         <div className="border-stroke-soft border-t">
           <SettingRow
             switchId={FILTER_SWITCH_ID}
@@ -308,7 +293,6 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
               </>
             }
             checked={form.filter.enabled}
-            isReadOnly={isReadOnly}
             disabled={disabled}
             onCheckedChange={setPendingFilter}
           />
