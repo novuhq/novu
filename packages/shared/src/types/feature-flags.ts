@@ -113,6 +113,13 @@ export enum FeatureFlagsKeysEnum {
    * events from traces. Needs IS_STEP_RUNS_V2_WRITE_ENABLED on for the runs it reads. Default false.
    */
   IS_ACTIVITY_STEP_RUNS_V2_READ_ENABLED = 'IS_ACTIVITY_STEP_RUNS_V2_READ_ENABLED',
+  /**
+   * Stops reading a job after its workflow run has finished, so finished jobs can later expire from Mongo:
+   * the transactionId uniqueness check reads notifications, reply-to inbound email resolves from the email
+   * message, snooze builds its unsnooze job from the message and notification, and delivery lifecycle updates
+   * with a provided status skip the jobs read. Default false.
+   */
+  IS_FINISHED_JOB_READS_DISABLED = 'IS_FINISHED_JOB_READS_DISABLED',
   IS_WORKFLOW_RUN_LOGS_WRITE_ENABLED = 'IS_WORKFLOW_RUN_LOGS_WRITE_ENABLED',
   IS_WORKFLOW_RUN_LOGS_READ_ENABLED = 'IS_WORKFLOW_RUN_LOGS_READ_ENABLED',
   IS_WORKFLOW_RUN_TRACES_WRITE_ENABLED = 'IS_WORKFLOW_RUN_TRACES_WRITE_ENABLED',

@@ -46,10 +46,10 @@ export type NotificationForTrace = {
   _subscriberId: string;
   transactionId: string;
   channels?: string[];
-  to?: { subscriberId?: string } | any;
-  payload?: any;
-  controls?: any;
-  topics?: any[];
+  to?: { subscriberId?: string };
+  payload?: unknown;
+  controls?: unknown;
+  topics?: unknown[];
   _digestedNotificationId?: string;
   createdAt?: string;
   severity?: string;
@@ -187,7 +187,14 @@ export class WorkflowRunService {
       let deliveryLifecycleDetail: DeliveryLifecycleDetail | undefined;
 
       const [jobs, messages] = await Promise.all([
-        this.getJobsForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId),
+        this.getJobsUnlessStatusProvided({
+          notificationId,
+          environmentId,
+          organizationId,
+          _subscriberId,
+          providedStatus,
+          isJobsUsedForProvidedStatus: false,
+        }),
         this.getMessagesForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId),
       ]);
 
@@ -314,7 +321,17 @@ export class WorkflowRunService {
         workflowStatus === WorkflowRunStatusEnum.COMPLETED || workflowStatus === WorkflowRunStatusEnum.SUCCESS;
 
       const [jobs, messages] = await Promise.all([
-        this.getJobsForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId),
+        this.getJobsUnlessStatusProvided({
+          notificationId,
+          environmentId,
+          organizationId,
+          _subscriberId,
+          providedStatus,
+          // SENT and DELIVERED decide their trace from the channel jobs (see shouldCreateTrace).
+          isJobsUsedForProvidedStatus:
+            providedStatus === DeliveryLifecycleStatusEnum.SENT ||
+            providedStatus === DeliveryLifecycleStatusEnum.DELIVERED,
+        }),
         this.getMessagesForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId),
       ]);
 
@@ -798,6 +815,43 @@ export class WorkflowRunService {
         'Failed to create delivery lifecycle trace'
       );
     }
+  }
+
+  /**
+   * A caller that provides the status does not need the run's jobs to work it out. With
+   * IS_FINISHED_JOB_READS_DISABLED on that read is skipped, which also covers updates that arrive after the
+   * run has finished (inbox and provider-webhook interactions), when its jobs may be gone.
+   */
+  private async getJobsUnlessStatusProvided({
+    notificationId,
+    environmentId,
+    organizationId,
+    _subscriberId,
+    providedStatus,
+    isJobsUsedForProvidedStatus,
+  }: {
+    notificationId: string;
+    environmentId: string;
+    organizationId: string;
+    _subscriberId: string;
+    providedStatus?: DeliveryLifecycleStatusEnum;
+    isJobsUsedForProvidedStatus: boolean;
+  }): Promise<JobResult[]> {
+    if (providedStatus && !isJobsUsedForProvidedStatus) {
+      const isFinishedJobReadsDisabled = await this.featureFlagsService.getFlag({
+        key: FeatureFlagsKeysEnum.IS_FINISHED_JOB_READS_DISABLED,
+        organization: { _id: organizationId },
+        environment: { _id: environmentId },
+        user: { _id: null },
+        defaultValue: false,
+      });
+
+      if (isFinishedJobReadsDisabled) {
+        return [];
+      }
+    }
+
+    return this.getJobsForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId);
   }
 
   private async getJobsForWorkflowRun(
