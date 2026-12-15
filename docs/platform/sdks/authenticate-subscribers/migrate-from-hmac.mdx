@@ -49,7 +49,7 @@ Follow https://docs.novu.co/platform/sdks/authenticate-subscribers for the route
 
 ## Before you start
 
-- **Self-hosted Novu: upgrade and turn on the flag first.** Run 3.22.0 or later on `api`, `worker`, `ws`, and `dashboard`, then set `IS_SUBSCRIBER_TOKENS_ENABLED=true` for `api`, `ws`, and the dashboard. See [Subscriber tokens on self-hosted Novu](/community/self-hosting-novu/subscriber-tokens).
+- **Self-hosted Novu: upgrade and turn on the flag first.** Run 3.22.0 or later on `api`, `worker`, `ws`, and `dashboard`, then turn on `IS_SUBSCRIBER_TOKENS_ENABLED` (`VITE_IS_SUBSCRIBER_TOKENS_ENABLED` on the dashboard). See [Subscriber tokens on self-hosted Novu](/community/self-hosting-novu/subscriber-tokens).
 - **Move off the legacy widget.** Subscriber tokens work with the Inbox SDKs: `@novu/react`, `@novu/nextjs`, `@novu/js`, and `@novu/react-native`. Novu refuses token sessions on the legacy `/v1/widgets` routes. If your app still uses the legacy `@novu/notification-center` widget, move it to the [Inbox](/platform/inbox) first.
 - **Update every server that reads agents.** If you plan to set an agent's access to `rule`, every server that reads agents through a Novu server SDK needs `@novu/api` 3.21.0 or later, or the matching release of the Python, Go, .NET, or Java SDK. Version 3.20.0 and earlier can't read an agent in `rule` mode, so `agents.list` and `agents.retrieve` throw for that environment.
 
