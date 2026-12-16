@@ -70,6 +70,14 @@ describe('getTimelineLabel', () => {
     expect(getTimelineLabel(message({ type: 'mcp_connection_result', content: HIDDEN_VALUE }))).toEqual([
       { type: 'hidden' },
     ]);
+    // The API leaves a completed connection's line visible; were it hidden anyway, it isn't called failed.
+    const completed = message({
+      type: 'mcp_connection_result',
+      content: HIDDEN_VALUE,
+      richContent: { mcpConnection: { status: 'connected' } },
+    });
+
+    expect(getTimelineLabel(completed)).toEqual([{ type: 'hidden' }]);
   });
 });
 

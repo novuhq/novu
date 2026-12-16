@@ -49,8 +49,11 @@ function asShownText(value: unknown): string | undefined {
  */
 function rebuildHiddenLine(activity: ConversationActivityDto): string | undefined {
   switch (activity.type) {
-    case 'mcp_connection_result':
-      return activity.richContent?.mcpConnection && 'Connection failed';
+    case 'mcp_connection_result': {
+      const connection = activity.richContent?.mcpConnection;
+
+      return connection && connection.status !== 'connected' ? 'Connection failed' : undefined;
+    }
     case 'signal': {
       if (activity.signalData?.type !== 'workflow_origin') {
         return undefined;

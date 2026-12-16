@@ -7,7 +7,7 @@ export const HIDDEN_VALUE_TOOLTIP = 'Hidden from your role. Owners and Admins ca
 export const HIDDEN_BLOCK_TITLE = 'Hidden from your role';
 export const HIDDEN_BLOCK_BODY = 'Owners and Admins can see it.';
 
-/** Why a search filter is locked, on hover: which ID still searches, in the words of the API's refusal. */
+/** Why a search filter is locked, on hover: which ID still searches. The subscriber one is the API's 403 text. */
 export const HIDDEN_SEARCH_TOOLTIP = {
   subscriber: HIDDEN_SEARCH_MESSAGE,
   conversation: HIDDEN_CONVERSATION_SEARCH_MESSAGE,

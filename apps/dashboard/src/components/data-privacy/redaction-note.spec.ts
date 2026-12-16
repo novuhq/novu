@@ -105,7 +105,7 @@ describe('toPreviewSubscriber', () => {
     wholeBlocks: ['data'],
   });
 
-  it('hides the profile, with custom data as one value, and keeps the ID, locale and timezone', () => {
+  it('collapses custom data hidden as a block into one value and leaves the rest as the API sent it', () => {
     expect(toPreviewSubscriber(masked, hiddenProfile)).toEqual({
       _id: '64f1c0ffee',
       subscriberId: 'subscriber-1',
@@ -120,7 +120,7 @@ describe('toPreviewSubscriber', () => {
     });
   });
 
-  it('hides only what the note lists', () => {
+  it('keeps custom data as an object when the note hides only other fields', () => {
     const subscriber = { subscriberId: 'subscriber-1', firstName: 'Ada', email: HIDDEN_VALUE, data: { plan: 'pro' } };
 
     expect(toPreviewSubscriber(subscriber, note({ hidden: ['email'] }))).toEqual({

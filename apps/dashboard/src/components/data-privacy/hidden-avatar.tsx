@@ -4,9 +4,9 @@ import { cn } from '@/utils/ui';
 import { isSubscriberProfileHidden, type SubscriberProfile } from './hidden-subscriber';
 
 /** The sizes the designs draw: chips 16, rows and cards 32, the subscribers list 40, the subscriber drawer 60. */
-export type HiddenAvatarSize = 16 | 32 | 40 | 60;
+export type AvatarSize = 16 | 32 | 40 | 60;
 
-const SIZE_CLASS_NAMES: Record<HiddenAvatarSize, string> = {
+const SIZE_CLASS_NAMES: Record<AvatarSize, string> = {
   16: 'size-4',
   32: 'size-8',
   40: 'size-10',
@@ -30,7 +30,7 @@ const DITHER_PATH =
   'M20 30h1v1h-1z';
 
 type HiddenAvatarProps = {
-  size?: HiddenAvatarSize;
+  size?: AvatarSize;
   className?: string;
 };
 
@@ -64,7 +64,7 @@ export function HiddenAvatarStack({ size = 16, className }: HiddenAvatarProps) {
 
 type SubscriberAvatarProps = {
   subscriber: SubscriberProfile | null | undefined;
-  size: HiddenAvatarSize;
+  size: AvatarSize;
   /** What the avatar shows without an image, such as the subscriber's initials. */
   fallback: ReactNode;
   className?: string;
