@@ -138,6 +138,24 @@ describe('Activity - /activity/charts (GET) workflow run charts #novu-v2', () =>
     expect(trend.find((point) => point.timestamp === utcDay(now))).to.include({ processing: 2, completed: 2 });
   });
 
+  it("keeps a deleted workflow's runs in the charts filtered by it", async () => {
+    const workflow = await session.createTemplate();
+    const triggerIdentifier = workflow.triggers[0].identifier;
+
+    await insertCounts([
+      { date: new Date(), eventType: 'workflow_run_status_processing', triggerIdentifier, count: 3 },
+    ]);
+    await session.testAgent.delete(`/v2/workflows/${workflow._id}`).expect(204);
+
+    const data = await getCharts(
+      [ReportTypeEnum.WORKFLOW_RUNS_METRIC, ReportTypeEnum.WORKFLOW_BY_VOLUME],
+      `&workflowIds[]=${workflow._id}`
+    );
+
+    expect(data[ReportTypeEnum.WORKFLOW_RUNS_METRIC]).to.deep.equal({ currentPeriod: 3, previousPeriod: 0 });
+    expect(data[ReportTypeEnum.WORKFLOW_BY_VOLUME]).to.deep.equal([{ workflowName: triggerIdentifier, count: 3 }]);
+  });
+
   it("shows no workflow runs for a workflow filter that matches none of the environment's workflows", async () => {
     await insertCounts([
       { date: new Date(), eventType: 'workflow_run_status_processing', triggerIdentifier: 'wf-a', count: 4 },
