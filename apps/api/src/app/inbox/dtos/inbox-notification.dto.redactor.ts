@@ -1,4 +1,4 @@
-import { defineRedactor } from '@novu/application-generic';
+import { defineRedactor, when } from '@novu/application-generic';
 import { DataClassEnum } from '@novu/shared';
 import {
   InboxActionDto,
@@ -29,8 +29,10 @@ const InboxActionDtoRedactor = defineRedactor<InboxActionDto>(
 );
 
 /**
- * Subject, body, avatar, actions, redirect and the step's `data` follow Message content; the recipient's names and
- * avatar follow Subscriber details. Read state, timing, tags, severity and the workflow stay.
+ * Subject, body, avatar, actions and redirect follow Message content; the recipient's names and avatar follow
+ * Subscriber details. `data` is the step's data, or the trigger payload itself for a v0 workflow without any, so it's
+ * hidden whole with Message content and otherwise follows Payloads. Read state, timing, tags, severity and the
+ * workflow stay.
  */
 export const InboxNotificationDtoRedactor = defineRedactor<InboxNotificationDto>(
   {
@@ -42,7 +44,11 @@ export const InboxNotificationDtoRedactor = defineRedactor<InboxNotificationDto>
     primaryAction: InboxActionDtoRedactor,
     secondaryAction: InboxActionDtoRedactor,
     redirect: RedirectDtoRedactor,
-    data: { block: DataClassEnum.MESSAGE_CONTENT },
+    data: when(
+      (_data, _notification, policy) => policy.modes[DataClassEnum.MESSAGE_CONTENT] !== 'visible',
+      { block: DataClassEnum.MESSAGE_CONTENT },
+      { block: DataClassEnum.PAYLOAD }
+    ),
     to: InboxSubscriberResponseDtoRedactor,
     isRead: 'visible',
     isSeen: 'visible',

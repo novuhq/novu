@@ -68,7 +68,7 @@ export class GetSubscriberNotificationsQueryDto
   @ApiPropertyOptional({
     description: 'Filter by data attributes (JSON string)',
   })
-  @SearchesCustomerData(DataClassEnum.MESSAGE_CONTENT)
+  @SearchesCustomerData(DataClassEnum.MESSAGE_CONTENT, DataClassEnum.PAYLOAD)
   data?: string;
 
   @IsOptional()
