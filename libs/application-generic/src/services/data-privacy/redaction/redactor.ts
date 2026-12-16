@@ -257,7 +257,7 @@ class ListRedactor<T> extends ArrayRedactor<T> {
 
 /**
  * A string holding JSON: parsed, redacted by the redactor of what it holds and serialized back. The string comes back
- * as it was when nothing in it was hidden.
+ * as it was when the redacted JSON reads the same.
  */
 class JsonRedactor<T> extends Redactor<string> {
   constructor(
@@ -283,10 +283,9 @@ class JsonRedactor<T> extends Redactor<string> {
       return hideWhole(value, visit);
     }
 
-    const recorded = visit.note.hidden.length + visit.note.wholeBlocks.length;
-    const redacted = this.item.visitNested(parsed, { ...visit, path: [...visit.path, { json: true }] });
+    const redacted = JSON.stringify(this.item.visitNested(parsed, { ...visit, path: [...visit.path, { json: true }] }));
 
-    return visit.note.hidden.length + visit.note.wholeBlocks.length === recorded ? value : JSON.stringify(redacted);
+    return redacted === JSON.stringify(parsed) ? value : redacted;
   }
 
   reads(value: RedactableValue): boolean {
@@ -357,8 +356,9 @@ export function redactorOf(rule: FieldRule<RedactableValue, unknown>, name: stri
 /**
  * A string holding JSON that `item` describes, such as a stored request body: parsed, redacted field by field and
  * serialized back, with the paths inside it in the item's note (`requestBody.payload.otp`). The string comes back as
- * it was when nothing in it was hidden. A string that doesn't parse, or holds a shape `item` doesn't read, is hidden
- * whole; an empty one stays.
+ * it was when the redacted JSON reads the same. A string that doesn't parse, or holds a shape `item` doesn't read, is hidden
+ * whole; an empty one stays. With "Sensitive fields only", the keys on the way to a value count from the JSON's root:
+ * the field holding the string, such as `requestBody`, is the response's own.
  */
 export function jsonOf<T>(item: Redactor<T>): Redactor<string> {
   return new JsonRedactor(item, `JSON ${item.name}`);
@@ -493,10 +493,23 @@ function hideSensitiveFields(value: RedactableValue, visit: Visit): RedactableVa
 
 /**
  * Whether only the keys matching the word list are hidden: "Sensitive fields only", and no key on the way to the
- * value from its item's root matches. Any other mode, an unknown one included, hides the whole value.
+ * value matches, from its item's root or, inside a string `jsonOf` parsed, from that JSON's root. Any other mode, an
+ * unknown one included, hides the whole value.
  */
 function isNarrowedToSensitiveFields(mode: HideMode, visit: Visit): boolean {
-  return mode === 'sensitive' && findSensitiveFieldInPath(visit.path, visit.policy.matcher) === undefined;
+  return (
+    mode === 'sensitive' && findSensitiveFieldInPath(pathFromJsonRoot(visit.path), visit.policy.matcher) === undefined
+  );
+}
+
+/** The part of a path after the last point a string holding JSON was parsed, or all of it. */
+function pathFromJsonRoot(path: readonly SensitiveFieldPathSegment[]): readonly SensitiveFieldPathSegment[] {
+  let start = path.length;
+  while (start > 0 && typeof path[start - 1] !== 'object') {
+    start -= 1;
+  }
+
+  return path.slice(start);
 }
 
 /**

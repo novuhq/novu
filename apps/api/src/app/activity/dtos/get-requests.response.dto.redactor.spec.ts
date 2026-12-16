@@ -286,6 +286,25 @@ describe('RequestLogResponseDtoRedactor', () => {
       });
     });
 
+    it('reads the word list from the bodies’ own keys, so a word such as "body" hides only matching keys', () => {
+      const policy = buildRedactionPolicy(
+        resolveDataPrivacySettings({
+          hide: { enabled: true, payload: 'sensitive', messageContent: false, subscriber: false },
+          sensitiveFields: ['otp', 'body'],
+        })
+      );
+      const redacted = RequestLogResponseDtoRedactor.redact(
+        requestLog({ statusCode: 422, responseBody: JSON.stringify(ERROR_BODY) }),
+        policy
+      );
+
+      expect(JSON.parse(redacted.requestBody).payload).to.deep.equal({ otp: H, orderId: 'A-1' });
+      expect(JSON.parse(redacted.responseBody)).to.deep.equal({
+        ...ERROR_BODY,
+        errors: { ...ERROR_BODY.errors, 'payload.otp': { messages: [H] } },
+      });
+    });
+
     it('keeps an error body while neither Payloads nor Subscriber details is checked', () => {
       const log = requestLog({ statusCode: 422, responseBody: JSON.stringify(ERROR_BODY) });
 

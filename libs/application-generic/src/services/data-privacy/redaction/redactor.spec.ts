@@ -524,6 +524,28 @@ describe('jsonOf', () => {
     expect(LogRedactor.redact({ body: stored }, restrictedPolicy({})).body).toBe(stored);
   });
 
+  it('counts the keys on the way to a value from the JSON root, not from the field that holds the string', () => {
+    const policy = restrictedPolicy({ [DataClassEnum.PAYLOAD]: 'sensitive' }, ['otp', 'body']);
+    const stored = JSON.stringify({ _id: 'a1', subject: 'Hi', payload: { otp: '1', city: 'Rome' } });
+
+    expect(JSON.parse(LogRedactor.redact({ body: stored }, policy).body)).toEqual({
+      _id: 'a1',
+      subject: 'Hi',
+      payload: { otp: H, city: 'Rome' },
+    });
+  });
+
+  it('never returns the stored string once a value in it was hidden, even into a list item’s own note', () => {
+    class PageLogDto {
+      body: string;
+      redaction?: RedactionNote;
+    }
+    const PageLogRedactor = defineRedactor<PageLogDto>({ body: jsonOf(pageOf(ProfileRedactor, 'data')) });
+    const stored = JSON.stringify({ data: [{ subscriberId: 'sub-1', email: 'jane@acme.com' }] });
+
+    expect(PageLogRedactor.redact({ body: stored }, HIDE_ALL).body).not.toContain('jane@acme.com');
+  });
+
   it('hides whole a string that does not parse or holds another shape, and keeps an empty one', () => {
     expect(LogRedactor.redact({ body: '{"_id":' }, HIDE_ALL)).toEqual({
       body: H,
