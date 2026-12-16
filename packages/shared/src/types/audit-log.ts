@@ -68,8 +68,12 @@ export enum AuditActionEnum {
   INTEGRATION_PRIMARY_SET = 'integration.primary_set',
   /** Novu stored the connection Vercel's OAuth gave it, for the Vercel configuration that was installed. */
   VERCEL_CONNECTED = 'vercel.connected',
-  /** The Vercel projects linked to the organization changed: Novu writes its environments' keys to each one. */
+  /** Vercel projects were linked to the organization: Novu wrote its environments' keys to each one. */
   VERCEL_PROJECTS_LINKED = 'vercel.projects_linked',
+  /** Vercel projects were unlinked from the organization: Novu removed its keys from each one. */
+  VERCEL_PROJECTS_UNLINKED = 'vercel.projects_unlinked',
+  /** The organization's connection to Vercel was removed, after unlinking every project; pairs with `vercel.connected`. */
+  VERCEL_DISCONNECTED = 'vercel.disconnected',
 
   WEBHOOK_ENDPOINT_CREATED = 'webhook_endpoint.created',
   WEBHOOK_ENDPOINT_UPDATED = 'webhook_endpoint.updated',
@@ -197,6 +201,8 @@ export const AUDIT_ACTION_GROUPS: Record<AuditActionGroupEnum, AuditActionEnum[]
     AuditActionEnum.INTEGRATION_PRIMARY_SET,
     AuditActionEnum.VERCEL_CONNECTED,
     AuditActionEnum.VERCEL_PROJECTS_LINKED,
+    AuditActionEnum.VERCEL_PROJECTS_UNLINKED,
+    AuditActionEnum.VERCEL_DISCONNECTED,
   ],
   [AuditActionGroupEnum.WEBHOOK_ENDPOINTS]: [
     AuditActionEnum.WEBHOOK_ENDPOINT_CREATED,
