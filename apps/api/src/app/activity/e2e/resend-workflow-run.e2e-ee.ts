@@ -104,6 +104,6 @@ describe('Resend workflow run - under Hide #novu-v2', () => {
     const [command] = trigger.firstCall.args;
     expect(command.payload).to.deep.include(payload);
     expect(command.overrides).to.deep.equal(overrides);
-    expect(command.to).to.equal(subscriber.subscriberId);
+    expect(command).to.have.property('to', subscriber.subscriberId);
   });
 });
