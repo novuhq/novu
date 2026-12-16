@@ -1,7 +1,6 @@
 import {
   arrayOf,
   defineRedactor,
-  type FieldRules,
   listOf,
   type SubscriberResponseDto,
   SubscriberResponseDtoRedactor,
@@ -20,10 +19,10 @@ import {
 } from './message-response.dto';
 
 /**
- * Fields of the stored message the message routes return without their DTO declaring them, among them the virtual
- * `id` and the version key. Without a rule the engine would hide them whatever the options.
+ * Fields of the stored message the message and feed routes return without their DTO declaring them, among them the
+ * virtual `id` and the version key. Without a rule the engine would hide them whatever the options.
  */
-type UndeclaredMessageFields = Pick<
+export type StoredMessageFields = Pick<
   MessageEntity,
   | '_jobId'
   | '_actorId'
@@ -65,42 +64,14 @@ export const ActorFeedItemDtoRedactor = defineRedactor<ActorFeedItemDto>(
   'ActorFeedItemDto'
 );
 
-/** Rules for the stored message's undeclared fields, shared by the message and feed redactors. */
-export const UNDECLARED_MESSAGE_FIELD_RULES: FieldRules<UndeclaredMessageFields> = {
-  id: 'visible',
-  __v: 'visible',
-  _jobId: 'visible',
-  _actorId: 'visible',
-  _agentId: 'visible',
-  stepId: 'visible',
-  identifier: 'visible',
-  updatedAt: 'visible',
-  archived: 'visible',
-  archivedAt: 'visible',
-  deleted: 'visible',
-  firstSeenDate: 'visible',
-  tags: 'visible',
-  severity: 'visible',
-  avatar: DataClassEnum.MESSAGE_CONTENT,
-  data: { block: DataClassEnum.MESSAGE_CONTENT },
-  actor: ActorFeedItemDtoRedactor,
-  actorSubscriber: SubscriberResponseDtoRedactor,
-  chatWebhookUrl: DataClassEnum.SUBSCRIBER_CREDENTIALS,
-  channelData: { block: DataClassEnum.SUBSCRIBER_CREDENTIALS },
-};
-
 /** A stored button also carries its link and target, which the DTO leaves out. */
-const UNDECLARED_BUTTON_FIELD_RULES: FieldRules<Pick<IMessageButton, 'url' | 'target'>> = {
-  url: DataClassEnum.MESSAGE_CONTENT,
-  target: 'visible',
-};
-
-const MessageButtonRedactor = defineRedactor<MessageButton>(
+const MessageButtonRedactor = defineRedactor<MessageButton, Pick<IMessageButton, 'url' | 'target'>>(
   {
-    ...UNDECLARED_BUTTON_FIELD_RULES,
     type: 'visible',
     content: DataClassEnum.MESSAGE_CONTENT,
     resultContent: DataClassEnum.MESSAGE_CONTENT,
+    url: DataClassEnum.MESSAGE_CONTENT,
+    target: 'visible',
   },
   'MessageButton'
 );
@@ -132,10 +103,29 @@ export const MessageCtaRedactor = defineRedactor<MessageCTA>(
   'MessageCTA'
 );
 
-export const MessageResponseDtoRedactor = defineRedactor<MessageResponseDto>(
+export const MessageResponseDtoRedactor = defineRedactor<MessageResponseDto, StoredMessageFields>(
   {
-    ...UNDECLARED_MESSAGE_FIELD_RULES,
     _id: 'visible',
+    id: 'visible',
+    __v: 'visible',
+    _jobId: 'visible',
+    _actorId: 'visible',
+    _agentId: 'visible',
+    stepId: 'visible',
+    identifier: 'visible',
+    updatedAt: 'visible',
+    archived: 'visible',
+    archivedAt: 'visible',
+    deleted: 'visible',
+    firstSeenDate: 'visible',
+    tags: 'visible',
+    severity: 'visible',
+    avatar: DataClassEnum.MESSAGE_CONTENT,
+    data: { block: DataClassEnum.MESSAGE_CONTENT },
+    actor: ActorFeedItemDtoRedactor,
+    actorSubscriber: SubscriberResponseDtoRedactor,
+    chatWebhookUrl: DataClassEnum.SUBSCRIBER_CREDENTIALS,
+    channelData: { block: DataClassEnum.SUBSCRIBER_CREDENTIALS },
     _templateId: 'visible',
     _environmentId: 'visible',
     _messageTemplateId: 'visible',

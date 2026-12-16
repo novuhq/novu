@@ -237,12 +237,19 @@ class ListRedactor<T> extends ArrayRedactor<T> {
 /** Stands in for the type a `defineRedactor` call left out, so its rules fail the build. */
 type MissingRedactorType = { 'Pass the type: defineRedactor<YourDto>(rules)': never };
 
+/** A response that carries only the fields its DTO declares. */
+type NoUndeclaredFields = Record<never, never>;
+
 /**
  * A redactor for a response DTO or a part of one, with a rule for each of its fields. Pass the type explicitly:
- * `defineRedactor<SubscriberResponseDto>({ ... }, 'SubscriberResponseDto')`. The name shows in the logs when
- * redaction fails.
+ * `defineRedactor<SubscriberResponseDto>({ ... }, 'SubscriberResponseDto')`. A response that also carries fields its
+ * DTO doesn't declare, such as a stored record's version key, names them as `Undeclared`, so they need rules too:
+ * `defineRedactor<SubscriberResponseDto, { id?: string }>(...)`. The name shows in the logs when redaction fails.
  */
-export function defineRedactor<T = MissingRedactorType>(rules: FieldRules<NoInfer<T>>, name = 'Redactor'): Redactor<T> {
+export function defineRedactor<T = MissingRedactorType, Undeclared extends object = NoUndeclaredFields>(
+  rules: FieldRules<NoInfer<T & Undeclared>>,
+  name = 'Redactor'
+): Redactor<T> {
   return new ObjectRedactor<T>(rules as Record<string, EngineRule>, name);
 }
 

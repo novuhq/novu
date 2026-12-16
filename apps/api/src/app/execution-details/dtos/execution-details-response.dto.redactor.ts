@@ -2,8 +2,14 @@ import { defineRedactor } from '@novu/application-generic';
 import { DataClassEnum } from '@novu/shared';
 import { ExecutionDetailsWithRawResponseDto } from './execution-details-response.dto';
 
+/** The route returns the stored record, with its document version. */
+type StoredExecutionDetailFields = { __v?: number };
+
 /** The raw data follows Payloads as step data; IDs, status and the detail line stay. */
-export const ExecutionDetailsWithRawResponseDtoRedactor = defineRedactor<ExecutionDetailsWithRawResponseDto>(
+export const ExecutionDetailsWithRawResponseDtoRedactor = defineRedactor<
+  ExecutionDetailsWithRawResponseDto,
+  StoredExecutionDetailFields
+>(
   {
     _id: 'visible',
     _organizationId: 'visible',

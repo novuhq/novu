@@ -184,6 +184,27 @@ describe('defineRedactor', () => {
     expect(redacted.redaction).toEqual({ hidden: ['phone'], wholeBlocks: ['extra'], filtered: [] });
   });
 
+  it('applies the rules of the fields a response carries beyond its DTO', () => {
+    const StoredProfileRedactor = defineRedactor<ProfileDto, { __v?: number; avatar?: string }>(
+      {
+        subscriberId: 'visible',
+        email: DataClassEnum.SUBSCRIBER_PROFILE,
+        data: { block: DataClassEnum.SUBSCRIBER_PROFILE },
+        __v: 'visible',
+        avatar: DataClassEnum.SUBSCRIBER_PROFILE,
+      },
+      'StoredProfile'
+    );
+    const stored = Object.assign(new ProfileDto(), { subscriberId: 'sub-1', __v: 2, avatar: 'https://cdn/jane.png' });
+
+    expect(StoredProfileRedactor.redact(stored, HIDE_ALL)).toEqual({
+      subscriberId: 'sub-1',
+      __v: 2,
+      avatar: H,
+      redaction: { hidden: ['avatar'], wholeBlocks: [], filtered: [] },
+    });
+  });
+
   it('keeps the filtered part of the note the item came with', () => {
     const filtered = [{ path: 'payload.otp', word: 'otp' }];
     const value = activity({ redaction: { hidden: ['stale'], wholeBlocks: [], filtered } });

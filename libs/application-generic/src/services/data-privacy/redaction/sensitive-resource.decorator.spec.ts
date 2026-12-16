@@ -176,6 +176,23 @@ const fieldRuleCases = [
     data: 'visible',
     rawBody: 'visible',
   }),
+  // @ts-expect-error a field the response carries beyond its DTO needs a rule too
+  defineRedactor<SubscriberDto, { __v?: number }>({
+    subscriberId: 'visible',
+    email: 'visible',
+    attempts: 'visible',
+    data: 'visible',
+    rawBody: 'visible',
+  }),
+  defineRedactor<SubscriberDto, { __v?: number }>({
+    subscriberId: 'visible',
+    email: 'visible',
+    attempts: 'visible',
+    data: 'visible',
+    rawBody: 'visible',
+    // @ts-expect-error a field the response carries beyond its DTO takes the rules of its type
+    __v: DataClassEnum.SUBSCRIBER_PROFILE,
+  }),
 ];
 
 class OtherInterceptor {}
@@ -203,6 +220,6 @@ describe('SensitiveResource', () => {
 
   it('accepts every redactor the type cases build', () => {
     expect(MismatchedRoutes).toBeDefined();
-    expect(fieldRuleCases).toHaveLength(9);
+    expect(fieldRuleCases).toHaveLength(11);
   });
 });

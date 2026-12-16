@@ -1,18 +1,34 @@
-import { defineRedactor, listOf } from '@novu/application-generic';
+import { defineRedactor, listOf, SubscriberResponseDtoRedactor } from '@novu/application-generic';
 import { DataClassEnum } from '@novu/shared';
 import { SubscriberFeedResponseDtoRedactor } from '../../subscribers/dtos/subscriber-feed-response.dto.redactor';
 import { FeedResponseDto, NotificationFeedItemDto } from './feeds-response.dto';
 import {
   ActorFeedItemDtoRedactor,
   MessageCtaRedactor,
-  UNDECLARED_MESSAGE_FIELD_RULES,
+  type StoredMessageFields,
 } from './message-response.dto.redactor';
 
+/** The stored message's fields the feed item doesn't declare. */
+type StoredFeedItemFields = Omit<StoredMessageFields, keyof NotificationFeedItemDto>;
+
 /** Like a message: content follows Message content, payloads follow Payloads, the subscriber Subscriber details. */
-export const NotificationFeedItemDtoRedactor = defineRedactor<NotificationFeedItemDto>(
+export const NotificationFeedItemDtoRedactor = defineRedactor<NotificationFeedItemDto, StoredFeedItemFields>(
   {
-    ...UNDECLARED_MESSAGE_FIELD_RULES,
     _id: 'visible',
+    id: 'visible',
+    __v: 'visible',
+    _actorId: 'visible',
+    _agentId: 'visible',
+    stepId: 'visible',
+    identifier: 'visible',
+    archivedAt: 'visible',
+    deleted: 'visible',
+    firstSeenDate: 'visible',
+    severity: 'visible',
+    avatar: DataClassEnum.MESSAGE_CONTENT,
+    actorSubscriber: SubscriberResponseDtoRedactor,
+    chatWebhookUrl: DataClassEnum.SUBSCRIBER_CREDENTIALS,
+    channelData: { block: DataClassEnum.SUBSCRIBER_CREDENTIALS },
     _templateId: 'visible',
     _environmentId: 'visible',
     _messageTemplateId: 'visible',

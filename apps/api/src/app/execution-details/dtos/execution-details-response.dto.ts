@@ -1,4 +1,4 @@
-import { ApiHideProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ExecutionDetailsResponseDto, RedactionNoteDto } from '@novu/application-generic';
 
 /** An execution detail as `GET /v1/execution-details` returns it: the stored record, with its raw data. */
@@ -16,10 +16,6 @@ export class ExecutionDetailsWithRawResponseDto extends ExecutionDetailsResponse
 
   @ApiPropertyOptional({ description: 'Last update time of the execution detail' })
   updatedAt?: string;
-
-  /** The stored record's document version, which the route returns as it is. */
-  @ApiHideProperty()
-  __v?: number;
 
   @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
   redaction?: RedactionNoteDto;
