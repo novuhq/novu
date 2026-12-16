@@ -5,7 +5,7 @@ import { ActorTypeEnum, ChannelTypeEnum, IActor, INotificationDto } from '@novu/
 import { SubscriberFeedResponseDto } from '../../subscribers/dtos';
 import { EmailBlock, MessageCTA } from './message-response.dto';
 
-class ActorFeedItemDto implements IActor {
+export class ActorFeedItemDto implements IActor {
   @ApiProperty({
     description: 'The data associated with the actor, can be null if not applicable.',
     nullable: true,
