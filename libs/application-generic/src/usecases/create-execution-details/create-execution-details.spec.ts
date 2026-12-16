@@ -145,6 +145,27 @@ describe('Execution details of a run with sensitive fields', () => {
     expect(entity).not.toHaveProperty('sensitiveFields');
   });
 
+  it("maps a matching step condition's actual value filtered, as the condition names its field apart from it", () => {
+    const condition = { filter: 'Payload', expected: 'x', operator: 'EQUAL', passed: false };
+    const raw = JSON.stringify({
+      payload: { user: { loginLink: LOGIN_LINK }, plan: 'pro' },
+      conditions: [
+        { ...condition, field: 'user.loginLink', actual: LOGIN_LINK },
+        { ...condition, field: 'plan', actual: 'pro' },
+      ],
+    });
+
+    const entity = mapExecutionDetailsCommandToEntity(buildCommand({ raw, sensitiveFields: ['loginLink'] }));
+
+    expect(JSON.parse(entity.raw as string)).toEqual({
+      payload: { user: { loginLink: FILTERED_VALUE }, plan: 'pro' },
+      conditions: [
+        { ...condition, field: 'user.loginLink', actual: FILTERED_VALUE },
+        { ...condition, field: 'plan', actual: 'pro' },
+      ],
+    });
+  });
+
   it('maps raw as it is for a run without sensitive fields', () => {
     const raw = JSON.stringify({ loginLink: LOGIN_LINK });
 
