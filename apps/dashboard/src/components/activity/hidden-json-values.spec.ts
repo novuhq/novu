@@ -61,4 +61,10 @@ describe('splitHiddenJsonValues', () => {
   it('keeps text that is not JSON as it is', () => {
     expect(splitHiddenJsonValues('Provider timed out')).toEqual([text('Provider timed out')]);
   });
+
+  it('keeps text that is not JSON as it is, even when it quotes the hidden marker', () => {
+    const error = `invalid token "${HIDDEN_VALUE}" at 3`;
+
+    expect(splitHiddenJsonValues(error)).toEqual([text(error)]);
+  });
 });

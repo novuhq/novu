@@ -1,10 +1,12 @@
+import { isHiddenValue } from '@novu/shared';
 import { useId, useState } from 'react';
 import { RiCheckboxCircleFill, RiCloseCircleFill, RiExpandUpDownLine, RiUserVoiceLine } from 'react-icons/ri';
 import { ConversationActivityDto, ConversationHumanInteractionData } from '@/api/conversations';
+import { HiddenTextParts } from '@/components/activity/hidden-text-parts';
 import { JsonWithHiddenValues } from '@/components/activity/json-with-hidden-values';
+import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { TimeDisplayHoverCard } from '@/components/time-display-hover-card';
 import { formatToolInputPreview, getHitlTimelineLabel, getHumanInteraction } from './conversation-hitl';
-import { TextWithHiddenValues } from './text-with-hidden-values';
 
 type HitlTimelineRowProps = {
   activity: ConversationActivityDto;
@@ -15,9 +17,11 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-3 py-0.5">
       <span className="text-text-soft shrink-0 font-code text-[10px] font-medium tracking-tight">{label}</span>
-      <span className="text-text-sub min-w-0 text-right text-[11px] font-medium wrap-break-word">
-        <TextWithHiddenValues text={value} />
-      </span>
+      {isHiddenValue(value) ? (
+        <HiddenValue />
+      ) : (
+        <span className="text-text-sub min-w-0 text-right text-[11px] font-medium wrap-break-word">{value}</span>
+      )}
     </div>
   );
 }
@@ -112,7 +116,7 @@ export function HitlTimelineRow({ activity, formatTimestamp }: HitlTimelineRowPr
       <div className="flex items-center gap-1 overflow-hidden">
         <HitlStatusIcon isDenied={isDenied} isPositive={isPositive} />
         <span className="text-text-sub text-label-xs min-w-0 truncate font-medium">
-          <TextWithHiddenValues text={label} />
+          <HiddenTextParts parts={label} />
         </span>
         <span className="text-text-soft font-code shrink-0 text-[11px] leading-normal">•</span>
         <TimeDisplayHoverCard

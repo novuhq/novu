@@ -1,6 +1,7 @@
 import { HIDDEN_VALUE } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
 import { ConversationActivityDto } from '@/api/conversations';
+import { textLine } from './conversation-text-line';
 import { getTimelineLabel, groupActivitiesForTimeline } from './conversation-timeline-grouping';
 
 const message = (overrides: Partial<ConversationActivityDto>): ConversationActivityDto => ({
@@ -23,23 +24,32 @@ const message = (overrides: Partial<ConversationActivityDto>): ConversationActiv
 
 describe('getTimelineLabel', () => {
   it('reads the content, and prefixes a card update', () => {
-    expect(getTimelineLabel(message({ type: 'signal', content: 'Triggered workflow: wine_report' }))).toBe(
-      'Triggered workflow: wine_report'
+    expect(getTimelineLabel(message({ type: 'signal', content: 'Triggered workflow: wine_report' }))).toEqual(
+      textLine`Triggered workflow: wine_report`
     );
-    expect(getTimelineLabel(message({ type: 'edit', content: 'Refund approved' }))).toBe(
-      'Card updated: Refund approved'
+    expect(getTimelineLabel(message({ type: 'edit', content: 'Refund approved' }))).toEqual(
+      textLine`Card updated: Refund approved`
     );
   });
 
-  it('keeps content Hide hid where Novu did not write it', () => {
-    expect(getTimelineLabel(message({ type: 'edit', content: HIDDEN_VALUE }))).toBe(`Card updated: ${HIDDEN_VALUE}`);
-    expect(getTimelineLabel(message({ type: 'signal', content: HIDDEN_VALUE }))).toBe(HIDDEN_VALUE);
+  it('marks content Hide hid where Novu did not write the line', () => {
+    expect(getTimelineLabel(message({ type: 'edit', content: HIDDEN_VALUE }))).toEqual([
+      { type: 'text', text: 'Card updated: ' },
+      { type: 'hidden' },
+    ]);
+    expect(getTimelineLabel(message({ type: 'signal', content: HIDDEN_VALUE }))).toEqual([{ type: 'hidden' }]);
+  });
+
+  it('keeps content that only contains bullets as text', () => {
+    expect(getTimelineLabel(message({ type: 'edit', content: 'Card ••••••••1234 charged' }))).toEqual(
+      textLine`Card updated: Card ••••••••1234 charged`
+    );
   });
 
   it('rebuilds a tool call line Hide hid from the tool name', () => {
     const toolCall = message({ type: 'tool_call', content: HIDDEN_VALUE, toolData: { toolName: 'issueRefund' } });
 
-    expect(getTimelineLabel(toolCall)).toBe('Called issueRefund');
+    expect(getTimelineLabel(toolCall)).toEqual(textLine`Called issueRefund`);
   });
 
   it('rebuilds MCP connection lines Hide hid from the server name and the status', () => {
@@ -59,9 +69,9 @@ describe('getTimelineLabel', () => {
       richContent: { mcpConnection: { status: 'failed', message: HIDDEN_VALUE } },
     });
 
-    expect(getTimelineLabel(request)).toBe('Connect Linear');
-    expect(getTimelineLabel(completed)).toBe('Connection completed');
-    expect(getTimelineLabel(failed)).toBe('Connection failed');
+    expect(getTimelineLabel(request)).toEqual(textLine`Connect Linear`);
+    expect(getTimelineLabel(completed)).toEqual(textLine`Connection completed`);
+    expect(getTimelineLabel(failed)).toEqual(textLine`Connection failed`);
   });
 
   it('rebuilds a custom event line Hide hid from the event name', () => {
@@ -71,7 +81,7 @@ describe('getTimelineLabel', () => {
       richContent: { custom: { name: 'order_shipped', data: { carrier: HIDDEN_VALUE } } },
     });
 
-    expect(getTimelineLabel(custom)).toBe('order_shipped');
+    expect(getTimelineLabel(custom)).toEqual(textLine`order_shipped`);
   });
 
   it('names a workflow reply Hide hid by the subscriber ID', () => {
@@ -81,12 +91,12 @@ describe('getTimelineLabel', () => {
       signalData: { type: 'workflow_origin', payload: { subscriberId: 'sub-1', workflowIdentifier: 'wine_report' } },
     });
 
-    expect(getTimelineLabel(reply)).toBe('sub-1 replied to the message from wine_report');
+    expect(getTimelineLabel(reply)).toEqual(textLine`sub-1 replied to the message from wine_report`);
   });
 
-  it('keeps the hidden content when the line has nothing visible to rebuild it from', () => {
-    expect(getTimelineLabel(message({ type: 'tool_call', content: HIDDEN_VALUE }))).toBe(HIDDEN_VALUE);
-    expect(getTimelineLabel(message({ type: 'custom', content: HIDDEN_VALUE }))).toBe(HIDDEN_VALUE);
+  it('marks the hidden content when the line has nothing visible to rebuild it from', () => {
+    expect(getTimelineLabel(message({ type: 'tool_call', content: HIDDEN_VALUE }))).toEqual([{ type: 'hidden' }]);
+    expect(getTimelineLabel(message({ type: 'custom', content: HIDDEN_VALUE }))).toEqual([{ type: 'hidden' }]);
   });
 });
 

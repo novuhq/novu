@@ -1,6 +1,6 @@
 import { HIDDEN_VALUE } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
-import { getSubscriberDisplay, isSubscriberNameHidden } from './subscriber-display';
+import { getSubscriberDisplay } from './subscriber-display';
 
 const subscriber = { _id: 'internal-1', subscriberId: 'sub-1', firstName: 'Ada', lastName: 'Lovelace' };
 
@@ -30,21 +30,8 @@ describe('getSubscriberDisplay', () => {
   });
 
   it('is empty when Hide hid the name and there is no subscriber ID', () => {
-    expect(getSubscriberDisplay({ ...subscriber, subscriberId: '', firstName: HIDDEN_VALUE })).toBe('');
-  });
-});
-
-describe('isSubscriberNameHidden', () => {
-  it('is false for a name Hide left', () => {
-    expect(isSubscriberNameHidden(subscriber)).toBe(false);
-  });
-
-  it('is false without a name', () => {
-    expect(isSubscriberNameHidden({ firstName: '', lastName: '' })).toBe(false);
-  });
-
-  it('is true when Hide hid either part of the name', () => {
-    expect(isSubscriberNameHidden({ firstName: HIDDEN_VALUE, lastName: '' })).toBe(true);
-    expect(isSubscriberNameHidden({ firstName: 'Ada', lastName: HIDDEN_VALUE })).toBe(true);
+    expect(
+      getSubscriberDisplay({ ...subscriber, subscriberId: '', firstName: HIDDEN_VALUE, lastName: HIDDEN_VALUE })
+    ).toBe('');
   });
 });

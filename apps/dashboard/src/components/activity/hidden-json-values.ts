@@ -1,9 +1,19 @@
 import { HIDDEN_VALUE, isHiddenValue } from '@novu/shared';
 
-/** A run of JSON text as written, or a value Hide replaced, to draw as the Hidden value chip. */
-export type JsonTextPart = { type: 'text'; text: string } | { type: 'hidden' };
+/** A run of text as written, or a value Hide replaced, to draw as the Hidden value chip. */
+export type HiddenTextPart = { type: 'text'; text: string } | { type: 'hidden' };
 
 const QUOTED_HIDDEN_VALUE = JSON.stringify(HIDDEN_VALUE);
+
+function isJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** The index of the quote that closes the JSON string opening at `start`, past any escaped quote. */
 function findStringEnd(text: string, start: number): number {
@@ -32,14 +42,19 @@ function isKey(text: string, afterString: number): boolean {
 /**
  * Splits JSON text, such as a step's raw data as `formatJSONString` lays it out, around the values Hide replaced, so
  * each can be drawn as a chip in place while the keys and the rest stay as written. A key, or a string that only
- * contains `••••••`, stays text. Raw data Hide hid whole arrives as a bare `••••••` and is one hidden part.
+ * contains `••••••`, stays text, and so does text that isn't JSON, such as a provider's error. Raw data Hide hid whole
+ * arrives as a bare `••••••` and is one hidden part.
  */
-export function splitHiddenJsonValues(text: string): JsonTextPart[] {
+export function splitHiddenJsonValues(text: string): HiddenTextPart[] {
   if (isHiddenValue(text)) {
     return [{ type: 'hidden' }];
   }
 
-  const parts: JsonTextPart[] = [];
+  if (!isJson(text)) {
+    return text ? [{ type: 'text', text }] : [];
+  }
+
+  const parts: HiddenTextPart[] = [];
   let textStart = 0;
   let index = 0;
 

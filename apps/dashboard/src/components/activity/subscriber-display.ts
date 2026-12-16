@@ -1,9 +1,5 @@
-import { type ISubscriber, isHiddenValue } from '@novu/shared';
-
-/** Whether Hide hid the subscriber's name: either part of it reads `••••••`. */
-export function isSubscriberNameHidden(subscriber: Pick<ISubscriber, 'firstName' | 'lastName'>): boolean {
-  return isHiddenValue(subscriber.firstName) || isHiddenValue(subscriber.lastName);
-}
+import type { ISubscriber } from '@novu/shared';
+import { getSubscriberFullName } from '@/components/subscribers/utils';
 
 /** The subscriber as a run row names them: their name, or their subscriber ID without one or while Hide hides it. */
 export function getSubscriberDisplay(
@@ -11,9 +7,5 @@ export function getSubscriberDisplay(
 ): string {
   if (!subscriber) return '';
 
-  if (!isSubscriberNameHidden(subscriber) && (subscriber.firstName || subscriber.lastName)) {
-    return `${subscriber.firstName || ''} ${subscriber.lastName || ''}`.trim();
-  }
-
-  return subscriber.subscriberId || '';
+  return getSubscriberFullName(subscriber) || subscriber.subscriberId || '';
 }

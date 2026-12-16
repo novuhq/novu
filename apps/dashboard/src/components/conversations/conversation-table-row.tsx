@@ -2,51 +2,20 @@ import { isHiddenValue } from '@novu/shared';
 import type { KeyboardEvent } from 'react';
 import { RiCheckboxCircleFill, RiRobot2Line } from 'react-icons/ri';
 import { ConversationDto } from '@/api/conversations';
-import { HiddenAvatar, HiddenAvatarStack } from '@/components/data-privacy/hidden-avatar';
 import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { TableCell, TableRow } from '@/components/primitives/table';
 import { cn } from '@/utils/ui';
 import { ConversationLastActivity } from './conversation-last-activity';
 import { ConversationStatusBadge } from './conversation-status-badge';
-import { type ConversationSubscriberChip, getSubscriberChip } from './conversation-subscriber';
+import { getSubscriberChip } from './conversation-subscriber';
+import { SubscriberChip } from './conversation-subscriber-chip';
 import { toPlainTextPreview } from './conversation-text-preview';
-import { SubscriberFallbackAvatar } from './subscriber-fallback-avatar';
 
 type ConversationTableRowProps = {
   conversation: ConversationDto;
   isSelected?: boolean;
   onClick?: (conversationId: string) => void;
 };
-
-function SubscriberChipContent({ chip }: { chip: ConversationSubscriberChip }) {
-  if (chip.type === 'hiddenGroup') {
-    return <HiddenAvatarStack size={16} />;
-  }
-
-  return (
-    <>
-      {chip.type === 'hidden' ? (
-        <HiddenAvatar size={16} />
-      ) : chip.avatar ? (
-        <img src={chip.avatar} alt="" className="size-4 shrink-0 rounded-full object-cover" />
-      ) : (
-        <SubscriberFallbackAvatar className="size-4" />
-      )}
-      <span className="text-text-strong font-code min-w-0 truncate text-xs font-medium">
-        {chip.type === 'hidden' ? chip.subscriberId : chip.label}
-      </span>
-    </>
-  );
-}
-
-/** Who the conversation is with; while Hide hides them, the subscriber ID by a hidden avatar, two avatars for several. */
-function SubscriberChip({ chip }: { chip: ConversationSubscriberChip }) {
-  return (
-    <div className="flex max-w-[150px] items-center gap-1 rounded border border-stroke-soft bg-[#fbfbfb] px-1 py-0.5">
-      <SubscriberChipContent chip={chip} />
-    </div>
-  );
-}
 
 function getAgentName(conversation: ConversationDto): string {
   const agent = (conversation.participants ?? []).find((p) => p.type === 'agent');

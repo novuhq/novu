@@ -10,6 +10,7 @@ import {
 } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
 import { ConversationActivityDto } from '@/api/conversations';
+import { HiddenTextParts } from '@/components/activity/hidden-text-parts';
 import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
 import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { MarkdownText } from '@/components/primitives/markdown-text';
@@ -24,7 +25,6 @@ import { ConversationStatusBadge } from './conversation-status-badge';
 import { toPlainTextPreview } from './conversation-text-preview';
 import { getTimelineLabel, groupActivitiesForTimeline } from './conversation-timeline-grouping';
 import { SubscriberFallbackAvatar } from './subscriber-fallback-avatar';
-import { TextWithHiddenValues } from './text-with-hidden-values';
 
 type ConversationTimelineProps = {
   activities: ConversationActivityDto[];
@@ -232,11 +232,11 @@ function InlineLogRow({ activity }: { activity: ConversationActivityDto }) {
           to={activityFeedLink}
           className="text-text-sub text-label-xs min-w-0 truncate font-medium underline decoration-dashed underline-offset-[3px] decoration-[currentColor]/40 transition-colors hover:text-text-strong hover:decoration-[currentColor]/70"
         >
-          {label}
+          <HiddenTextParts parts={label} />
         </Link>
       ) : (
         <span className="text-text-sub text-label-xs min-w-0 truncate font-medium">
-          <TextWithHiddenValues text={label} />
+          <HiddenTextParts parts={label} />
         </span>
       )}
       <span className="text-text-soft font-code shrink-0 text-[11px] leading-normal">•</span>

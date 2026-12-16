@@ -20,7 +20,8 @@ function HiddenValueNode() {
 
 /**
  * A value Hide replaced, wherever it sits: the Hidden value chip in its place, its key kept. Matched before the
- * editable nodes, so a click doesn't open it for editing; the copy button copies what's shown, `••••••`.
+ * editable nodes, so clicking the chip doesn't edit it; in an editable viewer the edit button still replaces it with a
+ * value of the member's own. The copy button copies what's shown, `••••••`.
  */
 const HIDDEN_VALUE_NODE: CustomNodeDefinition = {
   condition: ({ value }) => isHiddenValue(value),

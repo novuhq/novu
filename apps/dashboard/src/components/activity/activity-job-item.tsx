@@ -101,7 +101,7 @@ function getJobDisplayLabel(job: IActivityJob): string {
   return job?.step?.name || formatJobType(job.type);
 }
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing; this change only draws hidden values in the raw data tooltip
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: long-standing switch over every step type and status; splitting it is out of scope here
 function getStatusMessage(job: IActivityJob): string | React.ReactNode {
   if (job.status === JobStatusEnum.MERGED) {
     return 'Step merged with another execution';

@@ -1,5 +1,6 @@
 import { isHiddenValue } from '@novu/shared';
 import { ConversationActivityDto } from '@/api/conversations';
+import { type TextLine, textLine } from './conversation-text-line';
 
 function buildHiddenCardMessageIds(activities: ConversationActivityDto[]): Set<string> {
   const ids = new Set<string>();
@@ -79,13 +80,13 @@ function rebuildHiddenLine(activity: ConversationActivityDto): string | undefine
   }
 }
 
-/** The line a timeline row shows. Content Hide hid stays `••••••`, unless the line can be rebuilt without it. */
-export function getTimelineLabel(activity: ConversationActivityDto): string {
+/** The line a timeline row shows. Content Hide hid is a hidden part, unless the line can be rebuilt without it. */
+export function getTimelineLabel(activity: ConversationActivityDto): TextLine {
   if (activity.type === 'edit') {
-    return `Card updated: ${activity.content}`;
+    return textLine`Card updated: ${activity.content}`;
   }
 
-  return (isHiddenValue(activity.content) && rebuildHiddenLine(activity)) || activity.content;
+  return textLine`${(isHiddenValue(activity.content) && rebuildHiddenLine(activity)) || activity.content}`;
 }
 
 export function groupActivitiesForTimeline(activities: ConversationActivityDto[]): ConversationActivityDto[] {
