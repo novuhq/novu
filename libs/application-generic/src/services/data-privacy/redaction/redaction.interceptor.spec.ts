@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing';
 import {
   createSensitiveFieldMatcher,
   DataClassEnum,
+  HIDDEN_SEARCH_MESSAGE,
   HIDDEN_VALUE,
   type HideMode,
   type UserSessionData,
@@ -13,7 +14,7 @@ import {
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { PinoLogger } from '../../../logging';
 import { REDACTION_SERVICE } from '../../../utils/constants';
-import { HIDDEN_SEARCH_MESSAGE, type RedactionRequest } from './redaction.interceptor';
+import type { RedactionRequest } from './redaction.interceptor';
 import { type IRedactionService, type RedactionPolicy, UNRESTRICTED_POLICY } from './redaction-policy';
 import { arrayOf, custom, defineRedactor } from './redactor';
 import { SearchesCustomerData } from './searches-customer-data.decorator';

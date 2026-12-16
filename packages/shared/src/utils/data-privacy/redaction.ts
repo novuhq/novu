@@ -5,6 +5,12 @@ import type { SensitiveFieldPathSegment } from './sensitive-field-matcher';
 /** What a value hidden by Hide reads as in an API response. Its key always stays. */
 export const HIDDEN_VALUE = '••••••';
 
+/** Why a search by a hidden value is refused, naming the ID that still searches: the API's 403 and the dashboard's locked filters. */
+export const HIDDEN_SEARCH_MESSAGE = 'Hidden values can’t be searched. Search by subscriber ID.';
+
+/** The same refusal where conversations search by their ID. */
+export const HIDDEN_CONVERSATION_SEARCH_MESSAGE = 'Hidden values can’t be searched. Search by conversation ID.';
+
 /** A value Filter replaced, with the sensitive field entry its key matched. */
 export type RedactionFilteredField = { path: string; word: string };
 

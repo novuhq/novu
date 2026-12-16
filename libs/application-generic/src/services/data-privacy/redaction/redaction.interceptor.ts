@@ -9,7 +9,7 @@ import {
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum';
 import { ModuleRef, Reflector } from '@nestjs/core';
-import type { UserSessionData } from '@novu/shared';
+import { HIDDEN_SEARCH_MESSAGE, type UserSessionData } from '@novu/shared';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { PinoLogger } from '../../../logging';
@@ -20,8 +20,6 @@ import { getCustomerDataSearchFields } from './searches-customer-data.decorator'
 
 /** The metadata key `@SensitiveResource` stores the route's redactor under. */
 export const SENSITIVE_RESOURCE = 'novu:sensitiveResource';
-
-export const HIDDEN_SEARCH_MESSAGE = 'Hidden values can’t be searched. Search by subscriber ID.';
 
 /** The request as the redaction interceptor leaves it: the caller's policy, resolved once, for the write guards. */
 export type RedactionRequest = {

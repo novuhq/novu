@@ -1,5 +1,4 @@
-import { HIDDEN_SEARCH_MESSAGE } from '@novu/application-generic';
-import { HIDDEN_VALUE } from '@novu/shared';
+import { HIDDEN_SEARCH_MESSAGE, HIDDEN_VALUE } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import {

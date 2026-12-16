@@ -1,4 +1,3 @@
-import { HIDDEN_SEARCH_MESSAGE } from '@novu/application-generic';
 import {
   ExecutionDetailsRepository,
   JobRepository,
@@ -12,6 +11,7 @@ import {
   DigestUnitEnum,
   ExecutionDetailsSourceEnum,
   ExecutionDetailsStatusEnum,
+  HIDDEN_SEARCH_MESSAGE,
   HIDDEN_VALUE,
   StepTypeEnum,
 } from '@novu/shared';
