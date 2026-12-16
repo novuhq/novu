@@ -229,6 +229,14 @@ describe('Recording an audit event #novu-v2', () => {
       });
     });
 
+    it('records an IPv4 address a header writes the IPv6 way as plain IPv4', async () => {
+      recordFromCreateSubscriberRoute();
+
+      await send('wf-mapped-ip', { ip: '::ffff:198.51.100.9', userAgent: 'audit-e2e/1.0' });
+
+      expect((await eventFor('wf-mapped-ip'))?.ip).to.equal('198.51.100.9');
+    });
+
     it('credits a request made with a secret key to the key, with the person who created it beside it', async () => {
       recordFromCreateSubscriberRoute();
 
