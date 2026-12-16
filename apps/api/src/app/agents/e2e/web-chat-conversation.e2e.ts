@@ -1,5 +1,10 @@
 import { AGENT_EVENT_PROTOCOL_VERSION, type AgentEventEnvelope } from '@novu/agent-event-protocol';
-import { AgentEntitlementsService, createHash, WebSocketsQueueService } from '@novu/application-generic';
+import {
+  AgentEntitlementsService,
+  createHash,
+  SubscriberTokensRequirement,
+  WebSocketsQueueService,
+} from '@novu/application-generic';
 import {
   ConversationActivationRepository,
   ConversationActivitySenderTypeEnum,
@@ -11,6 +16,7 @@ import { ChatProviderIdEnum, WebSocketEventEnum } from '@novu/shared';
 import { testServer } from '@novu/testing';
 import { expect } from 'chai';
 import sinon from 'sinon';
+import { AuthService } from '../../auth/services/auth.service';
 import { ConversationActivationService } from '../conversation-runtime/conversation/conversation-activation.service';
 import { BridgeExecutorService } from '../conversation-runtime/runtime/bridge-executor.service';
 import {
@@ -418,6 +424,18 @@ describe('Web Chat - /web-chat/conversations #novu-v2', () => {
     });
 
     expect(res.status).to.equal(401);
+  });
+
+  it('should check the subscriber session once per message', async () => {
+    await linkWebChat();
+    const subscriberReads = sinon.spy(testServer.getService(AuthService), 'validateSubscriber');
+    const tokenChecks = sinon.spy(SubscriberTokensRequirement.prototype, 'refusesSession');
+
+    const res = await createConversation({ agentId: ctx.agentIdentifier, text: 'Hello once' });
+
+    expect(res.status).to.equal(201);
+    expect(subscriberReads.callCount, 'subscriber reads').to.equal(1);
+    expect(tokenChecks.callCount, 'token requirement checks').to.equal(1);
   });
 
   it('should return durable agent message events on GET .../events', async () => {
