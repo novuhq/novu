@@ -25,8 +25,11 @@ function getTriggerClassName(size: SizeType, isEmpty: boolean, className: string
   );
 }
 
-/** The empty chip with a lock, which doesn't open and says why on hover. */
-function LockedFilter({
+/**
+ * The empty chip with a lock, which doesn't open and says why on hover. Draw it alone for a filter that doesn't exist
+ * but would be refused anyway, such as a search Hide refuses; lock a real filter with `lockedReason`.
+ */
+export function LockedFilter({
   title,
   size,
   reason,

@@ -17,7 +17,7 @@ import { buildActivityDateFilters } from '@/utils/activityFilters';
 import { cn } from '@/utils/ui';
 import { IS_CLOUD } from '../../config';
 import { Button } from '../primitives/button';
-import { FacetedFormFilter } from '../primitives/form/faceted-filter/facated-form-filter';
+import { FacetedFormFilter, LockedFilter } from '../primitives/form/faceted-filter/facated-form-filter';
 import { Form, FormField, FormItem, FormRoot } from '../primitives/form/form';
 import { buildProviderFilterOptions } from './constants';
 
@@ -161,12 +161,7 @@ export function ConversationFilters({
         )}
 
         {isConversationContentHidden && (
-          <FacetedFormFilter
-            type="text"
-            size="small"
-            title="Conversation message"
-            lockedReason={HIDDEN_SEARCH_TOOLTIP.conversation}
-          />
+          <LockedFilter size="small" title="Conversation message" reason={HIDDEN_SEARCH_TOOLTIP.conversation} />
         )}
 
         <FormField

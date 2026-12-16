@@ -5,7 +5,7 @@ import { ContextFilter } from '@/components/contexts/context-filter';
 import { HIDDEN_SEARCH_TOOLTIP } from '@/components/data-privacy/hidden-data-copy';
 import { useHidesDataClass } from '@/components/data-privacy/hooks/use-hides-data-class';
 import { Button } from '@/components/primitives/button';
-import { FacetedFormFilter } from '@/components/primitives/form/faceted-filter/facated-form-filter';
+import { FacetedFormFilter, LockedFilter } from '@/components/primitives/form/faceted-filter/facated-form-filter';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import { cn } from '@/utils/ui';
@@ -104,13 +104,8 @@ export function TopicSubscriberFilter({
       {/* Drawn only to say why: no name or email search exists here, and Hide would refuse one. */}
       {hidesSubscriberDetails && (
         <>
-          <FacetedFormFilter type="text" size="small" title="Name" lockedReason={HIDDEN_SEARCH_TOOLTIP.subscriber} />
-          <FacetedFormFilter
-            type="text"
-            size="small"
-            title="Email address"
-            lockedReason={HIDDEN_SEARCH_TOOLTIP.subscriber}
-          />
+          <LockedFilter size="small" title="Name" reason={HIDDEN_SEARCH_TOOLTIP.subscriber} />
+          <LockedFilter size="small" title="Email address" reason={HIDDEN_SEARCH_TOOLTIP.subscriber} />
         </>
       )}
 
