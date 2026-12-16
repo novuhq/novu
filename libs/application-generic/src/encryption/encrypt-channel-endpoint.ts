@@ -1,4 +1,11 @@
-import { ChannelEndpointByType, ChannelEndpointType, ENDPOINT_TYPES } from '@novu/shared';
+import {
+  ChannelEndpointByType,
+  ChannelEndpointType,
+  ENDPOINT_TYPES,
+  isMaskedSecret,
+  MASKED_SECRET_FILL,
+  maskSecret,
+} from '@novu/shared';
 
 import { decryptApiKey, encryptApiKey } from './encrypt-provider';
 
@@ -15,15 +22,15 @@ const ENDPOINT_SECRET_STRING_FIELDS: Partial<Record<ChannelEndpointType, readonl
   [ENDPOINT_TYPES.GRAFANA_ONCALL_INTEGRATION]: ['url', 'authToken'],
 };
 
-function transformHeaderValues(
-  headers: Record<string, unknown>,
-  transform: (value: string) => string
-): Record<string, unknown> {
+/** Called with each non-empty secret value and its key: the field name, or `headers.<name>` for a header value. */
+type SecretTransform = (value: string, key: string) => string;
+
+function transformHeaderValues(headers: Record<string, unknown>, transform: SecretTransform): Record<string, unknown> {
   const transformed: Record<string, unknown> = {};
 
   for (const [headerKey, headerValue] of Object.entries(headers)) {
     if (typeof headerValue === 'string') {
-      transformed[headerKey] = headerValue.length > 0 ? transform(headerValue) : headerValue;
+      transformed[headerKey] = headerValue.length > 0 ? transform(headerValue, `headers.${headerKey}`) : headerValue;
     } else {
       // Non-string values are unexpected for TOOL_WEBHOOK headers; leave unchanged
       // so a single bad entry cannot skip encryption of the remaining string secrets.
@@ -37,7 +44,7 @@ function transformHeaderValues(
 function transformEndpoint<T extends ChannelEndpointType>(
   type: T,
   endpoint: ChannelEndpointByType[T],
-  transform: (value: string) => string
+  transform: SecretTransform
 ): ChannelEndpointByType[T] {
   const secretFields = ENDPOINT_SECRET_STRING_FIELDS[type];
   if (!secretFields) {
@@ -49,7 +56,7 @@ function transformEndpoint<T extends ChannelEndpointType>(
   for (const key of secretFields) {
     const value = result[key];
     if (typeof value === 'string' && value.length > 0) {
-      result[key] = transform(value);
+      result[key] = transform(value, key);
     }
   }
 
@@ -88,4 +95,55 @@ export function decryptChannelEndpoint<T extends ChannelEndpointType>(
   endpoint: ChannelEndpointByType[T]
 ): ChannelEndpointByType[T] {
   return transformEndpoint(type, endpoint, decryptApiKey);
+}
+
+/**
+ * A decrypted channel-endpoint `endpoint` document as a caller may see it: every non-empty secret field (the
+ * same ones encrypted at rest) replaced by `mask(value)`. Endpoint types without secret fields pass through.
+ */
+export function maskChannelEndpoint<T extends ChannelEndpointType>(
+  type: T,
+  endpoint: ChannelEndpointByType[T],
+  mask: (value: string) => string
+): ChannelEndpointByType[T] {
+  return transformEndpoint(type, endpoint, mask);
+}
+
+/**
+ * Puts the stored secrets back where a client sent a mask, which is how it says "unchanged": a secret field (or
+ * header value) sent as `MASKED_SECRET_FILL` or as the mask of the stored value keeps the stored value. Any other
+ * masked secret can't be saved; its key (`headers.<name>` for a header) is reported in `unresolvedKeys`. With no
+ * stored endpoint (a create), every masked secret is reported.
+ */
+export function restoreMaskedChannelEndpoint<T extends ChannelEndpointType>(
+  type: T,
+  endpoint: ChannelEndpointByType[T],
+  storedDecryptedEndpoint: ChannelEndpointByType[T] | undefined
+): { endpoint: ChannelEndpointByType[T]; unresolvedKeys: string[] } {
+  const storedSecrets = new Map<string, string>();
+  if (storedDecryptedEndpoint) {
+    transformEndpoint(type, storedDecryptedEndpoint, (value, key) => {
+      storedSecrets.set(key, value);
+
+      return value;
+    });
+  }
+
+  const unresolvedKeys: string[] = [];
+  const restored = transformEndpoint(type, endpoint, (value, key) => {
+    if (!isMaskedSecret(value)) {
+      return value;
+    }
+
+    const storedValue = storedSecrets.get(key);
+    if (storedValue !== undefined && (value === MASKED_SECRET_FILL || value === maskSecret(storedValue))) {
+      return storedValue;
+    }
+
+    unresolvedKeys.push(key);
+
+    return value;
+  });
+
+  return { endpoint: restored, unresolvedKeys };
 }
