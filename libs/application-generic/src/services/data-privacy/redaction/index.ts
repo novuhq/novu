@@ -1,3 +1,4 @@
+export { REDACTION_SERVICE } from '../../../utils/constants';
 export * from './hidden-values';
 export * from './redaction.interceptor';
 export * from './redaction-policy';
