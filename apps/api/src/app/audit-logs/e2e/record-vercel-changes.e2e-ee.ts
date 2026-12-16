@@ -173,7 +173,7 @@ describe('Audit log: Vercel #novu-v2', () => {
     expect(event._environmentId).to.equal(undefined);
   });
 
-  it('records the projects a save linked and unlinked, under the environments whose keys they get', async () => {
+  it('records a save that links and unlinks as one link and one unlink, under the environments whose keys they get', async () => {
     await linkProjects(['prj_web', 'prj_docs']);
 
     await saveLinks({ [session().organization._id]: ['prj_docs', 'prj_api'] });
@@ -183,25 +183,41 @@ describe('Audit log: Vercel #novu-v2', () => {
     );
     expect(keysSent, 'keys written to the linked projects').not.to.be.empty;
 
-    const event = await expectOneAuditEvent(session(), AuditActionEnum.VERCEL_PROJECTS_LINKED, [
-      ACCESS_TOKEN,
-      ...keysSent.filter(Boolean),
-    ]);
-    expectMemberFromDashboard(event, session());
-    expect(event.resource).to.deep.include({
-      type: AuditResourceTypeEnum.VERCEL_INTEGRATION,
-      id: CONFIGURATION_ID,
-      name: 'Vercel',
-    });
-
+    const secrets = [ACCESS_TOKEN, ...keysSent.filter(Boolean)];
+    const linked = await expectOneAuditEvent(session(), AuditActionEnum.VERCEL_PROJECTS_LINKED, secrets);
+    const unlinked = await expectOneAuditEvent(session(), AuditActionEnum.VERCEL_PROJECTS_UNLINKED, secrets);
     const environments = await organizationEnvironments();
-    expect(event.details).to.deep.equal({
-      linkedProjects: [{ id: 'prj_api', name: 'api' }],
-      unlinkedProjects: [{ id: 'prj_web', name: 'web' }],
-      environments,
-    });
-    expect(event._environmentId).to.equal(undefined);
-    expect((event.environmentIds ?? []).map(String)).to.have.members(Object.keys(environments));
+
+    for (const event of [linked, unlinked]) {
+      expectMemberFromDashboard(event, session());
+      expect(event.resource).to.deep.include({
+        type: AuditResourceTypeEnum.VERCEL_INTEGRATION,
+        id: CONFIGURATION_ID,
+        name: 'Vercel',
+      });
+      expect(event._environmentId).to.equal(undefined);
+      expect((event.environmentIds ?? []).map(String)).to.have.members(Object.keys(environments));
+    }
+
+    expect(linked.details).to.deep.equal({ linkedProjects: [{ id: 'prj_api', name: 'api' }], environments });
+    expect(unlinked.details).to.deep.equal({ unlinkedProjects: [{ id: 'prj_web', name: 'web' }], environments });
+    await expectNoAuditEvent(session(), AuditActionEnum.VERCEL_DISCONNECTED);
+  });
+
+  it('records a save that only links as a link, and one that only unlinks as an unlink', async () => {
+    await linkProjects(['prj_web']);
+
+    await saveLinks({ [session().organization._id]: ['prj_web', 'prj_docs'] });
+
+    const linked = await expectOneAuditEvent(session(), AuditActionEnum.VERCEL_PROJECTS_LINKED, [ACCESS_TOKEN]);
+    expect(linked.details?.linkedProjects).to.deep.equal([{ id: 'prj_docs', name: 'docs' }]);
+    await expectNoAuditEvent(session(), AuditActionEnum.VERCEL_PROJECTS_UNLINKED);
+
+    await saveLinks({ [session().organization._id]: ['prj_docs'] });
+
+    const unlinked = await expectOneAuditEvent(session(), AuditActionEnum.VERCEL_PROJECTS_UNLINKED, [ACCESS_TOKEN]);
+    expect(unlinked.details?.unlinkedProjects).to.deep.equal([{ id: 'prj_web', name: 'web' }]);
+    await expectOneAuditEvent(session(), AuditActionEnum.VERCEL_PROJECTS_LINKED);
   });
 
   it('records nothing when a save links the same projects again', async () => {
@@ -210,22 +226,25 @@ describe('Audit log: Vercel #novu-v2', () => {
     await saveLinks({ [session().organization._id]: ['prj_web'] });
 
     await expectNoAuditEvent(session(), AuditActionEnum.VERCEL_PROJECTS_LINKED);
+    await expectNoAuditEvent(session(), AuditActionEnum.VERCEL_PROJECTS_UNLINKED);
   });
 
-  it('records a save without the organization as unlinking every project and disconnecting Vercel', async () => {
+  it('records a save without the organization only as disconnecting Vercel, listing every project it unlinked', async () => {
     await linkProjects(['prj_web', 'prj_docs']);
 
     await saveLinks({});
 
-    const event = await expectOneAuditEvent(session(), AuditActionEnum.VERCEL_PROJECTS_LINKED, [ACCESS_TOKEN]);
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.VERCEL_DISCONNECTED, [ACCESS_TOKEN]);
     expectMemberFromDashboard(event, session());
+    expect(event.resource).to.deep.include({ type: AuditResourceTypeEnum.VERCEL_INTEGRATION, id: CONFIGURATION_ID });
     expect(event.details).to.deep.equal({
       unlinkedProjects: [
         { id: 'prj_web', name: 'web' },
         { id: 'prj_docs', name: 'docs' },
       ],
-      disconnected: true,
     });
     expect(event.environmentIds ?? []).to.be.empty;
+    await expectNoAuditEvent(session(), AuditActionEnum.VERCEL_PROJECTS_UNLINKED);
+    await expectNoAuditEvent(session(), AuditActionEnum.VERCEL_PROJECTS_LINKED);
   });
 });
