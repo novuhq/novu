@@ -49,7 +49,11 @@ describe('Sensitive routes', function () {
     const fixtures = path.join(__dirname, 'fixtures');
     const fixtureFile = path.join(fixtures, 'sensitive-routes.fixture.ts');
     const route = (method: string) => `${toRepoPath(fixtureFile)}#FixtureSensitiveRoutesController.${method}`;
-    const scan = () => scanControllers([fixtureFile], [path.join(fixtures, 'profile.redactor.fixture.ts')]);
+    const scan = () =>
+      scanControllers(
+        [fixtureFile],
+        [path.join(fixtures, 'profile.redactor.fixture.ts'), path.join(fixtures, 'built-profile.redactor.fixture.d.ts')]
+      );
 
     it('flags each unmarked route that returns a DTO with a redactor, and a marker below another interceptor', () => {
       expect(checkSensitiveRoutes(scan(), {})).to.deep.equal([
@@ -59,6 +63,8 @@ describe('Sensitive routes', function () {
         { route: route('unmarkedNested'), problem: UNMARKED('FixtureProfileDto') },
         { route: route('unmarkedSubclass'), problem: UNMARKED('FixtureProfileDto') },
         { route: route('unmarkedPartial'), problem: UNMARKED('FixtureProfileDto') },
+        // A redactor a build declares as `import("…").Redactor<T>`.
+        { route: route('unmarkedBuilt'), problem: UNMARKED('FixtureBuiltProfileDto') },
         { route: route('interceptorAfterRedaction'), problem: INTERCEPTOR_AFTER_REDACTION },
       ]);
     });

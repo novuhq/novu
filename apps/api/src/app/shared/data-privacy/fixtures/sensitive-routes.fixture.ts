@@ -1,5 +1,6 @@
 import { ClassSerializerInterceptor, Controller, Get, UseInterceptors } from '@nestjs/common';
 import { arrayOf, SensitiveResource } from '@novu/application-generic';
+import type { FixtureBuiltProfileDto } from './built-profile.redactor.fixture';
 import { FixtureProfileDto, FixtureProfileRedactor } from './profile.redactor.fixture';
 
 class FixtureWiderProfileDto extends FixtureProfileDto {
@@ -37,6 +38,11 @@ export class FixtureSensitiveRoutesController {
   @Get('unmarked-partial')
   unmarkedPartial(): Partial<FixtureProfileDto> {
     return {};
+  }
+
+  @Get('unmarked-built')
+  unmarkedBuilt(): Promise<FixtureBuiltProfileDto> {
+    return Promise.resolve({ subscriberId: 'x' });
   }
 
   @Get('interceptor-after-redaction')

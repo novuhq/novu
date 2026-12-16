@@ -175,11 +175,12 @@ function findRoutes(sourceFile: ts.SourceFile): ControllerRoute[] {
 
 /**
  * The types with a redactor: each `defineRedactor<T>` in the API and the Enterprise API, and each redactor
- * `@novu/application-generic` exports (`Redactor<T>` in its declarations). A redactor of an array stands for its
- * element type.
+ * `@novu/application-generic` exports (`Redactor<T>` in its declarations, or in a declaration file the scan was given).
+ * A redactor of an array stands for its element type.
  */
 function collectRedactedTypes(program: ts.Program, checker: ts.TypeChecker): Map<ts.Symbol, string> {
   const redacted = new Map<ts.Symbol, string>();
+  const rootFiles = new Set(program.getRootFileNames().map((file) => path.resolve(file)));
   const add = (typeNode: ts.TypeNode | undefined) => {
     if (!typeNode) {
       return;
@@ -197,10 +198,12 @@ function collectRedactedTypes(program: ts.Program, checker: ts.TypeChecker): Map
     const fileName = path.resolve(sourceFile.fileName);
 
     if (sourceFile.isDeclarationFile) {
-      if (fileName.startsWith(APPLICATION_GENERIC_BUILD_DIR) && sourceFile.text.includes('Redactor<')) {
+      const exportsRedactors = fileName.startsWith(APPLICATION_GENERIC_BUILD_DIR) || rootFiles.has(fileName);
+
+      if (exportsRedactors && sourceFile.text.includes('Redactor<')) {
         forEachDescendant(sourceFile, (node) => {
-          if (ts.isVariableDeclaration(node) && node.type && isTypeReferenceNamed(node.type, 'Redactor')) {
-            add(node.type.typeArguments?.[0]);
+          if (ts.isVariableDeclaration(node) && node.type) {
+            add(getRedactorTypeArgument(node.type));
           }
         });
       }
@@ -320,8 +323,22 @@ function isThirdParty(type: ts.Type): boolean {
   return fileName.includes('/node_modules/') || /\/typescript\/lib\/lib\..*\.d\.ts$/.test(fileName);
 }
 
-function isTypeReferenceNamed(node: ts.TypeNode, name: string): node is ts.TypeReferenceNode {
-  return ts.isTypeReferenceNode(node) && node.typeName.getText() === name;
+/**
+ * The `T` of a declared `Redactor<T>`. The build writes `Redactor<T>` when the source annotates the redactor, and
+ * `import("…").Redactor<T>` when it doesn't.
+ */
+function getRedactorTypeArgument(node: ts.TypeNode): ts.TypeNode | undefined {
+  const isRedactor = (name: ts.EntityName | undefined) => !!name && ts.isIdentifier(name) && name.text === 'Redactor';
+
+  if (ts.isTypeReferenceNode(node)) {
+    return isRedactor(node.typeName) ? node.typeArguments?.[0] : undefined;
+  }
+
+  if (ts.isImportTypeNode(node) && !node.isTypeOf) {
+    return isRedactor(node.qualifier) ? node.typeArguments?.[0] : undefined;
+  }
+
+  return undefined;
 }
 
 function forEachDescendant(node: ts.Node, visit: (node: ts.Node) => void): void {
