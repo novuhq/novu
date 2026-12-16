@@ -209,6 +209,15 @@ describe('defineRedactor', () => {
     expect(redacted.redaction).toEqual({ hidden: ['subject'], wholeBlocks: [], filtered: [] });
   });
 
+  it('keeps an empty JSON string, which holds nothing to hide', () => {
+    for (const policy of [HIDE_ALL, SENSITIVE_ONLY]) {
+      const redacted = ActivityRedactor.redact(activity({ raw: '' }), policy);
+
+      expect(redacted.raw).toBe('');
+      expect(redacted.redaction?.wholeBlocks).not.toContain('raw');
+    }
+  });
+
   it('hides a whole JSON string that does not parse', () => {
     const redacted = ActivityRedactor.redact(activity({ raw: 'not json {' }), HIDE_ALL);
 

@@ -1,5 +1,5 @@
 import { arrayOf, defineRedactor } from '@novu/application-generic';
-import { stepDataJson } from '../shared/step-data.rule';
+import { DataClassEnum } from '@novu/shared';
 import { GetRequestResponseDto, TraceResponseDto } from './get-request.response.dto';
 import { RequestLogResponseDtoRedactor } from './get-requests.response.dto.redactor';
 
@@ -11,7 +11,7 @@ const TraceResponseDtoRedactor = defineRedactor<TraceResponseDto>(
     eventType: 'visible',
     title: 'visible',
     message: 'visible',
-    rawData: stepDataJson(),
+    rawData: { block: DataClassEnum.STEP_DATA, json: true },
     status: 'visible',
     entityType: 'visible',
     entityId: 'visible',

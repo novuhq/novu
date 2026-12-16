@@ -1,6 +1,5 @@
 import { arrayOf, custom, defineRedactor, listOf } from '@novu/application-generic';
 import { DataClassEnum } from '@novu/shared';
-import { stepDataJson } from '../../activity/shared/step-data.rule';
 import { redactTriggerRecipients } from '../../activity/shared/trigger-request.redaction';
 import {
   ActivitiesResponseDto,
@@ -50,7 +49,7 @@ const ActivityNotificationExecutionDetailResponseDtoRedactor =
       isRetry: 'visible',
       isTest: 'visible',
       providerId: 'visible',
-      raw: stepDataJson(),
+      raw: { block: DataClassEnum.STEP_DATA, json: true },
       source: 'visible',
     },
     'ActivityNotificationExecutionDetailResponseDto'

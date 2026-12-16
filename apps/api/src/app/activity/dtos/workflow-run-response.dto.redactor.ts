@@ -1,7 +1,6 @@
 import { arrayOf, defineRedactor } from '@novu/application-generic';
 import { DataClassEnum } from '@novu/shared';
 import { DigestMetadataDtoRedactor } from '../../notifications/dtos/activities-response.dto.redactor';
-import { stepDataJson } from '../shared/step-data.rule';
 import { GetWorkflowRunResponseDto, StepExecutionDetailDto, StepRunDto } from './workflow-run-response.dto';
 
 const StepExecutionDetailDtoRedactor = defineRedactor<StepExecutionDetailDto>(
@@ -11,7 +10,7 @@ const StepExecutionDetailDtoRedactor = defineRedactor<StepExecutionDetailDto>(
     status: 'visible',
     detail: 'visible',
     providerId: 'visible',
-    raw: stepDataJson(),
+    raw: { block: DataClassEnum.STEP_DATA, json: true },
     eventType: 'visible',
   },
   'StepExecutionDetailDto'

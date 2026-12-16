@@ -344,6 +344,11 @@ function applyBlockRule(rule: BlockRule, value: RedactableValue, visit: Visit): 
 }
 
 function applyJsonBlockRule(mode: HideMode, value: RedactableValue, visit: Visit): RedactableValue {
+  // An empty string holds no JSON and nothing to hide.
+  if (value === '') {
+    return value;
+  }
+
   const parsed = typeof value === 'string' ? parseJson(value) : NOT_JSON;
 
   if (parsed === NOT_JSON) {
