@@ -32,17 +32,19 @@ export class NoopSensitiveFieldFilter implements ISensitiveFieldFilter {
   async filterConversation(): Promise<void> {}
 }
 
-/** The Enterprise `SensitiveFieldFilterService`, built with the repositories in this order. */
-type SensitiveFieldFilterClass = new (
-  notificationRepository: NotificationRepository,
-  jobRepository: JobRepository,
-  conversationActivityRepository: ConversationActivityRepository
-) => ISensitiveFieldFilter;
+/** What `createSensitiveFieldFilter` reads from `@novu/ee-shared-services`. */
+export type EnterpriseSensitiveFieldFilterPackage = {
+  /** Built with the notification, job and conversation activity repositories, in that order. */
+  SensitiveFieldFilterService?: new (
+    notificationRepository: NotificationRepository,
+    jobRepository: JobRepository,
+    conversationActivityRepository: ConversationActivityRepository
+  ) => ISensitiveFieldFilter;
+};
 
 /**
  * `SENSITIVE_FIELD_FILTER`: the Enterprise `SensitiveFieldFilterService` from `@novu/ee-shared-services` under
- * `NOVU_ENTERPRISE` or `CI_EE_TEST`, otherwise the no-op. An Enterprise build whose package doesn't export the
- * service gets the no-op too, and logs an error.
+ * `NOVU_ENTERPRISE` or `CI_EE_TEST`, otherwise the no-op.
  */
 export const sensitiveFieldFilterProvider: FactoryProvider<ISensitiveFieldFilter> = {
   provide: SENSITIVE_FIELD_FILTER,
@@ -50,30 +52,48 @@ export const sensitiveFieldFilterProvider: FactoryProvider<ISensitiveFieldFilter
     notificationRepository: NotificationRepository,
     jobRepository: JobRepository,
     conversationActivityRepository: ConversationActivityRepository
-  ): ISensitiveFieldFilter => {
-    const EnterpriseFilter = isEnterprise() ? loadEnterpriseFilter() : undefined;
-
-    return EnterpriseFilter
-      ? new EnterpriseFilter(notificationRepository, jobRepository, conversationActivityRepository)
-      : new NoopSensitiveFieldFilter();
-  },
+  ): ISensitiveFieldFilter =>
+    createSensitiveFieldFilter(
+      isEnterprise() ? loadEnterprisePackage() : undefined,
+      notificationRepository,
+      jobRepository,
+      conversationActivityRepository
+    ),
   inject: [NotificationRepository, JobRepository, ConversationActivityRepository],
 };
+
+/**
+ * The Enterprise package's filter, built with the repositories, or the no-op without the package. A package that
+ * doesn't export the filter also gets the no-op, and logs an error, since sensitive fields then stay as they are.
+ */
+export function createSensitiveFieldFilter(
+  enterprisePackage: EnterpriseSensitiveFieldFilterPackage | undefined,
+  notificationRepository: NotificationRepository,
+  jobRepository: JobRepository,
+  conversationActivityRepository: ConversationActivityRepository
+): ISensitiveFieldFilter {
+  if (!enterprisePackage) {
+    return new NoopSensitiveFieldFilter();
+  }
+
+  const { SensitiveFieldFilterService } = enterprisePackage;
+  if (!SensitiveFieldFilterService) {
+    Logger.error(
+      '@novu/ee-shared-services does not export SensitiveFieldFilterService, so sensitive fields are not filtered',
+      'EnterpriseProvider'
+    );
+
+    return new NoopSensitiveFieldFilter();
+  }
+
+  return new SensitiveFieldFilterService(notificationRepository, jobRepository, conversationActivityRepository);
+}
 
 function isEnterprise(): boolean {
   return process.env.NOVU_ENTERPRISE === 'true' || process.env.CI_EE_TEST === 'true';
 }
 
-function loadEnterpriseFilter(): SensitiveFieldFilterClass | undefined {
+function loadEnterprisePackage(): EnterpriseSensitiveFieldFilterPackage {
   // biome-ignore lint/style/noCommonJs: a dynamic require keeps @novu/ee-shared-services optional for Community builds
-  const enterprise: { SensitiveFieldFilterService?: SensitiveFieldFilterClass } = require('@novu/ee-shared-services');
-
-  if (!enterprise?.SensitiveFieldFilterService) {
-    Logger.error(
-      '@novu/ee-shared-services does not export SensitiveFieldFilterService, so sensitive fields are not filtered',
-      'EnterpriseProvider'
-    );
-  }
-
-  return enterprise?.SensitiveFieldFilterService;
+  return require('@novu/ee-shared-services');
 }

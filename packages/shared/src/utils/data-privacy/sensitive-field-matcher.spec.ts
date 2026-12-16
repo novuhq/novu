@@ -4,6 +4,7 @@ import {
   findSensitiveFieldInPath,
   findSensitiveFields,
   MAX_SENSITIVE_FIELD_DEPTH,
+  replaceSensitiveFields,
   type SensitiveFieldPathSegment,
   splitFieldName,
 } from './sensitive-field-matcher';
@@ -243,6 +244,35 @@ describe('findSensitiveFields', () => {
       expect(findSensitiveFields(value, matcher)).toEqual([]);
       expect(performance.now() - startedAt).toBeLessThan(LIMIT_MS);
     });
+  });
+});
+
+describe('replaceSensitiveFields', () => {
+  const matcher = createSensitiveFieldMatcher(['otp', 'token']);
+
+  it('hands each match and the value it covers to the replacement, in the order findSensitiveFields lists them', () => {
+    const payload = { otp: '1', user: { resetToken: { value: 'abc' } }, raw: JSON.stringify({ token: 'x' }) };
+    const seen: unknown[] = [];
+
+    replaceSensitiveFields(payload, matcher, (match, value) => {
+      seen.push([match, value]);
+
+      return value;
+    });
+
+    expect(seen).toEqual(
+      findSensitiveFields(payload, matcher).map((match, index) => [match, ['1', { value: 'abc' }, 'x'][index]])
+    );
+  });
+
+  it('copies only what leads to a changed value, and gives back the value itself when nothing changed', () => {
+    const payload = { kept: { name: 'Maria' }, user: { otp: '1' }, raw: JSON.stringify({ name: 'Maria' }) };
+    const replaced = replaceSensitiveFields(payload, matcher, () => 'gone');
+
+    expect(replaced).toEqual({ ...payload, user: { otp: 'gone' } });
+    expect(replaced.kept).toBe(payload.kept);
+    expect(replaced.raw).toBe(payload.raw);
+    expect(replaceSensitiveFields(payload, matcher, (_, value) => value)).toBe(payload);
   });
 });
 

@@ -1,30 +1,28 @@
-import { findSensitiveFields, type SensitiveFieldMatch, type SensitiveFieldMatcher } from './sensitive-field-matcher';
+import {
+  replaceSensitiveFields,
+  type SensitiveFieldMatch,
+  type SensitiveFieldMatcher,
+} from './sensitive-field-matcher';
 
 /** What a sensitive field's value is replaced with in the copies Novu keeps of a run or a request. */
 export const FILTERED_VALUE = '[filtered]';
 
-/** The matches of one value as a tree of their paths, so each container on the way is copied or read once. */
-type MatchNode = {
-  match?: SensitiveFieldMatch;
-  children: Map<string | number, MatchNode>;
-  /** Where the value is a string that holds JSON, parsed to reach the matches inside it. */
-  json?: MatchNode;
-};
-
 /**
  * The value with every key that `findSensitiveFields` reports set to `FILTERED_VALUE`, inside objects, arrays and
- * strings that hold JSON; a value nested below `MAX_SENSITIVE_FIELD_DEPTH` is replaced whole. Only the objects, arrays
- * and JSON strings on the way to a match are new (a JSON string is serialized back with `JSON.stringify`, so its
- * formatting isn't kept); everything else is shared with the input, which is never changed. When nothing matches, the
- * value itself comes back. Filtering a filtered value changes nothing.
+ * strings that hold JSON; a value nested below `MAX_SENSITIVE_FIELD_DEPTH` is replaced whole. Copies only what leads
+ * to a change (see `replaceSensitiveFields`), so the value itself comes back when nothing matches or it was filtered
+ * already, and the input is never changed. A JSON string with a match is serialized back with `JSON.stringify`: its
+ * formatting isn't kept, numbers beyond `Number.MAX_SAFE_INTEGER` lose precision and a repeated key keeps its last
+ * value.
  */
 export function filterSensitiveFields<T>(value: T, matcher: SensitiveFieldMatcher): T {
-  return filterNode(value, buildMatchTree(findSensitiveFields(value, matcher)));
+  return replaceSensitiveFields(value, matcher, () => FILTERED_VALUE);
 }
 
 /**
  * `filterSensitiveFields` for a serialized column such as `payload`, `raw_data` or `request_body`. Text that isn't a
- * JSON object or array, or holds no match, comes back unchanged.
+ * JSON object or array, or holds no match, comes back unchanged; so does a JSON string literal that holds JSON, which
+ * isn't parsed twice.
  */
 export function filterSensitiveJson(json: string, matcher: SensitiveFieldMatcher): string {
   return filterSensitiveFields(json, matcher);
@@ -32,11 +30,18 @@ export function filterSensitiveJson(json: string, matcher: SensitiveFieldMatcher
 
 /**
  * The matches whose value is exactly `FILTERED_VALUE`, inside strings that hold JSON too: the fields a filtered copy
- * no longer holds. A value replaced for being too deep isn't listed, since no key of it matched.
+ * no longer holds. A value replaced for being too deep is never listed, since no key of it matched: its match covers
+ * an object, an array or a JSON string, never `FILTERED_VALUE`.
  */
 export function getFilteredFields(value: unknown, matcher: SensitiveFieldMatcher): SensitiveFieldMatch[] {
   const filtered: SensitiveFieldMatch[] = [];
-  collectFiltered(value, buildMatchTree(findSensitiveFields(value, matcher)), filtered);
+  replaceSensitiveFields(value, matcher, (match, matched) => {
+    if (matched === FILTERED_VALUE) {
+      filtered.push(match);
+    }
+
+    return matched;
+  });
 
   return filtered;
 }
@@ -117,85 +122,5 @@ function decodeQueryName(name: string): string {
     return decodeURIComponent(name.replace(/\+/g, ' '));
   } catch {
     return name;
-  }
-}
-
-function buildMatchTree(matches: SensitiveFieldMatch[]): MatchNode {
-  const root = createNode();
-  for (const match of matches) {
-    let node = root;
-    for (const segment of match.path) {
-      if (typeof segment === 'object') {
-        node.json ??= createNode();
-        node = node.json;
-        continue;
-      }
-
-      let child = node.children.get(segment);
-      if (!child) {
-        child = createNode();
-        node.children.set(segment, child);
-      }
-      node = child;
-    }
-    node.match = match;
-  }
-
-  return root;
-}
-
-function createNode(): MatchNode {
-  return { children: new Map() };
-}
-
-/** The value with its matches replaced. A match can change a value's type, so `T` holds only for the caller's view. */
-function filterNode<T>(value: T, node: MatchNode): T {
-  if (node.match) {
-    return FILTERED_VALUE as T;
-  }
-
-  if (node.json && typeof value === 'string') {
-    return JSON.stringify(filterNode(JSON.parse(value), node.json)) as T;
-  }
-
-  if (node.children.size === 0) {
-    return value;
-  }
-
-  if (Array.isArray(value)) {
-    return value.map((item, index) => {
-      const child = node.children.get(index);
-
-      return child ? filterNode(item, child) : item;
-    }) as T;
-  }
-
-  // Object.fromEntries defines each key, so a `__proto__` key parsed from JSON stays a plain key.
-  return Object.fromEntries(
-    Object.entries(value as Record<string, unknown>).map(([key, child]) => {
-      const childNode = node.children.get(key);
-
-      return [key, childNode ? filterNode(child, childNode) : child];
-    })
-  ) as T;
-}
-
-function collectFiltered(value: unknown, node: MatchNode, filtered: SensitiveFieldMatch[]): void {
-  if (node.match) {
-    if (value === FILTERED_VALUE && !node.match.tooDeep) {
-      filtered.push(node.match);
-    }
-
-    return;
-  }
-
-  if (node.json && typeof value === 'string') {
-    collectFiltered(JSON.parse(value), node.json, filtered);
-
-    return;
-  }
-
-  for (const [segment, child] of node.children) {
-    collectFiltered((value as Record<string | number, unknown>)[segment], child, filtered);
   }
 }

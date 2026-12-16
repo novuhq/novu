@@ -9,14 +9,22 @@ export type SensitiveFieldPathSegment = string | number | SensitiveFieldJsonSegm
 export type SensitiveFieldMatch = {
   /** Keys and array indexes from the root of the value to the matching key. */
   path: SensitiveFieldPathSegment[];
-  /** The sensitive field entry the key matched. Empty for a match that is `tooDeep`. */
-  word: string;
-  /**
-   * Set when the path ends at an object, an array or a string holding JSON nested deeper than
-   * `MAX_SENSITIVE_FIELD_DEPTH`. It wasn't searched, so all of it counts as sensitive, though no key matched.
-   */
-  tooDeep?: true;
-};
+} & (
+  | {
+      /** The sensitive field entry the key matched. */
+      word: string;
+      tooDeep?: undefined;
+    }
+  | {
+      /** No key matched, so there is no entry. */
+      word: '';
+      /**
+       * The path ends at an object, an array or a string holding JSON nested deeper than `MAX_SENSITIVE_FIELD_DEPTH`.
+       * It wasn't searched, so all of it counts as sensitive.
+       */
+      tooDeep: true;
+    }
+);
 
 /**
  * How many objects and arrays deep `findSensitiveFields` searches. Anything that holds keys below that counts as one
@@ -86,15 +94,34 @@ export function createSensitiveFieldMatcher(words: readonly string[]): Sensitive
  */
 export function findSensitiveFields(value: unknown, matcher: SensitiveFieldMatcher): SensitiveFieldMatch[] {
   const matches: SensitiveFieldMatch[] = [];
-  collect(value, [], 0, matcher, matches);
+  replaceSensitiveFields(value, matcher, (match, matched) => {
+    matches.push(match);
+
+    return matched;
+  });
 
   return matches;
 }
 
 /**
+ * The value with each match `findSensitiveFields` reports replaced by what `replace` returns for it. `replace` sees
+ * the matches in the same order, each with the value it covers; returning that value keeps it. Only the objects,
+ * arrays and JSON strings on the way to a changed value are new, so the value itself comes back when nothing changed,
+ * and the input is never changed. A JSON string is parsed once, and serialized back with `JSON.stringify` only when
+ * something in it changed.
+ */
+export function replaceSensitiveFields<T>(
+  value: T,
+  matcher: SensitiveFieldMatcher,
+  replace: (match: SensitiveFieldMatch, matched: unknown) => unknown
+): T {
+  return walk(value, [], 0, matcher, replace);
+}
+
+/**
  * The first key along a value's path that matches a sensitive field: the key itself or a parent, whose whole value is
- * sensitive. The same match `findSensitiveFields` reports for the value, or undefined when it reports none, for any
- * path within `MAX_SENSITIVE_FIELD_DEPTH`: it has no depth cap, so it never reports a `tooDeep` match.
+ * sensitive. The same match `findSensitiveFields` reports for the value, or undefined when it reports none. Past
+ * `MAX_SENSITIVE_FIELD_DEPTH`, `findSensitiveFields` reports the value at the cap as `tooDeep`; this function doesn't.
  */
 export function findSensitiveFieldInPath(
   path: readonly SensitiveFieldPathSegment[],
@@ -110,61 +137,76 @@ export function findSensitiveFieldInPath(
   return undefined;
 }
 
-/** `depth` counts the objects and arrays around the value, the parsed JSON ones included. */
-function collect(
-  value: unknown,
+type SensitiveFieldReplacer = (match: SensitiveFieldMatch, matched: unknown) => unknown;
+
+/**
+ * `replaceSensitiveFields` from `path` down. `depth` counts the objects and arrays around the value, the parsed JSON
+ * ones included. A match can change a value's type, so `V` holds only for the caller's view.
+ */
+function walk<V>(
+  value: V,
   path: SensitiveFieldPathSegment[],
   depth: number,
   matcher: SensitiveFieldMatcher,
-  matches: SensitiveFieldMatch[]
-): void {
+  replace: SensitiveFieldReplacer
+): V {
   if (typeof value === 'string') {
     const parsed = parseJsonContainer(value);
     if (parsed === undefined) {
-      return;
+      return value;
     }
 
     if (depth >= MAX_SENSITIVE_FIELD_DEPTH) {
-      collectTooDeep(parsed, path, matches);
-    } else {
-      collect(parsed, [...path, JSON_SEGMENT], depth, matcher, matches);
+      return replaceTooDeep(value, parsed, path, replace);
     }
 
-    return;
+    const walked = walk(parsed, [...path, JSON_SEGMENT], depth, matcher, replace);
+
+    return walked === parsed ? value : (JSON.stringify(walked) as V);
   }
 
   if (value === null || typeof value !== 'object') {
-    return;
+    return value;
   }
 
   if (depth >= MAX_SENSITIVE_FIELD_DEPTH) {
-    collectTooDeep(value, path, matches);
-
-    return;
+    return replaceTooDeep(value, value, path, replace);
   }
+
+  let changed = false;
 
   if (Array.isArray(value)) {
-    value.forEach((item, index) => {
-      collect(item, [...path, index], depth + 1, matcher, matches);
+    const items = value.map((item, index) => {
+      const next = walk(item, [...path, index], depth + 1, matcher, replace);
+      changed ||= !Object.is(next, item);
+
+      return next;
     });
 
-    return;
+    return changed ? (items as V) : value;
   }
 
-  for (const [key, child] of Object.entries(value)) {
+  const entries = Object.entries(value).map(([key, child]): [string, unknown] => {
+    const childPath = [...path, key];
     const word = matcher.match(key);
-    if (word) {
-      matches.push({ path: [...path, key], word });
-    } else {
-      collect(child, [...path, key], depth + 1, matcher, matches);
-    }
-  }
+    const next = word ? replace({ path: childPath, word }, child) : walk(child, childPath, depth + 1, matcher, replace);
+    changed ||= !Object.is(next, child);
+
+    return [key, next];
+  });
+
+  // Object.fromEntries defines each key, so a `__proto__` key parsed from JSON stays a plain key.
+  return changed ? (Object.fromEntries(entries) as V) : value;
 }
 
-function collectTooDeep(value: object, path: SensitiveFieldPathSegment[], matches: SensitiveFieldMatch[]): void {
-  if (Object.keys(value).length > 0) {
-    matches.push({ path, word: '', tooDeep: true });
-  }
+/** A value below the cap is replaced whole when it holds anything, since none of it was searched. */
+function replaceTooDeep<V>(
+  value: V,
+  container: object,
+  path: SensitiveFieldPathSegment[],
+  replace: SensitiveFieldReplacer
+): V {
+  return Object.keys(container).length > 0 ? (replace({ path, word: '', tooDeep: true }, value) as V) : value;
 }
 
 /** The object or array a string holds as JSON, or undefined for any other string. */

@@ -1,16 +1,17 @@
-import Module from 'node:module';
 import { Logger } from '@nestjs/common';
 import { ConversationActivityRepository, JobRepository, NotificationRepository } from '@novu/dal';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  createSensitiveFieldFilter,
   type ISensitiveFieldFilter,
   NoopSensitiveFieldFilter,
   SENSITIVE_FIELD_FILTER,
   sensitiveFieldFilterProvider,
 } from './sensitive-field-filter';
 
-const ENTERPRISE_PACKAGE = '@novu/ee-shared-services';
-const repositories = [{ name: 'notifications' }, { name: 'jobs' }, { name: 'conversationActivities' }];
+const notificationRepository = { name: 'notifications' } as never;
+const jobRepository = { name: 'jobs' } as never;
+const conversationActivityRepository = { name: 'conversationActivities' } as never;
 
 class FakeEnterpriseFilter implements ISensitiveFieldFilter {
   readonly repositories: unknown[];
@@ -25,21 +26,6 @@ class FakeEnterpriseFilter implements ISensitiveFieldFilter {
 }
 
 const originalEnv = { ...process.env };
-
-/**
- * Stands in for the Enterprise package, which a Community checkout doesn't build and whose real build may not export
- * the filter yet.
- */
-function stubEnterprisePackage(exports: Record<string, unknown>): void {
-  const originalRequire = Module.prototype.require;
-  vi.spyOn(Module.prototype, 'require').mockImplementation(function (this: Module, id: string) {
-    return id === ENTERPRISE_PACKAGE ? exports : originalRequire.call(this, id);
-  });
-}
-
-async function buildFilter(): Promise<ISensitiveFieldFilter> {
-  return sensitiveFieldFilterProvider.useFactory(...repositories);
-}
 
 beforeEach(() => {
   delete process.env.NOVU_ENTERPRISE;
@@ -64,7 +50,11 @@ describe('sensitiveFieldFilterProvider', () => {
   it('is the no-op outside Enterprise, and logs nothing', async () => {
     process.env.NOVU_ENTERPRISE = 'false';
     const logError = vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
-    const filter = await buildFilter();
+    const filter = await sensitiveFieldFilterProvider.useFactory(
+      notificationRepository,
+      jobRepository,
+      conversationActivityRepository
+    );
 
     expect(filter).toBeInstanceOf(NoopSensitiveFieldFilter);
     expect(logError).not.toHaveBeenCalled();
@@ -80,25 +70,35 @@ describe('sensitiveFieldFilterProvider', () => {
       })
     ).resolves.toBeUndefined();
   });
+});
 
-  it.each(['NOVU_ENTERPRISE', 'CI_EE_TEST'])(
-    'builds the Enterprise filter with the repositories in inject order under %s',
-    async (variable) => {
-      process.env[variable] = 'true';
-      stubEnterprisePackage({ SensitiveFieldFilterService: FakeEnterpriseFilter });
-      const filter = await buildFilter();
+describe('createSensitiveFieldFilter', () => {
+  it('builds the Enterprise filter with the repositories in inject order', () => {
+    const filter = createSensitiveFieldFilter(
+      { SensitiveFieldFilterService: FakeEnterpriseFilter },
+      notificationRepository,
+      jobRepository,
+      conversationActivityRepository
+    );
 
-      expect(filter).toBeInstanceOf(FakeEnterpriseFilter);
-      expect(filter).toMatchObject({ repositories });
-    }
-  );
+    expect(filter).toBeInstanceOf(FakeEnterpriseFilter);
+    expect(filter).toMatchObject({
+      repositories: [notificationRepository, jobRepository, conversationActivityRepository],
+    });
+  });
 
-  it('is the no-op in Enterprise when the package does not export the filter, and logs an error', async () => {
-    process.env.NOVU_ENTERPRISE = 'true';
-    stubEnterprisePackage({});
+  it('is the no-op without the Enterprise package', () => {
+    expect(
+      createSensitiveFieldFilter(undefined, notificationRepository, jobRepository, conversationActivityRepository)
+    ).toBeInstanceOf(NoopSensitiveFieldFilter);
+  });
+
+  it('is the no-op when the Enterprise package does not export the filter, and logs an error', () => {
     const logError = vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
 
-    expect(await buildFilter()).toBeInstanceOf(NoopSensitiveFieldFilter);
+    expect(
+      createSensitiveFieldFilter({}, notificationRepository, jobRepository, conversationActivityRepository)
+    ).toBeInstanceOf(NoopSensitiveFieldFilter);
     expect(logError).toHaveBeenCalledOnce();
   });
 });

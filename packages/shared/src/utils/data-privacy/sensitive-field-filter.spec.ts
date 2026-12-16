@@ -86,11 +86,11 @@ describe('filterSensitiveFields', () => {
     expect(payload).toEqual(before);
   });
 
-  it('gives the same result when run twice', () => {
+  it('gives back the filtered value itself when run twice', () => {
     const payload = { otp: { code: '1' }, user: { resetToken: 'abc' }, raw: JSON.stringify({ token: 'x' }) };
     const once = filterSensitiveFields(payload, matcher);
 
-    expect(filterSensitiveFields(once, matcher)).toEqual(once);
+    expect(filterSensitiveFields(once, matcher)).toBe(once);
   });
 
   it('keeps a key named __proto__ as a plain key', () => {
@@ -122,6 +122,14 @@ describe('filterSensitiveJson', () => {
     expect(filterSensitiveJson('{"otp": "482913"', matcher)).toBe('{"otp": "482913"');
     expect(filterSensitiveJson('"otp"', matcher)).toBe('"otp"');
     expect(filterSensitiveJson(formatted, matcher)).toBe(formatted);
+  });
+
+  it('filters JSON that starts with whitespace JSON itself does not allow, such as a byte order mark', () => {
+    expect(filterSensitiveJson('﻿{"otp":"1"}', matcher)).toBe(`{"otp":"${FILTERED_VALUE}"}`);
+    expect(filterSensitiveJson(' {"otp":"1"} ', matcher)).toBe(`{"otp":"${FILTERED_VALUE}"}`);
+    expect(getFilteredFields({ note: `﻿{"otp":"${FILTERED_VALUE}"}` }, matcher)).toEqual([
+      { path: ['note', { json: true }, 'otp'], word: 'otp' },
+    ]);
   });
 });
 
