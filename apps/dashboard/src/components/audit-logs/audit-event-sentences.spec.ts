@@ -301,6 +301,27 @@ const SENTENCES: Array<[AuditActionEnum, Partial<IAuditEvent>, string]> = [
     'Sophia Williams linked the Vercel project acme-web',
   ],
   [
+    AuditActionEnum.VERCEL_PROJECTS_UNLINKED,
+    {
+      environment: undefined,
+      resource: resource(AuditResourceTypeEnum.VERCEL_INTEGRATION, 'Vercel', 'icfg_1'),
+      details: {
+        unlinkedProjects: [{ id: 'prj_3', name: 'blog' }],
+        environments: { 'env-dev': 'Development', 'env-prod': 'Production' },
+      },
+    },
+    'Sophia Williams unlinked the Vercel project blog',
+  ],
+  [
+    AuditActionEnum.VERCEL_DISCONNECTED,
+    {
+      environment: undefined,
+      resource: resource(AuditResourceTypeEnum.VERCEL_INTEGRATION, 'Vercel', 'icfg_1'),
+      details: { unlinkedProjects: [{ id: 'prj_1', name: 'acme-web' }] },
+    },
+    'Sophia Williams disconnected Vercel',
+  ],
+  [
     AuditActionEnum.WEBHOOK_ENDPOINT_CREATED,
     {
       resource: resource(AuditResourceTypeEnum.WEBHOOK_ENDPOINT, 'https://hooks.acme.com/novu'),
@@ -550,9 +571,9 @@ describe('audit event sentences', () => {
       )
     ).toBe('Sophia Williams changed the plan to Team (trial)');
 
-    const vercel = (details: Record<string, unknown>) =>
+    const vercel = (action: AuditActionEnum, details: Record<string, unknown>) =>
       auditEventSentence(
-        event(AuditActionEnum.VERCEL_PROJECTS_LINKED, {
+        event(action, {
           environment: undefined,
           resource: resource(AuditResourceTypeEnum.VERCEL_INTEGRATION, 'Vercel', 'icfg_1'),
           details,
@@ -560,20 +581,25 @@ describe('audit event sentences', () => {
       );
 
     expect(
-      vercel({
+      vercel(AuditActionEnum.VERCEL_PROJECTS_LINKED, {
         linkedProjects: [
           { id: 'prj_1', name: 'acme-web' },
           { id: 'prj_2', name: 'acme-docs' },
         ],
       })
     ).toBe('Sophia Williams linked 2 Vercel projects');
-    expect(vercel({ unlinkedProjects: [{ id: 'prj_3' }] })).toBe('Sophia Williams unlinked the Vercel project prj_3');
-    expect(
-      vercel({ linkedProjects: [{ id: 'prj_1', name: 'acme-web' }], unlinkedProjects: [{ id: 'prj_3', name: 'blog' }] })
-    ).toBe('Sophia Williams changed the linked Vercel projects');
-    expect(vercel({ unlinkedProjects: [{ id: 'prj_1', name: 'acme-web' }], disconnected: true })).toBe(
-      'Sophia Williams disconnected Vercel'
+    expect(vercel(AuditActionEnum.VERCEL_PROJECTS_UNLINKED, { unlinkedProjects: [{ id: 'prj_3' }] })).toBe(
+      'Sophia Williams unlinked the Vercel project prj_3'
     );
+    expect(
+      vercel(AuditActionEnum.VERCEL_PROJECTS_UNLINKED, {
+        unlinkedProjects: [
+          { id: 'prj_1', name: 'acme-web' },
+          { id: 'prj_3', name: 'blog' },
+        ],
+      })
+    ).toBe('Sophia Williams unlinked 2 Vercel projects');
+    expect(vercel(AuditActionEnum.VERCEL_DISCONNECTED, {})).toBe('Sophia Williams disconnected Vercel');
   });
 
   it('reads a merged run of saves by how many saves it took', () => {

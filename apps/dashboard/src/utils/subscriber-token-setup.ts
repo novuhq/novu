@@ -136,8 +136,6 @@ export type InboxIdentity = {
 /** Who the user is in the framework guides and prompts: the parts every framework shares. */
 export type GuideIdentity = {
   kind: 'subscriberId' | 'token';
-  /** The `npx add-inbox` CLI only knows `--subscriberId`. */
-  offersCli: boolean;
   jsxProp(subscriberId: string): string;
   objectProp: string;
   /** Appended to a full framework prompt. */
@@ -164,7 +162,6 @@ export type GuideIdentity = {
 
 const SUBSCRIBER_ID_GUIDE: GuideIdentity = {
   kind: 'subscriberId',
-  offersCli: true,
   jsxProp: (subscriberId) => `subscriberId="${subscriberId}"`,
   objectProp: "subscriber: 'YOUR_SUBSCRIBER_ID',",
   promptSuffix: () => '',
@@ -191,7 +188,6 @@ const TOKEN_SNIPPET_COMMENT: Record<InboxPlatform, string> = {
 
 const TOKEN_GUIDE: GuideIdentity = {
   kind: 'token',
-  offersCli: false,
   jsxProp: () => TOKEN_ENDPOINT_JSX_PROP,
   objectProp: TOKEN_ENDPOINT_OPTION,
   promptSuffix: (platform) => `\n\n${tokenSetupPromptSection(platform)}\n`,

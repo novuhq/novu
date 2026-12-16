@@ -651,9 +651,11 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
       suffix: channel ? `the primary ${channel} integration` : 'the primary integration',
     };
   },
-  // The connection is named "Vercel"; a save of the linked projects names the project when it was one.
+  // The connection is named "Vercel"; a link or an unlink names the project when it was one.
   [AuditActionEnum.VERCEL_CONNECTED]: (_event, name) => ({ verb: 'connected', object: name }),
-  [AuditActionEnum.VERCEL_PROJECTS_LINKED]: (event, name) => vercelProjectsSentence(event, name),
+  [AuditActionEnum.VERCEL_PROJECTS_LINKED]: (event) => vercelProjectsSentence(event, 'linked', 'linkedProjects'),
+  [AuditActionEnum.VERCEL_PROJECTS_UNLINKED]: (event) => vercelProjectsSentence(event, 'unlinked', 'unlinkedProjects'),
+  [AuditActionEnum.VERCEL_DISCONNECTED]: (_event, name) => ({ verb: 'disconnected', object: name }),
   [AuditActionEnum.AGENT_BRIDGE_UPDATED]: (_event, name) => ({ verb: 'changed the bridge of', object: name }),
   [AuditActionEnum.AGENT_RUNTIME_UPDATED]: (_event, name) => ({ verb: 'changed the runtime of', object: name }),
   [AuditActionEnum.AGENT_MCP_SERVER_ADDED]: (event, name) => agentPart(event, 'added the MCP server', name, 'to'),
@@ -691,26 +693,17 @@ function agentPart(event: SentenceEvent, verb: string, name: string, preposition
   return { verb, object: name, ...(agent ? { suffix: `${preposition} ${agent}` } : {}) };
 }
 
-/**
- * What a save of the linked Vercel projects did: "linked the Vercel project acme-web", "unlinked 2 Vercel projects", or
- * "disconnected Vercel" when it removed the connection.
- */
-function vercelProjectsSentence(event: SentenceEvent, name: string): AuditEventSentence {
-  if (event.details?.disconnected === true) {
-    return { verb: 'disconnected', object: name };
+/** The projects a link or an unlink names: "linked the Vercel project acme-web", or "unlinked 2 Vercel projects". */
+function vercelProjectsSentence(event: SentenceEvent, verb: string, key: string): AuditEventSentence {
+  const projects = projectNamesIn(event, key);
+
+  if (projects.length === 1) {
+    return { verb: `${verb} the Vercel project`, object: projects[0] };
   }
 
-  const linked = projectNamesIn(event, 'linkedProjects');
-  const unlinked = projectNamesIn(event, 'unlinkedProjects');
-  const [verb, projects]: [string, string[]] = unlinked.length === 0 ? ['linked', linked] : ['unlinked', unlinked];
-
-  if ((linked.length > 0 && unlinked.length > 0) || projects.length === 0) {
-    return { verb: 'changed the linked Vercel projects' };
-  }
-
-  return projects.length === 1
-    ? { verb: `${verb} the Vercel project`, object: projects[0] }
-    : { verb, object: `${projects.length} Vercel projects` };
+  return projects.length > 1
+    ? { verb, object: `${projects.length} Vercel projects` }
+    : { verb: `${verb} Vercel projects` };
 }
 
 /** The projects a detail lists, by name, else by id. */
