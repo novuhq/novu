@@ -5,6 +5,7 @@ import {
   buildConnectButtonPrompt,
   buildConnectButtonSnippet,
   type ConnectButton,
+  type ConnectButtonGuideOptions,
   NOVU_REACT_PACKAGE,
 } from '@/utils/connect-button-setup';
 import type { WhatsNextConfigContext, WhatsNextStep } from './whats-next-types';
@@ -25,9 +26,8 @@ export function connectButtonSteps(
     integrationIdentifier: integrationLink.integration.identifier,
     applicationIdentifier: applicationIdentifier || APPLICATION_IDENTIFIER_PLACEHOLDER,
     auth,
-    agentName: agent.name,
-    labels: { connect: connectLabel, connected: `Connected to ${button.providerName}` },
-  };
+    surface: { kind: 'agent', agentName: agent.name, connectLabel },
+  } satisfies ConnectButtonGuideOptions;
 
   return [
     {

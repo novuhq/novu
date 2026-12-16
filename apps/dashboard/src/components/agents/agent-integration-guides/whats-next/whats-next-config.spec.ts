@@ -21,18 +21,22 @@ function copyableText(node: ReactNode): string[] {
   return [...own, ...nested];
 }
 
-function guideText(providerId: string, auth: InboxAuth): string {
+function guideText(providerId: string, auth: InboxAuth, agentName = 'Support Bot'): string {
   const config = resolveChannelWhatsNextConfig({
-    agent: { name: 'Support Bot' } as AgentResponse,
+    agent: { name: agentName } as AgentResponse,
     integrationLink: { integration: { identifier: 'acme-chat', providerId } } as AgentIntegrationLink,
     applicationIdentifier: 'app_1',
     auth,
   });
   if (!config) throw new Error(`No guide for ${providerId}`);
 
-  return config.devSteps
-    .flatMap((step) => [step.headerSlot, step.fullWidthContent, step.rightContent].flatMap(copyableText))
-    .join('\n');
+  const texts = config.devSteps.flatMap((step) =>
+    [step.headerSlot, step.fullWidthContent, step.rightContent].flatMap(copyableText)
+  );
+  if (!texts.some((text) => text.includes('<NovuProvider')))
+    throw new Error(`No Connect button snippet for ${providerId}`);
+
+  return texts.join('\n');
 }
 
 describe('Agent "What\'s next" Connect button guides', () => {
@@ -52,10 +56,44 @@ describe('Agent "What\'s next" Connect button guides', () => {
     expect(text).not.toContain('tokenEndpoint');
   });
 
+  it.each(PROVIDERS)(
+    '%s: pass the signed-in user as subscriberId where the environment checks nothing',
+    (providerId) => {
+      const text = guideText(providerId, 'none');
+
+      expect(text).toContain('subscriberId={subscriberId}');
+      expect(text).toContain("const subscriberId = 'YOUR_SUBSCRIBER_ID';");
+      expect(text).not.toContain('subscriberHash');
+      expect(text).not.toContain('tokenEndpoint');
+    }
+  );
+
+  it('tie Slack’s per-integration connection to the user the token route signs', () => {
+    const text = guideText(ChatProviderIdEnum.Slack, 'token');
+
+    expect(text).toContain('connectionIdentifier={`chconn-slack-acme-chat-${subscriberId}`}');
+    expect(text).toMatch(
+      /subscriberId: the same user id your \/api\/novu-token route passes to novu\.subscribers\.tokens\.create/
+    );
+  });
+
+  it('keep an agent name with quotes and braces valid JSX', () => {
+    const text = guideText(ChatProviderIdEnum.MsTeams, 'token', 'Bob\'s "Helper" {v2}');
+
+    expect(text).toContain('connectLabel={"Install Bob\'s \\"Helper\\" {v2} ↗"}');
+  });
+
   it('keep each provider’s own setup notes', () => {
     expect(guideText(ChatProviderIdEnum.MsTeams, 'token')).toContain('autoLinkUser');
-    for (const providerId of PROVIDERS) {
-      expect(guideText(providerId, 'token')).toContain('https://docs.novu.co/platform/integrations/chat/');
-    }
+    expect(guideText(ChatProviderIdEnum.Slack, 'token')).toContain(
+      'https://docs.novu.co/platform/integrations/chat/slack'
+    );
+    expect(guideText(ChatProviderIdEnum.MsTeams, 'token')).toContain(
+      'https://docs.novu.co/platform/integrations/chat/ms-teams'
+    );
+    expect(guideText(ChatProviderIdEnum.Telegram, 'token')).toContain(
+      'https://docs.novu.co/platform/integrations/chat/telegram'
+    );
+    expect(guideText(ChatProviderIdEnum.Telegram, 'token')).not.toContain('connectionIdentifier');
   });
 });

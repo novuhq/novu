@@ -191,6 +191,7 @@ function useSnippetOptions({
     integrationIdentifier: integrationIdentifier?.trim() || INTEGRATION_IDENTIFIER_PLACEHOLDER,
     applicationIdentifier: applicationIdentifier || APPLICATION_IDENTIFIER_PLACEHOLDER,
     auth,
+    surface: { kind: 'integrationStore' },
   };
 }
 

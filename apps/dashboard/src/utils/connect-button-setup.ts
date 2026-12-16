@@ -45,8 +45,7 @@ export type ConnectButtonGuideOptions = {
   integrationIdentifier: string;
   applicationIdentifier: string;
   auth: InboxAuth;
-  agentName?: string;
-  labels?: { connect: string; connected: string };
+  surface: { kind: 'integrationStore' } | { kind: 'agent'; agentName: string; connectLabel: string };
 };
 
 function nonDefaultServerProps(): string[] {
@@ -60,12 +59,15 @@ function nonDefaultServerProps(): string[] {
 }
 
 /**
- * A JSX attribute for a value from the integration or the agent. JSX strings take no escapes, so a value with a quote,
- * an entity, a brace, an angle bracket, a backslash or a line break goes in as a JSON string expression instead.
+ * A JSX attribute. JSX strings take no escapes, so a value that `plain` rejects goes in as a JSON string expression.
+ * Identifiers stay quoted only when they are plain identifier characters; labels are prose and only avoid the
+ * characters JSX would read.
  */
-function jsxAttribute(name: string, value: string): string {
-  return /^[^"&{}<>\\\n]*$/.test(value) ? `${name}="${value}"` : `${name}={${JSON.stringify(value)}}`;
+function jsxAttribute(name: string, value: string, plain = /^[\w.:-]+$/): string {
+  return plain.test(value) ? `${name}="${value}"` : `${name}={${JSON.stringify(value)}}`;
 }
+
+const JSX_TEXT = /^[^"&{}<>\\\r\n]*$/;
 
 function templateLiteralText(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
@@ -85,13 +87,22 @@ export function buildConnectButtonSnippet(button: ConnectButton, options: Connec
     ...identity.providerProps,
     ...nonDefaultServerProps(),
   ];
+  const { surface } = options;
   const buttonProps = [
     jsxAttribute('integrationIdentifier', options.integrationIdentifier),
     connectionIdentifier ? `connectionIdentifier={${connectionIdentifier}}` : '',
-    options.labels ? jsxAttribute('connectLabel', options.labels.connect) : '',
-    options.labels ? jsxAttribute('connectedLabel', options.labels.connected) : '',
+    ...(surface.kind === 'agent'
+      ? [
+          jsxAttribute('connectLabel', surface.connectLabel, JSX_TEXT),
+          jsxAttribute('connectedLabel', `Connected to ${button.providerName}`, JSX_TEXT),
+        ]
+      : []),
   ].filter(Boolean);
-  const readsSubscriberId = [...providerProps, ...buttonProps].some((prop) => prop.includes('subscriberId}'));
+  const subscriberIdLine = identity.usesSubscriberId
+    ? "const subscriberId = 'YOUR_SUBSCRIBER_ID';\n"
+    : connectionIdentifier
+      ? `// subscriberId: ${identity.subscriberIdSource}.\nconst subscriberId = 'YOUR_SUBSCRIBER_ID';\n`
+      : '';
   const connectionComment = connectionIdentifier
     ? `\n// connectionIdentifier keeps one connection per ${button.providerName} integration, so another ${button.providerName} app's button never reuses it.`
     : '';
@@ -99,7 +110,7 @@ export function buildConnectButtonSnippet(button: ConnectButton, options: Connec
   return `import { NovuProvider, ${button.component} } from '${NOVU_REACT_PACKAGE}';
 
 // Render it for the signed-in user: each user connects their own ${button.destination}.${identity.snippetComment}${connectionComment}
-${readsSubscriberId ? "const subscriberId = 'YOUR_SUBSCRIBER_ID';\n" : ''}
+${subscriberIdLine}
 <NovuProvider
 ${providerProps.map((prop) => `  ${prop}`).join('\n')}
 >
@@ -119,7 +130,7 @@ export function buildConnectButtonPrompt(button: ConnectButton, options: Connect
     `Use applicationIdentifier="${options.applicationIdentifier}" and integrationIdentifier="${options.integrationIdentifier}". Read applicationIdentifier from an environment variable rather than hardcoding it.`,
     `Take the signed-in user's id from my app's existing auth; don't hardcode it.${identity.userIdUsage}`,
     connectionIdentifier
-      ? `Pass connectionIdentifier as ${connectionIdentifier}, so each ${button.providerName} integration keeps its own connection per user.`
+      ? `Pass connectionIdentifier as ${connectionIdentifier}, so each ${button.providerName} integration keeps its own connection per user.${identity.subscriberIdSource ? ` There subscriberId is ${identity.subscriberIdSource}.` : ''}`
       : '',
     ...button.promptNotes,
     serverProps.length
@@ -128,17 +139,19 @@ export function buildConnectButtonPrompt(button: ConnectButton, options: Connect
     identity.requirement,
     "Follow my app's framework, routing, styling and TypeScript conventions, and put the button somewhere sensible, such as notification settings.",
   ].filter(Boolean);
-  const { goal, integration, skippedTools } = options.agentName
-    ? {
-        goal: `connect "${options.agentName}" to their own ${button.destination}`,
-        integration: `"${options.agentName}" ${button.providerName}`,
-        skippedTools: 'the Novu CLI, the agent-onboarding flow, or keyless mode',
-      }
-    : {
-        goal: `connect their own ${button.destination} and get notifications there`,
-        integration: button.providerName,
-        skippedTools: 'the Novu CLI or keyless mode',
-      };
+  const { surface } = options;
+  const { goal, integration, skippedTools } =
+    surface.kind === 'agent'
+      ? {
+          goal: `connect "${surface.agentName}" to their own ${button.destination}`,
+          integration: `"${surface.agentName}" ${button.providerName}`,
+          skippedTools: 'the Novu CLI, the agent-onboarding flow, or keyless mode',
+        }
+      : {
+          goal: `connect their own ${button.destination} and get notifications there`,
+          integration: button.providerName,
+          skippedTools: 'the Novu CLI or keyless mode',
+        };
 
   return `Add the Novu ${button.component} from ${NOVU_REACT_PACKAGE} to my app so each of my users can ${goal}.
 
