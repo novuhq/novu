@@ -1,6 +1,5 @@
 import { useId, useState } from 'react';
 import { CopyButton } from '@/components/primitives/copy-button';
-import { Input } from '@/components/primitives/input';
 import { CredentialFieldActions } from './credential-field-actions';
 import {
   CREDENTIAL_CARD_CLASS,
@@ -9,7 +8,8 @@ import {
   CREDENTIAL_HOVER_ACTIONS_CLASS,
   type CredentialField,
 } from './credential-fields';
-import { maskCredentialValue } from './mask-credential-value';
+import { getCredentialDisplayValue, getSavedSecret } from './credential-masking';
+import { CredentialValueInput } from './credential-value-input';
 import { useCredentialFormDraft } from './use-credential-form-draft';
 
 const iconButtonClassName = 'p-0.5 hover:bg-transparent';
@@ -102,13 +102,12 @@ export function CredentialFormRow({
         const isFirst = index === 0;
         const showItemActions = !readOnly && isFirst;
         const value = isEditing ? (draft[field.key] ?? '') : field.value;
-        const hasCopy = !isEditing && field.value.length > 0;
+        const savedSecret = getSavedSecret(field.value);
+        // A mask the API returned is not the secret, so there is nothing to copy.
+        const hasCopy = !isEditing && field.value.length > 0 && !savedSecret;
         const showError = isEditing && showErrors && !field.optional && value.trim().length === 0;
         const fieldId = `${baseId}-${field.key}`;
         const paddingClass = getFieldPaddingClass(showItemActions, isEditing, hasCopy);
-
-        const displayValue =
-          !isEditing && !valuesVisible && field.value ? maskCredentialValue(field.value) : field.value;
 
         return (
           <div key={field.key} className="flex min-w-0 flex-col gap-1">
@@ -121,18 +120,22 @@ export function CredentialFormRow({
             )}
             <div className={isEditing ? 'relative' : `relative ${CREDENTIAL_FIELD_BOX_CLASS}`}>
               {isEditing ? (
-                <Input
+                <CredentialValueInput
                   id={fieldId}
-                  size="2xs"
-                  className={`font-mono ${paddingClass}`}
+                  label={field.label}
                   value={value}
+                  savedValue={savedSecret}
+                  className={paddingClass}
+                  savedClassName={paddingClass}
                   hasError={showError}
                   autoFocus={isFirst}
                   placeholder={field.optional ? 'Optional' : ''}
-                  onChange={(event) => setField(field.key, event.target.value)}
+                  onChange={(next) => setField(field.key, next)}
                 />
               ) : (
-                <span className={`min-w-0 flex-1 truncate ${paddingClass}`}>{displayValue || '-'}</span>
+                <span className={`min-w-0 flex-1 truncate ${paddingClass}`}>
+                  {getCredentialDisplayValue(field.value, valuesVisible) || '-'}
+                </span>
               )}
               {renderFieldActions(field, showItemActions, hasCopy)}
             </div>

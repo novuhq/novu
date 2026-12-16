@@ -1,3 +1,4 @@
+import { isMaskedSecret } from '@novu/shared';
 import { useState } from 'react';
 import { RiAddLine, RiCheckLine, RiCloseLine, RiDeleteBin2Line } from 'react-icons/ri';
 import type { ChannelEndpointPayload } from '@/api/channel-endpoints';
@@ -7,7 +8,8 @@ import { EditButton } from '@/components/primitives/edit-button';
 import { Input } from '@/components/primitives/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/primitives/select';
 import { CREDENTIAL_CARD_CLASS, CREDENTIAL_FIELD_LABEL_CLASS } from './credential-fields';
-import { maskCredentialValue } from './mask-credential-value';
+import { getCredentialDisplayValue, getSavedSecret } from './credential-masking';
+import { CredentialValueInput } from './credential-value-input';
 
 type ToolWebhookPayload = {
   url: string;
@@ -15,10 +17,17 @@ type ToolWebhookPayload = {
   method?: 'POST' | 'PUT' | 'PATCH';
 };
 
-type HeaderRow = { key: string; value: string };
+type HeaderRow = {
+  key: string;
+  value: string;
+  /** The mask the API returned for the stored header value, when it did. */
+  savedValue?: string;
+};
 
 type ToolWebhookDraft = {
   url: string;
+  /** The mask the API returned for the stored URL, when it did. */
+  savedUrl?: string;
   /** Empty string inherits the integration default method. */
   method: string;
   headerRows: HeaderRow[];
@@ -30,8 +39,13 @@ const NO_METHOD_OVERRIDE = '__default__';
 function payloadToDraft(payload: Partial<ToolWebhookPayload>): ToolWebhookDraft {
   return {
     url: payload.url ?? '',
+    savedUrl: getSavedSecret(payload.url),
     method: payload.method ?? '',
-    headerRows: Object.entries(payload.headers ?? {}).map(([key, value]) => ({ key, value })),
+    headerRows: Object.entries(payload.headers ?? {}).map(([key, value]) => ({
+      key,
+      value,
+      savedValue: getSavedSecret(value),
+    })),
   };
 }
 
@@ -73,15 +87,15 @@ function ToolWebhookFieldset({ draft, onChange, showError, disabled }: ToolWebho
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-1">
         <span className={CREDENTIAL_FIELD_LABEL_CLASS}>URL</span>
-        <Input
-          size="2xs"
-          className="font-mono"
+        <CredentialValueInput
+          label="URL"
           placeholder="https://example.com/webhook"
           value={draft.url}
+          savedValue={draft.savedUrl}
           hasError={showError}
           autoFocus
           disabled={disabled}
-          onChange={(event) => onChange({ ...draft, url: event.target.value })}
+          onChange={(url) => onChange({ ...draft, url })}
         />
         {showError && <span className="text-error-base text-2xs">URL is required</span>}
       </div>
@@ -116,16 +130,19 @@ function ToolWebhookFieldset({ draft, onChange, showError, disabled }: ToolWebho
               className="w-[120px] shrink-0 font-mono"
               placeholder="Key"
               value={row.key}
-              disabled={disabled}
+              // The API keeps a saved value under its header name, so renaming waits for a new value.
+              disabled={disabled || isMaskedSecret(row.value)}
               onChange={(event) => handleHeaderChange(index, 'key', event.target.value)}
             />
-            <Input
-              size="2xs"
-              className="min-w-0 flex-1 font-mono"
+            <CredentialValueInput
+              label={row.key ? `${row.key} header value` : 'Header value'}
               placeholder="Value"
+              className="min-w-0 flex-1"
+              savedClassName="w-full min-w-0"
               value={row.value}
+              savedValue={row.savedValue}
               disabled={disabled}
-              onChange={(event) => handleHeaderChange(index, 'value', event.target.value)}
+              onChange={(value) => handleHeaderChange(index, 'value', value)}
             />
             {!disabled && (
               <Button
@@ -322,7 +339,7 @@ export function ToolWebhookCredentialFormRow({
           {headerEntries.map(([key, value]) => (
             <div key={key} className="flex items-center gap-1 px-0.5 text-paragraph-xs font-mono text-text-sub">
               <span className="w-[120px] shrink-0 truncate">{key}</span>
-              <span className="min-w-0 flex-1 truncate">{valuesVisible ? value : maskCredentialValue(value)}</span>
+              <span className="min-w-0 flex-1 truncate">{getCredentialDisplayValue(value, valuesVisible)}</span>
             </div>
           ))}
         </div>
