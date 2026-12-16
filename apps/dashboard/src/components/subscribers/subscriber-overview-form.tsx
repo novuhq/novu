@@ -1,15 +1,21 @@
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema';
-import { SubscriberResponseDto } from '@novu/api/models/components';
+import { PatchSubscriberRequestDto, SubscriberResponseDto } from '@novu/api/models/components';
+import { HIDDEN_VALUE, isHiddenValue } from '@novu/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { loadLanguage } from '@uiw/codemirror-extensions-langs';
-import { useEffect, useState } from 'react';
+import { type ComponentPropsWithoutRef, forwardRef, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { RiDeleteBin2Line, RiMailLine } from 'react-icons/ri';
+import { RiDeleteBin2Line, RiMailLine, RiPhoneLine } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
 import { ExternalToast } from 'sonner';
 import { z } from 'zod';
+import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
+import { HiddenBlock } from '@/components/data-privacy/hidden-block';
+import { HIDDEN_VALUE_TOOLTIP } from '@/components/data-privacy/hidden-data-copy';
+import { isWholeBlock, type WithRedaction } from '@/components/data-privacy/redaction-note';
 import { LocaleSelect } from '@/components/primitives/locale-select';
 import { PhoneInput } from '@/components/primitives/phone-input';
+import { useIsSubscriberProfileHidden } from '@/components/subscribers/hooks/use-is-subscriber-profile-hidden';
 import { useSubscribersNavigate } from '@/components/subscribers/hooks/use-subscribers-navigate';
 import { useSubscribersUrlState } from '@/components/subscribers/hooks/use-subscribers-url-state';
 import { useDeleteSubscriber } from '@/hooks/use-delete-subscriber';
@@ -19,6 +25,7 @@ import { useTelemetry } from '@/hooks/use-telemetry';
 import { formatDateSimple } from '@/utils/format-date';
 import { QueryKeys } from '@/utils/query-keys';
 import { TelemetryEvent } from '@/utils/telemetry';
+import { cn } from '@/utils/ui';
 import { ConfirmationModal } from '../confirmation-modal';
 import { Avatar, AvatarFallback, AvatarImage } from '../primitives/avatar';
 import { Button } from '../primitives/button';
@@ -31,7 +38,7 @@ import { showErrorToast, showSuccessToast } from '../primitives/sonner-helpers';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../primitives/tooltip';
 import { SubscriberFormSchema } from './schema';
 import { TimezoneSelect } from './timezone-select';
-import { getSubscriberTitle } from './utils';
+import { getSubscriberTitle, isSubscriberProfileHidden } from './utils';
 
 const extensions = [loadLanguage('json')?.extension ?? []];
 const basicSetup = { lineNumbers: true, defaultKeymap: true };
@@ -43,7 +50,7 @@ const toastOptions: ExternalToast = {
 };
 
 type SubscriberOverviewFormProps = {
-  subscriber: SubscriberResponseDto;
+  subscriber: WithRedaction<SubscriberResponseDto>;
   readOnly?: boolean;
   onCloseDrawer?: () => void;
   closeOnSave?: boolean;
@@ -51,6 +58,23 @@ type SubscriberOverviewFormProps = {
   focusField?: 'email' | 'phone';
   onFocusHandled?: () => void;
 };
+
+/** A profile value Hide hid, in its input's place: `••••••` in code type, never editable, with no lock or tooltip. */
+const HiddenProfileInput = forwardRef<
+  HTMLInputElement,
+  Omit<ComponentPropsWithoutRef<typeof Input>, 'value' | 'size' | 'readOnly' | 'disabled'>
+>(({ className, ...props }, ref) => (
+  <Input
+    ref={ref}
+    {...props}
+    value={HIDDEN_VALUE}
+    size="xs"
+    className={cn('font-code disabled:text-text-soft', className)}
+    readOnly
+    disabled
+  />
+));
+HiddenProfileInput.displayName = 'HiddenProfileInput';
 
 const createDefaultSubscriberValues = (subscriber: SubscriberResponseDto) => ({
   avatar: subscriber?.avatar ?? '',
@@ -66,6 +90,12 @@ const createDefaultSubscriberValues = (subscriber: SubscriberResponseDto) => ({
 export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
   const { subscriber, readOnly = false, onCloseDrawer, closeOnSave = false, focusField, onFocusHandled } = props;
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const isProfileHiddenFromMember = useIsSubscriberProfileHidden();
+  const isProfileHidden = isSubscriberProfileHidden(subscriber);
+  const isDataHidden = isWholeBlock(subscriber.redaction, 'data');
+  // The response decides too, as the member's settings may still be loading: a masked value is never sent back.
+  const isProfileReadOnly = isProfileHiddenFromMember || isProfileHidden || isDataHidden;
+  const isFieldReadOnly = readOnly || isProfileReadOnly;
   const track = useTelemetry();
   const queryClient = useQueryClient();
 
@@ -98,7 +128,8 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
 
           const hasTwoSubscribersInternalIds = firstTwoSubscribersInternalIds.length === 2 && subscribersCount > 1;
           const firstSubscriberInternalId = firstTwoSubscribersInternalIds[0] || '';
-          const isFirstSubscriberBeingDeleted = (subscriber as any)._id === firstSubscriberInternalId;
+          const isFirstSubscriberBeingDeleted =
+            (subscriber as SubscriberResponseDto & { _id?: string })._id === firstSubscriberInternalId;
           let afterCursor = firstSubscriberInternalId;
 
           /**
@@ -170,9 +201,13 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
   }, [focusField, onFocusHandled]);
 
   const onSubmit = async (formData: z.infer<typeof SubscriberFormSchema>) => {
+    if (isProfileReadOnly) {
+      return;
+    }
+
     const dirtyFields = form.formState.dirtyFields;
 
-    const dirtyPayload = Object.keys(dirtyFields).reduce<Record<string, any>>((acc, key) => {
+    const dirtyPayload = Object.keys(dirtyFields).reduce<Partial<PatchSubscriberRequestDto>>((acc, key) => {
       const typedKey = key as keyof typeof formData;
 
       if (typedKey === 'data') {
@@ -206,27 +241,31 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
           <div className="flex min-h-0 flex-1 flex-col items-stretch overflow-y-auto">
             <div className="flex flex-col items-stretch gap-6 p-5">
               <div className="flex items-center gap-3">
-                <Tooltip>
-                  <TooltipTrigger
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                  >
-                    <Avatar className="size-15 cursor-default">
-                      <AvatarImage
-                        src={subscriber?.avatar ?? (firstNameChar || lastNameChar ? '' : '/images/avatar.svg')}
-                      />
-                      <AvatarFallback>
-                        {firstNameChar || lastNameChar ? firstNameChar + lastNameChar : null}
-                      </AvatarFallback>
-                    </Avatar>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-56">
-                    Subscriber profile Image can only be updated via API
-                  </TooltipContent>
-                </Tooltip>
+                {isProfileHidden ? (
+                  <HiddenAvatar size={60} />
+                ) : (
+                  <Tooltip>
+                    <TooltipTrigger
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                    >
+                      <Avatar className="size-15 cursor-default">
+                        <AvatarImage
+                          src={subscriber?.avatar ?? (firstNameChar || lastNameChar ? '' : '/images/avatar.svg')}
+                        />
+                        <AvatarFallback>
+                          {firstNameChar || lastNameChar ? firstNameChar + lastNameChar : null}
+                        </AvatarFallback>
+                      </Avatar>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-56">
+                      Subscriber profile Image can only be updated via API
+                    </TooltipContent>
+                  </Tooltip>
+                )}
                 <div className="grid flex-1 grid-cols-2 gap-2.5">
                   <FormField
                     control={form.control}
@@ -235,16 +274,20 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                       <FormItem>
                         <FormLabel>First Name</FormLabel>
                         <FormControl>
-                          <Input
-                            {...field}
-                            readOnly={readOnly}
-                            placeholder="John"
-                            id={field.name}
-                            value={field.value}
-                            onChange={field.onChange}
-                            hasError={!!fieldState.error}
-                            size="xs"
-                          />
+                          {isHiddenValue(field.value) ? (
+                            <HiddenProfileInput id={field.name} />
+                          ) : (
+                            <Input
+                              {...field}
+                              readOnly={isFieldReadOnly}
+                              placeholder="John"
+                              id={field.name}
+                              value={field.value}
+                              onChange={field.onChange}
+                              hasError={!!fieldState.error}
+                              size="xs"
+                            />
+                          )}
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -257,16 +300,20 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                       <FormItem>
                         <FormLabel>Last Name</FormLabel>
                         <FormControl>
-                          <Input
-                            {...field}
-                            readOnly={readOnly}
-                            placeholder="Doe"
-                            id={field.name}
-                            value={field.value}
-                            onChange={field.onChange}
-                            hasError={!!fieldState.error}
-                            size="xs"
-                          />
+                          {isHiddenValue(field.value) ? (
+                            <HiddenProfileInput id={field.name} />
+                          ) : (
+                            <Input
+                              {...field}
+                              readOnly={isFieldReadOnly}
+                              placeholder="Doe"
+                              id={field.name}
+                              value={field.value}
+                              onChange={field.onChange}
+                              hasError={!!fieldState.error}
+                              size="xs"
+                            />
+                          )}
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -316,22 +363,26 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                     <FormItem>
                       <FormLabel>Email address</FormLabel>
                       <FormControl>
-                        <Input
-                          {...field}
-                          readOnly={readOnly}
-                          type="email"
-                          placeholder="hello@novu.co"
-                          id={field.name}
-                          value={field.value || undefined}
-                          onChange={(event) => {
-                            const { value } = event.target;
-                            const finalValue = value === '' ? null : value;
-                            field.onChange(finalValue);
-                          }}
-                          hasError={!!fieldState.error}
-                          size="xs"
-                          leadingIcon={RiMailLine}
-                        />
+                        {isHiddenValue(field.value) ? (
+                          <HiddenProfileInput id={field.name} leadingIcon={RiMailLine} />
+                        ) : (
+                          <Input
+                            {...field}
+                            readOnly={isFieldReadOnly}
+                            type="email"
+                            placeholder="hello@novu.co"
+                            id={field.name}
+                            value={field.value || undefined}
+                            onChange={(event) => {
+                              const { value } = event.target;
+                              const finalValue = value === '' ? null : value;
+                              field.onChange(finalValue);
+                            }}
+                            hasError={!!fieldState.error}
+                            size="xs"
+                            leadingIcon={RiMailLine}
+                          />
+                        )}
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -344,13 +395,18 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                     <FormItem>
                       <FormLabel>Phone number</FormLabel>
                       <FormControl>
-                        <PhoneInput
-                          {...field}
-                          readOnly={readOnly}
-                          placeholder="+1234567890"
-                          id={field.name}
-                          value={field.value || ''}
-                        />
+                        {/* The phone input reads only a valid number, so a hidden one would show empty. */}
+                        {isHiddenValue(field.value) ? (
+                          <HiddenProfileInput id={field.name} leadingIcon={RiPhoneLine} />
+                        ) : (
+                          <PhoneInput
+                            {...field}
+                            readOnly={isFieldReadOnly}
+                            placeholder="+1234567890"
+                            id={field.name}
+                            value={field.value || ''}
+                          />
+                        )}
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -373,7 +429,7 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                             const finalValue = field.value === val ? null : val;
                             field.onChange(finalValue);
                           }}
-                          readOnly={readOnly}
+                          readOnly={isFieldReadOnly}
                         />
                       </FormControl>
                       <FormMessage />
@@ -393,7 +449,7 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                             const finalValue = field.value === val ? null : val;
                             field.onChange(finalValue);
                           }}
-                          readOnly={readOnly}
+                          readOnly={isFieldReadOnly}
                         />
                       </FormControl>
                       <FormMessage />
@@ -401,39 +457,48 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                   )}
                 />
               </div>
-              <FormField
-                control={form.control}
-                name="data"
-                render={({ field, fieldState }) => (
-                  <FormItem className="w-full">
-                    <FormLabel tooltip="Store additional user info as key-value pairs, like address, height, or nationality, in the data field.">
-                      Custom data (JSON)
-                    </FormLabel>
-                    <FormControl>
-                      <InputRoot hasError={!!fieldState.error} className="h-32 p-1 py-2">
-                        <Editor
-                          readOnly={readOnly}
-                          lang="json"
-                          className="h-full overflow-y-auto overflow-x-hidden [&_.cm-content]:max-w-[calc(100%-2rem)]"
-                          extensions={extensions}
-                          basicSetup={basicSetup}
-                          placeholder="{}"
-                          height="100%"
-                          multiline
-                          foldGutter
-                          {...field}
-                          value={field.value ?? ''}
-                          onChange={(val) => {
-                            field.onChange(val);
-                            form.trigger(field.name);
-                          }}
-                        />
-                      </InputRoot>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              {isDataHidden ? (
+                <FormItem className="w-full">
+                  <FormLabel tooltip="Store additional user info as key-value pairs, like address, height, or nationality, in the data field.">
+                    Custom data (JSON)
+                  </FormLabel>
+                  <HiddenBlock title="Custom data hidden" body={HIDDEN_VALUE_TOOLTIP} />
+                </FormItem>
+              ) : (
+                <FormField
+                  control={form.control}
+                  name="data"
+                  render={({ field, fieldState }) => (
+                    <FormItem className="w-full">
+                      <FormLabel tooltip="Store additional user info as key-value pairs, like address, height, or nationality, in the data field.">
+                        Custom data (JSON)
+                      </FormLabel>
+                      <FormControl>
+                        <InputRoot hasError={!!fieldState.error} className="h-32 p-1 py-2">
+                          <Editor
+                            readOnly={isFieldReadOnly}
+                            lang="json"
+                            className="h-full overflow-y-auto overflow-x-hidden [&_.cm-content]:max-w-[calc(100%-2rem)]"
+                            extensions={extensions}
+                            basicSetup={basicSetup}
+                            placeholder="{}"
+                            height="100%"
+                            multiline
+                            foldGutter
+                            {...field}
+                            value={field.value ?? ''}
+                            onChange={(val) => {
+                              field.onChange(val);
+                              form.trigger(field.name);
+                            }}
+                          />
+                        </InputRoot>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
             </div>
             <Separator />
             {subscriber.updatedAt && (
@@ -465,9 +530,11 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                 >
                   Delete subscriber
                 </Button>
-                <Button variant="secondary" type="submit" disabled={!form.formState.isDirty} isLoading={isPending}>
-                  Save changes
-                </Button>
+                {!isProfileReadOnly && (
+                  <Button variant="secondary" type="submit" disabled={!form.formState.isDirty} isLoading={isPending}>
+                    Save changes
+                  </Button>
+                )}
               </div>
             </div>
           )}
