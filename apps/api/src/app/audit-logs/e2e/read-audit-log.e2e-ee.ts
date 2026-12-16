@@ -351,6 +351,34 @@ describe('Reading the audit log #novu-v2', () => {
     expect(await idsOf('?ip=1.8')).to.deep.equal([]);
   });
 
+  it('finds an IPv4 address whether it was recorded plain or the IPv6 way, without an in-memory sort', async () => {
+    const organizationChange = {
+      action: AuditActionEnum.ORGANIZATION_UPDATED,
+      actor: member,
+      source: AuditSourceEnum.DASHBOARD,
+      resource: { type: AuditResourceTypeEnum.ORGANIZATION, id: session.organization._id, name: 'Acme' },
+    };
+    const mapped = await seed({ ...organizationChange, ip: '::ffff:10.0.18.86', occurredAt: at(4) });
+    const plain = await seed({ ...organizationChange, ip: '10.0.18.86', occurredAt: at(3) });
+    const find: sinon.SinonSpy = sinon.spy(AuditEvent, 'find');
+
+    expect(await idsOf('?ip=10.0.18.86')).to.deep.equal([plain._id, mapped._id]);
+
+    const explained = JSON.stringify(
+      await AuditEvent.find(find.lastCall.args[0]).sort({ occurredAt: -1, _id: -1 }).limit(51).explain('queryPlanner')
+    );
+    const winningPlan = explained.slice(explained.indexOf('"winningPlan"'), explained.indexOf('"rejectedPlans"'));
+
+    expect(winningPlan).to.include('"stage":"IXSCAN"');
+    expect(winningPlan).not.to.include('"stage":"SORT"');
+
+    expect(await idsOf('?ip=::ffff:10.0.18.86')).to.deep.equal([plain._id, mapped._id]);
+    expect(await idsOf('?ip=::FFFF:10.0.18.86')).to.deep.equal([plain._id, mapped._id]);
+    expect(await idsOf('?ip=18.86')).to.deep.equal([plain._id, mapped._id]);
+    // A whole address still matches only itself.
+    expect(await idsOf('?ip=10.0.18.8')).to.deep.equal([]);
+  });
+
   it('takes up to 100 values in each list filter, however the query repeats them, and refuses 101', async () => {
     // Past 20 values the query parser hands a repeated key over as an object keyed by position.
     const repeat = (key: string, values: string[], count: number) =>
