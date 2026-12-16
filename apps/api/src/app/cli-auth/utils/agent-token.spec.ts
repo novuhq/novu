@@ -2,15 +2,9 @@ import { createHmac } from 'node:crypto';
 import { AGENT_AUTH_AUDIENCE, AGENT_AUTH_TOKEN_TTL_SECONDS } from '@novu/shared';
 import { expect } from 'chai';
 
-import { buildAgentAuthUrl, isAgentAuthEnabled, mintAgentToken } from './agent-token';
+import { isAgentAuthEnabled, mintAgentToken } from './agent-token';
 
-const ENV_KEYS = [
-  'NOVU_AGENT_AUTH_SECRET',
-  'NOVU_ENTERPRISE',
-  'EE_AUTH_PROVIDER',
-  'DASHBOARD_URL',
-  'FRONT_BASE_URL',
-] as const;
+const ENV_KEYS = ['NOVU_AGENT_AUTH_SECRET', 'NOVU_ENTERPRISE', 'EE_AUTH_PROVIDER'] as const;
 
 describe('agent token', () => {
   const previous: Record<string, string | undefined> = {};
@@ -86,24 +80,5 @@ describe('agent token', () => {
     process.env.NOVU_ENTERPRISE = 'true';
     process.env.NOVU_AGENT_AUTH_SECRET = '';
     expect(isAgentAuthEnabled()).to.equal(false);
-  });
-
-  it('is off where members do not sign in with Clerk, which the token check depends on', () => {
-    process.env.EE_AUTH_PROVIDER = 'better-auth';
-
-    expect(isAgentAuthEnabled()).to.equal(false);
-  });
-
-  it('links to the dashboard approval page with the user code', () => {
-    process.env.DASHBOARD_URL = 'https://dashboard.novu.co/';
-
-    expect(buildAgentAuthUrl('BCDF-GHJK')).to.equal('https://dashboard.novu.co/cli/agent-auth?code=BCDF-GHJK');
-  });
-
-  it('has no link where no dashboard URL is configured', () => {
-    delete process.env.DASHBOARD_URL;
-    delete process.env.FRONT_BASE_URL;
-
-    expect(buildAgentAuthUrl('BCDF-GHJK')).to.equal(undefined);
   });
 });

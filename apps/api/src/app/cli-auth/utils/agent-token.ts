@@ -1,17 +1,12 @@
 import { createHmac } from 'node:crypto';
-import {
-  AGENT_AUTH_AUDIENCE,
-  AGENT_AUTH_TOKEN_TTL_SECONDS,
-  CLI_AGENT_AUTH_DASHBOARD_PATH,
-  getEEAuthProvider,
-} from '@novu/shared';
+import { AGENT_AUTH_AUDIENCE, AGENT_AUTH_TOKEN_TTL_SECONDS, getEEAuthProvider } from '@novu/shared';
 
 export type AgentTokenIdentity = {
   userId: string;
   organizationId: string;
   /** The organization's Development environment: the only one the token acts in. */
   environmentId: string;
-  /** The Clerk id of the Novu staff member impersonating the member who approved, so the audit log credits them. */
+  /** The Clerk id of the Novu staff member impersonating the member, so the audit log credits them. */
   impersonatorId?: string;
 };
 
@@ -56,7 +51,7 @@ export function mintAgentToken({
     sub: userId,
     organizationId,
     environmentId,
-    // Clerk's claim for who is really acting, as on the dashboard session that approved the sign-in.
+    // Clerk's claim for who is really acting, as on the dashboard session that asked for the token.
     ...(impersonatorId ? { act: { sub: impersonatorId } } : {}),
     aud: AGENT_AUTH_AUDIENCE,
     iat: nowSeconds,
@@ -68,20 +63,4 @@ export function mintAgentToken({
     accessToken: `${header}.${payload}.${signature}`,
     accessTokenExpiresAt: new Date(expiresAtSeconds * 1000).toISOString(),
   };
-}
-
-/**
- * Dashboard page where a member approves an agent's sign-in. The code in the link approves nothing: a
- * signed-in member has to press the button there. Undefined where no dashboard URL is configured.
- */
-export function buildAgentAuthUrl(userCode: string): string | undefined {
-  const dashboardBaseUrl = (process.env.DASHBOARD_URL || process.env.FRONT_BASE_URL || '').replace(/\/$/, '');
-  if (!dashboardBaseUrl) {
-    return undefined;
-  }
-
-  const url = new URL(`${dashboardBaseUrl}${CLI_AGENT_AUTH_DASHBOARD_PATH}`);
-  url.searchParams.set('code', userCode);
-
-  return url.toString();
 }

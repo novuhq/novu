@@ -5,8 +5,6 @@ import {
   AGENT_AUTH_TOKEN_TTL_SECONDS,
   ALL_PERMISSIONS,
   ApiAuthSchemeEnum,
-  CLI_DEVICE_SESSION_NAME_AGENT_SETUP,
-  CLI_DEVICE_SESSION_NAME_HUMAN_CLI,
   EnvironmentTypeEnum,
   MemberRoleEnum,
 } from '@novu/shared';
@@ -20,11 +18,10 @@ const ENV_OVERRIDES = {
   NOVU_AGENT_AUTH_SECRET: SECRET,
   NOVU_ENTERPRISE: 'true',
   IS_AGENT_SETUP_ONBOARDING_ENABLED: 'true',
-  DASHBOARD_URL: 'https://dashboard.novu.test',
 };
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-describe('Agent sign-in and the Agent auth scheme #novu-v2', () => {
+describe('Agent setup tokens and the Agent auth scheme #novu-v2', () => {
   const { EEOrganizationRepository } = require('@novu/ee-auth');
   const environmentRepository = new EnvironmentRepository();
 
@@ -50,12 +47,6 @@ describe('Agent sign-in and the Agent auth scheme #novu-v2', () => {
       secret,
       { algorithm: 'HS256' }
     );
-  }
-
-  async function startAgentSession(name = CLI_DEVICE_SESSION_NAME_AGENT_SETUP) {
-    const response = await session.testAgent.post('/v1/cli/device-sessions').send({ name, machineName: 'ada-laptop' });
-
-    return response;
   }
 
   before(() => {
@@ -93,76 +84,56 @@ describe('Agent sign-in and the Agent auth scheme #novu-v2', () => {
     membershipStub.restore();
   });
 
-  it('signs an agent in with one approval, and hands its CLI a token instead of an API key', async () => {
-    const created = await startAgentSession();
+  it('gives a signed-in member a token that works in their Development environment', async () => {
+    const created = await session.testAgent.post('/v1/cli/agent-tokens');
     expect(created.statusCode).to.equal(201);
-    const { deviceCode, userCode, verificationUrl } = created.body.data;
-    expect(verificationUrl).to.equal(`https://dashboard.novu.test/cli/agent-auth?code=${userCode}`);
-    expect(verificationUrl).to.not.include(deviceCode);
-
-    const pending = await session.testAgent.get(`/v1/cli/agent-sessions/${userCode}`);
-    expect(pending.statusCode).to.equal(200);
-    expect(pending.body.data).to.deep.equal({ machineName: 'ada-laptop' });
-
-    const approved = await session.testAgent.post(`/v1/cli/agent-sessions/${userCode}/approve`);
-    expect(approved.statusCode).to.equal(200);
-
-    const polled = await session.testAgent.post(`/v1/cli/device-sessions/${deviceCode}/poll`);
-    expect(polled.body.data).to.include({ status: 'approved', organizationId: session.organization._id });
-    expect(polled.body.data).to.not.have.property('apiKey');
 
     const development = await environmentRepository.findOne({
       _organizationId: session.organization._id,
       name: 'Development',
     });
-    expect(polled.body.data.environmentId).to.equal(development?._id);
+    const { accessToken, accessTokenExpiresAt, environmentId, organizationId } = created.body.data;
+    expect(environmentId).to.equal(development?._id);
+    expect(organizationId).to.equal(session.organization._id);
+    expect(new Date(accessTokenExpiresAt).getTime()).to.be.closeTo(
+      Date.now() + AGENT_AUTH_TOKEN_TTL_SECONDS * 1000,
+      60_000
+    );
 
-    const { accessToken } = polled.body.data;
     const workflows = await withAgentToken(session.testAgent.get('/v2/workflows'), accessToken);
     expect(workflows.statusCode).to.equal(200);
-
-    // The token is collected once: a second poll finds nothing.
-    const polledAgain = await session.testAgent.post(`/v1/cli/device-sessions/${deviceCode}/poll`);
-    expect(polledAgain.body.data).to.deep.equal({ status: 'expired' });
   });
 
-  it('does not approve a code another CLI is waiting on', async () => {
-    const pending = await session.testAgent.get('/v1/cli/agent-sessions/BCDF-GHJK');
-    expect(pending.statusCode).to.equal(404);
-
-    const approved = await session.testAgent.post('/v1/cli/agent-sessions/BCDF-GHJK/approve');
-    expect(approved.statusCode).to.equal(404);
-  });
-
-  it('refuses to approve without a dashboard session', async () => {
-    const created = await startAgentSession();
-
-    const approved = await session.testAgent
-      .post(`/v1/cli/agent-sessions/${created.body.data.userCode}/approve`)
+  it('gives no token without a dashboard session', async () => {
+    const created = await session.testAgent
+      .post('/v1/cli/agent-tokens')
       .set(HttpRequestHeaderKeysEnum.AUTHORIZATION, '');
 
-    expect(approved.statusCode).to.equal(401);
+    expect(created.statusCode).to.equal(401);
+  });
+
+  it('does not let an agent token mint another', async () => {
+    const created = await withAgentToken(session.testAgent.post('/v1/cli/agent-tokens'), mintToken());
+
+    expect(created.statusCode).to.equal(401);
+    expect(created.body.message).to.equal('API endpoint not accessible');
   });
 
   it('answers not found for an organization without the agent setup flag', async () => {
-    const created = await startAgentSession();
     process.env.IS_AGENT_SETUP_ONBOARDING_ENABLED = 'false';
 
     try {
-      const approved = await session.testAgent.post(`/v1/cli/agent-sessions/${created.body.data.userCode}/approve`);
-      expect(approved.statusCode).to.equal(404);
+      expect((await session.testAgent.post('/v1/cli/agent-tokens')).statusCode).to.equal(404);
     } finally {
       process.env.IS_AGENT_SETUP_ONBOARDING_ENABLED = 'true';
     }
   });
 
-  it('starts no agent session on a deployment without the secret', async () => {
+  it('answers not found on a deployment without the secret', async () => {
     process.env.NOVU_AGENT_AUTH_SECRET = '';
 
     try {
-      expect((await startAgentSession()).statusCode).to.equal(404);
-      // Other CLIs are not affected.
-      expect((await startAgentSession('novu-wizard')).statusCode).to.equal(201);
+      expect((await session.testAgent.post('/v1/cli/agent-tokens')).statusCode).to.equal(404);
     } finally {
       process.env.NOVU_AGENT_AUTH_SECRET = SECRET;
     }
@@ -249,26 +220,5 @@ describe('Agent sign-in and the Agent auth scheme #novu-v2', () => {
       expect((await withAgentToken(session.testAgent.get('/v2/workflows'), expired)).statusCode).to.equal(401);
       expect((await withAgentToken(session.testAgent.get('/v2/workflows'), forged)).statusCode).to.equal(401);
     });
-  });
-
-  it('keeps a human login code out of the agent approval', async () => {
-    const previousHumanDashboardUrl = process.env.HUMAN_DASHBOARD_URL;
-    process.env.HUMAN_DASHBOARD_URL = 'https://gethuman.test';
-
-    try {
-      const created = await startAgentSession(CLI_DEVICE_SESSION_NAME_HUMAN_CLI);
-      const { userCode } = created.body.data;
-      expect(userCode).to.be.a('string');
-
-      const approved = await session.testAgent.post(`/v1/cli/agent-sessions/${userCode}/approve`);
-
-      expect(approved.statusCode).to.equal(404);
-    } finally {
-      if (previousHumanDashboardUrl === undefined) {
-        delete process.env.HUMAN_DASHBOARD_URL;
-      } else {
-        process.env.HUMAN_DASHBOARD_URL = previousHumanDashboardUrl;
-      }
-    }
   });
 });

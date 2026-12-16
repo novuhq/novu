@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, HttpStatus, NotFoundException, Param, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
 import { ApiExcludeController, ApiTags } from '@nestjs/swagger';
 import { RequirePermissions } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
@@ -14,7 +14,7 @@ import {
   CreateCliDeviceSessionRequestDto,
   CreateCliDeviceSessionResponseDto,
 } from './dtos/cli-device-session.dto';
-import { CliAgentAuthUnavailableError, CliDeviceSessionService } from './services/cli-device-session.service';
+import { CliDeviceSessionService } from './services/cli-device-session.service';
 import { ApproveCliDeviceSessionCommand } from './usecases/approve-cli-device-session/approve-cli-device-session.command';
 import { ApproveCliDeviceSession } from './usecases/approve-cli-device-session/approve-cli-device-session.usecase';
 
@@ -35,15 +35,7 @@ export class CliAuthController {
   async createCliDeviceSession(
     @Body() body: CreateCliDeviceSessionRequestDto
   ): Promise<CreateCliDeviceSessionResponseDto> {
-    try {
-      return await this.cliDeviceSessionService.create({ name: body.name, machineName: body.machineName });
-    } catch (error) {
-      if (error instanceof CliAgentAuthUnavailableError) {
-        throw new NotFoundException(error.message);
-      }
-
-      throw error;
-    }
+    return this.cliDeviceSessionService.create({ name: body.name, machineName: body.machineName });
   }
 
   @Post('/:deviceCode/poll')
