@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { runWithAuditRequestOrigin } from '@novu/application-generic';
 import { GetActionEnum, HttpQueryKeysEnum, PostActionEnum } from '@novu/framework/internal';
 import {
   Client,
@@ -9,6 +10,7 @@ import {
   type ServeHandlerOptions,
 } from '@novu/framework/nest';
 import type { Request, Response } from 'express';
+import { readAgentTurnOrigin } from './agent-turn-origin';
 import { NovuAgentsBridgeService } from './novu-agents-bridge.service';
 
 /**
@@ -17,8 +19,9 @@ import { NovuAgentsBridgeService } from './novu-agents-bridge.service';
  * attached on the first agent request instead of at registration.
  *
  * The agents run on a handler of their own that always verifies the request signature, whatever
- * `strictAuthentication` the workflows get: a turn's body names the tenant the agent acts for and the
- * `eventsUrl` its replies are posted to with this bridge's secret key.
+ * `strictAuthentication` the workflows get: a turn's body names the tenant the agent acts for, the
+ * `eventsUrl` its replies are posted to with this bridge's secret key, and the IP address and browser of the
+ * person's request the audit log records the agent's changes with.
  *
  * Discovery lists the agents next to the workflows, so `novu sync` points their bridge URL here. It runs on a
  * handler that can only describe them, under the same authentication as the workflows.
@@ -40,7 +43,13 @@ export class NovuInternalBridgeClient extends NovuClient {
     const action = req.query[HttpQueryKeysEnum.ACTION];
 
     if (action === PostActionEnum.AGENT_EVENT) {
-      await this.getAgentsRequestHandler().createHandler()(req, res);
+      /*
+       * This call is the API's own, so the audit log records the turn's changes with the IP address and browser of
+       * the person's request that started it, which the signed turn names, or with none.
+       */
+      await runWithAuditRequestOrigin(readAgentTurnOrigin(req.body), () =>
+        this.getAgentsRequestHandler().createHandler()(req, res)
+      );
 
       return;
     }
