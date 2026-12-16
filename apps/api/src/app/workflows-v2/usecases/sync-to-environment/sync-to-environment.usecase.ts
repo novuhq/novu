@@ -64,7 +64,12 @@ type PublishProgress = {
   published?: WorkflowResponseDto;
 };
 
-type PublishDetails = { fromEnvironment: string; failed?: boolean; layouts?: string[]; agent?: string };
+type PublishDetails = {
+  fromEnvironment: { id: string; name?: string };
+  failed?: boolean;
+  layouts?: string[];
+  agent?: string;
+};
 
 /**
  * This usecase is used to sync a workflow from one environment to another.
@@ -129,7 +134,9 @@ export class SyncToEnvironmentUseCase {
         { _id: command.user.environmentId, _organizationId: command.user.organizationId },
         'name'
       );
-      const details: PublishDetails = { fromEnvironment: source?.name ?? command.user.environmentId };
+      const details: PublishDetails = {
+        fromEnvironment: { id: command.user.environmentId, ...(source?.name ? { name: source.name } : {}) },
+      };
 
       if (copiedOnlyItsParts) {
         details.failed = true;

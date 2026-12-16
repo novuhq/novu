@@ -1,5 +1,14 @@
-import { EnvironmentRepository } from '@novu/dal';
-import { AuditActionEnum, AuditActorTypeEnum, AuditResourceTypeEnum, AuditSourceEnum } from '@novu/shared';
+import { EnvironmentRepository, LayoutRepository, NotificationTemplateRepository } from '@novu/dal';
+import {
+  AuditActionEnum,
+  AuditActorTypeEnum,
+  AuditResourceTypeEnum,
+  AuditSourceEnum,
+  IAuditEvent,
+  IAuditEventsPage,
+  StepTypeEnum,
+  WorkflowCreationSourceEnum,
+} from '@novu/shared';
 import { expect } from 'chai';
 import {
   changesByField,
@@ -91,13 +100,71 @@ describe('Audit log: environments, variables, API keys and CLI logins #novu-v2',
       await session().testAgent.post(`/v2/environments/${productionId}/publish`).send({}).expect(200);
 
       const event = await expectOneAuditEvent(session(), AuditActionEnum.ENVIRONMENT_PUBLISHED);
+      const layout = await new LayoutRepository().findOne(
+        { _environmentId: productionId, _organizationId: session().organization._id, identifier: 'audit-layout' },
+        '_id'
+      );
       expectMemberFromDashboard(event, session());
       expect(event._environmentId).to.equal(productionId);
-      expect(event.details).to.deep.include({ fromEnvironment: 'Development' });
-      expect(event.details?.published).to.include.members(['layout created: Audit layout']);
+      expect(event.details).to.deep.include({
+        fromEnvironment: { id: session().environment._id, name: 'Development' },
+      });
+      expect(event.details?.published).to.deep.include({
+        type: 'layout',
+        id: layout?._id,
+        identifier: 'audit-layout',
+        name: 'Audit layout',
+        action: 'created',
+      });
+      expect(event.relatedResourceIds).to.include(layout?._id);
 
       const layoutsCreated = await findAuditEvents(session(), AuditActionEnum.LAYOUT_CREATED);
       expect(layoutsCreated.map((created) => created._environmentId)).to.deep.equal([session().environment._id]);
+    });
+
+    it('lists each published workflow by its id there, and its history finds the publish, which shows no search ids', async () => {
+      await session()
+        .testAgent.post('/v2/workflows')
+        .send({
+          name: 'Audit publish',
+          workflowId: 'audit-publish',
+          source: WorkflowCreationSourceEnum.EDITOR,
+          active: true,
+          steps: [{ name: 'In-App Step', type: StepTypeEnum.IN_APP, controlValues: { body: 'Hello' } }],
+        })
+        .expect(201);
+      const productionId = await productionEnvironmentId();
+
+      await session().testAgent.post(`/v2/environments/${productionId}/publish`).send({}).expect(200);
+
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.ENVIRONMENT_PUBLISHED);
+      const workflow = await new NotificationTemplateRepository().findByTriggerIdentifier(
+        productionId,
+        'audit-publish'
+      );
+      const workflowId = workflow?._id as string;
+      expect(event.details?.published).to.deep.include({
+        type: 'workflow',
+        id: workflowId,
+        identifier: 'audit-publish',
+        name: 'Audit publish',
+        action: 'created',
+      });
+      expect(event.details?.publishedCount).to.equal((event.details?.published as unknown[]).length);
+      expect(event.relatedResourceIds).to.include.members([workflowId, 'audit-publish']);
+
+      // View history reads a workflow by its identifier; a pasted id finds it too.
+      for (const resourceId of ['audit-publish', workflowId]) {
+        const { body } = await session().testAgent.get(`/v2/audit-logs?resourceId=${resourceId}`).expect(200);
+        const listed = (body as IAuditEventsPage).data.find((row) => row.id === event._id);
+
+        expect(listed, `found by ${resourceId}`).not.to.equal(undefined);
+        expect(listed).not.to.have.property('relatedResourceIds');
+      }
+
+      const { body: one } = await session().testAgent.get(`/v2/audit-logs/${event._id}`).expect(200);
+      expect((one.data as IAuditEvent).details).to.deep.include({ publishedCount: event.details?.publishedCount });
+      expect(one.data).not.to.have.property('relatedResourceIds');
     });
 
     describe('a Production environment locked to signed subscriber tokens', () => {

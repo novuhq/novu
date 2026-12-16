@@ -16,6 +16,8 @@ const auditEventSchema = new Schema<AuditEventDBModel>(
     environmentName: Schema.Types.String,
     // Left out when empty, so the partial index below holds only the events that touched environments this way.
     environmentIds: { type: [Schema.Types.ObjectId], default: undefined },
+    // Left out when empty, as on every event but one that took in other resources, such as a publish.
+    relatedResourceIds: { type: [Schema.Types.String], default: undefined },
     action: {
       type: Schema.Types.String,
       required: true,
@@ -84,6 +86,8 @@ auditEventSchema.index({ _organizationId: 1, occurredAt: -1, _id: -1 });
 auditEventSchema.index({ _organizationId: 1, _environmentId: 1, occurredAt: -1, _id: -1 });
 // The Environment filter also finds an organization-wide change by the environments it touched.
 auditEventSchema.index({ _organizationId: 1, environmentIds: 1, occurredAt: -1, _id: -1 });
+// The Resource ID filter also finds an event by the other resources it took in, such as a publish by its workflows.
+auditEventSchema.index({ _organizationId: 1, relatedResourceIds: 1, occurredAt: -1, _id: -1 });
 auditEventSchema.index({ _organizationId: 1, action: 1, occurredAt: -1, _id: -1 });
 auditEventSchema.index({ _organizationId: 1, source: 1, occurredAt: -1, _id: -1 });
 auditEventSchema.index({ _organizationId: 1, 'actor.id': 1, occurredAt: -1, _id: -1 });

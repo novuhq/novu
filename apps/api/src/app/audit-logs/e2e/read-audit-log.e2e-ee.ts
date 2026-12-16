@@ -451,6 +451,37 @@ describe('Reading the audit log #novu-v2', () => {
     expect(await idsOf('?resourceId=int-1')).to.deep.equal(idsFor('integration'));
   });
 
+  it('finds an event by a resource it took in, such as a publish by its workflows, without an in-memory sort', async () => {
+    const publish = await seed({
+      _environmentId: productionId,
+      environmentName: 'Production',
+      action: AuditActionEnum.ENVIRONMENT_PUBLISHED,
+      actor: member,
+      source: AuditSourceEnum.DASHBOARD,
+      resource: { type: AuditResourceTypeEnum.ENVIRONMENT, id: productionId, name: 'Production' },
+      relatedResourceIds: ['wf-prod', 'payment-failed', 'layout-prod'],
+      occurredAt: at(3),
+    });
+    const find: sinon.SinonSpy = sinon.spy(AuditEvent, 'find');
+
+    expect(await idsOf('?resourceId=payment-failed')).to.deep.equal([publish._id, ...idsFor('wfDeleted', 'wfUpdated')]);
+
+    const explained = JSON.stringify(
+      await AuditEvent.find(find.lastCall.args[0]).sort({ occurredAt: -1, _id: -1 }).limit(51).explain('queryPlanner')
+    );
+    const winningPlan = explained.slice(explained.indexOf('"winningPlan"'), explained.indexOf('"rejectedPlans"'));
+
+    expect(winningPlan).to.include('"stage":"IXSCAN"');
+    expect(winningPlan).not.to.include('"stage":"SORT"');
+
+    expect(await idsOf('?resourceId=layout-prod')).to.deep.equal([publish._id]);
+    expect(await idsOf('?resourceId=wf-prod')).to.deep.equal([publish._id]);
+    expect(await idsOf('?resourceId=int-1')).to.deep.equal(idsFor('integration'));
+
+    const { body } = await list('?resourceId=payment-failed');
+    expect((body as IAuditEventsPage).data[0]).not.to.have.property('relatedResourceIds');
+  });
+
   it("returns one event, and treats another organization's event as missing", async () => {
     const { body, statusCode } = await session.testAgent.get(`/v2/audit-logs/${events.keyRegenerated._id}`);
 

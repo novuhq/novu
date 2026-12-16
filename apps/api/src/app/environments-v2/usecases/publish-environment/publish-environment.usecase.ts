@@ -1,26 +1,16 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { AuditLogService, InstrumentUsecase, PinoLogger, runWithoutAuditRecording } from '@novu/application-generic';
 import { BaseRepository, EnvironmentEntity } from '@novu/dal';
-import { AuditActionEnum } from '@novu/shared';
-import { environmentResource } from '../../../environments-v1/usecases/environment-audit';
 import { EnvironmentValidationService } from '../../services';
-import {
-  IPublishResult,
-  ISyncContext,
-  ISyncOptions,
-  ISyncResult,
-  ISyncStrategy,
-  SyncActionEnum,
-} from '../../types/sync.types';
+import { IPublishResult, ISyncContext, ISyncOptions, ISyncResult, ISyncStrategy } from '../../types/sync.types';
 import { AgentSyncStrategy } from '../sync-strategies/agent-sync.strategy';
 import { partialSyncResultOf } from '../sync-strategies/base/operations/partial-sync-result';
 import { LayoutSyncStrategy } from '../sync-strategies/layout-sync.strategy';
 import { WorkflowSyncStrategy } from '../sync-strategies/workflow-sync.strategy';
 import { PublishEnvironmentCommand } from './publish-environment.command';
+import { environmentPublishReport } from './publish-environment-audit';
 
 const PUBLISH_BATCH_SIZE = 100;
-/** How many published resources an audit event names; the rest are counted. */
-const MAX_AUDITED_RESOURCES = 100;
 
 @Injectable()
 export class PublishEnvironmentUseCase {
@@ -63,6 +53,7 @@ export class PublishEnvironmentUseCase {
         targetEnvironmentId: command.targetEnvironmentId,
         user: command.user,
         options,
+        publishedIds: new Map(),
       };
 
       this.logger.info(`Starting environment publish from ${sourceEnvironmentId} to ${command.targetEnvironmentId}`);
@@ -81,7 +72,8 @@ export class PublishEnvironmentUseCase {
             command,
             sourceEnvironment,
             targetEnvironment,
-            partial ? [...results, partial] : results
+            partial ? [...results, partial] : results,
+            syncContext
           );
         }
 
@@ -91,7 +83,7 @@ export class PublishEnvironmentUseCase {
       const summary = this.calculateSummary(results);
 
       if (!options.dryRun) {
-        await this.recordPublish(command, sourceEnvironment, targetEnvironment, results);
+        await this.recordPublish(command, sourceEnvironment, targetEnvironment, results, syncContext);
       }
 
       this.logger.info(
@@ -128,38 +120,22 @@ export class PublishEnvironmentUseCase {
     }
   }
 
-  /** Names what the publish changed in the target; a publish that changed nothing records nothing. */
+  /** Lists what the publish changed in the target; a publish that changed nothing records nothing. */
   private async recordPublish(
     command: PublishEnvironmentCommand,
     sourceEnvironment: EnvironmentEntity,
     targetEnvironment: EnvironmentEntity,
-    results: ISyncResult[]
+    results: ISyncResult[],
+    syncContext: ISyncContext
   ): Promise<void> {
-    const changed = results
-      .flatMap((result) => result.successful)
-      .filter((entity) => entity.action !== SyncActionEnum.SKIPPED);
-
-    if (changed.length === 0) {
-      return;
-    }
-
-    const named = changed
-      .slice(0, MAX_AUDITED_RESOURCES)
-      .map((entity) => `${entity.resourceType} ${entity.action}: ${entity.resourceName}`);
-    const unnamed = changed.length - named.length;
-
-    await this.auditLogService.record(command.user.organizationId, () => ({
-      action: AuditActionEnum.ENVIRONMENT_PUBLISHED,
-      environmentId: targetEnvironment._id,
-      resource: environmentResource(targetEnvironment),
-      details: {
-        fromEnvironment: sourceEnvironment.name,
-        published: unnamed > 0 ? [...named, `and ${unnamed} more`] : named,
-        ...(results.some((result) => result.failed.length > 0)
-          ? { failed: results.reduce((count, result) => count + result.failed.length, 0) }
-          : {}),
-      },
-    }));
+    await this.auditLogService.record(command.user.organizationId, () =>
+      environmentPublishReport({
+        source: sourceEnvironment,
+        target: targetEnvironment,
+        results,
+        publishedIds: syncContext.publishedIds ?? new Map(),
+      })
+    );
   }
 
   private calculateSummary(results: ISyncResult[]) {

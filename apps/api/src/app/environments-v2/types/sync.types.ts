@@ -48,6 +48,16 @@ export interface ISyncContext {
   user: UserSessionData;
   options: ISyncOptions;
   session?: ClientSession | null;
+  /**
+   * When given, filled as resources are published: each one's id in the target environment, keyed by
+   * `publishedIdKey`. The sync result names resources only by identifier; the audit log names them by id too.
+   */
+  publishedIds?: Map<string, string>;
+}
+
+/** The key `ISyncContext.publishedIds` keeps a published resource's id under: its type and identifier. */
+export function publishedIdKey(resourceType: ResourceTypeEnum, identifier: string): string {
+  return `${resourceType}:${identifier}`;
 }
 
 export interface ISyncedEntity {

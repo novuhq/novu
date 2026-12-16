@@ -3,6 +3,7 @@ import {
   IResourceToPublish,
   ISyncContext,
   ISyncResult,
+  publishedIdKey,
   ResourceTypeEnum,
   SyncActionEnum,
 } from '../../../../types/sync.types';
@@ -19,7 +20,7 @@ interface IResourceSyncDecision<T> {
   reason?: string;
 }
 
-export abstract class BaseSyncOperation<T> {
+export abstract class BaseSyncOperation<T extends { _id: string }> {
   private static readonly COMPARISON_BATCH_SIZE = 5;
 
   constructor(
@@ -165,12 +166,11 @@ export abstract class BaseSyncOperation<T> {
     for (const decision of syncDecisions) {
       try {
         if (decision.sync) {
-          await this.syncService.syncResourceToTarget(context, decision.resource);
-          resultBuilder.addSuccess(
-            this.repositoryService.getResourceIdentifier(decision.resource),
-            this.getResourceName(decision.resource),
-            decision.action
-          );
+          const publishedId = await this.syncService.syncResourceToTarget(context, decision.resource);
+          const identifier = this.repositoryService.getResourceIdentifier(decision.resource);
+
+          resultBuilder.addSuccess(identifier, this.getResourceName(decision.resource), decision.action);
+          this.rememberPublishedId(context, identifier, publishedId);
           this.logger.debug(this.getSyncSuccessMessage(this.getResourceName(decision.resource), decision.action));
         } else {
           resultBuilder.addSkipped(
@@ -274,11 +274,8 @@ export abstract class BaseSyncOperation<T> {
         const targetIdentifier = this.repositoryService.getResourceIdentifier(targetResource);
         if (!sourceResourceMap.has(targetIdentifier)) {
           await this.deleteService.deleteResourceFromTarget(context, targetResource);
-          resultBuilder.addSuccess(
-            this.repositoryService.getResourceIdentifier(targetResource),
-            this.getResourceName(targetResource),
-            SYNC_ACTIONS.DELETED
-          );
+          resultBuilder.addSuccess(targetIdentifier, this.getResourceName(targetResource), SYNC_ACTIONS.DELETED);
+          this.rememberPublishedId(context, targetIdentifier, targetResource._id);
           this.logger.debug(this.getDeleteSuccessMessage(this.getResourceName(targetResource)));
         }
       } catch (error) {
@@ -290,6 +287,13 @@ export abstract class BaseSyncOperation<T> {
         );
         this.logger.error(this.getDeleteFailedMessage(this.getResourceName(targetResource), error.message));
       }
+    }
+  }
+
+  /** Keeps a published resource's id in the target environment, for the publish's audit event. */
+  private rememberPublishedId(context: ISyncContext, identifier: string, publishedId: string | undefined): void {
+    if (publishedId) {
+      context.publishedIds?.set(publishedIdKey(this.getResourceType(), identifier), String(publishedId));
     }
   }
 
