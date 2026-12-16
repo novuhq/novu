@@ -1,4 +1,7 @@
+import type { ReactNode } from 'react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/primitives/avatar';
 import { cn } from '@/utils/ui';
+import { isSubscriberProfileHidden, type SubscriberProfile } from './hidden-subscriber';
 
 /** The sizes the designs draw: chips 16, rows and cards 32, the subscribers list 40, the subscriber drawer 60. */
 export type HiddenAvatarSize = 16 | 32 | 40 | 60;
@@ -56,5 +59,30 @@ export function HiddenAvatarStack({ size = 16, className }: HiddenAvatarProps) {
       <HiddenAvatar size={size} />
       <HiddenAvatar size={size} />
     </span>
+  );
+}
+
+type SubscriberAvatarProps = {
+  subscriber: SubscriberProfile | null | undefined;
+  size: HiddenAvatarSize;
+  /** What the avatar shows without an image, such as the subscriber's initials. */
+  fallback: ReactNode;
+  className?: string;
+};
+
+/**
+ * A subscriber's avatar: their image, or the fallback without one. While Hide hides their profile it is the hidden
+ * avatar, so a hidden URL never reaches an image.
+ */
+export function SubscriberAvatar({ subscriber, size, fallback, className }: SubscriberAvatarProps) {
+  if (isSubscriberProfileHidden(subscriber)) {
+    return <HiddenAvatar size={size} className={className} />;
+  }
+
+  return (
+    <Avatar className={cn(SIZE_CLASS_NAMES[size], className)}>
+      <AvatarImage src={subscriber?.avatar || undefined} />
+      <AvatarFallback>{fallback}</AvatarFallback>
+    </Avatar>
   );
 }

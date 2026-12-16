@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IconType } from 'react-icons';
 import { RiSearchLine } from 'react-icons/ri';
-import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
+import { SubscriberAvatar } from '@/components/data-privacy/hidden-avatar';
 import { HIDDEN_SEARCH_TOOLTIP } from '@/components/data-privacy/hidden-data-copy';
 import { isSubscriberProfileHidden } from '@/components/data-privacy/hidden-subscriber';
 import { HiddenValue } from '@/components/data-privacy/hidden-value';
@@ -11,7 +11,6 @@ import { useHidesDataClass } from '@/components/data-privacy/hooks/use-hides-dat
 import { DataPrivacyTooltipContent } from '@/components/settings/data-privacy-info';
 import { cn } from '@/utils/ui';
 import { Autocomplete, AutocompleteItem } from '../primitives/autocomplete';
-import { Avatar, AvatarFallback, AvatarImage } from '../primitives/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../primitives/select';
 import { Tooltip, TooltipTrigger } from '../primitives/tooltip';
 import { SearchField, useSubscriberSearch } from './hooks/use-subscriber-search';
@@ -249,14 +248,12 @@ export function SubscriberAutocomplete({
 
         return (
           <div className="flex items-center gap-2">
-            {isProfileHidden ? (
-              <HiddenAvatar className={cn(size === 'xs' && 'size-6')} />
-            ) : (
-              <Avatar className={cn('h-8 w-8', size === 'xs' && 'h-6 w-6')}>
-                {subscriber.avatar && <AvatarImage src={subscriber.avatar} />}
-                <AvatarFallback>{`${subscriber.firstName?.[0] || ''}${subscriber.lastName?.[0] || ''}`}</AvatarFallback>
-              </Avatar>
-            )}
+            <SubscriberAvatar
+              subscriber={subscriber}
+              size={32}
+              className={cn(size === 'xs' && 'size-6')}
+              fallback={`${subscriber.firstName?.[0] || ''}${subscriber.lastName?.[0] || ''}`}
+            />
             <div className="flex flex-col items-start">
               {isProfileHidden ? (
                 <HiddenValue />

@@ -6,11 +6,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ExternalToast } from 'sonner';
 import { ConfirmationModal } from '@/components/confirmation-modal';
 import { useActiveCopilotPage, useCopilotEntry } from '@/components/copilot-web-chat';
-import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
+import { SubscriberAvatar } from '@/components/data-privacy/hidden-avatar';
 import { isSubscriberProfileHidden } from '@/components/data-privacy/hidden-subscriber';
 import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { BroomSparkle } from '@/components/icons/broom-sparkle';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/primitives/avatar';
 import { Badge } from '@/components/primitives/badge';
 import { CompactButton } from '@/components/primitives/button-compact';
 import { CopyButton } from '@/components/primitives/copy-button';
@@ -175,14 +174,7 @@ export const SubscriberRow = ({ subscriber, subscribersCount, firstTwoSubscriber
       <TableRow key={subscriber.subscriberId} className="group relative isolate cursor-pointer">
         <SubscriberTableCell to={subscriberLink}>
           <div className="flex items-center gap-3">
-            {isProfileHidden ? (
-              <HiddenAvatar size={40} />
-            ) : (
-              <Avatar>
-                <AvatarImage src={subscriber.avatar || undefined} />
-                <AvatarFallback>{subscriberTitle[0]}</AvatarFallback>
-              </Avatar>
-            )}
+            <SubscriberAvatar subscriber={subscriber} size={40} fallback={subscriberTitle[0]} />
             <div className="flex flex-col">
               <div className="flex items-center gap-2">
                 {isProfileHidden ? (

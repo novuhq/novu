@@ -3,8 +3,9 @@ import { PatchSubscriberRequestDto, SubscriberResponseDto } from '@novu/api/mode
 import { DataClassEnum, HIDDEN_VALUE, isHiddenValue } from '@novu/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { loadLanguage } from '@uiw/codemirror-extensions-langs';
-import { type ComponentPropsWithoutRef, forwardRef, useEffect, useState } from 'react';
+import { type ComponentPropsWithoutRef, forwardRef, type ReactElement, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import type { IconType } from 'react-icons';
 import { RiDeleteBin2Line, RiMailLine, RiPhoneLine } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
 import { ExternalToast } from 'sonner';
@@ -76,6 +77,15 @@ const HiddenProfileInput = forwardRef<
   />
 ));
 HiddenProfileInput.displayName = 'HiddenProfileInput';
+
+/** A profile field's input, or the hidden one in its place where Hide hid the field's value. */
+function renderProfileInput(
+  field: { name: string; value?: string | null },
+  input: ReactElement,
+  leadingIcon?: IconType
+) {
+  return isHiddenValue(field.value) ? <HiddenProfileInput id={field.name} leadingIcon={leadingIcon} /> : input;
+}
 
 const createDefaultSubscriberValues = (subscriber: SubscriberResponseDto) => ({
   avatar: subscriber?.avatar ?? '',
@@ -275,9 +285,8 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                       <FormItem>
                         <FormLabel>First Name</FormLabel>
                         <FormControl>
-                          {isHiddenValue(field.value) ? (
-                            <HiddenProfileInput id={field.name} />
-                          ) : (
+                          {renderProfileInput(
+                            field,
                             <Input
                               {...field}
                               readOnly={isFieldReadOnly}
@@ -301,9 +310,8 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                       <FormItem>
                         <FormLabel>Last Name</FormLabel>
                         <FormControl>
-                          {isHiddenValue(field.value) ? (
-                            <HiddenProfileInput id={field.name} />
-                          ) : (
+                          {renderProfileInput(
+                            field,
                             <Input
                               {...field}
                               readOnly={isFieldReadOnly}
@@ -364,9 +372,8 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                     <FormItem>
                       <FormLabel>Email address</FormLabel>
                       <FormControl>
-                        {isHiddenValue(field.value) ? (
-                          <HiddenProfileInput id={field.name} leadingIcon={RiMailLine} />
-                        ) : (
+                        {renderProfileInput(
+                          field,
                           <Input
                             {...field}
                             readOnly={isFieldReadOnly}
@@ -382,7 +389,8 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                             hasError={!!fieldState.error}
                             size="xs"
                             leadingIcon={RiMailLine}
-                          />
+                          />,
+                          RiMailLine
                         )}
                       </FormControl>
                       <FormMessage />
@@ -397,16 +405,16 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                       <FormLabel>Phone number</FormLabel>
                       <FormControl>
                         {/* The phone input reads only a valid number, so a hidden one would show empty. */}
-                        {isHiddenValue(field.value) ? (
-                          <HiddenProfileInput id={field.name} leadingIcon={RiPhoneLine} />
-                        ) : (
+                        {renderProfileInput(
+                          field,
                           <PhoneInput
                             {...field}
                             readOnly={isFieldReadOnly}
                             placeholder="+1234567890"
                             id={field.name}
                             value={field.value || ''}
-                          />
+                          />,
+                          RiPhoneLine
                         )}
                       </FormControl>
                       <FormMessage />

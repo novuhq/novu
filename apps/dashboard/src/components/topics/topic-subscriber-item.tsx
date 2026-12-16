@@ -4,10 +4,9 @@ import { motion } from 'motion/react';
 import { useState } from 'react';
 import { RiDeleteBinLine, RiMailLine } from 'react-icons/ri';
 import { TopicSubscription } from '@/api/topics';
-import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
+import { SubscriberAvatar } from '@/components/data-privacy/hidden-avatar';
 import { isSubscriberProfileHidden } from '@/components/data-privacy/hidden-subscriber';
 import { HiddenValue } from '@/components/data-privacy/hidden-value';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/primitives/avatar';
 import { Button } from '@/components/primitives/button';
 import {
   Dialog,
@@ -66,14 +65,7 @@ export function TopicSubscriberItem({ topicKey, subscription, readOnly = false }
         >
           <div className="grid w-full grid-cols-[150px_1fr_120px_auto] items-center px-3 py-2">
             <div className="flex max-w-[150px] items-center gap-3 overflow-hidden">
-              {isProfileHidden ? (
-                <HiddenAvatar size={32} />
-              ) : (
-                <Avatar className="size-8">
-                  <AvatarImage src={subscription.subscriber.avatar || undefined} />
-                  <AvatarFallback>{subscriberTitle[0]}</AvatarFallback>
-                </Avatar>
-              )}
+              <SubscriberAvatar subscriber={subscription.subscriber} size={32} fallback={subscriberTitle[0]} />
               {isProfileHidden ? (
                 <HiddenValue />
               ) : (
