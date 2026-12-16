@@ -104,6 +104,37 @@ describe('Access log #novu-v2', () => {
     expect(JSON.stringify(line)).not.to.include(session.apiKey);
   });
 
+  it('records the path that was called, with the CLI device code left out', async () => {
+    const created = await session.testAgent
+      .post('/v1/cli/device-sessions')
+      .set(HttpRequestHeaderKeysEnum.AUTHORIZATION, '')
+      .set(HttpRequestHeaderKeysEnum.USER_AGENT, userAgent)
+      .send({ name: 'access-log-e2e' });
+    const { deviceCode } = created.body.data;
+    const pollResponse = await session.testAgent
+      .post(`/v1/cli/device-sessions/${deviceCode}/poll`)
+      .set(HttpRequestHeaderKeysEnum.AUTHORIZATION, '')
+      .set(HttpRequestHeaderKeysEnum.USER_AGENT, userAgent);
+    const lines = await accessLines(2);
+
+    expect(pollResponse.statusCode).to.equal(200);
+    expect(lines[1]).to.include({
+      route: '/v1/cli/device-sessions/:deviceCode/poll',
+      path: '/v1/cli/device-sessions/:deviceCode/poll',
+    });
+    expect(JSON.stringify(lines)).not.to.include(deviceCode);
+  });
+
+  it('records the path a request no controller answered was sent to, without the query string', async () => {
+    const response = await session.testAgent
+      .get('/wp-admin/v1/setup-config.php?step=1')
+      .set(HttpRequestHeaderKeysEnum.USER_AGENT, userAgent);
+    const [line] = await accessLines(1);
+
+    expect(response.statusCode).to.equal(404);
+    expect(line).to.include({ path: '/wp-admin/v1/setup-config.php', statusCode: 404 });
+  });
+
   it("records a trigger call, the worker's bridge call and an Inbox call", async () => {
     await session.testAgent
       .post('/v1/events/trigger')

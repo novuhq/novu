@@ -73,6 +73,7 @@ describe('buildAccessLog', () => {
     expect(buildAccessLog(req, buildResponse(), MEASURED)).to.deep.equal({
       method: 'GET',
       route: '/v1/environments/:environmentId/api-keys',
+      path: '/v1/environments/env-id/api-keys',
       statusCode: 200,
       responseTime: 12,
       aborted: undefined,
@@ -154,12 +155,85 @@ describe('buildAccessLog', () => {
     expect(buildAccessLog(req, buildResponse(), MEASURED).environmentId).to.equal(undefined);
   });
 
-  it('logs the route pattern without an API context path, never the path that was called', () => {
-    const req = buildRequest({ routePath: '/api/v1/environments/:environmentId/api-keys' });
+  it('logs the route pattern and the path that was called without an API context path or the query string', () => {
+    const req = buildRequest({
+      url: '/api/v1/environments/env-id/api-keys?token=query-secret',
+      routePath: '/api/v1/environments/:environmentId/api-keys',
+    });
+
+    expect(buildAccessLog(req, buildResponse(), MEASURED)).to.include({
+      route: '/v1/environments/:environmentId/api-keys',
+      path: '/v1/environments/env-id/api-keys',
+    });
+  });
+
+  for (const [routePath, url, path] of [
+    [
+      '/v1/cli/device-sessions/:deviceCode/poll',
+      '/v1/cli/device-sessions/param-secret/poll',
+      '/v1/cli/device-sessions/:deviceCode/poll',
+    ],
+    ['/api/v1/agents/mcp/r/:token', '/api/v1/agents/mcp/r/param-secret', '/v1/agents/mcp/r/:token'],
+    ['/v1/invites/:inviteToken/accept', '/v1/invites/param-secret/accept', '/v1/invites/:inviteToken/accept'],
+    [
+      '/v1/apps/:appId/secrets/:clientSecret',
+      '/v1/apps/app-1/secrets/param-secret',
+      '/v1/apps/app-1/secrets/:clientSecret',
+    ],
+    ['/v1/reset/:password', '/v1/reset/param-secret', '/v1/reset/:password'],
+    ['/v1/hooks/:webhookSignature', '/v1/hooks/param-secret', '/v1/hooks/:webhookSignature'],
+  ]) {
+    it(`keeps the name of a credential param in the path of ${routePath}`, () => {
+      const line = buildAccessLog(buildRequest({ url, routePath }), buildResponse(), MEASURED);
+
+      expect(line.path).to.equal(path);
+      expect(JSON.stringify(line)).not.to.include('param-secret');
+    });
+  }
+
+  it('logs only the route when the path does not line up with a route that has a credential param', () => {
+    const req = buildRequest({
+      url: '/v1/cli/device-sessions/param-secret/extra/poll',
+      routePath: '/v1/cli/device-sessions/:deviceCode/poll',
+    });
     const line = buildAccessLog(req, buildResponse(), MEASURED);
 
-    expect(line.route).to.equal('/v1/environments/:environmentId/api-keys');
-    expect(JSON.stringify(line)).not.to.include('env-id');
+    expect(line.path).to.equal('/v1/cli/device-sessions/:deviceCode/poll');
+    expect(JSON.stringify(line)).not.to.include('param-secret');
+  });
+
+  it('keeps the path of a request that matched no route as it was sent, without the query string', () => {
+    const req = buildRequest({ url: '/api/wp-admin/setup-config.php?step=1&token=query-secret' });
+    const line = buildAccessLog(req, buildResponse({ statusCode: 404 }), MEASURED);
+
+    expect(line).to.include({ route: undefined, path: '/api/wp-admin/setup-config.php' });
+    expect(JSON.stringify(line)).not.to.include('query-secret');
+  });
+
+  it("keeps the path as sent on the logger's catch-all route, which answers a request no controller did", () => {
+    const req = buildRequest({ url: '/wp-admin/v1/setup-config.php?step=1', routePath: '/{*path}' });
+
+    expect(buildAccessLog(req, buildResponse({ statusCode: 404 }), MEASURED).path).to.equal(
+      '/wp-admin/v1/setup-config.php'
+    );
+  });
+
+  it('cuts a long path short', () => {
+    const subscriberPath = `/v1/subscribers/${'a'.repeat(1000)}`;
+    const matched = buildRequest({ url: subscriberPath, routePath: '/v1/subscribers/:subscriberId' });
+    const unmatched = buildRequest({ url: `/${'b'.repeat(1000)}` });
+
+    expect(buildAccessLog(matched, buildResponse(), MEASURED).path).to.have.length(256);
+    expect(buildAccessLog(unmatched, buildResponse(), MEASURED).path).to.have.length(256);
+  });
+
+  it('masks a credential param before cutting the path short', () => {
+    const req = buildRequest({
+      url: `/v1/cli/device-sessions/${'s'.repeat(1000)}/poll`,
+      routePath: '/v1/cli/device-sessions/:deviceCode/poll',
+    });
+
+    expect(buildAccessLog(req, buildResponse(), MEASURED).path).to.equal('/v1/cli/device-sessions/:deviceCode/poll');
   });
 
   it('keeps tokens, cookies, the query string and the session out of the line', () => {
@@ -287,9 +361,9 @@ describe('accessLogMiddleware', () => {
   });
 
   it('writes a line for a request that matched no route', () => {
-    handle(buildRequest()).close(undefined, 404);
+    handle(buildRequest({ url: '/v1/does-not-exist' })).close(undefined, 404);
 
-    expect(info.firstCall.args[0]).to.include({ statusCode: 404 });
+    expect(info.firstCall.args[0]).to.include({ statusCode: 404, path: '/v1/does-not-exist' });
   });
 
   for (const [method, routePath] of [

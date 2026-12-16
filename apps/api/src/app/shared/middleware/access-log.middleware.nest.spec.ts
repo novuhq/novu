@@ -79,6 +79,14 @@ class InboxTestController {
   }
 }
 
+@Controller('cli/device-sessions')
+class DeviceSessionsTestController {
+  @Post('/:deviceCode/poll')
+  poll() {
+    return { status: 'pending' };
+  }
+}
+
 @Controller('health-check')
 class HealthCheckTestController {
   @Get()
@@ -118,6 +126,7 @@ describe('Access log in a Nest app', () => {
             EnvironmentsTestController,
             EventsTestController,
             InboxTestController,
+            DeviceSessionsTestController,
             HealthCheckTestController,
           ],
           providers: [SessionGuard, DenyGuard],
@@ -164,19 +173,32 @@ describe('Access log in a Nest app', () => {
         expect(status).to.equal(403);
         expect(line).to.include({
           route: '/v1/environments/:environmentId/api-keys',
+          path: '/v1/environments/env-id/api-keys',
           statusCode: 403,
           organizationId: 'org-id',
           userId: 'user-id',
         });
       });
 
-      it('writes a line for a request that matches no route, without the path', async () => {
-        const status = await call('GET', 'v1/does-not-exist/path-secret');
+      it('keeps the name of a credential param in the path', async () => {
+        const status = await call('POST', 'v1/cli/device-sessions/param-secret/poll?token=query-secret');
+        const [line] = await accessLines(1);
+
+        expect(status).to.equal(201);
+        expect(line).to.include({
+          route: '/v1/cli/device-sessions/:deviceCode/poll',
+          path: '/v1/cli/device-sessions/:deviceCode/poll',
+        });
+        expect(JSON.stringify(line)).not.to.include('-secret');
+      });
+
+      it('writes a line with the path as sent for a request that matches no route', async () => {
+        const status = await call('GET', 'v1/does-not-exist/probe?token=query-secret');
         const [line] = await accessLines(1);
 
         expect(status).to.equal(404);
-        expect(line).to.include({ method: 'GET', statusCode: 404 });
-        expect(JSON.stringify(line)).not.to.include('path-secret');
+        expect(line).to.include({ method: 'GET', statusCode: 404, path: `/${contextPath}v1/does-not-exist/probe` });
+        expect(JSON.stringify(line)).not.to.include('query-secret');
       });
 
       it('writes a line for a body the parser rejects', async () => {
