@@ -97,6 +97,37 @@ describe('Subscribers under Hide - /v2/subscribers, /v1/subscribers, /v2/topics 
     expect(apiKey.data.redaction).to.equal(undefined);
   });
 
+  it("shows an Author their own subscribers, the dashboard's testers, as they are, and hides everyone else's", async () => {
+    const ownIds = [session.user._id, `novu-dashboard-web-chat:${session.user._id}`];
+    const { subscriberId: otherMembersTester } = await createSubscriber(
+      session,
+      'novu-dashboard-web-chat:other-member'
+    );
+    await signInAsAuthor(session);
+
+    for (const subscriberId of ownIds) {
+      const path = `/v2/subscribers/${encodeURIComponent(subscriberId)}`;
+      // The dashboard creates the tester as the member and saves back what it showed: nothing is masked either way.
+      await createSubscriber(session, subscriberId);
+
+      const { body } = await session.testAgent.get(path).expect(200);
+      expect(body.data).to.deep.include({ subscriberId, ...PROFILE });
+      expect(body.data.redaction).to.equal(undefined);
+
+      const { body: saved } = await session.testAgent
+        .patch(path)
+        .send({ firstName: body.data.firstName, phone: '+15550199' })
+        .expect(200);
+      expect(saved.data).to.deep.include({ subscriberId, firstName: PROFILE.firstName, phone: '+15550199' });
+    }
+
+    const { body: other } = await session.testAgent
+      .get(`/v2/subscribers/${encodeURIComponent(otherMembersTester)}`)
+      .expect(200);
+    expect(other.data).to.deep.include({ subscriberId: otherMembersTester, ...HIDDEN_PROFILE });
+    expectProfileNote(other.data.redaction);
+  });
+
   it('shows an Author the real values in Development', async () => {
     await session.switchToDevEnvironment();
     const { subscriberId } = await createSubscriber(session);

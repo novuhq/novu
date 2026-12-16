@@ -12,6 +12,7 @@ import {
   arrayOf,
   custom,
   defineRedactor,
+  exceptOwnSubscriber,
   jsonOf,
   listOf,
   pageOf,
@@ -420,6 +421,58 @@ describe('custom', () => {
 
     expect(redacted.url).toBe(`/v1/x?email=${H}&limit=${H}`);
     expect(redacted.redaction?.hidden).toEqual(['url']);
+  });
+});
+
+describe('exceptOwnSubscriber', () => {
+  const OwnProfileRedactor = exceptOwnSubscriber(ProfileRedactor);
+  const OwnActivityRedactor = defineRedactor<ActivityDto>(
+    {
+      _id: 'visible',
+      subject: DataClassEnum.MESSAGE_CONTENT,
+      payload: { block: DataClassEnum.PAYLOAD },
+      subscriber: OwnProfileRedactor,
+      raw: { block: DataClassEnum.STEP_DATA, json: true },
+    },
+    'ActivityDto'
+  );
+  const HIDE_ALL_FOR_MEMBER: RestrictedRedactionPolicy = { ...HIDE_ALL, ownSubscriberIds: ['sub-1'] };
+
+  function profile(subscriberId: string): ProfileDto {
+    return Object.assign(new ProfileDto(), { subscriberId, email: 'jane@acme.com', data: { plan: 'pro' } });
+  }
+
+  it("shows the caller's own subscriber as it is, as the response and inside one", () => {
+    expect(OwnProfileRedactor.redact(profile('sub-1'), HIDE_ALL_FOR_MEMBER)).toEqual(profile('sub-1'));
+    expect(arrayOf(OwnProfileRedactor).redact([profile('sub-1')], HIDE_ALL_FOR_MEMBER)).toEqual([profile('sub-1')]);
+    expect(OwnActivityRedactor.redact(activity(), HIDE_ALL_FOR_MEMBER).subscriber).toEqual(activity().subscriber);
+  });
+
+  it('hides what was sent to the own subscriber by its own rules', () => {
+    const redacted = OwnActivityRedactor.redact(activity(), HIDE_ALL_FOR_MEMBER);
+
+    expect(redacted.subject).toBe(H);
+    expect(redacted.payload).toEqual({ otp: H, amount: H, paid: H, note: null, items: [{ name: H }] });
+    expect(redacted.redaction).toEqual({ hidden: ['subject'], wholeBlocks: ['payload', 'raw'], filtered: [] });
+  });
+
+  it("hides another subscriber's record", () => {
+    const redacted = OwnProfileRedactor.redact(profile('sub-2'), HIDE_ALL_FOR_MEMBER);
+
+    expect(redacted).toEqual({
+      subscriberId: 'sub-2',
+      email: H,
+      data: { plan: H },
+      redaction: { hidden: ['email'], wholeBlocks: ['data'], filtered: [] },
+    });
+  });
+
+  it('reads whose record it is from the policy alone: an ID the record or the request carries elsewhere counts for nothing', () => {
+    const claimsOwnElsewhere = Object.assign(profile('sub-2'), { data: { subscriberId: 'sub-1' }, _id: 'sub-1' });
+
+    expect(OwnProfileRedactor.redact(claimsOwnElsewhere, HIDE_ALL_FOR_MEMBER).email).toBe(H);
+    expect(OwnProfileRedactor.redact(profile('SUB-1'), HIDE_ALL_FOR_MEMBER).email).toBe(H);
+    expect(OwnProfileRedactor.redact(profile('sub-1'), HIDE_ALL).email).toBe(H);
   });
 });
 

@@ -1,4 +1,4 @@
-import { defineRedactor, listOf } from '@novu/application-generic';
+import { defineRedactor, exceptOwnSubscriber, listOf } from '@novu/application-generic';
 import { DataClassEnum } from '@novu/shared';
 import {
   DeleteTopicSubscriptionsResponseDto,
@@ -6,18 +6,20 @@ import {
   SubscriptionDto,
 } from './delete-topic-subscriptions-response.dto';
 
-const SubscriberDtoRedactor = defineRedactor<SubscriberDto>(
-  {
-    _id: 'visible',
-    subscriberId: 'visible',
-    firstName: DataClassEnum.SUBSCRIBER_PROFILE,
-    lastName: DataClassEnum.SUBSCRIBER_PROFILE,
-    email: DataClassEnum.SUBSCRIBER_PROFILE,
-    avatar: DataClassEnum.SUBSCRIBER_PROFILE,
-    createdAt: 'visible',
-    updatedAt: 'visible',
-  },
-  'DeletedSubscriptionSubscriberDto'
+const SubscriberDtoRedactor = exceptOwnSubscriber(
+  defineRedactor<SubscriberDto>(
+    {
+      _id: 'visible',
+      subscriberId: 'visible',
+      firstName: DataClassEnum.SUBSCRIBER_PROFILE,
+      lastName: DataClassEnum.SUBSCRIBER_PROFILE,
+      email: DataClassEnum.SUBSCRIBER_PROFILE,
+      avatar: DataClassEnum.SUBSCRIBER_PROFILE,
+      createdAt: 'visible',
+      updatedAt: 'visible',
+    },
+    'DeletedSubscriptionSubscriberDto'
+  )
 );
 
 const SubscriptionDtoRedactor = defineRedactor<SubscriptionDto>(

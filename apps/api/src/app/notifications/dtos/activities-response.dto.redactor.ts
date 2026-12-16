@@ -1,6 +1,7 @@
 import {
   arrayOf,
   defineRedactor,
+  exceptOwnSubscriber,
   listOf,
   maskContactDetails,
   TriggerRecipientsRedactor,
@@ -32,16 +33,18 @@ export const DigestMetadataDtoRedactor = defineRedactor<DigestMetadataDto>(
   'DigestMetadataDto'
 );
 
-const ActivityNotificationSubscriberResponseDtoRedactor = defineRedactor<ActivityNotificationSubscriberResponseDto>(
-  {
-    _id: 'visible',
-    subscriberId: 'visible',
-    firstName: DataClassEnum.SUBSCRIBER_PROFILE,
-    lastName: DataClassEnum.SUBSCRIBER_PROFILE,
-    email: DataClassEnum.SUBSCRIBER_PROFILE,
-    phone: DataClassEnum.SUBSCRIBER_PROFILE,
-  },
-  'ActivityNotificationSubscriberResponseDto'
+const ActivityNotificationSubscriberResponseDtoRedactor = exceptOwnSubscriber(
+  defineRedactor<ActivityNotificationSubscriberResponseDto>(
+    {
+      _id: 'visible',
+      subscriberId: 'visible',
+      firstName: DataClassEnum.SUBSCRIBER_PROFILE,
+      lastName: DataClassEnum.SUBSCRIBER_PROFILE,
+      email: DataClassEnum.SUBSCRIBER_PROFILE,
+      phone: DataClassEnum.SUBSCRIBER_PROFILE,
+    },
+    'ActivityNotificationSubscriberResponseDto'
+  )
 );
 
 const ActivityNotificationExecutionDetailResponseDtoRedactor =

@@ -311,6 +311,32 @@ class RuleRedactor<T> extends Redactor<T> {
   }
 }
 
+/** A subscriber's record shown as it is to the member it belongs to; any other goes through `record`. */
+class OwnSubscriberRedactor<T> extends Redactor<T> {
+  constructor(private readonly record: Redactor<T>) {
+    super(record.name);
+  }
+
+  visitItem(value: RedactableValue, policy: RestrictedRedactionPolicy): RedactableValue {
+    return isOwnSubscriber(value, policy) ? value : this.record.visitItem(value, policy);
+  }
+
+  visitNested(value: RedactableValue, visit: Visit, parent?: RedactableValue): RedactableValue {
+    return isOwnSubscriber(value, visit.policy) ? value : this.record.visitNested(value, visit, parent);
+  }
+
+  reads(value: RedactableValue): boolean {
+    return this.record.reads(value);
+  }
+}
+
+/** Whether the value is the record of a subscriber that is the caller's own, by its own `subscriberId`. */
+function isOwnSubscriber(value: RedactableValue, policy: RestrictedRedactionPolicy): boolean {
+  return (
+    isRecord(value) && typeof value.subscriberId === 'string' && !!policy.ownSubscriberIds?.includes(value.subscriberId)
+  );
+}
+
 /** Stands in for the type a `defineRedactor` call left out, so its rules fail the build. */
 type MissingRedactorType = { 'Pass the type: defineRedactor<YourDto>(rules)': never };
 
@@ -363,6 +389,16 @@ export function redactorOf(rule: FieldRule<RedactableValue, unknown>, name: stri
  */
 export function jsonOf<T>(item: Redactor<T>): Redactor<string> {
   return new JsonRedactor(item, `JSON ${item.name}`);
+}
+
+/**
+ * A subscriber's record, its profile and credentials, shown as it is when it's one of the caller's own subscribers
+ * (`policy.ownSubscriberIds`) and redacted by `record` otherwise. The member's own subscribers are the ones their
+ * dashboard tests with: what they hold is the member's, not a customer's. Only the record itself: a payload, message
+ * or conversation sent to one of them keeps its own rules.
+ */
+export function exceptOwnSubscriber<T extends { subscriberId?: string | null }>(record: Redactor<T>): Redactor<T> {
+  return new OwnSubscriberRedactor(record);
 }
 
 /** A page's list field (`data: listOf(ItemRedactor)`): each element is an item with its own note. */
