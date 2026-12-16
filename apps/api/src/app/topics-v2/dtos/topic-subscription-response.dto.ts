@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RedactionNoteDto } from '@novu/application-generic';
 import { Type } from 'class-transformer';
 import { IsArray, IsOptional, ValidateNested } from 'class-validator';
 import { SubscriptionPreferenceDto } from '../../shared/dtos/subscriptions/create-subscriptions-response.dto';
@@ -93,4 +94,7 @@ export class TopicSubscriptionResponseDto {
   @Type(() => SubscriptionPreferenceDto)
   @IsOptional()
   preferences?: SubscriptionPreferenceDto[];
+
+  @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
+  redaction?: RedactionNoteDto;
 }

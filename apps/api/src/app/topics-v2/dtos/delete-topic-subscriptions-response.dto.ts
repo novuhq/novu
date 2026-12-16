@@ -1,4 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RedactionNoteDto } from '@novu/application-generic';
 import { IsOptional, IsString } from 'class-validator';
 
 export class TopicDto {
@@ -134,6 +135,9 @@ export class SubscriptionDto {
     example: '2025-04-24T05:40:21Z',
   })
   updatedAt: string;
+
+  @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
+  redaction?: RedactionNoteDto;
 }
 
 export class SubscriptionsDeleteErrorDto {

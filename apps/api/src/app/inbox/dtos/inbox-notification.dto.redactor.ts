@@ -1,0 +1,63 @@
+import { defineRedactor } from '@novu/application-generic';
+import { DataClassEnum } from '@novu/shared';
+import {
+  InboxActionDto,
+  InboxNotificationDto,
+  InboxSubscriberResponseDto,
+  RedirectDto,
+} from './inbox-notification.dto';
+
+const InboxSubscriberResponseDtoRedactor = defineRedactor<InboxSubscriberResponseDto>(
+  {
+    id: 'visible',
+    subscriberId: 'visible',
+    firstName: DataClassEnum.SUBSCRIBER_PROFILE,
+    lastName: DataClassEnum.SUBSCRIBER_PROFILE,
+    avatar: DataClassEnum.SUBSCRIBER_PROFILE,
+  },
+  'InboxSubscriberResponseDto'
+);
+
+const RedirectDtoRedactor = defineRedactor<RedirectDto>(
+  { url: DataClassEnum.MESSAGE_CONTENT, target: 'visible' },
+  'RedirectDto'
+);
+
+const InboxActionDtoRedactor = defineRedactor<InboxActionDto>(
+  { label: DataClassEnum.MESSAGE_CONTENT, isCompleted: 'visible', redirect: RedirectDtoRedactor },
+  'InboxActionDto'
+);
+
+/**
+ * Subject, body, avatar, actions, redirect and the step's `data` follow Message content; the recipient's names and
+ * avatar follow Subscriber details. Read state, timing, tags, severity and the workflow stay.
+ */
+export const InboxNotificationDtoRedactor = defineRedactor<InboxNotificationDto>(
+  {
+    id: 'visible',
+    transactionId: 'visible',
+    subject: DataClassEnum.MESSAGE_CONTENT,
+    body: DataClassEnum.MESSAGE_CONTENT,
+    avatar: DataClassEnum.MESSAGE_CONTENT,
+    primaryAction: InboxActionDtoRedactor,
+    secondaryAction: InboxActionDtoRedactor,
+    redirect: RedirectDtoRedactor,
+    data: { block: DataClassEnum.MESSAGE_CONTENT },
+    to: InboxSubscriberResponseDtoRedactor,
+    isRead: 'visible',
+    isSeen: 'visible',
+    isArchived: 'visible',
+    isSnoozed: 'visible',
+    snoozedUntil: 'visible',
+    deliveredAt: 'visible',
+    createdAt: 'visible',
+    readAt: 'visible',
+    firstSeenAt: 'visible',
+    archivedAt: 'visible',
+    channelType: 'visible',
+    tags: 'visible',
+    workflow: 'visible',
+    severity: 'visible',
+  },
+  'InboxNotificationDto'
+);
