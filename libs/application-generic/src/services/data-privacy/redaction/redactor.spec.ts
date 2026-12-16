@@ -214,6 +214,19 @@ describe('defineRedactor', () => {
     expect(redacted.redaction).toEqual({ hidden: ['subject'], wholeBlocks: [], filtered });
   });
 
+  it('hides a key named redaction below the item, which only the item itself carries as its note', () => {
+    const subscriber = Object.assign(new ProfileDto(), {
+      subscriberId: 'sub-1',
+      redaction: { secret: 'jane@acme.com' },
+    });
+    const value = activity({ subscriber });
+
+    const redacted = ActivityRedactor.redact(value, restrictedPolicy({}));
+
+    expect(redacted.subscriber).toEqual({ subscriberId: 'sub-1', redaction: { secret: H } });
+    expect(redacted.redaction).toEqual({ hidden: [], wholeBlocks: ['subscriber.redaction'], filtered: [] });
+  });
+
   it('lists no whole block for an empty object or array, which hides nothing', () => {
     const value = Object.assign(
       activity({

@@ -186,7 +186,8 @@ class ObjectRedactor<T> extends Redactor<T> {
     const copy = Object.create(Object.getPrototypeOf(value));
 
     for (const [key, field] of Object.entries(value)) {
-      if (key === REDACTION_NOTE_KEY) {
+      // The item's own note, which the engine merges into; deeper down, a `redaction` key is data like any other.
+      if (key === REDACTION_NOTE_KEY && visit.path.length === 0) {
         setOwn(copy, key, field);
         continue;
       }

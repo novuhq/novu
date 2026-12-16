@@ -165,6 +165,16 @@ describe('RequestLogResponseDtoRedactor', () => {
       });
     });
 
+    it('hides a key named redaction inside the body or a recipient, which only a response item carries as its note', () => {
+      const body = { name: 'welcome', to: { subscriberId: 'sub-1', redaction: { email: 'jane@acme.com' } } };
+
+      expect(redactBody({ ...body, redaction: { otp: '1234' } }, SUBSCRIBER_ONLY)).to.deep.equal({
+        name: 'welcome',
+        to: { subscriberId: 'sub-1', redaction: { email: H } },
+        redaction: { otp: H },
+      });
+    });
+
     it('hides step controls as a payload, and a key of the body it does not know whole', () => {
       const body = {
         name: 'welcome',
