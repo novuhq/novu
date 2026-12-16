@@ -1,6 +1,6 @@
 import type { IEnvironment } from '@novu/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   type AuditActorsQuery,
   type AuditEventsQuery,
@@ -53,7 +53,7 @@ const PREFETCHED_EVENT_STALE_MS = 60 * 1000;
 function auditEventQuery(environment: IEnvironment | undefined, organizationId: string | undefined, eventId: string) {
   return {
     queryKey: [QueryKeys.fetchAuditEvent, organizationId, eventId],
-    queryFn: () => getAuditEvent(requireEnvironment(environment), eventId),
+    queryFn: ({ signal }: { signal: AbortSignal }) => getAuditEvent(requireEnvironment(environment), eventId, signal),
     retry: false,
     // The drawer says what happened in place: that the event is gone, or a failure with Try again.
     meta: IN_PLACE_ERRORS,
@@ -82,18 +82,41 @@ export function usePrefetchAuditEvents(eventIds: Array<string | undefined>) {
   const { currentOrganization } = useAuth();
   const organizationId = currentOrganization?._id;
   const key = eventIds.filter(Boolean).join(',');
+  // The events read ahead now, so a read the drawer moved away from can tell it's no longer needed.
+  const wanted = useRef('');
 
   useEffect(() => {
     if (!currentEnvironment || !organizationId) {
       return;
     }
 
-    for (const eventId of key.split(',').filter(Boolean)) {
+    wanted.current = key;
+    const eventIdsAhead = key.split(',').filter(Boolean);
+
+    for (const eventId of eventIdsAhead) {
       void queryClient.prefetchQuery({
         ...auditEventQuery(currentEnvironment, organizationId, eventId),
         staleTime: PREFETCHED_EVENT_STALE_MS,
       });
     }
+
+    return () => {
+      wanted.current = '';
+      // Once the drawer moved on or closed, a read ahead that nothing shows stops. Checked a tick later, when the event
+      // the drawer opened is already watched, so its read goes on.
+      setTimeout(() => {
+        const stillWanted = new Set(wanted.current.split(','));
+
+        for (const eventId of eventIdsAhead) {
+          const { queryKey } = auditEventQuery(currentEnvironment, organizationId, eventId);
+          const read = queryClient.getQueryCache().find({ queryKey, exact: true });
+
+          if (!stillWanted.has(eventId) && read?.state.fetchStatus === 'fetching' && read.getObserversCount() === 0) {
+            void queryClient.cancelQueries({ queryKey, exact: true });
+          }
+        }
+      });
+    };
   }, [queryClient, currentEnvironment, organizationId, key]);
 }
 

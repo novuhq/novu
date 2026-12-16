@@ -55,9 +55,14 @@ export function getAuditEvents(
   return getV2<IAuditEventsPage>(`/audit-logs?${toAuditLogSearchParams(query)}`, { environment, signal });
 }
 
-export async function getAuditEvent(environment: IEnvironment, eventId: string): Promise<IAuditEvent> {
+export async function getAuditEvent(
+  environment: IEnvironment,
+  eventId: string,
+  signal?: AbortSignal
+): Promise<IAuditEvent> {
   const { data } = await getV2<{ data: IAuditEvent }>(`/audit-logs/${encodeURIComponent(eventId)}`, {
     environment,
+    signal,
   });
 
   return data;
