@@ -167,6 +167,68 @@ describe('Audit log: environments, variables, API keys and CLI logins #novu-v2',
       expect(one.data).not.to.have.property('relatedResourceIds');
     });
 
+    /** A layout and an email workflow that uses it, both only in Development. */
+    async function createEmailWorkflowWithLayout(name: string): Promise<void> {
+      await session()
+        .testAgent.post('/v2/layouts')
+        .send({ layoutId: `${name}-layout`, name: `${name} layout`, __source: 'dashboard' })
+        .expect(201);
+      await session()
+        .testAgent.post('/v2/workflows')
+        .send({
+          name: `${name} email`,
+          workflowId: `${name}-email`,
+          source: WorkflowCreationSourceEnum.EDITOR,
+          active: true,
+          steps: [
+            {
+              name: 'Email Step',
+              type: StepTypeEnum.EMAIL,
+              controlValues: { subject: 'Hello', body: 'Hello', layoutId: `${name}-layout` },
+            },
+          ],
+        })
+        .expect(201);
+    }
+
+    /** The publish lists the layout the workflow copied along once, by its id in Production. */
+    async function expectCopiedLayoutListed(productionId: string, name: string): Promise<void> {
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.ENVIRONMENT_PUBLISHED);
+      const layout = await new LayoutRepository().findOne(
+        { _environmentId: productionId, _organizationId: session().organization._id, identifier: `${name}-layout` },
+        '_id'
+      );
+      const published = event.details?.published as Array<Record<string, unknown>>;
+
+      expect(published.filter((item) => item.identifier === `${name}-layout`)).to.deep.equal([
+        { type: 'layout', id: layout?._id, identifier: `${name}-layout`, name: `${name} layout`, action: 'created' },
+      ]);
+      expect(published.map((item) => item.identifier)).to.include(`${name}-email`);
+      expect(event.details?.publishedCount).to.equal(published.length);
+      expect(event.relatedResourceIds).to.include(layout?._id);
+    }
+
+    it('lists the layout a published workflow copies along, by its id there, when the publish takes in just the workflow', async () => {
+      await createEmailWorkflowWithLayout('audit-copied');
+      const productionId = await productionEnvironmentId();
+
+      await session()
+        .testAgent.post(`/v2/environments/${productionId}/publish`)
+        .send({ resources: [{ resourceType: 'workflow', resourceId: 'audit-copied-email' }] })
+        .expect(200);
+
+      await expectCopiedLayoutListed(productionId, 'audit-copied');
+    });
+
+    it('lists the layout a workflow copies along once when the publish takes in everything', async () => {
+      await createEmailWorkflowWithLayout('audit-everything');
+      const productionId = await productionEnvironmentId();
+
+      await session().testAgent.post(`/v2/environments/${productionId}/publish`).send({}).expect(200);
+
+      await expectCopiedLayoutListed(productionId, 'audit-everything');
+    });
+
     describe('a Production environment locked to signed subscriber tokens', () => {
       const savedFlag = process.env.IS_SUBSCRIBER_TOKENS_ENABLED;
 
