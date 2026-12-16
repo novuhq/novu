@@ -4,8 +4,8 @@ import { ApiServiceLevelEnum, HIDDEN_VALUE, StepTypeEnum } from '@novu/shared';
 import { SubscribersService, UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import sinon from 'sinon';
+import { createSessionWithHide, signInAsAuthor, useDataPrivacyEnv } from '../../../../e2e/data-privacy-hide';
 import { ParseEventRequest } from '../../events/usecases/parse-event-request';
-import { createSessionWithHide, signInAsAuthor, useDataPrivacyEnv } from './helpers/hide';
 
 describe('Resend workflow run - event quota #novu-v2', () => {
   let originalSelfHosted: string | undefined;

@@ -8,14 +8,14 @@ import {
 import { HIDDEN_VALUE } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
-import type { RequestLogResponseDto } from '../dtos/get-requests.response.dto';
 import {
   apiKeyHeader,
   createSessionWithHide,
   type HideOptions,
   signInAsAuthor,
   useDataPrivacyEnv,
-} from './helpers/hide';
+} from '../../../../e2e/data-privacy-hide';
+import type { RequestLogResponseDto } from '../dtos/get-requests.response.dto';
 
 const H = HIDDEN_VALUE;
 

@@ -3,15 +3,12 @@ import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import {
   apiKeyHeader,
-  createHiddenSession,
-  createPushIntegration,
-  createSubscriber,
-  PROFILE,
+  createSessionWithHide,
   signInAsAuthor,
   signInAsOwner,
-  storeInAppMessage,
   useDataPrivacyEnv,
-} from './helpers/hidden-session';
+} from '../../../../e2e/data-privacy-hide';
+import { createPushIntegration, createSubscriber, PROFILE, storeInAppMessage } from './helpers/hidden-subscriber';
 
 const H = HIDDEN_VALUE;
 const HIDDEN_PROFILE = {
@@ -42,7 +39,7 @@ describe('Subscribers under Hide - /v2/subscribers, /v1/subscribers, /v2/topics 
   let session: UserSession;
 
   beforeEach(async () => {
-    session = await createHiddenSession();
+    session = await createSessionWithHide();
   });
 
   it('shows an Author a subscriber with the profile and custom data hidden, keys and IDs kept', async () => {
@@ -174,7 +171,7 @@ describe('Subscribers under Hide - /v2/subscribers, /v1/subscribers, /v2/topics 
   });
 
   it('hides each class on its own: with Subscriber details unchecked, names stay and content is hidden', async () => {
-    const contentOnly = await createHiddenSession({ payload: 'off', messageContent: true, subscriber: false });
+    const contentOnly = await createSessionWithHide({ payload: 'off', messageContent: true, subscriber: false });
     const subscriber = await createSubscriber(contentOnly);
     await storeInAppMessage(contentOnly, subscriber);
     await signInAsAuthor(contentOnly);

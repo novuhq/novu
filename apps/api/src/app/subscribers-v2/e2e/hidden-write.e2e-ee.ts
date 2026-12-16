@@ -2,14 +2,12 @@ import { HIDDEN_VALUE, PushProviderIdEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import {
-  createHiddenSession,
-  createPushIntegration,
-  createSubscriber,
-  PROFILE,
+  createSessionWithHide,
   signInAsAuthor,
   signInAsOwner,
   useDataPrivacyEnv,
-} from './helpers/hidden-session';
+} from '../../../../e2e/data-privacy-hide';
+import { createPushIntegration, createSubscriber, PROFILE } from './helpers/hidden-subscriber';
 
 const H = HIDDEN_VALUE;
 
@@ -22,7 +20,7 @@ describe('Saving masked subscriber values under Hide - /v2/subscribers, /v1/subs
   let session: UserSession;
 
   beforeEach(async () => {
-    session = await createHiddenSession();
+    session = await createSessionWithHide();
   });
 
   async function readAsOwner(subscriberId: string) {

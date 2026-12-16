@@ -1,13 +1,13 @@
-import {
-  ALL_PERMISSIONS,
-  ApiServiceLevelEnum,
-  ENDPOINT_TYPES,
-  HIDDEN_VALUE,
-  MemberRoleEnum,
-  ROLE_PERMISSIONS,
-} from '@novu/shared';
+import { ENDPOINT_TYPES, HIDDEN_VALUE } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
+import {
+  apiKeyHeader,
+  createSessionWithHide,
+  signInAsAuthor,
+  signInAsOwner,
+  useDataPrivacyEnv,
+} from '../../../../e2e/data-privacy-hide';
 import {
   createSlackIntegration,
   createSubscribersService,
@@ -18,56 +18,14 @@ const H = HIDDEN_VALUE;
 const WEBHOOK_URL = 'https://hooks.example.com/maya-secret';
 const ACCESS_TOKEN = 'xoxb-maya-secret';
 
-/**
- * Hide applies in Production for members without `org:settings:read`, while Data privacy is on: Enterprise loaded,
- * the rollout flag, an Enterprise organization and RBAC. Each test starts in Production with Hide on, signed in as the
- * Owner who turned it on.
- */
+/** Each test starts in Production with Hide on, signed in as the Owner who turned it on. */
 describe('Channel credentials under Hide - /channel-endpoints, /channel-connections #novu-v2', () => {
-  const savedEnv = {
-    NOVU_ENTERPRISE: process.env.NOVU_ENTERPRISE,
-    IS_SELF_HOSTED: process.env.IS_SELF_HOSTED,
-    IS_DATA_PRIVACY_ENABLED: process.env.IS_DATA_PRIVACY_ENABLED,
-    IS_RBAC_ENABLED: process.env.IS_RBAC_ENABLED,
-  };
+  useDataPrivacyEnv();
   let session: UserSession;
 
   beforeEach(async () => {
-    process.env.NOVU_ENTERPRISE = 'true';
-    delete process.env.IS_SELF_HOSTED;
-    process.env.IS_DATA_PRIVACY_ENABLED = 'true';
-    process.env.IS_RBAC_ENABLED = 'true';
-
-    session = new UserSession();
-    await session.initialize();
-    await session.updateOrganizationServiceLevel(ApiServiceLevelEnum.ENTERPRISE);
-    await session.switchToProdEnvironment();
-    await session.testAgent
-      .patch('/v1/organizations/settings/data-privacy')
-      .send({ hide: { enabled: true } })
-      .expect(200);
+    session = await createSessionWithHide();
   });
-
-  afterEach(() => {
-    for (const [name, value] of Object.entries(savedEnv)) {
-      if (value === undefined) {
-        delete process.env[name];
-      } else {
-        process.env[name] = value;
-      }
-    }
-  });
-
-  function signInAsAuthor() {
-    return session.updateEETokenClaims({
-      org_role: MemberRoleEnum.AUTHOR,
-      org_permissions: ROLE_PERMISSIONS[MemberRoleEnum.AUTHOR],
-    });
-  }
-
-  function signInAsOwner() {
-    return session.updateEETokenClaims({ org_role: MemberRoleEnum.OWNER, org_permissions: ALL_PERMISSIONS });
-  }
 
   /** A webhook endpoint and a Slack connection for one subscriber, created by the Owner in the current environment. */
   async function seedCredentials() {
@@ -102,7 +60,7 @@ describe('Channel credentials under Hide - /channel-endpoints, /channel-connecti
   }
 
   async function readAsOwner(path: string) {
-    await signInAsOwner();
+    await signInAsOwner(session);
     const { body } = await session.testAgent.get(path).expect(200);
 
     return body.data;
@@ -110,7 +68,7 @@ describe('Channel credentials under Hide - /channel-endpoints, /channel-connecti
 
   it('shows an Author each endpoint and connection with its credentials hidden, keys and IDs kept', async () => {
     const { endpointId, connectionId, subscriberId } = await seedCredentials();
-    await signInAsAuthor();
+    await signInAsAuthor(session);
 
     const { body: endpoint } = await session.testAgent.get(`/v1/channel-endpoints/${endpointId}`).expect(200);
     expect(endpoint.data).to.deep.include({
@@ -152,10 +110,9 @@ describe('Channel credentials under Hide - /channel-endpoints, /channel-connecti
     expect(ownerView.data.endpoint).to.deep.equal({ url: WEBHOOK_URL });
     expect(ownerView.data).to.not.have.property('redaction');
 
-    const apiKey = `ApiKey ${session.environment.apiKeys[0].key}`;
     const { body: apiKeyView } = await session.testAgent
       .get(`/v1/channel-connections/${connectionId}`)
-      .set('Authorization', apiKey)
+      .set('Authorization', apiKeyHeader(session))
       .expect(200);
     expect(apiKeyView.data.auth).to.deep.equal({ accessToken: ACCESS_TOKEN });
     expect(apiKeyView.data.workspace.name).to.equal('Acme HQ');
@@ -164,7 +121,7 @@ describe('Channel credentials under Hide - /channel-endpoints, /channel-connecti
   it('shows an Author the real credentials in Development', async () => {
     await session.switchToDevEnvironment();
     const { endpointId, connectionId } = await seedCredentials();
-    await signInAsAuthor();
+    await signInAsAuthor(session);
 
     const { body: endpoint } = await session.testAgent.get(`/v1/channel-endpoints/${endpointId}`).expect(200);
     expect(endpoint.data.endpoint).to.deep.equal({ url: WEBHOOK_URL });
@@ -175,7 +132,7 @@ describe('Channel credentials under Hide - /channel-endpoints, /channel-connecti
 
   it('keeps the stored credentials when an Author saves back the hidden values', async () => {
     const { endpointId, connectionId } = await seedCredentials();
-    await signInAsAuthor();
+    await signInAsAuthor(session);
 
     const { body: updatedEndpoint } = await session.testAgent
       .patch(`/v1/channel-endpoints/${endpointId}`)
@@ -196,7 +153,7 @@ describe('Channel credentials under Hide - /channel-endpoints, /channel-connecti
 
   it('saves the new value an Author types in place of a hidden one', async () => {
     const { endpointId } = await seedCredentials();
-    await signInAsAuthor();
+    await signInAsAuthor(session);
 
     await session.testAgent
       .patch(`/v1/channel-endpoints/${endpointId}`)
@@ -222,7 +179,7 @@ describe('Channel credentials under Hide - /channel-endpoints, /channel-connecti
       })
       .expect(201);
     const endpointId = created.data.identifier as string;
-    await signInAsAuthor();
+    await signInAsAuthor(session);
 
     const { body } = await session.testAgent
       .patch(`/v1/channel-endpoints/${endpointId}`)
@@ -237,7 +194,7 @@ describe('Channel credentials under Hide - /channel-endpoints, /channel-connecti
 
   it('refuses an Author’s update with a hidden value where nothing is stored', async () => {
     const { endpointId } = await seedCredentials();
-    await signInAsAuthor();
+    await signInAsAuthor(session);
 
     const { body } = await session.testAgent
       .patch(`/v1/channel-endpoints/${endpointId}`)
@@ -248,7 +205,7 @@ describe('Channel credentials under Hide - /channel-endpoints, /channel-connecti
 
   it('refuses an Author’s create that sends a hidden value, since nothing is stored to restore it from', async () => {
     const { subscriberId, integrationIdentifier } = await seedCredentials();
-    await signInAsAuthor();
+    await signInAsAuthor(session);
 
     const { body: endpoint } = await session.testAgent
       .post('/v1/channel-endpoints')

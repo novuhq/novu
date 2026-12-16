@@ -10,18 +10,21 @@ import {
   SubscriberRepository,
 } from '@novu/dal';
 import {
-  ALL_PERMISSIONS,
-  ApiServiceLevelEnum,
   ChannelTypeEnum,
   ChatProviderIdEnum,
   HIDDEN_VALUE,
   HumanInteractionKindEnum,
   HumanInteractionStatusEnum,
-  MemberRoleEnum,
-  ROLE_PERMISSIONS,
 } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
+import {
+  apiKeyHeader,
+  createSessionWithHide,
+  signInAsAuthor,
+  signInAsOwner,
+  useDataPrivacyEnv,
+} from '../../../../e2e/data-privacy-hide';
 
 const H = HIDDEN_VALUE;
 const SUBJECT = 'Refund for order 1234';
@@ -36,58 +39,16 @@ const conversationActivityRepository = new ConversationActivityRepository();
 const humanInteractionRepository = new HumanInteractionRepository();
 
 /**
- * Hide applies in Production for members without `org:settings:read`, while Data privacy is on: Enterprise loaded,
- * the rollout flag, an Enterprise organization and RBAC. Each test starts in Production with Hide on, signed in as the
- * Owner who turned it on. The relay's thread, message and answered question are stored directly: delivering them
- * through a chat app isn't what these tests are about.
+ * Each test starts in Production with Hide on, signed in as the Owner who turned it on. The relay's thread, message
+ * and answered question are stored directly: delivering them through a chat app isn't what these tests are about.
  */
 describe('Human relay under Hide - /human/inbox, /human/interactions, /human/contacts #novu-v2', () => {
-  const savedEnv = {
-    NOVU_ENTERPRISE: process.env.NOVU_ENTERPRISE,
-    IS_SELF_HOSTED: process.env.IS_SELF_HOSTED,
-    IS_DATA_PRIVACY_ENABLED: process.env.IS_DATA_PRIVACY_ENABLED,
-    IS_RBAC_ENABLED: process.env.IS_RBAC_ENABLED,
-    IS_CONVERSATIONAL_AGENTS_ENABLED: process.env.IS_CONVERSATIONAL_AGENTS_ENABLED,
-  };
+  useDataPrivacyEnv({ IS_CONVERSATIONAL_AGENTS_ENABLED: 'true' });
   let session: UserSession;
 
   beforeEach(async () => {
-    process.env.NOVU_ENTERPRISE = 'true';
-    delete process.env.IS_SELF_HOSTED;
-    process.env.IS_DATA_PRIVACY_ENABLED = 'true';
-    process.env.IS_RBAC_ENABLED = 'true';
-    process.env.IS_CONVERSATIONAL_AGENTS_ENABLED = 'true';
-
-    session = new UserSession();
-    await session.initialize();
-    await session.updateOrganizationServiceLevel(ApiServiceLevelEnum.ENTERPRISE);
-    await session.switchToProdEnvironment();
-    await session.testAgent
-      .patch('/v1/organizations/settings/data-privacy')
-      .send({ hide: { enabled: true } })
-      .expect(200);
+    session = await createSessionWithHide();
   });
-
-  afterEach(() => {
-    for (const [name, value] of Object.entries(savedEnv)) {
-      if (value === undefined) {
-        delete process.env[name];
-      } else {
-        process.env[name] = value;
-      }
-    }
-  });
-
-  function signInAsAuthor() {
-    return session.updateEETokenClaims({
-      org_role: MemberRoleEnum.AUTHOR,
-      org_permissions: ROLE_PERMISSIONS[MemberRoleEnum.AUTHOR],
-    });
-  }
-
-  function signInAsOwner() {
-    return session.updateEETokenClaims({ org_role: MemberRoleEnum.OWNER, org_permissions: ALL_PERMISSIONS });
-  }
 
   /**
    * The relay with Maya as a contact, a Slack thread she wrote in with a stranger, and a question she answered, in
@@ -175,7 +136,7 @@ describe('Human relay under Hide - /human/inbox, /human/interactions, /human/con
 
   it('shows an Author the inbox with what was written and who wrote it hidden, IDs and states kept', async () => {
     const { contactId, threadId } = await seedRelay();
-    await signInAsAuthor();
+    await signInAsAuthor(session);
 
     const list = await get('/v1/human/inbox', { tab: 'all' });
     const [thread] = list.data;
@@ -208,7 +169,7 @@ describe('Human relay under Hide - /human/inbox, /human/interactions, /human/con
 
   it('shows an Author each contact with their details hidden, the subscriber ID kept', async () => {
     const { contactId } = await seedRelay();
-    await signInAsAuthor();
+    await signInAsAuthor(session);
 
     const contacts = await get('/v1/human/contacts');
     const maya = contacts.data.find((contact) => contact.id === contactId);
@@ -228,7 +189,7 @@ describe('Human relay under Hide - /human/inbox, /human/interactions, /human/con
 
   it('shows an Author each interaction with the question and the answer hidden, the recipients kept', async () => {
     const { contactId, interactionId } = await seedRelay();
-    await signInAsAuthor();
+    await signInAsAuthor(session);
 
     const { data: interaction } = await get(`/v1/human/interactions/${interactionId}`);
     expect(interaction).to.deep.include({ id: interactionId, to: [contactId], content: { cardChrome: { title: H } } });
@@ -246,7 +207,7 @@ describe('Human relay under Hide - /human/inbox, /human/interactions, /human/con
 
   it('refuses an Author’s inbox search while Hide covers what it searches, and lets the Owner search', async () => {
     const { threadId } = await seedRelay();
-    await signInAsAuthor();
+    await signInAsAuthor(session);
 
     const { body: listRefused } = await session.testAgent
       .get('/v1/human/inbox')
@@ -256,7 +217,7 @@ describe('Human relay under Hide - /human/inbox, /human/interactions, /human/con
     await session.testAgent.get('/v1/human/inbox/counts').query({ search: 'refund' }).expect(403);
     await session.testAgent.get('/v1/human/inbox/counts').expect(200);
 
-    await signInAsOwner();
+    await signInAsOwner(session);
     const found = await get('/v1/human/inbox', { tab: 'all', search: 'refund' });
     expect(found.data.map((thread) => thread.id)).to.deep.equal([threadId]);
   });
@@ -271,13 +232,13 @@ describe('Human relay under Hide - /human/inbox, /human/interactions, /human/con
 
     const res = await session.testAgent
       .get(`/v1/human/contacts/${contactId}`)
-      .set('Authorization', `ApiKey ${session.environment.apiKeys[0].key}`)
+      .set('Authorization', apiKeyHeader(session))
       .expect(200);
     expect(res.body.data).to.deep.include({ firstName: 'Maya', email: 'maya@example.com', data: { role: 'CFO' } });
 
     const { body: thread } = await session.testAgent
       .get(`/v1/human/inbox/${threadId}`)
-      .set('Authorization', `ApiKey ${session.environment.apiKeys[0].key}`)
+      .set('Authorization', apiKeyHeader(session))
       .expect(200);
     expect(thread.data.messages.map((message) => message.text)).to.deep.equal([MESSAGE]);
   });
@@ -285,7 +246,7 @@ describe('Human relay under Hide - /human/inbox, /human/interactions, /human/con
   it('shows an Author the real values in Development', async () => {
     await session.switchToDevEnvironment();
     const { contactId, threadId } = await seedRelay();
-    await signInAsAuthor();
+    await signInAsAuthor(session);
 
     const list = await get('/v1/human/inbox', { tab: 'all', search: 'refund' });
     expect(list.data.map((thread) => thread.id)).to.deep.equal([threadId]);

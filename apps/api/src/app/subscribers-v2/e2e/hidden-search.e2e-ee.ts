@@ -4,12 +4,11 @@ import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import {
   apiKeyHeader,
-  createHiddenSession,
-  createSubscriber,
-  PROFILE,
+  createSessionWithHide,
   signInAsAuthor,
   useDataPrivacyEnv,
-} from './helpers/hidden-session';
+} from '../../../../e2e/data-privacy-hide';
+import { createSubscriber, PROFILE } from './helpers/hidden-subscriber';
 
 /**
  * An Author can't find a subscriber by a value Hide masks from them, so searching by email, phone or name is refused;
@@ -21,7 +20,7 @@ describe('Searching subscribers under Hide - /v2/subscribers #novu-v2', () => {
   let subscriberId: string;
 
   beforeEach(async () => {
-    session = await createHiddenSession();
+    session = await createSessionWithHide();
     ({ subscriberId } = await createSubscriber(session));
   });
 

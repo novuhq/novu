@@ -7,6 +7,11 @@ import {
 } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 
+/*
+ * Hide applies in Production to members without `org:settings:read`, while Data privacy is on: Enterprise loaded, the
+ * rollout flag, an Enterprise organization on Cloud and RBAC. These helpers set that up for the `*-hidden` E2E specs.
+ */
+
 const SETTINGS_PATH = '/v1/organizations/settings/data-privacy';
 
 /** Data privacy is available: Enterprise loaded, the rollout flag and RBAC, on Cloud. */
@@ -20,7 +25,7 @@ export type HideOptions = Partial<Omit<DataPrivacySettings['hide'], 'enabled'>>;
 
 /**
  * Makes Data privacy available for each test of the suite, with any other flags the suite needs, and puts the
- * process environment back after each test.
+ * process environment back after each test. Call it before the `beforeEach` that creates the session.
  */
 export function useDataPrivacyEnv(flags: Record<string, string> = {}): void {
   const env = { ...DATA_PRIVACY_ENV, ...flags };

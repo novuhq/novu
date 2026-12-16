@@ -24,7 +24,7 @@ import {
   signInAsAuthor,
   signInAsOwner,
   useDataPrivacyEnv,
-} from './helpers/hide';
+} from '../../../../e2e/data-privacy-hide';
 
 const H = HIDDEN_VALUE;
 const PAYLOAD = { otp: '1234', orderId: 'A-1' };
