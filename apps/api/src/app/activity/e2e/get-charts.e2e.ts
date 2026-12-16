@@ -3,6 +3,7 @@ import { ApiServiceLevelEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import { addDays, startOfDay, subDays } from 'date-fns';
+import { Types } from 'mongoose';
 import { ReportTypeEnum } from '../dtos/shared.dto';
 
 const WORKFLOW_RUN_COUNT_TABLE = 'workflow_run_count';
@@ -110,6 +111,66 @@ describe('Activity - /activity/charts (GET) workflow run charts #novu-v2', () =>
 
     expect(data[ReportTypeEnum.WORKFLOW_RUNS_METRIC]).to.deep.equal({ currentPeriod: 0, previousPeriod: 0 });
     expect(data[ReportTypeEnum.WORKFLOW_RUNS_COUNT]).to.deep.equal({ count: 0 });
+  });
+
+  it("filters the workflow run charts by workflow, through the workflow's trigger identifier", async () => {
+    const workflow = await session.createTemplate();
+    const triggerIdentifier = workflow.triggers[0].identifier;
+    const now = new Date();
+
+    await insertCounts([
+      { date: now, eventType: 'workflow_run_status_processing', triggerIdentifier, count: 2 },
+      { date: now, eventType: 'workflow_run_status_completed', triggerIdentifier, count: 2 },
+      { date: subDays(now, 4), eventType: 'workflow_run_status_processing', triggerIdentifier, count: 1 },
+      { date: now, eventType: 'workflow_run_status_processing', triggerIdentifier: 'wf-other', count: 5 },
+      { date: now, eventType: 'workflow_run_status_completed', triggerIdentifier: 'wf-other', count: 5 },
+    ]);
+
+    const data = await getCharts(
+      [ReportTypeEnum.WORKFLOW_RUNS_METRIC, ReportTypeEnum.WORKFLOW_RUNS_TREND, ReportTypeEnum.WORKFLOW_BY_VOLUME],
+      `&workflowIds[]=${workflow._id}`
+    );
+
+    expect(data[ReportTypeEnum.WORKFLOW_RUNS_METRIC]).to.deep.equal({ currentPeriod: 2, previousPeriod: 1 });
+    expect(data[ReportTypeEnum.WORKFLOW_BY_VOLUME]).to.deep.equal([{ workflowName: workflow.name, count: 2 }]);
+
+    const trend = data[ReportTypeEnum.WORKFLOW_RUNS_TREND] as Array<{ timestamp: string; completed: number }>;
+    expect(trend.find((point) => point.timestamp === utcDay(now))).to.include({ processing: 2, completed: 2 });
+  });
+
+  it("keeps a deleted workflow's runs in the charts filtered by it", async () => {
+    const workflow = await session.createTemplate();
+    const triggerIdentifier = workflow.triggers[0].identifier;
+
+    await insertCounts([
+      { date: new Date(), eventType: 'workflow_run_status_processing', triggerIdentifier, count: 3 },
+    ]);
+    await session.testAgent.delete(`/v2/workflows/${workflow._id}`).expect(204);
+
+    const data = await getCharts(
+      [ReportTypeEnum.WORKFLOW_RUNS_METRIC, ReportTypeEnum.WORKFLOW_BY_VOLUME],
+      `&workflowIds[]=${workflow._id}`
+    );
+
+    expect(data[ReportTypeEnum.WORKFLOW_RUNS_METRIC]).to.deep.equal({ currentPeriod: 3, previousPeriod: 0 });
+    expect(data[ReportTypeEnum.WORKFLOW_BY_VOLUME]).to.deep.equal([{ workflowName: triggerIdentifier, count: 3 }]);
+  });
+
+  it("shows no workflow runs for a workflow filter that matches none of the environment's workflows", async () => {
+    await insertCounts([
+      { date: new Date(), eventType: 'workflow_run_status_processing', triggerIdentifier: 'wf-a', count: 4 },
+    ]);
+
+    const data = await getCharts(
+      [ReportTypeEnum.WORKFLOW_RUNS_METRIC, ReportTypeEnum.WORKFLOW_RUNS_TREND, ReportTypeEnum.WORKFLOW_BY_VOLUME],
+      `&workflowIds[]=${new Types.ObjectId().toString()}`
+    );
+
+    expect(data[ReportTypeEnum.WORKFLOW_RUNS_METRIC]).to.deep.equal({ currentPeriod: 0, previousPeriod: 0 });
+    expect(data[ReportTypeEnum.WORKFLOW_BY_VOLUME]).to.deep.equal([]);
+
+    const trend = data[ReportTypeEnum.WORKFLOW_RUNS_TREND] as Array<{ processing: number }>;
+    expect(trend.every((point) => point.processing === 0)).to.equal(true);
   });
 
   it('counts from notifications when a granular filter is set', async () => {

@@ -1,12 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { InstrumentUsecase, PinoLogger, WorkflowRunCountRepository } from '@novu/application-generic';
+import { NotificationTemplateRepository } from '@novu/dal';
 import { WorkflowRunsTrendDataPointDto } from '../../dtos/get-charts.response.dto';
+import { getWorkflowTriggerIdentifiers } from '../../shared/workflow-trigger-identifiers';
 import { BuildWorkflowRunsTrendChartCommand } from './build-workflow-runs-trend-chart.command';
 
 @Injectable()
 export class BuildWorkflowRunsTrendChart {
   constructor(
     private workflowRunCountRepository: WorkflowRunCountRepository,
+    private notificationTemplateRepository: NotificationTemplateRepository,
     private logger: PinoLogger
   ) {
     this.logger.setContext(BuildWorkflowRunsTrendChart.name);
@@ -14,14 +17,24 @@ export class BuildWorkflowRunsTrendChart {
 
   @InstrumentUsecase()
   async execute(command: BuildWorkflowRunsTrendChartCommand): Promise<WorkflowRunsTrendDataPointDto[]> {
-    const { environmentId, organizationId, startDate, endDate } = command;
+    const { environmentId, organizationId, startDate, endDate, workflowIds } = command;
 
-    const workflowRuns = await this.workflowRunCountRepository.getWorkflowRunsTrendData(
+    const workflowIdentifiers = await getWorkflowTriggerIdentifiers(
+      this.notificationTemplateRepository,
       environmentId,
-      organizationId,
-      startDate,
-      endDate
+      workflowIds
     );
+
+    const workflowRuns =
+      workflowIdentifiers?.length === 0
+        ? []
+        : await this.workflowRunCountRepository.getWorkflowRunsTrendData(
+            environmentId,
+            organizationId,
+            startDate,
+            endDate,
+            workflowIdentifiers
+          );
 
     const dataByDate = new Map<string, WorkflowRunsTrendDataPointDto>();
 
