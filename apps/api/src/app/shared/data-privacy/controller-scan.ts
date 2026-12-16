@@ -11,10 +11,22 @@ import * as ts from 'typescript';
 const API_ROOT = path.resolve(__dirname, '../../../..');
 const REPO_ROOT = path.resolve(API_ROOT, '../..');
 const API_SOURCE_DIR = path.join(API_ROOT, 'src');
-/** The Enterprise API (`.source/api`), present in Enterprise checkouts only. */
-const ENTERPRISE_SOURCE_DIR = path.join(REPO_ROOT, '.source/api/src');
+/** The Enterprise packages (`.source`), present in Enterprise checkouts only. */
+const ENTERPRISE_DIR = path.join(REPO_ROOT, '.source');
 /** Where the built `@novu/application-generic` declares the redactors it exports. */
 const APPLICATION_GENERIC_BUILD_DIR = path.join(REPO_ROOT, 'libs/application-generic/build');
+/** The engine's declarations, which every program that marks or redacts a route reads. */
+const REDACTOR_DECLARATIONS = path.join('services', 'data-privacy', 'redaction', 'redactor.d.ts');
+
+const SUBSCRIBER_JWT = 'subscriber JWT, a subscriber reads their own data';
+
+/** Controllers whose routes return and search customer data unmasked on purpose, with the reason. */
+export const EXEMPT_CONTROLLERS: Record<string, string> = {
+  'apps/api/src/app/inbox/inbox.controller.ts': SUBSCRIBER_JWT,
+  'apps/api/src/app/inbox/inbox.topic.controller.ts': SUBSCRIBER_JWT,
+  'apps/api/src/app/widgets/widgets.controller.ts': SUBSCRIBER_JWT,
+  'apps/api/src/app/agents/web-chat/web-chat.controller.ts': SUBSCRIBER_JWT,
+};
 
 const HTTP_METHOD_DECORATORS = new Set(['Get', 'Post', 'Put', 'Patch', 'Delete', 'Options', 'Head', 'All', 'Search']);
 /** How far into a route's response the check looks for a DTO with a redactor: the response, then three levels of fields. */
@@ -38,11 +50,11 @@ export type ControllerScan = {
 };
 
 /**
- * The controller files of the API, and of the Enterprise API when it's checked out: the Community build has no
- * `.source`, so its check covers the API alone.
+ * The controller files of the API, and of every Enterprise package when they're checked out: the Community build has
+ * no `.source`, so its check covers the API alone.
  */
 export function findControllerFiles(): string[] {
-  return [API_SOURCE_DIR, ENTERPRISE_SOURCE_DIR].filter(existsSync).flatMap((dir) => listFiles(dir, '.controller.ts'));
+  return findSourceDirs().flatMap((dir) => listFiles(dir, '.controller.ts'));
 }
 
 /**
@@ -50,7 +62,19 @@ export function findControllerFiles(): string[] {
  * forgot, so they're read on their own too.
  */
 export function findRedactorFiles(): string[] {
-  return [API_SOURCE_DIR, ENTERPRISE_SOURCE_DIR].filter(existsSync).flatMap((dir) => listFiles(dir, '.redactor.ts'));
+  return findSourceDirs().flatMap((dir) => listFiles(dir, '.redactor.ts'));
+}
+
+/** `apps/api/src`, and `.source/<package>/src` for each Enterprise package checked out. */
+export function findSourceDirs(): string[] {
+  const enterpriseDirs = existsSync(ENTERPRISE_DIR)
+    ? readdirSync(ENTERPRISE_DIR, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => path.join(ENTERPRISE_DIR, entry.name, 'src'))
+        .filter(existsSync)
+    : [];
+
+  return [API_SOURCE_DIR, ...enterpriseDirs];
 }
 
 const scans = new Map<string, ControllerScan>();
@@ -69,6 +93,8 @@ export function scanControllers(controllerFiles: string[], extraFiles: string[] 
     rootNames: [...controllerFiles, ...extraFiles],
     options: { ...options, noEmit: true },
   });
+  assertEngineDeclarationsRead(program);
+
   const checker = program.getTypeChecker();
   const controllerSet = new Set(controllerFiles.map((file) => path.resolve(file)));
   const routes = program
@@ -92,6 +118,26 @@ export function getDecoratorName(decorator: ts.Decorator): string {
   const expression = ts.isCallExpression(decorator.expression) ? decorator.expression.expression : decorator.expression;
 
   return ts.isPropertyAccessExpression(expression) ? expression.name.text : expression.getText();
+}
+
+/**
+ * Refuses to check against a missing or older build of `@novu/application-generic`: the redactors it exports would go
+ * unseen, and every route would pass.
+ */
+function assertEngineDeclarationsRead(program: ts.Program): void {
+  const engineRead = program
+    .getSourceFiles()
+    .some(
+      (sourceFile) =>
+        path.resolve(sourceFile.fileName).startsWith(APPLICATION_GENERIC_BUILD_DIR) &&
+        sourceFile.fileName.endsWith(REDACTOR_DECLARATIONS)
+    );
+
+  if (!engineRead) {
+    throw new Error(
+      `The controllers didn't resolve the redaction engine in ${toRepoPath(APPLICATION_GENERIC_BUILD_DIR)}: build @novu/application-generic first.`
+    );
+  }
 }
 
 /** The repository-relative path, so violations read the same on every machine. */
@@ -176,7 +222,9 @@ function collectRedactedTypes(program: ts.Program, checker: ts.TypeChecker): Map
 
 /**
  * The name of the first type with a redactor that a route's response reaches: the response itself (unwrapped from
- * promises, arrays and unions) or a field of it, up to three levels down. Third-party types aren't walked.
+ * promises, arrays and unions) or a field of it, up to three levels down. A type with a field declared in a type
+ * with a redactor reaches it too, which covers a subclass and a `Partial` or `Pick` of it. Third-party types aren't
+ * walked.
  */
 export function findRedactedTypeInResponse(scan: ControllerScan, route: ControllerRoute): string | undefined {
   const { checker, redactedTypes } = scan;
@@ -193,36 +241,76 @@ export function findRedactedTypeInResponse(scan: ControllerScan, route: Controll
     }
     visited.set(type, depth);
 
-    if (type.isUnionOrIntersection()) {
-      return firstDefined(type.types, (member) => reach(member, depth));
+    const parts = unwrap(checker, type);
+    if (parts) {
+      return firstDefined(parts, (part) => reach(part, depth));
     }
 
-    const awaited = checker.getAwaitedType(type);
-    if (awaited && awaited !== type) {
-      return reach(awaited, depth);
-    }
-
-    if (checker.isArrayType(type) || checker.isTupleType(type)) {
-      return firstDefined(checker.getTypeArguments(type as ts.TypeReference), (element) => reach(element, depth));
-    }
-
-    const symbol = type.aliasSymbol ?? type.getSymbol();
-    const redacted = symbol && redactedTypes.get(symbol);
-    if (redacted) {
-      return redacted;
-    }
-
-    if (depth === 0 || !(type.flags & ts.TypeFlags.Object) || isThirdParty(type)) {
+    if (!(type.flags & ts.TypeFlags.Object)) {
       return undefined;
     }
 
-    const fieldTypes = checker.getPropertiesOfType(type).map((property) => checker.getTypeOfSymbol(property));
+    const properties = checker.getPropertiesOfType(type);
+    const redacted = getRedactedTypeName(checker, redactedTypes, type, properties);
+    if (redacted || depth === 0 || isThirdParty(type)) {
+      return redacted;
+    }
+
+    const fieldTypes = properties.map((property) => checker.getTypeOfSymbol(property));
     const indexType = type.getStringIndexType();
 
     return firstDefined(indexType ? [...fieldTypes, indexType] : fieldTypes, (field) => reach(field, depth - 1));
   };
 
   return reach(checker.getReturnTypeOfSignature(signature), RESPONSE_DEPTH);
+}
+
+/** What a type stands for when it wraps others: a union's members, a promise's value, an array's elements. */
+function unwrap(checker: ts.TypeChecker, type: ts.Type): readonly ts.Type[] | undefined {
+  if (type.isUnionOrIntersection()) {
+    return type.types;
+  }
+
+  const awaited = checker.getAwaitedType(type);
+  if (awaited && awaited !== type) {
+    return [awaited];
+  }
+
+  if (checker.isArrayType(type) || checker.isTupleType(type)) {
+    return checker.getTypeArguments(type as ts.TypeReference);
+  }
+
+  return undefined;
+}
+
+/** The type with a redactor that this type is, or that declares one of its fields. */
+function getRedactedTypeName(
+  checker: ts.TypeChecker,
+  redactedTypes: Map<ts.Symbol, string>,
+  type: ts.Type,
+  properties: ts.Symbol[]
+): string | undefined {
+  const symbol = type.aliasSymbol ?? type.getSymbol();
+  const redacted = symbol && redactedTypes.get(symbol);
+
+  return (
+    redacted ||
+    firstDefined(properties, (property) => {
+      const owner = getDeclaringType(checker, property);
+
+      return owner && redactedTypes.get(owner);
+    })
+  );
+}
+
+/** The class, interface or type alias a property is declared in. */
+function getDeclaringType(checker: ts.TypeChecker, property: ts.Symbol): ts.Symbol | undefined {
+  const owner = property.declarations?.[0]?.parent;
+  const named = owner && ts.isTypeLiteralNode(owner) && ts.isTypeAliasDeclaration(owner.parent) ? owner.parent : owner;
+  const isNamed =
+    named && (ts.isClassDeclaration(named) || ts.isInterfaceDeclaration(named) || ts.isTypeAliasDeclaration(named));
+
+  return isNamed && named.name ? checker.getSymbolAtLocation(named.name) : undefined;
 }
 
 function isThirdParty(type: ts.Type): boolean {

@@ -2,6 +2,10 @@ import { ClassSerializerInterceptor, Controller, Get, UseInterceptors } from '@n
 import { arrayOf, SensitiveResource } from '@novu/application-generic';
 import { FixtureProfileDto, FixtureProfileRedactor } from './profile.redactor.fixture';
 
+class FixtureWiderProfileDto extends FixtureProfileDto {
+  phone?: string;
+}
+
 /** Routes the route check must flag, and routes it must let through. Never mounted. */
 @Controller('fixture-profiles')
 export class FixtureSensitiveRoutesController {
@@ -23,6 +27,16 @@ export class FixtureSensitiveRoutesController {
   @Get('unmarked-nested')
   unmarkedNested(): Promise<{ outer: { middle: { inner: FixtureProfileDto | null } } }> {
     return Promise.resolve({ outer: { middle: { inner: null } } });
+  }
+
+  @Get('unmarked-subclass')
+  unmarkedSubclass(): Promise<FixtureWiderProfileDto> {
+    return Promise.resolve(new FixtureWiderProfileDto());
+  }
+
+  @Get('unmarked-partial')
+  unmarkedPartial(): Partial<FixtureProfileDto> {
+    return {};
   }
 
   @Get('interceptor-after-redaction')

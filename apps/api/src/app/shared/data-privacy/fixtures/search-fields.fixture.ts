@@ -1,6 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import { SearchesCustomerData } from '@novu/application-generic';
+import { arrayOf, SearchesCustomerData, SensitiveResource } from '@novu/application-generic';
 import { DataClassEnum } from '@novu/shared';
+import { FixtureProfileDto, FixtureProfileRedactor } from './profile.redactor.fixture';
 
 class FixtureBaseSearchQueryDto {
   search?: string;
@@ -22,12 +23,18 @@ export class FixtureSearchQueryDto extends FixtureBaseSearchQueryDto {
 @Controller('fixture-search')
 export class FixtureSearchFieldsController {
   @Get()
-  list(@Query() _query: FixtureSearchQueryDto): string[] {
+  @SensitiveResource(arrayOf(FixtureProfileRedactor))
+  list(@Query() _query: FixtureSearchQueryDto): FixtureProfileDto[] {
     return [];
   }
 
   @Get('by-email')
   listByEmail(@Query('email') _email: string, @Query('limit') _limit: number): string[] {
     return [];
+  }
+
+  @Get('count')
+  count(@Query() _query: FixtureSearchQueryDto): { count: number } {
+    return { count: 0 };
   }
 }

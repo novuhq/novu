@@ -3,6 +3,7 @@ import { expect } from 'chai';
 import * as ts from 'typescript';
 import {
   type ControllerScan,
+  EXEMPT_CONTROLLERS,
   findControllerFiles,
   findRedactorFiles,
   getDecoratorName,
@@ -34,32 +35,27 @@ const SAFE_SEARCH_FIELDS: Record<string, string> = {
   'CheckInboxAddressQueryDto.email': 'the member’s own email, to suggest a free inbox handle; searches no stored data',
 };
 
-/** Subscriber-JWT controllers: a subscriber searches their own data. */
-const EXEMPT_CONTROLLERS = new Set([
-  'apps/api/src/app/inbox/inbox.controller.ts',
-  'apps/api/src/app/inbox/inbox.topic.controller.ts',
-  'apps/api/src/app/widgets/widgets.controller.ts',
-  'apps/api/src/app/agents/web-chat/web-chat.controller.ts',
-]);
-
 const UNMARKED = (field: string) =>
   `${field} searches customer data: mark it @SearchesCustomerData(DataClassEnum.…), or add it to SAFE_SEARCH_FIELDS with the reason`;
 const NAMED_PARAMETER = (name: string) =>
   `@Query('${name}') searches customer data outside a query DTO, where Hide can't refuse it: read it from a query DTO`;
+const SEARCH_WITHOUT_MARKER = (field: string) =>
+  `searches by ${field} without @SensitiveResource, whose interceptor refuses searches by hidden values: mark the route`;
 
 /**
- * Every field of a route's `@Query()` DTO named like customer data carries `@SearchesCustomerData`, so a caller Hide
- * restricts can't find a hidden value by searching for it. Each field is reported once, at the first route using it.
+ * Every field of a route's `@Query()` DTO named like customer data carries `@SearchesCustomerData`, and every route
+ * that takes a marked field carries `@SensitiveResource`, whose interceptor refuses it to a caller Hide restricts, so
+ * they can't find a hidden value by searching for it. Each unmarked field is reported once, at the first route using it.
  */
 function checkSearchFields(
   scan: ControllerScan,
   safeFields: Record<string, string>,
-  exemptControllers: Set<string>
+  exemptControllers: Record<string, string>
 ): ScanViolation[] {
   const violations = new Map<string, ScanViolation>();
 
   for (const route of scan.routes) {
-    if (exemptControllers.has(toRepoPath(route.file))) {
+    if (exemptControllers[toRepoPath(route.file)]) {
       continue;
     }
 
@@ -79,11 +75,12 @@ function checkSearchFields(
 
       for (const property of scan.checker.getPropertiesOfType(scan.checker.getTypeAtLocation(parameter))) {
         const field = describeField(property);
-        if (!SEARCH_FIELD_NAMES.has(property.getName()) || safeFields[field] || isMarked(property)) {
-          continue;
-        }
 
-        if (!violations.has(field)) {
+        if (isMarked(property)) {
+          if (!route.decorators.includes('SensitiveResource')) {
+            violations.set(`${route.label}:${field}`, { route: route.label, problem: SEARCH_WITHOUT_MARKER(field) });
+          }
+        } else if (SEARCH_FIELD_NAMES.has(property.getName()) && !safeFields[field] && !violations.has(field)) {
           violations.set(field, { route: route.label, problem: UNMARKED(field) });
         }
       }
@@ -109,21 +106,26 @@ function isMarked(property: ts.Symbol): boolean {
   );
 }
 
-describe('Search fields', () => {
-  it('flags each query field named like customer data without the mark, inherited ones included', () => {
-    const fixtureFile = path.join(__dirname, 'fixtures', 'search-fields.fixture.ts');
+describe('Search fields', function () {
+  // Compiling every controller takes a few seconds, more on a busy CI runner.
+  this.timeout(60_000);
+
+  it('flags each unmarked field named like customer data and each unmarked route taking a marked one', () => {
+    const fixtures = path.join(__dirname, 'fixtures');
+    const fixtureFile = path.join(fixtures, 'search-fields.fixture.ts');
     const route = (method: string) => `${toRepoPath(fixtureFile)}#FixtureSearchFieldsController.${method}`;
 
     const violations = checkSearchFields(
-      scanControllers([fixtureFile]),
+      scanControllers([fixtureFile], [path.join(fixtures, 'profile.redactor.fixture.ts')]),
       { 'FixtureSearchQueryDto.name': 'searches the fixture by its own name' },
-      new Set()
+      {}
     );
 
     expect(violations).to.deep.equal([
       { route: route('list'), problem: UNMARKED('FixtureSearchQueryDto.phone') },
       { route: route('list'), problem: UNMARKED('FixtureBaseSearchQueryDto.search') },
       { route: route('listByEmail'), problem: NAMED_PARAMETER('email') },
+      { route: route('count'), problem: SEARCH_WITHOUT_MARKER('FixtureSearchQueryDto.email') },
     ]);
   });
 
