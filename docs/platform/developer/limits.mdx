@@ -35,8 +35,8 @@ Some limits are fixed constraints that apply to all plans and cannot be customiz
 ### Does activity feed retention apply to the API?
 Yes. The activity endpoints return only activity from inside your plan's retention window:
 
-- List endpoints, such as `GET /v1/notifications`, `GET /v1/activity/workflow-runs` and `GET /v1/activity/requests`, search the whole window when you don't send a start date. A start date older than the window returns `402 Payment Required`.
-- Endpoints that read one record by ID, such as `GET /v1/activity/workflow-runs/{workflowRunId}`, return `402 Payment Required` for a record older than the window.
+- List endpoints, such as `GET /v1/notifications` and `GET /v1/activity/requests`, search the whole window when you don't send a start date. A start date older than the window returns `402 Payment Required`.
+- Endpoints that read one record by ID, such as `GET /v1/notifications/{notificationId}`, return `402 Payment Required` for a record older than the window.
 
 Self-hosted deployments are not limited by plan.
 

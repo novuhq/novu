@@ -28,7 +28,6 @@ import {
   RedisThrottleService,
   resolveThrottleGrouping,
   StandardQueueService,
-  StepRunRepository,
   StepRunStatus,
   StepRunV2Writer,
   TierRestrictionsValidateCommand,
@@ -119,7 +118,6 @@ export class AddJob {
     private normalizeVariablesUsecase: NormalizeVariables,
     private tierRestrictionsValidateUsecase: TierRestrictionsValidateUsecase,
     private executeBridgeJob: ExecuteBridgeJob,
-    private stepRunRepository: StepRunRepository,
     private subscriberRepository: SubscriberRepository,
     private redisThrottleService: RedisThrottleService,
     private notificationRepository: NotificationRepository,
@@ -415,9 +413,6 @@ export class AddJob {
       throw new Error(`Job with id ${job._id} not found`);
     }
 
-    await this.stepRunRepository.create(updatedJob, {
-      status: JobStatusEnum.DELAYED,
-    });
     this.stepRunV2Writer.write(updatedJob);
 
     await this.queueJob({ job, delay, untilDate: bridgeDelayAmountDate, timezone: subscriber?.timezone });
@@ -471,9 +466,6 @@ export class AddJob {
     this.logger.trace(`Updating status to queued for job ${job._id}`);
     const queuedJob = await this.jobRepository.updateStatus(command.environmentId, job._id, JobStatusEnum.QUEUED);
 
-    await this.stepRunRepository.create(job, {
-      status: JobStatusEnum.QUEUED,
-    });
     this.stepRunV2Writer.write(queuedJob);
 
     await this.queueJob({ job, delay: 0, untilDate: null });
@@ -633,9 +625,6 @@ export class AddJob {
       { new: true }
     );
 
-    await this.stepRunRepository.create(job, {
-      status: JobStatusEnum.FAILED,
-    });
     this.stepRunV2Writer.write(failedJob);
 
     return {
@@ -1170,17 +1159,11 @@ export class AddJob {
       { new: true }
     );
 
-    await this.stepRunRepository.create(job, {
-      status: JobStatusEnum.SKIPPED,
-    });
     this.stepRunV2Writer.write(throttledJob);
 
     const childJobsUpdated = await this.jobRepository.updateAllChildJobStatus(job, JobStatusEnum.SKIPPED, job._id);
 
     if (childJobsUpdated.length > 0) {
-      await this.stepRunRepository.createMany(childJobsUpdated, {
-        status: JobStatusEnum.SKIPPED,
-      });
       this.stepRunV2Writer.writeMany(childJobsUpdated);
 
       await this.createExecutionDetails.execute(
