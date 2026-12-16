@@ -132,4 +132,51 @@ describe('Feed and message redactors', () => {
     expect(contentOnly).to.deep.include({ subject: H, content: H, email: 'ada@example.com' });
     expect(contentOnly.cta.data).to.deep.equal({ url: H });
   });
+
+  it('hides only what Payloads covers in a stored message, keeping the fields its DTO leaves out', () => {
+    const stored = Object.assign(new MessageResponseDto(), {
+      _id: 'message-1',
+      id: 'message-1',
+      __v: 0,
+      _jobId: 'job-1',
+      updatedAt: '2026-12-16T10:00:00.000Z',
+      archived: false,
+      tags: ['billing'],
+      severity: 'none',
+      avatar: 'https://example.com/icon.png',
+      data: { orderId: 'order-1' },
+      channelData: [{ identifier: 'endpoint-1', type: 'webhook', endpoint: { url: 'https://hooks.example.com/x' } }],
+      cta: {
+        ...cta,
+        action: {
+          buttons: [{ type: ButtonTypeEnum.PRIMARY, content: 'Open', url: 'https://example.com', target: '_self' }],
+        },
+      },
+      payload: { orderId: 'order-1' },
+    });
+
+    const redacted = MessageResponseDtoRedactor.redact(
+      stored,
+      hiding({ payload: 'all', messageContent: false, subscriber: false })
+    );
+
+    expect(redacted).to.deep.include({
+      id: 'message-1',
+      __v: 0,
+      updatedAt: '2026-12-16T10:00:00.000Z',
+      archived: false,
+      tags: ['billing'],
+      avatar: 'https://example.com/icon.png',
+      data: { orderId: 'order-1' },
+      payload: { orderId: H },
+    });
+    expect(redacted.cta.action?.buttons?.[0]).to.deep.include({ url: 'https://example.com', target: '_self' });
+    expect(redacted.redaction).to.deep.equal({ hidden: [], wholeBlocks: ['payload'], filtered: [] });
+
+    const subscriberOnly = MessageResponseDtoRedactor.redact(
+      stored,
+      hiding({ payload: 'off', messageContent: false, subscriber: true })
+    );
+    expect(subscriberOnly.redaction).to.deep.equal({ hidden: [], wholeBlocks: ['channelData'], filtered: [] });
+  });
 });

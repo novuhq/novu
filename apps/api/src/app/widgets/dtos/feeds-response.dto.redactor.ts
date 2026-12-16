@@ -1,21 +1,17 @@
-import { defineRedactor, listOf, when } from '@novu/application-generic';
-import { ActorTypeEnum, DataClassEnum } from '@novu/shared';
+import { defineRedactor, listOf } from '@novu/application-generic';
+import { DataClassEnum } from '@novu/shared';
 import { SubscriberFeedResponseDtoRedactor } from '../../subscribers/dtos/subscriber-feed-response.dto.redactor';
-import { ActorFeedItemDto, FeedResponseDto, NotificationFeedItemDto } from './feeds-response.dto';
-import { MessageCtaRedactor } from './message-response.dto.redactor';
-
-/** A user actor's `data` is the acting subscriber's avatar; a system actor's is an icon the workflow set. */
-const ActorFeedItemDtoRedactor = defineRedactor<ActorFeedItemDto>(
-  {
-    type: 'visible',
-    data: when((_data, actor) => actor.type === ActorTypeEnum.USER, DataClassEnum.SUBSCRIBER_PROFILE),
-  },
-  'ActorFeedItemDto'
-);
+import { FeedResponseDto, NotificationFeedItemDto } from './feeds-response.dto';
+import {
+  ActorFeedItemDtoRedactor,
+  MessageCtaRedactor,
+  UNDECLARED_MESSAGE_FIELD_RULES,
+} from './message-response.dto.redactor';
 
 /** Like a message: content follows Message content, payloads follow Payloads, the subscriber Subscriber details. */
 export const NotificationFeedItemDtoRedactor = defineRedactor<NotificationFeedItemDto>(
   {
+    ...UNDECLARED_MESSAGE_FIELD_RULES,
     _id: 'visible',
     _templateId: 'visible',
     _environmentId: 'visible',
