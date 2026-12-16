@@ -34,6 +34,13 @@ const MAX_PATH_LENGTH = 256;
  * is covered without a change here.
  */
 const SECRET_PARAM_NAME = /token|code|secret|password|signature/i;
+/*
+ * The credential routes again, for a request no controller answered, where there is no route to mask by: a GET on the
+ * POST-only CLI poll route, or a body the parser rejected. The same pattern as the New Relic obfuscation in the API
+ * Dockerfile.
+ */
+const CREDENTIAL_PATH = /(\/agents\/mcp\/r\/|\/cli\/device-sessions\/)[^/]+/i;
+const CREDENTIAL_PATH_REPLACEMENT = '$1:secret';
 // Every value the environment validation reads as false.
 const DISABLED_VALUES: ReadonlySet<string> = new Set(['false', 'f', 'no', 'off', '0']);
 
@@ -164,7 +171,7 @@ function getPath(req: AccessLogRequest, route: string | undefined): string | und
 
   // nestjs-pino mounts its middleware on the catch-all `/{*path}`, so a request no controller answered has that route.
   if (route === undefined || route.includes('*')) {
-    return path.slice(0, MAX_PATH_LENGTH);
+    return path.replace(CREDENTIAL_PATH, CREDENTIAL_PATH_REPLACEMENT).slice(0, MAX_PATH_LENGTH);
   }
 
   return maskSecretParams(normalizeRoutePath(path), route).slice(0, MAX_PATH_LENGTH);

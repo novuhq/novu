@@ -218,6 +218,20 @@ describe('buildAccessLog', () => {
     );
   });
 
+  for (const [url, routePath, path] of [
+    ['/v1/cli/device-sessions/param-secret/poll', undefined, '/v1/cli/device-sessions/:secret/poll'],
+    ['/v1/cli/device-sessions/param-secret/poll', '/{*path}', '/v1/cli/device-sessions/:secret/poll'],
+    ['/api/v1/agents/mcp/r/param-secret?x=1', '/{*path}', '/api/v1/agents/mcp/r/:secret'],
+    ['/V1/CLI/Device-Sessions/param-secret/approve', '/{*path}', '/V1/CLI/Device-Sessions/:secret/approve'],
+  ]) {
+    it(`masks the credential in ${url} when no controller answered it`, () => {
+      const line = buildAccessLog(buildRequest({ url, routePath }), buildResponse({ statusCode: 404 }), MEASURED);
+
+      expect(line.path).to.equal(path);
+      expect(JSON.stringify(line)).not.to.include('param-secret');
+    });
+  }
+
   it('cuts a long path short', () => {
     const subscriberPath = `/v1/subscribers/${'a'.repeat(1000)}`;
     const matched = buildRequest({ url: subscriberPath, routePath: '/v1/subscribers/:subscriberId' });

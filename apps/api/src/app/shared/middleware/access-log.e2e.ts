@@ -115,13 +115,20 @@ describe('Access log #novu-v2', () => {
       .post(`/v1/cli/device-sessions/${deviceCode}/poll`)
       .set(HttpRequestHeaderKeysEnum.AUTHORIZATION, '')
       .set(HttpRequestHeaderKeysEnum.USER_AGENT, userAgent);
-    const lines = await accessLines(2);
+    // No controller answers a GET on the poll route, so there is no route to mask the code by.
+    const getResponse = await session.testAgent
+      .get(`/v1/cli/device-sessions/${deviceCode}/poll`)
+      .set(HttpRequestHeaderKeysEnum.AUTHORIZATION, '')
+      .set(HttpRequestHeaderKeysEnum.USER_AGENT, userAgent);
+    const lines = await accessLines(3);
 
     expect(pollResponse.statusCode).to.equal(200);
+    expect(getResponse.statusCode).to.equal(404);
     expect(lines[1]).to.include({
       route: '/v1/cli/device-sessions/:deviceCode/poll',
       path: '/v1/cli/device-sessions/:deviceCode/poll',
     });
+    expect(lines[2]).to.include({ path: '/v1/cli/device-sessions/:secret/poll', statusCode: 404 });
     expect(JSON.stringify(lines)).not.to.include(deviceCode);
   });
 

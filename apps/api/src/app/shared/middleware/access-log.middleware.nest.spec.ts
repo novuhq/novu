@@ -192,6 +192,25 @@ describe('Access log in a Nest app', () => {
         expect(JSON.stringify(line)).not.to.include('-secret');
       });
 
+      it('keeps the credential out of the path when no controller answered the credential route', async () => {
+        expect(await call('GET', 'v1/cli/device-sessions/param-secret/poll')).to.equal(404);
+        expect(
+          await call(
+            'POST',
+            'v1/cli/device-sessions/param-secret/poll',
+            { 'content-type': 'application/json' },
+            '{"broken'
+          )
+        ).to.equal(400);
+        const lines = await accessLines(2);
+
+        expect(lines.map((line) => line.path)).to.deep.equal([
+          `/${contextPath}v1/cli/device-sessions/:secret/poll`,
+          `/${contextPath}v1/cli/device-sessions/:secret/poll`,
+        ]);
+        expect(JSON.stringify(lines)).not.to.include('param-secret');
+      });
+
       it('writes a line with the path as sent for a request that matches no route', async () => {
         const status = await call('GET', 'v1/does-not-exist/probe?token=query-secret');
         const [line] = await accessLines(1);
