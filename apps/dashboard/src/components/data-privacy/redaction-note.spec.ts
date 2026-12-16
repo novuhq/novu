@@ -48,6 +48,22 @@ describe('isHiddenPath', () => {
     expect(isHiddenPath(dotted, ['user.email'])).toBe(true);
     expect(isHiddenPath(dotted, ['user', 'email'])).toBe(false);
   });
+
+  it('keeps keys of digits as they are written', () => {
+    const codes = note({ hidden: ['codes.01', 'ids.1234567890123456789'] });
+
+    expect(isHiddenPath(codes, ['codes', '01'])).toBe(true);
+    expect(isHiddenPath(codes, ['codes', '1'])).toBe(false);
+    expect(isHiddenPath(codes, ['ids', '1234567890123456789'])).toBe(true);
+    expect(isHiddenPath(codes, ['ids', '1234567890123456800'])).toBe(false);
+  });
+
+  it('keeps a key ending in a backslash apart from a block', () => {
+    const slashed = note({ wholeBlocks: ['a\\\\'] });
+
+    expect(isHiddenPath(slashed, ['a\\', 'b'])).toBe(true);
+    expect(isHiddenPath(slashed, ['a\\.b'])).toBe(false);
+  });
 });
 
 describe('isWholeBlock', () => {
@@ -121,9 +137,10 @@ describe('toPreviewSubscriber', () => {
     expect(toPreviewSubscriber(subscriber, undefined)).toEqual(subscriber);
   });
 
-  it('leaves the note out of the preview', () => {
-    const preview = toPreviewSubscriber({ ...masked, redaction: hiddenProfile }, hiddenProfile);
+  it('reads the note the subscriber carries, and leaves it out of the preview', () => {
+    const preview = toPreviewSubscriber({ ...masked, redaction: hiddenProfile });
 
+    expect(preview.data).toBe(HIDDEN_VALUE);
     expect(preview).not.toHaveProperty('redaction');
   });
 

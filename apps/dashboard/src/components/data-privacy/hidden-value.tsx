@@ -29,7 +29,8 @@ export function HiddenValue({ icon = true, background = true, className }: Hidde
           )}
         >
           {icon && <RiLockLine className="size-3 shrink-0" aria-hidden />}
-          {HIDDEN_VALUE}
+          <span aria-hidden>{HIDDEN_VALUE}</span>
+          <span className="sr-only">Hidden</span>
         </span>
       </TooltipTrigger>
       <DataPrivacyTooltipContent>{HIDDEN_VALUE_TOOLTIP}</DataPrivacyTooltipContent>

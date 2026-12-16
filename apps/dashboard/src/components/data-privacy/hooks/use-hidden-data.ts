@@ -1,52 +1,31 @@
 import { useAuth } from '@clerk/react';
-import {
-  type DataClassEnum,
-  EnvironmentTypeEnum,
-  type HideMode,
-  PermissionsEnum,
-  resolveDataPrivacySettings,
-  resolveHideModes,
-} from '@novu/shared';
+import { EnvironmentTypeEnum, PermissionsEnum } from '@novu/shared';
 import { useMemo } from 'react';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useDataPrivacyGate } from '@/hooks/use-data-privacy-gate';
+import { type HiddenData, resolveHiddenData } from '../hidden-data';
 
-export type HiddenData = {
-  /** Whether Hide applies to the signed-in member here: an Author or Viewer, in Production, with Hide on. */
-  isRestricted: boolean;
-  /**
-   * How Hide treats each data class for the member: `'visible'`, `'all'` or `'sensitive'` (only fields matching the
-   * word list). Every class is `'visible'` while the member isn't restricted, so `modes[dataClass] !== 'visible'` asks
-   * whether a class is hidden, such as before locking a search filter.
-   */
-  modes: Record<DataClassEnum, HideMode>;
-};
-
-const UNRESTRICTED: HiddenData = {
-  isRestricted: false,
-  modes: resolveHideModes(resolveDataPrivacySettings(undefined)),
-};
+export type { HiddenData } from '../hidden-data';
 
 /**
  * Whether Hide masks customer data for the signed-in member, for what the dashboard draws around it: locked search
- * filters, read-only forms, hidden avatars. The API decides what is masked; draw each hidden value from the response
- * (`isHiddenValue`, the `redaction` note), never from this alone.
+ * filters, read-only forms. The API decides what is masked; draw each hidden value from the response (`isHiddenValue`,
+ * the `redaction` note), never from this alone.
  *
- * Restricted means all of: Data privacy is open to the organization (`useDataPrivacyGate`), the member lacks the org
- * settings read permission (Owners and Admins hold it), the environment is Production, and Hide is on.
+ * The settings apply when Data privacy is open to the organization (`useDataPrivacyGate`), the member lacks the org
+ * settings read permission (Owners and Admins hold it), and the environment is Production. Until the settings load the
+ * member reads as unrestricted, so a screen still handles the API refusing a search.
  */
 export function useHiddenData(): HiddenData {
   const gate = useDataPrivacyGate();
   const canSeeHiddenValues = useCanSeeHiddenValues();
   const { currentEnvironment } = useEnvironment();
-  const settings = gate.state === 'open' ? gate.settings : undefined;
-  const isRestricted =
-    !!settings?.hide.enabled && !canSeeHiddenValues && currentEnvironment?.type === EnvironmentTypeEnum.PROD;
+  const settings =
+    gate.state === 'open' && !canSeeHiddenValues && currentEnvironment?.type === EnvironmentTypeEnum.PROD
+      ? gate.settings
+      : undefined;
 
-  return useMemo(
-    () => (isRestricted && settings ? { isRestricted: true, modes: resolveHideModes(settings) } : UNRESTRICTED),
-    [isRestricted, settings]
-  );
+  return useMemo(() => resolveHiddenData(settings), [settings]);
 }
 
 /**

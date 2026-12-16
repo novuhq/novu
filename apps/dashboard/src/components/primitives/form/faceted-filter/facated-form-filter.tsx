@@ -29,9 +29,9 @@ function getTriggerClassName(size: SizeType, isEmpty: boolean, className: string
 function LockedFilter({
   title,
   size,
-  tooltip,
+  reason,
   className,
-}: Pick<FacetedFilterProps, 'title' | 'className'> & { size: SizeType; tooltip: React.ReactNode }) {
+}: Pick<FacetedFilterProps, 'title' | 'className'> & { size: SizeType; reason: React.ReactNode }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -40,15 +40,21 @@ function LockedFilter({
           mode="outline"
           size="sm"
           aria-disabled
-          className={getTriggerClassName(size, true, cn('cursor-default hover:bg-white', className))}
+          // A click would close the tooltip, the only thing the chip has to say.
+          onClick={(event) => event.preventDefault()}
+          className={getTriggerClassName(
+            size,
+            true,
+            cn('cursor-default hover:border-neutral-200 hover:bg-white hover:shadow-xs', className)
+          )}
         >
           <div className="flex items-center gap-1">
-            <RiLockLine className="text-icon-disabled h-4 w-4" />
+            <RiLockLine className="text-icon-disabled h-4 w-4" aria-hidden />
             <span className="text-text-disabled text-xs font-normal">{title}</span>
           </div>
         </Button>
       </TooltipTrigger>
-      {tooltip && <DataPrivacyTooltipContent>{tooltip}</DataPrivacyTooltipContent>}
+      <DataPrivacyTooltipContent>{reason}</DataPrivacyTooltipContent>
     </Tooltip>
   );
 }
@@ -78,8 +84,7 @@ export function FacetedFormFilter({
   isLoading = false,
   loadError,
   optionLabelClassName,
-  locked = false,
-  lockedTooltip,
+  lockedReason,
 }: FacetedFilterProps) {
   const [internalSearchQuery, setInternalSearchQuery] = React.useState('');
   const [internalOpen, setInternalOpen] = React.useState(false);
@@ -221,8 +226,8 @@ export function FacetedFormFilter({
     return type === 'single' ? <SingleFilterContent {...filterProps} /> : <MultiFilterContent {...filterProps} />;
   };
 
-  if (locked) {
-    return <LockedFilter title={title} size={size} tooltip={lockedTooltip} className={className} />;
+  if (lockedReason) {
+    return <LockedFilter title={title} size={size} reason={lockedReason} className={className} />;
   }
 
   return (
