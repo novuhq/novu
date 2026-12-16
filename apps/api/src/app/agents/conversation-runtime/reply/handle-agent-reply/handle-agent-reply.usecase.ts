@@ -934,22 +934,27 @@ export class HandleAgentReply {
     channel: ConversationChannel,
     options: { summary?: string }
   ): Promise<void> {
-    await this.conversationService.resolveConversation({
+    const resolved = {
       conversationId: conversation._id,
-      channel,
-      agentIdentifier: command.agentIdentifier,
-      summary: options.summary,
       environmentId: command.environmentId,
       organizationId: command.organizationId,
-    });
+    };
+    // onResolve is delivery, so its history holds the real values: the filter waits until the call has it.
+    await this.conversationService.resolveConversation(
+      { ...resolved, channel, agentIdentifier: command.agentIdentifier, summary: options.summary },
+      { deferSensitiveFieldFilter: true }
+    );
 
     this.reactOnResolve(config, conversation, channel).catch((err) => {
       this.logger.warn(err, `[agent:${command.agentIdentifier}] Failed to add resolve reaction`);
     });
 
-    this.fireOnResolveBridgeCall(command, config, conversation, channel).catch((err) => {
-      this.logger.error(err, `[agent:${command.agentIdentifier}] Failed to fire onResolve bridge call`);
-    });
+    // filterResolvedConversation logs its own failures and never throws.
+    void this.fireOnResolveBridgeCall(command, config, conversation, channel)
+      .catch((err) => {
+        this.logger.error(err, `[agent:${command.agentIdentifier}] Failed to fire onResolve bridge call`);
+      })
+      .then(() => this.conversationService.filterResolvedConversation(resolved));
   }
 
   private async reactOnResolve(

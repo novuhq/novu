@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { AGENT_PAUSED } from '../../../human-relay/agent-paused.error';
+import { AgentEventEnum } from '../../../shared/enums/agent-event.enum';
 import { HandleAgentReply } from './handle-agent-reply.usecase';
 
 describe('HandleAgentReply - active-conversation counting', () => {
@@ -21,6 +22,8 @@ describe('HandleAgentReply - active-conversation counting', () => {
       getPrimaryChannel: sinon.stub().returns(channel),
       persistToolApprovalRequest: sinon.stub().resolves({ _id: 'act-1' }),
       linkToolApprovalRequestCard: sinon.stub().resolves(undefined),
+      resolveConversation: sinon.stub().resolves(undefined),
+      filterResolvedConversation: sinon.stub().resolves(undefined),
     };
     const logger = { setContext: sinon.stub(), warn: sinon.stub(), error: sinon.stub() };
     const parseEventRequest = { execute: sinon.stub().resolves({ transactionId: 'txn1' }) };
@@ -73,6 +76,8 @@ describe('HandleAgentReply - active-conversation counting', () => {
       featureFlagsService,
       conversationService,
       channel,
+      bridgeExecutor,
+      logger,
     };
   }
 
@@ -473,5 +478,44 @@ describe('HandleAgentReply - active-conversation counting', () => {
     expect(conversationService.persistToolApprovalRequest.firstCall.args[0].approveActionId).to.equal(
       'tool-approval:approve:apr_1'
     );
+  });
+
+  describe('resolve', () => {
+    const resolvedConversation = { conversationId: 'conv1', environmentId: 'env1', organizationId: 'org1' };
+
+    it('filters the conversation once the onResolve call has its history, and keeps the reply from waiting on it', async () => {
+      const { usecase, baseCommand, conversationService, bridgeExecutor } = setup();
+      let sendOnResolve: () => void = () => {};
+      bridgeExecutor.execute.returns(
+        new Promise<void>((resolve) => {
+          sendOnResolve = resolve;
+        })
+      );
+
+      await usecase.execute({ ...baseCommand, resolve: { summary: 'done' } } as any);
+      await new Promise(setImmediate);
+
+      expect(conversationService.resolveConversation.firstCall.args[1]).to.deep.equal({
+        deferSensitiveFieldFilter: true,
+      });
+      expect(bridgeExecutor.execute.firstCall.args[0].event).to.equal(AgentEventEnum.ON_RESOLVE);
+      sinon.assert.notCalled(conversationService.filterResolvedConversation);
+
+      sendOnResolve();
+      await new Promise(setImmediate);
+
+      sinon.assert.calledOnceWithExactly(conversationService.filterResolvedConversation, resolvedConversation);
+    });
+
+    it('still filters the conversation when the onResolve call fails', async () => {
+      const { usecase, baseCommand, conversationService, bridgeExecutor, logger } = setup();
+      bridgeExecutor.execute.rejects(new Error('bridge down'));
+
+      await usecase.execute({ ...baseCommand, resolve: {} } as any);
+      await new Promise(setImmediate);
+
+      sinon.assert.calledOnce(logger.error);
+      sinon.assert.calledOnceWithExactly(conversationService.filterResolvedConversation, resolvedConversation);
+    });
   });
 });

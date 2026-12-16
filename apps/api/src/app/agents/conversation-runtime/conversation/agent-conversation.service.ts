@@ -341,7 +341,14 @@ export class AgentConversationService {
     ]);
   }
 
-  async resolveConversation(params: ResolveConversationParams): Promise<void> {
+  /**
+   * Resolves the conversation, then filters its sensitive tool data. A caller that still delivers the conversation's
+   * history, as the agent's onResolve call does, defers the filter and calls `filterResolvedConversation` once it has.
+   */
+  async resolveConversation(
+    params: ResolveConversationParams,
+    options: { deferSensitiveFieldFilter?: boolean } = {}
+  ): Promise<void> {
     await Promise.all([
       this.conversationRepository.updateStatus(
         params.environmentId,
@@ -364,16 +371,20 @@ export class AgentConversationService {
       }),
     ]);
 
-    await this.filterResolvedConversation(params);
+    if (!options.deferSensitiveFieldFilter) {
+      await this.filterResolvedConversation(params);
+    }
   }
 
   /**
    * Filters the resolved conversation's tool data and signal payloads with the words Filter uses now, if any. Logs a
-   * failure and never fails the resolve.
+   * failure and never throws.
    */
-  private async filterResolvedConversation(params: ResolveConversationParams): Promise<void> {
-    const { conversationId, environmentId, organizationId } = params;
-
+  async filterResolvedConversation({
+    conversationId,
+    environmentId,
+    organizationId,
+  }: Pick<ResolveConversationParams, 'conversationId' | 'environmentId' | 'organizationId'>): Promise<void> {
     try {
       const sensitiveFields = await getFilterSensitiveFields(
         {

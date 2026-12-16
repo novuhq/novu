@@ -424,6 +424,26 @@ describe('AgentConversationService', () => {
       });
     });
 
+    it('leaves the filter to the caller that asks to defer it, which filters later', async () => {
+      const dataPrivacy = makeDataPrivacy({ dataPrivacyFlag: true });
+      const service = makeService(conversationRepository(), makeLedger(), dataPrivacy);
+
+      await service.resolveConversation(params, { deferSensitiveFieldFilter: true });
+      sinon.assert.notCalled(dataPrivacy.sensitiveFieldFilter.filterConversation);
+
+      await service.filterResolvedConversation({
+        conversationId: 'conv-1',
+        environmentId: 'env-1',
+        organizationId: 'org-1',
+      });
+      sinon.assert.calledOnceWithExactly(dataPrivacy.sensitiveFieldFilter.filterConversation, {
+        conversationId: 'conv-1',
+        environmentId: 'env-1',
+        organizationId: 'org-1',
+        sensitiveFields: ['otp', 'loginLink'],
+      });
+    });
+
     it('filters nothing and reads nothing without the data privacy flag', async () => {
       const dataPrivacy = makeDataPrivacy();
 
