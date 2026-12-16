@@ -1,6 +1,12 @@
 import { STATUS_CODES } from 'node:http';
 import { LogRepository, RequestLog, RequestLogSourceEnum } from '@novu/application-generic';
-import { UserSessionData } from '@novu/shared';
+import {
+  filterQueryAndRouteParams,
+  filterSensitiveFields,
+  filterSensitiveJson,
+  SensitiveFieldMatcher,
+  UserSessionData,
+} from '@novu/shared';
 import type { ErrorDto } from '../../../error-dto';
 import { sanitizePayload } from '../../../utils/payload-sanitizer';
 import { normalizeRoutePath } from '../../auth/api-key-revocation/api-key-revocation.policy';
@@ -42,50 +48,122 @@ function extractTransactionIdFromBody(body: unknown): string | undefined {
   return undefined;
 }
 
-/** The row for a route decorated with @LogAnalytics (the triggers): both bodies and the full URL. */
+/**
+ * The row for a route decorated with @LogAnalytics (the triggers): both bodies and the full URL. With the
+ * organization's `matcher`, matching keys of both bodies and matching query and route parameters are stored as
+ * `[filtered]`; without it the row keeps what was sent.
+ */
 export function buildLog(
   req: RequestWithReqId,
   statusCode: number,
   data: unknown,
   user: UserSessionData | null,
-  duration: number = 0
+  duration: number = 0,
+  matcher?: SensitiveFieldMatcher
 ): RequestLogRow | null {
   const row = buildRowBase(req, statusCode, user, duration, new Date());
 
   if (!row) return null;
 
+  // Filtered before `sanitizePayload` cuts a long body, since a cut body is no longer JSON the filter can read.
   return {
     ...row,
-    url: req.originalUrl,
+    ...getUrlAndPath(req, matcher),
     transaction_id: extractTransactionIdFromBody(req.body) || generateTransactionId(),
-    request_body: sanitizePayload(req.body),
-    response_body: sanitizePayload(data as Record<string, unknown>),
+    request_body: sanitizePayload(matcher ? filterSensitiveFields(req.body, matcher) : req.body),
+    response_body: serializeResponseBody(req, data, matcher),
   };
 }
 
 /**
  * The row for any other request made with a secret API key: who called which route and how it ended. No request
  * body and no query string, which can carry subscriber data and tokens. A response body only for an error (see
- * `buildErrorBody`). Dated when the request started, since it is written when the response closes.
+ * `buildErrorBody`). Dated when the request started, since it is written when the response closes. With the
+ * organization's `matcher`, matching route parameters and keys of the error body are stored as `[filtered]`.
  */
 export function buildApiKeyRequestLog(
   req: RequestWithReqId,
   statusCode: number,
   user: UserSessionData | null,
   { startedAt, duration }: { startedAt: number; duration: number },
-  errorDto?: ErrorDto
+  errorDto?: ErrorDto,
+  matcher?: SensitiveFieldMatcher
 ): RequestLogRow | null {
   const row = buildRowBase(req, statusCode, user, duration, new Date(startedAt));
 
   if (!row) return null;
 
+  const { url, path } = getUrlAndPath(req, matcher);
+
   return {
     ...row,
-    url: stripQuery(req.originalUrl),
+    url: stripQuery(url),
+    path,
     transaction_id: '',
     request_body: '',
-    response_body: errorDto && !isIntegrationsRoute(req) ? buildErrorBody(errorDto, statusCode) : '',
+    response_body:
+      errorDto && !isIntegrationsRoute(req) ? buildStoredErrorBody(req, errorDto, statusCode, matcher) : '',
   };
+}
+
+/** The URL as requested and its path, with matching query and route parameters set to `[filtered]`. */
+function getUrlAndPath(
+  req: RequestWithReqId,
+  matcher: SensitiveFieldMatcher | undefined
+): { url: string; path: string } {
+  if (!matcher) return { url: req.originalUrl, path: req.path };
+
+  return filterQueryAndRouteParams(req.originalUrl, req.path, req.route?.path, matcher);
+}
+
+/** Another URL of the same request, such as the one an error quotes, filtered like the request's own. */
+function filterUrl(req: RequestWithReqId, url: string, matcher: SensitiveFieldMatcher): string {
+  return filterQueryAndRouteParams(url, req.path, req.route?.path, matcher).url;
+}
+
+/**
+ * The stored response body. With a matcher, matching keys are set to `[filtered]`, and an error's `path`, the URL it
+ * answered, gets its parameters filtered too.
+ */
+function serializeResponseBody(
+  req: RequestWithReqId,
+  data: unknown,
+  matcher: SensitiveFieldMatcher | undefined
+): string {
+  if (!matcher) return sanitizePayload(data as Record<string, unknown>);
+
+  const filtered = filterSensitiveFields(data, matcher);
+  const body = isErrorDto(filtered) ? { ...filtered, path: filterUrl(req, filtered.path, matcher) } : filtered;
+
+  return sanitizePayload(body as Record<string, unknown>);
+}
+
+function isErrorDto(body: unknown): body is ErrorDto {
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    'statusCode' in body &&
+    typeof (body as { path?: unknown }).path === 'string'
+  );
+}
+
+/**
+ * `buildErrorBody` with the path's route parameters filtered, then the matching keys of its JSON, so a field's errors
+ * become `[filtered]` rather than disappearing. Filtering after the cap only shortens field errors; a word that
+ * matches a key of the body itself, such as `code` in `statusCode`, can add a few bytes.
+ */
+function buildStoredErrorBody(
+  req: RequestWithReqId,
+  errorDto: ErrorDto,
+  statusCode: number,
+  matcher: SensitiveFieldMatcher | undefined
+): string {
+  if (!matcher) return buildErrorBody(errorDto, statusCode);
+
+  return filterSensitiveJson(
+    buildErrorBody({ ...errorDto, path: filterUrl(req, errorDto.path, matcher) }, statusCode),
+    matcher
+  );
 }
 
 function isIntegrationsRoute(req: RequestWithReqId): boolean {
@@ -245,7 +323,7 @@ function buildRowBase(
   user: UserSessionData | null,
   duration: number,
   createdAt: Date
-): Omit<RequestLogRow, 'url' | 'transaction_id' | 'request_body' | 'response_body'> | null {
+): Omit<RequestLogRow, 'url' | 'path' | 'transaction_id' | 'request_body' | 'response_body'> | null {
   // Skip logging when user data is incomplete to prevent orphaned log entries
   if (!user?._id || !user?.organizationId || !user?.environmentId || !user?.scheme) return null;
 
@@ -258,7 +336,6 @@ function buildRowBase(
   return {
     id: requestId,
     created_at: LogRepository.formatDateTime64(createdAt),
-    path: req.path,
     url_pattern: req.route?.path ?? '',
     hostname: req.hostname,
     status_code: statusCode,

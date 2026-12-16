@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   JobRepository,
   NotificationEntity,
@@ -6,7 +6,13 @@ import {
   NotificationTemplateRepository,
   SubscriberRepository,
 } from '@novu/dal';
-import { AddressingTypeEnum, ContextPayload, TriggerRequestCategoryEnum } from '@novu/shared';
+import {
+  AddressingTypeEnum,
+  ContextPayload,
+  createSensitiveFieldMatcher,
+  getFilteredFields,
+  TriggerRequestCategoryEnum,
+} from '@novu/shared';
 import { TriggerEventResponseDto } from '../../../events/dtos';
 import { ParseEventRequest, ParseEventRequestMulticastCommand } from '../../../events/usecases/parse-event-request';
 import { ActivityRetentionService } from '../../../shared/services/activity-retention.service';
@@ -16,7 +22,8 @@ import { ResendWorkflowRunCommand } from './resend-workflow-run.command';
 /**
  * Triggers a stored workflow run again, to the same subscriber with the same payload, overrides and context.
  * The run is read here rather than sent by the dashboard, because the dashboard may only hold the values Hide
- * replaced with ••••••, and resending those would deliver ••••••.
+ * replaced with ••••••, and resending those would deliver ••••••. For the same reason a run is refused once Filter
+ * set its sensitive fields to `[filtered]` at its end; before that, its stored values are still the real ones.
  */
 @Injectable()
 export class ResendWorkflowRun {
@@ -32,14 +39,21 @@ export class ResendWorkflowRun {
   async execute(command: ResendWorkflowRunCommand): Promise<TriggerEventResponseDto> {
     const notification: Pick<
       NotificationEntity,
-      '_templateId' | '_subscriberId' | 'transactionId' | 'payload' | 'overrides' | 'contextKeys' | 'createdAt'
+      | '_templateId'
+      | '_subscriberId'
+      | 'transactionId'
+      | 'payload'
+      | 'overrides'
+      | 'contextKeys'
+      | 'createdAt'
+      | 'sensitiveFields'
     > | null = await this.notificationRepository.findOne(
       {
         _id: command.workflowRunId,
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       },
-      '_templateId _subscriberId transactionId payload overrides contextKeys createdAt'
+      '_templateId _subscriberId transactionId payload overrides contextKeys createdAt sensitiveFields'
     );
 
     if (!notification) {
@@ -51,6 +65,10 @@ export class ResendWorkflowRun {
         organizationId: command.organizationId,
         createdAt: new Date(notification.createdAt),
       });
+    }
+
+    if (holdsFilteredValues(notification)) {
+      throw new ConflictException("Sensitive values were filtered, so this run can't be resent.");
     }
 
     const [workflow, subscriber, overrides] = await Promise.all([
@@ -102,6 +120,22 @@ export class ResendWorkflowRun {
       })
     );
   }
+}
+
+/**
+ * Whether Filter set any of the run's sensitive fields to `[filtered]` when the run ended. A run without a list was
+ * never filtered, whatever its values read.
+ */
+function holdsFilteredValues({
+  payload,
+  overrides,
+  sensitiveFields,
+}: Pick<NotificationEntity, 'payload' | 'overrides' | 'sensitiveFields'>): boolean {
+  if (!sensitiveFields?.length) {
+    return false;
+  }
+
+  return getFilteredFields({ payload, overrides }, createSensitiveFieldMatcher(sensitiveFields)).length > 0;
 }
 
 /** Rebuilds the trigger context from the run's `type:id` keys; the context data is not stored on the run. */
