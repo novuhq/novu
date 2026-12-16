@@ -1,3 +1,5 @@
+import { HIDDEN_CONVERSATION_SEARCH_MESSAGE, HIDDEN_SEARCH_MESSAGE } from '@novu/shared';
+
 /** Why a value reads `••••••`, on hover of every hidden value. */
 export const HIDDEN_VALUE_TOOLTIP = 'Hidden from your role. Owners and Admins can see it.';
 
@@ -5,11 +7,8 @@ export const HIDDEN_VALUE_TOOLTIP = 'Hidden from your role. Owners and Admins ca
 export const HIDDEN_BLOCK_TITLE = 'Hidden from your role';
 export const HIDDEN_BLOCK_BODY = 'Owners and Admins can see it.';
 
-/**
- * Why a search filter is locked, on hover: which ID still searches. The subscriber one reads like the API's refusal of
- * such a search.
- */
+/** Why a search filter is locked, on hover: which ID still searches, in the words of the API's refusal. */
 export const HIDDEN_SEARCH_TOOLTIP = {
-  subscriber: 'Hidden values can’t be searched. Search by subscriber ID.',
-  conversation: 'Hidden values can’t be searched. Search by conversation ID.',
+  subscriber: HIDDEN_SEARCH_MESSAGE,
+  conversation: HIDDEN_CONVERSATION_SEARCH_MESSAGE,
 } as const;
