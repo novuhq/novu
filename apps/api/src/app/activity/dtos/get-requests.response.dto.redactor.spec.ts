@@ -75,7 +75,8 @@ function requestLog(fields: Partial<RequestLogResponseDto> = {}): RequestLogResp
     ip: '127.0.0.1',
     userAgent: 'node',
     requestBody: JSON.stringify(TRIGGER_BODY),
-    responseBody: JSON.stringify({ acknowledged: true, status: 'processed', transactionId: 'txn-1' }),
+    // The API answers inside `{ data }`, and the log stores the answer as sent.
+    responseBody: JSON.stringify({ data: { acknowledged: true, status: 'processed', transactionId: 'txn-1' } }),
     userId: 'user-1',
     organizationId: 'organization-1',
     environmentId: 'environment-1',
@@ -155,6 +156,7 @@ describe('RequestLogResponseDtoRedactor', () => {
     it("hides a key it doesn't know inside a recipient, and a subscriber's credentials", () => {
       const body = {
         to: {
+          type: 'Subscriber',
           subscriberId: 'sub-1',
           nickname: 'JJ',
           channels: [{ providerId: 'fcm', credentials: { deviceTokens: ['token-1'] } }],
@@ -163,10 +165,25 @@ describe('RequestLogResponseDtoRedactor', () => {
 
       expect(redactBody(body, SUBSCRIBER_ONLY)).to.deep.equal({
         to: {
+          type: 'Subscriber',
           subscriberId: 'sub-1',
           nickname: H,
           channels: [{ providerId: H, credentials: { deviceTokens: [H] } }],
         },
+      });
+    });
+
+    it('hides step controls as a payload, and a key of the body it does not know whole', () => {
+      const body = {
+        name: 'welcome',
+        controls: { steps: { email: { otp: '1', subject: 'Hi' } } },
+        debug: { on: true },
+      };
+
+      expect(redactBody(body, SENSITIVE_ONLY)).to.deep.equal({
+        name: 'welcome',
+        controls: { steps: { email: { otp: H, subject: 'Hi' } } },
+        debug: { on: H },
       });
     });
   });
@@ -208,10 +225,12 @@ describe('RequestLogResponseDtoRedactor', () => {
 
   describe('the response body', () => {
     it("keeps the trigger's own response, and a bulk trigger's list of them, whatever is hidden", () => {
-      const bulk = JSON.stringify([
-        { acknowledged: true, status: 'processed', transactionId: 'txn-1' },
-        { acknowledged: true, status: 'error', error: ['Workflow not found'] },
-      ]);
+      const bulk = JSON.stringify({
+        data: [
+          { acknowledged: true, status: 'processed', transactionId: 'txn-1' },
+          { acknowledged: true, status: 'error', error: ['Workflow not found'] },
+        ],
+      });
 
       for (const policy of [SUBSCRIBER_ONLY, PAYLOADS_ALL_ONLY, SUBSCRIBER_AND_SENSITIVE]) {
         expect(RequestLogResponseDtoRedactor.redact(requestLog(), policy).responseBody).to.equal(
@@ -220,6 +239,18 @@ describe('RequestLogResponseDtoRedactor', () => {
         expect(RequestLogResponseDtoRedactor.redact(requestLog({ responseBody: bulk }), policy).responseBody).to.equal(
           bulk
         );
+      }
+    });
+
+    it('treats a body shaped like no trigger response the API sends as an error body', () => {
+      const unwrapped = JSON.stringify({ acknowledged: true, status: 'processed' });
+      const withJobData = JSON.stringify({ data: { acknowledged: true, status: 'processed', jobData: { otp: '1' } } });
+
+      for (const responseBody of [unwrapped, withJobData]) {
+        const redacted = RequestLogResponseDtoRedactor.redact(requestLog({ responseBody }), SUBSCRIBER_ONLY);
+
+        expect(redacted.responseBody).to.not.equal(responseBody);
+        expect(redacted.redaction?.hidden).to.include('responseBody');
       }
     });
 
@@ -261,19 +292,19 @@ describe('RequestLogResponseDtoRedactor', () => {
   });
 
   describe('the URL', () => {
-    const url = '/v1/subscribers?email=jane%40acme.com&otp=1234&limit=10&flag&empty=';
+    const url = '/v1/subscribers?email=jane%40acme.com&otp=1234&limit=10&jane%40acme.com&otp&empty=';
 
-    it('hides every query value with Subscriber details or payloads on "All fields", keeping the path', () => {
+    it('hides every query value, and every parameter without a value, with Subscriber details or "All fields"', () => {
       for (const policy of [SUBSCRIBER_ONLY, PAYLOADS_ALL_ONLY, SUBSCRIBER_AND_SENSITIVE]) {
         expect(RequestLogResponseDtoRedactor.redact(requestLog({ url }), policy).url).to.equal(
-          `/v1/subscribers?email=${H}&otp=${H}&limit=${H}&flag&empty=`
+          `/v1/subscribers?email=${H}&otp=${H}&limit=${H}&${H}&${H}&empty=`
         );
       }
     });
 
-    it('hides only the query values whose names match the word list with "Sensitive fields only"', () => {
+    it('hides only the query parameters whose names match the word list with "Sensitive fields only"', () => {
       expect(RequestLogResponseDtoRedactor.redact(requestLog({ url }), SENSITIVE_ONLY).url).to.equal(
-        `/v1/subscribers?email=jane%40acme.com&otp=${H}&limit=10&flag&empty=`
+        `/v1/subscribers?email=jane%40acme.com&otp=${H}&limit=10&jane%40acme.com&${H}&empty=`
       );
     });
 
@@ -309,6 +340,26 @@ describe('RequestLogResponseDtoRedactor', () => {
       allHidden
     );
     expect(RequestLogResponseDtoRedactor.redact(log, PAYLOADS_ALL_ONLY).requestBody).to.equal(metadata);
+  });
+
+  it('hides the bodies and query values whole under a policy that names no mode, rather than show them', () => {
+    const noModes = { ...SUBSCRIBER_ONLY, modes: {} } as RedactionPolicy;
+    const log = requestLog({ url: '/v1/events/trigger?limit=10', responseBody: JSON.stringify(ERROR_BODY) });
+
+    const redacted = RequestLogResponseDtoRedactor.redact(log, noModes);
+
+    expect(JSON.parse(redacted.requestBody)).to.deep.include({
+      payload: { otp: H, orderId: H },
+      to: SUBSCRIBER_HIDDEN,
+    });
+    expect(JSON.parse(redacted.responseBody)).to.deep.include({ statusCode: H, message: H });
+    expect(redacted.url).to.equal(`/v1/events/trigger?limit=${H}`);
+    expect(
+      RequestLogResponseDtoRedactor.redact(
+        requestLog({ source: RequestLogSourceEnum.INBOUND_EMAIL, requestBody: '{"subject":"Hi"}' }),
+        noModes
+      ).requestBody
+    ).to.equal(JSON.stringify({ subject: H }));
   });
 
   it('returns the log itself to an unrestricted caller', () => {

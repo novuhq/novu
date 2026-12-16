@@ -1,6 +1,7 @@
 import { arrayOf, custom, defineRedactor, listOf } from '@novu/application-generic';
 import { DataClassEnum } from '@novu/shared';
-import { redactTriggerRecipients, stepDataJson } from '../../activity/shared/trigger-request.redaction';
+import { stepDataJson } from '../../activity/shared/step-data.rule';
+import { redactTriggerRecipients } from '../../activity/shared/trigger-request.redaction';
 import {
   ActivitiesResponseDto,
   ActivityNotificationExecutionDetailResponseDto,
@@ -75,7 +76,8 @@ const ActivityNotificationJobResponseDtoRedactor = defineRedactor<ActivityNotifi
 /**
  * A run in the activity feed: the trigger payload, overrides, controls and each step's payload, raw results and
  * digested events follow Payloads; the subscriber's details and those of the recipient it was sent to follow
- * Subscriber details. IDs, the workflow and its steps, topics, status and timing stay.
+ * Subscriber details. IDs, the workflow and its steps, topics, status and timing stay. The note lists `to` itself
+ * when any detail of the recipient was hidden.
  */
 export const ActivityNotificationResponseDtoRedactor = defineRedactor<ActivityNotificationResponseDto>(
   {
@@ -96,7 +98,7 @@ export const ActivityNotificationResponseDtoRedactor = defineRedactor<ActivityNo
     overrides: { block: DataClassEnum.PAYLOAD },
     tags: 'visible',
     controls: { block: DataClassEnum.PAYLOAD },
-    to: custom((to, policy) => redactTriggerRecipients(to, policy) as Record<string, unknown>),
+    to: custom(redactTriggerRecipients),
     topics: 'visible',
     severity: 'visible',
     critical: 'visible',

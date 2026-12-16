@@ -20,7 +20,8 @@ const TRIGGER_RESPONSE_KEYS = new Set(['acknowledged', 'status', 'error', 'trans
 /**
  * A request log, field-aware: a trigger body by its fields (see `redactTriggerRequestBody`); an error body and the
  * URL's query values by the rule for what a log can't tell apart (see `getUnclassifiedMode`). Path, URL pattern,
- * method, status and timing stay.
+ * method, status and timing stay. The note lists `url`, `requestBody` or `responseBody` itself when any value in it
+ * was hidden; the hidden values in it read `••••••`.
  */
 export const RequestLogResponseDtoRedactor = defineRedactor<RequestLogResponseDto>(
   {
@@ -77,31 +78,42 @@ function getUnclassifiedMode(policy: RestrictedRedactionPolicy): HideMode {
   return payloadMode === 'visible' || payloadMode === 'sensitive' ? payloadMode : 'all';
 }
 
-/** The trigger's own response, one or a bulk trigger's list, stays; any other body is an error's. */
+/** The trigger's own response stays; any other body is an error's. */
 function redactResponseBody(body: string, policy: RestrictedRedactionPolicy): string {
-  const parsed = parseJson(body);
-  const isTriggerResponse = Array.isArray(parsed)
-    ? parsed.every(isTriggerEventResponse)
-    : isTriggerEventResponse(parsed);
-
-  return isTriggerResponse ? body : hideJsonAtMode(body, getUnclassifiedMode(policy), policy);
+  return isTriggerResponseBody(parseJson(body)) ? body : hideJsonAtMode(body, getUnclassifiedMode(policy), policy);
 }
 
-function isTriggerEventResponse(value: RedactableValue): boolean {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+/**
+ * A trigger's response as its request log stores it: inside the `{ data }` the API answers with, one response, or a
+ * bulk trigger's list of them.
+ */
+function isTriggerResponseBody(body: RedactableValue): boolean {
+  if (!isObject(body) || Object.keys(body).join() !== 'data') {
     return false;
   }
 
-  const response = value as Record<string, RedactableValue>;
+  const { data } = body;
 
+  return Array.isArray(data) ? data.every(isTriggerEventResponse) : isTriggerEventResponse(data);
+}
+
+function isTriggerEventResponse(response: RedactableValue): boolean {
   return (
+    isObject(response) &&
     typeof response.acknowledged === 'boolean' &&
     typeof response.status === 'string' &&
     Object.keys(response).every((key) => TRIGGER_RESPONSE_KEYS.has(key))
   );
 }
 
-/** Each query value of the URL, or with "Sensitive fields only" each whose name matches the word list. */
+function isObject(value: RedactableValue): value is Record<string, RedactableValue> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Each query value of the URL, or with "Sensitive fields only" each whose name matches the word list. A parameter
+ * without `=` may itself be a value, so it's hidden whole by the same rule.
+ */
 function redactUrlQuery(url: string, policy: RestrictedRedactionPolicy): string {
   const mode = getUnclassifiedMode(policy);
   const queryStart = url.indexOf('?');
@@ -117,7 +129,11 @@ function redactUrlQuery(url: string, policy: RestrictedRedactionPolicy): string 
       const [name, value] = splitOnce(parameter, '=');
       const hides = mode === 'all' || policy.matcher.match(decodeQueryName(name)) !== undefined;
 
-      return value && hides ? `${name}=${HIDDEN_VALUE}` : parameter;
+      if (!hides || parameter === '' || value === '') {
+        return parameter;
+      }
+
+      return value === undefined ? HIDDEN_VALUE : `${name}=${HIDDEN_VALUE}`;
     });
 
   return `${url.slice(0, queryStart + 1)}${parameters.join('&')}`;

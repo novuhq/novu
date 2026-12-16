@@ -188,11 +188,8 @@ describe('Workflow runs under Hide - /activity/workflow-runs #novu-v2', () => {
       otp: H,
       messageId: 'provider-message-1',
     });
-    expect(body.data.redaction).to.deep.equal({
-      hidden: ['payload.otp', 'steps.0.executionDetails.0.raw.otp'],
-      wholeBlocks: [],
-      filtered: [],
-    });
+    expect(body.data.redaction.hidden).to.have.members(['payload.otp', 'steps.0.executionDetails.0.raw.otp']);
+    expect(body.data.redaction.wholeBlocks).to.deep.equal([]);
 
     await signInAsOwner(session);
     const { body: ownerView } = await session.testAgent.get(`/v1/activity/workflow-runs/${workflowRunId}`).expect(200);

@@ -159,21 +159,21 @@ describe('Request logs under Hide - /activity/requests #novu-v2', () => {
         requestLog({
           url: TRIGGER_URL,
           request_body: JSON.stringify(TRIGGER_BODY),
-          response_body: JSON.stringify(TRIGGER_RESPONSE),
+          response_body: JSON.stringify({ data: TRIGGER_RESPONSE }),
         }),
         requestLog({
           path: BULK_PATH,
           url: BULK_PATH,
           url_pattern: BULK_PATH,
           request_body: JSON.stringify(BULK_BODY),
-          response_body: JSON.stringify([TRIGGER_RESPONSE, TRIGGER_RESPONSE]),
+          response_body: JSON.stringify({ data: [TRIGGER_RESPONSE, TRIGGER_RESPONSE] }),
         }),
         requestLog({
           path: BROADCAST_PATH,
           url: BROADCAST_PATH,
           url_pattern: BROADCAST_PATH,
           request_body: JSON.stringify(BROADCAST_BODY),
-          response_body: JSON.stringify(TRIGGER_RESPONSE),
+          response_body: JSON.stringify({ data: TRIGGER_RESPONSE }),
         }),
         requestLog({
           path: SUBSCRIBERS_PATH,
@@ -204,9 +204,9 @@ describe('Request logs under Hide - /activity/requests #novu-v2', () => {
 
       expect(JSON.parse(logs[TRIGGER_PATH].requestBody)).to.deep.equal(expected.triggerBody);
       expect(logs[TRIGGER_PATH].url).to.equal(expected.triggerUrl);
-      expect(JSON.parse(logs[TRIGGER_PATH].responseBody)).to.deep.equal(TRIGGER_RESPONSE);
+      expect(JSON.parse(logs[TRIGGER_PATH].responseBody)).to.deep.equal({ data: TRIGGER_RESPONSE });
       expect(JSON.parse(logs[BULK_PATH].requestBody)).to.deep.equal(expected.bulkBody);
-      expect(JSON.parse(logs[BULK_PATH].responseBody)).to.deep.equal([TRIGGER_RESPONSE, TRIGGER_RESPONSE]);
+      expect(JSON.parse(logs[BULK_PATH].responseBody)).to.deep.equal({ data: [TRIGGER_RESPONSE, TRIGGER_RESPONSE] });
       expect(JSON.parse(logs[BROADCAST_PATH].requestBody)).to.deep.equal(expected.broadcastBody);
       expect(JSON.parse(logs[SUBSCRIBERS_PATH].responseBody)).to.deep.equal(expected.errorBody);
       expect(logs[TRIGGER_PATH]).to.deep.include({
@@ -256,12 +256,15 @@ describe('Request logs under Hide - /activity/requests #novu-v2', () => {
         to: HIDDEN_RECIPIENT,
         payload: { otp: H, orderId: H },
       });
-      expect(body.data.traces.map((trace) => trace.rawData)).to.have.deep.members([
-        JSON.stringify({ otp: H, step: H }),
-        '',
-      ]);
-      expect(body.data.redaction.hidden).to.have.members(['request.url', 'request.requestBody']);
-      expect(body.data.redaction.wholeBlocks).to.have.length(1);
+      const rawData: string[] = body.data.traces.map((trace: { rawData: string }) => trace.rawData);
+      // Both traces share a timestamp, so they may come back in either order.
+      const hiddenTrace = rawData.findIndex((raw) => raw !== '');
+      expect(rawData).to.have.members([JSON.stringify({ otp: H, step: H }), '']);
+      expect(body.data.redaction).to.deep.equal({
+        hidden: ['request.url', 'request.requestBody'],
+        wholeBlocks: [`traces.${hiddenTrace}.rawData`],
+        filtered: [],
+      });
     });
 
     it('shows the Owner and an API key the stored logs, without a note', async () => {

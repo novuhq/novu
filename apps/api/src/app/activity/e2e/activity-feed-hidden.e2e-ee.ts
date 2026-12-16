@@ -179,7 +179,7 @@ describe('Activity feed under Hide - /notifications, /execution-details, /messag
     expect(details.data).to.have.length(1);
     expect(JSON.parse(details.data[0].raw)).to.deep.equal({ otp: H, messageId: H });
     expect(details.data[0]).to.deep.include({ detail: 'Message sent', status: ExecutionDetailsStatusEnum.SUCCESS });
-    expect(details.data[0].redaction.wholeBlocks).to.deep.equal(['raw']);
+    expect(details.data[0].redaction).to.deep.equal({ hidden: [], wholeBlocks: ['raw'], filtered: [] });
 
     const { body: messages } = await session.testAgent.get('/v1/messages').expect(200);
     expect(messages.data).to.have.length(1);
@@ -236,11 +236,13 @@ describe('Activity feed under Hide - /notifications, /execution-details, /messag
       otp: H,
       messageId: 'provider-message-1',
     });
-    expect(body.data.redaction).to.deep.equal({
-      hidden: ['jobs.0.digest.events.0.otp', 'jobs.0.executionDetails.0.raw.otp', 'jobs.0.payload.otp', 'payload.otp'],
-      wholeBlocks: [],
-      filtered: [],
-    });
+    expect(body.data.redaction.hidden).to.have.members([
+      'jobs.0.digest.events.0.otp',
+      'jobs.0.executionDetails.0.raw.otp',
+      'jobs.0.payload.otp',
+      'payload.otp',
+    ]);
+    expect(body.data.redaction.wholeBlocks).to.deep.equal([]);
   });
 
   it("refuses an Author's search by email or search term, and lets them search by subscriber ID", async () => {

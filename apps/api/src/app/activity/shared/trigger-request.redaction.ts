@@ -1,9 +1,17 @@
-import { defineRedactor, type RedactableValue, type RestrictedRedactionPolicy, when } from '@novu/application-generic';
+import { defineRedactor, type RedactableValue, type RestrictedRedactionPolicy } from '@novu/application-generic';
 import { DataClassEnum, HIDDEN_VALUE, type HideMode, TriggerRecipientsTypeEnum } from '@novu/shared';
+import type {
+  BulkTriggerEventDto,
+  SubscriberPayloadDto,
+  TopicPayloadDto,
+  TriggerEventRequestDto,
+  TriggerEventToAllRequestDto,
+} from '../../events/dtos';
 
 /**
  * Hide's rules for the free-form JSON a trigger request carries (its recipients and its body, as a request log stores
- * it), which no DTO describes, so they're walked here key by key.
+ * it), which no response DTO describes, so they're walked here key by key. Each table names every field of the
+ * request DTO it covers, so a new field fails the build until it gets a rule; a key no rule covers is hidden whole.
  */
 
 type JsonObject = Record<string, RedactableValue>;
@@ -14,8 +22,11 @@ type KeyRule =
   | DataClassEnum
   | ((value: RedactableValue, policy: RestrictedRedactionPolicy) => RedactableValue);
 
+const hideWhole: KeyRule = (value, policy) => hideAtMode(value, 'all', policy);
+
 /** A subscriber in `to` or `actor`: the profile and custom data follow Subscriber details; the IDs, locale and timezone stay. */
-const SUBSCRIBER_RECIPIENT: Record<string, KeyRule> = {
+const SUBSCRIBER_RECIPIENT: Record<keyof SubscriberPayloadDto | 'type', KeyRule> = {
+  type: 'visible',
   subscriberId: 'visible',
   locale: 'visible',
   timezone: 'visible',
@@ -29,14 +40,17 @@ const SUBSCRIBER_RECIPIENT: Record<string, KeyRule> = {
 };
 
 /** A topic in `to`: its key and the subscriber IDs it excludes stay. */
-const TOPIC_RECIPIENT: Record<string, KeyRule> = {
+const TOPIC_RECIPIENT: Record<keyof TopicPayloadDto, KeyRule> = {
   type: 'visible',
   topicKey: 'visible',
   exclude: 'visible',
 };
 
-/** A trigger or broadcast body: payload and overrides follow Payloads, recipients their own rule, the rest stays. */
-const TRIGGER_BODY: Record<string, KeyRule> = {
+/**
+ * A trigger or broadcast body: payload, overrides and step controls follow Payloads, recipients their own rule; the
+ * workflow, IDs, context and tenant stay. The Bridge URL isn't customer data Hide names, so it's hidden whole.
+ */
+const TRIGGER_BODY: Record<keyof TriggerEventRequestDto | keyof TriggerEventToAllRequestDto, KeyRule> = {
   name: 'visible',
   transactionId: 'visible',
   context: 'visible',
@@ -44,12 +58,14 @@ const TRIGGER_BODY: Record<string, KeyRule> = {
   agentId: 'visible',
   payload: DataClassEnum.PAYLOAD,
   overrides: DataClassEnum.PAYLOAD,
+  controls: DataClassEnum.PAYLOAD,
   to: redactTriggerRecipients,
   actor: redactTriggerRecipients,
+  bridgeUrl: hideWhole,
 };
 
 /** A request body as a request log stores it: a trigger body, or a bulk trigger's `events`, each one a trigger body. */
-const REQUEST_BODY: Record<string, KeyRule> = {
+const REQUEST_BODY: Record<keyof typeof TRIGGER_BODY | keyof BulkTriggerEventDto, KeyRule> = {
   ...TRIGGER_BODY,
   events: (events, policy) =>
     Array.isArray(events)
@@ -69,7 +85,8 @@ const TRIGGER_BODY_CLASSES = [
 
 /**
  * The engine applies a mode to a value only through a data class. Payloads take every mode, so a value is redacted as
- * a payload at the mode the rule chose.
+ * a payload at the mode the rule chose. The engine's note is dropped: the field holding the JSON is what the
+ * response's note lists.
  */
 const AS_PAYLOAD = defineRedactor<{ value: RedactableValue }>({ value: { block: DataClassEnum.PAYLOAD } }, 'value');
 const JSON_AS_PAYLOAD = defineRedactor<{ value: string }>(
@@ -81,18 +98,18 @@ const JSON_AS_PAYLOAD = defineRedactor<{ value: string }>(
  * The recipients of a trigger (`to`, `actor`): a subscriber ID or a topic stays; a subscriber's details follow
  * Subscriber details. A single recipient or a list of them. Returns the value itself when nothing was hidden.
  */
-export function redactTriggerRecipients(
-  recipients: RedactableValue,
+export function redactTriggerRecipients<V extends RedactableValue>(
+  recipients: V,
   policy: RestrictedRedactionPolicy
-): RedactableValue {
+): V {
   if (!Array.isArray(recipients)) {
-    return redactRecipient(recipients, policy);
+    return redactRecipient(recipients, policy) as V;
   }
 
   return keepIfUnchanged(
     recipients,
     recipients.map((recipient) => redactRecipient(recipient, policy))
-  );
+  ) as V;
 }
 
 /**
@@ -115,15 +132,7 @@ export function redactTriggerRequestBody(body: string, policy: RestrictedRedacti
   return redacted === parsed ? body : JSON.stringify(redacted);
 }
 
-/**
- * A value hidden as a payload at `mode`: every value inside it, or with "Sensitive fields only" the keys matching the
- * word list. Keys and `null` stay. Returns the value itself when nothing was hidden.
- */
-export function hideAtMode(value: RedactableValue, mode: HideMode, policy: RestrictedRedactionPolicy): RedactableValue {
-  return AS_PAYLOAD.redact({ value }, atPayloadMode(policy, mode)).value;
-}
-
-/** A JSON string hidden as `hideAtMode` hides a value; hidden whole when it doesn't parse. An empty string stays. */
+/** A JSON string hidden as a payload at `mode`; hidden whole when it doesn't parse. An empty string stays. */
 export function hideJsonAtMode(json: string, mode: HideMode, policy: RestrictedRedactionPolicy): string {
   if (json === '') {
     return json;
@@ -132,9 +141,21 @@ export function hideJsonAtMode(json: string, mode: HideMode, policy: RestrictedR
   return JSON_AS_PAYLOAD.redact({ value: json }, atPayloadMode(policy, mode)).value;
 }
 
-/** A step's raw results, a JSON string, follow Payloads as step data. An empty one has nothing to hide, so it stays. */
-export function stepDataJson<P>() {
-  return when<string | null | undefined, P>((raw) => raw !== '', { block: DataClassEnum.STEP_DATA, json: true });
+/** The value a JSON string holds, or undefined when it doesn't parse. */
+export function parseJson(value: string): RedactableValue {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A value hidden as a payload at `mode`: every value inside it, or with "Sensitive fields only" the keys matching the
+ * word list. Keys and `null` stay. Returns the value itself when nothing was hidden.
+ */
+function hideAtMode(value: RedactableValue, mode: HideMode, policy: RestrictedRedactionPolicy): RedactableValue {
+  return AS_PAYLOAD.redact({ value }, atPayloadMode(policy, mode)).value;
 }
 
 function redactRecipient(recipient: RedactableValue, policy: RestrictedRedactionPolicy): RedactableValue {
@@ -162,7 +183,7 @@ function redactByKey(
 
   let changed = false;
   const entries = Object.entries(value).map(([key, field]) => {
-    const redacted = applyKeyRule(Object.hasOwn(rules, key) ? rules[key] : undefined, field, policy);
+    const redacted = applyKeyRule(Object.hasOwn(rules, key) ? rules[key] : hideWhole, field, policy);
     changed ||= redacted !== field;
 
     return [key, redacted];
@@ -171,17 +192,9 @@ function redactByKey(
   return changed ? Object.fromEntries(entries) : value;
 }
 
-function applyKeyRule(
-  rule: KeyRule | undefined,
-  value: RedactableValue,
-  policy: RestrictedRedactionPolicy
-): RedactableValue {
+function applyKeyRule(rule: KeyRule, value: RedactableValue, policy: RestrictedRedactionPolicy): RedactableValue {
   if (rule === 'visible') {
     return value;
-  }
-
-  if (rule === undefined) {
-    return hideAtMode(value, 'all', policy);
   }
 
   if (typeof rule === 'function') {
@@ -202,13 +215,4 @@ function keepIfUnchanged(list: RedactableValue[], redacted: RedactableValue[]): 
 
 function isJsonObject(value: RedactableValue): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** The value a JSON string holds, or undefined when it doesn't parse. */
-export function parseJson(value: string): RedactableValue {
-  try {
-    return JSON.parse(value);
-  } catch {
-    return undefined;
-  }
 }

@@ -1,5 +1,5 @@
 import { arrayOf, defineRedactor } from '@novu/application-generic';
-import { stepDataJson } from '../shared/trigger-request.redaction';
+import { stepDataJson } from '../shared/step-data.rule';
 import { GetRequestResponseDto, TraceResponseDto } from './get-request.response.dto';
 import { RequestLogResponseDtoRedactor } from './get-requests.response.dto.redactor';
 

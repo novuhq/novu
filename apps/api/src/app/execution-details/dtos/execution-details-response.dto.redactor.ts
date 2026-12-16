@@ -1,5 +1,5 @@
 import { defineRedactor } from '@novu/application-generic';
-import { stepDataJson } from '../../activity/shared/trigger-request.redaction';
+import { stepDataJson } from '../../activity/shared/step-data.rule';
 import { ExecutionDetailsWithRawResponseDto } from './execution-details-response.dto';
 
 /** The raw data follows Payloads as step data; IDs, status and the detail line stay. */
@@ -24,6 +24,7 @@ export const ExecutionDetailsWithRawResponseDtoRedactor = defineRedactor<Executi
     createdAt: 'visible',
     updatedAt: 'visible',
     webhookStatus: 'visible',
+    __v: 'visible',
     raw: stepDataJson(),
   },
   'ExecutionDetailsWithRawResponseDto'
