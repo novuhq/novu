@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
-import type { AuditSourceEnum, UserSessionData } from '@novu/shared';
+import type { AuditRequestOrigin, AuditSourceEnum, UserSessionData } from '@novu/shared';
 import type { AuditActorInput, AuditRequestFacts } from './audit-log.types';
 
 /** The parts of an API request the audit log reads, and only once a change is recorded. */
@@ -39,12 +39,34 @@ export function runWithAuditRequest<T>(
 }
 
 /**
+ * Runs `callback` as if `origin` were the request it handles: for a call Novu makes to itself for a person, such as a
+ * turn of Novu's own agents, whose IP address and browser are Novu's own. Changes are recorded with the person's IP
+ * address and browser instead, or with none when the call doesn't name them.
+ */
+export function runWithAuditRequestOrigin<T>(origin: AuditRequestOrigin, callback: () => T): T {
+  const request: AuditRequest = { headers: origin.userAgent ? { 'user-agent': origin.userAgent } : {} };
+
+  return storage.run({ kind: 'request', request, getClientIp: () => origin.ip }, callback);
+}
+
+/**
+ * The IP address and browser a change made now would be recorded with, to pass on to a call Novu makes to itself for
+ * the same person: the request's own, or those that code acting for someone kept. Empty when there are none.
+ */
+export function readAuditRequestOrigin(): AuditRequestOrigin {
+  const { ip, userAgent } = readAuditRequestFacts();
+
+  return { ...(ip ? { ip } : {}), ...(userAgent ? { userAgent } : {}) };
+}
+
+/**
  * Runs `callback` with every change it makes attributed to `actor` through `source`, whatever request it runs
  * in: for code that acts for someone the request doesn't name, such as the Copilot answering in a chat.
  *
  * The request's IP and browser are left out, since such a request is usually Novu's own. Pass
  * `keepRequestOrigin` when the request does come from the person: a setup page opened from a link with no one
- * signed in. Inside another actor's run, that is the request the outer actor kept, if it kept one.
+ * signed in, or a turn of Novu's own agents, which runs with the person's request to the chat as its origin (see
+ * `runWithAuditRequestOrigin`). Inside another actor's run, that is the request the outer actor kept, if it kept one.
  */
 export function runAsAuditActor<T>(
   actor: AuditActorInput,
