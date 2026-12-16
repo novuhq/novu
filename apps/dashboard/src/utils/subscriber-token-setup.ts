@@ -118,11 +118,14 @@ export type InboxIdentity = {
   /** `<Inbox />` props in the integration store's setup prompt. */
   setupPromptProps: string;
   setupPromptSection: string;
-  slack: {
+  connectButton: {
     providerProps: string[];
+    /** Whether `providerProps` read the snippet's `subscriberId`. */
+    usesSubscriberId: boolean;
+    /** Where the snippet's `subscriberId` must come from, when only a connection identifier reads it. */
+    subscriberIdSource: string;
     snippetComment: string;
-    /** An extra requirement line for the coding agent, empty when none is needed. */
-    requirement: string;
+    requirements: string[];
     scope: string;
     userIdUsage: string;
   };
@@ -210,11 +213,17 @@ export const INBOX_IDENTITY: Record<InboxAuth, InboxIdentity> = {
   token: {
     setupPromptProps: ` ${TOKEN_ENDPOINT_JSX_PROP}`,
     setupPromptSection: tokenSetupPromptSection(),
-    slack: {
+    connectButton: {
       providerProps: [TOKEN_ENDPOINT_JSX_PROP],
+      usesSubscriberId: false,
+      subscriberIdSource: `the same user id your ${TOKEN_ENDPOINT_PATH} route passes to novu.subscribers.tokens.create`,
       snippetComment: `
-// tokenEndpoint is your backend route: ${TOKEN_ROUTE_SUMMARY.replace(/`/g, '')}.`,
-      requirement: `\n- Sign the user in with a subscriber token: pass ${TOKEN_ENDPOINT_JSX_PROP} to <NovuProvider> instead of subscriberId, and add that backend route: ${TOKEN_ROUTE_SUMMARY}. Docs: ${SUBSCRIBER_TOKENS_DOCS_URL}`,
+// tokenEndpoint is your backend route: ${TOKEN_ROUTE_SUMMARY.replace(/`/g, '')}.
+// ${ACCOUNT_SWITCH_NOTE}`,
+      requirements: [
+        `Sign the user in with a subscriber token: pass ${TOKEN_ENDPOINT_JSX_PROP} to <NovuProvider> instead of subscriberId, and add that backend route: ${TOKEN_ROUTE_SUMMARY}. Docs: ${SUBSCRIBER_TOKENS_DOCS_URL}`,
+        ACCOUNT_SWITCH_NOTE,
+      ],
       scope: 'Change the frontend, plus one server endpoint or loader for the subscriber token',
       userIdUsage: '',
     },
@@ -227,12 +236,16 @@ export const INBOX_IDENTITY: Record<InboxAuth, InboxIdentity> = {
 ## Subscriber hash
 
 This environment requires HMAC. On the server, compute \`subscriberHash\` as the hex HMAC-SHA256 of the subscriber id, keyed with the Novu secret key read from an environment variable (\`NOVU_SECRET_KEY\`), and pass it to the client. Never put the secret key in browser code. Docs: ${SUBSCRIBER_TOKENS_DOCS_URL}`,
-    slack: {
+    connectButton: {
       providerProps: ['subscriberId={subscriberId}', 'subscriberHash={subscriberHash}'],
+      usesSubscriberId: true,
+      subscriberIdSource: '',
       snippetComment: `
 // This environment requires HMAC: compute subscriberHash on your server (HMAC-SHA256 of the subscriber id,
 // keyed with your Novu secret key) and pass it in. Never put the secret key in browser code.`,
-      requirement: `\n- This environment requires HMAC: ${HMAC_INSTRUCTIONS} Pass it to <NovuProvider> as subscriberHash.`,
+      requirements: [
+        `This environment requires HMAC: ${HMAC_INSTRUCTIONS} Pass it to <NovuProvider> as subscriberHash.`,
+      ],
       scope: 'Change the frontend, plus one server endpoint or loader for the subscriber hash',
       userIdUsage: ' Pass it as subscriberId.',
     },
@@ -241,10 +254,12 @@ This environment requires HMAC. On the server, compute \`subscriberHash\` as the
   none: {
     setupPromptProps: ' subscriber="SUBSCRIBER_ID"',
     setupPromptSection: SUBSCRIBER_ID_SECTION,
-    slack: {
+    connectButton: {
       providerProps: ['subscriberId={subscriberId}'],
+      usesSubscriberId: true,
+      subscriberIdSource: '',
       snippetComment: '',
-      requirement: '',
+      requirements: [],
       scope: 'This is a frontend change only',
       userIdUsage: ' Pass it as subscriberId.',
     },

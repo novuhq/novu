@@ -1,0 +1,753 @@
+#!/usr/bin/env python3
+"""pv: record, caption and edit proof videos of browser pages or terminals driven by agent-browser.
+
+  pv start <name> [--take before|after|...] [--url URL | --term [COMMAND]] [--title T] [--note N]
+  pv step "<caption>" [--hold SEC]
+  pv screen | pv wait TEXT          (terminal takes)
+  pv stop | pv abort | pv status
+  pv render [<name>] [--speed X] [--idle SEC] [--verdict TEXT] [--cards | --plain]
+
+Artifacts land in <git root>/.proof-video/<name>/ (override with PROOF_VIDEO_DIR).
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from datetime import date
+from pathlib import Path
+
+FPS = 30
+BG = (11, 13, 18)
+TAKE_COLORS = {"before": (239, 68, 68), "after": (34, 197, 94)}
+ACCENT = (99, 102, 241)
+OK_GREEN = (34, 197, 94)
+
+
+# ---------- plumbing ----------
+
+def die(msg):
+    print(f"pv: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def run(cmd, check=True):
+    r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True)
+    if check and r.returncode != 0:
+        die(f"command failed: {' '.join(map(str, cmd))[:400]}\n{(r.stderr or r.stdout)[-3000:]}")
+    return r
+
+
+def need(*tools):
+    missing = [t for t in tools if not shutil.which(t)]
+    if missing:
+        die(f"missing tools: {', '.join(missing)} (see Setup in SKILL.md)")
+
+
+def need_pillow():
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        die("Pillow is required: python3 -m pip install pillow")
+
+
+def git(*args):
+    r = subprocess.run(["git", *args], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def root_dir():
+    env = os.environ.get("PROOF_VIDEO_DIR")
+    if env:
+        return Path(env).expanduser().resolve()
+    top = git("rev-parse", "--show-toplevel")
+    if not top:
+        return (Path.cwd() / ".proof-video").resolve()
+    exclude = git("rev-parse", "--path-format=absolute", "--git-path", "info/exclude")
+    if exclude:
+        p = Path(exclude)
+        text = p.read_text() if p.exists() else ""
+        if ".proof-video/" not in text.split():
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text + ("" if text.endswith("\n") or not text else "\n") + ".proof-video/\n")
+    return Path(top) / ".proof-video"
+
+
+def read_json(p, default=None):
+    p = Path(p)
+    return json.loads(p.read_text()) if p.exists() else default
+
+
+def write_json(p, data):
+    Path(p).write_text(json.dumps(data, indent=2) + "\n")
+
+
+def current(root, require_recording=False):
+    cur = read_json(root / ".current")
+    if not cur:
+        die("no active proof video; run `pv start <name>` first")
+    if require_recording and not cur.get("recording"):
+        die(f"take '{cur['take']}' of '{cur['name']}' is not recording; run `pv start` again")
+    return cur
+
+
+def find_take(sess, name):
+    return next((t for t in sess["takes"] if t["take"] == name), None)
+
+
+def probe(path):
+    r = run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+             "stream=width,height:format=duration", "-of", "json", path])
+    d = json.loads(r.stdout)
+    s = d["streams"][0]
+    return float(d["format"]["duration"]), int(s["width"]), int(s["height"])
+
+
+def cursor_supported():
+    r = subprocess.run(["agent-browser", "record", "--help"], capture_output=True, text=True)
+    return "--cursor" in (r.stdout + r.stderr)
+
+
+# ---------- terminal (ttyd) ----------
+
+TERM_THEME = ('{"background":"#0b0d12","foreground":"#e6e9ef","cursor":"#e6e9ef",'
+              '"selectionBackground":"#334155"}')
+
+
+def free_port():
+    import socket
+    with socket.socket() as sk:
+        sk.bind(("127.0.0.1", 0))
+        return sk.getsockname()[1]
+
+
+def start_terminal(command, font_size):
+    """Serve `command` in a browser terminal (ttyd + xterm.js). Returns (url, pid)."""
+    import shlex
+    import urllib.request
+    need("ttyd")
+    port = free_port()
+    shell = ["bash", "--noprofile", "--norc", "-i"]
+    # after COMMAND exits, drop into a clean shell so the end state stays on screen (no ttyd reconnect page)
+    argv = ["bash", "--noprofile", "--norc", "-c", f"{command}; PS1='$ ' exec {shlex.join(shell)}"] if command else shell
+    env = {**os.environ, "PS1": "$ ", "BASH_SILENCE_DEPRECATION_WARNING": "1", "TERM": "xterm-256color"}
+    proc = subprocess.Popen(
+        ["ttyd", "-W", "-i", "127.0.0.1", "-p", str(port), "-w", os.getcwd(),
+         "-t", f"fontSize={font_size}", "-t", f"theme={TERM_THEME}", "-t", "disableLeaveAlert=true",
+         "-t", "disableResizeOverlay=true", *argv],
+        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    url = f"http://127.0.0.1:{port}"
+    for _ in range(50):
+        try:
+            urllib.request.urlopen(url, timeout=0.5)
+            return url, proc.pid
+        except Exception:
+            if proc.poll() is not None:
+                die(f"ttyd exited immediately; check the command: {command}")
+            time.sleep(0.1)
+    proc.kill()
+    die("ttyd did not start")
+
+
+READ_TERM_JS = ("(() => { const t = window.term; if (!t) return null; const b = t.buffer.active; const out = [];"
+                " for (let i = 0; i < b.length; i++) out.push(b.getLine(i)?.translateToString(true) ?? '');"
+                " return out.join('\\n').replace(/\\s+$/, ''); })()")
+
+
+def read_terminal():
+    r = run(["agent-browser", "eval", READ_TERM_JS], check=False)
+    try:
+        text = json.loads(r.stdout.strip().splitlines()[-1])
+    except Exception:
+        text = None
+    if text is None:
+        die("no terminal on the current page; start a take with `pv start <name> --term`")
+    return text
+
+
+def cmd_screen(a):
+    lines = read_terminal().split("\n")
+    print("\n".join(lines[-a.lines:] if a.lines else lines))
+
+
+def cmd_wait(a):
+    deadline = time.time() + a.timeout
+    while True:
+        text = read_terminal()
+        output = "\n".join(l for l in text.split("\n") if not l.startswith("$ "))  # skip typed commands
+        if a.text in output:
+            print(f"found: {a.text}")
+            return
+        if time.time() > deadline:
+            print("\n".join(text.split("\n")[-15:]))
+            die(f"timed out after {a.timeout}s waiting for: {a.text}")
+        time.sleep(0.25)
+
+
+def stop_terminal(take):
+    pid = take.pop("ttyd_pid", None)
+    if pid:
+        import signal
+        try:
+            os.killpg(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+
+
+# ---------- commands: recording ----------
+
+def start_recording(a, vdir, url, w, h, ttyd_pid):
+    if url:
+        run(["agent-browser", "open", url])
+    run(["agent-browser", "set", "viewport", w, h])
+    if a.settle:
+        time.sleep(a.settle)
+    if ttyd_pid:  # focus xterm so `agent-browser keyboard type` / `press` reach the terminal
+        run(["agent-browser", "eval", "document.querySelector('.xterm-helper-textarea')?.focus()"], check=False)
+    raw = vdir / "takes" / f"{a.take}.mp4"
+    raw.unlink(missing_ok=True)
+    cursor = cursor_supported() and not a.no_cursor and a.term is None
+    run(["agent-browser", "record", "start", raw] + (["--cursor"] if cursor else []))
+    return raw, cursor
+
+
+def cmd_start(a):
+    need("agent-browser", "ffmpeg", "ffprobe")
+    need_pillow()
+    root = root_dir()
+    cur = read_json(root / ".current")
+    if cur and cur.get("recording"):
+        die(f"take '{cur['take']}' of '{cur['name']}' is still recording; run `pv stop` or `pv abort`")
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", a.name):
+        die("name may only contain letters, digits, '.', '_' and '-'")
+    vdir = root / a.name
+    (vdir / "takes").mkdir(parents=True, exist_ok=True)
+    sess = read_json(vdir / "session.json", {"name": a.name, "takes": []})
+    for key in ("title", "subtitle"):
+        if getattr(a, key):
+            sess[key] = getattr(a, key)
+    sess["takes"] = [t for t in sess["takes"] if t["take"] != a.take]
+
+    if a.term is not None and a.url:
+        die("use either --url or --term")
+    size = a.size or ("1280x720" if a.term is not None else "1280x800")
+    w, h = (int(x) for x in size.lower().split("x"))
+    url, ttyd_pid = start_terminal(a.term, a.font_size) if a.term is not None else (a.url, None)
+    try:
+        raw, cursor = start_recording(a, vdir, url, w, h, ttyd_pid)
+    except SystemExit:  # a failed start must not leave the terminal server running
+        stop_terminal({"ttyd_pid": ttyd_pid})
+        raise
+    t0 = time.time()
+    sess["takes"].append({"take": a.take, "note": a.note, "raw": str(raw), "t0": t0,
+                          "steps": [], "cursor": cursor, "ttyd_pid": ttyd_pid})
+    write_json(vdir / "session.json", sess)
+    write_json(root / ".current", {"name": a.name, "take": a.take, "recording": True})
+    print(f"recording take '{a.take}' of '{a.name}' -> {raw}")
+    if not cursor and a.term is None and not a.no_cursor:
+        print("note: this agent-browser has no --cursor; upgrade (npm i -g agent-browser@latest) for a visible pointer")
+
+
+def cmd_step(a):
+    root = root_dir()
+    cur = current(root, require_recording=True)
+    vdir = root / cur["name"]
+    sess = read_json(vdir / "session.json")
+    take = find_take(sess, cur["take"])
+    t = time.time() - take["t0"]
+    take["steps"].append({"t": round(t, 3), "text": a.text})
+    write_json(vdir / "session.json", sess)
+    print(f"step {len(take['steps'])} @ {t:.1f}s: {a.text}")
+    if a.hold:
+        time.sleep(a.hold)
+
+
+def cmd_stop(a):
+    root = root_dir()
+    cur = current(root, require_recording=True)
+    vdir = root / cur["name"]
+    sess = read_json(vdir / "session.json")
+    take = find_take(sess, cur["take"])
+    if a.hold:
+        time.sleep(a.hold)
+    take["t_stop"] = round(time.time() - take["t0"], 3)
+    run(["agent-browser", "record", "stop"])
+    stop_terminal(take)
+    dur, w, h = probe(take["raw"])
+    take.update({"duration": round(dur, 3), "width": w, "height": h})
+    write_json(vdir / "session.json", sess)
+    write_json(root / ".current", {"name": cur["name"], "take": cur["take"], "recording": False})
+    print(f"saved take '{cur['take']}' ({dur:.1f}s, {w}x{h}, {len(take['steps'])} steps). "
+          f"Next: another `pv start {cur['name']} --take ...` or `pv render`")
+
+
+def cmd_abort(a):
+    root = root_dir()
+    cur = current(root)
+    run(["agent-browser", "record", "stop"], check=False)
+    vdir = root / cur["name"]
+    sess = read_json(vdir / "session.json")
+    take = find_take(sess, cur["take"])
+    if take:
+        stop_terminal(take)
+        Path(take["raw"]).unlink(missing_ok=True)
+        sess["takes"].remove(take)
+        write_json(vdir / "session.json", sess)
+    (root / ".current").unlink(missing_ok=True)
+    print(f"aborted take '{cur['take']}' of '{cur['name']}'")
+
+
+def cmd_status(a):
+    root = root_dir()
+    cur = read_json(root / ".current")
+    if not cur:
+        print("no active proof video")
+        return
+    sess = read_json(root / cur["name"] / "session.json")
+    print(f"{cur['name']}: {'RECORDING ' + cur['take'] if cur.get('recording') else 'idle'}  ({root / cur['name']})")
+    for t in sess["takes"]:
+        print(f"  take {t['take']}: {len(t['steps'])} steps, {t.get('duration', '?')}s")
+        for i, s in enumerate(t["steps"], 1):
+            print(f"    {i}. @{s['t']:.1f}s {s['text']}")
+
+
+# ---------- drawing ----------
+
+def font(size, weight="Regular"):
+    from PIL import ImageFont
+    try:
+        f = ImageFont.truetype("/System/Library/Fonts/SFNS.ttf", size)
+        f.set_variation_by_name(weight)
+        return f
+    except Exception:
+        pass
+    idx = {"Regular": 0, "Medium": 10, "Semibold": 10, "Bold": 1}.get(weight, 0)
+    for path, i in (("/System/Library/Fonts/HelveticaNeue.ttc", idx),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if weight == "Bold"
+                     else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0)):
+        try:
+            return ImageFont.truetype(path, size, index=i)
+        except Exception:
+            continue
+    return ImageFont.load_default(size)
+
+
+def wrap(draw, text, f, max_w):
+    lines, line = [], ""
+    for word in text.split():
+        trial = f"{line} {word}".strip()
+        if draw.textlength(trial, font=f) <= max_w or not line:
+            line = trial
+        else:
+            lines.append(line)
+            line = word
+    if line:
+        lines.append(line)
+    return lines
+
+
+def fit_lines(draw, text, max_w, size, weight, max_lines):
+    while True:
+        f = font(size, weight)
+        lines = wrap(draw, text, f, max_w)
+        if len(lines) <= max_lines or size <= 14:
+            return f, size, lines
+        size -= 1
+
+
+def strip_png(path, W, h, tag, color, step=None):
+    """Thin one-line strip above the app (players draw their controls over the bottom): [● TAKE]  n/N  caption. Truncates instead of wrapping."""
+    from PIL import Image, ImageDraw
+    img = Image.new("RGBA", (W, h), (*BG, 255))
+    d = ImageDraw.Draw(img)
+    fs = max(12, round(h * 0.42))
+    f, fb = font(fs, "Medium"), font(round(fs * 0.85), "Bold")
+    x, cy = round(h * 0.5), h / 2
+    if tag:
+        dot = round(fs * 0.5)
+        d.ellipse((x, cy - dot / 2, x + dot, cy + dot / 2), fill=(*color, 255))
+        x += dot + round(fs * 0.4)
+        d.text((x, cy), tag.upper(), font=fb, fill=(*color, 255), anchor="lm")
+        x += round(d.textlength(tag.upper(), font=fb) + fs * 1.2)
+    if step:
+        idx, total, text = step
+        counter = f"{idx}/{total}"
+        d.text((x, cy), counter, font=fb, fill=(130, 138, 154), anchor="lm")
+        x += round(d.textlength(counter, font=fb) + fs * 0.7)
+        room = W - x - h * 0.5
+        while d.textlength(text, font=f) > room and len(text) > 4:
+            text = text.rstrip("…")[:-1].rstrip() + "…"
+        d.text((x, cy), text, font=f, fill=(236, 239, 244), anchor="lm")
+    img.save(path)
+
+
+def card_png(path, W, H, *, eyebrow=None, title, subtitle=None, color=ACCENT, chips=(), check=False, footer=None):
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (W, H), BG)
+    d = ImageDraw.Draw(img)
+    for y in range(H):  # subtle vertical gradient
+        k = y / H
+        d.line([(0, y), (W, y)], fill=tuple(round(BG[i] + (22 - BG[i]) * k * 0.6) for i in range(3)))
+    d.rectangle((0, 0, round(W * 0.006), H), fill=color)
+    x = round(W * 0.09)
+    y = round(H * 0.34)
+    if check:
+        r = round(H * 0.055)
+        d.ellipse((x, y - r * 2 - 10, x + 2 * r, y - 10), fill=OK_GREEN)
+        d.line([(x + r * 0.55, y - 10 - r), (x + r * 0.9, y - 10 - r * 0.62), (x + r * 1.5, y - 10 - r * 1.38)],
+               fill="white", width=max(3, r // 4), joint="curve")
+        y += round(H * 0.02)
+    if eyebrow:
+        fe = font(round(H * 0.026), "Bold")
+        d.text((x, y), eyebrow.upper(), font=fe, fill=color)
+        y += round(H * 0.06)
+    ft = font(round(H * 0.07), "Bold")
+    for line in wrap(d, title, ft, W - 2 * x)[:3]:
+        d.text((x, y), line, font=ft, fill=(245, 247, 250))
+        y += round(H * 0.085)
+    if subtitle:
+        fs = font(round(H * 0.032), "Regular")
+        y += round(H * 0.01)
+        for line in wrap(d, subtitle, fs, W - 2 * x)[:3]:
+            d.text((x, y), line, font=fs, fill=(160, 168, 184))
+            y += round(H * 0.045)
+    if chips:
+        fc = font(round(H * 0.024), "Bold")
+        cx, cy = x, max(y + round(H * 0.05), round(H * 0.72))
+        for label, c in chips:
+            tw = d.textlength(label.upper(), font=fc)
+            ch = round(H * 0.05)
+            d.rounded_rectangle((cx, cy, cx + tw + ch, cy + ch), radius=ch // 2, outline=c, width=2)
+            d.text((cx + ch / 2, cy + ch / 2), label.upper(), font=fc, fill=c, anchor="lm")
+            cx += round(tw + ch + H * 0.02)
+    if footer:
+        ff = font(round(H * 0.022), "Regular")
+        d.text((x, round(H * 0.9)), footer, font=ff, fill=(110, 118, 134))
+    img.save(path)
+
+
+# ---------- editing ----------
+
+def detect_freezes(raw, dur, noise, min_dur):
+    r = run(["ffmpeg", "-hide_banner", "-nostats", "-i", raw, "-map", "0:v:0", "-vf",
+             f"freezedetect=n={noise}:d={min_dur}", "-f", "null", "-"], check=False)
+    starts = [float(x) for x in re.findall(r"freeze_start: ([\d.]+)", r.stderr)]
+    ends = [float(x) for x in re.findall(r"freeze_end: ([\d.]+)", r.stderr)]
+    ends += [dur] * (len(starts) - len(ends))
+    return list(zip(starts, ends))
+
+
+def read_time(text):
+    return min(5.0, max(1.6, 0.9 + 0.28 * len(text.split())))
+
+
+def plan_take(take, dur, freezes, speed, idle, tail):
+    """Piecewise time map: list of segments {a, b, frozen, out, hold}; holds are freeze-frames after a segment."""
+    steps = sorted(take["steps"], key=lambda s: s["t"])
+    caps = [min(max(0.0, s["t"]), max(0.0, dur - 0.05)) for s in steps]
+    cuts = sorted({0.0, dur, *caps, *[min(dur, max(0.0, x)) for f in freezes for x in f]})
+    cuts = [c for i, c in enumerate(cuts) if i == 0 or c - cuts[i - 1] > 1e-3]
+    segs = []
+    for a, b in zip(cuts, cuts[1:]):
+        mid = (a + b) / 2
+        frozen = any(fs <= mid < fe for fs, fe in freezes)
+        L = b - a
+        if not frozen:
+            out = L / speed
+        elif a == 0.0:
+            out = min(L / speed, 0.3)
+        elif b >= dur - 1e-3:
+            out = min(L / speed, tail)
+        else:
+            out = min(L / speed, idle)
+        segs.append({"a": a, "b": b, "frozen": frozen, "out": out, "hold": 0.0})
+
+    # each caption gets at least its reading time on screen
+    end_hold = 0.0
+    tail_seg = segs[-1]
+    if not tail_seg["frozen"] or tail_seg["out"] < tail:
+        end_hold = max(0.0, tail - (tail_seg["out"] if tail_seg["frozen"] else 0.0))
+    for i, c in enumerate(caps):
+        nxt = caps[i + 1] if i + 1 < len(caps) else dur
+        win = [s for s in segs if s["a"] >= c - 1e-3 and s["b"] <= nxt + 1e-3]
+        have = sum(s["out"] for s in win) + (end_hold if i + 1 == len(caps) else 0.0)
+        deficit = read_time(steps[i]["text"]) - have
+        for s in win:  # first give back compressed idle time
+            if deficit <= 0:
+                break
+            if s["frozen"]:
+                grow = min(deficit, (s["b"] - s["a"]) / speed - s["out"])
+                s["out"] += grow
+                deficit -= grow
+        if deficit > 0:
+            if i + 1 == len(caps):
+                end_hold += deficit
+            elif win:
+                win[-1]["hold"] += deficit
+    o = 0.0
+    for s in segs:
+        s["o"] = o
+        o += s["out"] + s["hold"]
+    return segs, caps, end_hold, o + end_hold
+
+
+def tmap(segs, t):
+    for s in segs:
+        if t < s["b"] or s is segs[-1]:
+            L = s["b"] - s["a"]
+            return s["o"] + (min(t, s["b"]) - s["a"]) * (s["out"] / L if L else 0)
+    return 0.0
+
+
+def setpts_expr(segs):
+    terms = []
+    for i, s in enumerate(segs):
+        L = s["b"] - s["a"]
+        r = s["out"] / L if L else 0
+        last = i == len(segs) - 1
+        cond = f"gte(T,{s['a']:.4f})" + ("" if last else f"*lt(T,{s['b']:.4f})")
+        terms.append(f"{cond}*({s['o']:.4f}+(T-{s['a']:.4f})*{r:.6f})")
+    return "+".join(terms)
+
+
+def strip_height(H, plain):
+    if plain:
+        return 0
+    h = max(28, round(H * 0.045))
+    return h + h % 2
+
+
+def render_take(take, vdir, W, H, opts, badge):
+    build = vdir / "build"
+    raw = take["raw"]
+    dur, rw, rh = probe(raw)
+    freezes = detect_freezes(raw, dur, opts.noise, opts.min_freeze)
+    segs, caps, end_hold, total = plan_take(take, dur, freezes, opts.speed, opts.idle, opts.tail)
+    color = TAKE_COLORS.get(take["take"], ACCENT)
+
+    sh = strip_height(H, opts.plain)
+    inputs, chains = ["-i", raw], []
+    chains.append(f"[0:v]setpts=PTS-STARTPTS,setpts='({setpts_expr(segs)})/TB',fps={FPS},"
+                  f"scale={W}:{H}:force_original_aspect_ratio=decrease,"
+                  f"pad={W}:{H + sh}:(ow-iw)/2:{sh}+({H}-ih)/2:color=0x0b0d12,format=rgba[v0]")
+    last, n = "v0", 1
+    tag = take["take"] if badge else None
+    if sh:
+        p = build / f"{take['take']}-strip.png"
+        strip_png(p, W, sh, tag, color)
+        inputs += ["-i", p]
+        chains.append(f"[v0][1:v]overlay=0:0[v1]")
+        last, n = "v1", 2
+    captions = []
+    for i, s in enumerate(take["steps"]):
+        start = tmap(segs, caps[i])
+        end = tmap(segs, caps[i + 1]) if i + 1 < len(caps) else total + 1
+        captions.append({"text": s["text"], "src": round(caps[i], 2), "out": [round(start, 2), round(min(end, total), 2)]})
+        if not sh:
+            continue
+        p = build / f"{take['take']}-cap{i + 1}.png"
+        strip_png(p, W, sh, tag, color, (i + 1, len(take["steps"]), s["text"]))
+        inputs += ["-i", p]
+        chains.append(f"[{last}][{n}:v]overlay=0:0:enable='between(t,{start:.3f},{end:.3f})'[v{n}]")
+        last, n = f"v{n}", n + 1
+    chains.append(f"[{last}]tpad=stop_mode=clone:stop_duration={end_hold:.3f},format=yuv420p[out]")
+
+    out = build / f"{take['take']}.mp4"
+    run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *inputs, "-filter_complex", ";".join(chains),
+         "-map", "[out]", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-r", FPS, out])
+    active = [s["out"] for s in segs if not s["frozen"]]
+    return out, {
+        "take": take["take"], "raw": raw, "raw_seconds": round(dur, 2), "edited_seconds": round(total, 2),
+        "idle_cut_seconds": round(sum(s["b"] - s["a"] for s in segs if s["frozen"]) - sum(s["out"] for s in segs if s["frozen"]), 2),
+        "longest_active_stretch": round(max(active, default=0), 2), "captions": captions,
+    }
+
+
+def contact_sheet(video, shots, out, build, cols=4, tw=480):
+    from PIL import Image, ImageDraw
+    tiles = []
+    for i, (t, label) in enumerate(shots):
+        f = build / f"sheet-{i:02d}.png"
+        run(["ffmpeg", "-y", "-v", "error", "-ss", f"{max(0.0, t):.3f}", "-i", video, "-frames:v", "1",
+             "-vf", f"scale={tw}:-2", f])
+        if f.exists():
+            tiles.append((Image.open(f).convert("RGB"), f"{t:5.1f}s  {label}"))
+    if not tiles:
+        return
+    th, lab, gap = tiles[0][0].height, 26, 8
+    rows = (len(tiles) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * (tw + gap) + gap, rows * (th + lab + gap) + gap), BG)
+    d = ImageDraw.Draw(sheet)
+    fl = font(15, "Medium")
+    for i, (img, label) in enumerate(tiles):
+        x = gap + (i % cols) * (tw + gap)
+        y = gap + (i // cols) * (th + lab + gap)
+        d.text((x + 2, y + lab / 2), label, font=fl, fill=(170, 178, 194), anchor="lm")
+        sheet.paste(img, (x, y + lab))
+    sheet.save(out)
+
+
+def cmd_render(a):
+    need("ffmpeg", "ffprobe")
+    need_pillow()
+    root = root_dir()
+    name = a.name or current(root)["name"]
+    vdir = root / name
+    sess = read_json(vdir / "session.json")
+    if not sess:
+        die(f"no proof video named '{name}' in {root}")
+    cur = read_json(root / ".current") or {}
+    if cur.get("recording") and cur.get("name") == name:
+        die(f"take '{cur['take']}' is still recording; run `pv stop` first")
+    takes = [t for t in sess["takes"] if Path(t["raw"]).exists() and "duration" in t]
+    order = {"before": 0, "after": 1}
+    takes.sort(key=lambda t: order.get(t["take"], 2))
+    if not takes:
+        die("no finished takes; record one with `pv start` ... `pv stop`")
+    build = vdir / "build"
+    shutil.rmtree(build, ignore_errors=True)
+    build.mkdir(parents=True)
+    _, W, H = probe(takes[0]["raw"])
+    W, H = W - W % 2, H - H % 2
+    multi = len(takes) > 1 or takes[0]["take"] != "main"
+    CH = H + strip_height(H, a.plain)  # app + caption strip
+
+    parts, reports = [], []  # (path, is_card, seconds)
+    title = sess.get("title")
+    if title and a.cards:
+        p = build / "card-title.png"
+        chips = [(t["take"], TAKE_COLORS.get(t["take"], ACCENT)) for t in takes] if multi else ()
+        card_png(p, W, CH, eyebrow="Proof video", title=title, subtitle=sess.get("subtitle"),
+                 chips=chips, footer=date.today().isoformat())
+        parts.append((p, True, 2.2))
+    for t in takes:
+        if multi and a.cards:
+            p = build / f"card-{t['take']}.png"
+            color = TAKE_COLORS.get(t["take"], ACCENT)
+            card_png(p, W, CH, eyebrow=t["take"], title=t.get("note") or t["take"].capitalize(), color=color)
+            parts.append((p, True, 1.4))
+        path, rep = render_take(t, vdir, W, H, a, multi)
+        parts.append((path, False, rep["edited_seconds"]))
+        reports.append(rep)
+    if a.verdict and a.cards:
+        p = build / "card-verdict.png"
+        card_png(p, W, CH, eyebrow="Verified", title=a.verdict, color=OK_GREEN, check=True,
+                 footer="Idle time compressed; raw takes kept in .proof-video/" + name + "/takes")
+        parts.append((p, True, 2.6))
+
+    inputs, chains = [], []
+    for i, (p, is_card, secs) in enumerate(parts):
+        if is_card:
+            inputs += ["-loop", "1", "-framerate", FPS, "-t", f"{secs}", "-i", p]
+            fade = f",fade=t=in:st=0:d=0.25,fade=t=out:st={secs - 0.25:.2f}:d=0.25"
+        else:
+            inputs += ["-i", p]
+            fade = ",fade=t=in:st=0:d=0.2" if a.cards else ""
+        chains.append(f"[{i}:v]scale={W}:{CH},setsar=1,fps={FPS},format=yuv420p{fade}[p{i}]")
+    chains.append("".join(f"[p{i}]" for i in range(len(parts))) + f"concat=n={len(parts)}:v=1:a=0[out]")
+    final = vdir / "final.mp4"
+    run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *inputs, "-filter_complex", ";".join(chains),
+         "-map", "[out]", "-an", "-c:v", "libx264", "-preset", "medium", "-crf", a.crf, "-pix_fmt", "yuv420p",
+         "-movflags", "+faststart", final])
+
+    final_secs, _, _ = probe(final)
+    # review sheet: middle of each card, middle of each caption, end state of each take
+    shots, t0, rep_iter = [], 0.0, iter(reports)
+    for p, is_card, secs in parts:
+        if is_card:
+            shots.append((t0 + secs / 2, p.stem.replace("card-", "card: ")))
+        else:
+            r = next(rep_iter)
+            for i, c in enumerate(r["captions"], 1):
+                shots.append((t0 + (c["out"][0] + c["out"][1]) / 2, f"{r['take']} {i}/{len(r['captions'])}"))
+            shots.append((t0 + secs - 0.15, f"{r['take']} end state"))
+        t0 += secs
+    sheet = vdir / "sheet.png"
+    contact_sheet(final, shots, sheet, build)
+
+    warnings = []
+    for r in reports:
+        if not r["captions"]:
+            warnings.append(f"take '{r['take']}' has no captions; mark steps with `pv step`")
+        if r["longest_active_stretch"] > 10 and a.speed == 1.0:
+            warnings.append(f"take '{r['take']}' has a {r['longest_active_stretch']}s stretch with constant motion "
+                            "(spinner or animation keeps idle detection off); try --speed 1.5")
+    report = {"final": str(final), "sheet": str(sheet), "seconds": round(final_secs, 2), "size": f"{W}x{CH}",
+              "speed": a.speed, "verdict": a.verdict, "takes": reports, "warnings": warnings}
+    write_json(vdir / "report.json", report)
+
+    print(f"final: {final}  ({final_secs:.1f}s, {W}x{CH})")
+    print(f"sheet: {sheet}")
+    for r in reports:
+        print(f"take {r['take']}: {r['raw_seconds']}s raw -> {r['edited_seconds']}s "
+              f"({r['idle_cut_seconds']}s idle cut)")
+        for i, c in enumerate(r["captions"], 1):
+            print(f"  {i}. {c['out'][0]:5.1f}-{c['out'][1]:5.1f}s  {c['text']}")
+    for w in warnings:
+        print(f"warning: {w}")
+
+
+# ---------- cli ----------
+
+def main():
+    p = argparse.ArgumentParser(prog="pv", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    s = sub.add_parser("start", help="start recording a take of the active agent-browser page")
+    s.add_argument("name", help="video id, e.g. fix-login-redirect")
+    s.add_argument("--take", default="main", help="before | after | any label (default: main)")
+    s.add_argument("--url", help="open this URL before recording")
+    s.add_argument("--title", help="title card text (set once per video)")
+    s.add_argument("--subtitle", help="title card subline, e.g. branch or PR")
+    s.add_argument("--note", help="take card subline, e.g. 'main: bug reproduced'")
+    s.add_argument("--term", nargs="?", const="", metavar="COMMAND",
+                   help="record a terminal instead of a page: runs COMMAND (default: a clean bash) in ttyd")
+    s.add_argument("--font-size", type=int, default=22, help="terminal font size with --term (default 22)")
+    s.add_argument("--size", help="viewport WxH (default 1280x800; 1280x720 with --term)")
+    s.add_argument("--settle", type=float, default=0.8, help="seconds to wait after open/resize")
+    s.add_argument("--no-cursor", action="store_true")
+    s.set_defaults(fn=cmd_start)
+
+    s = sub.add_parser("step", help="caption the next action (call right before doing it)")
+    s.add_argument("text")
+    s.add_argument("--hold", type=float, default=0, help="sleep after marking")
+    s.set_defaults(fn=cmd_step)
+
+    s = sub.add_parser("stop", help="stop recording the current take")
+    s.add_argument("--hold", type=float, default=1.0, help="seconds to keep recording the end state")
+    s.set_defaults(fn=cmd_stop)
+
+    sub.add_parser("abort", help="stop and discard the current take").set_defaults(fn=cmd_abort)
+
+    s = sub.add_parser("screen", help="print the terminal's text (--term takes)")
+    s.add_argument("--lines", type=int, default=40, help="last N lines (0 = all)")
+    s.set_defaults(fn=cmd_screen)
+
+    s = sub.add_parser("wait", help="wait until TEXT appears in terminal output; lines typed at the `$ ` prompt are ignored")
+    s.add_argument("text")
+    s.add_argument("--timeout", type=float, default=30)
+    s.set_defaults(fn=cmd_wait)
+    sub.add_parser("status", help="show the active video, takes and steps").set_defaults(fn=cmd_status)
+
+    s = sub.add_parser("render", help="edit takes into final.mp4 + sheet.png + report.json")
+    s.add_argument("name", nargs="?")
+    s.add_argument("--speed", type=float, default=1.0, help="playback speed of active footage")
+    s.add_argument("--idle", type=float, default=0.5, help="max seconds kept of each still stretch")
+    s.add_argument("--tail", type=float, default=2.0, help="seconds to hold the end state of each take")
+    s.add_argument("--verdict", help="what the video proves; stored in report.json, shown on a card with --cards")
+    s.add_argument("--cards", action="store_true", help="add title, before/after and verdict cards")
+    s.add_argument("--plain", action="store_true", help="no caption strip: just the edited recording")
+    s.add_argument("--crf", type=int, default=20)
+    s.add_argument("--noise", default="0.003", help="freezedetect noise tolerance")
+    s.add_argument("--min-freeze", type=float, default=0.4, help="shortest still stretch to compress")
+    s.set_defaults(fn=cmd_render)
+
+    a = p.parse_args()
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()
