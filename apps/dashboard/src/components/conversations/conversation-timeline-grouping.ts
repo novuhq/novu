@@ -42,29 +42,15 @@ function asShownText(value: unknown): string | undefined {
 }
 
 /**
- * The line Novu wrote for a tool call, an MCP connection, a custom event or a workflow reply, rebuilt from the fields
- * Hide leaves, as the content it was written into reads `••••••` once Hide hides it. A workflow reply names the
- * subscriber by ID, as the line itself does for a subscriber without a first name.
+ * The line Novu wrote for a failed MCP connection or a workflow reply, rebuilt from the fields Hide leaves, as the
+ * content it was written into reads `••••••` once Hide hides it: a failed connection's line holds the error, a workflow
+ * reply's names the subscriber. The reply names them by ID, as the line itself does for a subscriber without a first
+ * name. The API leaves every other line Novu writes visible.
  */
 function rebuildHiddenLine(activity: ConversationActivityDto): string | undefined {
   switch (activity.type) {
-    case 'tool_call': {
-      const toolName = asShownText(activity.toolData?.toolName);
-
-      return toolName && `Called ${toolName}`;
-    }
-    case 'mcp_connection_request': {
-      const displayName = asShownText(activity.richContent?.mcpConnection?.displayName);
-
-      return displayName && `Connect ${displayName}`;
-    }
-    case 'mcp_connection_result': {
-      const connection = activity.richContent?.mcpConnection;
-
-      return connection && (connection.status === 'connected' ? 'Connection completed' : 'Connection failed');
-    }
-    case 'custom':
-      return asShownText(activity.richContent?.custom?.name);
+    case 'mcp_connection_result':
+      return activity.richContent?.mcpConnection && 'Connection failed';
     case 'signal': {
       if (activity.signalData?.type !== 'workflow_origin') {
         return undefined;

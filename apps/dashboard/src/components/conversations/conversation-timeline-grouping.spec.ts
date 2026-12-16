@@ -46,42 +46,14 @@ describe('getTimelineLabel', () => {
     );
   });
 
-  it('rebuilds a tool call line Hide hid from the tool name', () => {
-    const toolCall = message({ type: 'tool_call', content: HIDDEN_VALUE, toolData: { toolName: 'issueRefund' } });
-
-    expect(getTimelineLabel(toolCall)).toEqual(textLine`Called issueRefund`);
-  });
-
-  it('rebuilds MCP connection lines Hide hid from the server name and the status', () => {
-    const request = message({
-      type: 'mcp_connection_request',
-      content: HIDDEN_VALUE,
-      richContent: { mcpConnection: { displayName: 'Linear', authorizeUrl: HIDDEN_VALUE } },
-    });
-    const completed = message({
-      type: 'mcp_connection_result',
-      content: HIDDEN_VALUE,
-      richContent: { mcpConnection: { status: 'connected' } },
-    });
+  it('rebuilds a failed MCP connection line Hide hid, which holds the error', () => {
     const failed = message({
       type: 'mcp_connection_result',
       content: HIDDEN_VALUE,
       richContent: { mcpConnection: { status: 'failed', message: HIDDEN_VALUE } },
     });
 
-    expect(getTimelineLabel(request)).toEqual(textLine`Connect Linear`);
-    expect(getTimelineLabel(completed)).toEqual(textLine`Connection completed`);
     expect(getTimelineLabel(failed)).toEqual(textLine`Connection failed`);
-  });
-
-  it('rebuilds a custom event line Hide hid from the event name', () => {
-    const custom = message({
-      type: 'custom',
-      content: HIDDEN_VALUE,
-      richContent: { custom: { name: 'order_shipped', data: { carrier: HIDDEN_VALUE } } },
-    });
-
-    expect(getTimelineLabel(custom)).toEqual(textLine`order_shipped`);
   });
 
   it('names a workflow reply Hide hid by the subscriber ID', () => {
@@ -95,8 +67,9 @@ describe('getTimelineLabel', () => {
   });
 
   it('marks the hidden content when the line has nothing visible to rebuild it from', () => {
-    expect(getTimelineLabel(message({ type: 'tool_call', content: HIDDEN_VALUE }))).toEqual([{ type: 'hidden' }]);
-    expect(getTimelineLabel(message({ type: 'custom', content: HIDDEN_VALUE }))).toEqual([{ type: 'hidden' }]);
+    expect(getTimelineLabel(message({ type: 'mcp_connection_result', content: HIDDEN_VALUE }))).toEqual([
+      { type: 'hidden' },
+    ]);
   });
 });
 

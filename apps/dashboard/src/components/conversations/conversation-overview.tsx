@@ -1,4 +1,3 @@
-import { isHiddenValue } from '@novu/shared';
 import { RiArrowRightUpLine, RiRobot2Line } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
 import { ConversationActivityDto, ConversationDto, ConversationParticipantDto } from '@/api/conversations';
@@ -75,11 +74,7 @@ export function ConversationOverview({
         <div className="border-stroke-soft rounded-lg border bg-white p-1">
           {sourceRequestId && (
             <MetaRow label="API request (source)">
-              {isHiddenValue(sourceRequestId) ? (
-                <HiddenValue />
-              ) : (
-                <span className="font-normal">{sourceRequestId} ↗</span>
-              )}
+              <span className="font-normal">{sourceRequestId} ↗</span>
             </MetaRow>
           )}
           <MetaRow label="Conversation ID">
