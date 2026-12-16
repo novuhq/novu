@@ -14,6 +14,15 @@ import { useCredentialFormDraft } from './use-credential-form-draft';
 
 const iconButtonClassName = 'p-0.5 hover:bg-transparent';
 
+/** Leaves room for the actions laid over the right of the value. */
+function getFieldPaddingClass(showItemActions: boolean, isEditing: boolean, hasCopy: boolean): string {
+  if (showItemActions) {
+    return isEditing ? 'pr-14' : 'pr-16';
+  }
+
+  return hasCopy ? 'pr-7' : '';
+}
+
 type CredentialFormRowProps = {
   fields: CredentialField[];
   /** Human-readable entity name for a11y labels, e.g. "Slack credential". */
@@ -54,6 +63,38 @@ export function CredentialFormRow({
 
   const handleCancel = () => cancel();
 
+  /** The first field carries the item's actions; the others only a copy action. */
+  const renderFieldActions = (field: CredentialField, showItemActions: boolean, hasCopy: boolean) => {
+    if (!showItemActions) {
+      return hasCopy ? (
+        <div
+          className={`absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-1 ${CREDENTIAL_HOVER_ACTIONS_CLASS}`}
+        >
+          <CopyButton
+            valueToCopy={field.value}
+            size="2xs"
+            className={iconButtonClassName}
+            ariaLabel={`Copy ${field.label}`}
+          />
+        </div>
+      ) : null;
+    }
+
+    return (
+      <CredentialFieldActions
+        mode={isEditing ? 'edit' : 'view'}
+        copyValue={hasCopy ? field.value : undefined}
+        copyLabel={field.label}
+        ariaEntity={ariaEntity}
+        isSaving={isSaving}
+        onEdit={isEditing ? undefined : handleEdit}
+        onDelete={isEditing ? undefined : onDelete}
+        onConfirm={isEditing ? save : undefined}
+        onCancel={isEditing ? handleCancel : undefined}
+      />
+    );
+  };
+
   return (
     <div className={CREDENTIAL_CARD_CLASS}>
       {hasUnsavedCredential && <span hidden data-dirty="true" />}
@@ -62,17 +103,9 @@ export function CredentialFormRow({
         const showItemActions = !readOnly && isFirst;
         const value = isEditing ? (draft[field.key] ?? '') : field.value;
         const hasCopy = !isEditing && field.value.length > 0;
-        const showFieldActions = showItemActions || hasCopy;
         const showError = isEditing && showErrors && !field.optional && value.trim().length === 0;
         const fieldId = `${baseId}-${field.key}`;
-
-        let paddingClass = '';
-
-        if (showItemActions) {
-          paddingClass = isEditing ? 'pr-14' : 'pr-16';
-        } else if (hasCopy) {
-          paddingClass = 'pr-7';
-        }
+        const paddingClass = getFieldPaddingClass(showItemActions, isEditing, hasCopy);
 
         const displayValue =
           !isEditing && !valuesVisible && field.value ? maskCredentialValue(field.value) : field.value;
@@ -101,36 +134,7 @@ export function CredentialFormRow({
               ) : (
                 <span className={`min-w-0 flex-1 truncate ${paddingClass}`}>{displayValue || '-'}</span>
               )}
-              {showFieldActions && (
-                <>
-                  {showItemActions ? (
-                    <CredentialFieldActions
-                      mode={isEditing ? 'edit' : 'view'}
-                      copyValue={hasCopy ? field.value : undefined}
-                      copyLabel={field.label}
-                      ariaEntity={ariaEntity}
-                      isSaving={isSaving}
-                      onEdit={isEditing ? undefined : handleEdit}
-                      onDelete={isEditing ? undefined : onDelete}
-                      onConfirm={isEditing ? save : undefined}
-                      onCancel={isEditing ? handleCancel : undefined}
-                    />
-                  ) : (
-                    hasCopy && (
-                      <div
-                        className={`absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-1 ${CREDENTIAL_HOVER_ACTIONS_CLASS}`}
-                      >
-                        <CopyButton
-                          valueToCopy={field.value}
-                          size="2xs"
-                          className={iconButtonClassName}
-                          ariaLabel={`Copy ${field.label}`}
-                        />
-                      </div>
-                    )
-                  )}
-                </>
-              )}
+              {renderFieldActions(field, showItemActions, hasCopy)}
             </div>
             {showError && <span className="text-error-base text-2xs">{field.label} is required</span>}
           </div>
