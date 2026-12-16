@@ -136,7 +136,7 @@ export function buildConnectButtonPrompt(button: ConnectButton, options: Connect
     serverProps.length
       ? `Also pass ${serverProps.join(' and ')} to <NovuProvider>: they point it at this Novu server.`
       : '',
-    identity.requirement,
+    ...identity.requirements,
     "Follow my app's framework, routing, styling and TypeScript conventions, and put the button somewhere sensible, such as notification settings.",
   ].filter(Boolean);
   const { surface } = options;
