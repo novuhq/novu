@@ -424,24 +424,30 @@ describe('AgentConversationService', () => {
       });
     });
 
-    it('leaves the filter to the caller that asks to defer it, which filters later', async () => {
+    it('filters nothing when the caller skips the filter', async () => {
       const dataPrivacy = makeDataPrivacy({ dataPrivacyFlag: true });
-      const service = makeService(conversationRepository(), makeLedger(), dataPrivacy);
 
-      await service.resolveConversation(params, { deferSensitiveFieldFilter: true });
+      await makeService(conversationRepository(), makeLedger(), dataPrivacy).resolveConversation(params, {
+        skipSensitiveFieldFilter: true,
+      });
+      await new Promise(setImmediate);
+
       sinon.assert.notCalled(dataPrivacy.sensitiveFieldFilter.filterConversation);
+    });
+
+    it('filterResolvedConversation logs a failure and never throws', async () => {
+      const dataPrivacy = makeDataPrivacy({ dataPrivacyFlag: true });
+      dataPrivacy.sensitiveFieldFilter.filterConversation.rejects(new Error('Mongo is down'));
+      const service = makeService(conversationRepository(), makeLedger(), dataPrivacy);
 
       await service.filterResolvedConversation({
         conversationId: 'conv-1',
         environmentId: 'env-1',
         organizationId: 'org-1',
       });
-      sinon.assert.calledOnceWithExactly(dataPrivacy.sensitiveFieldFilter.filterConversation, {
-        conversationId: 'conv-1',
-        environmentId: 'env-1',
-        organizationId: 'org-1',
-        sensitiveFields: ['otp', 'loginLink'],
-      });
+
+      sinon.assert.calledOnce(dataPrivacy.sensitiveFieldFilter.filterConversation);
+      sinon.assert.calledOnce(dataPrivacy.logger.error);
     });
 
     it('filters nothing and reads nothing without the data privacy flag', async () => {

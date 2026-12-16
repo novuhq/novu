@@ -496,7 +496,7 @@ describe('HandleAgentReply - active-conversation counting', () => {
       await new Promise(setImmediate);
 
       expect(conversationService.resolveConversation.firstCall.args[1]).to.deep.equal({
-        deferSensitiveFieldFilter: true,
+        skipSensitiveFieldFilter: true,
       });
       expect(bridgeExecutor.execute.firstCall.args[0].event).to.equal(AgentEventEnum.ON_RESOLVE);
       sinon.assert.notCalled(conversationService.filterResolvedConversation);

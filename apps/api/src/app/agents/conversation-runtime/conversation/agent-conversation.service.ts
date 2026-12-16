@@ -342,12 +342,12 @@ export class AgentConversationService {
   }
 
   /**
-   * Resolves the conversation, then filters its sensitive tool data. A caller that still delivers the conversation's
-   * history, as the agent's onResolve call does, defers the filter and calls `filterResolvedConversation` once it has.
+   * Resolves the conversation, then filters its sensitive tool data. With `skipSensitiveFieldFilter`, the caller must
+   * call `filterResolvedConversation` itself once nothing it still delivers needs the real values.
    */
   async resolveConversation(
     params: ResolveConversationParams,
-    options: { deferSensitiveFieldFilter?: boolean } = {}
+    options: { skipSensitiveFieldFilter?: boolean } = {}
   ): Promise<void> {
     await Promise.all([
       this.conversationRepository.updateStatus(
@@ -371,7 +371,7 @@ export class AgentConversationService {
       }),
     ]);
 
-    if (!options.deferSensitiveFieldFilter) {
+    if (!options.skipSensitiveFieldFilter) {
       await this.filterResolvedConversation(params);
     }
   }

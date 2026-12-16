@@ -934,27 +934,48 @@ export class HandleAgentReply {
     channel: ConversationChannel,
     options: { summary?: string }
   ): Promise<void> {
-    const resolved = {
-      conversationId: conversation._id,
-      environmentId: command.environmentId,
-      organizationId: command.organizationId,
-    };
-    // onResolve is delivery, so its history holds the real values: the filter waits until the call has it.
+    // onResolve is delivery, so it gets the real values: the filter runs once the onResolve call has them.
     await this.conversationService.resolveConversation(
-      { ...resolved, channel, agentIdentifier: command.agentIdentifier, summary: options.summary },
-      { deferSensitiveFieldFilter: true }
+      {
+        conversationId: conversation._id,
+        channel,
+        agentIdentifier: command.agentIdentifier,
+        summary: options.summary,
+        environmentId: command.environmentId,
+        organizationId: command.organizationId,
+      },
+      { skipSensitiveFieldFilter: true }
     );
 
     this.reactOnResolve(config, conversation, channel).catch((err) => {
       this.logger.warn(err, `[agent:${command.agentIdentifier}] Failed to add resolve reaction`);
     });
 
-    // filterResolvedConversation logs its own failures and never throws.
-    void this.fireOnResolveBridgeCall(command, config, conversation, channel)
-      .catch((err) => {
-        this.logger.error(err, `[agent:${command.agentIdentifier}] Failed to fire onResolve bridge call`);
-      })
-      .then(() => this.conversationService.filterResolvedConversation(resolved));
+    void this.fireOnResolveThenFilter(command, config, conversation, channel);
+  }
+
+  /**
+   * `BridgeExecutorService.execute` resolves once the onResolve payload, its history included, is built, before the
+   * first HTTP attempt, and its retries resend that payload, so filtering after it never reaches the bridge. The filter
+   * runs whether the call failed or not; `filterResolvedConversation` logs its own failures and never throws.
+   */
+  private async fireOnResolveThenFilter(
+    command: HandleAgentReplyCommand,
+    config: ResolvedAgentConfig,
+    conversation: ConversationEntity,
+    channel: ConversationChannel
+  ): Promise<void> {
+    try {
+      await this.fireOnResolveBridgeCall(command, config, conversation, channel);
+    } catch (err) {
+      this.logger.error(err, `[agent:${command.agentIdentifier}] Failed to fire onResolve bridge call`);
+    }
+
+    await this.conversationService.filterResolvedConversation({
+      conversationId: conversation._id,
+      environmentId: command.environmentId,
+      organizationId: command.organizationId,
+    });
   }
 
   private async reactOnResolve(
