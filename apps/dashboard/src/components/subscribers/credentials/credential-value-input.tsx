@@ -10,8 +10,9 @@ type CredentialValueInputProps = {
   /** The mask the API returned for the stored secret, when it did. */
   savedValue?: string;
   onChange: (value: string) => void;
+  /** Classes for the `<input>` element. */
   className?: string;
-  /** Wraps the saved secret, e.g. to leave room for the row's save and cancel actions. */
+  /** Classes for the `div` around the saved secret, e.g. to leave room for the row's save and cancel actions. */
   savedClassName?: string;
   hasError?: boolean;
   autoFocus?: boolean;

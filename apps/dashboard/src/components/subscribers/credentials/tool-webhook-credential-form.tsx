@@ -1,4 +1,3 @@
-import { isMaskedSecret } from '@novu/shared';
 import { useState } from 'react';
 import { RiAddLine, RiCheckLine, RiCloseLine, RiDeleteBin2Line } from 'react-icons/ri';
 import type { ChannelEndpointPayload } from '@/api/channel-endpoints';
@@ -7,6 +6,7 @@ import { DeleteButton } from '@/components/primitives/delete-button';
 import { EditButton } from '@/components/primitives/edit-button';
 import { Input } from '@/components/primitives/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/primitives/select';
+import { generateUUID } from '@/utils/uuid';
 import { CREDENTIAL_CARD_CLASS, CREDENTIAL_FIELD_LABEL_CLASS } from './credential-fields';
 import { getCredentialDisplayValue, getSavedSecret } from './credential-masking';
 import { CredentialValueInput } from './credential-value-input';
@@ -18,6 +18,8 @@ type ToolWebhookPayload = {
 };
 
 type HeaderRow = {
+  /** Stable React key, so a row keeps its own Replace state when another row is removed. */
+  id: string;
   key: string;
   value: string;
   /** The mask the API returned for the stored header value, when it did. */
@@ -42,6 +44,7 @@ function payloadToDraft(payload: Partial<ToolWebhookPayload>): ToolWebhookDraft 
     savedUrl: getSavedSecret(payload.url),
     method: payload.method ?? '',
     headerRows: Object.entries(payload.headers ?? {}).map(([key, value]) => ({
+      id: generateUUID(),
       key,
       value,
       savedValue: getSavedSecret(value),
@@ -72,7 +75,8 @@ type ToolWebhookFieldsetProps = {
 };
 
 function ToolWebhookFieldset({ draft, onChange, showError, disabled }: ToolWebhookFieldsetProps) {
-  const handleAddHeader = () => onChange({ ...draft, headerRows: [...draft.headerRows, { key: '', value: '' }] });
+  const handleAddHeader = () =>
+    onChange({ ...draft, headerRows: [...draft.headerRows, { id: generateUUID(), key: '', value: '' }] });
 
   const handleRemoveHeader = (index: number) =>
     onChange({ ...draft, headerRows: draft.headerRows.filter((_, rowIndex) => rowIndex !== index) });
@@ -124,14 +128,14 @@ function ToolWebhookFieldset({ draft, onChange, showError, disabled }: ToolWebho
       <div className="flex flex-col gap-1">
         <span className={CREDENTIAL_FIELD_LABEL_CLASS}>Headers</span>
         {draft.headerRows.map((row, index) => (
-          <div key={index} className="flex items-center gap-1">
+          <div key={row.id} className="flex items-center gap-1">
             <Input
               size="2xs"
               className="w-[120px] shrink-0 font-mono"
               placeholder="Key"
               value={row.key}
-              // The API keeps a saved value under its header name, so renaming waits for a new value.
-              disabled={disabled || isMaskedSecret(row.value)}
+              // The API keeps a saved value under its header name, so that name stays; to rename, delete and re-add.
+              disabled={disabled || !!row.savedValue}
               onChange={(event) => handleHeaderChange(index, 'key', event.target.value)}
             />
             <CredentialValueInput
