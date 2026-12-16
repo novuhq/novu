@@ -2,8 +2,9 @@ import type { AuditScopedReport } from '@novu/application-generic';
 import type { EnvironmentEntity } from '@novu/dal';
 import { AuditActionEnum } from '@novu/shared';
 import { environmentResource } from '../../../environments-v1/usecases/environment-audit';
+import type { WorkflowPartsListener } from '../../../workflows-v2/usecases/sync-to-environment/sync-to-environment.usecase';
 import {
-  IDiffResult,
+  IPendingChange,
   ISyncedEntity,
   ISyncResult,
   publishedIdKey,
@@ -45,7 +46,7 @@ export function environmentPublishReport({
   results: ISyncResult[];
   /** Each published resource's id in the target environment, as the sync kept them by `publishedIdKey`. */
   publishedIds: Map<string, string>;
-  /** Resources the publish copied into the target along with a workflow; see `copiedAlongOf`. */
+  /** Resources the publish copied into the target along with a workflow; see `copiedAlongTracker`. */
   copiedAlong?: ISyncedEntity[];
 }): AuditScopedReport | undefined {
   const changed = withCopiedAlong(listedChangesOf(results), copiedAlong, results);
@@ -83,52 +84,62 @@ export function environmentPublishReport({
 }
 
 /**
- * The resources an environments' diff says a publish would create or update, before it starts. A deleted resource
- * has no source, so none is listed.
+ * Follows the layouts and agent a publish's workflows copy along, which their own strategies then find unchanged.
+ * Before a workflow copies them, it asks what publishing each would change (`ask`, once per part per publish); once
+ * they reached the target, it keeps the ones that changed. Only this publish's copies count, and only the parts its
+ * workflows take along are compared. A workflow names a part by its identifier or by its id in the source.
  */
-export function pendingChangesOf(diffs: IDiffResult[]): ISyncedEntity[] {
-  return diffs.flatMap((diff) => {
-    const identifier = diff.sourceResource?.id;
+export function copiedAlongTracker(
+  ask: (type: ResourceTypeEnum, identifiersOrIds: string[]) => Promise<IPendingChange[] | undefined>
+): { listener: WorkflowPartsListener; copiedParts: () => ISyncedEntity[] } {
+  const asked = new Set<string>();
+  const pending = new Map<string, ISyncedEntity>();
+  const copied = new Map<string, ISyncedEntity>();
 
-    if (!identifier || (diff.summary.added === 0 && diff.summary.modified === 0)) {
-      return [];
+  async function askAbout(type: ResourceTypeEnum, identifiersOrIds: string[]): Promise<void> {
+    const fresh = identifiersOrIds.filter((id) => !asked.has(publishedIdKey(type, id)));
+
+    if (fresh.length === 0) {
+      return;
     }
 
-    return [
-      {
-        resourceType: diff.resourceType,
-        resourceId: identifier,
-        resourceName: diff.sourceResource?.name || identifier,
-        action: diff.targetResource ? SyncActionEnum.UPDATED : SyncActionEnum.CREATED,
+    for (const id of fresh) {
+      asked.add(publishedIdKey(type, id));
+    }
+
+    for (const { sourceId, ...change } of (await ask(type, fresh)) ?? []) {
+      for (const id of [change.resourceId, sourceId]) {
+        asked.add(publishedIdKey(type, id));
+        pending.set(publishedIdKey(type, id), change);
+      }
+    }
+  }
+
+  function keep(type: ResourceTypeEnum, identifiersOrIds: string[]): void {
+    for (const id of identifiersOrIds) {
+      const change = pending.get(publishedIdKey(type, id));
+
+      if (change) {
+        copied.set(keyOf(change), change);
+      }
+    }
+  }
+
+  return {
+    listener: {
+      beforeCopying: async ({ layouts, agent }) => {
+        await Promise.all([
+          askAbout(ResourceTypeEnum.LAYOUT, layouts),
+          askAbout(ResourceTypeEnum.AGENT, agent ? [agent] : []),
+        ]);
       },
-    ];
-  });
-}
-
-/** The changes in `pending` that the publish's own results don't list. */
-export function unlistedChanges(pending: ISyncedEntity[], results: ISyncResult[]): ISyncedEntity[] {
-  const listed = new Set(listedChangesOf(results).map(keyOf));
-
-  return pending.filter((entity) => !listed.has(keyOf(entity)));
-}
-
-/**
- * What a publish copied into the target along with a workflow: changes pending before it that its results don't list
- * and that no longer differ after it. A workflow copies the layouts its emails use and its agent before their own
- * strategies run, which then find them unchanged; a publish of the workflow alone copies them as well.
- */
-export function copiedAlongOf({
-  before,
-  after,
-  results,
-}: {
-  before: ISyncedEntity[];
-  after: ISyncedEntity[];
-  results: ISyncResult[];
-}): ISyncedEntity[] {
-  const stillPending = new Set(after.map(keyOf));
-
-  return unlistedChanges(before, results).filter((entity) => !stillPending.has(keyOf(entity)));
+      copied: ({ layouts, agent }) => {
+        keep(ResourceTypeEnum.LAYOUT, layouts);
+        keep(ResourceTypeEnum.AGENT, agent ? [agent] : []);
+      },
+    },
+    copiedParts: () => [...copied.values()],
+  };
 }
 
 /** The resources the publish's own strategies created, updated or deleted. */

@@ -1,5 +1,6 @@
 import { capitalize, Instrument, PinoLogger } from '@novu/application-generic';
 import {
+  IPendingChange,
   IResourceToPublish,
   ISyncContext,
   ISyncResult,
@@ -288,6 +289,38 @@ export abstract class BaseSyncOperation<T extends { _id: string }> {
         this.logger.error(this.getDeleteFailedMessage(this.getResourceName(targetResource), error.message));
       }
     }
+  }
+
+  /**
+   * What publishing the given resources would change in the target, as the publish itself decides it: those it would
+   * create or update. Each is named by its identifier or its id in the source. A publish asks before a workflow copies
+   * its layouts and agent along, so its audit event can list the ones that changed.
+   */
+  async pendingChangesFor(context: ISyncContext, identifiersOrIds: string[]): Promise<IPendingChange[]> {
+    const wanted = new Set(identifiersOrIds);
+    const [sourceResources, targetResources] = await Promise.all([
+      this.repositoryService.fetchSyncableResources(context.sourceEnvironmentId, context.user.organizationId),
+      this.repositoryService.fetchSyncableResources(context.targetEnvironmentId, context.user.organizationId),
+    ]);
+    const asked = sourceResources.filter(
+      (resource) =>
+        wanted.has(this.repositoryService.getResourceIdentifier(resource)) || wanted.has(String(resource._id))
+    );
+    const decisions = await this.determineSyncDecisions(
+      context,
+      asked,
+      this.repositoryService.createResourceMap(targetResources)
+    );
+
+    return decisions
+      .filter((decision) => decision.sync)
+      .map((decision) => ({
+        resourceType: this.getResourceType(),
+        resourceId: this.repositoryService.getResourceIdentifier(decision.resource),
+        resourceName: this.getResourceName(decision.resource),
+        action: decision.action,
+        sourceId: String(decision.resource._id),
+      }));
   }
 
   /** Keeps a published resource's id in the target environment, for the publish's audit event. */

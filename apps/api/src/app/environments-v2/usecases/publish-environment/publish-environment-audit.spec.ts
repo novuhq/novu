@@ -1,19 +1,14 @@
 import { AuditActionEnum, AuditResourceTypeEnum } from '@novu/shared';
 import { expect } from 'chai';
 import {
-  IDiffResult,
+  IPendingChange,
   ISyncedEntity,
   ISyncResult,
   publishedIdKey,
   ResourceTypeEnum,
   SyncActionEnum,
 } from '../../types/sync.types';
-import {
-  copiedAlongOf,
-  environmentPublishReport,
-  MAX_AUDITED_RESOURCES,
-  pendingChangesOf,
-} from './publish-environment-audit';
+import { copiedAlongTracker, environmentPublishReport, MAX_AUDITED_RESOURCES } from './publish-environment-audit';
 
 describe('environmentPublishReport', () => {
   const source = { _id: 'env-dev', name: 'Development' };
@@ -165,25 +160,6 @@ describe('environmentPublishReport', () => {
     expect(report).to.equal(undefined);
   });
   describe('resources a workflow copies along', () => {
-    function diffOf(
-      resourceType: ResourceTypeEnum,
-      sourceResource: { id: string; name: string } | null,
-      targetResource: { id: string; name: string } | null
-    ): IDiffResult {
-      return {
-        resourceType,
-        sourceResource,
-        targetResource,
-        changes: [],
-        summary: {
-          added: sourceResource && !targetResource ? 1 : 0,
-          modified: sourceResource && targetResource ? 1 : 0,
-          deleted: sourceResource ? 0 : 1,
-          unchanged: 0,
-        },
-      };
-    }
-
     const brand: ISyncedEntity = {
       resourceType: ResourceTypeEnum.LAYOUT,
       resourceId: 'brand',
@@ -197,31 +173,60 @@ describe('environmentPublishReport', () => {
       action: SyncActionEnum.CREATED,
     };
 
-    it("reads what a publish would create or update from the environments' diff, leaving deletes out", () => {
-      expect(
-        pendingChangesOf([
-          diffOf(ResourceTypeEnum.LAYOUT, { id: 'brand', name: 'Brand' }, { id: 'brand', name: 'Brand' }),
-          diffOf(ResourceTypeEnum.AGENT, { id: 'support-bot', name: 'Support bot' }, null),
-          diffOf(ResourceTypeEnum.LAYOUT, null, { id: 'retired', name: 'Retired' }),
-        ])
-      ).to.deep.equal([brand, supportBot]);
+    /** A tracker whose strategies answer with `pending`, noting each question it asks them. */
+    function trackerAnswering(pending: Partial<Record<ResourceTypeEnum, IPendingChange[]>>) {
+      const questions: string[] = [];
+      const tracker = copiedAlongTracker(async (type, identifiersOrIds) => {
+        questions.push(`${type}: ${identifiersOrIds.join(', ')}`);
+
+        return pending[type] ?? [];
+      });
+
+      return { tracker, questions };
+    }
+
+    it('asks about each layout and agent once per publish, before a workflow copies it', async () => {
+      const { tracker, questions } = trackerAnswering({
+        [ResourceTypeEnum.LAYOUT]: [{ ...brand, sourceId: 'layout-dev-1' }],
+      });
+
+      await tracker.listener.beforeCopying({ layouts: ['brand'], agent: 'support-bot' });
+      await tracker.listener.beforeCopying({ layouts: ['brand'] });
+
+      expect(questions).to.deep.equal(['layout: brand', 'agent: support-bot']);
     });
 
-    it('finds what a workflow copied along: pending before, missing from the results and no longer pending after', () => {
-      const footer = { ...brand, resourceId: 'footer', resourceName: 'Footer' };
+    it('keeps what changed once it reached the target, each once, and nothing else', async () => {
       const draft = { ...brand, resourceId: 'draft', resourceName: 'Draft' };
+      const { tracker } = trackerAnswering({
+        [ResourceTypeEnum.LAYOUT]: [
+          { ...brand, sourceId: 'layout-dev-1' },
+          { ...draft, sourceId: 'layout-dev-2' },
+        ],
+        [ResourceTypeEnum.AGENT]: [{ ...supportBot, sourceId: 'agent-dev-1' }],
+      });
 
-      expect(
-        copiedAlongOf({
-          before: [brand, supportBot, footer, draft],
-          after: [draft],
-          results: [
-            resultOf(ResourceTypeEnum.LAYOUT, [
-              { resourceId: 'footer', resourceName: 'Footer', action: SyncActionEnum.UPDATED },
-            ]),
-          ],
-        })
-      ).to.deep.equal([brand, supportBot]);
+      await tracker.listener.beforeCopying({ layouts: ['brand', 'draft', 'footer'], agent: 'support-bot' });
+      // The draft never reached the target, and the footer had nothing to publish.
+      tracker.listener.copied({ layouts: ['brand', 'footer'] });
+      tracker.listener.copied({ layouts: [], agent: 'support-bot' });
+      // A second workflow copies the brand layout again.
+      tracker.listener.copied({ layouts: ['brand'] });
+
+      expect(tracker.copiedParts()).to.deep.equal([brand, supportBot]);
+    });
+
+    it('finds a layout a workflow names by its id in the source', async () => {
+      const { tracker, questions } = trackerAnswering({
+        [ResourceTypeEnum.LAYOUT]: [{ ...brand, sourceId: 'layout-dev-1' }],
+      });
+
+      await tracker.listener.beforeCopying({ layouts: ['layout-dev-1'] });
+      tracker.listener.copied({ layouts: ['layout-dev-1'] });
+      await tracker.listener.beforeCopying({ layouts: ['brand'] });
+
+      expect(tracker.copiedParts()).to.deep.equal([brand]);
+      expect(questions).to.deep.equal(['layout: layout-dev-1']);
     });
 
     it("lists what a workflow copied along after its type's own items, by its id in the target, counted and found", () => {

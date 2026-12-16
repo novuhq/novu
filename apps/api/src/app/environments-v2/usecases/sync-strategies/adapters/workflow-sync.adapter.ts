@@ -16,7 +16,8 @@ export class WorkflowSyncAdapter implements IBaseSyncService<NotificationTemplat
         workflowIdOrInternalId: resource._id,
         targetEnvironmentId: context.targetEnvironmentId,
         session: context.session,
-      })
+      }),
+      context.workflowParts
     );
 
     return published._id;

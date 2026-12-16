@@ -168,12 +168,12 @@ describe('Audit log: environments, variables, API keys and CLI logins #novu-v2',
     });
 
     /** A layout and an email workflow that uses it, both only in Development. */
-    async function createEmailWorkflowWithLayout(name: string): Promise<void> {
+    async function createEmailWorkflowWithLayout(name: string): Promise<string> {
       await session()
         .testAgent.post('/v2/layouts')
         .send({ layoutId: `${name}-layout`, name: `${name} layout`, __source: 'dashboard' })
         .expect(201);
-      await session()
+      const { body } = await session()
         .testAgent.post('/v2/workflows')
         .send({
           name: `${name} email`,
@@ -189,6 +189,8 @@ describe('Audit log: environments, variables, API keys and CLI logins #novu-v2',
           ],
         })
         .expect(201);
+
+      return body.data._id;
     }
 
     /** The publish lists the layout the workflow copied along once, by its id in Production. */
@@ -227,6 +229,25 @@ describe('Audit log: environments, variables, API keys and CLI logins #novu-v2',
       await session().testAgent.post(`/v2/environments/${productionId}/publish`).send({}).expect(200);
 
       await expectCopiedLayoutListed(productionId, 'audit-everything');
+    });
+
+    it('leaves out a layout a workflow copies along unchanged', async () => {
+      const workflowId = await createEmailWorkflowWithLayout('audit-unchanged');
+      const productionId = await productionEnvironmentId();
+      await session().testAgent.post(`/v2/environments/${productionId}/publish`).send({}).expect(200);
+
+      // Only the workflow changes, so its next publish copies the layout along unchanged.
+      await session().testAgent.patch(`/v2/workflows/${workflowId}`).send({ active: false }).expect(200);
+      await session()
+        .testAgent.post(`/v2/environments/${productionId}/publish`)
+        .send({ resources: [{ resourceType: 'workflow', resourceId: 'audit-unchanged-email' }] })
+        .expect(200);
+
+      const [latest] = (await findAuditEvents(session(), AuditActionEnum.ENVIRONMENT_PUBLISHED)).sort((first, second) =>
+        String(second._id).localeCompare(String(first._id))
+      );
+      const published = latest.details?.published as Array<Record<string, unknown>>;
+      expect(published.map((item) => item.identifier)).to.deep.equal(['audit-unchanged-email']);
     });
 
     describe('a Production environment locked to signed subscriber tokens', () => {

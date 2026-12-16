@@ -64,6 +64,18 @@ type PublishProgress = {
   published?: WorkflowResponseDto;
 };
 
+/** The layouts and agent a workflow takes into the target environment with it, as its steps and settings name them. */
+export type WorkflowParts = { layouts: string[]; agent?: string };
+
+/**
+ * Hears about the layouts and agent a publish copies along with a workflow: before it copies them, and once they reached
+ * the target. An environment publish lists the ones that changed in its audit event.
+ */
+export interface WorkflowPartsListener {
+  beforeCopying(parts: WorkflowParts): Promise<void>;
+  copied(parts: WorkflowParts): void;
+}
+
 type PublishDetails = {
   fromEnvironment: { id: string; name?: string };
   failed?: boolean;
@@ -106,12 +118,12 @@ export class SyncToEnvironmentUseCase {
    * workflow is saved there, or, when it failed before that, the layouts and agent already copied for it.
    */
   @InstrumentUsecase()
-  async execute(command: SyncToEnvironmentCommand): Promise<WorkflowResponseDto> {
+  async execute(command: SyncToEnvironmentCommand, parts?: WorkflowPartsListener): Promise<WorkflowResponseDto> {
     const audit = await this.auditLogService.forOrganization(command.user.organizationId);
     const progress: PublishProgress = {};
 
     try {
-      return await runWithoutAuditRecording(() => this.publish(command, progress));
+      return await runWithoutAuditRecording(() => this.publish(command, progress, parts));
     } finally {
       await this.recordPublish(audit, command, progress);
     }
@@ -159,7 +171,11 @@ export class SyncToEnvironmentUseCase {
     });
   }
 
-  private async publish(command: SyncToEnvironmentCommand, progress: PublishProgress): Promise<WorkflowResponseDto> {
+  private async publish(
+    command: SyncToEnvironmentCommand,
+    progress: PublishProgress,
+    parts?: WorkflowPartsListener
+  ): Promise<WorkflowResponseDto> {
     if (command.user.environmentId === command.targetEnvironmentId) {
       throw new BadRequestException('Cannot sync workflow to the same environment');
     }
@@ -196,6 +212,11 @@ export class SyncToEnvironmentUseCase {
       }
     }
     const layoutsToSync = [...layoutIds];
+    const agentIdentifier = workflowDto.agent?.identifier;
+
+    if (layoutsToSync.length > 0 || agentIdentifier) {
+      await parts?.beforeCopying({ layouts: layoutsToSync, agent: agentIdentifier });
+    }
 
     const layoutsToSyncPromises = layoutsToSync.map((layoutId) =>
       this.layoutSyncToEnvironmentUseCase.execute(
@@ -208,6 +229,7 @@ export class SyncToEnvironmentUseCase {
     );
     await Promise.all(layoutsToSyncPromises);
     progress.layouts = layoutsToSync;
+    parts?.copied({ layouts: layoutsToSync });
 
     const layoutsTranslationGroupsPromises = layoutsToSync.map((layoutId) =>
       this.publishTranslationGroup(layoutId, LocalizationResourceEnum.LAYOUT, command)
@@ -225,6 +247,7 @@ export class SyncToEnvironmentUseCase {
         })
       );
       progress.agent = workflowDto.agent.identifier;
+      parts?.copied({ layouts: [], agent: workflowDto.agent.identifier });
 
       await this.resolveAgentInboundAddresses.validateWorkflowAgentConfig({
         agent: workflowDto.agent,

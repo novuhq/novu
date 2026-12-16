@@ -7,7 +7,6 @@ import {
   runWithoutAuditRecording,
 } from '@novu/application-generic';
 import { AgentRepository, BaseRepository, EnvironmentEntity, LayoutRepository } from '@novu/dal';
-import { UserSessionData } from '@novu/shared';
 import { EnvironmentValidationService } from '../../services';
 import {
   IPublishResult,
@@ -24,12 +23,7 @@ import { partialSyncResultOf } from '../sync-strategies/base/operations/partial-
 import { LayoutSyncStrategy } from '../sync-strategies/layout-sync.strategy';
 import { WorkflowSyncStrategy } from '../sync-strategies/workflow-sync.strategy';
 import { PublishEnvironmentCommand } from './publish-environment.command';
-import {
-  copiedAlongOf,
-  environmentPublishReport,
-  pendingChangesOf,
-  unlistedChanges,
-} from './publish-environment-audit';
+import { copiedAlongTracker, environmentPublishReport } from './publish-environment-audit';
 
 const PUBLISH_BATCH_SIZE = 100;
 
@@ -87,10 +81,10 @@ export class PublishEnvironmentUseCase {
         ? undefined
         : await this.auditLogService.forOrganization(command.user.organizationId);
       // A workflow copies the layouts its emails use and its agent before their own strategies run, which then find
-      // them unchanged: what differed before the publish tells which of them it changed. Read only while recording.
-      const pendingBefore = this.mayCopyAlong(options)
-        ? await audit?.read(() => this.pendingCopies(sourceEnvironmentId, command.targetEnvironmentId, command.user))
-        : [];
+      // them unchanged: while recording, the tracker asks about each before it is copied, so the event lists the ones
+      // that changed.
+      const tracker = audit?.isRecording ? this.copiedAlongTrackerFor(audit, syncContext) : undefined;
+      syncContext.workflowParts = tracker?.listener;
 
       try {
         // One publish: the workflows, layouts and agents it saves in the target record nothing on their own.
@@ -104,7 +98,7 @@ export class PublishEnvironmentUseCase {
             targetEnvironment,
             results: partial ? [...results, partial] : results,
             syncContext,
-            pendingBefore,
+            copiedAlong: tracker?.copiedParts() ?? [],
           });
         }
 
@@ -114,7 +108,13 @@ export class PublishEnvironmentUseCase {
       const summary = this.calculateSummary(results);
 
       if (audit) {
-        await this.recordPublish(audit, { sourceEnvironment, targetEnvironment, results, syncContext, pendingBefore });
+        await this.recordPublish(audit, {
+          sourceEnvironment,
+          targetEnvironment,
+          results,
+          syncContext,
+          copiedAlong: tracker?.copiedParts() ?? [],
+        });
       }
 
       this.logger.info(
@@ -162,17 +162,17 @@ export class PublishEnvironmentUseCase {
       targetEnvironment,
       results,
       syncContext,
-      pendingBefore,
+      copiedAlong,
     }: {
       sourceEnvironment: EnvironmentEntity;
       targetEnvironment: EnvironmentEntity;
       results: ISyncResult[];
       syncContext: ISyncContext;
-      pendingBefore: ISyncedEntity[] | undefined;
+      copiedAlong: ISyncedEntity[];
     }
   ): Promise<void> {
     await audit.record(async () => {
-      const copiedAlong = pendingBefore ? await this.copiedAlong(pendingBefore, results, syncContext) : [];
+      await this.rememberTargetIds(copiedAlong, syncContext);
 
       return environmentPublishReport({
         source: sourceEnvironment,
@@ -184,52 +184,20 @@ export class PublishEnvironmentUseCase {
     });
   }
 
-  /** Whether the publish takes in workflows, which copy the layouts their emails use and their agent along. */
-  private mayCopyAlong(options: ISyncOptions): boolean {
-    return (
-      !options.resources?.length ||
-      options.resources.some((resource) => resource.resourceType === ResourceTypeEnum.WORKFLOW)
-    );
-  }
-
-  /** The layouts and agents the publish would create or update, by the environments' diff. */
-  private async pendingCopies(
-    sourceEnvironmentId: string,
-    targetEnvironmentId: string,
-    user: UserSessionData
-  ): Promise<ISyncedEntity[]> {
-    const diffs = await Promise.all(
-      [this.layoutSyncStrategy, this.agentSyncStrategy].map((strategy) =>
-        strategy.diff(sourceEnvironmentId, targetEnvironmentId, user.organizationId, user)
+  /**
+   * Follows the layouts and agent the workflows copy along: before each copy, it asks the layout or agent strategy what
+   * publishing that part would change. The reads run through the audit scope, so a failed one records no event and
+   * never stops the publish.
+   */
+  private copiedAlongTrackerFor(audit: AuditScope, context: ISyncContext) {
+    return copiedAlongTracker((type, identifiersOrIds) =>
+      audit.read(() =>
+        (type === ResourceTypeEnum.AGENT ? this.agentSyncStrategy : this.layoutSyncStrategy).pendingChangesFor(
+          context,
+          identifiersOrIds
+        )
       )
     );
-
-    return pendingChangesOf(diffs.flat());
-  }
-
-  /**
-   * What a workflow copied along, by its id in the target. It compares the environments again only when a change
-   * pending before the publish is missing from the publish's own results.
-   */
-  private async copiedAlong(
-    pendingBefore: ISyncedEntity[],
-    results: ISyncResult[],
-    context: ISyncContext
-  ): Promise<ISyncedEntity[]> {
-    if (unlistedChanges(pendingBefore, results).length === 0) {
-      return [];
-    }
-
-    const pendingAfter = await this.pendingCopies(
-      context.sourceEnvironmentId,
-      context.targetEnvironmentId,
-      context.user
-    );
-    const copied = copiedAlongOf({ before: pendingBefore, after: pendingAfter, results });
-
-    await this.rememberTargetIds(copied, context);
-
-    return copied;
   }
 
   /** Keeps each copied resource's id in the target, as the strategies keep those they publish themselves. */
