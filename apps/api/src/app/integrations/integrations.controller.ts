@@ -20,7 +20,6 @@ import {
   CalculateLimitNovuIntegration,
   CalculateLimitNovuIntegrationCommand,
   decryptCredentials,
-  FeatureFlagsService,
   GetActiveIntegrations,
   GetActiveIntegrationsCommand,
   GetDecryptedIntegrations,
@@ -29,15 +28,10 @@ import {
   PinoLogger,
   RequirePermissions,
 } from '@novu/application-generic';
-import { CommunityOrganizationRepository, type IntegrationEntity, IntegrationRepository } from '@novu/dal';
+import { type IntegrationEntity, IntegrationRepository } from '@novu/dal';
 import {
-  ApiAuthSchemeEnum,
-  ApiServiceLevelEnum,
   ChannelTypeEnum,
   ChatProviderIdEnum,
-  FeatureFlagsKeysEnum,
-  FeatureNameEnum,
-  getFeatureForTierAsBoolean,
   isMaskedSecret,
   maskSecretConfigurations,
   maskSecretCredentials,
@@ -59,11 +53,11 @@ import { KeylessAccessible } from '../shared/framework/swagger/keyless.security'
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
 import { CONNECTION_RESULT_CSP } from '../shared/html/connection-result-page';
+import { CredentialsView, CredentialsViewService } from '../shared/services/credentials-view.service';
 import {
   assertEnvironmentScopedAccess,
   isEnvironmentScopedAuthScheme,
   isEnvironmentScopedListScheme,
-  isInternalAuthScheme,
 } from '../shared/utils/auth.utils';
 import { ConfigureTelegramWebhookCommand } from '../telegram-linking/configure-telegram-webhook/configure-telegram-webhook.command';
 import { ConfigureTelegramWebhook } from '../telegram-linking/configure-telegram-webhook/configure-telegram-webhook.usecase';
@@ -182,13 +176,12 @@ export class IntegrationsController {
     private setIntegrationAsPrimaryUsecase: SetIntegrationAsPrimary,
     private removeIntegrationUsecase: RemoveIntegration,
     private calculateLimitNovuIntegration: CalculateLimitNovuIntegration,
-    private organizationRepository: CommunityOrganizationRepository,
     private generateChatOauthUrlUsecase: GenerateChatOauthUrl,
     private generateConnectOauthUrlUsecase: GenerateConnectOauthUrl,
     private generateLinkUserOauthUrlUsecase: GenerateLinkUserOauthUrl,
     private chatOauthCallbackUsecase: ChatOauthCallback,
     private slackQuickSetupUsecase: SlackQuickSetup,
-    private featureFlagsService: FeatureFlagsService,
+    private credentialsViewService: CredentialsViewService,
     private generateMsTeamsArmTemplateUsecase: GenerateMsTeamsArmTemplate,
     private getMsTeamsArmTemplateUsecase: GetMsTeamsArmTemplate,
     private generateAzureSetupOauthUrlUsecase: GenerateAzureSetupOauthUrl,
@@ -230,7 +223,7 @@ export class IntegrationsController {
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_READ)
   async listIntegrations(@UserSession() user: UserSessionData): Promise<IntegrationResponseDto[]> {
-    const credentialsView = await this.getCredentialsView(user);
+    const credentialsView = await this.credentialsViewService.getCredentialsView(user);
 
     const integrations = await this.getIntegrationsUsecase.execute(
       GetIntegrationsCommand.create({
@@ -261,7 +254,7 @@ export class IntegrationsController {
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_READ)
   async getActiveIntegrations(@UserSession() user: UserSessionData): Promise<IntegrationResponseDto[]> {
-    const credentialsView = await this.getCredentialsView(user);
+    const credentialsView = await this.credentialsViewService.getCredentialsView(user);
 
     const integrations = await this.getActiveIntegrationsUsecase.execute(
       GetActiveIntegrationsCommand.create({
@@ -323,7 +316,7 @@ export class IntegrationsController {
     try {
       assertEnvironmentScopedAccess(user.scheme, user.environmentId, body._environmentId);
 
-      const credentialsView = await this.getCredentialsView(user);
+      const credentialsView = await this.credentialsViewService.getCredentialsView(user);
       const integration = await this.createIntegrationUsecase.execute(
         CreateIntegrationCommand.create({
           userId: user._id,
@@ -376,7 +369,7 @@ export class IntegrationsController {
     try {
       assertEnvironmentScopedAccess(user.scheme, user.environmentId, body._environmentId);
 
-      const credentialsView = await this.getCredentialsView(user);
+      const credentialsView = await this.credentialsViewService.getCredentialsView(user);
       const integration = await this.updateIntegrationUsecase.execute(
         UpdateIntegrationCommand.create({
           userId: user._id,
@@ -438,7 +431,7 @@ export class IntegrationsController {
     }
 
     // The usecase works on the decrypted integration, so its secrets are masked or dropped here.
-    const credentialsView = await this.getCredentialsView(user);
+    const credentialsView = await this.credentialsViewService.getCredentialsView(user);
     const integration = presentDecrypted(credentialsView, {
       ...result.integration,
       credentials: credentialsView === 'none' ? {} : result.integration.credentials,
@@ -469,7 +462,7 @@ export class IntegrationsController {
     @UserSession() user: UserSessionData,
     @Param('integrationId') integrationId: string
   ): Promise<IntegrationResponseDto> {
-    const credentialsView = await this.getCredentialsView(user);
+    const credentialsView = await this.credentialsViewService.getCredentialsView(user);
     const integration = await this.setIntegrationAsPrimaryUsecase.execute(
       SetIntegrationAsPrimaryCommand.create({
         userId: user._id,
@@ -1431,70 +1424,7 @@ export class IntegrationsController {
 
     return restored.apiToken;
   }
-
-  /**
-   * How this caller sees stored secrets: not at all, masked (`IS_INTEGRATION_CREDENTIALS_MASK_ENABLED` on), or in
-   * full. Independent of which Integration Store the dashboard renders; a mask sent back on save is restored.
-   */
-  private async getCredentialsView(user: UserSessionData): Promise<CredentialsView> {
-    if (!(await this.canUserAccessCredentials(user))) {
-      return 'none';
-    }
-
-    const isCredentialsMaskEnabled = await this.featureFlagsService.getFlag({
-      organization: { _id: user.organizationId },
-      user: { _id: user._id },
-      key: FeatureFlagsKeysEnum.IS_INTEGRATION_CREDENTIALS_MASK_ENABLED,
-      defaultValue: false,
-    });
-
-    return isCredentialsMaskEnabled ? 'masked' : 'full';
-  }
-
-  private async canUserAccessCredentials(user: UserSessionData): Promise<boolean> {
-    /*
-     * API-key, keyless, OAuth, and internal (service) auth must never receive decrypted provider credentials,
-     * regardless of RBAC state. API keys grant ALL_PERMISSIONS in `community.auth.service.ts`,
-     * which would otherwise allow the RBAC path below to succeed and leak every stored
-     * provider secret to any caller holding an environment API key or OAuth token.
-     */
-    if (
-      user.scheme === ApiAuthSchemeEnum.API_KEY ||
-      user.scheme === ApiAuthSchemeEnum.KEYLESS ||
-      user.scheme === ApiAuthSchemeEnum.OAUTH2 ||
-      isInternalAuthScheme(user.scheme)
-    ) {
-      return false;
-    }
-
-    const organization = await this.organizationRepository.findOne({
-      _id: user.organizationId,
-    });
-
-    const [isRbacFlagEnabled, isRbacFeatureEnabled] = await Promise.all([
-      this.featureFlagsService.getFlag({
-        organization: { _id: user.organizationId },
-        user: { _id: user._id },
-        key: FeatureFlagsKeysEnum.IS_RBAC_ENABLED,
-        defaultValue: false,
-      }),
-      getFeatureForTierAsBoolean(
-        FeatureNameEnum.ACCOUNT_ROLE_BASED_ACCESS_CONTROL_BOOLEAN,
-        organization?.apiServiceLevel || ApiServiceLevelEnum.FREE
-      ),
-    ]);
-
-    const isRbacEnabled = isRbacFlagEnabled && isRbacFeatureEnabled;
-
-    if (!isRbacEnabled) {
-      return true;
-    }
-
-    return user.permissions.includes(PermissionsEnum.INTEGRATION_WRITE);
-  }
 }
-
-type CredentialsView = 'none' | 'masked' | 'full';
 
 type PresentableIntegration = { providerId: string; credentials?: object; configurations?: object };
 
