@@ -1,13 +1,16 @@
 import { type ChannelEndpointType, ENDPOINT_TYPES } from '@novu/shared';
 import { useState } from 'react';
 import type { ChannelEndpointPayload } from '@/api/channel-endpoints';
+import { HiddenBlock } from '@/components/data-privacy/hidden-block';
 import { AddCredentialDropdown } from './add-credential-dropdown';
 import type { ChatCredentialItem, ChatIntegrationRow } from './build-credential-groups';
 import type { ChatEndpointTypeOption } from './chat-endpoint-types';
-import { payloadToFields } from './credential-fields';
+import { getFieldLabel, payloadToFields } from './credential-fields';
 import { CredentialFormEditor } from './credential-form-editor';
 import { CredentialFormRow } from './credential-form-row';
 import { CredentialItemsCard } from './credential-items-card';
+import { HiddenCredentialCard, HiddenCredentialField } from './hidden-credential-card';
+import { hasHiddenCredentials, isSingleWebhookCard } from './hidden-credentials';
 import { ToolWebhookCredentialFormEditor, ToolWebhookCredentialFormRow } from './tool-webhook-credential-form';
 
 function getInitialAddOption(
@@ -46,6 +49,20 @@ export function ChatIntegrationCard({
   const [addOption, setAddOption] = useState<ChatEndpointTypeOption | null>(() =>
     getInitialAddOption(autoStartAdding, row.addableTypes)
   );
+
+  if (hasHiddenCredentials(row)) {
+    const provider = { id: row.providerId, displayName: row.displayName };
+
+    return isSingleWebhookCard(row) ? (
+      <HiddenCredentialCard provider={provider}>
+        <HiddenCredentialField label={getFieldLabel('url')} />
+      </HiddenCredentialCard>
+    ) : (
+      <HiddenCredentialCard provider={provider} count={row.items.length}>
+        <HiddenBlock className="bg-bg-white shadow-xs" />
+      </HiddenCredentialCard>
+    );
+  }
 
   const canAdd = !readOnly && row.addableTypes.length > 0;
 

@@ -1,11 +1,12 @@
 import type { ChannelEndpointType } from '@novu/shared';
-import { ChannelTypeEnum, FeatureFlagsKeysEnum } from '@novu/shared';
+import { ChannelTypeEnum, DataClassEnum, FeatureFlagsKeysEnum } from '@novu/shared';
 import { formatDistanceToNow } from 'date-fns';
 import { useMemo, useState } from 'react';
 import { ExternalToast } from 'sonner';
 import type { ChannelEndpointPayload } from '@/api/channel-endpoints';
 import type { SubscriberCredentialsProviderId } from '@/api/subscriber-credentials';
 import { ConfirmationModal } from '@/components/confirmation-modal';
+import { useHiddenData } from '@/components/data-privacy/hooks/use-hidden-data';
 import { InlineToast } from '@/components/primitives/inline-toast';
 import { Separator } from '@/components/primitives/separator';
 import { Skeleton } from '@/components/primitives/skeleton';
@@ -65,9 +66,13 @@ function CredentialsSkeleton() {
 
 export function SubscriberCredentials({
   subscriberId,
-  readOnly = false,
+  readOnly: readOnlyProp = false,
   onEditInOverview,
 }: SubscriberCredentialsProps) {
+  // Credentials Hide hides from the member only read: no add, edit or delete. Each card that got a masked value draws
+  // hidden whatever this says while the settings load.
+  const isCredentialsHidden = useHiddenData().modes[DataClassEnum.SUBSCRIBER_CREDENTIALS] !== 'visible';
+  const readOnly = readOnlyProp || isCredentialsHidden;
   const { currentEnvironment } = useEnvironment();
   const isToolChannelEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_TOOL_CHANNEL_ENABLED);
   const { data: subscriber, isPending: isSubscriberPending } = useFetchSubscriber({ subscriberId });
