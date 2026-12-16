@@ -1,0 +1,139 @@
+import {
+  CallHandler,
+  ExecutionContext,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+  NestInterceptor,
+  Optional,
+} from '@nestjs/common';
+import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
+import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum';
+import { Reflector } from '@nestjs/core';
+import type { UserSessionData } from '@novu/shared';
+import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
+import { PinoLogger } from '../../../logging';
+import { REDACTION_SERVICE } from '../../../utils/constants';
+import { type IRedactionService, type RedactionPolicy, UNRESTRICTED_POLICY } from './redaction-policy';
+import type { Redactor } from './redactor';
+import { getCustomerDataSearchFields } from './searches-customer-data.decorator';
+
+/** The metadata key `@SensitiveResource` stores the route's redactor under. */
+export const SENSITIVE_RESOURCE = 'novu:sensitiveResource';
+
+export const HIDDEN_SEARCH_MESSAGE = 'Hidden values can’t be searched. Search by subscriber ID.';
+
+/** The request as the redaction interceptor leaves it: the caller's policy, resolved once, for the write guards. */
+export type RedactionRequest = {
+  user?: UserSessionData;
+  query?: Record<string, unknown>;
+  redactionPolicy?: RedactionPolicy;
+};
+
+type RouteArgument = { index: number; data?: unknown };
+
+/**
+ * Masks a `@SensitiveResource` route's response for a caller Hide restricts, and refuses their searches by hidden
+ * values. Without the Enterprise `REDACTION_SERVICE` (Community) every caller is unrestricted. A redactor that throws
+ * fails the request with a 500: the unmasked response is never sent.
+ */
+@Injectable()
+export class RedactionInterceptor implements NestInterceptor {
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly logger: PinoLogger,
+    @Optional() @Inject(REDACTION_SERVICE) private readonly redactionService?: IRedactionService
+  ) {
+    this.logger.setContext(RedactionInterceptor.name);
+  }
+
+  async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
+    const redactor = this.reflector.get<Redactor<unknown> | undefined>(SENSITIVE_RESOURCE, context.getHandler());
+    const request = context.switchToHttp().getRequest<RedactionRequest>();
+
+    request.redactionPolicy ??= await this.getPolicy(request);
+    const policy = request.redactionPolicy;
+
+    if (!redactor || !policy.restricted) {
+      return next.handle();
+    }
+
+    assertSearchAllowed(context, request, policy);
+
+    return next.handle().pipe(
+      map((response) => {
+        try {
+          return redactor.redact(response, policy);
+        } catch (error) {
+          this.logFailure(context, redactor, error);
+
+          throw new InternalServerErrorException();
+        }
+      })
+    );
+  }
+
+  private async getPolicy(request: RedactionRequest): Promise<RedactionPolicy> {
+    if (!this.redactionService || !request.user) {
+      return UNRESTRICTED_POLICY;
+    }
+
+    return this.redactionService.getPolicy(request.user);
+  }
+
+  /** Logs where redaction failed and why, never a value: the error's message can quote one. */
+  private logFailure(context: ExecutionContext, redactor: Redactor<unknown>, error: unknown): void {
+    const stack = error instanceof Error ? error.stack?.split('\n').slice(1).join('\n') : undefined;
+
+    this.logger.error(
+      {
+        route: `${context.getClass().name}.${context.getHandler().name}`,
+        redactor: redactor.name,
+        errorName: error instanceof Error ? error.name : typeof error,
+        stack,
+      },
+      'redactionFailed'
+    );
+  }
+}
+
+/**
+ * Refuses a search by a hidden value: a field of the route's `@Query()` DTO marked `@SearchesCustomerData`, used in
+ * this request while its data class is hidden from the caller.
+ */
+function assertSearchAllowed(
+  context: ExecutionContext,
+  request: RedactionRequest,
+  policy: Extract<RedactionPolicy, { restricted: true }>
+): void {
+  const controller = context.getClass();
+  const handlerName = context.getHandler().name;
+  const routeArguments: Record<string, RouteArgument> =
+    Reflect.getMetadata(ROUTE_ARGS_METADATA, controller, handlerName) ?? {};
+  const parameterTypes: unknown[] = Reflect.getMetadata('design:paramtypes', controller.prototype, handlerName) ?? [];
+
+  for (const [key, { index, data }] of Object.entries(routeArguments)) {
+    const isWholeQuery = key.split(':')[0] === String(RouteParamtypes.QUERY) && data === undefined;
+    if (!isWholeQuery) {
+      continue;
+    }
+
+    for (const { property, dataClasses } of getCustomerDataSearchFields(parameterTypes[index])) {
+      const searchesHiddenData = dataClasses.some((dataClass) => policy.modes[dataClass] !== 'visible');
+
+      if (searchesHiddenData && isSearchValue(request.query?.[property])) {
+        throw new ForbiddenException(HIDDEN_SEARCH_MESSAGE);
+      }
+    }
+  }
+}
+
+function isSearchValue(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+
+  return value !== undefined && value !== null && value !== '';
+}
