@@ -74,6 +74,7 @@ describe('buildAccessLog', () => {
       method: 'GET',
       route: '/v1/environments/:environmentId/api-keys',
       path: '/v1/environments/env-id/api-keys',
+      query: 'token=[filtered]',
       statusCode: 200,
       responseTime: 12,
       aborted: undefined,
@@ -250,7 +251,89 @@ describe('buildAccessLog', () => {
     expect(buildAccessLog(req, buildResponse(), MEASURED).path).to.equal('/v1/cli/device-sessions/:deviceCode/poll');
   });
 
-  it('keeps tokens, cookies, the query string and the session out of the line', () => {
+  it('keeps the values of the query params it knows, in the order and encoding they were sent', () => {
+    const query =
+      'limit=10&offset=20&orderDirection=DESC&subscriberId=sub%2B1&statuses=sent&createdGte=2026-12-01T00%3A00%3A00Z';
+    const req = buildRequest({ url: `/v2/subscribers?${query}`, routePath: '/v2/subscribers' });
+
+    expect(buildAccessLog(req, buildResponse(), MEASURED)).to.include({ path: '/v2/subscribers', query });
+  });
+
+  it('filters the value of a query param it does not know', () => {
+    const req = buildRequest({ url: '/v1/notifications?limit=10&unknownParam=leak-value&page=2' });
+    const line = buildAccessLog(req, buildResponse(), MEASURED);
+
+    expect(line.query).to.equal('limit=10&unknownParam=[filtered]&page=2');
+    expect(JSON.stringify(line)).not.to.include('leak-value');
+  });
+
+  // Tokens, signatures, OAuth state and subscriber profile filters that real routes take in the query string.
+  for (const name of [
+    't',
+    'sig',
+    'exp',
+    'state',
+    'iss',
+    'email',
+    'phone',
+    'name',
+    'code',
+    'token',
+    'search',
+    'query',
+  ]) {
+    it(`filters the value of the ${name} query param`, () => {
+      const req = buildRequest({ url: `/v2/subscribers?${name}=leak-value&limit=10`, routePath: '/v2/subscribers' });
+      const line = buildAccessLog(req, buildResponse(), MEASURED);
+
+      expect(line.query).to.equal(`${name}=[filtered]&limit=10`);
+      expect(JSON.stringify(line)).not.to.include('leak-value');
+    });
+  }
+
+  it('keeps every value of a repeated or array query param it knows', () => {
+    const req = buildRequest({
+      url: '/v1/notifications?tags[]=a&tags[]=b&tags=c&tags%5B%5D=d&statuses[0]=sent&emails[]=jane%40acme.com&emails[]=x',
+    });
+
+    expect(buildAccessLog(req, buildResponse(), MEASURED).query).to.equal(
+      'tags[]=a&tags[]=b&tags=c&tags%5B%5D=d&statuses[0]=sent&emails[]=[filtered]&emails[]=[filtered]'
+    );
+  });
+
+  it('filters a query key that is not shaped like a param name, and keeps a bare one that is', () => {
+    const req = buildRequest({
+      url: '/v1/notifications?jane%40acme.com=1&a+b=2&filter[name]=jane&jane%40acme.com&refresh&limit=10',
+    });
+    const line = buildAccessLog(req, buildResponse(), MEASURED);
+
+    expect(line.query).to.equal(
+      '[filtered]=[filtered]&[filtered]=[filtered]&[filtered]=[filtered]&[filtered]&refresh&limit=10'
+    );
+    expect(JSON.stringify(line)).not.to.include('jane');
+  });
+
+  it('filters a query key with malformed percent-encoding, and keeps a known value as it was sent', () => {
+    const req = buildRequest({ url: '/v1/notifications?%E0%A4%A=leak-value&limit=%E0%A4%A' });
+
+    expect(buildAccessLog(req, buildResponse(), MEASURED).query).to.equal('[filtered]=[filtered]&limit=%E0%A4%A');
+  });
+
+  for (const url of ['/v1/notifications', '/v1/notifications?', '/v1/notifications?&&']) {
+    it(`logs no query string for ${url}`, () => {
+      const line = buildAccessLog(buildRequest({ url }), buildResponse(), MEASURED);
+
+      expect(line).to.include({ path: '/v1/notifications', query: undefined });
+    });
+  }
+
+  it('cuts a long query string short', () => {
+    const req = buildRequest({ url: `/v1/notifications?subscriberId=${'a'.repeat(1000)}` });
+
+    expect(buildAccessLog(req, buildResponse(), MEASURED).query).to.have.length(256);
+  });
+
+  it('keeps tokens, cookies, query values and the session out of the line', () => {
     const req = buildRequest({
       headers: {
         authorization: `Bearer ${SESSION_TOKEN}`,
@@ -262,7 +345,10 @@ describe('buildAccessLog', () => {
       authScheme: 'Bearer',
       user: USER_SESSION,
     });
-    const line = JSON.stringify(buildAccessLog(req, buildResponse(), MEASURED));
+    const built = buildAccessLog(req, buildResponse(), MEASURED);
+    const line = JSON.stringify(built);
+
+    expect(built.query).to.equal('token=[filtered]');
 
     for (const secret of [
       SESSION_TOKEN,
@@ -378,6 +464,13 @@ describe('accessLogMiddleware', () => {
     handle(buildRequest({ url: '/v1/does-not-exist' })).close(undefined, 404);
 
     expect(info.firstCall.args[0]).to.include({ statusCode: 404, path: '/v1/does-not-exist' });
+  });
+
+  it('writes a line for a query string with malformed percent-encoding', () => {
+    handle(buildRequest({ url: '/v1/notifications?%E0%A4%A&%=1&limit=10' })).close('/v1/notifications');
+
+    expect(info.calledOnce).to.equal(true);
+    expect(info.firstCall.args[0].query).to.equal('[filtered]&[filtered]=[filtered]&limit=10');
   });
 
   for (const [method, routePath] of [

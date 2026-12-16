@@ -41,6 +41,95 @@ const SECRET_PARAM_NAME = /token|code|secret|password|signature/i;
  */
 const CREDENTIAL_PATH = /(\/agents\/mcp\/r\/|\/cli\/device-sessions\/)[^/]+/i;
 const CREDENTIAL_PATH_REPLACEMENT = '$1:secret';
+const MAX_QUERY_LENGTH = 256;
+const FILTERED_VALUE = '[filtered]';
+/*
+ * The query params whose values the line keeps. Every other value becomes `[filtered]`. An allowlist and not a list of
+ * credential names, because a credential or personal data rides on names like `t`, `sig`, `state` and `email`.
+ */
+const LOGGED_QUERY_PARAMS: ReadonlySet<string> = new Set([
+  // Paging and sorting
+  'limit',
+  'offset',
+  'page',
+  'after',
+  'before',
+  'cursor',
+  'includeCursor',
+  'orderBy',
+  'orderDirection',
+  'wait',
+  // Flags and enums
+  'seen',
+  'read',
+  'archived',
+  'snoozed',
+  'channel',
+  'channels',
+  'severity',
+  'status',
+  'statuses',
+  'statusCodes',
+  'method',
+  'tab',
+  'type',
+  'reportType',
+  'include',
+  'locale',
+  'criticality',
+  'connectionMode',
+  'promoted',
+  'source',
+  'sources',
+  'actions',
+  'actorTypes',
+  'days',
+  'host',
+  'includeInactiveChannels',
+  'includeTopics',
+  'refresh',
+  'failIfExists',
+  'deleteFromProvider',
+  // Dates
+  'createdGte',
+  'createdLte',
+  'createdAtGte',
+  'createdAtLte',
+  'createdAfter',
+  'occurredGte',
+  'occurredLte',
+  // Ids, which the path logs too
+  'subscriberId',
+  'subscriberIds',
+  'transactionId',
+  'transactionIds',
+  'workflowId',
+  'workflowIds',
+  'environmentId',
+  'environmentIds',
+  'organizationId',
+  'integrationIdentifier',
+  'agentIdentifier',
+  'agentId',
+  'topicKey',
+  'feedIdentifier',
+  'feedId',
+  'notificationId',
+  'providerId',
+  'provider',
+  'identifier',
+  'id',
+  'subscriptionId',
+  'resourceId',
+  'connectionIdentifier',
+  'templates',
+  'tags',
+  'contextKeys',
+  'actorIds',
+  'apiKeyLast4',
+]);
+// A param name, with the `[]` or `[n]` of an array param. Any other key is filtered, such as an email or JSON sent as one.
+const QUERY_PARAM_NAME = /^([\w.-]+)(\[\d*\])?$/;
 // Every value the environment validation reads as false.
 const DISABLED_VALUES: ReadonlySet<string> = new Set(['false', 'f', 'no', 'off', '0']);
 
@@ -58,8 +147,8 @@ const INTERNAL_BRIDGE_ROUTES: ReadonlySet<string> = new Set(['/v1/bridge/novu', 
 
 /**
  * What one access line says about a request: who called which path, from where, and how it ended. Only the fields
- * listed here are logged. The query string, body and every other header stay out, because they carry tokens and
- * signatures.
+ * listed here are logged. The query string keeps only the values of known params. The body and every other header
+ * stay out, because they carry tokens and signatures.
  */
 export function buildAccessLog(
   req: AccessLogRequest,
@@ -74,6 +163,7 @@ export function buildAccessLog(
     method: req.method,
     route,
     path: getPath(req, route),
+    query: getQuery(req),
     statusCode: res.statusCode,
     responseTime,
     // The caller hung up before the response went out, so the status code is not what they saw.
@@ -198,6 +288,53 @@ function maskSecretParams(path: string, route: string): string {
 
 function isSecretParam(routeSegment: string): boolean {
   return routeSegment.startsWith(':') && SECRET_PARAM_NAME.test(routeSegment);
+}
+
+/**
+ * The query string in the order and encoding it was sent, with each value `[filtered]` unless its param is in
+ * `LOGGED_QUERY_PARAMS`. Not re-encoded, which would turn `[filtered]` into `%5Bfiltered%5D`.
+ */
+function getQuery(req: AccessLogRequest): string | undefined {
+  const url = req.originalUrl ?? req.url;
+  const start = url?.indexOf('?') ?? -1;
+
+  if (!url || start === -1) {
+    return undefined;
+  }
+
+  const pairs = url
+    .slice(start + 1)
+    .split('&')
+    .filter(Boolean)
+    .map(filterQueryPair);
+
+  return pairs.length ? pairs.join('&').slice(0, MAX_QUERY_LENGTH) : undefined;
+}
+
+function filterQueryPair(pair: string): string {
+  const separator = pair.indexOf('=');
+  const key = separator === -1 ? pair : pair.slice(0, separator);
+  const name = getQueryParamName(key);
+
+  if (name === undefined) {
+    return separator === -1 ? FILTERED_VALUE : `${FILTERED_VALUE}=${FILTERED_VALUE}`;
+  }
+
+  if (separator === -1 || LOGGED_QUERY_PARAMS.has(name)) {
+    return pair;
+  }
+
+  return `${key}=${FILTERED_VALUE}`;
+}
+
+/** The param a query key names, without its array suffix. Undefined for a key that is not shaped like a name. */
+function getQueryParamName(key: string): string | undefined {
+  try {
+    return QUERY_PARAM_NAME.exec(decodeURIComponent(key))?.[1];
+  } catch {
+    // Malformed percent-encoding
+    return undefined;
+  }
 }
 
 /**
