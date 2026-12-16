@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { useMemo } from 'react';
 import { formatJSONString } from '../../utils/string';
 import { ActivityDetailCard } from './activity-detail-card';
+import { JsonWithHiddenValues } from './json-with-hidden-values';
 
 interface ExecutionDetailItemProps {
   detail: IExecutionDetail;
@@ -28,7 +29,7 @@ export function ExecutionDetailItem(props: ExecutionDetailItemProps) {
       >
         {detail.raw && (
           <pre className="min-w-0 max-w-full font-mono" style={{ width: '1px' }}>
-            {formatJSONString(detail.raw)}
+            <JsonWithHiddenValues text={formatJSONString(detail.raw)} />
           </pre>
         )}
       </ActivityDetailCard>

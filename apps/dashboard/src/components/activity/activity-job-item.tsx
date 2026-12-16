@@ -21,6 +21,7 @@ import { TimeDisplayHoverCard } from '../time-display-hover-card';
 import TruncatedText from '../truncated-text';
 import { JOB_STATUS_CONFIG } from './constants';
 import { ExecutionDetailItem } from './execution-detail-item';
+import { JsonWithHiddenValues } from './json-with-hidden-values';
 
 interface ActivityJobItemProps {
   job: IActivityJob;
@@ -100,6 +101,7 @@ function getJobDisplayLabel(job: IActivityJob): string {
   return job?.step?.name || formatJobType(job.type);
 }
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing; this change only draws hidden values in the raw data tooltip
 function getStatusMessage(job: IActivityJob): string | React.ReactNode {
   if (job.status === JobStatusEnum.MERGED) {
     return 'Step merged with another execution';
@@ -224,7 +226,15 @@ function getStatusMessage(job: IActivityJob): string | React.ReactNode {
   }
 }
 
-function TraceTooltip({ message, raw, variant = 'error' }: { message: string; raw: any; variant?: 'error' | 'info' }) {
+function TraceTooltip({
+  message,
+  raw,
+  variant = 'error',
+}: {
+  message: string;
+  raw: string;
+  variant?: 'error' | 'info';
+}) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -237,7 +247,7 @@ function TraceTooltip({ message, raw, variant = 'error' }: { message: string; ra
       </TooltipTrigger>
       <TooltipContent side="right" className="max-w-[400px] border border-neutral-200 bg-white p-3 shadow-lg">
         <pre className="text-foreground-700 max-h-[300px] w-full overflow-auto rounded bg-neutral-50 p-2 font-mono text-xs">
-          {formatJSONString(raw)}
+          <JsonWithHiddenValues text={formatJSONString(raw)} />
         </pre>
       </TooltipContent>
     </Tooltip>

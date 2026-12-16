@@ -1,8 +1,10 @@
+import { isHiddenValue } from '@novu/shared';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import { CustomNodeDefinition, JsonEditor, UpdateFunctionProps } from 'json-edit-react';
 import JSON5 from 'json5';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { InlineToast } from '@/components/primitives/inline-toast';
 import { cn } from '@/utils/ui';
 import { CUSTOM_THEME } from './constants';
@@ -11,6 +13,21 @@ import { JSON_EDITOR_ICONS } from './icons';
 import { SingleClickEditableValue } from './single-click-editable-value';
 import { EditableJsonViewerProps } from './types';
 import { useHideRootNode } from './use-hide-root-node';
+
+function HiddenValueNode() {
+  return <HiddenValue />;
+}
+
+/**
+ * A value Hide replaced, wherever it sits: the Hidden value chip in its place, its key kept. Matched before the
+ * editable nodes, so a click doesn't open it for editing; the copy button copies what's shown, `••••••`.
+ */
+const HIDDEN_VALUE_NODE: CustomNodeDefinition = {
+  condition: ({ value }) => isHiddenValue(value),
+  element: HiddenValueNode,
+  showOnView: true,
+  showOnEdit: false,
+};
 
 /**
  * EditableJsonViewer - A JSON editor component with optional schema validation
@@ -109,13 +126,14 @@ export function EditableJsonViewer({
   useHideRootNode(containerRef, value);
 
   const customNodeDefinitions = useMemo(() => {
-    // Don't show custom editable components in read-only mode
+    // Don't show custom editable components in read-only mode; hidden values still show as chips
     if (isReadOnly) {
-      return [];
+      return [HIDDEN_VALUE_NODE];
     }
 
     // biome-ignore lint/plugin: Existing custom node typing is outside this change.
     const components: CustomNodeDefinition<Record<string, any>, Record<string, any>>[] = [
+      HIDDEN_VALUE_NODE,
       {
         condition: ({ value }) => typeof value === 'string',
         element: SingleClickEditableValue,

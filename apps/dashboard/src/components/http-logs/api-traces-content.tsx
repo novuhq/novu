@@ -1,4 +1,5 @@
 import { RiCheckboxCircleFill, RiErrorWarningFill, RiLoader4Fill, RiTimeFill } from 'react-icons/ri';
+import { JsonWithHiddenValues } from '@/components/activity/json-with-hidden-values';
 import { useFetchRequestTraces } from '@/hooks/use-fetch-request-traces';
 import type { ApiTrace, RequestLog } from '../../types/logs';
 import { formatDateSimple } from '../../utils/format-date';
@@ -110,7 +111,7 @@ function TraceEvent({ trace }: { trace: ApiTrace }) {
                         <>
                           <div className="text-xs font-medium text-text-strong">Raw Data</div>
                           <pre className="text-xs bg-neutral-50 rounded p-2 overflow-auto font-mono text-text-sub">
-                            {formatRawData(trace.rawData ?? '')}
+                            <JsonWithHiddenValues text={formatRawData(trace.rawData ?? '')} />
                           </pre>
                         </>
                       )}
