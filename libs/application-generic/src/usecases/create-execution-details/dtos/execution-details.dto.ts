@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ExecutionDetailsEntity } from '@novu/dal';
+import { createSensitiveFieldMatcher, filterSensitiveFields } from '@novu/shared';
 
 import { CreateExecutionDetailsCommand } from '../create-execution-details.command';
 
@@ -11,6 +12,10 @@ export class CreateExecutionDetailsResponseDto {
   createdAt: string;
 }
 
+/**
+ * The entity stored for a command, whose `raw` is also what the step's trace writes. A run's sensitive fields are
+ * filtered out of `raw` here, and the list itself is left out.
+ */
 export const mapExecutionDetailsCommandToEntity = (
   command: CreateExecutionDetailsCommand
 ): Omit<ExecutionDetailsEntity, '_id' | 'createdAt'> => {
@@ -23,6 +28,8 @@ export const mapExecutionDetailsCommandToEntity = (
     notificationTemplateId: _notificationTemplateId,
     messageId: _messageId,
     workflowRunIdentifier: _workflowRunIdentifier,
+    sensitiveFields,
+    raw,
     ...nonUnderscoredFields
   } = command;
 
@@ -35,5 +42,6 @@ export const mapExecutionDetailsCommandToEntity = (
     _notificationTemplateId: _notificationTemplateId as string,
     _messageId,
     ...nonUnderscoredFields,
+    raw: sensitiveFields?.length ? filterSensitiveFields(raw, createSensitiveFieldMatcher(sensitiveFields)) : raw,
   };
 };

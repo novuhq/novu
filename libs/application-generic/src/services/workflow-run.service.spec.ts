@@ -1,12 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { JobRepository, MessageRepository, NotificationRepository, NotificationTemplateRepository } from '@novu/dal';
-import { DeliveryLifecycleStatusEnum, FeatureFlagsKeysEnum } from '@novu/shared';
+import { DeliveryLifecycleStatusEnum, FeatureFlagsKeysEnum, FILTERED_VALUE } from '@novu/shared';
 import type { Mock } from 'vitest';
 import { PinoLogger } from '../logging';
 import { TraceLogRepository } from './analytic-logs/trace-log';
 import { WorkflowRunStatusEnum } from './analytic-logs/types';
 import { FeatureFlagsService } from './feature-flags';
-import { WorkflowRunService } from './workflow-run.service';
+import { type NotificationForTrace, WorkflowRunService } from './workflow-run.service';
 
 // ESM-only dependencies pulled in transitively (analytic-logs → p-queue, feature-flags → LaunchDarkly);
 // jest 27 cannot parse them, and the spec injects its own mocks anyway.
@@ -207,6 +207,92 @@ describe('WorkflowRunService', () => {
 
       expect(notificationRepository.tryWorkflowStatusTransition).not.toHaveBeenCalled();
       expect(statusTraceCalls()).toHaveLength(0);
+    });
+  });
+
+  describe('sensitive fields', () => {
+    const payload = { loginLink: 'https://novu.co/login?token=abc', name: 'Ada' };
+    const notificationWithSensitiveFields = { ...notification, payload, sensitiveFields: ['loginLink'] };
+
+    const tracedPayload = () => JSON.parse(traceLogRepository.createWorkflowRun.mock.calls[0][0][0].payload);
+
+    const traceWriters: Array<[string, (passedNotification?: NotificationForTrace) => Promise<void>]> = [
+      [
+        'workflow status',
+        (passedNotification) =>
+          service.createWorkflowStatusTrace(
+            notificationId,
+            'workflow_run_status_completed',
+            { organizationId, environmentId },
+            passedNotification,
+            workflow
+          ),
+      ],
+      [
+        'delivery lifecycle',
+        (passedNotification) =>
+          service.createDeliveryLifecycleTrace(
+            notificationId,
+            DeliveryLifecycleStatusEnum.DELIVERED,
+            { organizationId, environmentId },
+            undefined,
+            passedNotification,
+            workflow
+          ),
+      ],
+      [
+        'workflow run update',
+        (passedNotification) =>
+          service.updateDeliveryLifecycle({
+            workflowStatus: WorkflowRunStatusEnum.COMPLETED,
+            notificationId,
+            environmentId,
+            organizationId,
+            _subscriberId: subscriberId,
+            deliveryLifecycleStatus: DeliveryLifecycleStatusEnum.CANCELED,
+            notification: passedNotification,
+            workflow,
+            emitStatusTrace: false,
+          }),
+      ],
+    ];
+
+    for (const [name, writeTrace] of traceWriters) {
+      it(`writes the ${name} trace with the run's sensitive fields filtered from the payload`, async () => {
+        await writeTrace(notificationWithSensitiveFields);
+
+        expect(traceLogRepository.createWorkflowRun).toHaveBeenCalledTimes(1);
+        expect(tracedPayload()).toEqual({ ...payload, loginLink: FILTERED_VALUE });
+      });
+
+      it(`writes the ${name} trace with the payload as it is for a run without sensitive fields`, async () => {
+        await writeTrace({ ...notification, payload });
+
+        expect(tracedPayload()).toEqual(payload);
+      });
+    }
+
+    it('reads the run’s sensitive fields with the notification when none is passed', async () => {
+      notificationRepository.findOne.mockResolvedValue(notificationWithSensitiveFields);
+
+      await service.createDeliveryLifecycleTrace(
+        notificationId,
+        DeliveryLifecycleStatusEnum.DELIVERED,
+        { organizationId, environmentId },
+        undefined,
+        undefined,
+        workflow
+      );
+
+      expect(notificationRepository.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          _id: notificationId,
+          _organizationId: organizationId,
+          _environmentId: environmentId,
+        }),
+        expect.objectContaining({ payload: 1, sensitiveFields: 1 })
+      );
+      expect(tracedPayload()).toEqual({ ...payload, loginLink: FILTERED_VALUE });
     });
   });
 });

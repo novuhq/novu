@@ -42,6 +42,7 @@ import {
   JobEntity,
   JobRepository,
   JobStatusEnum,
+  NotificationEntity,
   NotificationRepository,
   SubscriberRepository,
   TopicPreferenceEvaluation,
@@ -71,7 +72,7 @@ import _ from 'lodash';
 import { buildWorkflowEnvVariables, getCachedEnvironmentVariables, WorkflowEnvVariables } from '../../../shared/utils';
 import type { ExecuteBridgeJobResult } from '../execute-bridge-job';
 import { ExecuteBridgeJob, ExecuteBridgeJobCommand } from '../execute-bridge-job';
-import { AddJobCommand } from './add-job.command';
+import { AddJobCommand, PartialNotificationEntity } from './add-job.command';
 import { MergeOrCreateDigestCommand } from './merge-or-create-digest.command';
 import { MergeOrCreateDigest } from './merge-or-create-digest.usecase';
 import { validateDigest } from './validation';
@@ -153,7 +154,7 @@ export class AddJob {
       this.logger.info(`Scheduling New Job ${job._id} of type: ${job.type}`);
     }
 
-    const notification =
+    const notification: (PartialNotificationEntity & Pick<NotificationEntity, 'sensitiveFields'>) | null =
       command.notification ??
       (await this.notificationRepository.findOne({
         _id: job._notificationId,
@@ -167,6 +168,8 @@ export class AddJob {
     // Overrides-dedup: same rule for trigger overrides, which delay and digest
     // durations read (`overrides.delay`).
     job.overrides = getEffectiveJobOverrides(job, notification);
+    // The run's sensitive fields, in memory only, so the step's execution details are stored filtered.
+    job.sensitiveFields = notification?.sensitiveFields;
 
     const topicsContext =
       notification?.topics && notification.topics.length > 0

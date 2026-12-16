@@ -13,9 +13,11 @@ import {
   InMemoryLRUCacheStore,
   Instrument,
   InstrumentUsecase,
+  type ISensitiveFieldFilter,
   isRetryableWebhookFilterError,
   NotificationPayloadService,
   PinoLogger,
+  SENSITIVE_FIELD_FILTER,
   StepRunV2Writer,
   StepTemplateHydrationService,
   StepTemplateHydrationStatus,
@@ -29,6 +31,7 @@ import {
   JobEntity,
   JobRepository,
   JobStatusEnum,
+  NotificationEntity,
   NotificationRepository,
   NotificationTemplateEntity,
   NotificationTemplateRepository,
@@ -62,6 +65,9 @@ const nr = require('newrelic');
 
 type SelectedWorkflowFields = Pick<NotificationTemplateEntity, 'steps'>;
 
+/** The notification a step reads, with the run's sensitive fields so the step filters the copies it stores. */
+type RunJobNotification = PartialNotificationEntity & Pick<NotificationEntity, 'sensitiveFields'>;
+
 const SELECTED_WORKFLOW_FIELDS_PROJECTION: Record<keyof SelectedWorkflowFields, 1> = {
   steps: 1,
 } as const;
@@ -88,7 +94,8 @@ export class RunJob {
     private inMemoryLRUCacheService: InMemoryLRUCacheService,
     private notificationPayloadService: NotificationPayloadService,
     private stepRunV2Writer: StepRunV2Writer,
-    private triggerAttachmentsService: TriggerAttachmentsService
+    private triggerAttachmentsService: TriggerAttachmentsService,
+    @Inject(SENSITIVE_FIELD_FILTER) private sensitiveFieldFilter: ISensitiveFieldFilter
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -153,7 +160,7 @@ export class RunJob {
     let shouldQueueNextJob = true;
     let isJobExtendedToSubscriberSchedule = false;
     let error: Error | undefined;
-    let notification: PartialNotificationEntity | null = null;
+    let notification: RunJobNotification | null = null;
 
     /*
      * Heartbeat: keep the RUNNING claim's lease fresh while this worker is
@@ -185,6 +192,8 @@ export class RunJob {
       );
       // Overrides-dedup: hydrated in memory only, never written back to the job.
       job.overrides = getEffectiveJobOverrides(job, notification);
+      // Same for the run's sensitive fields: the job schema has no such field, so it never reaches Mongo.
+      job.sensitiveFields = notification.sensitiveFields;
 
       // Purely stateless jobs have no persisted workflow id. Synced workflows
       // triggered with an override `bridgeUrl` still have `_templateId`, but
@@ -466,12 +475,13 @@ export class RunJob {
         });
         // Remove the attachments if the job should not be queued
         await this.deleteChainAttachments(job, notification);
+        await this.filterSensitiveFieldsAtRunEnd(job, notification);
       }
     }
   }
 
   @Instrument()
-  private async findNotification(job: JobEntity): Promise<PartialNotificationEntity | null> {
+  private async findNotification(job: JobEntity): Promise<RunJobNotification | null> {
     return this.notificationRepository.findOne(
       {
         _id: job._notificationId,
@@ -496,6 +506,7 @@ export class RunJob {
         critical: 1,
         contextKeys: 1,
         tags: 1,
+        sensitiveFields: 1,
       }
     );
   }
@@ -618,7 +629,7 @@ export class RunJob {
   // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Existing chain-queueing logic is outside this change.
   private async tryQueueNextJobs(
     job: JobEntity,
-    notification?: PartialNotificationEntity | null,
+    notification?: RunJobNotification | null,
     hasCurrentJobError = false
   ): Promise<void> {
     let currentJob: JobEntity | null = job;
@@ -659,6 +670,7 @@ export class RunJob {
              * retries still find the files.
              */
             await this.deleteChainAttachments(job, notification);
+            await this.filterSensitiveFieldsAtRunEnd(job, notification);
           }
 
           return;
@@ -720,6 +732,10 @@ export class RunJob {
             notification,
             currentJob: { type: nextJob.type, _id: nextJob._id },
           });
+        }
+
+        if (this.hasAddJobEndedRun(nextJob, addJobResult)) {
+          await this.filterSensitiveFieldsAtRunEnd(job, notification);
         }
       } catch (error: unknown) {
         if (!nextJob) {
@@ -784,6 +800,7 @@ export class RunJob {
           // nothing will read the attachments again. The retryable case below
           // deliberately keeps them for the retry.
           await this.deleteChainAttachments(job, notification);
+          await this.filterSensitiveFieldsAtRunEnd(job, notification);
         }
 
         if (shouldHaltOnStepFailure(nextJob) || this.shouldBackoff(error as Error)) {
@@ -827,6 +844,47 @@ export class RunJob {
         'Failed to delete the attachments of a finished workflow chain'
       );
     }
+  }
+
+  /**
+   * Sets the run's sensitive fields to `[filtered]` in its notification and jobs once its chain is over. Called after
+   * the last job's final status is stored, since the filter does nothing while a job of the run is pending, queued,
+   * running or delayed. Runs without sensitive fields skip it, so they pay nothing. Best-effort like
+   * deleteChainAttachments: a failure is logged and never fails the job.
+   */
+  private async filterSensitiveFieldsAtRunEnd(job: JobEntity, notification?: RunJobNotification | null): Promise<void> {
+    if (!notification?.sensitiveFields?.length) {
+      return;
+    }
+
+    try {
+      await this.sensitiveFieldFilter.filterRun({
+        notificationId: job._notificationId,
+        environmentId: job._environmentId,
+        organizationId: job._organizationId,
+      });
+    } catch (error: unknown) {
+      this.logger.warn(
+        { err: error, nv: { jobId: job._id, notificationId: job._notificationId } },
+        'Failed to filter the sensitive fields of a finished workflow run'
+      );
+    }
+  }
+
+  /**
+   * AddJob ends the run itself when it fails the next step, or when a throttle skips the steps after it. The steps
+   * after a failed one stay pending, so the filter waits unless it was the last. A digest that reports completed
+   * doesn't end the run: a merged one ends with its owner's, a skipped one queued the step after it.
+   */
+  private hasAddJobEndedRun(
+    nextJob: JobEntity,
+    { workflowStatus }: Pick<Awaited<ReturnType<AddJob['execute']>>, 'workflowStatus'>
+  ): boolean {
+    if (workflowStatus === WorkflowRunStatusEnum.ERROR) {
+      return true;
+    }
+
+    return workflowStatus === WorkflowRunStatusEnum.COMPLETED && nextJob.type === StepTypeEnum.THROTTLE;
   }
 
   private writeCanceledJobs(cancelledJobs: JobEntity[]): void {

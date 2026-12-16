@@ -188,3 +188,60 @@ describe('AddJob - deferred step variables', () => {
     expect(bridgeCommand(usecase).environment).to.equal(undefined);
   });
 });
+
+describe('AddJob - sensitive fields', () => {
+  /** The collaborators `execute` touches before it hands a channel step to the queue. */
+  type AddJobExecuteTestDouble = {
+    execute: (command: AddJobCommand) => Promise<unknown>;
+    logger: { trace: sinon.SinonStub; debug: sinon.SinonStub; info: sinon.SinonStub; warn: sinon.SinonStub };
+    notificationRepository: { findOne: sinon.SinonStub };
+    createExecutionDetails: { execute: sinon.SinonStub };
+    executeNoneDeferredJob: sinon.SinonStub;
+  };
+
+  const SENSITIVE_FIELDS = ['loginLink'];
+
+  let sandbox: sinon.SinonSandbox;
+  let usecase: AddJobExecuteTestDouble;
+  let command: AddJobCommand;
+
+  beforeEach(() => {
+    sandbox = sinon.createSandbox();
+    usecase = Object.create(AddJob.prototype) as AddJobExecuteTestDouble;
+    usecase.logger = { trace: sandbox.stub(), debug: sandbox.stub(), info: sandbox.stub(), warn: sandbox.stub() };
+    usecase.notificationRepository = {
+      findOne: sandbox.stub().resolves({ _id: 'notification-id', payload: {}, sensitiveFields: SENSITIVE_FIELDS }),
+    };
+    usecase.createExecutionDetails = { execute: sandbox.stub().resolves() };
+    usecase.executeNoneDeferredJob = sandbox.stub().resolves({ workflowStatus: null, deliveryLifecycleStatus: null });
+    command = buildCommand({
+      type: StepTypeEnum.EMAIL,
+      payload: undefined,
+      _notificationId: 'notification-id',
+      transactionId: 'transaction-id',
+    });
+  });
+
+  afterEach(() => {
+    sandbox.restore();
+  });
+
+  it("hands the run's sensitive fields to the job from the notification it reads", async () => {
+    await usecase.execute(command);
+
+    expect(command.job.sensitiveFields).to.deep.equal(SENSITIVE_FIELDS);
+  });
+
+  it('takes them from the notification RunJob already read, without reading it again', async () => {
+    command.notification = {
+      _id: 'notification-id',
+      payload: {},
+      sensitiveFields: ['otp'],
+    } as unknown as AddJobCommand['notification'];
+
+    await usecase.execute(command);
+
+    expect(command.job.sensitiveFields).to.deep.equal(['otp']);
+    sinon.assert.notCalled(usecase.notificationRepository.findOne);
+  });
+});
