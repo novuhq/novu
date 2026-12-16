@@ -149,15 +149,26 @@ describe('audit log format', () => {
       suffix: 'as Welcome (Copy)',
     });
     expect(duplicatedFromOf(duplicated)).toEqual({ id: 'wf-1', name: 'Welcome' });
-    // A layout's duplicate keeps only the name it copied.
-    expect(
-      describeAuditEvent({
-        action: AuditActionEnum.LAYOUT_DUPLICATED,
-        resource: { type: AuditResourceTypeEnum.LAYOUT, id: 'l-2', name: 'Audit layout copy' },
-        changes: [],
-        details: { duplicatedFrom: 'Audit layout' },
-      })
-    ).toEqual({ verb: 'duplicated', object: 'Audit layout', suffix: 'as Audit layout copy' });
+    // A layout's duplicate keeps the id and name it copied, so the drawer can link it.
+    const layoutDuplicated = {
+      action: AuditActionEnum.LAYOUT_DUPLICATED,
+      resource: { type: AuditResourceTypeEnum.LAYOUT, id: 'l-2', name: 'Audit layout copy' },
+      changes: [],
+      details: { duplicatedFrom: { id: 'l-1', name: 'Audit layout' } },
+    };
+    expect(describeAuditEvent(layoutDuplicated)).toEqual({
+      verb: 'duplicated',
+      object: 'Audit layout',
+      suffix: 'as Audit layout copy',
+    });
+    expect(duplicatedFromOf(layoutDuplicated)).toEqual({ id: 'l-1', name: 'Audit layout' });
+    // One recorded before it kept the id names it alone, as plain text.
+    expect(describeAuditEvent({ ...layoutDuplicated, details: { duplicatedFrom: 'Audit layout' } })).toEqual({
+      verb: 'duplicated',
+      object: 'Audit layout',
+      suffix: 'as Audit layout copy',
+    });
+    expect(duplicatedFromOf({ details: { duplicatedFrom: 'Audit layout' } })).toEqual({ name: 'Audit layout' });
     expect(describeAuditEvent({ ...duplicated, details: undefined })).toEqual({
       verb: 'duplicated',
       object: 'Welcome (Copy)',
