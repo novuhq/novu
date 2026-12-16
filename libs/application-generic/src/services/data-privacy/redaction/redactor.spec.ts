@@ -6,7 +6,7 @@ import {
   type RedactionNote,
 } from '@novu/shared';
 import { Exclude, instanceToPlain } from 'class-transformer';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { type RestrictedRedactionPolicy, UNRESTRICTED_POLICY } from './redaction-policy';
 import {
   arrayOf,
@@ -363,6 +363,63 @@ describe('Sensitive fields only', () => {
     expect(redacted.secretPart).toEqual({ payload: { city: H } });
     expect(redacted.label).toBe('x');
     expect(redacted.redaction?.wholeBlocks).toEqual(['secretPart.payload']);
+  });
+
+  it('hides the keys of a JSON string that starts with a byte order mark, as the matcher reads it', () => {
+    const value = activity({ payload: { body: '﻿{"otp":"1","city":"Rome"}' } });
+
+    const redacted = ActivityRedactor.redact(value, SENSITIVE_ONLY);
+
+    expect(JSON.parse(redacted.payload.body as string)).toEqual({ otp: H, city: 'Rome' });
+  });
+
+  it('parses and serializes a JSON string once, however many of its keys match', () => {
+    const body = JSON.stringify(Object.fromEntries(Array.from({ length: 500 }, (_, index) => [`otp${index}`, 'x'])));
+    const parse = vi.spyOn(JSON, 'parse');
+
+    try {
+      const redacted = ActivityRedactor.redact(activity({ payload: { body } }), SENSITIVE_ONLY);
+      const bodyParses = parse.mock.calls.filter(([text]) => text === body || text === body.trim()).length;
+
+      expect(bodyParses).toBeLessThanOrEqual(2);
+      expect(Object.values(JSON.parse(redacted.payload.body as string))).toEqual(Array(500).fill(H));
+    } finally {
+      parse.mockRestore();
+    }
+  });
+
+  it('hides a JSON string nested deeper than the walk can go whole, rather than failing', () => {
+    const deep = `${'['.repeat(20_000)}{"otp":"1"}${']'.repeat(20_000)}`;
+
+    const redacted = ActivityRedactor.redact(activity({ payload: { body: deep } }), SENSITIVE_ONLY);
+
+    expect(redacted.payload.body).toBe(H);
+  });
+});
+
+describe('deeply nested blocks', () => {
+  it('keeps the shape of a hidden block to a fixed depth and hides the rest as one value', () => {
+    let payload: Record<string, unknown> = { leaf: 'x' };
+    for (let depth = 0; depth < 20_000; depth += 1) {
+      payload = { child: payload };
+    }
+
+    const redacted = ActivityRedactor.redact(activity({ payload }), HIDE_ALL);
+
+    let node = redacted.payload as RedactableValue;
+    let levels = 0;
+    while (node !== null && typeof node === 'object') {
+      node = (node as { child?: RedactableValue }).child;
+      levels += 1;
+    }
+    expect(node).toBe(H);
+    expect(levels).toBe(32);
+  });
+
+  it('hides a JSON block nested deeper than the walk can go without failing', () => {
+    const raw = `${'['.repeat(20_000)}1${']'.repeat(20_000)}`;
+
+    expect(() => ActivityRedactor.redact(activity({ raw }), HIDE_ALL)).not.toThrow();
   });
 });
 
