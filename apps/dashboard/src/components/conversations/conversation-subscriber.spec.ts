@@ -1,7 +1,7 @@
 import { HIDDEN_VALUE } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
 import type { ConversationParticipantDto } from '@/api/conversations';
-import { getSubscriberChip, isHiddenSubscriber } from './conversation-subscriber';
+import { getSubscriberChip } from './conversation-subscriber';
 
 const agent: ConversationParticipantDto = {
   type: 'agent',
@@ -70,23 +70,5 @@ describe('getSubscriberChip', () => {
     expect(getSubscriberChip([subscriber('sub-1', hidden), subscriber('sub-2', hidden)])).toEqual({
       type: 'hiddenGroup',
     });
-  });
-});
-
-describe('isHiddenSubscriber', () => {
-  it('is false without subscriber details or with the ones Hide leaves', () => {
-    expect(isHiddenSubscriber(undefined)).toBe(false);
-    expect(isHiddenSubscriber(null)).toBe(false);
-    expect(isHiddenSubscriber(subscriber('sub-1').subscriber)).toBe(false);
-  });
-
-  it('is true when Hide hid the names or the avatar', () => {
-    expect(isHiddenSubscriber(subscriber('sub-1', { firstName: HIDDEN_VALUE }).subscriber)).toBe(true);
-    expect(isHiddenSubscriber(subscriber('sub-1', { lastName: HIDDEN_VALUE }).subscriber)).toBe(true);
-    expect(
-      isHiddenSubscriber(
-        subscriber('sub-1', { firstName: undefined, lastName: undefined, avatar: HIDDEN_VALUE }).subscriber
-      )
-    ).toBe(true);
   });
 });

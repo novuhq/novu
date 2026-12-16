@@ -5,6 +5,7 @@ import { IconType } from 'react-icons';
 import { RiSearchLine } from 'react-icons/ri';
 import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
 import { HIDDEN_SEARCH_TOOLTIP } from '@/components/data-privacy/hidden-data-copy';
+import { isSubscriberProfileHidden } from '@/components/data-privacy/hidden-subscriber';
 import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { DataPrivacyTooltipContent } from '@/components/settings/data-privacy-info';
 import { cn } from '@/utils/ui';
@@ -14,7 +15,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Tooltip, TooltipTrigger } from '../primitives/tooltip';
 import { useHidesSubscriberDetails } from './hooks/use-hides-subscriber-details';
 import { SearchField, useSubscriberSearch } from './hooks/use-subscriber-search';
-import { isSubscriberProfileHidden } from './utils';
 
 interface SubscriberAutocompleteItem extends AutocompleteItem, ISubscriberResponseDto {
   id: string;

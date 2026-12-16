@@ -7,6 +7,7 @@ import { ExternalToast } from 'sonner';
 import { ConfirmationModal } from '@/components/confirmation-modal';
 import { useActiveCopilotPage, useCopilotEntry } from '@/components/copilot-web-chat';
 import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
+import { isSubscriberProfileHidden } from '@/components/data-privacy/hidden-subscriber';
 import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { BroomSparkle } from '@/components/icons/broom-sparkle';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/primitives/avatar';
@@ -26,11 +27,7 @@ import { showToast } from '@/components/primitives/sonner-helpers';
 import { TableCell, TableRow } from '@/components/primitives/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { useSubscribersNavigate } from '@/components/subscribers/hooks/use-subscribers-navigate';
-import {
-  getSubscriberTitle,
-  isAgentAutoProvisionedSubscriber,
-  isSubscriberProfileHidden,
-} from '@/components/subscribers/utils';
+import { getSubscriberTitle, isAgentAutoProvisionedSubscriber } from '@/components/subscribers/utils';
 import { TimeDisplayHoverCard } from '@/components/time-display-hover-card';
 import TruncatedText from '@/components/truncated-text';
 import { useEnvironment } from '@/context/environment/hooks';

@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
 import { HiddenBlock } from '@/components/data-privacy/hidden-block';
 import { HIDDEN_VALUE_TOOLTIP } from '@/components/data-privacy/hidden-data-copy';
+import { isSubscriberProfileHidden } from '@/components/data-privacy/hidden-subscriber';
 import { isWholeBlock, type WithRedaction } from '@/components/data-privacy/redaction-note';
 import { LocaleSelect } from '@/components/primitives/locale-select';
 import { PhoneInput } from '@/components/primitives/phone-input';
@@ -38,7 +39,7 @@ import { showErrorToast, showSuccessToast } from '../primitives/sonner-helpers';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../primitives/tooltip';
 import { SubscriberFormSchema } from './schema';
 import { TimezoneSelect } from './timezone-select';
-import { getSubscriberTitle, isSubscriberProfileHidden } from './utils';
+import { getSubscriberTitle } from './utils';
 
 const extensions = [loadLanguage('json')?.extension ?? []];
 const basicSetup = { lineNumbers: true, defaultKeymap: true };

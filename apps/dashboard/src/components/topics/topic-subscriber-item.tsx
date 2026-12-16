@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { RiDeleteBinLine, RiMailLine } from 'react-icons/ri';
 import { TopicSubscription } from '@/api/topics';
 import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
+import { isSubscriberProfileHidden } from '@/components/data-privacy/hidden-subscriber';
 import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/primitives/avatar';
 import { Button } from '@/components/primitives/button';
@@ -20,7 +21,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives
 import { itemVariants } from '@/utils/animation';
 import { ConfirmationModal } from '../confirmation-modal';
 import { SubscriberDrawerButton } from '../subscribers/subscriber-drawer';
-import { getSubscriberFullName, isSubscriberProfileHidden } from '../subscribers/utils';
+import { getSubscriberFullName } from '../subscribers/utils';
 import { TimeDisplayHoverCard } from '../time-display-hover-card';
 import TruncatedText from '../truncated-text';
 import { useRemoveTopicSubscriber } from './hooks/use-topic-subscribers';

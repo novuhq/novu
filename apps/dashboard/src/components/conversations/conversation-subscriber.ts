@@ -1,5 +1,6 @@
 import type { ConversationParticipantDto, ParticipantSubscriberData } from '@/api/conversations';
-import { getSubscriberFullName, isSubscriberProfileHidden } from '@/components/subscribers/utils';
+import { isSubscriberProfileHidden } from '@/components/data-privacy/hidden-subscriber';
+import { getSubscriberFullName } from '@/components/subscribers/utils';
 
 /** How a conversation row shows who it's with. */
 export type ConversationSubscriberChip =
@@ -7,11 +8,6 @@ export type ConversationSubscriberChip =
   | { type: 'subscriber'; label: string; subscriber?: ParticipantSubscriberData | null }
   /** Several subscribers Hide hid: stacked hidden avatars, no text. */
   | { type: 'hiddenGroup' };
-
-/** Whether Hide hid a subscriber participant's profile: drawn with the hidden avatar, never an image, and no name. */
-export function isHiddenSubscriber(subscriber: ParticipantSubscriberData | null | undefined): boolean {
-  return !!subscriber && isSubscriberProfileHidden(subscriber);
-}
 
 export function getSubscriberChip(
   participants: ConversationParticipantDto[] | undefined
@@ -23,7 +19,7 @@ export function getSubscriberChip(
     return undefined;
   }
 
-  if (subscribers.length > 1 && subscribers.some((participant) => isHiddenSubscriber(participant.subscriber))) {
+  if (subscribers.length > 1 && subscribers.some((participant) => isSubscriberProfileHidden(participant.subscriber))) {
     return { type: 'hiddenGroup' };
   }
 

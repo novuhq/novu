@@ -2,6 +2,7 @@ import { isHiddenValue } from '@novu/shared';
 import { RiArrowRightUpLine, RiRobot2Line } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
 import { ConversationActivityDto, ConversationDto, ConversationParticipantDto } from '@/api/conversations';
+import { isSubscriberProfileHidden } from '@/components/data-privacy/hidden-subscriber';
 import { HiddenTextParts } from '@/components/data-privacy/hidden-text-parts';
 import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { TimeDisplayHoverCard } from '@/components/time-display-hover-card';
@@ -11,7 +12,6 @@ import { getProviderSquareIconFileName } from '@/utils/provider-square-icon';
 import { buildRoute } from '@/utils/routes';
 import { getHitlOverviewState } from './conversation-hitl';
 import { ConversationStatusBadge } from './conversation-status-badge';
-import { isHiddenSubscriber } from './conversation-subscriber';
 import { ParticipantAvatar } from './participant-avatar';
 
 type ConversationOverviewProps = {
@@ -171,7 +171,7 @@ function SubscriberParticipantCard({ participant }: { participant: ConversationP
       <div className="bg-bg-weak flex items-center gap-2 overflow-hidden rounded p-1">
         <ParticipantAvatar subscriber={sub} size={32} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          {isHiddenSubscriber(sub) ? (
+          {isSubscriberProfileHidden(sub) ? (
             <HiddenValue icon={false} background={false} className="self-start" />
           ) : (
             <span className="text-text-strong text-label-xs truncate font-medium">{displayName}</span>

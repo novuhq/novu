@@ -5,14 +5,7 @@ import {
   ISubscriberResponseDto,
   isHiddenValue,
 } from '@novu/shared';
-
-type SubscriberProfile = {
-  firstName?: string | null;
-  lastName?: string | null;
-  email?: string | null;
-  phone?: string | null;
-  avatar?: string | null;
-};
+import type { SubscriberProfile } from '@/components/data-privacy/hidden-subscriber';
 
 /** The value, or empty when it's unset or Hide replaced it with `••••••`, so it never names a subscriber `••••••`. */
 const visibleOrEmpty = (value: string | null | undefined) => (isHiddenValue(value) ? '' : value || '');
@@ -30,15 +23,6 @@ export const getSubscriberTitle = (subscriber: ISubscriberResponseDto | Subscrib
     subscriber.subscriberId
   );
 };
-
-/**
- * Whether Hide hid the subscriber's profile from the member: their name, email, phone or avatar reads `••••••`. Where
- * it did, a screen draws a hidden avatar and a chip in place of the name.
- */
-export const isSubscriberProfileHidden = (subscriber: SubscriberProfile): boolean =>
-  [subscriber.firstName, subscriber.lastName, subscriber.email, subscriber.phone, subscriber.avatar].some(
-    isHiddenValue
-  );
 
 /**
  * The subscribers filter without the searches Hide refuses (name, email, phone), for a member whose subscriber details
