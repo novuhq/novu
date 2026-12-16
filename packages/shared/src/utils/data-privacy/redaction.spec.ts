@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DataClassEnum } from './data-class';
 import { resolveDataPrivacySettings } from './data-privacy-settings';
-import {
-  formatRedactionPath,
-  HIDDEN_VALUE,
-  hidesAnything,
-  isHiddenValue,
-  parseRedactionPath,
-  resolveHideModes,
-} from './redaction';
+import { formatRedactionPath, HIDDEN_VALUE, hidesAnything, isHiddenValue, resolveHideModes } from './redaction';
 
 describe('formatRedactionPath', () => {
   it('joins keys and array indexes with dots', () => {
@@ -25,26 +18,6 @@ describe('formatRedactionPath', () => {
 
   it('is empty for the root', () => {
     expect(formatRedactionPath([])).toBe('');
-  });
-});
-
-describe('parseRedactionPath', () => {
-  it('splits keys and turns indexes into numbers', () => {
-    expect(parseRedactionPath('payload.items.0.otp')).toEqual(['payload', 'items', 0, 'otp']);
-  });
-
-  it('reads escaped dots and backslashes as part of the key', () => {
-    expect(parseRedactionPath('data.user\\.email.a\\\\b')).toEqual(['data', 'user.email', 'a\\b']);
-  });
-
-  it('reverses formatRedactionPath', () => {
-    const path = ['subscriber', 'data', 'first.name', 2, 'x\\y.z', ''];
-
-    expect(parseRedactionPath(formatRedactionPath(path))).toEqual(path);
-  });
-
-  it('has no segments for the root', () => {
-    expect(parseRedactionPath('')).toEqual([]);
   });
 });
 

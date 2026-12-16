@@ -32,7 +32,6 @@ export type HideMode = 'visible' | 'all' | 'sensitive';
 
 const PATH_SEPARATOR = '.';
 const ESCAPE = '\\';
-const INDEX_PATTERN = /^\d+$/;
 
 /**
  * A path as a `RedactionNote` lists it: keys and array indexes joined with dots, a dot or backslash inside a key
@@ -46,38 +45,6 @@ export function formatRedactionPath(path: readonly SensitiveFieldPathSegment[]):
       typeof segment === 'number' ? String(segment) : segment.replaceAll(ESCAPE, ESCAPE + ESCAPE).replaceAll('.', '\\.')
     )
     .join(PATH_SEPARATOR);
-}
-
-/** The keys and array indexes of a path `formatRedactionPath` wrote. A segment of digits reads as an index. */
-export function parseRedactionPath(path: string): (string | number)[] {
-  if (path === '') {
-    return [];
-  }
-
-  const segments: (string | number)[] = [];
-  let current = '';
-  let escaped = false;
-
-  const pushCurrent = () => {
-    segments.push(INDEX_PATTERN.test(current) ? Number(current) : current);
-    current = '';
-  };
-
-  for (const character of path) {
-    if (escaped) {
-      current += character;
-      escaped = false;
-    } else if (character === ESCAPE) {
-      escaped = true;
-    } else if (character === PATH_SEPARATOR) {
-      pushCurrent();
-    } else {
-      current += character;
-    }
-  }
-  pushCurrent();
-
-  return segments;
 }
 
 /**
