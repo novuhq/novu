@@ -9,9 +9,20 @@ export type SensitiveFieldPathSegment = string | number | SensitiveFieldJsonSegm
 export type SensitiveFieldMatch = {
   /** Keys and array indexes from the root of the value to the matching key. */
   path: SensitiveFieldPathSegment[];
-  /** The sensitive field entry the key matched. */
+  /** The sensitive field entry the key matched. Empty for a match that is `tooDeep`. */
   word: string;
+  /**
+   * Set when the path ends at an object, an array or a string holding JSON nested deeper than
+   * `MAX_SENSITIVE_FIELD_DEPTH`. It wasn't searched, so all of it counts as sensitive, though no key matched.
+   */
+  tooDeep?: true;
 };
+
+/**
+ * How many objects and arrays deep `findSensitiveFields` searches. Anything that holds keys below that counts as one
+ * match, so a deep value can't stall a caller or overflow the stack, and is treated as sensitive.
+ */
+export const MAX_SENSITIVE_FIELD_DEPTH = 32;
 
 export type SensitiveFieldMatcher = {
   /**
@@ -69,19 +80,21 @@ export function createSensitiveFieldMatcher(words: readonly string[]): Sensitive
 }
 
 /**
- * Every key in the value that matches a sensitive field, at any depth: inside objects, arrays and strings that hold a
- * JSON object or array. A matching key's value isn't searched further, since all of it is sensitive.
+ * Every key in the value that matches a sensitive field, down to `MAX_SENSITIVE_FIELD_DEPTH` objects and arrays deep:
+ * inside objects, arrays and strings that hold a JSON object or array. A matching key's value isn't searched further,
+ * since all of it is sensitive. Below the cap, each value that holds keys is one `tooDeep` match.
  */
 export function findSensitiveFields(value: unknown, matcher: SensitiveFieldMatcher): SensitiveFieldMatch[] {
   const matches: SensitiveFieldMatch[] = [];
-  collect(value, [], matcher, matches);
+  collect(value, [], 0, matcher, matches);
 
   return matches;
 }
 
 /**
  * The first key along a value's path that matches a sensitive field: the key itself or a parent, whose whole value is
- * sensitive. The same match `findSensitiveFields` reports for the value, or undefined when it reports none.
+ * sensitive. The same match `findSensitiveFields` reports for the value, or undefined when it reports none, for any
+ * path within `MAX_SENSITIVE_FIELD_DEPTH`: it has no depth cap, so it never reports a `tooDeep` match.
  */
 export function findSensitiveFieldInPath(
   path: readonly SensitiveFieldPathSegment[],
@@ -97,25 +110,25 @@ export function findSensitiveFieldInPath(
   return undefined;
 }
 
+/** `depth` counts the objects and arrays around the value, the parsed JSON ones included. */
 function collect(
   value: unknown,
   path: SensitiveFieldPathSegment[],
+  depth: number,
   matcher: SensitiveFieldMatcher,
   matches: SensitiveFieldMatch[]
 ): void {
   if (typeof value === 'string') {
     const parsed = parseJsonContainer(value);
-    if (parsed !== undefined) {
-      collect(parsed, [...path, JSON_SEGMENT], matcher, matches);
+    if (parsed === undefined) {
+      return;
     }
 
-    return;
-  }
-
-  if (Array.isArray(value)) {
-    value.forEach((item, index) => {
-      collect(item, [...path, index], matcher, matches);
-    });
+    if (depth >= MAX_SENSITIVE_FIELD_DEPTH) {
+      collectTooDeep(parsed, path, matches);
+    } else {
+      collect(parsed, [...path, JSON_SEGMENT], depth, matcher, matches);
+    }
 
     return;
   }
@@ -124,13 +137,33 @@ function collect(
     return;
   }
 
+  if (depth >= MAX_SENSITIVE_FIELD_DEPTH) {
+    collectTooDeep(value, path, matches);
+
+    return;
+  }
+
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => {
+      collect(item, [...path, index], depth + 1, matcher, matches);
+    });
+
+    return;
+  }
+
   for (const [key, child] of Object.entries(value)) {
     const word = matcher.match(key);
     if (word) {
       matches.push({ path: [...path, key], word });
     } else {
-      collect(child, [...path, key], matcher, matches);
+      collect(child, [...path, key], depth + 1, matcher, matches);
     }
+  }
+}
+
+function collectTooDeep(value: object, path: SensitiveFieldPathSegment[], matches: SensitiveFieldMatch[]): void {
+  if (Object.keys(value).length > 0) {
+    matches.push({ path, word: '', tooDeep: true });
   }
 }
 
