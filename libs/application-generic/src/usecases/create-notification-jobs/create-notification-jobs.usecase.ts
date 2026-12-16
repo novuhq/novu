@@ -134,11 +134,7 @@ export class CreateNotificationJobs {
 
   private async createNotification(command: CreateNotificationJobsCommand, channels: StepTypeEnum[]) {
     const hasOverrides = !!command.overrides && Object.keys(command.overrides).length > 0;
-    /*
-     * The words Filter uses now, saved with the run so every later write of the run filters with them, whatever happens
-     * to the settings. No user: a trigger isn't a member asking, so Filter is decided per organization, as for request
-     * logs and conversations.
-     */
+    // The words Filter uses now, saved with the run: every later write of it filters with them, whatever the settings.
     const sensitiveFields = await this.sensitiveFieldsReader.getWords({
       organizationId: command.organizationId,
       environmentId: command.environmentId,

@@ -1,4 +1,3 @@
-import { createSensitiveFieldMatcher } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { PayloadValidationException } from '../../exceptions/payload-validation-exception';
@@ -8,9 +7,7 @@ import { ParseEventRequest } from './parse-event-request.usecase';
 describe('ParseEventRequest request traces', () => {
   function createUsecase(words: string[] | undefined) {
     const traceLogRepository = { createRequest: sinon.stub().resolves() };
-    const sensitiveFieldsReader = {
-      getMatcher: sinon.stub().resolves(words && createSensitiveFieldMatcher(words)),
-    };
+    const sensitiveFieldsReader = { getWords: sinon.stub().resolves(words) };
     const logger = { setContext: sinon.stub(), warn: sinon.stub(), error: sinon.stub(), info: sinon.stub() };
     const usecase = new ParseEventRequest(
       {} as never,
@@ -64,7 +61,7 @@ describe('ParseEventRequest request traces', () => {
       otp: '[filtered]',
       name: 'Ada',
     });
-    expect(sensitiveFieldsReader.getMatcher.firstCall.args[0]).to.deep.equal({
+    expect(sensitiveFieldsReader.getWords.firstCall.args[0]).to.deep.equal({
       organizationId: 'org',
       environmentId: 'env',
     });
@@ -72,7 +69,7 @@ describe('ParseEventRequest request traces', () => {
 
   it("stores no trace when the words can't be read, and still fails with the validation error", async () => {
     const { usecase, traceLogRepository, sensitiveFieldsReader } = createUsecase(['otp']);
-    sensitiveFieldsReader.getMatcher.rejects(new Error('organization read failed'));
+    sensitiveFieldsReader.getWords.rejects(new Error('organization read failed'));
 
     const error = await usecase.execute(command).catch((caught: unknown) => caught);
 

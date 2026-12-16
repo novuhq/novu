@@ -32,7 +32,7 @@ import {
 import { DiscoverWorkflowOutput, GetActionEnum } from '@novu/framework/internal';
 import {
   FeatureFlagsKeysEnum,
-  filterSensitiveFields,
+  filterWithSensitiveFields,
   ResourceOriginEnum,
   TriggerEventStatusEnum,
   TriggerRecipientsPayload,
@@ -307,12 +307,12 @@ export class ParseEventRequest {
       return '';
     }
 
-    const matcher = await this.sensitiveFieldsReader.getMatcher({
+    const words = await this.sensitiveFieldsReader.getWords({
       organizationId: command.organizationId,
       environmentId: command.environmentId,
     });
 
-    return JSON.stringify(matcher ? filterSensitiveFields(rawData, matcher) : rawData);
+    return JSON.stringify(filterWithSensitiveFields(rawData, words));
   }
 
   @Instrument()
