@@ -189,7 +189,7 @@ export class SendMessageSms extends SendMessageBase {
       content: this.storeContent() ? content : null,
       providerId: integration?.providerId,
       payload: this.payloadToPersist(command, messagePayload),
-      overrides,
+      overrides: this.filterSensitiveFieldsToPersist(command, overrides),
       templateIdentifier: command.identifier,
       stepId: command.step.stepId,
       _jobId: command.jobId,

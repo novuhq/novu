@@ -527,7 +527,7 @@ describe('RunJob - sensitive fields', () => {
       ...buildNotification(),
       payload: { loginLink: 'https://novu.co/login?token=abc' },
       sensitiveFields: SENSITIVE_FIELDS,
-    } as PartialNotificationEntity;
+    };
   });
 
   afterEach(() => {

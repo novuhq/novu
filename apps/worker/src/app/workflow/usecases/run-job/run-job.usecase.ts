@@ -31,7 +31,6 @@ import {
   JobEntity,
   JobRepository,
   JobStatusEnum,
-  NotificationEntity,
   NotificationRepository,
   NotificationTemplateEntity,
   NotificationTemplateRepository,
@@ -64,9 +63,6 @@ import { calculateNextAvailableTime, isWithinSchedule } from './schedule-validat
 const nr = require('newrelic');
 
 type SelectedWorkflowFields = Pick<NotificationTemplateEntity, 'steps'>;
-
-/** The notification a step reads, with the run's sensitive fields so the step filters the copies it stores. */
-type RunJobNotification = PartialNotificationEntity & Pick<NotificationEntity, 'sensitiveFields'>;
 
 const SELECTED_WORKFLOW_FIELDS_PROJECTION: Record<keyof SelectedWorkflowFields, 1> = {
   steps: 1,
@@ -160,7 +156,7 @@ export class RunJob {
     let shouldQueueNextJob = true;
     let isJobExtendedToSubscriberSchedule = false;
     let error: Error | undefined;
-    let notification: RunJobNotification | null = null;
+    let notification: PartialNotificationEntity | null = null;
 
     /*
      * Heartbeat: keep the RUNNING claim's lease fresh while this worker is
@@ -481,7 +477,7 @@ export class RunJob {
   }
 
   @Instrument()
-  private async findNotification(job: JobEntity): Promise<RunJobNotification | null> {
+  private async findNotification(job: JobEntity): Promise<PartialNotificationEntity | null> {
     return this.notificationRepository.findOne(
       {
         _id: job._notificationId,
@@ -613,8 +609,8 @@ export class RunJob {
     );
   }
 
-  private isUnsnoozeJob(job: JobEntity) {
-    return job.type === StepTypeEnum.IN_APP && job.delay && job.payload?.unsnooze;
+  public isUnsnoozeJob(job: JobEntity): boolean {
+    return job.type === StepTypeEnum.IN_APP && !!job.delay && !!job.payload?.unsnooze;
   }
 
   /**
@@ -629,7 +625,7 @@ export class RunJob {
   // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Existing chain-queueing logic is outside this change.
   private async tryQueueNextJobs(
     job: JobEntity,
-    notification?: RunJobNotification | null,
+    notification?: PartialNotificationEntity | null,
     hasCurrentJobError = false
   ): Promise<void> {
     let currentJob: JobEntity | null = job;
@@ -852,7 +848,10 @@ export class RunJob {
    * running or delayed. Runs without sensitive fields skip it, so they pay nothing. Best-effort like
    * deleteChainAttachments: a failure is logged and never fails the job.
    */
-  private async filterSensitiveFieldsAtRunEnd(job: JobEntity, notification?: RunJobNotification | null): Promise<void> {
+  private async filterSensitiveFieldsAtRunEnd(
+    job: JobEntity,
+    notification?: PartialNotificationEntity | null
+  ): Promise<void> {
     if (!notification?.sensitiveFields?.length) {
       return;
     }

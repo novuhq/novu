@@ -36,10 +36,18 @@ import {
 } from '@novu/testing';
 import { expect } from 'chai';
 import { formatISO } from 'date-fns';
+import sinon from 'sinon';
 import { setTimeout } from 'timers/promises';
 import { v4 as uuid } from 'uuid';
 import { SharedModule } from '../../shared/shared.module';
-import { HandleLastFailedJob, RunJob, RunJobCommand, SetJobAsFailed, WebhookFilterBackoffStrategy } from '../usecases';
+import {
+  FilterFinishedRun,
+  HandleLastFailedJob,
+  RunJob,
+  RunJobCommand,
+  SetJobAsFailed,
+  WebhookFilterBackoffStrategy,
+} from '../usecases';
 import { WorkflowModule } from '../workflow.module';
 import { StandardWorker } from './standard.worker';
 
@@ -90,6 +98,7 @@ describe('Standard Worker', () => {
   let jobsService: JobsService;
   let runJob: RunJob;
   let stepRunV2Writer: StepRunV2Writer;
+  let filterFinishedRun: FilterFinishedRun;
 
   before(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -159,6 +168,7 @@ describe('Standard Worker', () => {
     const featureFlagsService = moduleRef.get<FeatureFlagsService>(FeatureFlagsService);
     // Same singleton RunJob was injected with, so stubbing it here reaches the use case.
     stepRunV2Writer = moduleRef.get<StepRunV2Writer>(StepRunV2Writer);
+    filterFinishedRun = moduleRef.get<FilterFinishedRun>(FilterFinishedRun);
 
     standardWorker = new StandardWorker(
       handleLastFailedJob,
@@ -170,7 +180,8 @@ describe('Standard Worker', () => {
       mockSqsService,
       mockLogger,
       featureFlagsService,
-      stepRunV2Writer
+      stepRunV2Writer,
+      filterFinishedRun
     );
   });
 
@@ -582,6 +593,48 @@ describe('Standard Worker', () => {
         expect(writtenJobs[0]).to.equal(null);
         const fresh = await jobRepository.findOne({ _id: canceled._id, _environmentId: canceled._environmentId });
         expect(fresh?.status).to.equal(JobStatusEnum.CANCELED);
+      });
+
+      describe('sensitive fields of an unsnoozed run', () => {
+        let filterRun: sinon.SinonStub;
+
+        beforeEach(() => {
+          filterRun = sinon.stub(filterFinishedRun, 'execute').resolves();
+        });
+
+        afterEach(() => {
+          filterRun.restore();
+        });
+
+        const buildUnsnoozeJob = (status: JobStatusEnum) =>
+          buildJob(status, { type: StepTypeEnum.IN_APP, delay: 60_000, payload: { unsnooze: true } });
+
+        it('filters the run once the unsnooze job is stored as completed', async () => {
+          const running = await jobRepository.create(buildUnsnoozeJob(JobStatusEnum.RUNNING));
+
+          await completeViaWorker(running);
+
+          sinon.assert.calledOnce(filterRun);
+          const [filteredJob] = filterRun.firstCall.args;
+          expect(filteredJob._id).to.equal(running._id);
+          expect(filteredJob.status).to.equal(JobStatusEnum.COMPLETED);
+        });
+
+        it('leaves every other completed job to RunJob', async () => {
+          const running = await jobRepository.create(buildJob(JobStatusEnum.RUNNING));
+
+          await completeViaWorker(running);
+
+          sinon.assert.notCalled(filterRun);
+        });
+
+        it('does nothing when the unsnooze job already left RUNNING', async () => {
+          const canceled = await jobRepository.create(buildUnsnoozeJob(JobStatusEnum.CANCELED));
+
+          await completeViaWorker(canceled);
+
+          sinon.assert.notCalled(filterRun);
+        });
       });
     });
 

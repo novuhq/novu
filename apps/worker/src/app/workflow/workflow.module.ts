@@ -70,6 +70,7 @@ import { SharedModule } from '../shared/shared.module';
 import {
   Digest,
   ExecuteBridgeJob,
+  FilterFinishedRun,
   GetDigestEventsBackoff,
   GetDigestEventsRegular,
   HandleLastFailedJob,
@@ -220,6 +221,7 @@ const USE_CASES = [
   StoreSubscriberJobs,
   SetJobAsCompleted,
   SetJobAsFailed,
+  FilterFinishedRun,
   TriggerEvent,
   VerifyPayload,
   UpdateJobStatus,
