@@ -1,6 +1,5 @@
-import { arrayOf, custom, defineRedactor, listOf } from '@novu/application-generic';
+import { arrayOf, defineRedactor, listOf, TriggerRecipientsRedactor } from '@novu/application-generic';
 import { DataClassEnum } from '@novu/shared';
-import { redactTriggerRecipients } from '../../activity/shared/trigger-request.redaction';
 import {
   ActivitiesResponseDto,
   ActivityNotificationExecutionDetailResponseDto,
@@ -97,7 +96,7 @@ export const ActivityNotificationResponseDtoRedactor = defineRedactor<ActivityNo
     overrides: { block: DataClassEnum.PAYLOAD },
     tags: 'visible',
     controls: { block: DataClassEnum.PAYLOAD },
-    to: custom(redactTriggerRecipients),
+    to: TriggerRecipientsRedactor,
     topics: 'visible',
     severity: 'visible',
     critical: 'visible',

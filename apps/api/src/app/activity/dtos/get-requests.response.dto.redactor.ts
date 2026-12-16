@@ -8,20 +8,22 @@ import {
   when,
 } from '@novu/application-generic';
 import { DataClassEnum, HIDDEN_VALUE, type HideMode } from '@novu/shared';
-import { hideJsonAtMode, parseJson, redactTriggerRequestBody } from '../shared/trigger-request.redaction';
+import { showsTriggerBody, TriggerRequestBodyRedactor } from '../shared/trigger-request.redaction';
 import { GetRequestsResponseDto, RequestLogResponseDto } from './get-requests.response.dto';
-
-/** What an inbound mail's metadata holds: the sender's and recipients' addresses, and the subject. */
-const INBOUND_MAIL_CLASSES = [DataClassEnum.SUBSCRIBER_PROFILE, DataClassEnum.MESSAGE_CONTENT] as const;
 
 /** The keys of the trigger's own response, which stays visible. */
 const TRIGGER_RESPONSE_KEYS = new Set(['acknowledged', 'status', 'error', 'transactionId', 'activityFeedLink']);
 
+const hidesSubscriberDetails = (_body: string, _log: RequestLogResponseDto, policy: RestrictedRedactionPolicy) =>
+  policy.modes[DataClassEnum.SUBSCRIBER_PROFILE] !== 'visible';
+
 /**
- * A request log, field-aware: a trigger body by its fields (see `redactTriggerRequestBody`); an error body and the
- * URL's query values by the rule for what a log can't tell apart (see `getUnclassifiedMode`). Path, URL pattern,
- * method, status and timing stay. The note lists `url`, `requestBody` or `responseBody` itself when any value in it
- * was hidden; the hidden values in it read `••••••`.
+ * A request log, field-aware: a trigger body by its fields (see `TriggerRequestBodyRedactor`), untouched while the
+ * caller sees everything a trigger body holds. What a log can't tell apart, an error body or a query value, may quote
+ * a subscriber's details or a payload: every value hides while Subscriber details is checked, otherwise it follows
+ * Payloads (all of it, the keys that match the word list, or none). An inbound mail's metadata (addresses and subject)
+ * hides whole while Subscriber details or Message content is checked. Path, URL pattern, method, status and timing
+ * stay.
  */
 export const RequestLogResponseDtoRedactor = defineRedactor<RequestLogResponseDto>(
   {
@@ -39,10 +41,22 @@ export const RequestLogResponseDtoRedactor = defineRedactor<RequestLogResponseDt
     userAgent: 'visible',
     requestBody: when(
       (_body, log) => log.source === RequestLogSourceEnum.INBOUND_EMAIL,
-      custom(redactInboundMailMetadata),
-      custom(redactTriggerRequestBody)
+      when(
+        hidesSubscriberDetails,
+        { block: DataClassEnum.SUBSCRIBER_PROFILE, json: true },
+        { block: DataClassEnum.MESSAGE_CONTENT, json: true }
+      ),
+      when((_body, _log, policy) => showsTriggerBody(policy), 'visible', TriggerRequestBodyRedactor)
     ),
-    responseBody: custom(redactResponseBody),
+    responseBody: when(
+      (body) => isTriggerResponseBody(parseJson(body)),
+      'visible',
+      when(
+        hidesSubscriberDetails,
+        { block: DataClassEnum.SUBSCRIBER_PROFILE, json: true },
+        { block: DataClassEnum.PAYLOAD, json: true }
+      )
+    ),
     userId: 'visible',
     organizationId: 'visible',
     environmentId: 'visible',
@@ -64,9 +78,9 @@ export const GetRequestsResponseDtoRedactor = defineRedactor<GetRequestsResponse
 );
 
 /**
- * How Hide treats what a request log can't tell apart, an error body or a query value, which may quote a subscriber's
- * details or a payload: every value while Subscriber details is checked or payloads are "All fields", the keys that
- * match the word list with "Sensitive fields only", nothing otherwise.
+ * How Hide treats a query value, which may quote a subscriber's details or a payload: every value while Subscriber
+ * details is checked or payloads are "All fields", the keys that match the word list with "Sensitive fields only",
+ * nothing otherwise. An error body follows the same rule through `responseBody`'s.
  */
 function getUnclassifiedMode(policy: RestrictedRedactionPolicy): HideMode {
   const payloadMode = policy.modes[DataClassEnum.PAYLOAD];
@@ -76,11 +90,6 @@ function getUnclassifiedMode(policy: RestrictedRedactionPolicy): HideMode {
   }
 
   return payloadMode === 'visible' || payloadMode === 'sensitive' ? payloadMode : 'all';
-}
-
-/** The trigger's own response stays; any other body is an error's. */
-function redactResponseBody(body: string, policy: RestrictedRedactionPolicy): string {
-  return isTriggerResponseBody(parseJson(body)) ? body : hideJsonAtMode(body, getUnclassifiedMode(policy), policy);
 }
 
 /**
@@ -110,6 +119,15 @@ function isObject(value: RedactableValue): value is Record<string, RedactableVal
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** The value a JSON string holds, or undefined when it doesn't parse. */
+function parseJson(value: string): RedactableValue {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Each query value of the URL, or with "Sensitive fields only" each whose name matches the word list. A parameter
  * without `=` may itself be a value, so it's hidden whole by the same rule.
@@ -137,13 +155,6 @@ function redactUrlQuery(url: string, policy: RestrictedRedactionPolicy): string 
     });
 
   return `${url.slice(0, queryStart + 1)}${parameters.join('&')}`;
-}
-
-/** An inbound mail's metadata is hidden whole while Subscriber details or Message content is checked. */
-function redactInboundMailMetadata(metadata: string, policy: RestrictedRedactionPolicy): string {
-  const hides = INBOUND_MAIL_CLASSES.some((dataClass) => policy.modes[dataClass] !== 'visible');
-
-  return hides ? hideJsonAtMode(metadata, 'all', policy) : metadata;
 }
 
 /** `email=a=b` → `['email', 'a=b']`; `flag` → `['flag', undefined]`. */

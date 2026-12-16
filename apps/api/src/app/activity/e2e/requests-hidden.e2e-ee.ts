@@ -55,11 +55,16 @@ const ALL_ERROR_VALUES_HIDDEN = {
 
 type Expected = {
   triggerBody: object;
+  /** The trigger log's note: the URL, and each value hidden inside its body. */
+  triggerNote: { hidden: string[]; wholeBlocks: string[] };
   triggerUrl: string;
   bulkBody: object;
   broadcastBody: object;
   errorBody: object;
 };
+
+/** The paths of the trigger recipient's hidden details, inside the request body. */
+const HIDDEN_RECIPIENT_PATHS = ['requestBody.to.email', 'requestBody.to.firstName'];
 
 /** The four combinations of the Hide options a request log is checked against, as an Author sees each log. */
 const COMBINATIONS: { name: string; hide: HideOptions; expected: Expected }[] = [
@@ -68,6 +73,7 @@ const COMBINATIONS: { name: string; hide: HideOptions; expected: Expected }[] = 
     hide: { payload: 'off', messageContent: false, subscriber: true },
     expected: {
       triggerBody: { ...TRIGGER_BODY, to: HIDDEN_RECIPIENT },
+      triggerNote: { hidden: ['url', ...HIDDEN_RECIPIENT_PATHS], wholeBlocks: [] },
       triggerUrl: `${TRIGGER_PATH}?email=${H}&otp=${H}`,
       bulkBody: {
         events: [
@@ -84,6 +90,7 @@ const COMBINATIONS: { name: string; hide: HideOptions; expected: Expected }[] = 
     hide: { payload: 'all', messageContent: false, subscriber: false },
     expected: {
       triggerBody: { ...TRIGGER_BODY, payload: { otp: H, orderId: H } },
+      triggerNote: { hidden: ['url'], wholeBlocks: ['requestBody.payload'] },
       triggerUrl: `${TRIGGER_PATH}?email=${H}&otp=${H}`,
       bulkBody: { events: [{ ...TRIGGER_BODY, payload: { otp: H, orderId: H } }, BULK_BODY.events[1]] },
       broadcastBody: { ...BROADCAST_BODY, payload: { otp: H, city: H } },
@@ -95,6 +102,7 @@ const COMBINATIONS: { name: string; hide: HideOptions; expected: Expected }[] = 
     hide: { payload: 'sensitive', messageContent: false, subscriber: false },
     expected: {
       triggerBody: { ...TRIGGER_BODY, payload: { otp: H, orderId: 'A-1' } },
+      triggerNote: { hidden: ['url', 'requestBody.payload.otp'], wholeBlocks: [] },
       triggerUrl: `${TRIGGER_PATH}?email=jane%40acme.com&otp=${H}`,
       bulkBody: { events: [{ ...TRIGGER_BODY, payload: { otp: H, orderId: 'A-1' } }, BULK_BODY.events[1]] },
       broadcastBody: { ...BROADCAST_BODY, payload: { otp: H, city: 'Rome' } },
@@ -106,6 +114,7 @@ const COMBINATIONS: { name: string; hide: HideOptions; expected: Expected }[] = 
     hide: { payload: 'sensitive', messageContent: false, subscriber: true },
     expected: {
       triggerBody: { ...TRIGGER_BODY, to: HIDDEN_RECIPIENT, payload: { otp: H, orderId: 'A-1' } },
+      triggerNote: { hidden: ['url', ...HIDDEN_RECIPIENT_PATHS, 'requestBody.payload.otp'], wholeBlocks: [] },
       triggerUrl: `${TRIGGER_PATH}?email=${H}&otp=${H}`,
       bulkBody: {
         events: [
@@ -216,7 +225,8 @@ describe('Request logs under Hide - /activity/requests #novu-v2', () => {
         statusCode: 201,
         durationMs: 42,
       });
-      expect(logs[TRIGGER_PATH].redaction?.hidden).to.include('requestBody');
+      expect(logs[TRIGGER_PATH].redaction?.hidden).to.have.members(expected.triggerNote.hidden);
+      expect(logs[TRIGGER_PATH].redaction?.wholeBlocks).to.have.members(expected.triggerNote.wholeBlocks);
     });
   }
 
@@ -260,11 +270,14 @@ describe('Request logs under Hide - /activity/requests #novu-v2', () => {
       // Both traces share a timestamp, so they may come back in either order.
       const hiddenTrace = rawData.findIndex((raw) => raw !== '');
       expect(rawData).to.have.members([JSON.stringify({ otp: H, step: H }), '']);
-      expect(body.data.redaction).to.deep.equal({
-        hidden: ['request.url', 'request.requestBody'],
-        wholeBlocks: [`traces.${hiddenTrace}.rawData`],
-        filtered: [],
-      });
+      expect(body.data.redaction.hidden).to.have.members([
+        'request.url',
+        ...HIDDEN_RECIPIENT_PATHS.map((path) => `request.${path}`),
+      ]);
+      expect(body.data.redaction.wholeBlocks).to.have.members([
+        'request.requestBody.payload',
+        `traces.${hiddenTrace}.rawData`,
+      ]);
     });
 
     it('shows the Owner and an API key the stored logs, without a note', async () => {

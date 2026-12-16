@@ -250,7 +250,7 @@ describe('RequestLogResponseDtoRedactor', () => {
         const redacted = RequestLogResponseDtoRedactor.redact(requestLog({ responseBody }), SUBSCRIBER_ONLY);
 
         expect(redacted.responseBody).to.not.equal(responseBody);
-        expect(redacted.redaction?.hidden).to.include('responseBody');
+        expect(redacted.redaction?.wholeBlocks).to.include('responseBody');
       }
     });
 
@@ -314,7 +314,7 @@ describe('RequestLogResponseDtoRedactor', () => {
     });
   });
 
-  it('lists what it hid in the note, and keeps the path, URL pattern, method, status and timing', () => {
+  it('lists each value it hid inside the bodies in the note, and keeps the path, URL pattern, method, status and timing', () => {
     const log = requestLog({ url: '/v1/events/trigger?email=jane%40acme.com' });
 
     const redacted = RequestLogResponseDtoRedactor.redact(log, SUBSCRIBER_ONLY);
@@ -326,7 +326,11 @@ describe('RequestLogResponseDtoRedactor', () => {
       statusCode: log.statusCode,
       durationMs: log.durationMs,
       createdAt: log.createdAt,
-      redaction: { hidden: ['url', 'requestBody'], wholeBlocks: [], filtered: [] },
+      redaction: {
+        hidden: ['url', 'requestBody.to.email', 'requestBody.to.firstName', 'requestBody.bridgeUrl'],
+        wholeBlocks: ['requestBody.to.data'],
+        filtered: [],
+      },
     });
   });
 
@@ -377,7 +381,10 @@ describe('GetRequestsResponseDtoRedactor', () => {
     );
 
     expect(redacted).to.deep.include({ total: 2, pageSize: 10, page: 0 });
-    expect(redacted.data.map((log) => log.redaction?.hidden)).to.deep.equal([['requestBody'], undefined]);
+    expect(redacted.data.map((log) => log.redaction?.hidden)).to.deep.equal([
+      ['requestBody.to.email', 'requestBody.to.firstName', 'requestBody.bridgeUrl'],
+      undefined,
+    ]);
   });
 });
 
@@ -407,8 +414,8 @@ describe('GetRequestResponseDtoRedactor', () => {
     expect(JSON.parse(redacted.traces[0].rawData as string)).to.deep.equal({ otp: H, step: H });
     expect(redacted.traces[1]).to.deep.equal(traces[1]);
     expect(redacted.redaction).to.deep.equal({
-      hidden: ['request.requestBody'],
-      wholeBlocks: ['traces.0.rawData'],
+      hidden: ['request.requestBody.bridgeUrl'],
+      wholeBlocks: ['request.requestBody.payload', 'request.requestBody.overrides', 'traces.0.rawData'],
       filtered: [],
     });
   });

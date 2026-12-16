@@ -147,7 +147,7 @@ describe('Activity feed under Hide - /notifications, /execution-details, /messag
     expect(run.jobs[0].executionDetails[0].detail).to.equal('Message sent');
     expect(JSON.parse(run.jobs[0].executionDetails[0].raw)).to.deep.equal({ otp: H, messageId: H });
     expect(run.redaction.hidden).to.have.members([
-      'to',
+      'to.email',
       'subscriber.email',
       'subscriber.firstName',
       'subscriber.lastName',
