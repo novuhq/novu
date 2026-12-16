@@ -1,10 +1,12 @@
-import { isHiddenValue } from '@novu/shared';
+import { FILTERED_VALUE, isHiddenValue } from '@novu/shared';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
-import { CustomNodeDefinition, JsonEditor, UpdateFunctionProps } from 'json-edit-react';
+import { CustomNodeDefinition, JsonEditor, NodeData, UpdateFunctionProps } from 'json-edit-react';
 import JSON5 from 'json5';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FilteredValue, type FilteredValues } from '@/components/data-privacy/filtered-value';
 import { HiddenValue } from '@/components/data-privacy/hidden-value';
+import { getFilteredWord } from '@/components/data-privacy/redaction-note';
 import { InlineToast } from '@/components/primitives/inline-toast';
 import { cn } from '@/utils/ui';
 import { CUSTOM_THEME } from './constants';
@@ -30,6 +32,35 @@ const HIDDEN_VALUE_NODE: CustomNodeDefinition = {
   showOnEdit: false,
 };
 
+/** The word the note lists for the value at `path` in the viewer, read from the item's root through `root`. */
+function getFilteredWordAt({ note, root }: FilteredValues, path: NodeData['path']): string | undefined {
+  return getFilteredWord(note, [root, ...path]);
+}
+
+type FilteredValueNodeProps = { nodeData: NodeData; customNodeProps?: { filtered?: FilteredValues } };
+
+function FilteredValueNode({ nodeData, customNodeProps }: FilteredValueNodeProps) {
+  const filtered = customNodeProps?.filtered;
+  const word = filtered && getFilteredWordAt(filtered, nodeData.path);
+
+  return filtered && word ? <FilteredValue word={word} source={filtered.source} /> : null;
+}
+
+/**
+ * A value Filter replaced, where the item's note lists it: the Filtered value chip in its place, its key kept. A value
+ * that reads `[filtered]` but isn't in the note was sent that way, so it stays text. Matched before the editable nodes,
+ * like the Hidden value.
+ */
+function createFilteredValueNode(filtered: FilteredValues): CustomNodeDefinition<{ filtered?: FilteredValues }> {
+  return {
+    condition: ({ value, path }) => value === FILTERED_VALUE && getFilteredWordAt(filtered, path) !== undefined,
+    element: FilteredValueNode,
+    customNodeProps: { filtered },
+    showOnView: true,
+    showOnEdit: false,
+  };
+}
+
 /**
  * EditableJsonViewer - A JSON editor component with optional schema validation
  *
@@ -44,6 +75,7 @@ const HIDDEN_VALUE_NODE: CustomNodeDefinition = {
  * @param className - Additional CSS classes
  * @param schema - Optional JSON Schema for validation (JSONSchema7 format)
  * @param isReadOnly - When true, disables all editing functionality
+ * @param filtered - Where the values Filter replaced are listed, to draw them as the Filtered value chip
  */
 export function EditableJsonViewer({
   value,
@@ -51,6 +83,7 @@ export function EditableJsonViewer({
   className,
   schema,
   isReadOnly = false,
+  filtered,
 }: EditableJsonViewerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -127,14 +160,16 @@ export function EditableJsonViewer({
   useHideRootNode(containerRef, value);
 
   const customNodeDefinitions = useMemo(() => {
-    // Don't show custom editable components in read-only mode; hidden values still show as chips
+    const valueChips = filtered ? [createFilteredValueNode(filtered), HIDDEN_VALUE_NODE] : [HIDDEN_VALUE_NODE];
+
+    // Don't show custom editable components in read-only mode; hidden and filtered values still show as chips
     if (isReadOnly) {
-      return [HIDDEN_VALUE_NODE];
+      return valueChips;
     }
 
     // biome-ignore lint/plugin: Existing custom node typing is outside this change.
     const components: CustomNodeDefinition<Record<string, any>, Record<string, any>>[] = [
-      HIDDEN_VALUE_NODE,
+      ...valueChips,
       {
         condition: ({ value }) => typeof value === 'string',
         element: SingleClickEditableValue,
@@ -159,7 +194,7 @@ export function EditableJsonViewer({
     ];
 
     return components;
-  }, [isReadOnly]);
+  }, [isReadOnly, filtered]);
 
   return (
     <div

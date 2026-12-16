@@ -1,4 +1,4 @@
-import { IActivity } from '@novu/shared';
+import { blocksResend, IActivity } from '@novu/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { RiCloseLine, RiRouteFill } from 'react-icons/ri';
@@ -6,11 +6,16 @@ import { getActivityList, resendWorkflowRun } from '@/api/activity';
 import { BroomSparkle } from '@/components/icons/broom-sparkle';
 import { Button } from '@/components/primitives/button';
 import { showErrorToast, showSuccessToast } from '@/components/primitives/sonner-helpers';
+import { Tooltip, TooltipTrigger } from '@/components/primitives/tooltip';
+import { DataPrivacyTooltipContent } from '@/components/settings/data-privacy-info';
 import { useEnvironment } from '@/context/environment/hooks';
 import { fadeIn } from '@/utils/animation';
 import { QueryKeys } from '@/utils/query-keys';
 import { cn } from '@/utils/ui';
 import { RepeatPlay } from '../icons/repeat-play';
+
+/** Why Resend is off for a run Filter changed. The API refuses such a run with the same message (409). */
+const RESEND_FILTERED_TOOLTIP = 'Can’t resend. Sensitive values were filtered.';
 
 type ActivityHeaderProps = {
   className?: string;
@@ -31,6 +36,8 @@ export const ActivityHeader = ({
   const queryClient = useQueryClient();
   const { currentEnvironment } = useEnvironment();
   const workflowExists = !!activity?.template;
+  // The same rule as the API's 409: a value filtered in the payload or overrides would be resent as `[filtered]`.
+  const isResendFiltered = blocksResend(activity?.redaction?.filtered);
 
   const { mutate: handleResend, isPending } = useMutation({
     mutationFn: async () => {
@@ -88,6 +95,23 @@ export const ActivityHeader = ({
     },
   });
 
+  const resendButton = (
+    <Button
+      variant="secondary"
+      mode="ghost"
+      size="2xs"
+      onClick={() => handleResend()}
+      // Disabled by Filter, the control only fades, keeping its colours
+      className={cn('h-[20px]', isResendFiltered && 'disabled:opacity-45 [&:disabled:not(.loading)]:text-text-sub')}
+      isLoading={isPending}
+      disabled={isResendFiltered}
+      type="button"
+      trailingIcon={RepeatPlay}
+    >
+      Resend
+    </Button>
+  );
+
   return (
     <motion.header
       {...fadeIn}
@@ -115,20 +139,21 @@ export const ActivityHeader = ({
             Ask Copilot
           </Button>
         )}
-        {activity && workflowExists && (
-          <Button
-            variant="secondary"
-            mode="ghost"
-            size="2xs"
-            onClick={() => handleResend()}
-            className="h-[20px]"
-            isLoading={isPending}
-            type="button"
-            trailingIcon={RepeatPlay}
-          >
-            Resend
-          </Button>
-        )}
+        {activity &&
+          workflowExists &&
+          (isResendFiltered ? (
+            // A disabled button takes no hover, so a wrapper carries the tooltip.
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex shrink-0">{resendButton}</span>
+              </TooltipTrigger>
+              <DataPrivacyTooltipContent side="top" align="end">
+                {RESEND_FILTERED_TOOLTIP}
+              </DataPrivacyTooltipContent>
+            </Tooltip>
+          ) : (
+            resendButton
+          ))}
         {onClose && (
           <Button
             variant="secondary"
