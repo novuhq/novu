@@ -368,9 +368,8 @@ export class AgentConversationService {
   }
 
   /**
-   * Sets the resolved conversation's sensitive tool data and signal payloads to `[filtered]`, with the words Filter
-   * uses now: only in Production with Filter on, and organizations without Data privacy pay no read. The agent's
-   * resolve and the inbox's both land here. Never fails the resolve.
+   * Filters the resolved conversation's tool data and signal payloads with the words Filter uses now, if any. Logs a
+   * failure and never fails the resolve.
    */
   private async filterResolvedConversation(params: ResolveConversationParams): Promise<void> {
     const { conversationId, environmentId, organizationId } = params;
@@ -397,7 +396,7 @@ export class AgentConversationService {
       });
     } catch (error) {
       this.logger.error(
-        { err: error, conversationId },
+        { err: error, conversationId, environmentId, organizationId },
         'Failed to filter the sensitive fields of a resolved conversation'
       );
     }

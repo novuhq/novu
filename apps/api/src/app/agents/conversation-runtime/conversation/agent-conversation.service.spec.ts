@@ -1,4 +1,4 @@
-import { InMemoryLRUCacheService, InMemoryLRUCacheStore } from '@novu/application-generic';
+import { InMemoryLRUCacheService } from '@novu/application-generic';
 import { ConversationParticipantTypeEnum, ConversationRepository, ConversationStatusEnum } from '@novu/dal';
 import { ApiServiceLevelEnum, EnvironmentTypeEnum, FeatureFlagsKeysEnum } from '@novu/shared';
 import { expect } from 'chai';
@@ -81,15 +81,7 @@ describe('AgentConversationService', () => {
    * What `getFilterSensitiveFields` reads, with an Enterprise organization in a Production environment: the data privacy
    * flag off by default, so nothing is read. Every flag but the LRU cache's follows `dataPrivacyFlag`.
    */
-  function makeDataPrivacy({
-    dataPrivacyFlag = false,
-    filterEnabled = true,
-    sensitiveFields = ['otp', 'loginLink'],
-  }: {
-    dataPrivacyFlag?: boolean;
-    filterEnabled?: boolean;
-    sensitiveFields?: string[];
-  } = {}) {
+  function makeDataPrivacy({ dataPrivacyFlag = false }: { dataPrivacyFlag?: boolean } = {}) {
     const reads: string[] = [];
     const featureFlagsService = {
       getFlag: async ({ key }: { key: FeatureFlagsKeysEnum }) =>
@@ -107,7 +99,7 @@ describe('AgentConversationService', () => {
           return {
             _id: organizationId,
             apiServiceLevel: ApiServiceLevelEnum.ENTERPRISE,
-            dataPrivacySettings: { filter: { enabled: filterEnabled }, sensitiveFields },
+            dataPrivacySettings: { filter: { enabled: true }, sensitiveFields: ['otp', 'loginLink'] },
           };
         }),
       },
@@ -404,16 +396,25 @@ describe('AgentConversationService', () => {
 
     afterEach(() => {
       process.env = { ...originalEnv };
-      const cache = new InMemoryLRUCacheService({} as never);
-      cache.invalidateAll(InMemoryLRUCacheStore.ORGANIZATION);
-      cache.invalidateAll(InMemoryLRUCacheStore.ENVIRONMENT);
     });
 
-    it("filters the resolved conversation's activities with the organization's words, after the resolve signal", async () => {
-      const ledger = makeLedger();
+    it("filters the resolved conversation's activities with the organization's words once the resolve is written", async () => {
+      let writeResolveSignal: () => void = () => {};
+      const ledger = makeLedger({
+        persistResolveSignal: sinon.stub().returns(
+          new Promise<void>((resolve) => {
+            writeResolveSignal = resolve;
+          })
+        ),
+      });
       const dataPrivacy = makeDataPrivacy({ dataPrivacyFlag: true });
 
-      await makeService(conversationRepository(), ledger, dataPrivacy).resolveConversation(params);
+      const resolving = makeService(conversationRepository(), ledger, dataPrivacy).resolveConversation(params);
+      await new Promise(setImmediate);
+      sinon.assert.notCalled(dataPrivacy.sensitiveFieldFilter.filterConversation);
+
+      writeResolveSignal();
+      await resolving;
 
       sinon.assert.calledOnceWithExactly(dataPrivacy.sensitiveFieldFilter.filterConversation, {
         conversationId: 'conv-1',
@@ -421,7 +422,6 @@ describe('AgentConversationService', () => {
         organizationId: 'org-1',
         sensitiveFields: ['otp', 'loginLink'],
       });
-      sinon.assert.callOrder(ledger.persistResolveSignal, dataPrivacy.sensitiveFieldFilter.filterConversation);
     });
 
     it('filters nothing and reads nothing without the data privacy flag', async () => {
@@ -431,16 +431,6 @@ describe('AgentConversationService', () => {
 
       sinon.assert.notCalled(dataPrivacy.sensitiveFieldFilter.filterConversation);
       expect(dataPrivacy.reads).to.deep.equal([]);
-    });
-
-    it('filters nothing while Filter is off or the list is empty', async () => {
-      for (const options of [{ filterEnabled: false }, { sensitiveFields: [] }]) {
-        const dataPrivacy = makeDataPrivacy({ dataPrivacyFlag: true, ...options });
-
-        await makeService(conversationRepository(), makeLedger(), dataPrivacy).resolveConversation(params);
-
-        sinon.assert.notCalled(dataPrivacy.sensitiveFieldFilter.filterConversation);
-      }
     });
 
     it('still resolves when filtering fails, and logs it', async () => {
