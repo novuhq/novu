@@ -130,6 +130,7 @@ export function CredentialFormRow({
                   hasError={showError}
                   autoFocus={isFirst}
                   placeholder={field.optional ? 'Optional' : ''}
+                  optional={field.optional}
                   onChange={(next) => setField(field.key, next)}
                 />
               ) : (

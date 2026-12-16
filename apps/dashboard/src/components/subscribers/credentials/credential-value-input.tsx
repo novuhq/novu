@@ -18,12 +18,14 @@ type CredentialValueInputProps = {
   autoFocus?: boolean;
   disabled?: boolean;
   placeholder?: string;
+  /** An optional field can be cleared: an empty replacement removes its secret instead of keeping it. */
+  optional?: boolean;
 };
 
 /**
  * A credential value in edit mode. A secret the API returned masked stays locked, as in the integration drawer,
  * until Replace: saving it untouched sends the mask back, which keeps the stored secret, and so does an empty
- * replacement. A plain value is an ordinary input.
+ * replacement of a required field. A plain value is an ordinary input.
  */
 export function CredentialValueInput({
   id,
@@ -37,8 +39,9 @@ export function CredentialValueInput({
   autoFocus,
   disabled,
   placeholder,
+  optional,
 }: CredentialValueInputProps) {
-  const secret = useSecretReplacement({ value, savedValue, onChange });
+  const secret = useSecretReplacement({ value, savedValue, onChange, requireNewValue: optional });
 
   if (secret.isSaved) {
     return (
