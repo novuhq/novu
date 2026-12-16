@@ -38,7 +38,7 @@ const executionDetailsRepository = new ExecutionDetailsRepository();
 const messageRepository = new MessageRepository();
 
 /**
- * Hide applies in Production to members without `org:settings:read`, while Data privacy is on. Each test starts in
+ * Hide applies in Production to members who are neither Owners nor Admins, while Data privacy is on. Each test starts in
  * Production with Hide on (all three options), signed in as the Owner who turned it on. A run, its step, the step's
  * execution detail and its message are stored directly, as the worker would store them.
  */

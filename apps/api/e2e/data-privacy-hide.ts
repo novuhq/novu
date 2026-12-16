@@ -3,13 +3,14 @@ import {
   ApiServiceLevelEnum,
   type DataPrivacySettings,
   MemberRoleEnum,
+  PermissionsEnum,
   ROLE_PERMISSIONS,
 } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 
 /*
- * Hide applies in Production to members without `org:settings:read`, while Data privacy is on: Enterprise loaded, the
- * rollout flag, an Enterprise organization on Cloud and RBAC. These helpers set that up for the `*-hidden` E2E specs.
+ * Hide applies in Production to members who are neither Owners nor Admins, while Data privacy is on: Enterprise loaded,
+ * the rollout flag, an Enterprise organization on Cloud and RBAC. These helpers set that up for the `*-hidden` E2E specs.
  */
 
 const SETTINGS_PATH = '/v1/organizations/settings/data-privacy';
@@ -71,10 +72,11 @@ export async function setHide(session: UserSession, hide: HideOptions): Promise<
     .expect(200);
 }
 
+/** An Author as Clerk signs one in on Cloud, where the role also holds `org:settings:read`. */
 export function signInAsAuthor(session: UserSession): Promise<void> {
   return session.updateEETokenClaims({
     org_role: MemberRoleEnum.AUTHOR,
-    org_permissions: ROLE_PERMISSIONS[MemberRoleEnum.AUTHOR],
+    org_permissions: [...ROLE_PERMISSIONS[MemberRoleEnum.AUTHOR], PermissionsEnum.ORG_SETTINGS_READ],
   });
 }
 
