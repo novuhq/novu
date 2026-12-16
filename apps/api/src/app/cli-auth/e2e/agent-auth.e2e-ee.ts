@@ -152,6 +152,9 @@ describe('Agent setup tokens and the Agent auth scheme #novu-v2', () => {
       ['get', '/v1/environments/api-keys'],
       ['get', '/v1/environments'],
       ['get', '/v1/integrations'],
+      // Reading or rewriting a workflow returns stored HTTP step values, which can hold credentials.
+      ['get', '/v2/workflows/some-workflow'],
+      ['put', '/v2/workflows/some-workflow'],
       ['put', '/v2/workflows/some-workflow/sync'],
       ['delete', '/v2/workflows/some-workflow'],
       ['get', '/v1/organizations/me'],
@@ -189,20 +192,6 @@ describe('Agent setup tokens and the Agent auth scheme #novu-v2', () => {
 
       expect(response.statusCode).to.equal(401);
       expect(response.body.message).to.equal('Agent tokens only work in the Development environment');
-    });
-
-    it('cannot be pointed at another environment with a query', async () => {
-      const production = await environmentRepository.findOne({
-        _organizationId: session.organization._id,
-        name: 'Production',
-      });
-
-      const response = await withAgentToken(
-        session.testAgent.get(`/v2/workflows/some-workflow?environmentId=${production?._id}`),
-        mintToken()
-      );
-
-      expect(response.statusCode).to.equal(403);
     });
 
     it('is refused once the member left the organization', async () => {

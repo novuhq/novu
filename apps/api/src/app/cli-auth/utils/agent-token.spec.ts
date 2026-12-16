@@ -4,7 +4,7 @@ import { expect } from 'chai';
 
 import { isAgentAuthEnabled, mintAgentToken } from './agent-token';
 
-const ENV_KEYS = ['NOVU_AGENT_AUTH_SECRET', 'NOVU_ENTERPRISE', 'EE_AUTH_PROVIDER'] as const;
+const ENV_KEYS = ['NOVU_AGENT_AUTH_SECRET', 'NOVU_ENTERPRISE', 'EE_AUTH_PROVIDER', 'IS_SELF_HOSTED'] as const;
 
 describe('agent token', () => {
   const previous: Record<string, string | undefined> = {};
@@ -16,6 +16,7 @@ describe('agent token', () => {
     process.env.NOVU_AGENT_AUTH_SECRET = 'agent-secret-for-tests';
     process.env.NOVU_ENTERPRISE = 'true';
     delete process.env.EE_AUTH_PROVIDER;
+    delete process.env.IS_SELF_HOSTED;
   });
 
   afterEach(() => {
@@ -79,6 +80,12 @@ describe('agent token', () => {
 
     process.env.NOVU_ENTERPRISE = 'true';
     process.env.NOVU_AGENT_AUTH_SECRET = '';
+    expect(isAgentAuthEnabled()).to.equal(false);
+  });
+
+  it('is off on a self-hosted deployment, even with Clerk and the secret', () => {
+    process.env.IS_SELF_HOSTED = 'true';
+
     expect(isAgentAuthEnabled()).to.equal(false);
   });
 });

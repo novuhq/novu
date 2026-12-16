@@ -16,12 +16,17 @@ export function getAgentAuthSecret(): string {
 }
 
 /**
- * Agent sign-in exists only on enterprise deployments that sign members in with Clerk and set
- * `NOVU_AGENT_AUTH_SECRET`: the strategy that accepts the token lives in ee-auth and checks the member's
- * live Clerk membership, so anywhere else a minted token would open nothing.
+ * Agent tokens exist only on Novu Cloud: an enterprise deployment that is not self-hosted, signs members in
+ * with Clerk and sets `NOVU_AGENT_AUTH_SECRET`. The strategy that accepts the token lives in ee-auth and
+ * checks the member's live Clerk membership, so anywhere else a minted token would open nothing.
  */
 export function isAgentAuthEnabled(): boolean {
-  return process.env.NOVU_ENTERPRISE === 'true' && getEEAuthProvider() === 'clerk' && Boolean(getAgentAuthSecret());
+  return (
+    process.env.NOVU_ENTERPRISE === 'true' &&
+    process.env.IS_SELF_HOSTED !== 'true' &&
+    getEEAuthProvider() === 'clerk' &&
+    Boolean(getAgentAuthSecret())
+  );
 }
 
 function base64UrlJson(value: Record<string, unknown>): string {

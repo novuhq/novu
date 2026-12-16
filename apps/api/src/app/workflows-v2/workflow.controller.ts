@@ -46,7 +46,7 @@ import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ThrottlerCategory } from '../rate-limiting/guards/throttler.decorator';
 import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.decorator';
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
-import { assertEnvironmentScopedAccess, isAgentAuthScheme, isInternalAuthScheme } from '../shared/utils/auth.utils';
+import { assertEnvironmentScopedAccess, isInternalAuthScheme } from '../shared/utils/auth.utils';
 import { DeleteWorkflowCommand } from '../workflows-v1/usecases/delete-workflow/delete-workflow.command';
 import { DeleteWorkflowUseCase } from '../workflows-v1/usecases/delete-workflow/delete-workflow.usecase';
 import {
@@ -155,9 +155,12 @@ export class WorkflowController {
     );
   }
 
+  /*
+   * Not `@AgentAccessible()`: reading or rewriting an existing workflow returns its HTTP request steps'
+   * headers, body and URL as stored, which can hold credentials. An agent token creates and lists only.
+   */
   @Put(':workflowId')
   @OAuthAccessible()
-  @AgentAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Update a workflow',
@@ -213,10 +216,10 @@ export class WorkflowController {
     return this.resourceValidatorService.getWorkflowLimitUsage(user.environmentId);
   }
 
+  // Not `@AgentAccessible()`, for the reason given on the update route.
   @Get(':workflowId')
   @ExternalApiAccessible()
   @OAuthAccessible()
-  @AgentAccessible()
   @ApiOperation({
     summary: 'Retrieve a workflow',
     description: 'Fetches details of a specific workflow by its unique identifier **workflowId**',
@@ -241,12 +244,11 @@ export class WorkflowController {
         workflowIdOrInternalId,
         user,
         environmentId,
-        // Interactive reads (dashboard Bearer, Copilot Internal, MCP OAuth, a coding agent) must reflect the latest write.
+        // Interactive reads (dashboard Bearer, Copilot Internal, MCP OAuth) must reflect the latest write.
         skipPreferencesCache:
           user.scheme === ApiAuthSchemeEnum.BEARER ||
           user.scheme === ApiAuthSchemeEnum.OAUTH2 ||
-          isInternalAuthScheme(user.scheme) ||
-          isAgentAuthScheme(user.scheme),
+          isInternalAuthScheme(user.scheme),
       })
     );
   }
