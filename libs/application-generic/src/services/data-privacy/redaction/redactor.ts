@@ -264,11 +264,15 @@ export function pageOf<T, K extends string>(item: Redactor<T>, key: K): Redactor
   return new ObjectRedactor<{ [P in K]: T[] }>({ [key]: listOf(item) }, `page of ${item.name}`);
 }
 
-/** Applies `rule` when the predicate holds, `otherwise` (visible by default) when it doesn't. */
+/**
+ * Applies `rule` when the predicate holds, `otherwise` when it doesn't. To show a value only in known cases, name
+ * those cases in the predicate (`when(isAgent, 'visible', DataClassEnum.SUBSCRIBER_PROFILE)`), so a case nobody
+ * foresaw, such as a new platform or sender type, is hidden.
+ */
 export function when<V, P>(
   predicate: (value: V, parent: P, policy: RestrictedRedactionPolicy) => boolean,
   rule: FieldRule<V, P>,
-  otherwise: FieldRule<V, P> = 'visible'
+  otherwise: FieldRule<V, P>
 ): WhenRule<V, P> {
   return { when: predicate, rule, otherwise };
 }

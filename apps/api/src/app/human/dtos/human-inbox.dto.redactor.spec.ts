@@ -7,7 +7,7 @@ import {
   resolveHideModes,
 } from '@novu/shared';
 import { expect } from 'chai';
-import type { GetInboxThreadResponseDto, InboxMessageDto, InboxThreadDto } from './human-inbox.dto';
+import type { GetInboxThreadResponseDto, InboxMessageDto, InboxPersonKind, InboxThreadDto } from './human-inbox.dto';
 import {
   GetInboxThreadResponseDtoRedactor,
   InboxCountsResponseDtoRedactor,
@@ -196,6 +196,20 @@ describe('Human inbox redactors', () => {
     ]);
     expect(redacted.messages[0].sender).to.deep.equal({ id: H, name: H, kind: 'stranger' });
     expect(redacted.details.contact).to.deep.equal({ id: H, kind: 'stranger', verified: false });
+  });
+
+  it('hides the ID of a person of a kind added later, and keeps the agent’s', () => {
+    const operator = { id: 'operator-1', name: 'Omer', kind: 'operator' as InboxPersonKind };
+    const page: GetInboxThreadResponseDto = {
+      ...threadPage(),
+      thread: { ...thread(), people: [operator] },
+      messages: [agentCard()],
+    };
+
+    const redacted = GetInboxThreadResponseDtoRedactor.redact(page, hiding({}));
+
+    expect(redacted.thread.people).to.deep.equal([{ id: H, name: H, kind: 'operator' }]);
+    expect(redacted.messages[0].sender).to.deep.equal({ id: 'human-relay', name: 'Relay', kind: 'agent' });
   });
 
   it('hides a settled card’s label, which repeats the picked option, with only Message content checked', () => {

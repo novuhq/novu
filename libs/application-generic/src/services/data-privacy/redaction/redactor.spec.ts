@@ -328,7 +328,7 @@ describe('when', () => {
   }
   const MessageRedactor = defineRedactor<MessageDto>({
     senderType: 'visible',
-    senderName: when((_name, message) => message.senderType === 'subscriber', DataClassEnum.SUBSCRIBER_PROFILE),
+    senderName: when((_name, message) => message.senderType === 'agent', 'visible', DataClassEnum.SUBSCRIBER_PROFILE),
     content: when(
       (_content, _message, policy) => policy.modes[DataClassEnum.SUBSCRIBER_PROFILE] === 'all',
       DataClassEnum.SUBSCRIBER_PROFILE,
@@ -345,6 +345,15 @@ describe('when', () => {
 
     expect(fromSubscriber.senderName).toBe(H);
     expect(fromAgent.senderName).toBe('Bot');
+  });
+
+  it('applies the otherwise rule to a case the predicate does not name, such as a sender type added later', () => {
+    const fromNewSender = MessageRedactor.redact(
+      { senderType: 'operator' as MessageDto['senderType'], senderName: 'Omer', content: 'Hi' },
+      HIDE_ALL
+    );
+
+    expect(fromNewSender.senderName).toBe(H);
   });
 
   it('passes the policy, for a value that more than one option hides', () => {

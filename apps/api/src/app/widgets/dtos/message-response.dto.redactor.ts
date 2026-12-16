@@ -49,11 +49,18 @@ type UndeclaredMessageFields = Pick<
   actorSubscriber?: SubscriberResponseDto;
 };
 
-/** A user actor's `data` is the acting subscriber's avatar; a system actor's is an icon the workflow set. */
+/** Actors whose `data` is an icon the workflow set, or nothing. */
+const SYSTEM_ACTOR_TYPES: ReadonlySet<string> = new Set([
+  ActorTypeEnum.NONE,
+  ActorTypeEnum.SYSTEM_ICON,
+  ActorTypeEnum.SYSTEM_CUSTOM,
+]);
+
+/** A system actor's `data` is an icon the workflow set; a user actor's, or any other, is the acting subscriber's avatar. */
 export const ActorFeedItemDtoRedactor = defineRedactor<ActorFeedItemDto>(
   {
     type: 'visible',
-    data: when((_data, actor) => actor.type === ActorTypeEnum.USER, DataClassEnum.SUBSCRIBER_PROFILE),
+    data: when((_data, actor) => SYSTEM_ACTOR_TYPES.has(actor.type), 'visible', DataClassEnum.SUBSCRIBER_PROFILE),
   },
   'ActorFeedItemDto'
 );

@@ -85,6 +85,17 @@ describe('Feed and message redactors', () => {
     });
   });
 
+  it('hides the data of an actor type added later, as it may be a subscriber’s avatar', () => {
+    const feed: FeedResponseDto = {
+      data: [feedItem('bot' as ActorTypeEnum)],
+      hasMore: false,
+      pageSize: 10,
+      page: 0,
+    };
+
+    expect(FeedResponseDtoRedactor.redact(feed, hiding({})).data[0].actor).to.deep.equal({ type: 'bot', data: H });
+  });
+
   it('hides only the payload keys on the word list with Sensitive fields only', () => {
     const feed: FeedResponseDto = { data: [feedItem()], hasMore: false, pageSize: 10, page: 0 };
 

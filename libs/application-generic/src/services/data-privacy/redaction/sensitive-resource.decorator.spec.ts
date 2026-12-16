@@ -163,7 +163,15 @@ const fieldRuleCases = [
   defineRedactor<SubscriberDto>({
     subscriberId: 'visible',
     // @ts-expect-error the predicate gets the field's value and its object, typed
-    email: when((_email, parent) => parent.missing === true, DataClassEnum.SUBSCRIBER_PROFILE),
+    email: when((_email, parent) => parent.missing === true, DataClassEnum.SUBSCRIBER_PROFILE, 'visible'),
+    attempts: 'visible',
+    data: 'visible',
+    rawBody: 'visible',
+  }),
+  defineRedactor<SubscriberDto>({
+    subscriberId: 'visible',
+    // @ts-expect-error a rule for when the predicate doesn't hold is required, so no case is shown by default
+    email: when((_email, parent) => parent.subscriberId === 'sub-1', 'visible'),
     attempts: 'visible',
     data: 'visible',
     rawBody: 'visible',
@@ -195,6 +203,6 @@ describe('SensitiveResource', () => {
 
   it('accepts every redactor the type cases build', () => {
     expect(MismatchedRoutes).toBeDefined();
-    expect(fieldRuleCases).toHaveLength(8);
+    expect(fieldRuleCases).toHaveLength(9);
   });
 });
