@@ -4,6 +4,7 @@ import { CommunityOrganizationRepository } from '@novu/dal';
 import {
   ApiAuthSchemeEnum,
   ApiServiceLevelEnum,
+  ChatProviderIdEnum,
   FeatureFlagsKeysEnum,
   FeatureNameEnum,
   getFeatureForTierAsBoolean,
@@ -103,6 +104,14 @@ export class CredentialsViewService {
 
     return user.permissions.includes(PermissionsEnum.INTEGRATION_WRITE);
   }
+}
+
+/**
+ * The view for one channel connection. A connection to the Novu-managed demo Slack app holds Novu's own token, which
+ * no caller gets.
+ */
+export function viewForConnection(view: CredentialsView, providerId: string): CredentialsView {
+  return providerId === ChatProviderIdEnum.Novu ? 'none' : view;
 }
 
 /**

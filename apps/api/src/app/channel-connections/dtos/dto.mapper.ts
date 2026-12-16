@@ -1,7 +1,6 @@
 import { decryptChannelConnectionAuth } from '@novu/application-generic';
 import { ChannelConnectionEntity } from '@novu/dal';
-import { ChatProviderIdEnum } from '@novu/shared';
-import { CredentialsView, presentSecret } from '../../shared/services/credentials-view.service';
+import { CredentialsView, presentSecret, viewForConnection } from '../../shared/services/credentials-view.service';
 import { GetChannelConnectionResponseDto } from './get-channel-connection-response.dto';
 
 /**
@@ -17,7 +16,7 @@ export function mapChannelConnectionEntityToDto(
   credentialsView: CredentialsView
 ): GetChannelConnectionResponseDto {
   const decryptedAuth = decryptChannelConnectionAuth(channelConnection.auth);
-  const view = channelConnection.providerId === ChatProviderIdEnum.Novu ? 'none' : credentialsView;
+  const view = viewForConnection(credentialsView, channelConnection.providerId);
 
   return {
     identifier: channelConnection.identifier,

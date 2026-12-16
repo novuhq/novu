@@ -4,6 +4,7 @@ import { CommunityOrganizationRepository, OrganizationEntity } from '@novu/dal';
 import {
   ApiAuthSchemeEnum,
   ApiServiceLevelEnum,
+  ChatProviderIdEnum,
   FeatureFlagsKeysEnum,
   MASKED_SECRET_FILL,
   maskSecret,
@@ -11,7 +12,7 @@ import {
   UserSessionData,
 } from '@novu/shared';
 import { expect } from 'chai';
-import { CredentialsViewService, presentSecret } from './credentials-view.service';
+import { CredentialsViewService, presentSecret, viewForConnection } from './credentials-view.service';
 
 describe('CredentialsViewService', () => {
   let service: CredentialsViewService;
@@ -148,5 +149,18 @@ describe('presentSecret', () => {
     for (const view of ['full', 'masked', 'none'] as const) {
       expect(presentSecret(view, ''), view).to.equal('');
     }
+  });
+});
+
+describe('viewForConnection', () => {
+  it("gives no caller the token of a connection to Novu's own demo Slack app", () => {
+    for (const view of ['full', 'masked', 'none'] as const) {
+      expect(viewForConnection(view, ChatProviderIdEnum.Novu), view).to.equal('none');
+    }
+  });
+
+  it("keeps the caller's view for any other provider", () => {
+    expect(viewForConnection('full', ChatProviderIdEnum.Slack)).to.equal('full');
+    expect(viewForConnection('masked', ChatProviderIdEnum.Slack)).to.equal('masked');
   });
 });
