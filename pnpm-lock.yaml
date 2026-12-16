@@ -2308,12 +2308,30 @@ importers:
         specifier: ^0.3.5
         version: 0.3.5
     devDependencies:
+      '@novu/testing':
+        specifier: workspace:*
+        version: link:../../../libs/testing
+      '@types/chai':
+        specifier: ^4.2.11
+        version: 4.3.4
+      '@types/mocha':
+        specifier: ^10.0.8
+        version: 10.0.8
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.2
       '@types/sns-validator':
         specifier: ^0.3.3
         version: 0.3.3
+      chai:
+        specifier: ^4.2.0
+        version: 4.4.1
+      cross-env:
+        specifier: ^7.0.3
+        version: 7.0.3
+      mocha:
+        specifier: ^11.7.6
+        version: 11.8.0
       rxjs:
         specifier: 7.8.2
         version: 7.8.2
