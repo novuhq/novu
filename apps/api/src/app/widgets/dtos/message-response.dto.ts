@@ -1,5 +1,5 @@
 import { ApiExtraModels, ApiProperty, ApiPropertyOptional, getSchemaPath } from '@nestjs/swagger';
-import { SubscriberResponseDto } from '@novu/application-generic';
+import { RedactionNoteDto, SubscriberResponseDto } from '@novu/application-generic';
 import {
   ButtonTypeEnum,
   ChannelCTATypeEnum,
@@ -49,7 +49,7 @@ export class EmailBlock {
   styles?: EmailBlockStyles;
 }
 
-class MessageActionResult {
+export class MessageActionResult {
   @ApiPropertyOptional({
     description: 'Payload of the action result',
     type: 'object',
@@ -65,7 +65,7 @@ class MessageActionResult {
   type?: ButtonTypeEnum;
 }
 
-class MessageButton {
+export class MessageButton {
   @ApiProperty({
     enum: [...Object.values(ButtonTypeEnum)],
     enumName: 'ButtonTypeEnum',
@@ -86,7 +86,7 @@ class MessageButton {
   resultContent?: string;
 }
 
-class MessageAction implements IMessageAction {
+export class MessageAction implements IMessageAction {
   @ApiPropertyOptional({
     enum: [...Object.values(MessageActionStatusEnum)],
     enumName: 'MessageActionStatusEnum',
@@ -108,7 +108,7 @@ class MessageAction implements IMessageAction {
   result: MessageActionResult;
 }
 
-class MessageCTAData {
+export class MessageCTAData {
   @ApiPropertyOptional({
     type: String,
     description: 'URL for the call to action',
@@ -368,6 +368,9 @@ export class MessageResponseDto implements IMessage {
     example: ['tenant:org-123', 'region:us-east-1'],
   })
   contextKeys?: string[];
+
+  @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
+  redaction?: RedactionNoteDto;
 }
 
 export class MessagesResponseDto {
