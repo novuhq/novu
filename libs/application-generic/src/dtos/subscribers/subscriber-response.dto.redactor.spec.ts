@@ -89,6 +89,14 @@ describe('SubscriberResponseDtoRedactor', () => {
     expect(redacted.redaction).toBeUndefined();
   });
 
+  it('keeps the virtual id a stored subscriber carries next to _id', () => {
+    const stored = Object.assign(subscriber(), { id: '64da692e9a94fb2e6449ad07' });
+    const redacted = SubscriberResponseDtoRedactor.redact(stored, policyHiding({ subscriber: true }));
+
+    expect(redacted).toMatchObject({ id: '64da692e9a94fb2e6449ad07' });
+    expect(redacted.redaction?.hidden).not.toContain('id');
+  });
+
   it('keeps null and missing values as they are', () => {
     const sparse = Object.assign(new SubscriberResponseDto(), { subscriberId: 'user-123', email: null, data: null });
     const redacted = SubscriberResponseDtoRedactor.redact(sparse, policyHiding({ subscriber: true }));
