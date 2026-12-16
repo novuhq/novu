@@ -1,5 +1,6 @@
 import type { IEnvironment } from '@novu/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import {
   type AuditActorsQuery,
   type AuditEventsQuery,
@@ -46,20 +47,54 @@ export function useFetchAuditEvents(query: AuditEventsQuery, { enabled = true }:
   });
 }
 
-/** One audit event, for a drawer opened from a link before its row is on the page. */
+/** How long an event read ahead for the drawer counts as fresh, so moving back and forth doesn't read it again. */
+const PREFETCHED_EVENT_STALE_MS = 60 * 1000;
+
+function auditEventQuery(environment: IEnvironment | undefined, organizationId: string | undefined, eventId: string) {
+  return {
+    queryKey: [QueryKeys.fetchAuditEvent, organizationId, eventId],
+    queryFn: () => getAuditEvent(requireEnvironment(environment), eventId),
+    retry: false,
+    // The drawer says what happened in place: that the event is gone, or a failure with Try again.
+    meta: IN_PLACE_ERRORS,
+  };
+}
+
+/**
+ * One audit event, whole, for the drawer: the list's rows leave out what changed. An event read before shows at once
+ * while it is read again.
+ */
 export function useFetchAuditEvent(eventId: string | null, { enabled = true }: { enabled?: boolean } = {}) {
   const { currentEnvironment } = useEnvironment();
   const { currentOrganization } = useAuth();
 
   return useQuery({
-    queryKey: [QueryKeys.fetchAuditEvent, currentOrganization?._id, eventId],
-    queryFn: () => getAuditEvent(requireEnvironment(currentEnvironment), eventId ?? ''),
+    ...auditEventQuery(currentEnvironment, currentOrganization?._id, eventId ?? ''),
     enabled: enabled && Boolean(eventId && currentEnvironment && currentOrganization),
-    retry: false,
     refetchOnWindowFocus: false,
-    // The drawer says what happened in place: that the event is gone, or a failure with Try again.
-    meta: IN_PLACE_ERRORS,
   });
+}
+
+/** Reads events ahead for the drawer, such as the rows above and below the open one, so stepping to them is instant. */
+export function usePrefetchAuditEvents(eventIds: Array<string | undefined>) {
+  const queryClient = useQueryClient();
+  const { currentEnvironment } = useEnvironment();
+  const { currentOrganization } = useAuth();
+  const organizationId = currentOrganization?._id;
+  const key = eventIds.filter(Boolean).join(',');
+
+  useEffect(() => {
+    if (!currentEnvironment || !organizationId) {
+      return;
+    }
+
+    for (const eventId of key.split(',').filter(Boolean)) {
+      void queryClient.prefetchQuery({
+        ...auditEventQuery(currentEnvironment, organizationId, eventId),
+        staleTime: PREFETCHED_EVENT_STALE_MS,
+      });
+    }
+  }, [queryClient, currentEnvironment, organizationId, key]);
 }
 
 /** Everyone who acted in the log in the chosen time range, for the Actor filter. */

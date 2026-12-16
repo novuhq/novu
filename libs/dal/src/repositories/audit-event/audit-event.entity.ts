@@ -69,4 +69,7 @@ export class AuditEventEntity {
   updatedAt: string;
 }
 
+/** A row of the audit log as the list reads it: the event without what changed, which only the drawer shows. */
+export type AuditEventSummaryEntity = Omit<AuditEventEntity, 'changes'>;
+
 export type AuditEventDBModel = ChangePropsValueType<AuditEventEntity, '_environmentId' | '_organizationId'>;
