@@ -426,7 +426,7 @@ describe('Web Chat - /web-chat/conversations #novu-v2', () => {
     expect(res.status).to.equal(401);
   });
 
-  it('should check the subscriber session once per message', async () => {
+  it('should read the subscriber once per Web Chat message', async () => {
     await linkWebChat();
     const subscriberReads = sinon.spy(testServer.getService(AuthService), 'validateSubscriber');
     const tokenChecks = sinon.spy(SubscriberTokensRequirement.prototype, 'refusesSession');
