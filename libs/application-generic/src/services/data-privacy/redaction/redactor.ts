@@ -6,6 +6,7 @@ import {
   HIDDEN_VALUE,
   type HideMode,
   type RedactionNote,
+  type SensitiveFieldMatch,
   type SensitiveFieldPathSegment,
 } from '@novu/shared';
 import type { RedactionPolicy, RestrictedRedactionPolicy } from './redaction-policy';
@@ -515,17 +516,27 @@ function applyJsonBlockRule(mode: HideMode, value: RedactableValue, visit: Visit
   return redacted === parsed ? value : JSON.stringify(redacted);
 }
 
-/** Hides every key under the value that matches the word list, and everything under those keys. */
+/**
+ * Hides every key under the value that matches the word list, and everything under those keys. A value nested deeper
+ * than the walk can go, such as a string of a few thousand nested JSON arrays, is hidden whole instead of failing the
+ * response.
+ */
 function hideSensitiveFields(value: RedactableValue, visit: Visit): RedactableValue {
-  let redacted = value;
+  try {
+    const matches = findSensitiveFields(value, visit.policy.matcher);
 
-  for (const match of findSensitiveFields(value, visit.policy.matcher)) {
-    redacted = replaceAt(redacted, match.path, (matched) =>
-      hideWhole(matched, { ...visit, path: [...visit.path, ...match.path] })
-    );
+    return matches.length === 0
+      ? value
+      : replaceMatches(value, matches, (matched, match) =>
+          hideWhole(matched, { ...visit, path: [...visit.path, ...match.path] })
+        );
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return hideWhole(value, visit);
+    }
+
+    throw error;
   }
-
-  return redacted;
 }
 
 /**
@@ -576,20 +587,30 @@ function hideWhole(value: RedactableValue, visit: Visit): RedactableValue {
   return HIDDEN_VALUE;
 }
 
+/**
+ * How many objects and arrays deep a hidden block keeps its shape. Below that, what's left is one `••••••`: JSON.parse
+ * takes any depth, but walking it back overflows the stack a few thousand levels down.
+ */
+const MAX_MASK_DEPTH = 32;
+
 /** Every value inside replaced with `••••••`, numbers and booleans included; keys and `null` kept. */
-function maskAll(value: RedactableValue): RedactableValue {
+function maskAll(value: RedactableValue, depth = 0): RedactableValue {
   if (value === null || value === undefined) {
     return value;
   }
 
+  if (isContainer(value) && depth >= MAX_MASK_DEPTH) {
+    return HIDDEN_VALUE;
+  }
+
   if (Array.isArray(value)) {
-    return value.map(maskAll);
+    return value.map((item) => maskAll(item, depth + 1));
   }
 
   if (isContainer(value)) {
     const copy = Object.create(Object.getPrototypeOf(value));
     for (const [key, field] of Object.entries(value)) {
-      setOwn(copy, key, maskAll(field));
+      setOwn(copy, key, maskAll(field, depth + 1));
     }
 
     return copy;
@@ -598,20 +619,54 @@ function maskAll(value: RedactableValue): RedactableValue {
   return HIDDEN_VALUE;
 }
 
-/** The value with the part at `path` replaced, copying only the objects on the way; parses and reserializes JSON. */
-function replaceAt(
-  value: RedactableValue,
-  path: readonly SensitiveFieldPathSegment[],
-  replace: (found: RedactableValue) => RedactableValue
-): RedactableValue {
-  const [segment, ...rest] = path;
+const JSON_KEY = Symbol('JSON string');
 
-  if (segment === undefined) {
-    return replace(value);
+/** The matches under one point of a value: the match ending there, or the keys (or JSON string) leading to deeper ones. */
+type MatchTree = {
+  match?: SensitiveFieldMatch;
+  children: Map<string | number | typeof JSON_KEY, MatchTree>;
+};
+
+/**
+ * The value with every match replaced in one rebuild: each object on the way to a match copied once, and each string
+ * holding JSON parsed and serialized once, however many matches it holds.
+ */
+function replaceMatches(
+  value: RedactableValue,
+  matches: readonly SensitiveFieldMatch[],
+  replace: (found: RedactableValue, match: SensitiveFieldMatch) => RedactableValue
+): RedactableValue {
+  const root: MatchTree = { children: new Map() };
+  for (const match of matches) {
+    let node = root;
+    for (const segment of match.path) {
+      const key = typeof segment === 'object' ? JSON_KEY : segment;
+      let child = node.children.get(key);
+      if (!child) {
+        child = { children: new Map() };
+        node.children.set(key, child);
+      }
+      node = child;
+    }
+    node.match = match;
   }
 
-  if (typeof segment === 'object') {
-    return JSON.stringify(replaceAt(JSON.parse(String(value)), rest, replace));
+  return rebuild(value, root, replace);
+}
+
+function rebuild(
+  value: RedactableValue,
+  node: MatchTree,
+  replace: (found: RedactableValue, match: SensitiveFieldMatch) => RedactableValue
+): RedactableValue {
+  if (node.match) {
+    return replace(value, node.match);
+  }
+
+  const json = node.children.get(JSON_KEY);
+  if (json) {
+    // Parsed the way the matcher found the keys in it: trimmed, so a leading byte order mark or space parses too.
+    return JSON.stringify(rebuild(JSON.parse(String(value).trim()), json, replace));
   }
 
   const container = value as Record<string | number, RedactableValue>;
@@ -621,7 +676,11 @@ function replaceAt(
       setOwn(copy, key, field);
     }
   }
-  setOwn(copy, segment, replaceAt(container[segment], rest, replace));
+  for (const [key, child] of node.children) {
+    if (key !== JSON_KEY) {
+      setOwn(copy, key, rebuild(container[key], child, replace));
+    }
+  }
 
   return copy;
 }
