@@ -75,9 +75,10 @@ export function parseRedactionPath(path: string): (string | number)[] {
 }
 
 /**
- * How Hide treats each data class under the organization's settings. Payloads and step results follow the payload
- * option; the other options hide all of what they cover or none of it. Context data has no option, so it stays
- * visible, and everything is visible while Hide is off.
+ * How Hide treats each data class under the organization's settings, as `DATA_CLASS_REGISTRY` maps them: a class
+ * follows the option that covers it, and "Sensitive fields only" narrows only the classes it applies to (payloads and
+ * step results), hiding all of any other. Context data has no option, so it stays visible, and everything is visible
+ * while Hide is off.
  */
 export function resolveHideModes(settings: DataPrivacySettings): Record<DataClassEnum, HideMode> {
   const { hide } = settings;
@@ -87,10 +88,11 @@ export function resolveHideModes(settings: DataPrivacySettings): Record<DataClas
     subscriber: hide.subscriber ? 'all' : 'visible',
   };
 
-  const entries = Object.entries(DATA_CLASS_REGISTRY).map(([dataClass, { hiddenBy }]) => [
-    dataClass,
-    hide.enabled && hiddenBy ? optionModes[hiddenBy] : 'visible',
-  ]);
+  const entries = Object.entries(DATA_CLASS_REGISTRY).map(([dataClass, { hiddenBy, sensitiveFieldsOnly }]) => {
+    const mode = hide.enabled && hiddenBy ? optionModes[hiddenBy] : 'visible';
+
+    return [dataClass, mode === 'sensitive' && !sensitiveFieldsOnly ? 'all' : mode];
+  });
 
   return Object.fromEntries(entries) as Record<DataClassEnum, HideMode>;
 }
