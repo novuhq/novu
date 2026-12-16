@@ -5,7 +5,6 @@ export * from './delivery-trend-counts';
 export { toInclusiveUtcDays, toUtcDay } from './inclusive-utc-days';
 export * from './log.repository';
 export * from './request-log';
-export { StepRun, StepRunFinalStatus, StepRunNonFinalStatus, StepRunRepository, StepRunStatus } from './step-run';
 export {
   FindStepRunsV2ByWorkflowRunIdsParams,
   STEP_RUNS_V2_MAX_READ_LIMIT,
@@ -29,6 +28,11 @@ export {
   WorkflowRunTraceInput,
 } from './trace-log';
 export * from './trace-rollup';
-export { StepType } from './types';
-export { WorkflowRun, WorkflowRunRepository, WorkflowRunStatusEnum } from './workflow-run';
+export {
+  StepRunFinalStatus,
+  StepRunNonFinalStatus,
+  StepRunStatus,
+  StepType,
+  WorkflowRunStatusEnum,
+} from './types';
 export { WorkflowRunCount, WorkflowRunCountRepository } from './workflow-run-count';

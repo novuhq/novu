@@ -7,7 +7,6 @@ import {
   PinoLogger,
   SqsService,
   StandardQueueService,
-  StepRunRepository,
   StepRunV2Writer,
   WorkflowInMemoryProviderService,
 } from '@novu/application-generic';
@@ -90,7 +89,6 @@ describe('Standard Worker', () => {
   let template: NotificationTemplateEntity;
   let jobsService: JobsService;
   let runJob: RunJob;
-  let stepRunRepository: StepRunRepository;
   let stepRunV2Writer: StepRunV2Writer;
 
   before(async () => {
@@ -160,7 +158,6 @@ describe('Standard Worker', () => {
     );
     const featureFlagsService = moduleRef.get<FeatureFlagsService>(FeatureFlagsService);
     // Same singleton RunJob was injected with, so stubbing it here reaches the use case.
-    stepRunRepository = moduleRef.get<StepRunRepository>(StepRunRepository);
     stepRunV2Writer = moduleRef.get<StepRunV2Writer>(StepRunV2Writer);
 
     standardWorker = new StandardWorker(
@@ -622,8 +619,8 @@ describe('Standard Worker', () => {
       }) as typeof originalClearInterval;
 
       // Force the first post-claim operation of RunJob.execute to fail.
-      const originalCreate = stepRunRepository.create;
-      stepRunRepository.create = async () => {
+      const originalWrite = stepRunV2Writer.write;
+      stepRunV2Writer.write = () => {
         throw new Error('step run persistence failure');
       };
 
@@ -649,7 +646,7 @@ describe('Standard Worker', () => {
         for (const timer of heartbeats) {
           originalClearInterval(timer);
         }
-        stepRunRepository.create = originalCreate;
+        stepRunV2Writer.write = originalWrite;
         globalThis.setInterval = originalSetInterval;
         globalThis.clearInterval = originalClearInterval;
       }
