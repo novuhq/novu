@@ -38,10 +38,15 @@ export function listFilteredFields(
 }
 
 /**
- * The values Filter replaced in a run when it ended, found with the run's own words: its payload and overrides, and
- * its jobs' copies of them and digest events when given. Nothing for a run without words.
+ * The note of what Filter replaced in a run when it ended, found with the run's own words: its payload and overrides,
+ * and its jobs' copies of them and digest events when given. Undefined for a run without words or nothing filtered.
+ * The Activity feed returns it, and Resend reads it with `blocksResend`, as the dashboard does, so they agree.
  */
-export function listRunFilteredFields({
+export function getRunFilteredNote(run: RunCopies): RedactionNote | undefined {
+  return toFilteredNote(listRunFilteredFields(run));
+}
+
+function listRunFilteredFields({
   payload,
   overrides,
   sensitiveFields,

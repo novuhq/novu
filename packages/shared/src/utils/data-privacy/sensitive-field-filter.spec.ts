@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  blocksResend,
   FILTERED_VALUE,
   filterQueryAndRouteParams,
   filterSensitiveFields,
@@ -232,6 +233,30 @@ describe('filterQueryAndRouteParams', () => {
       url: '/v1/x/abc?token=1',
       path: '/v1/x/abc',
     });
+  });
+});
+
+describe('blocksResend', () => {
+  it('blocks Resend when Filter replaced a value in the payload or the overrides Resend triggers again with', () => {
+    expect(blocksResend([{ path: 'payload.otp' }])).toBe(true);
+    expect(blocksResend([{ path: 'jobs.0.payload.otp' }, { path: 'overrides.email.token' }])).toBe(true);
+    expect(blocksResend([{ path: 'payload.user\\.otp' }])).toBe(true);
+  });
+
+  it("allows Resend when Filter replaced values only in the jobs' copies, such as a digest's follower events", () => {
+    expect(
+      blocksResend([
+        { path: 'jobs.0.digest.events.0.payload.otp' },
+        { path: 'jobs.1.payload.otp' },
+        { path: 'jobs.1.overrides.token' },
+      ])
+    ).toBe(false);
+  });
+
+  it('allows Resend when nothing was filtered, and reads a root only as a whole key', () => {
+    expect(blocksResend([])).toBe(false);
+    expect(blocksResend(undefined)).toBe(false);
+    expect(blocksResend([{ path: 'payloadCopy.otp' }, { path: 'requestBody.payload.otp' }])).toBe(false);
   });
 });
 

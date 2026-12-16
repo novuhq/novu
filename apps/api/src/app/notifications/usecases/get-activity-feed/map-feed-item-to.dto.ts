@@ -30,7 +30,7 @@ import {
   StepTypeEnum,
 } from '@novu/shared';
 import { MessageTemplateDto } from '../../../shared/dtos/message.template.dto';
-import { listRunFilteredFields, toFilteredNote } from '../../../shared/utils/filtered-fields';
+import { getRunFilteredNote } from '../../../shared/utils/filtered-fields';
 import {
   ActivityNotificationExecutionDetailResponseDto,
   ActivityNotificationJobResponseDto,
@@ -99,14 +99,12 @@ export function mapFeedItemToDto(
     severity: entity.severity ?? SeverityLevelEnum.NONE,
     critical: entity.critical,
     contextKeys: entity.contextKeys,
-    redaction: toFilteredNote(
-      listRunFilteredFields({
-        payload: entity.payload,
-        overrides: entity.overrides,
-        sensitiveFields: entity.sensitiveFields,
-        jobs,
-      })
-    ),
+    redaction: getRunFilteredNote({
+      payload: entity.payload,
+      overrides: entity.overrides,
+      sensitiveFields: entity.sensitiveFields,
+      jobs,
+    }),
   };
 }
 

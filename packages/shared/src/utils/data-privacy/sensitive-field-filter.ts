@@ -46,6 +46,19 @@ export function getFilteredFields(value: unknown, matcher: SensitiveFieldMatcher
   return filtered;
 }
 
+// The parts of a run Resend triggers again with, as roots of the paths a run's `RedactionNote` lists.
+const RESEND_ROOTS = ['payload', 'overrides'];
+
+/**
+ * Whether Resend refuses a run, from the values its `RedactionNote` lists as filtered: Resend triggers the run again
+ * with its payload and overrides, so a value Filter replaced in either would be delivered as `FILTERED_VALUE`. Values
+ * filtered only in its jobs' copies, such as the events a digest collected from other runs, don't reach the new run.
+ * The API's 409 and the dashboard's disabled Resend button both decide with this.
+ */
+export function blocksResend(filtered: readonly { path: string }[] | undefined): boolean {
+  return (filtered ?? []).some(({ path }) => RESEND_ROOTS.some((root) => path.startsWith(`${root}.`)));
+}
+
 /**
  * A request's URL and path with the values of matching parameters set to `FILTERED_VALUE`, stored as is rather than
  * percent-encoded. `url` is the URL as requested, with or without its query string (Express's `req.originalUrl`),
