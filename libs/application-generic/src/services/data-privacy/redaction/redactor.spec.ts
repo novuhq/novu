@@ -8,7 +8,7 @@ import {
 import { Exclude, instanceToPlain } from 'class-transformer';
 import { describe, expect, it } from 'vitest';
 import { type RestrictedRedactionPolicy, UNRESTRICTED_POLICY } from './redaction-policy';
-import { arrayOf, custom, defineRedactor, listOf, pageOf, when } from './redactor';
+import { arrayOf, custom, defineRedactor, jsonOf, listOf, pageOf, when } from './redactor';
 
 const H = HIDDEN_VALUE;
 
@@ -138,18 +138,31 @@ describe('defineRedactor', () => {
   it('keeps the prototype, so serialization still applies the DTO decorators', () => {
     class SecretiveDto {
       subscriberId: string;
+      email: string;
       @Exclude()
       internal: string;
     }
-    const redactor = defineRedactor<SecretiveDto>({ subscriberId: 'visible', internal: 'visible' });
+    const redactor = defineRedactor<SecretiveDto>({
+      subscriberId: 'visible',
+      email: DataClassEnum.SUBSCRIBER_PROFILE,
+      internal: 'visible',
+    });
+    const value = Object.assign(new SecretiveDto(), { subscriberId: 's', email: 'e@x.co', internal: 'x' });
 
-    const redacted = redactor.redact(Object.assign(new SecretiveDto(), { subscriberId: 's', internal: 'x' }), HIDE_ALL);
+    const redacted = redactor.redact(value, HIDE_ALL);
 
     expect(redacted).toBeInstanceOf(SecretiveDto);
     expect(instanceToPlain(redacted)).toEqual({
       subscriberId: 's',
-      redaction: { hidden: [], wholeBlocks: [], filtered: [] },
+      email: H,
+      redaction: { hidden: ['email'], wholeBlocks: [], filtered: [] },
     });
+  });
+
+  it('writes no note on an item where nothing was hidden', () => {
+    const redacted = ProfileRedactor.redact({ subscriberId: 's', email: null, data: null }, HIDE_ALL);
+
+    expect(redacted).toEqual({ subscriberId: 's', email: null, data: null });
   });
 
   it('never changes the value it was given', () => {
@@ -171,6 +184,27 @@ describe('defineRedactor', () => {
     expect(redacted.redaction).toEqual({ hidden: ['phone'], wholeBlocks: ['extra'], filtered: [] });
   });
 
+  it('applies the rules of the fields a response carries beyond its DTO', () => {
+    const StoredProfileRedactor = defineRedactor<ProfileDto, { __v?: number; avatar?: string }>(
+      {
+        subscriberId: 'visible',
+        email: DataClassEnum.SUBSCRIBER_PROFILE,
+        data: { block: DataClassEnum.SUBSCRIBER_PROFILE },
+        __v: 'visible',
+        avatar: DataClassEnum.SUBSCRIBER_PROFILE,
+      },
+      'StoredProfile'
+    );
+    const stored = Object.assign(new ProfileDto(), { subscriberId: 'sub-1', __v: 2, avatar: 'https://cdn/jane.png' });
+
+    expect(StoredProfileRedactor.redact(stored, HIDE_ALL)).toEqual({
+      subscriberId: 'sub-1',
+      __v: 2,
+      avatar: H,
+      redaction: { hidden: ['avatar'], wholeBlocks: [], filtered: [] },
+    });
+  });
+
   it('keeps the filtered part of the note the item came with', () => {
     const filtered = [{ path: 'payload.otp', word: 'otp' }];
     const value = activity({ redaction: { hidden: ['stale'], wholeBlocks: [], filtered } });
@@ -178,6 +212,31 @@ describe('defineRedactor', () => {
     const redacted = ActivityRedactor.redact(value, restrictedPolicy({ [DataClassEnum.MESSAGE_CONTENT]: 'all' }));
 
     expect(redacted.redaction).toEqual({ hidden: ['subject'], wholeBlocks: [], filtered });
+  });
+
+  it('lists no whole block for an empty object or array, which hides nothing', () => {
+    const value = Object.assign(
+      activity({
+        payload: {},
+        raw: '[]',
+        subscriber: Object.assign(new ProfileDto(), { subscriberId: 'sub-1', email: null, data: {} }),
+      }),
+      { extra: [] }
+    );
+
+    const redacted = ActivityRedactor.redact(value, HIDE_ALL) as ActivityDto & Record<string, unknown>;
+
+    expect(redacted).toMatchObject({ payload: {}, raw: '[]', subscriber: { data: {} }, extra: [] });
+    expect(redacted.redaction).toEqual({ hidden: ['subject'], wholeBlocks: [], filtered: [] });
+  });
+
+  it('keeps an empty JSON string, which holds nothing to hide', () => {
+    for (const policy of [HIDE_ALL, SENSITIVE_ONLY]) {
+      const redacted = ActivityRedactor.redact(activity({ raw: '' }), policy);
+
+      expect(redacted.raw).toBe('');
+      expect(redacted.redaction?.wholeBlocks).not.toContain('raw');
+    }
   });
 
   it('hides a whole JSON string that does not parse', () => {
@@ -202,9 +261,40 @@ describe('defineRedactor', () => {
     expect(redacted.redaction?.hidden).toEqual(['subscriber']);
     expect(() => ActivityRedactor.redact('a1' as unknown as ActivityDto, HIDE_ALL)).toThrow(TypeError);
   });
+
+  it('hides whole what a policy without a mode for its class covers', () => {
+    const policy = {
+      ...SENSITIVE_ONLY,
+      modes: { [DataClassEnum.MESSAGE_CONTENT]: 'visible' },
+    } as RestrictedRedactionPolicy;
+
+    const redacted = ActivityRedactor.redact(activity(), policy);
+
+    expect(redacted.payload).toEqual({ otp: H, amount: H, paid: H, note: null, items: [{ name: H }] });
+    expect(redacted.subscriber?.email).toBe(H);
+  });
+
+  it('refuses a rule it cannot read instead of guessing', () => {
+    const redactor = defineRedactor<{ email: string }>({ email: { unknown: true } as unknown as DataClassEnum });
+
+    expect(() => redactor.redact({ email: 'e@x.co' }, HIDE_ALL)).toThrow('Unknown redaction rule at "email"');
+  });
 });
 
 describe('Sensitive fields only', () => {
+  it('hides the matching keys inside a string value that holds JSON, and leaves a plain string alone', () => {
+    const redactor = defineRedactor<{ body: string; note: string; redaction?: RedactionNote }>({
+      body: DataClassEnum.PAYLOAD,
+      note: DataClassEnum.PAYLOAD,
+    });
+
+    const redacted = redactor.redact({ body: '{"otp":"1","city":"Rome"}', note: 'otp is 1' }, SENSITIVE_ONLY);
+
+    expect(JSON.parse(redacted.body)).toEqual({ otp: H, city: 'Rome' });
+    expect(redacted.note).toBe('otp is 1');
+    expect(redacted.redaction?.hidden).toEqual(['body.otp']);
+  });
+
   it('hides only the keys that match the word list, and everything under them', () => {
     const value = activity({ payload: { otp: '1234', secretAnswer: { pet: 'Rex' }, amount: 12 } });
 
@@ -259,7 +349,7 @@ describe('when', () => {
   }
   const MessageRedactor = defineRedactor<MessageDto>({
     senderType: 'visible',
-    senderName: when((_name, message) => message.senderType === 'subscriber', DataClassEnum.SUBSCRIBER_PROFILE),
+    senderName: when((_name, message) => message.senderType === 'agent', 'visible', DataClassEnum.SUBSCRIBER_PROFILE),
     content: when(
       (_content, _message, policy) => policy.modes[DataClassEnum.SUBSCRIBER_PROFILE] === 'all',
       DataClassEnum.SUBSCRIBER_PROFILE,
@@ -276,6 +366,15 @@ describe('when', () => {
 
     expect(fromSubscriber.senderName).toBe(H);
     expect(fromAgent.senderName).toBe('Bot');
+  });
+
+  it('applies the otherwise rule to a case the predicate does not name, such as a sender type added later', () => {
+    const fromNewSender = MessageRedactor.redact(
+      { senderType: 'operator' as MessageDto['senderType'], senderName: 'Omer', content: 'Hi' },
+      HIDE_ALL
+    );
+
+    expect(fromNewSender.senderName).toBe(H);
   });
 
   it('passes the policy, for a value that more than one option hides', () => {
@@ -351,5 +450,74 @@ describe('arrayOf, listOf and pageOf', () => {
 
     expect(redacted.redaction).toEqual({ hidden: ['owner'], wholeBlocks: [], filtered: [] });
     expect(redacted.data[0].redaction?.hidden).toEqual(['subject', 'subscriber.email']);
+  });
+});
+
+describe('arrayOf with a rule', () => {
+  it('redacts each element by the rule, whose predicate gets the element and the array', () => {
+    class ThreadDto {
+      people: (string | ProfileDto)[];
+      redaction?: RedactionNote;
+    }
+    const parents: unknown[] = [];
+    const redactor = defineRedactor<ThreadDto>({
+      people: arrayOf(
+        when(
+          (person: string | ProfileDto, people: readonly (string | ProfileDto)[]) => {
+            parents.push(people);
+
+            return typeof person === 'string';
+          },
+          'visible',
+          ProfileRedactor
+        )
+      ),
+    });
+    const people = ['sub-1', { subscriberId: 'sub-2', email: 'jane@acme.com' }];
+
+    const redacted = redactor.redact({ people }, HIDE_ALL);
+
+    expect(redacted.people).toEqual(['sub-1', { subscriberId: 'sub-2', email: H }]);
+    expect(redacted.redaction?.hidden).toEqual(['people.1.email']);
+    expect(parents).toEqual([people, people]);
+  });
+
+  it('refuses a response that is an array of values a rule describes, as it has no item to note', () => {
+    expect(() => arrayOf<string>(DataClassEnum.SUBSCRIBER_PROFILE).redact(['jane@acme.com'], HIDE_ALL)).toThrow(
+      TypeError
+    );
+  });
+});
+
+describe('jsonOf', () => {
+  class LogDto {
+    body: string;
+    redaction?: RedactionNote;
+  }
+  const LogRedactor = defineRedactor<LogDto>({ body: jsonOf(ActivityRedactor) }, 'LogDto');
+
+  it('redacts the JSON a string holds field by field, and lists the paths inside it in the note', () => {
+    const stored = JSON.stringify({ _id: 'a1', subject: 'Hi', payload: { otp: '1' } });
+
+    const redacted = LogRedactor.redact({ body: stored }, HIDE_ALL);
+
+    expect(JSON.parse(redacted.body)).toEqual({ _id: 'a1', subject: H, payload: { otp: H } });
+    expect(redacted.redaction).toEqual({ hidden: ['body.subject'], wholeBlocks: ['body.payload'], filtered: [] });
+  });
+
+  it('returns the string as it was when nothing in it was hidden', () => {
+    const stored = '{ "_id": "a1",  "subject": "Your code" }';
+
+    expect(LogRedactor.redact({ body: stored }, restrictedPolicy({})).body).toBe(stored);
+  });
+
+  it('hides whole a string that does not parse or holds another shape, and keeps an empty one', () => {
+    expect(LogRedactor.redact({ body: '{"_id":' }, HIDE_ALL)).toEqual({
+      body: H,
+      redaction: { hidden: ['body'], wholeBlocks: [], filtered: [] },
+    });
+    expect(LogRedactor.redact({ body: '["a1"]' }, HIDE_ALL).body).toBe(H);
+    expect(LogRedactor.redact({ body: 'null' }, HIDE_ALL).body).toBe(H);
+    expect(LogRedactor.redact({ body: '' }, HIDE_ALL)).toEqual({ body: '' });
   });
 });

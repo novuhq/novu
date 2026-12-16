@@ -3,23 +3,15 @@ import path from 'node:path';
 import { expect } from 'chai';
 import {
   type ControllerScan,
+  EXEMPT_CONTROLLERS,
   findControllerFiles,
   findRedactedTypeInResponse,
   findRedactorFiles,
+  findSourceDirs,
   type ScanViolation,
   scanControllers,
   toRepoPath,
 } from './controller-scan';
-
-const SUBSCRIBER_JWT = 'subscriber JWT, a subscriber reads their own data';
-
-/** Controllers whose routes return customer data unmasked on purpose, with the reason. */
-const EXEMPT_CONTROLLERS: Record<string, string> = {
-  'apps/api/src/app/inbox/inbox.controller.ts': SUBSCRIBER_JWT,
-  'apps/api/src/app/inbox/inbox.topic.controller.ts': SUBSCRIBER_JWT,
-  'apps/api/src/app/widgets/widgets.controller.ts': SUBSCRIBER_JWT,
-  'apps/api/src/app/agents/web-chat/web-chat.controller.ts': SUBSCRIBER_JWT,
-};
 
 const UNMARKED = (type: string) => `returns ${type}, which has a redactor: mark the route @SensitiveResource`;
 const INTERCEPTOR_AFTER_REDACTION =
@@ -49,12 +41,19 @@ function checkSensitiveRoutes(scan: ControllerScan, exemptControllers: Record<st
   });
 }
 
-describe('Sensitive routes', () => {
+describe('Sensitive routes', function () {
+  // Compiling every controller takes a few seconds, more on a busy CI runner.
+  this.timeout(60_000);
+
   describe('the check, on fixtures', () => {
     const fixtures = path.join(__dirname, 'fixtures');
     const fixtureFile = path.join(fixtures, 'sensitive-routes.fixture.ts');
     const route = (method: string) => `${toRepoPath(fixtureFile)}#FixtureSensitiveRoutesController.${method}`;
-    const scan = () => scanControllers([fixtureFile], [path.join(fixtures, 'profile.redactor.fixture.ts')]);
+    const scan = () =>
+      scanControllers(
+        [fixtureFile],
+        [path.join(fixtures, 'profile.redactor.fixture.ts'), path.join(fixtures, 'built-profile.redactor.fixture.d.ts')]
+      );
 
     it('flags each unmarked route that returns a DTO with a redactor, and a marker below another interceptor', () => {
       expect(checkSensitiveRoutes(scan(), {})).to.deep.equal([
@@ -62,12 +61,16 @@ describe('Sensitive routes', () => {
         { route: route('unmarkedList'), problem: UNMARKED('FixtureProfileDto') },
         { route: route('unmarkedArray'), problem: UNMARKED('FixtureProfileDto') },
         { route: route('unmarkedNested'), problem: UNMARKED('FixtureProfileDto') },
+        { route: route('unmarkedSubclass'), problem: UNMARKED('FixtureProfileDto') },
+        { route: route('unmarkedPartial'), problem: UNMARKED('FixtureProfileDto') },
+        // A redactor a build declares as `import("…").Redactor<T>`.
+        { route: route('unmarkedBuilt'), problem: UNMARKED('FixtureBuiltProfileDto') },
         { route: route('interceptorAfterRedaction'), problem: INTERCEPTOR_AFTER_REDACTION },
       ]);
     });
 
     it('lets an exempt controller return a DTO with a redactor unmarked', () => {
-      const exempt = { [toRepoPath(fixtureFile)]: SUBSCRIBER_JWT };
+      const exempt = { [toRepoPath(fixtureFile)]: 'reason' };
 
       expect(checkSensitiveRoutes(scan(), exempt)).to.deep.equal([
         { route: route('interceptorAfterRedaction'), problem: INTERCEPTOR_AFTER_REDACTION },
@@ -82,17 +85,21 @@ describe('Sensitive routes', () => {
       expect(checkSensitiveRoutes(scan(), EXEMPT_CONTROLLERS)).to.deep.equal([]);
     });
 
-    it('reads the Enterprise API too when it is checked out', () => {
-      const enterpriseApi = path.resolve(__dirname, '../../../../../../.source/api/src');
-      const enterpriseRoutes = scan().routes.filter((route) => route.file.startsWith(enterpriseApi));
+    it('reads the controllers of every Enterprise package checked out', () => {
+      const enterpriseDirs = findSourceDirs().filter((dir) => toRepoPath(dir).startsWith('.source'));
+      const routeFiles = new Set(scan().routes.map((route) => route.file));
 
-      expect(enterpriseRoutes.length > 0).to.equal(existsSync(enterpriseApi));
+      for (const dir of enterpriseDirs) {
+        const routesInDir = [...routeFiles].filter((file) => file.startsWith(dir));
+        const controllersInDir = findControllerFiles().filter((file) => file.startsWith(dir));
+
+        expect(routesInDir.length > 0, toRepoPath(dir)).to.equal(controllersInDir.length > 0);
+      }
     });
 
-    it('exempts only subscriber-JWT controllers that exist', () => {
-      for (const [file, reason] of Object.entries(EXEMPT_CONTROLLERS)) {
+    it('exempts only controllers that exist', () => {
+      for (const file of Object.keys(EXEMPT_CONTROLLERS)) {
         expect(existsSync(path.resolve(__dirname, '../../../../../..', file)), file).to.equal(true);
-        expect(reason).to.equal(SUBSCRIBER_JWT);
       }
     });
   });

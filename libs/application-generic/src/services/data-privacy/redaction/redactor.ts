@@ -62,9 +62,11 @@ type BlockRuleFor<V> = IsAny<V> extends true
 
 type NestedRuleFor<V> = IsAny<V> extends true
   ? Redactor<RedactableValue>
-  : [Present<V>] extends [Primitive]
-    ? never
-    : Redactor<Present<V>>;
+  : [Present<V>] extends [string]
+    ? Redactor<string>
+    : [Present<V>] extends [Primitive]
+      ? never
+      : Redactor<Present<V>>;
 
 /**
  * How a redactor treats one field `V` of its type `P`:
@@ -72,7 +74,7 @@ type NestedRuleFor<V> = IsAny<V> extends true
  * - a `DataClassEnum`: a single string value, `••••••` while the class is hidden. String fields only.
  * - `{ block }`: an object or array whose values the class hides, keys kept; `{ block, json: true }` for a string
  *   holding JSON.
- * - a `Redactor`: a nested object or array (`arrayOf`, `listOf`).
+ * - a `Redactor`: a nested object or array (`arrayOf`, `listOf`), or a string holding JSON (`jsonOf`).
  * - `when(...)`, `custom(...)`: see those.
  */
 export type FieldRule<V, P> =
@@ -116,9 +118,9 @@ export abstract class Redactor<T> {
 
   /**
    * A copy of the value with what the policy hides replaced by `••••••`: same prototype, every key kept, `null`
-   * kept. Each response item (the value itself, or each element of a bare array or a page's list) gets a
-   * `redaction` note listing what was hidden, with the `filtered` part it came with. An unrestricted policy gets the
-   * value itself.
+   * kept. Each response item (the value itself, or each element of a bare array or a page's list) in which something
+   * was hidden, or which came with a note, gets a `redaction` note listing what was hidden, keeping the `filtered`
+   * part it came with. An unrestricted policy gets the value itself.
    */
   redact(value: T, policy: RedactionPolicy): T {
     return policy.restricted ? (this.visitItem(value as RedactableValue, policy) as T) : value;
@@ -127,20 +129,24 @@ export abstract class Redactor<T> {
   /** @internal Redacts a value in an item's place: the response itself or an element of a list. */
   abstract visitItem(value: RedactableValue, policy: RestrictedRedactionPolicy): RedactableValue;
 
-  /** @internal Redacts a value inside an item, recording what it hides in that item's note. */
-  abstract visitNested(value: RedactableValue, visit: Visit): RedactableValue;
+  /**
+   * @internal Redacts a value inside an item, recording what it hides in that item's note. `parent` is what holds the
+   * value, for a rule that reads it.
+   */
+  abstract visitNested(value: RedactableValue, visit: Visit, parent?: RedactableValue): RedactableValue;
+
+  /** @internal Whether the value has the shape this redactor reads, such as an object for `defineRedactor`. */
+  reads(_value: RedactableValue): boolean {
+    return true;
+  }
 }
 
 class ObjectRedactor<T> extends Redactor<T> {
-  /** A page holds lists of items, which carry their own notes; it gets one only when its own fields hid something. */
-  private readonly isPage: boolean;
-
   constructor(
     private readonly rules: Record<string, EngineRule>,
     name: string
   ) {
     super(name);
-    this.isPage = Object.values(rules).some((rule) => rule instanceof ListRedactor);
   }
 
   visitItem(value: RedactableValue, policy: RestrictedRedactionPolicy): RedactableValue {
@@ -154,9 +160,9 @@ class ObjectRedactor<T> extends Redactor<T> {
 
     const note: Note = { hidden: [], wholeBlocks: [] };
     const copy = this.redactFields(value, { policy, note, path: [] });
+    const incoming = value[REDACTION_NOTE_KEY] as Partial<RedactionNote> | undefined;
 
-    if (!this.isPage || note.hidden.length > 0 || note.wholeBlocks.length > 0) {
-      const incoming = value[REDACTION_NOTE_KEY] as Partial<RedactionNote> | undefined;
+    if (incoming || note.hidden.length > 0 || note.wholeBlocks.length > 0) {
       const redaction: RedactionNote = { ...incoming, ...note, filtered: incoming?.filtered ?? [] };
       setOwn(copy, REDACTION_NOTE_KEY, redaction);
     }
@@ -170,6 +176,10 @@ class ObjectRedactor<T> extends Redactor<T> {
     }
 
     return isRecord(value) ? this.redactFields(value, visit) : hideWhole(value, visit);
+  }
+
+  reads(value: RedactableValue): boolean {
+    return isRecord(value);
   }
 
   private redactFields(value: Record<string, RedactableValue>, visit: Visit): Record<string, RedactableValue> {
@@ -223,7 +233,13 @@ class ArrayRedactor<T> extends Redactor<T[]> {
       return hideWhole(value, visit);
     }
 
-    return value.map((element, index) => this.item.visitNested(element, { ...visit, path: [...visit.path, index] }));
+    return value.map((element, index) =>
+      this.item.visitNested(element, { ...visit, path: [...visit.path, index] }, value)
+    );
+  }
+
+  reads(value: RedactableValue): boolean {
+    return Array.isArray(value);
   }
 }
 
@@ -238,30 +254,116 @@ class ListRedactor<T> extends ArrayRedactor<T> {
   }
 }
 
+/**
+ * A string holding JSON: parsed, redacted by the redactor of what it holds and serialized back. The string comes back
+ * as it was when nothing in it was hidden.
+ */
+class JsonRedactor<T> extends Redactor<string> {
+  constructor(
+    private readonly item: Redactor<T>,
+    name: string
+  ) {
+    super(name);
+  }
+
+  visitItem(): RedactableValue {
+    throw new TypeError(`${this.name} redacts a field of a response item, not the item`);
+  }
+
+  visitNested(value: RedactableValue, visit: Visit): RedactableValue {
+    // An empty string holds no JSON and nothing to hide.
+    if (value === null || value === undefined || value === '') {
+      return value;
+    }
+
+    const parsed = typeof value === 'string' ? parseJson(value) : NOT_JSON;
+
+    if (parsed === NOT_JSON || !this.item.reads(parsed)) {
+      return hideWhole(value, visit);
+    }
+
+    const recorded = visit.note.hidden.length + visit.note.wholeBlocks.length;
+    const redacted = this.item.visitNested(parsed, { ...visit, path: [...visit.path, { json: true }] });
+
+    return visit.note.hidden.length + visit.note.wholeBlocks.length === recorded ? value : JSON.stringify(redacted);
+  }
+
+  reads(value: RedactableValue): boolean {
+    return typeof value === 'string';
+  }
+}
+
+/** A rule standing in for a redactor, for an array whose elements a rule describes (`arrayOf(when(...))`). */
+class RuleRedactor<T> extends Redactor<T> {
+  constructor(
+    private readonly rule: EngineRule,
+    name: string
+  ) {
+    super(name);
+  }
+
+  visitItem(): RedactableValue {
+    throw new TypeError(`${this.name} redacts a value inside a response item, not the item`);
+  }
+
+  visitNested(value: RedactableValue, visit: Visit, parent?: RedactableValue): RedactableValue {
+    return applyRule(this.rule, value, parent, visit);
+  }
+}
+
 /** Stands in for the type a `defineRedactor` call left out, so its rules fail the build. */
 type MissingRedactorType = { 'Pass the type: defineRedactor<YourDto>(rules)': never };
 
+/** A response that carries only the fields its DTO declares. */
+type NoUndeclaredFields = Record<never, never>;
+
 /**
  * A redactor for a response DTO or a part of one, with a rule for each of its fields. Pass the type explicitly:
- * `defineRedactor<SubscriberResponseDto>({ ... }, 'SubscriberResponseDto')`. The name shows in the logs when
- * redaction fails.
+ * `defineRedactor<SubscriberResponseDto>({ ... }, 'SubscriberResponseDto')`. A response that also carries fields its
+ * DTO doesn't declare, such as a stored record's version key, names them as `Undeclared`, so they need rules too:
+ * `defineRedactor<SubscriberResponseDto, { id?: string }>(...)`. The name shows in the logs when redaction fails.
  */
-export function defineRedactor<T = MissingRedactorType>(rules: FieldRules<NoInfer<T>>, name = 'Redactor'): Redactor<T> {
+export function defineRedactor<T = MissingRedactorType, Undeclared extends object = NoUndeclaredFields>(
+  rules: FieldRules<NoInfer<T & Undeclared>>,
+  name = 'Redactor'
+): Redactor<T> {
   return new ObjectRedactor<T>(rules as Record<string, EngineRule>, name);
 }
 
 /**
  * An array of `T`. As a route's response (a bare array), each element is an item with its own note; as a field, the
- * elements are part of the item that holds them.
+ * elements are part of the item that holds them. A rule can describe the elements too, such as `when(...)` for a list
+ * that mixes shapes; its predicate gets the array as the parent.
  */
-export function arrayOf<T>(item: Redactor<T>): Redactor<T[]> {
-  return new ArrayRedactor(item, `${item.name}[]`);
+export function arrayOf<T>(item: Redactor<T>): Redactor<T[]>;
+export function arrayOf<T>(item: FieldRule<T, readonly T[]>): Redactor<T[]>;
+export function arrayOf<T>(item: Redactor<T> | FieldRule<T, readonly T[]>): Redactor<T[]> {
+  const element: Redactor<T> =
+    item instanceof Redactor ? (item as Redactor<T>) : new RuleRedactor<T>(item as EngineRule, 'element');
+
+  return new ArrayRedactor(element, `${element.name}[]`);
 }
 
 /**
- * A page's list field (`data: listOf(ItemRedactor)`): each element is an item with its own note, and the object
- * holding the list is a page, which gets a note only when one of its own fields hid something.
+ * A rule as a redactor, for a value kept with different types in different places, such as a trigger's recipients (a
+ * union on the trigger request, a free-form object on a notification). Typed `Redactor<never>`, so it fits a field of
+ * any object or string type; the rule reads the value's shape at run time, and a shape it doesn't know is hidden.
  */
+export function redactorOf(rule: FieldRule<RedactableValue, unknown>, name: string): Redactor<never> {
+  return new RuleRedactor<never>(rule as EngineRule, name);
+}
+
+/**
+ * A string holding JSON that `item` describes, such as a stored request body: parsed, redacted field by field and
+ * serialized back, with the paths inside it in the item's note (`requestBody.payload.otp`). The string comes back as
+ * it was when nothing in it was hidden. A string that doesn't parse, or holds a shape `item` doesn't read, is hidden
+ * whole; an empty one stays.
+ */
+export function jsonOf<T>(item: Redactor<T>): Redactor<string> {
+  return new JsonRedactor(item, `JSON ${item.name}`);
+}
+
+/** A page's list field (`data: listOf(ItemRedactor)`): each element is an item with its own note. */
 export function listOf<T>(item: Redactor<T>): Redactor<T[]> {
   return new ListRedactor(item, `${item.name}[]`);
 }
@@ -271,11 +373,15 @@ export function pageOf<T, K extends string>(item: Redactor<T>, key: K): Redactor
   return new ObjectRedactor<{ [P in K]: T[] }>({ [key]: listOf(item) }, `page of ${item.name}`);
 }
 
-/** Applies `rule` when the predicate holds, `otherwise` (visible by default) when it doesn't. */
+/**
+ * Applies `rule` when the predicate holds, `otherwise` when it doesn't. To show a value only in known cases, name
+ * those cases in the predicate (`when(isAgent, 'visible', DataClassEnum.SUBSCRIBER_PROFILE)`), so a case nobody
+ * foresaw, such as a new platform or sender type, is hidden.
+ */
 export function when<V, P>(
   predicate: (value: V, parent: P, policy: RestrictedRedactionPolicy) => boolean,
   rule: FieldRule<V, P>,
-  otherwise: FieldRule<V, P> = 'visible'
+  otherwise: FieldRule<V, P>
 ): WhenRule<V, P> {
   return { when: predicate, rule, otherwise };
 }
@@ -317,17 +423,23 @@ function applyRule(rule: EngineRule, value: RedactableValue, parent: RedactableV
     return redacted;
   }
 
-  return applyBlockRule(rule, value, visit);
+  if ('block' in rule) {
+    return applyBlockRule(rule, value, visit);
+  }
+
+  // A rule the engine can't read, such as a redactor from another copy of this module: refuse rather than guess.
+  throw new TypeError(`Unknown redaction rule at "${formatRedactionPath(visit.path)}"`);
 }
 
+/** A string value: hidden whole, or with "Sensitive fields only", the matching keys of a JSON string it holds. */
 function applyValueRule(dataClass: DataClassEnum, value: RedactableValue, visit: Visit): RedactableValue {
   const mode = visit.policy.modes[dataClass];
 
-  if (mode === 'visible' || (mode === 'sensitive' && !isUnderSensitiveField(visit))) {
+  if (mode === 'visible') {
     return value;
   }
 
-  return hideWhole(value, visit);
+  return isNarrowedToSensitiveFields(mode, visit) ? hideSensitiveFields(value, visit) : hideWhole(value, visit);
 }
 
 function applyBlockRule(rule: BlockRule, value: RedactableValue, visit: Visit): RedactableValue {
@@ -341,24 +453,23 @@ function applyBlockRule(rule: BlockRule, value: RedactableValue, visit: Visit): 
     return applyJsonBlockRule(mode, value, visit);
   }
 
-  if (mode === 'all' || isUnderSensitiveField(visit)) {
-    return hideBlock(value, visit);
-  }
-
-  return hideSensitiveFields(value, visit);
+  return isNarrowedToSensitiveFields(mode, visit) ? hideSensitiveFields(value, visit) : hideBlock(value, visit);
 }
 
 function applyJsonBlockRule(mode: HideMode, value: RedactableValue, visit: Visit): RedactableValue {
+  // An empty string holds no JSON and nothing to hide.
+  if (value === '') {
+    return value;
+  }
+
   const parsed = typeof value === 'string' ? parseJson(value) : NOT_JSON;
 
   if (parsed === NOT_JSON) {
     return hideBlock(value, visit);
   }
 
-  if (mode === 'all' || isUnderSensitiveField(visit)) {
-    record(visit.note.wholeBlocks, visit.path);
-
-    return JSON.stringify(maskAll(parsed));
+  if (!isNarrowedToSensitiveFields(mode, visit)) {
+    return JSON.stringify(hideBlock(parsed, visit));
   }
 
   const redacted = hideSensitiveFields(parsed, { ...visit, path: [...visit.path, { json: true }] });
@@ -379,14 +490,22 @@ function hideSensitiveFields(value: RedactableValue, visit: Visit): RedactableVa
   return redacted;
 }
 
-/** Whether a key on the way to the value, from its item's root, matches the word list. */
-function isUnderSensitiveField(visit: Visit): boolean {
-  return findSensitiveFieldInPath(visit.path, visit.policy.matcher) !== undefined;
+/**
+ * Whether only the keys matching the word list are hidden: "Sensitive fields only", and no key on the way to the
+ * value from its item's root matches. Any other mode, an unknown one included, hides the whole value.
+ */
+function isNarrowedToSensitiveFields(mode: HideMode, visit: Visit): boolean {
+  return mode === 'sensitive' && findSensitiveFieldInPath(visit.path, visit.policy.matcher) === undefined;
 }
 
-/** Hides a block whole: every value inside it, keys kept, recorded as a whole block. */
+/**
+ * Hides a block whole: every value inside it, keys kept, recorded as a whole block. An empty object or array hides
+ * nothing, so it isn't recorded.
+ */
 function hideBlock(value: RedactableValue, visit: Visit): RedactableValue {
-  record(visit.note.wholeBlocks, visit.path);
+  if (!isContainer(value) || Object.keys(value).length > 0) {
+    record(visit.note.wholeBlocks, visit.path);
+  }
 
   return maskAll(value);
 }
@@ -397,9 +516,13 @@ function hideWhole(value: RedactableValue, visit: Visit): RedactableValue {
     return value;
   }
 
-  record(isContainer(value) ? visit.note.wholeBlocks : visit.note.hidden, visit.path);
+  if (isContainer(value)) {
+    return hideBlock(value, visit);
+  }
 
-  return maskAll(value);
+  record(visit.note.hidden, visit.path);
+
+  return HIDDEN_VALUE;
 }
 
 /** Every value inside replaced with `••••••`, numbers and booleans included; keys and `null` kept. */

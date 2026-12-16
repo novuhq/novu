@@ -1,8 +1,10 @@
 import { ContextPayload, ISubscriberResponseDto, SubscriberDto, WorkflowResponseDto } from '@novu/shared';
 import { JSONSchema7 } from 'json-schema';
+import type { PreviewSubscriber } from '@/components/data-privacy/redaction-note';
 
 export type PayloadData = Record<string, unknown>;
-export type PreviewSubscriberData = Partial<SubscriberDto>;
+/** A subscriber in the preview context. Custom data Hide hid reads as one `••••••`. */
+export type PreviewSubscriberData = PreviewSubscriber<Partial<SubscriberDto>>;
 export type StepsData = Record<string, unknown>;
 
 export type PreviewContextPanelProps = {
@@ -54,7 +56,7 @@ export type StepResultsSectionProps = AccordionSectionProps & {
 
 export type ActorSectionProps = Omit<AccordionSectionProps, 'errors' | 'localParsedData' | 'onUpdate'> & {
   error: string | null;
-  actor: Partial<SubscriberDto>;
+  actor: PreviewSubscriberData;
   schema?: JSONSchema7;
   onUpdate: (section: 'actor', data: PreviewSubscriberData) => void;
   onActorSelect: (subscriber: ISubscriberResponseDto) => void;
@@ -63,7 +65,7 @@ export type ActorSectionProps = Omit<AccordionSectionProps, 'errors' | 'localPar
 
 export type SubscriberSectionProps = Omit<AccordionSectionProps, 'errors' | 'localParsedData' | 'onUpdate'> & {
   error: string | null;
-  subscriber: Partial<SubscriberDto>;
+  subscriber: PreviewSubscriberData;
   schema?: JSONSchema7;
   onUpdate: (section: 'subscriber', data: PreviewSubscriberData) => void;
   onSubscriberSelect: (subscriber: ISubscriberResponseDto) => void;

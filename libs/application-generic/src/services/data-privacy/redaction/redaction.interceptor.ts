@@ -2,16 +2,14 @@ import {
   CallHandler,
   ExecutionContext,
   ForbiddenException,
-  Inject,
   Injectable,
   InternalServerErrorException,
   NestInterceptor,
-  Optional,
 } from '@nestjs/common';
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum';
-import { Reflector } from '@nestjs/core';
-import type { UserSessionData } from '@novu/shared';
+import { ModuleRef, Reflector } from '@nestjs/core';
+import { HIDDEN_SEARCH_MESSAGE, type UserSessionData } from '@novu/shared';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { PinoLogger } from '../../../logging';
@@ -22,8 +20,6 @@ import { getCustomerDataSearchFields } from './searches-customer-data.decorator'
 
 /** The metadata key `@SensitiveResource` stores the route's redactor under. */
 export const SENSITIVE_RESOURCE = 'novu:sensitiveResource';
-
-export const HIDDEN_SEARCH_MESSAGE = 'Hidden values can’t be searched. Search by subscriber ID.';
 
 /** The request as the redaction interceptor leaves it: the caller's policy, resolved once, for the write guards. */
 export type RedactionRequest = {
@@ -41,10 +37,13 @@ type RouteArgument = { index: number; data?: unknown };
  */
 @Injectable()
 export class RedactionInterceptor implements NestInterceptor {
+  /** The Enterprise service once looked up: `null` when none is bound. */
+  private redactionService: IRedactionService | null | undefined;
+
   constructor(
     private readonly reflector: Reflector,
     private readonly logger: PinoLogger,
-    @Optional() @Inject(REDACTION_SERVICE) private readonly redactionService?: IRedactionService
+    private readonly moduleRef: ModuleRef
   ) {
     this.logger.setContext(RedactionInterceptor.name);
   }
@@ -76,23 +75,41 @@ export class RedactionInterceptor implements NestInterceptor {
   }
 
   private async getPolicy(request: RedactionRequest): Promise<RedactionPolicy> {
-    if (!this.redactionService || !request.user) {
+    const redactionService = this.getRedactionService();
+
+    if (!redactionService || !request.user) {
       return UNRESTRICTED_POLICY;
     }
 
-    return this.redactionService.getPolicy(request.user);
+    return redactionService.getPolicy(request.user);
   }
 
-  /** Logs where redaction failed and why, never a value: the error's message can quote one. */
+  /**
+   * Looks the Enterprise service up in every module, as the other Enterprise services are, so it's found whichever
+   * module provides it. Looked up on the first request, once every module is loaded.
+   */
+  private getRedactionService(): IRedactionService | null {
+    if (this.redactionService === undefined) {
+      try {
+        this.redactionService = this.moduleRef.get<IRedactionService>(REDACTION_SERVICE, { strict: false });
+      } catch {
+        this.redactionService = null;
+      }
+    }
+
+    return this.redactionService;
+  }
+
+  /** Logs where redaction failed and why, never a value: only the stack's frames, since its message can quote one. */
   private logFailure(context: ExecutionContext, redactor: Redactor<unknown>, error: unknown): void {
-    const stack = error instanceof Error ? error.stack?.split('\n').slice(1).join('\n') : undefined;
+    const frames = error instanceof Error ? error.stack?.split('\n').filter((line) => line.startsWith('    at ')) : [];
 
     this.logger.error(
       {
         route: `${context.getClass().name}.${context.getHandler().name}`,
         redactor: redactor.name,
         errorName: error instanceof Error ? error.name : typeof error,
-        stack,
+        stack: frames?.join('\n'),
       },
       'redactionFailed'
     );

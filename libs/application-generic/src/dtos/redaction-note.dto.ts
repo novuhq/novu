@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { RedactionFilteredField, RedactionNote } from '@novu/shared';
 
 export class RedactionFilteredFieldDto implements RedactionFilteredField {
@@ -11,7 +11,7 @@ export class RedactionFilteredFieldDto implements RedactionFilteredField {
 
 /**
  * What changed in a response item before it reached the caller. Response DTOs carry it as an optional `redaction`
- * field: `@ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })`.
+ * field: `@RedactionNoteProperty() redaction?: RedactionNoteDto;`.
  */
 export class RedactionNoteDto implements RedactionNote {
   @ApiProperty({
@@ -34,4 +34,9 @@ export class RedactionNoteDto implements RedactionNote {
     description: 'Values replaced before Novu kept them, because their key matched a sensitive field.',
   })
   filtered: RedactionFilteredFieldDto[];
+}
+
+/** Documents a response DTO's optional `redaction` field: `@RedactionNoteProperty() redaction?: RedactionNoteDto;`. */
+export function RedactionNoteProperty(): PropertyDecorator {
+  return ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' });
 }

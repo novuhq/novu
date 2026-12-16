@@ -1,6 +1,8 @@
-export * from './hidden-values';
+export { REDACTION_SERVICE } from '../../../utils/constants';
+export { assertNoHiddenValues, restoreHiddenValuesFrom } from './hidden-values';
 export * from './redaction.interceptor';
 export * from './redaction-policy';
 export * from './redactor';
 export * from './searches-customer-data.decorator';
 export * from './sensitive-resource.decorator';
+export * from './trigger-recipients.rule';

@@ -1,4 +1,4 @@
-import { Controller, ForbiddenException, Get, InternalServerErrorException, Query } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, InternalServerErrorException, Module, Query } from '@nestjs/common';
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { ExternalContextCreator } from '@nestjs/core/helpers/external-context-creator';
 import { RouteParamsFactory } from '@nestjs/core/router/route-params-factory';
@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing';
 import {
   createSensitiveFieldMatcher,
   DataClassEnum,
+  HIDDEN_SEARCH_MESSAGE,
   HIDDEN_VALUE,
   type HideMode,
   type UserSessionData,
@@ -13,9 +14,9 @@ import {
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { PinoLogger } from '../../../logging';
 import { REDACTION_SERVICE } from '../../../utils/constants';
-import { HIDDEN_SEARCH_MESSAGE, type RedactionRequest } from './redaction.interceptor';
+import type { RedactionRequest } from './redaction.interceptor';
 import { type IRedactionService, type RedactionPolicy, UNRESTRICTED_POLICY } from './redaction-policy';
-import { arrayOf, defineRedactor } from './redactor';
+import { arrayOf, custom, defineRedactor } from './redactor';
 import { SearchesCustomerData } from './searches-customer-data.decorator';
 import { SensitiveResource } from './sensitive-resource.decorator';
 
@@ -43,6 +44,16 @@ const ProfileRedactor = defineRedactor<ProfileDto>(
 
 const SECRET_EMAIL = 'jane@acme.com';
 
+const QuotingRedactor = defineRedactor<ProfileDto>(
+  {
+    subscriberId: 'visible',
+    email: custom((email) => {
+      throw new Error(`Can't read\n${email}`);
+    }),
+  },
+  'QuotingRedactor'
+);
+
 /** Stands in for a controller whose routes return customer data. */
 @Controller('profiles')
 class StandInController {
@@ -64,7 +75,19 @@ class StandInController {
 
     return [this.response as ProfileDto];
   }
+
+  @Get(':id/quoted')
+  @SensitiveResource(QuotingRedactor)
+  getQuotedProfile(): ProfileDto {
+    return this.response as ProfileDto;
+  }
 }
+
+@Module({})
+class RoutesModule {}
+
+@Module({})
+class EnterpriseModule {}
 
 function restricted(subscriberProfile: HideMode, messageContent: HideMode = 'visible'): RedactionPolicy {
   const modes = Object.fromEntries(Object.values(DataClassEnum).map((dataClass) => [dataClass, 'visible']));
@@ -82,15 +105,23 @@ function restricted(subscriberProfile: HideMode, messageContent: HideMode = 'vis
 
 const USER = { _id: 'user', organizationId: 'org', environmentId: 'env' } as UserSessionData;
 
+/**
+ * The routes in one module and the Enterprise service in another that neither exports it nor is global, so the
+ * interceptor must find it across modules.
+ */
 async function createHarness(redactionService?: IRedactionService) {
   const logger = { setContext: vi.fn(), error: vi.fn() };
+  const routes = {
+    module: RoutesModule,
+    // A provider as well, because the external context creator finds the route's module through its providers.
+    providers: [StandInController, { provide: PinoLogger, useValue: logger }],
+  };
+  const enterprise = {
+    module: EnterpriseModule,
+    providers: [{ provide: REDACTION_SERVICE, useValue: redactionService }],
+  };
   const moduleRef = await Test.createTestingModule({
-    providers: [
-      // A provider as well, because the external context creator finds the route's module through its providers.
-      StandInController,
-      { provide: PinoLogger, useValue: logger },
-      ...(redactionService ? [{ provide: REDACTION_SERVICE, useValue: redactionService }] : []),
-    ],
+    imports: redactionService ? [routes, enterprise] : [routes],
   }).compile();
 
   const controller = moduleRef.get(StandInController);
@@ -103,7 +134,7 @@ async function createHarness(redactionService?: IRedactionService) {
   };
 
   /** Calls a route through Nest's interceptor pipeline, as an HTTP request would. */
-  const call = (route: 'getProfile' | 'listProfiles', request: RedactionRequest) => {
+  const call = (route: 'getProfile' | 'listProfiles' | 'getQuotedProfile', request: RedactionRequest) => {
     const handler = contextCreator.create(
       controller,
       controller[route],
@@ -180,6 +211,23 @@ describe('RedactionInterceptor', () => {
         route: 'StandInController.getProfile',
         redactor: 'ProfileDto',
         errorName: 'TypeError',
+      }),
+      'redactionFailed'
+    );
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain(SECRET_EMAIL);
+  });
+
+  it('logs only the stack frames of an error whose message quotes a value', async () => {
+    const { call, logger } = await createHarness({ getPolicy });
+
+    await expect(call('getQuotedProfile', { user: USER, query: {} })).rejects.toBeInstanceOf(
+      InternalServerErrorException
+    );
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        redactor: 'QuotingRedactor',
+        errorName: 'Error',
+        stack: expect.stringContaining('at '),
       }),
       'redactionFailed'
     );

@@ -1,12 +1,14 @@
-import { DirectionEnum } from '@novu/shared';
+import { DataClassEnum, DirectionEnum } from '@novu/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useHidesDataClass } from '@/components/data-privacy/hooks/use-hides-data-class';
 import { useEnvironment } from '@/context/environment/hooks';
 import { getPersistedPageSize, usePersistedPageSize } from '@/hooks/use-persisted-page-size';
 import { QueryKeys } from '@/utils/query-keys';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { useDebounce } from '../../../hooks/use-debounce';
+import { withoutHiddenSearch } from '../utils';
 
 const SUBSCRIBERS_TABLE_ID = 'subscribers-list';
 
@@ -64,8 +66,9 @@ export function useSubscribersUrlState(props: UseSubscribersUrlStateProps = {}):
   });
   const { currentEnvironment } = useEnvironment();
   const location = useLocation();
-  const filterValues = useMemo(
-    () => ({
+  const hidesSubscriberDetails = useHidesDataClass(DataClassEnum.SUBSCRIBER_PROFILE);
+  const filterValues = useMemo(() => {
+    const values = {
       email: searchParams.get('email') || '',
       phone: searchParams.get('phone') || '',
       name: searchParams.get('name') || '',
@@ -76,9 +79,11 @@ export function useSubscribersUrlState(props: UseSubscribersUrlStateProps = {}):
       orderBy: (searchParams.get('orderBy') as SubscribersSortableColumn) || defaultSubscribersFilter.orderBy,
       orderDirection: (searchParams.get('orderDirection') as DirectionEnum) || DirectionEnum.DESC,
       includeCursor: searchParams.get('includeCursor') || '',
-    }),
-    [searchParams]
-  );
+    };
+
+    // The API refuses these searches for the member, so a link that carries one lists everyone instead.
+    return hidesSubscriberDetails ? withoutHiddenSearch(values) : values;
+  }, [searchParams, hidesSubscriberDetails]);
 
   const isUnderSubscribersPage = useMemo(() => {
     const mainSubscribersRoute = buildRoute(ROUTES.SUBSCRIBERS, { environmentSlug: currentEnvironment?.slug ?? '' });

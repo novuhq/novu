@@ -44,6 +44,7 @@ import {
   isContentStepType,
 } from './new-chat-suggestions';
 import { CopilotSidebar, CopilotSidebarSkeleton } from './steps/layout/copilot-sidebar';
+import { withoutHiddenValues } from './steps/utils/preview-context.utils';
 import { getInitialPayload, getInitialSubscriber } from './steps/utils/preview-context-storage.utils';
 import { TestWorkflowDrawer } from './test-workflow/test-workflow-drawer';
 import { TestWorkflowInstructions } from './test-workflow/test-workflow-instructions';
@@ -172,7 +173,9 @@ function buildSubscriberData(
       }
     : undefined;
 
-  const initialSubscriber = getInitialSubscriber(workflowId, environmentId, userFields);
+  const storedSubscriber = getInitialSubscriber(workflowId, environmentId, userFields);
+  // A subscriber picked while Hide masked them is stored with `••••••`, which the trigger's `to` would save onto them.
+  const initialSubscriber = storedSubscriber && withoutHiddenValues(storedSubscriber);
 
   const data: Record<string, string> = {
     subscriberId: initialSubscriber?.subscriberId ?? 'subscriber-id',

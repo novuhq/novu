@@ -5,6 +5,12 @@ import type { SensitiveFieldPathSegment } from './sensitive-field-matcher';
 /** What a value hidden by Hide reads as in an API response. Its key always stays. */
 export const HIDDEN_VALUE = '••••••';
 
+/** Why a search by a hidden value is refused, naming the ID that still searches: the API's 403 and the dashboard's locked filters. */
+export const HIDDEN_SEARCH_MESSAGE = 'Hidden values can’t be searched. Search by subscriber ID.';
+
+/** The same refusal where conversations search by their ID. */
+export const HIDDEN_CONVERSATION_SEARCH_MESSAGE = 'Hidden values can’t be searched. Search by conversation ID.';
+
 /** A value Filter replaced, with the sensitive field entry its key matched. */
 export type RedactionFilteredField = { path: string; word: string };
 
@@ -26,7 +32,6 @@ export type HideMode = 'visible' | 'all' | 'sensitive';
 
 const PATH_SEPARATOR = '.';
 const ESCAPE = '\\';
-const INDEX_PATTERN = /^\d+$/;
 
 /**
  * A path as a `RedactionNote` lists it: keys and array indexes joined with dots, a dot or backslash inside a key
@@ -42,42 +47,11 @@ export function formatRedactionPath(path: readonly SensitiveFieldPathSegment[]):
     .join(PATH_SEPARATOR);
 }
 
-/** The keys and array indexes of a path `formatRedactionPath` wrote. A segment of digits reads as an index. */
-export function parseRedactionPath(path: string): (string | number)[] {
-  if (path === '') {
-    return [];
-  }
-
-  const segments: (string | number)[] = [];
-  let current = '';
-  let escaped = false;
-
-  const pushCurrent = () => {
-    segments.push(INDEX_PATTERN.test(current) ? Number(current) : current);
-    current = '';
-  };
-
-  for (const character of path) {
-    if (escaped) {
-      current += character;
-      escaped = false;
-    } else if (character === ESCAPE) {
-      escaped = true;
-    } else if (character === PATH_SEPARATOR) {
-      pushCurrent();
-    } else {
-      current += character;
-    }
-  }
-  pushCurrent();
-
-  return segments;
-}
-
 /**
- * How Hide treats each data class under the organization's settings. Payloads and step results follow the payload
- * option; the other options hide all of what they cover or none of it. Context data has no option, so it stays
- * visible, and everything is visible while Hide is off.
+ * How Hide treats each data class under the organization's settings, as `DATA_CLASS_REGISTRY` maps them: a class
+ * follows the option that covers it, and "Sensitive fields only" narrows only the classes it applies to (payloads and
+ * step results), hiding all of any other. Context data has no option, so it stays visible, and everything is visible
+ * while Hide is off.
  */
 export function resolveHideModes(settings: DataPrivacySettings): Record<DataClassEnum, HideMode> {
   const { hide } = settings;
@@ -87,12 +61,18 @@ export function resolveHideModes(settings: DataPrivacySettings): Record<DataClas
     subscriber: hide.subscriber ? 'all' : 'visible',
   };
 
-  const entries = Object.entries(DATA_CLASS_REGISTRY).map(([dataClass, { hiddenBy }]) => [
-    dataClass,
-    hide.enabled && hiddenBy ? optionModes[hiddenBy] : 'visible',
-  ]);
+  const entries = Object.entries(DATA_CLASS_REGISTRY).map(([dataClass, { hiddenBy, sensitiveFieldsOnly }]) => {
+    const mode = hide.enabled && hiddenBy ? optionModes[hiddenBy] : 'visible';
+
+    return [dataClass, mode === 'sensitive' && !sensitiveFieldsOnly ? 'all' : mode];
+  });
 
   return Object.fromEntries(entries) as Record<DataClassEnum, HideMode>;
+}
+
+/** Whether Hide hides any data class, so a caller it covers sees anything masked. */
+export function hidesAnything(modes: Record<DataClassEnum, HideMode>): boolean {
+  return Object.values(modes).some((mode) => mode !== 'visible');
 }
 
 /** Whether a value is one Hide replaced. */
