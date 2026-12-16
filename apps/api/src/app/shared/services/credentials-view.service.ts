@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { FeatureFlagsService } from '@novu/application-generic';
 import { CommunityOrganizationRepository } from '@novu/dal';
 import {
@@ -115,4 +115,13 @@ export function presentSecret(view: CredentialsView, value: string): string {
   }
 
   return view === 'masked' ? maskSecret(value) : MASKED_SECRET_FILL;
+}
+
+/** A mask only ever stands for a stored secret, so a write that still holds one after restoring is rejected. */
+export function assertNoMaskedSecrets(maskedKeys: string[]): void {
+  if (maskedKeys.length > 0) {
+    throw new BadRequestException(
+      `Masked values can't be saved: ${maskedKeys.join(', ')}. Send the full secret instead.`
+    );
+  }
 }

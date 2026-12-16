@@ -48,7 +48,12 @@ export class GetChannelConnectionResponseDto {
   @ApiProperty({ type: WorkspaceDto })
   workspace: WorkspaceDto;
 
-  @ApiProperty({ type: AuthDto })
+  @ApiProperty({
+    type: AuthDto,
+    description:
+      'The connection auth. `accessToken` is returned in full, masked to its first and last characters, or as a run ' +
+      'of "•" alone, depending on the caller. Send a masked value back on update to keep the stored auth.',
+  })
   auth: AuthDto;
 
   @ApiProperty({

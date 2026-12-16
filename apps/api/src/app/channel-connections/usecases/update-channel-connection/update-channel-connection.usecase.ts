@@ -1,5 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { encryptChannelConnectionAuth, InstrumentUsecase } from '@novu/application-generic';
+import {
+  decryptChannelConnectionAuth,
+  encryptChannelConnectionAuth,
+  InstrumentUsecase,
+} from '@novu/application-generic';
 import {
   ChannelConnectionEntity,
   ChannelConnectionRepository,
@@ -8,7 +12,8 @@ import {
   IntegrationEntity,
   IntegrationRepository,
 } from '@novu/dal';
-import { ChannelEndpointType, ENDPOINT_TYPES } from '@novu/shared';
+import { ChannelEndpointType, ENDPOINT_TYPES, isMaskedSecret, MASKED_SECRET_FILL, maskSecret } from '@novu/shared';
+import { assertNoMaskedSecrets } from '../../../shared/services/credentials-view.service';
 import { AuthDto } from '../../dtos/shared.dto';
 import { validateAndNormalizeConnectionAuth } from '../channel-connection.utils';
 import { UpdateChannelConnectionCommand } from './update-channel-connection.command';
@@ -29,7 +34,7 @@ export class UpdateChannelConnection {
     const targetIntegration = command.integrationIdentifier
       ? await this.findIntegration(command, command.integrationIdentifier)
       : undefined;
-    const auth = await this.resolveAuth(command, targetIntegration);
+    const auth = await this.resolveAuth(command, await this.restoreMaskedAuth(command), targetIntegration);
     if (!targetIntegration) {
       return this.updateChannelConnection(command, auth);
     }
@@ -45,21 +50,49 @@ export class UpdateChannelConnection {
   }
 
   /**
+   * Clients see a stored access token only as a mask, and send the mask back to keep it: the fill or the stored
+   * token's own mask keeps the stored auth as a whole (with its refresh token and expiry), and any other mask can't
+   * be saved. Only reads the connection when a mask is sent; the OAuth callbacks always send real tokens.
+   */
+  private async restoreMaskedAuth(command: UpdateChannelConnectionCommand): Promise<AuthDto> {
+    const { accessToken } = command.auth;
+    if (!isMaskedSecret(accessToken)) {
+      return command.auth;
+    }
+
+    const storedAuth = decryptChannelConnectionAuth((await this.findConnection(command)).auth);
+    const isStoredTokenMask =
+      !!storedAuth?.accessToken &&
+      (accessToken === MASKED_SECRET_FILL || accessToken === maskSecret(storedAuth.accessToken));
+    assertNoMaskedSecrets(isStoredTokenMask ? [] : ['auth.accessToken']);
+
+    return storedAuth;
+  }
+
+  /**
    * Validates rotating auth against the integration the connection will belong to before persisting.
    * Only does the extra lookups when a `refreshToken` is present.
    */
   private async resolveAuth(
     command: UpdateChannelConnectionCommand,
+    auth: AuthDto,
     targetIntegration: IntegrationEntity | undefined
   ): Promise<AuthDto> {
-    if (!command.auth.refreshToken) {
-      return command.auth;
+    if (!auth.refreshToken) {
+      return auth;
     }
 
     if (targetIntegration) {
-      return validateAndNormalizeConnectionAuth(command.auth, targetIntegration);
+      return validateAndNormalizeConnectionAuth(auth, targetIntegration);
     }
 
+    const connection = await this.findConnection(command);
+    const integration = await this.findIntegration(command, connection.integrationIdentifier);
+
+    return validateAndNormalizeConnectionAuth(auth, integration);
+  }
+
+  private async findConnection(command: UpdateChannelConnectionCommand): Promise<ChannelConnectionEntity> {
     const connection = await this.channelConnectionRepository.findOne({
       identifier: command.identifier,
       _organizationId: command.organizationId,
@@ -71,9 +104,7 @@ export class UpdateChannelConnection {
       throw new NotFoundException(`Channel connection with identifier "${command.identifier}" not found`);
     }
 
-    const integration = await this.findIntegration(command, connection.integrationIdentifier);
-
-    return validateAndNormalizeConnectionAuth(command.auth, integration);
+    return connection;
   }
 
   private async findIntegration(
