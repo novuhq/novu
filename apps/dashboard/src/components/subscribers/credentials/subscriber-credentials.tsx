@@ -6,7 +6,7 @@ import { ExternalToast } from 'sonner';
 import type { ChannelEndpointPayload } from '@/api/channel-endpoints';
 import type { SubscriberCredentialsProviderId } from '@/api/subscriber-credentials';
 import { ConfirmationModal } from '@/components/confirmation-modal';
-import { useHiddenData } from '@/components/data-privacy/hooks/use-hidden-data';
+import { useHidesDataClass } from '@/components/data-privacy/hooks/use-hides-data-class';
 import { InlineToast } from '@/components/primitives/inline-toast';
 import { Separator } from '@/components/primitives/separator';
 import { Skeleton } from '@/components/primitives/skeleton';
@@ -71,7 +71,7 @@ export function SubscriberCredentials({
 }: SubscriberCredentialsProps) {
   // Credentials Hide hides from the member only read: no add, edit or delete. Each card that got a masked value draws
   // hidden whatever this says while the settings load.
-  const isCredentialsHidden = useHiddenData().modes[DataClassEnum.SUBSCRIBER_CREDENTIALS] !== 'visible';
+  const isCredentialsHidden = useHidesDataClass(DataClassEnum.SUBSCRIBER_CREDENTIALS);
   const readOnly = readOnlyProp || isCredentialsHidden;
   const { currentEnvironment } = useEnvironment();
   const isToolChannelEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_TOOL_CHANNEL_ENABLED);

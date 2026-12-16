@@ -1,14 +1,14 @@
-import { DirectionEnum } from '@novu/shared';
+import { DataClassEnum, DirectionEnum } from '@novu/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useHidesDataClass } from '@/components/data-privacy/hooks/use-hides-data-class';
 import { useEnvironment } from '@/context/environment/hooks';
 import { getPersistedPageSize, usePersistedPageSize } from '@/hooks/use-persisted-page-size';
 import { QueryKeys } from '@/utils/query-keys';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { useDebounce } from '../../../hooks/use-debounce';
 import { withoutHiddenSearch } from '../utils';
-import { useHidesSubscriberDetails } from './use-hides-subscriber-details';
 
 const SUBSCRIBERS_TABLE_ID = 'subscribers-list';
 
@@ -66,7 +66,7 @@ export function useSubscribersUrlState(props: UseSubscribersUrlStateProps = {}):
   });
   const { currentEnvironment } = useEnvironment();
   const location = useLocation();
-  const hidesSubscriberDetails = useHidesSubscriberDetails();
+  const hidesSubscriberDetails = useHidesDataClass(DataClassEnum.SUBSCRIBER_PROFILE);
   const filterValues = useMemo(() => {
     const values = {
       email: searchParams.get('email') || '',

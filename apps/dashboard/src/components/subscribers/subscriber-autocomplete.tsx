@@ -1,4 +1,4 @@
-import { ISubscriberResponseDto, isHiddenValue } from '@novu/shared';
+import { DataClassEnum, ISubscriberResponseDto, isHiddenValue } from '@novu/shared';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IconType } from 'react-icons';
@@ -7,13 +7,13 @@ import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
 import { HIDDEN_SEARCH_TOOLTIP } from '@/components/data-privacy/hidden-data-copy';
 import { isSubscriberProfileHidden } from '@/components/data-privacy/hidden-subscriber';
 import { HiddenValue } from '@/components/data-privacy/hidden-value';
+import { useHidesDataClass } from '@/components/data-privacy/hooks/use-hides-data-class';
 import { DataPrivacyTooltipContent } from '@/components/settings/data-privacy-info';
 import { cn } from '@/utils/ui';
 import { Autocomplete, AutocompleteItem } from '../primitives/autocomplete';
 import { Avatar, AvatarFallback, AvatarImage } from '../primitives/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../primitives/select';
 import { Tooltip, TooltipTrigger } from '../primitives/tooltip';
-import { useHidesSubscriberDetails } from './hooks/use-hides-subscriber-details';
 import { SearchField, useSubscriberSearch } from './hooks/use-subscriber-search';
 
 interface SubscriberAutocompleteItem extends AutocompleteItem, ISubscriberResponseDto {
@@ -57,7 +57,7 @@ export function SubscriberAutocomplete({
   const [hasInteracted, setHasInteracted] = useState(false);
 
   // Hide refuses searching hidden values for the member, so the field stays on the subscriber ID.
-  const isSearchLocked = useHidesSubscriberDetails();
+  const isSearchLocked = useHidesDataClass(DataClassEnum.SUBSCRIBER_PROFILE);
   // Use external search field if provided, otherwise use internal state
   const searchField = isSearchLocked ? 'subscriberId' : externalSearchField || internalSearchField;
 

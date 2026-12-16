@@ -1,6 +1,6 @@
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema';
 import { PatchSubscriberRequestDto, SubscriberResponseDto } from '@novu/api/models/components';
-import { HIDDEN_VALUE, isHiddenValue } from '@novu/shared';
+import { DataClassEnum, HIDDEN_VALUE, isHiddenValue } from '@novu/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { loadLanguage } from '@uiw/codemirror-extensions-langs';
 import { type ComponentPropsWithoutRef, forwardRef, useEffect, useState } from 'react';
@@ -13,10 +13,10 @@ import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
 import { HiddenBlock } from '@/components/data-privacy/hidden-block';
 import { HIDDEN_VALUE_TOOLTIP } from '@/components/data-privacy/hidden-data-copy';
 import { isSubscriberProfileHidden } from '@/components/data-privacy/hidden-subscriber';
+import { useHidesDataClass } from '@/components/data-privacy/hooks/use-hides-data-class';
 import { isWholeBlock, type WithRedaction } from '@/components/data-privacy/redaction-note';
 import { LocaleSelect } from '@/components/primitives/locale-select';
 import { PhoneInput } from '@/components/primitives/phone-input';
-import { useHidesSubscriberDetails } from '@/components/subscribers/hooks/use-hides-subscriber-details';
 import { useSubscribersNavigate } from '@/components/subscribers/hooks/use-subscribers-navigate';
 import { useSubscribersUrlState } from '@/components/subscribers/hooks/use-subscribers-url-state';
 import { useDeleteSubscriber } from '@/hooks/use-delete-subscriber';
@@ -91,7 +91,7 @@ const createDefaultSubscriberValues = (subscriber: SubscriberResponseDto) => ({
 export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
   const { subscriber, readOnly = false, onCloseDrawer, closeOnSave = false, focusField, onFocusHandled } = props;
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const hidesSubscriberDetails = useHidesSubscriberDetails();
+  const hidesSubscriberDetails = useHidesDataClass(DataClassEnum.SUBSCRIBER_PROFILE);
   const isProfileHidden = isSubscriberProfileHidden(subscriber);
   const isDataHidden = isWholeBlock(subscriber.redaction, 'data');
   // The response decides too, as the member's settings may still be loading: a masked value is never sent back.

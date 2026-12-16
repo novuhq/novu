@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { getAgentsListQueryKey, listAgents } from '@/api/agents';
 import { HIDDEN_SEARCH_TOOLTIP } from '@/components/data-privacy/hidden-data-copy';
-import { useHiddenData } from '@/components/data-privacy/hooks/use-hidden-data';
+import { useHidesDataClass } from '@/components/data-privacy/hooks/use-hides-data-class';
 import { requireEnvironment, useEnvironment } from '@/context/environment/hooks';
 import { useConversationalProviders } from '@/hooks/use-conversational-providers';
 import { useDebouncedForm } from '@/hooks/use-debounced-form';
@@ -45,7 +45,7 @@ export function ConversationFilters({
   const has = useHasPermission();
   const canReadAgents = has({ permission: PermissionsEnum.AGENT_READ });
   // No conversation message filter exists; the locked chip only tells members Hide restricts why they can't have one.
-  const isConversationContentHidden = useHiddenData().modes[DataClassEnum.CONVERSATION_CONTENT] !== 'visible';
+  const isConversationContentHidden = useHidesDataClass(DataClassEnum.CONVERSATION_CONTENT);
   const conversationalProviders = useConversationalProviders();
   const providerOptions = useMemo(() => buildProviderFilterOptions(conversationalProviders), [conversationalProviders]);
 
