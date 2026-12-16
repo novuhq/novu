@@ -10,6 +10,9 @@ import type { IChannelSettings } from '@novu/shared';
 
 type SubscriberScope = { environmentId: string; organizationId: string; subscriberId: string };
 
+/** The one repository read the guards make. */
+type StoredSubscribers = Pick<SubscriberRepository, 'findOne'>;
+
 /** A channel as a write names it: the provider, and the integration when the write says which one. */
 type ChannelWrite = { providerId: string };
 
@@ -36,7 +39,7 @@ export function assertNoHiddenValues(request: RedactionRequest, body: Redactable
 export async function restoreHiddenSubscriberFields<T extends object>(
   request: RedactionRequest,
   body: T,
-  subscriberRepository: SubscriberRepository,
+  subscriberRepository: StoredSubscribers,
   scope: SubscriberScope
 ): Promise<T> {
   if (!sentHiddenValues(request, body)) {
@@ -58,7 +61,7 @@ export async function restoreHiddenSubscriberFields<T extends object>(
 export async function restoreHiddenChannelCredentials<T extends ChannelWrite>(
   request: RedactionRequest,
   body: T,
-  subscriberRepository: SubscriberRepository,
+  subscriberRepository: StoredSubscribers,
   scope: SubscriberScope
 ): Promise<T> {
   if (!sentHiddenValues(request, body)) {
@@ -73,7 +76,7 @@ export async function restoreHiddenChannelCredentials<T extends ChannelWrite>(
 }
 
 async function findStoredSubscriber(
-  subscriberRepository: SubscriberRepository,
+  subscriberRepository: StoredSubscribers,
   { environmentId, organizationId, subscriberId }: SubscriberScope
 ): Promise<SubscriberEntity | null> {
   return subscriberRepository.findOne({ _environmentId: environmentId, _organizationId: organizationId, subscriberId });
