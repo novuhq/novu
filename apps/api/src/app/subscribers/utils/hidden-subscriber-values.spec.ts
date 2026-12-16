@@ -1,14 +1,7 @@
-import { BadRequestException } from '@nestjs/common';
-import type { RedactionRequest } from '@novu/application-generic';
-import { SubscriberEntity, SubscriberRepository } from '@novu/dal';
-import {
-  ChatProviderIdEnum,
-  createSensitiveFieldMatcher,
-  HIDDEN_VALUE,
-  PushProviderIdEnum,
-  resolveDataPrivacySettings,
-  resolveHideModes,
-} from '@novu/shared';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { buildRedactionPolicy, type RedactionRequest } from '@novu/application-generic';
+import { SubscriberEntity } from '@novu/dal';
+import { ChatProviderIdEnum, HIDDEN_VALUE, PushProviderIdEnum, resolveDataPrivacySettings } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { restoreHiddenChannelCredentials, restoreHiddenSubscriberFields } from './hidden-subscriber-values';
@@ -16,14 +9,8 @@ import { restoreHiddenChannelCredentials, restoreHiddenSubscriberFields } from '
 // Which callers are checked and the create refusal are the shared guard's (application-generic hidden-values.spec.ts).
 
 const H = HIDDEN_VALUE;
-const SCOPE = { environmentId: 'env-1', organizationId: 'org-1', subscriberId: 'user-123' };
-
 const restricted: RedactionRequest = {
-  redactionPolicy: {
-    restricted: true,
-    modes: resolveHideModes(resolveDataPrivacySettings({ hide: { enabled: true } })),
-    matcher: createSensitiveFieldMatcher([]),
-  },
+  redactionPolicy: buildRedactionPolicy(resolveDataPrivacySettings({ hide: { enabled: true } })),
 };
 
 function storedSubscriber(): SubscriberEntity {
@@ -50,11 +37,9 @@ function storedSubscriber(): SubscriberEntity {
   });
 }
 
-function repositoryReturning(stored: SubscriberEntity | null) {
-  const repository = sinon.createStubInstance(SubscriberRepository);
-  repository.findOne.resolves(stored);
-
-  return repository;
+/** The route's GET use case, as the guards call it. */
+function loading(stored: SubscriberEntity) {
+  return sinon.stub<[], Promise<SubscriberEntity>>().resolves(stored);
 }
 
 async function expectBadRequest(promise: Promise<unknown>, message: string): Promise<void> {
@@ -74,13 +59,10 @@ describe('Hidden subscriber values on writes', () => {
 
   describe('restoreHiddenSubscriberFields', () => {
     it('restores each hidden value a restricted caller sent from the stored subscriber, keeping their changes', async () => {
-      const repository = repositoryReturning(storedSubscriber());
-
       const restored = await restoreHiddenSubscriberFields(
         restricted,
         { firstName: 'Augusta', lastName: H, phone: H, data: { plan: H, region: 'us' } },
-        repository,
-        SCOPE
+        loading(storedSubscriber())
       );
 
       expect(restored).to.deep.equal({
@@ -91,28 +73,22 @@ describe('Hidden subscriber values on writes', () => {
       });
     });
 
-    it('reads the stored subscriber by environment, organization and subscriber ID', async () => {
-      const repository = repositoryReturning(storedSubscriber());
+    it('reads the stored subscriber once, and only when a restricted caller sent a hidden value', async () => {
+      const masked = loading(storedSubscriber());
+      const unmasked = loading(storedSubscriber());
 
-      await restoreHiddenSubscriberFields(restricted, { email: H }, repository, SCOPE);
+      await restoreHiddenSubscriberFields(restricted, { email: H, phone: H }, masked);
+      await restoreHiddenSubscriberFields(restricted, { email: 'augusta@example.com' }, unmasked);
 
-      expect(
-        repository.findOne.calledOnceWithExactly({
-          _environmentId: 'env-1',
-          _organizationId: 'org-1',
-          subscriberId: 'user-123',
-        })
-      ).to.be.true;
+      expect(masked.calledOnce).to.be.true;
+      expect(unmasked.called).to.be.false;
     });
 
     it('restores channel credentials from the stored channel of the same provider, whatever its position', async () => {
-      const repository = repositoryReturning(storedSubscriber());
-
       const restored = await restoreHiddenSubscriberFields(
         restricted,
         { channels: [{ providerId: PushProviderIdEnum.FCM, credentials: { deviceTokens: [H, 'token-c'] } }] },
-        repository,
-        SCOPE
+        loading(storedSubscriber())
       );
 
       expect(restored.channels).to.deep.equal([
@@ -120,11 +96,15 @@ describe('Hidden subscriber values on writes', () => {
       ]);
     });
 
-    it('refuses every hidden value when the subscriber is not found', async () => {
-      await expectBadRequest(
-        restoreHiddenSubscriberFields(restricted, { email: H }, repositoryReturning(null), SCOPE),
-        "Hidden values can't be saved: email. Leave hidden fields out."
-      );
+    it('answers a hidden value for a subscriber that is not found with the GET use case’s 404', async () => {
+      const missing = sinon.stub<[], Promise<SubscriberEntity>>().rejects(new NotFoundException('not found'));
+
+      try {
+        await restoreHiddenSubscriberFields(restricted, { email: H }, missing);
+        expect.fail('Expected a 404');
+      } catch (error) {
+        expect(error).to.be.instanceOf(NotFoundException);
+      }
     });
   });
 
@@ -133,8 +113,7 @@ describe('Hidden subscriber values on writes', () => {
       const restored = await restoreHiddenChannelCredentials(
         restricted,
         { providerId: ChatProviderIdEnum.Slack, credentials: { webhookUrl: H } },
-        repositoryReturning(storedSubscriber()),
-        SCOPE
+        loading(storedSubscriber())
       );
 
       expect(restored).to.deep.equal({
@@ -155,8 +134,7 @@ describe('Hidden subscriber values on writes', () => {
         restoreHiddenChannelCredentials(
           restricted,
           { providerId: ChatProviderIdEnum.Slack, credentials: { webhookUrl: H } },
-          repositoryReturning(stored),
-          SCOPE
+          loading(stored)
         ),
         "Hidden values can't be saved: credentials.webhookUrl. Leave hidden fields out."
       );
@@ -167,8 +145,7 @@ describe('Hidden subscriber values on writes', () => {
         restoreHiddenChannelCredentials(
           restricted,
           { providerId: ChatProviderIdEnum.Discord, credentials: { webhookUrl: H } },
-          repositoryReturning(storedSubscriber()),
-          SCOPE
+          loading(storedSubscriber())
         ),
         "Hidden values can't be saved: credentials.webhookUrl. Leave hidden fields out."
       );

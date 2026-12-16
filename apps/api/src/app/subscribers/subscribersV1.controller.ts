@@ -33,7 +33,6 @@ import {
   UpdateSubscriberChannelRequestDto,
   UpdateSubscriberCommand,
 } from '@novu/application-generic';
-import { SubscriberRepository } from '@novu/dal';
 import {
   ApiRateLimitCategoryEnum,
   ApiRateLimitCostEnum,
@@ -150,8 +149,7 @@ export class SubscribersV1Controller {
     private chatOauthCallbackUsecase: ChatOauthCallback,
     private chatOauthUsecase: ChatOauth,
     private deleteSubscriberCredentialsUsecase: DeleteSubscriberCredentials,
-    private markAllMessagesAsUsecase: MarkAllMessagesAs,
-    private subscriberRepository: SubscriberRepository
+    private markAllMessagesAsUsecase: MarkAllMessagesAs
   ) {}
 
   @Get('')
@@ -294,11 +292,9 @@ export class SubscribersV1Controller {
     @Param('subscriberId') subscriberId: string,
     @Body() body: UpdateSubscriberRequestDto
   ): Promise<SubscriberResponseDto> {
-    const update = await restoreHiddenSubscriberFields(request, body, this.subscriberRepository, {
-      environmentId: user.environmentId,
-      organizationId: user.organizationId,
-      subscriberId,
-    });
+    const update = await restoreHiddenSubscriberFields(request, body, () =>
+      this.getStoredSubscriber(user, subscriberId)
+    );
 
     return await this.updateSubscriberUsecase.execute(
       UpdateSubscriberCommand.create({
@@ -335,11 +331,9 @@ export class SubscribersV1Controller {
     @Param('subscriberId') subscriberId: string,
     @Body() body: UpdateSubscriberChannelRequestDto
   ): Promise<SubscriberResponseDto> {
-    const channel = await restoreHiddenChannelCredentials(request, body, this.subscriberRepository, {
-      environmentId: user.environmentId,
-      organizationId: user.organizationId,
-      subscriberId,
-    });
+    const channel = await restoreHiddenChannelCredentials(request, body, () =>
+      this.getStoredSubscriber(user, subscriberId)
+    );
 
     return await this.updateSubscriberChannelUsecase.execute(
       UpdateSubscriberChannelCommand.create({
@@ -374,11 +368,9 @@ export class SubscribersV1Controller {
     @Param('subscriberId') subscriberId: string,
     @Body() body: UpdateSubscriberChannelRequestDto
   ): Promise<SubscriberResponseDto> {
-    const channel = await restoreHiddenChannelCredentials(request, body, this.subscriberRepository, {
-      environmentId: user.environmentId,
-      organizationId: user.organizationId,
-      subscriberId,
-    });
+    const channel = await restoreHiddenChannelCredentials(request, body, () =>
+      this.getStoredSubscriber(user, subscriberId)
+    );
 
     return await this.updateSubscriberChannelUsecase.execute(
       UpdateSubscriberChannelCommand.create({
@@ -932,5 +924,16 @@ export class SubscribersV1Controller {
     }
 
     return paramArray;
+  }
+
+  /** The stored subscriber a write guard restores hidden values from, as `GET /v1/subscribers/:subscriberId` reads it. */
+  private getStoredSubscriber(user: UserSessionData, subscriberId: string) {
+    return this.getSubscriberUseCase.execute(
+      GetSubscriberCommand.create({
+        environmentId: user.environmentId,
+        organizationId: user.organizationId,
+        subscriberId,
+      })
+    );
   }
 }

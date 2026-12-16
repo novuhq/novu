@@ -29,7 +29,6 @@ import {
   SubscriberResponseDtoRedactor,
   UserSession,
 } from '@novu/application-generic';
-import { SubscriberRepository } from '@novu/dal';
 import {
   ApiRateLimitCategoryEnum,
   ButtonTypeEnum,
@@ -150,8 +149,7 @@ export class SubscribersController {
     private updateAllNotificationsUsecase: UpdateAllNotifications,
     private deleteAllNotificationsUsecase: DeleteAllNotifications,
     private featureFlagsService: FeatureFlagsService,
-    private createSubscriberTokenUsecase: CreateSubscriberToken,
-    private subscriberRepository: SubscriberRepository
+    private createSubscriberTokenUsecase: CreateSubscriberToken
   ) {}
 
   @Get('')
@@ -287,11 +285,15 @@ export class SubscribersController {
     @Param('subscriberId') subscriberId: string,
     @Body() body: PatchSubscriberRequestDto
   ): Promise<SubscriberResponseDto> {
-    const patch = await restoreHiddenSubscriberFields(request, body, this.subscriberRepository, {
-      environmentId: user.environmentId,
-      organizationId: user.organizationId,
-      subscriberId,
-    });
+    const patch = await restoreHiddenSubscriberFields(request, body, () =>
+      this.getSubscriberUsecase.execute(
+        GetSubscriberCommand.create({
+          environmentId: user.environmentId,
+          organizationId: user.organizationId,
+          subscriberId,
+        })
+      )
+    );
 
     return await this.patchSubscriberUsecase.execute(
       PatchSubscriberCommand.create({
