@@ -1,4 +1,4 @@
-import type { CopilotSwitches, IEnvironment, UpdateExternalOrganizationDto } from '@novu/shared';
+import type { CopilotSwitches, DataPrivacySettings, IEnvironment, UpdateExternalOrganizationDto } from '@novu/shared';
 import { get, patch, post } from './api.client';
 
 export type GetOrganizationSettingsDto = {
@@ -81,6 +81,35 @@ export async function getCopilotPreviousUse({
   signal?: AbortSignal;
 }): Promise<{ data: { hasUsedPreviousCopilot: boolean } }> {
   return get('/organizations/settings/copilot/previous-use', { environment, signal });
+}
+
+/** What a save changes. The API merges it onto the saved settings. */
+export type DataPrivacySettingsChanges = {
+  hide?: Partial<DataPrivacySettings['hide']>;
+  filter?: Partial<DataPrivacySettings['filter']>;
+  sensitiveFields?: string[];
+};
+
+/** For every member. The API refuses organizations where Data privacy isn't usable, RBAC off included. */
+export async function getDataPrivacySettings({
+  environment,
+  signal,
+}: {
+  environment: IEnvironment;
+  signal?: AbortSignal;
+}): Promise<{ data: DataPrivacySettings }> {
+  return get('/organizations/settings/data-privacy', { environment, signal });
+}
+
+/** Owners and Admins only. */
+export async function updateDataPrivacySettings({
+  data,
+  environment,
+}: {
+  data: DataPrivacySettingsChanges;
+  environment: IEnvironment;
+}): Promise<{ data: DataPrivacySettings }> {
+  return patch('/organizations/settings/data-privacy', { environment, body: data });
 }
 
 // Writes onboarding metadata (e.g. productUseCases) onto the external (Clerk) organization

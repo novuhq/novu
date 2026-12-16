@@ -22,6 +22,9 @@ jobs:
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
 
   find-flags:
+    permissions:
+      contents: read
+      pull-requests: write
     runs-on: blacksmith-4vcpu-ubuntu-2404
     name: Find LaunchDarkly feature flags in diff
     # Skip on fork PRs: `LD_ACCESS_TOKEN` is unavailable, so LaunchDarkly's
@@ -504,6 +507,11 @@ jobs:
       - uses: ./.github/actions/validate-openapi
 
   test_e2e_api:
+    permissions:
+      contents: read
+      packages: write
+      deployments: write
+      id-token: write
     name: E2E test API
     needs: [get-affected]
     # Runs when the API side is affected; see the "Plan test jobs" step in get-affected.

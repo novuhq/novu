@@ -1,6 +1,8 @@
 import { Inject } from '@nestjs/common';
+import { runWithAuditRequestOrigin } from '@novu/application-generic';
 import { Client, NovuHandler, NovuRequestHandler } from '@novu/framework/nest';
 import type { Request, Response } from 'express';
+import { readAgentTurnOrigin } from '../novu-agents-bridge/agent-turn-origin';
 import { NovuAgentsBridgeService } from '../novu-agents-bridge/novu-agents-bridge.service';
 
 /*
@@ -54,6 +56,7 @@ export class NovuCopilotBridgeClient {
       response: Response
     ) => void | Promise<void>;
 
-    await bridgeHandler(req, res);
+    // As at `/bridge/novu`: the turn's changes are recorded with the person's IP address and browser, never this call's.
+    await runWithAuditRequestOrigin(readAgentTurnOrigin(req.body), () => bridgeHandler(req, res));
   }
 }

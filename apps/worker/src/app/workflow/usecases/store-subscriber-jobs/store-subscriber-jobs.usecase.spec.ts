@@ -26,7 +26,6 @@ function buildJobEntity(overrides: Record<string, unknown> = {}) {
 describe('StoreSubscriberJobs', () => {
   let usecase: StoreSubscriberJobs;
   let jobRepository: { storeJobs: sinon.SinonStub };
-  let stepRunRepository: { createMany: sinon.SinonStub };
   let traceLogRepository: { createStepRun: sinon.SinonStub };
   let addJob: { execute: sinon.SinonStub };
   let bulkCreateExecutionDetails: { execute: sinon.SinonStub };
@@ -34,7 +33,6 @@ describe('StoreSubscriberJobs', () => {
 
   beforeEach(() => {
     jobRepository = { storeJobs: sinon.stub() };
-    stepRunRepository = { createMany: sinon.stub().resolves() };
     traceLogRepository = { createStepRun: sinon.stub().resolves() };
     addJob = { execute: sinon.stub().resolves() };
     bulkCreateExecutionDetails = { execute: sinon.stub().resolves() };
@@ -44,7 +42,6 @@ describe('StoreSubscriberJobs', () => {
       addJob as never,
       jobRepository as never,
       bulkCreateExecutionDetails as never,
-      stepRunRepository as never,
       traceLogRepository as never,
       stepRunV2Writer as never
     );
@@ -137,13 +134,13 @@ describe('StoreSubscriberJobs', () => {
     expect(trace.step_run_type).to.equal(StepTypeEnum.PUSH);
   });
 
-  it('calls stepRunRepository.createMany before emitting traces', async () => {
+  it('writes step_runs_v2 before emitting traces', async () => {
     const job = buildJobEntity();
     jobRepository.storeJobs.resolves([job]);
 
     const callOrder: string[] = [];
-    stepRunRepository.createMany.callsFake(async () => {
-      callOrder.push('createMany');
+    stepRunV2Writer.writeMany.callsFake(() => {
+      callOrder.push('writeMany');
     });
     traceLogRepository.createStepRun.callsFake(async () => {
       callOrder.push('createStepRun');
@@ -156,7 +153,7 @@ describe('StoreSubscriberJobs', () => {
       jobs: [job],
     } as never);
 
-    expect(callOrder[0]).to.equal('createMany');
+    expect(callOrder[0]).to.equal('writeMany');
     expect(callOrder[1]).to.equal('createStepRun');
   });
 

@@ -11,6 +11,11 @@ env:
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
   deploy_web_eu:
+    permissions:
+      contents: read
+      packages: write
+      deployments: write
+      id-token: write
     uses: ./.github/workflows/reusable-web-deploy.yml
     with:
       environment: Production
@@ -33,6 +38,11 @@ jobs:
     secrets: inherit
 
   deploy_web_us:
+    permissions:
+      contents: read
+      packages: write
+      deployments: write
+      id-token: write
     uses: ./.github/workflows/reusable-web-deploy.yml
     with:
       environment: Production

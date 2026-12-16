@@ -103,8 +103,6 @@ export enum FeatureFlagsKeysEnum {
   IS_INBOUND_WEBHOOKS_ENABLED = 'IS_INBOUND_WEBHOOKS_ENABLED',
   IS_INBOUND_WEBHOOK_ATTACHMENT_URLS_ENABLED = 'IS_INBOUND_WEBHOOK_ATTACHMENT_URLS_ENABLED',
   IS_INBOUND_WEBHOOKS_CONFIGURATION_ENABLED = 'IS_INBOUND_WEBHOOKS_CONFIGURATION_ENABLED',
-  IS_STEP_RUN_LOGS_READ_ENABLED = 'IS_STEP_RUN_LOGS_READ_ENABLED',
-  IS_STEP_RUN_LOGS_WRITE_ENABLED = 'IS_STEP_RUN_LOGS_WRITE_ENABLED',
   /** Per-environment write of every job status change to ClickHouse `step_runs_v2`. Cloud only, default false. */
   IS_STEP_RUNS_V2_WRITE_ENABLED = 'IS_STEP_RUNS_V2_WRITE_ENABLED',
   /**
@@ -120,11 +118,7 @@ export enum FeatureFlagsKeysEnum {
    * with a provided status skip the jobs read. Default false.
    */
   IS_FINISHED_JOB_READS_DISABLED = 'IS_FINISHED_JOB_READS_DISABLED',
-  IS_WORKFLOW_RUN_LOGS_WRITE_ENABLED = 'IS_WORKFLOW_RUN_LOGS_WRITE_ENABLED',
-  IS_WORKFLOW_RUN_LOGS_READ_ENABLED = 'IS_WORKFLOW_RUN_LOGS_READ_ENABLED',
   IS_WORKFLOW_RUN_TRACES_WRITE_ENABLED = 'IS_WORKFLOW_RUN_TRACES_WRITE_ENABLED',
-  IS_WORKFLOW_RUN_PAGE_MIGRATION_ENABLED = 'IS_WORKFLOW_RUN_PAGE_MIGRATION_ENABLED',
-  IS_WORKFLOW_RUN_COUNT_ENABLED = 'IS_WORKFLOW_RUN_COUNT_ENABLED',
   IS_DELIVERY_LIFECYCLE_TRANSITION_ENABLED = 'IS_DELIVERY_LIFECYCLE_TRANSITION_ENABLED',
   IS_EXECUTION_DETAILS_CLICKHOUSE_ONLY_ENABLED = 'IS_EXECUTION_DETAILS_CLICKHOUSE_ONLY_ENABLED',
   IS_GET_PREFERENCES_DISABLED = 'IS_GET_PREFERENCES_DISABLED',
@@ -335,6 +329,14 @@ export enum FeatureFlagsKeysEnum {
    */
   IS_AGENT_INBOX_NEW_ONBOARDING_ENABLED = 'IS_AGENT_INBOX_NEW_ONBOARDING_ENABLED',
   /**
+   * Organization-scoped, Novu Cloud only: the onboarding a new organization gets right after sign-up, where the
+   * user's own coding agent sets up workflows and `<Inbox />` from one prompt and the dashboard shows its progress
+   * until the first notification is delivered. Off keeps today's onboarding. Organizations that already finished
+   * onboarding are not affected. Create the boolean in LaunchDarkly; self-hosted deployments ignore this flag.
+   * Default off.
+   */
+  IS_AGENT_SETUP_ONBOARDING_ENABLED = 'IS_AGENT_SETUP_ONBOARDING_ENABLED',
+  /**
    * Organization-scoped: short-lived subscriber tokens signed by Novu (ES256) for the browser components, accepted
    * alongside `subscriberHash`. Create the boolean in LaunchDarkly for cloud, or set
    * `IS_SUBSCRIBER_TOKENS_ENABLED=true` for the API when self-hosted. Default off.
@@ -433,6 +435,13 @@ export enum FeatureFlagsKeysEnum {
    * `VITE_IS_AUDIT_LOGS_ENABLED=true` (dashboard). Default off.
    */
   IS_AUDIT_LOGS_ENABLED = 'IS_AUDIT_LOGS_ENABLED',
+  /**
+   * Shows the Data privacy section in Organization settings and lets Owners and Admins turn on Hide and Filter, for an
+   * organization whose plan includes Data privacy and that has RBAC on. Organization-scoped. Create the boolean in
+   * LaunchDarkly for cloud and make it available to client-side SDKs. Self-hosted Enterprise, set
+   * `IS_DATA_PRIVACY_ENABLED=true` (API) and `VITE_IS_DATA_PRIVACY_ENABLED=true` (dashboard). Default off.
+   */
+  IS_DATA_PRIVACY_ENABLED = 'IS_DATA_PRIVACY_ENABLED',
 }
 
 export type FeatureFlags = {

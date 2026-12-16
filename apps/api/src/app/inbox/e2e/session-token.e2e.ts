@@ -19,9 +19,9 @@ import { expect } from 'chai';
 import jwt, { JwtPayload } from 'jsonwebtoken';
 import { startTelegramApiStub } from '../../agents/e2e/helpers/telegram-api-stub';
 import { NovuTokens } from '../../shared/services/novu-tokens.service';
-import { SubscriberSessionAuthStatsService } from '../../shared/services/subscriber-session-auth-stats.service';
 import { integrationTelegramLinkScope } from '../../telegram-linking/telegram-link-scope';
 import { TelegramStartCodeService } from '../../telegram-linking/telegram-start-code.service';
+import { sessionCounts } from './session-counts.helpers';
 
 const integrationRepository = new IntegrationRepository();
 const subscriberRepository = new SubscriberRepository();
@@ -516,9 +516,7 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
     );
     expect(res.status).to.equal(201);
 
-    const counts = await testServer
-      .getService(SubscriberSessionAuthStatsService)
-      .countLastDays(session.environment._id, 2);
+    const counts = await sessionCounts(session.environment._id);
     expect(counts).to.deep.include({
       authMethod: SubscriberSessionAuthMethodEnum.TOKEN,
       client: '@novu/js@3.16.0',

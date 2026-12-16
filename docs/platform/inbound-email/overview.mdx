@@ -129,6 +129,14 @@ See [Agents and providers - Email](/agents/get-started/agents-and-providers) and
 
 On the domain detail page, open a route and use **Send test** to simulate an inbound message. Confirm delivery in **HTTP Logs** (source: `inbound_email`) or on your webhook endpoint.
 
+## Message size limit
+
+Novu accepts inbound messages up to **30 MB**, measured over the whole SMTP message (headers, body, and any encoded attachments). Larger messages are rejected during the SMTP transaction with a permanent `552` error, so the sender's mail server reports the failure and Novu never stores the message.
+
+<Note>
+  On self-hosted deployments, adjust the cap with the `INBOUND_MAIL_MAX_MESSAGE_SIZE_BYTES` environment variable (bytes; default `31457280`).
+</Note>
+
 ## Related
 
 <Columns cols={2}>

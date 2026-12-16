@@ -1,9 +1,14 @@
 import { useState } from 'react';
 import { BsFillInfoCircleFill } from 'react-icons/bs';
+import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
+import { cn } from '@/utils/ui';
 import { EuFlag } from '../icons/flags/eu';
 import { USFlag } from '../icons/flags/us';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../primitives/select';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../primitives/tooltip';
+
+const DATA_RESIDENCY_TOOLTIP =
+  'Novu offers data residency in Europe (Germany) and the United States. Data residency cannot be modified after sign-up.';
 
 const REGION_MAP = {
   US: 'US',
@@ -20,6 +25,7 @@ function getDefaultRegion(): RegionType {
 
 export function RegionPicker() {
   const [selectedRegion] = useState<RegionType>(getDefaultRegion());
+  const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
 
   function handleRegionChange(value: RegionType) {
     switch (value) {
@@ -33,21 +39,34 @@ export function RegionPicker() {
   }
 
   return (
-    <div className="inline-flex w-full items-center justify-center gap-1.5">
-      <div className="text-xs font-medium leading-none text-neutral-400">
-        Data Residency
-        <TooltipProvider delayDuration={100}>
-          <Tooltip>
-            <TooltipTrigger className="ml-1">
-              <BsFillInfoCircleFill className="text-foreground-300 -mt-0.5 inline size-3" />
-            </TooltipTrigger>
-            <TooltipContent>
-              Novu offers data residency in Europe (Germany) and the United States. Data residency cannot be modified
-              after sign-up.
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      </div>
+    <div
+      className={cn(
+        'inline-flex w-full items-center justify-center',
+        isAgentSetupOnboardingEnabled ? 'gap-2' : 'gap-1.5'
+      )}
+    >
+      {isAgentSetupOnboardingEnabled ? (
+        <div className="text-xs font-medium leading-4 text-[#99a0ae]">
+          <TooltipProvider delayDuration={100}>
+            <Tooltip>
+              <TooltipTrigger className="underline decoration-dotted underline-offset-2">Data Residency</TooltipTrigger>
+              <TooltipContent>{DATA_RESIDENCY_TOOLTIP}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
+      ) : (
+        <div className="text-xs font-medium leading-none text-neutral-400">
+          Data Residency
+          <TooltipProvider delayDuration={100}>
+            <Tooltip>
+              <TooltipTrigger className="ml-1">
+                <BsFillInfoCircleFill className="text-foreground-300 -mt-0.5 inline size-3" />
+              </TooltipTrigger>
+              <TooltipContent>{DATA_RESIDENCY_TOOLTIP}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
+      )}
       <div>
         <Select value={selectedRegion} onValueChange={handleRegionChange}>
           <SelectTrigger className="h-[22px] w-16 p-1 pl-1.5 text-[10px] leading-[14px]">

@@ -1,7 +1,7 @@
 import { createSignal, onCleanup, Show } from 'solid-js';
 import type { ConnectionMode } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
-import { useChannelConnection } from '../../api/hooks/useChannelConnection';
+import { isConnectionOnIntegration, useChannelConnection } from '../../api/hooks/useChannelConnection';
 import { useNovu } from '../../context';
 import { createIdentitySwitchEffect } from '../../core/stores/events';
 import { ConnectBlockHint } from '../../helpers/ConnectBlockHint';
@@ -23,6 +23,8 @@ export type SlackConnectButtonProps = {
   /**
    * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token decides the
    * context.
+   * @deprecated Sign in with subscriber tokens and set `context` on `NovuProvider` instead; the connection then uses
+   * the session's context. See https://docs.novu.co/platform/subscriber-tokens/migrate-from-hmac
    */
   context?: Context;
   /**
@@ -33,6 +35,8 @@ export type SlackConnectButtonProps = {
    * authenticated backend — never computed in the browser.
    * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token's context is
    * already verified.
+   * @deprecated Sign in with subscriber tokens (`tokenEndpoint` or `getToken` on `NovuProvider`) instead; the token
+   * signs the context. See https://docs.novu.co/platform/subscriber-tokens/migrate-from-hmac
    */
   contextHash?: string;
   scope?: string[];
@@ -77,8 +81,10 @@ export const SlackConnectButton = (props: SlackConnectButtonProps) => {
   const integrationIdentifier = () => props.integrationIdentifier;
   const resolvedSubscriberId = () => (connectionMode() === 'subscriber' ? subscriberId() : undefined);
 
-  const { connection, loading, disconnect, mutate, generateConnectOAuthUrl } =
-    useChannelConnection(connectionIdentifier);
+  const { connection, loading, disconnect, mutate, generateConnectOAuthUrl } = useChannelConnection(
+    connectionIdentifier,
+    integrationIdentifier
+  );
 
   const [actionLoading, setActionLoading] = createSignal(false);
   const isConnected = () => !!connection();
@@ -118,7 +124,8 @@ export const SlackConnectButton = (props: SlackConnectButtonProps) => {
           return;
         }
 
-        if (response.data) {
+        // Connecting moves a connection with this identifier from another integration here; wait until it has.
+        if (isConnectionOnIntegration(response.data, integrationIdentifier())) {
           stopPolling();
           setActionLoading(false);
           mutate(response.data);

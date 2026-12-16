@@ -1,11 +1,10 @@
-import { Body, Controller, Delete, Param, Post, Req, Scope, ServiceUnavailableException } from '@nestjs/common';
+import { Body, Controller, Delete, Param, Post, Req, Scope } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { FeatureFlagsService, RequirePermissions, ResourceCategory } from '@novu/application-generic';
 import {
   AddressingTypeEnum,
   ApiRateLimitCategoryEnum,
   ApiRateLimitCostEnum,
-  FeatureFlagsKeysEnum,
   PermissionsEnum,
   ResourceEnum,
   TriggerRequestCategoryEnum,
@@ -38,6 +37,7 @@ import { ParseEventRequest, ParseEventRequestMulticastCommand } from './usecases
 import { ProcessBulkTrigger, ProcessBulkTriggerCommand } from './usecases/process-bulk-trigger';
 import { SendTestEmail, SendTestEmailCommand } from './usecases/send-test-email';
 import { TriggerEventToAll, TriggerEventToAllCommand } from './usecases/trigger-event-to-all';
+import { checkTriggerKillSwitch } from './utils/trigger-kill-switch';
 
 @ThrottlerCategory(ApiRateLimitCategoryEnum.TRIGGER)
 @ResourceCategory(ResourceEnum.EVENTS)
@@ -57,20 +57,6 @@ export class EventsController {
     private processBulkTriggerUsecase: ProcessBulkTrigger,
     private featureFlagsService: FeatureFlagsService
   ) {}
-
-  private async checkKillSwitch(user: UserSessionData): Promise<void> {
-    const isKillSwitchEnabled = await this.featureFlagsService.getFlag({
-      key: FeatureFlagsKeysEnum.IS_ORG_KILLSWITCH_FLAG_ENABLED,
-      defaultValue: false,
-      organization: { _id: user.organizationId },
-      environment: { _id: user.environmentId },
-      component: 'trigger',
-    });
-
-    if (isKillSwitchEnabled) {
-      throw new ServiceUnavailableException('Service temporarily unavailable for this organization');
-    }
-  }
 
   @KeylessAccessible()
   @ExternalApiAccessible()
@@ -96,7 +82,7 @@ export class EventsController {
     @Req() req: RequestWithReqId,
     @Body() body: TriggerEventRequestDto
   ): Promise<TriggerEventResponseDto> {
-    await this.checkKillSwitch(user);
+    await checkTriggerKillSwitch(this.featureFlagsService, user);
 
     const result = await this.parseEventRequest.execute(
       ParseEventRequestMulticastCommand.create({
@@ -148,7 +134,7 @@ export class EventsController {
     @Body() body: BulkTriggerEventDto,
     @Req() req: RequestWithReqId
   ): Promise<TriggerEventResponseDto[]> {
-    await this.checkKillSwitch(user);
+    await checkTriggerKillSwitch(this.featureFlagsService, user);
 
     return this.processBulkTriggerUsecase.execute(
       ProcessBulkTriggerCommand.create({
@@ -187,7 +173,7 @@ export class EventsController {
     @Body() body: TriggerEventToAllRequestDto,
     @Req() req: RequestWithReqId
   ): Promise<TriggerEventResponseDto> {
-    await this.checkKillSwitch(user);
+    await checkTriggerKillSwitch(this.featureFlagsService, user);
 
     return this.triggerEventToAll.execute(
       TriggerEventToAllCommand.create({

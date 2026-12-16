@@ -12,16 +12,16 @@ description: "Add an SMS channel provider in Novu to send SMS notifications thro
   others, and ensure compliance with country-specific restrictions for sender IDs (`from`).
 </Note>
 
-1. Go to the Novu Dashboard and click **"Integrations"** on the left sidebar
-2. Click **"Add a provider"**
-3. Locate the **SMS** channel and select the provider you want to use and click **"Next"**
-4. Select for which environment you want to add the Provider
-5. (Optional) Add [integration conditions](/platform/integrations/integration-conditions) if this provider should only send when those rules match.
-6. Click **"Create"**
-7. Add your SMS provider credentials:
+1. Go to the Novu Dashboard and click **Integration Store** on the left sidebar.
+2. Click **Add provider**, or **Add SMS provider** next to the SMS channel.
+3. Select the SMS provider you want to use.
+4. Check the **Environment** at the top of the panel and change it if you want to connect the provider to a different one.
+5. Follow the setup steps for the provider and add its credentials:
    - **From**: Displayed as the sender of the SMS (ensure compliance with local regulations)
    - Provider-specific credentials such as API key / Auth token, Account SID, username, or password
-8. Save the configuration by clicking **"Update"**
+6. Click **Send test SMS**, where the provider supports it, to try the credentials before you save them.
+7. (Optional) Open **Advanced settings** to change the name and identifier, or to add [integration conditions](/platform/integrations/integration-conditions) if this provider should only send when those rules match.
+8. Click **Connect provider**.
 
 </Step>
 

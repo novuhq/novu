@@ -248,6 +248,38 @@ describe('Audit log: webhook endpoints, from Svix operational webhooks #novu-v2'
       expect(event.resource.name).to.equal('https://hooks.acme.com/v2');
     });
 
+    it('records an endpoint URL without the parts that can hold a key, and a change to them alone as changed', async () => {
+      const keys = ['e2e-dd-key-one', 'e2e-dd-key-two', 'siem-e2e', 'e2e-pass'];
+      endpoint.url = 'https://siem-e2e:e2e-pass@http-intake.logs.datadoghq.eu/api/v2/logs?dd-api-key=e2e-dd-key-one';
+      await sendAbout('endpoint.created');
+      endpoint.url = 'https://siem-e2e:e2e-pass@http-intake.logs.datadoghq.eu/api/v2/logs?dd-api-key=e2e-dd-key-two';
+      await sendAbout('endpoint.updated');
+      endpoint.url = 'https://http-intake.logs.datadoghq.com/api/v2/logs?dd-api-key=e2e-dd-key-two';
+      await sendAbout('endpoint.updated');
+
+      const created = await expectOneAuditEvent(session(), AuditActionEnum.WEBHOOK_ENDPOINT_CREATED, keys);
+      expect(created.resource.name).to.equal('https://http-intake.logs.datadoghq.eu/api/v2/logs');
+
+      const updates = await findAuditEvents(session(), AuditActionEnum.WEBHOOK_ENDPOINT_UPDATED);
+      expect(updates).to.have.length(2);
+
+      const [keyChange, hostChange] = updates.sort(
+        (a, b) => new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime()
+      );
+      expect(keyChange.changes).to.deep.equal([{ field: 'url', secret: true }]);
+      expect(hostChange.changes).to.deep.equal([
+        {
+          field: 'url',
+          before: 'https://http-intake.logs.datadoghq.eu/api/v2/logs',
+          after: 'https://http-intake.logs.datadoghq.com/api/v2/logs',
+        },
+      ]);
+      expect(hostChange.resource.name).to.equal('https://http-intake.logs.datadoghq.com/api/v2/logs');
+      for (const update of updates) {
+        expectNoSecretValues(update, keys);
+      }
+    });
+
     it("remembers an environment's endpoints as its portal opens, so a rotation on an older endpoint is told apart", async () => {
       await session().testAgent.get('/v2/outbound-webhooks/portal/token').expect(200);
       signingSecret = ROTATED_SECRET;

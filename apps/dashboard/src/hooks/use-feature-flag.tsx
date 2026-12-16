@@ -74,6 +74,25 @@ export function beginLaunchDarklyIdentify(organizationId: string): () => void {
   };
 }
 
+let identifiedUserId: string | undefined;
+
+/**
+ * As `beginLaunchDarklyIdentify`, for a signed-in user with no active organization (the create organization page),
+ * so flags targeted by user are evaluated before an organization exists.
+ */
+export function beginLaunchDarklyUserIdentify(userId: string): () => void {
+  latestIdentifyRequest += 1;
+  const request = latestIdentifyRequest;
+
+  return () => {
+    if (request !== latestIdentifyRequest || identifiedUserId === userId) return;
+
+    identifiedUserId = userId;
+
+    for (const listener of identifyListeners) listener();
+  };
+}
+
 function subscribeToIdentified(listener: () => void) {
   identifyListeners.add(listener);
 
@@ -93,6 +112,18 @@ export function useLaunchDarklyIdentified(): boolean {
   }
 
   return !!currentOrganization && identifiedId === currentOrganization._id;
+}
+
+/** As `useLaunchDarklyIdentified`, for the signed-in user before they have an organization. */
+export function useLaunchDarklyUserIdentified(): boolean {
+  const { currentUser } = useAuth();
+  const identifiedId = useSyncExternalStore(subscribeToIdentified, () => identifiedUserId);
+
+  if (!isLaunchDarklyEnabled()) {
+    return true;
+  }
+
+  return !!currentUser && identifiedId === currentUser._id;
 }
 
 const runtimeEnv = (window as Window & { _env_?: Record<string, string> })._env_;
