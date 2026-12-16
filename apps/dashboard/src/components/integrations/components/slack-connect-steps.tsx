@@ -1,5 +1,4 @@
 import { SlackConnectButton } from '@novu/react';
-import { ChannelTypeEnum, isAgentInboxProvider } from '@novu/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { sendSlackTestMessage } from '@/api/integrations';
@@ -10,98 +9,18 @@ import { CodeBlock } from '@/components/primitives/code-block';
 import { InlineToast } from '@/components/primitives/inline-toast';
 import { showErrorToast, showSuccessToast } from '@/components/primitives/sonner-helpers';
 import { useEnvironment } from '@/context/environment/hooks';
-import { useFetchIntegrations } from '@/hooks/use-fetch-integrations';
-import { useInboxAuth } from '@/hooks/use-inbox-auth';
-import { apiHostnameManager } from '@/utils/api-hostname-manager';
-import { INBOX_IDENTITY, type InboxAuth } from '@/utils/subscriber-token-setup';
+import { useConnectButtonAuth } from '@/hooks/use-inbox-auth';
+import {
+  APPLICATION_IDENTIFIER_PLACEHOLDER,
+  buildConnectButtonPrompt,
+  buildConnectButtonSnippet,
+  CONNECT_BUTTONS,
+  type ConnectButtonGuideOptions,
+  NOVU_REACT_PACKAGE,
+} from '@/utils/connect-button-setup';
 
-const SLACK_REACT_PACKAGE = '@novu/react';
 const ADD_TO_SLACK_LABEL = 'Add to Slack ↗';
-const APPLICATION_IDENTIFIER_PLACEHOLDER = '<YOUR_NOVU_APPLICATION_IDENTIFIER>';
 const INTEGRATION_IDENTIFIER_PLACEHOLDER = '<YOUR_INTEGRATION_IDENTIFIER>';
-const DEFAULT_API_URL = 'https://api.novu.co';
-const DEFAULT_SOCKET_URL = 'https://ws.novu.co';
-
-type SnippetOptions = {
-  integrationIdentifier: string;
-  applicationIdentifier: string;
-  auth: InboxAuth;
-};
-
-/**
- * `apiUrl` and `socketUrl` for the dashboard's own servers. The SDK defaults to Novu's US servers, so EU and
- * self-hosted apps need them; the same rule as the Inbox setup prompt.
- */
-function getServerProps(): string[] {
-  const apiHostname = apiHostnameManager.getApiHostname();
-  const socketHostname = apiHostnameManager.getWebSocketHostname();
-
-  return [
-    apiHostname !== DEFAULT_API_URL ? `apiUrl="${apiHostname}"` : '',
-    socketHostname !== DEFAULT_SOCKET_URL ? `socketUrl="${socketHostname.replace(/^https:\/\//, 'wss://')}"` : '',
-  ].filter(Boolean);
-}
-
-/**
- * A JSX attribute for a value from the integration. JSX strings take no escapes, so anything beyond plain identifier
- * characters goes in as a JSON string expression instead.
- */
-function jsxAttribute(name: string, value: string): string {
-  return /^[\w.:-]+$/.test(value) ? `${name}="${value}"` : `${name}={${JSON.stringify(value)}}`;
-}
-
-/** Text for inside a JS template literal: backslashes, backticks and `${` would otherwise change it. */
-function templateLiteralText(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
-}
-
-function buildSlackConnectSnippet({ integrationIdentifier, applicationIdentifier, auth }: SnippetOptions): string {
-  const identity = INBOX_IDENTITY[auth].slack;
-  const providerProps = [
-    jsxAttribute('applicationIdentifier', applicationIdentifier),
-    ...identity.providerProps,
-    ...getServerProps(),
-  ]
-    .map((prop) => `  ${prop}`)
-    .join('\n');
-
-  return `import { NovuProvider, SlackConnectButton } from '${SLACK_REACT_PACKAGE}';
-
-// Render it for the signed-in user: each user connects their own Slack workspace.${identity.snippetComment}
-// connectionIdentifier keeps one connection per Slack integration, so another Slack app's button never reuses it.
-const subscriberId = 'YOUR_SUBSCRIBER_ID';
-
-<NovuProvider
-${providerProps}
->
-  <SlackConnectButton
-    ${jsxAttribute('integrationIdentifier', integrationIdentifier)}
-    connectionIdentifier={\`chconn-slack-${templateLiteralText(integrationIdentifier)}-\${subscriberId}\`}
-  />
-</NovuProvider>;`;
-}
-
-function buildSlackConnectPrompt({ integrationIdentifier, applicationIdentifier, auth }: SnippetOptions): string {
-  const serverProps = getServerProps();
-  const serverRequirement = serverProps.length
-    ? `\n- Also pass ${serverProps.join(' and ')} to <NovuProvider>: they point it at this Novu server.`
-    : '';
-  const identity = INBOX_IDENTITY[auth].slack;
-
-  return `Add the Novu SlackConnectButton from @novu/react to my app so each of my users can connect their own Slack workspace and get notifications there.
-
-Context: the Slack integration already exists in Novu. ${identity.scope}: do NOT run the Novu CLI or keyless mode.
-
-Requirements:
-- Install @novu/react with my project's package manager.
-- Render <SlackConnectButton /> inside a <NovuProvider> configured for the signed-in user.
-- Use applicationIdentifier="${applicationIdentifier}" and integrationIdentifier="${integrationIdentifier}". Read applicationIdentifier from an environment variable rather than hardcoding it.
-- Take the signed-in user's id from my app's existing auth; don't hardcode it.${identity.userIdUsage}
-- Pass connectionIdentifier as \`chconn-slack-${templateLiteralText(integrationIdentifier)}-\${subscriberId}\`, so each Slack integration keeps its own connection per user.${serverRequirement}${identity.requirement}
-- Follow my app's framework, routing, styling and TypeScript conventions, and put the button somewhere sensible, such as notification settings.
-
-Reference: https://docs.novu.co/platform/integrations/chat/slack`;
-}
 
 type SlackInstallTestButtonProps = {
   integrationIdentifier?: string;
@@ -262,25 +181,11 @@ type SlackConnectButtonCodeProps = {
   applicationIdentifier?: string;
 };
 
-/**
- * The identifiers for the snippet, and whether its environment checks a subscriber hash: the Inbox's saved HMAC
- * setting, or, without one, whether it's a live environment (new ones turn HMAC on).
- */
 function useSnippetOptions({
   integrationIdentifier,
   applicationIdentifier,
-}: SlackConnectButtonCodeProps): SnippetOptions {
-  const { environments } = useEnvironment();
-  const { integrations } = useFetchIntegrations();
-  const environment = environments?.find((env) => env.identifier === applicationIdentifier);
-  const inbox = integrations?.find(
-    (item) =>
-      item._environmentId === environment?._id &&
-      item.channel === ChannelTypeEnum.IN_APP &&
-      !isAgentInboxProvider(item.providerId)
-  );
-  const savedHmac = inbox?.credentials?.hmac;
-  const auth = useInboxAuth(environment, typeof savedHmac === 'boolean' ? savedHmac : undefined);
+}: SlackConnectButtonCodeProps): ConnectButtonGuideOptions {
+  const auth = useConnectButtonAuth(applicationIdentifier);
 
   return {
     integrationIdentifier: integrationIdentifier?.trim() || INTEGRATION_IDENTIFIER_PLACEHOLDER,
@@ -294,7 +199,11 @@ export function SlackConnectPromptActions(props: SlackConnectButtonCodeProps) {
   const options = useSnippetOptions(props);
 
   return (
-    <CursorPromptActions prompt={buildSlackConnectPrompt(options)} source="integration-store-slack-connect" compact />
+    <CursorPromptActions
+      prompt={buildConnectButtonPrompt(CONNECT_BUTTONS.slack, options)}
+      source="integration-store-slack-connect"
+      compact
+    />
   );
 }
 
@@ -304,8 +213,12 @@ export function SlackConnectButtonCode(props: SlackConnectButtonCodeProps) {
 
   return (
     <div className="flex flex-col gap-3 pt-3">
-      <CodeBlock code={`npm install ${SLACK_REACT_PACKAGE}`} language="shell" title="Terminal" />
-      <CodeBlock code={buildSlackConnectSnippet(options)} language="tsx" title="slack-connect.tsx" />
+      <CodeBlock code={`npm install ${NOVU_REACT_PACKAGE}`} language="shell" title="Terminal" />
+      <CodeBlock
+        code={buildConnectButtonSnippet(CONNECT_BUTTONS.slack, options)}
+        language="tsx"
+        title="slack-connect.tsx"
+      />
     </div>
   );
 }
