@@ -53,16 +53,16 @@ export class SetJobAsFailed {
       currentJob: { type: jobEntity.type, _id: jobEntity._id },
     });
 
-    if (command.isLastJobFailed) {
-      await this.filterSensitiveFieldsAtRunEnd(command, jobEntity);
-    }
+    await this.filterSensitiveFieldsAtRunEnd(command, jobEntity);
 
     return jobEntity;
   }
 
   /**
-   * Sets the run's sensitive fields to `[filtered]` once its last job is stored as failed. There's no notification here
-   * to read the run's list from, so the in-memory flag comes first and organizations without Data privacy pay no read.
+   * Sets the run's sensitive fields to `[filtered]` if the failed job ended the run. Called on every failure, not only
+   * when `isLastJobFailed`: that guess misses runs whose later steps were skipped or finished before this job was failed,
+   * and the filter itself does nothing while a job of the run can still run. There's no notification here to read the
+   * run's list from, so the in-memory flag comes first and organizations without Data privacy pay no read.
    * Best-effort: a failure is logged and never stops the job being reported as failed.
    */
   private async filterSensitiveFieldsAtRunEnd(command: SetJobAsFailedCommand, job: JobEntity): Promise<void> {

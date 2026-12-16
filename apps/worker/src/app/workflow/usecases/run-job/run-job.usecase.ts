@@ -872,9 +872,10 @@ export class RunJob {
   }
 
   /**
-   * AddJob ends the run itself when it fails the next step, or when a throttle skips the steps after it. The steps
-   * after a failed one stay pending, so the filter waits unless it was the last. A digest that reports completed
-   * doesn't end the run: a merged one ends with its owner's, a skipped one queued the step after it.
+   * AddJob stops the chain itself when it fails the next step, or when a throttle skips the steps after it. Nothing
+   * queues the steps after a failed one, so they stay pending and the filter only runs when the failed step was the
+   * last. A digest that reports completed doesn't end the run: a merged one ends with its owner's, a skipped one
+   * queued the step after it.
    */
   private hasAddJobEndedRun(
     nextJob: JobEntity,

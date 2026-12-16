@@ -40,7 +40,7 @@ type RunJobTestDouble = {
   triggerAttachmentsService: TriggerAttachmentsService;
   workflowRunService: { updateDeliveryLifecycle: sinon.SinonStub };
   createExecutionDetails: { execute: sinon.SinonStub };
-  sensitiveFieldFilter: { filterRun: sinon.SinonStub; filterConversation: sinon.SinonStub };
+  sensitiveFieldFilter: { filterRun: sinon.SinonStub };
   logger: { debug: sinon.SinonStub; warn: sinon.SinonStub; error: sinon.SinonStub };
 };
 
@@ -64,10 +64,7 @@ function buildUsecase(sandbox: sinon.SinonSandbox): RunJobTestDouble {
   usecase.setJobAsFailed = { execute: sandbox.stub().resolves() };
   usecase.workflowRunService = { updateDeliveryLifecycle: sandbox.stub().resolves() };
   usecase.createExecutionDetails = { execute: sandbox.stub().resolves() };
-  usecase.sensitiveFieldFilter = {
-    filterRun: sandbox.stub().resolves(),
-    filterConversation: sandbox.stub().resolves(),
-  };
+  usecase.sensitiveFieldFilter = { filterRun: sandbox.stub().resolves() };
   usecase.logger = { debug: sandbox.stub(), warn: sandbox.stub(), error: sandbox.stub() };
 
   return usecase;
@@ -652,7 +649,7 @@ describe('RunJob - sensitive fields', () => {
       );
     });
 
-    it('waits when a failing next job will be retried', async () => {
+    it('leaves a next job that failed with a retryable error to SetJobAsFailed', async () => {
       usecase.jobRepository.claimNextChildAsQueued.resolves(
         buildJob({
           _id: 'email-job-id',
@@ -665,6 +662,7 @@ describe('RunJob - sensitive fields', () => {
       await usecase.tryQueueNextJobs(triggerJob, notification);
 
       sinon.assert.notCalled(usecase.sensitiveFieldFilter.filterRun);
+      sinon.assert.calledOnce(usecase.setJobAsFailed.execute);
     });
 
     it('filters the run when AddJob fails the next step', async () => {

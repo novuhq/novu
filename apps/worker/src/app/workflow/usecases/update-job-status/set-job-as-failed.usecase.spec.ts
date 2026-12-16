@@ -87,15 +87,15 @@ describe('SetJobAsFailed', () => {
     sinon.assert.notCalled(sensitiveFieldFilter.filterRun);
   });
 
-  it('leaves the run alone while a later job can still run, without reading the flag', async () => {
+  it('also asks to filter when the caller expects a later job, which the filter waits for if it can still run', async () => {
     setDataPrivacyEnabled(true);
 
     await fail(false);
 
-    sinon.assert.notCalled(sensitiveFieldFilter.filterRun);
-    sinon.assert.neverCalledWithMatch(featureFlagsService.getFlag, {
-      key: FeatureFlagsKeysEnum.IS_DATA_PRIVACY_ENABLED,
-    });
+    sinon.assert.calledOnceWithExactly(sensitiveFieldFilter.filterRun, RUN);
+    expect(workflowRunService.updateDeliveryLifecycle.firstCall.args[0].workflowStatus).to.equal(
+      WorkflowRunStatusEnum.PROCESSING
+    );
   });
 
   it('logs and still returns the failed job when filtering fails', async () => {
