@@ -24,6 +24,9 @@ interface IResourceSyncDecision<T> {
 export abstract class BaseSyncOperation<T extends { _id: string }> {
   private static readonly COMPARISON_BATCH_SIZE = 5;
 
+  /** Each publish's syncable resources in both environments, fetched once for all of its `pendingChangesFor` checks. */
+  private readonly resourcesToCheckByPublish = new WeakMap<ISyncContext, Promise<[T[], T[]]>>();
+
   constructor(
     protected logger: PinoLogger,
     protected repositoryService: IBaseRepositoryService<T>,
@@ -298,10 +301,7 @@ export abstract class BaseSyncOperation<T extends { _id: string }> {
    */
   async pendingChangesFor(context: ISyncContext, identifiersOrIds: string[]): Promise<IPendingChange[]> {
     const wanted = new Set(identifiersOrIds);
-    const [sourceResources, targetResources] = await Promise.all([
-      this.repositoryService.fetchSyncableResources(context.sourceEnvironmentId, context.user.organizationId),
-      this.repositoryService.fetchSyncableResources(context.targetEnvironmentId, context.user.organizationId),
-    ]);
+    const [sourceResources, targetResources] = await this.resourcesToCheck(context);
     const asked = sourceResources.filter(
       (resource) =>
         wanted.has(this.repositoryService.getResourceIdentifier(resource)) || wanted.has(String(resource._id))
@@ -328,6 +328,29 @@ export abstract class BaseSyncOperation<T extends { _id: string }> {
     if (publishedId) {
       context.publishedIds?.set(publishedIdKey(this.getResourceType(), identifier), String(publishedId));
     }
+  }
+
+  /**
+   * Both environments' syncable resources, fetched once per publish. A publish checks each part once, before it copies
+   * it, and syncs one resource at a time, so the target as fetched for the first check still holds every part a later
+   * check asks about.
+   */
+  private resourcesToCheck(context: ISyncContext): Promise<[T[], T[]]> {
+    const fetched = this.resourcesToCheckByPublish.get(context);
+
+    if (fetched) {
+      return fetched;
+    }
+
+    const fetching = Promise.all([
+      this.repositoryService.fetchSyncableResources(context.sourceEnvironmentId, context.user.organizationId),
+      this.repositoryService.fetchSyncableResources(context.targetEnvironmentId, context.user.organizationId),
+    ]);
+    this.resourcesToCheckByPublish.set(context, fetching);
+    // A failed fetch is tried again by the next check.
+    fetching.catch(() => this.resourcesToCheckByPublish.delete(context));
+
+    return fetching;
   }
 
   private async shouldSyncResource(

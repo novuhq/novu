@@ -52,6 +52,7 @@ import {
   SyncStepResolverToEnvironmentUsecase,
 } from '../../../step-resolvers/usecases/sync-step-resolver-to-environment';
 import { WorkflowNotSyncableException } from '../../exceptions/workflow-not-syncable-exception';
+import { copyEach } from './copy-each';
 import { SyncToEnvironmentCommand } from './sync-to-environment.command';
 
 export const SYNCABLE_WORKFLOW_ORIGINS = [ResourceOriginEnum.NOVU_CLOUD];
@@ -218,18 +219,29 @@ export class SyncToEnvironmentUseCase {
       await parts?.beforeCopying({ layouts: layoutsToSync, agent: agentIdentifier });
     }
 
-    const layoutsToSyncPromises = layoutsToSync.map((layoutId) =>
-      this.layoutSyncToEnvironmentUseCase.execute(
-        LayoutSyncToEnvironmentCommand.create({
-          user: command.user,
-          layoutIdOrInternalId: layoutId,
-          targetEnvironmentId: command.targetEnvironmentId,
-        })
-      )
-    );
-    await Promise.all(layoutsToSyncPromises);
-    progress.layouts = layoutsToSync;
-    parts?.copied({ layouts: layoutsToSync });
+    // A layout counts as copied once it's saved in the target, even when a later step of its copy fails: it changed the
+    // target either way. Every copy finishes before a failure moves on, so the publish records each saved layout.
+    const savedLayouts = new Set<string>();
+    try {
+      await copyEach(
+        layoutsToSync,
+        (layoutId, saved) =>
+          this.layoutSyncToEnvironmentUseCase.execute(
+            LayoutSyncToEnvironmentCommand.create({
+              user: command.user,
+              layoutIdOrInternalId: layoutId,
+              targetEnvironmentId: command.targetEnvironmentId,
+            }),
+            saved
+          ),
+        (layoutId) => {
+          savedLayouts.add(layoutId);
+          parts?.copied({ layouts: [layoutId] });
+        }
+      );
+    } finally {
+      progress.layouts = layoutsToSync.filter((layoutId) => savedLayouts.has(layoutId));
+    }
 
     const layoutsTranslationGroupsPromises = layoutsToSync.map((layoutId) =>
       this.publishTranslationGroup(layoutId, LocalizationResourceEnum.LAYOUT, command)
@@ -237,17 +249,22 @@ export class SyncToEnvironmentUseCase {
     await Promise.all(layoutsTranslationGroupsPromises);
 
     if (workflowDto.agent?.identifier) {
+      const agent = workflowDto.agent.identifier;
+
       await this.syncAgentToEnvironment.execute(
         SyncAgentToEnvironmentCommand.create({
-          agentIdentifier: workflowDto.agent.identifier,
+          agentIdentifier: agent,
           environmentId: command.user.environmentId,
           targetEnvironmentId: command.targetEnvironmentId,
           organizationId: command.user.organizationId,
           userId: command.user._id,
-        })
+        }),
+        // The agent counts as copied once it's saved in the target, even when linking its integrations fails after.
+        () => {
+          progress.agent = agent;
+          parts?.copied({ layouts: [], agent });
+        }
       );
-      progress.agent = workflowDto.agent.identifier;
-      parts?.copied({ layouts: [], agent: workflowDto.agent.identifier });
 
       await this.resolveAgentInboundAddresses.validateWorkflowAgentConfig({
         agent: workflowDto.agent,

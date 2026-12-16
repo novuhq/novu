@@ -11,9 +11,12 @@ export class SyncAgentToEnvironment {
     private readonly integrationRepository: IntegrationRepository
   ) {}
 
-  /** Copies the agent and its integration links into the target environment, and returns the agent's id there. */
+  /**
+   * Copies the agent and its integration links into the target environment, and returns the agent's id there. `saved`
+   * hears once the agent itself is saved there, before its integration links, which can still fail after.
+   */
   // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: existing complexity is outside this change
-  async execute(command: SyncAgentToEnvironmentCommand): Promise<string> {
+  async execute(command: SyncAgentToEnvironmentCommand, saved?: () => void): Promise<string> {
     const { agentIdentifier, environmentId: sourceEnvironmentId, targetEnvironmentId, organizationId } = command;
 
     if (sourceEnvironmentId === targetEnvironmentId) {
@@ -67,6 +70,7 @@ export class SyncAgentToEnvironment {
         { $set: { name: sourceAgent.name, description: sourceAgent.description, behavior: sourceAgent.behavior } }
       );
     }
+    saved?.();
 
     const existingTargetLinks = await this.agentIntegrationRepository.find(
       { _agentId: targetAgent._id, _environmentId: targetEnvironmentId, _organizationId: organizationId },

@@ -35,8 +35,13 @@ export class LayoutSyncToEnvironmentUseCase {
     private moduleRef: ModuleRef
   ) {}
 
+  /**
+   * Copies the layout into the target environment and publishes its translations there. `saved` hears once the layout
+   * is saved in the target, before its translations: a caller that records what reached the target counts the layout
+   * even when publishing its translations fails.
+   */
   @InstrumentUsecase()
-  async execute(command: LayoutSyncToEnvironmentCommand): Promise<LayoutResponseDto> {
+  async execute(command: LayoutSyncToEnvironmentCommand, saved?: () => void): Promise<LayoutResponseDto> {
     if (command.user.environmentId === command.targetEnvironmentId) {
       throw new BadRequestException('Cannot sync layout to the same environment');
     }
@@ -67,6 +72,7 @@ export class LayoutSyncToEnvironmentUseCase {
         layoutDto,
       })
     );
+    saved?.();
 
     await this.publishTranslationGroup(sourceLayout.layoutId, LocalizationResourceEnum.LAYOUT, command);
 

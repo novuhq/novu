@@ -186,42 +186,62 @@ export class PublishEnvironmentUseCase {
 
   /**
    * Follows the layouts and agent the workflows copy along: before each copy, it asks the layout or agent strategy what
-   * publishing that part would change. The reads run through the audit scope, so a failed one records no event and
-   * never stops the publish.
+   * publishing that part would change. The checks run only while recording and never stop the publish. A failed one
+   * leaves that part out of the event, which still lists everything else the publish changed.
    */
   private copiedAlongTrackerFor(audit: AuditScope, context: ISyncContext) {
     return copiedAlongTracker((type, identifiersOrIds) =>
-      audit.read(() =>
-        (type === ResourceTypeEnum.AGENT ? this.agentSyncStrategy : this.layoutSyncStrategy).pendingChangesFor(
-          context,
-          identifiersOrIds
-        )
-      )
+      audit.read(async () => {
+        try {
+          return await (type === ResourceTypeEnum.AGENT
+            ? this.agentSyncStrategy
+            : this.layoutSyncStrategy
+          ).pendingChangesFor(context, identifiersOrIds);
+        } catch (error) {
+          this.logger.warn(
+            { err: error, auditLogRecordingFailed: true, organizationId: context.user.organizationId },
+            'Could not check what a copied-along part changes; the publish event leaves it out'
+          );
+
+          return undefined;
+        }
+      })
     );
   }
 
-  /** Keeps each copied resource's id in the target, as the strategies keep those they publish themselves. */
+  /**
+   * Keeps each copied resource's id in the target, as the strategies keep those they publish themselves. A failed lookup
+   * leaves the ids out: the event still lists those resources, by their identifiers.
+   */
   private async rememberTargetIds(copied: ISyncedEntity[], context: ISyncContext): Promise<void> {
     const identifiersOf = (type: ResourceTypeEnum) =>
       copied.filter((entity) => entity.resourceType === type).map((entity) => entity.resourceId);
     const layouts = identifiersOf(ResourceTypeEnum.LAYOUT);
     const agents = identifiersOf(ResourceTypeEnum.AGENT);
     const inTarget = { _environmentId: context.targetEnvironmentId, _organizationId: context.user.organizationId };
-    const [targetLayouts, targetAgents] = await Promise.all([
-      layouts.length > 0
-        ? this.layoutRepository.find({ ...inTarget, identifier: { $in: layouts } }, '_id identifier')
-        : [],
-      agents.length > 0
-        ? this.agentRepository.find({ ...inTarget, identifier: { $in: agents } }, ['_id', 'identifier'])
-        : [],
-    ]);
 
-    for (const layout of targetLayouts) {
-      context.publishedIds?.set(publishedIdKey(ResourceTypeEnum.LAYOUT, layout.identifier), String(layout._id));
-    }
+    try {
+      const [targetLayouts, targetAgents] = await Promise.all([
+        layouts.length > 0
+          ? this.layoutRepository.find({ ...inTarget, identifier: { $in: layouts } }, '_id identifier')
+          : [],
+        agents.length > 0
+          ? this.agentRepository.find({ ...inTarget, identifier: { $in: agents } }, ['_id', 'identifier'])
+          : [],
+      ]);
 
-    for (const agent of targetAgents) {
-      context.publishedIds?.set(publishedIdKey(ResourceTypeEnum.AGENT, agent.identifier), String(agent._id));
+      for (const layout of targetLayouts) {
+        context.publishedIds?.set(publishedIdKey(ResourceTypeEnum.LAYOUT, layout.identifier), String(layout._id));
+      }
+
+      for (const agent of targetAgents) {
+        context.publishedIds?.set(publishedIdKey(ResourceTypeEnum.AGENT, agent.identifier), String(agent._id));
+      }
+    } catch (error) {
+      this.logger.warn(
+        { err: error, auditLogRecordingFailed: true, organizationId: context.user.organizationId },
+        'Could not look up the copied-along parts in the target; the publish event lists them without ids'
+      );
     }
   }
 

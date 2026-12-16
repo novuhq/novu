@@ -1,4 +1,4 @@
-import { EnvironmentRepository, LayoutRepository, NotificationTemplateRepository } from '@novu/dal';
+import { AgentRepository, EnvironmentRepository, LayoutRepository, NotificationTemplateRepository } from '@novu/dal';
 import {
   AuditActionEnum,
   AuditActorTypeEnum,
@@ -6,6 +6,7 @@ import {
   AuditSourceEnum,
   IAuditEvent,
   IAuditEventsPage,
+  ResourceOriginEnum,
   StepTypeEnum,
   WorkflowCreationSourceEnum,
 } from '@novu/shared';
@@ -248,6 +249,157 @@ describe('Audit log: environments, variables, API keys and CLI logins #novu-v2',
       );
       const published = latest.details?.published as Array<Record<string, unknown>>;
       expect(published.map((item) => item.identifier)).to.deep.equal(['audit-unchanged-email']);
+    });
+
+    it('lists the layout a failed workflow saved before it failed, by its id there, with the failure counted', async () => {
+      const production = await productionEnvironmentId();
+      await session()
+        .testAgent.post('/v2/layouts')
+        .send({ layoutId: 'audit-saved-layout', name: 'audit-saved layout', __source: 'dashboard' })
+        .expect(201);
+      await session()
+        .testAgent.post('/v2/layouts')
+        .send({ layoutId: 'audit-code-first-layout', name: 'audit-code-first layout', __source: 'dashboard' })
+        .expect(201);
+      await session()
+        .testAgent.post('/v2/workflows')
+        .send({
+          name: 'audit-failing email',
+          workflowId: 'audit-failing-email',
+          source: WorkflowCreationSourceEnum.EDITOR,
+          active: true,
+          steps: [
+            {
+              name: 'Saved Layout Email',
+              type: StepTypeEnum.EMAIL,
+              controlValues: { subject: 'Hello', body: 'Hello', layoutId: 'audit-saved-layout' },
+            },
+            {
+              name: 'Code-first Layout Email',
+              type: StepTypeEnum.EMAIL,
+              controlValues: { subject: 'Hello', body: 'Hello', layoutId: 'audit-code-first-layout' },
+            },
+          ],
+        })
+        .expect(201);
+      // A publish can't copy a code-first layout: that copy fails, while the other layout's copy saves it in Production.
+      await new LayoutRepository().update(
+        {
+          _environmentId: session().environment._id,
+          _organizationId: session().organization._id,
+          identifier: 'audit-code-first-layout',
+        },
+        { $set: { origin: ResourceOriginEnum.EXTERNAL } }
+      );
+
+      const { status } = await session()
+        .testAgent.post(`/v2/environments/${production}/publish`)
+        .send({ resources: [{ resourceType: 'workflow', resourceId: 'audit-failing-email' }] });
+
+      expect(status).to.be.at.least(400);
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.ENVIRONMENT_PUBLISHED);
+      const layout = await new LayoutRepository().findOne(
+        { _environmentId: production, _organizationId: session().organization._id, identifier: 'audit-saved-layout' },
+        '_id'
+      );
+      expect(layout?._id).to.be.a('string');
+      expect(event.details?.published).to.deep.equal([
+        {
+          type: 'layout',
+          id: layout?._id,
+          identifier: 'audit-saved-layout',
+          name: 'audit-saved layout',
+          action: 'created',
+        },
+      ]);
+      expect(event.details).to.deep.include({ publishedCount: 1, failed: 1 });
+      expect(event.relatedResourceIds).to.include(layout?._id);
+    });
+
+    it('lists a layout two published workflows share once', async () => {
+      await session()
+        .testAgent.post('/v2/layouts')
+        .send({ layoutId: 'audit-shared-layout', name: 'audit-shared layout', __source: 'dashboard' })
+        .expect(201);
+      const emailWorkflow = (name: string) => ({
+        name: `${name} email`,
+        workflowId: `${name}-email`,
+        source: WorkflowCreationSourceEnum.EDITOR,
+        active: true,
+        steps: [
+          {
+            name: 'Email Step',
+            type: StepTypeEnum.EMAIL,
+            controlValues: { subject: 'Hello', body: 'Hello', layoutId: 'audit-shared-layout' },
+          },
+        ],
+      });
+      await session().testAgent.post('/v2/workflows').send(emailWorkflow('audit-first')).expect(201);
+      await session().testAgent.post('/v2/workflows').send(emailWorkflow('audit-second')).expect(201);
+      const production = await productionEnvironmentId();
+
+      await session()
+        .testAgent.post(`/v2/environments/${production}/publish`)
+        .send({
+          resources: [
+            { resourceType: 'workflow', resourceId: 'audit-first-email' },
+            { resourceType: 'workflow', resourceId: 'audit-second-email' },
+          ],
+        })
+        .expect(200);
+
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.ENVIRONMENT_PUBLISHED);
+      const published = event.details?.published as Array<Record<string, unknown>>;
+      expect(published.filter((item) => item.identifier === 'audit-shared-layout')).to.have.length(1);
+      expect(published.map((item) => item.identifier)).to.include.members(['audit-first-email', 'audit-second-email']);
+      expect(event.details?.publishedCount).to.equal(published.length);
+    });
+
+    it('lists the agent a published workflow copies along, by its id there', async () => {
+      await session().testAgent.post('/v1/agents').send({ name: 'Audit Agent', identifier: 'audit-agent' }).expect(201);
+      await session()
+        .testAgent.post('/v2/workflows')
+        .send({
+          name: 'audit-agent chat',
+          workflowId: 'audit-agent-chat',
+          source: WorkflowCreationSourceEnum.EDITOR,
+          active: true,
+          agent: { identifier: 'audit-agent' },
+          steps: [{ name: 'Chat Step', type: StepTypeEnum.CHAT, controlValues: { body: 'Hello' } }],
+        })
+        .expect(201);
+      const production = await productionEnvironmentId();
+
+      await session()
+        .testAgent.post(`/v2/environments/${production}/publish`)
+        .send({ resources: [{ resourceType: 'workflow', resourceId: 'audit-agent-chat' }] })
+        .expect(200);
+
+      const event = await expectOneAuditEvent(session(), AuditActionEnum.ENVIRONMENT_PUBLISHED);
+      const agent = await new AgentRepository().findOne(
+        { _environmentId: production, _organizationId: session().organization._id, identifier: 'audit-agent' },
+        ['_id']
+      );
+      const agentId = String(agent?._id);
+      const published = event.details?.published as Array<Record<string, unknown>>;
+      expect(published.filter((item) => item.type === 'agent')).to.deep.equal([
+        { type: 'agent', id: agentId, identifier: 'audit-agent', name: 'Audit Agent', action: 'created' },
+      ]);
+      expect(published.map((item) => item.identifier)).to.include('audit-agent-chat');
+      expect(event.relatedResourceIds).to.include(agentId);
+    });
+
+    it('records nothing for a dry run, nor for a publish that changes nothing', async () => {
+      await createEmailWorkflowWithLayout('audit-dry');
+      const production = await productionEnvironmentId();
+
+      await session().testAgent.post(`/v2/environments/${production}/publish`).send({ dryRun: true }).expect(200);
+      await expectNoAuditEvent(session(), AuditActionEnum.ENVIRONMENT_PUBLISHED);
+
+      await session().testAgent.post(`/v2/environments/${production}/publish`).send({}).expect(200);
+      await session().testAgent.post(`/v2/environments/${production}/publish`).send({}).expect(200);
+
+      expect(await findAuditEvents(session(), AuditActionEnum.ENVIRONMENT_PUBLISHED)).to.have.length(1);
     });
 
     describe('a Production environment locked to signed subscriber tokens', () => {
