@@ -387,7 +387,6 @@ describe('CreateNotificationJobs', () => {
           environmentRepository: dependencies.environmentRepository,
           inMemoryLRUCacheService: dependencies.inMemoryLRUCacheService,
         },
-        // No member asks for a trigger, so Filter is decided per organization, like request logs and conversations.
         { organizationId: ORGANIZATION_ID, environmentId: ENVIRONMENT_ID }
       );
       expect(notificationRepository.create).toHaveBeenCalledWith(

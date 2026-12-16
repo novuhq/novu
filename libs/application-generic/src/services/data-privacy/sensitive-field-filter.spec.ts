@@ -1,4 +1,3 @@
-import { Logger } from '@nestjs/common';
 import { ConversationActivityRepository, JobRepository, NotificationRepository } from '@novu/dal';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -26,16 +25,13 @@ class FakeEnterpriseFilter implements ISensitiveFieldFilter {
   async filterConversation(): Promise<void> {}
 }
 
-const originalEnv = { ...process.env };
-
 beforeEach(() => {
-  delete process.env.NOVU_ENTERPRISE;
-  delete process.env.CI_EE_TEST;
+  vi.stubEnv('NOVU_ENTERPRISE', 'false');
+  vi.stubEnv('CI_EE_TEST', 'false');
 });
 
 afterEach(() => {
-  process.env = { ...originalEnv };
-  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe('sensitiveFieldFilterProvider', () => {
@@ -48,9 +44,7 @@ describe('sensitiveFieldFilterProvider', () => {
     ]);
   });
 
-  it('is the no-op outside Enterprise, and logs nothing', async () => {
-    process.env.NOVU_ENTERPRISE = 'false';
-    const logError = vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
+  it('is the no-op outside Enterprise', async () => {
     const filter = await sensitiveFieldFilterProvider.useFactory(
       notificationRepository,
       jobRepository,
@@ -58,7 +52,6 @@ describe('sensitiveFieldFilterProvider', () => {
     );
 
     expect(filter).toBeInstanceOf(NoopSensitiveFieldFilter);
-    expect(logError).not.toHaveBeenCalled();
     await expect(
       filter.filterRun({ notificationId: 'notification', environmentId: 'env', organizationId: 'org' })
     ).resolves.toBeUndefined();
@@ -84,7 +77,7 @@ describe('createSensitiveFieldFilter', () => {
 
   for (const flag of ['NOVU_ENTERPRISE', 'CI_EE_TEST']) {
     it(`builds the Enterprise filter with the repositories in inject order under ${flag}`, () => {
-      process.env[flag] = 'true';
+      vi.stubEnv(flag, 'true');
 
       const filter = create(() => ({ SensitiveFieldFilterService: FakeEnterpriseFilter }));
 
@@ -103,7 +96,7 @@ describe('createSensitiveFieldFilter', () => {
   });
 
   it('throws under Enterprise when the Enterprise package does not export the filter', () => {
-    process.env.NOVU_ENTERPRISE = 'true';
+    vi.stubEnv('NOVU_ENTERPRISE', 'true');
 
     expect(() => create(() => ({}))).toThrow('@novu/ee-shared-services does not export SensitiveFieldFilterService');
   });

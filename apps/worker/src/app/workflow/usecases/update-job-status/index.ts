@@ -1,4 +1,4 @@
-export { FilterFinishedRun } from './filter-finished-run.usecase';
+export { FilterRunIfDone } from './filter-run-if-done.usecase';
 export { SetJobAsCommand, SetJobAsFailedCommand } from './set-job-as.command';
 export { SetJobAsCompleted } from './set-job-as-completed.usecase';
 export { SetJobAsFailed } from './set-job-as-failed.usecase';

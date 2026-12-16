@@ -6,21 +6,27 @@ import sinon from 'sinon';
 import { SetJobAsFailedCommand } from './set-job-as.command';
 import { SetJobAsFailed } from './set-job-as-failed.usecase';
 
+/** Like the ids on the document `updateStatus` returns: not strings. */
+function objectIdLike(id: string) {
+  return { toString: () => id };
+}
+
 describe('SetJobAsFailed', () => {
   const failedJob = {
-    _id: 'job_1',
-    _environmentId: 'env_1',
-    _organizationId: 'org_1',
-    _notificationId: 'notification_1',
+    _id: objectIdLike('job_1'),
+    _environmentId: objectIdLike('env_1'),
+    _organizationId: objectIdLike('org_1'),
+    _notificationId: objectIdLike('notification_1'),
     _subscriberId: 'subscriber_1',
     type: StepTypeEnum.EMAIL,
     status: JobStatusEnum.FAILED,
   };
+  const RUN = { jobId: 'job_1', notificationId: 'notification_1', environmentId: 'env_1', organizationId: 'org_1' };
 
   let updateJobStatus: { execute: sinon.SinonStub };
   let jobRepository: { setError: sinon.SinonStub };
   let workflowRunService: { updateDeliveryLifecycle: sinon.SinonStub };
-  let filterFinishedRun: { execute: sinon.SinonStub };
+  let filterRunIfDone: { execute: sinon.SinonStub };
   let usecase: SetJobAsFailed;
 
   function fail(isLastJobFailed: boolean) {
@@ -40,12 +46,12 @@ describe('SetJobAsFailed', () => {
     updateJobStatus = { execute: sinon.stub().resolves(failedJob) };
     jobRepository = { setError: sinon.stub().resolves() };
     workflowRunService = { updateDeliveryLifecycle: sinon.stub().resolves() };
-    filterFinishedRun = { execute: sinon.stub().resolves() };
+    filterRunIfDone = { execute: sinon.stub().resolves() };
     usecase = new SetJobAsFailed(
       updateJobStatus as never,
       jobRepository as never,
       workflowRunService as never,
-      filterFinishedRun as never
+      filterRunIfDone as never
     );
   });
 
@@ -53,20 +59,20 @@ describe('SetJobAsFailed', () => {
     sinon.restore();
   });
 
-  it("filters the job's run once the job is stored as failed", async () => {
+  it('asks FilterRunIfDone about the run, with string ids, once the job is stored as failed', async () => {
     await fail(true);
 
-    sinon.assert.calledOnceWithExactly(filterFinishedRun.execute, failedJob);
-    sinon.assert.callOrder(updateJobStatus.execute, filterFinishedRun.execute);
+    sinon.assert.calledOnceWithExactly(filterRunIfDone.execute, RUN);
+    sinon.assert.callOrder(updateJobStatus.execute, filterRunIfDone.execute);
     expect(workflowRunService.updateDeliveryLifecycle.firstCall.args[0].workflowStatus).to.equal(
       WorkflowRunStatusEnum.COMPLETED
     );
   });
 
-  it('also filters when the caller expects a later job, which the filter waits for if it can still run', async () => {
+  it('also asks when the caller expects a later job, which the filter waits for if it can still run', async () => {
     await fail(false);
 
-    sinon.assert.calledOnceWithExactly(filterFinishedRun.execute, failedJob);
+    sinon.assert.calledOnceWithExactly(filterRunIfDone.execute, RUN);
     expect(workflowRunService.updateDeliveryLifecycle.firstCall.args[0].workflowStatus).to.equal(
       WorkflowRunStatusEnum.PROCESSING
     );
@@ -76,6 +82,6 @@ describe('SetJobAsFailed', () => {
     updateJobStatus.execute.resolves(null);
 
     expect(await fail(true)).to.equal(null);
-    sinon.assert.notCalled(filterFinishedRun.execute);
+    sinon.assert.notCalled(filterRunIfDone.execute);
   });
 });

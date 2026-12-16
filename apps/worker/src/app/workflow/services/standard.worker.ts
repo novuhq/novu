@@ -18,7 +18,7 @@ import {
 import { JobRepository } from '@novu/dal';
 import { FeatureFlagsKeysEnum, JobStatusEnum, ObservabilityBackgroundTransactionEnum } from '@novu/shared';
 import {
-  FilterFinishedRun,
+  FilterRunIfDone,
   HandleLastFailedJob,
   HandleLastFailedJobCommand,
   RunJob,
@@ -48,7 +48,7 @@ export class StandardWorker extends StandardWorkerService {
     logger: PinoLogger,
     private featureFlagsService: FeatureFlagsService,
     private stepRunV2Writer: StepRunV2Writer,
-    private filterFinishedRun: FilterFinishedRun
+    private filterRunIfDone: FilterRunIfDone
   ) {
     super(new BullMqService(workflowInMemoryProviderService), sqsService, logger);
 
@@ -241,7 +241,12 @@ export class StandardWorker extends StandardWorkerService {
        * once it's stored as completed. Every other job is left to RunJob, so the rest pay nothing.
        */
       if (completedJob && this.runJob.isUnsnoozeJob(completedJob)) {
-        await this.filterFinishedRun.execute(completedJob);
+        await this.filterRunIfDone.execute({
+          jobId: minimalData.jobId,
+          notificationId: completedJob._notificationId,
+          environmentId: minimalData.environmentId,
+          organizationId: minimalData.organizationId,
+        });
       }
     } catch (error) {
       Logger.error(error, `Failed to set job ${jobId} as completed`, LOG_CONTEXT);
