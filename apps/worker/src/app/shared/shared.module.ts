@@ -32,6 +32,7 @@ import {
   QueuesModule,
   RequestLogRepository,
   SafeOutboundHttpService,
+  SensitiveFieldsReader,
   StepRunV2Repository,
   StepRunV2Writer,
   StepTemplateHydrationService,
@@ -143,6 +144,8 @@ const PROVIDERS = [
   InMemoryLRUCacheService,
   InvalidateCacheService,
   NotificationPayloadService,
+  // The words Filter uses now, saved on a run at trigger (CreateNotificationJobs).
+  SensitiveFieldsReader,
   StepTemplateHydrationService,
   StorageHelperService,
   storageService,

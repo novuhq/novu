@@ -1,4 +1,4 @@
-import { InMemoryLRUCacheService } from '@novu/application-generic';
+import { InMemoryLRUCacheService, SensitiveFieldsReader } from '@novu/application-generic';
 import { ConversationParticipantTypeEnum, ConversationRepository, ConversationStatusEnum } from '@novu/dal';
 import { ApiServiceLevelEnum, EnvironmentTypeEnum, FeatureFlagsKeysEnum } from '@novu/shared';
 import { expect } from 'chai';
@@ -78,7 +78,7 @@ describe('AgentConversationService', () => {
   }
 
   /**
-   * What `getFilterSensitiveFields` reads, with an Enterprise organization in a Production environment: the data privacy
+   * What `SensitiveFieldsReader` reads, with an Enterprise organization in a Production environment: the data privacy
    * flag off by default, so nothing is read. Every flag but the LRU cache's follows `dataPrivacyFlag`.
    */
   function makeDataPrivacy({ dataPrivacyFlag = false }: { dataPrivacyFlag?: boolean } = {}) {
@@ -124,10 +124,12 @@ describe('AgentConversationService', () => {
       conversationRepository as ConversationRepository,
       ledger as ConversationActivityLedger,
       dataPrivacy.logger as never,
-      dataPrivacy.featureFlagsService as never,
-      dataPrivacy.organizationRepository as never,
-      dataPrivacy.environmentRepository as never,
-      dataPrivacy.inMemoryLRUCacheService,
+      new SensitiveFieldsReader(
+        dataPrivacy.featureFlagsService as never,
+        dataPrivacy.organizationRepository as never,
+        dataPrivacy.environmentRepository as never,
+        dataPrivacy.inMemoryLRUCacheService
+      ),
       dataPrivacy.sensitiveFieldFilter
     );
   }

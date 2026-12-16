@@ -15,6 +15,7 @@ import {
   LogRepository,
   mapEventTypeToTitle,
   PinoLogger,
+  SensitiveFieldsReader,
   StorageHelperService,
   TraceLogRepository,
   WorkflowQueueService,
@@ -38,7 +39,6 @@ import {
 } from '@novu/shared';
 import { assertSafeOutboundUrl, SsrfBlockedError } from '@novu/shared/utils/ssrf-url-validation';
 import { generateTransactionId } from '../../../shared/helpers/generate-transaction-id';
-import { RequestLogSensitiveFields } from '../../../shared/services/request-log-sensitive-fields.service';
 import { PayloadValidationException } from '../../exceptions/payload-validation-exception';
 import { RecipientSchema } from '../../utils/trigger-recipient-validation';
 import {
@@ -70,7 +70,7 @@ export class ParseEventRequest {
     private traceLogRepository: TraceLogRepository,
     protected moduleRef: ModuleRef,
     private agentRepository: AgentRepository,
-    private requestLogSensitiveFields: RequestLogSensitiveFields
+    private sensitiveFieldsReader: SensitiveFieldsReader
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -307,7 +307,7 @@ export class ParseEventRequest {
       return '';
     }
 
-    const matcher = await this.requestLogSensitiveFields.forEnvironment({
+    const matcher = await this.sensitiveFieldsReader.getMatcher({
       organizationId: command.organizationId,
       environmentId: command.environmentId,
     });

@@ -1,23 +1,19 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import {
-  FeatureFlagsService,
-  getFilterSensitiveFields,
-  InMemoryLRUCacheService,
   type ISensitiveFieldFilter,
   PinoLogger,
   SENSITIVE_FIELD_FILTER,
+  SensitiveFieldsReader,
   shortId,
 } from '@novu/application-generic';
 import {
   ActivityView,
-  CommunityOrganizationRepository,
   ConversationActivityEntity,
   ConversationChannel,
   ConversationEntity,
   ConversationParticipantTypeEnum,
   ConversationRepository,
   ConversationStatusEnum,
-  EnvironmentRepository,
 } from '@novu/dal';
 import { getConversationTitle } from './agent-conversation.helpers';
 import type {
@@ -111,10 +107,7 @@ export class AgentConversationService {
     private readonly conversationRepository: ConversationRepository,
     private readonly ledger: ConversationActivityLedger,
     private readonly logger: PinoLogger,
-    private readonly featureFlagsService: FeatureFlagsService,
-    private readonly organizationRepository: CommunityOrganizationRepository,
-    private readonly environmentRepository: EnvironmentRepository,
-    private readonly inMemoryLRUCacheService: InMemoryLRUCacheService,
+    private readonly sensitiveFieldsReader: SensitiveFieldsReader,
     @Inject(SENSITIVE_FIELD_FILTER) private readonly sensitiveFieldFilter: ISensitiveFieldFilter
   ) {
     this.logger.setContext(this.constructor.name);
@@ -386,15 +379,7 @@ export class AgentConversationService {
     organizationId,
   }: Pick<ResolveConversationParams, 'conversationId' | 'environmentId' | 'organizationId'>): Promise<void> {
     try {
-      const sensitiveFields = await getFilterSensitiveFields(
-        {
-          featureFlagsService: this.featureFlagsService,
-          organizationRepository: this.organizationRepository,
-          environmentRepository: this.environmentRepository,
-          inMemoryLRUCacheService: this.inMemoryLRUCacheService,
-        },
-        { organizationId, environmentId }
-      );
+      const sensitiveFields = await this.sensitiveFieldsReader.getWords({ organizationId, environmentId });
       if (!sensitiveFields) {
         return;
       }

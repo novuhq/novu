@@ -31,6 +31,7 @@ import {
   QueuesModule,
   RequestLogRepository,
   SafeOutboundHttpService,
+  SensitiveFieldsReader,
   StepRunV2Repository,
   StepRunV2Writer,
   SubscriberTokensRequirement,
@@ -193,7 +194,9 @@ const PROVIDERS = [
   AgentEmailInboxQuotaService,
   // The hook every config or access change calls; it does nothing unless @novu/ee-audit-logs is loaded.
   AuditLogService,
-  // The words Filter uses now, for the request logs the API writes (guard, interceptor, exception filter) and reads.
+  // The words Filter uses now, for resolved conversations and request traces.
+  SensitiveFieldsReader,
+  // The same words, for the request logs the API writes (guard, interceptor, exception filter) and reads.
   RequestLogSensitiveFields,
   SubscriberSessionAuthStatsService,
   SubscriberTokensRequirement,

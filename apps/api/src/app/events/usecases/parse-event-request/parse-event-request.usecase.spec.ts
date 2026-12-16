@@ -8,8 +8,8 @@ import { ParseEventRequest } from './parse-event-request.usecase';
 describe('ParseEventRequest request traces', () => {
   function createUsecase(words: string[] | undefined) {
     const traceLogRepository = { createRequest: sinon.stub().resolves() };
-    const requestLogSensitiveFields = {
-      forEnvironment: sinon.stub().resolves(words && createSensitiveFieldMatcher(words)),
+    const sensitiveFieldsReader = {
+      getMatcher: sinon.stub().resolves(words && createSensitiveFieldMatcher(words)),
     };
     const logger = { setContext: sinon.stub(), warn: sinon.stub(), error: sinon.stub(), info: sinon.stub() };
     const usecase = new ParseEventRequest(
@@ -24,10 +24,10 @@ describe('ParseEventRequest request traces', () => {
       traceLogRepository as never,
       {} as never,
       {} as never,
-      requestLogSensitiveFields as never
+      sensitiveFieldsReader as never
     );
 
-    return { usecase, traceLogRepository, requestLogSensitiveFields };
+    return { usecase, traceLogRepository, sensitiveFieldsReader };
   }
 
   const command = {
@@ -55,7 +55,7 @@ describe('ParseEventRequest request traces', () => {
   }
 
   it("stores a failed payload validation's raw data with the organization's sensitive fields filtered", async () => {
-    const { usecase, traceLogRepository, requestLogSensitiveFields } = createUsecase(['otp']);
+    const { usecase, traceLogRepository, sensitiveFieldsReader } = createUsecase(['otp']);
 
     const error = await usecase.execute(command).catch((caught: unknown) => caught);
 
@@ -64,15 +64,15 @@ describe('ParseEventRequest request traces', () => {
       otp: '[filtered]',
       name: 'Ada',
     });
-    expect(requestLogSensitiveFields.forEnvironment.firstCall.args[0]).to.deep.equal({
+    expect(sensitiveFieldsReader.getMatcher.firstCall.args[0]).to.deep.equal({
       organizationId: 'org',
       environmentId: 'env',
     });
   });
 
   it("stores no trace when the words can't be read, and still fails with the validation error", async () => {
-    const { usecase, traceLogRepository, requestLogSensitiveFields } = createUsecase(['otp']);
-    requestLogSensitiveFields.forEnvironment.rejects(new Error('organization read failed'));
+    const { usecase, traceLogRepository, sensitiveFieldsReader } = createUsecase(['otp']);
+    sensitiveFieldsReader.getMatcher.rejects(new Error('organization read failed'));
 
     const error = await usecase.execute(command).catch((caught: unknown) => caught);
 

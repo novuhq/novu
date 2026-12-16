@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import {
-  CommunityOrganizationRepository,
-  EnvironmentRepository,
   JobEntity,
   JobStatusEnum,
   NotificationEntity,
@@ -23,9 +21,8 @@ import { PinoLogger } from '../../logging';
 import { TraceLogRepository, WorkflowRunTraceInput } from '../../services/analytic-logs';
 import { LogRepository } from '../../services/analytic-logs/log.repository';
 import { buildUsageKey, CacheService } from '../../services/cache';
-import { getFilterSensitiveFields } from '../../services/data-privacy/filter-sensitive-fields';
+import { SensitiveFieldsReader } from '../../services/data-privacy/sensitive-fields-reader';
 import { FeatureFlagsService } from '../../services/feature-flags';
-import { InMemoryLRUCacheService } from '../../services/in-memory-lru-cache';
 import { type LeanNotificationStep, toLeanStep } from '../../services/step-template-hydration.service';
 import { serializeWorkflowRunTracePayload } from '../../services/workflow-run.service';
 import { PlatformException } from '../../utils/exceptions';
@@ -46,9 +43,7 @@ export class CreateNotificationJobs {
     private traceLogRepository: TraceLogRepository,
     private featureFlagsService: FeatureFlagsService,
     private cacheService: CacheService,
-    private organizationRepository: CommunityOrganizationRepository,
-    private environmentRepository: EnvironmentRepository,
-    private inMemoryLRUCacheService: InMemoryLRUCacheService,
+    private sensitiveFieldsReader: SensitiveFieldsReader,
     private logger: PinoLogger
   ) {
     this.logger.setContext(this.constructor.name);
@@ -144,15 +139,10 @@ export class CreateNotificationJobs {
      * to the settings. No user: a trigger isn't a member asking, so Filter is decided per organization, as for request
      * logs and conversations.
      */
-    const sensitiveFields = await getFilterSensitiveFields(
-      {
-        featureFlagsService: this.featureFlagsService,
-        organizationRepository: this.organizationRepository,
-        environmentRepository: this.environmentRepository,
-        inMemoryLRUCacheService: this.inMemoryLRUCacheService,
-      },
-      { organizationId: command.organizationId, environmentId: command.environmentId }
-    );
+    const sensitiveFields = await this.sensitiveFieldsReader.getWords({
+      organizationId: command.organizationId,
+      environmentId: command.environmentId,
+    });
 
     const notification = await this.notificationRepository.create({
       _environmentId: command.environmentId,
