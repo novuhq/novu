@@ -43,7 +43,7 @@ function FilteredValueNode({ nodeData, customNodeProps }: FilteredValueNodeProps
   const filtered = customNodeProps?.filtered;
   const word = filtered && getFilteredWordAt(filtered, nodeData.path);
 
-  return filtered && word ? <FilteredValue word={word} source={filtered.source} /> : null;
+  return word ? <FilteredValue word={word} source={filtered.source} /> : null;
 }
 
 /**

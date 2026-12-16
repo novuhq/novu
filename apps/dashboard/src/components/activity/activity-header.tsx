@@ -101,8 +101,8 @@ export const ActivityHeader = ({
       mode="ghost"
       size="2xs"
       onClick={() => handleResend()}
-      // Disabled by Filter, the control only fades, keeping its colours
-      className={cn('h-[20px]', isResendFiltered && 'disabled:opacity-45 [&:disabled:not(.loading)]:text-text-sub')}
+      // Disabled, it only fades and keeps its colours; while loading it keeps the loader's look
+      className="h-[20px] [&:disabled:not(.loading)]:text-text-sub [&:disabled:not(.loading)]:opacity-45"
       isLoading={isPending}
       disabled={isResendFiltered}
       type="button"
