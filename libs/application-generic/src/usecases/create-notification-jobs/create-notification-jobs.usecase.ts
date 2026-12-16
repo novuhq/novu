@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
+  CommunityOrganizationRepository,
+  EnvironmentRepository,
   JobEntity,
   JobStatusEnum,
   NotificationEntity,
@@ -21,8 +23,11 @@ import { PinoLogger } from '../../logging';
 import { TraceLogRepository, WorkflowRunTraceInput } from '../../services/analytic-logs';
 import { LogRepository } from '../../services/analytic-logs/log.repository';
 import { buildUsageKey, CacheService } from '../../services/cache';
+import { getFilterSensitiveFields } from '../../services/data-privacy/filter-sensitive-fields';
 import { FeatureFlagsService } from '../../services/feature-flags';
+import { InMemoryLRUCacheService } from '../../services/in-memory-lru-cache';
 import { type LeanNotificationStep, toLeanStep } from '../../services/step-template-hydration.service';
+import { serializeWorkflowRunTracePayload } from '../../services/workflow-run.service';
 import { PlatformException } from '../../utils/exceptions';
 import { getNestedValue } from '../../utils/object';
 import { DigestFilterSteps, DigestFilterStepsCommand } from '../digest-filter-steps';
@@ -41,6 +46,9 @@ export class CreateNotificationJobs {
     private traceLogRepository: TraceLogRepository,
     private featureFlagsService: FeatureFlagsService,
     private cacheService: CacheService,
+    private organizationRepository: CommunityOrganizationRepository,
+    private environmentRepository: EnvironmentRepository,
+    private inMemoryLRUCacheService: InMemoryLRUCacheService,
     private logger: PinoLogger
   ) {
     this.logger.setContext(this.constructor.name);
@@ -131,6 +139,19 @@ export class CreateNotificationJobs {
 
   private async createNotification(command: CreateNotificationJobsCommand, channels: StepTypeEnum[]) {
     const hasOverrides = !!command.overrides && Object.keys(command.overrides).length > 0;
+    /*
+     * The words Filter uses now, saved with the run so every later write of the run filters with them, whatever happens
+     * to the settings. The rollout flag is read first, in memory, so organizations without it pay no read here.
+     */
+    const sensitiveFields = await getFilterSensitiveFields(
+      {
+        featureFlagsService: this.featureFlagsService,
+        organizationRepository: this.organizationRepository,
+        environmentRepository: this.environmentRepository,
+        inMemoryLRUCacheService: this.inMemoryLRUCacheService,
+      },
+      { organizationId: command.organizationId, environmentId: command.environmentId, userId: command.userId }
+    );
 
     const notification = await this.notificationRepository.create({
       _environmentId: command.environmentId,
@@ -148,6 +169,7 @@ export class CreateNotificationJobs {
       severity: command.severity,
       critical: command.critical,
       contextKeys: command.contextKeys,
+      ...(sensitiveFields && { sensitiveFields }),
     });
 
     await this.createWorkflowRun(notification, command);
@@ -183,7 +205,7 @@ export class CreateNotificationJobs {
           transaction_id: notification.transactionId,
           channels: JSON.stringify(notification.channels || []),
           subscriber_to: notification.to ? JSON.stringify(notification.to) : '',
-          payload: notification.payload ? JSON.stringify(notification.payload) : '',
+          payload: serializeWorkflowRunTracePayload(notification),
           control_values: notification.controls ? JSON.stringify(notification.controls) : '',
           topics: notification.topics ? JSON.stringify(notification.topics) : '',
           is_digest: !!notification._digestedNotificationId,

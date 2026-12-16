@@ -57,6 +57,23 @@ export type NotificationForTrace = {
   sensitiveFields?: string[];
 };
 
+/**
+ * A workflow run trace's `payload` column: the notification's payload, with the run's sensitive fields filtered. Every
+ * writer of the run's traces uses it, from the processing trace at trigger to the last status.
+ */
+export function serializeWorkflowRunTracePayload({
+  payload,
+  sensitiveFields,
+}: Pick<NotificationForTrace, 'payload' | 'sensitiveFields'>): string {
+  if (!payload) {
+    return '';
+  }
+
+  return JSON.stringify(
+    sensitiveFields?.length ? filterSensitiveFields(payload, createSensitiveFieldMatcher(sensitiveFields)) : payload
+  );
+}
+
 export type WorkflowForTrace = {
   name: string;
   triggers?: Array<{ identifier?: string }>;
@@ -486,7 +503,7 @@ export class WorkflowRunService {
         transaction_id: notification.transactionId,
         channels: JSON.stringify(notification.channels || []),
         subscriber_to: notification.to ? JSON.stringify(notification.to) : '',
-        payload: this.serializeTracePayload(notification),
+        payload: serializeWorkflowRunTracePayload(notification),
         control_values: notification.controls ? JSON.stringify(notification.controls) : '',
         topics: notification.topics ? JSON.stringify(notification.topics) : '',
         is_digest: !!notification._digestedNotificationId,
@@ -636,7 +653,7 @@ export class WorkflowRunService {
         transaction_id: notification.transactionId,
         channels: JSON.stringify(notification.channels || []),
         subscriber_to: notification.to ? JSON.stringify(notification.to) : '',
-        payload: this.serializeTracePayload(notification),
+        payload: serializeWorkflowRunTracePayload(notification),
         control_values: notification.controls ? JSON.stringify(notification.controls) : '',
         topics: notification.topics ? JSON.stringify(notification.topics) : '',
         is_digest: !!notification._digestedNotificationId,
@@ -728,7 +745,7 @@ export class WorkflowRunService {
         transaction_id: notification.transactionId,
         channels: JSON.stringify(notification.channels || []),
         subscriber_to: notification.to ? JSON.stringify(notification.to) : '',
-        payload: this.serializeTracePayload(notification),
+        payload: serializeWorkflowRunTracePayload(notification),
         control_values: notification.controls ? JSON.stringify(notification.controls) : '',
         topics: notification.topics ? JSON.stringify(notification.topics) : '',
         is_digest: !!notification._digestedNotificationId,
@@ -762,17 +779,6 @@ export class WorkflowRunService {
         'Failed to create delivery lifecycle trace'
       );
     }
-  }
-
-  /** A run trace's `payload` column: the notification's payload, with the run's sensitive fields filtered. */
-  private serializeTracePayload({ payload, sensitiveFields }: NotificationForTrace): string {
-    if (!payload) {
-      return '';
-    }
-
-    return JSON.stringify(
-      sensitiveFields?.length ? filterSensitiveFields(payload, createSensitiveFieldMatcher(sensitiveFields)) : payload
-    );
   }
 
   private async getJobsForWorkflowRun(

@@ -1,7 +1,8 @@
 import { NotificationStepEntity } from '@novu/dal';
-import { DigestTypeEnum, FeatureFlagsKeysEnum, ResourceEnum, StepTypeEnum } from '@novu/shared';
+import { DigestTypeEnum, FeatureFlagsKeysEnum, FILTERED_VALUE, ResourceEnum, StepTypeEnum } from '@novu/shared';
 import type { Mock } from 'vitest';
 import { buildUsageKey } from '../../services/cache';
+import { getFilterSensitiveFields } from '../../services/data-privacy/filter-sensitive-fields';
 import { DigestFilterSteps } from '../digest-filter-steps';
 import { CreateNotificationJobsCommand } from './create-notification-jobs.command';
 import { CreateNotificationJobs } from './create-notification-jobs.usecase';
@@ -10,6 +11,12 @@ import { CreateNotificationJobs } from './create-notification-jobs.usecase';
 // jest 27 cannot parse them, and the spec injects its own mocks anyway.
 vi.mock('p-queue', () => ({ __esModule: true, default: class PQueueMock {} }));
 vi.mock('@launchdarkly/node-server-sdk', () => ({ init: vi.fn() }));
+// The real helper unless a test sets what Filter answers.
+vi.mock('../../services/data-privacy/filter-sensitive-fields', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../services/data-privacy/filter-sensitive-fields')>();
+
+  return { getFilterSensitiveFields: vi.fn(actual.getFilterSensitiveFields) };
+});
 
 const ENVIRONMENT_ID = 'aaaaaaaaaaaaaaaaaaaaaaa1';
 const ORGANIZATION_ID = 'aaaaaaaaaaaaaaaaaaaaaaa2';
@@ -39,6 +46,9 @@ describe('CreateNotificationJobs', () => {
     const traceLogRepository = { createWorkflowRun: vi.fn() };
     const featureFlagsService = { getFlag: vi.fn().mockResolvedValue(false) };
     const cacheService = { incrIfExistsAtomic: vi.fn() };
+    const organizationRepository = { findById: vi.fn() };
+    const environmentRepository = { findByIdAndOrganization: vi.fn() };
+    const inMemoryLRUCacheService = { get: vi.fn((_store, _key, load: () => unknown) => load()) };
     const logger = { error: vi.fn(), setContext: vi.fn() };
     const digestFilterSteps = new DigestFilterSteps();
 
@@ -48,6 +58,9 @@ describe('CreateNotificationJobs', () => {
       traceLogRepository as never,
       featureFlagsService as never,
       cacheService as never,
+      organizationRepository as never,
+      environmentRepository as never,
+      inMemoryLRUCacheService as never,
       logger as never
     );
 
@@ -58,6 +71,9 @@ describe('CreateNotificationJobs', () => {
       traceLogRepository,
       featureFlagsService,
       cacheService,
+      organizationRepository,
+      environmentRepository,
+      inMemoryLRUCacheService,
       logger,
     };
   }
@@ -344,4 +360,84 @@ describe('CreateNotificationJobs', () => {
       });
     }
   );
+
+  describe('sensitive fields', () => {
+    const LOGIN_LINK = 'https://novu.co/login?token=abc';
+    const originalNovuEnterprise = process.env.NOVU_ENTERPRISE;
+
+    beforeEach(() => {
+      process.env.NOVU_ENTERPRISE = 'true';
+    });
+
+    afterEach(() => {
+      process.env.NOVU_ENTERPRISE = originalNovuEnterprise;
+    });
+
+    it("stores the organization's sensitive fields on the notification when Filter applies to the run", async () => {
+      vi.mocked(getFilterSensitiveFields).mockResolvedValueOnce(['loginLink']);
+      const { usecase, notificationRepository, ...dependencies } = buildUsecase();
+
+      await usecase.execute(buildCommand([buildEmailStep()]));
+
+      expect(getFilterSensitiveFields).toHaveBeenCalledWith(
+        {
+          featureFlagsService: dependencies.featureFlagsService,
+          organizationRepository: dependencies.organizationRepository,
+          environmentRepository: dependencies.environmentRepository,
+          inMemoryLRUCacheService: dependencies.inMemoryLRUCacheService,
+        },
+        { organizationId: ORGANIZATION_ID, environmentId: ENVIRONMENT_ID, userId: USER_ID }
+      );
+      expect(notificationRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ sensitiveFields: ['loginLink'] })
+      );
+    });
+
+    it('leaves the field out of the notification when Filter does not apply', async () => {
+      vi.mocked(getFilterSensitiveFields).mockResolvedValueOnce(undefined);
+      const { usecase, notificationRepository } = buildUsecase();
+
+      await usecase.execute(buildCommand([buildEmailStep()]));
+
+      expect(notificationRepository.create.mock.calls[0][0]).not.toHaveProperty('sensitiveFields');
+    });
+
+    it('reads neither the organization nor the environment while the Data privacy flag is off', async () => {
+      const { usecase, notificationRepository, featureFlagsService, ...dependencies } = buildUsecase();
+
+      await usecase.execute(buildCommand([buildEmailStep()]));
+
+      expect(featureFlagsService.getFlag).toHaveBeenCalledWith(
+        expect.objectContaining({ key: FeatureFlagsKeysEnum.IS_DATA_PRIVACY_ENABLED })
+      );
+      expect(dependencies.inMemoryLRUCacheService.get).not.toHaveBeenCalled();
+      expect(dependencies.organizationRepository.findById).not.toHaveBeenCalled();
+      expect(dependencies.environmentRepository.findByIdAndOrganization).not.toHaveBeenCalled();
+      expect(notificationRepository.create.mock.calls[0][0]).not.toHaveProperty('sensitiveFields');
+    });
+
+    it('writes the processing traces with the sensitive fields filtered and keeps the real payload for delivery', async () => {
+      vi.mocked(getFilterSensitiveFields).mockResolvedValueOnce(['loginLink']);
+      const { usecase, notificationRepository, traceLogRepository, featureFlagsService } = buildUsecase();
+      notificationRepository.create.mockImplementation(async (notification: object) => ({
+        _id: NOTIFICATION_ID,
+        ...notification,
+      }));
+      featureFlagsService.getFlag.mockImplementation(
+        async ({ key }: { key: FeatureFlagsKeysEnum }) =>
+          key === FeatureFlagsKeysEnum.IS_WORKFLOW_RUN_TRACES_WRITE_ENABLED
+      );
+      const command = buildCommand([buildEmailStep()]);
+      command.payload = { loginLink: LOGIN_LINK, name: 'Ada' };
+
+      await usecase.execute(command);
+
+      const [traces] = traceLogRepository.createWorkflowRun.mock.calls[0];
+      expect(traces.map((trace: { payload: string }) => JSON.parse(trace.payload))).toEqual([
+        { loginLink: FILTERED_VALUE, name: 'Ada' },
+        { loginLink: FILTERED_VALUE, name: 'Ada' },
+      ]);
+      expect(notificationRepository.create.mock.calls[0][0].payload).toEqual({ loginLink: LOGIN_LINK, name: 'Ada' });
+    });
+  });
 });
