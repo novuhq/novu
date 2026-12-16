@@ -4,7 +4,6 @@ import {
   FILTERED_VALUE,
   filterQueryAndRouteParams,
   filterSensitiveFields,
-  filterSensitiveJson,
   filterWithSensitiveFields,
   getFilteredFields,
 } from './sensitive-field-filter';
@@ -114,11 +113,11 @@ describe('filterSensitiveFields', () => {
   });
 });
 
-describe('filterSensitiveJson', () => {
-  it('filters a serialized column', () => {
+describe('filterSensitiveFields on a serialized column', () => {
+  it('filters a JSON object or array held in a string', () => {
     const payload = JSON.stringify({ otp: '482913', user: { resetToken: 'abc', name: 'Maria' } });
 
-    expect(filterSensitiveJson(payload, matcher)).toBe(
+    expect(filterSensitiveFields(payload, matcher)).toBe(
       JSON.stringify({ otp: FILTERED_VALUE, user: { resetToken: FILTERED_VALUE, name: 'Maria' } })
     );
   });
@@ -126,16 +125,16 @@ describe('filterSensitiveJson', () => {
   it('gives back text that is not JSON, JSON that holds no object or array, and JSON with no match unchanged', () => {
     const formatted = '{\n  "name": "Maria"\n}';
 
-    expect(filterSensitiveJson('', matcher)).toBe('');
-    expect(filterSensitiveJson('otp=482913', matcher)).toBe('otp=482913');
-    expect(filterSensitiveJson('{"otp": "482913"', matcher)).toBe('{"otp": "482913"');
-    expect(filterSensitiveJson('"otp"', matcher)).toBe('"otp"');
-    expect(filterSensitiveJson(formatted, matcher)).toBe(formatted);
+    expect(filterSensitiveFields('', matcher)).toBe('');
+    expect(filterSensitiveFields('otp=482913', matcher)).toBe('otp=482913');
+    expect(filterSensitiveFields('{"otp": "482913"', matcher)).toBe('{"otp": "482913"');
+    expect(filterSensitiveFields('"otp"', matcher)).toBe('"otp"');
+    expect(filterSensitiveFields(formatted, matcher)).toBe(formatted);
   });
 
   it('filters JSON that starts with whitespace JSON itself does not allow, such as a byte order mark', () => {
-    expect(filterSensitiveJson('﻿{"otp":"1"}', matcher)).toBe(`{"otp":"${FILTERED_VALUE}"}`);
-    expect(filterSensitiveJson(' {"otp":"1"} ', matcher)).toBe(`{"otp":"${FILTERED_VALUE}"}`);
+    expect(filterSensitiveFields('﻿{"otp":"1"}', matcher)).toBe(`{"otp":"${FILTERED_VALUE}"}`);
+    expect(filterSensitiveFields(' {"otp":"1"} ', matcher)).toBe(`{"otp":"${FILTERED_VALUE}"}`);
     expect(getFilteredFields({ note: `﻿{"otp":"${FILTERED_VALUE}"}` }, matcher)).toEqual([
       { path: ['note', { json: true }, 'otp'], word: 'otp' },
     ]);
@@ -318,7 +317,7 @@ describe('values deeper than the depth cap', () => {
   it('filters JSON text nested 10,000 arrays deep without overflowing the stack', () => {
     const raw = `${'['.repeat(10_000)}${']'.repeat(10_000)}`;
 
-    expect(filterSensitiveJson(raw, matcher)).toBe(
+    expect(filterSensitiveFields(raw, matcher)).toBe(
       `${'['.repeat(MAX_SENSITIVE_FIELD_DEPTH)}"${FILTERED_VALUE}"${']'.repeat(MAX_SENSITIVE_FIELD_DEPTH)}`
     );
   });

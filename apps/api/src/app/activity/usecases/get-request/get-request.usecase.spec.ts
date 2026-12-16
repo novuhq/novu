@@ -2,6 +2,7 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 import { createSensitiveFieldMatcher } from '@novu/shared';
 import { expect } from 'chai';
 import { stub } from 'sinon';
+import { RequestLogSensitiveFields } from '../../../shared/services/request-log-sensitive-fields.service';
 import { GetRequestCommand } from './get-request.command';
 import { GetRequest } from './get-request.usecase';
 
@@ -30,7 +31,10 @@ describe('GetRequest', () => {
     subscriber_id: null,
   };
 
-  function buildUsecase(assertWithinRetention = stub().resolves()) {
+  function buildUsecase(
+    assertWithinRetention = stub().resolves(),
+    requestLogSensitiveFields = { forNote: stub().resolves(undefined) }
+  ) {
     const requestLogRepository = {
       findOne: stub().resolves({
         data: {
@@ -48,7 +52,6 @@ describe('GetRequest', () => {
     };
     const traceLogRepository = { find: stub().resolves({ data: [trace] }) };
     const activityRetentionService = { assertWithinRetention };
-    const requestLogSensitiveFields = { forEnvironment: stub().resolves(undefined) };
 
     return {
       usecase: new GetRequest(
@@ -77,15 +80,31 @@ describe('GetRequest', () => {
       },
     };
     requestLogRepository.findOne.resolves({ data: { ...data, response_body: JSON.stringify(errorBody) } });
-    requestLogSensitiveFields.forEnvironment.resolves(createSensitiveFieldMatcher(['otp']));
+    requestLogSensitiveFields.forNote.resolves(createSensitiveFieldMatcher(['otp']));
 
     const { request } = await usecase.execute(command);
 
     expect(request.redaction?.filtered).to.deep.equal([{ path: 'responseBody.ctx.errors.1.value', word: 'otp' }]);
-    expect(requestLogSensitiveFields.forEnvironment.firstCall.args[0]).to.deep.equal({
+    expect(requestLogSensitiveFields.forNote.firstCall.args[0]).to.deep.equal({
       organizationId: 'organization-id',
       environmentId: 'environment-id',
     });
+  });
+
+  it("returns the stored request without the note when the words can't be read, and logs it", async () => {
+    const logger = { setContext: stub(), warn: stub() };
+    const sensitiveFieldsReader = { getMatcher: stub().rejects(new Error('organization read failed')) };
+    const { usecase } = buildUsecase(
+      undefined,
+      new RequestLogSensitiveFields(sensitiveFieldsReader as never, logger as never) as never
+    );
+
+    const { request, traces } = await usecase.execute(command);
+
+    expect(request.id).to.equal('request-id');
+    expect(request.redaction).to.equal(undefined);
+    expect(traces).to.have.length(1);
+    expect(logger.warn.calledOnce).to.equal(true);
   });
 
   it('scopes the request and its traces to the organization and the environment', async () => {

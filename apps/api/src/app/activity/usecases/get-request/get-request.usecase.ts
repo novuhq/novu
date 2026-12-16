@@ -31,7 +31,7 @@ export class GetRequest {
         where: requestQueryBuilder.build(),
         select: requestLogSelectColumns,
       }),
-      this.requestLogSensitiveFields.forEnvironment({
+      this.requestLogSensitiveFields.forNote({
         organizationId: command.organizationId,
         environmentId: command.environmentId,
       }),

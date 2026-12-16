@@ -43,15 +43,6 @@ export function filterWithSensitiveFields<T>(value: T, words: readonly string[] 
 }
 
 /**
- * `filterSensitiveFields` for a serialized column such as `payload`, `raw_data` or `request_body`. Text that isn't a
- * JSON object or array, or holds no match, comes back unchanged; so does a JSON string literal that holds JSON, which
- * isn't parsed twice.
- */
-export function filterSensitiveJson(json: string, matcher: SensitiveFieldMatcher): string {
-  return filterSensitiveFields(json, matcher);
-}
-
-/**
  * The matches whose value is exactly `FILTERED_VALUE`, inside strings that hold JSON too: the fields a filtered copy
  * no longer holds. A value replaced for being too deep is never listed, since no key of it matched: its match covers
  * an object, an array or a JSON string, never `FILTERED_VALUE`.

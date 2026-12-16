@@ -7,8 +7,13 @@ const SESSION = { _id: 'user', organizationId: 'org', environmentId: 'env' } as 
 
 function createService() {
   const sensitiveFieldsReader = { getMatcher: sinon.stub().resolves(createSensitiveFieldMatcher(['otp'])) };
+  const logger = { setContext: sinon.stub(), warn: sinon.stub() };
 
-  return { service: new RequestLogSensitiveFields(sensitiveFieldsReader as never), sensitiveFieldsReader };
+  return {
+    service: new RequestLogSensitiveFields(sensitiveFieldsReader as never, logger as never),
+    sensitiveFieldsReader,
+    logger,
+  };
 }
 
 describe('RequestLogSensitiveFields', () => {
@@ -42,15 +47,23 @@ describe('RequestLogSensitiveFields', () => {
     expect(error).to.be.instanceOf(Error);
   });
 
-  it('matches for an environment without a session, as a request log read does', async () => {
+  it("matches for an environment's request log reads, for the note of what Filter replaced", async () => {
     const { service, sensitiveFieldsReader } = createService();
 
-    const matcher = await service.forEnvironment({ organizationId: 'org', environmentId: 'env' });
+    const matcher = await service.forNote({ organizationId: 'org', environmentId: 'env' });
 
     expect(matcher?.match('otp')).to.equal('otp');
     sinon.assert.calledOnceWithExactly(sensitiveFieldsReader.getMatcher, {
       organizationId: 'org',
       environmentId: 'env',
     });
+  });
+
+  it("leaves the note out and logs when the words can't be read, since the stored rows are filtered already", async () => {
+    const { service, sensitiveFieldsReader, logger } = createService();
+    sensitiveFieldsReader.getMatcher.rejects(new Error('organization read failed'));
+
+    expect(await service.forNote({ organizationId: 'org', environmentId: 'env' })).to.equal(undefined);
+    sinon.assert.calledOnce(logger.warn);
   });
 });

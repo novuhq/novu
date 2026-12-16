@@ -54,7 +54,7 @@ export class GetRequests {
     // The words once per call, not per row, for the note of what Filter replaced.
     const [firstPage, matcher] = await Promise.all([
       this.findPage(query.build(), limit, offset),
-      this.requestLogSensitiveFields.forEnvironment({
+      this.requestLogSensitiveFields.forNote({
         organizationId: command.organizationId,
         environmentId: command.environmentId,
       }),

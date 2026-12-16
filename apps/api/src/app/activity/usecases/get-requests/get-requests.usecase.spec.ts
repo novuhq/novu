@@ -2,6 +2,7 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 import { createSensitiveFieldMatcher } from '@novu/shared';
 import { expect } from 'chai';
 import { SinonStub, stub } from 'sinon';
+import { RequestLogSensitiveFields } from '../../../shared/services/request-log-sensitive-fields.service';
 import { GetRequestsCommand } from './get-requests.command';
 import { GetRequests } from './get-requests.usecase';
 
@@ -16,13 +17,15 @@ describe('GetRequests', () => {
     });
   }
 
-  function buildUsecase(resolveAfter = stub().resolves(retentionStart)) {
+  function buildUsecase(
+    resolveAfter = stub().resolves(retentionStart),
+    requestLogSensitiveFields = { forNote: stub().resolves(undefined) }
+  ) {
     const requestLogRepository = {
       find: stub().resolves({ data: [] }),
       count: stub().resolves(0),
     };
     const activityRetentionService = { resolveAfter };
-    const requestLogSensitiveFields = { forEnvironment: stub().resolves(undefined) };
 
     return {
       usecase: new GetRequests(
@@ -64,12 +67,12 @@ describe('GetRequests', () => {
       const { usecase, requestLogRepository, requestLogSensitiveFields } = buildUsecase();
       requestLogRepository.find.resolves({ data: [filteredRow, realRow] });
       requestLogRepository.count.resolves(2);
-      requestLogSensitiveFields.forEnvironment.resolves(createSensitiveFieldMatcher(['otp', 'token']));
+      requestLogSensitiveFields.forNote.resolves(createSensitiveFieldMatcher(['otp', 'token']));
 
       const { data } = await usecase.execute(buildCommand());
 
-      expect(requestLogSensitiveFields.forEnvironment.calledOnce).to.equal(true);
-      expect(requestLogSensitiveFields.forEnvironment.firstCall.args[0]).to.deep.equal({
+      expect(requestLogSensitiveFields.forNote.calledOnce).to.equal(true);
+      expect(requestLogSensitiveFields.forNote.firstCall.args[0]).to.deep.equal({
         organizationId: 'organization-id',
         environmentId: 'environment-id',
       });
@@ -87,7 +90,7 @@ describe('GetRequests', () => {
     it("notes an API key row's filtered field errors and route parameters", async () => {
       const { usecase, requestLogRepository, requestLogSensitiveFields } = buildUsecase();
       requestLogRepository.find.resolves({ data: [apiKeyRow] });
-      requestLogSensitiveFields.forEnvironment.resolves(createSensitiveFieldMatcher(['otp', 'subscriberId']));
+      requestLogSensitiveFields.forNote.resolves(createSensitiveFieldMatcher(['otp', 'subscriberId']));
 
       const { data } = await usecase.execute(buildCommand());
 
@@ -104,6 +107,24 @@ describe('GetRequests', () => {
       const { data } = await usecase.execute(buildCommand());
 
       expect(data[0].redaction).to.equal(undefined);
+    });
+
+    it("lists the stored rows without the note when the words can't be read, and logs it", async () => {
+      const logger = { setContext: stub(), warn: stub() };
+      const sensitiveFieldsReader = { getMatcher: stub().rejects(new Error('organization read failed')) };
+      const { usecase, requestLogRepository } = buildUsecase(
+        undefined,
+        new RequestLogSensitiveFields(sensitiveFieldsReader as never, logger as never) as never
+      );
+      requestLogRepository.find.resolves({ data: [filteredRow] });
+      requestLogRepository.count.resolves(1);
+
+      const { data, total } = await usecase.execute(buildCommand());
+
+      expect(total).to.equal(1);
+      expect(data[0].id).to.equal('request-1');
+      expect(data[0].redaction).to.equal(undefined);
+      expect(logger.warn.calledOnce).to.equal(true);
     });
   });
 
