@@ -44,9 +44,29 @@ const CREDENTIAL_PATH_REPLACEMENT = '$1:secret';
 const MAX_QUERY_LENGTH = 256;
 const FILTERED_VALUE = '[filtered]';
 /*
- * The query params whose values the line keeps. Every other value becomes `[filtered]`. An allowlist and not a list of
- * credential names, because a credential or personal data rides on names like `t`, `sig`, `state` and `email`.
+ * The query string is logged pair by pair, in the order and encoding it was sent, but only names the API defines are
+ * written out. Text the caller chose never is, whatever it looks like:
+ *
+ *   sent                                   logged                   because
+ *   limit=10                               limit=10                 `limit` is in LOGGED_QUERY_PARAMS
+ *   tags[]=a                               tags[]=a                 `tags` is listed, the `[]` or `[n]` is ignored
+ *   email=jane@acme.com                    email=[filtered]         `email` is in QUERY_PARAMS_WITH_FILTERED_VALUES
+ *   t=act_9f2c                             t=[filtered]             so is `t`, the token on the email action previews
+ *   eyJhbGciOiJIUzI1NiJ9.e30.c2ln          [filtered]               a JWT sent as a key is on neither list
+ *   0123456789abcdef0123456789abc4f2=1     [filtered]=[filtered]    nor is a secret key
+ *   subscriberID=sub-1                     [filtered]=[filtered]    nor a misspelled param, the price of the rule
+ *   %E0%A4%A=1                             [filtered]=[filtered]    nor a key that does not decode
+ *
+ * Lists of names, because no rule about what a key looks like can catch a secret: a JWT or a hex key is made only of
+ * letters, digits, `-`, `_` and `.`, like a param name, and its length tells nothing either. A value is logged only
+ * when its param is listed, not left out when its name sounds secret, because credentials and personal data ride on
+ * names like `t`, `sig`, `state` and `email`.
+ *
+ * A param missing from both lists is logged as `[filtered]`, which loses detail but never leaks. Add a new param to
+ * the list it belongs to.
  */
+
+// Params whose value is logged: paging, sorting, flags, enums, dates and ids.
 const LOGGED_QUERY_PARAMS: ReadonlySet<string> = new Set([
   // Paging and sorting
   'limit',
@@ -55,11 +75,15 @@ const LOGGED_QUERY_PARAMS: ReadonlySet<string> = new Set([
   'after',
   'before',
   'cursor',
+  'nextPage',
   'includeCursor',
   'orderBy',
   'orderDirection',
   'wait',
   // Flags and enums
+  'admin_consent',
+  'checks',
+  'extension',
   'seen',
   'read',
   'archived',
@@ -128,8 +152,51 @@ const LOGGED_QUERY_PARAMS: ReadonlySet<string> = new Set([
   'actorIds',
   'apiKeyLast4',
 ]);
-// A param name, with the `[]` or `[n]` of an array param. Any other key is filtered, such as an email or JSON sent as one.
-const QUERY_PARAM_NAME = /^([\w.-]+)(\[\d*\])?$/;
+
+// Params whose name is logged and whose value is not, because it carries a credential, personal data or free text.
+const QUERY_PARAMS_WITH_FILTERED_VALUES: ReadonlySet<string> = new Set([
+  /*
+   * Credentials: the action token on the email action previews, URL signatures, OAuth callbacks, and the id that
+   * proves which computer holds an Agent Inbox listen lease
+   */
+  't',
+  'sig',
+  'exp',
+  'token',
+  'code',
+  'state',
+  'iss',
+  'tenant',
+  'hmacHash',
+  'key',
+  'computerId',
+  // Personal data: subscriber profile filters, recipients and addresses
+  'email',
+  'emails',
+  'phone',
+  'name',
+  'to',
+  'handle',
+  'ip',
+  'senders',
+  // Free text and payloads
+  'search',
+  'query',
+  'filter',
+  'filters',
+  'data',
+  'payload',
+  'description',
+  'endpoint',
+  'urlPattern',
+  'error',
+  'error_description',
+  'src',
+  '__source',
+]);
+
+// The `[]` or `[n]` an array param ends with, as in `tags[]=a` or `statuses[0]=sent`.
+const ARRAY_PARAM_SUFFIX = /\[\d*\]$/;
 // Every value the environment validation reads as false.
 const DISABLED_VALUES: ReadonlySet<string> = new Set(['false', 'f', 'no', 'off', '0']);
 
@@ -147,8 +214,8 @@ const INTERNAL_BRIDGE_ROUTES: ReadonlySet<string> = new Set(['/v1/bridge/novu', 
 
 /**
  * What one access line says about a request: who called which path, from where, and how it ended. Only the fields
- * listed here are logged. The query string keeps only the values of known params. The body and every other header
- * stay out, because they carry tokens and signatures.
+ * listed here are logged. The query string keeps only the names and values the API defines. The body and every other
+ * header stay out, because they carry tokens and signatures.
  */
 export function buildAccessLog(
   req: AccessLogRequest,
@@ -291,8 +358,8 @@ function isSecretParam(routeSegment: string): boolean {
 }
 
 /**
- * The query string in the order and encoding it was sent, with each value `[filtered]` unless its param is in
- * `LOGGED_QUERY_PARAMS`. Not re-encoded, which would turn `[filtered]` into `%5Bfiltered%5D`.
+ * The query string with every name and value the API does not define replaced by `[filtered]`, as the comment on
+ * `LOGGED_QUERY_PARAMS` shows. Not re-encoded, which would turn `[filtered]` into `%5Bfiltered%5D`.
  */
 function getQuery(req: AccessLogRequest): string | undefined {
   const url = req.originalUrl ?? req.url;
@@ -316,24 +383,25 @@ function filterQueryPair(pair: string): string {
   const key = separator === -1 ? pair : pair.slice(0, separator);
   const name = getQueryParamName(key);
 
-  if (name === undefined) {
-    return separator === -1 ? FILTERED_VALUE : `${FILTERED_VALUE}=${FILTERED_VALUE}`;
-  }
-
-  if (separator === -1 || LOGGED_QUERY_PARAMS.has(name)) {
+  if (LOGGED_QUERY_PARAMS.has(name)) {
     return pair;
   }
 
-  return `${key}=${FILTERED_VALUE}`;
+  if (QUERY_PARAMS_WITH_FILTERED_VALUES.has(name)) {
+    return separator === -1 ? key : `${key}=${FILTERED_VALUE}`;
+  }
+
+  // Not a name the API defines, so the key may itself be a secret or personal data.
+  return separator === -1 ? FILTERED_VALUE : `${FILTERED_VALUE}=${FILTERED_VALUE}`;
 }
 
-/** The param a query key names, without its array suffix. Undefined for a key that is not shaped like a name. */
-function getQueryParamName(key: string): string | undefined {
+/** The param a query key names: decoded, without the suffix of an array param. */
+function getQueryParamName(key: string): string {
   try {
-    return QUERY_PARAM_NAME.exec(decodeURIComponent(key))?.[1];
+    return decodeURIComponent(key).replace(ARRAY_PARAM_SUFFIX, '');
   } catch {
-    // Malformed percent-encoding
-    return undefined;
+    // Malformed percent-encoding. An empty name is on neither list, so the key is filtered.
+    return '';
   }
 }
 

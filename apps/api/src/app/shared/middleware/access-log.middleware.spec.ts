@@ -259,13 +259,24 @@ describe('buildAccessLog', () => {
     expect(buildAccessLog(req, buildResponse(), MEASURED)).to.include({ path: '/v2/subscribers', query });
   });
 
-  it('filters the value of a query param it does not know', () => {
-    const req = buildRequest({ url: '/v1/notifications?limit=10&unknownParam=leak-value&page=2' });
-    const line = buildAccessLog(req, buildResponse(), MEASURED);
+  // A key the API does not define may itself be a secret or personal data, and no shape or length tells them apart.
+  for (const [description, pair, logged] of [
+    ['a JWT sent as a bare key', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln', '[filtered]'],
+    ['a secret key sent as a key', '0123456789abcdef0123456789abc4f2=1', '[filtered]=[filtered]'],
+    ['an email sent as a key', 'jane%40acme.com=1', '[filtered]=[filtered]'],
+    ['a misspelled param', 'subscriberID=leak-value', '[filtered]=[filtered]'],
+    ['a param the API does not define', 'unknownParam=leak-value', '[filtered]=[filtered]'],
+    ['a nested param', 'filter[name]=leak-value', '[filtered]=[filtered]'],
+  ]) {
+    it(`filters the name and value of ${description}`, () => {
+      const req = buildRequest({ url: `/v1/notifications?limit=10&${pair}&page=2` });
+      const line = buildAccessLog(req, buildResponse(), MEASURED);
 
-    expect(line.query).to.equal('limit=10&unknownParam=[filtered]&page=2');
-    expect(JSON.stringify(line)).not.to.include('leak-value');
-  });
+      expect(line.query).to.equal(`limit=10&${logged}&page=2`);
+      expect(JSON.stringify(line)).not.to.include(pair.split('=')[0]);
+      expect(JSON.stringify(line)).not.to.include('leak-value');
+    });
+  }
 
   // Tokens, signatures, OAuth state and subscriber profile filters that real routes take in the query string.
   for (const name of [
@@ -301,16 +312,18 @@ describe('buildAccessLog', () => {
     );
   });
 
-  it('filters a query key that is not shaped like a param name, and keeps a bare one that is', () => {
-    const req = buildRequest({
-      url: '/v1/notifications?jane%40acme.com=1&a+b=2&filter[name]=jane&jane%40acme.com&refresh&limit=10',
-    });
+  it('keeps a bare key the API defines, and filters one it does not', () => {
+    const req = buildRequest({ url: '/v1/notifications?refresh&email&jane%40acme.com&limit=10' });
     const line = buildAccessLog(req, buildResponse(), MEASURED);
 
-    expect(line.query).to.equal(
-      '[filtered]=[filtered]&[filtered]=[filtered]&[filtered]=[filtered]&[filtered]&refresh&limit=10'
-    );
+    expect(line.query).to.equal('refresh&email&[filtered]&limit=10');
     expect(JSON.stringify(line)).not.to.include('jane');
+  });
+
+  it('keeps the name of a known param sent percent-encoded, as it was sent', () => {
+    const req = buildRequest({ url: '/v1/notifications?%65mail=jane%40acme.com&%6Cimit=10' });
+
+    expect(buildAccessLog(req, buildResponse(), MEASURED).query).to.equal('%65mail=[filtered]&%6Cimit=10');
   });
 
   it('filters a query key with malformed percent-encoding, and keeps a known value as it was sent', () => {

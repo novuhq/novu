@@ -139,7 +139,7 @@ describe('Access log #novu-v2', () => {
     const [line] = await accessLines(1);
 
     expect(response.statusCode).to.equal(404);
-    expect(line).to.include({ path: '/wp-admin/v1/setup-config.php', query: 'step=[filtered]', statusCode: 404 });
+    expect(line).to.include({ path: '/wp-admin/v1/setup-config.php', query: '[filtered]=[filtered]', statusCode: 404 });
   });
 
   it('records the query string with the subscriber profile filtered', async () => {
