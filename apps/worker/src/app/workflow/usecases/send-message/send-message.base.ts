@@ -20,11 +20,10 @@ import { JobEntity, MessageRepository, MessageTemplateEntity, SubscriberReposito
 import {
   ChannelTypeEnum,
   ChatProviderIdEnum,
-  createSensitiveFieldMatcher,
   EmailProviderIdEnum,
   ExecutionDetailsSourceEnum,
   ExecutionDetailsStatusEnum,
-  filterSensitiveFields,
+  filterWithSensitiveFields,
   getProviderOverrideConfig,
   INTEGRATION_OVERRIDES_OUTPUT_KEY,
   layerClaimsExclusiveGroup,
@@ -392,12 +391,7 @@ export abstract class SendMessageBase extends SendMessageType {
    * Runs without sensitive fields store it as it is.
    */
   protected filterSensitiveFieldsToPersist<T>(command: SendMessageChannelCommand, value: T): T {
-    const { sensitiveFields } = command.job;
-    if (!sensitiveFields?.length) {
-      return value;
-    }
-
-    return filterSensitiveFields(value, createSensitiveFieldMatcher(sensitiveFields));
+    return filterWithSensitiveFields(value, command.job.sensitiveFields);
   }
 
   protected getCompilePayload(compileContext) {

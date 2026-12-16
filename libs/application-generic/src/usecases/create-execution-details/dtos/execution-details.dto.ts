@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ExecutionDetailsEntity } from '@novu/dal';
-import { createSensitiveFieldMatcher, filterSensitiveFields } from '@novu/shared';
+import { filterWithSensitiveFields } from '@novu/shared';
 
 import { CreateExecutionDetailsCommand } from '../create-execution-details.command';
 
@@ -42,6 +42,6 @@ export const mapExecutionDetailsCommandToEntity = (
     _notificationTemplateId: _notificationTemplateId as string,
     _messageId,
     ...nonUnderscoredFields,
-    raw: sensitiveFields?.length ? filterSensitiveFields(raw, createSensitiveFieldMatcher(sensitiveFields)) : raw,
+    raw: filterWithSensitiveFields(raw, sensitiveFields),
   };
 };

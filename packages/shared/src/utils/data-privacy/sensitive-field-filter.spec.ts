@@ -1,13 +1,21 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   blocksResend,
   FILTERED_VALUE,
   filterQueryAndRouteParams,
   filterSensitiveFields,
   filterSensitiveJson,
+  filterWithSensitiveFields,
   getFilteredFields,
 } from './sensitive-field-filter';
 import { createSensitiveFieldMatcher, MAX_SENSITIVE_FIELD_DEPTH } from './sensitive-field-matcher';
+
+// The real matcher, counted, to see how often a list builds one.
+vi.mock('./sensitive-field-matcher', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./sensitive-field-matcher')>();
+
+  return { ...actual, createSensitiveFieldMatcher: vi.fn(actual.createSensitiveFieldMatcher) };
+});
 
 const matcher = createSensitiveFieldMatcher(['otp', 'token']);
 
@@ -233,6 +241,34 @@ describe('filterQueryAndRouteParams', () => {
       url: '/v1/x/abc?token=1',
       path: '/v1/x/abc',
     });
+  });
+});
+
+describe('filterWithSensitiveFields', () => {
+  it("filters with a run's list of words", () => {
+    expect(filterWithSensitiveFields({ otp: '482913', name: 'Maria' }, ['otp'])).toEqual({
+      otp: FILTERED_VALUE,
+      name: 'Maria',
+    });
+  });
+
+  it('gives the value itself back without a list or with an empty one', () => {
+    const payload = { otp: '482913' };
+
+    expect(filterWithSensitiveFields(payload, undefined)).toBe(payload);
+    expect(filterWithSensitiveFields(payload, [])).toBe(payload);
+  });
+
+  it('builds one matcher per list and reuses it for every value the list filters', () => {
+    const words = ['otp', 'loginLink'];
+    vi.mocked(createSensitiveFieldMatcher).mockClear();
+
+    expect(filterWithSensitiveFields({ otp: '1' }, words)).toEqual({ otp: FILTERED_VALUE });
+    expect(filterWithSensitiveFields({ loginLink: 'https://x' }, words)).toEqual({ loginLink: FILTERED_VALUE });
+    expect(createSensitiveFieldMatcher).toHaveBeenCalledTimes(1);
+
+    expect(filterWithSensitiveFields({ otp: '1' }, [...words])).toEqual({ otp: FILTERED_VALUE });
+    expect(createSensitiveFieldMatcher).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -1,4 +1,5 @@
 import {
+  createSensitiveFieldMatcher,
   replaceSensitiveFields,
   type SensitiveFieldMatch,
   type SensitiveFieldMatcher,
@@ -17,6 +18,28 @@ export const FILTERED_VALUE = '[filtered]';
  */
 export function filterSensitiveFields<T>(value: T, matcher: SensitiveFieldMatcher): T {
   return replaceSensitiveFields(value, matcher, () => FILTERED_VALUE);
+}
+
+// The matcher of each list in use, so the list a job or a run carries builds it once for all of its writes.
+const matchersByWords = new WeakMap<readonly string[], SensitiveFieldMatcher>();
+
+/**
+ * `filterSensitiveFields` with the words a run or a conversation saved, or the value itself without a list or with an
+ * empty one. The matcher is built once per array and reused while the array lives, so the array mustn't change after
+ * its first use; a list read from the database never does.
+ */
+export function filterWithSensitiveFields<T>(value: T, words: readonly string[] | undefined): T {
+  if (!words?.length) {
+    return value;
+  }
+
+  let matcher = matchersByWords.get(words);
+  if (!matcher) {
+    matcher = createSensitiveFieldMatcher(words);
+    matchersByWords.set(words, matcher);
+  }
+
+  return filterSensitiveFields(value, matcher);
 }
 
 /**

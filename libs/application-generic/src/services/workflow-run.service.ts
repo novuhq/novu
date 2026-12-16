@@ -11,12 +11,11 @@ import {
   TerminalWorkflowStatusEvent,
 } from '@novu/dal';
 import {
-  createSensitiveFieldMatcher,
   DeliveryLifecycleDetail,
   DeliveryLifecycleEventType,
   DeliveryLifecycleStatusEnum,
   FeatureFlagsKeysEnum,
-  filterSensitiveFields,
+  filterWithSensitiveFields,
   SeverityLevelEnum,
 } from '@novu/shared';
 import { PinoLogger } from '../logging';
@@ -69,9 +68,7 @@ export function serializeWorkflowRunTracePayload({
     return '';
   }
 
-  return JSON.stringify(
-    sensitiveFields?.length ? filterSensitiveFields(payload, createSensitiveFieldMatcher(sensitiveFields)) : payload
-  );
+  return JSON.stringify(filterWithSensitiveFields(payload, sensitiveFields));
 }
 
 export type WorkflowForTrace = {
