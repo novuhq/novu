@@ -351,9 +351,7 @@ function applyJsonBlockRule(mode: HideMode, value: RedactableValue, visit: Visit
   }
 
   if (!isNarrowedToSensitiveFields(mode, visit)) {
-    record(visit.note.wholeBlocks, visit.path);
-
-    return JSON.stringify(maskAll(parsed));
+    return JSON.stringify(hideBlock(parsed, visit));
   }
 
   const redacted = hideSensitiveFields(parsed, { ...visit, path: [...visit.path, { json: true }] });
@@ -382,9 +380,14 @@ function isNarrowedToSensitiveFields(mode: HideMode, visit: Visit): boolean {
   return mode === 'sensitive' && findSensitiveFieldInPath(visit.path, visit.policy.matcher) === undefined;
 }
 
-/** Hides a block whole: every value inside it, keys kept, recorded as a whole block. */
+/**
+ * Hides a block whole: every value inside it, keys kept, recorded as a whole block. An empty object or array hides
+ * nothing, so it isn't recorded.
+ */
 function hideBlock(value: RedactableValue, visit: Visit): RedactableValue {
-  record(visit.note.wholeBlocks, visit.path);
+  if (!isContainer(value) || Object.keys(value).length > 0) {
+    record(visit.note.wholeBlocks, visit.path);
+  }
 
   return maskAll(value);
 }
@@ -395,9 +398,13 @@ function hideWhole(value: RedactableValue, visit: Visit): RedactableValue {
     return value;
   }
 
-  record(isContainer(value) ? visit.note.wholeBlocks : visit.note.hidden, visit.path);
+  if (isContainer(value)) {
+    return hideBlock(value, visit);
+  }
 
-  return maskAll(value);
+  record(visit.note.hidden, visit.path);
+
+  return HIDDEN_VALUE;
 }
 
 /** Every value inside replaced with `••••••`, numbers and booleans included; keys and `null` kept. */

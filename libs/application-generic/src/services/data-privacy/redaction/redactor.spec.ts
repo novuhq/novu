@@ -193,6 +193,22 @@ describe('defineRedactor', () => {
     expect(redacted.redaction).toEqual({ hidden: ['subject'], wholeBlocks: [], filtered });
   });
 
+  it('lists no whole block for an empty object or array, which hides nothing', () => {
+    const value = Object.assign(
+      activity({
+        payload: {},
+        raw: '[]',
+        subscriber: Object.assign(new ProfileDto(), { subscriberId: 'sub-1', email: null, data: {} }),
+      }),
+      { extra: [] }
+    );
+
+    const redacted = ActivityRedactor.redact(value, HIDE_ALL) as ActivityDto & Record<string, unknown>;
+
+    expect(redacted).toMatchObject({ payload: {}, raw: '[]', subscriber: { data: {} }, extra: [] });
+    expect(redacted.redaction).toEqual({ hidden: ['subject'], wholeBlocks: [], filtered: [] });
+  });
+
   it('hides a whole JSON string that does not parse', () => {
     const redacted = ActivityRedactor.redact(activity({ raw: 'not json {' }), HIDE_ALL);
 
