@@ -1,13 +1,10 @@
 import { useState } from 'react';
-import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { AddButton } from '@/components/primitives/add-button';
 import type { EditableCredentialRow } from './build-credential-groups';
-import { CREDENTIAL_CARD_CLASS, type CredentialField, getFieldLabel } from './credential-fields';
+import { type CredentialField, getFieldLabel } from './credential-fields';
 import { CredentialFormEditor } from './credential-form-editor';
 import { CredentialFormRow } from './credential-form-row';
 import { CredentialItemsCard } from './credential-items-card';
-import { HiddenCredentialCard } from './hidden-credential-card';
-import { hasHiddenCredentials } from './hidden-credentials';
 
 const iconButtonClassName = 'p-0.5 hover:bg-transparent';
 
@@ -34,16 +31,6 @@ export function PushIntegrationCard({
   onDeleteToken,
 }: PushIntegrationCardProps) {
   const [isAdding, setIsAdding] = useState(autoStartAdding);
-
-  if (hasHiddenCredentials(row)) {
-    return (
-      <HiddenCredentialCard provider={{ id: row.providerId, displayName: row.displayName }} count={row.values.length}>
-        <div className={CREDENTIAL_CARD_CLASS}>
-          <HiddenValue className="self-start" />
-        </div>
-      </HiddenCredentialCard>
-    );
-  }
 
   const addControl = readOnly ? null : (
     <AddButton

@@ -12,7 +12,7 @@ import { Autocomplete, AutocompleteItem } from '../primitives/autocomplete';
 import { Avatar, AvatarFallback, AvatarImage } from '../primitives/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../primitives/select';
 import { Tooltip, TooltipTrigger } from '../primitives/tooltip';
-import { useIsSubscriberProfileHidden } from './hooks/use-is-subscriber-profile-hidden';
+import { useHidesSubscriberDetails } from './hooks/use-hides-subscriber-details';
 import { SearchField, useSubscriberSearch } from './hooks/use-subscriber-search';
 import { isSubscriberProfileHidden } from './utils';
 
@@ -57,7 +57,7 @@ export function SubscriberAutocomplete({
   const [hasInteracted, setHasInteracted] = useState(false);
 
   // Hide refuses searching hidden values for the member, so the field stays on the subscriber ID.
-  const isSearchLocked = useIsSubscriberProfileHidden();
+  const isSearchLocked = useHidesSubscriberDetails();
   // Use external search field if provided, otherwise use internal state
   const searchField = isSearchLocked ? 'subscriberId' : externalSearchField || internalSearchField;
 

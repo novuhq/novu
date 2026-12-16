@@ -57,6 +57,38 @@ const getContextSpread = (contextData: Partial<ContextPayload> | null) => {
   return contextData && Object.keys(contextData).length > 0 ? { context: contextData } : {};
 };
 
+type TestSubscriberSource = {
+  subscriberId: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  avatar?: string | null;
+  locale?: string | null;
+  timezone?: string | null;
+  data?: Record<string, unknown> | null;
+};
+
+/**
+ * A subscriber from the API as the test sends to them. Values Hide masked stay `••••••`, and custom data it hid reads
+ * as one `••••••`, by the subscriber's `redaction` note.
+ */
+const toTestSubscriber = (subscriber: WithRedaction<TestSubscriberSource>): PreviewSubscriberData =>
+  toPreviewSubscriber(
+    {
+      subscriberId: subscriber.subscriberId,
+      firstName: subscriber.firstName ?? undefined,
+      lastName: subscriber.lastName ?? undefined,
+      email: subscriber.email ?? undefined,
+      phone: subscriber.phone ?? undefined,
+      avatar: subscriber.avatar ?? undefined,
+      locale: subscriber.locale ?? undefined,
+      timezone: subscriber.timezone ?? undefined,
+      data: subscriber.data ?? undefined,
+    },
+    subscriber.redaction
+  );
+
 export const TestWorkflowDrawer = forwardRef<HTMLDivElement, TestWorkflowDrawerProps>((props, forwardedRef) => {
   const { isOpen, onOpenChange, initialPayload } = props;
   const [transactionId, setTransactionId] = useState<string>();
@@ -146,24 +178,7 @@ export const TestWorkflowDrawer = forwardRef<HTMLDivElement, TestWorkflowDrawerP
 
   useEffect(() => {
     if (fetchedSubscriberData && subscriberData?.subscriberId === fetchedSubscriberData.subscriberId) {
-      const fetchedSubscriber: WithRedaction<typeof fetchedSubscriberData> = fetchedSubscriberData;
-
-      setSubscriberData(
-        toPreviewSubscriber(
-          {
-            subscriberId: fetchedSubscriber.subscriberId,
-            firstName: fetchedSubscriber.firstName ?? undefined,
-            lastName: fetchedSubscriber.lastName ?? undefined,
-            email: fetchedSubscriber.email ?? undefined,
-            phone: fetchedSubscriber.phone ?? undefined,
-            avatar: fetchedSubscriber.avatar ?? undefined,
-            locale: fetchedSubscriber.locale ?? undefined,
-            timezone: fetchedSubscriber.timezone ?? undefined,
-            data: fetchedSubscriber.data ?? undefined,
-          },
-          fetchedSubscriber.redaction
-        )
-      );
+      setSubscriberData(toTestSubscriber(fetchedSubscriberData));
     } else if (
       subscriberFetchError &&
       subscriberData?.subscriberId &&
@@ -201,22 +216,8 @@ export const TestWorkflowDrawer = forwardRef<HTMLDivElement, TestWorkflowDrawerP
   );
 
   const handleSubscriberSelect = useCallback(
-    (subscriber: WithRedaction<ISubscriberResponseDto>) => {
-      const subscriberData: PreviewSubscriberData = toPreviewSubscriber(
-        {
-          subscriberId: subscriber.subscriberId,
-          firstName: subscriber.firstName ?? undefined,
-          lastName: subscriber.lastName ?? undefined,
-          email: subscriber.email ?? undefined,
-          phone: subscriber.phone ?? undefined,
-          avatar: subscriber.avatar ?? undefined,
-          locale: subscriber.locale ?? undefined,
-          timezone: subscriber.timezone ?? undefined,
-          data: subscriber.data ?? undefined,
-        },
-        subscriber.redaction
-      );
-      handleSubscriberUpdate(subscriberData);
+    (subscriber: ISubscriberResponseDto) => {
+      handleSubscriberUpdate(toTestSubscriber(subscriber));
     },
     [handleSubscriberUpdate]
   );

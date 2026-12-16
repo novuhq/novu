@@ -15,7 +15,7 @@ import { HIDDEN_VALUE_TOOLTIP } from '@/components/data-privacy/hidden-data-copy
 import { isWholeBlock, type WithRedaction } from '@/components/data-privacy/redaction-note';
 import { LocaleSelect } from '@/components/primitives/locale-select';
 import { PhoneInput } from '@/components/primitives/phone-input';
-import { useIsSubscriberProfileHidden } from '@/components/subscribers/hooks/use-is-subscriber-profile-hidden';
+import { useHidesSubscriberDetails } from '@/components/subscribers/hooks/use-hides-subscriber-details';
 import { useSubscribersNavigate } from '@/components/subscribers/hooks/use-subscribers-navigate';
 import { useSubscribersUrlState } from '@/components/subscribers/hooks/use-subscribers-url-state';
 import { useDeleteSubscriber } from '@/hooks/use-delete-subscriber';
@@ -90,11 +90,11 @@ const createDefaultSubscriberValues = (subscriber: SubscriberResponseDto) => ({
 export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
   const { subscriber, readOnly = false, onCloseDrawer, closeOnSave = false, focusField, onFocusHandled } = props;
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const isProfileHiddenFromMember = useIsSubscriberProfileHidden();
+  const hidesSubscriberDetails = useHidesSubscriberDetails();
   const isProfileHidden = isSubscriberProfileHidden(subscriber);
   const isDataHidden = isWholeBlock(subscriber.redaction, 'data');
   // The response decides too, as the member's settings may still be loading: a masked value is never sent back.
-  const isProfileReadOnly = isProfileHiddenFromMember || isProfileHidden || isDataHidden;
+  const isProfileReadOnly = hidesSubscriberDetails || isProfileHidden || isDataHidden;
   const isFieldReadOnly = readOnly || isProfileReadOnly;
   const track = useTelemetry();
   const queryClient = useQueryClient();
@@ -457,22 +457,17 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                   )}
                 />
               </div>
-              {isDataHidden ? (
-                <FormItem className="w-full">
-                  <FormLabel tooltip="Store additional user info as key-value pairs, like address, height, or nationality, in the data field.">
-                    Custom data (JSON)
-                  </FormLabel>
-                  <HiddenBlock title="Custom data hidden" body={HIDDEN_VALUE_TOOLTIP} />
-                </FormItem>
-              ) : (
-                <FormField
-                  control={form.control}
-                  name="data"
-                  render={({ field, fieldState }) => (
-                    <FormItem className="w-full">
-                      <FormLabel tooltip="Store additional user info as key-value pairs, like address, height, or nationality, in the data field.">
-                        Custom data (JSON)
-                      </FormLabel>
+              <FormField
+                control={form.control}
+                name="data"
+                render={({ field, fieldState }) => (
+                  <FormItem className="w-full">
+                    <FormLabel tooltip="Store additional user info as key-value pairs, like address, height, or nationality, in the data field.">
+                      Custom data (JSON)
+                    </FormLabel>
+                    {isDataHidden ? (
+                      <HiddenBlock title="Custom data hidden" body={HIDDEN_VALUE_TOOLTIP} />
+                    ) : (
                       <FormControl>
                         <InputRoot hasError={!!fieldState.error} className="h-32 p-1 py-2">
                           <Editor
@@ -494,11 +489,11 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                           />
                         </InputRoot>
                       </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
+                    )}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </div>
             <Separator />
             {subscriber.updatedAt && (

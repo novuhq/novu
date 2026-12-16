@@ -1,18 +1,11 @@
 import { DirectionEnum } from '@novu/shared';
 import { useEffect, useState } from 'react';
 import { useFetchSubscribers } from '@/hooks/use-fetch-subscribers';
-import { useIsSubscriberProfileHidden } from './use-is-subscriber-profile-hidden';
 
 export type SearchField = 'subscriberId' | 'email' | 'phone' | 'name';
 
-export function useSubscriberSearch(
-  searchQuery: string,
-  requestedSearchField: SearchField = 'subscriberId',
-  limit = 5
-) {
+export function useSubscriberSearch(searchQuery: string, searchField: SearchField = 'subscriberId', limit = 5) {
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  // Hide refuses searching hidden values for the member, so only the subscriber ID searches.
-  const searchField = useIsSubscriberProfileHidden() ? 'subscriberId' : requestedSearchField;
 
   useEffect(() => {
     const timer = setTimeout(() => {

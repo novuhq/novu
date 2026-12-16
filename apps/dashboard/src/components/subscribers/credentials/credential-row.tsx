@@ -19,22 +19,15 @@ import {
   CREDENTIAL_FIELD_BOX_CLASS,
   CREDENTIAL_FIELD_LABEL_CLASS,
   CREDENTIAL_HOVER_ACTIONS_CLASS,
+  getOverviewFieldLabel,
 } from './credential-fields';
 import { CredentialVisibilityToggle } from './credential-visibility-toggle';
-import { HiddenCredentialCard, HiddenCredentialField } from './hidden-credential-card';
+import { HiddenCredentialRow } from './hidden-credential-card';
 import { hasHiddenCredentials } from './hidden-credentials';
 import { maskCredentialValue } from './mask-credential-value';
 import { PushIntegrationCard } from './push-integration-card';
 
 const iconButtonClassName = 'p-0.5 hover:bg-transparent';
-
-function getOverviewFieldLabel(overviewField: OverviewField): string {
-  if (overviewField === 'email') {
-    return 'Email';
-  }
-
-  return 'Phone number';
-}
 
 export type CredentialActions = {
   onSaveItem: (item: ChatCredentialItem, payload: ChannelEndpointPayload) => Promise<boolean>;
@@ -58,17 +51,6 @@ function ReadonlyCard({
   const isEmail = row.overviewField === 'email';
   const emptyLabel = isEmail ? 'Email address not set' : 'Phone number not set';
   const fieldLabel = getOverviewFieldLabel(row.overviewField);
-
-  if (hasHiddenCredentials(row)) {
-    return (
-      <HiddenCredentialCard
-        provider={row.hideProviderHeader ? undefined : { id: row.providerId, displayName: row.displayName }}
-      >
-        <HiddenCredentialField label={fieldLabel} />
-      </HiddenCredentialCard>
-    );
-  }
-
   const displayValue = isEmail || valuesVisible || !row.value ? row.value : maskCredentialValue(row.value);
   const showVisibilityToggle = !isEmail && !!row.value;
   const actionPaddingClass = row.hideProviderHeader ? (showVisibilityToggle ? 'pr-16' : 'pr-12') : 'pr-7';
@@ -165,6 +147,10 @@ export function CredentialRow({
   autoStartAdding = false,
   onAddCancelled,
 }: CredentialRowProps) {
+  if (hasHiddenCredentials(row)) {
+    return <HiddenCredentialRow row={row} />;
+  }
+
   if (row.kind === 'chatIntegration') {
     return (
       <ChatIntegrationCard

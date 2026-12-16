@@ -14,19 +14,19 @@ type SubscriberProfile = {
   avatar?: string | null;
 };
 
-/** A value that names the subscriber in words: set, and not one Hide replaced with `••••••`. */
-const readable = (value: string | null | undefined) => (isHiddenValue(value) ? '' : value || '');
+/** The value, or empty when it's unset or Hide replaced it with `••••••`, so it never names a subscriber `••••••`. */
+const visibleOrEmpty = (value: string | null | undefined) => (isHiddenValue(value) ? '' : value || '');
 
 /** The first and last name, joined by a space; empty when the subscriber has neither, or Hide hid them. */
 export const getSubscriberFullName = (subscriber: Pick<SubscriberProfile, 'firstName' | 'lastName'>) =>
-  `${readable(subscriber.firstName)} ${readable(subscriber.lastName)}`.trim();
+  `${visibleOrEmpty(subscriber.firstName)} ${visibleOrEmpty(subscriber.lastName)}`.trim();
 
 /** The full name, else the email, else the phone, else the subscriberId, skipping any value Hide hid. */
 export const getSubscriberTitle = (subscriber: ISubscriberResponseDto | SubscriberResponseDto) => {
   return (
     getSubscriberFullName(subscriber) ||
-    readable(subscriber.email) ||
-    readable(subscriber.phone) ||
+    visibleOrEmpty(subscriber.email) ||
+    visibleOrEmpty(subscriber.phone) ||
     subscriber.subscriberId
   );
 };

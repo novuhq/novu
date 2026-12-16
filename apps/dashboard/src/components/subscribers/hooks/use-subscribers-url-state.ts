@@ -8,7 +8,7 @@ import { QueryKeys } from '@/utils/query-keys';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { useDebounce } from '../../../hooks/use-debounce';
 import { withoutHiddenSearch } from '../utils';
-import { useIsSubscriberProfileHidden } from './use-is-subscriber-profile-hidden';
+import { useHidesSubscriberDetails } from './use-hides-subscriber-details';
 
 const SUBSCRIBERS_TABLE_ID = 'subscribers-list';
 
@@ -66,7 +66,7 @@ export function useSubscribersUrlState(props: UseSubscribersUrlStateProps = {}):
   });
   const { currentEnvironment } = useEnvironment();
   const location = useLocation();
-  const isProfileHidden = useIsSubscriberProfileHidden();
+  const hidesSubscriberDetails = useHidesSubscriberDetails();
   const filterValues = useMemo(() => {
     const values = {
       email: searchParams.get('email') || '',
@@ -82,8 +82,8 @@ export function useSubscribersUrlState(props: UseSubscribersUrlStateProps = {}):
     };
 
     // The API refuses these searches for the member, so a link that carries one lists everyone instead.
-    return isProfileHidden ? withoutHiddenSearch(values) : values;
-  }, [searchParams, isProfileHidden]);
+    return hidesSubscriberDetails ? withoutHiddenSearch(values) : values;
+  }, [searchParams, hidesSubscriberDetails]);
 
   const isUnderSubscribersPage = useMemo(() => {
     const mainSubscribersRoute = buildRoute(ROUTES.SUBSCRIBERS, { environmentSlug: currentEnvironment?.slug ?? '' });

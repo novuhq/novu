@@ -27,8 +27,11 @@ import { useFetchSubscribers } from '@/hooks/use-fetch-subscribers';
 import { cn } from '@/utils/ui';
 import { ListNoResults } from '../list-no-results';
 
-/** The API refused the request, as it refuses a search by a value Hide hides ("Hidden values can’t be searched…"). */
-const isRefused = (error: unknown): error is NovuApiError => error instanceof NovuApiError && error.status === 403;
+/**
+ * Any 403: a missing permission, or a search by a value Hide hides ("Hidden values can’t be searched…"). Asking again
+ * gets the same answer, so the list shows the API's reason instead.
+ */
+const isForbidden = (error: unknown): error is NovuApiError => error instanceof NovuApiError && error.status === 403;
 
 type SubscriberListFiltersProps = HTMLAttributes<HTMLDivElement> &
   Pick<SubscribersUrlState, 'filterValues' | 'handleFiltersChange' | 'resetFilters'> & {
@@ -159,8 +162,8 @@ export const SubscriberList = (props: SubscriberListProps) => {
 
   const { data, isPending, isFetching, error } = useFetchSubscribers(filterValues, {
     meta: { errorMessage: 'Issue fetching subscribers' },
-    // A refused search, such as by a value Hide hides before the member's settings load, stays refused.
-    retry: (failureCount, fetchError) => !isRefused(fetchError) && failureCount < 3,
+    // Such as a search by a value Hide hides, sent before the member's settings load and lock the filter.
+    retry: (failureCount, fetchError) => !isForbidden(fetchError) && failureCount < 3,
   });
 
   useEffect(() => {
@@ -195,7 +198,7 @@ export const SubscriberList = (props: SubscriberListProps) => {
     );
   }
 
-  if (!data?.data.length && isRefused(error)) {
+  if (!data?.data.length && isForbidden(error)) {
     return (
       <SubscriberListWrapper
         filterValues={filterValues}

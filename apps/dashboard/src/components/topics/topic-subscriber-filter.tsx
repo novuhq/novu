@@ -5,7 +5,7 @@ import { ContextFilter } from '@/components/contexts/context-filter';
 import { HIDDEN_SEARCH_TOOLTIP } from '@/components/data-privacy/hidden-data-copy';
 import { Button } from '@/components/primitives/button';
 import { FacetedFormFilter } from '@/components/primitives/form/faceted-filter/facated-form-filter';
-import { useIsSubscriberProfileHidden } from '@/components/subscribers/hooks/use-is-subscriber-profile-hidden';
+import { useHidesSubscriberDetails } from '@/components/subscribers/hooks/use-hides-subscriber-details';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import { cn } from '@/utils/ui';
@@ -32,7 +32,7 @@ export function TopicSubscriberFilter({
   className,
 }: TopicSubscriberFilterProps) {
   const isContextPreferencesEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_CONTEXT_PREFERENCES_ENABLED);
-  const isProfileHidden = useIsSubscriberProfileHidden();
+  const hidesSubscriberDetails = useHidesSubscriberDetails();
   const queryClient = useQueryClient();
   const { currentEnvironment } = useEnvironment();
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -102,7 +102,7 @@ export function TopicSubscriberFilter({
       />
 
       {/* Drawn only to say why: no name or email search exists here, and Hide would refuse one. */}
-      {isProfileHidden && (
+      {hidesSubscriberDetails && (
         <>
           <FacetedFormFilter type="text" size="small" title="Name" lockedReason={HIDDEN_SEARCH_TOOLTIP.subscriber} />
           <FacetedFormFilter

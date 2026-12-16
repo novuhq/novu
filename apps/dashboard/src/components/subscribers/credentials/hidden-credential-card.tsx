@@ -1,8 +1,58 @@
 import type { ReactNode } from 'react';
+import { HiddenBlock } from '@/components/data-privacy/hidden-block';
 import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { ProviderIcon } from '@/components/integrations/components/provider-icon';
 import { Badge } from '@/components/primitives/badge';
-import { CREDENTIAL_CARD_CLASS, CREDENTIAL_FIELD_BOX_CLASS, CREDENTIAL_FIELD_LABEL_CLASS } from './credential-fields';
+import type { CredentialRow } from './build-credential-groups';
+import {
+  CREDENTIAL_CARD_CLASS,
+  CREDENTIAL_FIELD_BOX_CLASS,
+  CREDENTIAL_FIELD_LABEL_CLASS,
+  getFieldLabel,
+  getOverviewFieldLabel,
+} from './credential-fields';
+import { isSingleWebhookCard } from './hidden-credentials';
+
+/**
+ * A credential row whose values Hide hid (`hasHiddenCredentials`), in place of its card. Only the provider and how many
+ * credentials it holds stay; there is no eye toggle, copy, add, edit or delete. The Email, Phone and webhook URL rows
+ * show one value, push one value under its token count, and a chat or tool list a Hidden block under its count.
+ */
+export function HiddenCredentialRow({ row }: { row: CredentialRow }) {
+  const provider = { id: row.providerId, displayName: row.displayName };
+
+  if (row.kind === 'readonly') {
+    return (
+      <HiddenCredentialCard provider={row.hideProviderHeader ? undefined : provider}>
+        <HiddenCredentialField label={getOverviewFieldLabel(row.overviewField)} />
+      </HiddenCredentialCard>
+    );
+  }
+
+  if (row.kind === 'editable') {
+    return (
+      <HiddenCredentialCard provider={provider} count={row.values.length}>
+        <div className={CREDENTIAL_CARD_CLASS}>
+          <HiddenValue className="self-start" />
+        </div>
+      </HiddenCredentialCard>
+    );
+  }
+
+  if (isSingleWebhookCard(row)) {
+    return (
+      <HiddenCredentialCard provider={provider}>
+        <HiddenCredentialField label={getFieldLabel('url')} />
+      </HiddenCredentialCard>
+    );
+  }
+
+  return (
+    <HiddenCredentialCard provider={provider} count={row.items.length}>
+      <HiddenBlock className="bg-bg-white shadow-xs" />
+    </HiddenCredentialCard>
+  );
+}
 
 type HiddenCredentialCardProps = {
   /** The provider in the header; none for the single Email and Phone rows. */
@@ -12,11 +62,7 @@ type HiddenCredentialCardProps = {
   children: ReactNode;
 };
 
-/**
- * A credential card whose values Hide hid. Only the provider and how many credentials it holds stay; there is no eye
- * toggle, copy, add, edit or delete.
- */
-export function HiddenCredentialCard({ provider, count, children }: HiddenCredentialCardProps) {
+function HiddenCredentialCard({ provider, count, children }: HiddenCredentialCardProps) {
   return (
     <div className="bg-bg-weak flex w-full flex-col gap-1.5 rounded-lg p-1.5">
       {provider && (
@@ -39,8 +85,8 @@ export function HiddenCredentialCard({ provider, count, children }: HiddenCreden
   );
 }
 
-/** A single hidden value under its label, right-aligned: the Email, Phone and webhook URL rows. */
-export function HiddenCredentialField({ label }: { label: string }) {
+/** A single hidden value under its label, right-aligned. */
+function HiddenCredentialField({ label }: { label: string }) {
   return (
     <div className={CREDENTIAL_CARD_CLASS}>
       <div className="flex min-w-0 flex-col gap-1">
