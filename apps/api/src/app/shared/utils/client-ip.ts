@@ -28,6 +28,23 @@ const AGENT_INBOX_SIGNATURE_MAX_AGE_SECONDS = 5 * 60;
  * header wins, which clients can set themselves.
  */
 export function getClientIp(req: IncomingMessage): string | undefined {
+  return resolveClientIp(req, { fallBackToSocket: true });
+}
+
+/**
+ * The caller's IP as the audit log records it. On Novu Cloud a person's request reaches the API through Cloudflare,
+ * which sets the trusted header. A request without it came from inside Novu, such as a load balancer, a pod or one of
+ * Novu's own services, so its socket address is Novu's, not a person's: the audit log records no IP rather than that
+ * one. Self-hosted installs record what `getClientIp` reads.
+ */
+export function getAuditClientIp(req: IncomingMessage): string | undefined {
+  return resolveClientIp(req, { fallBackToSocket: !isNovuCloud() });
+}
+
+function resolveClientIp(
+  req: IncomingMessage,
+  { fallBackToSocket }: { fallBackToSocket: boolean }
+): string | undefined {
   const agentInboxClientIp = readAgentInboxClientIp(req);
 
   if (agentInboxClientIp) {
@@ -47,13 +64,15 @@ export function getClientIp(req: IncomingMessage): string | undefined {
     return candidate;
   }
 
-  return req.socket?.remoteAddress ?? undefined;
+  return fallBackToSocket ? (req.socket?.remoteAddress ?? undefined) : undefined;
+}
+
+function isNovuCloud(): boolean {
+  return process.env.IS_SELF_HOSTED !== 'true' && process.env.NOVU_ENTERPRISE === 'true';
 }
 
 function defaultClientIpHeader(): string | undefined {
-  const isNovuCloud = process.env.IS_SELF_HOSTED !== 'true' && process.env.NOVU_ENTERPRISE === 'true';
-
-  return isNovuCloud ? NOVU_CLOUD_CLIENT_IP_HEADER : undefined;
+  return isNovuCloud() ? NOVU_CLOUD_CLIENT_IP_HEADER : undefined;
 }
 
 /**
