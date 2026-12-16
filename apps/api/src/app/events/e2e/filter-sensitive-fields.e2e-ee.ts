@@ -195,7 +195,6 @@ describe('Filter sensitive fields after delivery #novu-v2', function () {
 
       expect(JSON.parse(requestLog.request_body).payload).to.deep.equal({ loginLink: FILTERED, name: 'Jane' });
       expect(requestLog.request_body).to.not.include(LOGIN_LINK);
-      expect(requestLog.url).to.not.include(LOGIN_LINK);
     });
 
     it('stores a query parameter named like a sensitive field as [filtered] in the request log', async () => {

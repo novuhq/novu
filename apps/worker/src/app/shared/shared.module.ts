@@ -144,7 +144,6 @@ const PROVIDERS = [
   InMemoryLRUCacheService,
   InvalidateCacheService,
   NotificationPayloadService,
-  // The words Filter uses now, saved on a run at trigger (CreateNotificationJobs).
   SensitiveFieldsReader,
   StepTemplateHydrationService,
   StorageHelperService,

@@ -47,9 +47,8 @@ function FilteredValueNode({ nodeData, customNodeProps }: FilteredValueNodeProps
 }
 
 /**
- * A value Filter replaced, where the item's note lists it: the Filtered value chip in its place, its key kept. A value
- * that reads `[filtered]` but isn't in the note was sent that way, so it stays text. Matched before the editable nodes,
- * like the Hidden value.
+ * A value Filter replaced, where the item's note lists it: the Filtered value chip in its place, its key kept. Matched
+ * before the editable nodes, like the Hidden value.
  */
 function createFilteredValueNode(filtered: FilteredValues): CustomNodeDefinition<{ filtered?: FilteredValues }> {
   return {

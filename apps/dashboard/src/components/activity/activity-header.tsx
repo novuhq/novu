@@ -14,8 +14,6 @@ import { QueryKeys } from '@/utils/query-keys';
 import { cn } from '@/utils/ui';
 import { RepeatPlay } from '../icons/repeat-play';
 
-/** Why Resend is off for a run Filter changed. The API refuses such a run with the same message (409). */
-
 type ActivityHeaderProps = {
   className?: string;
   activity?: IActivity;

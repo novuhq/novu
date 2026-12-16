@@ -39,7 +39,6 @@ describe('CreateNotificationJobs', () => {
     const traceLogRepository = { createWorkflowRun: vi.fn() };
     const featureFlagsService = { getFlag: vi.fn().mockResolvedValue(false) };
     const cacheService = { incrIfExistsAtomic: vi.fn() };
-    // No words unless a test sets what Filter answers.
     const sensitiveFieldsReader = { getWords: vi.fn().mockResolvedValue(undefined) };
     const logger = { error: vi.fn(), setContext: vi.fn() };
     const digestFilterSteps = new DigestFilterSteps();

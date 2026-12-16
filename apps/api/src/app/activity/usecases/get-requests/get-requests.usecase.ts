@@ -51,7 +51,6 @@ export class GetRequests {
       query.whereHas('transaction_ids', transactionId);
     }
 
-    // The words once per call, not per row, for the note of what Filter replaced.
     const [firstPage, matcher] = await Promise.all([
       this.findPage(query.build(), limit, offset),
       this.requestLogSensitiveFields.forNote({

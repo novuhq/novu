@@ -25,8 +25,7 @@ import { ResendWorkflowRunCommand } from './resend-workflow-run.command';
  * The run is read here rather than sent by the dashboard, because the dashboard may only hold the values Hide
  * replaced with ••••••, and resending those would deliver ••••••. For the same reason a run is refused with a 409
  * once Filter set a sensitive field of its payload or overrides to `[filtered]` at its end (`blocksResend`); before
- * that, its stored values are still the real ones. The 409 says what the dashboard's disabled Resend button says, and
- * both decide with `blocksResend`, so the toast and the tooltip match.
+ * that, its stored values are still the real ones.
  */
 @Injectable()
 export class ResendWorkflowRun {
@@ -70,11 +69,7 @@ export class ResendWorkflowRun {
       });
     }
 
-    /*
-     * The run's note as the Activity feed computes it, read with the dashboard's rule. A run without a list was never
-     * filtered, whatever its values read. Its jobs aren't read: `blocksResend` reads only the payload and overrides,
-     * whose filtered values are found on the notification alone.
-     */
+    // Its jobs aren't read: `blocksResend` reads only the payload and overrides, found on the notification alone.
     if (blocksResend(getRunFilteredNote(notification)?.filtered)) {
       throw new ConflictException(FILTERED_RESEND_MESSAGE);
     }

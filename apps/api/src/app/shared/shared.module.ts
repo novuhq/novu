@@ -195,9 +195,7 @@ const PROVIDERS = [
   AgentEmailInboxQuotaService,
   // The hook every config or access change calls; it does nothing unless @novu/ee-audit-logs is loaded.
   AuditLogService,
-  // The words Filter uses now, for resolved conversations and request traces.
   SensitiveFieldsReader,
-  // The same words, for the request logs the API writes (guard, interceptor, exception filter) and reads.
   RequestLogSensitiveFields,
   SubscriberSessionAuthStatsService,
   SubscriberTokensRequirement,
@@ -224,7 +222,6 @@ const PROVIDERS = [
   SafeOutboundHttpService,
   // SENSITIVE_FIELD_FILTER: filters a run's and a conversation's stored copies; a no-op outside Enterprise.
   sensitiveFieldFilterProvider,
-  // Filters a run that may have ended, after the Data privacy flag: CancelDelayed and the Inbox unsnooze.
   FilterRunIfDone,
   ...ANALYTICS_PROVIDERS,
 ];

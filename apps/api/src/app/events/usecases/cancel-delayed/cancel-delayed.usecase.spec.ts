@@ -100,7 +100,6 @@ describe('CancelDelayed', () => {
         environmentId: 'env_1',
         organizationId: 'org_1',
       });
-      // The followers point at the promoted owner before the canceled run is filtered, so they wait for its run.
       const repointFollowers = jobRepository.update
         .getCalls()
         .find((call) => call.calledWithMatch({ _mergedDigestId: 'main_digest' }));

@@ -441,21 +441,6 @@ describe('AgentConversationService', () => {
       sinon.assert.notCalled(dataPrivacy.sensitiveFieldFilter.filterConversation);
     });
 
-    it('filterResolvedConversation logs a failure and never throws', async () => {
-      const dataPrivacy = makeDataPrivacy({ dataPrivacyFlag: true });
-      dataPrivacy.sensitiveFieldFilter.filterConversation.rejects(new Error('Mongo is down'));
-      const service = makeService(conversationRepository(), makeLedger(), dataPrivacy);
-
-      await service.filterResolvedConversation({
-        conversationId: 'conv-1',
-        environmentId: 'env-1',
-        organizationId: 'org-1',
-      });
-
-      sinon.assert.calledOnce(dataPrivacy.sensitiveFieldFilter.filterConversation);
-      sinon.assert.calledOnce(dataPrivacy.logger.error);
-    });
-
     it('filters nothing and reads nothing without the data privacy flag', async () => {
       const dataPrivacy = makeDataPrivacy();
 

@@ -956,8 +956,8 @@ export class HandleAgentReply {
 
   /**
    * `BridgeExecutorService.execute` resolves once the onResolve payload, its history included, is built, before the
-   * first HTTP attempt, and its retries resend that payload, so filtering after it never reaches the bridge. The filter
-   * runs whether the call failed or not; `filterResolvedConversation` logs its own failures and never throws.
+   * first HTTP attempt, and its retries resend that payload, so filtering after it never reaches the bridge.
+   * `filterResolvedConversation` logs its own failures and never throws.
    */
   private async fireOnResolveThenFilter(
     command: HandleAgentReplyCommand,
