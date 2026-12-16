@@ -4,7 +4,7 @@ import { DeliveryLifecycleStatusEnum, FeatureFlagsKeysEnum } from '@novu/shared'
 import type { Mock } from 'vitest';
 import { PinoLogger } from '../logging';
 import { TraceLogRepository } from './analytic-logs/trace-log';
-import { WorkflowRunRepository, WorkflowRunStatusEnum } from './analytic-logs/workflow-run';
+import { WorkflowRunStatusEnum } from './analytic-logs/types';
 import { FeatureFlagsService } from './feature-flags';
 import { WorkflowRunService } from './workflow-run.service';
 
@@ -22,7 +22,6 @@ describe('WorkflowRunService', () => {
   };
   let notificationTemplateRepository: { findOne: Mock };
   let traceLogRepository: { createWorkflowRun: Mock };
-  let workflowRunRepository: { updateWorkflowRunState: Mock };
   let featureFlagsService: { getFlag: Mock };
   let logger: { setContext: Mock; debug: Mock; trace: Mock; error: Mock };
 
@@ -64,9 +63,6 @@ describe('WorkflowRunService', () => {
     traceLogRepository = {
       createWorkflowRun: vi.fn().mockResolvedValue(undefined),
     };
-    workflowRunRepository = {
-      updateWorkflowRunState: vi.fn().mockResolvedValue(undefined),
-    };
     featureFlagsService = {
       getFlag: vi.fn().mockImplementation(({ key }) => {
         if (key === FeatureFlagsKeysEnum.IS_WORKFLOW_RUN_TRACES_WRITE_ENABLED) {
@@ -88,7 +84,6 @@ describe('WorkflowRunService', () => {
         WorkflowRunService,
         { provide: JobRepository, useValue: { find: vi.fn().mockResolvedValue([]) } },
         { provide: MessageRepository, useValue: { find: vi.fn().mockResolvedValue([]) } },
-        { provide: WorkflowRunRepository, useValue: workflowRunRepository },
         { provide: NotificationRepository, useValue: notificationRepository },
         { provide: NotificationTemplateRepository, useValue: notificationTemplateRepository },
         { provide: TraceLogRepository, useValue: traceLogRepository },

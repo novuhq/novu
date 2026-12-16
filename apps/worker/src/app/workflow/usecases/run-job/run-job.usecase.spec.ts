@@ -36,7 +36,6 @@ type RunJobTestDouble = {
   setJobAsFailed: { execute: sinon.SinonStub };
   triggerAttachmentsService: TriggerAttachmentsService;
   workflowRunService: { updateDeliveryLifecycle: sinon.SinonStub };
-  stepRunRepository: { create: sinon.SinonStub; createMany: sinon.SinonStub };
   createExecutionDetails: { execute: sinon.SinonStub };
   logger: { debug: sinon.SinonStub; warn: sinon.SinonStub; error: sinon.SinonStub };
 };
@@ -60,7 +59,6 @@ function buildUsecase(sandbox: sinon.SinonSandbox): RunJobTestDouble {
   usecase.addJobUsecase = { execute: sandbox.stub() };
   usecase.setJobAsFailed = { execute: sandbox.stub().resolves() };
   usecase.workflowRunService = { updateDeliveryLifecycle: sandbox.stub().resolves() };
-  usecase.stepRunRepository = { create: sandbox.stub().resolves(), createMany: sandbox.stub().resolves() };
   usecase.createExecutionDetails = { execute: sandbox.stub().resolves() };
   usecase.logger = { debug: sandbox.stub(), warn: sandbox.stub(), error: sandbox.stub() };
 
