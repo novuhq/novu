@@ -8,11 +8,8 @@ import {
   type StoredMessageFields,
 } from './message-response.dto.redactor';
 
-/** The stored message's fields the feed item doesn't declare. */
-type StoredFeedItemFields = Omit<StoredMessageFields, keyof NotificationFeedItemDto>;
-
 /** Like a message: content follows Message content, payloads follow Payloads, the subscriber Subscriber details. */
-export const NotificationFeedItemDtoRedactor = defineRedactor<NotificationFeedItemDto, StoredFeedItemFields>(
+export const NotificationFeedItemDtoRedactor = defineRedactor<NotificationFeedItemDto, StoredMessageFields>(
   {
     _id: 'visible',
     id: 'visible',

@@ -320,11 +320,12 @@ type NoUndeclaredFields = Record<never, never>;
 /**
  * A redactor for a response DTO or a part of one, with a rule for each of its fields. Pass the type explicitly:
  * `defineRedactor<SubscriberResponseDto>({ ... }, 'SubscriberResponseDto')`. A response that also carries fields its
- * DTO doesn't declare, such as a stored record's version key, names them as `Undeclared`, so they need rules too:
+ * DTO doesn't declare, such as a stored record's version key, names them as `Undeclared` (a key the DTO declares
+ * keeps the DTO's type), so they need rules too:
  * `defineRedactor<SubscriberResponseDto, { id?: string }>(...)`. The name shows in the logs when redaction fails.
  */
 export function defineRedactor<T = MissingRedactorType, Undeclared extends object = NoUndeclaredFields>(
-  rules: FieldRules<NoInfer<T & Undeclared>>,
+  rules: FieldRules<NoInfer<T & Omit<Undeclared, keyof T>>>,
   name = 'Redactor'
 ): Redactor<T> {
   return new ObjectRedactor<T>(rules as Record<string, EngineRule>, name);
@@ -402,7 +403,7 @@ function applyRule(rule: EngineRule, value: RedactableValue, parent: RedactableV
   }
 
   if (rule instanceof Redactor) {
-    return rule.visitNested(value, visit);
+    return rule.visitNested(value, visit, parent);
   }
 
   if ('when' in rule) {

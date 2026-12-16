@@ -8,7 +8,17 @@ import {
 import { Exclude, instanceToPlain } from 'class-transformer';
 import { describe, expect, it } from 'vitest';
 import { type RestrictedRedactionPolicy, UNRESTRICTED_POLICY } from './redaction-policy';
-import { arrayOf, custom, defineRedactor, jsonOf, listOf, pageOf, when } from './redactor';
+import {
+  arrayOf,
+  custom,
+  defineRedactor,
+  jsonOf,
+  listOf,
+  pageOf,
+  type RedactableValue,
+  redactorOf,
+  when,
+} from './redactor';
 
 const H = HIDDEN_VALUE;
 
@@ -493,6 +503,28 @@ describe('arrayOf with a rule', () => {
     expect(redacted.people).toEqual(['sub-1', { subscriberId: 'sub-2', email: H }]);
     expect(redacted.redaction?.hidden).toEqual(['people.1.email']);
     expect(parents).toEqual([people, people]);
+  });
+
+  it('gives a rule made a redactor the object holding the field as its parent', () => {
+    class ContactDto {
+      kind: string;
+      address: unknown;
+      redaction?: RedactionNote;
+    }
+    const AddressRedactor = redactorOf(
+      when((_address: RedactableValue, contact: unknown) => (contact as ContactDto).kind === 'agent', 'visible', {
+        block: DataClassEnum.SUBSCRIBER_PROFILE,
+      }),
+      'Address'
+    );
+    const redactor = defineRedactor<ContactDto>({ kind: 'visible', address: AddressRedactor });
+
+    expect(redactor.redact({ kind: 'agent', address: { email: 'bot@acme.com' } }, HIDE_ALL).address).toEqual({
+      email: 'bot@acme.com',
+    });
+    expect(redactor.redact({ kind: 'person', address: { email: 'jane@acme.com' } }, HIDE_ALL).address).toEqual({
+      email: H,
+    });
   });
 
   it('refuses a response that is an array of values a rule describes, as it has no item to note', () => {
