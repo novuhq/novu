@@ -212,9 +212,11 @@ describe('WorkflowRunService', () => {
 
   describe('sensitive fields', () => {
     const payload = { loginLink: 'https://novu.co/login?token=abc', name: 'Ada' };
-    const notificationWithSensitiveFields = { ...notification, payload, sensitiveFields: ['loginLink'] };
+    const controls = { steps: { email: { loginLink: 'https://novu.co/a', subject: 'Hi' } } };
+    const notificationWithSensitiveFields = { ...notification, payload, controls, sensitiveFields: ['loginLink'] };
 
-    const tracedPayload = () => JSON.parse(traceLogRepository.createWorkflowRun.mock.calls[0][0][0].payload);
+    const tracedRow = () => traceLogRepository.createWorkflowRun.mock.calls[0][0][0];
+    const tracedPayload = () => JSON.parse(tracedRow().payload);
 
     const traceWriters: Array<[string, (passedNotification?: NotificationForTrace) => Promise<void>]> = [
       [
@@ -258,11 +260,14 @@ describe('WorkflowRunService', () => {
     ];
 
     for (const [name, writeTrace] of traceWriters) {
-      it(`writes the ${name} trace with the run's sensitive fields filtered from the payload`, async () => {
+      it(`writes the ${name} trace with the run's sensitive fields filtered from the payload and the controls`, async () => {
         await writeTrace(notificationWithSensitiveFields);
 
         expect(traceLogRepository.createWorkflowRun).toHaveBeenCalledTimes(1);
         expect(tracedPayload()).toEqual({ ...payload, loginLink: FILTERED_VALUE });
+        expect(JSON.parse(tracedRow().control_values)).toEqual({
+          steps: { email: { loginLink: FILTERED_VALUE, subject: 'Hi' } },
+        });
       });
 
       it(`writes the ${name} trace with the payload as it is for a run without sensitive fields`, async () => {

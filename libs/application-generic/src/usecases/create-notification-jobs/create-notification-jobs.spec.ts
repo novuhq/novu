@@ -388,6 +388,7 @@ describe('CreateNotificationJobs', () => {
       );
       const command = buildCommand([buildEmailStep()]);
       command.payload = { loginLink: LOGIN_LINK, name: 'Ada' };
+      command.controls = { steps: { email: { loginLink: LOGIN_LINK, subject: 'Hi' } } };
 
       await usecase.execute(command);
 
@@ -395,6 +396,10 @@ describe('CreateNotificationJobs', () => {
       expect(traces.map((trace: { payload: string }) => JSON.parse(trace.payload))).toEqual([
         { loginLink: FILTERED_VALUE, name: 'Ada' },
         { loginLink: FILTERED_VALUE, name: 'Ada' },
+      ]);
+      expect(traces.map((trace: { control_values: string }) => JSON.parse(trace.control_values))).toEqual([
+        { steps: { email: { loginLink: FILTERED_VALUE, subject: 'Hi' } } },
+        { steps: { email: { loginLink: FILTERED_VALUE, subject: 'Hi' } } },
       ]);
       expect(notificationRepository.create.mock.calls[0][0].payload).toEqual({ loginLink: LOGIN_LINK, name: 'Ada' });
     });

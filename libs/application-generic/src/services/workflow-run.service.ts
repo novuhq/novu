@@ -52,7 +52,7 @@ export type NotificationForTrace = {
   severity?: string;
   critical?: boolean;
   contextKeys?: string[];
-  /** The run's sensitive fields: the trace's `payload` is written with their values filtered. */
+  /** The run's sensitive fields: the trace's `payload` and `control_values` are written with their values filtered. */
   sensitiveFields?: string[];
 };
 
@@ -69,6 +69,18 @@ export function serializeWorkflowRunTracePayload({
   }
 
   return JSON.stringify(filterWithSensitiveFields(payload, sensitiveFields));
+}
+
+/** A workflow run trace's `control_values` column: the controls the trigger sent, filtered like its `payload`. */
+export function serializeWorkflowRunTraceControls({
+  controls,
+  sensitiveFields,
+}: Pick<NotificationForTrace, 'controls' | 'sensitiveFields'>): string {
+  if (!controls) {
+    return '';
+  }
+
+  return JSON.stringify(filterWithSensitiveFields(controls, sensitiveFields));
 }
 
 export type WorkflowForTrace = {
@@ -501,7 +513,7 @@ export class WorkflowRunService {
         channels: JSON.stringify(notification.channels || []),
         subscriber_to: notification.to ? JSON.stringify(notification.to) : '',
         payload: serializeWorkflowRunTracePayload(notification),
-        control_values: notification.controls ? JSON.stringify(notification.controls) : '',
+        control_values: serializeWorkflowRunTraceControls(notification),
         topics: notification.topics ? JSON.stringify(notification.topics) : '',
         is_digest: !!notification._digestedNotificationId,
         digested_workflow_run_id: notification._digestedNotificationId || '',
@@ -651,7 +663,7 @@ export class WorkflowRunService {
         channels: JSON.stringify(notification.channels || []),
         subscriber_to: notification.to ? JSON.stringify(notification.to) : '',
         payload: serializeWorkflowRunTracePayload(notification),
-        control_values: notification.controls ? JSON.stringify(notification.controls) : '',
+        control_values: serializeWorkflowRunTraceControls(notification),
         topics: notification.topics ? JSON.stringify(notification.topics) : '',
         is_digest: !!notification._digestedNotificationId,
         digested_workflow_run_id: notification._digestedNotificationId || '',
@@ -743,7 +755,7 @@ export class WorkflowRunService {
         channels: JSON.stringify(notification.channels || []),
         subscriber_to: notification.to ? JSON.stringify(notification.to) : '',
         payload: serializeWorkflowRunTracePayload(notification),
-        control_values: notification.controls ? JSON.stringify(notification.controls) : '',
+        control_values: serializeWorkflowRunTraceControls(notification),
         topics: notification.topics ? JSON.stringify(notification.topics) : '',
         is_digest: !!notification._digestedNotificationId,
         digested_workflow_run_id: notification._digestedNotificationId || '',

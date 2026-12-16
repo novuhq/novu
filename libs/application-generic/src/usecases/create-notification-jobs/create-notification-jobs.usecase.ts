@@ -24,7 +24,10 @@ import { buildUsageKey, CacheService } from '../../services/cache';
 import { SensitiveFieldsReader } from '../../services/data-privacy/sensitive-fields-reader';
 import { FeatureFlagsService } from '../../services/feature-flags';
 import { type LeanNotificationStep, toLeanStep } from '../../services/step-template-hydration.service';
-import { serializeWorkflowRunTracePayload } from '../../services/workflow-run.service';
+import {
+  serializeWorkflowRunTraceControls,
+  serializeWorkflowRunTracePayload,
+} from '../../services/workflow-run.service';
 import { PlatformException } from '../../utils/exceptions';
 import { getNestedValue } from '../../utils/object';
 import { DigestFilterSteps, DigestFilterStepsCommand } from '../digest-filter-steps';
@@ -193,7 +196,7 @@ export class CreateNotificationJobs {
           channels: JSON.stringify(notification.channels || []),
           subscriber_to: notification.to ? JSON.stringify(notification.to) : '',
           payload: serializeWorkflowRunTracePayload(notification),
-          control_values: notification.controls ? JSON.stringify(notification.controls) : '',
+          control_values: serializeWorkflowRunTraceControls(notification),
           topics: notification.topics ? JSON.stringify(notification.topics) : '',
           is_digest: !!notification._digestedNotificationId,
           digested_workflow_run_id: notification._digestedNotificationId || '',
