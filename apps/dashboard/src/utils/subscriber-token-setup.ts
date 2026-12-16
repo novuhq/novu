@@ -118,11 +118,9 @@ export type InboxIdentity = {
   /** `<Inbox />` props in the integration store's setup prompt. */
   setupPromptProps: string;
   setupPromptSection: string;
-  /** A chat provider's Connect button guide (`connect-button-setup.ts`). */
   connectButton: {
     providerProps: string[];
     snippetComment: string;
-    /** An extra requirement for the coding agent, empty when none is needed. */
     requirement: string;
     scope: string;
     userIdUsage: string;

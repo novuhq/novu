@@ -29,7 +29,6 @@ export type WhatsNextConfigContext = {
   credentials?: ICredentials;
   /** Current environment's identifier — used as the Novu `applicationIdentifier` in code samples and prompts. */
   applicationIdentifier?: string;
-  /** How the Connect button snippet and prompt sign the user in. */
   auth: InboxAuth;
 };
 

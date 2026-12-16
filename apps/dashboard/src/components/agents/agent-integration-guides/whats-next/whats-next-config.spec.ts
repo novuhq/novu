@@ -10,7 +10,6 @@ import { resolveChannelWhatsNextConfig } from './whats-next-config';
 
 const PROVIDERS = [ChatProviderIdEnum.Slack, ChatProviderIdEnum.MsTeams, ChatProviderIdEnum.Telegram] as const;
 
-/** Every code sample and AI prompt a guide shows, as the developer would copy them. */
 function copyableText(node: ReactNode): string[] {
   if (Array.isArray(node)) return node.flatMap(copyableText);
   if (!isValidElement<Record<string, unknown>>(node)) return [];

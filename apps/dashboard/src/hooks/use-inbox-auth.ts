@@ -19,21 +19,22 @@ export function useInboxAuth(environment: IEnvironment | undefined, savedHmac?: 
   });
 }
 
-/**
- * How a Connect button guide signs the user in, for the environment with this application identifier: the Inbox's
- * saved HMAC setting, or, without one, whether it's a live environment (new ones turn HMAC on).
- */
-export function useConnectButtonAuth(applicationIdentifier: string | undefined): InboxAuth {
-  const { environments } = useEnvironment();
+function useSavedInboxHmac(environmentId: string | undefined): boolean | undefined {
   const { integrations } = useFetchIntegrations();
-  const environment = environments?.find((env) => env.identifier === applicationIdentifier);
   const inbox = integrations?.find(
     (item) =>
-      item._environmentId === environment?._id &&
+      item._environmentId === environmentId &&
       item.channel === ChannelTypeEnum.IN_APP &&
       !isAgentInboxProvider(item.providerId)
   );
   const savedHmac = inbox?.credentials?.hmac;
 
-  return useInboxAuth(environment, typeof savedHmac === 'boolean' ? savedHmac : undefined);
+  return typeof savedHmac === 'boolean' ? savedHmac : undefined;
+}
+
+export function useConnectButtonAuth(applicationIdentifier: string | undefined): InboxAuth {
+  const { environments } = useEnvironment();
+  const environment = environments?.find((env) => env.identifier === applicationIdentifier);
+
+  return useInboxAuth(environment, useSavedInboxHmac(environment?._id));
 }

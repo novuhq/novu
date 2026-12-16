@@ -7,20 +7,12 @@ export const APPLICATION_IDENTIFIER_PLACEHOLDER = '<YOUR_NOVU_APPLICATION_IDENTI
 const DEFAULT_API_URL = 'https://api.novu.co';
 const DEFAULT_SOCKET_URL = 'https://ws.novu.co';
 
-/** What a chat provider's Connect button guide teaches beyond signing the user in. */
 export type ConnectButton = {
   component: 'SlackConnectButton' | 'MsTeamsConnectButton' | 'TelegramConnectButton';
-  /** The provider's name in the integration, e.g. `Slack`. */
   providerName: string;
-  /** What each user connects, e.g. `Slack workspace`. */
   destination: string;
   docsUrl: string;
-  /**
-   * Prefix of a `connectionIdentifier` per integration and user. Without one, the SDK's default is per user only, so
-   * another integration's button for the same provider would reuse the connection.
-   */
   connectionIdentifierPrefix?: string;
-  /** Extra requirement lines for the coding agent. */
   promptNotes: string[];
 };
 
@@ -53,16 +45,11 @@ export type ConnectButtonGuideOptions = {
   integrationIdentifier: string;
   applicationIdentifier: string;
   auth: InboxAuth;
-  /** The agent the user connects, when the guide is an agent's. */
   agentName?: string;
   labels?: { connect: string; connected: string };
 };
 
-/**
- * `apiUrl` and `socketUrl` for the dashboard's own servers. The SDK defaults to Novu's US servers, so EU and
- * self-hosted apps need them; the same rule as the Inbox setup prompt.
- */
-function getServerProps(): string[] {
+function nonDefaultServerProps(): string[] {
   const apiHostname = apiHostnameManager.getApiHostname();
   const socketHostname = apiHostnameManager.getWebSocketHostname();
 
@@ -80,7 +67,6 @@ function jsxAttribute(name: string, value: string): string {
   return /^[^"&{}<>\\\n]*$/.test(value) ? `${name}="${value}"` : `${name}={${JSON.stringify(value)}}`;
 }
 
-/** Text for inside a JS template literal: backslashes, backticks and `${` would otherwise change it. */
 function templateLiteralText(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
 }
@@ -97,7 +83,7 @@ export function buildConnectButtonSnippet(button: ConnectButton, options: Connec
   const providerProps = [
     jsxAttribute('applicationIdentifier', options.applicationIdentifier),
     ...identity.providerProps,
-    ...getServerProps(),
+    ...nonDefaultServerProps(),
   ];
   const buttonProps = [
     jsxAttribute('integrationIdentifier', options.integrationIdentifier),
@@ -126,7 +112,7 @@ ${buttonProps.map((prop) => `    ${prop}`).join('\n')}
 export function buildConnectButtonPrompt(button: ConnectButton, options: ConnectButtonGuideOptions): string {
   const identity = INBOX_IDENTITY[options.auth].connectButton;
   const connectionIdentifier = connectionIdentifierTemplate(button, options.integrationIdentifier);
-  const serverProps = getServerProps();
+  const serverProps = nonDefaultServerProps();
   const requirements = [
     `Install ${NOVU_REACT_PACKAGE} with my project's package manager.`,
     `Render <${button.component} /> inside a <NovuProvider> configured for the signed-in user.`,

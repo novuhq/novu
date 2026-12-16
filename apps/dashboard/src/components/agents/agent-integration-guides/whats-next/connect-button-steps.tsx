@@ -12,13 +12,11 @@ import type { WhatsNextConfigContext, WhatsNextStep } from './whats-next-types';
 type ConnectButtonStepsOptions = {
   button: ConnectButton;
   connectLabel: string;
-  /** What the button does, after its name. */
   buttonDescription: string;
   promptSource: string;
   sectionLabel?: string;
 };
 
-/** The "install @novu/react" and "add the Connect button" steps every chat provider's guide ends with. */
 export function connectButtonSteps(
   { agent, integrationLink, applicationIdentifier, auth }: WhatsNextConfigContext,
   { button, connectLabel, buttonDescription, promptSource, sectionLabel }: ConnectButtonStepsOptions
