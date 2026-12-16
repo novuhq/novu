@@ -665,10 +665,11 @@ describe('RunJob - sensitive fields', () => {
       sinon.assert.calledOnce(usecase.setJobAsFailed.execute);
     });
 
-    it('filters the run when AddJob fails the next step', async () => {
+    it('ends the chain when AddJob fails the next step: cancels the steps after it, then releases and filters', async () => {
       usecase.jobRepository.claimNextChildAsQueued.resolves(
         buildJob({ _id: 'delay-job-id', type: StepTypeEnum.DELAY })
       );
+      usecase.jobRepository.cancelPendingJobs.resolves([buildJob({ _id: 'email-job-id', type: StepTypeEnum.EMAIL })]);
       usecase.addJobUsecase.execute.resolves({
         workflowStatus: WorkflowRunStatusEnum.ERROR,
         deliveryLifecycleStatus: DeliveryLifecycleStatusEnum.ERRORED,
@@ -676,7 +677,25 @@ describe('RunJob - sensitive fields', () => {
 
       await usecase.tryQueueNextJobs(triggerJob, notification);
 
+      sinon.assert.calledOnceWithExactly(usecase.jobRepository.cancelPendingJobs, {
+        transactionId: 'transaction-id',
+        _environmentId: 'environment-id',
+        _subscriberId: 'subscriber-id',
+        _templateId: 'template-id',
+      });
+      sinon.assert.calledOnceWithExactly(usecase.stepRunV2Writer.writeByIds, {
+        environmentId: 'environment-id',
+        organizationId: 'organization-id',
+        jobIds: ['email-job-id'],
+      });
+      sinon.assert.calledOnce(usecase.createExecutionDetails.execute);
       sinon.assert.calledOnceWithExactly(usecase.sensitiveFieldFilter.filterRun, RUN);
+      sinon.assert.callOrder(
+        usecase.jobRepository.cancelPendingJobs,
+        usecase.createExecutionDetails.execute,
+        usecase.triggerAttachmentsService.releaseReader as sinon.SinonStub,
+        usecase.sensitiveFieldFilter.filterRun
+      );
     });
 
     it('filters the run when a throttle skips the steps after it', async () => {

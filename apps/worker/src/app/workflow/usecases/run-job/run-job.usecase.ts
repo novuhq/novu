@@ -730,7 +730,10 @@ export class RunJob {
           });
         }
 
-        if (this.hasAddJobEndedRun(nextJob, addJobResult)) {
+        if (addJobResult.workflowStatus === WorkflowRunStatusEnum.ERROR) {
+          // AddJob failed the next step and nothing queues the steps after it, so the chain ends here.
+          await this.endChainAfterFailedStep(job, nextJob, notification);
+        } else if (this.hasThrottleEndedRun(nextJob, addJobResult)) {
           await this.filterSensitiveFieldsAtRunEnd(job, notification);
         }
       } catch (error: unknown) {
@@ -772,31 +775,9 @@ export class RunJob {
           error as Error
         );
 
+        // The retryable case keeps the chain, and its attachments, for the retry.
         if (isHaltingWorkflow) {
-          try {
-            const cancelledJobs = await this.jobRepository.cancelPendingJobs({
-              transactionId: nextJob.transactionId,
-              _environmentId: nextJob._environmentId,
-              _subscriberId: nextJob._subscriberId,
-              _templateId: nextJob._templateId,
-            });
-
-            if (cancelledJobs.length > 0) {
-              this.writeCanceledJobs(cancelledJobs);
-              await this.createCanceledExecutionDetails(cancelledJobs);
-            }
-          } catch (cancellationError: unknown) {
-            this.logger.error(
-              { err: cancellationError, nv: { jobId: nextJob._id, transactionId: nextJob.transactionId } },
-              'Failed to cancel pending jobs after next job failure'
-            );
-          }
-
-          // The remaining steps were just cancelled, so this chain is over and
-          // nothing will read the attachments again. The retryable case below
-          // deliberately keeps them for the retry.
-          await this.deleteChainAttachments(job, notification);
-          await this.filterSensitiveFieldsAtRunEnd(job, notification);
+          await this.endChainAfterFailedStep(job, nextJob, notification);
         }
 
         if (shouldHaltOnStepFailure(nextJob) || this.shouldBackoff(error as Error)) {
@@ -871,19 +852,45 @@ export class RunJob {
   }
 
   /**
-   * AddJob stops the chain itself when it fails the next step, or when a throttle skips the steps after it. Nothing
-   * queues the steps after a failed one, so they stay pending and the filter only runs when the failed step was the
-   * last. A digest that reports completed doesn't end the run: a merged one ends with its owner's, a skipped one
-   * queued the step after it.
+   * Ends the chain after `failedJob`, a step queued after `job`, failed and the steps after it won't run: cancels them,
+   * then releases the attachments and filters the run, which waits while a step is pending.
    */
-  private hasAddJobEndedRun(
+  private async endChainAfterFailedStep(
+    job: JobEntity,
+    failedJob: JobEntity,
+    notification?: PartialNotificationEntity | null
+  ): Promise<void> {
+    try {
+      const cancelledJobs = await this.jobRepository.cancelPendingJobs({
+        transactionId: failedJob.transactionId,
+        _environmentId: failedJob._environmentId,
+        _subscriberId: failedJob._subscriberId,
+        _templateId: failedJob._templateId,
+      });
+
+      if (cancelledJobs.length > 0) {
+        this.writeCanceledJobs(cancelledJobs);
+        await this.createCanceledExecutionDetails(cancelledJobs);
+      }
+    } catch (cancellationError: unknown) {
+      this.logger.error(
+        { err: cancellationError, nv: { jobId: failedJob._id, transactionId: failedJob.transactionId } },
+        'Failed to cancel pending jobs after next job failure'
+      );
+    }
+
+    await this.deleteChainAttachments(job, notification);
+    await this.filterSensitiveFieldsAtRunEnd(job, notification);
+  }
+
+  /**
+   * A throttle that reports completed skipped the steps after it, so the run is over. A digest that reports completed
+   * doesn't end the run: a merged one ends with its owner's, a skipped one queued the step after it.
+   */
+  private hasThrottleEndedRun(
     nextJob: JobEntity,
     { workflowStatus }: Pick<Awaited<ReturnType<AddJob['execute']>>, 'workflowStatus'>
   ): boolean {
-    if (workflowStatus === WorkflowRunStatusEnum.ERROR) {
-      return true;
-    }
-
     return workflowStatus === WorkflowRunStatusEnum.COMPLETED && nextJob.type === StepTypeEnum.THROTTLE;
   }
 
