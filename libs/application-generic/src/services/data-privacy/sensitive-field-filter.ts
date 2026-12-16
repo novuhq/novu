@@ -19,6 +19,9 @@ export interface ISensitiveFieldFilter {
    */
   filterRun(run: { notificationId: string; environmentId: string; organizationId: string }): Promise<void>;
 
+  /** `filterRun` for many runs of one environment, read and written a batch at a time. */
+  filterRuns(runs: { notificationIds: string[]; environmentId: string; organizationId: string }): Promise<void>;
+
   /** Filters a resolved conversation's activities, its tool data and signal payloads, with the list given. */
   filterConversation(conversation: {
     conversationId: string;
@@ -31,6 +34,8 @@ export interface ISensitiveFieldFilter {
 /** The filter outside Enterprise: nothing is filtered. */
 export class NoopSensitiveFieldFilter implements ISensitiveFieldFilter {
   async filterRun(): Promise<void> {}
+
+  async filterRuns(): Promise<void> {}
 
   async filterConversation(): Promise<void> {}
 }
@@ -118,6 +123,24 @@ export class FilterRunIfDone {
       this.logger.warn(
         { err: error, nv: { notificationId: run.notificationId } },
         'Failed to filter the sensitive fields of a workflow run that may have ended'
+      );
+    }
+  }
+
+  /** `execute` for many runs of one environment, in one call to the filter. */
+  async executeMany(runs: { notificationIds: string[]; environmentId: string; organizationId: string }): Promise<void> {
+    if (runs.notificationIds.length === 0) {
+      return;
+    }
+
+    try {
+      if (await this.isDataPrivacyEnabled(runs.organizationId)) {
+        await this.sensitiveFieldFilter.filterRuns(runs);
+      }
+    } catch (error: unknown) {
+      this.logger.warn(
+        { err: error, nv: { runCount: runs.notificationIds.length } },
+        'Failed to filter the sensitive fields of workflow runs that may have ended'
       );
     }
   }

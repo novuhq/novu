@@ -19,6 +19,7 @@ import {
   ExecuteFrameworkRequest,
   ExecuteStepResolverRequest,
   FeatureFlagsService,
+  FilterRunIfDone,
   featureFlagsService,
   GetDecryptedSecretKey,
   HttpClientService,
@@ -223,6 +224,8 @@ const PROVIDERS = [
   SafeOutboundHttpService,
   // SENSITIVE_FIELD_FILTER: filters a run's and a conversation's stored copies; a no-op outside Enterprise.
   sensitiveFieldFilterProvider,
+  // Filters a run that may have ended, after the Data privacy flag: CancelDelayed and the Inbox unsnooze.
+  FilterRunIfDone,
   ...ANALYTICS_PROVIDERS,
 ];
 

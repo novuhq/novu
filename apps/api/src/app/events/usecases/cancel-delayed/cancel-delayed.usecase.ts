@@ -1,24 +1,19 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
-  FeatureFlagsService,
-  type ISensitiveFieldFilter,
+  FilterRunIfDone,
   isActionStepType,
   isMainDigest,
   LogRepository,
   MessageInteractionService,
   MessageInteractionTrace,
   PinoLogger,
-  SENSITIVE_FIELD_FILTER,
   StepRunV2Writer,
   StepType,
 } from '@novu/application-generic';
 import { JobEntity, JobRepository, JobStatusEnum } from '@novu/dal';
-import { DeliveryLifecycleDetail, DeliveryLifecycleStatusEnum, FeatureFlagsKeysEnum, StepTypeEnum } from '@novu/shared';
+import { DeliveryLifecycleDetail, DeliveryLifecycleStatusEnum, StepTypeEnum } from '@novu/shared';
 
 import { CancelDelayedCommand } from './cancel-delayed.command';
-
-/** How many canceled runs are filtered at once. */
-const FILTER_CONCURRENCY = 20;
 
 @Injectable()
 export class CancelDelayed {
@@ -27,8 +22,7 @@ export class CancelDelayed {
     private messageInteractionService: MessageInteractionService,
     private logger: PinoLogger,
     private stepRunV2Writer: StepRunV2Writer,
-    private featureFlagsService: FeatureFlagsService,
-    @Inject(SENSITIVE_FIELD_FILTER) private sensitiveFieldFilter: ISensitiveFieldFilter
+    private filterRunIfDone: FilterRunIfDone
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -87,46 +81,23 @@ export class CancelDelayed {
 
     // After the promotion: the canceled owner's followers point at the promoted one by then, so they wait for its run
     // instead of being filtered with the canceled one.
-    await this.filterCanceledRuns(command, jobs);
+    this.filterCanceledRuns(command, jobs);
 
     return true;
   }
 
   /**
-   * A canceled run has no job left to run, so its stored copies are filtered now. Only for organizations with the data
-   * privacy flag, read in memory first, so the others pay no read per canceled run. Never fails the cancel.
+   * A canceled run has no job left to run, so its stored copies are filtered now, a batch at a time. Not awaited: a
+   * broadcast's transaction holds a run per subscriber, too many to filter inside the request. FilterRunIfDone logs a
+   * failure and never rejects. A shutdown before it finishes leaves the rest of those runs unfiltered, since nothing
+   * asks for them again.
    */
-  private async filterCanceledRuns(command: CancelDelayedCommand, jobs: JobEntity[]): Promise<void> {
-    const isDataPrivacyEnabled = await this.featureFlagsService.getFlag({
-      key: FeatureFlagsKeysEnum.IS_DATA_PRIVACY_ENABLED,
-      defaultValue: false,
-      organization: { _id: command.organizationId },
+  private filterCanceledRuns(command: CancelDelayedCommand, jobs: JobEntity[]): void {
+    void this.filterRunIfDone.executeMany({
+      notificationIds: [...new Set(jobs.map((job) => job._notificationId))],
+      environmentId: command.environmentId,
+      organizationId: command.organizationId,
     });
-    if (!isDataPrivacyEnabled) {
-      return;
-    }
-
-    // A transaction holds a run per subscriber, so a broadcast's runs are filtered a batch at a time.
-    const notificationIds = [...new Set(jobs.map((job) => job._notificationId))];
-    for (let start = 0; start < notificationIds.length; start += FILTER_CONCURRENCY) {
-      await Promise.all(
-        notificationIds
-          .slice(start, start + FILTER_CONCURRENCY)
-          .map((notificationId) => this.filterRun(command, notificationId))
-      );
-    }
-  }
-
-  private async filterRun(command: CancelDelayedCommand, notificationId: string): Promise<void> {
-    try {
-      await this.sensitiveFieldFilter.filterRun({
-        notificationId,
-        environmentId: command.environmentId,
-        organizationId: command.organizationId,
-      });
-    } catch (error) {
-      this.logger.error({ err: error, notificationId }, 'Failed to filter the sensitive fields of a canceled run');
-    }
   }
 
   private async assignNextDigestJob(job: JobEntity): Promise<void> {

@@ -21,6 +21,7 @@ describe('FilterRunIfDone', () => {
     getFlag = vi.fn<FeatureFlagsService['getFlag']>().mockResolvedValue(false);
     sensitiveFieldFilter = {
       filterRun: vi.fn<ISensitiveFieldFilter['filterRun']>().mockResolvedValue(undefined),
+      filterRuns: vi.fn<ISensitiveFieldFilter['filterRuns']>().mockResolvedValue(undefined),
       filterConversation: vi.fn<ISensitiveFieldFilter['filterConversation']>().mockResolvedValue(undefined),
     };
     logger = { setContext: vi.fn(), warn: vi.fn() };
@@ -63,6 +64,41 @@ describe('FilterRunIfDone', () => {
 
       expect(logger.warn).toHaveBeenCalledOnce();
       expect(sensitiveFieldFilter.filterRun).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('executeMany', () => {
+    const runs = {
+      notificationIds: ['notification_1', 'notification_2'],
+      environmentId: 'env_1',
+      organizationId: 'org_1',
+    };
+
+    it('asks the filter for every run in one call when Data privacy is on for the organization', async () => {
+      setDataPrivacyEnabled(true);
+
+      await filterRunIfDone.executeMany(runs);
+
+      expect(sensitiveFieldFilter.filterRuns).toHaveBeenCalledExactlyOnceWith(runs);
+      expect(sensitiveFieldFilter.filterRun).not.toHaveBeenCalled();
+    });
+
+    it('reads nothing when Data privacy is off for the organization, or there is no run', async () => {
+      await filterRunIfDone.executeMany(runs);
+      setDataPrivacyEnabled(true);
+      await filterRunIfDone.executeMany({ ...runs, notificationIds: [] });
+
+      expect(getFlag).toHaveBeenCalledOnce();
+      expect(sensitiveFieldFilter.filterRuns).not.toHaveBeenCalled();
+    });
+
+    it('logs and resolves when filtering fails', async () => {
+      setDataPrivacyEnabled(true);
+      sensitiveFieldFilter.filterRuns.mockRejectedValue(new Error('Mongo is unavailable'));
+
+      await expect(filterRunIfDone.executeMany(runs)).resolves.toBeUndefined();
+
+      expect(logger.warn).toHaveBeenCalledOnce();
     });
   });
 });

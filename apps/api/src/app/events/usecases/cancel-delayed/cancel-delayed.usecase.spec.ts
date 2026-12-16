@@ -1,5 +1,5 @@
 import { JobStatusEnum } from '@novu/dal';
-import { FeatureFlagsKeysEnum, StepTypeEnum } from '@novu/shared';
+import { StepTypeEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { CancelDelayed } from './cancel-delayed.usecase';
@@ -33,16 +33,9 @@ describe('CancelDelayed', () => {
     updateAllChildJobStatus: sinon.SinonStub;
   };
   let stepRunV2Writer: { write: sinon.SinonStub; writeMany: sinon.SinonStub; writeByIds: sinon.SinonStub };
-  let featureFlagsService: { getFlag: sinon.SinonStub };
-  let sensitiveFieldFilter: { filterRun: sinon.SinonStub; filterConversation: sinon.SinonStub };
+  let filterRunIfDone: { executeMany: sinon.SinonStub };
   let logger: { setContext: sinon.SinonStub; error: sinon.SinonStub };
   let usecase: CancelDelayed;
-
-  function setDataPrivacyEnabled(enabled: boolean) {
-    featureFlagsService.getFlag
-      .withArgs(sinon.match({ key: FeatureFlagsKeysEnum.IS_DATA_PRIVACY_ENABLED, organization: { _id: 'org_1' } }))
-      .resolves(enabled);
-  }
 
   beforeEach(() => {
     jobRepository = {
@@ -55,8 +48,7 @@ describe('CancelDelayed', () => {
     jobRepository.find.onFirstCall().resolves([mainDigestJob]);
     jobRepository.find.resolves([]);
     stepRunV2Writer = { write: sinon.stub(), writeMany: sinon.stub(), writeByIds: sinon.stub() };
-    featureFlagsService = { getFlag: sinon.stub().resolves(false) };
-    sensitiveFieldFilter = { filterRun: sinon.stub().resolves(), filterConversation: sinon.stub().resolves() };
+    filterRunIfDone = { executeMany: sinon.stub().resolves() };
     logger = { setContext: sinon.stub(), error: sinon.stub() };
 
     usecase = new CancelDelayed(
@@ -64,8 +56,7 @@ describe('CancelDelayed', () => {
       { trace: sinon.stub().resolves() } as never,
       logger as never,
       stepRunV2Writer as never,
-      featureFlagsService as never,
-      sensitiveFieldFilter
+      filterRunIfDone as never
     );
   });
 
@@ -101,13 +92,11 @@ describe('CancelDelayed', () => {
   });
 
   describe('filtering the canceled runs', () => {
-    it('filters the canceled run once the next digest owner took over its followers', async () => {
-      setDataPrivacyEnabled(true);
-
+    it('asks to filter the canceled run once the next digest owner took over its followers', async () => {
       await execute();
 
-      sinon.assert.calledOnceWithExactly(sensitiveFieldFilter.filterRun, {
-        notificationId: 'notification_1',
+      sinon.assert.calledOnceWithExactly(filterRunIfDone.executeMany, {
+        notificationIds: ['notification_1'],
         environmentId: 'env_1',
         organizationId: 'org_1',
       });
@@ -115,11 +104,10 @@ describe('CancelDelayed', () => {
       const repointFollowers = jobRepository.update
         .getCalls()
         .find((call) => call.calledWithMatch({ _mergedDigestId: 'main_digest' }));
-      expect(repointFollowers?.calledBefore(sensitiveFieldFilter.filterRun.firstCall)).to.be.true;
+      expect(repointFollowers?.calledBefore(filterRunIfDone.executeMany.firstCall)).to.be.true;
     });
 
-    it('filters each canceled run once, also without a digest', async () => {
-      setDataPrivacyEnabled(true);
+    it('asks once for all the canceled runs of the transaction, each run once', async () => {
       jobRepository.find.onFirstCall().resolves([
         { ...mainDigestJob, _id: 'delay_1', type: StepTypeEnum.DELAY },
         { ...mainDigestJob, _id: 'delay_2', type: StepTypeEnum.DELAY, _notificationId: 'notification_2' },
@@ -131,26 +119,20 @@ describe('CancelDelayed', () => {
       const canceled = await execute();
 
       expect(canceled).to.be.true;
-      expect(sensitiveFieldFilter.filterRun.args.map(([run]) => run.notificationId)).to.deep.equal([
-        'notification_1',
-        'notification_2',
-      ]);
+      sinon.assert.calledOnceWithExactly(filterRunIfDone.executeMany, {
+        notificationIds: ['notification_1', 'notification_2'],
+        environmentId: 'env_1',
+        organizationId: 'org_1',
+      });
     });
 
-    it('filters nothing while the data privacy flag is off', async () => {
-      await execute();
-
-      sinon.assert.notCalled(sensitiveFieldFilter.filterRun);
-    });
-
-    it('still reports the cancel when filtering fails, and logs it', async () => {
-      setDataPrivacyEnabled(true);
-      sensitiveFieldFilter.filterRun.rejects(new Error('Mongo is down'));
+    it('reports the cancel without waiting for the runs to be filtered', async () => {
+      filterRunIfDone.executeMany.returns(new Promise(() => {}));
 
       const canceled = await execute();
 
       expect(canceled).to.be.true;
-      sinon.assert.calledOnce(logger.error);
+      sinon.assert.calledOnce(filterRunIfDone.executeMany);
     });
   });
 });
