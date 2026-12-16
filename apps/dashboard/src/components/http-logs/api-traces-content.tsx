@@ -1,5 +1,5 @@
 import { RiCheckboxCircleFill, RiErrorWarningFill, RiLoader4Fill, RiTimeFill } from 'react-icons/ri';
-import { JsonWithHiddenValues } from '@/components/activity/json-with-hidden-values';
+import { JsonWithHiddenValues } from '@/components/data-privacy/json-with-hidden-values';
 import { useFetchRequestTraces } from '@/hooks/use-fetch-request-traces';
 import type { ApiTrace, RequestLog } from '../../types/logs';
 import { formatDateSimple } from '../../utils/format-date';

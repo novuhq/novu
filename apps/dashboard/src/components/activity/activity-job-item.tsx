@@ -9,6 +9,7 @@ import {
 import { format } from 'date-fns';
 import { ChevronDown, Info, Route } from 'lucide-react';
 import { useState } from 'react';
+import { JsonWithHiddenValues } from '@/components/data-privacy/json-with-hidden-values';
 import { Badge } from '@/components/primitives/badge';
 import { Button } from '@/components/primitives/button';
 import { cn } from '@/utils/ui';
@@ -21,7 +22,6 @@ import { TimeDisplayHoverCard } from '../time-display-hover-card';
 import TruncatedText from '../truncated-text';
 import { JOB_STATUS_CONFIG } from './constants';
 import { ExecutionDetailItem } from './execution-detail-item';
-import { JsonWithHiddenValues } from './json-with-hidden-values';
 
 interface ActivityJobItemProps {
   job: IActivityJob;

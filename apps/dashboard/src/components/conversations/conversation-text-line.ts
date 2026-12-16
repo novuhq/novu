@@ -1,5 +1,5 @@
 import { isHiddenValue } from '@novu/shared';
-import type { HiddenTextPart } from '@/components/activity/hidden-json-values';
+import type { HiddenTextPart } from '@/components/data-privacy/hidden-text-parts';
 
 /** A line the dashboard writes about an activity: text, with a hidden part for each field Hide hid. */
 export type TextLine = readonly HiddenTextPart[];

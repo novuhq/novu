@@ -2,7 +2,7 @@ import { isHiddenValue } from '@novu/shared';
 import { RiArrowRightUpLine, RiRobot2Line } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
 import { ConversationActivityDto, ConversationDto, ConversationParticipantDto } from '@/api/conversations';
-import { HiddenTextParts } from '@/components/activity/hidden-text-parts';
+import { HiddenTextParts } from '@/components/data-privacy/hidden-text-parts';
 import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { TimeDisplayHoverCard } from '@/components/time-display-hover-card';
 import { useEnvironment } from '@/context/environment/hooks';

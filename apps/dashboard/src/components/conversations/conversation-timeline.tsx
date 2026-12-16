@@ -10,8 +10,8 @@ import {
 } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
 import { ConversationActivityDto } from '@/api/conversations';
-import { HiddenTextParts } from '@/components/activity/hidden-text-parts';
 import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
+import { HiddenTextParts } from '@/components/data-privacy/hidden-text-parts';
 import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { MarkdownText } from '@/components/primitives/markdown-text';
 import { Skeleton } from '@/components/primitives/skeleton';

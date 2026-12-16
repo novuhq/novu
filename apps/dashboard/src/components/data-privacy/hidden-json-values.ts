@@ -1,7 +1,5 @@
 import { HIDDEN_VALUE, isHiddenValue } from '@novu/shared';
-
-/** A run of text as written, or a value Hide replaced, to draw as the Hidden value chip. */
-export type HiddenTextPart = { type: 'text'; text: string } | { type: 'hidden' };
+import type { HiddenTextPart } from './hidden-text-parts';
 
 const QUOTED_HIDDEN_VALUE = JSON.stringify(HIDDEN_VALUE);
 

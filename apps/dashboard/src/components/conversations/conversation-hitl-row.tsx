@@ -2,9 +2,9 @@ import { isHiddenValue } from '@novu/shared';
 import { useId, useState } from 'react';
 import { RiCheckboxCircleFill, RiCloseCircleFill, RiExpandUpDownLine, RiUserVoiceLine } from 'react-icons/ri';
 import { ConversationActivityDto, ConversationHumanInteractionData } from '@/api/conversations';
-import { HiddenTextParts } from '@/components/activity/hidden-text-parts';
-import { JsonWithHiddenValues } from '@/components/activity/json-with-hidden-values';
+import { HiddenTextParts } from '@/components/data-privacy/hidden-text-parts';
 import { HiddenValue } from '@/components/data-privacy/hidden-value';
+import { JsonWithHiddenValues } from '@/components/data-privacy/json-with-hidden-values';
 import { TimeDisplayHoverCard } from '@/components/time-display-hover-card';
 import { formatToolInputPreview, getHitlTimelineLabel, getHumanInteraction } from './conversation-hitl';
 
