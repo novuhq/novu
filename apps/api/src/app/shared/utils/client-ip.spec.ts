@@ -187,6 +187,14 @@ describe('getAuditClientIp', () => {
       expect(getAuditClientIp(buildRequest({ 'cf-connecting-ip': '203.0.113.7, 198.51.100.10' }))).to.equal(undefined);
     });
 
+    it("records a proxy header's IP when CLIENT_IP_HEADER is empty, but never Novu's own address", () => {
+      process.env.CLIENT_IP_HEADER = '';
+
+      expect(getAuditClientIp(buildRequest({ 'x-forwarded-for': '203.0.113.9' }))).to.equal('203.0.113.9');
+      expect(getAuditClientIp(buildRequest({}))).to.equal(undefined);
+      expect(getClientIp(buildRequest({}))).to.equal('10.0.0.5');
+    });
+
     it('records the visitor IP the Agent Inbox site signed', () => {
       const clock = sinon.useFakeTimers(SIGNED_AT_MS + 30_000);
       process.env.AGENT_INBOX_DASHBOARD_API_SECRET = AGENT_INBOX_SECRET;
