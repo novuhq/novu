@@ -1,6 +1,9 @@
-import type { FactoryProvider } from '@nestjs/common';
+import { type FactoryProvider, Inject, Injectable } from '@nestjs/common';
 import { ConversationActivityRepository, JobRepository, NotificationRepository } from '@novu/dal';
+import { FeatureFlagsKeysEnum } from '@novu/shared';
+import { PinoLogger } from '../../logging';
 import { SENSITIVE_FIELD_FILTER } from '../../utils/constants';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 
 export { SENSITIVE_FIELD_FILTER };
 
@@ -85,6 +88,47 @@ export function createSensitiveFieldFilter(
   }
 
   return new SensitiveFieldFilterService(notificationRepository, jobRepository, conversationActivityRepository);
+}
+
+/** A run, by ids that must be strings: an ObjectId organization id breaks the flag's context. */
+type RunIds = { notificationId: string; environmentId: string; organizationId: string };
+
+/**
+ * Asks `SENSITIVE_FIELD_FILTER` to filter a run that may have just ended, for callers with no notification in memory to
+ * read the run's list from; the filter does nothing while a job of the run can still run. The organization's Data
+ * privacy flag is read in memory first, so organizations without it pay no read. Best-effort: a failure is logged and
+ * never reaches the caller.
+ */
+@Injectable()
+export class FilterRunIfDone {
+  constructor(
+    private featureFlagsService: FeatureFlagsService,
+    @Inject(SENSITIVE_FIELD_FILTER) private sensitiveFieldFilter: ISensitiveFieldFilter,
+    private logger: PinoLogger
+  ) {
+    this.logger.setContext(this.constructor.name);
+  }
+
+  async execute(run: RunIds): Promise<void> {
+    try {
+      if (await this.isDataPrivacyEnabled(run.organizationId)) {
+        await this.sensitiveFieldFilter.filterRun(run);
+      }
+    } catch (error: unknown) {
+      this.logger.warn(
+        { err: error, nv: { notificationId: run.notificationId } },
+        'Failed to filter the sensitive fields of a workflow run that may have ended'
+      );
+    }
+  }
+
+  private async isDataPrivacyEnabled(organizationId: string): Promise<boolean> {
+    return this.featureFlagsService.getFlag({
+      key: FeatureFlagsKeysEnum.IS_DATA_PRIVACY_ENABLED,
+      defaultValue: false,
+      organization: { _id: organizationId },
+    });
+  }
 }
 
 function isEnterprise(): boolean {

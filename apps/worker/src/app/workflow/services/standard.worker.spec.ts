@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import {
   EventBridgeSchedulerService,
   FeatureFlagsService,
+  FilterRunIfDone,
   JobsOptions,
   PinoLogger,
   SqsService,
@@ -40,14 +41,7 @@ import sinon from 'sinon';
 import { setTimeout } from 'timers/promises';
 import { v4 as uuid } from 'uuid';
 import { SharedModule } from '../../shared/shared.module';
-import {
-  FilterRunIfDone,
-  HandleLastFailedJob,
-  RunJob,
-  RunJobCommand,
-  SetJobAsFailed,
-  WebhookFilterBackoffStrategy,
-} from '../usecases';
+import { HandleLastFailedJob, RunJob, RunJobCommand, SetJobAsFailed, WebhookFilterBackoffStrategy } from '../usecases';
 import { WorkflowModule } from '../workflow.module';
 import { StandardWorker } from './standard.worker';
 
@@ -616,7 +610,6 @@ describe('Standard Worker', () => {
         await completeViaWorker(running);
 
         sinon.assert.calledOnceWithExactly(filterRun, {
-          jobId: String(running._id),
           notificationId: String(running._notificationId),
           environmentId: String(running._environmentId),
           organizationId: String(running._organizationId),

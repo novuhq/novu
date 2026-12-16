@@ -2,6 +2,7 @@ import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import {
   BullMqService,
   FeatureFlagsService,
+  FilterRunIfDone,
   getStandardWorkerOptions,
   ISqsFailureOutcome,
   IStandardDataDto,
@@ -18,7 +19,6 @@ import {
 import { JobRepository } from '@novu/dal';
 import { FeatureFlagsKeysEnum, JobStatusEnum, ObservabilityBackgroundTransactionEnum } from '@novu/shared';
 import {
-  FilterRunIfDone,
   HandleLastFailedJob,
   HandleLastFailedJobCommand,
   RunJob,
@@ -242,7 +242,6 @@ export class StandardWorker extends StandardWorkerService {
        */
       if (completedJob && this.runJob.isUnsnoozeJob(completedJob)) {
         await this.filterRunIfDone.execute({
-          jobId: minimalData.jobId,
           notificationId: completedJob._notificationId,
           environmentId: minimalData.environmentId,
           organizationId: minimalData.organizationId,

@@ -21,7 +21,7 @@ describe('SetJobAsFailed', () => {
     type: StepTypeEnum.EMAIL,
     status: JobStatusEnum.FAILED,
   };
-  const RUN = { jobId: 'job_1', notificationId: 'notification_1', environmentId: 'env_1', organizationId: 'org_1' };
+  const RUN = { notificationId: 'notification_1', environmentId: 'env_1', organizationId: 'org_1' };
 
   let updateJobStatus: { execute: sinon.SinonStub };
   let jobRepository: { setError: sinon.SinonStub };

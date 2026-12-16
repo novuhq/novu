@@ -1,8 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { InstrumentUsecase, WorkflowRunService, WorkflowRunStatusEnum } from '@novu/application-generic';
+import {
+  FilterRunIfDone,
+  InstrumentUsecase,
+  WorkflowRunService,
+  WorkflowRunStatusEnum,
+} from '@novu/application-generic';
 import { JobEntity, JobRepository, JobStatusEnum } from '@novu/dal';
 
-import { FilterRunIfDone } from './filter-run-if-done.usecase';
 import { SetJobAsFailedCommand } from './set-job-as.command';
 import { UpdateJobStatusCommand } from './update-job-status.command';
 import { UpdateJobStatus } from './update-job-status.usecase';
@@ -47,7 +51,6 @@ export class SetJobAsFailed {
      * whose ids aren't strings.
      */
     await this.filterRunIfDone.execute({
-      jobId: command.jobId,
       notificationId: String(jobEntity._notificationId),
       environmentId: command.environmentId,
       organizationId: command.organizationId,

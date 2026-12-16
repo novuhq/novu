@@ -20,6 +20,7 @@ import {
   CreateExecutionDetails,
   CreateStepConditionEvaluationDetail,
   ExecuteStepResolverRequest,
+  FilterRunIfDone,
   GetDecryptedIntegrations,
   GetLayoutUseCaseV0,
   GetNovuLayout,
@@ -70,7 +71,6 @@ import { SharedModule } from '../shared/shared.module';
 import {
   Digest,
   ExecuteBridgeJob,
-  FilterRunIfDone,
   GetDigestEventsBackoff,
   GetDigestEventsRegular,
   HandleLastFailedJob,
