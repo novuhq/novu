@@ -111,6 +111,13 @@ describe('SubscriberResponseDtoRedactor', () => {
     );
   });
 
+  it('names no subscriber as own for a session without a member ID', () => {
+    const policy = policyHiding({ subscriber: true }, { _id: '' });
+
+    expect(policy.restricted && policy.ownSubscriberIds).toEqual([]);
+    expect(SubscriberResponseDtoRedactor.redact(subscriber('novu-dashboard-web-chat:'), policy).email).toBe(H);
+  });
+
   it('keeps null and missing values as they are', () => {
     const sparse = Object.assign(new SubscriberResponseDto(), { subscriberId: 'user-123', email: null, data: null });
     const redacted = SubscriberResponseDtoRedactor.redact(sparse, policyHiding({ subscriber: true }));

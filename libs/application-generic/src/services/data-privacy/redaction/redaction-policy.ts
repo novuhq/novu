@@ -38,7 +38,7 @@ export interface IRedactionService {
  * word list, or unrestricted while Hide is off or none of its options is checked. The session's member owns the
  * subscribers their dashboard tests with (`<userId>`, `novu-dashboard-web-chat:<userId>`): those hold the member's own
  * details, not a customer's, so their records stay visible to them. They come from the session alone, never from the
- * request; without a member, no subscriber is the caller's own.
+ * request; without a member's ID, no subscriber is the caller's own.
  */
 export function buildRedactionPolicy(
   settings: DataPrivacySettings,
@@ -54,7 +54,7 @@ export function buildRedactionPolicy(
     restricted: true,
     modes,
     matcher: createSensitiveFieldMatcher(settings.sensitiveFields),
-    ownSubscriberIds: member
+    ownSubscriberIds: member?._id
       ? DASHBOARD_SUBSCRIBER_IDENTITIES.map((identity) => buildDashboardSubscriberId({ userId: member._id, identity }))
       : [],
   };
