@@ -1,11 +1,18 @@
 import { createHmac } from 'node:crypto';
-import { AGENT_AUTH_AUDIENCE, AGENT_AUTH_TOKEN_TTL_SECONDS, CLI_AGENT_AUTH_DASHBOARD_PATH } from '@novu/shared';
+import {
+  AGENT_AUTH_AUDIENCE,
+  AGENT_AUTH_TOKEN_TTL_SECONDS,
+  CLI_AGENT_AUTH_DASHBOARD_PATH,
+  getEEAuthProvider,
+} from '@novu/shared';
 
 export type AgentTokenIdentity = {
   userId: string;
   organizationId: string;
   /** The organization's Development environment: the only one the token acts in. */
   environmentId: string;
+  /** The Clerk id of the Novu staff member impersonating the member who approved, so the audit log credits them. */
+  impersonatorId?: string;
 };
 
 /** The secret the `Agent` strategy in ee-auth verifies with. Empty means the scheme is off. */
@@ -14,11 +21,12 @@ export function getAgentAuthSecret(): string {
 }
 
 /**
- * Agent sign-in exists only on enterprise deployments that set `NOVU_AGENT_AUTH_SECRET`: the strategy that
- * accepts the token lives in ee-auth, so anywhere else a minted token would open nothing.
+ * Agent sign-in exists only on enterprise deployments that sign members in with Clerk and set
+ * `NOVU_AGENT_AUTH_SECRET`: the strategy that accepts the token lives in ee-auth and checks the member's
+ * live Clerk membership, so anywhere else a minted token would open nothing.
  */
 export function isAgentAuthEnabled(): boolean {
-  return process.env.NOVU_ENTERPRISE === 'true' && Boolean(getAgentAuthSecret());
+  return process.env.NOVU_ENTERPRISE === 'true' && getEEAuthProvider() === 'clerk' && Boolean(getAgentAuthSecret());
 }
 
 function base64UrlJson(value: Record<string, unknown>): string {
@@ -34,6 +42,7 @@ export function mintAgentToken({
   userId,
   organizationId,
   environmentId,
+  impersonatorId,
   nowSeconds = Math.floor(Date.now() / 1000),
 }: AgentTokenIdentity & { nowSeconds?: number }): { accessToken: string; accessTokenExpiresAt: string } {
   const secret = getAgentAuthSecret();
@@ -47,6 +56,8 @@ export function mintAgentToken({
     sub: userId,
     organizationId,
     environmentId,
+    // Clerk's claim for who is really acting, as on the dashboard session that approved the sign-in.
+    ...(impersonatorId ? { act: { sub: impersonatorId } } : {}),
     aud: AGENT_AUTH_AUDIENCE,
     iat: nowSeconds,
     exp: expiresAtSeconds,

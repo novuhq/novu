@@ -53,6 +53,7 @@ export class CliAgentAuthController {
         userEmail: user.email ?? null,
         userFirstName: user.firstName ?? null,
         userLastName: user.lastName ?? null,
+        impersonatorId: user.impersonatorId,
       })
     );
   }

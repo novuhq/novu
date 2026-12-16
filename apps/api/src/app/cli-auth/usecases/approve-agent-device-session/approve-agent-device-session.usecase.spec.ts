@@ -16,7 +16,7 @@ const USER_ID = '6650a0000000000000000001';
 const ORGANIZATION_ID = '6650a0000000000000000002';
 const DEVELOPMENT_ID = '6650a0000000000000000003';
 
-function command() {
+function command(overrides: { impersonatorId?: string } = {}) {
   return ApproveAgentDeviceSessionCommand.create({
     userCode: 'BCDF-GHJK',
     userId: USER_ID,
@@ -24,7 +24,12 @@ function command() {
     userEmail: 'ada@example.com',
     userFirstName: 'Ada',
     userLastName: null,
+    ...overrides,
   });
+}
+
+function claimsOf(accessToken: string) {
+  return JSON.parse(Buffer.from(accessToken.split('.')[1], 'base64url').toString());
 }
 
 function setup({ sessionName = CLI_DEVICE_SESSION_NAME_AGENT_SETUP, isFlagEnabled = true } = {}) {
@@ -35,7 +40,9 @@ function setup({ sessionName = CLI_DEVICE_SESSION_NAME_AGENT_SETUP, isFlagEnable
     approve: sinon.stub().resolves({ name: sessionName, machineName: 'ada-laptop' }),
   };
   const environmentRepository = {
-    findOne: sinon.stub().resolves({ _id: DEVELOPMENT_ID, name: 'Development', _organizationId: ORGANIZATION_ID }),
+    findOne: sinon
+      .stub()
+      .resolves({ _id: DEVELOPMENT_ID, name: 'Development', type: 'dev', _organizationId: ORGANIZATION_ID }),
   };
   const featureFlagsService = { getFlag: sinon.stub().resolves(isFlagEnabled) };
   const auditLogService = { record: sinon.stub().resolves() };
@@ -108,13 +115,36 @@ describe('ApproveAgentDeviceSession', () => {
     });
     expect(approval.credential).to.have.keys(['accessToken', 'accessTokenExpiresAt']);
 
-    const claims = JSON.parse(Buffer.from(approval.credential.accessToken.split('.')[1], 'base64url').toString());
+    const claims = claimsOf(approval.credential.accessToken);
+    expect(claims).to.not.have.property('act');
     expect(claims).to.deep.include({
       sub: USER_ID,
       organizationId: ORGANIZATION_ID,
       environmentId: DEVELOPMENT_ID,
       aud: AGENT_AUTH_AUDIENCE,
     });
+  });
+
+  it('names the Novu staff member in the token when they approve while impersonating the member', async () => {
+    const { usecase, cliDeviceSessionService } = setup();
+
+    await usecase.execute(command({ impersonatorId: 'user_clerk_staff' }));
+
+    const { accessToken } = cliDeviceSessionService.approve.firstCall.args[0].credential;
+    expect(claimsOf(accessToken).act).to.deep.equal({ sub: 'user_clerk_staff' });
+  });
+
+  it('mints nothing for a production environment that is named Development', async () => {
+    const { usecase, cliDeviceSessionService, environmentRepository } = setup();
+    environmentRepository.findOne.resolves({
+      _id: DEVELOPMENT_ID,
+      name: 'Development',
+      type: 'prod',
+      _organizationId: ORGANIZATION_ID,
+    });
+
+    expect(await rejection(usecase.execute(command()))).to.be.instanceOf(NotFoundException);
+    expect(cliDeviceSessionService.approve.called).to.equal(false);
   });
 
   it('keeps the token out of the audit log', async () => {

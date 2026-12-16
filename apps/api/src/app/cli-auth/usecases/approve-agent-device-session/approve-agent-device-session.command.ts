@@ -26,4 +26,9 @@ export class ApproveAgentDeviceSessionCommand extends BaseCommand {
   @IsOptional()
   @IsString()
   readonly userLastName?: string | null;
+
+  /** Set when Novu staff approve while impersonating the member, so the agent's changes are credited to them. */
+  @IsOptional()
+  @IsString()
+  readonly impersonatorId?: string;
 }

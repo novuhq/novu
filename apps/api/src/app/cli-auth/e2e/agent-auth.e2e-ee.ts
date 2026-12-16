@@ -7,6 +7,7 @@ import {
   ApiAuthSchemeEnum,
   CLI_DEVICE_SESSION_NAME_AGENT_SETUP,
   CLI_DEVICE_SESSION_NAME_HUMAN_CLI,
+  EnvironmentTypeEnum,
   MemberRoleEnum,
 } from '@novu/shared';
 import { UserSession } from '@novu/testing';
@@ -202,6 +203,18 @@ describe('Agent sign-in and the Agent auth scheme #novu-v2', () => {
         session.testAgent.get('/v2/workflows'),
         mintToken({ environmentId: production?._id })
       );
+
+      expect(response.statusCode).to.equal(401);
+      expect(response.body.message).to.equal('Agent tokens only work in the Development environment');
+    });
+
+    it('is refused for a production environment that is named Development', async () => {
+      await environmentRepository.update(
+        { _id: session.environment._id, _organizationId: session.organization._id },
+        { $set: { type: EnvironmentTypeEnum.PROD } }
+      );
+
+      const response = await withAgentToken(session.testAgent.get('/v2/workflows'), mintToken());
 
       expect(response.statusCode).to.equal(401);
       expect(response.body.message).to.equal('Agent tokens only work in the Development environment');

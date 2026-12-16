@@ -4,7 +4,13 @@ import { expect } from 'chai';
 
 import { buildAgentAuthUrl, isAgentAuthEnabled, mintAgentToken } from './agent-token';
 
-const ENV_KEYS = ['NOVU_AGENT_AUTH_SECRET', 'NOVU_ENTERPRISE', 'DASHBOARD_URL', 'FRONT_BASE_URL'] as const;
+const ENV_KEYS = [
+  'NOVU_AGENT_AUTH_SECRET',
+  'NOVU_ENTERPRISE',
+  'EE_AUTH_PROVIDER',
+  'DASHBOARD_URL',
+  'FRONT_BASE_URL',
+] as const;
 
 describe('agent token', () => {
   const previous: Record<string, string | undefined> = {};
@@ -15,6 +21,7 @@ describe('agent token', () => {
     }
     process.env.NOVU_AGENT_AUTH_SECRET = 'agent-secret-for-tests';
     process.env.NOVU_ENTERPRISE = 'true';
+    delete process.env.EE_AUTH_PROVIDER;
   });
 
   afterEach(() => {
@@ -52,6 +59,16 @@ describe('agent token', () => {
     );
   });
 
+  it('names the Novu staff member impersonating the member who approved, and nobody otherwise', () => {
+    const identity = { userId: 'user_1', organizationId: 'org_1', environmentId: 'env_dev' };
+    const claimsOf = (token: string) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+
+    const impersonated = mintAgentToken({ ...identity, impersonatorId: 'user_clerk_staff' });
+
+    expect(claimsOf(impersonated.accessToken).act).to.deep.equal({ sub: 'user_clerk_staff' });
+    expect(claimsOf(mintAgentToken(identity).accessToken)).to.not.have.property('act');
+  });
+
   it('mints nothing without a secret', () => {
     process.env.NOVU_AGENT_AUTH_SECRET = '';
 
@@ -68,6 +85,12 @@ describe('agent token', () => {
 
     process.env.NOVU_ENTERPRISE = 'true';
     process.env.NOVU_AGENT_AUTH_SECRET = '';
+    expect(isAgentAuthEnabled()).to.equal(false);
+  });
+
+  it('is off where members do not sign in with Clerk, which the token check depends on', () => {
+    process.env.EE_AUTH_PROVIDER = 'better-auth';
+
     expect(isAgentAuthEnabled()).to.equal(false);
   });
 

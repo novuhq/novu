@@ -8,6 +8,7 @@ import {
   CLI_DEVICE_SESSION_NAME_AGENT_SETUP,
   EnvironmentEnum,
   FeatureFlagsKeysEnum,
+  isDevelopmentEnvironment,
   ShortIsPrefixEnum,
 } from '@novu/shared';
 
@@ -41,9 +42,10 @@ export class ApproveAgentDeviceSession {
 
     const environment = await this.environmentRepository.findOne(
       { _organizationId: command.organizationId, name: EnvironmentEnum.DEVELOPMENT },
-      '_id name _organizationId'
+      '_id name type _organizationId'
     );
-    if (!environment) {
+    // The same check the `Agent` strategy makes on every request, so a token is never minted that it refuses.
+    if (!environment || !isDevelopmentEnvironment(environment)) {
       throw new NotFoundException('This organization has no Development environment');
     }
 
@@ -51,6 +53,7 @@ export class ApproveAgentDeviceSession {
       userId: command.userId,
       organizationId: command.organizationId,
       environmentId: environment._id,
+      impersonatorId: command.impersonatorId,
     });
 
     try {
