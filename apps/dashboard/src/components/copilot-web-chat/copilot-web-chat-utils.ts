@@ -17,6 +17,7 @@ import {
 } from '@novu/shared';
 import type { FC, SVGProps } from 'react';
 import type { IconType } from 'react-icons';
+import { parseReviewButtonValue } from './copilot-review-confirm';
 
 // The plan branding the API appends to delivered replies (stored history has none), in the shapes it can take.
 // Same pattern as the agents web-chat panel (`agent-message-to-thread-message.ts`), which strips it the same way.
@@ -537,7 +538,7 @@ function hasReviewButtons(card: AgentCardPart): boolean {
 
 /** The snapshot a review card's buttons act on: a later turn that adds to the review posts a card with the same one. */
 function getReviewSnapshotId(card: AgentCardPart): string | undefined {
-  return listEnabledReviewButtons(card.card.children)[0]?.value;
+  return parseReviewButtonValue(listEnabledReviewButtons(card.card.children)[0]?.value).snapshotId;
 }
 
 function findCardIndex(messages: readonly AgentMessage[], sourceMessageId: string): number {
