@@ -13,6 +13,7 @@ import { JSON_EDITOR_ICONS } from './icons';
 import { SingleClickEditableValue } from './single-click-editable-value';
 import { EditableJsonViewerProps } from './types';
 import { useHideRootNode } from './use-hide-root-node';
+import { visibleSchemaErrors } from './visible-schema-errors';
 
 function HiddenValueNode() {
   return <HiddenValue />;
@@ -83,17 +84,20 @@ export function EditableJsonViewer({
       }
 
       const isValid = ajvValidator(data);
+      const errors = visibleSchemaErrors(ajvValidator.errors, data);
 
-      if (isValid) {
+      if (isValid || (ajvValidator.errors?.length && errors.length === 0)) {
         setValidationErrors([]);
         return true;
       }
 
-      const errorMessages = ajvValidator.errors?.map((error) => {
-        const path = error.instancePath ? `${error.instancePath}: ` : '';
+      const errorMessages = errors.length
+        ? errors.map((error) => {
+            const path = error.instancePath ? `${error.instancePath}: ` : '';
 
-        return `${path}${error.message}`;
-      }) || ['Validation failed'];
+            return `${path}${error.message}`;
+          })
+        : ['Validation failed'];
 
       setValidationErrors(errorMessages);
       return false;
