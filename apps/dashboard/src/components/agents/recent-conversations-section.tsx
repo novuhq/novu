@@ -1,3 +1,4 @@
+import { isHiddenValue } from '@novu/shared';
 import { useState } from 'react';
 import { RiArrowRightLine, RiCheckboxCircleFill, RiRobot2Line } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
@@ -7,9 +8,11 @@ import { useReportAgentConversation } from '@/components/agents/agents-copilot-o
 import { ConversationDetailSheet } from '@/components/conversations/conversation-detail-sheet';
 import { ConversationLastActivity } from '@/components/conversations/conversation-last-activity';
 import { ConversationStatusBadge } from '@/components/conversations/conversation-status-badge';
+import { getSubscriberChip } from '@/components/conversations/conversation-subscriber';
+import { SubscriberChip } from '@/components/conversations/conversation-subscriber-chip';
 import { toPlainTextPreview } from '@/components/conversations/conversation-text-preview';
 import { ConversationsUpgradeCta } from '@/components/conversations/conversations-upgrade-cta';
-import { SubscriberFallbackAvatar } from '@/components/conversations/subscriber-fallback-avatar';
+import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { Skeleton } from '@/components/primitives/skeleton';
 import { IS_CLOUD, IS_SELF_HOSTED_CE } from '@/config';
 import { useEnvironment } from '@/context/environment/hooks';
@@ -122,10 +125,9 @@ type RecentConversationItemProps = {
 };
 
 function RecentConversationItem({ conversation, onSelect }: RecentConversationItemProps) {
-  const subscriber = getSubscriberLabel(conversation);
-  const subscriberParticipant = (conversation.participants ?? []).find((p) => p.type === 'subscriber');
-  const subscriberAvatar = subscriberParticipant?.subscriber?.avatar;
+  const subscriberChip = getSubscriberChip(conversation.participants);
   const isFailed = conversation.status === 'failed';
+  const isTitleHidden = isHiddenValue(conversation.title);
   const title = toPlainTextPreview(conversation.title) || 'Untitled conversation';
 
   const handleSelect = () => onSelect(conversation.identifier);
@@ -144,9 +146,17 @@ function RecentConversationItem({ conversation, onSelect }: RecentConversationIt
           <RiCheckboxCircleFill
             className={cn('size-4 shrink-0', isFailed ? 'text-destructive-base' : 'text-success-base')}
           />
-          <span dir="auto" title={title} className="text-text-sub text-label-xs min-w-0 truncate text-left font-medium">
-            {title}
-          </span>
+          {isTitleHidden ? (
+            <HiddenValue />
+          ) : (
+            <span
+              dir="auto"
+              title={title}
+              className="text-text-sub text-label-xs min-w-0 truncate text-left font-medium"
+            >
+              {title}
+            </span>
+          )}
         </div>
         <ConversationLastActivity
           conversation={conversation}
@@ -162,16 +172,9 @@ function RecentConversationItem({ conversation, onSelect }: RecentConversationIt
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          {subscriber && (
+          {subscriberChip && (
             <>
-              <div className="border-stroke-soft flex max-w-[150px] items-center gap-1 rounded border bg-[#fbfbfb] px-1 py-0.5">
-                {subscriberAvatar ? (
-                  <img src={subscriberAvatar} alt="" className="size-4 shrink-0 rounded-full object-cover" />
-                ) : (
-                  <SubscriberFallbackAvatar className="size-4" />
-                )}
-                <span className="text-text-strong font-code min-w-0 truncate text-xs font-medium">{subscriber}</span>
-              </div>
+              <SubscriberChip chip={subscriberChip} />
               <span className="text-text-soft font-code text-[11px] leading-normal">•</span>
             </>
           )}
@@ -205,18 +208,6 @@ function RecentConversationsSkeleton() {
       ))}
     </ul>
   );
-}
-
-function getSubscriberLabel(conversation: ConversationDto): string | undefined {
-  const participant = (conversation.participants ?? []).find((p) => p.type === 'subscriber');
-  if (!participant) return undefined;
-
-  const sub = participant.subscriber;
-  if (sub?.firstName || sub?.lastName) {
-    return [sub.firstName, sub.lastName].filter(Boolean).join(' ');
-  }
-
-  return sub?.subscriberId ?? participant.id;
 }
 
 function getAgentName(conversation: ConversationDto): string {
