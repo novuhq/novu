@@ -54,7 +54,10 @@ function resolveClientIp(
   const trustedHeader = (process.env.CLIENT_IP_HEADER ?? defaultClientIpHeader())?.trim().toLowerCase();
 
   if (!trustedHeader) {
-    return getClientIpFromProxyHeaders(req) ?? undefined;
+    // Given only the headers, request-ip skips its last resort, the socket address.
+    const source = fallBackToSocket ? req : ({ headers: req.headers } as IncomingMessage);
+
+    return getClientIpFromProxyHeaders(source) ?? undefined;
   }
 
   const value = req.headers[trustedHeader];

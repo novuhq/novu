@@ -11,8 +11,16 @@ import { InMemoryLRUCacheService, InMemoryLRUCacheStore } from '../in-memory-lru
 
 type EnvironmentScope = { organizationId: string; environmentId: string };
 
+/** The `error` code of every response that refuses a browser session for a subscriber token reason. */
+export enum SubscriberTokenErrorEnum {
+  REQUIRED = 'subscriber_token_required',
+  INVALID = 'subscriber_token_invalid',
+  EXPIRED = 'subscriber_token_expired',
+  DISABLED = 'subscriber_tokens_disabled',
+}
+
 export const SUBSCRIBER_TOKEN_REQUIRED = {
-  error: 'subscriber_token_required',
+  error: SubscriberTokenErrorEnum.REQUIRED,
   message:
     'This environment requires signed subscriber tokens, and this session has none. Pass tokenEndpoint (or getToken) ' +
     'to the Inbox so it gets a subscriber token from your backend, which creates it with the Novu secret key. ' +
