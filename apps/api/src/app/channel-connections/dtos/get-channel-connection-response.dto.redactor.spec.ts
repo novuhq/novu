@@ -10,8 +10,8 @@ import {
 } from '@novu/shared';
 import { expect } from 'chai';
 import { GetChannelConnectionResponseDto } from './get-channel-connection-response.dto';
-import { GetChannelConnectionResponseRedactor } from './get-channel-connection-response.redactor';
-import { ListChannelConnectionsResponseRedactor } from './list-channel-connections-response.redactor';
+import { GetChannelConnectionResponseDtoRedactor } from './get-channel-connection-response.dto.redactor';
+import { ListChannelConnectionsResponseDtoRedactor } from './list-channel-connections-response.dto.redactor';
 
 function hiding(hide: Partial<DataPrivacySettings['hide']>): RedactionPolicy {
   const settings = resolveDataPrivacySettings({ hide: { enabled: true, ...hide } });
@@ -38,9 +38,9 @@ function slackConnection(): GetChannelConnectionResponseDto {
   };
 }
 
-describe('GetChannelConnectionResponseRedactor', () => {
+describe('GetChannelConnectionResponseDtoRedactor', () => {
   it('hides the tokens and the workspace name, keeping the IDs and the timestamps', () => {
-    const redacted = GetChannelConnectionResponseRedactor.redact(slackConnection(), hiding({}));
+    const redacted = GetChannelConnectionResponseDtoRedactor.redact(slackConnection(), hiding({}));
 
     expect(redacted).to.deep.equal({
       ...slackConnection(),
@@ -51,10 +51,10 @@ describe('GetChannelConnectionResponseRedactor', () => {
   });
 
   it('shows the connection while Subscriber details is unchecked, and to an unrestricted caller', () => {
-    expect(GetChannelConnectionResponseRedactor.redact(slackConnection(), hiding({ subscriber: false }))).to.deep.equal(
-      slackConnection()
-    );
-    expect(GetChannelConnectionResponseRedactor.redact(slackConnection(), UNRESTRICTED_POLICY)).to.deep.equal(
+    expect(
+      GetChannelConnectionResponseDtoRedactor.redact(slackConnection(), hiding({ subscriber: false }))
+    ).to.deep.equal(slackConnection());
+    expect(GetChannelConnectionResponseDtoRedactor.redact(slackConnection(), UNRESTRICTED_POLICY)).to.deep.equal(
       slackConnection()
     );
   });
@@ -62,7 +62,7 @@ describe('GetChannelConnectionResponseRedactor', () => {
   it('notes each connection of a list on its own and keeps the cursors and counts', () => {
     const page = { data: [slackConnection()], next: null, previous: null, totalCount: 1, totalCountCapped: false };
 
-    const redacted = ListChannelConnectionsResponseRedactor.redact(page, hiding({}));
+    const redacted = ListChannelConnectionsResponseDtoRedactor.redact(page, hiding({}));
 
     expect(redacted).to.deep.include({ next: null, previous: null, totalCount: 1, totalCountCapped: false });
     expect(redacted.data[0].auth).to.deep.equal({ accessToken: HIDDEN_VALUE });

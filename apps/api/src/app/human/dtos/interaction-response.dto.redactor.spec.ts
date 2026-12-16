@@ -10,7 +10,7 @@ import {
 } from '@novu/shared';
 import { expect } from 'chai';
 import { InteractionResponseDto } from './interaction-response.dto';
-import { InteractionResponseRedactor, ListInteractionsResponseRedactor } from './interaction-response.redactor';
+import { InteractionResponseDtoRedactor, ListInteractionsResponseRedactor } from './interaction-response.dto.redactor';
 
 const H = HIDDEN_VALUE;
 
@@ -46,9 +46,9 @@ function answeredAsk(): InteractionResponseDto {
   };
 }
 
-describe('InteractionResponseRedactor', () => {
+describe('InteractionResponseDtoRedactor', () => {
   it('hides the question and the answer and who gave it, keeping recipients, IDs and times', () => {
-    expect(InteractionResponseRedactor.redact(answeredAsk(), hiding({}))).to.deep.equal({
+    expect(InteractionResponseDtoRedactor.redact(answeredAsk(), hiding({}))).to.deep.equal({
       ...answeredAsk(),
       content: { cardChrome: { title: H, body: H } },
       response: { ...answeredAsk().response, text: H, respondedBy: H },
@@ -57,7 +57,7 @@ describe('InteractionResponseRedactor', () => {
   });
 
   it('keeps who answered with Subscriber details unchecked', () => {
-    const redacted = InteractionResponseRedactor.redact(answeredAsk(), hiding({ subscriber: false }));
+    const redacted = InteractionResponseDtoRedactor.redact(answeredAsk(), hiding({ subscriber: false }));
 
     expect(redacted.response).to.deep.include({ text: H, respondedBy: 'Maya' });
   });
@@ -66,6 +66,6 @@ describe('InteractionResponseRedactor', () => {
     const redacted = ListInteractionsResponseRedactor.redact({ data: [answeredAsk()] }, hiding({}));
 
     expect(redacted.data[0].redaction?.wholeBlocks).to.deep.equal(['content']);
-    expect(InteractionResponseRedactor.redact(answeredAsk(), UNRESTRICTED_POLICY)).to.deep.equal(answeredAsk());
+    expect(InteractionResponseDtoRedactor.redact(answeredAsk(), UNRESTRICTED_POLICY)).to.deep.equal(answeredAsk());
   });
 });

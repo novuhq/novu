@@ -3,7 +3,7 @@ import { DataClassEnum } from '@novu/shared';
 import { GetChannelEndpointResponseDto } from './get-channel-endpoint-response.dto';
 
 /** The endpoint itself (a phone number, a webhook URL, a routing key, a chat ID) is the subscriber's credential. */
-export const GetChannelEndpointResponseRedactor = defineRedactor<GetChannelEndpointResponseDto>(
+export const GetChannelEndpointResponseDtoRedactor = defineRedactor<GetChannelEndpointResponseDto>(
   {
     identifier: 'visible',
     channel: 'visible',

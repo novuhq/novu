@@ -13,22 +13,33 @@ import type {
   ListInboxResponseDto,
 } from './human-inbox.dto';
 
-/**
- * The relay inbox is the agent's conversations: what people and the agent wrote follows "Message content and agent
- * conversations"; people's names and addresses follow "Subscriber details". IDs, channels, states, counts, times and
- * the agent's own name stay.
- */
+// The relay inbox is the agent's conversations: what people and the agent wrote follows "Message content and agent
+// conversations"; people's names and addresses follow "Subscriber details". IDs, channels, states, counts, times and
+// the agent's own name stay.
 
 type InboxOption = NonNullable<InboxCardDto['options']>[number];
 type InboxMessageSender = NonNullable<InboxMessageDto['sender']>;
 type InboxThreadContact = NonNullable<InboxThreadDetailsDto['contact']>;
 
-const InboxPersonRedactor = defineRedactor<InboxPersonDto>(
-  { id: 'visible', name: DataClassEnum.SUBSCRIBER_PROFILE, kind: 'visible' },
+/**
+ * Someone who wrote without being a contact is known only by the app's ID for them, `<platform>:<their ID there>`:
+ * their email address on email, their number on WhatsApp. So a stranger's ID follows "Subscriber details", while a
+ * contact's is a subscriber ID and stays.
+ */
+function isStranger(person: { kind: string }): boolean {
+  return person.kind === 'stranger';
+}
+
+const InboxPersonDtoRedactor = defineRedactor<InboxPersonDto>(
+  {
+    id: when((_, person) => isStranger(person), DataClassEnum.SUBSCRIBER_PROFILE),
+    name: DataClassEnum.SUBSCRIBER_PROFILE,
+    kind: 'visible',
+  },
   'InboxPersonDto'
 );
 
-export const InboxAttachmentRedactor = defineRedactor<InboxAttachmentDto>(
+export const InboxAttachmentDtoRedactor = defineRedactor<InboxAttachmentDto>(
   { type: 'visible', name: DataClassEnum.CONVERSATION_CONTENT, mimeType: 'visible', size: 'visible' },
   'InboxAttachmentDto'
 );
@@ -38,12 +49,17 @@ const InboxOptionRedactor = defineRedactor<InboxOption>(
   'InboxCardDto.options'
 );
 
-const InboxCardStateRedactor = defineRedactor<InboxCardStateDto>(
+const InboxCardStateDtoRedactor = defineRedactor<InboxCardStateDto>(
   {
     status: 'visible',
-    // Names who it waits for or who settled it: "Approved by Omer in Slack".
-    label: DataClassEnum.SUBSCRIBER_PROFILE,
-    waitingOn: arrayOf(InboxPersonRedactor),
+    // Names who it waits for or who settled it, and what they picked: "Maya picked Refund", "Approved by Omer in
+    // Slack". Hidden while either option hides its part.
+    label: when(
+      (_, __, policy) => policy.modes[DataClassEnum.CONVERSATION_CONTENT] !== 'visible',
+      DataClassEnum.CONVERSATION_CONTENT,
+      DataClassEnum.SUBSCRIBER_PROFILE
+    ),
+    waitingOn: arrayOf(InboxPersonDtoRedactor),
     respondedBy: defineRedactor<NonNullable<InboxCardStateDto['respondedBy']>>(
       { id: 'visible', name: DataClassEnum.SUBSCRIBER_PROFILE },
       'InboxCardStateDto.respondedBy'
@@ -56,7 +72,7 @@ const InboxCardStateRedactor = defineRedactor<InboxCardStateDto>(
   'InboxCardStateDto'
 );
 
-const InboxCardRedactor = defineRedactor<InboxCardDto>(
+const InboxCardDtoRedactor = defineRedactor<InboxCardDto>(
   {
     id: 'visible',
     kind: 'visible',
@@ -68,7 +84,7 @@ const InboxCardRedactor = defineRedactor<InboxCardDto>(
     buttons: arrayOf(InboxOptionRedactor),
     options: arrayOf(InboxOptionRedactor),
     presentation: 'visible',
-    state: InboxCardStateRedactor,
+    state: InboxCardStateDtoRedactor,
     expiresAt: 'visible',
   },
   'InboxCardDto'
@@ -76,14 +92,14 @@ const InboxCardRedactor = defineRedactor<InboxCardDto>(
 
 const InboxMessageSenderRedactor = defineRedactor<InboxMessageSender>(
   {
-    id: 'visible',
+    id: when((_, sender) => isStranger(sender), DataClassEnum.SUBSCRIBER_PROFILE),
     name: when((_, sender) => sender.kind !== 'agent', DataClassEnum.SUBSCRIBER_PROFILE),
     kind: 'visible',
   },
   'InboxMessageDto.sender'
 );
 
-const InboxMessageRedactor = defineRedactor<InboxMessageDto>(
+const InboxMessageDtoRedactor = defineRedactor<InboxMessageDto>(
   {
     id: 'visible',
     from: 'visible',
@@ -93,23 +109,23 @@ const InboxMessageRedactor = defineRedactor<InboxMessageDto>(
     sender: InboxMessageSenderRedactor,
     channel: 'visible',
     text: DataClassEnum.CONVERSATION_CONTENT,
-    attachments: arrayOf(InboxAttachmentRedactor),
+    attachments: arrayOf(InboxAttachmentDtoRedactor),
     interaction: 'visible',
-    card: InboxCardRedactor,
+    card: InboxCardDtoRedactor,
     at: 'visible',
   },
   'InboxMessageDto'
 );
 
-export const InboxThreadRedactor = defineRedactor<InboxThreadDto>(
+export const InboxThreadDtoRedactor = defineRedactor<InboxThreadDto>(
   {
     id: 'visible',
     channel: 'visible',
     kind: 'visible',
-    people: arrayOf(InboxPersonRedactor),
+    people: arrayOf(InboxPersonDtoRedactor),
     status: 'visible',
     state: 'visible',
-    waitingOn: arrayOf(InboxPersonRedactor),
+    waitingOn: arrayOf(InboxPersonDtoRedactor),
     // The people's names, or their IDs where no name is known.
     from: DataClassEnum.SUBSCRIBER_PROFILE,
     subject: DataClassEnum.CONVERSATION_CONTENT,
@@ -128,22 +144,27 @@ export const InboxThreadRedactor = defineRedactor<InboxThreadDto>(
   'InboxThreadDto'
 );
 
-export const ListInboxResponseRedactor = defineRedactor<ListInboxResponseDto>(
-  { data: listOf(InboxThreadRedactor), next: 'visible' },
+export const ListInboxResponseDtoRedactor = defineRedactor<ListInboxResponseDto>(
+  { data: listOf(InboxThreadDtoRedactor), next: 'visible' },
   'ListInboxResponseDto'
 );
 
-export const GetInboxThreadResponseRedactor = defineRedactor<GetInboxThreadResponseDto>(
+export const GetInboxThreadResponseDtoRedactor = defineRedactor<GetInboxThreadResponseDto>(
   {
-    thread: InboxThreadRedactor,
-    messages: arrayOf(InboxMessageRedactor),
+    thread: InboxThreadDtoRedactor,
+    messages: arrayOf(InboxMessageDtoRedactor),
     hasMore: 'visible',
     details: defineRedactor<InboxThreadDetailsDto>(
       {
         threadId: 'visible',
         channel: 'visible',
         contact: defineRedactor<InboxThreadContact>(
-          { id: 'visible', name: DataClassEnum.SUBSCRIBER_PROFILE, kind: 'visible', verified: 'visible' },
+          {
+            id: when((_, contact) => isStranger(contact), DataClassEnum.SUBSCRIBER_PROFILE),
+            name: DataClassEnum.SUBSCRIBER_PROFILE,
+            kind: 'visible',
+            verified: 'visible',
+          },
           'InboxThreadDetailsDto.contact'
         ),
         status: 'visible',
@@ -159,7 +180,7 @@ export const GetInboxThreadResponseRedactor = defineRedactor<GetInboxThreadRespo
 );
 
 /** Only numbers. Marked because the counts take the same search as the list, which Hide refuses to search by. */
-export const InboxCountsResponseRedactor = defineRedactor<InboxCountsResponseDto>(
+export const InboxCountsResponseDtoRedactor = defineRedactor<InboxCountsResponseDto>(
   { tabs: 'visible', channels: 'visible', capped: 'visible' },
   'InboxCountsResponseDto'
 );

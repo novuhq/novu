@@ -9,8 +9,13 @@ import {
   resolveHideModes,
 } from '@novu/shared';
 import { expect } from 'chai';
+import type { GetContactResult } from '../usecases/get-contact/get-contact.usecase';
 import { HumanContactDto } from './list-contacts.dto';
-import { ListContactsResponseRedactor, UpdateContactResponseRedactor } from './list-contacts.redactor';
+import {
+  GetContactResultRedactor,
+  ListContactsResponseDtoRedactor,
+  UpdateContactResponseDtoRedactor,
+} from './list-contacts.dto.redactor';
 
 const H = HIDDEN_VALUE;
 
@@ -61,7 +66,7 @@ function contact(): HumanContactDto {
 
 describe('Human contact redactors', () => {
   it('hides what describes a contact and where they are reached, keeping the ID, channels, switches and invite', () => {
-    const redacted = ListContactsResponseRedactor.redact({ data: [contact()], next: null }, hiding({}));
+    const redacted = ListContactsResponseDtoRedactor.redact({ data: [contact()], next: null }, hiding({}));
 
     expect(redacted).to.deep.equal({
       next: null,
@@ -112,12 +117,50 @@ describe('Human contact redactors', () => {
   it('shows a contact whole while Subscriber details is unchecked', () => {
     const page = { data: [contact()], next: null };
 
-    expect(ListContactsResponseRedactor.redact(page, hiding({ subscriber: false }))).to.deep.equal(page);
+    expect(ListContactsResponseDtoRedactor.redact(page, hiding({ subscriber: false }))).to.deep.equal(page);
+  });
+
+  it('hides the same of a single contact, with the statuses of the channels kept', () => {
+    const single: GetContactResult = {
+      id: 'maya',
+      firstName: 'Maya',
+      email: 'maya@example.com',
+      data: { role: 'CFO' },
+      createdAt: '2026-12-15T09:00:00.000Z',
+      updatedAt: '2026-12-16T09:00:00.000Z',
+      channels: [
+        {
+          via: HumanChannelViaEnum.EMAIL,
+          status: HumanAddressVerificationStateEnum.VERIFIED,
+          address: 'm***@example.com',
+          verifiedAt: '2026-12-15T10:00:00.000Z',
+        },
+        { via: HumanChannelViaEnum.TELEGRAM, status: HumanAddressVerificationStateEnum.VERIFIED, handle: '@maya' },
+      ],
+      listenTo: true,
+      fullAccess: false,
+    };
+
+    expect(GetContactResultRedactor.redact(single, hiding({}))).to.deep.equal({
+      ...single,
+      firstName: H,
+      email: H,
+      data: { role: H },
+      channels: [
+        { ...single.channels[0], address: H },
+        { ...single.channels[1], handle: H },
+      ],
+      redaction: {
+        hidden: ['firstName', 'email', 'channels.0.address', 'channels.1.handle'],
+        wholeBlocks: ['data'],
+        filtered: [],
+      },
+    });
   });
 
   it('leaves the switches of an updated contact as they are', () => {
     const updated = { id: 'maya', listenTo: true, fullAccess: true };
 
-    expect(UpdateContactResponseRedactor.redact(updated, hiding({}))).to.deep.equal(updated);
+    expect(UpdateContactResponseDtoRedactor.redact(updated, hiding({}))).to.deep.equal(updated);
   });
 });

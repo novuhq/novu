@@ -26,6 +26,8 @@ import { expect } from 'chai';
 const H = HIDDEN_VALUE;
 const SUBJECT = 'Refund for order 1234';
 const MESSAGE = 'Please refund order 1234';
+/** Someone in the thread who isn't a contact: the app knows them only by their address. */
+const STRANGER_ID = 'email:jane@example.com';
 
 const subscriberRepository = new SubscriberRepository();
 const integrationRepository = new IntegrationRepository();
@@ -87,7 +89,10 @@ describe('Human relay under Hide - /human/inbox, /human/interactions, /human/con
     return session.updateEETokenClaims({ org_role: MemberRoleEnum.OWNER, org_permissions: ALL_PERMISSIONS });
   }
 
-  /** The relay with Maya as a contact, a Slack thread she wrote in, and a question she answered, in this environment. */
+  /**
+   * The relay with Maya as a contact, a Slack thread she wrote in with a stranger, and a question she answered, in
+   * this environment.
+   */
   async function seedRelay() {
     const scope = { _environmentId: session.environment._id, _organizationId: session.organization._id };
     const contactId = `maya-${Date.now()}`;
@@ -117,13 +122,14 @@ describe('Human relay under Hide - /human/inbox, /human/interactions, /human/con
       _agentId: agentId,
       participants: [
         { type: ConversationParticipantTypeEnum.SUBSCRIBER, id: contactId },
+        { type: ConversationParticipantTypeEnum.PLATFORM_USER, id: STRANGER_ID },
         { type: ConversationParticipantTypeEnum.AGENT, id: agentId },
       ],
       channels: [{ platform: 'slack', _integrationId: integration._id, platformThreadId }],
       status: ConversationStatusEnum.ACTIVE,
       title: SUBJECT,
       metadata: {},
-      isDirectMessage: true,
+      isDirectMessage: false,
       lastActivityAt: new Date().toISOString(),
     });
     await conversationActivityRepository.createUserActivity({
@@ -177,7 +183,10 @@ describe('Human relay under Hide - /human/inbox, /human/interactions, /human/con
       id: threadId,
       channel: 'slack',
       kind: 'contact',
-      people: [{ id: contactId, name: H, kind: 'contact' }],
+      people: [
+        { id: contactId, name: H, kind: 'contact' },
+        { id: H, kind: 'stranger' },
+      ],
       status: 'open',
       from: H,
       subject: H,
@@ -192,6 +201,9 @@ describe('Human relay under Hide - /human/inbox, /human/interactions, /human/con
     expect(opened.messages[0].sender).to.deep.equal({ id: contactId, name: H, kind: 'contact' });
     expect(opened.details.contact).to.deep.include({ id: contactId, name: H });
     expect(opened.details.agent.name).to.be.a('string').and.not.equal(H);
+
+    const { body: read } = await session.testAgent.post(`/v1/human/inbox/${threadId}/read`).expect(200);
+    expect(read.data).to.deep.include({ id: threadId, subject: H, from: H });
   });
 
   it('shows an Author each contact with their details hidden, the subscriber ID kept', async () => {
@@ -224,6 +236,12 @@ describe('Human relay under Hide - /human/inbox, /human/interactions, /human/con
 
     const list = await get('/v1/human/interactions');
     expect(list.data.map((item) => item.response?.text)).to.deep.equal([H]);
+
+    // Canceling a settled interaction returns it as it is.
+    const { body: canceled } = await session.testAgent
+      .post(`/v1/human/interactions/${interactionId}/cancel`)
+      .expect(200);
+    expect(canceled.data.response).to.deep.include({ text: H, respondedBy: H });
   });
 
   it('refuses an Author’s inbox search while Hide covers what it searches, and lets the Owner search', async () => {
@@ -247,7 +265,8 @@ describe('Human relay under Hide - /human/inbox, /human/interactions, /human/con
     const { contactId, threadId } = await seedRelay();
 
     const ownerView = await get('/v1/human/inbox', { tab: 'all' });
-    expect(ownerView.data[0]).to.deep.include({ subject: SUBJECT, from: 'Maya Cohen' });
+    expect(ownerView.data[0].subject).to.equal(SUBJECT);
+    expect(ownerView.data[0].people.map((person) => person.id)).to.deep.equal([contactId, STRANGER_ID]);
     expect(ownerView.data[0]).to.not.have.property('redaction');
 
     const res = await session.testAgent

@@ -11,8 +11,8 @@ import {
 } from '@novu/shared';
 import { expect } from 'chai';
 import { GetChannelEndpointResponseDto } from './get-channel-endpoint-response.dto';
-import { GetChannelEndpointResponseRedactor } from './get-channel-endpoint-response.redactor';
-import { ListChannelEndpointsResponseRedactor } from './list-channel-endpoints-response.redactor';
+import { GetChannelEndpointResponseDtoRedactor } from './get-channel-endpoint-response.dto.redactor';
+import { ListChannelEndpointsResponseDtoRedactor } from './list-channel-endpoints-response.dto.redactor';
 
 function hiding(hide: Partial<DataPrivacySettings['hide']>): RedactionPolicy {
   const settings = resolveDataPrivacySettings({ hide: { enabled: true, ...hide } });
@@ -40,9 +40,9 @@ function toolWebhookEndpoint(): GetChannelEndpointResponseDto {
   };
 }
 
-describe('GetChannelEndpointResponseRedactor', () => {
+describe('GetChannelEndpointResponseDtoRedactor', () => {
   it('hides every value of the endpoint, keeping its keys, the IDs and the timestamps', () => {
-    const redacted = GetChannelEndpointResponseRedactor.redact(toolWebhookEndpoint(), hiding({}));
+    const redacted = GetChannelEndpointResponseDtoRedactor.redact(toolWebhookEndpoint(), hiding({}));
 
     expect(redacted).to.deep.equal({
       ...toolWebhookEndpoint(),
@@ -53,9 +53,9 @@ describe('GetChannelEndpointResponseRedactor', () => {
 
   it('shows the endpoint while Subscriber details is unchecked, and to an unrestricted caller', () => {
     expect(
-      GetChannelEndpointResponseRedactor.redact(toolWebhookEndpoint(), hiding({ subscriber: false }))
+      GetChannelEndpointResponseDtoRedactor.redact(toolWebhookEndpoint(), hiding({ subscriber: false }))
     ).to.deep.equal(toolWebhookEndpoint());
-    expect(GetChannelEndpointResponseRedactor.redact(toolWebhookEndpoint(), UNRESTRICTED_POLICY)).to.deep.equal(
+    expect(GetChannelEndpointResponseDtoRedactor.redact(toolWebhookEndpoint(), UNRESTRICTED_POLICY)).to.deep.equal(
       toolWebhookEndpoint()
     );
   });
@@ -64,7 +64,7 @@ describe('GetChannelEndpointResponseRedactor', () => {
     const phone = { ...toolWebhookEndpoint(), type: ENDPOINT_TYPES.PHONE, endpoint: { phoneNumber: '+15551234567' } };
     const page = { data: [phone], next: 'cursor-2', previous: null, totalCount: 1, totalCountCapped: false };
 
-    expect(ListChannelEndpointsResponseRedactor.redact(page, hiding({}))).to.deep.equal({
+    expect(ListChannelEndpointsResponseDtoRedactor.redact(page, hiding({}))).to.deep.equal({
       ...page,
       data: [
         {

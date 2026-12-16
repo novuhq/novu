@@ -4,7 +4,7 @@ import { GetChannelConnectionResponseDto } from './get-channel-connection-respon
 import { WorkspaceDto } from './shared.dto';
 
 /** The workspace's IDs stay; its name came with the connection's credentials. */
-const WorkspaceRedactor = defineRedactor<WorkspaceDto>(
+const WorkspaceDtoRedactor = defineRedactor<WorkspaceDto>(
   {
     id: 'visible',
     name: DataClassEnum.SUBSCRIBER_CREDENTIALS,
@@ -14,7 +14,7 @@ const WorkspaceRedactor = defineRedactor<WorkspaceDto>(
 );
 
 /** The connection's tokens are the subscriber's credentials. */
-export const GetChannelConnectionResponseRedactor = defineRedactor<GetChannelConnectionResponseDto>(
+export const GetChannelConnectionResponseDtoRedactor = defineRedactor<GetChannelConnectionResponseDto>(
   {
     identifier: 'visible',
     channel: 'visible',
@@ -22,7 +22,7 @@ export const GetChannelConnectionResponseRedactor = defineRedactor<GetChannelCon
     integrationIdentifier: 'visible',
     subscriberId: 'visible',
     contextKeys: 'visible',
-    workspace: WorkspaceRedactor,
+    workspace: WorkspaceDtoRedactor,
     auth: { block: DataClassEnum.SUBSCRIBER_CREDENTIALS },
     createdAt: 'visible',
     updatedAt: 'visible',

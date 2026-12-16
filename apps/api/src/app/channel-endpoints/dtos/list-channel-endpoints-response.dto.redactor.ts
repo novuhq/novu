@@ -1,10 +1,10 @@
 import { defineRedactor, listOf } from '@novu/application-generic';
-import { GetChannelEndpointResponseRedactor } from './get-channel-endpoint-response.redactor';
+import { GetChannelEndpointResponseDtoRedactor } from './get-channel-endpoint-response.dto.redactor';
 import { ListChannelEndpointsResponseDto } from './list-channel-endpoints-response.dto';
 
-export const ListChannelEndpointsResponseRedactor = defineRedactor<ListChannelEndpointsResponseDto>(
+export const ListChannelEndpointsResponseDtoRedactor = defineRedactor<ListChannelEndpointsResponseDto>(
   {
-    data: listOf(GetChannelEndpointResponseRedactor),
+    data: listOf(GetChannelEndpointResponseDtoRedactor),
     next: 'visible',
     previous: 'visible',
     totalCount: 'visible',

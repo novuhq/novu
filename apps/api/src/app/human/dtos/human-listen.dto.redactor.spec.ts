@@ -8,7 +8,7 @@ import {
 } from '@novu/shared';
 import { expect } from 'chai';
 import { ListenMessageDto } from './human-listen.dto';
-import { ListenMessagesResponseRedactor } from './human-listen.redactor';
+import { ListenMessagesResponseDtoRedactor } from './human-listen.dto.redactor';
 
 const H = HIDDEN_VALUE;
 
@@ -38,9 +38,9 @@ function answer(): ListenMessageDto {
   };
 }
 
-describe('ListenMessagesResponseRedactor', () => {
+describe('ListenMessagesResponseDtoRedactor', () => {
   it('hides what a person wrote and their name, keeping the IDs, the round and the cursor', () => {
-    const redacted = ListenMessagesResponseRedactor.redact({ data: [answer()], next: 'cursor-2' }, hiding({}));
+    const redacted = ListenMessagesResponseDtoRedactor.redact({ data: [answer()], next: 'cursor-2' }, hiding({}));
 
     expect(redacted).to.deep.equal({
       next: 'cursor-2',
@@ -62,7 +62,7 @@ describe('ListenMessagesResponseRedactor', () => {
   });
 
   it('keeps the name with Subscriber details unchecked', () => {
-    const redacted = ListenMessagesResponseRedactor.redact(
+    const redacted = ListenMessagesResponseDtoRedactor.redact(
       { data: [answer()], next: 'cursor-2' },
       hiding({ subscriber: false })
     );

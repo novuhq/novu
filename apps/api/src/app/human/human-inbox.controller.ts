@@ -30,11 +30,11 @@ import {
   type ListInboxResponseDto,
 } from './dtos/human-inbox.dto';
 import {
-  GetInboxThreadResponseRedactor,
-  InboxCountsResponseRedactor,
-  InboxThreadRedactor,
-  ListInboxResponseRedactor,
-} from './dtos/human-inbox.redactor';
+  GetInboxThreadResponseDtoRedactor,
+  InboxCountsResponseDtoRedactor,
+  InboxThreadDtoRedactor,
+  ListInboxResponseDtoRedactor,
+} from './dtos/human-inbox.dto.redactor';
 import { HumanAgentPausedGuard } from './guards/human-agent-paused.guard';
 import { readAnalyticsSource } from './services/agent-inbox-analytics';
 import {
@@ -72,7 +72,7 @@ export class HumanInboxController {
   ) {}
 
   @Get('/')
-  @SensitiveResource(ListInboxResponseRedactor)
+  @SensitiveResource(ListInboxResponseDtoRedactor)
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_READ)
@@ -108,7 +108,7 @@ export class HumanInboxController {
 
   // Declared before `/:identifier`, which would otherwise take `counts` for a thread.
   @Get('/counts')
-  @SensitiveResource(InboxCountsResponseRedactor)
+  @SensitiveResource(InboxCountsResponseDtoRedactor)
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_READ)
@@ -132,7 +132,7 @@ export class HumanInboxController {
   }
 
   @Get('/:identifier')
-  @SensitiveResource(GetInboxThreadResponseRedactor)
+  @SensitiveResource(GetInboxThreadResponseDtoRedactor)
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_READ)
@@ -164,7 +164,7 @@ export class HumanInboxController {
   }
 
   @Post('/:identifier/read')
-  @SensitiveResource(InboxThreadRedactor)
+  @SensitiveResource(InboxThreadDtoRedactor)
   @HttpCode(HttpStatus.OK)
   @KeylessAccessible()
   @ExternalApiAccessible()
@@ -179,7 +179,7 @@ export class HumanInboxController {
   }
 
   @Post('/:identifier/resolve')
-  @SensitiveResource(InboxThreadRedactor)
+  @SensitiveResource(InboxThreadDtoRedactor)
   @HttpCode(HttpStatus.OK)
   @KeylessAccessible()
   @ExternalApiAccessible()

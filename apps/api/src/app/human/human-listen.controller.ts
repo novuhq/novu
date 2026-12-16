@@ -31,7 +31,7 @@ import {
   type ReleaseListenLeaseResponseDto,
   TakeListenLeaseRequestDto,
 } from './dtos/human-listen.dto';
-import { ListenMessagesResponseRedactor } from './dtos/human-listen.redactor';
+import { ListenMessagesResponseDtoRedactor } from './dtos/human-listen.dto.redactor';
 import { HumanAgentPausedGuard } from './guards/human-agent-paused.guard';
 import {
   AGENT_INBOX_HOST_HEADER,
@@ -140,7 +140,7 @@ export class HumanListenController {
 
   /** Waits for the messages that may start a host. Only the computer and host holding the lease may. */
   @Get('/messages')
-  @SensitiveResource(ListenMessagesResponseRedactor)
+  @SensitiveResource(ListenMessagesResponseDtoRedactor)
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_READ)

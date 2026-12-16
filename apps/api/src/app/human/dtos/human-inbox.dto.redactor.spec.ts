@@ -9,11 +9,11 @@ import {
 import { expect } from 'chai';
 import type { GetInboxThreadResponseDto, InboxMessageDto, InboxThreadDto } from './human-inbox.dto';
 import {
-  GetInboxThreadResponseRedactor,
-  InboxCountsResponseRedactor,
-  InboxThreadRedactor,
-  ListInboxResponseRedactor,
-} from './human-inbox.redactor';
+  GetInboxThreadResponseDtoRedactor,
+  InboxCountsResponseDtoRedactor,
+  InboxThreadDtoRedactor,
+  ListInboxResponseDtoRedactor,
+} from './human-inbox.dto.redactor';
 
 const H = HIDDEN_VALUE;
 
@@ -116,7 +116,7 @@ function threadPage(): GetInboxThreadResponseDto {
 
 describe('Human inbox redactors', () => {
   it('hides what a thread says and who it is with, keeping the IDs, the state and the times', () => {
-    expect(InboxThreadRedactor.redact(thread(), hiding({}))).to.deep.equal({
+    expect(InboxThreadDtoRedactor.redact(thread(), hiding({}))).to.deep.equal({
       ...thread(),
       people: [{ id: 'maya', name: H, kind: 'contact' }],
       waitingOn: [{ id: 'maya', name: H, kind: 'contact' }],
@@ -134,7 +134,7 @@ describe('Human inbox redactors', () => {
   });
 
   it('hides only the content with Subscriber details unchecked, and only the names with Message content unchecked', () => {
-    const contentOnly = InboxThreadRedactor.redact(thread(), hiding({ subscriber: false }));
+    const contentOnly = InboxThreadDtoRedactor.redact(thread(), hiding({ subscriber: false }));
     expect(contentOnly).to.deep.include({
       from: 'Maya Cohen',
       subject: H,
@@ -142,12 +142,12 @@ describe('Human inbox redactors', () => {
       fromAddress: 'maya@example.com',
     });
 
-    const namesOnly = InboxThreadRedactor.redact(thread(), hiding({ messageContent: false }));
+    const namesOnly = InboxThreadDtoRedactor.redact(thread(), hiding({ messageContent: false }));
     expect(namesOnly).to.deep.include({ from: H, subject: 'Refund for order 1234', fromAddress: H });
   });
 
   it('hides the messages and the people of an opened thread, keeping the agent and the card controls', () => {
-    const redacted = GetInboxThreadResponseRedactor.redact(threadPage(), hiding({}));
+    const redacted = GetInboxThreadResponseDtoRedactor.redact(threadPage(), hiding({}));
     const [human, agent] = redacted.messages;
 
     expect(human).to.deep.equal({
@@ -179,15 +179,44 @@ describe('Human inbox redactors', () => {
     ]);
   });
 
+  it('hides a stranger’s ID, which is their address on the app, and keeps a contact’s subscriber ID', () => {
+    const stranger = { id: 'email:jane@example.com', kind: 'stranger' as const };
+    const page: GetInboxThreadResponseDto = {
+      ...threadPage(),
+      thread: { ...thread(), people: [...thread().people, stranger] },
+      messages: [{ ...humanMessage(), senderKind: 'stranger', sender: { ...stranger, name: 'Jane' } }],
+      details: { ...threadPage().details, contact: { ...stranger, verified: false } },
+    };
+
+    const redacted = GetInboxThreadResponseDtoRedactor.redact(page, hiding({}));
+
+    expect(redacted.thread.people).to.deep.equal([
+      { id: 'maya', name: H, kind: 'contact' },
+      { id: H, kind: 'stranger' },
+    ]);
+    expect(redacted.messages[0].sender).to.deep.equal({ id: H, name: H, kind: 'stranger' });
+    expect(redacted.details.contact).to.deep.equal({ id: H, kind: 'stranger', verified: false });
+  });
+
+  it('hides a settled card’s label, which repeats the picked option, with only Message content checked', () => {
+    const redacted = GetInboxThreadResponseDtoRedactor.redact(threadPage(), hiding({ subscriber: false }));
+
+    expect(redacted.messages[1].card?.state).to.deep.include({
+      label: H,
+      optionLabel: H,
+      respondedBy: { id: 'maya', name: 'Maya Cohen' },
+    });
+  });
+
   it('notes each thread of the list on its own', () => {
-    const redacted = ListInboxResponseRedactor.redact({ data: [thread()], next: 'thread-0' }, hiding({}));
+    const redacted = ListInboxResponseDtoRedactor.redact({ data: [thread()], next: 'thread-0' }, hiding({}));
 
     expect(redacted.next).to.equal('thread-0');
     expect(redacted.data[0].redaction?.hidden).to.include('subject');
   });
 
   it('shows every value to an unrestricted caller', () => {
-    expect(GetInboxThreadResponseRedactor.redact(threadPage(), UNRESTRICTED_POLICY)).to.deep.equal(threadPage());
+    expect(GetInboxThreadResponseDtoRedactor.redact(threadPage(), UNRESTRICTED_POLICY)).to.deep.equal(threadPage());
   });
 
   it('leaves the counts as they are', () => {
@@ -197,6 +226,6 @@ describe('Human inbox redactors', () => {
       capped: false,
     };
 
-    expect(InboxCountsResponseRedactor.redact(counts, hiding({}))).to.deep.equal(counts);
+    expect(InboxCountsResponseDtoRedactor.redact(counts, hiding({}))).to.deep.equal(counts);
   });
 });

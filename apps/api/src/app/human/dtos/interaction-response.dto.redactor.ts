@@ -6,7 +6,7 @@ import { InteractionResponseDto } from './interaction-response.dto';
  * What the agent asked and what a person answered follow "Message content and agent conversations"; who answered
  * follows "Subscriber details". Recipients stay as subscriber IDs.
  */
-export const InteractionResponseRedactor = defineRedactor<InteractionResponseDto>(
+export const InteractionResponseDtoRedactor = defineRedactor<InteractionResponseDto>(
   {
     id: 'visible',
     kind: 'visible',
@@ -38,4 +38,4 @@ export const InteractionResponseRedactor = defineRedactor<InteractionResponseDto
   'InteractionResponseDto'
 );
 
-export const ListInteractionsResponseRedactor = pageOf(InteractionResponseRedactor, 'data');
+export const ListInteractionsResponseRedactor = pageOf(InteractionResponseDtoRedactor, 'data');

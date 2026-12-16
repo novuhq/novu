@@ -15,12 +15,9 @@ import {
 
 import { ApiBody, ApiExtraModels, ApiOperation, ApiParam, ApiTags, getSchemaPath } from '@nestjs/swagger';
 import {
-  assertHiddenValuesRestored,
-  containsHiddenValue,
   ExternalApiAccessible,
   type RedactionRequest,
   RequirePermissions,
-  restoreHiddenValues,
   SensitiveResource,
 } from '@novu/application-generic';
 import {
@@ -38,6 +35,7 @@ import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.de
 import { KeylessAccessible } from '../shared/framework/swagger/keyless.security';
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
+import { assertNoHiddenValues, restoreHiddenValuesFrom } from '../shared/utils/restore-hidden-values';
 import { CreateChannelEndpointRequest } from './dtos/create-channel-endpoint-request.dto';
 import {
   CreateGrafanaOnCallIntegrationEndpointDto,
@@ -73,10 +71,10 @@ import {
   WebhookEndpointDto,
 } from './dtos/endpoint-types.dto';
 import { GetChannelEndpointResponseDto } from './dtos/get-channel-endpoint-response.dto';
-import { GetChannelEndpointResponseRedactor } from './dtos/get-channel-endpoint-response.redactor';
+import { GetChannelEndpointResponseDtoRedactor } from './dtos/get-channel-endpoint-response.dto.redactor';
 import { ListChannelEndpointsQueryDto } from './dtos/list-channel-endpoints-query.dto';
 import { ListChannelEndpointsResponseDto } from './dtos/list-channel-endpoints-response.dto';
-import { ListChannelEndpointsResponseRedactor } from './dtos/list-channel-endpoints-response.redactor';
+import { ListChannelEndpointsResponseDtoRedactor } from './dtos/list-channel-endpoints-response.dto.redactor';
 import { UpdateChannelEndpointRequestDto } from './dtos/update-channel-endpoint-request.dto';
 import { CreateChannelEndpointCommand } from './usecases/create-channel-endpoint/create-channel-endpoint.command';
 import { CreateChannelEndpoint } from './usecases/create-channel-endpoint/create-channel-endpoint.usecase';
@@ -137,7 +135,7 @@ export class ChannelEndpointsController {
   ) {}
 
   @Get()
-  @SensitiveResource(ListChannelEndpointsResponseRedactor)
+  @SensitiveResource(ListChannelEndpointsResponseDtoRedactor)
   @ApiOperation({
     summary: 'List all channel endpoints',
     description: `List all channel endpoints for a resource based on query filters.`,
@@ -182,7 +180,7 @@ export class ChannelEndpointsController {
   }
 
   @Get('/:identifier')
-  @SensitiveResource(GetChannelEndpointResponseRedactor)
+  @SensitiveResource(GetChannelEndpointResponseDtoRedactor)
   @ApiOperation({
     summary: 'Retrieve a channel endpoint',
     description: `Retrieve a specific channel endpoint by its unique identifier.`,
@@ -208,7 +206,7 @@ export class ChannelEndpointsController {
   }
 
   @Post()
-  @SensitiveResource(GetChannelEndpointResponseRedactor)
+  @SensitiveResource(GetChannelEndpointResponseDtoRedactor)
   @ApiOperation({
     summary: 'Create a channel endpoint',
     description: `Create a new channel endpoint for a resource.`,
@@ -262,10 +260,7 @@ export class ChannelEndpointsController {
     @Body() body: CreateChannelEndpointRequest,
     @Req() request: RedactionRequest
   ): Promise<GetChannelEndpointResponseDto> {
-    // Nothing is stored yet to put in place of a `••••••` a caller Hide restricts sends.
-    if (request.redactionPolicy?.restricted && containsHiddenValue(body)) {
-      assertHiddenValuesRestored(restoreHiddenValues(body, undefined));
-    }
+    assertNoHiddenValues(request, body);
 
     const channelEndpoint = await this.createChannelEndpointUsecase.execute(
       CreateChannelEndpointCommand.create({
@@ -286,7 +281,7 @@ export class ChannelEndpointsController {
   }
 
   @Patch('/:identifier')
-  @SensitiveResource(GetChannelEndpointResponseRedactor)
+  @SensitiveResource(GetChannelEndpointResponseDtoRedactor)
   @ApiOperation({
     summary: 'Update a channel endpoint',
     description: `Update an existing channel endpoint by its unique identifier.`,
@@ -302,7 +297,21 @@ export class ChannelEndpointsController {
     @Body() body: UpdateChannelEndpointRequestDto,
     @Req() request: RedactionRequest
   ): Promise<GetChannelEndpointResponseDto> {
-    const { endpoint } = await this.withStoredHiddenValues(request, user, identifier, body);
+    // The endpoint was shown masked whole, so it's kept whole or replaced whole.
+    const { endpoint } = await restoreHiddenValuesFrom(request, body, {
+      wholeBlocks: ['endpoint'],
+      loadStored: async () => {
+        const stored = await this.getChannelEndpointUsecase.execute(
+          GetChannelEndpointCommand.create({
+            environmentId: user.environmentId,
+            organizationId: user.organizationId,
+            identifier,
+          })
+        );
+
+        return { endpoint: stored.endpoint };
+      },
+    });
     const channelEndpoint = await this.updateChannelEndpointUsecase.execute(
       UpdateChannelEndpointCommand.create({
         environmentId: user.environmentId,
@@ -336,30 +345,5 @@ export class ChannelEndpointsController {
         identifier,
       })
     );
-  }
-
-  /**
-   * A caller Hide restricts saves back the endpoint they were shown masked: each `••••••` keeps the stored value, and
-   * one with nothing stored there is a 400. Anyone else's update is saved as sent.
-   */
-  private async withStoredHiddenValues(
-    request: RedactionRequest,
-    user: UserSessionData,
-    identifier: string,
-    body: UpdateChannelEndpointRequestDto
-  ): Promise<UpdateChannelEndpointRequestDto> {
-    if (!request.redactionPolicy?.restricted || !containsHiddenValue(body)) {
-      return body;
-    }
-
-    const stored = await this.getChannelEndpointUsecase.execute(
-      GetChannelEndpointCommand.create({
-        environmentId: user.environmentId,
-        organizationId: user.organizationId,
-        identifier,
-      })
-    );
-
-    return assertHiddenValuesRestored(restoreHiddenValues(body, { endpoint: stored.endpoint }));
   }
 }
