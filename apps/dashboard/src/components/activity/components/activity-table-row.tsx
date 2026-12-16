@@ -1,9 +1,9 @@
 import type { IActivity } from '@novu/shared';
 import { BroomSparkle } from '@/components/icons/broom-sparkle';
 import { TableCell, TableRow } from '@/components/primitives/table';
+import { getSubscriberNameOrId } from '@/components/subscribers/utils';
 import { formatDateSimple } from '@/utils/format-date';
 import { cn } from '@/utils/ui';
-import { getSubscriberDisplay } from '../subscriber-display';
 import { ActivityStatusBadge } from './status-badge';
 import { StepIndicators } from './step-indicators';
 
@@ -27,7 +27,7 @@ export function ActivityTableRow({ activity, isSelected, onClick, onAskCopilot, 
   };
 
   // While Hide hides the name, the pill and its title show the subscriber ID instead.
-  const subscriberDisplay = getSubscriberDisplay(activity.subscriber);
+  const subscriberDisplay = getSubscriberNameOrId(activity.subscriber);
   const truncatedTransactionId = truncateText(activity.transactionId);
   const truncatedSubscriberDisplay = subscriberDisplay ? truncateText(subscriberDisplay) : '';
 

@@ -14,6 +14,11 @@ const visibleOrEmpty = (value: string | null | undefined) => (isHiddenValue(valu
 export const getSubscriberFullName = (subscriber: Pick<SubscriberProfile, 'firstName' | 'lastName'>) =>
   `${visibleOrEmpty(subscriber.firstName)} ${visibleOrEmpty(subscriber.lastName)}`.trim();
 
+/** The subscriber as a run row names them: their name, or their subscriber ID without one or while Hide hides it. */
+export const getSubscriberNameOrId = (
+  subscriber: (Pick<SubscriberProfile, 'firstName' | 'lastName'> & { subscriberId?: string }) | undefined
+) => (subscriber ? getSubscriberFullName(subscriber) || subscriber.subscriberId || '' : '');
+
 /** The full name, else the email, else the phone, else the subscriberId, skipping any value Hide hid. */
 export const getSubscriberTitle = (subscriber: ISubscriberResponseDto | SubscriberResponseDto) => {
   return (

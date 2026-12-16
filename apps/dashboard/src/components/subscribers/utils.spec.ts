@@ -1,6 +1,6 @@
 import { HIDDEN_VALUE, type ISubscriberResponseDto } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
-import { getSubscriberFullName, getSubscriberTitle, withoutHiddenSearch } from './utils';
+import { getSubscriberFullName, getSubscriberNameOrId, getSubscriberTitle, withoutHiddenSearch } from './utils';
 
 const subscriber = (fields: Partial<ISubscriberResponseDto>): ISubscriberResponseDto => ({
   subscriberId: 'sub_8f21',
@@ -28,6 +28,40 @@ describe('getSubscriberFullName', () => {
   it('leaves out a name Hide hid, so a subscriber is never named "••••••"', () => {
     expect(getSubscriberFullName({ firstName: HIDDEN_VALUE, lastName: HIDDEN_VALUE })).toBe('');
     expect(getSubscriberFullName({ firstName: HIDDEN_VALUE, lastName: null })).toBe('');
+  });
+});
+
+describe('getSubscriberNameOrId', () => {
+  const runSubscriber = { subscriberId: 'sub-1', firstName: 'Ada', lastName: 'Lovelace' };
+
+  it('is empty without a subscriber', () => {
+    expect(getSubscriberNameOrId(undefined)).toBe('');
+  });
+
+  it('names the subscriber by their name', () => {
+    expect(getSubscriberNameOrId(runSubscriber)).toBe('Ada Lovelace');
+  });
+
+  it('names the subscriber by the part of the name they have', () => {
+    expect(getSubscriberNameOrId({ ...runSubscriber, firstName: '' })).toBe('Lovelace');
+  });
+
+  it('falls back to the subscriber ID without a name', () => {
+    expect(getSubscriberNameOrId({ ...runSubscriber, firstName: '', lastName: '' })).toBe('sub-1');
+  });
+
+  it('shows the subscriber ID when Hide hid the name', () => {
+    expect(getSubscriberNameOrId({ ...runSubscriber, firstName: HIDDEN_VALUE, lastName: HIDDEN_VALUE })).toBe('sub-1');
+  });
+
+  it('shows the subscriber ID when Hide hid the only part of the name they have', () => {
+    expect(getSubscriberNameOrId({ ...runSubscriber, firstName: HIDDEN_VALUE, lastName: '' })).toBe('sub-1');
+  });
+
+  it('is empty when Hide hid the name and there is no subscriber ID', () => {
+    expect(
+      getSubscriberNameOrId({ ...runSubscriber, subscriberId: '', firstName: HIDDEN_VALUE, lastName: HIDDEN_VALUE })
+    ).toBe('');
   });
 });
 
