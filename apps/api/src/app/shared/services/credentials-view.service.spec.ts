@@ -11,17 +11,14 @@ import {
   UserSessionData,
 } from '@novu/shared';
 import { expect } from 'chai';
-import sinon from 'sinon';
 import { CredentialsViewService, presentSecret } from './credentials-view.service';
 
 describe('CredentialsViewService', () => {
   let service: CredentialsViewService;
-  let sandbox: sinon.SinonSandbox;
   let flags: Partial<Record<FeatureFlagsKeysEnum, boolean>>;
   let organization: Partial<OrganizationEntity> | null;
 
   beforeEach(async () => {
-    sandbox = sinon.createSandbox();
     flags = {};
     organization = { _id: 'org-123', apiServiceLevel: ApiServiceLevelEnum.BUSINESS };
 
@@ -43,10 +40,6 @@ describe('CredentialsViewService', () => {
     }).compile();
 
     service = moduleRef.get(CredentialsViewService);
-  });
-
-  afterEach(() => {
-    sandbox.restore();
   });
 
   function userWith(scheme: ApiAuthSchemeEnum, permissions: PermissionsEnum[] = []): UserSessionData {
@@ -118,10 +111,12 @@ describe('CredentialsViewService', () => {
     });
 
     it('gives no credentials to keyless, OAuth and internal callers, whatever the API key mask flag', async () => {
-      flags[FeatureFlagsKeysEnum.IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED] = false;
+      for (const isApiKeyMaskEnabled of [false, true]) {
+        flags[FeatureFlagsKeysEnum.IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED] = isApiKeyMaskEnabled;
 
-      for (const scheme of [ApiAuthSchemeEnum.KEYLESS, ApiAuthSchemeEnum.OAUTH2, ApiAuthSchemeEnum.INTERNAL]) {
-        expect(await service.getSubscriberCredentialsView(userWith(scheme)), scheme).to.equal('none');
+        for (const scheme of [ApiAuthSchemeEnum.KEYLESS, ApiAuthSchemeEnum.OAUTH2, ApiAuthSchemeEnum.INTERNAL]) {
+          expect(await service.getSubscriberCredentialsView(userWith(scheme)), scheme).to.equal('none');
+        }
       }
     });
 

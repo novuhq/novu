@@ -109,6 +109,23 @@ export function maskChannelEndpoint<T extends ChannelEndpointType>(
   return transformEndpoint(type, endpoint, mask);
 }
 
+/** Every non-empty secret value by its key, read through `transformEndpoint` so it visits the same fields. */
+function collectSecrets<T extends ChannelEndpointType>(
+  type: T,
+  endpoint: ChannelEndpointByType[T] | undefined
+): Map<string, string> {
+  const secrets = new Map<string, string>();
+  if (endpoint) {
+    transformEndpoint(type, endpoint, (value, key) => {
+      secrets.set(key, value);
+
+      return value;
+    });
+  }
+
+  return secrets;
+}
+
 /**
  * Puts the stored secrets back where a client sent a mask, which is how it says "unchanged": a secret field (or
  * header value) sent as `MASKED_SECRET_FILL` or as the mask of the stored value keeps the stored value. Any other
@@ -120,15 +137,7 @@ export function restoreMaskedChannelEndpoint<T extends ChannelEndpointType>(
   endpoint: ChannelEndpointByType[T],
   storedDecryptedEndpoint: ChannelEndpointByType[T] | undefined
 ): { endpoint: ChannelEndpointByType[T]; unresolvedKeys: string[] } {
-  const storedSecrets = new Map<string, string>();
-  if (storedDecryptedEndpoint) {
-    transformEndpoint(type, storedDecryptedEndpoint, (value, key) => {
-      storedSecrets.set(key, value);
-
-      return value;
-    });
-  }
-
+  const storedSecrets = collectSecrets(type, storedDecryptedEndpoint);
   const unresolvedKeys: string[] = [];
   const restored = transformEndpoint(type, endpoint, (value, key) => {
     if (!isMaskedSecret(value)) {

@@ -34,7 +34,7 @@ export class UpdateChannelConnection {
     const targetIntegration = command.integrationIdentifier
       ? await this.findIntegration(command, command.integrationIdentifier)
       : undefined;
-    const auth = await this.resolveAuth(command, await this.restoreMaskedAuth(command), targetIntegration);
+    const auth = (await this.keepsStoredAuth(command)) ? undefined : await this.resolveAuth(command, targetIntegration);
     if (!targetIntegration) {
       return this.updateChannelConnection(command, auth);
     }
@@ -51,22 +51,21 @@ export class UpdateChannelConnection {
 
   /**
    * Clients see a stored access token only as a mask, and send the mask back to keep it: the fill or the stored
-   * token's own mask keeps the stored auth as a whole (with its refresh token and expiry), and any other mask can't
+   * token's own mask leaves the stored auth (with its refresh token and expiry) as it is, and any other mask can't
    * be saved. Only reads the connection when a mask is sent; the OAuth callbacks always send real tokens.
    */
-  private async restoreMaskedAuth(command: UpdateChannelConnectionCommand): Promise<AuthDto> {
+  private async keepsStoredAuth(command: UpdateChannelConnectionCommand): Promise<boolean> {
     const { accessToken } = command.auth;
     if (!isMaskedSecret(accessToken)) {
-      return command.auth;
+      return false;
     }
 
-    const storedAuth = decryptChannelConnectionAuth((await this.findConnection(command)).auth);
+    const storedAccessToken = decryptChannelConnectionAuth((await this.findConnection(command)).auth)?.accessToken;
     const isStoredTokenMask =
-      !!storedAuth?.accessToken &&
-      (accessToken === MASKED_SECRET_FILL || accessToken === maskSecret(storedAuth.accessToken));
+      !!storedAccessToken && (accessToken === MASKED_SECRET_FILL || accessToken === maskSecret(storedAccessToken));
     assertNoMaskedSecrets(isStoredTokenMask ? [] : ['auth.accessToken']);
 
-    return storedAuth;
+    return true;
   }
 
   /**
@@ -75,21 +74,20 @@ export class UpdateChannelConnection {
    */
   private async resolveAuth(
     command: UpdateChannelConnectionCommand,
-    auth: AuthDto,
     targetIntegration: IntegrationEntity | undefined
   ): Promise<AuthDto> {
-    if (!auth.refreshToken) {
-      return auth;
+    if (!command.auth.refreshToken) {
+      return command.auth;
     }
 
     if (targetIntegration) {
-      return validateAndNormalizeConnectionAuth(auth, targetIntegration);
+      return validateAndNormalizeConnectionAuth(command.auth, targetIntegration);
     }
 
     const connection = await this.findConnection(command);
     const integration = await this.findIntegration(command, connection.integrationIdentifier);
 
-    return validateAndNormalizeConnectionAuth(auth, integration);
+    return validateAndNormalizeConnectionAuth(command.auth, integration);
   }
 
   private async findConnection(command: UpdateChannelConnectionCommand): Promise<ChannelConnectionEntity> {
@@ -169,9 +167,10 @@ export class UpdateChannelConnection {
     );
   }
 
+  /** Without `auth`, the stored auth stays as it is, even when a token refresh writes it in the meantime. */
   private async updateChannelConnection(
     command: UpdateChannelConnectionCommand,
-    auth: AuthDto,
+    auth: AuthDto | undefined,
     targetIntegration?: IntegrationEntity,
     session: ClientSession | null = null
   ): Promise<ChannelConnectionEntity> {
@@ -184,7 +183,7 @@ export class UpdateChannelConnection {
       },
       {
         workspace: command.workspace,
-        auth: encryptChannelConnectionAuth(auth),
+        ...(auth && { auth: encryptChannelConnectionAuth(auth) }),
         ...(targetIntegration && {
           integrationIdentifier: targetIntegration.identifier,
           providerId: targetIntegration.providerId,
