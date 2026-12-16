@@ -1,13 +1,20 @@
 import { DataClassEnum, type ISubscribersDefine, type ITopic, TriggerRecipientsTypeEnum } from '@novu/shared';
+import type { SubscriberTopicPreference } from '../../../dtos/subscriber-topic-preference.dto';
 import { arrayOf, defineRedactor, type RedactableValue, redactorOf, when } from './redactor';
 
-/** A subscriber in `to` or `actor`: the profile and custom data follow Subscriber details; the IDs, locale and timezone stay. */
-const SubscriberRecipientRedactor = defineRedactor<ISubscribersDefine & { type?: TriggerRecipientsTypeEnum }>(
+/**
+ * A subscriber in `to` or `actor`: the profile and custom data follow Subscriber details; the IDs, locale, timezone and
+ * the topics a run reached them through (topic and subscription IDs and keys) stay.
+ */
+const SubscriberRecipientRedactor = defineRedactor<
+  ISubscribersDefine & { type?: TriggerRecipientsTypeEnum; topics?: SubscriberTopicPreference[] }
+>(
   {
     type: 'visible',
     subscriberId: 'visible',
     locale: 'visible',
     timezone: 'visible',
+    topics: 'visible',
     firstName: DataClassEnum.SUBSCRIBER_PROFILE,
     lastName: DataClassEnum.SUBSCRIBER_PROFILE,
     email: DataClassEnum.SUBSCRIBER_PROFILE,
