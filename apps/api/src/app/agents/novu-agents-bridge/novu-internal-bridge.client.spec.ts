@@ -1,4 +1,4 @@
-import { buildNovuSignatureHeader } from '@novu/application-generic';
+import { buildNovuSignatureHeader, readAuditRequestOrigin, runWithAuditRequest } from '@novu/application-generic';
 import { agent } from '@novu/framework';
 import { AgentEventEnum, HttpHeaderKeysEnum } from '@novu/framework/internal';
 import { Client, NovuHandler, type ServeHandlerOptions } from '@novu/framework/nest';
@@ -154,6 +154,36 @@ describe('NovuInternalBridgeClient', () => {
 
     expect(res.status.firstCall.args[0]).to.equal(200);
     expect(onMessage.calledOnce).to.equal(true);
+  });
+
+  it("runs a turn with the IP address and browser of the person's request it names, never the bridge call's own", async () => {
+    const origins: unknown[] = [];
+    onMessage.callsFake(async () => {
+      origins.push(readAuditRequestOrigin());
+    });
+    const fromTheBridgeCall = { headers: { 'user-agent': 'node' } };
+
+    for (const requestOrigin of [{ ip: '198.51.100.7', userAgent: 'Mozilla/5.0' }, undefined]) {
+      const body = { ...buildTurnBody(), ...(requestOrigin ? { requestOrigin } : {}) };
+
+      await runWithAuditRequest(
+        fromTheBridgeCall,
+        () => '10.0.18.86',
+        () =>
+          client.handleRequest(
+            buildRequest({
+              method: 'POST',
+              query: agentEventQuery,
+              body,
+              signature: buildNovuSignatureHeader(SECRET_KEY, body),
+            }),
+            buildResponse() as unknown as Response
+          )
+      );
+      await flushBackgroundTurn();
+    }
+
+    expect(origins).to.deep.equal([{ ip: '198.51.100.7', userAgent: 'Mozilla/5.0' }, {}]);
   });
 
   it("answers an agent turn listing onAbort, so a Stop of Novu's own agents still sends them onAbort", async () => {
