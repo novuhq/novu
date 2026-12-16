@@ -1,4 +1,6 @@
+import { InMemoryLRUCacheService, InMemoryLRUCacheStore } from '@novu/application-generic';
 import { ConversationParticipantTypeEnum, ConversationRepository, ConversationStatusEnum } from '@novu/dal';
+import { ApiServiceLevelEnum, EnvironmentTypeEnum, FeatureFlagsKeysEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import {
@@ -75,14 +77,66 @@ describe('AgentConversationService', () => {
     };
   }
 
+  /**
+   * What `getFilterSensitiveFields` reads, with an Enterprise organization in a Production environment: the data privacy
+   * flag off by default, so nothing is read. Every flag but the LRU cache's follows `dataPrivacyFlag`.
+   */
+  function makeDataPrivacy({
+    dataPrivacyFlag = false,
+    filterEnabled = true,
+    sensitiveFields = ['otp', 'loginLink'],
+  }: {
+    dataPrivacyFlag?: boolean;
+    filterEnabled?: boolean;
+    sensitiveFields?: string[];
+  } = {}) {
+    const reads: string[] = [];
+    const featureFlagsService = {
+      getFlag: async ({ key }: { key: FeatureFlagsKeysEnum }) =>
+        (key !== FeatureFlagsKeysEnum.IS_LRU_CACHE_ENABLED && dataPrivacyFlag) as never,
+    };
+
+    return {
+      reads,
+      logger: makeLogger(),
+      featureFlagsService,
+      organizationRepository: {
+        findById: sinon.stub().callsFake(async (organizationId: string) => {
+          reads.push(`organization ${organizationId}`);
+
+          return {
+            _id: organizationId,
+            apiServiceLevel: ApiServiceLevelEnum.ENTERPRISE,
+            dataPrivacySettings: { filter: { enabled: filterEnabled }, sensitiveFields },
+          };
+        }),
+      },
+      environmentRepository: {
+        findByIdAndOrganization: async (environmentId: string) => {
+          reads.push(`environment ${environmentId}`);
+
+          return { _id: environmentId, type: EnvironmentTypeEnum.PROD };
+        },
+      },
+      inMemoryLRUCacheService: new InMemoryLRUCacheService(featureFlagsService as never),
+      sensitiveFieldFilter: { filterRun: sinon.stub().resolves(), filterConversation: sinon.stub().resolves() },
+    };
+  }
+
   function makeService(
     conversationRepository: ConversationRepositoryDouble,
-    ledger: Partial<ConversationActivityLedger> = makeLedger()
+    ledger: Partial<ConversationActivityLedger> = makeLedger(),
+    dataPrivacy: ReturnType<typeof makeDataPrivacy> = makeDataPrivacy()
   ) {
     return new AgentConversationService(
       conversationRepository as ConversationRepository,
       ledger as ConversationActivityLedger,
-      makeLogger() as any
+      dataPrivacy.logger as never,
+      dataPrivacy.featureFlagsService as never,
+      dataPrivacy.organizationRepository as never,
+      dataPrivacy.environmentRepository as never,
+      dataPrivacy.inMemoryLRUCacheService,
+      dataPrivacy.sensitiveFieldFilter
     );
   }
 
@@ -325,6 +379,87 @@ describe('AgentConversationService', () => {
     expect(persistResolveSignal.firstCall.args[0]).to.include({
       content: 'done',
       summary: 'done',
+    });
+  });
+
+  describe('resolveConversation with Filter', () => {
+    const originalEnv = { ...process.env };
+    const params = {
+      conversationId: 'conv-1',
+      channel: { platform: 'slack', _integrationId: 'int-1', platformThreadId: 'thread-1' },
+      agentIdentifier: 'agent-a',
+      environmentId: 'env-1',
+      organizationId: 'org-1',
+    };
+    const conversationRepository = () => ({
+      updateStatus: sinon.stub().resolves(undefined),
+      markBillingResolved: sinon.stub().resolves(undefined),
+      clearExternalSessionId: sinon.stub().resolves(undefined),
+    });
+
+    beforeEach(() => {
+      process.env.NOVU_ENTERPRISE = 'true';
+      delete process.env.IS_SELF_HOSTED;
+    });
+
+    afterEach(() => {
+      process.env = { ...originalEnv };
+      const cache = new InMemoryLRUCacheService({} as never);
+      cache.invalidateAll(InMemoryLRUCacheStore.ORGANIZATION);
+      cache.invalidateAll(InMemoryLRUCacheStore.ENVIRONMENT);
+    });
+
+    it("filters the resolved conversation's activities with the organization's words, after the resolve signal", async () => {
+      const ledger = makeLedger();
+      const dataPrivacy = makeDataPrivacy({ dataPrivacyFlag: true });
+
+      await makeService(conversationRepository(), ledger, dataPrivacy).resolveConversation(params);
+
+      sinon.assert.calledOnceWithExactly(dataPrivacy.sensitiveFieldFilter.filterConversation, {
+        conversationId: 'conv-1',
+        environmentId: 'env-1',
+        organizationId: 'org-1',
+        sensitiveFields: ['otp', 'loginLink'],
+      });
+      sinon.assert.callOrder(ledger.persistResolveSignal, dataPrivacy.sensitiveFieldFilter.filterConversation);
+    });
+
+    it('filters nothing and reads nothing without the data privacy flag', async () => {
+      const dataPrivacy = makeDataPrivacy();
+
+      await makeService(conversationRepository(), makeLedger(), dataPrivacy).resolveConversation(params);
+
+      sinon.assert.notCalled(dataPrivacy.sensitiveFieldFilter.filterConversation);
+      expect(dataPrivacy.reads).to.deep.equal([]);
+    });
+
+    it('filters nothing while Filter is off or the list is empty', async () => {
+      for (const options of [{ filterEnabled: false }, { sensitiveFields: [] }]) {
+        const dataPrivacy = makeDataPrivacy({ dataPrivacyFlag: true, ...options });
+
+        await makeService(conversationRepository(), makeLedger(), dataPrivacy).resolveConversation(params);
+
+        sinon.assert.notCalled(dataPrivacy.sensitiveFieldFilter.filterConversation);
+      }
+    });
+
+    it('still resolves when filtering fails, and logs it', async () => {
+      const dataPrivacy = makeDataPrivacy({ dataPrivacyFlag: true });
+      dataPrivacy.sensitiveFieldFilter.filterConversation.rejects(new Error('Mongo is down'));
+
+      await makeService(conversationRepository(), makeLedger(), dataPrivacy).resolveConversation(params);
+
+      sinon.assert.calledOnce(dataPrivacy.logger.error);
+    });
+
+    it('still resolves when reading the words fails, and logs it', async () => {
+      const dataPrivacy = makeDataPrivacy({ dataPrivacyFlag: true });
+      dataPrivacy.organizationRepository.findById.rejects(new Error('Mongo is down'));
+
+      await makeService(conversationRepository(), makeLedger(), dataPrivacy).resolveConversation(params);
+
+      sinon.assert.notCalled(dataPrivacy.sensitiveFieldFilter.filterConversation);
+      sinon.assert.calledOnce(dataPrivacy.logger.error);
     });
   });
 });

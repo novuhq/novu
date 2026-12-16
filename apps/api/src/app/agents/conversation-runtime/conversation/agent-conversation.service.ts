@@ -1,13 +1,23 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { PinoLogger, shortId } from '@novu/application-generic';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import {
+  FeatureFlagsService,
+  getFilterSensitiveFields,
+  InMemoryLRUCacheService,
+  type ISensitiveFieldFilter,
+  PinoLogger,
+  SENSITIVE_FIELD_FILTER,
+  shortId,
+} from '@novu/application-generic';
 import {
   ActivityView,
+  CommunityOrganizationRepository,
   ConversationActivityEntity,
   ConversationChannel,
   ConversationEntity,
   ConversationParticipantTypeEnum,
   ConversationRepository,
   ConversationStatusEnum,
+  EnvironmentRepository,
 } from '@novu/dal';
 import { getConversationTitle } from './agent-conversation.helpers';
 import type {
@@ -100,7 +110,12 @@ export class AgentConversationService {
   constructor(
     private readonly conversationRepository: ConversationRepository,
     private readonly ledger: ConversationActivityLedger,
-    private readonly logger: PinoLogger
+    private readonly logger: PinoLogger,
+    private readonly featureFlagsService: FeatureFlagsService,
+    private readonly organizationRepository: CommunityOrganizationRepository,
+    private readonly environmentRepository: EnvironmentRepository,
+    private readonly inMemoryLRUCacheService: InMemoryLRUCacheService,
+    @Inject(SENSITIVE_FIELD_FILTER) private readonly sensitiveFieldFilter: ISensitiveFieldFilter
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -348,6 +363,44 @@ export class AgentConversationService {
         content: params.summary ?? 'Conversation resolved',
       }),
     ]);
+
+    await this.filterResolvedConversation(params);
+  }
+
+  /**
+   * Sets the resolved conversation's sensitive tool data and signal payloads to `[filtered]`, with the words Filter
+   * uses now: only in Production with Filter on, and organizations without Data privacy pay no read. The agent's
+   * resolve and the inbox's both land here. Never fails the resolve.
+   */
+  private async filterResolvedConversation(params: ResolveConversationParams): Promise<void> {
+    const { conversationId, environmentId, organizationId } = params;
+
+    try {
+      const sensitiveFields = await getFilterSensitiveFields(
+        {
+          featureFlagsService: this.featureFlagsService,
+          organizationRepository: this.organizationRepository,
+          environmentRepository: this.environmentRepository,
+          inMemoryLRUCacheService: this.inMemoryLRUCacheService,
+        },
+        { organizationId, environmentId }
+      );
+      if (!sensitiveFields) {
+        return;
+      }
+
+      await this.sensitiveFieldFilter.filterConversation({
+        conversationId,
+        environmentId,
+        organizationId,
+        sensitiveFields,
+      });
+    } catch (error) {
+      this.logger.error(
+        { err: error, conversationId },
+        'Failed to filter the sensitive fields of a resolved conversation'
+      );
+    }
   }
 
   // --- Messages ---
