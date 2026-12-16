@@ -333,7 +333,7 @@ class OwnSubscriberRedactor<T> extends Redactor<T> {
 /** Whether the value is the record of a subscriber that is the caller's own, by its own `subscriberId`. */
 function isOwnSubscriber(value: RedactableValue, policy: RestrictedRedactionPolicy): boolean {
   return (
-    isRecord(value) && typeof value.subscriberId === 'string' && !!policy.ownSubscriberIds?.includes(value.subscriberId)
+    isRecord(value) && typeof value.subscriberId === 'string' && policy.ownSubscriberIds.includes(value.subscriberId)
   );
 }
 

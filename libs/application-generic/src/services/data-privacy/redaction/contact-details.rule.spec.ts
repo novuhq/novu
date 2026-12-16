@@ -19,6 +19,7 @@ function restrictedPolicy(modes: Partial<Record<DataClassEnum, HideMode>>): Rest
     restricted: true,
     modes: { ...visible, ...modes } as Record<DataClassEnum, HideMode>,
     matcher: createSensitiveFieldMatcher([]),
+    ownSubscriberIds: [],
   };
 }
 

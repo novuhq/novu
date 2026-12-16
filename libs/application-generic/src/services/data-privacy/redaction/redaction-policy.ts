@@ -13,13 +13,13 @@ import {
 
 /**
  * A caller Hide masks: how each data class is treated, the word list for "Sensitive fields only", and the subscribers
- * that are the caller's own (`exceptOwnSubscriber`), none when left out.
+ * that are the caller's own (`exceptOwnSubscriber`).
  */
 export type RestrictedRedactionPolicy = {
   restricted: true;
   modes: Record<DataClassEnum, HideMode>;
   matcher: SensitiveFieldMatcher;
-  ownSubscriberIds?: readonly string[];
+  ownSubscriberIds: readonly string[];
 };
 
 /** What a caller may see of the customer data in a response. */

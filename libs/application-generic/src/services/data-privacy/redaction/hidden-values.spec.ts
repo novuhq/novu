@@ -21,6 +21,7 @@ const RESTRICTED: RedactionRequest = {
       HideMode
     >,
     matcher: createSensitiveFieldMatcher([]),
+    ownSubscriberIds: [],
   },
 };
 const UNRESTRICTED: RedactionRequest = { redactionPolicy: UNRESTRICTED_POLICY };

@@ -33,6 +33,7 @@ function restrictedPolicy(
     restricted: true,
     modes: { ...visible, ...modes } as Record<DataClassEnum, HideMode>,
     matcher: createSensitiveFieldMatcher(words),
+    ownSubscriberIds: [],
   };
 }
 
@@ -467,7 +468,7 @@ describe('exceptOwnSubscriber', () => {
     });
   });
 
-  it('reads whose record it is from the policy alone: an ID the record or the request carries elsewhere counts for nothing', () => {
+  it('reads whose record it is from the policy alone: an ID the record carries elsewhere counts for nothing', () => {
     const claimsOwnElsewhere = Object.assign(profile('sub-2'), { data: { subscriberId: 'sub-1' }, _id: 'sub-1' });
 
     expect(OwnProfileRedactor.redact(claimsOwnElsewhere, HIDE_ALL_FOR_MEMBER).email).toBe(H);
