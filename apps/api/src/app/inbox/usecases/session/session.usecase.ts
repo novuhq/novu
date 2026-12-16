@@ -149,7 +149,6 @@ export class Session {
     private notificationsCount: NotificationsCount,
     private integrationRepository: IntegrationRepository,
     private organizationRepository: CommunityOrganizationRepository,
-    private communityOrganizationRepository: CommunityOrganizationRepository,
     private contextRepository: ContextRepository,
     private generateUniqueApiKey: GenerateUniqueApiKey,
     private createNovuIntegrationsUsecase: CreateNovuIntegrations,
@@ -628,7 +627,7 @@ export class Session {
       throw new InternalServerErrorException('Keyless Organization ID is not configured');
     }
 
-    const organization = await this.communityOrganizationRepository.findById(keylessOrganizationId);
+    const organization = await this.organizationRepository.findById(keylessOrganizationId);
 
     if (!organization) {
       this.logger.error('Keyless Organization not found');
