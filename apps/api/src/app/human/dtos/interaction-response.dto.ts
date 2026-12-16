@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { RedactionNoteDto } from '@novu/application-generic';
+import { RedactionNoteDto, RedactionNoteProperty } from '@novu/application-generic';
 import { type HumanInteractionEntity, primaryHumanInteractionDelivery } from '@novu/dal';
 import {
   type HumanInteractionContent,
@@ -87,7 +87,7 @@ export class InteractionResponseDto {
   @ApiProperty()
   createdAt: string;
 
-  @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
+  @RedactionNoteProperty()
   redaction?: RedactionNoteDto;
 }
 

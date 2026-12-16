@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { RedactionNoteDto, StepRunStatus } from '@novu/application-generic';
+import { RedactionNoteDto, RedactionNoteProperty, StepRunStatus } from '@novu/application-generic';
 import { ExecutionDetailsStatusEnum } from '@novu/shared';
 import { Type } from 'class-transformer';
 import { IsDate, IsEnum, IsIn, IsObject, IsOptional, IsString } from 'class-validator';
@@ -138,6 +138,6 @@ export class GetWorkflowRunResponseDto extends GetWorkflowRunResponseBaseDto {
   @IsObject()
   overrides?: Record<string, unknown>;
 
-  @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
+  @RedactionNoteProperty()
   redaction?: RedactionNoteDto;
 }

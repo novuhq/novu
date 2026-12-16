@@ -1,5 +1,5 @@
 import { ApiExtraModels, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { RedactionNoteDto } from '@novu/application-generic';
+import { RedactionNoteDto, RedactionNoteProperty } from '@novu/application-generic';
 import { ActorTypeEnum, ChannelTypeEnum, IActor, INotificationDto } from '@novu/shared';
 
 import { SubscriberFeedResponseDto } from '../../subscribers/dtos';
@@ -243,7 +243,7 @@ export class NotificationFeedItemDto implements INotificationDto {
   })
   tags?: string[] | null;
 
-  @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
+  @RedactionNoteProperty()
   redaction?: RedactionNoteDto;
 }
 

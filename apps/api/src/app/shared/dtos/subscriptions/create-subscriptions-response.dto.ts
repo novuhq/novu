@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { RedactionNoteDto } from '@novu/application-generic';
+import { RedactionNoteDto, RedactionNoteProperty } from '@novu/application-generic';
 import { Type } from 'class-transformer';
 import { IsArray, IsDefined, IsOptional, IsString, ValidateIf, ValidateNested } from 'class-validator';
 import { RulesLogic } from 'json-logic-js';
@@ -204,7 +204,7 @@ export class SubscriptionResponseDto {
   })
   updatedAt: string;
 
-  @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
+  @RedactionNoteProperty()
   redaction?: RedactionNoteDto;
 }
 

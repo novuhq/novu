@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { RedactionNoteDto } from '@novu/application-generic';
+import { RedactionNoteDto, RedactionNoteProperty } from '@novu/application-generic';
 import { ChannelTypeEnum, SeverityLevelEnum } from '@novu/shared';
 
 export class InboxSubscriberResponseDto {
@@ -166,6 +166,6 @@ export class InboxNotificationDto {
   })
   severity: SeverityLevelEnum;
 
-  @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
+  @RedactionNoteProperty()
   redaction?: RedactionNoteDto;
 }

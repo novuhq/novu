@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { RedactionNoteDto } from '../redaction-note.dto';
+import { RedactionNoteDto, RedactionNoteProperty } from '../redaction-note.dto';
 import { ChannelSettingsDto } from './channelSettingsDto';
 
 export class SubscriberResponseDtoOptional {
@@ -140,6 +140,6 @@ export class SubscriberResponseDto extends SubscriberResponseDtoOptional {
   })
   updatedAt: string;
 
-  @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
+  @RedactionNoteProperty()
   redaction?: RedactionNoteDto;
 }

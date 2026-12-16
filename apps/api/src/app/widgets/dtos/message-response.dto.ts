@@ -1,5 +1,5 @@
 import { ApiExtraModels, ApiProperty, ApiPropertyOptional, getSchemaPath } from '@nestjs/swagger';
-import { RedactionNoteDto, SubscriberResponseDto } from '@novu/application-generic';
+import { RedactionNoteDto, RedactionNoteProperty, SubscriberResponseDto } from '@novu/application-generic';
 import {
   ButtonTypeEnum,
   ChannelCTATypeEnum,
@@ -369,7 +369,7 @@ export class MessageResponseDto implements IMessage {
   })
   contextKeys?: string[];
 
-  @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
+  @RedactionNoteProperty()
   redaction?: RedactionNoteDto;
 }
 

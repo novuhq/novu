@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { ExecutionDetailsResponseDto, RedactionNoteDto } from '@novu/application-generic';
+import { ExecutionDetailsResponseDto, RedactionNoteDto, RedactionNoteProperty } from '@novu/application-generic';
 
 /** An execution detail as `GET /v1/execution-details` returns it: the stored record, with its raw data. */
 export class ExecutionDetailsWithRawResponseDto extends ExecutionDetailsResponseDto {
@@ -17,6 +17,6 @@ export class ExecutionDetailsWithRawResponseDto extends ExecutionDetailsResponse
   @ApiPropertyOptional({ description: 'Last update time of the execution detail' })
   updatedAt?: string;
 
-  @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
+  @RedactionNoteProperty()
   redaction?: RedactionNoteDto;
 }

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { RedactionNoteDto } from '@novu/application-generic';
+import { RedactionNoteDto, RedactionNoteProperty } from '@novu/application-generic';
 import { LISTEN_HOST_IDS, type ListenHostId } from '@novu/dal';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
@@ -239,7 +239,7 @@ export class ListenMessageDto {
   })
   attachments?: InboxAttachmentDto[];
 
-  @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
+  @RedactionNoteProperty()
   redaction?: RedactionNoteDto;
 }
 
