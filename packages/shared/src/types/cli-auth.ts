@@ -14,7 +14,16 @@ export const CLI_DEVICE_SESSION_NAME_NOVU_CONNECT = 'novu-connect';
 export const CLI_DEVICE_SESSION_NAME_HUMAN_CLI = 'human-cli';
 
 /**
- * Letters of the short code a person types to approve a `human login` session. Consonants only, so codes
+ * CLI surface identifier for a coding agent's sign-in during agent setup. Approved on the dashboard under a
+ * short user code, and answered with a short-lived `Agent` token instead of an API key.
+ */
+export const CLI_DEVICE_SESSION_NAME_AGENT_SETUP = 'novu-agent-setup';
+
+/** Dashboard page where a member approves an agent setup session. The user code goes in its `code` query. */
+export const CLI_AGENT_AUTH_DASHBOARD_PATH = '/cli/agent-auth';
+
+/**
+ * Letters of the short code a person types or confirms to approve a `human login` or agent setup session. Consonants only, so codes
  * never spell words and can't be misread (no vowels, so no O/0 or I/1 either).
  */
 export const CLI_USER_CODE_ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ';
@@ -29,7 +38,11 @@ export type CliDeviceSessionConfig = {
 };
 
 export function resolveCliDeviceSessionConfig(name?: string): CliDeviceSessionConfig {
-  if (name === CLI_DEVICE_SESSION_NAME_NOVU_CONNECT || name === CLI_DEVICE_SESSION_NAME_HUMAN_CLI) {
+  if (
+    name === CLI_DEVICE_SESSION_NAME_NOVU_CONNECT ||
+    name === CLI_DEVICE_SESSION_NAME_HUMAN_CLI ||
+    name === CLI_DEVICE_SESSION_NAME_AGENT_SETUP
+  ) {
     return {
       ttlSeconds: CLI_DEVICE_SESSION_CONNECT_TTL_SECONDS,
       slideTtlOnPoll: true,
@@ -76,6 +89,26 @@ export type CliDeviceSessionPollResponse =
       organizationId?: string | null;
       user?: CliDeviceSessionUser | null;
     };
+
+/** What a poll answers once an agent setup session is approved: a token in place of an API key. */
+export type CliAgentDeviceSessionApprovedResponse = {
+  status: 'approved';
+  /** Sent as `Authorization: Agent <accessToken>`. */
+  accessToken: string;
+  /** When the token stops working, as an ISO date. There is no refresh: the agent signs in again. */
+  accessTokenExpiresAt: string;
+  environmentId: string;
+  environmentSlug?: string | null;
+  environmentName?: string | null;
+  organizationId?: string | null;
+  user?: CliDeviceSessionUser | null;
+};
+
+/** A pending agent setup session, as the dashboard page that approves it sees it. */
+export type CliAgentDeviceSessionResponse = {
+  /** Name of the computer the agent runs on, as its CLI reported it. Never verified. */
+  machineName?: string;
+};
 
 export type ApproveCliDeviceSessionRequest = {
   apiKey: string;

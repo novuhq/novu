@@ -39,7 +39,7 @@ export class ApproveCliDeviceSession {
       session = await this.cliDeviceSessionService.approve({
         deviceCode: command.deviceCode,
         approvedByUserId: command.userId,
-        apiKey: command.apiKey,
+        credential: { apiKey: command.apiKey },
         environmentId: environment._id,
         environmentSlug: buildSlug(
           shortenEnvironmentName(environment.name),

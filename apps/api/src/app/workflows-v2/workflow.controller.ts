@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common/decorators';
 import { ApiBody, ApiExcludeEndpoint, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import {
+  AgentAccessible,
   BuildStepDataCommand,
   BuildStepDataUsecase,
   ExternalApiAccessible,
@@ -45,7 +46,7 @@ import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ThrottlerCategory } from '../rate-limiting/guards/throttler.decorator';
 import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.decorator';
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
-import { assertEnvironmentScopedAccess, isInternalAuthScheme } from '../shared/utils/auth.utils';
+import { assertEnvironmentScopedAccess, isAgentAuthScheme, isInternalAuthScheme } from '../shared/utils/auth.utils';
 import { DeleteWorkflowCommand } from '../workflows-v1/usecases/delete-workflow/delete-workflow.command';
 import { DeleteWorkflowUseCase } from '../workflows-v1/usecases/delete-workflow/delete-workflow.usecase';
 import {
@@ -101,6 +102,7 @@ export class WorkflowController {
 
   @Post('')
   @OAuthAccessible()
+  @AgentAccessible()
   @ApiOperation({
     summary: 'Create a workflow',
     description: 'Creates a new workflow in the Novu Cloud environment',
@@ -155,6 +157,7 @@ export class WorkflowController {
 
   @Put(':workflowId')
   @OAuthAccessible()
+  @AgentAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Update a workflow',
@@ -213,6 +216,7 @@ export class WorkflowController {
   @Get(':workflowId')
   @ExternalApiAccessible()
   @OAuthAccessible()
+  @AgentAccessible()
   @ApiOperation({
     summary: 'Retrieve a workflow',
     description: 'Fetches details of a specific workflow by its unique identifier **workflowId**',
@@ -237,11 +241,12 @@ export class WorkflowController {
         workflowIdOrInternalId,
         user,
         environmentId,
-        // Interactive reads (dashboard Bearer, Copilot Internal, MCP OAuth) must reflect the latest write.
+        // Interactive reads (dashboard Bearer, Copilot Internal, MCP OAuth, a coding agent) must reflect the latest write.
         skipPreferencesCache:
           user.scheme === ApiAuthSchemeEnum.BEARER ||
           user.scheme === ApiAuthSchemeEnum.OAUTH2 ||
-          isInternalAuthScheme(user.scheme),
+          isInternalAuthScheme(user.scheme) ||
+          isAgentAuthScheme(user.scheme),
       })
     );
   }
@@ -272,6 +277,7 @@ export class WorkflowController {
 
   @Get('')
   @OAuthAccessible()
+  @AgentAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'List all workflows',

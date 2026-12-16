@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import type { ApproveCliDeviceSessionRequest, CreateCliDeviceSessionResponse } from '@novu/shared';
+import type {
+  ApproveCliDeviceSessionRequest,
+  CliAgentDeviceSessionResponse,
+  CreateCliDeviceSessionResponse,
+} from '@novu/shared';
 import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class CreateCliDeviceSessionRequestDto {
@@ -15,7 +19,8 @@ export class CreateCliDeviceSessionRequestDto {
   @ApiProperty({
     type: String,
     required: false,
-    description: 'Name of the computer the CLI runs on, shown on the page that approves the session (human login).',
+    description:
+      'Name of the computer the CLI runs on, shown on the page that approves the session (human login, agent setup).',
   })
   @IsOptional()
   @IsString()
@@ -59,6 +64,16 @@ export class CliDeviceSessionPollResponseDto {
   @ApiProperty({ type: String, required: false })
   apiKey?: string;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    description: 'Short-lived token an agent setup session gets in place of an API key.',
+  })
+  accessToken?: string;
+
+  @ApiProperty({ type: String, required: false, description: 'When the access token stops working (ISO date).' })
+  accessTokenExpiresAt?: string;
+
   @ApiProperty({ type: String, required: false })
   environmentId?: string;
 
@@ -90,6 +105,11 @@ export class ApproveCliDeviceSessionRequestDto implements ApproveCliDeviceSessio
   @IsString()
   @IsNotEmpty()
   environmentId: string;
+}
+
+export class CliAgentDeviceSessionResponseDto implements CliAgentDeviceSessionResponse {
+  @ApiPropertyOptional({ type: String, description: 'Name of the computer the agent runs on, as its CLI reported it.' })
+  machineName?: string;
 }
 
 export class ApproveCliDeviceSessionResponseDto {

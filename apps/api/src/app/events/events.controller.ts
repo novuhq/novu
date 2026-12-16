@@ -12,7 +12,7 @@ import {
 } from '@novu/shared';
 import { PayloadValidationExceptionDto } from '../../error-dto';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
-import { ExternalApiAccessible, OAuthAccessible } from '../auth/framework/external-api.decorator';
+import { AgentAccessible, ExternalApiAccessible, OAuthAccessible } from '../auth/framework/external-api.decorator';
 import { ThrottlerCategory, ThrottlerCost } from '../rate-limiting/guards';
 import { AnalyticsStrategyEnum, LogAnalytics } from '../shared/framework/analytics-logs.interceptor';
 import {
@@ -61,6 +61,7 @@ export class EventsController {
   @KeylessAccessible()
   @ExternalApiAccessible()
   @OAuthAccessible()
+  @AgentAccessible()
   @Post('/trigger')
   @LogAnalytics(AnalyticsStrategyEnum.EVENTS)
   @ApiResponse(TriggerEventResponseDto, 201)

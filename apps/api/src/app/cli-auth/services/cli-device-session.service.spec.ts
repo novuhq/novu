@@ -1,4 +1,5 @@
 import {
+  CLI_DEVICE_SESSION_NAME_AGENT_SETUP,
   CLI_DEVICE_SESSION_NAME_HUMAN_CLI,
   CLI_DEVICE_SESSION_NAME_NOVU_CONNECT,
   CLI_USER_CODE_PATTERN,
@@ -8,6 +9,7 @@ import sinon from 'sinon';
 
 import {
   CLI_MACHINE_NAME_MAX_LENGTH,
+  CliAgentAuthUnavailableError,
   CliDeviceSessionBeingApprovedError,
   CliDeviceSessionNotFoundError,
   CliDeviceSessionService,
@@ -279,7 +281,12 @@ describe('CliDeviceSessionService', () => {
 
     it('are approved by the approval that holds them, and by no other', async () => {
       const { service, cacheService } = makeService();
-      const approval = { deviceCode: 'device-code', approvedByUserId: 'user_1', apiKey: 'sk_test', environmentId: 'e' };
+      const approval = {
+        deviceCode: 'device-code',
+        approvedByUserId: 'user_1',
+        credential: { apiKey: 'sk_test' },
+        environmentId: 'e',
+      };
       cacheService.get.withArgs('cli-device-session:device-code').resolves(
         pendingRecord({
           userCode: 'BCDF-GHJK',
@@ -314,7 +321,7 @@ describe('CliDeviceSessionService', () => {
       await service.approve({
         deviceCode: 'device-code',
         approvedByUserId: 'u',
-        apiKey: 'sk_test',
+        credential: { apiKey: 'sk_test' },
         environmentId: 'e',
       });
 
@@ -370,6 +377,119 @@ describe('CliDeviceSessionService', () => {
     });
   });
 
+  describe('agent setup sessions', () => {
+    const original = {
+      NOVU_AGENT_AUTH_SECRET: process.env.NOVU_AGENT_AUTH_SECRET,
+      NOVU_ENTERPRISE: process.env.NOVU_ENTERPRISE,
+      DASHBOARD_URL: process.env.DASHBOARD_URL,
+    };
+
+    beforeEach(() => {
+      process.env.NOVU_AGENT_AUTH_SECRET = 'agent-secret-for-tests';
+      process.env.NOVU_ENTERPRISE = 'true';
+      process.env.DASHBOARD_URL = 'https://dashboard.novu.co';
+    });
+
+    afterEach(() => {
+      for (const [key, value] of Object.entries(original)) {
+        if (value === undefined) {
+          delete process.env[key];
+        } else {
+          process.env[key] = value;
+        }
+      }
+    });
+
+    it('send the agent to the dashboard with a user code, so the device code never reaches a browser', async () => {
+      const { service, cacheService } = makeService();
+
+      const result = await service.create({ name: CLI_DEVICE_SESSION_NAME_AGENT_SETUP, machineName: 'ada-laptop' });
+
+      expect(result.userCode).to.match(CLI_USER_CODE_PATTERN);
+      expect(result.verificationUrl).to.equal(`https://dashboard.novu.co/cli/agent-auth?code=${result.userCode}`);
+      expect(result.verificationUrl).to.not.include(result.deviceCode);
+      expect(result.expiresIn).to.equal(30 * 60);
+      expect(JSON.parse(cacheService.set.firstCall.args[1])).to.include({
+        name: CLI_DEVICE_SESSION_NAME_AGENT_SETUP,
+        machineName: 'ada-laptop',
+        userCode: result.userCode,
+      });
+    });
+
+    it('are not created on a deployment that cannot check agent tokens', async () => {
+      process.env.NOVU_AGENT_AUTH_SECRET = '';
+      const { service, cacheService } = makeService();
+
+      try {
+        await service.create({ name: CLI_DEVICE_SESSION_NAME_AGENT_SETUP });
+        expect.fail('Expected create to throw');
+      } catch (error) {
+        expect(error).to.be.instanceOf(CliAgentAuthUnavailableError);
+      }
+      expect(cacheService.set.called).to.equal(false);
+    });
+
+    it('tell the page which CLI waits under a code', async () => {
+      const { service, cacheService } = makeService();
+      cacheService.get.withArgs('cli-device-session-user-code:BCDF-GHJK').resolves('device-code');
+      cacheService.get
+        .withArgs('cli-device-session:device-code')
+        .resolves(pendingRecord({ name: CLI_DEVICE_SESSION_NAME_AGENT_SETUP, userCode: 'BCDF-GHJK' }));
+
+      expect(await service.getPendingByUserCode('BCDF-GHJK')).to.deep.equal({
+        deviceCode: 'device-code',
+        name: CLI_DEVICE_SESSION_NAME_AGENT_SETUP,
+      });
+    });
+
+    it('are approved with a token, which the record holds in place of an API key', async () => {
+      const { service, cacheService } = makeService();
+      cacheService.get.resolves(pendingRecord({ name: CLI_DEVICE_SESSION_NAME_AGENT_SETUP }));
+      cacheService.eval.resolves(1);
+
+      await service.approve({
+        deviceCode: 'device-code',
+        approvedByUserId: 'user_1',
+        credential: { accessToken: 'agent.jwt.token', accessTokenExpiresAt: '2027-01-01T00:00:00.000Z' },
+        environmentId: 'env_dev',
+      });
+
+      const written = JSON.parse(cacheService.eval.firstCall.args[2][1]);
+      expect(written).to.include({
+        status: 'approved',
+        accessToken: 'agent.jwt.token',
+        accessTokenExpiresAt: '2027-01-01T00:00:00.000Z',
+      });
+      expect(written).to.not.have.property('apiKey');
+    });
+
+    it('hand the token to the polling CLI, and no API key', async () => {
+      const { service, cacheService } = makeService();
+      cacheService.eval.resolves(
+        JSON.stringify({
+          status: 'approved',
+          name: CLI_DEVICE_SESSION_NAME_AGENT_SETUP,
+          createdAt: new Date().toISOString(),
+          accessToken: 'agent.jwt.token',
+          accessTokenExpiresAt: '2027-01-01T00:00:00.000Z',
+          environmentId: 'env_dev',
+          organizationId: 'org_1',
+        })
+      );
+
+      const result = await service.poll('device-code');
+
+      expect(result).to.deep.include({
+        status: 'approved',
+        accessToken: 'agent.jwt.token',
+        accessTokenExpiresAt: '2027-01-01T00:00:00.000Z',
+        environmentId: 'env_dev',
+        organizationId: 'org_1',
+      });
+      expect(result).to.not.have.property('apiKey');
+    });
+  });
+
   it('returns pending while the dashboard has not approved yet', async () => {
     const { service, cacheService } = makeService();
     cacheService.eval.resolves('PENDING:300');
@@ -400,11 +520,7 @@ describe('CliDeviceSessionService', () => {
 
     const result = await service.poll('device-code');
 
-    expect(result.status).to.equal('approved');
-    if (result.status === 'approved') {
-      expect(result.apiKey).to.equal('sk_test');
-      expect(result.environmentId).to.equal('env_1');
-    }
+    expect(result).to.include({ status: 'approved', apiKey: 'sk_test', environmentId: 'env_1' });
   });
 
   it('marks missing sessions as expired', async () => {
@@ -422,7 +538,7 @@ describe('CliDeviceSessionService', () => {
       await service.approve({
         deviceCode: 'missing',
         approvedByUserId: 'user_1',
-        apiKey: 'sk_test',
+        credential: { apiKey: 'sk_test' },
         environmentId: 'env_1',
       });
       expect.fail('Expected approve to throw');

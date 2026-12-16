@@ -4,8 +4,10 @@ import { CacheService, PinoLogger } from '@novu/application-generic';
 import {
   CLI_DEVICE_SESSION_CONNECT_MAX_POLL_SECONDS,
   CLI_DEVICE_SESSION_DEFAULT_TTL_SECONDS,
+  CLI_DEVICE_SESSION_NAME_AGENT_SETUP,
   CLI_DEVICE_SESSION_NAME_HUMAN_CLI,
   CLI_USER_CODE_ALPHABET,
+  type CliAgentDeviceSessionApprovedResponse,
   type CliDeviceSessionUser,
   type CreateCliDeviceSessionResponse,
   resolveCliDeviceSessionConfig,
@@ -13,6 +15,7 @@ import {
 } from '@novu/shared';
 
 import { buildHumanCliLoginUrl } from '../../shared/helpers/resolve-human-dashboard-base-url';
+import { buildAgentAuthUrl, isAgentAuthEnabled } from '../utils/agent-token';
 
 const CLI_DEVICE_SESSION_POLL_INTERVAL_SECONDS = 2;
 
@@ -35,12 +38,20 @@ const APPROVAL_HOLD_SECONDS = 60;
 /** Longest machine name kept with a session. Hostnames can be far longer than anyone reads on a page. */
 export const CLI_MACHINE_NAME_MAX_LENGTH = 64;
 
-/** `denied` is only ever answered to `human login`, the one CLI whose approval page has a Deny button. */
-export type CliDeviceSessionPollResponse = SharedCliDeviceSessionPollResponse | { status: 'denied' };
+/**
+ * `denied` is only ever answered to `human login`, the one CLI whose approval page has a Deny button. An agent
+ * setup session is approved with a token, where every other one gets an API key.
+ */
+export type CliDeviceSessionPollResponse =
+  | SharedCliDeviceSessionPollResponse
+  | CliAgentDeviceSessionApprovedResponse
+  | { status: 'denied' };
 
 /** A session still waiting for an answer, as the page that approves or denies it sees it. */
 export type PendingCliDeviceSession = {
   deviceCode: string;
+  /** The CLI surface that started the session. A user code only answers the surface it was issued to. */
+  name?: string;
   /** Name of the computer the CLI runs on, as that CLI reported it. Never verified: show it as plain text. */
   machineName?: string;
 };
@@ -51,6 +62,14 @@ export type CliDeviceSessionApprovalHold = {
   /** Tells this approval's hold from a later one's. */
   holdId: string;
 };
+
+/** Agent setup sessions exist only where the deployment can mint and check `Agent` tokens. */
+export class CliAgentAuthUnavailableError extends Error {
+  constructor(message = 'Agent sign-in is not available on this deployment') {
+    super(message);
+    this.name = 'CliAgentAuthUnavailableError';
+  }
+}
 
 export class CliDeviceSessionNotFoundError extends Error {
   constructor(message = 'CLI device session not found or expired') {
@@ -78,6 +97,9 @@ interface CliDeviceSessionRecord {
   slideTtlOnPoll: boolean;
   approvedAt?: string;
   apiKey?: string;
+  /** Set in place of `apiKey` when an agent setup session is approved. */
+  accessToken?: string;
+  accessTokenExpiresAt?: string;
   environmentId?: string;
   environmentSlug?: string | null;
   environmentName?: string | null;
@@ -166,7 +188,7 @@ if payload.status == 'pending' then
   end
   return 'PENDING:' .. tostring(sessionTtl)
 end
-if payload.status == 'approved' and payload.apiKey and payload.environmentId then
+if payload.status == 'approved' and (payload.apiKey or payload.accessToken) and payload.environmentId then
   redis.call('del', KEYS[1])
   return v
 end
@@ -197,13 +219,20 @@ export class CliDeviceSessionService {
       throw new Error('Cache is required to issue CLI device sessions');
     }
 
-    // `human login` is approved on the Human dashboard under a short user code, so the device code the CLI polls
-    // with never reaches a browser. The link carries the user code for the page to show next to the terminal's;
-    // it approves nothing by itself: a signed-in person still has to press Approve there.
+    const isAgentSetup = params.name === CLI_DEVICE_SESSION_NAME_AGENT_SETUP;
+    if (isAgentSetup && !isAgentAuthEnabled()) {
+      throw new CliAgentAuthUnavailableError();
+    }
+
+    // `human login` and agent setup are approved under a short user code (on the Human dashboard and on the
+    // dashboard), so the device code the CLI polls with never reaches a browser. The link carries the user code
+    // for the page to show next to the terminal's; it approves nothing by itself: a signed-in person still has
+    // to press Approve there.
     const isHumanLogin = params.name === CLI_DEVICE_SESSION_NAME_HUMAN_CLI && Boolean(buildHumanCliLoginUrl());
-    const userCode = isHumanLogin ? await this.reserveUserCode(deviceCode, sessionConfig.ttlSeconds) : undefined;
-    const verificationUrl = userCode ? buildHumanCliLoginUrl(userCode) : undefined;
-    const machineName = isHumanLogin ? cleanMachineName(params.machineName) : undefined;
+    const hasUserCode = isHumanLogin || isAgentSetup;
+    const userCode = hasUserCode ? await this.reserveUserCode(deviceCode, sessionConfig.ttlSeconds) : undefined;
+    const verificationUrl = this.verificationUrl(userCode, isAgentSetup);
+    const machineName = hasUserCode ? cleanMachineName(params.machineName) : undefined;
 
     const record: CliDeviceSessionRecord = {
       status: 'pending',
@@ -237,7 +266,11 @@ export class CliDeviceSessionService {
 
     const { deviceCode, record } = pending;
 
-    return { deviceCode, ...(record.machineName ? { machineName: record.machineName } : {}) };
+    return {
+      deviceCode,
+      ...(record.name ? { name: record.name } : {}),
+      ...(record.machineName ? { machineName: record.machineName } : {}),
+    };
   }
 
   /**
@@ -353,25 +386,39 @@ export class CliDeviceSessionService {
     }
 
     const record = this.parseRecord(pollResult);
-    if (!record || record.status !== 'approved' || !record.apiKey || !record.environmentId) {
+    if (!record || record.status !== 'approved' || !record.environmentId) {
       return { status: 'expired' };
     }
 
-    return {
-      status: 'approved',
-      apiKey: record.apiKey,
+    const approvedFor = {
       environmentId: record.environmentId,
       environmentSlug: record.environmentSlug ?? null,
       environmentName: record.environmentName ?? null,
       organizationId: record.organizationId ?? null,
       user: record.user ?? null,
     };
+
+    if (record.accessToken && record.accessTokenExpiresAt) {
+      return {
+        status: 'approved',
+        accessToken: record.accessToken,
+        accessTokenExpiresAt: record.accessTokenExpiresAt,
+        ...approvedFor,
+      };
+    }
+
+    if (!record.apiKey) {
+      return { status: 'expired' };
+    }
+
+    return { status: 'approved', apiKey: record.apiKey, ...approvedFor };
   }
 
   async approve(params: {
     deviceCode: string;
     approvedByUserId: string;
-    apiKey: string;
+    /** What the CLI collects: an API key, or for an agent setup session a short-lived token. */
+    credential: { apiKey: string } | { accessToken: string; accessTokenExpiresAt: string };
     environmentId: string;
     environmentSlug?: string | null;
     environmentName?: string | null;
@@ -397,7 +444,7 @@ export class CliDeviceSessionService {
       status: 'approved',
       approvedAt: new Date().toISOString(),
       approvedByUserId: params.approvedByUserId,
-      apiKey: params.apiKey,
+      ...params.credential,
       environmentId: params.environmentId,
       environmentSlug: params.environmentSlug ?? null,
       environmentName: params.environmentName ?? null,
@@ -499,6 +546,8 @@ export class CliDeviceSessionService {
         slideTtlOnPoll: parsed.slideTtlOnPoll ?? sessionConfig.slideTtlOnPoll,
         approvedAt: parsed.approvedAt,
         apiKey: parsed.apiKey,
+        accessToken: parsed.accessToken,
+        accessTokenExpiresAt: parsed.accessTokenExpiresAt,
         environmentId: parsed.environmentId,
         environmentSlug: parsed.environmentSlug,
         environmentName: parsed.environmentName,
@@ -532,6 +581,14 @@ export class CliDeviceSessionService {
     }
 
     throw new Error('Could not issue a unique CLI user code');
+  }
+
+  private verificationUrl(userCode: string | undefined, isAgentSetup: boolean): string | undefined {
+    if (!userCode) {
+      return undefined;
+    }
+
+    return isAgentSetup ? buildAgentAuthUrl(userCode) : buildHumanCliLoginUrl(userCode);
   }
 
   private cacheKey(deviceCode: string): string {

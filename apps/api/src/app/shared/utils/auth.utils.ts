@@ -8,15 +8,29 @@ export function isInternalAuthScheme(scheme: string | undefined): boolean {
   return scheme === ApiAuthSchemeEnum.INTERNAL;
 }
 
+/** `Authorization: Agent <jwt>`: the token a coding agent holds during agent setup, to act as a member (EE only). */
+export function isAgentAuthScheme(scheme: string | undefined): boolean {
+  return scheme === ApiAuthSchemeEnum.AGENT;
+}
+
+/**
+ * Tokens that act for a member but are held by something else: an OAuth client, Novu's own backend or a coding
+ * agent. They never read API keys or stored provider credentials, whatever the member's role.
+ */
+export function isDelegatedAuthScheme(scheme: string | undefined): boolean {
+  return scheme === ApiAuthSchemeEnum.OAUTH2 || isInternalAuthScheme(scheme) || isAgentAuthScheme(scheme);
+}
+
 /**
  * Callers that never get raw traces: a failed send's trace can hold the provider's request headers, credentials
- * included, which API keys and OAuth never get. The dashboard keeps them, and so does the Copilot's internal token,
- * whose tools trim them.
+ * included, which API keys, OAuth and a coding agent's token never get. The dashboard keeps them, and so does the
+ * Copilot's internal token, whose tools trim them.
  */
 const RAW_TRACE_EXCLUDED_SCHEMES = new Set<string>([
   ApiAuthSchemeEnum.API_KEY,
   ApiAuthSchemeEnum.KEYLESS,
   ApiAuthSchemeEnum.OAUTH2,
+  ApiAuthSchemeEnum.AGENT,
 ]);
 
 /** Whether a response may carry the raw data of traces and execution details. */
@@ -25,13 +39,19 @@ export function canReadRawTraces(scheme: string | undefined): boolean {
 }
 
 export function isEnvironmentScopedAuthScheme(scheme: ApiAuthSchemeEnum): boolean {
-  // An `Internal` token is minted for one environment, so it cannot be pointed at another.
-  return scheme === ApiAuthSchemeEnum.API_KEY || scheme === ApiAuthSchemeEnum.KEYLESS || isInternalAuthScheme(scheme);
+  // `Internal` and `Agent` tokens are minted for one environment, so they cannot be pointed at another.
+  return (
+    scheme === ApiAuthSchemeEnum.API_KEY ||
+    scheme === ApiAuthSchemeEnum.KEYLESS ||
+    isInternalAuthScheme(scheme) ||
+    isAgentAuthScheme(scheme)
+  );
 }
 
 /**
  * Whether a list read stays in the caller's environment. An `Internal` token acts as a member, who sees every
  * environment of the organization on the dashboard, so it reads across them; it still writes to its own only.
+ * An `Agent` token stays in Development for reads too.
  */
 export function isEnvironmentScopedListScheme(scheme: ApiAuthSchemeEnum): boolean {
   return isEnvironmentScopedAuthScheme(scheme) && !isInternalAuthScheme(scheme);
