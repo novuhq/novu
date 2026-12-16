@@ -6,7 +6,13 @@ import {
   NotificationTemplateRepository,
   SubscriberRepository,
 } from '@novu/dal';
-import { AddressingTypeEnum, blocksResend, ContextPayload, TriggerRequestCategoryEnum } from '@novu/shared';
+import {
+  AddressingTypeEnum,
+  blocksResend,
+  ContextPayload,
+  FILTERED_RESEND_MESSAGE,
+  TriggerRequestCategoryEnum,
+} from '@novu/shared';
 import { TriggerEventResponseDto } from '../../../events/dtos';
 import { ParseEventRequest, ParseEventRequestMulticastCommand } from '../../../events/usecases/parse-event-request';
 import { ActivityRetentionService } from '../../../shared/services/activity-retention.service';
@@ -70,7 +76,7 @@ export class ResendWorkflowRun {
      * whose filtered values are found on the notification alone.
      */
     if (blocksResend(getRunFilteredNote(notification)?.filtered)) {
-      throw new ConflictException('Can’t resend. Sensitive values were filtered.');
+      throw new ConflictException(FILTERED_RESEND_MESSAGE);
     }
 
     const [workflow, subscriber, overrides] = await Promise.all([

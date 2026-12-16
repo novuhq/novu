@@ -63,6 +63,9 @@ export function getFilteredFields(value: unknown, matcher: SensitiveFieldMatcher
 // The parts of a run Resend triggers again with, as roots of the paths a run's `RedactionNote` lists.
 const RESEND_ROOTS = ['payload', 'overrides'];
 
+/** Why Resend refuses a run `blocksResend` blocks: the API's 409 message and the dashboard's tooltip on Resend. */
+export const FILTERED_RESEND_MESSAGE = 'Can’t resend. Sensitive values were filtered.';
+
 /**
  * Whether Resend refuses a run, from the values its `RedactionNote` lists as filtered: Resend triggers the run again
  * with its payload and overrides, so a value Filter replaced in either would be delivered as `FILTERED_VALUE`. Values

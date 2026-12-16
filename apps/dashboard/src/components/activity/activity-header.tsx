@@ -1,4 +1,4 @@
-import { blocksResend, IActivity } from '@novu/shared';
+import { blocksResend, FILTERED_RESEND_MESSAGE, IActivity } from '@novu/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { RiCloseLine, RiRouteFill } from 'react-icons/ri';
@@ -15,7 +15,6 @@ import { cn } from '@/utils/ui';
 import { RepeatPlay } from '../icons/repeat-play';
 
 /** Why Resend is off for a run Filter changed. The API refuses such a run with the same message (409). */
-const RESEND_FILTERED_TOOLTIP = 'Can’t resend. Sensitive values were filtered.';
 
 type ActivityHeaderProps = {
   className?: string;
@@ -148,7 +147,7 @@ export const ActivityHeader = ({
                 <span className="inline-flex shrink-0">{resendButton}</span>
               </TooltipTrigger>
               <DataPrivacyTooltipContent side="top" align="end">
-                {RESEND_FILTERED_TOOLTIP}
+                {FILTERED_RESEND_MESSAGE}
               </DataPrivacyTooltipContent>
             </Tooltip>
           ) : (
