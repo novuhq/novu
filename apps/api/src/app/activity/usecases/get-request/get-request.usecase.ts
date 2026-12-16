@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { QueryBuilder, RequestLog, RequestLogRepository, Trace, TraceLogRepository } from '@novu/application-generic';
 import { subDays } from 'date-fns';
 import { ActivityRetentionService } from '../../../shared/services/activity-retention.service';
+import { RequestLogSensitiveFields } from '../../../shared/services/request-log-sensitive-fields.service';
 import { GetRequestResponseDto, TraceResponseDto } from '../../dtos/get-request.response.dto';
 import { mapRequestLogToResponseDto, mapTraceToResponseDto } from '../../shared/mappers';
 import { requestLogSelectColumns, traceSelectColumns } from '../../shared/select.const';
@@ -14,7 +15,8 @@ export class GetRequest {
   constructor(
     private readonly requestLogRepository: RequestLogRepository,
     private readonly traceLogRepository: TraceLogRepository,
-    private readonly activityRetentionService: ActivityRetentionService
+    private readonly activityRetentionService: ActivityRetentionService,
+    private readonly requestLogSensitiveFields: RequestLogSensitiveFields
   ) {}
 
   async execute(command: GetRequestCommand): Promise<GetRequestResponseDto> {
@@ -24,10 +26,16 @@ export class GetRequest {
     requestQueryBuilder.whereEquals('id', command.requestId);
     requestQueryBuilder.whereEquals('organization_id', command.organizationId);
 
-    const request = await this.requestLogRepository.findOne({
-      where: requestQueryBuilder.build(),
-      select: requestLogSelectColumns,
-    });
+    const [request, matcher] = await Promise.all([
+      this.requestLogRepository.findOne({
+        where: requestQueryBuilder.build(),
+        select: requestLogSelectColumns,
+      }),
+      this.requestLogSensitiveFields.forEnvironment({
+        organizationId: command.organizationId,
+        environmentId: command.environmentId,
+      }),
+    ]);
 
     if (!request?.data) {
       throw new NotFoundException(`Request with requestId ${command.requestId} not found`);
@@ -81,7 +89,7 @@ export class GetRequest {
     );
 
     return {
-      request: mapRequestLogToResponseDto(request.data),
+      request: mapRequestLogToResponseDto(request.data, matcher),
       traces: mappedTraces,
     };
   }

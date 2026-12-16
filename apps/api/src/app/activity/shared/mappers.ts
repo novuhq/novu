@@ -1,9 +1,15 @@
-import { RequestLogSource } from '@novu/application-generic';
+import { RedactionNoteDto, RequestLogSource } from '@novu/application-generic';
+import { SensitiveFieldMatcher } from '@novu/shared';
+import { listFilteredFields, listFilteredQueryParameters, toFilteredNote } from '../../shared/utils/filtered-fields';
 import { TraceResponseDto } from '../dtos/get-request.response.dto';
 import { RequestLogResponseDto } from '../dtos/get-requests.response.dto';
 import { GetRequestLogFetchResult } from './select.const';
 
-export function mapRequestLogToResponseDto(request: GetRequestLogFetchResult): RequestLogResponseDto {
+/** `matcher` holds the organization's current sensitive fields, for the note of what Filter replaced. */
+export function mapRequestLogToResponseDto(
+  request: GetRequestLogFetchResult,
+  matcher?: SensitiveFieldMatcher
+): RequestLogResponseDto {
   return {
     id: request.id,
     createdAt: new Date(`${request.created_at} UTC`).toISOString(),
@@ -26,7 +32,19 @@ export function mapRequestLogToResponseDto(request: GetRequestLogFetchResult): R
     authType: request.auth_type,
     durationMs: request.duration_ms,
     source: request.source as RequestLogSource,
+    redaction: matcher && getFilteredNote(request, matcher),
   };
+}
+
+/** The values Filter replaced in the request's bodies and URL query (see `RequestLogResponseDto.redaction`). */
+function getFilteredNote(
+  request: GetRequestLogFetchResult,
+  matcher: SensitiveFieldMatcher
+): RedactionNoteDto | undefined {
+  return toFilteredNote([
+    ...listFilteredFields({ requestBody: request.request_body, responseBody: request.response_body }, matcher),
+    ...listFilteredQueryParameters(request.url, matcher),
+  ]);
 }
 
 export function mapTraceToResponseDto({

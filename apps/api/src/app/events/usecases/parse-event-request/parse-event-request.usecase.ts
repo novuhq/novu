@@ -31,12 +31,14 @@ import {
 import { DiscoverWorkflowOutput, GetActionEnum } from '@novu/framework/internal';
 import {
   FeatureFlagsKeysEnum,
+  filterSensitiveFields,
   ResourceOriginEnum,
   TriggerEventStatusEnum,
   TriggerRecipientsPayload,
 } from '@novu/shared';
 import { assertSafeOutboundUrl, SsrfBlockedError } from '@novu/shared/utils/ssrf-url-validation';
 import { generateTransactionId } from '../../../shared/helpers/generate-transaction-id';
+import { RequestLogSensitiveFields } from '../../../shared/services/request-log-sensitive-fields.service';
 import { PayloadValidationException } from '../../exceptions/payload-validation-exception';
 import { RecipientSchema } from '../../utils/trigger-recipient-validation';
 import {
@@ -67,7 +69,8 @@ export class ParseEventRequest {
     private featureFlagService: FeatureFlagsService,
     private traceLogRepository: TraceLogRepository,
     protected moduleRef: ModuleRef,
-    private agentRepository: AgentRepository
+    private agentRepository: AgentRepository,
+    private requestLogSensitiveFields: RequestLogSensitiveFields
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -271,7 +274,7 @@ export class ParseEventRequest {
         event_type: eventType,
         title: mapEventTypeToTitle(eventType),
         message: message || '',
-        raw_data: rawData ? JSON.stringify(rawData) : '',
+        raw_data: await this.serializeRawData(command, rawData),
         status,
         entity_id: requestId,
         workflow_run_identifier: command.identifier,
@@ -292,6 +295,24 @@ export class ParseEventRequest {
         'Failed to create request trace'
       );
     }
+  }
+
+  /**
+   * A trace's raw data as stored, with the organization's sensitive fields filtered like the request's log. Read only
+   * for the traces that carry data, which are all errors; a failed read rejects, so no trace is stored unfiltered.
+   */
+  private async serializeRawData(command: ParseEventRequestCommand, rawData: unknown): Promise<string> {
+    if (!rawData) {
+      return '';
+    }
+
+    const matcher = await this.requestLogSensitiveFields.forEnvironment({
+      organizationId: command.organizationId,
+      environmentId: command.environmentId,
+      userId: command.userId,
+    });
+
+    return JSON.stringify(matcher ? filterSensitiveFields(rawData, matcher) : rawData);
   }
 
   @Instrument()

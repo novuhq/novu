@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import { createSensitiveFieldMatcher } from '@novu/shared';
 import { expect } from 'chai';
 import { SinonStub, stub } from 'sinon';
 import { GetRequestsCommand } from './get-requests.command';
@@ -21,13 +22,63 @@ describe('GetRequests', () => {
       count: stub().resolves(0),
     };
     const activityRetentionService = { resolveAfter };
+    const requestLogSensitiveFields = { forEnvironment: stub().resolves(undefined) };
 
     return {
-      usecase: new GetRequests(requestLogRepository as never, activityRetentionService as never),
+      usecase: new GetRequests(
+        requestLogRepository as never,
+        activityRetentionService as never,
+        requestLogSensitiveFields as never
+      ),
       requestLogRepository,
+      requestLogSensitiveFields,
       resolveAfter,
     };
   }
+
+  describe('filtered values', () => {
+    const filteredRow = {
+      id: 'request-1',
+      created_at: '2026-11-26 10:00:00.000',
+      url: '/v1/events/trigger?token=[filtered]&page=2&otp=123',
+      request_body: JSON.stringify({ name: 'welcome', payload: { otp: '[filtered]', name: 'Ada' } }),
+      response_body: JSON.stringify({ data: { transactionId: 'txn-1' } }),
+    };
+    const realRow = { ...filteredRow, id: 'request-2', url: '/v1/events/trigger', request_body: '{"otp":"123456"}' };
+
+    it("notes what Filter replaced in each row's bodies and query, reading the words once per request", async () => {
+      const { usecase, requestLogRepository, requestLogSensitiveFields } = buildUsecase();
+      requestLogRepository.find.resolves({ data: [filteredRow, realRow] });
+      requestLogRepository.count.resolves(2);
+      requestLogSensitiveFields.forEnvironment.resolves(createSensitiveFieldMatcher(['otp', 'token']));
+
+      const { data } = await usecase.execute(buildCommand());
+
+      expect(requestLogSensitiveFields.forEnvironment.calledOnce).to.equal(true);
+      expect(requestLogSensitiveFields.forEnvironment.firstCall.args[0]).to.deep.equal({
+        organizationId: 'organization-id',
+        environmentId: 'environment-id',
+      });
+      expect(data[0].redaction).to.deep.equal({
+        hidden: [],
+        wholeBlocks: [],
+        filtered: [
+          { path: 'requestBody.payload.otp', word: 'otp' },
+          { path: 'url.query.token', word: 'token' },
+        ],
+      });
+      expect(data[1].redaction).to.equal(undefined);
+    });
+
+    it('notes nothing while Filter is off', async () => {
+      const { usecase, requestLogRepository } = buildUsecase();
+      requestLogRepository.find.resolves({ data: [filteredRow] });
+
+      const { data } = await usecase.execute(buildCommand());
+
+      expect(data[0].redaction).to.equal(undefined);
+    });
+  });
 
   function findConditions(requestLogRepository: { find: SinonStub }) {
     return requestLogRepository.find.firstCall.args[0].where.conditions;

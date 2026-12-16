@@ -10,12 +10,12 @@ import {
   AddressingTypeEnum,
   ContextPayload,
   createSensitiveFieldMatcher,
-  getFilteredFields,
   TriggerRequestCategoryEnum,
 } from '@novu/shared';
 import { TriggerEventResponseDto } from '../../../events/dtos';
 import { ParseEventRequest, ParseEventRequestMulticastCommand } from '../../../events/usecases/parse-event-request';
 import { ActivityRetentionService } from '../../../shared/services/activity-retention.service';
+import { listFilteredFields } from '../../../shared/utils/filtered-fields';
 import { getRunOverrides } from '../../shared/run-overrides';
 import { ResendWorkflowRunCommand } from './resend-workflow-run.command';
 
@@ -135,10 +135,7 @@ function holdsFilteredValues({
     return false;
   }
 
-  const matcher = createSensitiveFieldMatcher(sensitiveFields);
-
-  // Each one on its own, as Filter replaced them: a word such as `payload` would otherwise match the wrapping key.
-  return [payload, overrides].some((value) => getFilteredFields(value, matcher).length > 0);
+  return listFilteredFields({ payload, overrides }, createSensitiveFieldMatcher(sensitiveFields)).length > 0;
 }
 
 /** Rebuilds the trigger context from the run's `type:id` keys; the context data is not stored on the run. */

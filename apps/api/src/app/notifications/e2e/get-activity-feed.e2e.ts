@@ -1,6 +1,11 @@
 import { Novu } from '@novu/api';
 import { ActivityNotificationResponseDto, ChannelTypeEnum } from '@novu/api/models/components';
-import { NotificationTemplateEntity, NotificationTemplateRepository, SubscriberRepository } from '@novu/dal';
+import {
+  NotificationRepository,
+  NotificationTemplateEntity,
+  NotificationTemplateRepository,
+  SubscriberRepository,
+} from '@novu/dal';
 import { CreateWorkflowDto, StepTypeEnum, WorkflowCreationSourceEnum, WorkflowResponseDto } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
@@ -383,5 +388,35 @@ describe('Get activity feed - /notifications (GET) #novu-v2', async () => {
     expect(body.result.data.length).to.be.equal(1);
     expect(body.result.data[0].template?.id).to.equal(workflow._id);
     expect(body.result.data[0].contextKeys).to.deep.equal(['projectId:project-beta']);
+  });
+
+  it('lists the values Filter replaced in a run, and nothing for a run whose values are still real', async () => {
+    const createRun = (payload: Record<string, unknown>) =>
+      new NotificationRepository().create({
+        _environmentId: session.environment._id,
+        _organizationId: session.organization._id,
+        _templateId: template._id,
+        _subscriberId: SubscriberRepository.createObjectId(),
+        transactionId: `txn_${NotificationRepository.createObjectId()}`,
+        payload,
+        topics: [],
+        channels: [StepTypeEnum.IN_APP],
+        sensitiveFields: ['otp'],
+      });
+    const filteredRun = await createRun({ otp: '[filtered]', name: 'Ada' });
+    const realRun = await createRun({ otp: '123456' });
+
+    const { body } = await session.testAgent
+      .get('/v1/notifications')
+      .query({ transactionId: [filteredRun.transactionId, realRun.transactionId] })
+      .expect(200);
+    const byId = new Map(body.data.map((item) => [item._id, item]));
+
+    expect(byId.get(filteredRun._id).redaction).to.deep.equal({
+      hidden: [],
+      wholeBlocks: [],
+      filtered: [{ path: 'payload.otp', word: 'otp' }],
+    });
+    expect(byId.get(realRun._id).redaction).to.equal(undefined);
   });
 });

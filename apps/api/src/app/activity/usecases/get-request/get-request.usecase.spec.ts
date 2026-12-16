@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import { createSensitiveFieldMatcher } from '@novu/shared';
 import { expect } from 'chai';
 import { stub } from 'sinon';
 import { GetRequestCommand } from './get-request.command';
@@ -47,18 +48,38 @@ describe('GetRequest', () => {
     };
     const traceLogRepository = { find: stub().resolves({ data: [trace] }) };
     const activityRetentionService = { assertWithinRetention };
+    const requestLogSensitiveFields = { forEnvironment: stub().resolves(undefined) };
 
     return {
       usecase: new GetRequest(
         requestLogRepository as never,
         traceLogRepository as never,
-        activityRetentionService as never
+        activityRetentionService as never,
+        requestLogSensitiveFields as never
       ),
       requestLogRepository,
+      requestLogSensitiveFields,
       traceLogRepository,
       assertWithinRetention,
     };
   }
+
+  it("notes what Filter replaced in the request's response body, with the organization's current words", async () => {
+    const { usecase, requestLogRepository, requestLogSensitiveFields } = buildUsecase();
+    const { data } = await requestLogRepository.findOne();
+    requestLogRepository.findOne.resolves({
+      data: { ...data, response_body: JSON.stringify({ errors: [{ field: 'otp', value: '[filtered]' }] }) },
+    });
+    requestLogSensitiveFields.forEnvironment.resolves(createSensitiveFieldMatcher(['value']));
+
+    const { request } = await usecase.execute(command);
+
+    expect(request.redaction?.filtered).to.deep.equal([{ path: 'responseBody.errors.0.value', word: 'value' }]);
+    expect(requestLogSensitiveFields.forEnvironment.firstCall.args[0]).to.deep.equal({
+      organizationId: 'organization-id',
+      environmentId: 'environment-id',
+    });
+  });
 
   it('scopes the request and its traces to the organization and the environment', async () => {
     const { usecase, requestLogRepository, traceLogRepository } = buildUsecase();

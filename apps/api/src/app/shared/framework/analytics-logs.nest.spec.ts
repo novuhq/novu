@@ -23,7 +23,7 @@ import {
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { BaseCommand, FeatureFlagsService, PinoLogger, RequestLogRepository } from '@novu/application-generic';
-import { ApiAuthSchemeEnum, FeatureFlagsKeysEnum } from '@novu/shared';
+import { ApiAuthSchemeEnum, createSensitiveFieldMatcher, FeatureFlagsKeysEnum } from '@novu/shared';
 import bodyParser from 'body-parser';
 import { expect } from 'chai';
 import { Type } from 'class-transformer';
@@ -34,6 +34,7 @@ import sinon from 'sinon';
 import { z } from 'zod';
 import { AllExceptionsFilter } from '../../../exception-filter';
 import { RequestIdMiddleware } from '../middleware/request-id.middleware';
+import { RequestLogSensitiveFields } from '../services/request-log-sensitive-fields.service';
 import { AnalyticsLogsGuard } from './analytics-logs.guard';
 import { AnalyticsLogsInterceptor, AnalyticsStrategyEnum, LogAnalytics } from './analytics-logs.interceptor';
 
@@ -254,6 +255,7 @@ describe('Request logs in a Nest app', () => {
   const logger = { setContext: sinon.stub(), debug: sinon.stub(), warn: sinon.stub(), error: sinon.stub() };
   const requestLogRepository = { create: sinon.stub() };
   const featureFlagsService = { getFlag: sinon.stub() };
+  const requestLogSensitiveFields = { forSession: sinon.stub() };
   let app: INestApplication;
   let baseUrl: string;
 
@@ -271,6 +273,7 @@ describe('Request logs in a Nest app', () => {
         { provide: RequestLogRepository, useValue: requestLogRepository },
         { provide: PinoLogger, useValue: logger },
         { provide: FeatureFlagsService, useValue: featureFlagsService },
+        { provide: RequestLogSensitiveFields, useValue: requestLogSensitiveFields },
       ],
     }).compile();
 
@@ -279,7 +282,9 @@ describe('Request logs in a Nest app', () => {
     const requestIdMiddleware = new RequestIdMiddleware();
     app.use((req, res, next) => requestIdMiddleware.use(req, res, next));
     app.use(bodyParser.json());
-    app.useGlobalFilters(new AllExceptionsFilter(logger as never, requestLogRepository as never));
+    app.useGlobalFilters(
+      new AllExceptionsFilter(logger as never, requestLogRepository as never, requestLogSensitiveFields as never)
+    );
     await app.listen(0, '127.0.0.1');
 
     const { port } = app.getHttpServer().address() as AddressInfo;
@@ -296,6 +301,8 @@ describe('Request logs in a Nest app', () => {
     requestLogRepository.create.resolves();
     featureFlagsService.getFlag.reset();
     featureFlagsService.getFlag.resolves(true);
+    requestLogSensitiveFields.forSession.reset();
+    requestLogSensitiveFields.forSession.resolves(undefined);
   });
 
   async function call(method: string, path: string, headers: Record<string, string> = {}, body?: unknown) {
@@ -684,6 +691,57 @@ describe('Request logs in a Nest app', () => {
 
       expect(rows).to.have.length(1);
       expect(rows[0]).to.include({ auth_type: ApiAuthSchemeEnum.BEARER, api_key_last4: '' });
+    });
+  });
+
+  describe("with Filter on, the organization's words", () => {
+    const headers = { authorization: `ApiKey ${API_KEY}` };
+    const triggerBody = { name: 'welcome', to: 'sub-1', payload: { code: '1234', name: 'Ada' } };
+
+    beforeEach(() => {
+      requestLogSensitiveFields.forSession.resolves(createSensitiveFieldMatcher(['code', 'token', 'subscriberId']));
+    });
+
+    it("are read with the session that made the request, and filter a trigger's body and query", async () => {
+      expect(await call('POST', 'v1/events/trigger?token=abc123', headers, triggerBody)).to.equal(201);
+      const rows = await storedRows(1);
+
+      expect(requestLogSensitiveFields.forSession.firstCall.args[0]).to.include({
+        organizationId: 'org-id',
+        environmentId: 'env-id',
+      });
+      expect(rows[0]).to.include({ url: '/v1/events/trigger?token=[filtered]', transaction_id: 'txn-1' });
+      expect(JSON.parse(rows[0].request_body as string).payload).to.deep.equal({ code: '[filtered]', name: 'Ada' });
+    });
+
+    it("filter a failed trigger's row, and keep its status code", async () => {
+      expect(await call('POST', 'v1/events/trigger/bulk?token=abc123', headers, { events: [triggerBody] })).to.equal(
+        400
+      );
+      const rows = await storedRows(1);
+
+      expect(JSON.stringify(rows)).not.to.include('abc123').and.not.to.include('1234');
+      expect(JSON.parse(rows[0].response_body as string)).to.include({
+        statusCode: 400,
+        path: '/v1/events/trigger/bulk?token=[filtered]',
+      });
+    });
+
+    it('filter the route parameters of a request made with a secret API key', async () => {
+      expect(await call('GET', 'v1/subscribers/sub-1', headers)).to.equal(200);
+      const rows = await storedRows(1);
+
+      expect(rows[0]).to.include({ url: '/v1/subscribers/[filtered]', path: '/v1/subscribers/[filtered]' });
+    });
+
+    it("leave no row, and the request answered, when they can't be read", async () => {
+      requestLogSensitiveFields.forSession.rejects(new Error('organization read failed'));
+
+      expect(await call('POST', 'v1/events/trigger', headers, triggerBody)).to.equal(201);
+      expect(await call('POST', 'v1/events/trigger/bulk', headers, { events: [triggerBody] })).to.equal(400);
+      expect(await call('GET', 'v1/subscribers/sub-1', headers)).to.equal(200);
+
+      expect(await storedRows()).to.deep.equal([]);
     });
   });
 

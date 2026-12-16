@@ -80,6 +80,7 @@ import packageJson from '../../../package.json';
 import { ApiKeyRevocationService } from '../auth/api-key-revocation/api-key-revocation.service';
 import { ActivityRetentionService } from './services/activity-retention.service';
 import { NovuTokens } from './services/novu-tokens.service';
+import { RequestLogSensitiveFields } from './services/request-log-sensitive-fields.service';
 import { SubscriberSessionAuthStatsService } from './services/subscriber-session-auth-stats.service';
 import { SubscriberSessionVerifier } from './services/subscriber-session-verifier.service';
 import { getClientIp } from './utils/client-ip';
@@ -192,6 +193,8 @@ const PROVIDERS = [
   AgentEmailInboxQuotaService,
   // The hook every config or access change calls; it does nothing unless @novu/ee-audit-logs is loaded.
   AuditLogService,
+  // The words Filter uses now, for the request logs the API writes (guard, interceptor, exception filter) and reads.
+  RequestLogSensitiveFields,
   SubscriberSessionAuthStatsService,
   SubscriberTokensRequirement,
   analyticsService,

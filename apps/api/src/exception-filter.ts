@@ -9,6 +9,7 @@ import { Response } from 'express';
 import { ZodError } from 'zod';
 import { AnalyticsLogsRequest } from './app/shared/framework/analytics-logs.guard';
 import { RequestWithReqId } from './app/shared/middleware/request-id.middleware';
+import { RequestLogSensitiveFields } from './app/shared/services/request-log-sensitive-fields.service';
 import { buildErrorLog, stripQuery } from './app/shared/utils/mappers';
 import { ErrorDto, ValidationErrorDto } from './error-dto';
 
@@ -31,7 +32,8 @@ interface MulterErrorLike extends Error {
 export class AllExceptionsFilter implements ExceptionFilter {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly requestLogRepository: RequestLogRepository
+    private readonly requestLogRepository: RequestLogRepository,
+    private readonly requestLogSensitiveFields: RequestLogSensitiveFields
   ) {}
   async catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
@@ -81,21 +83,26 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const req = ctx.getRequest();
     const user = req.user as UserSessionData;
-    const basicLog = buildErrorLog(request, statusCode, errorDto, user);
-
-    if (!basicLog) return;
 
     /**
-     * Fire-and-forget the ClickHouse write so a slow or failing analytics
-     * pipeline never blocks the error response. The `.catch` handler is
+     * Fire-and-forget reading the organization's sensitive fields and the
+     * ClickHouse write, so neither blocks the error response. A failed read
+     * writes no row rather than an unfiltered one. The `.catch` handler is
      * required to prevent unhandled promise rejections from escaping to
-     * the runtime when the underlying ClickHouse write rejects.
+     * the runtime when the read or the underlying ClickHouse write rejects.
      */
-    this.requestLogRepository
-      .create(basicLog, {
-        organizationId: user?.organizationId,
-        environmentId: user?.environmentId,
-        userId: user?._id,
+    this.requestLogSensitiveFields
+      .forSession(user)
+      .then(async (matcher) => {
+        const basicLog = buildErrorLog(request, statusCode, errorDto, user, matcher);
+
+        if (!basicLog) return;
+
+        await this.requestLogRepository.create(basicLog, {
+          organizationId: user?.organizationId,
+          environmentId: user?.environmentId,
+          userId: user?._id,
+        });
       })
       .catch((err) => {
         this.logger.warn({ err }, 'Failed to log analytics to ClickHouse after retries');
