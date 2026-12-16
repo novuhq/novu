@@ -208,6 +208,45 @@ describe('Human inbox redactors', () => {
     });
   });
 
+  it('hides a person’s answer line, which names them, with only Subscriber details checked', () => {
+    // The line as the conversation records a subscriber's answer (`humanInteractionActivityContent`), which the inbox
+    // shows as the message's text and as the thread's last message.
+    const line = 'Approved by Maya Cohen: Refund 40 USD?';
+    const answer: InboxMessageDto = {
+      ...humanMessage(),
+      id: 'message-3',
+      text: line,
+      interaction: { id: 'hi_1', kind: 'approve', status: 'approved' },
+    };
+    const subscriberOnly = hiding({ payload: 'off', messageContent: false, subscriber: true });
+
+    const page = GetInboxThreadResponseDtoRedactor.redact(
+      { ...threadPage(), messages: [answer, agentCard()] },
+      subscriberOnly
+    );
+    const listed = InboxThreadDtoRedactor.redact(
+      { ...thread(), lastMessage: { text: line, at: '2026-12-16T10:05:00.000Z', from: 'human' } },
+      subscriberOnly
+    );
+
+    expect(page.messages[0].text).to.equal(H);
+    expect(page.messages[1].text).to.equal('Refund 40 USD?');
+    expect(listed.lastMessage?.text).to.equal(H);
+    expect(listed.redaction?.hidden).to.include('lastMessage.text');
+  });
+
+  it('keeps the agent’s and Novu’s last message with only Subscriber details checked', () => {
+    const subscriberOnly = hiding({ payload: 'off', messageContent: false, subscriber: true });
+    const lastFrom = (from: 'agent' | 'system') =>
+      InboxThreadDtoRedactor.redact(
+        { ...thread(), lastMessage: { text: 'Expired: Refund 40 USD?', at: '2026-12-16T10:05:00.000Z', from } },
+        subscriberOnly
+      ).lastMessage?.text;
+
+    expect(lastFrom('agent')).to.equal('Expired: Refund 40 USD?');
+    expect(lastFrom('system')).to.equal('Expired: Refund 40 USD?');
+  });
+
   it('notes each thread of the list on its own', () => {
     const redacted = ListInboxResponseDtoRedactor.redact({ data: [thread()], next: 'thread-0' }, hiding({}));
 

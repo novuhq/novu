@@ -1,4 +1,11 @@
-import { arrayOf, defineRedactor, listOf, when } from '@novu/application-generic';
+import {
+  arrayOf,
+  defineRedactor,
+  type FieldRule,
+  listOf,
+  type RestrictedRedactionPolicy,
+  when,
+} from '@novu/application-generic';
 import { DataClassEnum } from '@novu/shared';
 import type {
   GetInboxThreadResponseDto,
@@ -8,6 +15,7 @@ import type {
   InboxCountsResponseDto,
   InboxMessageDto,
   InboxPersonDto,
+  InboxSender,
   InboxThreadDetailsDto,
   InboxThreadDto,
   ListInboxResponseDto,
@@ -20,6 +28,7 @@ import type {
 type InboxOption = NonNullable<InboxCardDto['options']>[number];
 type InboxMessageSender = NonNullable<InboxMessageDto['sender']>;
 type InboxThreadContact = NonNullable<InboxThreadDetailsDto['contact']>;
+type InboxLastMessage = NonNullable<InboxThreadDto['lastMessage']>;
 
 /**
  * Someone who wrote without being a contact is known only by the app's ID for them, `<platform>:<their ID there>`:
@@ -28,6 +37,25 @@ type InboxThreadContact = NonNullable<InboxThreadDetailsDto['contact']>;
  */
 function isStranger(person: { kind: string }): boolean {
   return person.kind === 'stranger';
+}
+
+/** Whether a message, or a thread's last one, came from a person rather than the agent or Novu. */
+function isFromPerson({ from }: { from: InboxSender }): boolean {
+  return from !== 'agent' && from !== 'system';
+}
+
+/**
+ * A line naming a person next to what was written: a settled card's label ("Maya picked Refund", "Approved by Omer in
+ * Slack") or a person's answer to a card ("Approved by Maya Cohen: Refund 40 USD?"). Hidden while either option hides
+ * its part.
+ */
+function namesPersonWithContent<P>(): FieldRule<string, P> {
+  return when(
+    (_line: string, _parent: P, policy: RestrictedRedactionPolicy) =>
+      policy.modes[DataClassEnum.CONVERSATION_CONTENT] !== 'visible',
+    DataClassEnum.CONVERSATION_CONTENT,
+    DataClassEnum.SUBSCRIBER_PROFILE
+  );
 }
 
 const InboxPersonDtoRedactor = defineRedactor<InboxPersonDto>(
@@ -52,13 +80,7 @@ const InboxOptionRedactor = defineRedactor<InboxOption>(
 const InboxCardStateDtoRedactor = defineRedactor<InboxCardStateDto>(
   {
     status: 'visible',
-    // Names who it waits for or who settled it, and what they picked: "Maya picked Refund", "Approved by Omer in
-    // Slack". Hidden while either option hides its part.
-    label: when(
-      (_, __, policy) => policy.modes[DataClassEnum.CONVERSATION_CONTENT] !== 'visible',
-      DataClassEnum.CONVERSATION_CONTENT,
-      DataClassEnum.SUBSCRIBER_PROFILE
-    ),
+    label: namesPersonWithContent<InboxCardStateDto>(),
     waitingOn: arrayOf(InboxPersonDtoRedactor),
     respondedBy: defineRedactor<NonNullable<InboxCardStateDto['respondedBy']>>(
       { id: 'visible', name: DataClassEnum.SUBSCRIBER_PROFILE },
@@ -108,7 +130,12 @@ const InboxMessageDtoRedactor = defineRedactor<InboxMessageDto>(
     senderName: when((_, message) => message.from !== 'agent', DataClassEnum.SUBSCRIBER_PROFILE),
     sender: InboxMessageSenderRedactor,
     channel: 'visible',
-    text: DataClassEnum.CONVERSATION_CONTENT,
+    // A person's message on a card is their answer, which the conversation records as a line naming them.
+    text: when(
+      (_, message) => message.interaction !== undefined && isFromPerson(message),
+      namesPersonWithContent<InboxMessageDto>(),
+      DataClassEnum.CONVERSATION_CONTENT
+    ),
     attachments: arrayOf(InboxAttachmentDtoRedactor),
     interaction: 'visible',
     card: InboxCardDtoRedactor,
@@ -131,8 +158,18 @@ export const InboxThreadDtoRedactor = defineRedactor<InboxThreadDto>(
     subject: DataClassEnum.CONVERSATION_CONTENT,
     preview: DataClassEnum.CONVERSATION_CONTENT,
     unreadCount: 'visible',
-    lastMessage: defineRedactor<NonNullable<InboxThreadDto['lastMessage']>>(
-      { text: DataClassEnum.CONVERSATION_CONTENT, at: 'visible', from: 'visible' },
+    lastMessage: defineRedactor<InboxLastMessage>(
+      {
+        // A person's last message may be their answer to a card, a line naming them, which the list can't tell
+        // from another message.
+        text: when(
+          (_, lastMessage) => isFromPerson(lastMessage),
+          namesPersonWithContent<InboxLastMessage>(),
+          DataClassEnum.CONVERSATION_CONTENT
+        ),
+        at: 'visible',
+        from: 'visible',
+      },
       'InboxThreadDto.lastMessage'
     ),
     fromAddress: DataClassEnum.SUBSCRIBER_PROFILE,
