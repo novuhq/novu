@@ -15,7 +15,7 @@ vi.mock('@launchdarkly/node-server-sdk', () => ({ init: vi.fn() }));
 vi.mock('../../services/data-privacy/filter-sensitive-fields', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../services/data-privacy/filter-sensitive-fields')>();
 
-  return { getFilterSensitiveFields: vi.fn(actual.getFilterSensitiveFields) };
+  return { ...actual, getFilterSensitiveFields: vi.fn(actual.getFilterSensitiveFields) };
 });
 
 const ENVIRONMENT_ID = 'aaaaaaaaaaaaaaaaaaaaaaa1';
@@ -363,14 +363,15 @@ describe('CreateNotificationJobs', () => {
 
   describe('sensitive fields', () => {
     const LOGIN_LINK = 'https://novu.co/login?token=abc';
-    const originalNovuEnterprise = process.env.NOVU_ENTERPRISE;
 
     beforeEach(() => {
-      process.env.NOVU_ENTERPRISE = 'true';
+      vi.stubEnv('NOVU_ENTERPRISE', 'true');
+      // Back to the real helper, with no answer a previous test queued and didn't use.
+      vi.mocked(getFilterSensitiveFields).mockReset();
     });
 
     afterEach(() => {
-      process.env.NOVU_ENTERPRISE = originalNovuEnterprise;
+      vi.unstubAllEnvs();
     });
 
     it("stores the organization's sensitive fields on the notification when Filter applies to the run", async () => {

@@ -139,10 +139,8 @@ export class CreateNotificationJobs {
 
   private async createNotification(command: CreateNotificationJobsCommand, channels: StepTypeEnum[]) {
     const hasOverrides = !!command.overrides && Object.keys(command.overrides).length > 0;
-    /*
-     * The words Filter uses now, saved with the run so every later write of the run filters with them, whatever happens
-     * to the settings. The rollout flag is read first, in memory, so organizations without it pay no read here.
-     */
+    // The words Filter uses now, saved with the run so every later write of the run filters with them,
+    // whatever happens to the settings.
     const sensitiveFields = await getFilterSensitiveFields(
       {
         featureFlagsService: this.featureFlagsService,
