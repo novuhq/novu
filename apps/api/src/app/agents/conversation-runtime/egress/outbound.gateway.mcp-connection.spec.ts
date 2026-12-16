@@ -33,6 +33,7 @@ describe('OutboundGateway connect card', () => {
   function makeGateway() {
     const conversation = {
       persistAgentMessage: sinon.stub().resolves({ activity: { _id: 'activity-id' }, created: true }),
+      setAgentMessagePlatformMessageId: sinon.stub().resolves(undefined),
     };
     const gateway = new OutboundGateway(
       {} as never,
@@ -54,6 +55,17 @@ describe('OutboundGateway connect card', () => {
     await gateway.deliver(target, { card }, { ...persist, mcpConnection });
 
     expect(conversation.persistAgentMessage.firstCall.args[0].richContent).to.deep.equal({ card, mcpConnection });
+  });
+
+  it('stores it too for a reply with its own activity identifier, which is stored before it is posted', async () => {
+    const { gateway, conversation } = makeGateway();
+
+    await gateway.deliver(target, { card }, { ...persist, activityIdentifier: 'act-1', mcpConnection });
+
+    expect(conversation.persistAgentMessage.firstCall.args[0]).to.deep.include({
+      identifier: 'act-1',
+      richContent: { card, mcpConnection },
+    });
   });
 
   it('stores any other card as it is', async () => {
