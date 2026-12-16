@@ -1,3 +1,4 @@
+import { isHiddenValue } from '@novu/shared';
 import { ConversationActivityDto } from '@/api/conversations';
 
 function buildHiddenCardMessageIds(activities: ConversationActivityDto[]): Set<string> {
@@ -35,12 +36,56 @@ function isHiddenTimelineActivity(activity: ConversationActivityDto, hiddenCardM
   return hiddenCardMessageIds.has(activity.platformMessageId);
 }
 
+function asShownText(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' && !isHiddenValue(value) ? value : undefined;
+}
+
+/**
+ * The line Novu wrote for a tool call, an MCP connection, a custom event or a workflow reply, rebuilt from the fields
+ * Hide leaves, as the content it was written into reads `••••••` once Hide hides it. A workflow reply names the
+ * subscriber by ID, as the line itself does for a subscriber without a first name.
+ */
+function rebuildHiddenLine(activity: ConversationActivityDto): string | undefined {
+  switch (activity.type) {
+    case 'tool_call': {
+      const toolName = asShownText(activity.toolData?.toolName);
+
+      return toolName && `Called ${toolName}`;
+    }
+    case 'mcp_connection_request': {
+      const displayName = asShownText(activity.richContent?.mcpConnection?.displayName);
+
+      return displayName && `Connect ${displayName}`;
+    }
+    case 'mcp_connection_result': {
+      const connection = activity.richContent?.mcpConnection;
+
+      return connection && (connection.status === 'connected' ? 'Connection completed' : 'Connection failed');
+    }
+    case 'custom':
+      return asShownText(activity.richContent?.custom?.name);
+    case 'signal': {
+      if (activity.signalData?.type !== 'workflow_origin') {
+        return undefined;
+      }
+
+      const payload: Record<string, unknown> = activity.signalData.payload ?? {};
+      const replier = asShownText(payload.subscriberId) ?? 'Subscriber';
+
+      return `${replier} replied to the message from ${asShownText(payload.workflowIdentifier) ?? 'unknown'}`;
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** The line a timeline row shows. Content Hide hid stays `••••••`, unless the line can be rebuilt without it. */
 export function getTimelineLabel(activity: ConversationActivityDto): string {
   if (activity.type === 'edit') {
     return `Card updated: ${activity.content}`;
   }
 
-  return activity.content;
+  return (isHiddenValue(activity.content) && rebuildHiddenLine(activity)) || activity.content;
 }
 
 export function groupActivitiesForTimeline(activities: ConversationActivityDto[]): ConversationActivityDto[] {

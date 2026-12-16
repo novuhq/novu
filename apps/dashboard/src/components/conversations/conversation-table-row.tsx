@@ -1,10 +1,14 @@
+import { isHiddenValue } from '@novu/shared';
 import type { KeyboardEvent } from 'react';
 import { RiCheckboxCircleFill, RiRobot2Line } from 'react-icons/ri';
 import { ConversationDto } from '@/api/conversations';
+import { HiddenAvatar, HiddenAvatarStack } from '@/components/data-privacy/hidden-avatar';
+import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { TableCell, TableRow } from '@/components/primitives/table';
 import { cn } from '@/utils/ui';
 import { ConversationLastActivity } from './conversation-last-activity';
 import { ConversationStatusBadge } from './conversation-status-badge';
+import { type ConversationSubscriberChip, getSubscriberChip } from './conversation-subscriber';
 import { toPlainTextPreview } from './conversation-text-preview';
 import { SubscriberFallbackAvatar } from './subscriber-fallback-avatar';
 
@@ -14,16 +18,34 @@ type ConversationTableRowProps = {
   onClick?: (conversationId: string) => void;
 };
 
-function getSubscriberLabel(conversation: ConversationDto): string | undefined {
-  const p = (conversation.participants ?? []).find((p) => p.type === 'subscriber');
-  if (!p) return undefined;
-
-  const sub = p.subscriber;
-  if (sub?.firstName || sub?.lastName) {
-    return [sub.firstName, sub.lastName].filter(Boolean).join(' ');
+function SubscriberChipContent({ chip }: { chip: ConversationSubscriberChip }) {
+  if (chip.type === 'hiddenGroup') {
+    return <HiddenAvatarStack size={16} />;
   }
 
-  return sub?.subscriberId ?? p.id;
+  return (
+    <>
+      {chip.type === 'hidden' ? (
+        <HiddenAvatar size={16} />
+      ) : chip.avatar ? (
+        <img src={chip.avatar} alt="" className="size-4 shrink-0 rounded-full object-cover" />
+      ) : (
+        <SubscriberFallbackAvatar className="size-4" />
+      )}
+      <span className="text-text-strong font-code min-w-0 truncate text-xs font-medium">
+        {chip.type === 'hidden' ? chip.subscriberId : chip.label}
+      </span>
+    </>
+  );
+}
+
+/** Who the conversation is with; while Hide hides them, the subscriber ID by a hidden avatar, two avatars for several. */
+function SubscriberChip({ chip }: { chip: ConversationSubscriberChip }) {
+  return (
+    <div className="flex max-w-[150px] items-center gap-1 rounded border border-stroke-soft bg-[#fbfbfb] px-1 py-0.5">
+      <SubscriberChipContent chip={chip} />
+    </div>
+  );
 }
 
 function getAgentName(conversation: ConversationDto): string {
@@ -47,10 +69,9 @@ export function ConversationTableRow({ conversation, isSelected, onClick }: Conv
     }
   };
 
-  const subscriber = getSubscriberLabel(conversation);
-  const subscriberParticipant = (conversation.participants ?? []).find((p) => p.type === 'subscriber');
-  const subscriberAvatar = subscriberParticipant?.subscriber?.avatar;
+  const subscriberChip = getSubscriberChip(conversation.participants);
   const agentName = getAgentName(conversation);
+  const isTitleHidden = isHiddenValue(conversation.title);
   const title = toPlainTextPreview(conversation.title) || 'Untitled conversation';
   const isFailed = conversation.status === 'failed';
 
@@ -69,13 +90,17 @@ export function ConversationTableRow({ conversation, isSelected, onClick }: Conv
               <RiCheckboxCircleFill
                 className={cn('size-4 shrink-0', isFailed ? 'text-destructive-base' : 'text-success-base')}
               />
-              <span
-                dir="auto"
-                title={title}
-                className="text-text-sub text-label-xs min-w-0 truncate text-left font-medium"
-              >
-                {title}
-              </span>
+              {isTitleHidden ? (
+                <HiddenValue />
+              ) : (
+                <span
+                  dir="auto"
+                  title={title}
+                  className="text-text-sub text-label-xs min-w-0 truncate text-left font-medium"
+                >
+                  {title}
+                </span>
+              )}
             </div>
             <ConversationLastActivity
               conversation={conversation}
@@ -89,18 +114,9 @@ export function ConversationTableRow({ conversation, isSelected, onClick }: Conv
               <span className="text-text-soft font-code text-xs font-medium tracking-tight">{agentName}</span>
             </div>
             <div className="flex items-center gap-1">
-              {subscriber && (
+              {subscriberChip && (
                 <>
-                  <div className="flex max-w-[150px] items-center gap-1 rounded border border-stroke-soft bg-[#fbfbfb] px-1 py-0.5">
-                    {subscriberAvatar ? (
-                      <img src={subscriberAvatar} alt="" className="size-4 shrink-0 rounded-full object-cover" />
-                    ) : (
-                      <SubscriberFallbackAvatar className="size-4" />
-                    )}
-                    <span className="text-text-strong font-code min-w-0 truncate text-xs font-medium">
-                      {subscriber}
-                    </span>
-                  </div>
+                  <SubscriberChip chip={subscriberChip} />
                   <span className="text-text-soft font-code text-[11px] leading-normal">•</span>
                 </>
               )}

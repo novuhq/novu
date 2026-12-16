@@ -1,10 +1,12 @@
 import { useOrganization } from '@clerk/react';
-import { DirectionEnum, PermissionsEnum } from '@novu/shared';
+import { DataClassEnum, DirectionEnum, PermissionsEnum } from '@novu/shared';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { getAgentsListQueryKey, listAgents } from '@/api/agents';
+import { HIDDEN_SEARCH_TOOLTIP } from '@/components/data-privacy/hidden-data-copy';
+import { useHiddenData } from '@/components/data-privacy/hooks/use-hidden-data';
 import { requireEnvironment, useEnvironment } from '@/context/environment/hooks';
 import { useConversationalProviders } from '@/hooks/use-conversational-providers';
 import { useDebouncedForm } from '@/hooks/use-debounced-form';
@@ -42,6 +44,8 @@ export function ConversationFilters({
   const { currentEnvironment } = useEnvironment();
   const has = useHasPermission();
   const canReadAgents = has({ permission: PermissionsEnum.AGENT_READ });
+  // No conversation message filter exists; the locked chip only tells members Hide restricts why they can't have one.
+  const isConversationContentHidden = useHiddenData().modes[DataClassEnum.CONVERSATION_CONTENT] !== 'visible';
   const conversationalProviders = useConversationalProviders();
   const providerOptions = useMemo(() => buildProviderFilterOptions(conversationalProviders), [conversationalProviders]);
 
@@ -153,6 +157,15 @@ export function ConversationFilters({
                 />
               </FormItem>
             )}
+          />
+        )}
+
+        {isConversationContentHidden && (
+          <FacetedFormFilter
+            type="text"
+            size="small"
+            title="Conversation message"
+            lockedReason={HIDDEN_SEARCH_TOOLTIP.conversation}
           />
         )}
 

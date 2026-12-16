@@ -1,6 +1,9 @@
+import { isHiddenValue } from '@novu/shared';
 import { RiArrowRightUpLine, RiRobot2Line } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
 import { ConversationActivityDto, ConversationDto } from '@/api/conversations';
+import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
+import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { TimeDisplayHoverCard } from '@/components/time-display-hover-card';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useAgentRoutes } from '@/hooks/use-agent-routes';
@@ -8,7 +11,9 @@ import { getProviderSquareIconFileName } from '@/utils/provider-square-icon';
 import { buildRoute } from '@/utils/routes';
 import { getHitlOverviewState } from './conversation-hitl';
 import { ConversationStatusBadge } from './conversation-status-badge';
+import { isHiddenParticipant } from './conversation-subscriber';
 import { SubscriberFallbackAvatar } from './subscriber-fallback-avatar';
+import { TextWithHiddenValues } from './text-with-hidden-values';
 
 type ConversationOverviewProps = {
   conversation: ConversationDto;
@@ -71,7 +76,11 @@ export function ConversationOverview({
         <div className="border-stroke-soft rounded-lg border bg-white p-1">
           {sourceRequestId && (
             <MetaRow label="API request (source)">
-              <span className="font-normal">{sourceRequestId} ↗</span>
+              {isHiddenValue(sourceRequestId) ? (
+                <HiddenValue />
+              ) : (
+                <span className="font-normal">{sourceRequestId} ↗</span>
+              )}
             </MetaRow>
           )}
           <MetaRow label="Conversation ID">
@@ -129,11 +138,13 @@ export function ConversationOverview({
           {hitlOverview && (
             <MetaRow label="Human in the loop" isLast isStacked>
               <span className="flex w-full flex-col gap-0.5">
-                <span className="text-text-sub font-medium wrap-break-word">{hitlOverview.title}</span>
+                <span className="text-text-sub font-medium wrap-break-word">
+                  <TextWithHiddenValues text={hitlOverview.title} />
+                </span>
                 <span
                   className={hitlOverview.isPending ? 'text-warning-base font-normal' : 'text-text-soft font-normal'}
                 >
-                  {hitlOverview.detail}
+                  <TextWithHiddenValues text={hitlOverview.detail} />
                 </span>
               </span>
             </MetaRow>
@@ -149,17 +160,25 @@ export function ConversationOverview({
             const sub = subscriber.subscriber;
             const displayName = [sub?.firstName, sub?.lastName].filter(Boolean).join(' ') || subscriber.id;
             const subscriberId = sub?.subscriberId ?? subscriber.id;
+            // While Hide hides the subscriber: the hidden avatar, a bare `••••••` for the name, the ID as it is.
+            const isNameHidden = isHiddenValue(sub?.firstName) || isHiddenValue(sub?.lastName);
 
             return (
               <div className="border-stroke-soft rounded-lg border bg-white p-1">
                 <div className="bg-bg-weak flex items-center gap-2 overflow-hidden rounded p-1">
-                  {sub?.avatar ? (
+                  {isHiddenParticipant(sub) ? (
+                    <HiddenAvatar size={32} />
+                  ) : sub?.avatar ? (
                     <img src={sub.avatar} alt="" className="size-8 shrink-0 rounded-full object-cover" />
                   ) : (
                     <SubscriberFallbackAvatar className="size-8" />
                   )}
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-text-strong text-label-xs truncate font-medium">{displayName}</span>
+                    {isNameHidden ? (
+                      <HiddenValue icon={false} background={false} className="self-start" />
+                    ) : (
+                      <span className="text-text-strong text-label-xs truncate font-medium">{displayName}</span>
+                    )}
                     <span className="text-text-soft font-code text-label-xs truncate font-medium" title={subscriberId}>
                       {subscriberId}
                     </span>
