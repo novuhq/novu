@@ -44,7 +44,14 @@ def run(cmd, check=True):
 def need(*tools):
     missing = [t for t in tools if not shutil.which(t)]
     if missing:
-        die(f"missing tools: {', '.join(missing)} (brew install ffmpeg; npm i -g agent-browser)")
+        die(f"missing tools: {', '.join(missing)} (see Setup in SKILL.md)")
+
+
+def need_pillow():
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        die("Pillow is required: python3 -m pip install pillow")
 
 
 def git(*args):
@@ -141,6 +148,7 @@ def start_terminal(command, font_size):
             if proc.poll() is not None:
                 die(f"ttyd exited immediately; check the command: {command}")
             time.sleep(0.1)
+    proc.kill()
     die("ttyd did not start")
 
 
@@ -191,8 +199,24 @@ def stop_terminal(take):
 
 # ---------- commands: recording ----------
 
+def start_recording(a, vdir, url, w, h, ttyd_pid):
+    if url:
+        run(["agent-browser", "open", url])
+    run(["agent-browser", "set", "viewport", w, h])
+    if a.settle:
+        time.sleep(a.settle)
+    if ttyd_pid:  # focus xterm so `agent-browser keyboard type` / `press` reach the terminal
+        run(["agent-browser", "eval", "document.querySelector('.xterm-helper-textarea')?.focus()"], check=False)
+    raw = vdir / "takes" / f"{a.take}.mp4"
+    raw.unlink(missing_ok=True)
+    cursor = cursor_supported() and not a.no_cursor and a.term is None
+    run(["agent-browser", "record", "start", raw] + (["--cursor"] if cursor else []))
+    return raw, cursor
+
+
 def cmd_start(a):
     need("agent-browser", "ffmpeg", "ffprobe")
+    need_pillow()
     root = root_dir()
     cur = read_json(root / ".current")
     if cur and cur.get("recording"):
@@ -211,25 +235,13 @@ def cmd_start(a):
         die("use either --url or --term")
     size = a.size or ("1280x720" if a.term is not None else "1280x800")
     w, h = (int(x) for x in size.lower().split("x"))
-    ttyd_pid = None
-    if a.term is not None:
-        url, ttyd_pid = start_terminal(a.term, a.font_size)
-        run(["agent-browser", "open", url])
-    elif a.url:
-        run(["agent-browser", "open", a.url])
-    run(["agent-browser", "set", "viewport", w, h])
-    if a.settle:
-        time.sleep(a.settle)
-    if ttyd_pid:  # focus xterm so `agent-browser keyboard type` / `press` reach the terminal
-        run(["agent-browser", "eval", "document.querySelector('.xterm-helper-textarea')?.focus()"], check=False)
-
-    raw = vdir / "takes" / f"{a.take}.mp4"
-    raw.unlink(missing_ok=True)
-    cursor = cursor_supported() and not a.no_cursor and a.term is None
-    cmd = ["agent-browser", "record", "start", raw, "--fps", a.fps] + (["--cursor"] if cursor else [])
-    run(cmd)
+    url, ttyd_pid = start_terminal(a.term, a.font_size) if a.term is not None else (a.url, None)
+    try:
+        raw, cursor = start_recording(a, vdir, url, w, h, ttyd_pid)
+    except SystemExit:  # a failed start must not leave the terminal server running
+        stop_terminal({"ttyd_pid": ttyd_pid})
+        raise
     t0 = time.time()
-
     sess["takes"].append({"take": a.take, "note": a.note, "raw": str(raw), "t0": t0,
                           "steps": [], "cursor": cursor, "ttyd_pid": ttyd_pid})
     write_json(vdir / "session.json", sess)
@@ -580,10 +592,7 @@ def contact_sheet(video, shots, out, build, cols=4, tw=480):
 
 def cmd_render(a):
     need("ffmpeg", "ffprobe")
-    try:
-        import PIL  # noqa: F401
-    except ImportError:
-        die("Pillow is required: python3 -m pip install pillow")
+    need_pillow()
     root = root_dir()
     name = a.name or current(root)["name"]
     vdir = root / name
@@ -698,7 +707,6 @@ def main():
                    help="record a terminal instead of a page: runs COMMAND (default: a clean bash) in ttyd")
     s.add_argument("--font-size", type=int, default=22, help="terminal font size with --term (default 22)")
     s.add_argument("--size", help="viewport WxH (default 1280x800; 1280x720 with --term)")
-    s.add_argument("--fps", type=int, default=30)
     s.add_argument("--settle", type=float, default=0.8, help="seconds to wait after open/resize")
     s.add_argument("--no-cursor", action="store_true")
     s.set_defaults(fn=cmd_start)

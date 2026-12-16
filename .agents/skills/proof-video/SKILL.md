@@ -9,7 +9,7 @@ description: Proof video of a web UI, CLI or TUI change, bug reproduction or fea
 
 ## Setup
 
-- `npm i -g agent-browser && agent-browser install` (browser), `brew install ffmpeg` (render), `brew install ttyd` (terminal recordings only).
+- `npm i -g agent-browser && agent-browser install` (browser), `brew install ffmpeg` and `python3 -m pip install pillow` (render), `brew install ttyd` (terminal recordings only).
 - New to agent-browser? Run `agent-browser skills get core` for its commands.
 
 ## The loop
