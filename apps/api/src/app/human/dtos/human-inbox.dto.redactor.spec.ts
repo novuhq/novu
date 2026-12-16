@@ -186,6 +186,26 @@ describe('Human inbox redactors', () => {
     expect(redacted.details.contact).to.deep.equal({ id: H, kind: 'stranger', verified: false });
   });
 
+  it('keeps a stranger’s ID on a platform whose IDs hold no address, and hides an address, a number or a platform it doesn’t know', () => {
+    const strangers = ['slack:U07ABC12', 'email:jane@acme.com', 'whatsapp:+14155550123', 'signal:+14155550123'].map(
+      (id) => ({ id, kind: 'stranger' as const })
+    );
+    const page: GetInboxThreadResponseDto = {
+      ...threadPage(),
+      thread: { ...thread(), people: strangers, waitingOn: strangers },
+      messages: strangers.map((stranger) => ({ ...humanMessage(), senderKind: 'stranger', sender: stranger })),
+      details: { ...threadPage().details, contact: { ...strangers[0], verified: false } },
+    };
+
+    const redacted = GetInboxThreadResponseDtoRedactor.redact(page, hiding({}));
+    const ids = ['slack:U07ABC12', H, H, H];
+
+    expect(redacted.thread.people.map(({ id }) => id)).to.deep.equal(ids);
+    expect(redacted.thread.waitingOn?.map(({ id }) => id)).to.deep.equal(ids);
+    expect(redacted.messages.map(({ sender }) => sender?.id)).to.deep.equal(ids);
+    expect(redacted.details.contact?.id).to.equal('slack:U07ABC12');
+  });
+
   it('hides the ID of a person of a kind added later, and keeps the agent’s', () => {
     const operator = { id: 'operator-1', name: 'Omer', kind: 'operator' as InboxPersonKind };
     const page: GetInboxThreadResponseDto = {
@@ -226,14 +246,16 @@ describe('Human inbox redactors', () => {
       { ...threadPage(), messages: [answer, agentCard()] },
       subscriberOnly
     );
+    // A card without a title previews the answer line itself.
     const listed = InboxThreadDtoRedactor.redact(
-      { ...thread(), lastMessage: { text: line, at: '2026-12-16T10:05:00.000Z', from: 'human' } },
+      { ...thread(), preview: line, lastMessage: { text: line, at: '2026-12-16T10:05:00.000Z', from: 'human' } },
       subscriberOnly
     );
 
     expect(page.messages[0].text).to.equal(H);
     expect(page.messages[1].text).to.equal('Refund 40 USD?');
     expect(listed.lastMessage?.text).to.equal(H);
+    expect(listed.preview).to.equal(H);
     expect(listed.redaction?.hidden).to.include('lastMessage.text');
   });
 

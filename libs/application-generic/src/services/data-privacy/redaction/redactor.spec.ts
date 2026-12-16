@@ -8,7 +8,18 @@ import {
 import { Exclude, instanceToPlain } from 'class-transformer';
 import { describe, expect, it } from 'vitest';
 import { type RestrictedRedactionPolicy, UNRESTRICTED_POLICY } from './redaction-policy';
-import { arrayOf, custom, defineRedactor, jsonOf, listOf, pageOf, when } from './redactor';
+import {
+  arrayOf,
+  custom,
+  defineRedactor,
+  exceptOwnSubscriber,
+  jsonOf,
+  listOf,
+  pageOf,
+  type RedactableValue,
+  redactorOf,
+  when,
+} from './redactor';
 
 const H = HIDDEN_VALUE;
 
@@ -22,6 +33,7 @@ function restrictedPolicy(
     restricted: true,
     modes: { ...visible, ...modes } as Record<DataClassEnum, HideMode>,
     matcher: createSensitiveFieldMatcher(words),
+    ownSubscriberIds: [],
   };
 }
 
@@ -214,6 +226,19 @@ describe('defineRedactor', () => {
     expect(redacted.redaction).toEqual({ hidden: ['subject'], wholeBlocks: [], filtered });
   });
 
+  it('hides a key named redaction below the item, which only the item itself carries as its note', () => {
+    const subscriber = Object.assign(new ProfileDto(), {
+      subscriberId: 'sub-1',
+      redaction: { secret: 'jane@acme.com' },
+    });
+    const value = activity({ subscriber });
+
+    const redacted = ActivityRedactor.redact(value, restrictedPolicy({}));
+
+    expect(redacted.subscriber).toEqual({ subscriberId: 'sub-1', redaction: { secret: H } });
+    expect(redacted.redaction).toEqual({ hidden: [], wholeBlocks: ['subscriber.redaction'], filtered: [] });
+  });
+
   it('lists no whole block for an empty object or array, which hides nothing', () => {
     const value = Object.assign(
       activity({
@@ -400,6 +425,58 @@ describe('custom', () => {
   });
 });
 
+describe('exceptOwnSubscriber', () => {
+  const OwnProfileRedactor = exceptOwnSubscriber(ProfileRedactor);
+  const OwnActivityRedactor = defineRedactor<ActivityDto>(
+    {
+      _id: 'visible',
+      subject: DataClassEnum.MESSAGE_CONTENT,
+      payload: { block: DataClassEnum.PAYLOAD },
+      subscriber: OwnProfileRedactor,
+      raw: { block: DataClassEnum.STEP_DATA, json: true },
+    },
+    'ActivityDto'
+  );
+  const HIDE_ALL_FOR_MEMBER: RestrictedRedactionPolicy = { ...HIDE_ALL, ownSubscriberIds: ['sub-1'] };
+
+  function profile(subscriberId: string): ProfileDto {
+    return Object.assign(new ProfileDto(), { subscriberId, email: 'jane@acme.com', data: { plan: 'pro' } });
+  }
+
+  it("shows the caller's own subscriber as it is, as the response and inside one", () => {
+    expect(OwnProfileRedactor.redact(profile('sub-1'), HIDE_ALL_FOR_MEMBER)).toEqual(profile('sub-1'));
+    expect(arrayOf(OwnProfileRedactor).redact([profile('sub-1')], HIDE_ALL_FOR_MEMBER)).toEqual([profile('sub-1')]);
+    expect(OwnActivityRedactor.redact(activity(), HIDE_ALL_FOR_MEMBER).subscriber).toEqual(activity().subscriber);
+  });
+
+  it('hides what was sent to the own subscriber by its own rules', () => {
+    const redacted = OwnActivityRedactor.redact(activity(), HIDE_ALL_FOR_MEMBER);
+
+    expect(redacted.subject).toBe(H);
+    expect(redacted.payload).toEqual({ otp: H, amount: H, paid: H, note: null, items: [{ name: H }] });
+    expect(redacted.redaction).toEqual({ hidden: ['subject'], wholeBlocks: ['payload', 'raw'], filtered: [] });
+  });
+
+  it("hides another subscriber's record", () => {
+    const redacted = OwnProfileRedactor.redact(profile('sub-2'), HIDE_ALL_FOR_MEMBER);
+
+    expect(redacted).toEqual({
+      subscriberId: 'sub-2',
+      email: H,
+      data: { plan: H },
+      redaction: { hidden: ['email'], wholeBlocks: ['data'], filtered: [] },
+    });
+  });
+
+  it('reads whose record it is from the policy alone: an ID the record carries elsewhere counts for nothing', () => {
+    const claimsOwnElsewhere = Object.assign(profile('sub-2'), { data: { subscriberId: 'sub-1' }, _id: 'sub-1' });
+
+    expect(OwnProfileRedactor.redact(claimsOwnElsewhere, HIDE_ALL_FOR_MEMBER).email).toBe(H);
+    expect(OwnProfileRedactor.redact(profile('SUB-1'), HIDE_ALL_FOR_MEMBER).email).toBe(H);
+    expect(OwnProfileRedactor.redact(profile('sub-1'), HIDE_ALL).email).toBe(H);
+  });
+});
+
 describe('arrayOf, listOf and pageOf', () => {
   it('gives each element of a bare array its own note', () => {
     const redacted = arrayOf(ActivityRedactor).redact([activity(), activity({ _id: 'a2' })], HIDE_ALL);
@@ -482,6 +559,28 @@ describe('arrayOf with a rule', () => {
     expect(parents).toEqual([people, people]);
   });
 
+  it('gives a rule made a redactor the object holding the field as its parent', () => {
+    class ContactDto {
+      kind: string;
+      address: unknown;
+      redaction?: RedactionNote;
+    }
+    const AddressRedactor = redactorOf(
+      when((_address: RedactableValue, contact: unknown) => (contact as ContactDto).kind === 'agent', 'visible', {
+        block: DataClassEnum.SUBSCRIBER_PROFILE,
+      }),
+      'Address'
+    );
+    const redactor = defineRedactor<ContactDto>({ kind: 'visible', address: AddressRedactor });
+
+    expect(redactor.redact({ kind: 'agent', address: { email: 'bot@acme.com' } }, HIDE_ALL).address).toEqual({
+      email: 'bot@acme.com',
+    });
+    expect(redactor.redact({ kind: 'person', address: { email: 'jane@acme.com' } }, HIDE_ALL).address).toEqual({
+      email: H,
+    });
+  });
+
   it('refuses a response that is an array of values a rule describes, as it has no item to note', () => {
     expect(() => arrayOf<string>(DataClassEnum.SUBSCRIBER_PROFILE).redact(['jane@acme.com'], HIDE_ALL)).toThrow(
       TypeError
@@ -509,6 +608,28 @@ describe('jsonOf', () => {
     const stored = '{ "_id": "a1",  "subject": "Your code" }';
 
     expect(LogRedactor.redact({ body: stored }, restrictedPolicy({})).body).toBe(stored);
+  });
+
+  it('counts the keys on the way to a value from the JSON root, not from the field that holds the string', () => {
+    const policy = restrictedPolicy({ [DataClassEnum.PAYLOAD]: 'sensitive' }, ['otp', 'body']);
+    const stored = JSON.stringify({ _id: 'a1', subject: 'Hi', payload: { otp: '1', city: 'Rome' } });
+
+    expect(JSON.parse(LogRedactor.redact({ body: stored }, policy).body)).toEqual({
+      _id: 'a1',
+      subject: 'Hi',
+      payload: { otp: H, city: 'Rome' },
+    });
+  });
+
+  it('never returns the stored string once a value in it was hidden, even into a list item’s own note', () => {
+    class PageLogDto {
+      body: string;
+      redaction?: RedactionNote;
+    }
+    const PageLogRedactor = defineRedactor<PageLogDto>({ body: jsonOf(pageOf(ProfileRedactor, 'data')) });
+    const stored = JSON.stringify({ data: [{ subscriberId: 'sub-1', email: 'jane@acme.com' }] });
+
+    expect(PageLogRedactor.redact({ body: stored }, HIDE_ALL).body).not.toContain('jane@acme.com');
   });
 
   it('hides whole a string that does not parse or holds another shape, and keeps an empty one', () => {

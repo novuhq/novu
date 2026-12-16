@@ -100,6 +100,7 @@ function restricted(subscriberProfile: HideMode, messageContent: HideMode = 'vis
       [DataClassEnum.MESSAGE_CONTENT]: messageContent,
     } as Record<DataClassEnum, HideMode>,
     matcher: createSensitiveFieldMatcher([]),
+    ownSubscriberIds: [],
   };
 }
 

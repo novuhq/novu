@@ -3,6 +3,7 @@ import {
   ClassSerializerInterceptor,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -22,6 +23,7 @@ import {
   ExternalApiAccessible,
   FeatureFlagsService,
   OAuthAccessible,
+  RedactionInterceptor,
   type RedactionRequest,
   RequirePermissions,
   SensitiveResource,
@@ -493,6 +495,7 @@ export class SubscribersController {
   }
 
   @Post('/:subscriberId/tokens')
+  @UseInterceptors(RedactionInterceptor)
   @ExternalApiAccessible()
   @ExcludeFromIdempotency()
   @ThrottlerCategory(ApiRateLimitCategoryEnum.TRIGGER)
@@ -511,6 +514,7 @@ export class SubscribersController {
   @RequirePermissions(PermissionsEnum.SUBSCRIBER_WRITE)
   async createSubscriberToken(
     @UserSession() user: UserSessionData,
+    @Req() request: RedactionRequest,
     @Param('subscriberId') subscriberId: string,
     @Body(
       new ValidationPipe({
@@ -522,6 +526,17 @@ export class SubscribersController {
     )
     body: CreateSubscriberTokenRequestDto
   ): Promise<CreateSubscriberTokenResponseDto> {
+    /*
+     * A token opens the subscriber's Inbox session, and the Inbox routes never mask (a subscriber reads their own
+     * data), so a caller Hide restricts could read through it everything Hide hides from them. Owners, Admins and
+     * API keys still create tokens.
+     */
+    if (request.redactionPolicy?.restricted) {
+      throw new ForbiddenException(
+        "Subscriber tokens can't be created while Hide is on for your role. Owners and Admins can create them."
+      );
+    }
+
     return await this.createSubscriberTokenUsecase.execute(
       CreateSubscriberTokenCommand.create({
         environmentId: user.environmentId,

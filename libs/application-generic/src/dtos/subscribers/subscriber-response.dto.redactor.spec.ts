@@ -6,16 +6,17 @@ import { SubscriberResponseDtoRedactor } from './subscriber-response.dto.redacto
 
 const H = HIDDEN_VALUE;
 
-function policyHiding({ subscriber }: { subscriber: boolean }) {
+function policyHiding({ subscriber }: { subscriber: boolean }, member?: { _id: string }) {
   return buildRedactionPolicy(
-    resolveDataPrivacySettings({ hide: { enabled: true, payload: 'all', messageContent: true, subscriber } })
+    resolveDataPrivacySettings({ hide: { enabled: true, payload: 'all', messageContent: true, subscriber } }),
+    member
   );
 }
 
-function subscriber(): SubscriberResponseDto {
+function subscriber(subscriberId = 'user-123'): SubscriberResponseDto {
   return Object.assign(new SubscriberResponseDto(), {
     _id: '64da692e9a94fb2e6449ad07',
-    subscriberId: 'user-123',
+    subscriberId,
     _organizationId: 'org-1',
     _environmentId: 'env-1',
     firstName: 'Ada',
@@ -89,6 +90,32 @@ describe('SubscriberResponseDtoRedactor', () => {
 
     expect(redacted).toMatchObject({ id: '64da692e9a94fb2e6449ad07' });
     expect(redacted.redaction?.hidden).not.toContain('id');
+  });
+
+  it("shows the member's own subscribers, the dashboard's tester and web chat tester, as they are", () => {
+    const policy = policyHiding({ subscriber: true }, { _id: 'member-1' });
+
+    for (const subscriberId of ['member-1', 'novu-dashboard-web-chat:member-1']) {
+      expect(SubscriberResponseDtoRedactor.redact(subscriber(subscriberId), policy)).toEqual(subscriber(subscriberId));
+    }
+  });
+
+  it("hides another member's testers and every subscriber of a caller without a member", () => {
+    const policy = policyHiding({ subscriber: true }, { _id: 'member-1' });
+
+    for (const subscriberId of ['member-2', 'novu-dashboard-web-chat:member-2', 'user-123']) {
+      expect(SubscriberResponseDtoRedactor.redact(subscriber(subscriberId), policy).email).toBe(H);
+    }
+    expect(SubscriberResponseDtoRedactor.redact(subscriber('member-1'), policyHiding({ subscriber: true })).email).toBe(
+      H
+    );
+  });
+
+  it('names no subscriber as own for a session without a member ID', () => {
+    const policy = policyHiding({ subscriber: true }, { _id: '' });
+
+    expect(policy.restricted && policy.ownSubscriberIds).toEqual([]);
+    expect(SubscriberResponseDtoRedactor.redact(subscriber('novu-dashboard-web-chat:'), policy).email).toBe(H);
   });
 
   it('keeps null and missing values as they are', () => {

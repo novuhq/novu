@@ -1,4 +1,4 @@
-import { defineRedactor, when } from '@novu/application-generic';
+import { defineRedactor, exceptOwnSubscriber, when } from '@novu/application-generic';
 import { DataClassEnum } from '@novu/shared';
 import {
   InboxActionDto,
@@ -7,15 +7,17 @@ import {
   RedirectDto,
 } from './inbox-notification.dto';
 
-const InboxSubscriberResponseDtoRedactor = defineRedactor<InboxSubscriberResponseDto>(
-  {
-    id: 'visible',
-    subscriberId: 'visible',
-    firstName: DataClassEnum.SUBSCRIBER_PROFILE,
-    lastName: DataClassEnum.SUBSCRIBER_PROFILE,
-    avatar: DataClassEnum.SUBSCRIBER_PROFILE,
-  },
-  'InboxSubscriberResponseDto'
+const InboxSubscriberResponseDtoRedactor = exceptOwnSubscriber(
+  defineRedactor<InboxSubscriberResponseDto>(
+    {
+      id: 'visible',
+      subscriberId: 'visible',
+      firstName: DataClassEnum.SUBSCRIBER_PROFILE,
+      lastName: DataClassEnum.SUBSCRIBER_PROFILE,
+      avatar: DataClassEnum.SUBSCRIBER_PROFILE,
+    },
+    'InboxSubscriberResponseDto'
+  )
 );
 
 const RedirectDtoRedactor = defineRedactor<RedirectDto>(

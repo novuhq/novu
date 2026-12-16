@@ -6,7 +6,7 @@ import {
   type RestrictedRedactionPolicy,
   when,
 } from '@novu/application-generic';
-import { DataClassEnum } from '@novu/shared';
+import { DataClassEnum, isAddressFreePlatformUserId } from '@novu/shared';
 import type {
   GetInboxThreadResponseDto,
   InboxAttachmentDto,
@@ -22,8 +22,8 @@ import type {
 } from './human-inbox.dto';
 
 // The relay inbox is the agent's conversations: what people and the agent wrote follows "Message content and agent
-// conversations"; people's names and addresses follow "Subscriber details". IDs, channels, states, counts, times and
-// the agent's own name stay.
+// conversations"; people's names and addresses follow "Subscriber details". A contact's and the agent's IDs, a
+// stranger's where it holds no address, channels, states, counts, times and the agent's own name stay.
 
 type InboxOption = NonNullable<InboxCardDto['options']>[number];
 type InboxMessageSender = NonNullable<InboxMessageDto['sender']>;
@@ -31,12 +31,15 @@ type InboxThreadContact = NonNullable<InboxThreadDetailsDto['contact']>;
 type InboxLastMessage = NonNullable<InboxThreadDto['lastMessage']>;
 
 /**
- * A contact is known by their subscriber ID and the agent by its identifier, which stay. Anyone else, such as a
- * stranger who wrote without being a contact, is known only by the app's ID for them, `<platform>:<their ID there>`:
- * their email address on email, their number on WhatsApp. So their ID follows "Subscriber details".
+ * A contact is known by their subscriber ID and the agent by its identifier, which stay. A stranger who wrote without
+ * being a contact is known by the app's ID for them, `<platform>:<their ID there>`. An ID is personal data only when it
+ * carries an email address or a phone number, so a stranger's ID stays on Slack, Teams, Telegram and web chat, whose
+ * IDs are their own, and follows "Subscriber details" everywhere else: their email address on email, their number on
+ * WhatsApp, and whatever a platform added later holds. A subscriber the agent made, or one since deleted, is a
+ * stranger too; their subscriber ID names no platform, so it hides.
  */
-function isKnownBySubscriberOrAgentId(person: { kind: string }): boolean {
-  return person.kind === 'contact' || person.kind === 'agent';
+function isIdShown(id: string | undefined, person: { kind: string }): boolean {
+  return person.kind === 'contact' || person.kind === 'agent' || isAddressFreePlatformUserId(id);
 }
 
 /** Whether a message, or a thread's last one, came from a person rather than the agent or Novu. */
@@ -60,7 +63,7 @@ function namesPersonWithContent<P>(): FieldRule<string, P> {
 
 const InboxPersonDtoRedactor = defineRedactor<InboxPersonDto>(
   {
-    id: when((_, person) => isKnownBySubscriberOrAgentId(person), 'visible', DataClassEnum.SUBSCRIBER_PROFILE),
+    id: when((id, person) => isIdShown(id, person), 'visible', DataClassEnum.SUBSCRIBER_PROFILE),
     name: DataClassEnum.SUBSCRIBER_PROFILE,
     kind: 'visible',
   },
@@ -114,7 +117,7 @@ const InboxCardDtoRedactor = defineRedactor<InboxCardDto>(
 
 const InboxMessageSenderRedactor = defineRedactor<InboxMessageSender>(
   {
-    id: when((_, sender) => isKnownBySubscriberOrAgentId(sender), 'visible', DataClassEnum.SUBSCRIBER_PROFILE),
+    id: when((id, sender) => isIdShown(id, sender), 'visible', DataClassEnum.SUBSCRIBER_PROFILE),
     name: when((_, sender) => sender.kind === 'agent', 'visible', DataClassEnum.SUBSCRIBER_PROFILE),
     kind: 'visible',
   },
@@ -156,7 +159,12 @@ export const InboxThreadDtoRedactor = defineRedactor<InboxThreadDto>(
     // The people's names, or their IDs where no name is known.
     from: DataClassEnum.SUBSCRIBER_PROFILE,
     subject: DataClassEnum.CONVERSATION_CONTENT,
-    preview: DataClassEnum.CONVERSATION_CONTENT,
+    // A card's title, or with none, the last message, which may be a person's answer line, as `lastMessage`.
+    preview: when(
+      (_, thread) => Boolean(thread.lastMessage && isFromPerson(thread.lastMessage)),
+      namesPersonWithContent<InboxThreadDto>(),
+      DataClassEnum.CONVERSATION_CONTENT
+    ),
     unreadCount: 'visible',
     lastMessage: defineRedactor<InboxLastMessage>(
       {
@@ -197,11 +205,7 @@ export const GetInboxThreadResponseDtoRedactor = defineRedactor<GetInboxThreadRe
         channel: 'visible',
         contact: defineRedactor<InboxThreadContact>(
           {
-            id: when(
-              (_, contact) => isKnownBySubscriberOrAgentId(contact),
-              'visible',
-              DataClassEnum.SUBSCRIBER_PROFILE
-            ),
+            id: when((id, contact) => isIdShown(id, contact), 'visible', DataClassEnum.SUBSCRIBER_PROFILE),
             name: DataClassEnum.SUBSCRIBER_PROFILE,
             kind: 'visible',
             verified: 'visible',

@@ -132,6 +132,15 @@ describe('HandleAgentReply - active-conversation counting', () => {
     expect(conversationActivation.registerEngagement.calledOnce).to.equal(true);
   });
 
+  it('stores the MCP connection a connect card asks for with the card', async () => {
+    const { usecase, baseCommand, outboundGateway } = setup();
+    const mcpConnection = { actionId: 'tool-use-id', mcpId: 'linear', displayName: 'Linear' };
+
+    await usecase.execute({ ...baseCommand, reply: { card: { type: 'card', children: [] } }, mcpConnection } as any);
+
+    expect(outboundGateway.deliver.firstCall.args[2].mcpConnection).to.deep.equal(mcpConnection);
+  });
+
   it('delivers a system-generated reply without counting or gating', async () => {
     const { usecase, baseCommand, outboundGateway, conversationActivation } = setup();
 

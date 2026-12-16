@@ -165,6 +165,16 @@ describe('RequestLogResponseDtoRedactor', () => {
       });
     });
 
+    it('hides a key named redaction inside the body or a recipient, which only a response item carries as its note', () => {
+      const body = { name: 'welcome', to: { subscriberId: 'sub-1', redaction: { email: 'jane@acme.com' } } };
+
+      expect(redactBody({ ...body, redaction: { otp: '1234' } }, SUBSCRIBER_ONLY)).to.deep.equal({
+        name: 'welcome',
+        to: { subscriberId: 'sub-1', redaction: { email: H } },
+        redaction: { otp: H },
+      });
+    });
+
     it('hides step controls as a payload, and a key of the body it does not know whole', () => {
       const body = {
         name: 'welcome',
@@ -270,6 +280,25 @@ describe('RequestLogResponseDtoRedactor', () => {
         SENSITIVE_ONLY
       );
 
+      expect(JSON.parse(redacted.responseBody)).to.deep.equal({
+        ...ERROR_BODY,
+        errors: { ...ERROR_BODY.errors, 'payload.otp': { messages: [H] } },
+      });
+    });
+
+    it('reads the word list from the bodies’ own keys, so a word such as "body" hides only matching keys', () => {
+      const policy = buildRedactionPolicy(
+        resolveDataPrivacySettings({
+          hide: { enabled: true, payload: 'sensitive', messageContent: false, subscriber: false },
+          sensitiveFields: ['otp', 'body'],
+        })
+      );
+      const redacted = RequestLogResponseDtoRedactor.redact(
+        requestLog({ statusCode: 422, responseBody: JSON.stringify(ERROR_BODY) }),
+        policy
+      );
+
+      expect(JSON.parse(redacted.requestBody).payload).to.deep.equal({ otp: H, orderId: 'A-1' });
       expect(JSON.parse(redacted.responseBody)).to.deep.equal({
         ...ERROR_BODY,
         errors: { ...ERROR_BODY.errors, 'payload.otp': { messages: [H] } },
@@ -416,5 +445,26 @@ describe('GetRequestResponseDtoRedactor', () => {
     const redacted = GetRequestResponseDtoRedactor.redact({ request: requestLog(), traces }, SENSITIVE_ONLY);
 
     expect(JSON.parse(redacted.traces[0].rawData as string)).to.deep.equal({ otp: H, step: 'email' });
+  });
+
+  it("hides the email address and phone number a provider quotes in a trace's title and message", () => {
+    const quoting = {
+      ...traces[1],
+      title: 'Message bounced for jane@acme.com',
+      message: "The 'To' number +14155550123 is not a valid phone number.",
+    };
+
+    const redacted = GetRequestResponseDtoRedactor.redact(
+      { request: requestLog(), traces: [quoting] },
+      SUBSCRIBER_ONLY
+    );
+    const kept = GetRequestResponseDtoRedactor.redact({ request: requestLog(), traces: [quoting] }, PAYLOADS_ALL_ONLY);
+
+    expect(redacted.traces[0]).to.deep.include({
+      title: `Message bounced for ${H}`,
+      message: `The 'To' number ${H} is not a valid phone number.`,
+    });
+    expect(redacted.redaction?.hidden).to.include.members(['traces.0.title', 'traces.0.message']);
+    expect(kept.traces[0]).to.deep.include({ title: quoting.title, message: quoting.message });
   });
 });

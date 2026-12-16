@@ -469,6 +469,7 @@ export class HandleAgentReply {
         activityIdentifier: command.activityIdentifier,
         environmentId: command.environmentId,
         organizationId: command.organizationId,
+        mcpConnection: command.mcpConnection,
       },
       {
         slackNative: resolved.slackNative,

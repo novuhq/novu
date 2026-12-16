@@ -1,10 +1,12 @@
 import {
   custom,
   defineRedactor,
+  jsonOf,
   listOf,
   type RedactableValue,
   RequestLogSourceEnum,
   type RestrictedRedactionPolicy,
+  redactorOf,
   when,
 } from '@novu/application-generic';
 import { DataClassEnum, HIDDEN_VALUE, type HideMode } from '@novu/shared';
@@ -14,8 +16,20 @@ import { GetRequestsResponseDto, RequestLogResponseDto } from './get-requests.re
 /** The keys of the trigger's own response, which stays visible. */
 const TRIGGER_RESPONSE_KEYS = new Set(['acknowledged', 'status', 'error', 'transactionId', 'activityFeedLink']);
 
-const hidesSubscriberDetails = (_body: string, _log: RequestLogResponseDto, policy: RestrictedRedactionPolicy) =>
+const hidesSubscriberDetails = (_value: unknown, _parent: unknown, policy: RestrictedRedactionPolicy) =>
   policy.modes[DataClassEnum.SUBSCRIBER_PROFILE] !== 'visible';
+
+/** An error body, or any body that isn't the trigger's own response, may quote a subscriber's details or a payload. */
+const ErrorBodyRedactor = jsonOf(
+  redactorOf(
+    when<RedactableValue, unknown>(
+      hidesSubscriberDetails,
+      { block: DataClassEnum.SUBSCRIBER_PROFILE },
+      { block: DataClassEnum.PAYLOAD }
+    ),
+    'ErrorBody'
+  )
+);
 
 /**
  * A request log, field-aware: a trigger body by its fields (see `TriggerRequestBodyRedactor`), untouched while the
@@ -41,22 +55,14 @@ export const RequestLogResponseDtoRedactor = defineRedactor<RequestLogResponseDt
     userAgent: 'visible',
     requestBody: when(
       (_body, log) => log.source === RequestLogSourceEnum.INBOUND_EMAIL,
-      when(
+      when<string, RequestLogResponseDto>(
         hidesSubscriberDetails,
         { block: DataClassEnum.SUBSCRIBER_PROFILE, json: true },
         { block: DataClassEnum.MESSAGE_CONTENT, json: true }
       ),
       when((_body, _log, policy) => showsTriggerBody(policy), 'visible', TriggerRequestBodyRedactor)
     ),
-    responseBody: when(
-      (body) => isTriggerResponseBody(parseJson(body)),
-      'visible',
-      when(
-        hidesSubscriberDetails,
-        { block: DataClassEnum.SUBSCRIBER_PROFILE, json: true },
-        { block: DataClassEnum.PAYLOAD, json: true }
-      )
-    ),
+    responseBody: when((body) => isTriggerResponseBody(parseJson(body)), 'visible', ErrorBodyRedactor),
     userId: 'visible',
     organizationId: 'visible',
     environmentId: 'visible',

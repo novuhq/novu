@@ -1,4 +1,11 @@
-import { arrayOf, defineRedactor, listOf, TriggerRecipientsRedactor } from '@novu/application-generic';
+import {
+  arrayOf,
+  defineRedactor,
+  exceptOwnSubscriber,
+  listOf,
+  maskContactDetails,
+  TriggerRecipientsRedactor,
+} from '@novu/application-generic';
 import { DataClassEnum } from '@novu/shared';
 import {
   ActivitiesResponseDto,
@@ -26,16 +33,18 @@ export const DigestMetadataDtoRedactor = defineRedactor<DigestMetadataDto>(
   'DigestMetadataDto'
 );
 
-const ActivityNotificationSubscriberResponseDtoRedactor = defineRedactor<ActivityNotificationSubscriberResponseDto>(
-  {
-    _id: 'visible',
-    subscriberId: 'visible',
-    firstName: DataClassEnum.SUBSCRIBER_PROFILE,
-    lastName: DataClassEnum.SUBSCRIBER_PROFILE,
-    email: DataClassEnum.SUBSCRIBER_PROFILE,
-    phone: DataClassEnum.SUBSCRIBER_PROFILE,
-  },
-  'ActivityNotificationSubscriberResponseDto'
+const ActivityNotificationSubscriberResponseDtoRedactor = exceptOwnSubscriber(
+  defineRedactor<ActivityNotificationSubscriberResponseDto>(
+    {
+      _id: 'visible',
+      subscriberId: 'visible',
+      firstName: DataClassEnum.SUBSCRIBER_PROFILE,
+      lastName: DataClassEnum.SUBSCRIBER_PROFILE,
+      email: DataClassEnum.SUBSCRIBER_PROFILE,
+      phone: DataClassEnum.SUBSCRIBER_PROFILE,
+    },
+    'ActivityNotificationSubscriberResponseDto'
+  )
 );
 
 const ActivityNotificationExecutionDetailResponseDtoRedactor =
@@ -44,7 +53,7 @@ const ActivityNotificationExecutionDetailResponseDtoRedactor =
       _id: 'visible',
       createdAt: 'visible',
       status: 'visible',
-      detail: 'visible',
+      detail: maskContactDetails,
       isRetry: 'visible',
       isTest: 'visible',
       providerId: 'visible',
