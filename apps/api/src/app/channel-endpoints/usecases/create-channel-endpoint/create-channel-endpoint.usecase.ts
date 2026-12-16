@@ -7,6 +7,7 @@ import {
   encryptChannelEndpoint,
   InstrumentUsecase,
   PinoLogger,
+  restoreMaskedChannelEndpoint,
   shortId,
 } from '@novu/application-generic';
 import {
@@ -31,6 +32,7 @@ import { ConfirmLinkedAuthCardsCommand } from '../../../agents/conversation-runt
 import { ConfirmLinkedAuthCards } from '../../../agents/conversation-runtime/link/confirm-linked-auth-cards.usecase';
 import { AgentPlatformEnum } from '../../../agents/shared/enums/agent-platform.enum';
 import { AgentInboxChannelAnalytics } from '../../../human/services/agent-inbox-channel-analytics.service';
+import { assertNoMaskedSecrets } from '../../../shared/services/credentials-view.service';
 import { CreateChannelEndpointCommand } from './create-channel-endpoint.command';
 
 const MONGO_DUPLICATE_KEY_CODE = 11000;
@@ -106,6 +108,9 @@ export class CreateChannelEndpoint {
 
   @InstrumentUsecase()
   async execute(command: CreateChannelEndpointCommand): Promise<ChannelEndpointEntity> {
+    // A mask stands for a stored secret, and a new endpoint has none, so every masked secret is reported.
+    assertNoMaskedSecrets(restoreMaskedChannelEndpoint(command.type, command.endpoint, undefined).unresolvedKeys);
+
     const integration = await this.findIntegration(command);
     const contextKeys = await this.resolveContexts(command);
 
@@ -284,7 +289,7 @@ export class CreateChannelEndpoint {
         endpoint: encryptChannelEndpoint(command.type, command.endpoint),
       });
 
-      // Decrypt for the response (platform convention: secrets returned; clients mask).
+      // Decrypt for the response, which presents the secrets as the caller's credentials view allows.
       return {
         ...channelEndpoint,
         endpoint: decryptChannelEndpoint(command.type, channelEndpoint.endpoint),
