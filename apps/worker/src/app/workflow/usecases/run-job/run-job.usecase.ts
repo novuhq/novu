@@ -387,24 +387,7 @@ export class RunJob {
 
         if (shouldHaltOnStepFailure(job) || sendMessageResult.shouldHalt) {
           shouldQueueNextJob = false;
-          try {
-            const cancelledJobs = await this.jobRepository.cancelPendingJobs({
-              transactionId: job.transactionId,
-              _environmentId: job._environmentId,
-              _subscriberId: job._subscriberId,
-              _templateId: job._templateId,
-            });
-
-            if (cancelledJobs.length > 0) {
-              this.writeCanceledJobs(cancelledJobs);
-              await this.createCanceledExecutionDetails(cancelledJobs);
-            }
-          } catch (cancellationError: unknown) {
-            this.logger.error(
-              { err: cancellationError, nv: { jobId: job._id, transactionId: job.transactionId } },
-              'Failed to cancel pending jobs after step failure'
-            );
-          }
+          await this.cancelPendingSteps(job, 'Failed to cancel pending jobs after step failure');
         }
       } else if (sendMessageResult.status === SendMessageStatus.SKIPPED) {
         const skippedSendJob = await this.jobRepository.updateStatus(
@@ -422,24 +405,7 @@ export class RunJob {
       error = caughtError as Error;
 
       if (shouldHaltOnStepFailure(job) && !this.shouldBackoff(error)) {
-        try {
-          const cancelledJobs = await this.jobRepository.cancelPendingJobs({
-            transactionId: job.transactionId,
-            _environmentId: job._environmentId,
-            _subscriberId: job._subscriberId,
-            _templateId: job._templateId,
-          });
-
-          if (cancelledJobs.length > 0) {
-            this.writeCanceledJobs(cancelledJobs);
-            await this.createCanceledExecutionDetails(cancelledJobs);
-          }
-        } catch (cancellationError: unknown) {
-          this.logger.error(
-            { err: cancellationError, nv: { jobId: job._id, transactionId: job.transactionId } },
-            'Failed to cancel pending jobs after step execution error'
-          );
-        }
+        await this.cancelPendingSteps(job, 'Failed to cancel pending jobs after step execution error');
       }
 
       if (shouldHaltOnStepFailure(job) || this.shouldBackoff(error)) {
@@ -860,6 +826,16 @@ export class RunJob {
     failedJob: JobEntity,
     notification?: PartialNotificationEntity | null
   ): Promise<void> {
+    await this.cancelPendingSteps(failedJob, 'Failed to cancel pending jobs after next job failure');
+    await this.deleteChainAttachments(job, notification);
+    await this.filterSensitiveFieldsAtRunEnd(job, notification);
+  }
+
+  /**
+   * Cancels the pending steps of `failedJob`'s chain, which won't run after it, and records them as canceled. A failure
+   * is logged with `failureMessage` and never fails the job.
+   */
+  private async cancelPendingSteps(failedJob: JobEntity, failureMessage: string): Promise<void> {
     try {
       const cancelledJobs = await this.jobRepository.cancelPendingJobs({
         transactionId: failedJob.transactionId,
@@ -875,12 +851,9 @@ export class RunJob {
     } catch (cancellationError: unknown) {
       this.logger.error(
         { err: cancellationError, nv: { jobId: failedJob._id, transactionId: failedJob.transactionId } },
-        'Failed to cancel pending jobs after next job failure'
+        failureMessage
       );
     }
-
-    await this.deleteChainAttachments(job, notification);
-    await this.filterSensitiveFieldsAtRunEnd(job, notification);
   }
 
   /**

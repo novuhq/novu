@@ -29,7 +29,7 @@ describe('FilterRunIfDone', () => {
   });
 
   describe('execute', () => {
-    it('asks the filter for the run when Data privacy is on for the organization', async () => {
+    it('asks the filter for the run, as a list of one, when Data privacy is on for the organization', async () => {
       setDataPrivacyEnabled(true);
 
       await filterRunIfDone.execute(run);
@@ -39,18 +39,22 @@ describe('FilterRunIfDone', () => {
         defaultValue: false,
         organization: { _id: 'org_1' },
       });
-      expect(sensitiveFieldFilter.filterRun).toHaveBeenCalledExactlyOnceWith(run);
+      expect(sensitiveFieldFilter.filterRuns).toHaveBeenCalledExactlyOnceWith({
+        notificationIds: ['notification_1'],
+        environmentId: 'env_1',
+        organizationId: 'org_1',
+      });
     });
 
     it('reads nothing for the run when Data privacy is off for the organization', async () => {
       await filterRunIfDone.execute(run);
 
-      expect(sensitiveFieldFilter.filterRun).not.toHaveBeenCalled();
+      expect(sensitiveFieldFilter.filterRuns).not.toHaveBeenCalled();
     });
 
     it('logs and resolves when filtering fails', async () => {
       setDataPrivacyEnabled(true);
-      sensitiveFieldFilter.filterRun.mockRejectedValue(new Error('Mongo is unavailable'));
+      sensitiveFieldFilter.filterRuns.mockRejectedValue(new Error('Mongo is unavailable'));
 
       await expect(filterRunIfDone.execute(run)).resolves.toBeUndefined();
 
@@ -63,7 +67,7 @@ describe('FilterRunIfDone', () => {
       await expect(filterRunIfDone.execute(run)).resolves.toBeUndefined();
 
       expect(logger.warn).toHaveBeenCalledOnce();
-      expect(sensitiveFieldFilter.filterRun).not.toHaveBeenCalled();
+      expect(sensitiveFieldFilter.filterRuns).not.toHaveBeenCalled();
     });
   });
 

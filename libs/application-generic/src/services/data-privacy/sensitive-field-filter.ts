@@ -115,16 +115,11 @@ export class FilterRunIfDone {
   }
 
   async execute(run: RunIds): Promise<void> {
-    try {
-      if (await this.isDataPrivacyEnabled(run.organizationId)) {
-        await this.sensitiveFieldFilter.filterRun(run);
-      }
-    } catch (error: unknown) {
-      this.logger.warn(
-        { err: error, nv: { notificationId: run.notificationId } },
-        'Failed to filter the sensitive fields of a workflow run that may have ended'
-      );
-    }
+    await this.executeMany({
+      notificationIds: [run.notificationId],
+      environmentId: run.environmentId,
+      organizationId: run.organizationId,
+    });
   }
 
   /** `execute` for many runs of one environment, in one call to the filter. */
@@ -139,7 +134,11 @@ export class FilterRunIfDone {
       }
     } catch (error: unknown) {
       this.logger.warn(
-        { err: error, nv: { runCount: runs.notificationIds.length } },
+        // A broadcast cancel hands tens of thousands of runs: the first few identify it.
+        {
+          err: error,
+          nv: { runCount: runs.notificationIds.length, notificationIds: runs.notificationIds.slice(0, 10) },
+        },
         'Failed to filter the sensitive fields of workflow runs that may have ended'
       );
     }
