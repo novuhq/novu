@@ -15,9 +15,11 @@ import {
 
 import { ApiBody, ApiExtraModels, ApiOperation, ApiParam, ApiTags, getSchemaPath } from '@nestjs/swagger';
 import {
+  assertNoHiddenValues,
   ExternalApiAccessible,
   type RedactionRequest,
   RequirePermissions,
+  restoreHiddenValuesFrom,
   SensitiveResource,
 } from '@novu/application-generic';
 import {
@@ -35,7 +37,6 @@ import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.de
 import { KeylessAccessible } from '../shared/framework/swagger/keyless.security';
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
-import { assertNoHiddenValues, restoreHiddenValuesFrom } from '../shared/utils/restore-hidden-values';
 import { CreateChannelEndpointRequest } from './dtos/create-channel-endpoint-request.dto';
 import {
   CreateGrafanaOnCallIntegrationEndpointDto,

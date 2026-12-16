@@ -14,10 +14,12 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import {
+  assertNoHiddenValues,
   decryptChannelConnectionAuth,
   ExternalApiAccessible,
   type RedactionRequest,
   RequirePermissions,
+  restoreHiddenValuesFrom,
   SensitiveResource,
 } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
@@ -27,7 +29,6 @@ import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.de
 import { KeylessAccessible } from '../shared/framework/swagger/keyless.security';
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
-import { assertNoHiddenValues, restoreHiddenValuesFrom } from '../shared/utils/restore-hidden-values';
 import { CreateChannelConnectionRequestDto } from './dtos/create-channel-connection-request.dto';
 import { mapChannelConnectionEntityToDto } from './dtos/dto.mapper';
 import { GetChannelConnectionResponseDto } from './dtos/get-channel-connection-response.dto';

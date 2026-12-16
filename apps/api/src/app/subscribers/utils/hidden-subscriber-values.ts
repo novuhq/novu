@@ -1,10 +1,4 @@
-import {
-  assertHiddenValuesRestored,
-  containsHiddenValue,
-  type RedactableValue,
-  type RedactionRequest,
-  restoreHiddenValues,
-} from '@novu/application-generic';
+import { type RedactionRequest, restoreHiddenValuesFrom } from '@novu/application-generic';
 import type { SubscriberEntity, SubscriberRepository } from '@novu/dal';
 import type { IChannelSettings } from '@novu/shared';
 
@@ -17,24 +11,9 @@ type StoredSubscribers = Pick<SubscriberRepository, 'findOne'>;
 type ChannelWrite = { providerId: string };
 
 /**
- * Whether a caller Hide restricts sent back a `••••••` they got from a response. Callers who see every value never
- * get one, so their writes pass through untouched and without a read.
- */
-function sentHiddenValues(request: RedactionRequest, body: unknown): boolean {
-  return request.redactionPolicy?.restricted === true && containsHiddenValue(body);
-}
-
-/** A create holds nothing to restore a `••••••` from, so a restricted caller's create with one is refused. */
-export function assertNoHiddenValues(request: RedactionRequest, body: RedactableValue): void {
-  if (sentHiddenValues(request, body)) {
-    assertHiddenValuesRestored(restoreHiddenValues(body, undefined));
-  }
-}
-
-/**
  * The subscriber fields a restricted caller sent, with each `••••••` replaced by the stored value, so saving a profile
  * they only saw masked keeps the real values. A channel's credentials are restored from the stored channel of the
- * same provider. A `••••••` with nothing stored behind it is refused with a 400.
+ * same provider.
  */
 export async function restoreHiddenSubscriberFields<T extends object>(
   request: RedactionRequest,
@@ -42,19 +21,15 @@ export async function restoreHiddenSubscriberFields<T extends object>(
   subscriberRepository: StoredSubscribers,
   scope: SubscriberScope
 ): Promise<T> {
-  if (!sentHiddenValues(request, body)) {
-    return body;
-  }
+  return restoreHiddenValuesFrom(request, body, {
+    loadStored: async () => {
+      const stored = await findStoredSubscriber(subscriberRepository, scope);
+      // Only the v1 writes carry channels; v2 writes leave them out.
+      const { channels } = body as { channels?: ChannelWrite[] };
 
-  const stored = await findStoredSubscriber(subscriberRepository, scope);
-  // Only the v1 writes carry channels; v2 writes leave them out.
-  const { channels } = body as { channels?: ChannelWrite[] };
-  const storedFields = stored && {
-    ...stored,
-    channels: channels?.map((channel) => findStoredChannel(stored, channel)),
-  };
-
-  return assertHiddenValuesRestored(restoreHiddenValues(body, storedFields));
+      return stored && { ...stored, channels: channels?.map((channel) => findStoredChannel(stored, channel)) };
+    },
+  });
 }
 
 /** The same for a credentials write: each `••••••` comes back from the stored channel of that provider. */
@@ -64,13 +39,13 @@ export async function restoreHiddenChannelCredentials<T extends ChannelWrite>(
   subscriberRepository: StoredSubscribers,
   scope: SubscriberScope
 ): Promise<T> {
-  if (!sentHiddenValues(request, body)) {
-    return body;
-  }
+  return restoreHiddenValuesFrom(request, body, {
+    loadStored: async () => {
+      const stored = await findStoredSubscriber(subscriberRepository, scope);
 
-  const stored = await findStoredSubscriber(subscriberRepository, scope);
-
-  return assertHiddenValuesRestored(restoreHiddenValues(body, stored && findStoredChannel(stored, body)));
+      return stored && findStoredChannel(stored, body);
+    },
+  });
 }
 
 async function findStoredSubscriber(

@@ -16,6 +16,7 @@ import {
 } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import {
+  assertNoHiddenValues,
   CreateOrUpdateSubscriberCommand,
   CreateOrUpdateSubscriberUseCase,
   ExternalApiAccessible,
@@ -74,7 +75,7 @@ import {
 } from '../subscribers/usecases/get-subscriber-global-preference';
 import { assertGetPreferencesEnabled } from '../subscribers/utils/assert-get-preferences-enabled';
 import { assertPreferencesUpdateEnabled } from '../subscribers/utils/assert-preferences-update-enabled';
-import { assertNoHiddenValues, restoreHiddenSubscriberFields } from '../subscribers/utils/hidden-subscriber-values';
+import { restoreHiddenSubscriberFields } from '../subscribers/utils/hidden-subscriber-values';
 import { ListSubscriberSubscriptionsQueryDto } from '../topics-v2/dtos/list-subscriber-subscriptions-query.dto';
 import { ListTopicSubscriptionsResponseDto } from '../topics-v2/dtos/list-topic-subscriptions-response.dto';
 import { ListTopicSubscriptionsResponseDtoRedactor } from '../topics-v2/dtos/list-topic-subscriptions-response.dto.redactor';

@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { type RedactionRequest, UNRESTRICTED_POLICY } from '@novu/application-generic';
+import type { RedactionRequest } from '@novu/application-generic';
 import { SubscriberEntity, SubscriberRepository } from '@novu/dal';
 import {
   ChatProviderIdEnum,
@@ -11,11 +11,9 @@ import {
 } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
-import {
-  assertNoHiddenValues,
-  restoreHiddenChannelCredentials,
-  restoreHiddenSubscriberFields,
-} from './hidden-subscriber-values';
+import { restoreHiddenChannelCredentials, restoreHiddenSubscriberFields } from './hidden-subscriber-values';
+
+// Which callers are checked and the create refusal are the shared guard's (application-generic hidden-values.spec.ts).
 
 const H = HIDDEN_VALUE;
 const SCOPE = { environmentId: 'env-1', organizationId: 'org-1', subscriberId: 'user-123' };
@@ -27,7 +25,6 @@ const restricted: RedactionRequest = {
     matcher: createSensitiveFieldMatcher([]),
   },
 };
-const unrestricted: RedactionRequest = { redactionPolicy: UNRESTRICTED_POLICY };
 
 function storedSubscriber(): SubscriberEntity {
   return Object.assign(new SubscriberEntity(), {
@@ -123,37 +120,11 @@ describe('Hidden subscriber values on writes', () => {
       ]);
     });
 
-    it('refuses a hidden value with nothing stored behind it', async () => {
-      const repository = repositoryReturning(Object.assign(storedSubscriber(), { avatar: undefined }));
-
-      await expectBadRequest(
-        restoreHiddenSubscriberFields(restricted, { avatar: H, data: { plan: H, seats: H } }, repository, SCOPE),
-        "Hidden values can't be saved: avatar, data.seats. Leave hidden fields out."
-      );
-    });
-
     it('refuses every hidden value when the subscriber is not found', async () => {
       await expectBadRequest(
         restoreHiddenSubscriberFields(restricted, { email: H }, repositoryReturning(null), SCOPE),
         "Hidden values can't be saved: email. Leave hidden fields out."
       );
-    });
-
-    it('passes a restricted caller’s write without hidden values through without a read', async () => {
-      const repository = repositoryReturning(storedSubscriber());
-      const body = { firstName: 'Augusta' };
-
-      expect(await restoreHiddenSubscriberFields(restricted, body, repository, SCOPE)).to.equal(body);
-      expect(repository.findOne.called).to.be.false;
-    });
-
-    it('passes an unrestricted caller’s write through as sent, without a read', async () => {
-      const repository = repositoryReturning(storedSubscriber());
-      const body = { lastName: H };
-
-      expect(await restoreHiddenSubscriberFields(unrestricted, body, repository, SCOPE)).to.equal(body);
-      expect(await restoreHiddenSubscriberFields({}, body, repository, SCOPE)).to.equal(body);
-      expect(repository.findOne.called).to.be.false;
     });
   });
 
@@ -201,22 +172,6 @@ describe('Hidden subscriber values on writes', () => {
         ),
         "Hidden values can't be saved: credentials.webhookUrl. Leave hidden fields out."
       );
-    });
-  });
-
-  describe('assertNoHiddenValues', () => {
-    it('refuses a restricted caller’s create that holds a hidden value', () => {
-      expect(() => assertNoHiddenValues(restricted, { subscriberId: 'user-123', email: H })).to.throw(
-        BadRequestException,
-        "Hidden values can't be saved: email. Leave hidden fields out."
-      );
-    });
-
-    it('lets a create without hidden values, or from an unrestricted caller, through', () => {
-      expect(() =>
-        assertNoHiddenValues(restricted, { subscriberId: 'user-123', email: 'ada@example.com' })
-      ).not.to.throw();
-      expect(() => assertNoHiddenValues(unrestricted, { subscriberId: 'user-123', email: H })).not.to.throw();
     });
   });
 });

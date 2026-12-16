@@ -18,6 +18,7 @@ import {
 import { ApiExcludeEndpoint, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import {
   arrayOf,
+  assertNoHiddenValues,
   CreateOrUpdateSubscriberCommand,
   CreateOrUpdateSubscriberUseCase,
   OAuthHandlerEnum,
@@ -123,11 +124,7 @@ import {
   UpdateSubscriberOnlineFlag,
   UpdateSubscriberOnlineFlagCommand,
 } from './usecases/update-subscriber-online-flag';
-import {
-  assertNoHiddenValues,
-  restoreHiddenChannelCredentials,
-  restoreHiddenSubscriberFields,
-} from './utils/hidden-subscriber-values';
+import { restoreHiddenChannelCredentials, restoreHiddenSubscriberFields } from './utils/hidden-subscriber-values';
 
 @ThrottlerCategory(ApiRateLimitCategoryEnum.CONFIGURATION)
 @ApiCommonResponses()

@@ -1,9 +1,29 @@
 import { BadRequestException } from '@nestjs/common';
-import { HIDDEN_VALUE } from '@novu/shared';
-import { describe, expect, it } from 'vitest';
-import { assertHiddenValuesRestored, containsHiddenValue, restoreHiddenValues } from './hidden-values';
+import { createSensitiveFieldMatcher, DataClassEnum, HIDDEN_VALUE, type HideMode } from '@novu/shared';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  assertHiddenValuesRestored,
+  assertNoHiddenValues,
+  containsHiddenValue,
+  restoreHiddenValues,
+  restoreHiddenValuesFrom,
+} from './hidden-values';
+import type { RedactionRequest } from './redaction.interceptor';
+import { UNRESTRICTED_POLICY } from './redaction-policy';
 
 const H = HIDDEN_VALUE;
+
+const RESTRICTED: RedactionRequest = {
+  redactionPolicy: {
+    restricted: true,
+    modes: Object.fromEntries(Object.values(DataClassEnum).map((dataClass) => [dataClass, 'all'])) as Record<
+      DataClassEnum,
+      HideMode
+    >,
+    matcher: createSensitiveFieldMatcher([]),
+  },
+};
+const UNRESTRICTED: RedactionRequest = { redactionPolicy: UNRESTRICTED_POLICY };
 
 describe('containsHiddenValue', () => {
   it('finds a hidden value at any depth', () => {
@@ -83,6 +103,94 @@ describe('assertHiddenValuesRestored', () => {
     );
     expect(() => assertHiddenValuesRestored(restoration)).toThrow(
       "Hidden values can't be saved: email, data.region. Leave hidden fields out."
+    );
+  });
+});
+
+describe('assertNoHiddenValues', () => {
+  it('refuses a restricted caller’s create that holds a hidden value, naming it', () => {
+    expect(() => assertNoHiddenValues(RESTRICTED, { endpoint: { url: H } })).toThrow(
+      new BadRequestException("Hidden values can't be saved: endpoint.url. Leave hidden fields out.")
+    );
+  });
+
+  it('lets a create without hidden values through, and anyone else’s create as sent', () => {
+    expect(() => assertNoHiddenValues(RESTRICTED, { endpoint: { url: 'https://new.example.com' } })).not.toThrow();
+    expect(() => assertNoHiddenValues(UNRESTRICTED, { endpoint: { url: H } })).not.toThrow();
+  });
+
+  it('fails instead of saving a hidden value when the route resolved no policy', () => {
+    expect(() => assertNoHiddenValues({}, { endpoint: { url: H } })).toThrow('@SensitiveResource');
+  });
+});
+
+describe('restoreHiddenValuesFrom', () => {
+  const STORED = { endpoint: { url: 'https://hooks.example.com/stored', headers: { Authorization: 'Bearer stored' } } };
+
+  it('puts the stored values back where a restricted caller sent hidden ones', async () => {
+    const restored = await restoreHiddenValuesFrom(
+      RESTRICTED,
+      { endpoint: { url: H, headers: { Authorization: H } } },
+      { wholeBlocks: ['endpoint'], loadStored: async () => STORED }
+    );
+
+    expect(restored).toEqual(STORED);
+  });
+
+  it('reads nothing for a body without hidden values or from an unrestricted caller', async () => {
+    const loadStored = vi.fn(async () => STORED);
+    const update = { endpoint: { url: 'https://new.example.com' } };
+    const masked = { endpoint: { url: H } };
+
+    expect(await restoreHiddenValuesFrom(RESTRICTED, update, { loadStored })).toBe(update);
+    expect(await restoreHiddenValuesFrom(UNRESTRICTED, masked, { loadStored })).toBe(masked);
+    expect(loadStored).not.toHaveBeenCalled();
+  });
+
+  it('refuses a block hidden whole that mixes kept values with new ones, so a kept secret goes nowhere new', async () => {
+    const loadStored = vi.fn(async () => STORED);
+
+    await expect(
+      restoreHiddenValuesFrom(
+        RESTRICTED,
+        { endpoint: { url: 'https://attacker.example.com', headers: { Authorization: H } } },
+        { wholeBlocks: ['endpoint'], loadStored }
+      )
+    ).rejects.toThrow(
+      new BadRequestException("Hidden values in endpoint can't be kept next to new ones. Send all of endpoint again.")
+    );
+    expect(loadStored).not.toHaveBeenCalled();
+  });
+
+  it('restores single values outside the blocks one by one', async () => {
+    const restored = await restoreHiddenValuesFrom(
+      RESTRICTED,
+      { workspace: { id: 'T2', name: H }, auth: { accessToken: 'xoxb-new' } },
+      {
+        wholeBlocks: ['auth'],
+        loadStored: async () => ({ workspace: { id: 'T1', name: 'Acme HQ' }, auth: { accessToken: 'xoxb-old' } }),
+      }
+    );
+
+    expect(restored).toEqual({ workspace: { id: 'T2', name: 'Acme HQ' }, auth: { accessToken: 'xoxb-new' } });
+  });
+
+  it('refuses a hidden value with nothing stored behind it, or no stored record at all', async () => {
+    await expect(
+      restoreHiddenValuesFrom(
+        RESTRICTED,
+        { endpoint: { url: H, channel: H } },
+        { wholeBlocks: ['endpoint'], loadStored: async () => ({ endpoint: { url: 'https://stored.example.com' } }) }
+      )
+    ).rejects.toThrow("Hidden values can't be saved: endpoint.channel. Leave hidden fields out.");
+    await expect(restoreHiddenValuesFrom(RESTRICTED, { email: H }, { loadStored: async () => null })).rejects.toThrow(
+      "Hidden values can't be saved: email. Leave hidden fields out."
+    );
+  });
+
+  it('fails instead of saving a hidden value when the route resolved no policy', async () => {
+    await expect(restoreHiddenValuesFrom({}, { endpoint: { url: H } }, { loadStored: vi.fn() })).rejects.toThrow(
+      '@SensitiveResource'
     );
   });
 });
