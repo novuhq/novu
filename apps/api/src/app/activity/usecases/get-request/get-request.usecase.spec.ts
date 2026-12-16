@@ -64,17 +64,24 @@ describe('GetRequest', () => {
     };
   }
 
-  it("notes what Filter replaced in the request's response body, with the organization's current words", async () => {
+  it("notes the value a payload schema error lists by its field's name, with the organization's current words", async () => {
     const { usecase, requestLogRepository, requestLogSensitiveFields } = buildUsecase();
     const { data } = await requestLogRepository.findOne();
-    requestLogRepository.findOne.resolves({
-      data: { ...data, response_body: JSON.stringify({ errors: [{ field: 'otp', value: '[filtered]' }] }) },
-    });
-    requestLogSensitiveFields.forEnvironment.resolves(createSensitiveFieldMatcher(['value']));
+    const errorBody = {
+      statusCode: 400,
+      ctx: {
+        errors: [
+          { field: 'name', value: 42 },
+          { field: 'user.otp', message: 'must be string', value: '[filtered]' },
+        ],
+      },
+    };
+    requestLogRepository.findOne.resolves({ data: { ...data, response_body: JSON.stringify(errorBody) } });
+    requestLogSensitiveFields.forEnvironment.resolves(createSensitiveFieldMatcher(['otp']));
 
     const { request } = await usecase.execute(command);
 
-    expect(request.redaction?.filtered).to.deep.equal([{ path: 'responseBody.errors.0.value', word: 'value' }]);
+    expect(request.redaction?.filtered).to.deep.equal([{ path: 'responseBody.ctx.errors.1.value', word: 'otp' }]);
     expect(requestLogSensitiveFields.forEnvironment.firstCall.args[0]).to.deep.equal({
       organizationId: 'organization-id',
       environmentId: 'environment-id',

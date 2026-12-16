@@ -98,7 +98,7 @@ describe('Resend workflow run - filtered sensitive values #novu-v2', () => {
 
     const { body } = await resend(run._id).expect(409);
 
-    expect(body.message).to.equal("Sensitive values were filtered, so this run can't be resent.");
+    expect(body.message).to.equal('Can’t resend. Sensitive values were filtered.');
   });
 
   it('refuses a run whose overrides were filtered', async () => {

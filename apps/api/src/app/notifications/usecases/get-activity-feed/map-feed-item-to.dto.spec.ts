@@ -303,6 +303,29 @@ describe('mapFeedItemToDto filtered values', () => {
     expect(mapRun({ payload: { otp: '[filtered]' } }).redaction).to.equal(undefined);
   });
 
+  it("lists the jobs' copies of the payload and their digest events too, since Filter replaced them as well", () => {
+    const dto = mapFeedItemToDto({
+      _id: 'notification-id',
+      payload: { name: 'Ada' },
+      sensitiveFields: ['otp'],
+      jobs: [
+        {
+          _id: 'job-id',
+          type: StepTypeEnum.DIGEST,
+          executionDetails: [],
+          step: { _id: 'step-id' },
+          payload: { otp: '[filtered]' },
+          digest: { type: 'regular', amount: 5, unit: 'minutes', events: [{ otp: '[filtered]' }] },
+        },
+      ],
+    } as unknown as NotificationFeedItemEntity);
+
+    expect(dto.redaction?.filtered).to.deep.equal([
+      { path: 'jobs.0.payload.otp', word: 'otp' },
+      { path: 'jobs.0.digest.events.0.otp', word: 'otp' },
+    ]);
+  });
+
   it('finds a value under a key named like a root, such as the word payload in the payload', () => {
     const dto = mapRun({ payload: { payload: '[filtered]' }, sensitiveFields: ['payload'] });
 

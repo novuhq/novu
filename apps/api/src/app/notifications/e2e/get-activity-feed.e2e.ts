@@ -410,13 +410,13 @@ describe('Get activity feed - /notifications (GET) #novu-v2', async () => {
       .get('/v1/notifications')
       .query({ transactionId: [filteredRun.transactionId, realRun.transactionId] })
       .expect(200);
-    const byId = new Map(body.data.map((item) => [item._id, item]));
+    const redactionOf = (runId: string) => body.data.find((item: { _id: string }) => item._id === runId)?.redaction;
 
-    expect(byId.get(filteredRun._id).redaction).to.deep.equal({
+    expect(redactionOf(filteredRun._id)).to.deep.equal({
       hidden: [],
       wholeBlocks: [],
       filtered: [{ path: 'payload.otp', word: 'otp' }],
     });
-    expect(byId.get(realRun._id).redaction).to.equal(undefined);
+    expect(redactionOf(realRun._id)).to.equal(undefined);
   });
 });

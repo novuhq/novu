@@ -4,6 +4,8 @@ import {
   FILTERED_VALUE,
   filterQueryAndRouteParams,
   filterSensitiveFields,
+  formatRedactionPath,
+  RedactionFilteredField,
   SensitiveFieldMatcher,
   UserSessionData,
 } from '@novu/shared';
@@ -182,6 +184,58 @@ function isNamedFieldError(error: unknown): error is { field: string; value: unk
     'field' in error &&
     typeof error.field === 'string'
   );
+}
+
+/**
+ * The values this file's error filters replaced under a field's name rather than a key, in a stored response body: a
+ * payload schema error's `ctx.errors[i].value` (`buildErrorLog`) and an API key row's `errors[field].messages`
+ * (`buildErrorBody`). A key match is `listFilteredFields`'s to find. Paths start at `root`.
+ */
+export function listFilteredErrorFields(
+  root: string,
+  responseBody: string,
+  matcher: SensitiveFieldMatcher
+): RedactionFilteredField[] {
+  const body = parseJsonObject(responseBody);
+  const namedErrors = isRecord(body?.ctx) && Array.isArray(body.ctx.errors) ? body.ctx.errors : [];
+  const fieldErrors = isRecord(body?.errors) ? Object.entries(body.errors) : [];
+  const toField = (path: Array<string | number>, word: string | undefined) =>
+    word ? [{ path: formatRedactionPath([root, ...path]), word }] : [];
+
+  return [
+    ...namedErrors.flatMap((error: unknown, index) =>
+      toField(
+        ['ctx', 'errors', index, 'value'],
+        isNamedFieldError(error) && error.value === FILTERED_VALUE ? matcher.match(error.field) : undefined
+      )
+    ),
+    ...fieldErrors.flatMap(([field, error]) =>
+      toField(['errors', field, 'messages', 0], isFilteredFieldError(error) ? matcher.match(field) : undefined)
+    ),
+  ];
+}
+
+function isFilteredFieldError(error: unknown): boolean {
+  return (
+    isRecord(error) &&
+    Array.isArray(error.messages) &&
+    error.messages.length === 1 &&
+    error.messages[0] === FILTERED_VALUE
+  );
+}
+
+function parseJsonObject(text: string): Record<string, unknown> | undefined {
+  try {
+    const parsed = JSON.parse(text);
+
+    return isRecord(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isIntegrationsRoute(req: RequestWithReqId): boolean {

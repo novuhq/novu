@@ -97,8 +97,9 @@ export class RequestLogResponseDto {
     type: RedactionNoteDto,
     description:
       'Present when values were hidden or filtered. A filtered path starts at the field holding the value: ' +
-      '`requestBody.payload.otp` and `responseBody.data.token` inside the JSON bodies, `url.query.token` for a ' +
-      'query parameter of `url`, by its decoded name.',
+      '`requestBody.payload.otp` and `responseBody.errors.otp.messages.0` inside the JSON bodies, ' +
+      '`url.params.inviteToken` for a route parameter and `url.query.token` for a query parameter of `url`, by ' +
+      'its decoded name. A body cut at 50 KB is no longer JSON, so its values are not listed.',
   })
   @IsOptional()
   redaction?: RedactionNoteDto;

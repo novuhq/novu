@@ -67,8 +67,17 @@ describe('ParseEventRequest request traces', () => {
     expect(requestLogSensitiveFields.forEnvironment.firstCall.args[0]).to.deep.equal({
       organizationId: 'org',
       environmentId: 'env',
-      userId: 'user',
     });
+  });
+
+  it("stores no trace when the words can't be read, and still fails with the validation error", async () => {
+    const { usecase, traceLogRepository, requestLogSensitiveFields } = createUsecase(['otp']);
+    requestLogSensitiveFields.forEnvironment.rejects(new Error('organization read failed'));
+
+    const error = await usecase.execute(command).catch((caught: unknown) => caught);
+
+    expect(error).to.be.instanceOf(PayloadValidationException);
+    expect(traceLogRepository.createRequest.called).to.equal(false);
   });
 
   it('stores the raw data as it was without sensitive fields', async () => {

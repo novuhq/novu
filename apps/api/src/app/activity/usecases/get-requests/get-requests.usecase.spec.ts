@@ -41,10 +41,24 @@ describe('GetRequests', () => {
       id: 'request-1',
       created_at: '2026-11-26 10:00:00.000',
       url: '/v1/events/trigger?token=[filtered]&page=2&otp=123',
+      url_pattern: '/v1/events/trigger',
       request_body: JSON.stringify({ name: 'welcome', payload: { otp: '[filtered]', name: 'Ada' } }),
       response_body: JSON.stringify({ data: { transactionId: 'txn-1' } }),
     };
     const realRow = { ...filteredRow, id: 'request-2', url: '/v1/events/trigger', request_body: '{"otp":"123456"}' };
+    const apiKeyRow = {
+      ...filteredRow,
+      id: 'request-3',
+      url: '/v1/subscribers/[filtered]/credentials',
+      url_pattern: '/v1/subscribers/:subscriberId/credentials',
+      request_body: '',
+      response_body: JSON.stringify({
+        statusCode: 422,
+        message: 'Validation Error',
+        path: '/v1/subscribers/[filtered]/credentials',
+        errors: { otp: { messages: ['[filtered]'] }, name: { messages: ['name must be a string'] } },
+      }),
+    };
 
     it("notes what Filter replaced in each row's bodies and query, reading the words once per request", async () => {
       const { usecase, requestLogRepository, requestLogSensitiveFields } = buildUsecase();
@@ -68,6 +82,19 @@ describe('GetRequests', () => {
         ],
       });
       expect(data[1].redaction).to.equal(undefined);
+    });
+
+    it("notes an API key row's filtered field errors and route parameters", async () => {
+      const { usecase, requestLogRepository, requestLogSensitiveFields } = buildUsecase();
+      requestLogRepository.find.resolves({ data: [apiKeyRow] });
+      requestLogSensitiveFields.forEnvironment.resolves(createSensitiveFieldMatcher(['otp', 'subscriberId']));
+
+      const { data } = await usecase.execute(buildCommand());
+
+      expect(data[0].redaction?.filtered).to.deep.equal([
+        { path: 'responseBody.errors.otp.messages.0', word: 'otp' },
+        { path: 'url.params.subscriberId', word: 'subscriberId' },
+      ]);
     });
 
     it('notes nothing while Filter is off', async () => {

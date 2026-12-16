@@ -299,7 +299,8 @@ export class ParseEventRequest {
 
   /**
    * A trace's raw data as stored, with the organization's sensitive fields filtered like the request's log. Read only
-   * for the traces that carry data, which are all errors; a failed read rejects, so no trace is stored unfiltered.
+   * for the traces that carry data, which report a failure or invalid recipients, in line before the trace is written;
+   * a failed read rejects, so no trace is stored unfiltered.
    */
   private async serializeRawData(command: ParseEventRequestCommand, rawData: unknown): Promise<string> {
     if (!rawData) {
@@ -309,7 +310,6 @@ export class ParseEventRequest {
     const matcher = await this.requestLogSensitiveFields.forEnvironment({
       organizationId: command.organizationId,
       environmentId: command.environmentId,
-      userId: command.userId,
     });
 
     return JSON.stringify(matcher ? filterSensitiveFields(rawData, matcher) : rawData);

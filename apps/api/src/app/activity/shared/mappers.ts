@@ -1,6 +1,7 @@
 import { RedactionNoteDto, RequestLogSource } from '@novu/application-generic';
 import { SensitiveFieldMatcher } from '@novu/shared';
-import { listFilteredFields, listFilteredQueryParameters, toFilteredNote } from '../../shared/utils/filtered-fields';
+import { listFilteredFields, listFilteredUrlParameters, toFilteredNote } from '../../shared/utils/filtered-fields';
+import { listFilteredErrorFields } from '../../shared/utils/mappers';
 import { TraceResponseDto } from '../dtos/get-request.response.dto';
 import { RequestLogResponseDto } from '../dtos/get-requests.response.dto';
 import { GetRequestLogFetchResult } from './select.const';
@@ -43,7 +44,8 @@ function getFilteredNote(
 ): RedactionNoteDto | undefined {
   return toFilteredNote([
     ...listFilteredFields({ requestBody: request.request_body, responseBody: request.response_body }, matcher),
-    ...listFilteredQueryParameters(request.url, matcher),
+    ...listFilteredErrorFields('responseBody', request.response_body, matcher),
+    ...listFilteredUrlParameters(request.url, request.url_pattern, matcher),
   ]);
 }
 

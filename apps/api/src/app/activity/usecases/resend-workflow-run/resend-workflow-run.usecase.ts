@@ -6,24 +6,20 @@ import {
   NotificationTemplateRepository,
   SubscriberRepository,
 } from '@novu/dal';
-import {
-  AddressingTypeEnum,
-  ContextPayload,
-  createSensitiveFieldMatcher,
-  TriggerRequestCategoryEnum,
-} from '@novu/shared';
+import { AddressingTypeEnum, ContextPayload, TriggerRequestCategoryEnum } from '@novu/shared';
 import { TriggerEventResponseDto } from '../../../events/dtos';
 import { ParseEventRequest, ParseEventRequestMulticastCommand } from '../../../events/usecases/parse-event-request';
 import { ActivityRetentionService } from '../../../shared/services/activity-retention.service';
-import { listFilteredFields } from '../../../shared/utils/filtered-fields';
+import { listRunFilteredFields } from '../../../shared/utils/filtered-fields';
 import { getRunOverrides } from '../../shared/run-overrides';
 import { ResendWorkflowRunCommand } from './resend-workflow-run.command';
 
 /**
  * Triggers a stored workflow run again, to the same subscriber with the same payload, overrides and context.
  * The run is read here rather than sent by the dashboard, because the dashboard may only hold the values Hide
- * replaced with ••••••, and resending those would deliver ••••••. For the same reason a run is refused once Filter
- * set its sensitive fields to `[filtered]` at its end; before that, its stored values are still the real ones.
+ * replaced with ••••••, and resending those would deliver ••••••. For the same reason a run is refused with a 409
+ * once Filter set its sensitive fields to `[filtered]` at its end; before that, its stored values are still the real
+ * ones. The 409 says what the dashboard's disabled Resend button says, so the toast and the tooltip match.
  */
 @Injectable()
 export class ResendWorkflowRun {
@@ -67,8 +63,9 @@ export class ResendWorkflowRun {
       });
     }
 
-    if (holdsFilteredValues(notification)) {
-      throw new ConflictException("Sensitive values were filtered, so this run can't be resent.");
+    // A run without a list was never filtered, whatever its values read.
+    if (listRunFilteredFields(notification).length > 0) {
+      throw new ConflictException('Can’t resend. Sensitive values were filtered.');
     }
 
     const [workflow, subscriber, overrides] = await Promise.all([
@@ -120,22 +117,6 @@ export class ResendWorkflowRun {
       })
     );
   }
-}
-
-/**
- * Whether Filter set any of the run's sensitive fields to `[filtered]` when the run ended. A run without a list was
- * never filtered, whatever its values read.
- */
-function holdsFilteredValues({
-  payload,
-  overrides,
-  sensitiveFields,
-}: Pick<NotificationEntity, 'payload' | 'overrides' | 'sensitiveFields'>): boolean {
-  if (!sensitiveFields?.length) {
-    return false;
-  }
-
-  return listFilteredFields({ payload, overrides }, createSensitiveFieldMatcher(sensitiveFields)).length > 0;
 }
 
 /** Rebuilds the trigger context from the run's `type:id` keys; the context data is not stored on the run. */

@@ -3,13 +3,13 @@ import { FeatureFlagsService, getFilterSensitiveFields, InMemoryLRUCacheService 
 import { CommunityOrganizationRepository, EnvironmentRepository } from '@novu/dal';
 import { createSensitiveFieldMatcher, SensitiveFieldMatcher, UserSessionData } from '@novu/shared';
 
-type FilterScope = { organizationId: string; environmentId: string; userId?: string };
-
 /**
- * The words Filter uses right now (`getFilterSensitiveFields`), as a matcher for the request logs the API writes and
- * reads: undefined outside Production, with Filter off, for an empty list and in Community. Organizations without
- * Data privacy pay no read; the others one cached read. A failed read rejects, so a caller never takes it for "no
- * words" and stores values unfiltered.
+ * The words Filter uses right now (`getFilterSensitiveFields`), as a matcher for the request logs and request traces
+ * the API writes and reads: undefined outside Production, with Filter off, for an empty list and in Community.
+ * Organizations without Data privacy pay only an in-memory flag check; the others a cached environment and
+ * organization read. Read for the organization, never a member: storing values filtered is the organization's policy,
+ * so a write and a read of the same row always agree. A failed read rejects, so a caller never takes it for "no words"
+ * and stores values unfiltered.
  */
 @Injectable()
 export class RequestLogSensitiveFields {
@@ -26,14 +26,15 @@ export class RequestLogSensitiveFields {
       return undefined;
     }
 
-    return this.forEnvironment({
-      organizationId: user.organizationId,
-      environmentId: user.environmentId,
-      userId: user._id,
-    });
+    return this.forEnvironment({ organizationId: user.organizationId, environmentId: user.environmentId });
   }
 
-  async forEnvironment(scope: FilterScope): Promise<SensitiveFieldMatcher | undefined> {
+  async forEnvironment({
+    organizationId,
+    environmentId,
+  }: Pick<Parameters<typeof getFilterSensitiveFields>[1], 'organizationId' | 'environmentId'>): Promise<
+    SensitiveFieldMatcher | undefined
+  > {
     const words = await getFilterSensitiveFields(
       {
         featureFlagsService: this.featureFlagsService,
@@ -41,7 +42,7 @@ export class RequestLogSensitiveFields {
         environmentRepository: this.environmentRepository,
         inMemoryLRUCacheService: this.inMemoryLRUCacheService,
       },
-      scope
+      { organizationId, environmentId }
     );
 
     return words ? createSensitiveFieldMatcher(words) : undefined;

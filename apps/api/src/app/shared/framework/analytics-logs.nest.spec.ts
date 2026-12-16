@@ -742,6 +742,7 @@ describe('Request logs in a Nest app', () => {
       expect(await call('GET', 'v1/subscribers/sub-1', headers)).to.equal(200);
 
       expect(await storedRows()).to.deep.equal([]);
+      expect(requestLogSensitiveFields.forSession.callCount).to.equal(3);
     });
   });
 

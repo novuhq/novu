@@ -75,7 +75,7 @@ export class AnalyticsLogsInterceptor implements NestInterceptor {
         const duration = Date.now() - start;
 
         try {
-          // Read after the response, like the write. A failed read rejects, so no row is stored unfiltered.
+          // Read beside the response without holding it, like the write. A failed read rejects: no row, never unfiltered.
           const matcher = await this.requestLogSensitiveFields.forSession(user);
           const basicLog = buildLog(req, res.statusCode, data, user, duration, matcher);
           if (!basicLog) {

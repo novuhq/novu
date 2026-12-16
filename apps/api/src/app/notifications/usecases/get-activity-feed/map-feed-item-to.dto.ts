@@ -5,7 +5,6 @@ import {
   OnlineInLastFilterPartDto,
   PreviousStepFilterPartDto,
   RealtimeOnlineFilterPartDto,
-  RedactionNoteDto,
   StepFilterDto,
   TenantFilterPartDto,
   WebhookFilterPartDto,
@@ -20,7 +19,6 @@ import {
   TemplateFeedItem,
 } from '@novu/dal';
 import {
-  createSensitiveFieldMatcher,
   DigestTypeEnum,
   FilterParts,
   FilterPartTypeEnum,
@@ -32,7 +30,7 @@ import {
   StepTypeEnum,
 } from '@novu/shared';
 import { MessageTemplateDto } from '../../../shared/dtos/message.template.dto';
-import { listFilteredFields, toFilteredNote } from '../../../shared/utils/filtered-fields';
+import { listRunFilteredFields, toFilteredNote } from '../../../shared/utils/filtered-fields';
 import {
   ActivityNotificationExecutionDetailResponseDto,
   ActivityNotificationJobResponseDto,
@@ -72,6 +70,8 @@ export function mapFeedItemToDto(
   entity: NotificationFeedItemEntity,
   { includeRawTraces = false }: MapFeedItemOptions = {}
 ): ActivityNotificationResponseDto {
+  const jobs = entity.jobs.map((job) => mapJobToDto(job, entity, includeRawTraces));
+
   return {
     _digestedNotificationId: entity._digestedNotificationId,
     _environmentId: entity._environmentId,
@@ -85,7 +85,7 @@ export function mapFeedItemToDto(
     })),
     channels: entity.channels,
     createdAt: entity.createdAt,
-    jobs: entity.jobs.map((job) => mapJobToDto(job, entity, includeRawTraces)),
+    jobs,
     tags: entity.tags,
     transactionId: entity.transactionId,
     updatedAt: entity.updatedAt,
@@ -99,21 +99,15 @@ export function mapFeedItemToDto(
     severity: entity.severity ?? SeverityLevelEnum.NONE,
     critical: entity.critical,
     contextKeys: entity.contextKeys,
-    redaction: getFilteredNote(entity),
+    redaction: toFilteredNote(
+      listRunFilteredFields({
+        payload: entity.payload,
+        overrides: entity.overrides,
+        sensitiveFields: entity.sensitiveFields,
+        jobs,
+      })
+    ),
   };
-}
-
-/** The run's payload and override values Filter replaced when it ended, found with the run's own words. */
-function getFilteredNote({
-  payload,
-  overrides,
-  sensitiveFields,
-}: NotificationFeedItemEntity): RedactionNoteDto | undefined {
-  if (!sensitiveFields?.length) {
-    return undefined;
-  }
-
-  return toFilteredNote(listFilteredFields({ payload, overrides }, createSensitiveFieldMatcher(sensitiveFields)));
 }
 
 function isNestedStepFilter(child: FilterParts | StepFilter): child is StepFilter {
