@@ -148,7 +148,7 @@ export class CreateNotificationJobs {
         environmentRepository: this.environmentRepository,
         inMemoryLRUCacheService: this.inMemoryLRUCacheService,
       },
-      { organizationId: command.organizationId, environmentId: command.environmentId, userId: command.userId }
+      { organizationId: command.organizationId, environmentId: command.environmentId }
     );
 
     const notification = await this.notificationRepository.create({

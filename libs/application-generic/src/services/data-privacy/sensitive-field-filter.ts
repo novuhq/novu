@@ -1,4 +1,4 @@
-import { type FactoryProvider, Logger } from '@nestjs/common';
+import type { FactoryProvider } from '@nestjs/common';
 import { ConversationActivityRepository, JobRepository, NotificationRepository } from '@novu/dal';
 import { SENSITIVE_FIELD_FILTER } from '../../utils/constants';
 
@@ -54,7 +54,7 @@ export const sensitiveFieldFilterProvider: FactoryProvider<ISensitiveFieldFilter
     conversationActivityRepository: ConversationActivityRepository
   ): ISensitiveFieldFilter =>
     createSensitiveFieldFilter(
-      isEnterprise() ? loadEnterprisePackage() : undefined,
+      loadEnterprisePackage,
       notificationRepository,
       jobRepository,
       conversationActivityRepository
@@ -63,27 +63,25 @@ export const sensitiveFieldFilterProvider: FactoryProvider<ISensitiveFieldFilter
 };
 
 /**
- * The Enterprise package's filter, built with the repositories, or the no-op without the package. A package that
- * doesn't export the filter also gets the no-op, and logs an error, since sensitive fields then stay as they are.
+ * Under `NOVU_ENTERPRISE` or `CI_EE_TEST`, the Enterprise package's filter built with the repositories; otherwise the
+ * no-op, and the package is never loaded. Under Enterprise a package without the filter throws: the monorepo and
+ * `.source` are out of step, and a no-op would keep the real values of runs that show them as filtered.
  */
 export function createSensitiveFieldFilter(
-  enterprisePackage: EnterpriseSensitiveFieldFilterPackage | undefined,
+  loadEnterprisePackage: () => EnterpriseSensitiveFieldFilterPackage,
   notificationRepository: NotificationRepository,
   jobRepository: JobRepository,
   conversationActivityRepository: ConversationActivityRepository
 ): ISensitiveFieldFilter {
-  if (!enterprisePackage) {
+  if (!isEnterprise()) {
     return new NoopSensitiveFieldFilter();
   }
 
-  const { SensitiveFieldFilterService } = enterprisePackage;
+  const { SensitiveFieldFilterService } = loadEnterprisePackage();
   if (!SensitiveFieldFilterService) {
-    Logger.error(
-      '@novu/ee-shared-services does not export SensitiveFieldFilterService, so sensitive fields are not filtered',
-      'EnterpriseProvider'
+    throw new Error(
+      '@novu/ee-shared-services does not export SensitiveFieldFilterService: update the .source submodule and rebuild it'
     );
-
-    return new NoopSensitiveFieldFilter();
   }
 
   return new SensitiveFieldFilterService(notificationRepository, jobRepository, conversationActivityRepository);

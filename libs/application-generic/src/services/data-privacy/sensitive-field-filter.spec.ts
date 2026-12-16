@@ -3,6 +3,7 @@ import { ConversationActivityRepository, JobRepository, NotificationRepository }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createSensitiveFieldFilter,
+  type EnterpriseSensitiveFieldFilterPackage,
   type ISensitiveFieldFilter,
   NoopSensitiveFieldFilter,
   SENSITIVE_FIELD_FILTER,
@@ -73,32 +74,37 @@ describe('sensitiveFieldFilterProvider', () => {
 });
 
 describe('createSensitiveFieldFilter', () => {
-  it('builds the Enterprise filter with the repositories in inject order', () => {
-    const filter = createSensitiveFieldFilter(
-      { SensitiveFieldFilterService: FakeEnterpriseFilter },
+  const create = (loadEnterprisePackage: () => EnterpriseSensitiveFieldFilterPackage) =>
+    createSensitiveFieldFilter(
+      loadEnterprisePackage,
       notificationRepository,
       jobRepository,
       conversationActivityRepository
     );
 
-    expect(filter).toBeInstanceOf(FakeEnterpriseFilter);
-    expect(filter).toMatchObject({
-      repositories: [notificationRepository, jobRepository, conversationActivityRepository],
+  for (const flag of ['NOVU_ENTERPRISE', 'CI_EE_TEST']) {
+    it(`builds the Enterprise filter with the repositories in inject order under ${flag}`, () => {
+      process.env[flag] = 'true';
+
+      const filter = create(() => ({ SensitiveFieldFilterService: FakeEnterpriseFilter }));
+
+      expect(filter).toBeInstanceOf(FakeEnterpriseFilter);
+      expect(filter).toMatchObject({
+        repositories: [notificationRepository, jobRepository, conversationActivityRepository],
+      });
     });
+  }
+
+  it('is the no-op in Community, without loading the Enterprise package', () => {
+    const loadEnterprisePackage = vi.fn(() => ({ SensitiveFieldFilterService: FakeEnterpriseFilter }));
+
+    expect(create(loadEnterprisePackage)).toBeInstanceOf(NoopSensitiveFieldFilter);
+    expect(loadEnterprisePackage).not.toHaveBeenCalled();
   });
 
-  it('is the no-op without the Enterprise package', () => {
-    expect(
-      createSensitiveFieldFilter(undefined, notificationRepository, jobRepository, conversationActivityRepository)
-    ).toBeInstanceOf(NoopSensitiveFieldFilter);
-  });
+  it('throws under Enterprise when the Enterprise package does not export the filter', () => {
+    process.env.NOVU_ENTERPRISE = 'true';
 
-  it('is the no-op when the Enterprise package does not export the filter, and logs an error', () => {
-    const logError = vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
-
-    expect(
-      createSensitiveFieldFilter({}, notificationRepository, jobRepository, conversationActivityRepository)
-    ).toBeInstanceOf(NoopSensitiveFieldFilter);
-    expect(logError).toHaveBeenCalledOnce();
+    expect(() => create(() => ({}))).toThrow('@novu/ee-shared-services does not export SensitiveFieldFilterService');
   });
 });
