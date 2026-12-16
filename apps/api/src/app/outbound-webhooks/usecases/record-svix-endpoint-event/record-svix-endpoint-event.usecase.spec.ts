@@ -417,6 +417,31 @@ describe('RecordSvixEndpointEvent', () => {
     expect(stored.has('audit_webhooks:endpoint_state:ep_1')).to.equal(false);
   });
 
+  it('names an endpoint by its URL without the parts that can hold a key, and records none of them', async () => {
+    endpoint.url = 'https://siem:pw@http-intake.logs.datadoghq.eu/api/v2/logs?dd-api-key=first';
+    await send('endpoint.created');
+    endpoint.url = 'https://siem:pw@http-intake.logs.datadoghq.eu/api/v2/logs?dd-api-key=second';
+    await send('endpoint.updated');
+    await send('endpoint.deleted');
+
+    expect(actions()).to.deep.equal([
+      AuditActionEnum.WEBHOOK_ENDPOINT_CREATED,
+      AuditActionEnum.WEBHOOK_ENDPOINT_UPDATED,
+      AuditActionEnum.WEBHOOK_ENDPOINT_DELETED,
+    ]);
+    expect(recorded().map((report) => report.resource.name)).to.deep.equal([
+      'https://http-intake.logs.datadoghq.eu/api/v2/logs',
+      'https://http-intake.logs.datadoghq.eu/api/v2/logs',
+      'https://http-intake.logs.datadoghq.eu/api/v2/logs',
+    ]);
+    // Only the key changed: the update says the URL changed, and the recorder keeps no values of a secret field.
+    expect(recorded()[1]).to.deep.include({ secretFields: ['url'] });
+
+    const remembered = [...stored.entries()].filter(([key]) => key.startsWith('audit_webhooks:svix_message:'));
+    expect(remembered).to.have.length(3);
+    expect(JSON.stringify(recorded()) + JSON.stringify(remembered)).not.to.match(/dd-api-key|first|second|siem|pw@/);
+  });
+
   it('keeps the secret itself out of the cache', async () => {
     await created();
 
