@@ -446,4 +446,25 @@ describe('GetRequestResponseDtoRedactor', () => {
 
     expect(JSON.parse(redacted.traces[0].rawData as string)).to.deep.equal({ otp: H, step: 'email' });
   });
+
+  it("hides the email address and phone number a provider quotes in a trace's title and message", () => {
+    const quoting = {
+      ...traces[1],
+      title: 'Message bounced for jane@acme.com',
+      message: "The 'To' number +14155550123 is not a valid phone number.",
+    };
+
+    const redacted = GetRequestResponseDtoRedactor.redact(
+      { request: requestLog(), traces: [quoting] },
+      SUBSCRIBER_ONLY
+    );
+    const kept = GetRequestResponseDtoRedactor.redact({ request: requestLog(), traces: [quoting] }, PAYLOADS_ALL_ONLY);
+
+    expect(redacted.traces[0]).to.deep.include({
+      title: `Message bounced for ${H}`,
+      message: `The 'To' number ${H} is not a valid phone number.`,
+    });
+    expect(redacted.redaction?.hidden).to.include.members(['traces.0.title', 'traces.0.message']);
+    expect(kept.traces[0]).to.deep.include({ title: quoting.title, message: quoting.message });
+  });
 });

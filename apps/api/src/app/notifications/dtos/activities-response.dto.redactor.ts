@@ -1,4 +1,10 @@
-import { arrayOf, defineRedactor, listOf, TriggerRecipientsRedactor } from '@novu/application-generic';
+import {
+  arrayOf,
+  defineRedactor,
+  listOf,
+  maskContactDetails,
+  TriggerRecipientsRedactor,
+} from '@novu/application-generic';
 import { DataClassEnum } from '@novu/shared';
 import {
   ActivitiesResponseDto,
@@ -44,7 +50,7 @@ const ActivityNotificationExecutionDetailResponseDtoRedactor =
       _id: 'visible',
       createdAt: 'visible',
       status: 'visible',
-      detail: 'visible',
+      detail: maskContactDetails,
       isRetry: 'visible',
       isTest: 'visible',
       providerId: 'visible',

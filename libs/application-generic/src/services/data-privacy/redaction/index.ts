@@ -1,4 +1,5 @@
 export { REDACTION_SERVICE } from '../../../utils/constants';
+export * from './contact-details.rule';
 export {
   assertHiddenValuesRestored,
   assertNoHiddenValues,
