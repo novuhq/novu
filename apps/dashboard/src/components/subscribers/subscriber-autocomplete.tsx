@@ -1,13 +1,20 @@
-import { ISubscriberResponseDto } from '@novu/shared';
+import { ISubscriberResponseDto, isHiddenValue } from '@novu/shared';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IconType } from 'react-icons';
 import { RiSearchLine } from 'react-icons/ri';
+import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
+import { HIDDEN_SEARCH_TOOLTIP } from '@/components/data-privacy/hidden-data-copy';
+import { HiddenValue } from '@/components/data-privacy/hidden-value';
+import { DataPrivacyTooltipContent } from '@/components/settings/data-privacy-info';
 import { cn } from '@/utils/ui';
 import { Autocomplete, AutocompleteItem } from '../primitives/autocomplete';
 import { Avatar, AvatarFallback, AvatarImage } from '../primitives/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../primitives/select';
+import { Tooltip, TooltipTrigger } from '../primitives/tooltip';
+import { useIsSubscriberProfileHidden } from './hooks/use-is-subscriber-profile-hidden';
 import { SearchField, useSubscriberSearch } from './hooks/use-subscriber-search';
+import { isSubscriberProfileHidden } from './utils';
 
 interface SubscriberAutocompleteItem extends AutocompleteItem, ISubscriberResponseDto {
   id: string;
@@ -49,8 +56,10 @@ export function SubscriberAutocomplete({
   const [isSelectOpen, setIsSelectOpen] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
 
+  // Hide refuses searching hidden values for the member, so the field stays on the subscriber ID.
+  const isSearchLocked = useIsSubscriberProfileHidden();
   // Use external search field if provided, otherwise use internal state
-  const searchField = externalSearchField || internalSearchField;
+  const searchField = isSearchLocked ? 'subscriberId' : externalSearchField || internalSearchField;
 
   // Get search results
   const { subscribers, isLoading, hasSearched } = useSubscriberSearch(value, searchField);
@@ -132,8 +141,27 @@ export function SubscriberAutocomplete({
   };
 
   // Field selector component - memoized to prevent re-renders
-  const FieldSelector = useMemo(
-    () => (
+  const FieldSelector = useMemo(() => {
+    const selectTrigger = (
+      <SelectTrigger
+        className={cn(
+          'border-stroke-soft bg-bg-weak min-w-[110px] rounded-r-none border-r-0',
+          size === 'xs' && 'h-8 px-2 text-xs',
+          size === 'sm' && 'h-9 px-3 text-sm',
+          size === 'md' && 'h-10 px-3 text-base',
+          // Locked on the subscriber ID, it reads as a label rather than a disabled control.
+          isSearchLocked && 'disabled:pointer-events-none disabled:cursor-default disabled:opacity-100'
+        )}
+        onMouseDown={(e) => {
+          // Prevent blur on the input when clicking the trigger
+          e.preventDefault();
+        }}
+      >
+        <SelectValue placeholder="Field" />
+      </SelectTrigger>
+    );
+
+    return (
       <AnimatePresence mode="wait">
         {isSelectOpen && (
           <motion.div
@@ -143,21 +171,23 @@ export function SubscriberAutocomplete({
             transition={{ duration: 0.3, ease: 'easeInOut' }}
             className="flex items-stretch overflow-hidden"
           >
-            <Select value={searchField} onValueChange={handleSearchFieldChange} onOpenChange={handleSelectOpenChange}>
-              <SelectTrigger
-                className={cn(
-                  'border-stroke-soft bg-bg-weak min-w-[110px] rounded-r-none border-r-0',
-                  size === 'xs' && 'h-8 px-2 text-xs',
-                  size === 'sm' && 'h-9 px-3 text-sm',
-                  size === 'md' && 'h-10 px-3 text-base'
-                )}
-                onMouseDown={(e) => {
-                  // Prevent blur on the input when clicking the trigger
-                  e.preventDefault();
-                }}
-              >
-                <SelectValue placeholder="Field" />
-              </SelectTrigger>
+            <Select
+              value={searchField}
+              onValueChange={handleSearchFieldChange}
+              onOpenChange={handleSelectOpenChange}
+              disabled={isSearchLocked}
+            >
+              {isSearchLocked ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    {/* The tooltip listens here: the disabled trigger takes no pointer events. */}
+                    <span className="flex">{selectTrigger}</span>
+                  </TooltipTrigger>
+                  <DataPrivacyTooltipContent>{HIDDEN_SEARCH_TOOLTIP.subscriber}</DataPrivacyTooltipContent>
+                </Tooltip>
+              ) : (
+                selectTrigger
+              )}
               <SelectContent
                 onCloseAutoFocus={(e) => {
                   e.preventDefault();
@@ -181,9 +211,8 @@ export function SubscriberAutocomplete({
           </motion.div>
         )}
       </AnimatePresence>
-    ),
-    [searchField, isSelectOpen, size, handleSearchFieldChange, handleSelectOpenChange]
-  );
+    );
+  }, [searchField, isSelectOpen, size, handleSearchFieldChange, handleSelectOpenChange, isSearchLocked]);
 
   // Convert subscribers to autocomplete items
   const subscriberItems: SubscriberAutocompleteItem[] = subscribers.map((subscriber) => ({
@@ -216,17 +245,29 @@ export function SubscriberAutocomplete({
       onSubmit={onSubmit}
       renderItem={(item) => {
         const subscriber = item as SubscriberAutocompleteItem;
+        const isProfileHidden = isSubscriberProfileHidden(subscriber);
+
         return (
           <div className="flex items-center gap-2">
-            <Avatar className={cn('h-8 w-8', size === 'xs' && 'h-6 w-6')}>
-              {subscriber.avatar && <AvatarImage src={subscriber.avatar} />}
-              <AvatarFallback>{`${subscriber.firstName?.[0] || ''}${subscriber.lastName?.[0] || ''}`}</AvatarFallback>
-            </Avatar>
+            {isProfileHidden ? (
+              <HiddenAvatar className={cn(size === 'xs' && 'size-6')} />
+            ) : (
+              <Avatar className={cn('h-8 w-8', size === 'xs' && 'h-6 w-6')}>
+                {subscriber.avatar && <AvatarImage src={subscriber.avatar} />}
+                <AvatarFallback>{`${subscriber.firstName?.[0] || ''}${subscriber.lastName?.[0] || ''}`}</AvatarFallback>
+              </Avatar>
+            )}
             <div className="flex flex-col items-start">
-              <span className="text-sm font-medium">
-                {subscriber.firstName || ''} {subscriber.lastName || ''}
+              {isProfileHidden ? (
+                <HiddenValue />
+              ) : (
+                <span className="text-sm font-medium">
+                  {subscriber.firstName || ''} {subscriber.lastName || ''}
+                </span>
+              )}
+              <span className="text-foreground-400 text-xs">
+                {(!isHiddenValue(subscriber.email) && subscriber.email) || subscriber.subscriberId}
               </span>
-              <span className="text-foreground-400 text-xs">{subscriber.email || subscriber.subscriberId}</span>
             </div>
           </div>
         );
