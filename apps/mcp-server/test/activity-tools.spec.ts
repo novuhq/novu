@@ -35,34 +35,45 @@ const path =
 	(url) =>
 		url.pathname === pathname ? { body, status } : undefined;
 
-function run(overrides: Json = {}): Json {
+const RUN_ID = "6750a1b2c3d4e5f607182930";
+
+/** One notification of `/v1/notifications`, which the tools call a workflow run. */
+function notification(overrides: Json = {}): Json {
 	return {
+		_environmentId: "env-1",
+		_id: RUN_ID,
+		_organizationId: "org-1",
+		_subscriberId: "internal-1",
+		_templateId: WORKFLOW_DB_ID,
 		createdAt: "2026-11-20T10:00:00.000Z",
-		deliveryLifecycleDetail: "preference",
-		deliveryLifecycleStatus: "skipped",
-		environmentId: "env-1",
-		id: "run-1",
-		internalSubscriberId: "internal-1",
-		organizationId: "org-1",
+		jobs: [job()],
 		payload: { resetUrl: "https://example.com/secret-link" },
-		status: "completed",
-		steps: [
-			{
-				id: "s1",
-				providerId: "sendgrid",
-				status: "skipped",
-				stepId: "email-step",
-				stepRunId: "sr1",
-				stepType: "email",
-			},
-		],
-		subscriberId: "user_123",
+		subscriber: { _id: "internal-1", email: "user@example.com", subscriberId: "user_123" },
+		template: {
+			_id: WORKFLOW_DB_ID,
+			name: "Password reset",
+			triggers: [{ identifier: "password-reset", type: "event", variables: [] }],
+		},
 		transactionId: "txn-1",
-		triggerIdentifier: "password-reset",
-		workflowId: WORKFLOW_DB_ID,
-		workflowName: "Password reset",
 		...overrides,
 	};
+}
+
+function job(overrides: Json = {}): Json {
+	return {
+		_id: "job-1",
+		executionDetails: [],
+		payload: { resetUrl: "https://example.com/secret-link" },
+		providerId: "sendgrid",
+		status: "skipped",
+		step: { _id: "step-db-1", active: true, filters: [], name: "Email", stepId: "email-step" },
+		type: "email",
+		...overrides,
+	};
+}
+
+function page(data: Json[], hasMore = false, pageIndex = 0, pageSize = 10): Json {
+	return { data, hasMore, page: pageIndex, pageSize };
 }
 
 function requestRow(overrides: Json = {}): Json {
@@ -119,48 +130,52 @@ describe("get_workflow_runs", () => {
 		vi.unstubAllGlobals();
 	});
 
-	it("resolves a trigger identifier to the workflow _id and echoes the resolved filters", async () => {
+	it("lists notifications, resolving a trigger identifier to the workflow _id, and echoes the resolved filters", async () => {
 		const api = fakeApi(
 			path("/v2/workflows/password-reset", {
 				data: { _id: WORKFLOW_DB_ID, name: "Password reset", workflowId: "password-reset" },
 			}),
-			path("/v1/activity/workflow-runs", { data: [run()], next: "cursor-2", previous: null }),
+			path("/v1/notifications", page([notification()])),
 		);
 
 		const result = output(
 			await callTool(await client(), "get_workflow_runs", {
 				createdAfter: "2026-11-01",
-				statuses: ["completed", "error"],
 				subscriberId: "user_123",
 				workflowId: "password-reset",
 			}),
 		);
 
 		const query = api.urls[1].searchParams;
-		expect(query.getAll("workflowIds")).toEqual([WORKFLOW_DB_ID]);
+		expect(api.urls[1].pathname).toBe("/v1/notifications");
+		expect(query.getAll("templates")).toEqual([WORKFLOW_DB_ID]);
 		expect(query.getAll("subscriberIds")).toEqual(["user_123"]);
-		expect(query.getAll("statuses")).toEqual(["completed", "error"]);
-		expect(query.get("createdGte")).toBe("2026-11-01");
+		expect(query.get("after")).toBe("2026-11-01");
 		expect(query.get("limit")).toBe("10");
+		expect(query.get("page")).toBe("0");
 		expect(result).toEqual({
 			dashboardPath: expect.stringMatching(/^\/activity\/workflow-runs\?/),
 			filters: {
 				createdAfter: "2026-11-01",
-				statuses: ["completed", "error"],
 				subscriberId: "user_123",
 				workflowId: WORKFLOW_DB_ID,
 				workflowIdentifier: "password-reset",
 			},
-			next: "cursor-2",
+			next: null,
 			runs: [
 				{
 					createdAt: "2026-11-20T10:00:00.000Z",
-					dashboardPath: "/activity/workflow-runs?activityItemId=run-1",
-					deliveryLifecycleDetail: "preference",
-					deliveryLifecycleStatus: "skipped",
-					id: "run-1",
+					dashboardPath: `/activity/workflow-runs?activityItemId=${RUN_ID}`,
+					id: RUN_ID,
 					status: "completed",
-					steps: [{ status: "skipped", stepId: "email-step", stepType: "email" }],
+					steps: [
+						{
+							status: "skipped",
+							stepId: "email-step",
+							stepName: "Email",
+							stepType: "email",
+						},
+					],
 					subscriberDashboardPath: "/subscribers/user_123",
 					subscriberId: "user_123",
 					transactionId: "txn-1",
@@ -170,6 +185,7 @@ describe("get_workflow_runs", () => {
 				},
 			],
 		});
+		expect(JSON.stringify(result)).not.toContain("secret-link");
 	});
 
 	it("links to the runs page with the workflow _id, never the trigger identifier", async () => {
@@ -177,7 +193,7 @@ describe("get_workflow_runs", () => {
 			path("/v2/workflows/password-reset", {
 				data: { _id: WORKFLOW_DB_ID, workflowId: "password-reset" },
 			}),
-			path("/v1/activity/workflow-runs", { data: [], next: null }),
+			path("/v1/notifications", page([])),
 		);
 
 		const result = output(
@@ -203,25 +219,36 @@ describe("get_workflow_runs", () => {
 		});
 	});
 
-	it("filters and links by severity, context and subscription, as the page does", async () => {
-		const api = fakeApi(path("/v1/activity/workflow-runs", { data: [], next: null }));
+	it("filters and links by severity, context, subscription, topic and transaction, as the page does", async () => {
+		const api = fakeApi(path("/v1/notifications", page([])));
 
 		const result = output(
 			await callTool(await client(), "get_workflow_runs", {
 				contextKeys: ["tenant:acme", "region:eu"],
+				createdBefore: "2026-11-30",
 				severity: ["high", "none"],
 				subscriptionId: "sub_1",
+				topicKey: "news",
+				transactionId: "txn-1",
 			}),
 		);
 
 		const query = api.urls[0].searchParams;
-		expect(query.getAll("contextKeys")).toEqual(["tenant:acme", "region:eu"]);
+		// The API matches contexts exactly, so the tool keeps runs with all of them itself.
+		expect(query.has("contextKeys")).toBe(false);
+		expect(query.get("limit")).toBe("50");
 		expect(query.getAll("severity")).toEqual(["high", "none"]);
 		expect(query.get("subscriptionId")).toBe("sub_1");
+		expect(query.get("topicKey")).toBe("news");
+		expect(query.getAll("transactionId")).toEqual(["txn-1"]);
+		expect(query.get("before")).toBe("2026-11-30");
 		expect(result.filters).toEqual({
 			contextKeys: ["tenant:acme", "region:eu"],
+			createdBefore: "2026-11-30",
 			severity: ["high", "none"],
 			subscriptionId: "sub_1",
+			topicKey: "news",
+			transactionId: "txn-1",
 		});
 
 		const link = new URL(result.dashboardPath, "https://dashboard.test");
@@ -230,8 +257,37 @@ describe("get_workflow_runs", () => {
 		expect(link.searchParams.get("subscriptionId")).toBe("sub_1");
 	});
 
+	it("keeps runs with all of the contexts asked for, also when they have more", async () => {
+		fakeApi(
+			path(
+				"/v1/notifications",
+				page([
+					notification({ _id: "6750a1b2c3d4e5f607182941", contextKeys: ["tenant:acme"] }),
+					notification({
+						_id: "6750a1b2c3d4e5f607182942",
+						contextKeys: ["region:eu", "tenant:acme"],
+					}),
+					notification({
+						_id: "6750a1b2c3d4e5f607182943",
+						contextKeys: ["tenant:other"],
+					}),
+					notification({ _id: "6750a1b2c3d4e5f607182944" }),
+				]),
+			),
+		);
+
+		const result = output(
+			await callTool(await client(), "get_workflow_runs", { contextKeys: ["tenant:acme"] }),
+		);
+
+		expect(result.runs.map((run: Json) => run.id)).toEqual([
+			"6750a1b2c3d4e5f607182941",
+			"6750a1b2c3d4e5f607182942",
+		]);
+	});
+
 	it("filters and links runs without a context, and runs with a tool step", async () => {
-		const api = fakeApi(path("/v1/activity/workflow-runs", { data: [], next: null }));
+		const api = fakeApi(path("/v1/notifications", page([])));
 
 		const result = output(
 			await callTool(await client(), "get_workflow_runs", {
@@ -251,16 +307,147 @@ describe("get_workflow_runs", () => {
 	});
 
 	it("uses a database _id as is, so runs of a deleted workflow stay reachable", async () => {
-		const api = fakeApi(path("/v1/activity/workflow-runs", { data: [run()], next: null }));
+		const api = fakeApi(path("/v1/notifications", page([notification()])));
 
 		await callTool(await client(), "get_workflow_runs", { workflowId: WORKFLOW_DB_ID });
 
 		expect(api.urls).toHaveLength(1);
-		expect(api.urls[0].searchParams.getAll("workflowIds")).toEqual([WORKFLOW_DB_ID]);
+		expect(api.urls[0].searchParams.getAll("templates")).toEqual([WORKFLOW_DB_ID]);
+	});
+
+	it("derives each run's status from its steps and leaves out the trigger", async () => {
+		fakeApi(
+			path(
+				"/v1/notifications",
+				page([
+					notification({
+						_id: "6750a1b2c3d4e5f607182931",
+						jobs: [
+							job({ status: "completed", type: "trigger" }),
+							job({ status: "completed" }),
+							job({ _id: "job-2", status: "delayed", type: "digest" }),
+						],
+					}),
+					notification({
+						_id: "6750a1b2c3d4e5f607182932",
+						jobs: [
+							job({ status: "failed" }),
+							job({ _id: "job-2", status: "canceled" }),
+						],
+					}),
+					notification({
+						_id: "6750a1b2c3d4e5f607182933",
+						jobs: [
+							job({ status: "completed" }),
+							job({ _id: "job-2", status: "merged" }),
+						],
+					}),
+				]),
+			),
+		);
+
+		const result = output(await callTool(await client(), "get_workflow_runs", {}));
+
+		expect(result.runs.map((run: Json) => run.status)).toEqual([
+			"processing",
+			"error",
+			"completed",
+		]);
+		expect(result.runs[0].steps.map((step: Json) => step.stepType)).toEqual([
+			"email",
+			"digest",
+		]);
+	});
+
+	it("returns next as a cursor for the following page, ending where the first page ended", async () => {
+		vi.useFakeTimers({ now: new Date("2026-12-15T10:00:00.000Z"), toFake: ["Date"] });
+		const api = fakeApi(
+			path("/v1/notifications", page([notification(), notification()], true, 0, 2)),
+		);
+
+		const first = output(await callTool(await client(), "get_workflow_runs", { limit: 2 }));
+		expect(api.urls[0].searchParams.get("before")).toBe("2026-12-15T10:00:00.000Z");
+		expect(first.next).toBe(`2.1.0.${Date.parse("2026-12-15T10:00:00.000Z")}`);
+		expect(api.urls).toHaveLength(1);
+
+		// Runs created since the first page don't shift the next one.
+		vi.setSystemTime(new Date("2026-12-15T10:05:00.000Z"));
+		await callTool(await client(), "get_workflow_runs", { cursor: first.next, limit: 2 });
+		vi.useRealTimers();
+
+		expect(api.urls[1].searchParams.get("page")).toBe("1");
+		expect(api.urls[1].searchParams.get("limit")).toBe("2");
+		expect(api.urls[1].searchParams.get("before")).toBe("2026-12-15T10:00:00.000Z");
+	});
+
+	it("filters by status in pages of 50, resuming inside a page from its cursor", async () => {
+		const queued = notification({ jobs: [job({ status: "queued" })] });
+		const failedA = notification({
+			_id: "6750a1b2c3d4e5f60718293a",
+			jobs: [job({ status: "failed" })],
+		});
+		const completed = notification({ jobs: [job({ status: "completed" })] });
+		const failedB = notification({
+			_id: "6750a1b2c3d4e5f60718293b",
+			jobs: [job({ status: "failed" })],
+		});
+		const api = fakeApi(path("/v1/notifications", page([queued, failedA, completed, failedB])));
+
+		const first = output(
+			await callTool(await client(), "get_workflow_runs", { limit: 1, statuses: ["error"] }),
+		);
+
+		expect(api.urls[0].searchParams.get("limit")).toBe("50");
+		expect(api.urls[0].searchParams.has("statuses")).toBe(false);
+		expect(first.runs.map((run: Json) => run.id)).toEqual(["6750a1b2c3d4e5f60718293a"]);
+		expect(first.next).toMatch(/^50\.0\.2\.\d+$/);
+
+		const second = output(
+			await callTool(await client(), "get_workflow_runs", {
+				cursor: first.next,
+				limit: 1,
+				statuses: ["error"],
+			}),
+		);
+
+		expect(api.urls[1].searchParams.get("page")).toBe("0");
+		expect(second.runs.map((run: Json) => run.id)).toEqual(["6750a1b2c3d4e5f60718293b"]);
+		expect(second.next).toBeNull();
+	});
+
+	it("stops a status scan at 500 runs and says how to continue", async () => {
+		const completedPage = Array.from({ length: 50 }, () =>
+			notification({ jobs: [job({ status: "completed" })] }),
+		);
+		const api = fakeApi(path("/v1/notifications", page(completedPage, true, 0, 50)));
+
+		const result = output(
+			await callTool(await client(), "get_workflow_runs", { statuses: ["error"] }),
+		);
+
+		expect(api.urls).toHaveLength(10);
+		expect(result.runs).toEqual([]);
+		expect(result.next).toMatch(/^50\.10\.0\.\d+$/);
+		expect(result.note).toBe(
+			"Scanned 500 runs and stopped at the cap of 500. Pass next as cursor to scan older runs.",
+		);
+	});
+
+	it("explains a cursor it did not issue instead of listing", async () => {
+		const api = fakeApi();
+
+		const result = await callTool(await client(), "get_workflow_runs", {
+			cursor: "eyJjcmVhdGVkX2F0IjoiMjAyNiJ9",
+		});
+
+		expect(result.isError).toBe(true);
+		expect(result.structuredContent?.error).toMatchObject({ status: 400 });
+		expect(textOf(result)).toContain("without cursor");
+		expect(api.urls).toHaveLength(0);
 	});
 
 	it("says explicitly that no runs matched, and where to look next", async () => {
-		fakeApi(path("/v1/activity/workflow-runs", { data: [], next: null, previous: null }));
+		fakeApi(path("/v1/notifications", page([])));
 
 		const result = output(
 			await callTool(await client(), "get_workflow_runs", { subscriberId: "user_123" }),
@@ -291,10 +478,10 @@ describe("get_workflow_runs", () => {
 	it("searches from the start of the retention window when createdAfter is before it, and says so", async () => {
 		const api = fakeApi(
 			(url) =>
-				url.pathname === "/v1/activity/workflow-runs" && url.searchParams.has("createdGte")
+				url.pathname === "/v1/notifications" && url.searchParams.has("after")
 					? { body: { message: RANGE_EXCEEDS_RETENTION, statusCode: 402 }, status: 402 }
 					: undefined,
-			path("/v1/activity/workflow-runs", { data: [run()], next: null }),
+			path("/v1/notifications", page([notification()])),
 		);
 
 		const result = output(
@@ -312,18 +499,18 @@ describe("get_workflow_runs", () => {
 			`createdAfter 2025-01-01 is before your plan's activity retention window, so this searched from the start of the window instead. ${RANGE_EXCEEDS_RETENTION}`,
 		);
 		expect(api.urls).toHaveLength(2);
-		expect(api.urls[1].searchParams.has("createdGte")).toBe(false);
-		expect(api.urls[1].searchParams.get("createdLte")).toBe("2026-11-30");
+		expect(api.urls[1].searchParams.has("after")).toBe(false);
+		expect(api.urls[1].searchParams.get("before")).toBe("2026-11-30");
 		expect(api.urls[1].searchParams.get("subscriberIds")).toBe("user_123");
 	});
 
 	it("says no runs matched in the window it searched instead of a createdAfter before it", async () => {
 		fakeApi(
 			(url) =>
-				url.pathname === "/v1/activity/workflow-runs" && url.searchParams.has("createdGte")
+				url.pathname === "/v1/notifications" && url.searchParams.has("after")
 					? { body: { message: RANGE_EXCEEDS_RETENTION, statusCode: 402 }, status: 402 }
 					: undefined,
-			path("/v1/activity/workflow-runs", { data: [], next: null }),
+			path("/v1/notifications", page([])),
 		);
 
 		const result = output(
@@ -337,14 +524,14 @@ describe("get_workflow_runs", () => {
 	});
 
 	it("explains a date range wholly outside the plan's retention and what to send instead", async () => {
-		// Without createdGte the API starts at the window's start, after createdBefore, and refuses the range as reversed.
+		// Without after the API starts at the window's start, after createdBefore, and refuses the range as reversed.
 		const api = fakeApi(
 			(url) =>
-				url.pathname === "/v1/activity/workflow-runs" && url.searchParams.has("createdGte")
+				url.pathname === "/v1/notifications" && url.searchParams.has("after")
 					? { body: { message: RANGE_EXCEEDS_RETENTION, statusCode: 402 }, status: 402 }
 					: undefined,
 			path(
-				"/v1/activity/workflow-runs",
+				"/v1/notifications",
 				{
 					message:
 						"Invalid date range: start date (after) must be earlier than end date (before)",
@@ -370,11 +557,7 @@ describe("get_workflow_runs", () => {
 
 	it("doesn't list again when the date range outside retention has no createdAfter", async () => {
 		const api = fakeApi(
-			path(
-				"/v1/activity/workflow-runs",
-				{ message: RANGE_EXCEEDS_RETENTION, statusCode: 402 },
-				402,
-			),
+			path("/v1/notifications", { message: RANGE_EXCEEDS_RETENTION, statusCode: 402 }, 402),
 		);
 
 		const result = await callTool(await client(), "get_workflow_runs", {
@@ -404,6 +587,8 @@ describe("get_workflow_run", () => {
 		vi.unstubAllGlobals();
 	});
 
+	const RUN_PATH = `/v1/notifications/${RUN_ID}`;
+
 	const providerError = JSON.stringify({
 		config: {
 			headers: { Authorization: "Bearer SG.live-key" },
@@ -419,14 +604,10 @@ describe("get_workflow_run", () => {
 		},
 	});
 
-	const failedRun = run({
-		deliveryLifecycleDetail: undefined,
-		deliveryLifecycleStatus: "errored",
-		steps: [
-			{
-				createdAt: "2026-11-20T10:00:00.000Z",
-				errorCode: "send_message_failed",
-				errorMessage: "provider_error",
+	const failedRun = notification({
+		jobs: [
+			job({ _id: "job-0", status: "completed", type: "trigger" }),
+			job({
 				executionDetails: [
 					{
 						_id: "e1",
@@ -450,22 +631,17 @@ describe("get_workflow_run", () => {
 						status: "Failed",
 					},
 				],
-				providerId: "sendgrid",
 				status: "failed",
-				stepId: "email-step",
-				stepRunId: "sr1",
-				stepType: "email",
-			},
+			}),
 		],
 	});
 
 	it("reads a provider response only from failed and warning details, never the stored message", async () => {
 		fakeApi(
-			path("/v1/activity/workflow-runs/run-1", {
-				data: run({
-					steps: [
-						{
-							createdAt: "2026-11-20T10:00:00.000Z",
+			path(RUN_PATH, {
+				data: notification({
+					jobs: [
+						job({
 							executionDetails: [
 								{
 									_id: "e1",
@@ -476,9 +652,9 @@ describe("get_workflow_run", () => {
 								},
 							],
 							status: "completed",
-							stepId: "sms-step",
-							stepType: "sms",
-						},
+							step: { _id: "step-db-2", name: "SMS", stepId: "sms-step" },
+							type: "sms",
+						}),
 					],
 				}),
 			}),
@@ -486,7 +662,7 @@ describe("get_workflow_run", () => {
 		);
 
 		const result = output(
-			await callTool(await client(), "get_workflow_run", { workflowRunId: "run-1" }),
+			await callTool(await client(), "get_workflow_run", { workflowRunId: RUN_ID }),
 		);
 
 		expect(result.steps[0].executionDetails).toEqual([
@@ -497,7 +673,7 @@ describe("get_workflow_run", () => {
 
 	it("returns step errors, trimmed execution details and the trigger request", async () => {
 		const api = fakeApi(
-			path("/v1/activity/workflow-runs/run-1", { data: failedRun }),
+			path(RUN_PATH, { data: failedRun }),
 			path("/v1/activity/requests", {
 				// The API matches transactionId as a substring: txn-10 is another trigger.
 				data: [requestRow({ id: "req-10", transactionId: "txn-10" }), requestRow()],
@@ -508,17 +684,17 @@ describe("get_workflow_run", () => {
 		);
 
 		const result = output(
-			await callTool(await client(), "get_workflow_run", { workflowRunId: "run-1" }),
+			await callTool(await client(), "get_workflow_run", { workflowRunId: RUN_ID }),
 		);
 
+		expect(api.urls[0].pathname).toBe(RUN_PATH);
 		expect(api.urls[1].searchParams.get("transactionId")).toBe("txn-1");
 		expect(api.urls[1].searchParams.get("limit")).toBe("50");
 		expect(result.run).toEqual({
 			createdAt: "2026-11-20T10:00:00.000Z",
-			dashboardPath: "/activity/workflow-runs?activityItemId=run-1",
-			deliveryLifecycleStatus: "errored",
-			id: "run-1",
-			status: "completed",
+			dashboardPath: `/activity/workflow-runs?activityItemId=${RUN_ID}`,
+			id: RUN_ID,
+			status: "error",
 			subscriberDashboardPath: "/subscribers/user_123",
 			subscriberId: "user_123",
 			transactionId: "txn-1",
@@ -527,11 +703,14 @@ describe("get_workflow_run", () => {
 			workflowIdentifier: "password-reset",
 			workflowName: "Password reset",
 		});
+		expect(result.steps).toHaveLength(1);
 		expect(result.steps[0]).toMatchObject({
-			errorCode: "send_message_failed",
-			errorMessage: "provider_error",
+			errorMessage: "Not JSON",
 			providerId: "sendgrid",
 			status: "failed",
+			stepId: "email-step",
+			stepName: "Email",
+			stepType: "email",
 		});
 		expect(result.steps[0].executionDetails).toEqual([
 			{ createdAt: "2026-11-20T10:00:01.000Z", detail: "Step queued", status: "Pending" },
@@ -576,23 +755,16 @@ describe("get_workflow_run", () => {
 			status: index === 0 ? "Failed" : "Success",
 		}));
 		fakeApi(
-			path("/v1/activity/workflow-runs/run-1", {
-				data: run({
-					steps: [
-						{
-							executionDetails: details,
-							status: "failed",
-							stepId: "email-step",
-							stepType: "email",
-						},
-					],
+			path(RUN_PATH, {
+				data: notification({
+					jobs: [job({ executionDetails: details, status: "failed" })],
 				}),
 			}),
 			path("/v1/activity/requests", { data: [], total: 0 }),
 		);
 
 		const result = output(
-			await callTool(await client(), "get_workflow_run", { workflowRunId: "run-1" }),
+			await callTool(await client(), "get_workflow_run", { workflowRunId: RUN_ID }),
 		);
 
 		const kept = result.steps[0].executionDetails;
@@ -600,14 +772,15 @@ describe("get_workflow_run", () => {
 		expect(kept[0].detail).toBe("Provider rejected");
 		expect(kept.at(-1).detail).toBe("Detail 14");
 		expect(result.steps[0].executionDetailsOmitted).toBe(5);
+		expect(result.steps[0].errorMessage).toBe("Provider rejected");
 	});
 
 	it("redacts credentials, the query and secret-looking path parts of URLs in provider messages", async () => {
 		fakeApi(
-			path("/v1/activity/workflow-runs/run-1", {
-				data: run({
-					steps: [
-						{
+			path(RUN_PATH, {
+				data: notification({
+					jobs: [
+						job({
 							executionDetails: [
 								{
 									_id: "e1",
@@ -621,9 +794,9 @@ describe("get_workflow_run", () => {
 								},
 							],
 							status: "completed",
-							stepId: "http-step",
-							stepType: "http_request",
-						},
+							step: { _id: "step-db-3", stepId: "http-step" },
+							type: "http_request",
+						}),
 					],
 				}),
 			}),
@@ -631,7 +804,7 @@ describe("get_workflow_run", () => {
 		);
 
 		const result = output(
-			await callTool(await client(), "get_workflow_run", { workflowRunId: "run-1" }),
+			await callTool(await client(), "get_workflow_run", { workflowRunId: RUN_ID }),
 		);
 
 		expect(result.steps[0].executionDetails[0].providerResponse).toEqual({
@@ -651,15 +824,15 @@ describe("get_workflow_run", () => {
 
 	it("says the trigger request lookup failed instead of failing the tool", async () => {
 		fakeApi(
-			path("/v1/activity/workflow-runs/run-1", { data: run() }),
+			path(RUN_PATH, { data: notification() }),
 			path("/v1/activity/requests", { message: "Internal server error" }, 500),
 		);
 
 		const result = output(
-			await callTool(await client(), "get_workflow_run", { workflowRunId: "run-1" }),
+			await callTool(await client(), "get_workflow_run", { workflowRunId: RUN_ID }),
 		);
 
-		expect(result.run.id).toBe("run-1");
+		expect(result.run.id).toBe(RUN_ID);
 		expect(result.triggerRequests).toBeUndefined();
 		expect(result.triggerRequestsError).toBe(
 			"Could not look up the trigger request (status 500): Internal server error",
@@ -667,9 +840,19 @@ describe("get_workflow_run", () => {
 	});
 
 	it("returns a missing run as an error with its status", async () => {
-		fakeApi(
-			path("/v1/activity/workflow-runs/nope", { message: "Workflow run not found" }, 404),
-		);
+		fakeApi(path(RUN_PATH, { message: "Notification not found" }, 404));
+
+		const result = await callTool(await client(), "get_workflow_run", {
+			workflowRunId: RUN_ID,
+		});
+
+		expect(result.isError).toBe(true);
+		expect(result.structuredContent?.error).toMatchObject({ status: 404 });
+		expect(textOf(result)).toContain("Notification not found");
+	});
+
+	it("answers an id that can't be a run as not found, without calling the API", async () => {
+		const api = fakeApi();
 
 		const result = await callTool(await client(), "get_workflow_run", {
 			workflowRunId: "nope",
@@ -677,13 +860,14 @@ describe("get_workflow_run", () => {
 
 		expect(result.isError).toBe(true);
 		expect(result.structuredContent?.error).toMatchObject({ status: 404 });
-		expect(textOf(result)).toContain("Workflow run not found");
+		expect(textOf(result)).toContain("Use a run id from get_workflow_runs");
+		expect(api.urls).toHaveLength(0);
 	});
 
 	it("reports a run older than the plan's retention without a date range to change", async () => {
 		fakeApi(
 			path(
-				"/v1/activity/workflow-runs/old-run",
+				RUN_PATH,
 				{
 					message:
 						"This activity is older than your plan's retention period. The earliest accessible date for your plan is 2026-11-25. Please upgrade your plan to access older activities.",
@@ -694,7 +878,7 @@ describe("get_workflow_run", () => {
 		);
 
 		const result = await callTool(await client(), "get_workflow_run", {
-			workflowRunId: "old-run",
+			workflowRunId: RUN_ID,
 		});
 
 		expect(result.isError).toBe(true);
@@ -1082,7 +1266,7 @@ describe("activity tools for the Copilot", () => {
 	});
 
 	it("send the caller's Authorization and advertise no environmentId", async () => {
-		const api = fakeApi(path("/v1/activity/workflow-runs", { data: [], next: null }));
+		const api = fakeApi(path("/v1/notifications", page([])));
 		const copilot = await connectAllTools({
 			getApiUrl: () => API_URL,
 			getAuthorization: () => "Internal jwt",
