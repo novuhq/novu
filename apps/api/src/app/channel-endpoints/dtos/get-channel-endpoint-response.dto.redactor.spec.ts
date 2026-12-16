@@ -1,13 +1,11 @@
-import { type RedactionPolicy, UNRESTRICTED_POLICY } from '@novu/application-generic';
+import { buildRedactionPolicy, type RedactionPolicy, UNRESTRICTED_POLICY } from '@novu/application-generic';
 import {
   ChannelTypeEnum,
   ChatProviderIdEnum,
-  createSensitiveFieldMatcher,
   type DataPrivacySettings,
   ENDPOINT_TYPES,
   HIDDEN_VALUE,
   resolveDataPrivacySettings,
-  resolveHideModes,
 } from '@novu/shared';
 import { expect } from 'chai';
 import { GetChannelEndpointResponseDto } from './get-channel-endpoint-response.dto';
@@ -15,13 +13,7 @@ import { GetChannelEndpointResponseDtoRedactor } from './get-channel-endpoint-re
 import { ListChannelEndpointsResponseDtoRedactor } from './list-channel-endpoints-response.dto.redactor';
 
 function hiding(hide: Partial<DataPrivacySettings['hide']>): RedactionPolicy {
-  const settings = resolveDataPrivacySettings({ hide: { enabled: true, ...hide } });
-
-  return {
-    restricted: true,
-    modes: resolveHideModes(settings),
-    matcher: createSensitiveFieldMatcher(settings.sensitiveFields),
-  };
+  return buildRedactionPolicy(resolveDataPrivacySettings({ hide: { enabled: true, ...hide } }));
 }
 
 function toolWebhookEndpoint(): GetChannelEndpointResponseDto {

@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { DataClassEnum } from './data-class';
 import { resolveDataPrivacySettings } from './data-privacy-settings';
-import { formatRedactionPath, HIDDEN_VALUE, isHiddenValue, parseRedactionPath, resolveHideModes } from './redaction';
+import {
+  formatRedactionPath,
+  HIDDEN_VALUE,
+  hidesAnything,
+  isHiddenValue,
+  parseRedactionPath,
+  resolveHideModes,
+} from './redaction';
 
 describe('formatRedactionPath', () => {
   it('joins keys and array indexes with dots', () => {
@@ -79,6 +86,17 @@ describe('resolveHideModes', () => {
     const modes = resolveHideModes(resolveDataPrivacySettings({ hide: { enabled: false, payload: 'all' } }));
 
     expect(Object.values(modes).every((mode) => mode === 'visible')).toBe(true);
+  });
+});
+
+describe('hidesAnything', () => {
+  it('is true while any option of Hide hides a class, and false while Hide is off or every option is unchecked', () => {
+    const modes = (hide: object) => resolveHideModes(resolveDataPrivacySettings({ hide: { enabled: true, ...hide } }));
+
+    expect(hidesAnything(modes({}))).toBe(true);
+    expect(hidesAnything(modes({ payload: 'sensitive', messageContent: false, subscriber: false }))).toBe(true);
+    expect(hidesAnything(modes({ payload: 'off', messageContent: false, subscriber: false }))).toBe(false);
+    expect(hidesAnything(resolveHideModes(resolveDataPrivacySettings({ hide: { enabled: false } })))).toBe(false);
   });
 });
 

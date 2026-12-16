@@ -1,21 +1,15 @@
-import { ChatProviderIdEnum, createSensitiveFieldMatcher, HIDDEN_VALUE, resolveHideModes } from '@novu/shared';
+import { ChatProviderIdEnum, HIDDEN_VALUE, resolveDataPrivacySettings } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
-import type { RestrictedRedactionPolicy } from '../../services/data-privacy/redaction/redaction-policy';
+import { buildRedactionPolicy } from '../../services/data-privacy/redaction/redaction-policy';
 import { SubscriberResponseDto } from './subscriber-response.dto';
 import { SubscriberResponseDtoRedactor } from './subscriber-response.dto.redactor';
 
 const H = HIDDEN_VALUE;
 
-function policyHiding({ subscriber }: { subscriber: boolean }): RestrictedRedactionPolicy {
-  return {
-    restricted: true,
-    modes: resolveHideModes({
-      hide: { enabled: true, payload: 'all', messageContent: true, subscriber },
-      filter: { enabled: false },
-      sensitiveFields: [],
-    }),
-    matcher: createSensitiveFieldMatcher([]),
-  };
+function policyHiding({ subscriber }: { subscriber: boolean }) {
+  return buildRedactionPolicy(
+    resolveDataPrivacySettings({ hide: { enabled: true, payload: 'all', messageContent: true, subscriber } })
+  );
 }
 
 function subscriber(): SubscriberResponseDto {

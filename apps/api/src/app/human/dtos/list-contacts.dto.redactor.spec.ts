@@ -1,12 +1,10 @@
-import type { RedactionPolicy } from '@novu/application-generic';
+import { buildRedactionPolicy, type RedactionPolicy } from '@novu/application-generic';
 import {
-  createSensitiveFieldMatcher,
   type DataPrivacySettings,
   HIDDEN_VALUE,
   HumanAddressVerificationStateEnum,
   HumanChannelViaEnum,
   resolveDataPrivacySettings,
-  resolveHideModes,
 } from '@novu/shared';
 import { expect } from 'chai';
 import type { GetContactResult } from '../usecases/get-contact/get-contact.usecase';
@@ -20,13 +18,7 @@ import {
 const H = HIDDEN_VALUE;
 
 function hiding(hide: Partial<DataPrivacySettings['hide']>): RedactionPolicy {
-  const settings = resolveDataPrivacySettings({ hide: { enabled: true, ...hide } });
-
-  return {
-    restricted: true,
-    modes: resolveHideModes(settings),
-    matcher: createSensitiveFieldMatcher(settings.sensitiveFields),
-  };
+  return buildRedactionPolicy(resolveDataPrivacySettings({ hide: { enabled: true, ...hide } }));
 }
 
 function contact(): HumanContactDto {

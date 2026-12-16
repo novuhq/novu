@@ -1,12 +1,10 @@
-import { type RedactionPolicy, UNRESTRICTED_POLICY } from '@novu/application-generic';
+import { buildRedactionPolicy, type RedactionPolicy, UNRESTRICTED_POLICY } from '@novu/application-generic';
 import {
   ChannelTypeEnum,
   ChatProviderIdEnum,
-  createSensitiveFieldMatcher,
   type DataPrivacySettings,
   HIDDEN_VALUE,
   resolveDataPrivacySettings,
-  resolveHideModes,
 } from '@novu/shared';
 import { expect } from 'chai';
 import { GetChannelConnectionResponseDto } from './get-channel-connection-response.dto';
@@ -14,13 +12,7 @@ import { GetChannelConnectionResponseDtoRedactor } from './get-channel-connectio
 import { ListChannelConnectionsResponseDtoRedactor } from './list-channel-connections-response.dto.redactor';
 
 function hiding(hide: Partial<DataPrivacySettings['hide']>): RedactionPolicy {
-  const settings = resolveDataPrivacySettings({ hide: { enabled: true, ...hide } });
-
-  return {
-    restricted: true,
-    modes: resolveHideModes(settings),
-    matcher: createSensitiveFieldMatcher(settings.sensitiveFields),
-  };
+  return buildRedactionPolicy(resolveDataPrivacySettings({ hide: { enabled: true, ...hide } }));
 }
 
 function slackConnection(): GetChannelConnectionResponseDto {

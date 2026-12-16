@@ -1,11 +1,10 @@
-import { type RedactionPolicy, RequestLogSourceEnum, UNRESTRICTED_POLICY } from '@novu/application-generic';
 import {
-  createSensitiveFieldMatcher,
-  type DataPrivacySettings,
-  HIDDEN_VALUE,
-  resolveDataPrivacySettings,
-  resolveHideModes,
-} from '@novu/shared';
+  buildRedactionPolicy,
+  type RedactionPolicy,
+  RequestLogSourceEnum,
+  UNRESTRICTED_POLICY,
+} from '@novu/application-generic';
+import { type DataPrivacySettings, HIDDEN_VALUE, resolveDataPrivacySettings } from '@novu/shared';
 import { expect } from 'chai';
 import { GetRequestResponseDto } from './get-request.response.dto';
 import { GetRequestResponseDtoRedactor } from './get-request.response.dto.redactor';
@@ -15,16 +14,9 @@ import { GetRequestsResponseDtoRedactor, RequestLogResponseDtoRedactor } from '.
 const H = HIDDEN_VALUE;
 
 function hiding(hide: Partial<DataPrivacySettings['hide']>): RedactionPolicy {
-  const settings = resolveDataPrivacySettings({
-    hide: { enabled: true, ...hide },
-    sensitiveFields: ['otp', 'password'],
-  });
-
-  return {
-    restricted: true,
-    modes: resolveHideModes(settings),
-    matcher: createSensitiveFieldMatcher(settings.sensitiveFields),
-  };
+  return buildRedactionPolicy(
+    resolveDataPrivacySettings({ hide: { enabled: true, ...hide }, sensitiveFields: ['otp', 'password'] })
+  );
 }
 
 /** The four combinations of the Hide options a request log is checked against, and Message content alone. */

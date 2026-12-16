@@ -103,6 +103,11 @@ export function resolveHideModes(settings: DataPrivacySettings): Record<DataClas
   return Object.fromEntries(entries) as Record<DataClassEnum, HideMode>;
 }
 
+/** Whether Hide hides any data class, so a caller it covers sees anything masked. */
+export function hidesAnything(modes: Record<DataClassEnum, HideMode>): boolean {
+  return Object.values(modes).some((mode) => mode !== 'visible');
+}
+
 /** Whether a value is one Hide replaced. */
 export function isHiddenValue(value: unknown): value is typeof HIDDEN_VALUE {
   return value === HIDDEN_VALUE;

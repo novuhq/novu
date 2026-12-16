@@ -1,12 +1,10 @@
-import { type RedactionPolicy, UNRESTRICTED_POLICY } from '@novu/application-generic';
+import { buildRedactionPolicy, type RedactionPolicy, UNRESTRICTED_POLICY } from '@novu/application-generic';
 import {
-  createSensitiveFieldMatcher,
   type DataPrivacySettings,
   HIDDEN_VALUE,
   HumanInteractionKindEnum,
   HumanInteractionStatusEnum,
   resolveDataPrivacySettings,
-  resolveHideModes,
 } from '@novu/shared';
 import { expect } from 'chai';
 import { InteractionResponseDto } from './interaction-response.dto';
@@ -15,13 +13,7 @@ import { InteractionResponseDtoRedactor, ListInteractionsResponseRedactor } from
 const H = HIDDEN_VALUE;
 
 function hiding(hide: Partial<DataPrivacySettings['hide']>): RedactionPolicy {
-  const settings = resolveDataPrivacySettings({ hide: { enabled: true, ...hide } });
-
-  return {
-    restricted: true,
-    modes: resolveHideModes(settings),
-    matcher: createSensitiveFieldMatcher(settings.sensitiveFields),
-  };
+  return buildRedactionPolicy(resolveDataPrivacySettings({ hide: { enabled: true, ...hide } }));
 }
 
 function answeredAsk(): InteractionResponseDto {

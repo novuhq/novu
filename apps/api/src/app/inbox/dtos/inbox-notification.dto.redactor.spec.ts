@@ -1,11 +1,9 @@
-import { type RedactionPolicy } from '@novu/application-generic';
+import { buildRedactionPolicy, type RedactionPolicy } from '@novu/application-generic';
 import {
   ChannelTypeEnum,
-  createSensitiveFieldMatcher,
   type DataPrivacySettings,
   HIDDEN_VALUE,
   resolveDataPrivacySettings,
-  resolveHideModes,
   SeverityLevelEnum,
 } from '@novu/shared';
 import { expect } from 'chai';
@@ -15,9 +13,9 @@ import { InboxNotificationDtoRedactor } from './inbox-notification.dto.redactor'
 const H = HIDDEN_VALUE;
 
 function hiding(hide: Partial<DataPrivacySettings['hide']>): RedactionPolicy {
-  const settings = resolveDataPrivacySettings({ hide: { enabled: true, ...hide }, sensitiveFields: ['otp'] });
-
-  return { restricted: true, modes: resolveHideModes(settings), matcher: createSensitiveFieldMatcher(['otp']) };
+  return buildRedactionPolicy(
+    resolveDataPrivacySettings({ hide: { enabled: true, ...hide }, sensitiveFields: ['otp'] })
+  );
 }
 
 function notification(): InboxNotificationDto {

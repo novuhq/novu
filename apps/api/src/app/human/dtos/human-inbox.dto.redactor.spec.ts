@@ -1,11 +1,5 @@
-import { type RedactionPolicy, UNRESTRICTED_POLICY } from '@novu/application-generic';
-import {
-  createSensitiveFieldMatcher,
-  type DataPrivacySettings,
-  HIDDEN_VALUE,
-  resolveDataPrivacySettings,
-  resolveHideModes,
-} from '@novu/shared';
+import { buildRedactionPolicy, type RedactionPolicy, UNRESTRICTED_POLICY } from '@novu/application-generic';
+import { type DataPrivacySettings, HIDDEN_VALUE, resolveDataPrivacySettings } from '@novu/shared';
 import { expect } from 'chai';
 import type { GetInboxThreadResponseDto, InboxMessageDto, InboxPersonKind, InboxThreadDto } from './human-inbox.dto';
 import {
@@ -18,13 +12,7 @@ import {
 const H = HIDDEN_VALUE;
 
 function hiding(hide: Partial<DataPrivacySettings['hide']>): RedactionPolicy {
-  const settings = resolveDataPrivacySettings({ hide: { enabled: true, ...hide } });
-
-  return {
-    restricted: true,
-    modes: resolveHideModes(settings),
-    matcher: createSensitiveFieldMatcher(settings.sensitiveFields),
-  };
+  return buildRedactionPolicy(resolveDataPrivacySettings({ hide: { enabled: true, ...hide } }));
 }
 
 function thread(): InboxThreadDto {
