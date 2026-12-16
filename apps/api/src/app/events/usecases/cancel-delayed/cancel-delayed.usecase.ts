@@ -85,7 +85,8 @@ export class CancelDelayed {
       await this.assignNextDigestJob(mainDigestJob);
     }
 
-    // After the promotion: the canceled owner's followers point at the promoted one by then, so they wait for its run.
+    // After the promotion: the canceled owner's followers point at the promoted one by then, so they wait for its run
+    // instead of being filtered with the canceled one.
     await this.filterCanceledRuns(command, jobs);
 
     return true;
@@ -106,7 +107,7 @@ export class CancelDelayed {
     }
 
     // A transaction holds a run per subscriber, so a broadcast's runs are filtered a batch at a time.
-    const notificationIds = [...new Set(jobs.map((job) => String(job._notificationId)))];
+    const notificationIds = [...new Set(jobs.map((job) => job._notificationId))];
     for (let start = 0; start < notificationIds.length; start += FILTER_CONCURRENCY) {
       await Promise.all(
         notificationIds

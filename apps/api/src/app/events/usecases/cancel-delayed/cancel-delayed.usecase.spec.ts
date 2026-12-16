@@ -111,8 +111,11 @@ describe('CancelDelayed', () => {
         environmentId: 'env_1',
         organizationId: 'org_1',
       });
-      // The last update points the old owner's followers at the promoted one, so the run end leaves them alone.
-      expect(jobRepository.update.lastCall.calledBefore(sensitiveFieldFilter.filterRun.firstCall)).to.be.true;
+      // The followers point at the promoted owner before the canceled run is filtered, so they wait for its run.
+      const repointFollowers = jobRepository.update
+        .getCalls()
+        .find((call) => call.calledWithMatch({ _mergedDigestId: 'main_digest' }));
+      expect(repointFollowers?.calledBefore(sensitiveFieldFilter.filterRun.firstCall)).to.be.true;
     });
 
     it('filters each canceled run once, also without a digest', async () => {
