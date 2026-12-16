@@ -12,6 +12,7 @@ describe('BuildWorkflowRunsMetricChart', () => {
   };
 
   let workflowRunCountRepositoryMock;
+  let notificationTemplateRepositoryMock;
   let usecase: BuildWorkflowRunsMetricChart;
 
   beforeEach(() => {
@@ -21,7 +22,15 @@ describe('BuildWorkflowRunsMetricChart', () => {
     workflowRunCountRepositoryMock.getTotalRunsCount.onFirstCall().resolves(120);
     workflowRunCountRepositoryMock.getTotalRunsCount.onSecondCall().resolves(80);
 
-    usecase = new BuildWorkflowRunsMetricChart(workflowRunCountRepositoryMock, { setContext: stub() } as never);
+    notificationTemplateRepositoryMock = {
+      find: stub().resolves([{ triggers: [{ identifier: 'welcome-email' }] }]),
+    };
+
+    usecase = new BuildWorkflowRunsMetricChart(
+      workflowRunCountRepositoryMock,
+      notificationTemplateRepositoryMock as never,
+      { setContext: stub() } as never
+    );
   });
 
   afterEach(() => {
@@ -38,7 +47,9 @@ describe('BuildWorkflowRunsMetricChart', () => {
       'organization-id',
       baseCommand.startDate,
       baseCommand.endDate,
+      undefined,
     ]);
+    expect(notificationTemplateRepositoryMock.find.called).to.equal(false);
   });
 
   async function previousPeriodDays(startDate: string, endDate: string) {
@@ -77,11 +88,28 @@ describe('BuildWorkflowRunsMetricChart', () => {
     ]);
   });
 
-  it('ignores the workflow filter, like the workflow runs trend chart', async () => {
-    await usecase.execute(
+  it("counts only the filtered workflows' runs, by trigger identifier, in both periods", async () => {
+    const result = await usecase.execute(
       Object.assign(new BuildWorkflowRunsMetricChartCommand(), { ...baseCommand, workflowIds: ['workflow-id'] })
     );
 
-    expect(workflowRunCountRepositoryMock.getTotalRunsCount.firstCall.args).to.have.length(4);
+    expect(result).to.deep.equal({ currentPeriod: 120, previousPeriod: 80 });
+    expect(notificationTemplateRepositoryMock.find.firstCall.args[0]).to.deep.equal({
+      _environmentId: 'environment-id',
+      _id: { $in: ['workflow-id'] },
+    });
+    expect(workflowRunCountRepositoryMock.getTotalRunsCount.firstCall.args[4]).to.deep.equal(['welcome-email']);
+    expect(workflowRunCountRepositoryMock.getTotalRunsCount.secondCall.args[4]).to.deep.equal(['welcome-email']);
+  });
+
+  it('returns zero for both periods when no workflow of the environment matches the filter', async () => {
+    notificationTemplateRepositoryMock.find.resolves([]);
+
+    const result = await usecase.execute(
+      Object.assign(new BuildWorkflowRunsMetricChartCommand(), { ...baseCommand, workflowIds: ['other-workflow-id'] })
+    );
+
+    expect(result).to.deep.equal({ currentPeriod: 0, previousPeriod: 0 });
+    expect(workflowRunCountRepositoryMock.getTotalRunsCount.called).to.equal(false);
   });
 });

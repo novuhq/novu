@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InstrumentUsecase, PinoLogger, WorkflowRunCountRepository } from '@novu/application-generic';
 import { NotificationTemplateRepository } from '@novu/dal';
 import { WorkflowVolumeDataPointDto } from '../../dtos/get-charts.response.dto';
+import { getWorkflowTriggerIdentifiers } from '../../shared/workflow-trigger-identifiers';
 import { BuildWorkflowByVolumeChartCommand } from './build-workflow-by-volume-chart.command';
 
 @Injectable()
@@ -16,13 +17,25 @@ export class BuildWorkflowByVolumeChart {
 
   @InstrumentUsecase()
   async execute(command: BuildWorkflowByVolumeChartCommand): Promise<WorkflowVolumeDataPointDto[]> {
-    const { environmentId, organizationId, startDate, endDate } = command;
+    const { environmentId, organizationId, startDate, endDate, workflowIds } = command;
+
+    const workflowIdentifiers = await getWorkflowTriggerIdentifiers(
+      this.notificationTemplateRepository,
+      environmentId,
+      workflowIds
+    );
+
+    if (workflowIdentifiers?.length === 0) {
+      return [];
+    }
 
     const workflowVolumes = await this.workflowRunCountRepository.getWorkflowVolumeData(
       environmentId,
       organizationId,
       startDate,
-      endDate
+      endDate,
+      undefined,
+      workflowIdentifiers
     );
 
     if (workflowVolumes.length === 0) {
