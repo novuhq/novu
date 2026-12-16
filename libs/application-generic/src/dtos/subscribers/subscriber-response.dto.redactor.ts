@@ -1,5 +1,5 @@
 import { DataClassEnum } from '@novu/shared';
-import { arrayOf, defineRedactor, type Redactor } from '../../services/data-privacy/redaction/redactor';
+import { arrayOf, defineRedactor } from '../../services/data-privacy/redaction/redactor';
 import { ChannelSettingsDto } from './channelSettingsDto';
 import { SubscriberResponseDto } from './subscriber-response.dto';
 
@@ -16,14 +16,8 @@ const ChannelSettingsDtoRedactor = defineRedactor<ChannelSettingsDto>(
 /** A route that returns the stored subscriber also returns its virtual `id`, the same value as `_id`. */
 type StoredSubscriberFields = { id?: string };
 
-/**
- * Names, email, phone, avatar and custom data follow Subscriber details; channel credentials are hidden as a block.
- * Typed as `Redactor<...>` so the build declares it by that name, which is how the route check finds it.
- */
-export const SubscriberResponseDtoRedactor: Redactor<SubscriberResponseDto> = defineRedactor<
-  SubscriberResponseDto,
-  StoredSubscriberFields
->(
+/** Names, email, phone, avatar and custom data follow Subscriber details; channel credentials are hidden as a block. */
+export const SubscriberResponseDtoRedactor = defineRedactor<SubscriberResponseDto, StoredSubscriberFields>(
   {
     _id: 'visible',
     id: 'visible',
