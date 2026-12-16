@@ -116,9 +116,9 @@ export abstract class Redactor<T> {
 
   /**
    * A copy of the value with what the policy hides replaced by `••••••`: same prototype, every key kept, `null`
-   * kept. Each response item (the value itself, or each element of a bare array or a page's list) gets a
-   * `redaction` note listing what was hidden, with the `filtered` part it came with. An unrestricted policy gets the
-   * value itself.
+   * kept. Each response item (the value itself, or each element of a bare array or a page's list) in which something
+   * was hidden, or which came with a note, gets a `redaction` note listing what was hidden, keeping the `filtered`
+   * part it came with. An unrestricted policy gets the value itself.
    */
   redact(value: T, policy: RedactionPolicy): T {
     return policy.restricted ? (this.visitItem(value as RedactableValue, policy) as T) : value;
@@ -132,15 +132,11 @@ export abstract class Redactor<T> {
 }
 
 class ObjectRedactor<T> extends Redactor<T> {
-  /** A page holds lists of items, which carry their own notes; it gets one only when its own fields hid something. */
-  private readonly isPage: boolean;
-
   constructor(
     private readonly rules: Record<string, EngineRule>,
     name: string
   ) {
     super(name);
-    this.isPage = Object.values(rules).some((rule) => rule instanceof ListRedactor);
   }
 
   visitItem(value: RedactableValue, policy: RestrictedRedactionPolicy): RedactableValue {
@@ -154,9 +150,9 @@ class ObjectRedactor<T> extends Redactor<T> {
 
     const note: Note = { hidden: [], wholeBlocks: [] };
     const copy = this.redactFields(value, { policy, note, path: [] });
+    const incoming = value[REDACTION_NOTE_KEY] as Partial<RedactionNote> | undefined;
 
-    if (!this.isPage || note.hidden.length > 0 || note.wholeBlocks.length > 0) {
-      const incoming = value[REDACTION_NOTE_KEY] as Partial<RedactionNote> | undefined;
+    if (incoming || note.hidden.length > 0 || note.wholeBlocks.length > 0) {
       const redaction: RedactionNote = { ...incoming, ...note, filtered: incoming?.filtered ?? [] };
       setOwn(copy, REDACTION_NOTE_KEY, redaction);
     }
@@ -258,10 +254,7 @@ export function arrayOf<T>(item: Redactor<T>): Redactor<T[]> {
   return new ArrayRedactor(item, `${item.name}[]`);
 }
 
-/**
- * A page's list field (`data: listOf(ItemRedactor)`): each element is an item with its own note, and the object
- * holding the list is a page, which gets a note only when one of its own fields hid something.
- */
+/** A page's list field (`data: listOf(ItemRedactor)`): each element is an item with its own note. */
 export function listOf<T>(item: Redactor<T>): Redactor<T[]> {
   return new ListRedactor(item, `${item.name}[]`);
 }
@@ -317,17 +310,23 @@ function applyRule(rule: EngineRule, value: RedactableValue, parent: RedactableV
     return redacted;
   }
 
-  return applyBlockRule(rule, value, visit);
+  if ('block' in rule) {
+    return applyBlockRule(rule, value, visit);
+  }
+
+  // A rule the engine can't read, such as a redactor from another copy of this module: refuse rather than guess.
+  throw new TypeError(`Unknown redaction rule at "${formatRedactionPath(visit.path)}"`);
 }
 
+/** A string value: hidden whole, or with "Sensitive fields only", the matching keys of a JSON string it holds. */
 function applyValueRule(dataClass: DataClassEnum, value: RedactableValue, visit: Visit): RedactableValue {
   const mode = visit.policy.modes[dataClass];
 
-  if (mode === 'visible' || (mode === 'sensitive' && !isUnderSensitiveField(visit))) {
+  if (mode === 'visible') {
     return value;
   }
 
-  return hideWhole(value, visit);
+  return isNarrowedToSensitiveFields(mode, visit) ? hideSensitiveFields(value, visit) : hideWhole(value, visit);
 }
 
 function applyBlockRule(rule: BlockRule, value: RedactableValue, visit: Visit): RedactableValue {
@@ -341,11 +340,7 @@ function applyBlockRule(rule: BlockRule, value: RedactableValue, visit: Visit): 
     return applyJsonBlockRule(mode, value, visit);
   }
 
-  if (mode === 'all' || isUnderSensitiveField(visit)) {
-    return hideBlock(value, visit);
-  }
-
-  return hideSensitiveFields(value, visit);
+  return isNarrowedToSensitiveFields(mode, visit) ? hideSensitiveFields(value, visit) : hideBlock(value, visit);
 }
 
 function applyJsonBlockRule(mode: HideMode, value: RedactableValue, visit: Visit): RedactableValue {
@@ -355,7 +350,7 @@ function applyJsonBlockRule(mode: HideMode, value: RedactableValue, visit: Visit
     return hideBlock(value, visit);
   }
 
-  if (mode === 'all' || isUnderSensitiveField(visit)) {
+  if (!isNarrowedToSensitiveFields(mode, visit)) {
     record(visit.note.wholeBlocks, visit.path);
 
     return JSON.stringify(maskAll(parsed));
@@ -379,9 +374,12 @@ function hideSensitiveFields(value: RedactableValue, visit: Visit): RedactableVa
   return redacted;
 }
 
-/** Whether a key on the way to the value, from its item's root, matches the word list. */
-function isUnderSensitiveField(visit: Visit): boolean {
-  return findSensitiveFieldInPath(visit.path, visit.policy.matcher) !== undefined;
+/**
+ * Whether only the keys matching the word list are hidden: "Sensitive fields only", and no key on the way to the
+ * value from its item's root matches. Any other mode, an unknown one included, hides the whole value.
+ */
+function isNarrowedToSensitiveFields(mode: HideMode, visit: Visit): boolean {
+  return mode === 'sensitive' && findSensitiveFieldInPath(visit.path, visit.policy.matcher) === undefined;
 }
 
 /** Hides a block whole: every value inside it, keys kept, recorded as a whole block. */

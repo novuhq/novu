@@ -138,18 +138,31 @@ describe('defineRedactor', () => {
   it('keeps the prototype, so serialization still applies the DTO decorators', () => {
     class SecretiveDto {
       subscriberId: string;
+      email: string;
       @Exclude()
       internal: string;
     }
-    const redactor = defineRedactor<SecretiveDto>({ subscriberId: 'visible', internal: 'visible' });
+    const redactor = defineRedactor<SecretiveDto>({
+      subscriberId: 'visible',
+      email: DataClassEnum.SUBSCRIBER_PROFILE,
+      internal: 'visible',
+    });
+    const value = Object.assign(new SecretiveDto(), { subscriberId: 's', email: 'e@x.co', internal: 'x' });
 
-    const redacted = redactor.redact(Object.assign(new SecretiveDto(), { subscriberId: 's', internal: 'x' }), HIDE_ALL);
+    const redacted = redactor.redact(value, HIDE_ALL);
 
     expect(redacted).toBeInstanceOf(SecretiveDto);
     expect(instanceToPlain(redacted)).toEqual({
       subscriberId: 's',
-      redaction: { hidden: [], wholeBlocks: [], filtered: [] },
+      email: H,
+      redaction: { hidden: ['email'], wholeBlocks: [], filtered: [] },
     });
+  });
+
+  it('writes no note on an item where nothing was hidden', () => {
+    const redacted = ProfileRedactor.redact({ subscriberId: 's', email: null, data: null }, HIDE_ALL);
+
+    expect(redacted).toEqual({ subscriberId: 's', email: null, data: null });
   });
 
   it('never changes the value it was given', () => {
@@ -202,9 +215,40 @@ describe('defineRedactor', () => {
     expect(redacted.redaction?.hidden).toEqual(['subscriber']);
     expect(() => ActivityRedactor.redact('a1' as unknown as ActivityDto, HIDE_ALL)).toThrow(TypeError);
   });
+
+  it('hides whole what a policy without a mode for its class covers', () => {
+    const policy = {
+      ...SENSITIVE_ONLY,
+      modes: { [DataClassEnum.MESSAGE_CONTENT]: 'visible' },
+    } as RestrictedRedactionPolicy;
+
+    const redacted = ActivityRedactor.redact(activity(), policy);
+
+    expect(redacted.payload).toEqual({ otp: H, amount: H, paid: H, note: null, items: [{ name: H }] });
+    expect(redacted.subscriber?.email).toBe(H);
+  });
+
+  it('refuses a rule it cannot read instead of guessing', () => {
+    const redactor = defineRedactor<{ email: string }>({ email: { unknown: true } as unknown as DataClassEnum });
+
+    expect(() => redactor.redact({ email: 'e@x.co' }, HIDE_ALL)).toThrow('Unknown redaction rule at "email"');
+  });
 });
 
 describe('Sensitive fields only', () => {
+  it('hides the matching keys inside a string value that holds JSON, and leaves a plain string alone', () => {
+    const redactor = defineRedactor<{ body: string; note: string; redaction?: RedactionNote }>({
+      body: DataClassEnum.PAYLOAD,
+      note: DataClassEnum.PAYLOAD,
+    });
+
+    const redacted = redactor.redact({ body: '{"otp":"1","city":"Rome"}', note: 'otp is 1' }, SENSITIVE_ONLY);
+
+    expect(JSON.parse(redacted.body)).toEqual({ otp: H, city: 'Rome' });
+    expect(redacted.note).toBe('otp is 1');
+    expect(redacted.redaction?.hidden).toEqual(['body.otp']);
+  });
+
   it('hides only the keys that match the word list, and everything under them', () => {
     const value = activity({ payload: { otp: '1234', secretAnswer: { pet: 'Rex' }, amount: 12 } });
 

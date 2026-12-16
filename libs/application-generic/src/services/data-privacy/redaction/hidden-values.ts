@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { formatRedactionPath, isHiddenValue } from '@novu/shared';
+import { formatRedactionPath, HIDDEN_VALUE, isHiddenValue } from '@novu/shared';
 import type { RedactableValue } from './redactor';
 
 export type HiddenValuesRestoration<T> = {
@@ -9,10 +9,13 @@ export type HiddenValuesRestoration<T> = {
   unresolvedPaths: string[];
 };
 
-/** Whether a request body holds a `••••••` a restricted caller got back from a response, at any depth. */
+/**
+ * Whether a request body holds a `••••••` a restricted caller got back from a response, at any depth: a value, or
+ * part of a string such as a JSON string or a URL that was partly masked.
+ */
 export function containsHiddenValue(value: unknown): boolean {
-  if (isHiddenValue(value)) {
-    return true;
+  if (typeof value === 'string') {
+    return value.includes(HIDDEN_VALUE);
   }
 
   if (value === null || typeof value !== 'object') {
@@ -25,7 +28,8 @@ export function containsHiddenValue(value: unknown): boolean {
 /**
  * Puts the stored values back where a restricted caller sent `••••••`, so saving a form they only saw masked keeps
  * the real values. A `••••••` with no stored value at its path (`null` included) stays and is reported, for
- * `assertHiddenValuesRestored` to refuse. The incoming value is copied, never changed.
+ * `assertHiddenValuesRestored` to refuse, as is a string that holds a `••••••` among other text, which can't be
+ * restored without overwriting what the caller changed. The incoming value is copied, never changed.
  */
 export function restoreHiddenValues<T extends RedactableValue>(
   incoming: T,
@@ -54,14 +58,14 @@ function restore(
   path: (string | number)[],
   unresolved: string[]
 ): RedactableValue {
-  if (isHiddenValue(incoming)) {
-    if (stored === null || stored === undefined) {
-      unresolved.push(formatRedactionPath(path));
-
-      return incoming;
-    }
-
+  if (isHiddenValue(incoming) && stored !== null && stored !== undefined) {
     return stored;
+  }
+
+  if (typeof incoming === 'string' && incoming.includes(HIDDEN_VALUE)) {
+    unresolved.push(formatRedactionPath(path));
+
+    return incoming;
   }
 
   if (incoming === null || typeof incoming !== 'object' || !containsHiddenValue(incoming)) {

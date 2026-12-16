@@ -11,8 +11,12 @@ describe('containsHiddenValue', () => {
     expect(containsHiddenValue(H)).toBe(true);
   });
 
-  it('ignores everything else, a value that only contains the dots included', () => {
-    expect(containsHiddenValue({ firstName: 'Jane', note: `code ${H}`, data: null, count: 3 })).toBe(false);
+  it('finds a hidden value inside a longer string, such as a partly masked URL', () => {
+    expect(containsHiddenValue({ webhookUrl: `https://hooks.acme.com/?token=${H}` })).toBe(true);
+  });
+
+  it('ignores everything else', () => {
+    expect(containsHiddenValue({ firstName: 'Jane', note: 'code ••', data: null, count: 3 })).toBe(false);
     expect(containsHiddenValue(undefined)).toBe(false);
   });
 });
@@ -52,6 +56,14 @@ describe('restoreHiddenValues', () => {
 
   it('reports every hidden value when nothing is stored, as on a create', () => {
     expect(restoreHiddenValues({ email: H, phone: '+1' }, undefined).unresolvedPaths).toEqual(['email']);
+  });
+
+  it('reports a string holding a hidden value among other text, which it cannot restore', () => {
+    const incoming = { data: { config: `{"otp":"${H}","region":"us"}` } };
+
+    expect(restoreHiddenValues(incoming, { data: { config: '{"otp":"1","region":"eu"}' } }).unresolvedPaths).toEqual([
+      'data.config',
+    ]);
   });
 });
 
