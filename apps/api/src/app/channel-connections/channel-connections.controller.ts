@@ -9,10 +9,20 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { ExternalApiAccessible, RequirePermissions } from '@novu/application-generic';
+import {
+  assertHiddenValuesRestored,
+  containsHiddenValue,
+  decryptChannelConnectionAuth,
+  ExternalApiAccessible,
+  type RedactionRequest,
+  RequirePermissions,
+  restoreHiddenValues,
+  SensitiveResource,
+} from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ThrottlerCategory } from '../rate-limiting/guards/throttler.decorator';
@@ -23,8 +33,10 @@ import { UserSession } from '../shared/framework/user.decorator';
 import { CreateChannelConnectionRequestDto } from './dtos/create-channel-connection-request.dto';
 import { mapChannelConnectionEntityToDto } from './dtos/dto.mapper';
 import { GetChannelConnectionResponseDto } from './dtos/get-channel-connection-response.dto';
+import { GetChannelConnectionResponseRedactor } from './dtos/get-channel-connection-response.redactor';
 import { ListChannelConnectionsQueryDto } from './dtos/list-channel-connections-query.dto';
 import { ListChannelConnectionsResponseDto } from './dtos/list-channel-connections-response.dto';
+import { ListChannelConnectionsResponseRedactor } from './dtos/list-channel-connections-response.redactor';
 import { UpdateChannelConnectionRequestDto } from './dtos/update-channel-connection-request.dto';
 import { CreateChannelConnectionCommand } from './usecases/create-channel-connection/create-channel-connection.command';
 import { CreateChannelConnection } from './usecases/create-channel-connection/create-channel-connection.usecase';
@@ -54,6 +66,7 @@ export class ChannelConnectionsController {
   ) {}
 
   @Get()
+  @SensitiveResource(ListChannelConnectionsResponseRedactor)
   @ApiOperation({
     summary: 'List all channel connections',
     description: `List all channel connections for a resource.`,
@@ -98,6 +111,7 @@ export class ChannelConnectionsController {
   }
 
   @Post()
+  @SensitiveResource(GetChannelConnectionResponseRedactor)
   @ApiOperation({
     summary: 'Create a channel connection',
     description: `Create a new channel connection for a resource for given integration. Only one channel connection is allowed per resource and integration.`,
@@ -108,8 +122,14 @@ export class ChannelConnectionsController {
   @ExternalApiAccessible()
   async createChannelConnection(
     @UserSession() user: UserSessionData,
-    @Body() body: CreateChannelConnectionRequestDto
+    @Body() body: CreateChannelConnectionRequestDto,
+    @Req() request: RedactionRequest
   ): Promise<GetChannelConnectionResponseDto> {
+    // Nothing is stored yet to put in place of a `••••••` a caller Hide restricts sends.
+    if (request.redactionPolicy?.restricted && containsHiddenValue(body)) {
+      assertHiddenValuesRestored(restoreHiddenValues(body, undefined));
+    }
+
     const channelConnection = await this.createChannelConnectionUsecase.execute(
       CreateChannelConnectionCommand.create({
         environmentId: user.environmentId,
@@ -128,6 +148,7 @@ export class ChannelConnectionsController {
   }
 
   @Get('/:identifier')
+  @SensitiveResource(GetChannelConnectionResponseRedactor)
   @ApiOperation({
     summary: 'Retrieve a channel connection',
     description: `Retrieve a specific channel connection by its unique identifier.`,
@@ -153,6 +174,7 @@ export class ChannelConnectionsController {
   }
 
   @Patch('/:identifier')
+  @SensitiveResource(GetChannelConnectionResponseRedactor)
   @ApiOperation({
     summary: 'Update a channel connection',
     description: `Update an existing channel connection by its unique identifier.`,
@@ -165,15 +187,17 @@ export class ChannelConnectionsController {
   async updateChannelConnection(
     @UserSession() user: UserSessionData,
     @Param('identifier') identifier: string,
-    @Body() body: UpdateChannelConnectionRequestDto
+    @Body() body: UpdateChannelConnectionRequestDto,
+    @Req() request: RedactionRequest
   ): Promise<GetChannelConnectionResponseDto> {
+    const { workspace, auth } = await this.withStoredHiddenValues(request, user, identifier, body);
     const channelConnection = await this.updateChannelConnectionUsecase.execute(
       UpdateChannelConnectionCommand.create({
         environmentId: user.environmentId,
         organizationId: user.organizationId,
         identifier,
-        workspace: body.workspace,
-        auth: body.auth,
+        workspace,
+        auth,
       })
     );
 
@@ -200,6 +224,33 @@ export class ChannelConnectionsController {
         organizationId: user.organizationId,
         identifier,
       })
+    );
+  }
+
+  /**
+   * A caller Hide restricts saves back the connection they were shown masked: each `••••••` keeps the stored value, and
+   * one with nothing stored there is a 400. Anyone else's update is saved as sent.
+   */
+  private async withStoredHiddenValues(
+    request: RedactionRequest,
+    user: UserSessionData,
+    identifier: string,
+    body: UpdateChannelConnectionRequestDto
+  ): Promise<UpdateChannelConnectionRequestDto> {
+    if (!request.redactionPolicy?.restricted || !containsHiddenValue(body)) {
+      return body;
+    }
+
+    const stored = await this.getChannelConnectionUsecase.execute(
+      GetChannelConnectionCommand.create({
+        environmentId: user.environmentId,
+        organizationId: user.organizationId,
+        identifier,
+      })
+    );
+
+    return assertHiddenValuesRestored(
+      restoreHiddenValues(body, { workspace: stored.workspace, auth: decryptChannelConnectionAuth(stored.auth) })
     );
   }
 }

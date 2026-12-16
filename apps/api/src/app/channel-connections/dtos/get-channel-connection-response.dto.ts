@@ -1,4 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RedactionNoteDto } from '@novu/application-generic';
 import { ChannelTypeEnum, ProvidersIdEnum, ProvidersIdEnumConst } from '@novu/shared';
 import { AuthDto, WorkspaceDto } from './shared.dto';
 
@@ -62,4 +63,7 @@ export class GetChannelConnectionResponseDto {
     type: String,
   })
   updatedAt: string;
+
+  @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
+  redaction?: RedactionNoteDto;
 }

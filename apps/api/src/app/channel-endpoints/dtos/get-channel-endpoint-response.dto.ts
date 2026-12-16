@@ -1,4 +1,5 @@
-import { ApiProperty, getSchemaPath } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, getSchemaPath } from '@nestjs/swagger';
+import { RedactionNoteDto } from '@novu/application-generic';
 import {
   ChannelEndpointType,
   ChannelTypeEnum,
@@ -126,4 +127,7 @@ export class GetChannelEndpointResponseDto {
     type: String,
   })
   updatedAt: string;
+
+  @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
+  redaction?: RedactionNoteDto;
 }
