@@ -1,14 +1,57 @@
 import { PlusCircle } from 'lucide-react';
 import * as React from 'react';
+import { RiLockLine } from 'react-icons/ri';
+import { DataPrivacyTooltipContent } from '@/components/settings/data-privacy-info';
 import { cn } from '../../../../utils/ui';
 import { Button } from '../../button';
 import { Popover, PopoverContent, PopoverTrigger } from '../../popover';
+import { Tooltip, TooltipTrigger } from '../../tooltip';
 import { FilterBadge } from './components/filter-badge';
 import { MultiFilterContent } from './components/multi-filter-content';
 import { SingleFilterContent } from './components/single-filter-content';
 import { TextFilterContent } from './components/text-filter-content';
 import { STYLES } from './styles';
-import { FacetedFilterProps } from './types';
+import { FacetedFilterProps, SizeType } from './types';
+
+function getTriggerClassName(size: SizeType, isEmpty: boolean, className: string | undefined) {
+  return cn(
+    'h-10 border-neutral-300 bg-white px-3 text-neutral-600',
+    'hover:border-neutral-300 hover:bg-neutral-50/30 hover:text-neutral-700',
+    'rounded-lg border-neutral-200 ring-0 ring-offset-0 transition-colors duration-200 ease-out',
+    STYLES.size[size].trigger,
+    isEmpty && 'border border-dashed px-1.5 hover:border-neutral-300',
+    !isEmpty && 'border bg-white',
+    className
+  );
+}
+
+/** The empty chip with a lock, which doesn't open and says why on hover. */
+function LockedFilter({
+  title,
+  size,
+  tooltip,
+  className,
+}: Pick<FacetedFilterProps, 'title' | 'className'> & { size: SizeType; tooltip: React.ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="secondary"
+          mode="outline"
+          size="sm"
+          aria-disabled
+          className={getTriggerClassName(size, true, cn('cursor-default hover:bg-white', className))}
+        >
+          <div className="flex items-center gap-1">
+            <RiLockLine className="text-icon-disabled h-4 w-4" />
+            <span className="text-text-disabled text-xs font-normal">{title}</span>
+          </div>
+        </Button>
+      </TooltipTrigger>
+      {tooltip && <DataPrivacyTooltipContent>{tooltip}</DataPrivacyTooltipContent>}
+    </Tooltip>
+  );
+}
 
 export function FacetedFormFilter({
   title,
@@ -35,6 +78,8 @@ export function FacetedFormFilter({
   isLoading = false,
   loadError,
   optionLabelClassName,
+  locked = false,
+  lockedTooltip,
 }: FacetedFilterProps) {
   const [internalSearchQuery, setInternalSearchQuery] = React.useState('');
   const [internalOpen, setInternalOpen] = React.useState(false);
@@ -50,7 +95,6 @@ export function FacetedFormFilter({
 
   const selectedValues = React.useMemo(() => new Set(selected), [selected]);
   const currentValue = React.useMemo(() => value, [value]);
-  const sizes = STYLES.size[size];
 
   const filteredOptions = React.useMemo(() => {
     if (!searchQuery) return options;
@@ -177,6 +221,10 @@ export function FacetedFormFilter({
     return type === 'single' ? <SingleFilterContent {...filterProps} /> : <MultiFilterContent {...filterProps} />;
   };
 
+  if (locked) {
+    return <LockedFilter title={title} size={size} tooltip={lockedTooltip} className={className} />;
+  }
+
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
@@ -184,15 +232,7 @@ export function FacetedFormFilter({
           variant="secondary"
           mode="outline"
           size="sm"
-          className={cn(
-            'h-10 border-neutral-300 bg-white px-3 text-neutral-600',
-            'hover:border-neutral-300 hover:bg-neutral-50/30 hover:text-neutral-700',
-            'rounded-lg border-neutral-200 ring-0 ring-offset-0 transition-colors duration-200 ease-out',
-            sizes.trigger,
-            isEmpty && 'border border-dashed px-1.5 hover:border-neutral-300',
-            !isEmpty && 'border bg-white',
-            className
-          )}
+          className={getTriggerClassName(size, isEmpty, className)}
           disabled={disabled}
         >
           <div className="flex items-center gap-1">
