@@ -17,8 +17,8 @@ By default, we will inject a new instance of the `Client` class in your `serve` 
 ### strictAuthentication
 
 - **Type**: `boolean`
-- **Default**: `process.env.NODE_ENV !== 'development'`
-- **Description**: This bypasses the HMAC signature verification, required for [local development](/framework/studio) and testing against the Dashboard's Local environment.
+- **Default**: `true`, unless `NODE_ENV` is `development` or `dev`. Any other value, **including an unset `NODE_ENV`**, keeps it `true` (fail closed). Runtimes that leave `NODE_ENV` unset, such as AWS Lambda, therefore require signed requests.
+- **Description**: When `true`, Novu verifies the HMAC signature on every bridge request. Set it to `false` (or use `NOVU_STRICT_AUTHENTICATION_ENABLED=false`) to bypass verification for [local development](/framework/studio) and testing against the Dashboard's Local environment. Keep it on in production.
 
 ### verbose
 
@@ -41,9 +41,11 @@ Unless specified in the `Client` constructor the `Client` class will look for th
 
 ## Development Environment
 
-When your service is running in development mode `process.env.NODE_ENV=development`, the following rules will auto apply:
+When your service is running in development mode (`process.env.NODE_ENV` set to `development` or `dev`), the following rules auto apply:
 
 - `strictAuthentication` will be set to `false`.
+
+An unset `NODE_ENV` is **not** treated as development: strict authentication stays on. On a runtime that leaves `NODE_ENV` unset, set `NODE_ENV=development` or `NOVU_STRICT_AUTHENTICATION_ENABLED=false` to develop locally against the Local environment.
 
 ## Code Example
 

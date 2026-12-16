@@ -44,8 +44,6 @@ const getWebSocketUrl = (url: string) => {
 const websocketUrl = getWebSocketUrl(currentWebSocketHostname);
 
 // Shared helpers to minimize duplication
-const cliFlags = `${isDefaultApi && IS_EU ? ' --region=eu' : ''}${!isDefaultApi ? ` --backendUrl ${API_HOSTNAME}` : ''}${!isDefaultWs ? ` --socketUrl ${currentWebSocketHostname}` : ''}`;
-
 function optionalAttrProps(indent: string): string {
   return `${!isDefaultApi ? `\n${indent}${`backendUrl="${API_HOSTNAME}"`}` : ''}${!isDefaultWs ? `\n${indent}${`socketUrl="${websocketUrl}"`}` : ''}`;
 }
@@ -78,7 +76,6 @@ function stepsByMethod(
   { installationMethod, ...setup }: GuideSetup
 ): InstallationStep[] {
   const { guide } = INBOX_IDENTITY[setup.auth];
-  if (installationMethod === 'cli' && guide.offersCli) return [commonCLIInstallStep()];
   if (installationMethod === 'ai-assist') {
     return [commonAIAssistInstallStep({ ...setup, frameworkName })];
   }
@@ -111,14 +108,6 @@ const commonInstallStep = (packageName: string): InstallationStep => ({
   title: 'Install the package',
   description: `${packageName} is the package that powers the notification center.`,
   code: `npm install ${packageName}`,
-  codeLanguage: 'shell',
-  codeTitle: 'Terminal',
-});
-
-const commonCLIInstallStep = (): InstallationStep => ({
-  title: 'Run the CLI command in an existing project',
-  description: `You'll notice a new folder in your project called inbox. This is where you'll find the inbox component boilerplate code. \n You can customize the <Inbox /> component to match your app theme.`,
-  code: `npx add-inbox@latest --appId YOUR_APPLICATION_IDENTIFIER --subscriberId YOUR_SUBSCRIBER_ID${cliFlags}`,
   codeLanguage: 'shell',
   codeTitle: 'Terminal',
 });

@@ -73,4 +73,12 @@ RUN if [ -f dist/metadata.js ]; then \
 
 ENV NEW_RELIC_NO_CONFIG_FILE=true
 
+# New Relic keeps the path of every request as `request.uri`. These routes carry a credential in the path, the MCP
+# connect redirect token and the CLI device code, so New Relic gets `:secret` in its place. The access log middleware
+# uses the same pattern.
+ENV NEW_RELIC_URL_OBFUSCATION_ENABLED=true
+ENV NEW_RELIC_URL_OBFUSCATION_REGEX_PATTERN='(/agents/mcp/r/|/cli/device-sessions/)[^/]+'
+ENV NEW_RELIC_URL_OBFUSCATION_REGEX_FLAGS=i
+ENV NEW_RELIC_URL_OBFUSCATION_REGEX_REPLACEMENT='$1:secret'
+
 ENTRYPOINT [ "sh", "-c", "pm2-runtime start dist/main.js -i max" ]

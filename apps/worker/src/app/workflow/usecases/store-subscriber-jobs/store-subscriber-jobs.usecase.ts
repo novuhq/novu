@@ -4,11 +4,10 @@ import {
   buildStepRunTraceFromJob,
   InstrumentUsecase,
   mapEventTypeToTitle,
-  StepRunRepository,
   StepRunV2Writer,
   TraceLogRepository,
 } from '@novu/application-generic';
-import { DalException, JobEntity, JobRepository, JobStatusEnum } from '@novu/dal';
+import { DalException, JobEntity, JobRepository } from '@novu/dal';
 import { PlatformException } from '../../../shared/utils';
 import { AddJob } from '../add-job';
 import { StoreSubscriberJobsCommand } from './store-subscriber-jobs.command';
@@ -19,7 +18,6 @@ export class StoreSubscriberJobs {
     private addJob: AddJob,
     private jobRepository: JobRepository,
     protected bulkCreateExecutionDetails: BulkCreateExecutionDetails,
-    private stepRunRepository: StepRunRepository,
     private traceLogRepository: TraceLogRepository,
     private stepRunV2Writer: StepRunV2Writer
   ) {}
@@ -36,7 +34,6 @@ export class StoreSubscriberJobs {
       throw e;
     }
 
-    await this.stepRunRepository.createMany(storedJobs, { status: JobStatusEnum.QUEUED });
     this.stepRunV2Writer.writeMany(storedJobs);
 
     await this.emitStepCreatedTraces(storedJobs);

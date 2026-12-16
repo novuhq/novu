@@ -9,8 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/primitives/dropdown-menu';
-import { useAuth } from '../index';
-import { useUser } from '../index';
+import { useAuth, useUser } from '../index';
 
 function getUserInitials(name: string): string {
   return name
