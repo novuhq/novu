@@ -1,0 +1,202 @@
+import { type RedactionPolicy, UNRESTRICTED_POLICY } from '@novu/application-generic';
+import {
+  createSensitiveFieldMatcher,
+  type DataPrivacySettings,
+  HIDDEN_VALUE,
+  resolveDataPrivacySettings,
+  resolveHideModes,
+} from '@novu/shared';
+import { expect } from 'chai';
+import type { GetInboxThreadResponseDto, InboxMessageDto, InboxThreadDto } from './human-inbox.dto';
+import {
+  GetInboxThreadResponseRedactor,
+  InboxCountsResponseRedactor,
+  InboxThreadRedactor,
+  ListInboxResponseRedactor,
+} from './human-inbox.redactor';
+
+const H = HIDDEN_VALUE;
+
+function hiding(hide: Partial<DataPrivacySettings['hide']>): RedactionPolicy {
+  const settings = resolveDataPrivacySettings({ hide: { enabled: true, ...hide } });
+
+  return {
+    restricted: true,
+    modes: resolveHideModes(settings),
+    matcher: createSensitiveFieldMatcher(settings.sensitiveFields),
+  };
+}
+
+function thread(): InboxThreadDto {
+  return {
+    id: 'thread-1',
+    channel: 'email',
+    kind: 'contact',
+    people: [{ id: 'maya', name: 'Maya Cohen', kind: 'contact' }],
+    status: 'open',
+    state: 'waiting_on_person',
+    waitingOn: [{ id: 'maya', name: 'Maya Cohen', kind: 'contact' }],
+    from: 'Maya Cohen',
+    subject: 'Refund for order 1234',
+    preview: 'Can you refund it?',
+    unreadCount: 1,
+    lastMessage: { text: 'Can you refund it?', at: '2026-12-16T10:00:00.000Z', from: 'human' },
+    fromAddress: 'maya@example.com',
+    isDirectMessage: true,
+    openedAt: '2026-12-16T09:00:00.000Z',
+    lastReadAt: null,
+    lastActivityAt: '2026-12-16T10:00:00.000Z',
+  };
+}
+
+function humanMessage(): InboxMessageDto {
+  return {
+    id: 'message-1',
+    from: 'human',
+    direction: 'in',
+    senderKind: 'contact',
+    senderName: 'Maya Cohen',
+    sender: { id: 'maya', name: 'Maya Cohen', kind: 'contact' },
+    channel: 'email',
+    text: 'Can you refund it?',
+    attachments: [{ type: 'file', name: 'receipt-maya.pdf', mimeType: 'application/pdf', size: 2048 }],
+    at: '2026-12-16T10:00:00.000Z',
+  };
+}
+
+function agentCard(): InboxMessageDto {
+  return {
+    id: 'message-2',
+    from: 'agent',
+    direction: 'out',
+    sender: { id: 'human-relay', name: 'Relay', kind: 'agent' },
+    channel: 'email',
+    text: 'Refund 40 USD?',
+    interaction: { id: 'hi_1', kind: 'approve', status: 'approved' },
+    card: {
+      id: 'hi_1',
+      kind: 'approve',
+      title: 'Refund 40 USD?',
+      body: 'Order 1234',
+      icon: '💸',
+      requestedBy: 'Claude Code',
+      buttons: [{ id: 'approve', label: 'Refund' }],
+      presentation: { channel: 'email', style: 'buttons', label: 'Email buttons' },
+      state: {
+        status: 'approved',
+        label: 'Approved by Maya in email',
+        respondedBy: { id: 'maya', name: 'Maya Cohen' },
+        respondedAt: '2026-12-16T10:05:00.000Z',
+        optionId: 'approve',
+        optionLabel: 'Refund',
+      },
+      expiresAt: '2026-12-17T10:00:00.000Z',
+    },
+    at: '2026-12-16T10:01:00.000Z',
+  };
+}
+
+function threadPage(): GetInboxThreadResponseDto {
+  return {
+    thread: thread(),
+    messages: [humanMessage(), agentCard()],
+    hasMore: false,
+    details: {
+      threadId: 'thread-1',
+      channel: 'email',
+      contact: { id: 'maya', name: 'Maya Cohen', kind: 'contact', verified: true },
+      status: 'open',
+      openedAt: '2026-12-16T09:00:00.000Z',
+      lastReadAt: null,
+      agent: { identifier: 'human-relay', name: 'Relay' },
+      messageCount: 2,
+    },
+  };
+}
+
+describe('Human inbox redactors', () => {
+  it('hides what a thread says and who it is with, keeping the IDs, the state and the times', () => {
+    expect(InboxThreadRedactor.redact(thread(), hiding({}))).to.deep.equal({
+      ...thread(),
+      people: [{ id: 'maya', name: H, kind: 'contact' }],
+      waitingOn: [{ id: 'maya', name: H, kind: 'contact' }],
+      from: H,
+      subject: H,
+      preview: H,
+      lastMessage: { text: H, at: '2026-12-16T10:00:00.000Z', from: 'human' },
+      fromAddress: H,
+      redaction: {
+        hidden: ['people.0.name', 'waitingOn.0.name', 'from', 'subject', 'preview', 'lastMessage.text', 'fromAddress'],
+        wholeBlocks: [],
+        filtered: [],
+      },
+    });
+  });
+
+  it('hides only the content with Subscriber details unchecked, and only the names with Message content unchecked', () => {
+    const contentOnly = InboxThreadRedactor.redact(thread(), hiding({ subscriber: false }));
+    expect(contentOnly).to.deep.include({
+      from: 'Maya Cohen',
+      subject: H,
+      preview: H,
+      fromAddress: 'maya@example.com',
+    });
+
+    const namesOnly = InboxThreadRedactor.redact(thread(), hiding({ messageContent: false }));
+    expect(namesOnly).to.deep.include({ from: H, subject: 'Refund for order 1234', fromAddress: H });
+  });
+
+  it('hides the messages and the people of an opened thread, keeping the agent and the card controls', () => {
+    const redacted = GetInboxThreadResponseRedactor.redact(threadPage(), hiding({}));
+    const [human, agent] = redacted.messages;
+
+    expect(human).to.deep.equal({
+      ...humanMessage(),
+      senderName: H,
+      sender: { id: 'maya', name: H, kind: 'contact' },
+      text: H,
+      attachments: [{ type: 'file', name: H, mimeType: 'application/pdf', size: 2048 }],
+    });
+    expect(agent.sender).to.deep.equal({ id: 'human-relay', name: 'Relay', kind: 'agent' });
+    expect(agent.text).to.equal(H);
+    expect(agent.card).to.deep.include({ id: 'hi_1', title: H, body: H, icon: '💸', requestedBy: 'Claude Code' });
+    expect(agent.card?.buttons).to.deep.equal([{ id: 'approve', label: H }]);
+    expect(agent.card?.state).to.deep.equal({
+      status: 'approved',
+      label: H,
+      respondedBy: { id: 'maya', name: H },
+      respondedAt: '2026-12-16T10:05:00.000Z',
+      optionId: 'approve',
+      optionLabel: H,
+    });
+    expect(redacted.details.contact).to.deep.equal({ id: 'maya', name: H, kind: 'contact', verified: true });
+    expect(redacted.details.agent).to.deep.equal({ identifier: 'human-relay', name: 'Relay' });
+    expect(redacted.redaction?.hidden).to.include.members([
+      'thread.subject',
+      'messages.0.text',
+      'messages.1.card.state.respondedBy.name',
+      'details.contact.name',
+    ]);
+  });
+
+  it('notes each thread of the list on its own', () => {
+    const redacted = ListInboxResponseRedactor.redact({ data: [thread()], next: 'thread-0' }, hiding({}));
+
+    expect(redacted.next).to.equal('thread-0');
+    expect(redacted.data[0].redaction?.hidden).to.include('subject');
+  });
+
+  it('shows every value to an unrestricted caller', () => {
+    expect(GetInboxThreadResponseRedactor.redact(threadPage(), UNRESTRICTED_POLICY)).to.deep.equal(threadPage());
+  });
+
+  it('leaves the counts as they are', () => {
+    const counts = {
+      tabs: { all: 3, unread: 1, waiting: 1, resolved: 0 },
+      channels: { all: 3, email: 3 },
+      capped: false,
+    };
+
+    expect(InboxCountsResponseRedactor.redact(counts, hiding({}))).to.deep.equal(counts);
+  });
+});

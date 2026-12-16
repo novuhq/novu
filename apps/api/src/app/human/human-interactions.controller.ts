@@ -21,7 +21,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiExcludeController } from '@nestjs/swagger';
-import { RequirePermissions } from '@novu/application-generic';
+import { RequirePermissions, SensitiveResource } from '@novu/application-generic';
 import type { AgentLook } from '@novu/dal';
 import {
   ApiAuthSchemeEnum,
@@ -61,6 +61,7 @@ import {
   SetOperatorDefaultChannelResponseDto,
 } from './dtos/human-operator-contact.dto';
 import { InteractionResponseDto } from './dtos/interaction-response.dto';
+import { InteractionResponseRedactor, ListInteractionsResponseRedactor } from './dtos/interaction-response.redactor';
 import type { KeylessClaimTokenResponseDto } from './dtos/keyless-claim-token.dto';
 import {
   ListContactsQueryDto,
@@ -69,6 +70,7 @@ import {
   UpdateContactRequestDto,
   type UpdateContactResponseDto,
 } from './dtos/list-contacts.dto';
+import { ListContactsResponseRedactor, UpdateContactResponseRedactor } from './dtos/list-contacts.redactor';
 import { ListInteractionsQueryDto } from './dtos/list-interactions-query.dto';
 import {
   HumanOperatorResponseDto,
@@ -106,6 +108,7 @@ import { CreateInteraction } from './usecases/create-interaction/create-interact
 import { DeleteHumanAgentCommand } from './usecases/delete-human-agent/delete-human-agent.command';
 import { DeleteHumanAgent } from './usecases/delete-human-agent/delete-human-agent.usecase';
 import { GetContactCommand } from './usecases/get-contact/get-contact.command';
+import { GetContactResultRedactor } from './usecases/get-contact/get-contact.redactor';
 import { GetContact, type GetContactResult } from './usecases/get-contact/get-contact.usecase';
 import { GetInteractionCommand } from './usecases/get-interaction/get-interaction.command';
 import { GetInteraction } from './usecases/get-interaction/get-interaction.usecase';
@@ -169,6 +172,7 @@ export class HumanInteractionsController {
   ) {}
 
   @Post('/interactions')
+  @SensitiveResource(InteractionResponseRedactor)
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
@@ -199,6 +203,7 @@ export class HumanInteractionsController {
   }
 
   @Get('/interactions')
+  @SensitiveResource(ListInteractionsResponseRedactor)
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_READ)
@@ -221,6 +226,7 @@ export class HumanInteractionsController {
   }
 
   @Get('/interactions/:identifier')
+  @SensitiveResource(InteractionResponseRedactor)
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_READ)
@@ -240,6 +246,7 @@ export class HumanInteractionsController {
   }
 
   @Post('/interactions/:identifier/cancel')
+  @SensitiveResource(InteractionResponseRedactor)
   @HttpCode(HttpStatus.OK)
   @KeylessAccessible()
   @ExternalApiAccessible()
@@ -266,6 +273,7 @@ export class HumanInteractionsController {
    * invite link still waiting for them (`invite`).
    */
   @Get('/contacts')
+  @SensitiveResource(ListContactsResponseRedactor)
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_READ)
@@ -310,6 +318,7 @@ export class HumanInteractionsController {
   }
 
   @Get('/contacts/:subscriberId')
+  @SensitiveResource(GetContactResultRedactor)
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_READ)
@@ -336,6 +345,7 @@ export class HumanInteractionsController {
    * The operator always has both, so their own contact is a 400.
    */
   @Patch('/contacts/:subscriberId')
+  @SensitiveResource(UpdateContactResponseRedactor)
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
