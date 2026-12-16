@@ -44,8 +44,6 @@ export function isHiddenPath(note: RedactionNote | undefined, path: RedactionPat
   return !!note && (note.hidden.includes(toNotePath(path)) || isWholeBlock(note, path));
 }
 
-const PREVIEW_PROFILE_FIELDS = ['firstName', 'lastName', 'email', 'phone', 'avatar'] as const;
-
 /** A subscriber as the preview context shows it: custom data may read as one `••••••`, and the note is left out. */
 export type PreviewSubscriber<T> = Omit<
   { [K in keyof T]: K extends 'data' ? T[K] | typeof HIDDEN_VALUE : T[K] },
@@ -53,11 +51,10 @@ export type PreviewSubscriber<T> = Omit<
 >;
 
 /**
- * The subscriber a picker puts into a workflow preview (test workflow, step preview). Every profile value the note
- * hides (`firstName`, `lastName`, `email`, `phone`, `avatar`) reads `••••••`, and custom data hidden as a block reads
- * as one `••••••` rather than an object of masked values. Everything else, such as `subscriberId`, `locale` and
- * `timezone`, stays as it is. The note is the subscriber's own unless one is given, such as after its fields were
- * picked into a new object.
+ * The subscriber a picker puts into a workflow preview (test workflow, step preview). Profile values Hide hid already
+ * read `••••••`; custom data hidden as a block reads as one `••••••` rather than an object of masked values. Everything
+ * else, such as `subscriberId`, `locale` and `timezone`, stays as it is. The note is the subscriber's own unless one is
+ * given, such as after its fields were picked into a new object.
  */
 export function toPreviewSubscriber<T extends { data?: unknown; redaction?: RedactionNote }>(
   subscriber: T,
@@ -65,12 +62,6 @@ export function toPreviewSubscriber<T extends { data?: unknown; redaction?: Reda
 ): PreviewSubscriber<T> {
   const { redaction: _redaction, ...rest } = subscriber;
   const preview: Record<string, unknown> = rest;
-
-  for (const field of PREVIEW_PROFILE_FIELDS) {
-    if (isHiddenPath(note, field)) {
-      preview[field] = HIDDEN_VALUE;
-    }
-  }
 
   if (isHiddenPath(note, 'data')) {
     preview.data = HIDDEN_VALUE;
