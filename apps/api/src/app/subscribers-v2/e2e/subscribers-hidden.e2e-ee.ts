@@ -31,7 +31,7 @@ function expectProfileNote(note: { hidden: string[]; wholeBlocks: string[]; filt
 }
 
 /**
- * Hide applies in Production to members without `org:settings:read`. Each test starts in Production with Hide on,
+ * Hide applies in Production to members who are neither Owners nor Admins. Each test starts in Production with Hide on,
  * signed in as the Owner who turned it on.
  */
 describe('Subscribers under Hide - /v2/subscribers, /v1/subscribers, /v2/topics #novu-v2', () => {

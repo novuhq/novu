@@ -129,7 +129,7 @@ const COMBINATIONS: { name: string; hide: HideOptions; expected: Expected }[] = 
 ];
 
 /**
- * Hide applies in Production to members without `org:settings:read`, while Data privacy is on. Each test starts in
+ * Hide applies in Production to members who are neither Owners nor Admins, while Data privacy is on. Each test starts in
  * Production with Hide on, signed in as the Owner who turned it on. The request logs a trigger, a bulk trigger, a
  * broadcast and a failed request would write are stored in ClickHouse directly.
  */
