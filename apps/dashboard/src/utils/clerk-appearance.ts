@@ -55,6 +55,49 @@ export const clerkSignupAppearance: ClerkAppearanceTheme = {
   },
 } as const;
 
+/** The sign-in and sign-up forms of the agent setup onboarding. */
+export const clerkSignupRedesignAppearance: ClerkAppearanceTheme = {
+  elements: {
+    lastAuthenticationStrategyBadge: lastAuthenticationStrategyBadgeLight,
+    headerTitle: {
+      fontWeight: '500',
+    },
+    headerSubtitle: {
+      fontSize: '12px',
+      fontWeight: '500',
+      color: '#99a0ae',
+    },
+    formFieldLabel: {
+      fontSize: '12px !important',
+      fontWeight: '500',
+    },
+    // The labels name the fields, so the inputs start empty.
+    formFieldInput: {
+      '&::placeholder': { color: 'transparent' },
+    },
+    // `!important` because the provider-level appearance styles this button with the primary (red) classes.
+    formButtonPrimary: {
+      backgroundColor: '#0f1011 !important',
+      backgroundImage: 'linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0) 100%) !important',
+      boxShadow:
+        '0px 0px 0px 1px #0f1011, 0px 2px 3px 0px rgba(34, 42, 53, 0.2), 0px 1px 1px 0px rgba(0, 0, 0, 0.24) !important',
+      color: '#fff',
+      '&:hover': { backgroundColor: '#26282b !important' },
+    },
+    footerActionLink: {
+      color: 'hsl(var(--primary-base))',
+      fontWeight: '400',
+    },
+    footer: {
+      background: 'linear-gradient(0deg, rgba(0, 0, 0, 0.02) 0%, rgba(0, 0, 0, 0.02) 100%), #FFF',
+    },
+    cardBox: {
+      boxShadow:
+        '0px 0px 2px 0px rgba(0, 0, 0, 0.08), 0px 1px 2px 0px rgba(25, 28, 33, 0.06), 0px 0px 0px 1px rgba(0, 0, 0, 0.03)',
+    },
+  },
+} as const;
+
 export const clerkLandingSignupAppearance: ClerkAppearanceTheme = {
   elements: {
     lastAuthenticationStrategyBadge: lastAuthenticationStrategyBadgeDark,

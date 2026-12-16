@@ -5,6 +5,7 @@ import { useAuth } from '@/context/auth/hooks';
 import { EnvironmentContext } from '@/context/environment/environment-context';
 import { useFetchEnvironments } from '@/context/environment/hooks';
 import { useBootstrapOrganization } from '@/context/environment/use-bootstrap-organization';
+import { useSavePendingOrganizationDomain } from '@/context/environment/use-save-pending-organization-domain';
 import { loadFromStorage, saveToStorage } from '@/utils/local-storage';
 import { buildRoute, ROUTES } from '@/utils/routes';
 
@@ -103,6 +104,7 @@ export function EnvironmentProvider({ children }: { children: React.ReactNode })
   );
 
   useBootstrapOrganization();
+  useSavePendingOrganizationDomain();
 
   const { environments, areEnvironmentsInitialLoading } = useFetchEnvironments({
     organizationId: currentOrganization?._id,
