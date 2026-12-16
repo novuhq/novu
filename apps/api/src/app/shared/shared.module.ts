@@ -34,6 +34,7 @@ import {
   StepRunV2Repository,
   StepRunV2Writer,
   SubscriberTokensRequirement,
+  sensitiveFieldFilterProvider,
   storageService,
   TraceLogRepository,
   TraceRollupRepository,
@@ -48,6 +49,7 @@ import {
   CommunityOrganizationRepository,
   CommunityUserRepository,
   ControlValuesRepository,
+  ConversationActivityRepository,
   DalService,
   DomainRepository,
   DomainRouteRepository,
@@ -137,6 +139,7 @@ const DAL_MODELS = [
   DomainRepository,
   DomainRouteRepository,
   AuditEventRepository,
+  ConversationActivityRepository,
 ];
 
 const dalService = {
@@ -212,6 +215,8 @@ const PROVIDERS = [
   GetDecryptedSecretKey,
   HttpClientService,
   SafeOutboundHttpService,
+  // SENSITIVE_FIELD_FILTER: filters a run's and a conversation's stored copies; a no-op outside Enterprise.
+  sensitiveFieldFilterProvider,
   ...ANALYTICS_PROVIDERS,
 ];
 

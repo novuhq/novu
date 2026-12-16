@@ -1,18 +1,24 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
+  FeatureFlagsService,
+  type ISensitiveFieldFilter,
   isActionStepType,
   isMainDigest,
   LogRepository,
   MessageInteractionService,
   MessageInteractionTrace,
   PinoLogger,
+  SENSITIVE_FIELD_FILTER,
   StepRunV2Writer,
   StepType,
 } from '@novu/application-generic';
 import { JobEntity, JobRepository, JobStatusEnum } from '@novu/dal';
-import { DeliveryLifecycleDetail, DeliveryLifecycleStatusEnum, StepTypeEnum } from '@novu/shared';
+import { DeliveryLifecycleDetail, DeliveryLifecycleStatusEnum, FeatureFlagsKeysEnum, StepTypeEnum } from '@novu/shared';
 
 import { CancelDelayedCommand } from './cancel-delayed.command';
+
+/** How many canceled runs are filtered at once. */
+const FILTER_CONCURRENCY = 20;
 
 @Injectable()
 export class CancelDelayed {
@@ -20,7 +26,9 @@ export class CancelDelayed {
     private jobRepository: JobRepository,
     private messageInteractionService: MessageInteractionService,
     private logger: PinoLogger,
-    private stepRunV2Writer: StepRunV2Writer
+    private stepRunV2Writer: StepRunV2Writer,
+    private featureFlagsService: FeatureFlagsService,
+    @Inject(SENSITIVE_FIELD_FILTER) private sensitiveFieldFilter: ISensitiveFieldFilter
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -73,15 +81,54 @@ export class CancelDelayed {
     await this.recordCancellationTraces(jobs);
 
     const mainDigestJob = jobs.find((job) => isMainDigest(job.type, job.status));
-
-    if (!mainDigestJob) {
-      return true;
+    if (mainDigestJob) {
+      await this.assignNextDigestJob(mainDigestJob);
     }
 
-    return await this.assignNextDigestJob(mainDigestJob);
+    // After the promotion: the canceled owner's followers point at the promoted one by then, so they wait for its run.
+    await this.filterCanceledRuns(command, jobs);
+
+    return true;
   }
 
-  private async assignNextDigestJob(job: JobEntity) {
+  /**
+   * A canceled run has no job left to run, so its stored copies are filtered now. Only for organizations with the data
+   * privacy flag, read in memory first, so the others pay no read per canceled run. Never fails the cancel.
+   */
+  private async filterCanceledRuns(command: CancelDelayedCommand, jobs: JobEntity[]): Promise<void> {
+    const isDataPrivacyEnabled = await this.featureFlagsService.getFlag({
+      key: FeatureFlagsKeysEnum.IS_DATA_PRIVACY_ENABLED,
+      defaultValue: false,
+      organization: { _id: command.organizationId },
+    });
+    if (!isDataPrivacyEnabled) {
+      return;
+    }
+
+    // A transaction holds a run per subscriber, so a broadcast's runs are filtered a batch at a time.
+    const notificationIds = [...new Set(jobs.map((job) => String(job._notificationId)))];
+    for (let start = 0; start < notificationIds.length; start += FILTER_CONCURRENCY) {
+      await Promise.all(
+        notificationIds
+          .slice(start, start + FILTER_CONCURRENCY)
+          .map((notificationId) => this.filterRun(command, notificationId))
+      );
+    }
+  }
+
+  private async filterRun(command: CancelDelayedCommand, notificationId: string): Promise<void> {
+    try {
+      await this.sensitiveFieldFilter.filterRun({
+        notificationId,
+        environmentId: command.environmentId,
+        organizationId: command.organizationId,
+      });
+    } catch (error) {
+      this.logger.error({ err: error, notificationId }, 'Failed to filter the sensitive fields of a canceled run');
+    }
+  }
+
+  private async assignNextDigestJob(job: JobEntity): Promise<void> {
     const mainFollowerDigestJob = await this.jobRepository.findOne(
       {
         _mergedDigestId: job._id,
@@ -98,7 +145,7 @@ export class CancelDelayed {
 
     // meaning that only one trigger was send, and it was cancelled in the CancelDelayed.execute
     if (!mainFollowerDigestJob) {
-      return true;
+      return;
     }
 
     // update new main follower from Merged to Delayed
@@ -139,8 +186,6 @@ export class CancelDelayed {
         },
       }
     );
-
-    return true;
   }
 
   private async recordCancellationTraces(jobs: JobEntity[]): Promise<void> {
