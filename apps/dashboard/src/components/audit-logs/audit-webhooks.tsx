@@ -1,3 +1,4 @@
+import { FeatureFlagsKeysEnum } from '@novu/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { RiArrowLeftLine, RiArrowRightSLine, RiLoaderLine, RiWebhookLine } from 'react-icons/ri';
@@ -10,10 +11,12 @@ import {
   SegmentedControlList,
   SegmentedControlTrigger,
 } from '@/components/primitives/segmented-control';
+import { INLINE_LINK_CLASS } from '@/components/webhooks/audit-webhooks-links';
 import { IS_SELF_HOSTED } from '@/config';
 import { useAuth } from '@/context/auth/hooks';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useAuditLogsGate } from '@/hooks/use-audit-logs-gate';
+import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import { requireEnvironment } from '@/hooks/use-fetch-audit-events';
 import { QueryKeys } from '@/utils/query-keys';
 import { buildRoute, ROUTES } from '@/utils/routes';
@@ -163,7 +166,8 @@ function AuditWebhooksPage({
             <span className="text-text-strong">Webhooks</span>
           </div>
           <p className="text-paragraph-xs text-text-soft">
-            Only for audit events. Separate from your environment webhooks.
+            Only for audit events, across your organization. Separate from your <EnvironmentWebhooksLink />, which send
+            each environment's notification events, such as message delivered.
           </p>
         </div>
         {actions}
@@ -180,6 +184,28 @@ function AuditWebhooksPage({
         {children}
       </div>
     </div>
+  );
+}
+
+/**
+ * "environment webhooks", linked to the environment's Webhooks page where the dashboard has one. That page sends one
+ * environment's notification events; audit webhooks are set up apart from it, once for the whole organization.
+ */
+export function EnvironmentWebhooksLink() {
+  const { currentEnvironment } = useEnvironment();
+  const isWebhooksPageEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_WEBHOOKS_MANAGEMENT_ENABLED);
+
+  if (!isWebhooksPageEnabled || !currentEnvironment?.slug) {
+    return 'environment webhooks';
+  }
+
+  return (
+    <Link
+      to={buildRoute(ROUTES.WEBHOOKS_ENDPOINTS, { environmentSlug: currentEnvironment.slug })}
+      className={INLINE_LINK_CLASS}
+    >
+      environment webhooks
+    </Link>
   );
 }
 
@@ -247,7 +273,8 @@ function SetUpAuditWebhooks({
       <div className="flex max-w-[340px] flex-col gap-1">
         <h3 className="text-label-md text-text-strong">Audit log webhooks</h3>
         <p className="text-paragraph-sm text-text-soft">
-          Send each audit event to Splunk, Datadog or your own URL. Separate from your environment webhooks.
+          Send each audit event to Splunk, Datadog or your own URL. Separate from your <EnvironmentWebhooksLink />,
+          which send each environment's notification events, such as message delivered.
         </p>
       </div>
       <Button
