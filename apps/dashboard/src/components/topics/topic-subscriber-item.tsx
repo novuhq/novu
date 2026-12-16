@@ -4,6 +4,8 @@ import { motion } from 'motion/react';
 import { useState } from 'react';
 import { RiDeleteBinLine, RiMailLine } from 'react-icons/ri';
 import { TopicSubscription } from '@/api/topics';
+import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
+import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/primitives/avatar';
 import { Button } from '@/components/primitives/button';
 import {
@@ -18,6 +20,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives
 import { itemVariants } from '@/utils/animation';
 import { ConfirmationModal } from '../confirmation-modal';
 import { SubscriberDrawerButton } from '../subscribers/subscriber-drawer';
+import { getSubscriberFullName, isSubscriberProfileHidden } from '../subscribers/utils';
 import { TimeDisplayHoverCard } from '../time-display-hover-card';
 import TruncatedText from '../truncated-text';
 import { useRemoveTopicSubscriber } from './hooks/use-topic-subscribers';
@@ -49,16 +52,9 @@ export function TopicSubscriberItem({ topicKey, subscription, readOnly = false }
     setConfirmDialogOpen(false);
   };
 
-  const getDisplayName = () => {
-    if (subscription.subscriber.firstName || subscription.subscriber.lastName) {
-      return `${subscription.subscriber.firstName || ''} ${subscription.subscriber.lastName || ''}`.trim();
-    }
-
-    return null;
-  };
-
-  const displayName = getDisplayName();
+  const displayName = getSubscriberFullName(subscription.subscriber);
   const subscriberTitle = displayName || subscription.subscriber.subscriberId;
+  const isProfileHidden = isSubscriberProfileHidden(subscription.subscriber);
 
   return (
     <>
@@ -69,20 +65,26 @@ export function TopicSubscriberItem({ topicKey, subscription, readOnly = false }
         >
           <div className="grid w-full grid-cols-[150px_1fr_120px_auto] items-center px-3 py-2">
             <div className="flex max-w-[150px] items-center gap-3 overflow-hidden">
-              <Avatar className="size-8">
-                <AvatarImage src={subscription.subscriber.avatar || undefined} />
-                <AvatarFallback>{subscriberTitle[0]}</AvatarFallback>
-              </Avatar>
-              <div className="flex flex-col items-start overflow-hidden">
-                <span className="text-label-xs text-foreground-950 truncate font-medium">
-                  {displayName || subscription.subscriber.subscriberId}
-                </span>
-                {subscription.subscriber.email && (
-                  <div className="flex">
-                    <span className="text-label-2xs truncate text-neutral-500">{subscription.subscriber.email}</span>
-                  </div>
-                )}
-              </div>
+              {isProfileHidden ? (
+                <HiddenAvatar size={32} />
+              ) : (
+                <Avatar className="size-8">
+                  <AvatarImage src={subscription.subscriber.avatar || undefined} />
+                  <AvatarFallback>{subscriberTitle[0]}</AvatarFallback>
+                </Avatar>
+              )}
+              {isProfileHidden ? (
+                <HiddenValue />
+              ) : (
+                <div className="flex flex-col items-start overflow-hidden">
+                  <span className="text-label-xs text-foreground-950 truncate font-medium">{subscriberTitle}</span>
+                  {subscription.subscriber.email && (
+                    <div className="flex">
+                      <span className="text-label-2xs truncate text-neutral-500">{subscription.subscriber.email}</span>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <TruncatedText className="text-text-soft font-code flex-1 px-4 text-left text-[10px]">
@@ -126,9 +128,8 @@ export function TopicSubscriberItem({ topicKey, subscription, readOnly = false }
         title="Remove Subscriber"
         description={
           <>
-            Are you sure you want to remove{' '}
-            <span className="font-medium">{displayName || subscription.subscriber.subscriberId}</span> from this topic?
-            This action cannot be undone.
+            Are you sure you want to remove <span className="font-medium">{subscriberTitle}</span> from this topic? This
+            action cannot be undone.
           </>
         }
         onConfirm={confirmRemove}
