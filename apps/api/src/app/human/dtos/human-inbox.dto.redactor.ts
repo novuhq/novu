@@ -156,7 +156,12 @@ export const InboxThreadDtoRedactor = defineRedactor<InboxThreadDto>(
     // The people's names, or their IDs where no name is known.
     from: DataClassEnum.SUBSCRIBER_PROFILE,
     subject: DataClassEnum.CONVERSATION_CONTENT,
-    preview: DataClassEnum.CONVERSATION_CONTENT,
+    // A card's title, or with none, the last message, which may be a person's answer line, as `lastMessage`.
+    preview: when(
+      (_, thread) => Boolean(thread.lastMessage && isFromPerson(thread.lastMessage)),
+      namesPersonWithContent<InboxThreadDto>(),
+      DataClassEnum.CONVERSATION_CONTENT
+    ),
     unreadCount: 'visible',
     lastMessage: defineRedactor<InboxLastMessage>(
       {

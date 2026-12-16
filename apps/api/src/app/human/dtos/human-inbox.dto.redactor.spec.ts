@@ -226,14 +226,16 @@ describe('Human inbox redactors', () => {
       { ...threadPage(), messages: [answer, agentCard()] },
       subscriberOnly
     );
+    // A card without a title previews the answer line itself.
     const listed = InboxThreadDtoRedactor.redact(
-      { ...thread(), lastMessage: { text: line, at: '2026-12-16T10:05:00.000Z', from: 'human' } },
+      { ...thread(), preview: line, lastMessage: { text: line, at: '2026-12-16T10:05:00.000Z', from: 'human' } },
       subscriberOnly
     );
 
     expect(page.messages[0].text).to.equal(H);
     expect(page.messages[1].text).to.equal('Refund 40 USD?');
     expect(listed.lastMessage?.text).to.equal(H);
+    expect(listed.preview).to.equal(H);
     expect(listed.redaction?.hidden).to.include('lastMessage.text');
   });
 
