@@ -17,9 +17,14 @@ export const ADDRESS_FREE_PLATFORMS: ReadonlySet<string> = new Set<string>([
 
 /**
  * Whether a platform user's ID, `<platform>:<their ID there>`, is on an address-free platform. An ID without a
- * platform prefix, or on a platform not listed, may hold an address.
+ * platform prefix, or on a platform not listed, may hold an address. Takes the value as read at run time, so a
+ * missing ID or one that isn't a string is refused rather than thrown on.
  */
-export function isAddressFreePlatformUserId(id: string): boolean {
+export function isAddressFreePlatformUserId(id: unknown): boolean {
+  if (typeof id !== 'string') {
+    return false;
+  }
+
   const separator = id.indexOf(':');
 
   return separator > 0 && ADDRESS_FREE_PLATFORMS.has(id.slice(0, separator));

@@ -19,4 +19,10 @@ describe('isAddressFreePlatformUserId', () => {
     expect(isAddressFreePlatformUserId('jane@acme.com')).toBe(false);
     expect(isAddressFreePlatformUserId(':U07ABC12')).toBe(false);
   });
+
+  it('refuses a missing ID or one that is not a string', () => {
+    expect(isAddressFreePlatformUserId(undefined)).toBe(false);
+    expect(isAddressFreePlatformUserId(null)).toBe(false);
+    expect(isAddressFreePlatformUserId(42)).toBe(false);
+  });
 });
