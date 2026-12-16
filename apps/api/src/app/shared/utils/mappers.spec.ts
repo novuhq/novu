@@ -66,6 +66,35 @@ describe('buildApiKeyRequestLog', () => {
     });
   });
 
+  it("stores [filtered] wherever the error quotes a matching route parameter's value", () => {
+    const matcher = createSensitiveFieldMatcher(['subscriberId']);
+    const subscriberReq = {
+      ...req,
+      method: 'GET',
+      path: '/v2/subscribers/ada-42',
+      originalUrl: '/v2/subscribers/ada-42?page=2',
+      route: { path: '/v2/subscribers/:subscriberId' },
+      params: { subscriberId: 'ada-42' },
+    } as unknown as RequestWithReqId;
+    const errorDto = {
+      statusCode: 404,
+      timestamp: '2026-12-16T00:00:00.000Z',
+      path: '/v2/subscribers/ada-42?page=2',
+      message: "Subscriber 'ada-42' was not found on page 2",
+    };
+    const row = buildApiKeyRequestLog(
+      subscriberReq,
+      404,
+      user,
+      { startedAt: Date.now(), duration: 1 },
+      errorDto,
+      matcher
+    );
+
+    expect(row?.response_body).not.to.include('ada-42');
+    expect(JSON.parse(row?.response_body ?? '').message).to.equal("Subscriber '[filtered]' was not found on page 2");
+  });
+
   it("keeps an error's own status and error id when a word matches their names", () => {
     const matcher = createSensitiveFieldMatcher(['code', 'id']);
     const errorDto = { statusCode: 500, timestamp: '2026-12-16T00:00:00.000Z', path: '/v1/topics', errorId: 'err-1' };
@@ -159,6 +188,19 @@ describe('buildErrorLog', () => {
     expect(row?.request_body).not.to.include('abc123');
     expect(stored.path).to.equal('/v1/events/trigger?token=[filtered]&page=2');
     expect(stored.errors.payload.value).to.deep.equal({ token: '[filtered]' });
+  });
+
+  it("stores [filtered] wherever the error quotes a matching query parameter's value", () => {
+    const errorDto = {
+      statusCode: 400,
+      timestamp: '2026-12-16T00:00:00.000Z',
+      path: '/v1/events/trigger?token=abc123&page=2',
+      message: 'Token abc123 has expired',
+    };
+    const row = buildErrorLog(triggerReq, 400, errorDto, user, createSensitiveFieldMatcher(['token']));
+
+    expect(row?.response_body).not.to.include('abc123');
+    expect(JSON.parse(row?.response_body ?? '').message).to.equal('Token [filtered] has expired');
   });
 
   it('filters the value a payload schema error lists next to the name of its field', () => {

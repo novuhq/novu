@@ -5,6 +5,7 @@ import {
   filterQueryAndRouteParams,
   filterSensitiveFields,
   formatRedactionPath,
+  MAX_SENSITIVE_FIELD_DEPTH,
   RedactionFilteredField,
   SensitiveFieldMatcher,
   UserSessionData,
@@ -79,7 +80,12 @@ export function buildErrorLog(
   const row = buildTriggerRow(req, statusCode, user, 0, matcher);
 
   return (
-    row && { ...row, response_body: serializeBody(matcher ? filterErrorDto(errorDto, row.url, matcher) : errorDto) }
+    row && {
+      ...row,
+      response_body: serializeBody(
+        matcher ? filterErrorDto(replaceParamValues(errorDto, req, matcher), row.url, matcher) : errorDto
+      ),
+    }
   );
 }
 
@@ -109,8 +115,53 @@ export function buildApiKeyRequestLog(
     path,
     transaction_id: '',
     request_body: '',
-    response_body: errorDto && !isIntegrationsRoute(req) ? buildErrorBody(errorDto, statusCode, url, matcher) : '',
+    response_body:
+      errorDto && !isIntegrationsRoute(req)
+        ? buildErrorBody(matcher ? replaceParamValues(errorDto, req, matcher) : errorDto, statusCode, url, matcher)
+        : '',
   };
+}
+
+/**
+ * The error with each value sent in a route or query parameter whose name matches set to `[filtered]` wherever its
+ * text quotes it, as `Subscriber 'abc' was not found` quotes a route's subscriber ID: the row's URL holds `[filtered]`
+ * in their place, so its error mustn't keep them.
+ */
+function replaceParamValues(errorDto: ErrorDto, req: RequestWithReqId, matcher: SensitiveFieldMatcher): ErrorDto {
+  const values = getMatchingParamValues(req, matcher);
+
+  return values.length > 0 ? replaceInStrings(errorDto, values) : errorDto;
+}
+
+function getMatchingParamValues(req: RequestWithReqId, matcher: SensitiveFieldMatcher): string[] {
+  const queryStart = req.originalUrl.indexOf('?');
+  const query = queryStart === -1 ? [] : [...new URLSearchParams(req.originalUrl.slice(queryStart + 1))];
+  const values = [...Object.entries(req.params ?? {}), ...query]
+    .filter(([name, value]) => typeof value === 'string' && value !== '' && matcher.match(name))
+    .map(([, value]) => value);
+
+  // Longest first, so a value that contains another is replaced whole.
+  return [...new Set(values)].sort((a, b) => b.length - a.length);
+}
+
+/** `value` with `values` replaced in its strings, down to `MAX_SENSITIVE_FIELD_DEPTH` levels like the key filter. */
+function replaceInStrings<T>(value: T, values: string[], depth = 0): T {
+  if (typeof value === 'string') {
+    return values.reduce((text, quoted) => text.split(quoted).join(FILTERED_VALUE), value as string) as T;
+  }
+  if (depth >= MAX_SENSITIVE_FIELD_DEPTH) {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => replaceInStrings(item, values, depth + 1)) as T;
+  }
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, replaceInStrings(item, values, depth + 1)])
+    ) as T;
+  }
+
+  return value;
 }
 
 /**
