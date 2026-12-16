@@ -2,6 +2,7 @@ import { MessagesSquare } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { RiCheckLine } from 'react-icons/ri';
 import { Button } from '@/components/primitives/button';
+import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
 import { readProductTypeParam } from '@/utils/product-type-pending';
 import { openInNewTab } from '@/utils/url';
 import { IS_SELF_HOSTED, IS_SELF_HOSTED_CE, IS_SELF_HOSTED_EE, SELF_HOSTED_UPGRADE_REDIRECT_URL } from '../../config';
@@ -18,6 +19,84 @@ export type AuthSideBannerVariant = 'default' | 'agents';
 type AuthSideBannerProps = {
   variant?: AuthSideBannerVariant;
 };
+
+// The feature rows' copy, as it is today and as the agent setup onboarding words it.
+const FEATURE_COPY = {
+  channels: 'Email, SMS, Push, In-app, Slack, Teams, WhatsApp; add a channel without touching your integration layer.',
+  platform:
+    'AI agent conversations and notification workflows; delays, digests, conditions, fallbacks. No infrastructure to write or maintain.',
+  production:
+    '99.9% uptime SLA. SOC 2 Type II. Self-host or cloud. Open source. No lock-in. Any volume, any team size.',
+} as const;
+
+const AGENT_SETUP_FEATURE_COPY: Record<keyof typeof FEATURE_COPY, string> = {
+  channels: 'Email, SMS, push, in-app, Slack, Teams and WhatsApp. Add a channel without touching your integration.',
+  platform:
+    'Agent conversations and notification workflows with delays, digests, conditions and fallbacks. No infrastructure to run.',
+  production: '99.9% uptime SLA. SOC 2 Type II. Self-host or cloud. Open source, no lock-in.',
+};
+
+function SelfHostedFeatureRows() {
+  return (
+    <div className="hidden md:flex md:flex-col md:items-start md:justify-start md:gap-8 md:self-stretch">
+      <AuthFeatureRow
+        icon={<Plug className="h-6 w-6 text-[#DD2450]" />}
+        title={
+          IS_SELF_HOSTED_EE ? 'Enterprise Data Sovereignty & Compliance' : 'Full Data Control & Unlimited Customization'
+        }
+        description={
+          IS_SELF_HOSTED_EE
+            ? 'Complete data residency control with enterprise-grade security, compliance certifications, and audit trails.'
+            : 'Host Novu on your own infrastructure, tailor it to your exact needs, and own your data.'
+        }
+      />
+      <AuthFeatureRow
+        icon={<Sparkling className="h-6 w-6" />}
+        title={IS_SELF_HOSTED_EE ? 'Premium Support & Professional Services' : 'Community-Driven & Transparent'}
+        description={
+          IS_SELF_HOSTED_EE
+            ? 'Dedicated account management, priority support, and professional services for seamless deployment and optimization.'
+            : 'Leverage the power of open-source. Contribute, inspect the code, and be part of our active community.'
+        }
+      />
+      <AuthFeatureRow
+        icon={<ShieldZap className="h-6 w-6" />}
+        title={
+          IS_SELF_HOSTED_EE ? 'Enterprise-Grade Performance & Reliability' : 'Scalable, Secure, and Enterprise-Ready'
+        }
+        description={
+          IS_SELF_HOSTED_EE
+            ? 'Mission-critical SLAs, advanced monitoring, and enterprise integrations built for large-scale operations.'
+            : 'Built to handle any volume, ensuring reliable delivery for your mission-critical notifications.'
+        }
+      />
+    </div>
+  );
+}
+
+function CloudFeatureRows() {
+  const featureCopy = useIsAgentSetupOnboardingEnabled() ? AGENT_SETUP_FEATURE_COPY : FEATURE_COPY;
+
+  return (
+    <div className="hidden md:flex md:flex-col md:items-start md:justify-start md:gap-8 md:self-stretch">
+      <AuthFeatureRow
+        icon={<Plug className="h-6 w-6 text-[#DD2450]" />}
+        title="Trigger once. Deliver every channel your users are on."
+        description={featureCopy.channels}
+      />
+      <AuthFeatureRow
+        icon={<Battery className="h-6 w-6 text-[#DD2450]" />}
+        title="Send notifications. Have conversations. One platform."
+        description={featureCopy.platform}
+      />
+      <AuthFeatureRow
+        icon={<ShieldZap className="h-6 w-6" />}
+        title="Built for production from day one."
+        description={featureCopy.production}
+      />
+    </div>
+  );
+}
 
 // Variant resolution is centralized here so every auth page (sign-in, sign-up, verify-email, etc.)
 // stays consistent. When an explicit `variant` isn't passed, derive it from the live `product_type`
@@ -65,63 +144,7 @@ export function AuthSideBanner({ variant }: AuthSideBannerProps) {
           </div>
         )}
       </div>
-      {IS_SELF_HOSTED ? (
-        <div className="hidden md:flex md:flex-col md:items-start md:justify-start md:gap-8 md:self-stretch">
-          <AuthFeatureRow
-            icon={<Plug className="h-6 w-6 text-[#DD2450]" />}
-            title={
-              IS_SELF_HOSTED_EE
-                ? 'Enterprise Data Sovereignty & Compliance'
-                : 'Full Data Control & Unlimited Customization'
-            }
-            description={
-              IS_SELF_HOSTED_EE
-                ? 'Complete data residency control with enterprise-grade security, compliance certifications, and audit trails.'
-                : 'Host Novu on your own infrastructure, tailor it to your exact needs, and own your data.'
-            }
-          />
-          <AuthFeatureRow
-            icon={<Sparkling className="h-6 w-6" />}
-            title={IS_SELF_HOSTED_EE ? 'Premium Support & Professional Services' : 'Community-Driven & Transparent'}
-            description={
-              IS_SELF_HOSTED_EE
-                ? 'Dedicated account management, priority support, and professional services for seamless deployment and optimization.'
-                : 'Leverage the power of open-source. Contribute, inspect the code, and be part of our active community.'
-            }
-          />
-          <AuthFeatureRow
-            icon={<ShieldZap className="h-6 w-6" />}
-            title={
-              IS_SELF_HOSTED_EE
-                ? 'Enterprise-Grade Performance & Reliability'
-                : 'Scalable, Secure, and Enterprise-Ready'
-            }
-            description={
-              IS_SELF_HOSTED_EE
-                ? 'Mission-critical SLAs, advanced monitoring, and enterprise integrations built for large-scale operations.'
-                : 'Built to handle any volume, ensuring reliable delivery for your mission-critical notifications.'
-            }
-          />
-        </div>
-      ) : (
-        <div className="hidden md:flex md:flex-col md:items-start md:justify-start md:gap-8 md:self-stretch">
-          <AuthFeatureRow
-            icon={<Plug className="h-6 w-6 text-[#DD2450]" />}
-            title="Trigger once. Deliver every channel your users are on."
-            description="Email, SMS, Push, In-app, Slack, Teams, WhatsApp; add a channel without touching your integration layer."
-          />
-          <AuthFeatureRow
-            icon={<Battery className="h-6 w-6 text-[#DD2450]" />}
-            title="Send notifications. Have conversations. One platform."
-            description="AI agent conversations and notification workflows; delays, digests, conditions, fallbacks. No infrastructure to write or maintain."
-          />
-          <AuthFeatureRow
-            icon={<ShieldZap className="h-6 w-6" />}
-            title="Built for production from day one."
-            description="99.9% uptime SLA. SOC 2 Type II. Self-host or cloud. Open source. No lock-in. Any volume, any team size."
-          />
-        </div>
-      )}
+      {IS_SELF_HOSTED ? <SelfHostedFeatureRows /> : <CloudFeatureRows />}
       {IS_SELF_HOSTED_CE && (
         <div className="border-stroke-soft rounded-8 hidden flex-col items-start justify-start gap-3 self-stretch border from-blue-50/80 to-transparent p-6 shadow-md md:flex">
           <h3 className="text-lg font-semibold text-neutral-900">Looking for a Managed Solution?</h3>

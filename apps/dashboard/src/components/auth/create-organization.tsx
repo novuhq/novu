@@ -2,6 +2,7 @@ import { useClerk } from '@clerk/react';
 import { useCallback, useMemo } from 'react';
 import { OrganizationPicker } from '@/components/auth/organization-picker';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
+import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
 import { resolvePendingCliAuthReturnUrl } from '@/utils/cli-auth-pending';
 import { resolvePendingConnectClaimReturnUrl } from '@/utils/connect-claim-pending';
 import { readPendingProductType } from '@/utils/product-type-pending';
@@ -9,6 +10,8 @@ import { getPostOrgCreateRoute } from '../../utils/onboarding-redirect';
 import { ROUTES } from '../../utils/routes';
 import { UsecasePlaygroundHeader } from '../usecase-playground-header';
 import { AuthCard } from './auth-card';
+import { AuthSplitLayout } from './auth-split-layout';
+import { OrganizationStory } from './organization-story';
 
 const HEADER_CONFIG = {
   title: 'Create an organization',
@@ -124,11 +127,21 @@ function PageContent() {
 }
 
 export default function OrganizationCreate() {
+  const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
+
+  if (!isAgentSetupOnboardingEnabled) {
+    return (
+      <div className="flex w-full flex-1 flex-row items-center justify-center">
+        <AuthCard>
+          <PageContent />
+        </AuthCard>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex w-full flex-1 flex-row items-center justify-center">
-      <AuthCard>
-        <PageContent />
-      </AuthCard>
-    </div>
+    <AuthSplitLayout story={<OrganizationStory />} showFooterLinks={false}>
+      <OrganizationForm />
+    </AuthSplitLayout>
   );
 }
