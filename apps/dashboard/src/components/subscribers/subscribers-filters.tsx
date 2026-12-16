@@ -1,9 +1,11 @@
 import { HTMLAttributes, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { RiLoader4Line } from 'react-icons/ri';
+import { HIDDEN_SEARCH_TOOLTIP } from '@/components/data-privacy/hidden-data-copy';
 import { Button } from '@/components/primitives/button';
 import { FacetedFormFilter } from '@/components/primitives/form/faceted-filter/facated-form-filter';
 import { Form, FormField, FormItem, FormRoot } from '@/components/primitives/form/form';
+import { useIsSubscriberProfileHidden } from '@/components/subscribers/hooks/use-is-subscriber-profile-hidden';
 import { defaultSubscribersFilter, SubscribersFilter } from '@/components/subscribers/hooks/use-subscribers-url-state';
 import { cn } from '@/utils/ui';
 
@@ -16,6 +18,8 @@ export type SubscribersFiltersProps = HTMLAttributes<HTMLFormElement> & {
 
 export function SubscribersFilters(props: SubscribersFiltersProps) {
   const { onFiltersChange, filterValues, onReset, className, isFetching, ...rest } = props;
+  // Hide refuses searching hidden values; the subscriber ID still searches.
+  const hiddenSearchReason = useIsSubscriberProfileHidden() ? HIDDEN_SEARCH_TOOLTIP.subscriber : undefined;
 
   const form = useForm<SubscribersFilter>({
     values: {
@@ -59,6 +63,7 @@ export function SubscribersFilters(props: SubscribersFiltersProps) {
                 value={field.value}
                 onChange={field.onChange}
                 placeholder="Search by Email"
+                lockedReason={hiddenSearchReason}
               />
             </FormItem>
           )}
@@ -76,6 +81,7 @@ export function SubscribersFilters(props: SubscribersFiltersProps) {
                 value={field.value}
                 onChange={field.onChange}
                 placeholder="Search by Phone"
+                lockedReason={hiddenSearchReason}
               />
             </FormItem>
           )}
@@ -93,6 +99,7 @@ export function SubscribersFilters(props: SubscribersFiltersProps) {
                 value={field.value}
                 onChange={field.onChange}
                 placeholder="Search by Name"
+                lockedReason={hiddenSearchReason}
               />
             </FormItem>
           )}

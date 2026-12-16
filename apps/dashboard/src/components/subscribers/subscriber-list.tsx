@@ -1,6 +1,7 @@
 import { DirectionEnum, PermissionsEnum } from '@novu/shared';
 import { HTMLAttributes, useEffect, useState } from 'react';
 import { RiUserSharedLine } from 'react-icons/ri';
+import { NovuApiError } from '@/api/api.client';
 import { PermissionButton } from '@/components/primitives/permission-button';
 import {
   Table,
@@ -25,6 +26,9 @@ import { SubscribersFilters } from '@/components/subscribers/subscribers-filters
 import { useFetchSubscribers } from '@/hooks/use-fetch-subscribers';
 import { cn } from '@/utils/ui';
 import { ListNoResults } from '../list-no-results';
+
+/** The API refused the request, as it refuses a search by a value Hide hides ("Hidden values can’t be searched…"). */
+const isRefused = (error: unknown): error is NovuApiError => error instanceof NovuApiError && error.status === 403;
 
 type SubscriberListFiltersProps = HTMLAttributes<HTMLDivElement> &
   Pick<SubscribersUrlState, 'filterValues' | 'handleFiltersChange' | 'resetFilters'> & {
@@ -153,8 +157,10 @@ export const SubscriberList = (props: SubscriberListProps) => {
   );
   const limit = filterValues.limit || 10;
 
-  const { data, isPending, isFetching } = useFetchSubscribers(filterValues, {
+  const { data, isPending, isFetching, error } = useFetchSubscribers(filterValues, {
     meta: { errorMessage: 'Issue fetching subscribers' },
+    // A refused search, such as by a value Hide hides before the member's settings load, stays refused.
+    retry: (failureCount, fetchError) => !isRefused(fetchError) && failureCount < 3,
   });
 
   useEffect(() => {
@@ -185,6 +191,20 @@ export const SubscriberList = (props: SubscriberListProps) => {
             <SubscriberRowSkeleton key={index} />
           ))}
         </SubscriberListTable>
+      </SubscriberListWrapper>
+    );
+  }
+
+  if (!data?.data.length && isRefused(error)) {
+    return (
+      <SubscriberListWrapper
+        filterValues={filterValues}
+        handleFiltersChange={handleFiltersChange}
+        resetFilters={resetFilters}
+        isFetching={isFetching}
+        {...rest}
+      >
+        <ListNoResults title="No subscribers found" description={error.message} onClearFilters={resetFilters} />
       </SubscriberListWrapper>
     );
   }

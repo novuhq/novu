@@ -1,4 +1,4 @@
-import { CopilotPageEnum, ISubscriberResponseDto, PermissionsEnum } from '@novu/shared';
+import { CopilotPageEnum, ISubscriberResponseDto, isHiddenValue, PermissionsEnum } from '@novu/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { ComponentProps, useRef, useState } from 'react';
 import { RiDeleteBin2Line, RiFileCopyLine, RiMore2Fill, RiPulseFill } from 'react-icons/ri';
@@ -6,6 +6,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ExternalToast } from 'sonner';
 import { ConfirmationModal } from '@/components/confirmation-modal';
 import { useActiveCopilotPage, useCopilotEntry } from '@/components/copilot-web-chat';
+import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
+import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { BroomSparkle } from '@/components/icons/broom-sparkle';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/primitives/avatar';
 import { Badge } from '@/components/primitives/badge';
@@ -24,7 +26,11 @@ import { showToast } from '@/components/primitives/sonner-helpers';
 import { TableCell, TableRow } from '@/components/primitives/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { useSubscribersNavigate } from '@/components/subscribers/hooks/use-subscribers-navigate';
-import { getSubscriberTitle, isAgentAutoProvisionedSubscriber } from '@/components/subscribers/utils';
+import {
+  getSubscriberTitle,
+  isAgentAutoProvisionedSubscriber,
+  isSubscriberProfileHidden,
+} from '@/components/subscribers/utils';
 import { TimeDisplayHoverCard } from '@/components/time-display-hover-card';
 import TruncatedText from '@/components/truncated-text';
 import { useEnvironment } from '@/context/environment/hooks';
@@ -73,6 +79,7 @@ export const SubscriberRow = ({ subscriber, subscribersCount, firstTwoSubscriber
   const { currentEnvironment } = useEnvironment();
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const subscriberTitle = getSubscriberTitle(subscriber);
+  const isProfileHidden = isSubscriberProfileHidden(subscriber);
   const isAutoCreated = isAgentAutoProvisionedSubscriber(subscriber);
   const queryClient = useQueryClient();
   const location = useLocation();
@@ -171,13 +178,21 @@ export const SubscriberRow = ({ subscriber, subscribersCount, firstTwoSubscriber
       <TableRow key={subscriber.subscriberId} className="group relative isolate cursor-pointer">
         <SubscriberTableCell to={subscriberLink}>
           <div className="flex items-center gap-3">
-            <Avatar>
-              <AvatarImage src={subscriber.avatar || undefined} />
-              <AvatarFallback>{subscriberTitle[0]}</AvatarFallback>
-            </Avatar>
+            {isProfileHidden ? (
+              <HiddenAvatar size={40} />
+            ) : (
+              <Avatar>
+                <AvatarImage src={subscriber.avatar || undefined} />
+                <AvatarFallback>{subscriberTitle[0]}</AvatarFallback>
+              </Avatar>
+            )}
             <div className="flex flex-col">
               <div className="flex items-center gap-2">
-                <TruncatedText className="text-text-strong max-w-[36ch] font-medium">{subscriberTitle}</TruncatedText>
+                {isProfileHidden ? (
+                  <HiddenValue className="relative z-10" />
+                ) : (
+                  <TruncatedText className="text-text-strong max-w-[36ch] font-medium">{subscriberTitle}</TruncatedText>
+                )}
                 {isAutoCreated ? (
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -206,9 +221,15 @@ export const SubscriberRow = ({ subscriber, subscribersCount, firstTwoSubscriber
           </div>
         </SubscriberTableCell>
         <SubscriberTableCell to={subscriberLink}>
-          <TruncatedText className="relative z-10 max-w-[28ch]">{subscriber.email || '-'}</TruncatedText>
+          {isHiddenValue(subscriber.email) ? (
+            <HiddenValue className="relative z-10" />
+          ) : (
+            <TruncatedText className="relative z-10 max-w-[28ch]">{subscriber.email || '-'}</TruncatedText>
+          )}
         </SubscriberTableCell>
-        <SubscriberTableCell to={subscriberLink}>{subscriber.phone || '-'}</SubscriberTableCell>
+        <SubscriberTableCell to={subscriberLink}>
+          {isHiddenValue(subscriber.phone) ? <HiddenValue className="relative z-10" /> : subscriber.phone || '-'}
+        </SubscriberTableCell>
         <SubscriberTableCell to={subscriberLink}>
           <TimeDisplayHoverCard date={new Date(subscriber.createdAt)}>
             {formatDateSimple(subscriber.createdAt)}

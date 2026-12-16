@@ -1,6 +1,6 @@
-import type { ISubscriberResponseDto } from '@novu/shared';
+import { HIDDEN_VALUE, type ISubscriberResponseDto } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
-import { getSubscriberFullName, getSubscriberTitle } from './utils';
+import { getSubscriberFullName, getSubscriberTitle, isSubscriberProfileHidden, withoutHiddenSearch } from './utils';
 
 const subscriber = (fields: Partial<ISubscriberResponseDto>): ISubscriberResponseDto => ({
   subscriberId: 'sub_8f21',
@@ -24,6 +24,11 @@ describe('getSubscriberFullName', () => {
     expect(getSubscriberFullName({})).toBe('');
     expect(getSubscriberFullName({ firstName: '', lastName: '  ' })).toBe('');
   });
+
+  it('leaves out a name Hide hid, so a subscriber is never named "••••••"', () => {
+    expect(getSubscriberFullName({ firstName: HIDDEN_VALUE, lastName: HIDDEN_VALUE })).toBe('');
+    expect(getSubscriberFullName({ firstName: HIDDEN_VALUE, lastName: null })).toBe('');
+  });
 });
 
 describe('getSubscriberTitle', () => {
@@ -39,5 +44,50 @@ describe('getSubscriberTitle', () => {
     );
     expect(getSubscriberTitle(subscriber({ phone: '+15550100' }))).toBe('+15550100');
     expect(getSubscriberTitle(subscriber({}))).toBe('sub_8f21');
+  });
+
+  it('is the subscriberId when Hide hid the name, email and phone', () => {
+    expect(
+      getSubscriberTitle(
+        subscriber({ firstName: HIDDEN_VALUE, lastName: HIDDEN_VALUE, email: HIDDEN_VALUE, phone: HIDDEN_VALUE })
+      )
+    ).toBe('sub_8f21');
+  });
+});
+
+describe('isSubscriberProfileHidden', () => {
+  it('is true when Hide hid any of the name, email, phone or avatar', () => {
+    expect(isSubscriberProfileHidden({ firstName: HIDDEN_VALUE })).toBe(true);
+    expect(isSubscriberProfileHidden({ lastName: HIDDEN_VALUE })).toBe(true);
+    expect(isSubscriberProfileHidden({ email: HIDDEN_VALUE, firstName: null })).toBe(true);
+    expect(isSubscriberProfileHidden({ phone: HIDDEN_VALUE })).toBe(true);
+    expect(isSubscriberProfileHidden({ avatar: HIDDEN_VALUE })).toBe(true);
+  });
+
+  it('is false for real values and for a subscriber without a profile', () => {
+    expect(
+      isSubscriberProfileHidden({
+        firstName: 'Jane',
+        lastName: 'Alvarez',
+        email: 'jane@acme.com',
+        phone: '+15550100',
+        avatar: 'https://cdn.acme.com/jane.png',
+      })
+    ).toBe(false);
+    expect(isSubscriberProfileHidden({ firstName: null, email: undefined })).toBe(false);
+  });
+});
+
+describe('withoutHiddenSearch', () => {
+  it('empties the name, email and phone searches and keeps the rest', () => {
+    expect(
+      withoutHiddenSearch({
+        email: 'jane@acme.com',
+        phone: '+15550100',
+        name: 'Jane',
+        subscriberId: 'sub_8f21',
+        limit: 20,
+      })
+    ).toEqual({ email: '', phone: '', name: '', subscriberId: 'sub_8f21', limit: 20 });
   });
 });

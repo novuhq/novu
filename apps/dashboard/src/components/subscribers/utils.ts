@@ -1,13 +1,55 @@
 import { SubscriberResponseDto } from '@novu/api/models/components';
-import { AGENT_PLATFORM_PROVISION_SOURCE, AGENT_PROVISION_DATA_KEYS, ISubscriberResponseDto } from '@novu/shared';
+import {
+  AGENT_PLATFORM_PROVISION_SOURCE,
+  AGENT_PROVISION_DATA_KEYS,
+  ISubscriberResponseDto,
+  isHiddenValue,
+} from '@novu/shared';
 
-/** The first and last name, joined by a space; empty when the subscriber has neither. */
-export const getSubscriberFullName = (subscriber: { firstName?: string | null; lastName?: string | null }) =>
-  `${subscriber.firstName || ''} ${subscriber.lastName || ''}`.trim();
-
-export const getSubscriberTitle = (subscriber: ISubscriberResponseDto | SubscriberResponseDto) => {
-  return getSubscriberFullName(subscriber) || subscriber.email || subscriber.phone || subscriber.subscriberId;
+type SubscriberProfile = {
+  firstName?: string | null;
+  lastName?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  avatar?: string | null;
 };
+
+/** A value that names the subscriber in words: set, and not one Hide replaced with `••••••`. */
+const readable = (value: string | null | undefined) => (isHiddenValue(value) ? '' : value || '');
+
+/** The first and last name, joined by a space; empty when the subscriber has neither, or Hide hid them. */
+export const getSubscriberFullName = (subscriber: Pick<SubscriberProfile, 'firstName' | 'lastName'>) =>
+  `${readable(subscriber.firstName)} ${readable(subscriber.lastName)}`.trim();
+
+/** The full name, else the email, else the phone, else the subscriberId, skipping any value Hide hid. */
+export const getSubscriberTitle = (subscriber: ISubscriberResponseDto | SubscriberResponseDto) => {
+  return (
+    getSubscriberFullName(subscriber) ||
+    readable(subscriber.email) ||
+    readable(subscriber.phone) ||
+    subscriber.subscriberId
+  );
+};
+
+/**
+ * Whether Hide hid the subscriber's profile from the member: their name, email, phone or avatar reads `••••••`. Where
+ * it did, a screen draws a hidden avatar and a chip in place of the name.
+ */
+export const isSubscriberProfileHidden = (subscriber: SubscriberProfile): boolean =>
+  [subscriber.firstName, subscriber.lastName, subscriber.email, subscriber.phone, subscriber.avatar].some(
+    isHiddenValue
+  );
+
+/**
+ * The subscribers filter without the searches Hide refuses (name, email, phone), for a member whose subscriber details
+ * it hides. A value already in the URL stays out of the query too.
+ */
+export const withoutHiddenSearch = <T extends { email?: string; phone?: string; name?: string }>(filter: T): T => ({
+  ...filter,
+  email: '',
+  phone: '',
+  name: '',
+});
 
 /**
  * True when the subscriber was auto-created from an inbound agent message rather
