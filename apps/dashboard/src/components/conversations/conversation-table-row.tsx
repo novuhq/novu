@@ -1,15 +1,13 @@
-import { isHiddenValue } from '@novu/shared';
 import type { KeyboardEvent } from 'react';
 import { RiCheckboxCircleFill, RiRobot2Line } from 'react-icons/ri';
 import { ConversationDto } from '@/api/conversations';
-import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { TableCell, TableRow } from '@/components/primitives/table';
 import { cn } from '@/utils/ui';
 import { ConversationLastActivity } from './conversation-last-activity';
+import { ConversationRowTitle } from './conversation-row-title';
 import { ConversationStatusBadge } from './conversation-status-badge';
 import { getSubscriberChip } from './conversation-subscriber';
 import { SubscriberChip } from './conversation-subscriber-chip';
-import { toPlainTextPreview } from './conversation-text-preview';
 
 type ConversationTableRowProps = {
   conversation: ConversationDto;
@@ -40,8 +38,6 @@ export function ConversationTableRow({ conversation, isSelected, onClick }: Conv
 
   const subscriberChip = getSubscriberChip(conversation.participants);
   const agentName = getAgentName(conversation);
-  const isTitleHidden = isHiddenValue(conversation.title);
-  const title = toPlainTextPreview(conversation.title) || 'Untitled conversation';
   const isFailed = conversation.status === 'failed';
 
   return (
@@ -59,17 +55,7 @@ export function ConversationTableRow({ conversation, isSelected, onClick }: Conv
               <RiCheckboxCircleFill
                 className={cn('size-4 shrink-0', isFailed ? 'text-destructive-base' : 'text-success-base')}
               />
-              {isTitleHidden ? (
-                <HiddenValue />
-              ) : (
-                <span
-                  dir="auto"
-                  title={title}
-                  className="text-text-sub text-label-xs min-w-0 truncate text-left font-medium"
-                >
-                  {title}
-                </span>
-              )}
+              <ConversationRowTitle title={conversation.title} />
             </div>
             <ConversationLastActivity
               conversation={conversation}
