@@ -48,7 +48,6 @@ describe('CancelDelayed step_runs_v2 writes', () => {
 
     usecase = new CancelDelayed(
       jobRepository as never,
-      { createMany: sinon.stub().resolves(), create: sinon.stub().resolves() } as never,
       { trace: sinon.stub().resolves() } as never,
       { setContext: sinon.stub(), error: sinon.stub() } as never,
       stepRunV2Writer as never

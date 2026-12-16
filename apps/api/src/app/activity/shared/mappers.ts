@@ -1,32 +1,7 @@
-import { RequestLogSource, Trace, TraceStatus, WorkflowRunStatusEnum } from '@novu/application-generic';
-import { DeliveryLifecycleDetail, ExecutionDetailsStatusEnum } from '@novu/shared';
+import { RequestLogSource } from '@novu/application-generic';
 import { TraceResponseDto } from '../dtos/get-request.response.dto';
 import { RequestLogResponseDto } from '../dtos/get-requests.response.dto';
-import { WorkflowRunStatusDtoEnum } from '../dtos/shared.dto';
-import { StepExecutionDetailDto } from '../dtos/workflow-run-response.dto';
 import { GetRequestLogFetchResult } from './select.const';
-
-export function mapWorkflowRunStatusToDto(workflowRunStatus: WorkflowRunStatusEnum): WorkflowRunStatusDtoEnum {
-  switch (workflowRunStatus) {
-    case WorkflowRunStatusEnum.COMPLETED:
-    case WorkflowRunStatusEnum.SUCCESS:
-      return WorkflowRunStatusDtoEnum.COMPLETED;
-    case WorkflowRunStatusEnum.ERROR:
-      return WorkflowRunStatusDtoEnum.ERROR;
-    case WorkflowRunStatusEnum.PENDING:
-    case WorkflowRunStatusEnum.PROCESSING:
-      return WorkflowRunStatusDtoEnum.PROCESSING;
-    default:
-      return WorkflowRunStatusDtoEnum.PROCESSING;
-  }
-}
-
-const DELIVERY_LIFECYCLE_DETAILS = new Set<string>(Object.values(DeliveryLifecycleDetail));
-
-/** ClickHouse stores an unset detail as ''; only known values reach the response. */
-export function toDeliveryLifecycleDetail(value: string | null | undefined): DeliveryLifecycleDetail | undefined {
-  return value && DELIVERY_LIFECYCLE_DETAILS.has(value) ? (value as DeliveryLifecycleDetail) : undefined;
-}
 
 export function mapRequestLogToResponseDto(request: GetRequestLogFetchResult): RequestLogResponseDto {
   return {
@@ -101,33 +76,4 @@ export function mapTraceToResponseDto({
     externalSubscriberId,
     subscriberId,
   };
-}
-
-export function mapTraceToExecutionDetailDto(
-  traces: Pick<Trace, 'entity_id' | 'id' | 'status' | 'title' | 'raw_data' | 'created_at' | 'event_type'>[],
-  includeRaw: boolean
-): StepExecutionDetailDto[] {
-  return traces.map((trace) => ({
-    _id: trace.id,
-    createdAt: new Date(`${trace.created_at} UTC`).toISOString(),
-    status: mapTraceStatusToExecutionDetailsStatus(trace.status),
-    detail: trace.title,
-    raw: includeRaw ? trace.raw_data : undefined,
-    eventType: trace.event_type,
-  }));
-}
-
-function mapTraceStatusToExecutionDetailsStatus(traceStatus: TraceStatus): ExecutionDetailsStatusEnum {
-  switch (traceStatus) {
-    case 'success':
-      return ExecutionDetailsStatusEnum.SUCCESS;
-    case 'error':
-      return ExecutionDetailsStatusEnum.FAILED;
-    case 'warning':
-      return ExecutionDetailsStatusEnum.WARNING;
-    case 'pending':
-      return ExecutionDetailsStatusEnum.PENDING;
-    default:
-      return ExecutionDetailsStatusEnum.FAILED;
-  }
 }

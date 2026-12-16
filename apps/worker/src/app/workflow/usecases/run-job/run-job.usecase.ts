@@ -16,7 +16,6 @@ import {
   isRetryableWebhookFilterError,
   NotificationPayloadService,
   PinoLogger,
-  StepRunRepository,
   StepRunV2Writer,
   StepTemplateHydrationService,
   StepTemplateHydrationStatus,
@@ -79,7 +78,6 @@ export class RunJob {
     private notificationTemplateRepository: NotificationTemplateRepository,
     private stepTemplateHydrationService: StepTemplateHydrationService,
     private processUnsnoozeJob: ProcessUnsnoozeJob,
-    private stepRunRepository: StepRunRepository,
     private workflowRunService: WorkflowRunService,
     private createExecutionDetails: CreateExecutionDetails,
     private getSubscriberSchedule: GetSubscriberSchedule,
@@ -116,9 +114,6 @@ export class RunJob {
 
     if (canceled && !activeDigestFollower) {
       this.logger.trace({ nv: { canceled } }, `Job ${job._id} that had been delayed has been cancelled`);
-      await this.stepRunRepository.create(job, {
-        status: JobStatusEnum.CANCELED,
-      });
       this.stepRunV2Writer.write(job);
 
       // Update workflow run delivery lifecycle after job cancellation
@@ -145,9 +140,6 @@ export class RunJob {
     }
     job = claimed;
 
-    await this.stepRunRepository.create(job, {
-      status: JobStatusEnum.RUNNING,
-    });
     this.stepRunV2Writer.write(claimed);
 
     nr.addCustomAttributes({
@@ -277,9 +269,6 @@ export class RunJob {
           JobStatusEnum.CANCELED
         );
 
-        await this.stepRunRepository.create(job, {
-          status: JobStatusEnum.CANCELED,
-        });
         this.stepRunV2Writer.write(outsideScheduleCanceledJob);
 
         await this.createExecutionDetails.execute(
@@ -366,9 +355,6 @@ export class RunJob {
           JobStatusEnum.COMPLETED
         );
 
-        await this.stepRunRepository.create(job, {
-          status: JobStatusEnum.COMPLETED,
-        });
         this.stepRunV2Writer.write(completedJob);
 
         // Update workflow run delivery lifecycle after successful step completion
@@ -388,11 +374,6 @@ export class RunJob {
           { new: true }
         );
 
-        await this.stepRunRepository.create(job, {
-          status: JobStatusEnum.FAILED,
-          errorCode: 'send_message_failed',
-          errorMessage: sendMessageResult.errorMessage,
-        });
         this.stepRunV2Writer.write(failedJob);
 
         // Update delivery lifecycle only — use PROCESSING so the workflow status trace
@@ -410,7 +391,6 @@ export class RunJob {
             });
 
             if (cancelledJobs.length > 0) {
-              await this.stepRunRepository.createMany(cancelledJobs, { status: JobStatusEnum.CANCELED });
               this.writeCanceledJobs(cancelledJobs);
               await this.createCanceledExecutionDetails(cancelledJobs);
             }
@@ -428,9 +408,6 @@ export class RunJob {
           JobStatusEnum.CANCELED,
           sendMessageResult.deliveryLifecycleState
         );
-        await this.stepRunRepository.create(job, {
-          status: JobStatusEnum.CANCELED,
-        });
         this.stepRunV2Writer.write(skippedSendJob);
 
         // Update workflow run delivery lifecycle after step skip/cancellation
@@ -438,11 +415,6 @@ export class RunJob {
       }
     } catch (caughtError: unknown) {
       error = caughtError as Error;
-      await this.stepRunRepository.create(job, {
-        status: JobStatusEnum.FAILED,
-        errorCode: 'execution_error',
-        errorMessage: error.message,
-      });
 
       if (shouldHaltOnStepFailure(job) && !this.shouldBackoff(error)) {
         try {
@@ -454,7 +426,6 @@ export class RunJob {
           });
 
           if (cancelledJobs.length > 0) {
-            await this.stepRunRepository.createMany(cancelledJobs, { status: JobStatusEnum.CANCELED });
             this.writeCanceledJobs(cancelledJobs);
             await this.createCanceledExecutionDetails(cancelledJobs);
           }
@@ -713,9 +684,6 @@ export class RunJob {
             { new: true }
           );
 
-          await this.stepRunRepository.create(nextJob, {
-            status: JobStatusEnum.SKIPPED,
-          });
           this.stepRunV2Writer.write(skippedJob);
 
           await this.createExecutionDetails.execute(
@@ -802,7 +770,6 @@ export class RunJob {
             });
 
             if (cancelledJobs.length > 0) {
-              await this.stepRunRepository.createMany(cancelledJobs, { status: JobStatusEnum.CANCELED });
               this.writeCanceledJobs(cancelledJobs);
               await this.createCanceledExecutionDetails(cancelledJobs);
             }
@@ -1240,9 +1207,6 @@ export class RunJob {
       throw new PlatformException(`Job with id ${job._id} not found`);
     }
 
-    await this.stepRunRepository.create(updatedJob, {
-      status: JobStatusEnum.DELAYED,
-    });
     this.stepRunV2Writer.write(updatedJob);
 
     await this.createExecutionDetails.execute(

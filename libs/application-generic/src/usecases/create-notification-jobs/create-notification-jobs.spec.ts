@@ -36,7 +36,6 @@ describe('CreateNotificationJobs', () => {
         channels: [],
       }),
     };
-    const workflowRunRepository = { create: vi.fn() };
     const traceLogRepository = { createWorkflowRun: vi.fn() };
     const featureFlagsService = { getFlag: vi.fn().mockResolvedValue(false) };
     const cacheService = { incrIfExistsAtomic: vi.fn() };
@@ -46,7 +45,6 @@ describe('CreateNotificationJobs', () => {
     const usecase = new CreateNotificationJobs(
       digestFilterSteps,
       notificationRepository as never,
-      workflowRunRepository as never,
       traceLogRepository as never,
       featureFlagsService as never,
       cacheService as never,

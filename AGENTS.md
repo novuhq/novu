@@ -55,7 +55,7 @@ Read these when the task touches the area:
 - Infrastructure and services: `.cursor/rules/infrastructure.mdc`
 - Dependency graph: `.cursor/rules/dependency-graph.mdc`
 - Testing: `.cursor/rules/testing.mdc`
-- PR format: `.cursor/rules/pullrequest.mdc`
+- PR format: `.agents/skills/novu-pr/SKILL.md`
 - Per-app conventions: `.cursor/rules/<api|worker|ws|dashboard|dal-repository|clickhouse>.mdc`
 - `enterprise/` is the `novuhq/packages-enterprise` repo, mounted as the `.source` submodule; changes need a paired PR there (see `.agents/skills/enterprise-submodule/SKILL.md`)
 - MCP server tools and schemas (`apps/mcp-server`): `apps/mcp-server/AGENTS.md` and `.agents/skills/nv-mcp-server-tools/SKILL.md`
