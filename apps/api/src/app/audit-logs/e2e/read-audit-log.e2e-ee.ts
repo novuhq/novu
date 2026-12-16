@@ -369,7 +369,7 @@ describe('Reading the audit log #novu-v2', () => {
     );
     const winningPlan = explained.slice(explained.indexOf('"winningPlan"'), explained.indexOf('"rejectedPlans"'));
 
-    expect(winningPlan).to.include('"stage":"IXSCAN"');
+    expect(winningPlan).to.include('"indexName":"_organizationId_1_ip_1_occurredAt_-1__id_-1"');
     expect(winningPlan).not.to.include('"stage":"SORT"');
 
     expect(await idsOf('?ip=::ffff:10.0.18.86')).to.deep.equal([plain._id, mapped._id]);
