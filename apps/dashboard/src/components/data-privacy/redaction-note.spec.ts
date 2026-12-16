@@ -1,0 +1,137 @@
+import { HIDDEN_VALUE, type RedactionNote } from '@novu/shared';
+import { describe, expect, it } from 'vitest';
+import { isHiddenPath, isWholeBlock, toPreviewSubscriber } from './redaction-note';
+
+function note(changes: Partial<RedactionNote>): RedactionNote {
+  return { hidden: [], wholeBlocks: [], filtered: [], ...changes };
+}
+
+describe('isHiddenPath', () => {
+  it('is false without a note', () => {
+    expect(isHiddenPath(undefined, 'email')).toBe(false);
+  });
+
+  it('is true for a value the note lists', () => {
+    expect(isHiddenPath(note({ hidden: ['email'] }), 'email')).toBe(true);
+  });
+
+  it('is false for a value the note leaves out', () => {
+    expect(isHiddenPath(note({ hidden: ['email'] }), 'phone')).toBe(false);
+  });
+
+  it('is true for a whole block and everything inside it', () => {
+    const blocks = note({ wholeBlocks: ['payload'] });
+
+    expect(isHiddenPath(blocks, 'payload')).toBe(true);
+    expect(isHiddenPath(blocks, 'payload.user.email')).toBe(true);
+  });
+
+  it('is false for the parent of a hidden value', () => {
+    expect(isHiddenPath(note({ hidden: ['payload.otp'] }), 'payload')).toBe(false);
+  });
+
+  it('is false for a key that only starts like a hidden block', () => {
+    expect(isHiddenPath(note({ wholeBlocks: ['payload'] }), 'payloadVersion')).toBe(false);
+  });
+
+  it('reads a path given as keys and array indexes', () => {
+    const jobs = note({ hidden: ['jobs.0.payload.otp'] });
+
+    expect(isHiddenPath(jobs, ['jobs', 0, 'payload', 'otp'])).toBe(true);
+    expect(isHiddenPath(jobs, ['jobs', '0', 'payload', 'otp'])).toBe(true);
+    expect(isHiddenPath(jobs, ['jobs', 1, 'payload', 'otp'])).toBe(false);
+  });
+
+  it('keeps a key with a dot apart from a nested path', () => {
+    const dotted = note({ hidden: ['user\\.email'] });
+
+    expect(isHiddenPath(dotted, ['user.email'])).toBe(true);
+    expect(isHiddenPath(dotted, ['user', 'email'])).toBe(false);
+  });
+});
+
+describe('isWholeBlock', () => {
+  it('is false without a note', () => {
+    expect(isWholeBlock(undefined, 'data')).toBe(false);
+  });
+
+  it('is true for a block the note lists and anything inside it', () => {
+    const blocks = note({ wholeBlocks: ['data'] });
+
+    expect(isWholeBlock(blocks, 'data')).toBe(true);
+    expect(isWholeBlock(blocks, ['data', 'region'])).toBe(true);
+  });
+
+  it('is false for a single hidden value', () => {
+    expect(isWholeBlock(note({ hidden: ['email'] }), 'email')).toBe(false);
+  });
+
+  it('is false for the parent of a whole block', () => {
+    expect(isWholeBlock(note({ wholeBlocks: ['channels.0.credentials'] }), 'channels.0')).toBe(false);
+  });
+});
+
+describe('toPreviewSubscriber', () => {
+  const masked = {
+    _id: '64f1c0ffee',
+    subscriberId: 'subscriber-1',
+    firstName: HIDDEN_VALUE,
+    lastName: HIDDEN_VALUE,
+    email: HIDDEN_VALUE,
+    phone: HIDDEN_VALUE,
+    avatar: HIDDEN_VALUE,
+    locale: 'en_US',
+    timezone: 'Europe/Berlin',
+    data: { plan: HIDDEN_VALUE, seats: HIDDEN_VALUE },
+  };
+  const hiddenProfile = note({
+    hidden: ['firstName', 'lastName', 'email', 'phone', 'avatar'],
+    wholeBlocks: ['data'],
+  });
+
+  it('hides the profile, with custom data as one value, and keeps the ID, locale and timezone', () => {
+    expect(toPreviewSubscriber(masked, hiddenProfile)).toEqual({
+      _id: '64f1c0ffee',
+      subscriberId: 'subscriber-1',
+      firstName: HIDDEN_VALUE,
+      lastName: HIDDEN_VALUE,
+      email: HIDDEN_VALUE,
+      phone: HIDDEN_VALUE,
+      avatar: HIDDEN_VALUE,
+      locale: 'en_US',
+      timezone: 'Europe/Berlin',
+      data: HIDDEN_VALUE,
+    });
+  });
+
+  it('hides only what the note lists', () => {
+    const subscriber = { subscriberId: 'subscriber-1', firstName: 'Ada', email: HIDDEN_VALUE, data: { plan: 'pro' } };
+
+    expect(toPreviewSubscriber(subscriber, note({ hidden: ['email'] }))).toEqual({
+      subscriberId: 'subscriber-1',
+      firstName: 'Ada',
+      email: HIDDEN_VALUE,
+      data: { plan: 'pro' },
+    });
+  });
+
+  it('leaves a subscriber without a note as it is', () => {
+    const subscriber = { subscriberId: 'subscriber-1', firstName: 'Ada', data: { plan: 'pro' } };
+
+    expect(toPreviewSubscriber(subscriber, undefined)).toEqual(subscriber);
+  });
+
+  it('leaves the note out of the preview', () => {
+    const preview = toPreviewSubscriber({ ...masked, redaction: hiddenProfile }, hiddenProfile);
+
+    expect(preview).not.toHaveProperty('redaction');
+  });
+
+  it('leaves the subscriber it was given unchanged', () => {
+    const subscriber = structuredClone(masked);
+
+    toPreviewSubscriber(subscriber, hiddenProfile);
+
+    expect(subscriber).toEqual(masked);
+  });
+});
