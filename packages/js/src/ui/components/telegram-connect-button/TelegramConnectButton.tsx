@@ -3,6 +3,7 @@ import type { Context } from '../../../types';
 import { useTelegramConnection } from '../../api/hooks/useTelegramConnection';
 import { useNovu } from '../../context';
 import { createIdentitySwitchEffect } from '../../core/stores/events';
+import { ConnectBlockHint } from '../../helpers/ConnectBlockHint';
 import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
@@ -10,6 +11,7 @@ import { Loader } from '../../icons/Loader';
 import { TelegramColored } from '../../icons/TelegramColored';
 import type { ChannelConnectButtonAppearanceCallback } from '../../types';
 import { Button, Motion } from '../primitives';
+import { BlockedButton } from '../shared/BlockedButton';
 import { IconRendererWrapper } from '../shared/IconRendererWrapper';
 
 export type TelegramConnectButtonProps = {
@@ -19,6 +21,8 @@ export type TelegramConnectButtonProps = {
    * Context bound to the Telegram endpoint at link time. Falls back to the
    * `context` configured on `NovuProvider`. Ignored with a token source (`tokenEndpoint`/`getToken`), with a
    * console warning: the token decides the context.
+   * @deprecated Sign in with subscriber tokens and set `context` on `NovuProvider` instead; the connection then uses
+   * the session's context. See https://docs.novu.co/platform/subscriber-tokens/migrate-from-hmac
    */
   context?: Context;
   /**
@@ -29,6 +33,8 @@ export type TelegramConnectButtonProps = {
    * the browser.
    * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token's context is
    * already verified.
+   * @deprecated Sign in with subscriber tokens (`tokenEndpoint` or `getToken` on `NovuProvider`) instead; the token
+   * signs the context. See https://docs.novu.co/platform/subscriber-tokens/migrate-from-hmac
    */
   contextHash?: string;
   onConnectSuccess?: (endpointIdentifier: string) => void;
@@ -47,7 +53,7 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
   const style = useStyle();
   const novuAccessor = useNovu();
   const integrationIdentifier = () => props.integrationIdentifier;
-  const { subscriberId, context, contextHash, isSigningIn, ensureSignedIn } = useConnectContext(
+  const { identity, subscriberId, context, contextHash, blockedBy, isSigningIn, ensureSignedIn } = useConnectContext(
     'TelegramConnectButton',
     props,
     { onError: (error) => props.onConnectError?.(error) }
@@ -291,20 +297,48 @@ export const TelegramConnectButton = (props: TelegramConnectButtonProps) => {
           >[0],
         })}
       >
-        <Button
-          class={style({
-            key: 'channelConnectButton',
-            className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width]',
-            context: { connected: isConnected() } satisfies Parameters<
-              ChannelConnectButtonAppearanceCallback['channelConnectButton']
-            >[0],
-          })}
-          variant="secondary"
-          onClick={handleClick}
-          disabled={isLoading()}
+        <Show
+          when={blockedBy()}
+          fallback={
+            <Button
+              class={style({
+                key: 'channelConnectButton',
+                className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width]',
+                context: { connected: isConnected() } satisfies Parameters<
+                  ChannelConnectButtonAppearanceCallback['channelConnectButton']
+                >[0],
+              })}
+              variant="secondary"
+              onClick={handleClick}
+              disabled={isLoading()}
+            >
+              {buttonContent()}
+            </Button>
+          }
         >
-          {buttonContent()}
-        </Button>
+          {(block) => (
+            <BlockedButton
+              hint={<ConnectBlockHint block={block()} component="TelegramConnectButton" kind={identity().kind} />}
+              button={(triggerProps) => (
+                <Button
+                  class={style({
+                    key: 'channelConnectButton',
+                    className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width] !nt-pointer-events-auto',
+                    context: { connected: false } satisfies Parameters<
+                      ChannelConnectButtonAppearanceCallback['channelConnectButton']
+                    >[0],
+                  })}
+                  variant="secondary"
+                  aria-disabled={true}
+                  {...triggerProps}
+                >
+                  {buttonContent()}
+                </Button>
+              )}
+              appearanceKey="channelConnectButtonMisconfiguredTooltip"
+            />
+          )}
+        </Show>
       </div>
     </Show>
   );

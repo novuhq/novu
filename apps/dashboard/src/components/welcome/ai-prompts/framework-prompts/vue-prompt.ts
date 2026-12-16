@@ -4,40 +4,25 @@ import { PromptConfig, replaceConfigVariables } from './types';
 type IdentityParts = {
   componentConst: string;
   componentGuard: string;
-  componentOption: string;
-  showOption: string;
+  identityOption: string;
   env: string;
   composableAction: string;
-  composableInit: string;
 };
 
 const PARTS: Record<GuideIdentity['kind'], IdentityParts> = {
   subscriberId: {
     componentConst: '\nconst subscriberId = import.meta.env.VITE_NOVU_SUBSCRIBER_ID;',
     componentGuard: '!applicationIdentifier || !subscriberId',
-    componentOption: '',
-    showOption: '\n    subscriberId,',
+    identityOption: '\n        subscriber: import.meta.env.VITE_NOVU_SUBSCRIBER_ID,',
     env: '\nVITE_NOVU_SUBSCRIBER_ID=YOUR_SUBSCRIBER_ID',
     composableAction: 'Handle subscriber identification',
-    composableInit: `    const appIdentifier = import.meta.env.VITE_NOVU_APP_IDENTIFIER;
-    const subscriberId = import.meta.env.VITE_NOVU_SUBSCRIBER_ID;
-    
-    if (!appIdentifier || !subscriberId) return;
-    
-    novu.value = new Novu(appIdentifier);`,
   },
   token: {
     componentConst: '',
     componentGuard: '!applicationIdentifier',
-    componentOption: `\n    ${TOKEN_ENDPOINT_OPTION}`,
-    showOption: '',
+    identityOption: `\n        ${TOKEN_ENDPOINT_OPTION}`,
     env: '',
     composableAction: `Sign the user in through the \`${TOKEN_ENDPOINT_PATH}\` token route`,
-    composableInit: `    const applicationIdentifier = import.meta.env.VITE_NOVU_APP_IDENTIFIER;
-
-    if (!applicationIdentifier) return;
-
-    novu.value = new Novu({ applicationIdentifier, ${TOKEN_ENDPOINT_OPTION.slice(0, -1)} });`,
   },
 };
 
@@ -45,7 +30,7 @@ function kitchenSinkInboxSnippet(parts: IdentityParts): string {
   return `<template>
   <div>
     <!-- Ensure the environment variable is available -->
-    <div v-if="applicationIdentifier" id="novu-notification-center"></div>
+    <div v-if="applicationIdentifier" ref="notificationCenter"></div>
     <div v-else>
       <p>VITE_NOVU_APP_IDENTIFIER is not defined</p>
     </div>
@@ -53,20 +38,22 @@ function kitchenSinkInboxSnippet(parts: IdentityParts): string {
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
-import { Novu } from '@novu/js';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { dark } from '@novu/js/themes';
+import type { AllAppearance, InboxProps } from '@novu/js/ui';
+import { useNovu } from '../composables/useNovu';
 
 // Core configuration
 const applicationIdentifier = import.meta.env.VITE_NOVU_APP_IDENTIFIER;${parts.componentConst}
 
-// Backend configuration (for EU region use https://eu.api.novu.co and https://eu.ws.novu.co)
-const backendUrl = '';
-const socketUrl = '';
+// Backend configuration: leave undefined for the US region; for EU use https://eu.api.novu.co and wss://eu.socket.novu.co
+const backendUrl: string | undefined = undefined;
+const socketUrl: string | undefined = undefined;
 
 // Appearance configuration
-const appearance = {
+const appearance: AllAppearance = {
   // Base theme configuration
-  baseTheme: 'dark', // Or undefined for light theme
+  baseTheme: dark, // Or undefined for light theme
 
   // Variables for global styling
   variables: {
@@ -93,30 +80,19 @@ const appearance = {
 };
 
 // Layout configuration
-const placement = '';
-const placementOffset = {};
+const placement: InboxProps['placement'] = undefined;
+const placementOffset: InboxProps['placementOffset'] = undefined;
 
-const novu = ref<Novu | null>(null);
-const isInitialized = ref(false);
+const notificationCenter = ref<HTMLElement | null>(null);
+const { mount, unmount } = useNovu();
 
-onMounted(async () => {
-  if (${parts.componentGuard}) return;
+onMounted(() => {
+  if (${parts.componentGuard} || !notificationCenter.value) return;
 
-  novu.value = new Novu(applicationIdentifier, {
-    backendUrl,
-    socketUrl,${parts.componentOption}
-  });
-
-  await novu.value.init();
-  
-  novu.value.showNotificationCenter('#novu-notification-center', {${parts.showOption}
-    appearance,
-    placement,
-    placementOffset,
-  });
-
-  isInitialized.value = true;
+  mount(notificationCenter.value, { backendUrl, socketUrl, appearance, placement, placementOffset });
 });
+
+onBeforeUnmount(unmount);
 </script>`;
 }
 
@@ -219,31 +195,49 @@ VITE_NOVU_APP_IDENTIFIER=YOUR_APP_IDENTIFIER${parts.env}
 **Objective**: Create a dedicated composable for Novu operations
 
 **Actions**:
-1. Create useNovu composable
+1. Create the useNovu composable in \`src/composables/useNovu.ts\`
 2. Implement initialization logic
 3. ${parts.composableAction}
 4. Manage notification center display
 
 \`\`\`typescript
-import { ref } from 'vue';
-import { Novu } from '@novu/js';
+import { NovuUI, type AllAppearance, type InboxProps } from '@novu/js/ui';
 
 export function useNovu() {
-  const novu = ref<Novu | null>(null);
-  const isInitialized = ref(false);
+  let novu: NovuUI | null = null;
 
-  const initialize = async () => {
-${parts.composableInit}
-    await novu.value.init();
-    
-    isInitialized.value = true;
+  const unmount = () => {
+    novu?.unmount();
+    novu = null;
   };
 
-  return {
-    novu,
-    initialize,
-    isInitialized,
+  const mount = (
+    element: HTMLElement,
+    config: {
+      backendUrl?: string;
+      socketUrl?: string;
+      appearance?: AllAppearance;
+      placement?: InboxProps['placement'];
+      placementOffset?: InboxProps['placementOffset'];
+    }
+  ) => {
+    unmount();
+    novu = new NovuUI({
+      options: {
+        applicationIdentifier: import.meta.env.VITE_NOVU_APP_IDENTIFIER,
+        backendUrl: config.backendUrl,
+        socketUrl: config.socketUrl,${parts.identityOption}
+      },
+      appearance: config.appearance,
+    });
+    novu.mountComponent({
+      name: 'Inbox',
+      props: { placement: config.placement, placementOffset: config.placementOffset },
+      element,
+    });
   };
+
+  return { mount, unmount };
 }
 \`\`\`
 

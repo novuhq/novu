@@ -10,7 +10,7 @@ import {
   TriggerTypeEnum,
 } from '@novu/shared';
 import { type ActivityDateRange, parseActivityTransactionIds, resolveActivityDateRange } from '@/utils/activityFilters';
-import { get } from './api.client';
+import { get, post } from './api.client';
 
 export type ActivityFilters = {
   channels?: string[];
@@ -357,6 +357,13 @@ export async function getWorkflowRun(workflowRunId: string, environment: IEnviro
   });
 
   return mapWorkflowRunToActivity(data.data);
+}
+
+/** The server triggers the run again from what it stored; the dashboard may only hold values Hide replaced. */
+export function resendWorkflowRun(workflowRunId: string, environment: IEnvironment) {
+  return post<{ data: { transactionId?: string } }>(`/activity/workflow-runs/${workflowRunId}/resend`, {
+    environment,
+  });
 }
 
 export type WorkflowRunsCountPeriod = {

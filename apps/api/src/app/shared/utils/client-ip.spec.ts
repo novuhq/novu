@@ -1,7 +1,12 @@
 import type { IncomingMessage } from 'node:http';
 import { expect } from 'chai';
 import sinon from 'sinon';
-import { AGENT_INBOX_CLIENT_IP_HEADER, AGENT_INBOX_CLIENT_IP_SIGNATURE_HEADER, getClientIp } from './client-ip';
+import {
+  AGENT_INBOX_CLIENT_IP_HEADER,
+  AGENT_INBOX_CLIENT_IP_SIGNATURE_HEADER,
+  getAuditClientIp,
+  getClientIp,
+} from './client-ip';
 
 function buildRequest(headers: Record<string, string>, remoteAddress = '10.0.0.5'): IncomingMessage {
   return { headers, socket: { remoteAddress } } as unknown as IncomingMessage;
@@ -156,5 +161,57 @@ describe('getClientIp', () => {
     it('falls back to the socket address when the header is not a single IP', () => {
       expect(getClientIp(buildRequest({ 'cf-connecting-ip': '203.0.113.7, 198.51.100.10' }))).to.equal('10.0.0.5');
     });
+  });
+});
+
+describe('getAuditClientIp', () => {
+  const originalEnv: ClientIpEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
+
+  afterEach(() => {
+    setEnv(originalEnv);
+  });
+
+  describe('on Novu Cloud', () => {
+    beforeEach(() => {
+      setEnv({ NOVU_ENTERPRISE: 'true' });
+    });
+
+    it('records the IP Cloudflare names', () => {
+      expect(getAuditClientIp(buildRequest({ ...SPOOFED_HEADERS, 'cf-connecting-ip': '203.0.113.7' }))).to.equal(
+        '203.0.113.7'
+      );
+    });
+
+    it("records no IP for a request without it, which came from inside Novu, rather than Novu's own address", () => {
+      expect(getAuditClientIp(buildRequest(SPOOFED_HEADERS, '::ffff:10.0.18.86'))).to.equal(undefined);
+      expect(getAuditClientIp(buildRequest({ 'cf-connecting-ip': '203.0.113.7, 198.51.100.10' }))).to.equal(undefined);
+    });
+
+    it("records a proxy header's IP when CLIENT_IP_HEADER is empty, but never Novu's own address", () => {
+      process.env.CLIENT_IP_HEADER = '';
+
+      expect(getAuditClientIp(buildRequest({ 'x-forwarded-for': '203.0.113.9' }))).to.equal('203.0.113.9');
+      expect(getAuditClientIp(buildRequest({}))).to.equal(undefined);
+      expect(getClientIp(buildRequest({}))).to.equal('10.0.0.5');
+    });
+
+    it('records the visitor IP the Agent Inbox site signed', () => {
+      const clock = sinon.useFakeTimers(SIGNED_AT_MS + 30_000);
+      process.env.AGENT_INBOX_DASHBOARD_API_SECRET = AGENT_INBOX_SECRET;
+
+      try {
+        expect(getAuditClientIp(buildRequest(SIGNED_VISITOR_HEADERS))).to.equal('203.0.113.7');
+      } finally {
+        clock.restore();
+      }
+    });
+  });
+
+  it('records the socket address on a self-hosted install, as getClientIp reads it', () => {
+    setEnv({ CLIENT_IP_HEADER: 'CF-Connecting-IP', IS_SELF_HOSTED: 'true', NOVU_ENTERPRISE: 'true' });
+    expect(getAuditClientIp(buildRequest(SPOOFED_HEADERS))).to.equal('10.0.0.5');
+
+    setEnv({ IS_SELF_HOSTED: 'true' });
+    expect(getAuditClientIp(buildRequest({}))).to.equal('10.0.0.5');
   });
 });

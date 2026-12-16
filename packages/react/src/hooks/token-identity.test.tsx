@@ -95,6 +95,14 @@ const createJwt = (claims: Record<string, unknown>) =>
 
 const subscriberOf = (token: string) => JSON.parse(atob(token.split('.')[1])).subscriberId as string;
 
+/** The default identifier the server stores, `buildDefaultSubscriptionIdentifier` with the flag it reads. */
+const serverSubscriptionIdentifier = (topicKey: string, token: string) => {
+  const { contextKeys } = JSON.parse(atob(token.split('.')[1])) as { contextKeys?: string[] };
+  const context = server.contextPreferences && contextKeys?.length ? `:ctx_${[...contextKeys].sort().join(',')}` : '';
+
+  return `tk_${topicKey}:si_${subscriberOf(token)}${context}`;
+};
+
 const tenantOf = (token: string) => JSON.parse(atob(token.split('.')[1])).tenant as string | undefined;
 
 const TOKEN_ENDPOINT = '/api/novu-token';
@@ -115,6 +123,10 @@ const newNotificationsOf = (subscriberId?: string) => (subscriberId && newNotifi
 const heldPreferences = new Map<string, () => void>();
 /** A subscription request of this subscriber (`dana@acme` with a tenant) waits for the test to release it. */
 const heldSubscriptions = new Map<string, () => void>();
+const heldSubscriptionLists = new Map<string, () => void>();
+const createdSubscriptions = new Map<string, { id: string; identifier: string }>();
+/** IS_CONTEXT_PREFERENCES_ENABLED: on in Cloud, off by default when self-hosted. */
+const server = { contextPreferences: true };
 /** Unread counts on top of the built-in ones, per subscriber. */
 const extraUnread = new Map<string, number>();
 /** Tab count requests (filters with tags) of these subscribers wait until the test calls the release function. */
@@ -153,13 +165,18 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     return json({ token: `login:dana@${body.context?.tenant}` });
   }
   if (url.includes('/inbox/session')) {
-    const { subscriberToken, subscriber } = JSON.parse(String(init?.body)) as {
+    const { subscriberToken, subscriber, context, contextHash } = JSON.parse(String(init?.body)) as {
       subscriberToken?: string;
       subscriber?: { subscriberId: string };
+      context?: { tenant?: string };
+      contextHash?: string;
     };
+    if (contextHash && contextHash !== `hash_${context?.tenant}`) {
+      return { ok: false, status: 400, json: async () => ({ statusCode: 400, message: 'Invalid context hash' }) };
+    }
     const [subscriberId, tenant] =
       (subscriber?.subscriberId ?? subscriberToken?.replace('login:', ''))?.split('@') ?? [];
-    const contextKeys = [`tenant:${tenant ?? 'acme'}`];
+    const contextKeys = [`tenant:${tenant ?? context?.tenant ?? 'acme'}`];
 
     return json({
       data: {
@@ -206,6 +223,9 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     return { ok: true, status: 204, json: async () => undefined };
   }
   if (path.endsWith('/topics/news/subscriptions') && (init?.method ?? 'GET') === 'GET') {
+    if (caller && heldSubscriptionLists.has(caller)) {
+      await new Promise<void>((resolve) => heldSubscriptionLists.set(caller, resolve));
+    }
     return json({ data: [{ id: `sub_${caller}`, identifier: `tk_news:si_${caller}` }] });
   }
   if (path.endsWith('/inbox/preferences/global')) {
@@ -226,7 +246,7 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     await new Promise<void>((resolve) => heldChannelGets.set(path, resolve));
   }
   if (path.includes('/inbox/channel-connections/')) {
-    return json({ identifier: `conn_${caller}` });
+    return json({ data: { identifier: `conn_${caller}` } });
   }
   if (path.endsWith('/inbox/channel-endpoints')) {
     return json({ data: [{ identifier: `ep_${caller}` }] });
@@ -235,6 +255,12 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     return json({ data: { identifier: `ep_${caller}` } });
   }
   if (url.includes('/subscriptions/')) {
+    const requested = decodeURIComponent(path.split('/').pop() ?? '');
+    // With the flag off, the server strips the context the client puts in an identifier.
+    const stored = createdSubscriptions.get(server.contextPreferences ? requested : requested.split(':ctx_')[0]);
+    if (stored) {
+      return json({ data: stored });
+    }
     if (callerKey && heldSubscriptions.get(callerKey)) {
       await new Promise<void>((resolve) => heldSubscriptions.set(callerKey, resolve));
     }
@@ -310,8 +336,11 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     return json({ data: ids.map((id) => ({ id })), hasMore: false, filter: {} });
   }
   if (url.endsWith('/topics/news/subscriptions') && init?.method === 'POST') {
-    // With context preferences off, the server stores the identifier without the context.
-    return json({ data: { id: 'sub_1', identifier: `tk_news:si_${subscriberOf(bearer)}` } });
+    const requested = (JSON.parse(String(init?.body)) as { identifier?: string }).identifier;
+    const subscription = { id: 'sub_1', identifier: requested || serverSubscriptionIdentifier('news', bearer) };
+    createdSubscriptions.set(subscription.identifier, subscription);
+
+    return json({ data: subscription });
   }
 
   return json({ data: [], hasMore: false, filter: {} });
@@ -336,6 +365,9 @@ beforeEach(() => {
   newNotifications.clear();
   heldPreferences.clear();
   heldSubscriptions.clear();
+  createdSubscriptions.clear();
+  server.contextPreferences = true;
+  heldSubscriptionLists.clear();
   extraUnread.clear();
   heldTabCounts.clear();
   heldChannelDeletes.clear();
@@ -793,33 +825,65 @@ describe('hooks under a token source', () => {
 
     const subscriptionRequests = requests.filter((request) => request.url.includes('/topics/news/subscriptions/'));
     expect(subscriptionRequests.map((request) => new URL(request.url).pathname.split('/').pop())).toEqual([
-      'tk_news:si_alice',
+      'tk_news:si_alice:ctx_tenant:acme',
     ]);
   });
 
-  it('shows a subscription created for a subscriber with a context', async () => {
-    let state: { subscription?: unknown; create?: ReturnType<typeof useCreateSubscription>['create'] } = {};
-    const Probe = () => {
-      const { subscription } = useSubscription({ topicKey: 'news' });
-      const { create } = useCreateSubscription();
-      state = { subscription, create };
+  it.each([
+    { flag: 'on', stored: 'tk_news:si_carol:ctx_tenant:acme' },
+    { flag: 'off', stored: 'tk_news:si_carol' },
+  ])(
+    'shows a subscription created for a subscriber with a context, with context preferences $flag',
+    async ({ flag, stored }) => {
+      server.contextPreferences = flag === 'on';
+      let state: { subscription?: unknown; create?: ReturnType<typeof useCreateSubscription>['create'] } = {};
+      const Probe = () => {
+        const { subscription } = useSubscription({ topicKey: 'news' });
+        const { create } = useCreateSubscription();
+        state = { subscription, create };
 
-      return null;
-    };
-    render(
-      <NovuProvider applicationIdentifier="app" subscriberId="carol" context={{ tenant: 'acme' }}>
-        <Probe />
-      </NovuProvider>
-    );
-    await flush();
-    expect(state.subscription).toBeNull();
+        return null;
+      };
+      render(
+        <NovuProvider applicationIdentifier="app" subscriberId="carol" context={{ tenant: 'acme' }}>
+          <Probe />
+        </NovuProvider>
+      );
+      await flush();
+      expect(state.subscription).toBeNull();
 
-    await act(async () => {
-      await state.create?.({ topicKey: 'news' });
-    });
+      await act(async () => {
+        await state.create?.({ topicKey: 'news' });
+      });
 
-    expect(state.subscription).toMatchObject({ id: 'sub_1', identifier: 'tk_news:si_carol' });
-  });
+      expect(state.subscription).toMatchObject({ id: 'sub_1', identifier: stored });
+    }
+  );
+
+  it.each([
+    { flag: 'on', stored: 'tk_news:si_carol:ctx_tenant:acme' },
+    { flag: 'off', stored: 'tk_news:si_carol' },
+  ])(
+    'finds the subscription of a subscriber with a context that exists when it mounts, with context preferences $flag',
+    async ({ flag, stored }) => {
+      server.contextPreferences = flag === 'on';
+      createdSubscriptions.set(stored, { id: 'sub_1', identifier: stored });
+      let subscription: unknown;
+      const Probe = () => {
+        subscription = useSubscription({ topicKey: 'news' }).subscription;
+
+        return null;
+      };
+      render(
+        <NovuProvider applicationIdentifier="app" subscriberId="carol" context={{ tenant: 'acme' }}>
+          <Probe />
+        </NovuProvider>
+      );
+      await flush();
+
+      expect(subscription).toMatchObject({ id: 'sub_1', identifier: stored });
+    }
+  );
 
   it('keeps the counts of two subscribers apart in one browser', async () => {
     const Counts = () => {
@@ -1364,6 +1428,218 @@ describe('a channel request in flight at signOut', () => {
   });
 });
 
+describe('subscriptions with their own identifiers', () => {
+  it('keeps showing its own subscription when another identifier is created on the same topic', async () => {
+    createdSubscriptions.set('digest:ctx_daily', { id: 'sub_daily', identifier: 'digest:ctx_daily' });
+    let state: { subscription?: string; create?: ReturnType<typeof useCreateSubscription>['create'] } = {};
+    const Probe = () => {
+      const { subscription } = useSubscription({ topicKey: 'news', identifier: 'digest:ctx_daily' });
+      const { create } = useCreateSubscription();
+      state = { subscription: subscription?.id, create };
+
+      return null;
+    };
+    render(
+      <NovuProvider applicationIdentifier="app" subscriberId="carol" context={{ tenant: 'acme' }}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush();
+    expect(state.subscription).toBe('sub_daily');
+
+    await act(async () => {
+      await state.create?.({ topicKey: 'news', identifier: 'digest' });
+    });
+
+    expect(state.subscription).toBe('sub_daily');
+  });
+});
+
+describe('a subscriber signed in with a hash whose first sign-in fails', () => {
+  it('shows the error in the subscription hook instead of loading forever', async () => {
+    let shown: { isLoading?: boolean; error?: string } = {};
+    const onError = vi.fn();
+    const Probe = () => {
+      const { isLoading, error } = useSubscription({ topicKey: 'news', onError });
+      shown = { isLoading, error: error?.message };
+
+      return null;
+    };
+    render(
+      <NovuProvider
+        applicationIdentifier="app"
+        subscriberId="carol"
+        subscriberHash="carol_hash"
+        context={{ tenant: 'acme' }}
+        contextHash="wrong_hash"
+      >
+        <Probe />
+      </NovuProvider>
+    );
+    await flush(200);
+
+    expect(shown).toEqual({ isLoading: false, error: expect.any(String) });
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('switching the context of a subscriber signed in with a hash', () => {
+  it("shows the new context's subscription once its hash arrives after a refused switch, without an error", async () => {
+    const Probe = ({ tenant, contextHash }: { tenant: string; contextHash: string }) => (
+      <NovuProvider
+        applicationIdentifier="app"
+        subscriberId="carol"
+        subscriberHash="carol_hash"
+        context={{ tenant }}
+        contextHash={contextHash}
+      >
+        <Shown />
+      </NovuProvider>
+    );
+    let shown: { subscription?: string; error?: string } = {};
+    const Shown = () => {
+      const { subscription, error } = useSubscription({ topicKey: 'news' });
+      shown = { subscription: subscription?.identifier, error: error?.message };
+
+      return null;
+    };
+    for (const tenant of ['acme', 'globex']) {
+      const identifier = `tk_news:si_carol:ctx_tenant:${tenant}`;
+      createdSubscriptions.set(identifier, { id: `sub_${tenant}`, identifier });
+    }
+    const view = render(<Probe tenant="acme" contextHash="hash_acme" />);
+    await flush(200);
+    expect(shown).toEqual({ subscription: 'tk_news:si_carol:ctx_tenant:acme', error: undefined });
+
+    view.rerender(<Probe tenant="globex" contextHash="hash_acme" />);
+    await flush(200);
+    view.rerender(<Probe tenant="globex" contextHash="hash_globex" />);
+    await flush(200);
+
+    expect(shown).toEqual({ subscription: 'tk_news:si_carol:ctx_tenant:globex', error: undefined });
+  });
+});
+
+describe('signOut while the first token request runs', () => {
+  it('reports no error from the subscription hooks, and loads them for the next user', async () => {
+    authRoute.delayMs = 100;
+    let shown: { subscription?: unknown; subscriptions?: unknown; errors: unknown[] } = { errors: [] };
+    const onError = vi.fn();
+    let novu: ReturnType<typeof useNovu> | undefined;
+    const Probe = () => {
+      novu = useNovu();
+      const one = useSubscription({ topicKey: 'news', identifier: 'news-digest', onError });
+      const all = useSubscriptions({ topicKey: 'news', onError });
+      shown = {
+        subscription: one.subscription?.id,
+        subscriptions: all.subscriptions?.map((subscription) => subscription.id),
+        errors: [one.error, all.error].filter(Boolean),
+      };
+
+      return null;
+    };
+    render(
+      <NovuProvider applicationIdentifier="app" tokenEndpoint={AUTH_ROUTE}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush(20);
+
+    await act(async () => {
+      await novu?.signOut();
+    });
+    await flush(200);
+
+    expect(shown.errors).toEqual([]);
+    expect(onError).not.toHaveBeenCalled();
+
+    authRoute.user = 'bob';
+    await act(async () => {
+      await novu?.signIn();
+    });
+    await flush(300);
+
+    expect(shown).toEqual({ subscription: 'sub_bob', subscriptions: ['sub_bob'], errors: [] });
+    expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+describe('a subscription request in flight at signOut', () => {
+  it('does not bring back an error into useSubscription with an identifier, nor into the next user', async () => {
+    let user: string | null = 'alice';
+    let shown: { subscription?: unknown; error?: unknown } = {};
+    const onError = vi.fn();
+    let novu: ReturnType<typeof useNovu> | undefined;
+    const Probe = () => {
+      novu = useNovu();
+      const { subscription, error } = useSubscription({ topicKey: 'news', identifier: 'news-digest', onError });
+      shown = { subscription, error };
+
+      return null;
+    };
+    heldSubscriptions.set('alice', () => {});
+    render(
+      <NovuProvider applicationIdentifier="app" getToken={async () => (user ? `login:${user}` : null)}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush(200);
+
+    await act(async () => {
+      await novu?.signOut();
+    });
+    heldSubscriptions.get('alice')?.();
+    await flush(200);
+    expect(shown).toEqual({ subscription: undefined, error: undefined });
+
+    user = 'bob';
+    await act(async () => {
+      await novu?.signIn();
+    });
+    await flush(200);
+
+    expect(shown).toEqual({ subscription: expect.objectContaining({ id: 'sub_bob' }), error: undefined });
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('does not bring back an error into useSubscriptions, nor into the next user', async () => {
+    let user: string | null = 'alice';
+    let shown: { subscriptions?: string[]; error?: unknown } = {};
+    const onError = vi.fn();
+    let novu: ReturnType<typeof useNovu> | undefined;
+    const Probe = () => {
+      novu = useNovu();
+      const { subscriptions, error } = useSubscriptions({ topicKey: 'news', onError });
+      shown = { subscriptions: subscriptions?.map((subscription) => subscription.id), error };
+
+      return null;
+    };
+    heldSubscriptionLists.set('alice', () => {});
+    render(
+      <NovuProvider applicationIdentifier="app" getToken={async () => (user ? `login:${user}` : null)}>
+        <Probe />
+      </NovuProvider>
+    );
+    await flush(200);
+
+    await act(async () => {
+      await novu?.signOut();
+    });
+    heldSubscriptionLists.get('alice')?.();
+    await flush(200);
+    expect(shown.error).toBeUndefined();
+
+    user = 'bob';
+    await act(async () => {
+      await novu?.signIn();
+    });
+    await flush(200);
+
+    expect(shown).toEqual({ subscriptions: ['sub_bob'], error: undefined });
+    expect(onError).not.toHaveBeenCalled();
+  });
+});
+
 describe('a token route that fails on mount', () => {
   it('shows the error in the channel hooks, and their data once a sign-in succeeds', async () => {
     let novu: ReturnType<typeof useNovu> | undefined;
@@ -1675,9 +1951,10 @@ describe('a token route that never answers', () => {
 
       await elapse(1500);
       const timedOut = record('hung: 11 s, the token fetch timed out');
-      // The hooks end as after a refusal, but the Inbox says it can't load instead of looking empty: the user is
-      // still signed in, and "Try again" is offered.
-      expect(shownState(timedOut)).toEqual(shownState(refused));
+      // The hooks end empty as after a refusal, but report the failed sign-in, and the Inbox says it can't load
+      // instead of looking empty: the user is still signed in, and "Try again" is offered.
+      expect({ ...shownState(timedOut), hasErrors: false }).toEqual(shownState(refused));
+      expect(timedOut.hooks.errors?.length).toBeGreaterThan(0);
       expect([refused.emptyNotice, refused.signInFailed]).toEqual(['Quiet for now. Check back later.', undefined]);
       expect([timedOut.emptyNotice, timedOut.signInFailed]).toEqual([undefined, "Can't load right now."]);
       expect(timedOut.inboxText).toContain('Try again');

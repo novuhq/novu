@@ -1,8 +1,9 @@
 import {
   ChatProviderIdEnum,
   CredentialsKeyEnum,
+  EmailProviderIdEnum,
   EnvironmentTypeEnum,
-  getUnusedTwilioAuthCredentialKeys,
+  getUnusedAuthCredentialKeys,
   type IConfigurations,
   type ICredentials,
   type IEnvironment,
@@ -81,11 +82,9 @@ function getCopiedCredentials(integration: IIntegration, provider: IProviderConf
 
   // A secret the source uses didn't come along, even an optional one (MS Teams' bot app needs its secretKey).
   const droppedSecret = source.some(([key]) => !hasValue(credentials[key]));
-  // Members who can't read credentials get them back empty. Twilio needs only its chosen auth method's keys.
+  // Members who can't read credentials get them back empty. Twilio and SES need only their chosen auth method's keys.
   const unusedKeys = new Set<string>(
-    provider.id === SmsProviderIdEnum.Twilio
-      ? getUnusedTwilioAuthCredentialKeys(credentials.authMethod as string | undefined)
-      : []
+    getUnusedAuthCredentialKeys(provider.id, credentials.authMethod as string | undefined)
   );
   // A WhatsApp number connected by Embedded Signup runs on Novu's Meta app, whose secret the copy uses too.
   if (provider.id === ChatProviderIdEnum.WhatsAppBusiness && credentials.isNovuManaged === true) {
@@ -101,6 +100,14 @@ function getCopiedCredentials(integration: IIntegration, provider: IProviderConf
     provider.id === SmsProviderIdEnum.Twilio &&
     credentials.authMethod === 'apiKey' &&
     (!hasValue(credentials.apiKey) || !hasValue(credentials.secretKey))
+  ) {
+    delete credentials.authMethod;
+  }
+  // The same for SES's SMTP method, which the API rejects without its username and password.
+  if (
+    provider.id === EmailProviderIdEnum.SES &&
+    credentials.authMethod === 'smtp' &&
+    (!hasValue(credentials.user) || !hasValue(credentials.password))
   ) {
     delete credentials.authMethod;
   }

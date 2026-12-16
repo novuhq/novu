@@ -19,6 +19,12 @@ export class InboxChannelConnectionResponseDto {
   identifier: string;
 
   @ApiPropertyOptional({
+    description: 'The identifier of the integration this connection belongs to.',
+    type: String,
+  })
+  integrationIdentifier?: string;
+
+  @ApiPropertyOptional({
     description: 'The provider workspace this connection is bound to.',
     type: InboxChannelConnectionWorkspaceDto,
   })

@@ -1,4 +1,5 @@
 import type { Novu } from '../../novu';
+import type { SubscriberTokenRequiredError } from '../../utils/errors';
 
 /**
  * Names the app, subscriber and context a client is signed in as, or `undefined` until the subscriber is known.
@@ -11,6 +12,12 @@ export function getIdentityKey(novu: Novu): string | undefined {
   }
 
   return JSON.stringify([novu.applicationIdentifier, subscriberId, novu.contextKey]);
+}
+
+export function getSubscriberTokenRefusal(novu: Novu): SubscriberTokenRequiredError | undefined {
+  const state = novu.sessionState;
+
+  return state.kind === 'refused' ? state.error : undefined;
 }
 
 export function subscribeToIdentity(novu: Novu, onChange: () => void): () => void {
@@ -48,10 +55,11 @@ type ShownIdentity =
 function shownAtMount(novu: Novu): ShownIdentity {
   const state = novu.sessionState.kind;
   const key = getIdentityKey(novu);
-  if (state === 'signedOut') {
+  if (state === 'signedOut' || state === 'refused') {
     return { kind: 'cleared' };
   }
-  if (key !== undefined) {
+  // A subscriber signed in with a hash names its identity before the server accepts it.
+  if (key !== undefined && novu.session !== undefined) {
     return { kind: 'signedIn', key, stale: state === 'unavailable' };
   }
 
@@ -68,29 +76,17 @@ export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: Identi
       shown = { kind: 'switching' };
     }
   });
-  // Nobody is signed in: a sign-out, a refused sign-in, or a failed first sign-in or switch.
+  // Nobody is signed in: a sign-out, or a failed first sign-in or switch.
   const onNoSubscriber = () => {
-    if (shown.kind === 'signedIn') {
+    // A mount fetch that waited on a sign-in the app signed out of fails with nobody to show it to.
+    if (shown.kind === 'signedIn' || (shown.kind === 'mounting' && novu.sessionState.kind === 'signedOut')) {
       reset();
     } else if (shown.kind === 'switching') {
       refetch();
     }
     shown = { kind: 'cleared' };
   };
-  const offResolved = subscribeToIdentity(novu, () => {
-    const key = getIdentityKey(novu);
-    if (key === undefined) {
-      onNoSubscriber();
-
-      return;
-    }
-    if (novu.sessionState.kind === 'unavailable') {
-      if (shown.kind === 'signedIn') {
-        shown = { ...shown, stale: true };
-      }
-
-      return;
-    }
+  const onSignedIn = (key: string) => {
     const previous = shown;
     shown = { kind: 'signedIn', key, stale: false };
     if (previous.kind === 'mounting') {
@@ -105,6 +101,31 @@ export function subscribeToIdentitySwitch(novu: Novu, { reset, refetch }: Identi
     }
     reset();
     refetch();
+  };
+  const offResolved = subscribeToIdentity(novu, () => {
+    const key = getIdentityKey(novu);
+    if (novu.sessionState.kind === 'refused') {
+      if (shown.kind === 'signedIn') {
+        reset();
+      }
+      refetch();
+      shown = { kind: 'cleared' };
+
+      return;
+    }
+    if (key === undefined || novu.session === undefined) {
+      onNoSubscriber();
+
+      return;
+    }
+    if (novu.sessionState.kind === 'unavailable') {
+      if (shown.kind === 'signedIn') {
+        shown = { ...shown, stale: true };
+      }
+
+      return;
+    }
+    onSignedIn(key);
   });
 
   return () => {

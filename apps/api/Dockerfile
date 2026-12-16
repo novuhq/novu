@@ -60,6 +60,14 @@ ENV NEW_RELIC_NO_CONFIG_FILE=true
 # The default (the working directory) is read-only here.
 ENV NEW_RELIC_LOG=/tmp/newrelic_agent.log
 
+# New Relic keeps the path of every request as `request.uri`. These routes carry a credential in the path, the MCP
+# connect redirect token and the CLI device code, so New Relic gets `:secret` in its place. The access log middleware
+# uses the same pattern.
+ENV NEW_RELIC_URL_OBFUSCATION_ENABLED=true
+ENV NEW_RELIC_URL_OBFUSCATION_REGEX_PATTERN='(/agents/mcp/r/|/cli/device-sessions/)[^/]+'
+ENV NEW_RELIC_URL_OBFUSCATION_REGEX_FLAGS=i
+ENV NEW_RELIC_URL_OBFUSCATION_REGEX_REPLACEMENT='$1:secret'
+
 # App files are owned by root, so the runtime user cannot change them.
 USER root
 WORKDIR /usr/src/app

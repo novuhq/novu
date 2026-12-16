@@ -1,9 +1,10 @@
 import { createSignal, onCleanup, Show } from 'solid-js';
 import type { ConnectionMode } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
-import { useChannelConnection } from '../../api/hooks/useChannelConnection';
+import { isConnectionOnIntegration, useChannelConnection } from '../../api/hooks/useChannelConnection';
 import { useNovu } from '../../context';
 import { createIdentitySwitchEffect } from '../../core/stores/events';
+import { ConnectBlockHint } from '../../helpers/ConnectBlockHint';
 import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { CheckCircleFill } from '../../icons/CheckCircleFill';
@@ -12,9 +13,8 @@ import { MsTeamsColored } from '../../icons/MsTeamsColored';
 import type { ChannelConnectButtonAppearanceCallback } from '../../types';
 import { DEFAULT_MSTEAMS_CONNECTION_IDENTIFIER } from '../constants';
 import { Button, Motion } from '../primitives';
-import { Tooltip } from '../primitives/Tooltip';
+import { BlockedButton } from '../shared/BlockedButton';
 import { IconRendererWrapper } from '../shared/IconRendererWrapper';
-import { MissingSharedContextHint } from '../shared/MissingSharedContextHint';
 
 export type MsTeamsConnectButtonProps = {
   integrationIdentifier: string;
@@ -23,6 +23,8 @@ export type MsTeamsConnectButtonProps = {
   /**
    * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token decides the
    * context.
+   * @deprecated Sign in with subscriber tokens and set `context` on `NovuProvider` instead; the connection then uses
+   * the session's context. See https://docs.novu.co/platform/subscriber-tokens/migrate-from-hmac
    */
   context?: Context;
   scope?: string[];
@@ -56,7 +58,7 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
     subscriberId,
     connectionIdentifier,
     context,
-    isMisconfigured,
+    blockedBy,
     isSigningIn,
     ensureSignedIn,
   } = useConnectContext('MsTeamsConnectButton', props, {
@@ -66,8 +68,10 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
   const integrationIdentifier = () => props.integrationIdentifier;
   const resolvedSubscriberId = () => (connectionMode() === 'subscriber' ? subscriberId() : undefined);
 
-  const { connection, loading, disconnect, mutate, generateConnectOAuthUrl } =
-    useChannelConnection(connectionIdentifier);
+  const { connection, loading, disconnect, mutate, generateConnectOAuthUrl } = useChannelConnection(
+    connectionIdentifier,
+    integrationIdentifier
+  );
 
   const [actionLoading, setActionLoading] = createSignal(false);
 
@@ -109,7 +113,7 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
             return;
           }
 
-          if (response.data) {
+          if (isConnectionOnIntegration(response.data, integrationIdentifier())) {
             timeoutIdRef.current = null;
             setActionLoading(false);
             mutate(response.data);
@@ -296,53 +300,46 @@ export const MsTeamsConnectButton = (props: MsTeamsConnectButtonProps) => {
         })}
       >
         <Show
-          when={!isMisconfigured()}
+          when={blockedBy()}
           fallback={
-            <Tooltip.Root>
-              <Tooltip.Trigger
-                asChild={(triggerProps) => (
-                  <Button
-                    class={style({
-                      key: 'channelConnectButton',
-                      className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width] !nt-pointer-events-auto',
-                      context: { connected: false } satisfies Parameters<
-                        ChannelConnectButtonAppearanceCallback['channelConnectButton']
-                      >[0],
-                    })}
-                    variant="secondary"
-                    disabled={true}
-                    {...triggerProps}
-                  >
-                    {buttonContent()}
-                  </Button>
-                )}
-              />
-              <Tooltip.Content
-                class={style({
-                  key: 'channelConnectButtonMisconfiguredTooltip',
-                  className:
-                    'nt-bg-foreground nt-p-2 nt-shadow-tooltip nt-rounded-lg nt-text-background nt-text-xs nt-max-w-[220px]',
-                })}
-              >
-                <MissingSharedContextHint component="MsTeamsConnectButton" kind={identity().kind} />
-              </Tooltip.Content>
-            </Tooltip.Root>
+            <Button
+              class={style({
+                key: 'channelConnectButton',
+                className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width]',
+                context: { connected: isConnected() } satisfies Parameters<
+                  ChannelConnectButtonAppearanceCallback['channelConnectButton']
+                >[0],
+              })}
+              variant="secondary"
+              onClick={handleClick}
+              disabled={isLoading()}
+            >
+              {buttonContent()}
+            </Button>
           }
         >
-          <Button
-            class={style({
-              key: 'channelConnectButton',
-              className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width]',
-              context: { connected: isConnected() } satisfies Parameters<
-                ChannelConnectButtonAppearanceCallback['channelConnectButton']
-              >[0],
-            })}
-            variant="secondary"
-            onClick={handleClick}
-            disabled={isLoading()}
-          >
-            {buttonContent()}
-          </Button>
+          {(block) => (
+            <BlockedButton
+              hint={<ConnectBlockHint block={block()} component="MsTeamsConnectButton" kind={identity().kind} />}
+              button={(triggerProps) => (
+                <Button
+                  class={style({
+                    key: 'channelConnectButton',
+                    className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width] !nt-pointer-events-auto',
+                    context: { connected: false } satisfies Parameters<
+                      ChannelConnectButtonAppearanceCallback['channelConnectButton']
+                    >[0],
+                  })}
+                  variant="secondary"
+                  aria-disabled={true}
+                  {...triggerProps}
+                >
+                  {buttonContent()}
+                </Button>
+              )}
+              appearanceKey="channelConnectButtonMisconfiguredTooltip"
+            />
+          )}
         </Show>
       </div>
     </Show>

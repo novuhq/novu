@@ -1,5 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
-import { FeatureFlagsService, isSubscriberTokensEnabled } from '@novu/application-generic';
+import { FeatureFlagsService, isSubscriberTokensEnabled, SubscriberTokenErrorEnum } from '@novu/application-generic';
 
 export async function assertSubscriberTokensEnabled(args: {
   featureFlagsService: FeatureFlagsService;
@@ -12,7 +12,7 @@ export async function assertSubscriberTokensEnabled(args: {
     throw new ForbiddenException({
       statusCode: 403,
       message: 'Signed subscriber tokens are not enabled for this organization.',
-      error: 'subscriber_tokens_disabled',
+      error: SubscriberTokenErrorEnum.DISABLED,
     });
   }
 }

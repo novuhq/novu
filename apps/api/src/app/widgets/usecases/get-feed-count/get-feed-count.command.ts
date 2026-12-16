@@ -1,16 +1,19 @@
 import { Transform } from 'class-transformer';
-import { IsArray, IsOptional, Max, Min } from 'class-validator';
+import { IsArray, IsBoolean, IsOptional, IsString, Max, Min } from 'class-validator';
 import { EnvironmentWithSubscriber } from '../../../shared/commands/project.command';
 
 export class GetFeedCountCommand extends EnvironmentWithSubscriber {
   @IsOptional()
   @IsArray()
+  @IsString({ each: true })
   feedId?: string[];
 
   @IsOptional()
+  @IsBoolean()
   seen?: boolean;
 
   @IsOptional()
+  @IsBoolean()
   read?: boolean;
 
   @IsOptional()

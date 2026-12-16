@@ -14,46 +14,60 @@ Before you can send push notifications via OneSignal from Novu, you need to conn
 
 ### Step 1: Get your OneSignal credentials
 
-To configure the OneSignal integration, you need an active account that has credentials for APNS, FCM, or both, and have access to two values from OneSignal app's settings:
+To configure the OneSignal integration, you need an active account that has credentials for APNS, FCM, or both, and two values from your OneSignal app's settings:
 
 * App ID
-* App API Key
+* App API key
 
-Follow [this OneSignal guide](https://developer.apple.com/help/account/keys/create-a-private-key) to see how to access your OneSignal `App ID` and `App API key`.
+Open your app in OneSignal, then go to **Settings** > **Keys & IDs**. Copy the **App ID** and add an **App API key** for Novu. OneSignal shows the key only once. See [OneSignal's Keys & IDs guide](https://documentation.onesignal.com/docs/keys-and-ids) for details.
+
+<Note>
+  Use an App API key. An Organization API key cannot send notifications.
+</Note>
 
 ### Step 2: Connect Onesignal to Novu
 
-Next, add these keys to your OneSignal integration in the Novu dashboard.
+Next, add these values to a OneSignal integration in the Novu dashboard.
 
 <Steps>
-  <Step title="Log in to the Novu dashboard">
-    Open the [Novu Dashboard](https://dashboard.novu.co).
-  </Step>
+  <Step title="Open the OneSignal setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-push-onesignal) and click **Add provider**. Search for **OneSignal** and select it.
 
-<Step title="Open Integration Store">
-    On the Novu dashboard, navigate to the **Integration Store**.
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
   </Step>
-
-<Step title="Connect a provider">
-    In the **Integration Store**, click **Connect provider** to begin setup.
+  <Step title="Create an App API key for Novu">
+    If you have not created the key yet, click **Open OneSignal apps** and follow [Step 1](#step-1-get-your-onesignal-credentials). Name the key after the environment, for example `Novu - Development`.
   </Step>
+  <Step title="Paste the App ID and key">
+    Fill in the following fields:
 
-<Step title="Select Push tab">
+    - **App ID**: the ID of your OneSignal app.
+    - **App API key**: the key you created. It starts with `os_v2_app_`.
+    - **Send to**: keep **Player ID** to send to the player IDs stored in each subscriber's `deviceTokens`. Select **External ID** when your app calls `OneSignal.login` with the subscriber's ID. See [Using external user ID](#using-external-user-id).
+
+    <Tip>
+      If you keep the App ID and key together, for example in a `.env` file, paste the whole block into any field and Novu fills in both.
+    </Tip>
   </Step>
-
-<Step title="Select OneSignal">
-    In the **Push** tab, choose **OneSignal** from the provider list.
+  <Step title="Track delivery and opens (optional)">
+    **Push Activity Tracking** is off by default. Turn it on to see delivered and opened events in the Activity Feed. Every push carries `__nvMessageId`. After you connect, your app reports events to Novu with the Environment ID and Integration ID shown on the integration. See [Activity tracking](#activity-tracking).
   </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
 
-<Step title="Paste credentials">
-    In the OneSignal integration form, paste your **App ID** and **App API Key** into the corresponding fields.
-    ![Onesignal Integration in Novu](/images/channels-and-providers/push/onesignal/onesignal-integration.png)
-  </Step>
-
-<Step title="Create the integration">
-    Review your credentials, then click **Create Integration** to save.
+    To change the integration name or identifier before connecting, open **Advanced settings**.
   </Step>
 </Steps>
+
+<Frame>
+  <img src="/images/channels-and-providers/push/onesignal/onesignal-integration.png" alt="Connect OneSignal panel in the Novu dashboard with App ID and App API key fields" width="520" />
+</Frame>
+
+To check the credentials after you connect, open the integration and choose **Verify integration** from its menu.
+
+<Note>
+  After you connect, Novu stores the credentials encrypted and shows each secret as a mask. To change them later, use **Replace credentials** on the integration. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+</Note>
 
 ## Using Onesignal with Novu
 

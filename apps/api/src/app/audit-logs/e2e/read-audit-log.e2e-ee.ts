@@ -28,7 +28,11 @@ const MINUTE = 60 * 1000;
 describe('Reading the audit log #novu-v2', () => {
   const auditEventRepository = new AuditEventRepository();
   const environmentRepository = new EnvironmentRepository();
-  const savedEnv = { flag: process.env.IS_AUDIT_LOGS_ENABLED, rbac: process.env.IS_RBAC_ENABLED };
+  const savedEnv = {
+    flag: process.env.IS_AUDIT_LOGS_ENABLED,
+    rbac: process.env.IS_RBAC_ENABLED,
+    selfHosted: process.env.IS_SELF_HOSTED,
+  };
   const now = Date.now();
   const keyCreatedByEmma: IAuditEventActor = {
     type: AuditActorTypeEnum.SECRET_KEY,
@@ -49,6 +53,7 @@ describe('Reading the audit log #novu-v2', () => {
   after(() => {
     restore('IS_AUDIT_LOGS_ENABLED', savedEnv.flag);
     restore('IS_RBAC_ENABLED', savedEnv.rbac);
+    restore('IS_SELF_HOSTED', savedEnv.selfHosted);
   });
 
   beforeEach(async () => {
@@ -138,6 +143,7 @@ describe('Reading the audit log #novu-v2', () => {
 
   afterEach(() => {
     restore('IS_RBAC_ENABLED', savedEnv.rbac);
+    restore('IS_SELF_HOSTED', savedEnv.selfHosted);
     process.env.IS_AUDIT_LOGS_ENABLED = 'true';
   });
 
@@ -156,6 +162,15 @@ describe('Reading the audit log #novu-v2', () => {
 
   function list(query = '', authorization = session.token) {
     return session.testAgent.get(`/v2/audit-logs${query}`).set('Authorization', authorization);
+  }
+
+  function readWith(path: string, authorization: string) {
+    return session.testAgent.get(`/v2/audit-logs${path}`).set('Authorization', authorization);
+  }
+
+  /** The read routes besides the list: the Actor filter's list, one event and a resource's card. */
+  function readRoutesOtherThanTheList(): string[] {
+    return ['/actors', `/${events.integration._id}`, '/resources/int-1'];
   }
 
   async function idsOf(query = ''): Promise<string[]> {
@@ -334,6 +349,34 @@ describe('Reading the audit log #novu-v2', () => {
     expect(await idsOf('?ip=192.0.2.1')).to.deep.equal([]);
     // A dot is only a dot: 198.51.100.7 doesn't hold this.
     expect(await idsOf('?ip=1.8')).to.deep.equal([]);
+  });
+
+  it('finds an IPv4 address whether it was recorded plain or the IPv6 way, without an in-memory sort', async () => {
+    const organizationChange = {
+      action: AuditActionEnum.ORGANIZATION_UPDATED,
+      actor: member,
+      source: AuditSourceEnum.DASHBOARD,
+      resource: { type: AuditResourceTypeEnum.ORGANIZATION, id: session.organization._id, name: 'Acme' },
+    };
+    const mapped = await seed({ ...organizationChange, ip: '::ffff:10.0.18.86', occurredAt: at(4) });
+    const plain = await seed({ ...organizationChange, ip: '10.0.18.86', occurredAt: at(3) });
+    const find: sinon.SinonSpy = sinon.spy(AuditEvent, 'find');
+
+    expect(await idsOf('?ip=10.0.18.86')).to.deep.equal([plain._id, mapped._id]);
+
+    const explained = JSON.stringify(
+      await AuditEvent.find(find.lastCall.args[0]).sort({ occurredAt: -1, _id: -1 }).limit(51).explain('queryPlanner')
+    );
+    const winningPlan = explained.slice(explained.indexOf('"winningPlan"'), explained.indexOf('"rejectedPlans"'));
+
+    expect(winningPlan).to.include('"indexName":"_organizationId_1_ip_1_occurredAt_-1__id_-1"');
+    expect(winningPlan).not.to.include('"stage":"SORT"');
+
+    expect(await idsOf('?ip=::ffff:10.0.18.86')).to.deep.equal([plain._id, mapped._id]);
+    expect(await idsOf('?ip=::FFFF:10.0.18.86')).to.deep.equal([plain._id, mapped._id]);
+    expect(await idsOf('?ip=18.86')).to.deep.equal([plain._id, mapped._id]);
+    // A whole address still matches only itself.
+    expect(await idsOf('?ip=10.0.18.8')).to.deep.equal([]);
   });
 
   it('takes up to 100 values in each list filter, however the query repeats them, and refuses 101', async () => {
@@ -562,12 +605,34 @@ describe('Reading the audit log #novu-v2', () => {
     expect(winningPlan).not.to.include('"stage":"SORT"');
   });
 
-  it("lets any of the organization's secret keys read the whole log", async () => {
+  it('turns a secret key away on Novu Cloud, on every read route', async () => {
+    const key = `ApiKey ${session.apiKey}`;
+    const refused = await list('', key);
+
+    expect(refused.statusCode).to.equal(403);
+    expect(refused.body.message).to.include('signed in to the dashboard');
+
+    for (const path of readRoutesOtherThanTheList()) {
+      expect((await readWith(path, key)).statusCode, path).to.equal(403);
+    }
+
+    // The owner's signed-in session still reads it.
+    expect((await list()).statusCode).to.equal(200);
+  });
+
+  it("lets any of the organization's secret keys read the whole log on a self-hosted install", async () => {
+    process.env.IS_SELF_HOSTED = 'true';
+    const key = `ApiKey ${session.apiKey}`;
+
     // The session's key belongs to Development, yet it reads Production's and the organization-wide events too.
-    const { body, statusCode } = await list('', `ApiKey ${session.apiKey}`);
+    const { body, statusCode } = await list('', key);
 
     expect(statusCode).to.equal(200);
     expect(body.data).to.have.length(5);
+
+    for (const path of readRoutesOtherThanTheList()) {
+      expect((await readWith(path, key)).statusCode, path).to.equal(200);
+    }
   });
 
   it('lets only owners and admins read it and set up its webhooks, whether roles are on or not', async () => {

@@ -80,7 +80,7 @@ import {
   SubscriberSessionSourceEnum,
 } from '../../../shared/services/subscriber-session-auth-stats.service';
 import { assertSubscriberTokensEnabled } from '../../../shared/utils/assert-subscriber-tokens-enabled';
-import { subscriberTokenRequiredForSession } from '../../../shared/utils/subscriber-token-required.error';
+import { subscriberTokenRequiredForInboxSession } from '../../../shared/utils/subscriber-token-required.error';
 import { SubscriberDto, SubscriberSessionRequestDto } from '../../dtos/subscriber-session-request.dto';
 import { SubscriberSessionResponseDto } from '../../dtos/subscriber-session-response.dto';
 import {
@@ -109,6 +109,24 @@ const MAX_NOTIFICATIONS_COUNT = 100;
 type SessionAuth =
   | { method: SubscriberSessionAuthMethodEnum.HMAC | SubscriberSessionAuthMethodEnum.NONE }
   | { method: SubscriberSessionAuthMethodEnum.TOKEN; expiresAt: number; scope: SubscriberTokenScopeEnum[] };
+
+/** What a sign-in reveals about itself, piece by piece. Never the token, the hash or the subscriber. */
+export type SessionSignInFacts = {
+  organizationId?: string;
+  environmentId?: string;
+  environmentType?: EnvironmentTypeEnum;
+  subscriberAuthMethod?: SubscriberSessionAuthMethodEnum;
+};
+
+export type SessionSignInReporter = (facts: SessionSignInFacts) => void;
+
+function environmentOf(environment: EnvironmentEntity): SessionSignInFacts {
+  return {
+    organizationId: environment._organizationId,
+    environmentId: environment._id,
+    environmentType: environment.type,
+  };
+}
 
 interface SessionIdentity {
   environment: EnvironmentEntity;
@@ -155,12 +173,21 @@ export class Session {
     this.logger.setContext(this.constructor.name);
   }
 
+  /**
+   * `report` hears what is known about the sign-in as soon as it is known: the environment once it is loaded, and how
+   * the subscriber proved who they are once that is checked. A sign-in refused after the environment loaded has
+   * already reported it.
+   */
   @LogDecorator()
-  async execute(command: SessionCommand): Promise<SubscriberSessionResponseDto> {
+  async execute(
+    command: SessionCommand,
+    report: SessionSignInReporter = () => {}
+  ): Promise<SubscriberSessionResponseDto> {
     const { subscriberToken } = command.requestData;
     const { environment, inAppIntegration, subscriber, context, auth } = subscriberToken
-      ? await this.resolveTokenIdentity(subscriberToken, command.requestData.applicationIdentifier)
-      : await this.resolveHashIdentity(command);
+      ? await this.resolveTokenIdentity(subscriberToken, command.requestData.applicationIdentifier, report)
+      : await this.resolveHashIdentity(command, report);
+    report({ subscriberAuthMethod: auth.method });
 
     const contextKeys = await this.resolveContexts(environment._id, environment._organizationId, context);
 
@@ -302,7 +329,7 @@ export class Session {
     };
   }
 
-  private async resolveHashIdentity(command: SessionCommand): Promise<SessionIdentity> {
+  private async resolveHashIdentity(command: SessionCommand, report: SessionSignInReporter): Promise<SessionIdentity> {
     this.validateRequestData(command.requestData);
 
     const subscriber = this.buildPlatformSubscriber(command.requestData);
@@ -312,6 +339,7 @@ export class Session {
     if (!environment) {
       throw new BadRequestException('Please provide a valid application identifier');
     }
+    report(environmentOf(environment));
 
     if (
       await this.subscriberTokensRequirement.isRequired({
@@ -319,7 +347,7 @@ export class Session {
         environmentId: environment._id,
       })
     ) {
-      throw subscriberTokenRequiredForSession();
+      throw subscriberTokenRequiredForInboxSession(this.isInboxDevelopmentMode(environment));
     }
 
     const inAppIntegration = await this.selectInAppIntegration(environment);
@@ -370,13 +398,18 @@ export class Session {
     };
   }
 
-  private async resolveTokenIdentity(token: string, applicationIdentifier?: string): Promise<SessionIdentity> {
+  private async resolveTokenIdentity(
+    token: string,
+    applicationIdentifier: string | undefined,
+    report: SessionSignInReporter
+  ): Promise<SessionIdentity> {
     const grant = parseSubscriberLoginGrant(this.novuTokens.verify('subscriberLogin', token));
 
     const environment = await this.environmentRepository.findOne({ _id: grant.environmentId });
     if (!environment) {
       throw subscriberTokenInvalidError();
     }
+    report(environmentOf(environment));
     if (applicationIdentifier && applicationIdentifier !== environment.identifier) {
       throw subscriberTokenInvalidError(
         'The subscriber token was created for a different environment than the applicationIdentifier. Create the token with the secret key of the environment the applicationIdentifier belongs to.'

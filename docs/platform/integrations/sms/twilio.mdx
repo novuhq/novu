@@ -44,43 +44,65 @@ For more detailed instructions, follow one of their many [Tutorials](https://www
 
 ## Creating a Twilio integration with Novu
 
-<Steps>
-<Step title="Connect Twilio to Novu">
-1. Visit the [Integrations Store](https://dashboard.novu.co/integrations) on Novu
-2. Click the "Add a provider" button
-3. Locate **Twilio** and click on the `Disabled` button and mark it as `Active`
-4. Click on the **Connect** button
-</Step>
-
-<Step title="Configure Twilio Credentials">
-1. Go to your [Console](https://console.twilio.com/) on Twilio and access the Account Info section
-2. Enter your:
-   - `Account SID`
-   - `Authentication method` — keep **Auth token**, or select **API key** to [use a Twilio API key](#authenticate-with-an-api-key)
-   - `Auth Token`
-   - `Twilio Phone Number`
-   - `Data residency region` (optional) — leave as **US (default)** unless your Twilio account uses EU data residency
-3. Click on the **Save** button
-</Step>
-</Steps>
-
-## Authenticate with an API key
-
-Use a Twilio API key instead of your account Auth Token when you do not want to share the Auth Token with Novu. You can revoke an API key at any time without affecting other apps that use your Twilio account.
+Novu can authenticate with Twilio using an **API key** or your account **Auth token**. An API key is the safer choice: you can revoke it at any time without affecting other apps that use your Twilio account, and your Auth token never leaves Twilio.
 
 <Steps>
-<Step title="Create an API key in Twilio">
-In the Twilio Console, go to **Account** > **API keys & tokens** and create an API key. A **Restricted** key needs only permission to create messages. Copy the key's **SID** (starts with `SK`) and **Secret**. Twilio shows the secret only once.
-</Step>
+  <Step title="Open the Twilio setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-sms-twilio) and click **Add provider**. Search for **Twilio** and select it.
 
-<Step title="Select API key in Novu">
-In your Twilio integration, set **Authentication method** to **API key**, then enter your `Account SID`, `API Key SID`, and `API Key Secret`. Novu removes the stored Auth Token when you save.
-</Step>
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
+  </Step>
+  <Step title="Copy your credentials from Twilio">
+    Click **Open Twilio Console**.
+
+    <Tabs>
+      <Tab title="API key (recommended)">
+        Go to **Account** > **API keys & tokens** and create an API key named after the environment, for example `Novu - Development`. A **Restricted** key needs only permission to create messages. Copy the key's **SID** (starts with `SK`) and **Secret**. Twilio shows the secret only once.
+      </Tab>
+      <Tab title="Auth token">
+        Open the **Account Info** section of the [Twilio Console](https://console.twilio.com/) and copy the **Account SID** and **Auth Token**.
+      </Tab>
+    </Tabs>
+
+    You also need an SMS-capable Twilio phone number to send from.
+  </Step>
+  <Step title="Enter your credentials">
+    Fill in the following fields:
+
+    - **Account SID**: starts with `AC`.
+    - **Authentication method**: select **API key** and enter the **API Key SID** and **API Key Secret**, or keep **Auth token** and enter the **Auth token**.
+    - **Data residency region** (optional): leave as **US (default)** unless your Twilio account uses EU data residency. See [Multi-region data residency](#multi-region-data-residency).
+    - **From**: your Twilio phone number, in E.164 format such as `+14155550132`.
+  </Step>
+  <Step title="Send a test SMS">
+    Enter your phone number with the country code, like `+14155550123`, and click **Send test SMS**. Novu sends one SMS through Twilio to that number. Nothing is saved at this point.
+
+    Twilio bills the test like any other SMS. Trial and sandbox accounts only reach numbers verified with the provider.
+  </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
+
+    To change the integration name or identifier before connecting, open **Advanced settings**.
+  </Step>
 </Steps>
+
+<Frame>
+  <img src="/images/channels-and-providers/sms/twilio/connect-twilio.png" alt="Connect Twilio panel in the Novu dashboard with setup steps and credential fields" width="520" />
+</Frame>
+
+<Note>
+  After you connect, Novu stores the credentials encrypted and shows each secret as a mask. To change them later, use **Replace credentials** on the integration. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+</Note>
 
 <Note>
   API keys belong to a Twilio region. If you use **EU (Ireland)** as the data residency region, create the API key in the IE1 region.
 </Note>
+
+### Switch an existing integration to an API key
+
+Open the Twilio integration, click **Replace credentials**, set **Authentication method** to **API key**, and enter the **API Key SID** and **API Key Secret**. Click **Verify** to check them with Twilio. Novu removes the stored Auth token when you save.
+
+### Configure Twilio through the API
 
 To configure API key authentication through the Novu API, set `authMethod` to `apiKey` and send the key in `apiKey` (API Key SID) and `secretKey` (API Key Secret) inside `credentials`. Novu does not store `token` in this mode. To use the Auth Token, leave `authMethod` out.
 

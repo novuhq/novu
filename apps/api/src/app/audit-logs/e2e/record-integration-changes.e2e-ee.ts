@@ -54,22 +54,34 @@ describe('Audit log: integrations #novu-v2', () => {
     expect(event.details).to.deep.equal({ providerId: EmailProviderIdEnum.SendGrid, channel: ChannelTypeEnum.EMAIL });
   });
 
-  it('shows a new secret only as changed, and other credentials with their values', async () => {
+  it('records which credentials changed, never their values', async () => {
     const id = await createSendGrid('sendgrid-audit');
+    const webhookUrl = 'https://hooks.slack.com/services/T000/B000/audit-e2e';
 
     await session()
       .testAgent.put(`/v1/integrations/${id}`)
-      .send({ credentials: { apiKey: 'SG.rotated-secret-5678', from: 'billing@example.com', senderName: 'Alerts' } })
+      .send({
+        credentials: {
+          apiKey: 'SG.rotated-secret-5678',
+          from: 'billing@example.com',
+          senderName: 'Alerts',
+          webhookUrl,
+        },
+      })
       .expect(200);
 
     const event = await expectOneAuditEvent(session(), AuditActionEnum.INTEGRATION_UPDATED, [
       API_KEY,
       'SG.rotated-secret-5678',
+      'alerts@example.com',
+      'billing@example.com',
+      webhookUrl,
     ]);
     expectMemberFromDashboard(event, session());
     expect(changesByField(event)).to.deep.equal({
       'credentials.apiKey': { field: 'credentials.apiKey', secret: true },
-      'credentials.from': { field: 'credentials.from', before: 'alerts@example.com', after: 'billing@example.com' },
+      'credentials.from': { field: 'credentials.from', secret: true },
+      'credentials.webhookUrl': { field: 'credentials.webhookUrl', secret: true },
     });
   });
 

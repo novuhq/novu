@@ -285,13 +285,16 @@ export class UpdateIntegration {
         existingCredentials,
         allowNovuManagedWhatsApp: command.allowNovuManagedWhatsAppCredentials === true,
       });
-      // Compared as they'll be stored, after managed values (e.g. a kept WhatsApp token) are put back.
-      credentialsChanged = hasCredentialChanges(managedCredentials, existingCredentials);
       const stampedCredentials = maybeStampWhatsNextCompletedAt({
         providerId: existingIntegration.providerId,
         existingCredentials,
         nextCredentials: managedCredentials,
       });
+      // Compared as they'll be stored, after managed values (e.g. a kept WhatsApp token) are put back. The save
+      // replaces the whole object, so a stored credential it leaves out is a change too.
+      credentialsChanged =
+        hasCredentialChanges(managedCredentials, existingCredentials) ||
+        hasRemovedCredentials(stampedCredentials, existingCredentials);
       updatePayload.credentials = encryptCredentials(stampedCredentials);
     }
 
@@ -485,4 +488,9 @@ function hasCredentialChanges(next: object, saved: object | undefined): boolean 
   const savedValues = (saved ?? {}) as Record<string, unknown>;
 
   return Object.keys(nextValues).some((key) => !isEqual(nextValues[key], savedValues[key]));
+}
+
+/** Whether saving `next` drops a stored credential by leaving it out. */
+function hasRemovedCredentials(next: object, saved: object | undefined): boolean {
+  return Object.keys(saved ?? {}).some((key) => !(key in next));
 }

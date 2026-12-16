@@ -2,11 +2,10 @@ import {
   ChatProviderIdEnum,
   CredentialsKeyEnum,
   FeatureFlagsKeysEnum,
-  getUnusedTwilioAuthCredentialKeys,
+  getUnusedAuthCredentialKeys,
   IIntegration,
   IProviderConfig,
   isSubscriberTokensRequired,
-  SmsProviderIdEnum,
   slackConfig,
 } from '@novu/shared';
 import { useMemo } from 'react';
@@ -43,7 +42,7 @@ export function useVisibleProviderCredentials({
     const credentials =
       provider.id === ChatProviderIdEnum.Slack && !showsLegacySlackHmac ? slackConfig : provider.credentials;
     const hiddenKeys = new Set<string>([
-      ...(provider.id === SmsProviderIdEnum.Twilio ? getUnusedTwilioAuthCredentialKeys(authMethod) : []),
+      ...getUnusedAuthCredentialKeys(provider.id, authMethod),
       ...(requiresSubscriberTokens ? [CredentialsKeyEnum.Hmac] : []),
       ...(isAgentOnboarding ? [CredentialsKeyEnum.RedirectUrl] : []),
     ]);

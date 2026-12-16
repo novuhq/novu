@@ -8,13 +8,15 @@ export function vercelIntegrationResource(configurationId: string): IAuditEventR
 }
 
 /**
- * What a save of the organization's linked Vercel projects changed: the projects it linked and unlinked, named as
- * Vercel names them when Vercel said, and the environments whose keys Novu writes to the linked projects (Production's
- * to Vercel's production, each other environment's to preview and development), so the Environment filter finds the
- * event under each. A save that leaves the organization out unlinks every project and removes the connection. Nothing
- * is recorded for a save that links the same projects again. It never holds the access token or a key.
+ * What a save of the organization's linked Vercel projects changed, as one report per kind of change, all from the
+ * same request: the projects that got Novu's keys (`vercel.projects_linked`) and the projects whose keys Novu removed
+ * (`vercel.projects_unlinked`), named as Vercel names them when Vercel said. Each also names the environments whose keys
+ * Novu writes to the linked projects (Production's to Vercel's production, each other environment's to preview and
+ * development), so the Environment filter finds it under each. A save that leaves the organization out removes the
+ * connection after unlinking every project, and records only `vercel.disconnected`, which lists those projects. A save
+ * that links the same projects again records nothing. No report holds the access token or a key.
  */
-export function vercelProjectLinksReport({
+export function vercelProjectLinksReports({
   configurationId,
   previousProjectIds,
   projectIds,
@@ -27,38 +29,46 @@ export function vercelProjectLinksReport({
   projectIds: string[] | undefined;
   projectNames: Map<string, string>;
   environments: Pick<EnvironmentEntity, '_id' | 'name'>[];
-}): AuditScopedReport | undefined {
-  const isDisconnected = projectIds === undefined;
+}): AuditScopedReport[] {
+  const resource = vercelIntegrationResource(configurationId);
   const previous = new Set(previousProjectIds);
   const next = new Set(projectIds ?? []);
-  const linked = [...next].filter((id) => !previous.has(id));
-  const unlinked = [...previous].filter((id) => !next.has(id));
-
-  if (!isDisconnected && linked.length === 0 && unlinked.length === 0) {
-    return undefined;
-  }
-
   const named = (id: string) => {
     const name = projectNames.get(id);
 
     return name ? { id, name } : { id };
   };
+  const unlinked = [...previous].filter((id) => !next.has(id)).map(named);
 
-  return {
-    action: AuditActionEnum.VERCEL_PROJECTS_LINKED,
-    resource: vercelIntegrationResource(configurationId),
-    ...(environments.length > 0 ? { environmentIds: environments.map((environment) => String(environment._id)) } : {}),
-    details: {
-      ...(linked.length > 0 ? { linkedProjects: linked.map(named) } : {}),
-      ...(unlinked.length > 0 ? { unlinkedProjects: unlinked.map(named) } : {}),
-      ...(isDisconnected ? { disconnected: true } : {}),
-      ...(environments.length > 0
-        ? {
-            environments: Object.fromEntries(
-              environments.map((environment) => [String(environment._id), environment.name])
-            ),
-          }
-        : {}),
-    },
-  };
+  if (projectIds === undefined) {
+    return [
+      {
+        action: AuditActionEnum.VERCEL_DISCONNECTED,
+        resource,
+        ...(unlinked.length > 0 ? { details: { unlinkedProjects: unlinked } } : {}),
+      },
+    ];
+  }
+
+  const linked = [...next].filter((id) => !previous.has(id)).map(named);
+  const touched =
+    environments.length > 0
+      ? {
+          environmentIds: environments.map((environment) => String(environment._id)),
+          environments: Object.fromEntries(
+            environments.map((environment) => [String(environment._id), environment.name])
+          ),
+        }
+      : undefined;
+  const reportOf = (action: AuditActionEnum, key: string, projects: Array<{ id: string; name?: string }>) => ({
+    action,
+    resource,
+    ...(touched ? { environmentIds: touched.environmentIds } : {}),
+    details: { [key]: projects, ...(touched ? { environments: touched.environments } : {}) },
+  });
+
+  return [
+    ...(unlinked.length > 0 ? [reportOf(AuditActionEnum.VERCEL_PROJECTS_UNLINKED, 'unlinkedProjects', unlinked)] : []),
+    ...(linked.length > 0 ? [reportOf(AuditActionEnum.VERCEL_PROJECTS_LINKED, 'linkedProjects', linked)] : []),
+  ];
 }

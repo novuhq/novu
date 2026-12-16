@@ -161,12 +161,12 @@ For example:
 | `{ tenant: "northstar", app: "billing" }` | `{ tenant: "northstar" }` | No |
 | `{ tenant: "northstar", app: "billing" }` | `{ tenant: "northstar", app: "billing" }` | Yes |
 
-When a subscriber switches contexts in your application, update the `context` prop passed to the Inbox. Novu retrieves notifications and reconnects the real-time connection using the new context.
+When a subscriber switches contexts in your application, update the `context` prop passed to the Inbox, or call `novu.changeContext()` in `@novu/js`. Novu retrieves notifications and reconnects the real-time connection using the new context.
 
 <Warning>
   Your application is responsible for determining which contexts a subscriber can access.
 
-  In production, verify the subscriber's access to the requested context on your backend and secure the Inbox using `subscriberHash` and `contextHash`.
+  The Inbox passes only the context IDs to your token route. Your route verifies the subscriber's access to each requested context on your backend and signs the checked context into the [subscriber token](/platform/sdks/authenticate-subscribers).
 
   See [How to secure your context](/platform/inbox/configuration/inbox-with-context#how-to-secure-your-context) for implementation instructions.
 </Warning>
@@ -414,7 +414,7 @@ Novu uses the existing context and its stored metadata during workflow execution
   </Card>
 
   <Card title="Scope the Inbox with contexts" icon="inbox" href="/platform/inbox/configuration/inbox-with-context">
-    Configure context-specific notification feeds and secure them using HMAC authentication.
+    Configure context-specific notification feeds and sign the context into a subscriber token.
   </Card>
 </CardGroup>
 

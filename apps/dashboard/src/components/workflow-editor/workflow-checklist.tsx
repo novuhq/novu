@@ -1,7 +1,7 @@
 import { useUser } from '@clerk/react';
 import { ChannelTypeEnum, WorkflowResponseDto } from '@novu/shared';
 import { motion } from 'motion/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   RiArrowRightDoubleFill,
   RiCheckboxCircleFill,
@@ -47,6 +47,11 @@ export function WorkflowChecklist({ steps, workflow }: WorkflowChecklistProps) {
   const { environments = [] } = useFetchEnvironments({ organizationId: currentEnvironment?._id });
   const checklistItems = useChecklistItems(steps);
   const telemetry = useTelemetry();
+  /*
+   * The effect below re-runs on every dependency change, and `user.unsafeMetadata` only reflects the write once
+   * Clerk responds. Without this guard each re-run fires another write, which bursts into Clerk's rate limit.
+   */
+  const hasMarkedCompletedRef = useRef(false);
 
   useEffect(() => {
     const allItemsCompleted = checklistItems.every((item) => item.isCompleted(steps));
@@ -56,18 +61,25 @@ export function WorkflowChecklist({ steps, workflow }: WorkflowChecklistProps) {
       if (allItemsCompleted) {
         setIsOpen(false);
 
-        if (user && !user.unsafeMetadata?.workflowChecklistCompleted) {
+        if (user && !user.unsafeMetadata?.workflowChecklistCompleted && !hasMarkedCompletedRef.current) {
+          hasMarkedCompletedRef.current = true;
+
           telemetry(TelemetryEvent.WORKFLOW_CHECKLIST_COMPLETED, {
             workflowId: workflow?.workflowId,
           });
 
-          user.update({
-            unsafeMetadata: {
-              ...user.unsafeMetadata,
-              workflowChecklistCompleted: true,
-              workflowChecklistClosed: true,
-            },
-          });
+          user
+            .update({
+              unsafeMetadata: {
+                ...user.unsafeMetadata,
+                workflowChecklistCompleted: true,
+                workflowChecklistClosed: true,
+              },
+            })
+            .catch((error) => {
+              // Best-effort UI state: the checklist reappears and retries on the next visit.
+              console.warn('Failed to save workflow checklist completion', error);
+            });
         }
       } else if (!user?.unsafeMetadata?.workflowChecklistClosed) {
         setIsOpen(true);
@@ -83,12 +95,16 @@ export function WorkflowChecklist({ steps, workflow }: WorkflowChecklistProps) {
         workflowId: workflow?.workflowId,
       });
     } else {
-      user?.update({
-        unsafeMetadata: {
-          ...user.unsafeMetadata,
-          workflowChecklistClosed: true,
-        },
-      });
+      user
+        ?.update({
+          unsafeMetadata: {
+            ...user.unsafeMetadata,
+            workflowChecklistClosed: true,
+          },
+        })
+        .catch((error) => {
+          console.warn('Failed to save workflow checklist closed state', error);
+        });
     }
   };
 

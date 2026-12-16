@@ -151,12 +151,14 @@ test('New Relic markers follow the api and worker deploys', () => {
   assert.deepEqual(plan('production-us', ['ws']).wave_1.nr_matrix, []);
 });
 
-test('staging is a single wave built in staging-eu', () => {
+test('staging deploys both staging regions in one wave, built in staging-eu', () => {
   const result = plan('staging', SERVICES);
 
   assert.equal(result.staged, false);
   assert.equal(result.build_environment, 'staging-eu');
-  assert.deepEqual(result.wave_1.environments, ['staging-eu']);
+  assert.equal(result.first_environment, 'staging-eu');
+  assert.deepEqual(result.wave_1.environments, ['staging-eu', 'staging-apse1']);
+  assert.deepEqual(result.wave_1.migration_envs, ['staging-eu', 'staging-apse1']);
   assert.deepEqual(deployed(result.wave_1, 'staging-eu'), [
     'api-service',
     'api-internal-service',
@@ -168,9 +170,40 @@ test('staging is a single wave built in staging-eu', () => {
     'webhook-service',
     'inbound-mail-service',
   ]);
+  assert.deepEqual(deployed(result.wave_1, 'staging-apse1'), [
+    'api-service',
+    'api-internal-service',
+    'worker-service-process-subscriber',
+    'worker-service-standard',
+    'worker-service-trigger-handler',
+    'ws-service',
+  ]);
+  assert.deepEqual(result.wave_1.nr_matrix, [
+    { env: 'staging-eu', nr: 'api' },
+    { env: 'staging-eu', nr: 'worker' },
+    { env: 'staging-apse1', nr: 'api' },
+    { env: 'staging-apse1', nr: 'worker' },
+  ]);
   assert.deepEqual(result.wave_1.thalamus, [{ wrangler_env: 'staging', gh_environment: 'staging-eu' }]);
   assert.deepEqual(result.wave_1.socket_workers, [{ wrangler_env: 'staging', gh_environment: 'staging-eu' }]);
   assert.deepEqual(result.wave_1.mcp_servers, [{ wrangler_env: 'staging', gh_environment: 'staging-eu' }]);
+  assert.ok(result.skipped.some((entry) => entry.env === 'staging-apse1' && entry.name === 'webhook-service'));
+});
+
+test('staging deploys a Cloudflare Worker alone without touching staging-apse1', () => {
+  const result = plan('staging', ['mcp-server']);
+
+  assert.deepEqual(result.wave_1.environments, ['staging-eu']);
+  assert.deepEqual(result.wave_1.migration_envs, []);
+  assert.equal(result.has_ecs_services, false);
+});
+
+test('staging-eu deploys only staging-eu', () => {
+  const result = plan('staging-eu', ['api', 'webhook']);
+
+  assert.equal(result.build_environment, 'staging-eu');
+  assert.deepEqual(result.wave_1.environments, ['staging-eu']);
+  assert.deepEqual(deployed(result.wave_1, 'staging-eu'), ['api-service', 'api-internal-service', 'webhook-service']);
 });
 
 test('staging-sg builds in staging-apse1', () => {

@@ -2,12 +2,12 @@ import { Show } from 'solid-js';
 import type { ConnectionMode } from '../../../channel-connections/types';
 import type { Context } from '../../../types';
 import { useChannelConnection } from '../../api/hooks/useChannelConnection';
+import { ConnectBlockHint } from '../../helpers/ConnectBlockHint';
 import { useConnectContext } from '../../helpers/useConnectContext';
 import { useStyle } from '../../helpers/useStyle';
 import { Loader } from '../../icons/Loader';
 import { Button, Motion } from '../primitives';
-import { Tooltip } from '../primitives/Tooltip';
-import { MissingSharedContextHint } from '../shared/MissingSharedContextHint';
+import { BlockedButton } from '../shared/BlockedButton';
 
 export type ConnectChatProps = {
   integrationIdentifier: string;
@@ -16,6 +16,8 @@ export type ConnectChatProps = {
   /**
    * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token decides the
    * context.
+   * @deprecated Sign in with subscriber tokens and set `context` on `NovuProvider` instead; the connection then uses
+   * the session's context. See https://docs.novu.co/platform/subscriber-tokens/migrate-from-hmac
    */
   context?: Context;
   scope?: string[];
@@ -28,16 +30,22 @@ export type ConnectChatProps = {
 
 export const ConnectChat = (props: ConnectChatProps) => {
   const style = useStyle();
-  const { identity, connectionMode, subscriberId, context, isMisconfigured, isSigningIn, ensureSignedIn } =
-    useConnectContext('ConnectChat', props, {
+  const { identity, connectionMode, subscriberId, context, blockedBy, isSigningIn, ensureSignedIn } = useConnectContext(
+    'ConnectChat',
+    props,
+    {
       onError: (error) => props.onConnectError?.(error),
-    });
+    }
+  );
   const {
     connection,
     loading: connectionLoading,
     generateConnectOAuthUrl: connect,
     disconnect,
-  } = useChannelConnection(() => props.connectionIdentifier);
+  } = useChannelConnection(
+    () => props.connectionIdentifier,
+    () => props.integrationIdentifier
+  );
 
   const loading = () => isSigningIn() || connectionLoading();
   const isConnected = () => !!connection();
@@ -121,47 +129,40 @@ export const ConnectChat = (props: ConnectChatProps) => {
       })}
     >
       <Show
-        when={!isMisconfigured()}
+        when={blockedBy()}
         fallback={
-          <Tooltip.Root>
-            <Tooltip.Trigger
-              asChild={(triggerProps) => (
-                <Button
-                  class={style({
-                    key: 'connectChatButton',
-                    className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width] !nt-pointer-events-auto',
-                  })}
-                  variant="secondary"
-                  disabled={true}
-                  {...triggerProps}
-                >
-                  {buttonContent()}
-                </Button>
-              )}
-            />
-            <Tooltip.Content
-              class={style({
-                key: 'connectChatMisconfiguredTooltip',
-                className:
-                  'nt-bg-foreground nt-p-2 nt-shadow-tooltip nt-rounded-lg nt-text-background nt-text-xs nt-max-w-[220px]',
-              })}
-            >
-              <MissingSharedContextHint component="ConnectChat" kind={identity().kind} />
-            </Tooltip.Content>
-          </Tooltip.Root>
+          <Button
+            class={style({
+              key: 'connectChatButton',
+              className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width]',
+            })}
+            variant="secondary"
+            onClick={handleClick}
+            disabled={loading()}
+          >
+            {buttonContent()}
+          </Button>
         }
       >
-        <Button
-          class={style({
-            key: 'connectChatButton',
-            className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width]',
-          })}
-          variant="secondary"
-          onClick={handleClick}
-          disabled={loading()}
-        >
-          {buttonContent()}
-        </Button>
+        {(block) => (
+          <BlockedButton
+            hint={<ConnectBlockHint block={block()} component="ConnectChat" kind={identity().kind} />}
+            button={(triggerProps) => (
+              <Button
+                class={style({
+                  key: 'connectChatButton',
+                  className: 'nt-transition-[width] nt-duration-800 nt-will-change-[width] !nt-pointer-events-auto',
+                })}
+                variant="secondary"
+                aria-disabled={true}
+                {...triggerProps}
+              >
+                {buttonContent()}
+              </Button>
+            )}
+            appearanceKey="connectChatMisconfiguredTooltip"
+          />
+        )}
       </Show>
     </div>
   );

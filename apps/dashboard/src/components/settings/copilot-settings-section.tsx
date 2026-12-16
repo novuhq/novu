@@ -1,5 +1,4 @@
-import { type RefObject, useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useRef } from 'react';
 import { useCopilotWebChatFlag } from '@/components/copilot-web-chat/copilot-mode-context';
 import { COPILOT_RAISED_SURFACE_SHADOW } from '@/components/copilot-web-chat/copilot-web-chat-utils';
 import { Switch } from '@/components/primitives/switch';
@@ -8,32 +7,11 @@ import { useCopilotSettings, useUpdateCopilotSettings } from '@/hooks/use-copilo
 import { cn } from '@/utils/ui';
 import { COPILOT_SETTINGS_ANCHOR, formatCopilotEnabledBy } from './copilot-settings-utils';
 import { useCopilotOptIn } from './use-copilot-opt-in';
+import { useScrollToSettingsSection } from './use-scroll-to-settings-section';
 
 const COPILOT_SWITCH_ID = 'copilot-setting-enabled';
 const SLACK_SWITCH_ID = 'copilot-setting-slack';
 const EDITS_SWITCH_ID = 'copilot-setting-edits';
-
-/**
- * Scrolls the section into view when the URL names it, once it shows: on a fresh visit the flags that show it may load
- * after the page.
- */
-function useScrollToCopilotSettings(sectionRef: RefObject<HTMLElement | null>, isShown: boolean) {
-  const { hash, key } = useLocation();
-  const isNamed = hash === `#${COPILOT_SETTINGS_ANCHOR}`;
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` scrolls again when the same link is opened again.
-  useEffect(() => {
-    if (!isNamed || !isShown) {
-      return;
-    }
-
-    const frame = requestAnimationFrame(() => {
-      sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-
-    return () => cancelAnimationFrame(frame);
-  }, [isNamed, isShown, key, sectionRef]);
-}
 
 function CopilotSettingRow({
   switchId,
@@ -79,7 +57,7 @@ export function CopilotSettingsSection() {
   const enabledBy = formatCopilotEnabledBy(data);
   const isShown = IS_CLOUD && webChatFlag.isOn;
 
-  useScrollToCopilotSettings(sectionRef, isShown);
+  useScrollToSettingsSection(COPILOT_SETTINGS_ANCHOR, sectionRef, isShown);
 
   if (!isShown) {
     return null;

@@ -19,6 +19,7 @@ import {
   mapWorkflowRunStatusToDto,
   toDeliveryLifecycleDetail,
 } from '../../shared/mappers';
+import { getRunOverrides } from '../../shared/run-overrides';
 import { GetWorkflowRunCommand } from './get-workflow-run.command';
 
 const TRACE_AFTER_BUFFER_DAYS = 1;
@@ -197,18 +198,16 @@ export class GetWorkflowRun {
   }
 
   private async getOverrides(transactionId: string, command: GetWorkflowRunCommand): Promise<Record<string, unknown>> {
+    let notification: Pick<NotificationEntity, 'overrides'> | null = null;
+
     try {
-      const notification: Pick<NotificationEntity, 'overrides'> | null = await this.notificationRepository.findOne(
+      notification = await this.notificationRepository.findOne(
         {
           _id: command.workflowRunId,
           _environmentId: command.environmentId,
         },
         'overrides'
       );
-
-      if (notification?.overrides && Object.keys(notification.overrides).length > 0) {
-        return notification.overrides;
-      }
     } catch (error) {
       this.logger.warn(
         { error: error.message, workflowRunId: command.workflowRunId },
@@ -216,29 +215,12 @@ export class GetWorkflowRun {
       );
     }
 
-    return this.getOverridesByTransactionId(transactionId, command);
-  }
-
-  /**
-   * BACKWARD COMPATIBILITY: runs created before overrides were stored on the
-   * notification only carry them on their jobs.
-   */
-  private async getOverridesByTransactionId(
-    transactionId: string,
-    command: GetWorkflowRunCommand
-  ): Promise<Record<string, unknown>> {
     try {
-      const jobs: Pick<JobEntity, 'overrides'>[] = await this.jobRepository.find(
-        {
-          transactionId,
-          _environmentId: command.environmentId,
-        },
-        'overrides'
-      );
-
-      const firstWithOverrides = jobs.find((job) => job.overrides && Object.keys(job.overrides).length > 0);
-
-      return firstWithOverrides?.overrides ?? {};
+      return await getRunOverrides(this.jobRepository, {
+        notificationOverrides: notification?.overrides,
+        transactionId,
+        environmentId: command.environmentId,
+      });
     } catch (error) {
       this.logger.warn({ error: error.message, transactionId }, 'Failed to get job overrides data');
 

@@ -1,8 +1,8 @@
 import { AuditActionEnum, AuditResourceTypeEnum } from '@novu/shared';
 import { expect } from 'chai';
-import { vercelProjectLinksReport } from './vercel-audit';
+import { vercelProjectLinksReports } from './vercel-audit';
 
-describe('vercelProjectLinksReport', () => {
+describe('vercelProjectLinksReports', () => {
   const environments = [
     { _id: 'env-dev', name: 'Development' },
     { _id: 'env-prod', name: 'Production' },
@@ -13,8 +13,11 @@ describe('vercelProjectLinksReport', () => {
     ['prj_api', 'api'],
   ]);
 
-  it('names the projects a save linked and unlinked, and the environments whose keys they get', () => {
-    const report = vercelProjectLinksReport({
+  const vercel = { type: AuditResourceTypeEnum.VERCEL_INTEGRATION, id: 'icfg_1', name: 'Vercel' };
+  const environmentNames = { 'env-dev': 'Development', 'env-prod': 'Production' };
+
+  it('records a link and an unlink in one save as one report each, under the environments whose keys they get', () => {
+    const reports = vercelProjectLinksReports({
       configurationId: 'icfg_1',
       previousProjectIds: ['prj_web', 'prj_docs'],
       projectIds: ['prj_docs', 'prj_api'],
@@ -22,20 +25,48 @@ describe('vercelProjectLinksReport', () => {
       environments,
     });
 
-    expect(report).to.deep.equal({
-      action: AuditActionEnum.VERCEL_PROJECTS_LINKED,
-      resource: { type: AuditResourceTypeEnum.VERCEL_INTEGRATION, id: 'icfg_1', name: 'Vercel' },
-      environmentIds: ['env-dev', 'env-prod'],
-      details: {
-        linkedProjects: [{ id: 'prj_api', name: 'api' }],
-        unlinkedProjects: [{ id: 'prj_web', name: 'web' }],
-        environments: { 'env-dev': 'Development', 'env-prod': 'Production' },
+    expect(reports).to.deep.equal([
+      {
+        action: AuditActionEnum.VERCEL_PROJECTS_UNLINKED,
+        resource: vercel,
+        environmentIds: ['env-dev', 'env-prod'],
+        details: { unlinkedProjects: [{ id: 'prj_web', name: 'web' }], environments: environmentNames },
       },
+      {
+        action: AuditActionEnum.VERCEL_PROJECTS_LINKED,
+        resource: vercel,
+        environmentIds: ['env-dev', 'env-prod'],
+        details: { linkedProjects: [{ id: 'prj_api', name: 'api' }], environments: environmentNames },
+      },
+    ]);
+  });
+
+  it('records just a link for a save that links, and just an unlink for one that unlinks', () => {
+    const linkOnly = vercelProjectLinksReports({
+      configurationId: 'icfg_1',
+      previousProjectIds: ['prj_web'],
+      projectIds: ['prj_web', 'prj_docs'],
+      projectNames,
+      environments,
     });
+    const unlinkOnly = vercelProjectLinksReports({
+      configurationId: 'icfg_1',
+      previousProjectIds: ['prj_web', 'prj_docs'],
+      projectIds: ['prj_web'],
+      projectNames,
+      environments,
+    });
+
+    expect(linkOnly.map((report) => [report.action, report.details?.linkedProjects])).to.deep.equal([
+      [AuditActionEnum.VERCEL_PROJECTS_LINKED, [{ id: 'prj_docs', name: 'docs' }]],
+    ]);
+    expect(unlinkOnly.map((report) => [report.action, report.details?.unlinkedProjects])).to.deep.equal([
+      [AuditActionEnum.VERCEL_PROJECTS_UNLINKED, [{ id: 'prj_docs', name: 'docs' }]],
+    ]);
   });
 
   it('keeps a project Vercel gave no name by its id', () => {
-    const report = vercelProjectLinksReport({
+    const [report] = vercelProjectLinksReports({
       configurationId: 'icfg_1',
       previousProjectIds: [],
       projectIds: ['prj_gone'],
@@ -43,11 +74,11 @@ describe('vercelProjectLinksReport', () => {
       environments,
     });
 
-    expect(report?.details?.linkedProjects).to.deep.equal([{ id: 'prj_gone' }]);
+    expect(report.details?.linkedProjects).to.deep.equal([{ id: 'prj_gone' }]);
   });
 
   it('records nothing for a save that links the same projects again', () => {
-    const report = vercelProjectLinksReport({
+    const reports = vercelProjectLinksReports({
       configurationId: 'icfg_1',
       previousProjectIds: ['prj_web', 'prj_docs'],
       projectIds: ['prj_docs', 'prj_web'],
@@ -55,11 +86,11 @@ describe('vercelProjectLinksReport', () => {
       environments,
     });
 
-    expect(report).to.equal(undefined);
+    expect(reports).to.deep.equal([]);
   });
 
-  it('reads a save that leaves the organization out as unlinking every project and disconnecting', () => {
-    const report = vercelProjectLinksReport({
+  it('records a save that leaves the organization out as a disconnect only, listing the projects it unlinked', () => {
+    const reports = vercelProjectLinksReports({
       configurationId: 'icfg_1',
       previousProjectIds: ['prj_web'],
       projectIds: undefined,
@@ -67,15 +98,17 @@ describe('vercelProjectLinksReport', () => {
       environments: [],
     });
 
-    expect(report).to.deep.equal({
-      action: AuditActionEnum.VERCEL_PROJECTS_LINKED,
-      resource: { type: AuditResourceTypeEnum.VERCEL_INTEGRATION, id: 'icfg_1', name: 'Vercel' },
-      details: { unlinkedProjects: [{ id: 'prj_web', name: 'web' }], disconnected: true },
-    });
+    expect(reports).to.deep.equal([
+      {
+        action: AuditActionEnum.VERCEL_DISCONNECTED,
+        resource: vercel,
+        details: { unlinkedProjects: [{ id: 'prj_web', name: 'web' }] },
+      },
+    ]);
   });
 
   it('records a disconnect even when no projects were linked', () => {
-    const report = vercelProjectLinksReport({
+    const reports = vercelProjectLinksReports({
       configurationId: 'icfg_1',
       previousProjectIds: [],
       projectIds: undefined,
@@ -83,6 +116,6 @@ describe('vercelProjectLinksReport', () => {
       environments: [],
     });
 
-    expect(report?.details).to.deep.equal({ disconnected: true });
+    expect(reports).to.deep.equal([{ action: AuditActionEnum.VERCEL_DISCONNECTED, resource: vercel }]);
   });
 });

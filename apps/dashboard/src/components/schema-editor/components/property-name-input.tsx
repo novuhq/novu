@@ -6,6 +6,7 @@ import { InputPure, InputRoot, InputWrapper } from '@/components/primitives/inpu
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/primitives/tooltip';
 import { cn } from '@/utils/ui';
 import { Code2 } from '../../icons/code-2';
+import { SensitiveFieldMarker } from '../sensitive-field-row';
 import { SchemaEditorFormValues } from '../utils/validation-schema';
 
 // path: the direct RHF path to the keyName field, e.g., "propertyList.0.keyName"
@@ -15,6 +16,8 @@ type PropertyNameInputProps = {
   isDisabled?: boolean;
   placeholder?: string;
   autoFocus?: boolean;
+  /** The property's keys from the top-level property down, to mark the field when its name is sensitive. */
+  propertyPath?: readonly string[];
 };
 
 export const PropertyNameInput = memo(function PropertyNameInput({
@@ -23,6 +26,7 @@ export const PropertyNameInput = memo(function PropertyNameInput({
   isDisabled = false,
   placeholder = 'Property name',
   autoFocus = false,
+  propertyPath,
 }: PropertyNameInputProps) {
   return (
     <div className="flex-1 flex-col">
@@ -45,6 +49,7 @@ export const PropertyNameInput = memo(function PropertyNameInput({
                   disabled={isDisabled}
                   autoFocus={autoFocus}
                 />
+                {propertyPath && <SensitiveFieldMarker propertyPath={propertyPath} />}
                 {fieldState.error && (
                   <TooltipProvider delayDuration={0}>
                     <Tooltip>

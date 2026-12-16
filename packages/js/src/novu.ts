@@ -34,8 +34,19 @@ type NovuOptionKey = KeysOfEach<StandardNovuOptions | TokenNovuOptions>;
 type KnownOptionKeysOnly<O> = { [K in keyof O]: string extends K ? O[K] : K extends NovuOptionKey ? O[K] : never };
 
 type ChangeContextOptions<O extends NovuOptions> = O extends TokenNovuOptions
-  ? { context: ContextIdsInput; contextHash?: never }
-  : { context: Context; contextHash?: string };
+  ? {
+      context: ContextIdsInput;
+      /** @deprecated Not allowed with a token source: the token replaces HMAC hashes. Remove `contextHash`. */
+      contextHash?: never;
+    }
+  : {
+      context: Context;
+      /**
+       * @deprecated Sign in with subscriber tokens (`tokenEndpoint` or `getToken`) instead; the token signs the context.
+       * See https://docs.novu.co/platform/subscriber-tokens/migrate-from-hmac
+       */
+      contextHash?: string;
+    };
 
 export class Novu<O extends NovuOptions = NovuOptions> {
   #emitter: NovuEventEmitter;
@@ -282,7 +293,14 @@ export class Novu<O extends NovuOptions = NovuOptions> {
    * With a token source it rejects with a `NovuError`: the token decides the subscriber. When your app's login
    * changes, call `signIn()`, which asks your token route again for whoever is signed in.
    */
-  public async changeSubscriber(options: { subscriber: Subscriber; subscriberHash?: string }): Promise<void> {
+  public async changeSubscriber(options: {
+    subscriber: Subscriber;
+    /**
+     * @deprecated Sign in with subscriber tokens (`tokenEndpoint` or `getToken`) instead.
+     * See https://docs.novu.co/platform/subscriber-tokens/migrate-from-hmac
+     */
+    subscriberHash?: string;
+  }): Promise<void> {
     await this.#changeIdentity((current) => withSubscriber(current, options));
   }
 

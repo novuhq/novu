@@ -5,8 +5,10 @@ import {
   AuditRequest,
   isAuditRecordingMuted,
   readAuditRequestFacts,
+  readAuditRequestOrigin,
   runAsAuditActor,
   runWithAuditRequest,
+  runWithAuditRequestOrigin,
   runWithoutAuditRecording,
 } from './audit-request-context';
 
@@ -154,6 +156,73 @@ describe('audit request context', () => {
       userAgent: 'Mozilla/5.0',
     });
     expect(nested(false)).to.deep.equal({ actor: member, source: AuditSourceEnum.COPILOT });
+  });
+
+  describe("a call Novu makes to itself for a person, such as a turn of Novu's own agents", () => {
+    const member = { type: AuditActorTypeEnum.MEMBER, id: 'user-1' };
+    const fromTheBridgeCall = { headers: { 'user-agent': 'node' } };
+
+    it("records the person's IP and browser, never those of the call itself", () => {
+      const facts = runWithAuditRequest(
+        fromTheBridgeCall,
+        () => '10.0.18.86',
+        () =>
+          runWithAuditRequestOrigin({ ip: '198.51.100.7', userAgent: 'Mozilla/5.0' }, () =>
+            runAsAuditActor(member, AuditSourceEnum.COPILOT, () => readAuditRequestFacts(), { keepRequestOrigin: true })
+          )
+      );
+
+      expect(facts).to.deep.equal({
+        actor: member,
+        source: AuditSourceEnum.COPILOT,
+        ip: '198.51.100.7',
+        userAgent: 'Mozilla/5.0',
+      });
+    });
+
+    it('records no IP or browser when the call names none', () => {
+      const facts = runWithAuditRequest(
+        fromTheBridgeCall,
+        () => '10.0.18.86',
+        () =>
+          runWithAuditRequestOrigin({}, () =>
+            runAsAuditActor(member, AuditSourceEnum.COPILOT, () => readAuditRequestFacts(), { keepRequestOrigin: true })
+          )
+      );
+
+      expect(facts).to.deep.include({ actor: member, source: AuditSourceEnum.COPILOT });
+      expect([facts.ip, facts.userAgent]).to.deep.equal([undefined, undefined]);
+    });
+
+    it('passes on the IP and browser a change made now would be recorded with', async () => {
+      expect(readAuditRequestOrigin()).to.deep.equal({});
+
+      const fromTheRequest = runWithAuditRequest(
+        { headers: { 'user-agent': 'Mozilla/5.0' } },
+        () => '198.51.100.7',
+        () => readAuditRequestOrigin()
+      );
+      expect(fromTheRequest).to.deep.equal({ ip: '198.51.100.7', userAgent: 'Mozilla/5.0' });
+
+      const keptByTheActor = await runWithAuditRequestOrigin({ ip: '2001:db8::7' }, () =>
+        runAsAuditActor(
+          member,
+          AuditSourceEnum.COPILOT,
+          async () => {
+            await new Promise((resolve) => setImmediate(resolve));
+
+            return readAuditRequestOrigin();
+          },
+          { keepRequestOrigin: true }
+        )
+      );
+      expect(keptByTheActor).to.deep.equal({ ip: '2001:db8::7' });
+
+      const leftOutByTheActor = runWithAuditRequestOrigin({ ip: '198.51.100.7' }, () =>
+        runAsAuditActor(member, AuditSourceEnum.COPILOT, () => readAuditRequestOrigin())
+      );
+      expect(leftOutByTheActor).to.deep.equal({});
+    });
   });
 
   it('mutes recording only inside runWithoutAuditRecording, across awaits, and keeps the request', async () => {

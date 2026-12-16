@@ -12,7 +12,8 @@ import { pathToFileURL } from 'node:url';
 // Dispatch option -> ordered waves of GitHub environments. A second wave only
 // starts after the `prod-rollout-approval` environment is approved.
 export const WAVES_BY_ENVIRONMENT = {
-  staging: [['staging-eu']],
+  staging: [['staging-eu', 'staging-apse1']],
+  'staging-eu': [['staging-eu']],
   'staging-sg': [['staging-apse1']],
   production: [['prod-us'], ['prod-eu', 'prod-apse1', 'prod-apse2', 'prod-ew2', 'prod-apne1', 'prod-apne2']],
   'production-us': [['prod-us']],
@@ -223,6 +224,9 @@ export function buildDeployPlan({ environment, services, apiServices = [], worke
     wave_1: wave1,
     wave_2: wave2,
     staged: hasWork(wave2),
+    // Staging builds in its first environment. For `staging` that is staging-eu
+    // (eu-central-1), whose ECR replicates every repository to staging-apse1
+    // (ap-southeast-1) (cloud-infra, ecr.tf).
     build_environment: environment.startsWith('production') ? PRODUCTION_BUILD_ENVIRONMENT : allEnvironments[0],
     build_services: buildServices,
     has_ecs_services: buildServices.length > 0,

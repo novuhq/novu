@@ -328,6 +328,14 @@ export enum FeatureFlagsKeysEnum {
    */
   IS_AGENT_INBOX_NEW_ONBOARDING_ENABLED = 'IS_AGENT_INBOX_NEW_ONBOARDING_ENABLED',
   /**
+   * Organization-scoped, Novu Cloud only: the onboarding a new organization gets right after sign-up, where the
+   * user's own coding agent sets up workflows and `<Inbox />` from one prompt and the dashboard shows its progress
+   * until the first notification is delivered. Off keeps today's onboarding. Organizations that already finished
+   * onboarding are not affected. Create the boolean in LaunchDarkly; self-hosted deployments ignore this flag.
+   * Default off.
+   */
+  IS_AGENT_SETUP_ONBOARDING_ENABLED = 'IS_AGENT_SETUP_ONBOARDING_ENABLED',
+  /**
    * Organization-scoped: short-lived subscriber tokens signed by Novu (ES256) for the browser components, accepted
    * alongside `subscriberHash`. Create the boolean in LaunchDarkly for cloud, or set
    * `IS_SUBSCRIBER_TOKENS_ENABLED=true` for the API when self-hosted. Default off.
@@ -407,12 +415,18 @@ export enum FeatureFlagsKeysEnum {
   IS_LEGACY_SELECTOR_BUTTON_VISIBLE = 'IS_LEGACY_SELECTOR_BUTTON_VISIBLE',
   /**
    * Shows the redesigned Integration Store (tabs, new cards, the manage drawer, connection tests) in place of the
-   * previous one, on the same routes, and has the API return saved secrets masked to dashboard members instead of
-   * decrypted. Create the boolean in LaunchDarkly for cloud. Self-hosted, set both
-   * `VITE_IS_INTEGRATION_STORE_V_2_ENABLED=true` (dashboard) and `IS_INTEGRATION_STORE_V_2_ENABLED=true` (API).
-   * Default off.
+   * previous one, on the same routes. Dashboard only; masking saved secrets is `IS_INTEGRATION_CREDENTIALS_MASK_ENABLED`.
+   * Create the boolean in LaunchDarkly for cloud and make it available to client-side SDKs. Self-hosted, set
+   * `VITE_IS_INTEGRATION_STORE_V_2_ENABLED=true` (dashboard). Default off.
    */
   IS_INTEGRATION_STORE_V_2_ENABLED = 'IS_INTEGRATION_STORE_V_2_ENABLED',
+  /**
+   * Has the API return saved integration secrets masked to dashboard members instead of decrypted. Either
+   * Integration Store works with it on or off: a mask sent back on save is restored to the stored value. Create the
+   * boolean in LaunchDarkly for cloud. Self-hosted, set `IS_INTEGRATION_CREDENTIALS_MASK_ENABLED=true` (API).
+   * Default off.
+   */
+  IS_INTEGRATION_CREDENTIALS_MASK_ENABLED = 'IS_INTEGRATION_CREDENTIALS_MASK_ENABLED',
   /**
    * Records config and access changes in the audit log, for an organization whose plan includes audit logs, and
    * shows the Audit logs tab under Activity. Organization-scoped. Create the boolean in LaunchDarkly for cloud and
@@ -420,6 +434,13 @@ export enum FeatureFlagsKeysEnum {
    * `VITE_IS_AUDIT_LOGS_ENABLED=true` (dashboard). Default off.
    */
   IS_AUDIT_LOGS_ENABLED = 'IS_AUDIT_LOGS_ENABLED',
+  /**
+   * Shows the Data privacy section in Organization settings and lets Owners and Admins turn on Hide and Filter, for an
+   * organization whose plan includes Data privacy and that has RBAC on. Organization-scoped. Create the boolean in
+   * LaunchDarkly for cloud and make it available to client-side SDKs. Self-hosted Enterprise, set
+   * `IS_DATA_PRIVACY_ENABLED=true` (API) and `VITE_IS_DATA_PRIVACY_ENABLED=true` (dashboard). Default off.
+   */
+  IS_DATA_PRIVACY_ENABLED = 'IS_DATA_PRIVACY_ENABLED',
 }
 
 export type FeatureFlags = {

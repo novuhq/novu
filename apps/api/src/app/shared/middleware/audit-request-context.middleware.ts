@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { type AuditRequest, runWithAuditRequest } from '@novu/application-generic';
-import { getClientIp } from '../utils/client-ip';
+import { getAuditClientIp } from '../utils/client-ip';
 
 /** The request as the guards leave it: the session on `user`, and the first word of `Authorization` on `authScheme`. */
 type AuditContextRequest = IncomingMessage & AuditRequest;
@@ -11,5 +11,5 @@ type AuditContextRequest = IncomingMessage & AuditRequest;
  * the user the guards add later, the client IP, the user agents and the secret key are read then.
  */
 export function auditRequestContextMiddleware(req: AuditContextRequest, _res: ServerResponse, next: () => void): void {
-  runWithAuditRequest(req, () => getClientIp(req), next);
+  runWithAuditRequest(req, () => getAuditClientIp(req), next);
 }

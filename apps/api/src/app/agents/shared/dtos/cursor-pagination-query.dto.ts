@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DirectionEnum } from '@novu/shared';
 import { Transform, Type } from 'class-transformer';
-import { IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsOptional, IsString } from 'class-validator';
 
 export class CursorPaginationQueryDto<T, K extends keyof T> {
   @ApiProperty({
@@ -36,6 +36,7 @@ export class CursorPaginationQueryDto<T, K extends keyof T> {
     enum: DirectionEnum,
   })
   @IsOptional()
+  @IsEnum(DirectionEnum)
   orderDirection?: DirectionEnum;
 
   @ApiPropertyOptional({

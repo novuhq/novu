@@ -1,5 +1,6 @@
 import { GetAccountCommand, SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { EmailEventStatusEnum, VerifyCredentialsStatusEnum } from '@novu/stateless';
+import nodemailer from 'nodemailer';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { SES_VERIFY_RECIPIENT, SESEmailProvider } from './ses.provider';
 
@@ -592,6 +593,189 @@ describe('verifyCredentials', () => {
       const provider = new SESEmailProvider({ ...mockConfig, from: '' });
 
       expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.VALID);
+    });
+  });
+});
+
+describe('SMTP credentials', () => {
+  const smtpConfig = {
+    region: 'eu-west-1',
+    senderName: 'Test',
+    from: 'test@test.com',
+    authMethod: 'smtp' as const,
+    user: 'smtp-user',
+    password: 'smtp-password',
+  };
+
+  function mockTransport(overrides: Partial<Record<'sendMail' | 'verify', ReturnType<typeof vi.fn>>> = {}) {
+    const transport = {
+      sendMail: vi.fn().mockResolvedValue({ messageId: '<local@test>', response: '250 Ok 0102abc-def-000000' }),
+      verify: vi.fn().mockResolvedValue(true),
+      close: vi.fn(),
+      ...overrides,
+    };
+    const createTransport = vi.spyOn(nodemailer, 'createTransport').mockReturnValue(transport as never);
+
+    return { transport, createTransport };
+  }
+
+  const smtpError = (responseCode: number, response: string, code = 'EMESSAGE') =>
+    Object.assign(new Error(response), { responseCode, response, code });
+
+  test('sends through the region’s SES SMTP endpoint over required TLS, not the SES API', async () => {
+    const api = vi.spyOn(SESv2Client.prototype, 'send');
+    const { transport, createTransport } = mockTransport();
+
+    const response = await new SESEmailProvider(smtpConfig).sendMessage(mockNovuMessage);
+
+    expect(api).not.toHaveBeenCalled();
+    expect(createTransport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        host: 'email-smtp.eu-west-1.amazonaws.com',
+        port: 587,
+        secure: false,
+        requireTLS: true,
+        auth: { user: 'smtp-user', pass: 'smtp-password' },
+        disableFileAccess: true,
+        disableUrlAccess: true,
+      })
+    );
+    expect(transport.sendMail).toHaveBeenCalledTimes(1);
+    expect(transport.close).toHaveBeenCalled();
+    // SES's own ID from the SMTP reply, in the form its delivery events are matched by
+    expect(response.id).toBe('<0102abc-def-000000@eu-west-1.amazonses.com>');
+  });
+
+  test('matches delivery events to the ID stored for an SMTP send', async () => {
+    mockTransport({
+      sendMail: vi.fn().mockResolvedValue({ messageId: '<local@test>', response: '250 Ok EXAMPLE-000000' }),
+    });
+    const provider = new SESEmailProvider({ ...smtpConfig, region: 'us-east-1' });
+    const { id } = await provider.sendMessage(mockNovuMessage);
+    const event = {
+      Type: 'Notification',
+      Message: JSON.stringify({ eventType: 'Delivery', mail: { messageId: 'EXAMPLE-000000' } }),
+    };
+
+    expect(provider.getMessageId(event)).toEqual([id]);
+  });
+
+  test('applies the configuration set with SES’s SMTP header', async () => {
+    const { transport } = mockTransport();
+
+    await new SESEmailProvider({ ...smtpConfig, configurationSetName: 'novu-tracking' }).sendMessage(mockNovuMessage);
+
+    const options = transport.sendMail.mock.calls[0][0];
+    expect(options.headers).toEqual({ 'X-SES-CONFIGURATION-SET': 'novu-tracking' });
+    expect(options.ses).toBeUndefined();
+  });
+
+  test('sends to a Mail Manager SMTP endpoint it is given', async () => {
+    const { createTransport } = mockTransport();
+    const host = 'inp-abc123.fips.wmjb.mail-manager-smtp.amazonaws.com';
+
+    await new SESEmailProvider({ ...smtpConfig, host }).sendMessage(mockNovuMessage);
+
+    expect(createTransport).toHaveBeenCalledWith(expect.objectContaining({ host }));
+  });
+
+  test('refuses to send to a host that isn’t an AWS SMTP endpoint', async () => {
+    const { createTransport } = mockTransport();
+
+    await expect(
+      new SESEmailProvider({ ...smtpConfig, host: 'smtp.attacker.com' }).sendMessage(mockNovuMessage)
+    ).rejects.toThrow('not an Amazon SES or Mail Manager SMTP endpoint');
+    expect(createTransport).not.toHaveBeenCalled();
+  });
+
+  describe('verifyCredentials', () => {
+    test('sends a test email to the SES mailbox simulator over SMTP', async () => {
+      const { transport } = mockTransport();
+
+      const result = await new SESEmailProvider({
+        ...smtpConfig,
+        configurationSetName: 'novu-tracking',
+      }).verifyCredentials();
+
+      expect(result.status).toBe(VerifyCredentialsStatusEnum.VALID);
+      expect(transport.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          from: 'test@test.com',
+          to: SES_VERIFY_RECIPIENT,
+          headers: { 'X-SES-CONFIGURATION-SET': 'novu-tracking' },
+        })
+      );
+    });
+
+    test('only logs in without a From address', async () => {
+      const { transport } = mockTransport();
+
+      expect((await new SESEmailProvider({ ...smtpConfig, from: '' }).verifyCredentials()).status).toBe(
+        VerifyCredentialsStatusEnum.VALID
+      );
+      expect(transport.verify).toHaveBeenCalled();
+      expect(transport.sendMail).not.toHaveBeenCalled();
+    });
+
+    test('says SMTP credentials work only in their region when SES refuses the login', async () => {
+      mockTransport({
+        sendMail: vi.fn().mockRejectedValue(smtpError(535, '535 Authentication Credentials Invalid', 'EAUTH')),
+      });
+      const result = await new SESEmailProvider(smtpConfig).verifyCredentials();
+
+      expect(result.status).toBe(VerifyCredentialsStatusEnum.INVALID);
+      expect(result.message).toContain('work only in the region they were created in');
+      expect(result.message).not.toContain('535');
+    });
+
+    test('says which identity is missing when SES refuses an unverified sender', async () => {
+      mockTransport({
+        sendMail: vi
+          .fn()
+          .mockRejectedValue(
+            smtpError(
+              554,
+              '554 Message rejected: Email address is not verified. The following identities failed the check in region EU-WEST-1: test@test.com'
+            )
+          ),
+      });
+      const result = await new SESEmailProvider(smtpConfig).verifyCredentials();
+
+      expect(result.status).toBe(VerifyCredentialsStatusEnum.INVALID);
+      expect(result.message).toBe(
+        'test@test.com isn’t a verified identity in SES in eu-west-1. Verify the address or its domain in that region, then check again.'
+      );
+    });
+
+    test('says sending is paused when SES pauses the configuration set', async () => {
+      mockTransport({
+        sendMail: vi
+          .fn()
+          .mockRejectedValue(smtpError(554, '554 Message rejected: Sending paused for this configuration set.')),
+      });
+      const result = await new SESEmailProvider({
+        ...smtpConfig,
+        configurationSetName: 'novu-tracking',
+      }).verifyCredentials();
+
+      expect(result.status).toBe(VerifyCredentialsStatusEnum.INVALID);
+      expect(result.message).toContain('Sending is paused');
+    });
+
+    test('treats a temporary SMTP reply as unreachable', async () => {
+      mockTransport({ sendMail: vi.fn().mockRejectedValue(smtpError(454, '454 Throttling failure')) });
+
+      expect((await new SESEmailProvider(smtpConfig).verifyCredentials()).status).toBe(
+        VerifyCredentialsStatusEnum.UNREACHABLE
+      );
+    });
+
+    test('rejects a host that isn’t an AWS SMTP endpoint without connecting', async () => {
+      const { createTransport } = mockTransport();
+      const result = await new SESEmailProvider({ ...smtpConfig, host: '10.0.0.1' }).verifyCredentials();
+
+      expect(result.status).toBe(VerifyCredentialsStatusEnum.INVALID);
+      expect(createTransport).not.toHaveBeenCalled();
     });
   });
 });

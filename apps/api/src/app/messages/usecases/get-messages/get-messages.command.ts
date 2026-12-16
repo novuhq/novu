@@ -1,12 +1,14 @@
 import { ChannelTypeEnum } from '@novu/shared';
-import { IsArray, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
 import { EnvironmentCommand } from '../../../shared/commands/project.command';
 
 export class GetMessagesCommand extends EnvironmentCommand {
   @IsOptional()
+  @IsString()
   subscriberId?: string;
 
   @IsOptional()
+  @IsEnum(ChannelTypeEnum)
   channel?: ChannelTypeEnum;
 
   @IsOptional()

@@ -1433,23 +1433,22 @@ export class IntegrationsController {
   }
 
   /**
-   * How this caller sees stored secrets: not at all, masked (the redesigned integration store), or in full (the
-   * previous store, which edits the decrypted values). Masking follows `IS_INTEGRATION_STORE_V_2_ENABLED` so the
-   * store that reads the response is the one that understands it.
+   * How this caller sees stored secrets: not at all, masked (`IS_INTEGRATION_CREDENTIALS_MASK_ENABLED` on), or in
+   * full. Independent of which Integration Store the dashboard renders; a mask sent back on save is restored.
    */
   private async getCredentialsView(user: UserSessionData): Promise<CredentialsView> {
     if (!(await this.canUserAccessCredentials(user))) {
       return 'none';
     }
 
-    const isIntegrationStoreV2Enabled = await this.featureFlagsService.getFlag({
+    const isCredentialsMaskEnabled = await this.featureFlagsService.getFlag({
       organization: { _id: user.organizationId },
       user: { _id: user._id },
-      key: FeatureFlagsKeysEnum.IS_INTEGRATION_STORE_V_2_ENABLED,
+      key: FeatureFlagsKeysEnum.IS_INTEGRATION_CREDENTIALS_MASK_ENABLED,
       defaultValue: false,
     });
 
-    return isIntegrationStoreV2Enabled ? 'masked' : 'full';
+    return isCredentialsMaskEnabled ? 'masked' : 'full';
   }
 
   private async canUserAccessCredentials(user: UserSessionData): Promise<boolean> {

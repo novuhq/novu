@@ -65,6 +65,7 @@ const PROVIDERS_WITH_CONNECTION_TEST: ReadonlySet<string> = new Set<string>([
   SmsProviderIdEnum.Nexmo,
   SmsProviderIdEnum.Plivo,
   SmsProviderIdEnum.Sinch,
+  SmsProviderIdEnum.SNS,
   SmsProviderIdEnum.Telnyx,
   SmsProviderIdEnum.Twilio,
   PushProviderIdEnum.FCM,
