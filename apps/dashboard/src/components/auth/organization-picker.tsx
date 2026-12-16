@@ -11,7 +11,7 @@ import { ScrollArea } from '@/components/primitives/scroll-area';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { SUPPORT_EMAIL } from '@/config';
 import { RegionSelector, useShouldShowRegionSelector } from '@/context/region';
-import { useLaunchDarklyUserIdentified } from '@/hooks/use-feature-flag';
+import { useLaunchDarklyIdentified, useLaunchDarklyUserIdentified } from '@/hooks/use-feature-flag';
 import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { isAbsoluteUrl } from '@/utils/apps';
@@ -44,7 +44,11 @@ const MEMBERSHIPS_PAGE_SIZE = 100;
 const FLAG_CONTEXT_TIMEOUT_MS = 3000;
 
 function useLaunchDarklyIdentifiedWithin(timeoutMs: number): boolean {
-  const isIdentified = useLaunchDarklyUserIdentified();
+  // A user who opens the picker from the organization dropdown still has an active organization, so only the
+  // organization identify runs for them; a user with none gets the user identify. Either one means the flags are theirs.
+  const isUserIdentified = useLaunchDarklyUserIdentified();
+  const isOrganizationIdentified = useLaunchDarklyIdentified();
+  const isIdentified = isUserIdentified || isOrganizationIdentified;
   const [hasTimedOut, setHasTimedOut] = useState(false);
 
   useEffect(() => {
