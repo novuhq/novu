@@ -5,7 +5,7 @@ import {
   type RedactionRequest,
   restoreHiddenValues,
 } from '@novu/application-generic';
-import { SubscriberEntity, SubscriberRepository } from '@novu/dal';
+import type { SubscriberEntity, SubscriberRepository } from '@novu/dal';
 import type { IChannelSettings } from '@novu/shared';
 
 type SubscriberScope = { environmentId: string; organizationId: string; subscriberId: string };
@@ -13,7 +13,7 @@ type SubscriberScope = { environmentId: string; organizationId: string; subscrib
 /** The one repository read the guards make. */
 type StoredSubscribers = Pick<SubscriberRepository, 'findOne'>;
 
-/** A channel as a write names it: the provider, and the integration when the write says which one. */
+/** A channel as a write names it. Only the provider is matched: telling integrations apart would cost another read. */
 type ChannelWrite = { providerId: string };
 
 /**
@@ -54,7 +54,7 @@ export async function restoreHiddenSubscriberFields<T extends object>(
     channels: channels?.map((channel) => findStoredChannel(stored, channel)),
   };
 
-  return assertHiddenValuesRestored(restoreHiddenValues(body as RedactableValue, storedFields)) as T;
+  return assertHiddenValuesRestored(restoreHiddenValues(body, storedFields));
 }
 
 /** The same for a credentials write: each `••••••` comes back from the stored channel of that provider. */
@@ -70,9 +70,7 @@ export async function restoreHiddenChannelCredentials<T extends ChannelWrite>(
 
   const stored = await findStoredSubscriber(subscriberRepository, scope);
 
-  return assertHiddenValuesRestored(
-    restoreHiddenValues(body as RedactableValue, stored && findStoredChannel(stored, body))
-  ) as T;
+  return assertHiddenValuesRestored(restoreHiddenValues(body, stored && findStoredChannel(stored, body)));
 }
 
 async function findStoredSubscriber(

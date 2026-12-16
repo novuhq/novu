@@ -24,11 +24,14 @@ const HIDDEN_PROFILE = {
   timezone: PROFILE.timezone,
   data: { plan: H, seats: H },
 };
-const PROFILE_NOTE = {
-  hidden: ['firstName', 'lastName', 'email', 'phone', 'avatar'],
-  wholeBlocks: ['data'],
-  filtered: [],
-};
+const PROFILE_HIDDEN = ['firstName', 'lastName', 'email', 'phone', 'avatar'];
+
+/** The note of a masked subscriber: its order follows the response's keys, so only the members are compared. */
+function expectProfileNote(note: { hidden: string[]; wholeBlocks: string[]; filtered: unknown[] }) {
+  expect(note.hidden).to.have.members(PROFILE_HIDDEN);
+  expect(note.wholeBlocks).to.have.members(['data']);
+  expect(note.filtered).to.deep.equal([]);
+}
 
 /**
  * Hide applies in Production to members without `org:settings:read`. Each test starts in Production with Hide on,
@@ -48,11 +51,13 @@ describe('Subscribers under Hide - /v2/subscribers, /v1/subscribers, /v2/topics 
 
     const { body } = await session.testAgent.get(`/v2/subscribers/${subscriberId}`).expect(200);
 
-    expect(body.data).to.deep.include({ subscriberId, ...HIDDEN_PROFILE, redaction: PROFILE_NOTE });
+    expect(body.data).to.deep.include({ subscriberId, ...HIDDEN_PROFILE });
+    expectProfileNote(body.data.redaction);
 
     const { body: list } = await session.testAgent.get('/v2/subscribers').query({ subscriberId }).expect(200);
     expect(list.data).to.have.length(1);
-    expect(list.data[0]).to.deep.include({ subscriberId, ...HIDDEN_PROFILE, redaction: PROFILE_NOTE });
+    expect(list.data[0]).to.deep.include({ subscriberId, ...HIDDEN_PROFILE });
+    expectProfileNote(list.data[0].redaction);
   });
 
   it('shows an Author the v1 credentials response with the channel credentials hidden as a block', async () => {
@@ -71,7 +76,8 @@ describe('Subscribers under Hide - /v2/subscribers, /v1/subscribers, /v2/topics 
       providerId: PushProviderIdEnum.FCM,
       credentials: { deviceTokens: [H, H] },
     });
-    expect(body.data.redaction.wholeBlocks).to.deep.equal(['channels.0.credentials', 'data']);
+    expect(body.data.redaction.hidden).to.have.members(PROFILE_HIDDEN);
+    expect(body.data.redaction.wholeBlocks).to.have.members(['channels.0.credentials', 'data']);
 
     await signInAsOwner(session);
     const { body: owner } = await session.testAgent.get(`/v1/subscribers/${subscriberId}`).expect(200);
@@ -115,11 +121,11 @@ describe('Subscribers under Hide - /v2/subscribers, /v1/subscribers, /v2/topics 
       .send({ subscriberIds: [subscriberId] })
       .expect(201);
     expect(created.data[0].subscriber).to.deep.include(hiddenSubscriber);
-    expect(created.data[0].redaction.hidden).to.deep.equal([
-      'subscriber.avatar',
+    expect(created.data[0].redaction.hidden).to.have.members([
       'subscriber.firstName',
       'subscriber.lastName',
       'subscriber.email',
+      'subscriber.avatar',
     ]);
 
     const { body: topicSubscriptions } = await session.testAgent

@@ -4,9 +4,10 @@ import { SubscriberEntity, SubscriberRepository } from '@novu/dal';
 import {
   ChatProviderIdEnum,
   createSensitiveFieldMatcher,
-  DataClassEnum,
   HIDDEN_VALUE,
   PushProviderIdEnum,
+  resolveDataPrivacySettings,
+  resolveHideModes,
 } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
@@ -22,10 +23,7 @@ const SCOPE = { environmentId: 'env-1', organizationId: 'org-1', subscriberId: '
 const restricted: RedactionRequest = {
   redactionPolicy: {
     restricted: true,
-    modes: Object.fromEntries(Object.values(DataClassEnum).map((dataClass) => [dataClass, 'all'])) as Record<
-      DataClassEnum,
-      'all'
-    >,
+    modes: resolveHideModes(resolveDataPrivacySettings({ hide: { enabled: true } })),
     matcher: createSensitiveFieldMatcher([]),
   },
 };

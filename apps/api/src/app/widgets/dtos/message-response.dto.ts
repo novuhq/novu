@@ -108,7 +108,7 @@ export class MessageAction implements IMessageAction {
   result: MessageActionResult;
 }
 
-export class MessageCTAData {
+class MessageCTAData {
   @ApiPropertyOptional({
     type: String,
     description: 'URL for the call to action',
