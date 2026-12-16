@@ -28,6 +28,17 @@ export type UserSessionData = {
    * really acting. The audit log shows their changes as Novu support.
    */
   impersonatorId?: string;
+  /**
+   * Set on an `Internal` session: the IP address and browser of the person's request the call was made for, as the
+   * token names them. The audit log records these instead of the address of Novu's own call.
+   */
+  auditOrigin?: AuditRequestOrigin;
+};
+
+/** Where a person's request came from, as the audit log records it: their IP address and browser. */
+export type AuditRequestOrigin = {
+  ip?: string;
+  userAgent?: string;
 };
 
 export enum ApiAuthSchemeEnum {

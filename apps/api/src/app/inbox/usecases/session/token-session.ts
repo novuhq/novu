@@ -1,4 +1,5 @@
 import { UnauthorizedException } from '@nestjs/common';
+import { SubscriberTokenErrorEnum } from '@novu/application-generic';
 import { SubscriberEntity } from '@novu/dal';
 import { ContextPayload, SubscriberSessionAuthMethodEnum } from '@novu/shared';
 import {
@@ -26,7 +27,7 @@ export function subscriberTokenExpiredError(): UnauthorizedException {
   return new UnauthorizedException({
     statusCode: 401,
     message: 'The subscriber token has expired.',
-    error: 'subscriber_token_expired',
+    error: SubscriberTokenErrorEnum.EXPIRED,
   });
 }
 
@@ -37,7 +38,7 @@ export function subscriberTokenInvalidError(message = SUBSCRIBER_TOKEN_INVALID_M
   return new UnauthorizedException({
     statusCode: 401,
     message,
-    error: 'subscriber_token_invalid',
+    error: SubscriberTokenErrorEnum.INVALID,
   });
 }
 

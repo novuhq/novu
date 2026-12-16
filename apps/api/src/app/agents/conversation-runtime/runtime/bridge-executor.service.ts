@@ -10,6 +10,7 @@ import {
   nextSigningKeyOrder,
   orderSigningKeys,
   PinoLogger,
+  readAuditRequestOrigin,
   rememberAcceptedSigningKey,
 } from '@novu/application-generic';
 import type { WebChatRawMessage } from '@novu/chat-adapter-web-chat';
@@ -28,6 +29,7 @@ import type {
 } from '@novu/framework';
 import type { AgentBridgeRequest, AgentPlatformEventBridgeRequest } from '@novu/framework/internal';
 import { AgentEventEnum, HttpHeaderKeysEnum } from '@novu/framework/internal';
+import type { AuditRequestOrigin } from '@novu/shared';
 import { type SafeOutboundStreamResponse, safeOutboundStreamRequest } from '@novu/shared/utils/safe-outbound-http';
 import {
   assertSafeOutboundUrl,
@@ -36,6 +38,7 @@ import {
 } from '@novu/shared/utils/ssrf-url-validation';
 import type { Message, Root } from 'chat';
 import { ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
+import { AGENT_TURN_ORIGIN_FIELD, isSignedForNovuOwnBridge } from '../../novu-agents-bridge/agent-turn-origin';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import { captureAgentException, captureAgentWarning } from '../../shared/errors/capture-agent-sentry';
 import { buildAgentApiRootUrl } from '../../shared/util/agent-api-root-url';
@@ -238,7 +241,7 @@ export class BridgeExecutorService {
         organizationId: params.config.organizationId,
       })
     );
-    const payload = await this.buildPayload(params);
+    const payload = this.withPersonOrigin(await this.buildPayload(params), params, secretKeys);
     const signingKeys = orderSigningKeys(bridgeSigningScope(params.config.environmentId, bridgeUrl), secretKeys);
 
     return {
@@ -266,7 +269,7 @@ export class BridgeExecutorService {
         })
       );
 
-      const payload = await this.buildPayload(params);
+      const payload = this.withPersonOrigin(await this.buildPayload(params), params, secretKeys);
       const { onEventStream } = params;
       const conversationId = String(params.conversation._id);
       const stoppable = isStoppableTurn(event);
@@ -516,6 +519,31 @@ export class BridgeExecutorService {
     } catch {
       return 'invalid-url';
     }
+  }
+
+  /**
+   * A message or a click a person sends in web chat to one of Novu's own agents carries the IP address and browser of
+   * their request to the chat, so the Copilot's changes are recorded with them. No other bridge gets them, and neither
+   * does a turn that a platform's webhook starts, such as Slack's, or one Novu starts itself, such as `onResolve`.
+   */
+  private withPersonOrigin<T extends AgentBridgeRequest>(
+    payload: T,
+    params: AgentExecutionParams,
+    secretKeys: readonly string[]
+  ): T & { [AGENT_TURN_ORIGIN_FIELD]?: AuditRequestOrigin } {
+    const isSentByThePerson = params.event === AgentEventEnum.ON_MESSAGE || params.event === AgentEventEnum.ON_ACTION;
+
+    if (
+      !isSentByThePerson ||
+      params.config.platform !== AgentPlatformEnum.WEB_CHAT ||
+      !isSignedForNovuOwnBridge(secretKeys)
+    ) {
+      return payload;
+    }
+
+    const origin = readAuditRequestOrigin();
+
+    return Object.keys(origin).length > 0 ? { ...payload, [AGENT_TURN_ORIGIN_FIELD]: origin } : payload;
   }
 
   private resolveBridgeUrl(

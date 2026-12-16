@@ -5,19 +5,21 @@ import { normalizeRoutePath } from '../../auth/api-key-revocation/api-key-revoca
 import { addNewRelicRequestAttributes } from '../../auth/services/passport/newrelic.util';
 import { getApiKeyLast4 } from '../utils/api-key-last4';
 import { getClientIp } from '../utils/client-ip';
+import type { WithAccessLogFacts } from './access-log-facts';
 
 /** The request as the guards leave it: the session on `user`, and the first word of `Authorization` on `authScheme`. */
-type AccessLogRequest = IncomingMessage & {
-  authScheme?: string;
-  route?: { path?: unknown };
-  user?: {
-    _id?: string;
-    organizationId?: string;
-    environmentId?: string;
-    subscriberId?: string;
-    scheme?: string;
+type AccessLogRequest = IncomingMessage &
+  WithAccessLogFacts & {
+    authScheme?: string;
+    route?: { path?: unknown };
+    user?: {
+      _id?: string;
+      organizationId?: string;
+      environmentId?: string;
+      subscriberId?: string;
+      scheme?: string;
+    };
   };
-};
 
 export const ACCESS_LOG_MESSAGE = 'request completed';
 
@@ -49,7 +51,7 @@ export function buildAccessLog(
   res: ServerResponse,
   { clientIp, responseTime }: { clientIp: string | undefined; responseTime: number }
 ) {
-  const { user } = req;
+  const { user, accessLogFacts } = req;
   const authScheme = req.authScheme ?? user?.scheme;
 
   return {
@@ -70,11 +72,17 @@ export function buildAccessLog(
     amznTraceId: getHeader(req, 'x-amzn-trace-id'),
     // The guards keep the first word of the header, which is the whole key when a client leaves out `ApiKey `.
     authScheme: authScheme && (KNOWN_AUTH_SCHEMES.has(authScheme) ? authScheme : UNKNOWN_AUTH_SCHEME),
-    organizationId: user?.organizationId,
-    environmentId: user?.environmentId || undefined,
+    organizationId: user?.organizationId || accessLogFacts?.organizationId,
+    environmentId: user?.environmentId || accessLogFacts?.environmentId,
     // On an Inbox session `_id` is a subscriber.
     userId: user?.subscriberId ? undefined : user?._id,
     apiKeyLast4: getApiKeyLast4(req),
+    ...(accessLogFacts && {
+      environmentType: accessLogFacts.environmentType,
+      subscriberAuthMethod: accessLogFacts.subscriberAuthMethod,
+      sdk: accessLogFacts.sdk,
+      subscriberTokenError: accessLogFacts.subscriberTokenError,
+    }),
   };
 }
 
