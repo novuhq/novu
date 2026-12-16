@@ -1,4 +1,4 @@
-import { ApiServiceLevelEnum, UsageAlertRecipientsEnum } from '@novu/shared';
+import { ApiServiceLevelEnum, DATA_PRIVACY_PAYLOAD_MODES, UsageAlertRecipientsEnum } from '@novu/shared';
 import mongoose, { Schema } from 'mongoose';
 
 import { schemaOptions } from '../schema-default.options';
@@ -151,6 +151,36 @@ const organizationSchema = new Schema<OrganizationDBModel>(
             required: false,
           },
           enabledAt: Schema.Types.Date,
+        },
+        { _id: false }
+      ),
+      required: false,
+    },
+    dataPrivacySettings: {
+      type: new Schema(
+        {
+          hide: {
+            type: new Schema(
+              {
+                enabled: Schema.Types.Boolean,
+                payload: { type: Schema.Types.String, enum: [...DATA_PRIVACY_PAYLOAD_MODES] },
+                messageContent: Schema.Types.Boolean,
+                subscriber: Schema.Types.Boolean,
+              },
+              { _id: false }
+            ),
+            required: false,
+          },
+          filter: {
+            type: new Schema({ enabled: Schema.Types.Boolean }, { _id: false }),
+            required: false,
+          },
+          sensitiveFields: { type: [Schema.Types.String], default: undefined },
+          updatedBy: {
+            type: new Schema({ _userId: Schema.Types.String, name: Schema.Types.String }, { _id: false }),
+            required: false,
+          },
+          updatedAt: Schema.Types.Date,
         },
         { _id: false }
       ),

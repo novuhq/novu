@@ -47,6 +47,12 @@ Gated tools send Approve / Deny action links in a follow-up email. The handler r
 
 Email provider credentials are configured in the Novu dashboard when you add the provider.
 
+## Sender verification
+
+Novu checks DKIM and SPF on every inbound email. It refuses an email that fails these checks, or that passes them only for a domain other than the `From` domain, even when the agent's [access mode](/agents/channels/access) is `open`. The sender gets a reply that says Novu couldn't verify the sender, and the agent never sees the email.
+
+Email carries no context, so an access rule on `context.*` refuses every email. See [Channels without context](/agents/channels/access#channels-without-context).
+
 ## Connect component
 
 `@novu/react` does not ship an email connect button. Email connections are address-based: configure the email provider on the agent in the dashboard (or via the [Agents API](/api-reference/agents/create-an-agent-integration)). Users reach the agent by emailing that address; threading is handled by ACI.

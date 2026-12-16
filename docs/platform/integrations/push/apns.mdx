@@ -31,21 +31,51 @@ The following identifiers are also needed for integration:
 
 ### Add APNS credentials to Novu
 
-Once the Apple credentials are available, you can add them in Novu’s Integration Store.
+Once the Apple credentials are available, add them to an APNS integration in the Novu dashboard. APNS has two setup modes. **Quick setup** takes the `.p8` file as it is, and **Manual** lets you paste its content.
 
-1. Log in to your Novu account.
-2. On your dashboard, click **Integration Store**.  
-3. Click **Connect provider**.
-4. Click the **Push** tab.
-5. Select **APNS**.
-6. In the APNS integration form, fill in the **Name** and **Identifier** fields.
-7. In the **Delivery Provider Credentials** section, fill in the following fields:
-    * **Private Key**: The content of your `.p8` file.
-    * **Key ID**: Your 10-character Key ID.
-    * **Team ID**: Your 10-character Team ID.
-    * **Bundle ID**: Your app's Bundle ID.
-![APNS Integration in Novu](/images/channels-and-providers/push/apns/apns-integration.png)
-8. Click **Create Integration**.
+<Steps>
+  <Step title="Open the APNS setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-push-apns) and click **Add provider**. Search for **APNs** and select it.
+
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
+  </Step>
+  <Step title="Create an APNs auth key">
+    If you have not created the key yet, click **Open Apple Developer**. Open **Keys** and create a key with **Apple Push Notifications service** enabled. Apple lets you download the `.p8` file only once.
+  </Step>
+  <Step title="Add the key and your app identifiers">
+    <Tabs>
+      <Tab title="Quick setup">
+        - **Auth key file**: drop the `.p8` file, or click to choose it. Novu reads the Key ID from the file name.
+        - **Team ID**: your 10-character Team ID.
+        - **Bundle ID**: your app's Bundle ID, for example `com.acme.app`.
+        - **Environment**: **Sandbox** for development builds, or **Production** for App Store and TestFlight builds.
+      </Tab>
+      <Tab title="Manual">
+        - **Private Key**: the content of your `.p8` file, including the `BEGIN` and `END` lines.
+        - **Key ID**: your 10-character Key ID.
+        - **Team ID**: your 10-character Team ID.
+        - **Bundle ID**: your app's Bundle ID, for example `com.acme.app`.
+        - **Environment**: **Sandbox** for development builds, or **Production** for App Store and TestFlight builds.
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Track delivery and opens (optional)">
+    **Push Activity Tracking** is off by default. Turn it on to see delivered and opened events in the Activity Feed. Every push carries `__nvMessageId`. After you connect, your app reports events to Novu with the Environment ID and Integration ID shown on the integration. See [Activity tracking](#activity-tracking).
+  </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
+
+    To change the integration name or identifier before connecting, open **Advanced settings**.
+  </Step>
+</Steps>
+
+<Frame>
+  <img src="/images/channels-and-providers/push/apns/apns-integration.png" alt="Connect APNs panel in the Novu dashboard with the auth key upload and app identifier fields" width="520" />
+</Frame>
+
+<Note>
+  After you connect, Novu stores the private key encrypted and shows it fully masked. To change it later, use **Replace credentials** on the integration. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+</Note>
 
 ## Sending notifications with APNS
 

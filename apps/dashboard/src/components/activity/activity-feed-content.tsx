@@ -48,7 +48,7 @@ export function ActivityFeedContent({
   onTriggerWorkflow,
 }: ActivityFeedContentProps) {
   const { activityItemId, filters, filterValues, handleActivitySelect, handleFiltersChange } = useActivityUrlState();
-  const { activity, isPending, isPlaceholderData, error } = usePullActivity(activityItemId);
+  const { activity, isPending, error } = usePullActivity(activityItemId);
   const [searchParams] = useSearchParams();
   const [showDetailPanel, setShowDetailPanel] = useState(false);
   const onListStateChange = useCallback((hasActivities: boolean) => setShowDetailPanel(hasActivities), []);
@@ -230,7 +230,6 @@ export function ActivityFeedContent({
                         <>
                           <ActivityHeader
                             activity={activity}
-                            isPlaceholder={isPlaceholderData}
                             onTransactionIdChange={handleTransactionIdChange}
                             onAskCopilot={handleAskCopilot}
                           />

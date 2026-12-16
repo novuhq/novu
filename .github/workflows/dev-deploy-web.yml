@@ -17,6 +17,11 @@ env:
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
   test_web:
+    permissions:
+      contents: read
+      packages: write
+      deployments: write
+      id-token: write
     if: ${{ !inputs.skip_tests }}
     uses: ./.github/workflows/reusable-web-e2e.yml
     with:
@@ -24,6 +29,11 @@ jobs:
     secrets: inherit
 
   deploy_web:
+    permissions:
+      contents: read
+      packages: write
+      deployments: write
+      id-token: write
     needs: test_web
     if: ${{ !contains(github.event.head_commit.message, 'ci skip') && (success() || inputs.skip_tests) }}
     uses: ./.github/workflows/reusable-web-deploy.yml

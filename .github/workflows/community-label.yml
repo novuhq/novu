@@ -12,6 +12,9 @@ concurrency:
 
 jobs:
   check:
+    permissions:
+      contents: read
+      pull-requests: write
     name: Verify
     runs-on: ubuntu-latest
     steps:

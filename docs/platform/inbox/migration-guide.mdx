@@ -747,9 +747,9 @@ export default InboxWithTabs;
 
 Customize the language and text content of the notification components using the localization prop. Refer to the [localization documentation](/platform/inbox/advanced-features/localization).
 
-## HMAC encryption
+## Authentication
 
-The process remains the same as before. For more information, refer to [Secure your inbox with HMAC encryption](/platform/inbox/prepare-for-production#secure-your-inbox-with-hmac-encryption).
+The new Inbox signs in with [subscriber tokens](/platform/sdks/authenticate-subscribers). HMAC hashes (`subscriberHash`) are deprecated. If your app still uses them, follow [Migrate from HMAC to subscriber tokens](/platform/sdks/authenticate-subscribers/migrate-from-hmac).
 
 ## Handling notifications
 

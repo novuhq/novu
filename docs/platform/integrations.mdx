@@ -10,6 +10,140 @@ Novu provides a unified integration layer that connects your application to all 
 
 This approach means you can add, remove, or switch providers at any time without having to change your application's code.
 
+## The Integration Store
+
+The **Integration Store** in the Novu dashboard is where you connect providers and manage the integrations of the environment you are working in. Open it from the sidebar, under **Platform**.
+
+![Integration Store in the Novu dashboard with integrations grouped by channel](/images/channels-and-providers/integration-store/integration-store-channels.png)
+
+The **Channels** tab groups your integrations by channel: In-app, Email, SMS, Push, Chat, and Tool. Each card shows:
+
+- The integration name, its channel, and its provider.
+- The integration identifier.
+- A star on the primary integration of the Email and SMS channels.
+- A **Demo** badge on the [demo integrations](/platform/integrations/demo-integration) that Novu provides.
+- A status line. An active integration shows when it was last updated, a paused one shows **Paused**, and one that was started but not finished shows **Setup incomplete** with a **Finish setup** link.
+
+Use the search box, or press `/`, to find an integration by name across all channels.
+
+Click a card to open the integration. The menu on each card has the common actions:
+
+![Card menu with Edit configuration, Verify integration, Copy identifier, Pause, and Delete](/images/channels-and-providers/integration-store/card-menu.png)
+
+| Action | What it does |
+| --- | --- |
+| **Edit configuration** | Opens the integration to change its settings and credentials. |
+| **Verify integration** | Checks the saved credentials with the provider. Available for providers that support a connection check. |
+| **Copy identifier** | Copies the integration identifier to use in [trigger overrides](/platform/integrations/trigger-overrides). |
+| **Make primary** | Makes this integration the default for its channel. Email and SMS only. |
+| **Pause** / **Resume** | Stops or resumes sending through the integration without removing its credentials. |
+| **Delete** | Removes the integration from the current environment. |
+
+## Connect a provider
+
+Every provider starts the same way: you pick it from the provider list and choose the environment. What you see next depends on the provider:
+
+- **Guided setup**: a panel with numbered steps that ends with **Connect provider**. These providers have it:
+  - Email: Resend, SendGrid, Mailgun, Amazon SES, Postmark, Mailjet, Mandrill, Brevo, Outlook 365, Custom SMTP, and Email Webhook
+  - SMS: Twilio, AWS SNS, and SMS Webhook
+  - Push: FCM, APNs, Expo Push, OneSignal, and Push Webhook
+  - Chat: Slack, Microsoft Teams, Telegram, and WhatsApp Business
+- **Standard form**: one form with the general settings and the provider credentials that ends with **Create Integration**. Every other provider uses it.
+
+The provider guides linked at the end of this page cover the fields of each provider.
+
+<Steps>
+  <Step title="Open the provider list">
+    In the **Integration Store**, click **Add provider**. To add to one channel directly, use the **Add email provider**, **Add SMS provider**, **Add push provider**, or **Add chat provider** link next to that channel.
+  </Step>
+  <Step title="Pick a provider">
+    Search for the provider or filter the list by channel, then select it.
+
+    <Frame>
+      <img src="/images/channels-and-providers/integration-store/add-provider.png" alt="Add a provider panel listing providers by channel with search and channel filters" width="520" />
+    </Frame>
+
+    If your provider is not listed, click **Request a provider**, or send the message from your own endpoint with an [HTTP Request step](/platform/workflow/add-and-configure-steps/configure-action-steps/http-step).
+  </Step>
+  <Step title="Choose the environment">
+    The panel connects the provider to the environment you are working in. Change it with the **Environment** selector at the top of the panel if you need a different one.
+  </Step>
+  <Step title="Follow the setup steps (guided setup)">
+    The setup panel walks you through the provider in numbered steps. The first steps link to the page in the provider's console where you create the key or token, and the next step takes the credentials.
+
+    <Frame>
+      <img src="/images/channels-and-providers/integration-store/connect-provider.png" alt="Connect Resend panel with numbered setup steps, credential fields, and the Send test email button" width="520" />
+    </Frame>
+
+    Some providers offer two modes. **Quick setup** takes a file, a pasted block of credentials, or a sign-in to the provider, and Novu fills in the rest. **Manual** lets you enter each value yourself.
+  </Step>
+  <Step title="Send a test (guided setup)">
+    Where the provider supports it, a test button sits under the credential fields and becomes active once the required credentials are filled in. Use it to try the credentials before anything is saved. See [Test before you connect](#test-before-you-connect).
+  </Step>
+  <Step title="Review advanced settings (guided setup, optional)">
+    Open **Advanced settings** to change the integration name and identifier, turn the integration off, make it primary, or add [integration conditions](/platform/integrations/integration-conditions). The defaults work for most setups.
+  </Step>
+  <Step title="Fill in the form (standard form)">
+    For a provider without a guided setup, the form has two parts:
+
+    - **General Settings**: the **Active Integration** switch, which is on by default, the **Primary Integration** switch for email and SMS providers, and the integration **Name** and **Identifier**.
+    - **Delivery Provider Credentials**: the credentials of the provider, with a link to the page in the provider's console where you find them. A few providers have no credentials to enter.
+
+    You can also add [integration conditions](/platform/integrations/integration-conditions) at the bottom of the form.
+  </Step>
+  <Step title="Connect">
+    Click **Connect provider** in a guided setup, or **Create Integration** in the standard form. The integration appears on the **Channels** tab and is ready to send.
+  </Step>
+</Steps>
+
+### Test before you connect
+
+For the providers that support it, the connect panel has a test button under the credential fields, so a wrong key or sender shows up before you save the integration. What the test does depends on the provider:
+
+| Providers | Button | What Novu sends |
+| --- | --- | --- |
+| Resend, SendGrid, Mailgun, Amazon SES, Postmark, Mailjet, Brevo, Custom SMTP | **Send test email** | One email through the provider to the address you are signed in to Novu with. |
+| Twilio, Amazon SNS | **Send test SMS** | One SMS to a phone number you enter. The provider bills it like any other SMS, and trial or sandbox accounts only reach numbers verified with the provider. |
+| WhatsApp Business | **Send test message** | One WhatsApp template message from your business number to a phone number you enter. |
+| Email Webhook, SMS Webhook | **Send test request** | One sample request to your endpoint, signed like a real one. |
+
+Nothing is saved when you send a test. If the provider rejects the credentials, the error appears under the button and what you typed stays in the form.
+
+## Manage saved credentials
+
+### Credentials are masked
+
+Novu encrypts integration credentials at rest. After you save an integration, the dashboard no longer receives the secret values from the API. Each secret is shown as a mask:
+
+- Secrets of 12 characters or more show the first 3 and the last 4 characters, for example `re_••••••••••••••••3nZC`.
+- Secrets of 8 to 11 characters show only the last 4 characters.
+- Shorter secrets, and multi-line values such as a Firebase service account file or an APNs `.p8` key, are fully masked.
+
+![Saved API key shown as a mask in the integration credentials section](/images/channels-and-providers/integration-store/masked-credentials.png)
+
+This has a few practical consequences:
+
+- You cannot read or copy a saved secret back from Novu. Keep your own copy in a secret manager, or create a new key in the provider when you need one.
+- Non-secret values, such as the From address, sender name, region, or app ID, stay visible and editable.
+- Requests made with a Novu API key never return provider secrets, masked or not.
+
+### Replace credentials
+
+Saved secrets are locked by default. To change them:
+
+1. Open the integration from the **Integration Store**.
+2. In the credentials section, click **Replace credentials**. All secret fields of the integration unlock together, so a key ID and its secret are always replaced as a pair.
+3. Enter the new values.
+4. Click **Verify**. Novu checks the new credentials with the provider. If they pass and nothing else in the form changed, Novu saves them right away. If you have other unsaved edits, click **Save changes** to apply everything together.
+
+![Replace credentials mode with an empty New API key field and the Verify action](/images/channels-and-providers/integration-store/replace-credentials.png)
+
+If the provider rejects the new credentials, Novu shows the provider's error and keeps using the stored ones. Click **Cancel** to go back to the saved credentials without changing anything.
+
+<Note>
+  A few providers do not support a credential check yet. For those, **Verify** tells you the check is not available, and you can use **Save changes** to store the new credentials without one.
+</Note>
+
 <Note>
   Novu sends through one integration per channel step and does not automatically fall back to another provider if that send fails. See the [delivery retry policy](/platform/developer/delivery-retries) for what happens when a provider rejects a message.
 </Note>
@@ -24,7 +158,9 @@ Understanding the difference between a provider and an integration is key to man
 
   While the name can be changed, the identifier cannot be changed after creation. This identifier is called the `integrationIdentifier`.
 
-![Integration identifier field in the Novu Dashboard for naming a provider connection](/images/channels-and-providers/integrationidentifier.png)
+  When you connect a provider, the name and identifier are under **Advanced settings**. After that, they are in the **General settings** of the integration.
+
+![Integration details with the identifier on the left and the provider name and identifier fields in general settings](/images/channels-and-providers/integration-store/manage-integration.png)
 
 This means that you can have one provider but two separate integrations for that particular provider. Each of these is a unique integration that you can manage and trigger independently.
 
@@ -36,10 +172,10 @@ This means that you can have one provider but two separate integrations for that
 
 Each environment can have multiple active integrations for a single channel.
 
-![Primary and active integration settings in the Novu Dashboard channel configuration](/images/channels-and-providers/primary-active-integrations.png)
+![Active and Primary switches in the general settings of an integration](/images/channels-and-providers/integration-store/general-settings.png)
 
-- **Active integration**: Any integration that is "on" and ready to send notifications. You can disable an active integration at any time to stop sending messages through it.
-- **Primary integration**: This is the default integration used when you trigger a notification.
+- **Active integration**: Any integration that is "on" and ready to send notifications. Turn off **Active**, or choose **Pause** from the card menu, to stop sending through it without removing its credentials.
+- **Primary integration**: This is the default integration used when you trigger a notification. It is marked with a star in the Integration Store.
 
 How the primary integration behaves depends on the channel:
 
@@ -47,7 +183,9 @@ How the primary integration behaves depends on the channel:
 
 - **Push and chat channels**: These channels do not use a single primary integration. Instead, Novu uses all active integrations in parallel to deliver the message.
 
-If you disable an integration that is currently marked as "primary" for Email or SMS channels, then Novu automatically promotes another active integration to be the new primary. You can also manually set which active integration you want to be the primary one from the Integration Store.
+To change the primary integration, click the star on another active integration of the same channel, choose **Make primary** from its menu, or turn on **Primary** in its settings. Novu asks you to confirm and tells you which integration stops being the default.
+
+If you pause or delete the integration that is currently primary for the Email or SMS channel, Novu promotes another active integration to be the new primary. When more than one integration can take over, the dashboard asks you to pick one.
 
 <Card title="Integration conditions" href="/platform/integrations/integration-conditions">
   Route a send to a matching provider integration from subscriber or context data.
@@ -57,7 +195,29 @@ If you disable an integration that is currently marked as "primary" for Email or
 
 Each integration is scoped to a specific [environment](/platform/developer/environments). This means you must configure separate integrations for each environment, even if they point to the same provider.
 
-This separation ensures that test messages don’t accidentally go to production users, and different credentials or delivery settings can be safely isolated across environments.
+This separation ensures that test messages don't accidentally go to production users, and different credentials or delivery settings can be safely isolated across environments.
+
+The Integration Store always shows the integrations of the environment selected in the dashboard. Switch environments to see and manage the integrations of another one.
+
+### Duplicate an integration to another environment
+
+You don't have to set up the same provider from scratch in every environment. Open an integration to see the **Environments** list, which shows every environment and whether the integration already exists there.
+
+![Duplicate to menu listing the other environments of an integration](/images/channels-and-providers/integration-store/duplicate-integration.png)
+
+To copy the integration, click **Duplicate to…** and select the target environment, or click **Add** next to an environment in the list. The copy keeps the provider, name, identifier, settings, credentials, and integration conditions. Because the identifier is the same, [trigger overrides](/platform/integrations/trigger-overrides) that target the integration by identifier work in both environments.
+
+What happens to the secrets depends on the direction of the copy:
+
+| From | To | Result |
+| --- | --- | --- |
+| Development | Production or another live environment | Settings and credentials are copied. The copy is active if the source is active, and paused if the source is paused. |
+| A live environment | Another live environment | Settings and credentials are copied. The copy is active if the source is active, and paused if the source is paused. |
+| A live environment | Development | Only the settings are copied. Secrets stay in the live environment, so the copy is paused until you paste the credentials and resume it. |
+
+A copy of a paused integration stays paused in every direction. Open it in the target environment and resume it when you want it to send.
+
+After the copy, the two integrations are independent. A change in one environment does not sync to the other.
 
 ## Override default settings
 

@@ -12,6 +12,7 @@ import { Code2 } from '../icons/code-2';
 import { Separator } from '../primitives/separator';
 import { useSchemaPropertyType } from './hooks/use-schema-property-type';
 import type { JSONSchema7, JSONSchema7TypeName } from './json-schema';
+import { SensitiveFieldRow } from './sensitive-field-row';
 import type { VariableUsageInfo } from './utils/check-variable-usage';
 import type { SchemaEditorFormValues } from './utils/validation-schema';
 
@@ -24,6 +25,8 @@ interface SchemaPropertySettingsPopoverProps {
   onOpenChange: (open: boolean) => void;
   onDeleteProperty: () => void;
   variableUsageInfo?: VariableUsageInfo;
+  /** The keys from the top-level property down to this one. */
+  propertyPath: readonly string[];
 }
 
 function parseDefaultValue(value: string | undefined, type: JSONSchema7TypeName | 'enum' | undefined) {
@@ -88,6 +91,7 @@ export const SchemaPropertySettingsPopover = forwardRef<HTMLDivElement, SchemaPr
       onOpenChange,
       onDeleteProperty,
       variableUsageInfo,
+      propertyPath,
     } = props;
 
     const { control, watch } = useFormContext<SchemaEditorFormValues>();
@@ -283,6 +287,8 @@ export const SchemaPropertySettingsPopover = forwardRef<HTMLDivElement, SchemaPr
                 )}
               />
             </FormItem>
+
+            <SensitiveFieldRow propertyPath={propertyPath} />
           </div>
           <Separator />
 

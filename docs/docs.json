@@ -334,6 +334,11 @@
             "pages": [
               "platform/sdks",
               {
+                "group": "Authenticate subscribers",
+                "root": "platform/sdks/authenticate-subscribers",
+                "pages": ["platform/sdks/authenticate-subscribers/migrate-from-hmac"]
+              },
+              {
                 "group": "@novu/react",
                 "pages": [
                   "platform/sdks/react",
@@ -499,6 +504,7 @@
               "agents/channels/whatsapp",
               "agents/channels/telegram",
               "agents/channels/email",
+              "agents/channels/access",
               {
                 "group": "Web Chat",
                 "tag": "Beta",
@@ -672,7 +678,8 @@
                       "api-reference/subscribers/update-a-subscriber",
                       "api-reference/subscribers/delete-a-subscriber",
                       "api-reference/subscribers/search-subscribers",
-                      "api-reference/subscribers/bulk-create-subscribers"
+                      "api-reference/subscribers/bulk-create-subscribers",
+                      "api-reference/subscribers/create-a-subscriber-token"
                     ]
                   },
                   {
@@ -1182,6 +1189,7 @@
                       "community/self-hosting-novu/deploy-with-docker",
                       "community/self-hosting-novu/telemetry",
                       "community/self-hosting-novu/data-migrations",
+                      "community/self-hosting-novu/subscriber-tokens",
                       "community/self-hosting-novu/v0-to-v2-migration"
                     ]
                   },
@@ -1291,6 +1299,26 @@
   },
   "redirects": [
     {
+      "source": "/platform/subscriber-tokens",
+      "destination": "/platform/sdks/authenticate-subscribers",
+      "permanent": true
+    },
+    {
+      "source": "/platform/subscriber-tokens/quickstart",
+      "destination": "/platform/sdks/authenticate-subscribers",
+      "permanent": true
+    },
+    {
+      "source": "/platform/subscriber-tokens/token-route",
+      "destination": "/platform/sdks/authenticate-subscribers",
+      "permanent": true
+    },
+    {
+      "source": "/platform/subscriber-tokens/migrate-from-hmac",
+      "destination": "/platform/sdks/authenticate-subscribers/migrate-from-hmac",
+      "permanent": true
+    },
+    {
       "source": "/content-creation-design/handlebars-helpers",
       "destination": "/platform/templates/handlebars-helpers",
       "permanent": true
@@ -1377,7 +1405,7 @@
     },
     {
       "source": "/platform/inbox/prepare-for-production#secure-your-inbox-with-hmac-encryption",
-      "destination": "/platform/inbox/prepare-for-production",
+      "destination": "/platform/sdks/authenticate-subscribers/migrate-from-hmac#deprecated-hmac-reference",
       "permanent": true
     },
     {
