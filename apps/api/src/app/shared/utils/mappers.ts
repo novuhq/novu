@@ -1,9 +1,9 @@
 import { STATUS_CODES } from 'node:http';
 import { LogRepository, RequestLog, RequestLogSourceEnum } from '@novu/application-generic';
 import {
+  FILTERED_VALUE,
   filterQueryAndRouteParams,
   filterSensitiveFields,
-  filterSensitiveJson,
   SensitiveFieldMatcher,
   UserSessionData,
 } from '@novu/shared';
@@ -58,28 +58,34 @@ export function buildLog(
   statusCode: number,
   data: unknown,
   user: UserSessionData | null,
-  duration: number = 0,
+  duration: number,
   matcher?: SensitiveFieldMatcher
 ): RequestLogRow | null {
-  const row = buildRowBase(req, statusCode, user, duration, new Date());
+  const row = buildTriggerRow(req, statusCode, user, duration, matcher);
 
-  if (!row) return null;
+  return row && { ...row, response_body: serializeBody(matcher ? filterSensitiveFields(data, matcher) : data) };
+}
 
-  // Filtered before `sanitizePayload` cuts a long body, since a cut body is no longer JSON the filter can read.
-  return {
-    ...row,
-    ...getUrlAndPath(req, matcher),
-    transaction_id: extractTransactionIdFromBody(req.body) || generateTransactionId(),
-    request_body: sanitizePayload(matcher ? filterSensitiveFields(req.body, matcher) : req.body),
-    response_body: serializeResponseBody(req, data, matcher),
-  };
+/** `buildLog` for a trigger the exception filter answered, with the error it answered (see `filterErrorDto`). */
+export function buildErrorLog(
+  req: RequestWithReqId,
+  statusCode: number,
+  errorDto: ErrorDto,
+  user: UserSessionData | null,
+  matcher?: SensitiveFieldMatcher
+): RequestLogRow | null {
+  const row = buildTriggerRow(req, statusCode, user, 0, matcher);
+
+  return (
+    row && { ...row, response_body: serializeBody(matcher ? filterErrorDto(errorDto, row.url, matcher) : errorDto) }
+  );
 }
 
 /**
  * The row for any other request made with a secret API key: who called which route and how it ended. No request
  * body and no query string, which can carry subscriber data and tokens. A response body only for an error (see
  * `buildErrorBody`). Dated when the request started, since it is written when the response closes. With the
- * organization's `matcher`, matching route parameters and keys of the error body are stored as `[filtered]`.
+ * organization's `matcher`, matching route parameters and field errors are stored as `[filtered]`.
  */
 export function buildApiKeyRequestLog(
   req: RequestWithReqId,
@@ -93,76 +99,88 @@ export function buildApiKeyRequestLog(
 
   if (!row) return null;
 
-  const { url, path } = getUrlAndPath(req, matcher);
+  const { url, path } = getUrlAndPath(req, stripQuery(req.originalUrl), matcher);
 
   return {
     ...row,
-    url: stripQuery(url),
+    url,
     path,
     transaction_id: '',
     request_body: '',
-    response_body:
-      errorDto && !isIntegrationsRoute(req) ? buildStoredErrorBody(req, errorDto, statusCode, matcher) : '',
+    response_body: errorDto && !isIntegrationsRoute(req) ? buildErrorBody(errorDto, statusCode, url, matcher) : '',
   };
 }
 
-/** The URL as requested and its path, with matching query and route parameters set to `[filtered]`. */
-function getUrlAndPath(
-  req: RequestWithReqId,
-  matcher: SensitiveFieldMatcher | undefined
-): { url: string; path: string } {
-  if (!matcher) return { url: req.originalUrl, path: req.path };
-
-  return filterQueryAndRouteParams(req.originalUrl, req.path, req.route?.path, matcher);
-}
-
-/** Another URL of the same request, such as the one an error quotes, filtered like the request's own. */
-function filterUrl(req: RequestWithReqId, url: string, matcher: SensitiveFieldMatcher): string {
-  return filterQueryAndRouteParams(url, req.path, req.route?.path, matcher).url;
-}
-
 /**
- * The stored response body. With a matcher, matching keys are set to `[filtered]`, and an error's `path`, the URL it
- * answered, gets its parameters filtered too.
+ * What @LogAnalytics rows share, all but the response body. The request body is filtered before `sanitizePayload`
+ * cuts a long one, since a cut body is no longer JSON the filter can read.
  */
-function serializeResponseBody(
+function buildTriggerRow(
   req: RequestWithReqId,
-  data: unknown,
+  statusCode: number,
+  user: UserSessionData | null,
+  duration: number,
   matcher: SensitiveFieldMatcher | undefined
-): string {
-  if (!matcher) return sanitizePayload(data as Record<string, unknown>);
+): Omit<RequestLogRow, 'response_body'> | null {
+  const row = buildRowBase(req, statusCode, user, duration, new Date());
 
-  const filtered = filterSensitiveFields(data, matcher);
-  const body = isErrorDto(filtered) ? { ...filtered, path: filterUrl(req, filtered.path, matcher) } : filtered;
+  if (!row) return null;
 
+  return {
+    ...row,
+    ...getUrlAndPath(req, req.originalUrl, matcher),
+    transaction_id: extractTransactionIdFromBody(req.body) || generateTransactionId(),
+    request_body: serializeBody(matcher ? filterSensitiveFields(req.body, matcher) : req.body),
+  };
+}
+
+function serializeBody(body: unknown): string {
   return sanitizePayload(body as Record<string, unknown>);
 }
 
-function isErrorDto(body: unknown): body is ErrorDto {
-  return (
-    typeof body === 'object' &&
-    body !== null &&
-    'statusCode' in body &&
-    typeof (body as { path?: unknown }).path === 'string'
-  );
+/** `url`, a URL of the request, and the request's path, with matching query and route parameters set to `[filtered]`. */
+function getUrlAndPath(
+  req: RequestWithReqId,
+  url: string,
+  matcher: SensitiveFieldMatcher | undefined
+): { url: string; path: string } {
+  return matcher ? filterQueryAndRouteParams(url, req.path, req.route?.path, matcher) : { url, path: req.path };
 }
 
 /**
- * `buildErrorBody` with the path's route parameters filtered, then the matching keys of its JSON, so a field's errors
- * become `[filtered]` rather than disappearing. Filtering after the cap only shortens field errors; a word that
- * matches a key of the body itself, such as `code` in `statusCode`, can add a few bytes.
+ * The error with what the caller sent filtered: its message, context and field errors like a body, and the fields a
+ * payload schema error names in `field` rather than in a key. Its own fields stay, since a word such as `code` or
+ * `id` would wipe `statusCode` or `errorId`; its path, the URL it answered, becomes the row's filtered URL.
  */
-function buildStoredErrorBody(
-  req: RequestWithReqId,
-  errorDto: ErrorDto,
-  statusCode: number,
-  matcher: SensitiveFieldMatcher | undefined
-): string {
-  if (!matcher) return buildErrorBody(errorDto, statusCode);
+function filterErrorDto(errorDto: ErrorDto, url: string, matcher: SensitiveFieldMatcher): ErrorDto {
+  return {
+    ...errorDto,
+    path: url,
+    message: filterSensitiveFields(errorDto.message, matcher),
+    ctx: filterNamedFieldValues(filterSensitiveFields(errorDto.ctx, matcher), matcher),
+    ...('errors' in errorDto && { errors: filterSensitiveFields(errorDto.errors, matcher) }),
+  };
+}
 
-  return filterSensitiveJson(
-    buildErrorBody({ ...errorDto, path: filterUrl(req, errorDto.path, matcher) }, statusCode),
-    matcher
+/** A payload schema error lists each invalid field as `{ field, value }` (`PayloadValidationException`). */
+function filterNamedFieldValues(ctx: object | undefined, matcher: SensitiveFieldMatcher): object | undefined {
+  if (!ctx || !('errors' in ctx) || !Array.isArray(ctx.errors)) return ctx;
+
+  return {
+    ...ctx,
+    errors: ctx.errors.map((error: unknown) =>
+      isNamedFieldError(error) && matcher.match(error.field) ? { ...error, value: FILTERED_VALUE } : error
+    ),
+  };
+}
+
+function isNamedFieldError(error: unknown): error is { field: string; value: unknown } {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'value' in error &&
+    'field' in error &&
+    typeof error.field === 'string'
   );
 }
 
@@ -180,9 +198,10 @@ function isIntegrationsRoute(req: RequestWithReqId): boolean {
  * A fixed shape that says what failed. A 4xx keeps the message, the path without its query string, and each invalid
  * field with its messages, but not the field values: class-validator puts every value sent in a 422. The message is
  * kept as the exception wrote it, so it can still quote input. A 5xx keeps only the status's name and the error id,
- * because the exception's own message can carry a provider's reply.
+ * because the exception's own message can carry a provider's reply. With the organization's `matcher`, a field whose
+ * name matches keeps `[filtered]` as its only message, since a message can quote the value.
  */
-function buildErrorBody(errorDto: ErrorDto, statusCode: number): string {
+function buildErrorBody(errorDto: ErrorDto, statusCode: number, path: string, matcher?: SensitiveFieldMatcher): string {
   if (statusCode >= 500) {
     return JSON.stringify({
       statusCode,
@@ -194,8 +213,8 @@ function buildErrorBody(errorDto: ErrorDto, statusCode: number): string {
   return toCappedJson({
     statusCode,
     message: isMessage(errorDto.message) ? errorDto.message : undefined,
-    path: stripQuery(errorDto.path),
-    errors: getFieldErrors(errorDto),
+    path,
+    errors: getFieldErrors(errorDto, matcher),
   });
 }
 
@@ -276,9 +295,15 @@ function isMessage(message: unknown): message is string | string[] {
  * A command's 422 lists its fields as `errors: { [field]: { messages, value } }`; a Zod 400 as
  * `ctx.errors: [{ path, message }]`. Anything else isn't kept.
  */
-function getFieldErrors(errorDto: ErrorDto): StoredFieldErrors | undefined {
+function getFieldErrors(errorDto: ErrorDto, matcher?: SensitiveFieldMatcher): StoredFieldErrors | undefined {
   const errors = 'errors' in errorDto ? errorDto.errors : (errorDto.ctx as { errors?: unknown } | undefined)?.errors;
   const fieldErrors = Array.isArray(errors) ? fromIssues(errors) : fromConstraints(errors);
+
+  for (const field of Object.keys(fieldErrors)) {
+    if (matcher?.match(field)) {
+      fieldErrors[field] = { messages: [FILTERED_VALUE] };
+    }
+  }
 
   return Object.keys(fieldErrors).length > 0 ? fieldErrors : undefined;
 }

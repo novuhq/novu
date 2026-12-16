@@ -1,7 +1,7 @@
 import { createSensitiveFieldMatcher } from '@novu/shared';
 import { expect } from 'chai';
 import type { RequestWithReqId } from '../middleware/request-id.middleware';
-import { buildApiKeyRequestLog, buildLog } from './mappers';
+import { buildApiKeyRequestLog, buildErrorLog, buildLog } from './mappers';
 
 const user = { _id: 'user-id', organizationId: 'org-id', environmentId: 'env-id', scheme: 'ApiKey' } as never;
 
@@ -39,7 +39,7 @@ describe('buildApiKeyRequestLog', () => {
     expect(JSON.parse(body).message).to.match(/^Topic name €+…$/);
   });
 
-  it('stores a matching route parameter as [filtered] and filters the error body', () => {
+  it('stores a matching route parameter as [filtered] and keeps [filtered] as the only message of a matching field', () => {
     const matcher = createSensitiveFieldMatcher(['token']);
     const inviteReq = {
       ...req,
@@ -62,7 +62,19 @@ describe('buildApiKeyRequestLog', () => {
       statusCode: 422,
       message: 'Validation Error',
       path: '/v1/invites/[filtered]/accept',
-      errors: { resetToken: '[filtered]' },
+      errors: { resetToken: { messages: ['[filtered]'] } },
+    });
+  });
+
+  it("keeps an error's own status and error id when a word matches their names", () => {
+    const matcher = createSensitiveFieldMatcher(['code', 'id']);
+    const errorDto = { statusCode: 500, timestamp: '2026-12-16T00:00:00.000Z', path: '/v1/topics', errorId: 'err-1' };
+    const row = buildApiKeyRequestLog(req, 500, user, { startedAt: Date.now(), duration: 1 }, errorDto, matcher);
+
+    expect(JSON.parse(row?.response_body ?? '')).to.deep.equal({
+      statusCode: 500,
+      message: 'Internal Server Error',
+      errorId: 'err-1',
     });
   });
 });
@@ -121,6 +133,16 @@ describe('buildLog', () => {
     expect(row?.url).to.equal('/v1/invites/[filtered]/accept?source=email');
     expect(row?.url_pattern).to.equal('/v1/invites/:inviteToken/accept');
   });
+});
+
+describe('buildErrorLog', () => {
+  const triggerReq = {
+    ...req,
+    path: '/v1/events/trigger',
+    originalUrl: '/v1/events/trigger?token=abc123&page=2',
+    route: { path: '/v1/events/trigger' },
+    body: { name: 'welcome', payload: { token: 'abc123' } },
+  } as unknown as RequestWithReqId;
 
   it('filters an error body, including the query string of the path it quotes', () => {
     const errorDto = {
@@ -130,12 +152,52 @@ describe('buildLog', () => {
       message: 'Validation Error',
       errors: { payload: { messages: ['payload must be an object'], value: { token: 'abc123' } } },
     };
-    const row = buildLog(triggerReq, 422, errorDto, user, 0, matcher);
+    const row = buildErrorLog(triggerReq, 422, errorDto, user, createSensitiveFieldMatcher(['token']));
     const stored = JSON.parse(row?.response_body ?? '');
 
     expect(row?.response_body).not.to.include('abc123');
+    expect(row?.request_body).not.to.include('abc123');
     expect(stored.path).to.equal('/v1/events/trigger?token=[filtered]&page=2');
     expect(stored.errors.payload.value).to.deep.equal({ token: '[filtered]' });
+  });
+
+  it('filters the value a payload schema error lists next to the name of its field', () => {
+    const errorDto = {
+      statusCode: 400,
+      timestamp: '2026-12-16T00:00:00.000Z',
+      path: '/v1/events/trigger',
+      message: 'Payload validation failed: user.token: must be string',
+      ctx: {
+        type: 'PAYLOAD_VALIDATION_ERROR',
+        errors: [
+          { field: 'user.token', message: 'must be string', value: 123456, schemaPath: '#/properties/user' },
+          { field: 'name', message: 'must be string', value: 42, schemaPath: '#/properties/name' },
+        ],
+      },
+    };
+    const row = buildErrorLog(triggerReq, 400, errorDto, user, createSensitiveFieldMatcher(['token']));
+
+    expect(JSON.parse(row?.response_body ?? '').ctx.errors.map((error) => error.value)).to.deep.equal([
+      '[filtered]',
+      42,
+    ]);
+  });
+
+  it("keeps an error's own status, time and error id when a word matches their names", () => {
+    const errorDto = { statusCode: 500, timestamp: '2026-12-16T00:00:00.000Z', path: '/v1/events/trigger' };
+    const row = buildErrorLog(
+      triggerReq,
+      500,
+      { ...errorDto, message: 'Internal server error', errorId: 'err-1' },
+      user,
+      createSensitiveFieldMatcher(['code', 'id', 'time'])
+    );
+
+    expect(JSON.parse(row?.response_body ?? '')).to.deep.include({
+      statusCode: 500,
+      timestamp: '2026-12-16T00:00:00.000Z',
+      errorId: 'err-1',
+    });
   });
 });
 
@@ -156,13 +218,17 @@ describe('request log rows without a matcher', () => {
   };
 
   it('keeps the URL, path and bodies of a @LogAnalytics row as sent', () => {
-    const row = buildLog(sensitiveReq, 422, errorDto, user, 5);
+    const data = { data: { token: 'jkl012' } };
 
-    expect(row).to.deep.include({
+    expect(buildLog(sensitiveReq, 201, data, user, 5)).to.deep.include({
       url: '/v1/invites/abc123/accept?token=def456',
       path: '/v1/invites/abc123/accept',
       transaction_id: 'txn_1',
       request_body: JSON.stringify(sensitiveReq.body),
+      response_body: JSON.stringify(data),
+    });
+    expect(buildErrorLog(sensitiveReq, 422, errorDto, user)).to.deep.include({
+      url: '/v1/invites/abc123/accept?token=def456',
       response_body: JSON.stringify(errorDto),
     });
   });

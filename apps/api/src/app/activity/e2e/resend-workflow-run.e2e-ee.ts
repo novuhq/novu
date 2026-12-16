@@ -111,6 +111,12 @@ describe('Resend workflow run - filtered sensitive values #novu-v2', () => {
     await resend(run._id).expect(409);
   });
 
+  it('refuses a run filtered under a key named like the payload itself', async () => {
+    const run = await createStoredRun({ payload: { payload: '[filtered]' }, sensitiveFields: ['payload'] });
+
+    await resend(run._id).expect(409);
+  });
+
   it('resends a run with sensitive fields whose values are still real, before the run ended', async () => {
     const run = await createStoredRun({ payload: { code: '123456' }, sensitiveFields: ['code'] });
 

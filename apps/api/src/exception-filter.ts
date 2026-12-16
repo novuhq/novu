@@ -9,7 +9,7 @@ import { Response } from 'express';
 import { ZodError } from 'zod';
 import { AnalyticsLogsRequest } from './app/shared/framework/analytics-logs.guard';
 import { RequestWithReqId } from './app/shared/middleware/request-id.middleware';
-import { buildLog, stripQuery } from './app/shared/utils/mappers';
+import { buildErrorLog, stripQuery } from './app/shared/utils/mappers';
 import { ErrorDto, ValidationErrorDto } from './error-dto';
 
 const ERROR_MSG_500 = `Internal server error, contact support and provide them with the errorId`;
@@ -81,7 +81,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const req = ctx.getRequest();
     const user = req.user as UserSessionData;
-    const basicLog = buildLog(request, statusCode, errorDto, user);
+    const basicLog = buildErrorLog(request, statusCode, errorDto, user);
 
     if (!basicLog) return;
 

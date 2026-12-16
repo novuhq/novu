@@ -135,7 +135,10 @@ function holdsFilteredValues({
     return false;
   }
 
-  return getFilteredFields({ payload, overrides }, createSensitiveFieldMatcher(sensitiveFields)).length > 0;
+  const matcher = createSensitiveFieldMatcher(sensitiveFields);
+
+  // Each one on its own, as Filter replaced them: a word such as `payload` would otherwise match the wrapping key.
+  return [payload, overrides].some((value) => getFilteredFields(value, matcher).length > 0);
 }
 
 /** Rebuilds the trigger context from the run's `type:id` keys; the context data is not stored on the run. */
