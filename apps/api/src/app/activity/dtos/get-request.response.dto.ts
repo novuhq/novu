@@ -1,4 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RedactionNoteDto } from '@novu/application-generic';
 import { Type } from 'class-transformer';
 import { IsOptional, IsString } from 'class-validator';
 import { RequestLogResponseDto } from './get-requests.response.dto';
@@ -78,4 +79,7 @@ export class GetRequestResponseDto {
   @ApiProperty({ description: 'Associated traces', type: [TraceResponseDto] })
   @Type(() => TraceResponseDto)
   traces: TraceResponseDto[];
+
+  @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
+  redaction?: RedactionNoteDto;
 }

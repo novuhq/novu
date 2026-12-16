@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { StepRunStatus } from '@novu/application-generic';
+import { RedactionNoteDto, StepRunStatus } from '@novu/application-generic';
 import { Type } from 'class-transformer';
 import { IsIn, IsObject, IsOptional, IsString } from 'class-validator';
 import { GetWorkflowRunResponseBaseDto } from './shared.dto';
@@ -48,6 +48,9 @@ export class GetWorkflowRunsDto extends GetWorkflowRunResponseBaseDto {
   @ApiProperty({ description: 'Workflow run steps', type: [WorkflowRunStepsDetailsDto] })
   @Type(() => WorkflowRunStepsDetailsDto)
   steps: WorkflowRunStepsDetailsDto[];
+
+  @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
+  redaction?: RedactionNoteDto;
 }
 
 export class GetWorkflowRunsResponseDto {

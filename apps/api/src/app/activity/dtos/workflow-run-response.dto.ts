@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { StepRunStatus } from '@novu/application-generic';
+import { RedactionNoteDto, StepRunStatus } from '@novu/application-generic';
 import { ExecutionDetailsStatusEnum } from '@novu/shared';
 import { Type } from 'class-transformer';
 import { IsDate, IsEnum, IsIn, IsObject, IsOptional, IsString } from 'class-validator';
@@ -41,6 +41,11 @@ export class StepExecutionDetailDto {
   @IsOptional()
   @IsString()
   raw?: string | null;
+
+  @ApiPropertyOptional({ description: 'Event type of the trace, e.g. topic_subscription_preference_evaluation' })
+  @IsOptional()
+  @IsString()
+  eventType?: string;
 }
 
 export class StepRunDto {
@@ -132,4 +137,7 @@ export class GetWorkflowRunResponseDto extends GetWorkflowRunResponseBaseDto {
   @IsOptional()
   @IsObject()
   overrides?: Record<string, unknown>;
+
+  @ApiPropertyOptional({ type: RedactionNoteDto, description: 'Present when values were hidden or filtered.' })
+  redaction?: RedactionNoteDto;
 }
