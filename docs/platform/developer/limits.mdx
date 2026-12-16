@@ -30,6 +30,7 @@ Reach out to us at support@novu.co if you are looking for a custom limit.
 Some limits are fixed constraints that apply to all plans and cannot be customized:
 
 - **Topic subscription identifier**: A subscription `identifier` supplied when adding subscribers to a topic must not exceed **512 characters**. Longer values are rejected. Omit the field to let Novu generate an identifier automatically.
+- **Template rendering**: Novu bounds the work a single Liquid template render can do, so a runaway template can't block processing. A render that takes longer than **2 seconds**, a template longer than **10 million characters**, or a template that expands to more than **20 million items** (for example a very large `{% for i in (1..n) %}` range or array) is rejected, and the affected step or preview fails with a limit-exceeded error. Typical content, including large digests, stays well under these limits. These caps also apply to Liquid rendered in [`@novu/framework`](/framework) bridge apps.
 
 ## Frequently Asked Questions
 ### Does activity feed retention apply to the API?
