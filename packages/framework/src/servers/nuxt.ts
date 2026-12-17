@@ -1,4 +1,4 @@
-import { getHeader, getQuery, H3Event, readBody, send, setHeaders } from 'h3';
+import { getHeader, getQuery, H3Event, readBody, readRawBody, send, setHeaders } from 'h3';
 
 import { NovuRequestHandler, type ServeHandlerOptions } from '../handler';
 import { type SupportedFrameworkName } from '../types';
@@ -30,6 +30,7 @@ export const serve = (options: ServeHandlerOptions) => {
     handler: (event: H3Event) => ({
       queryString: (key) => String(getQuery(event)[key]),
       body: () => readBody(event),
+      rawBody: () => readRawBody(event),
       headers: (key) => getHeader(event, key),
       url: () =>
         new URL(

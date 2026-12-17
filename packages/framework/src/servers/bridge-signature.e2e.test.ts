@@ -26,7 +26,7 @@ const BRIDGE_PATH = '/api/novu';
 const ARTIFACT = resolve(dirname(fileURLToPath(import.meta.url)), '../../.artifacts/signature-replay.json');
 
 type AdapterName = 'express-raw-body' | 'express-parsed-body' | 'next-app-router';
-type Mode = 'default' | 'requireSignatureV2';
+type Mode = 'default' | 'requireSignatureV2' | 'NOVU_REQUIRE_SIGNATURE_V2=true';
 
 interface WireRequest {
   method: 'GET' | 'POST';
@@ -71,15 +71,24 @@ async function readText(request: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+function createClient(mode: Mode): Client {
+  const options = { secretKey: SECRET_KEY, apiUrl: novuApiUrl, strictAuthentication: true, verbose: false };
+  if (mode === 'requireSignatureV2') return new Client({ ...options, requireSignatureV2: true });
+  if (mode === 'default') return new Client(options);
+
+  const previous = process.env.NOVU_REQUIRE_SIGNATURE_V2;
+  process.env.NOVU_REQUIRE_SIGNATURE_V2 = 'true';
+  try {
+    return new Client(options);
+  } finally {
+    if (previous === undefined) delete process.env.NOVU_REQUIRE_SIGNATURE_V2;
+    else process.env.NOVU_REQUIRE_SIGNATURE_V2 = previous;
+  }
+}
+
 function serveOptions(mode: Mode) {
   return {
-    client: new Client({
-      secretKey: SECRET_KEY,
-      apiUrl: novuApiUrl,
-      strictAuthentication: true,
-      requireSignatureV2: mode === 'requireSignatureV2',
-      verbose: false,
-    }),
+    client: createClient(mode),
     workflows,
     agents: [agent('support-bot', { onMessage: async () => {} })],
   };
@@ -92,7 +101,7 @@ function toUrl(origin: string, query: WireRequest['query']): URL {
   return url;
 }
 
-async function parseExchange(status: number, text: string): Promise<Exchange> {
+function parseExchange(status: number, text: string): Exchange {
   const json = text ? (JSON.parse(text) as Record<string, unknown>) : {};
 
   return { status, code: typeof json.code === 'string' ? json.code : undefined, json };
@@ -454,6 +463,17 @@ const rows: Row[] = [
     row: '15',
     name: 'v2 stripped, replayed as preview, requireSignatureV2',
     mode: 'requireSignatureV2',
+    request: async () => {
+      const signed = await novuRequest('POST', executeParams('w1'), executeEvent('w1', 'execute'));
+
+      return { ...signed, query: executeParams('w1', 'preview'), header: stripV2(signed.header) };
+    },
+    expect: v2Required,
+  },
+  {
+    row: '15',
+    name: 'v2 stripped, replayed as preview, NOVU_REQUIRE_SIGNATURE_V2=true',
+    mode: 'NOVU_REQUIRE_SIGNATURE_V2=true',
     request: async () => {
       const signed = await novuRequest('POST', executeParams('w1'), executeEvent('w1', 'execute'));
 

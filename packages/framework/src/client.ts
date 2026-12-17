@@ -138,6 +138,8 @@ export class Client {
 
   public strictAuthentication: boolean;
 
+  public requireSignatureV2: boolean;
+
   public verbose: boolean;
 
   public logger: Logger;
@@ -148,6 +150,7 @@ export class Client {
     this.secretKey = builtOpts.secretKey;
     this.verificationSecretKeys = verificationSecretsFor(builtOpts.secretKey, builtOpts.secretKeys);
     this.strictAuthentication = builtOpts.strictAuthentication;
+    this.requireSignatureV2 = builtOpts.requireSignatureV2;
     this.verbose = builtOpts.verbose;
     this.logger = builtOpts.logger;
     this.templateEngine = createLiquidEngine();
@@ -159,6 +162,7 @@ export class Client {
       secretKey: resolveSecretKey(providedOptions?.secretKey),
       secretKeys: providedOptions?.secretKeys?.filter((key) => key.length > 0) ?? [],
       strictAuthentication: !isRuntimeInDevelopment(),
+      requireSignatureV2: process.env.NOVU_REQUIRE_SIGNATURE_V2 === 'true',
       verbose: isRuntimeInDevelopment(),
       logger: console,
     };
@@ -167,6 +171,10 @@ export class Client {
       builtConfiguration.strictAuthentication = providedOptions.strictAuthentication;
     } else if (process.env.NOVU_STRICT_AUTHENTICATION_ENABLED !== undefined) {
       builtConfiguration.strictAuthentication = process.env.NOVU_STRICT_AUTHENTICATION_ENABLED === 'true';
+    }
+
+    if (providedOptions?.requireSignatureV2 !== undefined) {
+      builtConfiguration.requireSignatureV2 = providedOptions.requireSignatureV2;
     }
 
     if (providedOptions?.verbose !== undefined) {

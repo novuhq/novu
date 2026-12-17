@@ -50,6 +50,18 @@ export type ClientOptions = {
   strictAuthentication?: boolean;
 
   /**
+   * Accept only `novu-signature` v2, which binds the method, the query parameters Novu set, the raw body and the
+   * timestamp. With it off, a header that carries only `v1` (sent by Novu versions before v2) is still accepted, so
+   * someone who captured a header could strip its `v2` and replay the `v1` against another action or workflow
+   * within the 5 minute window. Turn it on once your Novu sends v2 (Novu Cloud does).
+   *
+   * Has no effect when `strictAuthentication` is `false`.
+   *
+   * Defaults to `process.env.NOVU_REQUIRE_SIGNATURE_V2 === 'true'`, else `false`.
+   */
+  requireSignatureV2?: boolean;
+
+  /**
    * Enable verbose logging for workflow discovery and execution.
    * When set to `false`, discovery and execution logs will be suppressed.
    * Defaults to `true` in development, `false` in production.

@@ -4,7 +4,7 @@ import type { Request, Response } from 'express';
 
 import { type INovuRequestHandlerOptions } from '../../handler';
 import type { Either } from '../../types';
-import { pipeToNodeResponse } from '../../utils';
+import { keptRawBody, pipeToNodeResponse } from '../../utils';
 
 @Injectable()
 export class NovuHandler {
@@ -20,6 +20,7 @@ export class NovuHandler {
 
     return {
       body: () => incomingRequest.body,
+      rawBody: () => keptRawBody(incomingRequest),
       headers: extractHeader,
       method: () => incomingRequest.method || 'GET',
       queryString: (key) => {

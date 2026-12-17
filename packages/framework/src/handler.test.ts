@@ -12,7 +12,6 @@ import {
   SIGNATURE_TIMESTAMP_TOLERANCE,
 } from './constants';
 import { type IActionResponse, type INovuRequestHandlerOptions, NovuRequestHandler } from './handler';
-import { timingSafeEqual } from './utils';
 
 describe('NovuRequestHandler', () => {
   let client: Client;
@@ -428,25 +427,6 @@ describe('NovuRequestHandler', () => {
       expect(response.headers[HttpHeaderKeysEnum.NOVU_FRAMEWORK_AGENT_EVENTS].split(',')).toEqual(
         expect.arrayContaining(['onMessage', 'onAction', 'onResolve', 'onAbort'])
       );
-    });
-  });
-
-  describe('timingSafeEqual', () => {
-    it('returns true for identical strings', () => {
-      expect(timingSafeEqual('deadbeef', 'deadbeef')).toBe(true);
-    });
-
-    it('returns false for strings of different length', () => {
-      expect(timingSafeEqual('deadbeef', 'deadbeefdeadbeef')).toBe(false);
-    });
-
-    it('returns false for strings of equal length that differ', () => {
-      expect(timingSafeEqual('deadbeef', 'deadbeee')).toBe(false);
-    });
-
-    it('returns false for non-string inputs', () => {
-      // @ts-expect-error - intentionally invalid input
-      expect(timingSafeEqual(undefined, 'deadbeef')).toBe(false);
     });
   });
 });

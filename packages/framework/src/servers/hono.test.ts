@@ -20,7 +20,7 @@ function createMockHonoContext({
 
   return {
     req: {
-      json: () => Promise.resolve(createMockBridgeRequest()),
+      text: () => Promise.resolve(JSON.stringify(createMockBridgeRequest())),
       header: () => undefined,
       method: 'POST',
       query: () => undefined,

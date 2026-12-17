@@ -52,7 +52,7 @@ export class SignatureVersionInvalidError extends UnauthorizedError {
 
   constructor() {
     super(
-      `Signature version is invalid. Please provide a signature version with version \`v1\` in the \`${HttpHeaderKeysEnum.NOVU_SIGNATURE}\` header`
+      `Signature version is invalid. This bridge requires a \`v2\` signature in the \`${HttpHeaderKeysEnum.NOVU_SIGNATURE}\` header (\`requireSignatureV2\` or \`NOVU_REQUIRE_SIGNATURE_V2=true\`). Upgrade Novu, or turn the option off to accept \`v1\`.`
     );
   }
 }

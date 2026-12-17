@@ -48,6 +48,7 @@ export const serve = (
       return {
         method: () => reqMethod || event.request.method || '',
         body: () => event.request.json(),
+        rawBody: () => event.request.text(),
         headers: (key) => event.request.headers.get(key),
         url: () => {
           const protocol =

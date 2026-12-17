@@ -55,14 +55,8 @@ export const serve = (options: ServeHandlerOptions) => {
 
           return url;
         },
-        body: () => {
-          let bodyContent = '{}';
-          if (event.body) {
-            bodyContent = event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString() : event.body;
-          }
-
-          return JSON.parse(bodyContent);
-        },
+        body: () => ({}),
+        rawBody: () => (event.body && event.isBase64Encoded ? Buffer.from(event.body, 'base64') : (event.body ?? '')),
         headers: (key) => event.headers[key],
         queryString: (key) => {
           return event.queryStringParameters?.[key];
