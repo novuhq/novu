@@ -485,7 +485,12 @@ async function readBody(
 ): Promise<{ body: Record<string, unknown>; rawBody?: string | Uint8Array }> {
   if (method !== HttpMethodEnum.POST) return { body: {} };
 
-  const rawBody = await actions.rawBody?.();
+  let rawBody: string | Uint8Array | undefined;
+  try {
+    rawBody = await actions.rawBody?.();
+  } catch {
+    // The runtime could not hand over the bytes (e.g. a middleware read the stream): fall back to `body()`.
+  }
   if (rawBody !== undefined) {
     return { body: parseJsonObject(typeof rawBody === 'string' ? rawBody : decoder.decode(rawBody)), rawBody };
   }
