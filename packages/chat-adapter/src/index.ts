@@ -1,8 +1,9 @@
 import { NovuAdapterImpl } from './adapter.js';
 import type { NovuAdapter, NovuAdapterConfig } from './types.js';
 
+export type { ReceivedRequest, VerifyFailure, VerifyResult } from '@novu/bridge-signature';
+export { verifyNovuSignature } from '@novu/bridge-signature';
 export { getNovuContext } from './novu-context.js';
-export { verifyNovuSignature } from './signature.js';
 
 export type {
   AddReactionPayload,
@@ -43,7 +44,8 @@ export { AgentEvent } from './types.js';
  * Credentials fall back to environment variables when omitted:
  * `NOVU_SECRET_KEY` (`apiKey` + `bridgeSecret`), `NOVU_AGENT_IDENTIFIER`
  * (`agentIdentifier`), `NOVU_API_BASE_URL` (`apiBaseUrl`), and
- * `NOVU_BRIDGE_URL` (`bridgeUrl`). Explicit config always takes precedence.
+ * `NOVU_BRIDGE_URL` (`bridgeUrl`), and `NOVU_REQUIRE_SIGNATURE_V2=true`
+ * (`requireSignatureV2`). Explicit config always takes precedence.
  *
  * @example
  *   import { Chat } from 'chat';
@@ -70,6 +72,7 @@ export function createNovuAdapter(config: Partial<NovuAdapterConfig> = {}): Novu
   const agentIdentifier = config.agentIdentifier ?? env?.NOVU_AGENT_IDENTIFIER;
   const apiBaseUrl = config.apiBaseUrl ?? env?.NOVU_API_BASE_URL;
   const bridgeUrl = config.bridgeUrl ?? env?.NOVU_BRIDGE_URL;
+  const requireSignatureV2 = config.requireSignatureV2 ?? env?.NOVU_REQUIRE_SIGNATURE_V2 === 'true';
 
   if (!apiKey) {
     throw new Error('createNovuAdapter: `apiKey` is required (pass it or set NOVU_SECRET_KEY).');
@@ -88,5 +91,6 @@ export function createNovuAdapter(config: Partial<NovuAdapterConfig> = {}): Novu
     bridgeSecret,
     apiBaseUrl,
     bridgeUrl,
+    requireSignatureV2,
   }) as NovuAdapter;
 }

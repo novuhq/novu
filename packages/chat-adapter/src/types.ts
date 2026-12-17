@@ -38,10 +38,20 @@ export interface NovuAdapterConfig {
    */
   bridgeUrl?: string;
   /**
-   * Maximum age (ms) of a signed bridge request before it is rejected as stale.
+   * How far (ms) a signed bridge request's timestamp may be from now, in the past or the future, before it is
+   * rejected.
    * @default 300000 (5 minutes)
    */
   maxSignatureAgeMs?: number;
+  /**
+   * Refuse requests signed only with the legacy `v1` signature. `v1` covers the timestamp and body but not the
+   * method or URL, so a captured `v1` header can be replayed to another agent or event. Turn this on once your
+   * Novu sends `v2`.
+   *
+   * Falls back to `NOVU_REQUIRE_SIGNATURE_V2=true`.
+   * @default false
+   */
+  requireSignatureV2?: boolean;
   /** Injected fetch implementation (defaults to global `fetch`). Primarily for tests. */
   fetch?: typeof fetch;
 }

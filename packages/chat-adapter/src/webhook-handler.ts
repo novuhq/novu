@@ -1,4 +1,4 @@
-import { getSignatureHeader, verifyNovuSignature } from './signature.js';
+import { NOVU_SIGNATURE_HEADER, verifyNovuSignature } from '@novu/bridge-signature';
 import type { AgentBridgeRequest } from './types.js';
 
 export interface ParseResult {
@@ -6,22 +6,31 @@ export interface ParseResult {
   status: number;
 }
 
+interface SignatureOptions {
+  toleranceMs?: number;
+  requireV2?: boolean;
+}
+
 /**
- * Verifies the HMAC over the *raw* request body, then parses the
- * `AgentBridgeRequest`. Reading the body once via `request.text()` is required —
- * the signature is computed over those exact bytes.
+ * Verifies `novu-signature` over the method, URL and *raw* body, then parses the `AgentBridgeRequest`. The body is
+ * read once with `request.text()`: the signature covers those exact bytes.
  */
 export class WebhookHandler {
   constructor(
     private readonly bridgeSecret: string,
-    private readonly maxAgeMs?: number
+    private readonly options: SignatureOptions = {}
   ) {}
 
   async parseAndVerify(request: Request): Promise<ParseResult> {
-    const signature = getSignatureHeader(request);
     const rawBody = await request.text();
-
-    if (!verifyNovuSignature(signature, rawBody, this.bridgeSecret, { maxAgeMs: this.maxAgeMs })) {
+    const verified = await verifyNovuSignature({
+      header: request.headers.get(NOVU_SIGNATURE_HEADER),
+      secretKeys: [this.bridgeSecret],
+      request: { method: request.method, url: new URL(request.url), body: rawBody },
+      requireV2: this.options.requireV2,
+      toleranceMs: this.options.toleranceMs,
+    });
+    if (!verified.ok) {
       return { request: null, status: 401 };
     }
 

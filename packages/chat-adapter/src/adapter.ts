@@ -108,7 +108,10 @@ export class NovuAdapterImpl implements NovuTypedAdapter {
 
     this.config = config;
     this.userName = `novu-agent-${config.agentIdentifier}`;
-    this.webhookHandler = new WebhookHandler(config.bridgeSecret, config.maxSignatureAgeMs);
+    this.webhookHandler = new WebhookHandler(config.bridgeSecret, {
+      toleranceMs: config.maxSignatureAgeMs,
+      requireV2: config.requireSignatureV2,
+    });
   }
 
   async initialize(chat: ChatInstance): Promise<void> {
