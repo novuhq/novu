@@ -4,7 +4,7 @@ import type { IInitCommandOptions } from '../init';
 export type InitModeOptions = IInitCommandOptions & {
   framework?: boolean;
   onboarding?: boolean;
-  token?: string;
+  dashboardUrl?: string;
   region?: string;
 };
 
@@ -20,14 +20,12 @@ export function resolveInitMode(options: InitModeOptions): InitMode {
     const misplaced = [options.secretKey && '--secret-key', options.template && '--template'].filter(Boolean);
 
     if (misplaced.length > 0) {
-      return { error: `${misplaced.join(' and ')} cannot be used with --onboarding. Pass --token instead.` };
+      return {
+        error: `${misplaced.join(' and ')} cannot be used with --onboarding, which signs in through the dashboard.`,
+      };
     }
 
     return { name: 'onboarding' };
-  }
-
-  if (options.token) {
-    return { error: '--token is for onboarding. Run: novu init --onboarding --token <token>' };
   }
 
   return { name: 'framework' };

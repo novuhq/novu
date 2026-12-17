@@ -13,7 +13,7 @@ describe('novu init modes', () => {
   });
 
   it('signs an agent in with --onboarding', () => {
-    expect(resolveInitMode({ ...base, onboarding: true, token: 'tok' })).toEqual({ name: 'onboarding' });
+    expect(resolveInitMode({ ...base, onboarding: true })).toEqual({ name: 'onboarding' });
   });
 
   it('refuses both modes together', () => {
@@ -25,12 +25,6 @@ describe('novu init modes', () => {
   it('refuses application options with --onboarding', () => {
     expect(resolveInitMode({ ...base, onboarding: true, secretKey: 'sk', template: 'chat-sdk' })).toEqual({
       error: expect.stringContaining('--secret-key and --template cannot be used with --onboarding'),
-    });
-  });
-
-  it('refuses --token without --onboarding, and says what to run', () => {
-    expect(resolveInitMode({ ...base, token: 'tok' })).toEqual({
-      error: expect.stringContaining('novu init --onboarding --token'),
     });
   });
 });

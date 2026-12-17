@@ -1,113 +1,96 @@
-import { ApiAuthSchemeEnum } from '@novu/shared';
+import { CLI_DEVICE_SESSION_NAME_NOVU_CONNECT } from '@novu/shared';
 import { CloudRegionEnum } from '../dev/enums';
 import { resolveRegionUrls } from '../dev/resolve-region-urls';
-import { createNovuAxios, extractNovuApiMessage, unwrapNovuApiData } from '../shared/novu-http';
-import { type AgentTokenClaims, InvalidAgentTokenError, readAgentTokenClaims } from './agent-token';
-
-export const AGENT_TOKEN_ENV = 'NOVU_AGENT_TOKEN';
-
-const NEW_PROMPT_HINT =
-  'Ask the user to copy a new onboarding prompt from the Novu dashboard, then run this command again.';
+import { browserDeviceAuth } from '../wizard/auth/device-auth';
 
 export type SetupCommandOptions = {
-  token?: string;
   apiUrl?: string;
+  dashboardUrl?: string;
   region?: string;
 };
 
-/** What later commands need to act with the token: where to send it, and until when it works. */
-export type AgentSession = {
-  token: string;
+/** What the dashboard hands back once the member approves: the environment's secret key and where it belongs. */
+export type ApprovedSignIn = {
+  secretKey: string;
+  environmentId: string;
+  environmentName?: string | null;
+  organizationId?: string | null;
+};
+
+/** What later commands need to act in the environment. Kept in the CLI config, never printed. */
+export type OnboardingSession = {
+  secretKey: string;
   apiUrl: string;
-  organizationId: string;
   environmentId: string;
   environmentName?: string;
-  expiresAt: string;
+  organizationId?: string;
 };
 
 export type SetupDeps = {
-  /** Reads the environment the token acts in. Rejects with `SetupApiError` when the API refuses it. */
-  fetchEnvironment: (input: { apiUrl: string; token: string }) => Promise<{ _id: string; name?: string }>;
-  saveSession: (session: AgentSession) => void;
-  now: () => Date;
+  /**
+   * Starts a sign-in the member approves in the dashboard and resolves once they did. `onApprovalUrl` gets the
+   * link to approve at, before the wait starts. Rejects when the approval expires or the API can't be reached.
+   */
+  signIn: (input: {
+    apiUrl: string;
+    dashboardUrl: string;
+    region: CloudRegionEnum;
+    onApprovalUrl: (url: string) => void;
+  }) => Promise<ApprovedSignIn>;
+  saveSession: (session: OnboardingSession) => void;
+  /** Lines go out as they happen, because the approval link has to be read before the wait ends. */
+  print: (line: string) => void;
   env: Record<string, string | undefined>;
 };
-
-export class SetupApiError extends Error {
-  constructor(
-    message: string,
-    readonly status?: number
-  ) {
-    super(message);
-  }
-}
 
 /** A failure the agent can act on: `message` says what went wrong and what to do next. */
 export class SetupError extends Error {}
 
-export type SetupResult = { session: AgentSession; lines: string[] };
-
 /**
- * The first command a coding agent runs from the setup prompt. It checks the token the prompt carries against
- * the API, keeps it for the commands that follow, and says what the agent is now signed in to. It never asks
- * a question, so it works where nobody is at the keyboard.
+ * The first command a coding agent runs from the onboarding prompt. It signs in the same way `novu connect`
+ * does: the member approves in the dashboard, and the CLI receives the secret key of their Development
+ * environment. It never reads from the keyboard; the only thing it needs from a person is that approval.
  */
-export async function runSetup(options: SetupCommandOptions, deps: SetupDeps): Promise<SetupResult> {
-  const token = (options.token ?? deps.env[AGENT_TOKEN_ENV])?.trim();
-  if (!token) {
-    throw new SetupError(`No token given. Pass --token <token> or set ${AGENT_TOKEN_ENV}. ${NEW_PROMPT_HINT}`);
-  }
+export async function runSetup(options: SetupCommandOptions, deps: SetupDeps): Promise<OnboardingSession> {
+  const { region, apiUrl, dashboardUrl } = resolveUrls(options, deps.env);
 
-  let claims: AgentTokenClaims;
+  let approved: ApprovedSignIn;
   try {
-    claims = readAgentTokenClaims(token);
+    approved = await deps.signIn({
+      apiUrl,
+      dashboardUrl,
+      region,
+      onApprovalUrl: (url) => {
+        deps.print('Waiting for approval in the Novu dashboard.');
+        deps.print(`Ask the user to open this link and approve, if their browser did not open it: ${url}`);
+      },
+    });
   } catch (error) {
-    if (error instanceof InvalidAgentTokenError) {
-      throw new SetupError(`${error.message} ${NEW_PROMPT_HINT}`);
-    }
-    throw error;
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new SetupError(`${reason} Run this command again to get a new approval link.`);
   }
 
-  if (claims.expiresAt.getTime() <= deps.now().getTime()) {
-    throw new SetupError(`The token expired at ${claims.expiresAt.toISOString()}. ${NEW_PROMPT_HINT}`);
-  }
-
-  const apiUrl = resolveApiUrl(options, deps.env);
-
-  let environment: { _id: string; name?: string };
-  try {
-    environment = await deps.fetchEnvironment({ apiUrl, token });
-  } catch (error) {
-    if (error instanceof SetupApiError && (error.status === 401 || error.status === 403)) {
-      throw new SetupError(`Novu did not accept the token (${error.message}). ${NEW_PROMPT_HINT}`);
-    }
-    throw new SetupError(error instanceof Error ? error.message : String(error));
-  }
-
-  const session: AgentSession = {
-    token,
+  const session: OnboardingSession = {
+    secretKey: approved.secretKey,
     apiUrl,
-    organizationId: claims.organizationId,
-    environmentId: environment._id,
-    environmentName: environment.name,
-    expiresAt: claims.expiresAt.toISOString(),
+    environmentId: approved.environmentId,
+    ...(approved.environmentName ? { environmentName: approved.environmentName } : {}),
+    ...(approved.organizationId ? { organizationId: approved.organizationId } : {}),
   };
   deps.saveSession(session);
 
-  return {
-    session,
-    lines: [
-      'Signed in to Novu.',
-      `Environment: ${environment.name ?? 'Development'} (${environment._id})`,
-      `Organization: ${claims.organizationId}`,
-      `API: ${apiUrl}`,
-      `Access ends: ${session.expiresAt}`,
-      'Next: continue with the next step of your onboarding prompt.',
-    ],
-  };
+  deps.print('Signed in to Novu.');
+  deps.print(`Environment: ${session.environmentName ?? 'Development'} (${session.environmentId})`);
+  if (session.organizationId) {
+    deps.print(`Organization: ${session.organizationId}`);
+  }
+  deps.print(`API: ${apiUrl}`);
+  deps.print('Next: continue with the next step of your onboarding prompt.');
+
+  return session;
 }
 
-function resolveApiUrl(options: SetupCommandOptions, env: Record<string, string | undefined>): string {
+function resolveUrls(options: SetupCommandOptions, env: Record<string, string | undefined>) {
   const region = options.region?.trim().toLowerCase() || CloudRegionEnum.US;
   if (!Object.values(CloudRegionEnum).includes(region as CloudRegionEnum)) {
     throw new SetupError(
@@ -115,36 +98,29 @@ function resolveApiUrl(options: SetupCommandOptions, env: Record<string, string 
     );
   }
 
-  return resolveRegionUrls(region as CloudRegionEnum, { apiUrl: options.apiUrl ?? env.NOVU_API_URL }).apiUrl;
-}
-
-export async function fetchAgentEnvironment(input: {
-  apiUrl: string;
-  token: string;
-}): Promise<{ _id: string; name?: string }> {
-  const client = createNovuAxios({
-    apiUrl: input.apiUrl,
-    headers: { Authorization: `${ApiAuthSchemeEnum.AGENT} ${input.token}` },
-    timeoutMs: 30_000,
+  const urls = resolveRegionUrls(region as CloudRegionEnum, {
+    apiUrl: options.apiUrl ?? env.NOVU_API_URL,
+    dashboardUrl: options.dashboardUrl,
   });
 
-  let response: { status: number; data: unknown };
-  try {
-    response = await client.get('/v1/environments/me', { validateStatus: () => true });
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new SetupApiError(`Could not reach the Novu API at ${input.apiUrl}: ${reason}`);
-  }
-
-  if (response.status >= 400) {
-    const message = extractNovuApiMessage(response.data) ?? `status ${response.status}`;
-    throw new SetupApiError(
-      response.status === 401 || response.status === 403
-        ? message
-        : `The Novu API at ${input.apiUrl} answered ${response.status}: ${message}`,
-      response.status
-    );
-  }
-
-  return unwrapNovuApiData<{ _id: string; name?: string }>(response.data);
+  return { region: region as CloudRegionEnum, apiUrl: urls.apiUrl, dashboardUrl: urls.dashboardUrl };
 }
+
+/** The dashboard approval `novu connect` uses, reporting the link once instead of drawing a spinner. */
+export const signInThroughDashboard: SetupDeps['signIn'] = async (input) => {
+  let reported = false;
+
+  return await browserDeviceAuth({
+    apiUrl: input.apiUrl,
+    dashboardUrl: input.dashboardUrl,
+    region: input.region,
+    name: CLI_DEVICE_SESSION_NAME_NOVU_CONNECT,
+    onStatus: () => {},
+    onDashboardUrl: (url) => {
+      if (url && !reported) {
+        reported = true;
+        input.onApprovalUrl(url);
+      }
+    },
+  });
+};

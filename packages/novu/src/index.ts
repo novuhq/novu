@@ -367,7 +367,7 @@ program
   .option('--framework', 'Create a new Novu application from a template (the default mode)')
   .option(
     '--onboarding',
-    'Sign a coding agent in with the token from the onboarding prompt (never asks a question). Requires --token or NOVU_AGENT_TOKEN'
+    'Sign a coding agent in for onboarding: prints a link the user approves in the Novu dashboard, then waits for it'
   )
   .option(
     '-s, --secret-key <secret-key>',
@@ -375,7 +375,7 @@ program
   )
   .option('-a, --api-url <url>', 'The Novu Cloud API URL', 'https://api.novu.co')
   .option('-t, --template <name>', 'With --framework: the template to use (notifications or chat-sdk)')
-  .option('--token <token>', 'With --onboarding: the token from the onboarding prompt (or set NOVU_AGENT_TOKEN)')
+  .option('--dashboard-url <url>', 'With --onboarding: override the Novu dashboard URL (default follows --region)')
   .option(
     '--region <region>',
     `With --onboarding: Novu region (${Object.values(CloudRegionEnum).join(' | ')})`,
@@ -392,7 +392,7 @@ program
       // `--api-url` has a default for the framework mode; here an unset one follows `--region` instead.
       const apiUrl = command.getOptionValueSource('apiUrl') === 'default' ? undefined : options.apiUrl;
 
-      await setupCommand({ token: options.token, region: options.region, apiUrl }, config);
+      await setupCommand({ region: options.region, apiUrl, dashboardUrl: options.dashboardUrl }, config);
 
       return;
     }

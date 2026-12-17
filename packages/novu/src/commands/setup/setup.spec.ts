@@ -1,159 +1,117 @@
 import { describe, expect, it, vi } from 'vitest';
+import { CloudRegionEnum } from '../dev/enums';
+import { type OnboardingSession, runSetup, type SetupDeps, SetupError } from './setup';
 
-import { type AgentSession, runSetup, SetupApiError, type SetupDeps, SetupError } from './setup';
+const APPROVED = {
+  secretKey: 'sk_test_secret',
+  environmentId: 'env_dev_123',
+  environmentName: 'Development',
+  organizationId: 'org_1',
+};
 
-const NOW = new Date('2026-12-16T12:00:00.000Z');
-const EXPIRES_AT = new Date('2026-12-16T13:00:00.000Z');
+function makeDeps(overrides: Partial<SetupDeps> = {}) {
+  const lines: string[] = [];
+  const saved: OnboardingSession[] = [];
+  const signIn = vi.fn<SetupDeps['signIn']>(async (input) => {
+    input.onApprovalUrl('https://dashboard.novu.co/cli/auth?device_code=abc');
 
-function token(claims: Record<string, unknown> = {}) {
-  const payload = {
-    sub: 'user_1',
-    organizationId: 'org_1',
-    environmentId: 'env_dev',
-    exp: EXPIRES_AT.getTime() / 1000,
-    ...claims,
+    return APPROVED;
+  });
+  const deps: SetupDeps = {
+    signIn,
+    saveSession: (session) => saved.push(session),
+    print: (line) => lines.push(line),
+    env: {},
+    ...overrides,
   };
 
-  return `header.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.signature`;
-}
-
-function deps(overrides: Partial<SetupDeps> = {}) {
-  const saved: AgentSession[] = [];
-  const fetchEnvironment = vi.fn<SetupDeps['fetchEnvironment']>(async () => ({ _id: 'env_dev', name: 'Development' }));
-
-  return {
-    saved,
-    fetchEnvironment,
-    deps: {
-      fetchEnvironment,
-      saveSession: (session: AgentSession) => saved.push(session),
-      now: () => NOW,
-      env: {},
-      ...overrides,
-    } as SetupDeps,
-  };
-}
-
-async function failure(promise: Promise<unknown>): Promise<Error> {
-  try {
-    await promise;
-  } catch (error) {
-    return error as Error;
-  }
-
-  throw new Error('Expected the command to fail');
+  return { deps, lines, saved, signIn };
 }
 
 describe('novu init --onboarding', () => {
-  it('checks the token with the API, keeps the session and says what the agent is signed in to', async () => {
-    const { deps: d, saved, fetchEnvironment } = deps();
-    const accessToken = token();
+  it('prints the approval link before it waits, then says what it signed in to', async () => {
+    const { deps, lines } = makeDeps();
 
-    const result = await runSetup({ token: accessToken }, d);
+    await runSetup({}, deps);
 
-    expect(fetchEnvironment).toHaveBeenCalledWith({ apiUrl: 'https://api.novu.co', token: accessToken });
+    const linkLine = lines.findIndex((line) => line.includes('https://dashboard.novu.co/cli/auth?device_code=abc'));
+    const signedInLine = lines.indexOf('Signed in to Novu.');
+    expect(linkLine).toBeGreaterThanOrEqual(0);
+    expect(signedInLine).toBeGreaterThan(linkLine);
+    expect(lines).toContain('Environment: Development (env_dev_123)');
+    expect(lines).toContain('Organization: org_1');
+    expect(lines).toContain('API: https://api.novu.co');
+  });
+
+  it('never prints the secret key', async () => {
+    const { deps, lines } = makeDeps();
+
+    await runSetup({}, deps);
+
+    expect(lines.join('\n')).not.toContain(APPROVED.secretKey);
+  });
+
+  it('keeps the session for the commands that follow', async () => {
+    const { deps, saved } = makeDeps();
+
+    await runSetup({}, deps);
+
     expect(saved).toEqual([
       {
-        token: accessToken,
+        secretKey: 'sk_test_secret',
         apiUrl: 'https://api.novu.co',
-        organizationId: 'org_1',
-        environmentId: 'env_dev',
+        environmentId: 'env_dev_123',
         environmentName: 'Development',
-        expiresAt: EXPIRES_AT.toISOString(),
+        organizationId: 'org_1',
       },
     ]);
-    expect(result.lines[0]).toBe('Signed in to Novu.');
-    expect(result.lines).toContain('Environment: Development (env_dev)');
-    expect(result.lines).toContain(`Access ends: ${EXPIRES_AT.toISOString()}`);
   });
 
-  it('never prints the token', async () => {
-    const { deps: d } = deps();
-    const accessToken = token();
+  it('signs in against the region it was given', async () => {
+    const { deps, signIn } = makeDeps();
 
-    const result = await runSetup({ token: accessToken }, d);
+    await runSetup({ region: 'eu' }, deps);
 
-    expect(result.lines.join('\n')).not.toContain(accessToken);
-  });
-
-  it('takes the token from NOVU_AGENT_TOKEN when no flag is given, and the flag wins over it', async () => {
-    const fromEnv = token({ organizationId: 'org_env' });
-    const fromFlag = token({ organizationId: 'org_flag' });
-
-    const envOnly = deps({ env: { NOVU_AGENT_TOKEN: fromEnv } });
-    expect((await runSetup({}, envOnly.deps)).session.organizationId).toBe('org_env');
-
-    const both = deps({ env: { NOVU_AGENT_TOKEN: fromEnv } });
-    expect((await runSetup({ token: fromFlag }, both.deps)).session.organizationId).toBe('org_flag');
-  });
-
-  it('follows the region, and an API URL override wins over it', async () => {
-    const eu = deps();
-    await runSetup({ token: token(), region: 'eu' }, eu.deps);
-    expect(eu.fetchEnvironment).toHaveBeenCalledWith(expect.objectContaining({ apiUrl: 'https://eu.api.novu.co' }));
-
-    const override = deps();
-    await runSetup({ token: token(), region: 'eu', apiUrl: 'http://localhost:3000/' }, override.deps);
-    expect(override.fetchEnvironment).toHaveBeenCalledWith(
-      expect.objectContaining({ apiUrl: 'http://localhost:3000' })
+    expect(signIn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        region: CloudRegionEnum.EU,
+        apiUrl: 'https://eu.api.novu.co',
+        dashboardUrl: 'https://eu.dashboard.novu.co',
+      })
     );
   });
 
-  it('fails without calling the API when no token is given', async () => {
-    const { deps: d, fetchEnvironment, saved } = deps();
-
-    const error = await failure(runSetup({}, d));
-
-    expect(error).toBeInstanceOf(SetupError);
-    expect(error.message).toContain('No token given');
-    expect(error.message).toContain('copy a new onboarding prompt');
-    expect(fetchEnvironment).not.toHaveBeenCalled();
-    expect(saved).toEqual([]);
-  });
-
-  it('fails without calling the API when the token is malformed or already expired', async () => {
-    const malformed = deps();
-    expect((await failure(runSetup({ token: 'not-a-token' }, malformed.deps))).message).toContain(
-      'not in the expected format'
+  it('lets --api-url, NOVU_API_URL and --dashboard-url override the region', async () => {
+    const fromFlags = makeDeps();
+    await runSetup({ apiUrl: 'http://localhost:3000/', dashboardUrl: 'http://localhost:4201' }, fromFlags.deps);
+    expect(fromFlags.signIn).toHaveBeenCalledWith(
+      expect.objectContaining({ apiUrl: 'http://localhost:3000', dashboardUrl: 'http://localhost:4201' })
     );
-    expect(malformed.fetchEnvironment).not.toHaveBeenCalled();
 
-    const expired = deps();
-    const error = await failure(runSetup({ token: token({ exp: NOW.getTime() / 1000 - 1 }) }, expired.deps));
-    expect(error.message).toContain('expired at');
-    expect(expired.fetchEnvironment).not.toHaveBeenCalled();
+    const fromEnv = makeDeps({ env: { NOVU_API_URL: 'http://api.internal' } });
+    await runSetup({}, fromEnv.deps);
+    expect(fromEnv.signIn).toHaveBeenCalledWith(expect.objectContaining({ apiUrl: 'http://api.internal' }));
   });
 
-  it('tells the agent to get a new prompt when the API refuses the token, and keeps nothing', async () => {
-    const { deps: d, saved } = deps({
-      fetchEnvironment: vi.fn(async () => {
-        throw new SetupApiError('Unauthorized', 401);
-      }),
+  it('refuses an unknown region before it contacts anything', async () => {
+    const { deps, signIn } = makeDeps();
+
+    await expect(runSetup({ region: 'mars' }, deps)).rejects.toThrow(/Unknown region "mars"/);
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it('says to run again when the approval expires, and saves nothing', async () => {
+    const { deps, saved } = makeDeps({
+      signIn: async () => {
+        throw new Error('Authorization session expired. Please try again.');
+      },
     });
 
-    const error = await failure(runSetup({ token: token() }, d));
+    const error = await runSetup({}, deps).catch((caught) => caught);
 
     expect(error).toBeInstanceOf(SetupError);
-    expect(error.message).toContain('did not accept the token');
-    expect(error.message).toContain('copy a new onboarding prompt');
+    expect(error.message).toContain('Authorization session expired');
+    expect(error.message).toContain('Run this command again');
     expect(saved).toEqual([]);
-  });
-
-  it('reports an unreachable API as it is, without blaming the token', async () => {
-    const { deps: d } = deps({
-      fetchEnvironment: vi.fn(async () => {
-        throw new SetupApiError('Could not reach the Novu API at https://api.novu.co: timeout');
-      }),
-    });
-
-    const error = await failure(runSetup({ token: token() }, d));
-
-    expect(error.message).toBe('Could not reach the Novu API at https://api.novu.co: timeout');
-  });
-
-  it('refuses an unknown region', async () => {
-    const { deps: d } = deps();
-
-    expect((await failure(runSetup({ token: token(), region: 'mars' }, d))).message).toContain('Unknown region');
   });
 });
