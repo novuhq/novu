@@ -1,4 +1,5 @@
 import http from 'node:http';
+import type { ServeHandlerOptions } from '@novu/framework';
 import { Client, serve } from '@novu/framework/express';
 import express from 'express';
 
@@ -13,7 +14,7 @@ export class TestBridgeServer {
     this.port = port;
   }
 
-  private log(level: 'info' | 'error' | 'warn', message: string, ...args: any[]) {
+  private log(level: 'info' | 'error' | 'warn', message: string, ...args: unknown[]) {
     // console[level](`[BridgeServer] ${message}`, ...args);
   }
 
@@ -21,7 +22,7 @@ export class TestBridgeServer {
     return `http://0.0.0.0:${this.port}`;
   }
 
-  async start(options) {
+  async start(options: Pick<ServeHandlerOptions, 'workflows' | 'agents'>) {
     if (this.isServerRunning) {
       await this.stop();
     }
@@ -69,7 +70,7 @@ export class TestBridgeServer {
     });
 
     // Serve Novu workflows
-    this.server.use(serve({ client: this.client, workflows: options.workflows }));
+    this.server.use(serve({ client: this.client, workflows: options.workflows, agents: options.agents }));
 
     return new Promise<void>((resolve, reject) => {
       this.app = this.server.listen(this.port, () => {
