@@ -1,22 +1,30 @@
 import { Injectable } from '@nestjs/common';
-import { AgentEntity } from '@novu/dal';
 import { UserSessionData } from '@novu/shared';
 import { diff } from 'deep-object-diff';
 
+import { AgentChannelSyncPlanner } from '../../../../agents/management/usecases/sync-agent-to-environment/agent-channel-sync-planner';
 import { IResourceDiff } from '../../../types/sync.types';
 import { IBaseComparator } from '../base/interfaces/base-comparator.interface';
+import { SyncableAgent } from './agent-repository.adapter';
 
-type AgentSnapshot = Pick<AgentEntity, 'name' | 'description' | 'behavior'>;
+type AgentSnapshot = Pick<SyncableAgent, 'name' | 'description' | 'behavior'> & { channels: string[] };
 
-function toSnapshot(agent: AgentEntity): AgentSnapshot {
-  return { name: agent.name, description: agent.description, behavior: agent.behavior };
+function toSnapshot(agent: SyncableAgent, channels: SyncableAgent['channels']): AgentSnapshot {
+  return {
+    name: agent.name,
+    description: agent.description,
+    behavior: agent.behavior,
+    channels: channels.map((channel) => channel.identifier).sort(),
+  };
 }
 
 @Injectable()
-export class AgentComparatorAdapter implements IBaseComparator<AgentEntity> {
+export class AgentComparatorAdapter implements IBaseComparator<SyncableAgent> {
+  constructor(private readonly channelSyncPlanner: AgentChannelSyncPlanner) {}
+
   async compareResources(
-    sourceResource: AgentEntity,
-    targetResource: AgentEntity,
+    sourceResource: SyncableAgent,
+    targetResource: SyncableAgent,
     _: UserSessionData
   ): Promise<{
     resourceChanges: {
@@ -25,8 +33,14 @@ export class AgentComparatorAdapter implements IBaseComparator<AgentEntity> {
     } | null;
     otherDiffs?: IResourceDiff[];
   }> {
-    const sourceSnapshot = toSnapshot(sourceResource);
-    const targetSnapshot = toSnapshot(targetResource);
+    const { managedTargetChannels } = await this.channelSyncPlanner.plan({
+      sourceChannels: sourceResource.channels,
+      targetChannels: targetResource.channels,
+      sourceEnvironmentId: sourceResource._environmentId,
+      organizationId: sourceResource._organizationId,
+    });
+    const sourceSnapshot = toSnapshot(sourceResource, sourceResource.channels);
+    const targetSnapshot = toSnapshot(targetResource, managedTargetChannels);
     const differences = diff(targetSnapshot, sourceSnapshot);
 
     if (Object.keys(differences).length === 0) {

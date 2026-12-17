@@ -133,6 +133,7 @@ export function useLinkAgentIntegration({
         await queryClient.invalidateQueries({
           queryKey: getAgentDetailQueryKey(environmentId, agentIdentifier),
         });
+        await queryClient.invalidateQueries({ queryKey: [QueryKeys.diffEnvironments] });
       };
 
       const trackLink = (
