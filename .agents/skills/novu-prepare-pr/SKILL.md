@@ -59,8 +59,6 @@ Check the diff against "Sensitive spots" and "Hot path" in the root `AGENTS.md`,
 - Destructive upstream ops (delete/archive) guarded or skipped for demo/shared providers
 - Quota and usage counters scoped per tenant/environment
 
-Name each sensitive spot the diff touches in the PR body (step 6).
-
 If P0 cross-tenant risk is found: fix + add e2e coverage before opening/updating PR.
 
 ### 4. Local validation
@@ -77,7 +75,7 @@ If the Linear ticket or its spec says how to validate the change, run those chec
 | Crosses services (API → worker → provider, email) | Load [verify-in-box](../verify-in-box/SKILL.md) and drive the change on the box                        |
 
 
-Report failures; fix before push when deterministic. Keep each check and what it showed for step 6.
+Report failures; fix before push when deterministic.
 
 ### 5. Commit hygiene
 
@@ -89,16 +87,11 @@ Report failures; fix before push when deterministic. Keep each check and what it
 
 ### 6. Open or update PR
 
-Read `.cursor/rules/pullrequest.mdc` before creating.
+Write the title and body with the [novu-pr](../novu-pr/SKILL.md) skill. It also covers the Linear ticket and the enterprise PR.
 
-- Base branch: `**next`**
-- Title: `type(scope): Description fixes NV-XXX`
+- Base branch: `next`
 - Ready for review — not draft
-- Body: template sections, what/why, Mermaid for non-trivial architecture, and the sensitive spots touched (step 3)
-- "How was this verified?": each check from step 4 and what it showed (command, spec file, screenshot, or box address and applied commit)
-- Link Linear ticket; create ticket first if missing
 - Use `gh pr create` / update existing PR — do not push unless user asked
-- Enterprise submodule changed → open both PRs and cross-link the bodies (see [enterprise-submodule](../enterprise-submodule/SKILL.md))
 
 If branch diverged from `next`: fetch origin, merge/rebase, resolve simple conflicts preserving both intents; report complicated intent conflicts.
 
@@ -142,6 +135,7 @@ Optional: load **babysit** skill when user asks to keep iterating until merge-re
 ## Related skills
 
 - [run-api-e2e-tests](../run-api-e2e-tests/SKILL.md) — focused API e2e runs
+- [novu-pr](../novu-pr/SKILL.md) — PR title and description
 - [verify-in-box](../verify-in-box/SKILL.md) — end-to-end proof on the Novu Box
 - `thermo-nuclear-code-quality-review` — pre-PR quality audit
 - `deslop` — remove AI slop from branch diff

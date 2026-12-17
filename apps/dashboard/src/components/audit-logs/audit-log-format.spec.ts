@@ -180,6 +180,8 @@ describe('audit log format', () => {
     expect(formatAuditDetailLabel('sessionId')).toBe('Session');
     expect(formatAuditDetailLabel('previousDefaultLayout')).toBe('Previous default layout');
     expect(formatAuditDetailLabel('replacedKeys')).toBe('Replaced keys');
+    expect(formatAuditDetailLabel('publishedCount')).toBe('Published items');
+    expect(formatAuditDetailLabel('moreCount')).toBe('Not listed');
     expect(formatAuditDetailLabel('endpointUrl')).toBe('Endpoint URL');
     expect(formatAuditDetailLabel('display_phone_number')).toBe('Display phone number');
   });
@@ -188,6 +190,14 @@ describe('audit log format', () => {
     expect(formatAuditDetailValue('published', ['Welcome email', 'Password reset', 'and 4 more'])).toEqual([
       'Welcome email, Password reset, and 4 more',
     ]);
+    expect(
+      formatAuditDetailValue('published', [
+        { type: 'workflow', id: 'wf-1', identifier: 'payment-failed', name: 'Payment Failed', action: 'updated' },
+        { type: 'layout', id: 'layout-1', identifier: 'brand', name: 'Brand', action: 'created' },
+        { type: 'agent', identifier: 'support-bot', name: 'Support bot', action: 'deleted' },
+      ])
+    ).toEqual(['Workflow updated: Payment Failed', 'Layout created: Brand', 'Agent deleted: Support bot']);
+    expect(formatAuditDetailValue('fromEnvironment', { id: 'env-dev', name: 'Development' })).toEqual(['Development']);
     expect(formatAuditDetailValue('duplicatedFrom', { id: 'wf-1', name: 'Welcome' })).toEqual(['Welcome']);
     expect(formatAuditDetailValue('limits', { region: 'eu-central-1', retries: 3, strict: true })).toEqual([
       'Region: eu-central-1',

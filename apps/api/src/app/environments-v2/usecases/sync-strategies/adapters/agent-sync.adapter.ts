@@ -12,8 +12,8 @@ import { IBaseSyncService } from '../base/interfaces/base-sync.interface';
 export class AgentSyncAdapter implements IBaseSyncService<AgentEntity> {
   constructor(private readonly syncAgentToEnvironment: SyncAgentToEnvironment) {}
 
-  async syncResourceToTarget(context: ISyncContext, resource: AgentEntity): Promise<void> {
-    await this.syncAgentToEnvironment.execute(
+  async syncResourceToTarget(context: ISyncContext, resource: AgentEntity): Promise<string> {
+    return this.syncAgentToEnvironment.execute(
       SyncAgentToEnvironmentCommand.create({
         agentIdentifier: resource.identifier,
         environmentId: context.sourceEnvironmentId,

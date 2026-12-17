@@ -334,7 +334,7 @@ function changedFields(event: IAuditEvent): string {
   return more > 0 ? `${shown}, +${more} more` : shown;
 }
 
-/** A detail's value, one line per key for an object. */
+/** A detail's value, one line per key for an object or per item a publish changed. */
 function DetailValue({ lines }: { lines: string[] }) {
   if (lines.length === 1) {
     return <>{lines[0]}</>;
@@ -342,8 +342,9 @@ function DetailValue({ lines }: { lines: string[] }) {
 
   return (
     <span className="flex min-w-0 flex-col">
-      {lines.map((line) => (
-        <span key={line}>{line}</span>
+      {/* Lines can repeat, as two published workflows with the same name do, so each is keyed by its place. */}
+      {lines.map((line, index) => (
+        <span key={index}>{line}</span>
       ))}
     </span>
   );

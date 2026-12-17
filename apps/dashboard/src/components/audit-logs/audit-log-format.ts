@@ -336,6 +336,8 @@ const DETAIL_LABELS: Record<string, string> = {
   previousPrimary: 'Replaced',
   replacedKeys: 'Replaced keys',
   published: 'Published',
+  publishedCount: 'Published items',
+  moreCount: 'Not listed',
   fromEnvironment: 'From environment',
   role: 'Role',
   runtime: 'Runtime',
@@ -390,6 +392,11 @@ export function formatAuditDetailValue(key: string, value: unknown): string[] {
     return [inlineDetail(Object.values(value))];
   }
 
+  // What a publish changed, one line each, such as "Workflow updated: Payment Failed".
+  if (key === 'published' && Array.isArray(value) && value.some(isPublishedItem)) {
+    return value.map((item) => (isPublishedItem(item) ? publishedItemLine(item) : inlineDetail(item)));
+  }
+
   if (isPlainObject(value) && !isNamed(value)) {
     return Object.entries(value).map(
       ([childKey, child]) => `${formatAuditDetailLabel(childKey)}: ${inlineDetail(child)}`
@@ -437,6 +444,23 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 /** A thing the log names, such as `{ id, name }`: shown by its name. */
 function isNamed(value: Record<string, unknown>): value is Record<string, unknown> & { name: string } {
   return typeof value.name === 'string' && value.name !== '';
+}
+
+type PublishedItem = { type: string; name: string; action: string };
+
+/** A resource a publish changed, as `environment.published` lists it: `{ type, id, identifier, name, action }`. */
+function isPublishedItem(value: unknown): value is PublishedItem {
+  return (
+    isPlainObject(value) &&
+    typeof value.type === 'string' &&
+    typeof value.action === 'string' &&
+    typeof value.name === 'string'
+  );
+}
+
+/** A resource a publish changed, as the drawer lists it: "Workflow updated: Payment Failed". */
+function publishedItemLine(item: PublishedItem): string {
+  return `${formatAuditAction(`${item.type}.${item.action}`)}: ${item.name}`;
 }
 
 /**
@@ -506,6 +530,13 @@ function detailText(event: SentenceEvent, key: string): string | undefined {
   return typeof value === 'string' && value ? value : undefined;
 }
 
+/** A detail that names something, as `{ id, name }` or, as events recorded before it named ids, by name alone. */
+function detailName(event: SentenceEvent, key: string): string | undefined {
+  const value = event.details?.[key];
+
+  return isPlainObject(value) && isNamed(value) ? value.name : detailText(event, key);
+}
+
 /** Whether the person changed is the one who made the change, as when a member leaves or joins by themselves. */
 function isActorTheResource(event: SentenceEvent): boolean {
   return Boolean(event.actor?.id) && event.actor?.id === event.resource.id;
@@ -568,7 +599,7 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
   }),
   // Recorded in the environment it went to; a publish that failed partway says so.
   [AuditActionEnum.WORKFLOW_PUBLISHED]: (event, name) => {
-    const from = detailText(event, 'fromEnvironment');
+    const from = detailName(event, 'fromEnvironment');
     const to = event.environment?.name;
     const route = [from ? `from ${from}` : undefined, to ? `to ${to}` : undefined].filter(Boolean).join(' ');
 
@@ -624,7 +655,7 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
     return locale ? { verb: 'changed the default locale to', object: locale } : { verb: 'changed the default locale' };
   },
   [AuditActionEnum.ENVIRONMENT_PUBLISHED]: (event, name) => {
-    const from = detailText(event, 'fromEnvironment');
+    const from = detailName(event, 'fromEnvironment');
 
     return from
       ? { verb: 'published changes from', object: from, suffix: `to ${name}` }

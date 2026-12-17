@@ -31,7 +31,6 @@ import {
   QueuesModule,
   RequestLogRepository,
   SafeOutboundHttpService,
-  StepRunRepository,
   StepRunV2Repository,
   StepRunV2Writer,
   SubscriberTokensRequirement,
@@ -39,7 +38,6 @@ import {
   TraceLogRepository,
   TraceRollupRepository,
   WorkflowRunCountRepository,
-  WorkflowRunRepository,
 } from '@novu/application-generic';
 import {
   AgentIntegrationRepository,
@@ -173,9 +171,7 @@ const ANALYTICS_PROVIDERS = [
   // Repositories
   requestLogRepository,
   TraceLogRepository,
-  StepRunRepository,
   StepRunV2Repository,
-  WorkflowRunRepository,
   WorkflowRunCountRepository,
   TraceRollupRepository,
   DeliveryTrendCountsRepository,
