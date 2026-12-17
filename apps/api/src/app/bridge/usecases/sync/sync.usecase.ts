@@ -27,13 +27,7 @@ import {
   NotificationTemplateEntity,
   NotificationTemplateRepository,
 } from '@novu/dal';
-import {
-  DiscoverAgentOutput,
-  DiscoverOutput,
-  DiscoverStepOutput,
-  DiscoverWorkflowOutput,
-  GetActionEnum,
-} from '@novu/framework/internal';
+import { DiscoverOutput, DiscoverStepOutput, DiscoverWorkflowOutput, GetActionEnum } from '@novu/framework/internal';
 import {
   AuditActionEnum,
   ResourceOriginEnum,
@@ -48,6 +42,7 @@ import { isEqual } from 'es-toolkit';
 import { environmentResource } from '../../../environments-v1/usecases/environment-audit';
 import { DeleteWorkflowCommand } from '../../../workflows-v1/usecases/delete-workflow/delete-workflow.command';
 import { DeleteWorkflowUseCase } from '../../../workflows-v1/usecases/delete-workflow/delete-workflow.usecase';
+import { SyncedAgentDto } from '../../dtos/sync-bridge-response.dto';
 import {
   buildDiscoveredWorkflowRawData,
   getDiscoveredWorkflowActive,
@@ -60,7 +55,7 @@ import { SyncCommand } from './sync.command';
 
 export interface SyncResult {
   workflows: NotificationTemplateEntity[];
-  agents: DiscoverAgentOutput[];
+  agents: SyncedAgentDto[];
 }
 
 interface BridgeSyncBuildContext {
@@ -91,6 +86,7 @@ export class Sync {
 
     const environment = await this.findEnvironment(command);
     const discover = await this.executeDiscover(command);
+    const agents = toSyncedAgents(discover.agents);
     this.sendAnalytics(command, environment, discover);
     const persistedWorkflowsInBridge = await this.processWorkflows(command, discover.workflows);
 
@@ -99,7 +95,7 @@ export class Sync {
 
     return {
       workflows: persistedWorkflowsInBridge,
-      agents: (discover.agents ?? []).map(({ agentId }) => ({ agentId })),
+      agents,
     };
   }
 
@@ -557,4 +553,15 @@ export class Sync {
     // biome-ignore lint/suspicious/noExplicitAny: bridge discover payloads include fields that are not modeled yet
     return param as any;
   }
+}
+
+// The bridge is untrusted and older frameworks report no agents: keep only well-formed ids.
+function toSyncedAgents(agents: unknown): SyncedAgentDto[] {
+  if (!Array.isArray(agents)) {
+    return [];
+  }
+
+  return agents.flatMap((agent) =>
+    typeof agent?.agentId === 'string' && agent.agentId ? [{ agentId: agent.agentId }] : []
+  );
 }
