@@ -21,8 +21,7 @@ export type UserSessionData = {
     | ApiAuthSchemeEnum.API_KEY
     | ApiAuthSchemeEnum.KEYLESS
     | ApiAuthSchemeEnum.OAUTH2
-    | ApiAuthSchemeEnum.INTERNAL
-    | ApiAuthSchemeEnum.AGENT;
+    | ApiAuthSchemeEnum.INTERNAL;
   environmentId: string;
   /**
    * Set when Novu staff signed in as this member through Clerk's impersonation: the Clerk id of the person
@@ -58,12 +57,6 @@ export enum ApiAuthSchemeEnum {
    * backend (e.g. the Copilot) to call the API as an acting user. Enterprise only.
    */
   INTERNAL = 'Internal',
-  /**
-   * Short-lived token (`Authorization: Agent <jwt>`) a coding agent gets when a member approves its sign-in
-   * from the CLI. It acts as that member in the organization's Development environment only, and only on
-   * routes marked for it. Enterprise only.
-   */
-  AGENT = 'Agent',
 }
 
 /** `aud` claim every `Internal` scheme token must carry. */
@@ -71,12 +64,6 @@ export const INTERNAL_AUTH_AUDIENCE = 'novu-internal';
 
 /** Maximum lifetime (`exp - iat`) of an `Internal` scheme token. */
 export const INTERNAL_AUTH_TOKEN_TTL_SECONDS = 60;
-
-/** `aud` claim every `Agent` scheme token must carry. */
-export const AGENT_AUTH_AUDIENCE = 'novu-agent-setup';
-
-/** Maximum lifetime (`exp - iat`) of an `Agent` scheme token: long enough for one setup run. */
-export const AGENT_AUTH_TOKEN_TTL_SECONDS = 60 * 60;
 
 export enum PassportStrategyEnum {
   JWT = 'jwt',
@@ -86,7 +73,6 @@ export enum PassportStrategyEnum {
   KEYLESS = 'keyless',
   OAUTH2_CLERK = 'oauth2-clerk',
   INTERNAL_JWT = 'internal-jwt',
-  AGENT_JWT = 'agent-jwt',
 }
 
 export const NONE_AUTH_SCHEME = 'None';

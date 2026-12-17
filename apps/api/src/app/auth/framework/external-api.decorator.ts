@@ -1,3 +1,3 @@
-import { AgentAccessible, ExternalApiAccessible, OAuthAccessible } from '@novu/application-generic';
+import { ExternalApiAccessible, OAuthAccessible } from '@novu/application-generic';
 
-export { AgentAccessible, ExternalApiAccessible, OAuthAccessible };
+export { ExternalApiAccessible, OAuthAccessible };

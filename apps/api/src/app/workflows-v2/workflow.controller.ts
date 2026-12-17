@@ -13,7 +13,6 @@ import {
 } from '@nestjs/common/decorators';
 import { ApiBody, ApiExcludeEndpoint, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import {
-  AgentAccessible,
   BuildStepDataCommand,
   BuildStepDataUsecase,
   ExternalApiAccessible,
@@ -102,7 +101,6 @@ export class WorkflowController {
 
   @Post('')
   @OAuthAccessible()
-  @AgentAccessible()
   @ApiOperation({
     summary: 'Create a workflow',
     description: 'Creates a new workflow in the Novu Cloud environment',
@@ -155,10 +153,6 @@ export class WorkflowController {
     );
   }
 
-  /*
-   * Not `@AgentAccessible()`: reading or rewriting an existing workflow returns its HTTP request steps'
-   * headers, body and URL as stored, which can hold credentials. An agent token creates and lists only.
-   */
   @Put(':workflowId')
   @OAuthAccessible()
   @ExternalApiAccessible()
@@ -216,7 +210,6 @@ export class WorkflowController {
     return this.resourceValidatorService.getWorkflowLimitUsage(user.environmentId);
   }
 
-  // Not `@AgentAccessible()`, for the reason given on the update route.
   @Get(':workflowId')
   @ExternalApiAccessible()
   @OAuthAccessible()
@@ -279,7 +272,6 @@ export class WorkflowController {
 
   @Get('')
   @OAuthAccessible()
-  @AgentAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'List all workflows',

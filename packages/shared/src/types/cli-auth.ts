@@ -81,14 +81,3 @@ export type ApproveCliDeviceSessionRequest = {
   apiKey: string;
   environmentId: string;
 };
-
-/** The short-lived token the dashboard puts in the agent setup prompt, for a coding agent's CLI to act with. */
-export type CreateAgentTokenResponse = {
-  /** Sent as `Authorization: Agent <accessToken>`. */
-  accessToken: string;
-  /** When the token stops working, as an ISO date. There is no refresh: the member copies a new prompt. */
-  accessTokenExpiresAt: string;
-  /** The organization's Development environment: the only one the token acts in. */
-  environmentId: string;
-  organizationId: string;
-};

@@ -61,9 +61,9 @@ import { UserSession } from '../shared/framework/user.decorator';
 import { CONNECTION_RESULT_CSP } from '../shared/html/connection-result-page';
 import {
   assertEnvironmentScopedAccess,
-  isDelegatedAuthScheme,
   isEnvironmentScopedAuthScheme,
   isEnvironmentScopedListScheme,
+  isInternalAuthScheme,
 } from '../shared/utils/auth.utils';
 import { ConfigureTelegramWebhookCommand } from '../telegram-linking/configure-telegram-webhook/configure-telegram-webhook.command';
 import { ConfigureTelegramWebhook } from '../telegram-linking/configure-telegram-webhook/configure-telegram-webhook.usecase';
@@ -1461,7 +1461,8 @@ export class IntegrationsController {
     if (
       user.scheme === ApiAuthSchemeEnum.API_KEY ||
       user.scheme === ApiAuthSchemeEnum.KEYLESS ||
-      isDelegatedAuthScheme(user.scheme)
+      user.scheme === ApiAuthSchemeEnum.OAUTH2 ||
+      isInternalAuthScheme(user.scheme)
     ) {
       return false;
     }

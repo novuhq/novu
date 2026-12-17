@@ -34,7 +34,7 @@ import {
 } from '@novu/shared';
 import { ErrorDto } from '../../error-dto';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
-import { AgentAccessible, ExternalApiAccessible, OAuthAccessible } from '../auth/framework/external-api.decorator';
+import { ExternalApiAccessible, OAuthAccessible } from '../auth/framework/external-api.decorator';
 import { ApiKey } from '../shared/dtos/api-key';
 import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.decorator';
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
@@ -42,7 +42,6 @@ import { UserSession } from '../shared/framework/user.decorator';
 import { assertSubscriberTokensEnabled } from '../shared/utils/assert-subscriber-tokens-enabled';
 import {
   assertEnvironmentScopedAccess,
-  isDelegatedAuthScheme,
   isEnvironmentScopedAuthScheme,
   isInternalAuthScheme,
 } from '../shared/utils/auth.utils';
@@ -114,7 +113,6 @@ export class EnvironmentsControllerV1 {
   })
   @ApiResponse(EnvironmentResponseDto)
   @ExternalApiAccessible()
-  @AgentAccessible()
   @ApiExcludeEndpoint()
   @SkipPermissionsCheck()
   async getCurrentEnvironment(@UserSession() user: UserSessionData): Promise<EnvironmentResponseDto> {
@@ -247,8 +245,8 @@ export class EnvironmentsControllerV1 {
   @SkipPermissionsCheck()
   async listMyEnvironments(@UserSession() user: UserSessionData): Promise<EnvironmentResponseDto[]> {
     const isApiKeyAuth = user.scheme === ApiAuthSchemeEnum.API_KEY;
-    // OAuth, internal (service) and agent tokens act for a user but must not read API keys.
-    const isDelegatedAuth = isDelegatedAuthScheme(user.scheme);
+    // OAuth and internal (service) tokens act for a user but must not read API keys.
+    const isDelegatedAuth = user.scheme === ApiAuthSchemeEnum.OAUTH2 || isInternalAuthScheme(user.scheme);
     let canAccessApiKeys = false;
 
     if (isApiKeyAuth) {
