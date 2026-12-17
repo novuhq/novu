@@ -1,5 +1,5 @@
 import { AgentIntegrationRepository, AgentRepository, EnvironmentRepository, IntegrationRepository } from '@novu/dal';
-import { ChannelTypeEnum, EmailProviderIdEnum } from '@novu/shared';
+import { ChannelTypeEnum, ChatProviderIdEnum, EmailProviderIdEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 
@@ -62,15 +62,74 @@ describe('Agent Promotion - /v2/environments/:targetEnvironmentId/publish (POST)
     return integration;
   }
 
-  it('should promote agent to prod as inactive with placeholder integrations and connectedAt null', async () => {
+  async function createDevOnlySlackIntegration(identifier: string) {
+    return integrationRepository.create({
+      providerId: ChatProviderIdEnum.Slack,
+      channel: ChannelTypeEnum.CHAT,
+      name: identifier,
+      identifier,
+      credentials: {},
+      active: true,
+      _environmentId: session.environment._id,
+      _organizationId: session.organization._id,
+    });
+  }
+
+  async function linkChannel(agentIdentifier: string, integrationIdentifier: string) {
+    await session.testAgent
+      .post(`/v1/agents/${encodeURIComponent(agentIdentifier)}/integrations`)
+      .send({ integrationIdentifier })
+      .expect(201);
+  }
+
+  async function unlinkChannel(agentIdentifier: string, integrationId: string) {
+    const agent = await agentRepository.findOne(
+      {
+        identifier: agentIdentifier,
+        _environmentId: session.environment._id,
+        _organizationId: session.organization._id,
+      },
+      ['_id']
+    );
+    const link = await agentIntegrationRepository.findOne(
+      {
+        _agentId: agent!._id,
+        _integrationId: integrationId,
+        _environmentId: session.environment._id,
+        _organizationId: session.organization._id,
+      },
+      ['_id']
+    );
+
+    await session.testAgent
+      .delete(`/v1/agents/${encodeURIComponent(agentIdentifier)}/integrations/${link!._id}`)
+      .expect(204);
+  }
+
+  async function prodChannelsOf(agentIdentifier: string, prodEnvId: string) {
+    const prodAgent = await agentRepository.findOne(
+      { identifier: agentIdentifier, _environmentId: prodEnvId, _organizationId: session.organization._id },
+      ['_id']
+    );
+    const links = await agentIntegrationRepository.find(
+      { _agentId: prodAgent!._id, _environmentId: prodEnvId, _organizationId: session.organization._id },
+      ['_integrationId']
+    );
+
+    return integrationRepository.find({
+      _id: { $in: links.map((link) => link._integrationId) },
+      _environmentId: prodEnvId,
+      _organizationId: session.organization._id,
+    });
+  }
+
+  it('should promote agent to prod as inactive, creating an empty integration for a channel prod lacks', async () => {
     const identifier = `e2e-promote-fresh-${Date.now()}`;
     const prodEnv = await getProductionEnvironment();
-    const devIntegration = await getDevIntegration();
+    const devChannel = await createDevOnlySlackIntegration(`${identifier}-slack`);
 
     await session.testAgent.post('/v1/agents').send({ name: 'Promote Agent', identifier });
-    await session.testAgent
-      .post(`/v1/agents/${encodeURIComponent(identifier)}/integrations`)
-      .send({ integrationIdentifier: devIntegration.identifier });
+    await linkChannel(identifier, devChannel.identifier);
 
     await publish(prodEnv._id);
 
@@ -97,8 +156,28 @@ describe('Agent Promotion - /v2/environments/:targetEnvironmentId/publish (POST)
     });
 
     expect(prodIntegration, 'placeholder integration should exist').to.exist;
-    expect(prodIntegration!._parentId, 'placeholder should reference dev integration').to.equal(devIntegration._id);
-    expect(prodIntegration!.providerId).to.equal(EmailProviderIdEnum.SendGrid);
+    expect(prodIntegration!.identifier).to.equal(devChannel.identifier);
+    expect(prodIntegration!.providerId).to.equal(ChatProviderIdEnum.Slack);
+    expect(prodIntegration!.credentials, 'prod never receives dev credentials').to.deep.equal({});
+  });
+
+  it('should link the integration prod already has with the same identifier on first publish', async () => {
+    const identifier = `e2e-promote-existing-${Date.now()}`;
+    const prodEnv = await getProductionEnvironment();
+    const devIntegration = await getDevIntegration();
+    const prodIntegration = await integrationRepository.findOne({
+      identifier: devIntegration.identifier,
+      _environmentId: prodEnv._id,
+      _organizationId: session.organization._id,
+    });
+
+    await session.testAgent.post('/v1/agents').send({ name: 'Existing Channel Agent', identifier });
+    await linkChannel(identifier, devIntegration.identifier);
+    await publish(prodEnv._id);
+
+    const prodChannels = await prodChannelsOf(identifier, prodEnv._id);
+
+    expect(prodChannels.map((integration) => integration._id)).to.deep.equal([prodIntegration!._id]);
   });
 
   it('should include unpromoted agent in diff result as added', async () => {
@@ -234,5 +313,78 @@ describe('Agent Promotion - /v2/environments/:targetEnvironmentId/publish (POST)
     );
 
     expect(removeRes.status, 'DELETE integrations should be 403 in prod').to.equal(403);
+  });
+
+  it('should show and publish a channel swap on an agent that is already in prod', async () => {
+    const identifier = `e2e-promote-swap-${Date.now()}`;
+    const prodEnv = await getProductionEnvironment();
+    const firstChannel = await createDevOnlySlackIntegration(`${identifier}-slack`);
+
+    await session.testAgent.post('/v1/agents').send({ name: 'Swap Agent', identifier });
+    await linkChannel(identifier, firstChannel.identifier);
+    await publish(prodEnv._id);
+
+    // Both environments seed their own `slack` integration, created separately like a customer's prod setup.
+    const prodSlack = await integrationRepository.findOne({
+      identifier: 'slack',
+      _environmentId: prodEnv._id,
+      _organizationId: session.organization._id,
+    });
+    await unlinkChannel(identifier, firstChannel._id);
+    await linkChannel(identifier, 'slack');
+
+    const { body } = await getDiff(prodEnv._id);
+    const agentDiff = body.data.resources.find(
+      (r: { resourceType: string; sourceResource?: { id: string } }) =>
+        r.resourceType === 'agent' && r.sourceResource?.id === identifier
+    );
+
+    expect(agentDiff, 'a channel-only change should appear in the diff').to.exist;
+
+    await publish(prodEnv._id);
+
+    const prodChannels = await prodChannelsOf(identifier, prodEnv._id);
+
+    expect(prodChannels.map((integration) => integration._id)).to.deep.equal([prodSlack!._id]);
+
+    const prodSlackCount = await integrationRepository.count({
+      identifier: 'slack',
+      _environmentId: prodEnv._id,
+      _organizationId: session.organization._id,
+    });
+
+    expect(prodSlackCount, 'publish must reuse the existing prod integration, not duplicate it').to.equal(1);
+
+    const firstChannelProdCopy = await integrationRepository.findOne({
+      identifier: firstChannel.identifier,
+      _environmentId: prodEnv._id,
+      _organizationId: session.organization._id,
+    });
+
+    expect(firstChannelProdCopy, 'unlinking in dev must not delete the prod integration').to.exist;
+  });
+
+  it('should reject a publish when the prod integration with the same identifier uses another provider', async () => {
+    const identifier = `e2e-promote-mismatch-${Date.now()}`;
+    const prodEnv = await getProductionEnvironment();
+    const devChannel = await createDevOnlySlackIntegration(`${identifier}-chat`);
+
+    await integrationRepository.create({
+      providerId: ChatProviderIdEnum.Discord,
+      channel: ChannelTypeEnum.CHAT,
+      name: devChannel.identifier,
+      identifier: devChannel.identifier,
+      credentials: {},
+      active: true,
+      _environmentId: prodEnv._id,
+      _organizationId: session.organization._id,
+    });
+
+    await session.testAgent.post('/v1/agents').send({ name: 'Mismatch Agent', identifier });
+    await linkChannel(identifier, devChannel.identifier);
+
+    const res = await session.testAgent.post(`/v2/environments/${prodEnv._id}/publish`).send({});
+
+    expect(res.status).to.equal(409);
   });
 });
