@@ -1,5 +1,12 @@
 import { Novu } from '@novu/api';
-import { MessageRepository, NotificationTemplateEntity, SubscriberEntity, SubscriberRepository } from '@novu/dal';
+import {
+  JobRepository,
+  JobStatusEnum,
+  MessageRepository,
+  NotificationTemplateEntity,
+  SubscriberEntity,
+  SubscriberRepository,
+} from '@novu/dal';
 import { ActorTypeEnum, ChannelTypeEnum, StepTypeEnum, SystemAvatarIconEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
@@ -11,6 +18,7 @@ describe('Snooze and Unsnooze Notifications - /inbox/notifications/:id/{snooze,u
   let subscriber: SubscriberEntity;
   const messageRepository = new MessageRepository();
   const subscriberRepository = new SubscriberRepository();
+  const jobRepository = new JobRepository();
   let novuClient: Novu;
   let notificationId: string;
 
@@ -219,5 +227,104 @@ describe('Snooze and Unsnooze Notifications - /inbox/notifications/:id/{snooze,u
       .send();
 
     expect(response.status).to.equal(404);
+  });
+
+  /*
+   * Finished jobs will expire from Mongo. With the flag on, snooze must work from the in-app message and its
+   * workflow run alone, so the run's jobs are deleted before each test.
+   */
+  describe('with IS_FINISHED_JOB_READS_DISABLED on and the jobs of the run deleted', () => {
+    const FLAG = 'IS_FINISHED_JOB_READS_DISABLED';
+    let originalFlag: string | undefined;
+
+    const findUnsnoozeJobs = () =>
+      jobRepository.find({ _environmentId: session.environment._id, _templateId: template._id });
+
+    const waitForUnsnoozedMessage = async () => {
+      const deadline = Date.now() + 10_000;
+
+      while (Date.now() < deadline) {
+        const message = await messageRepository.findOne({
+          _environmentId: session.environment._id,
+          _id: notificationId,
+        });
+        if (message && !message.snoozedUntil) {
+          return message;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+
+      throw new Error('The notification was not unsnoozed by the worker in time');
+    };
+
+    beforeEach(async () => {
+      originalFlag = process.env[FLAG];
+      process.env[FLAG] = 'true';
+
+      await jobRepository.delete({ _environmentId: session.environment._id, _templateId: template._id });
+      expect(await findUnsnoozeJobs()).to.have.length(0);
+    });
+
+    afterEach(() => {
+      if (originalFlag === undefined) {
+        delete process.env[FLAG];
+      } else {
+        process.env[FLAG] = originalFlag;
+      }
+    });
+
+    it('snoozes by building the unsnooze job from the message and its workflow run', async () => {
+      const snoozeUntil = new Date(Date.now() + 60 * 60 * 1000);
+
+      const snoozeResponse = await snoozeNotification(notificationId, snoozeUntil);
+      expect(snoozeResponse.status).to.equal(200);
+
+      const message = await messageRepository.findOne({
+        _environmentId: session.environment._id,
+        _id: notificationId,
+      });
+      const jobs = await findUnsnoozeJobs();
+      expect(jobs).to.have.length(1);
+
+      const [unsnoozeJob] = jobs;
+      expect(unsnoozeJob.status).to.equal(JobStatusEnum.DELAYED);
+      expect(unsnoozeJob.type).to.equal(StepTypeEnum.IN_APP);
+      expect(unsnoozeJob.payload.unsnooze).to.equal(true);
+      expect(unsnoozeJob.identifier).to.equal(template.triggers[0].identifier);
+      expect(String(unsnoozeJob._notificationId)).to.equal(String(message?._notificationId));
+      expect(String(unsnoozeJob._subscriberId)).to.equal(String(subscriber._id));
+      expect(unsnoozeJob.subscriberId).to.equal(session.subscriberId);
+      expect(String(unsnoozeJob._userId)).to.equal(String(template._creatorId));
+      expect(String(unsnoozeJob.step._id)).to.equal(String(template.steps[0]._id));
+      expect(String(unsnoozeJob.step._templateId)).to.equal(String(message?._messageTemplateId));
+      expect(unsnoozeJob.step.template?.type).to.equal(StepTypeEnum.IN_APP);
+      expect(new Date(unsnoozeJob.waitUntil as string).getTime()).to.equal(snoozeUntil.getTime());
+    });
+
+    it('unsnoozes manually and removes the unsnooze job', async () => {
+      await snoozeNotification(notificationId, new Date(Date.now() + 60 * 60 * 1000));
+
+      const unsnoozeResponse = await unsnoozeNotification(notificationId);
+      expect(unsnoozeResponse.status).to.equal(200);
+
+      const unsnoozedResponse = await getNotification(notificationId);
+      expect(unsnoozedResponse.body).to.have.property('isSnoozed').that.equals(false);
+      expect(await findUnsnoozeJobs()).to.have.length(0);
+    });
+
+    it('lets the worker run the rebuilt unsnooze job when the snooze ends', async () => {
+      const snoozeResponse = await snoozeNotification(notificationId, new Date(Date.now() + 60 * 60 * 1000));
+      expect(snoozeResponse.status).to.equal(200);
+
+      await session.runStandardQueueDelayedJobsImmediately();
+      const message = await waitForUnsnoozedMessage();
+
+      expect(message.read).to.equal(false);
+      expect(message.deliveredAt).to.have.length(2);
+
+      await session.waitForDbJobCompletion({ templateId: template._id });
+      const [unsnoozeJob] = await findUnsnoozeJobs();
+      expect(unsnoozeJob.status).to.equal(JobStatusEnum.COMPLETED);
+    });
   });
 });
