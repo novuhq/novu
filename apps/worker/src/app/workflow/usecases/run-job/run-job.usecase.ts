@@ -4,6 +4,7 @@ import {
   CreateExecutionDetailsCommand,
   DetailEnum,
   FeatureFlagsService,
+  FilterRunIfDone,
   GetSubscriberSchedule,
   GetSubscriberScheduleCommand,
   getEffectiveJobOverrides,
@@ -13,11 +14,9 @@ import {
   InMemoryLRUCacheStore,
   Instrument,
   InstrumentUsecase,
-  type ISensitiveFieldFilter,
   isRetryableWebhookFilterError,
   NotificationPayloadService,
   PinoLogger,
-  SENSITIVE_FIELD_FILTER,
   StepRunV2Writer,
   StepTemplateHydrationService,
   StepTemplateHydrationStatus,
@@ -51,6 +50,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { PlatformException, shouldHaltOnStepFailure } from '../../../shared/utils';
 import { AddJob } from '../add-job';
 import { PartialNotificationEntity } from '../add-job/add-job.command';
+import { CancelPendingSteps } from '../cancel-pending-steps';
 import { ExecuteBridgeJob, ExecuteBridgeJobCommand } from '../execute-bridge-job';
 import { ProcessUnsnoozeJob, ProcessUnsnoozeJobCommand } from '../process-unsnooze-job';
 import { SendMessage, SendMessageCommand } from '../send-message';
@@ -91,7 +91,8 @@ export class RunJob {
     private notificationPayloadService: NotificationPayloadService,
     private stepRunV2Writer: StepRunV2Writer,
     private triggerAttachmentsService: TriggerAttachmentsService,
-    @Inject(SENSITIVE_FIELD_FILTER) private sensitiveFieldFilter: ISensitiveFieldFilter
+    private cancelPendingSteps: CancelPendingSteps,
+    private filterRunIfDone: FilterRunIfDone
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -387,7 +388,7 @@ export class RunJob {
 
         if (shouldHaltOnStepFailure(job) || sendMessageResult.shouldHalt) {
           shouldQueueNextJob = false;
-          await this.cancelPendingSteps(job, 'Failed to cancel pending jobs after step failure');
+          await this.cancelPendingSteps.execute(job, 'Failed to cancel pending jobs after step failure');
         }
       } else if (sendMessageResult.status === SendMessageStatus.SKIPPED) {
         const skippedSendJob = await this.jobRepository.updateStatus(
@@ -405,7 +406,7 @@ export class RunJob {
       error = caughtError as Error;
 
       if (shouldHaltOnStepFailure(job) && !this.shouldBackoff(error)) {
-        await this.cancelPendingSteps(job, 'Failed to cancel pending jobs after step execution error');
+        await this.cancelPendingSteps.execute(job, 'Failed to cancel pending jobs after step execution error');
       }
 
       if (shouldHaltOnStepFailure(job) || this.shouldBackoff(error)) {
@@ -792,8 +793,7 @@ export class RunJob {
   /**
    * Sets the run's sensitive fields to `[filtered]` in its notification and jobs once its chain is over. Called after
    * the last job's final status is stored, since the filter does nothing while a job of the run is pending, queued,
-   * running or delayed. Runs without sensitive fields skip it, so they pay nothing. Best-effort like
-   * deleteChainAttachments: a failure is logged and never fails the job.
+   * running or delayed. Runs without sensitive fields skip it, so they pay nothing. Never fails the job.
    */
   private async filterSensitiveFieldsAtRunEnd(
     job: JobEntity,
@@ -803,18 +803,12 @@ export class RunJob {
       return;
     }
 
-    try {
-      await this.sensitiveFieldFilter.filterRun({
-        notificationId: job._notificationId,
-        environmentId: job._environmentId,
-        organizationId: job._organizationId,
-      });
-    } catch (error: unknown) {
-      this.logger.warn(
-        { err: error, nv: { jobId: job._id, notificationId: job._notificationId } },
-        'Failed to filter the sensitive fields of a finished workflow run'
-      );
-    }
+    await this.filterRunIfDone.execute({
+      notificationId: job._notificationId,
+      environmentId: job._environmentId,
+      organizationId: job._organizationId,
+      sensitiveFields: notification.sensitiveFields,
+    });
   }
 
   /**
@@ -826,34 +820,9 @@ export class RunJob {
     failedJob: JobEntity,
     notification?: PartialNotificationEntity | null
   ): Promise<void> {
-    await this.cancelPendingSteps(failedJob, 'Failed to cancel pending jobs after next job failure');
+    await this.cancelPendingSteps.execute(failedJob, 'Failed to cancel pending jobs after next job failure');
     await this.deleteChainAttachments(job, notification);
     await this.filterSensitiveFieldsAtRunEnd(job, notification);
-  }
-
-  /**
-   * Cancels the pending steps of `failedJob`'s chain, which won't run after it, and records them as canceled. A failure
-   * is logged with `failureMessage` and never fails the job.
-   */
-  private async cancelPendingSteps(failedJob: JobEntity, failureMessage: string): Promise<void> {
-    try {
-      const cancelledJobs = await this.jobRepository.cancelPendingJobs({
-        transactionId: failedJob.transactionId,
-        _environmentId: failedJob._environmentId,
-        _subscriberId: failedJob._subscriberId,
-        _templateId: failedJob._templateId,
-      });
-
-      if (cancelledJobs.length > 0) {
-        this.writeCanceledJobs(cancelledJobs);
-        await this.createCanceledExecutionDetails(cancelledJobs);
-      }
-    } catch (cancellationError: unknown) {
-      this.logger.error(
-        { err: cancellationError, nv: { jobId: failedJob._id, transactionId: failedJob.transactionId } },
-        failureMessage
-      );
-    }
   }
 
   /**
@@ -865,31 +834,6 @@ export class RunJob {
     { workflowStatus }: Pick<Awaited<ReturnType<AddJob['execute']>>, 'workflowStatus'>
   ): boolean {
     return workflowStatus === WorkflowRunStatusEnum.COMPLETED && nextJob.type === StepTypeEnum.THROTTLE;
-  }
-
-  private writeCanceledJobs(cancelledJobs: JobEntity[]): void {
-    const [firstJob] = cancelledJobs;
-
-    this.stepRunV2Writer.writeByIds({
-      environmentId: firstJob._environmentId,
-      organizationId: firstJob._organizationId,
-      jobIds: cancelledJobs.map((cancelledJob) => cancelledJob._id),
-    });
-  }
-
-  private async createCanceledExecutionDetails(cancelledJobs: JobEntity[]): Promise<void> {
-    for (const cancelledJob of cancelledJobs) {
-      await this.createExecutionDetails.execute(
-        CreateExecutionDetailsCommand.create({
-          ...CreateExecutionDetailsCommand.getDetailsFromJob(cancelledJob),
-          detail: DetailEnum.STEP_CANCELED,
-          source: ExecutionDetailsSourceEnum.INTERNAL,
-          status: ExecutionDetailsStatusEnum.FAILED,
-          isTest: false,
-          isRetry: false,
-        })
-      );
-    }
   }
 
   private assignLogger(job: JobEntity) {

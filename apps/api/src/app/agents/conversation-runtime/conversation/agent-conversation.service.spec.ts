@@ -112,7 +112,6 @@ describe('AgentConversationService', () => {
       },
       inMemoryLRUCacheService: new InMemoryLRUCacheService(featureFlagsService as never),
       sensitiveFieldFilter: {
-        filterRun: sinon.stub().resolves(),
         filterRuns: sinon.stub().resolves(),
         filterConversation: sinon.stub().resolves(),
       },

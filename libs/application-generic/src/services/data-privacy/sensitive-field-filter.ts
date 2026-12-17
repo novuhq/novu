@@ -13,13 +13,10 @@ export { SENSITIVE_FIELD_FILTER };
  */
 export interface ISensitiveFieldFilter {
   /**
-   * Filters a run with the list saved on its notification (`sensitiveFields`): the notification's `payload` and
-   * `overrides`, and its jobs' `payload`, `overrides`, `stepOutput` and digest data. Does nothing for a run without a
-   * list or one with a job that can still run.
+   * Filters each run with the list saved on its notification (`sensitiveFields`): the notification's `payload`,
+   * `overrides` and `controls`, and its jobs' `payload`, `overrides`, `stepOutput` and digest data. Skips a run without
+   * a list or one with a job that can still run. Read and written a batch at a time.
    */
-  filterRun(run: { notificationId: string; environmentId: string; organizationId: string }): Promise<void>;
-
-  /** `filterRun` for many runs of one environment, read and written a batch at a time. */
   filterRuns(runs: { notificationIds: string[]; environmentId: string; organizationId: string }): Promise<void>;
 
   /** Filters a resolved conversation's activities, its tool data and signal payloads, with the list given. */
@@ -33,8 +30,6 @@ export interface ISensitiveFieldFilter {
 
 /** The filter outside Enterprise: nothing is filtered. */
 export class NoopSensitiveFieldFilter implements ISensitiveFieldFilter {
-  async filterRun(): Promise<void> {}
-
   async filterRuns(): Promise<void> {}
 
   async filterConversation(): Promise<void> {}
@@ -99,10 +94,10 @@ export function createSensitiveFieldFilter(
 type RunIds = { notificationId: string; environmentId: string; organizationId: string };
 
 /**
- * Asks `SENSITIVE_FIELD_FILTER` to filter a run that may have just ended, for callers with no notification in memory to
- * read the run's list from; the filter does nothing while a job of the run can still run. The organization's Data
- * privacy flag is read in memory first, so organizations without it pay no read. Best-effort: a failure is logged and
- * never reaches the caller.
+ * Asks `SENSITIVE_FIELD_FILTER` to filter a run that may have just ended; the filter does nothing while a job of the run
+ * can still run. A caller holding the run's own list passes it, and the run is filtered with it whatever the flag reads
+ * now, since a run keeps its list for its whole life. For the others the organization's Data privacy flag is read in
+ * memory first, so organizations without it pay no read. Best-effort: a failure is logged and never reaches the caller.
  */
 @Injectable()
 export class FilterRunIfDone {
@@ -114,22 +109,28 @@ export class FilterRunIfDone {
     this.logger.setContext(this.constructor.name);
   }
 
-  async execute(run: RunIds): Promise<void> {
-    await this.executeMany({
-      notificationIds: [run.notificationId],
-      environmentId: run.environmentId,
-      organizationId: run.organizationId,
-    });
+  async execute({ sensitiveFields, ...run }: RunIds & { sensitiveFields?: string[] }): Promise<void> {
+    await this.filter(
+      { notificationIds: [run.notificationId], environmentId: run.environmentId, organizationId: run.organizationId },
+      !!sensitiveFields?.length
+    );
   }
 
   /** `execute` for many runs of one environment, in one call to the filter. */
   async executeMany(runs: { notificationIds: string[]; environmentId: string; organizationId: string }): Promise<void> {
+    await this.filter(runs, false);
+  }
+
+  private async filter(
+    runs: { notificationIds: string[]; environmentId: string; organizationId: string },
+    hasWords: boolean
+  ): Promise<void> {
     if (runs.notificationIds.length === 0) {
       return;
     }
 
     try {
-      if (await this.isDataPrivacyEnabled(runs.organizationId)) {
+      if (hasWords || (await this.isDataPrivacyEnabled(runs.organizationId))) {
         await this.sensitiveFieldFilter.filterRuns(runs);
       }
     } catch (error: unknown) {

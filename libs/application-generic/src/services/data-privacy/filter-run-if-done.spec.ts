@@ -20,7 +20,6 @@ describe('FilterRunIfDone', () => {
   beforeEach(() => {
     getFlag = vi.fn<FeatureFlagsService['getFlag']>().mockResolvedValue(false);
     sensitiveFieldFilter = {
-      filterRun: vi.fn<ISensitiveFieldFilter['filterRun']>().mockResolvedValue(undefined),
       filterRuns: vi.fn<ISensitiveFieldFilter['filterRuns']>().mockResolvedValue(undefined),
       filterConversation: vi.fn<ISensitiveFieldFilter['filterConversation']>().mockResolvedValue(undefined),
     };
@@ -50,6 +49,17 @@ describe('FilterRunIfDone', () => {
       await filterRunIfDone.execute(run);
 
       expect(sensitiveFieldFilter.filterRuns).not.toHaveBeenCalled();
+    });
+
+    it("filters a run given with its own list whatever the flag reads now, since the list is the run's for life", async () => {
+      await filterRunIfDone.execute({ ...run, sensitiveFields: ['otp'] });
+
+      expect(getFlag).not.toHaveBeenCalled();
+      expect(sensitiveFieldFilter.filterRuns).toHaveBeenCalledExactlyOnceWith({
+        notificationIds: ['notification_1'],
+        environmentId: 'env_1',
+        organizationId: 'org_1',
+      });
     });
 
     it('logs and resolves when filtering fails', async () => {
@@ -84,7 +94,6 @@ describe('FilterRunIfDone', () => {
       await filterRunIfDone.executeMany(runs);
 
       expect(sensitiveFieldFilter.filterRuns).toHaveBeenCalledExactlyOnceWith(runs);
-      expect(sensitiveFieldFilter.filterRun).not.toHaveBeenCalled();
     });
 
     it('reads nothing when Data privacy is off for the organization, or there is no run', async () => {

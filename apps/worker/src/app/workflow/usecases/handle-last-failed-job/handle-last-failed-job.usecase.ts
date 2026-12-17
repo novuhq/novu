@@ -6,11 +6,11 @@ import {
   FilterRunIfDone,
   InstrumentUsecase,
   PinoLogger,
-  StepRunV2Writer,
 } from '@novu/application-generic';
-import { JobEntity, JobRepository } from '@novu/dal';
+import { JobRepository } from '@novu/dal';
 import { ExecutionDetailsSourceEnum, ExecutionDetailsStatusEnum } from '@novu/shared';
 import { PlatformException, shouldHaltOnStepFailure } from '../../../shared/utils';
+import { CancelPendingSteps } from '../cancel-pending-steps';
 import { QueueNextJob, QueueNextJobCommand } from '../queue-next-job';
 import { HandleLastFailedJobCommand } from './handle-last-failed-job.command';
 
@@ -21,7 +21,7 @@ export class HandleLastFailedJob {
     private queueNextJob: QueueNextJob,
     private jobRepository: JobRepository,
     private logger: PinoLogger,
-    private stepRunV2Writer: StepRunV2Writer,
+    private cancelPendingSteps: CancelPendingSteps,
     private filterRunIfDone: FilterRunIfDone
   ) {
     this.logger.setContext(this.constructor.name);
@@ -57,7 +57,16 @@ export class HandleLastFailedJob {
     );
 
     if (shouldHaltOnStepFailure(job)) {
-      await this.endHaltedRun(job);
+      // The step halts its workflow, so the steps after it won't run: as RunJob does for such a step without a retry.
+      await this.cancelPendingSteps.execute(
+        job,
+        'Failed to cancel pending jobs after the last retry of a halting step'
+      );
+      await this.filterRunIfDone.execute({
+        notificationId: job._notificationId,
+        environmentId: job._environmentId,
+        organizationId: job._organizationId,
+      });
 
       return;
     }
@@ -71,51 +80,5 @@ export class HandleLastFailedJob {
         subscriberId: job?._subscriberId,
       })
     );
-  }
-
-  /**
-   * The failed step halts its workflow, so the steps after it won't run: cancels them, as RunJob does when such a step
-   * fails without a retry, then filters the run, which waits while a step is pending. A failure is logged.
-   */
-  private async endHaltedRun(job: JobEntity): Promise<void> {
-    try {
-      const canceledJobs = await this.jobRepository.cancelPendingJobs({
-        transactionId: job.transactionId,
-        _environmentId: job._environmentId,
-        _subscriberId: job._subscriberId,
-        _templateId: job._templateId,
-      });
-
-      if (canceledJobs.length > 0) {
-        this.stepRunV2Writer.writeByIds({
-          environmentId: job._environmentId,
-          organizationId: job._organizationId,
-          jobIds: canceledJobs.map((canceledJob) => canceledJob._id),
-        });
-        for (const canceledJob of canceledJobs) {
-          await this.createExecutionDetails.execute(
-            CreateExecutionDetailsCommand.create({
-              ...CreateExecutionDetailsCommand.getDetailsFromJob(canceledJob),
-              detail: DetailEnum.STEP_CANCELED,
-              source: ExecutionDetailsSourceEnum.INTERNAL,
-              status: ExecutionDetailsStatusEnum.FAILED,
-              isTest: false,
-              isRetry: false,
-            })
-          );
-        }
-      }
-
-      await this.filterRunIfDone.execute({
-        notificationId: job._notificationId,
-        environmentId: job._environmentId,
-        organizationId: job._organizationId,
-      });
-    } catch (error: unknown) {
-      this.logger.error(
-        { err: error, nv: { jobId: job._id, transactionId: job.transactionId } },
-        'Failed to end the run after the last retry of a step that halts it'
-      );
-    }
   }
 }

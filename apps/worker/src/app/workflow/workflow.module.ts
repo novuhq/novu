@@ -69,6 +69,7 @@ import { JobTopicNameEnum } from '@novu/shared';
 import { ACTIVE_WORKERS, workersToProcess } from '../../config/worker-init.config';
 import { SharedModule } from '../shared/shared.module';
 import {
+  CancelPendingSteps,
   Digest,
   ExecuteBridgeJob,
   GetDigestEventsBackoff,
@@ -184,6 +185,7 @@ const USE_CASES = [
   MergeOrCreateDigest,
   AddJob,
   CalculateLimitNovuIntegration,
+  CancelPendingSteps,
   CompileEmailTemplate,
   CompileTemplate,
   CreateExecutionDetails,

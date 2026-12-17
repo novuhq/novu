@@ -20,8 +20,6 @@ class FakeEnterpriseFilter implements ISensitiveFieldFilter {
     this.repositories = repositories;
   }
 
-  async filterRun(): Promise<void> {}
-
   async filterRuns(): Promise<void> {}
 
   async filterConversation(): Promise<void> {}
@@ -54,9 +52,6 @@ describe('sensitiveFieldFilterProvider', () => {
     );
 
     expect(filter).toBeInstanceOf(NoopSensitiveFieldFilter);
-    await expect(
-      filter.filterRun({ notificationId: 'notification', environmentId: 'env', organizationId: 'org' })
-    ).resolves.toBeUndefined();
     await expect(
       filter.filterRuns({ notificationIds: ['notification'], environmentId: 'env', organizationId: 'org' })
     ).resolves.toBeUndefined();

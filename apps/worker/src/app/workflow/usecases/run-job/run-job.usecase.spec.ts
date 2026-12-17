@@ -14,6 +14,7 @@ import { DeliveryLifecycleStatusEnum, StepTypeEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { PartialNotificationEntity } from '../add-job/add-job.command';
+import { CancelPendingSteps } from '../cancel-pending-steps';
 import { SendMessageStatus } from '../send-message/send-message-type.usecase';
 import { RunJobCommand } from './run-job.command';
 import { RunJob } from './run-job.usecase';
@@ -40,7 +41,8 @@ type RunJobTestDouble = {
   triggerAttachmentsService: TriggerAttachmentsService;
   workflowRunService: { updateDeliveryLifecycle: sinon.SinonStub };
   createExecutionDetails: { execute: sinon.SinonStub };
-  sensitiveFieldFilter: { filterRun: sinon.SinonStub };
+  cancelPendingSteps: CancelPendingSteps;
+  filterRunIfDone: { execute: sinon.SinonStub };
   logger: { debug: sinon.SinonStub; warn: sinon.SinonStub; error: sinon.SinonStub };
 };
 
@@ -64,8 +66,14 @@ function buildUsecase(sandbox: sinon.SinonSandbox): RunJobTestDouble {
   usecase.setJobAsFailed = { execute: sandbox.stub().resolves() };
   usecase.workflowRunService = { updateDeliveryLifecycle: sandbox.stub().resolves() };
   usecase.createExecutionDetails = { execute: sandbox.stub().resolves() };
-  usecase.sensitiveFieldFilter = { filterRun: sandbox.stub().resolves() };
+  usecase.filterRunIfDone = { execute: sandbox.stub().resolves() };
   usecase.logger = { debug: sandbox.stub(), warn: sandbox.stub(), error: sandbox.stub() };
+  usecase.cancelPendingSteps = new CancelPendingSteps(
+    usecase.jobRepository as never,
+    usecase.stepRunV2Writer as never,
+    usecase.createExecutionDetails as never,
+    { setContext: sandbox.stub(), error: usecase.logger.error } as never
+  );
 
   return usecase;
 }
@@ -555,9 +563,9 @@ describe('RunJob - sensitive fields', () => {
 
     await usecase.execute(buildRunCommand(job));
 
-    sinon.assert.calledOnceWithExactly(usecase.sensitiveFieldFilter.filterRun, RUN);
+    sinon.assert.calledOnceWithExactly(usecase.filterRunIfDone.execute, { ...RUN, sensitiveFields: SENSITIVE_FIELDS });
     sinon.assert.calledWith(usecase.jobRepository.updateStatus, 'environment-id', 'job-id', JobStatusEnum.COMPLETED);
-    sinon.assert.callOrder(usecase.jobRepository.updateStatus, usecase.sensitiveFieldFilter.filterRun);
+    sinon.assert.callOrder(usecase.jobRepository.updateStatus, usecase.filterRunIfDone.execute);
   });
 
   it('filters the run after a failing step halts it, once the step is failed and the rest canceled', async () => {
@@ -571,14 +579,14 @@ describe('RunJob - sensitive fields', () => {
 
     await usecase.execute(buildRunCommand(job));
 
-    sinon.assert.calledOnceWithExactly(usecase.sensitiveFieldFilter.filterRun, RUN);
+    sinon.assert.calledOnceWithExactly(usecase.filterRunIfDone.execute, { ...RUN, sensitiveFields: SENSITIVE_FIELDS });
     expect(usecase.jobRepository.findOneAndUpdate.firstCall.args[1]).to.deep.include({
       $set: { status: JobStatusEnum.FAILED, error: 'Provider error' },
     });
     sinon.assert.callOrder(
       usecase.jobRepository.findOneAndUpdate,
       usecase.jobRepository.cancelPendingJobs,
-      usecase.sensitiveFieldFilter.filterRun
+      usecase.filterRunIfDone.execute
     );
   });
 
@@ -599,7 +607,10 @@ describe('RunJob - sensitive fields', () => {
 
       await usecase.tryQueueNextJobs(triggerJob, notification);
 
-      sinon.assert.calledOnceWithExactly(usecase.sensitiveFieldFilter.filterRun, RUN);
+      sinon.assert.calledOnceWithExactly(usecase.filterRunIfDone.execute, {
+        ...RUN,
+        sensitiveFields: SENSITIVE_FIELDS,
+      });
     });
 
     it('does nothing for a run without sensitive fields', async () => {
@@ -607,7 +618,7 @@ describe('RunJob - sensitive fields', () => {
 
       await usecase.tryQueueNextJobs(triggerJob, buildNotification());
 
-      sinon.assert.notCalled(usecase.sensitiveFieldFilter.filterRun);
+      sinon.assert.notCalled(usecase.filterRunIfDone.execute);
     });
 
     it('waits while a next job is queued', async () => {
@@ -618,7 +629,7 @@ describe('RunJob - sensitive fields', () => {
 
       await usecase.tryQueueNextJobs(triggerJob, notification);
 
-      sinon.assert.notCalled(usecase.sensitiveFieldFilter.filterRun);
+      sinon.assert.notCalled(usecase.filterRunIfDone.execute);
     });
 
     it('leaves a run whose last job errored to SetJobAsFailed', async () => {
@@ -626,7 +637,7 @@ describe('RunJob - sensitive fields', () => {
 
       await usecase.tryQueueNextJobs(triggerJob, notification, true);
 
-      sinon.assert.notCalled(usecase.sensitiveFieldFilter.filterRun);
+      sinon.assert.notCalled(usecase.filterRunIfDone.execute);
     });
 
     it('filters the run when a failing next job halts it, once that job is failed and the rest canceled', async () => {
@@ -641,11 +652,14 @@ describe('RunJob - sensitive fields', () => {
 
       await usecase.tryQueueNextJobs(triggerJob, notification);
 
-      sinon.assert.calledOnceWithExactly(usecase.sensitiveFieldFilter.filterRun, RUN);
+      sinon.assert.calledOnceWithExactly(usecase.filterRunIfDone.execute, {
+        ...RUN,
+        sensitiveFields: SENSITIVE_FIELDS,
+      });
       sinon.assert.callOrder(
         usecase.setJobAsFailed.execute,
         usecase.jobRepository.cancelPendingJobs,
-        usecase.sensitiveFieldFilter.filterRun
+        usecase.filterRunIfDone.execute
       );
     });
 
@@ -661,7 +675,7 @@ describe('RunJob - sensitive fields', () => {
 
       await usecase.tryQueueNextJobs(triggerJob, notification);
 
-      sinon.assert.notCalled(usecase.sensitiveFieldFilter.filterRun);
+      sinon.assert.notCalled(usecase.filterRunIfDone.execute);
       sinon.assert.calledOnce(usecase.setJobAsFailed.execute);
     });
 
@@ -689,12 +703,15 @@ describe('RunJob - sensitive fields', () => {
         jobIds: ['email-job-id'],
       });
       sinon.assert.calledOnce(usecase.createExecutionDetails.execute);
-      sinon.assert.calledOnceWithExactly(usecase.sensitiveFieldFilter.filterRun, RUN);
+      sinon.assert.calledOnceWithExactly(usecase.filterRunIfDone.execute, {
+        ...RUN,
+        sensitiveFields: SENSITIVE_FIELDS,
+      });
       sinon.assert.callOrder(
         usecase.jobRepository.cancelPendingJobs,
         usecase.createExecutionDetails.execute,
         usecase.triggerAttachmentsService.releaseReader as sinon.SinonStub,
-        usecase.sensitiveFieldFilter.filterRun
+        usecase.filterRunIfDone.execute
       );
     });
 
@@ -709,7 +726,10 @@ describe('RunJob - sensitive fields', () => {
 
       await usecase.tryQueueNextJobs(triggerJob, notification);
 
-      sinon.assert.calledOnceWithExactly(usecase.sensitiveFieldFilter.filterRun, RUN);
+      sinon.assert.calledOnceWithExactly(usecase.filterRunIfDone.execute, {
+        ...RUN,
+        sensitiveFields: SENSITIVE_FIELDS,
+      });
     });
 
     for (const deliveryLifecycleStatus of [DeliveryLifecycleStatusEnum.MERGED, DeliveryLifecycleStatusEnum.SKIPPED]) {
@@ -724,18 +744,8 @@ describe('RunJob - sensitive fields', () => {
 
         await usecase.tryQueueNextJobs(triggerJob, notification);
 
-        sinon.assert.notCalled(usecase.sensitiveFieldFilter.filterRun);
+        sinon.assert.notCalled(usecase.filterRunIfDone.execute);
       });
     }
-
-    it('logs and finishes the chain when filtering fails', async () => {
-      usecase.jobRepository.claimNextChildAsQueued.resolves(null);
-      usecase.sensitiveFieldFilter.filterRun.rejects(new Error('Mongo is unavailable'));
-
-      await usecase.tryQueueNextJobs(triggerJob, notification);
-
-      sinon.assert.calledOnce(usecase.workflowRunService.updateDeliveryLifecycle);
-      sinon.assert.calledOnce(usecase.logger.warn);
-    });
   });
 });

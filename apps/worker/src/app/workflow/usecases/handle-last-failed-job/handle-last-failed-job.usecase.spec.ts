@@ -2,6 +2,7 @@ import { DetailEnum } from '@novu/application-generic';
 import { StepTypeEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
+import { CancelPendingSteps } from '../cancel-pending-steps';
 import type { HandleLastFailedJobCommand } from './handle-last-failed-job.command';
 import { HandleLastFailedJob } from './handle-last-failed-job.usecase';
 
@@ -47,12 +48,18 @@ describe('HandleLastFailedJob', () => {
     stepRunV2Writer = { writeByIds: sinon.stub() };
     filterRunIfDone = { execute: sinon.stub().resolves() };
     const logger = { setContext: sinon.stub(), error: sinon.stub() };
+    const cancelPendingSteps = new CancelPendingSteps(
+      jobRepository as never,
+      stepRunV2Writer as never,
+      createExecutionDetails as never,
+      logger as never
+    );
     usecase = new HandleLastFailedJob(
       createExecutionDetails as never,
       queueNextJob as never,
       jobRepository as never,
       logger as never,
-      stepRunV2Writer as never,
+      cancelPendingSteps,
       filterRunIfDone as never
     );
   });
