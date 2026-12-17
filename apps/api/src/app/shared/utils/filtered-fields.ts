@@ -4,6 +4,7 @@ import {
   FILTERED_VALUE,
   formatRedactionPath,
   getFilteredFields,
+  listRouteParameters,
   type RedactionFilteredField,
   type RedactionNote,
   type SensitiveFieldMatcher,
@@ -15,9 +16,6 @@ type RedactionPathSegment = string | number;
 type RunCopies = Pick<NotificationEntity, 'payload' | 'overrides' | 'sensitiveFields'> & {
   jobs?: Array<{ payload?: unknown; overrides?: unknown; digest?: { events?: unknown } }>;
 };
-
-// A route parameter in a pattern, as Express names it (the same rule `filterQueryAndRouteParams` filters by).
-const ROUTE_PARAMETER = /:([A-Za-z_$][\w$]*)/g;
 
 /**
  * The values Filter replaced under each root, with paths from the response item (`payload.otp`), below `prefix`. Each
@@ -78,11 +76,9 @@ export function listFilteredUrlParameters(
 ): RedactionFilteredField[] {
   const queryStart = url.indexOf('?');
   const pathSegments = (queryStart === -1 ? url : url.slice(0, queryStart)).split('/');
-  const routeParameters = urlPattern
-    .split('/')
-    .flatMap((segment, index) =>
-      pathSegments[index] === FILTERED_VALUE ? [...segment.matchAll(ROUTE_PARAMETER)].map(([, name]) => name) : []
-    );
+  const routeParameters = listRouteParameters(urlPattern)
+    .filter(({ segment }) => pathSegments[segment] === FILTERED_VALUE)
+    .map(({ name }) => name);
   const queryParameters =
     queryStart === -1
       ? []

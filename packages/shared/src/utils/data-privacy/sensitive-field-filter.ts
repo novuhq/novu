@@ -105,18 +105,25 @@ export function filterQueryAndRouteParams(
   };
 }
 
+/**
+ * The parameters a route pattern names, as Express reads them, with the position of the `/` segment each is in:
+ * `/v1/x/:token` names `token` in segment 3.
+ */
+export function listRouteParameters(routePattern: string | undefined): Array<{ segment: number; name: string }> {
+  return (routePattern ?? '')
+    .split('/')
+    .flatMap((text, segment) =>
+      [...text.matchAll(/:([A-Za-z_$][\w$]*)/g)].flatMap(([, name]) => (name ? [{ segment, name }] : []))
+    );
+}
+
 /** The positions of the pattern's segments that hold a parameter whose name matches. */
 function findSensitiveRouteSegments(routePattern: string | undefined, matcher: SensitiveFieldMatcher): Set<number> {
-  const sensitive = new Set<number>();
-  for (const [index, segment] of (routePattern ?? '').split('/').entries()) {
-    for (const [, name] of segment.matchAll(/:([A-Za-z_$][\w$]*)/g)) {
-      if (name && matcher.match(name)) {
-        sensitive.add(index);
-      }
-    }
-  }
-
-  return sensitive;
+  return new Set(
+    listRouteParameters(routePattern)
+      .filter(({ name }) => matcher.match(name))
+      .map(({ segment }) => segment)
+  );
 }
 
 function filterRoute(path: string, sensitiveSegments: Set<number>): string {
