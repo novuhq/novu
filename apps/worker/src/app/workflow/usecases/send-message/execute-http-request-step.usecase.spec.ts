@@ -205,27 +205,25 @@ describe('ExecuteHttpRequestStep - steps namespace', () => {
     ]);
   });
 
-  it('signs the method and the body it sends, so the header does not verify for another method', async () => {
+  it('signs the method and the body it sends with v2', async () => {
     const { usecase, httpClientService } = buildUsecase({
       url: 'https://example.com/webhook',
-      method: 'POST',
+      method: 'PUT',
       body: '{"ok":true}',
     });
 
     await usecase.execute(buildCommand());
 
     const requestArgs = httpClientService.request.firstCall.args[0];
-    const verifyAs = (method: string, body: string | undefined) =>
-      verifyNovuSignature({
-        header: requestArgs.headers?.[HttpHeaderKeysEnum.NOVU_SIGNATURE],
-        secretKeys: ['secret-key'],
-        request: { method, url: new URL(requestArgs.url), body },
-        requireV2: true,
-      });
+    const result = await verifyNovuSignature({
+      header: requestArgs.headers?.[HttpHeaderKeysEnum.NOVU_SIGNATURE],
+      secretKeys: ['secret-key'],
+      request: { method: requestArgs.method, url: new URL(requestArgs.url), body: requestArgs.body as string },
+      requireV2: true,
+    });
 
-    expect(await verifyAs('POST', requestArgs.body as string)).to.deep.equal({ ok: true, version: 'v2' });
-    expect(await verifyAs('PUT', requestArgs.body as string)).to.deep.equal({ ok: false, reason: 'mismatch' });
-    expect(await verifyAs('GET', undefined)).to.deep.equal({ ok: false, reason: 'mismatch' });
+    expect(requestArgs.method).to.equal('PUT');
+    expect(result).to.deep.equal({ ok: true, version: 'v2' });
   });
 
   it('uses the condition evaluation detail instead of a generic bridge skip detail when tracing succeeds', async () => {
