@@ -146,6 +146,57 @@ describe('Audit log: workflows #novu-v2', () => {
     });
   });
 
+  /** A save of the workflow with these steps, in this order, each as it was saved. */
+  function saveSteps(saved: SavedWorkflow, steps: SavedStep[]) {
+    return session()
+      .testAgent.put(`/v2/workflows/${saved._id}`)
+      .send({
+        ...saved,
+        steps: steps.map((step) => ({
+          _id: step._id,
+          stepId: step.stepId,
+          name: step.name,
+          type: step.type,
+          controlValues: step.controls.values,
+        })),
+      })
+      .expect(200);
+  }
+
+  const twoSteps: NewWorkflow = {
+    steps: [
+      { name: 'In-App Step', type: StepTypeEnum.IN_APP, controlValues: { body: 'Hello' } },
+      { name: 'Email Step', type: StepTypeEnum.EMAIL, controlValues: { subject: 'Hi', body: 'Hello' } },
+    ],
+  };
+
+  it('records a save that only moves a step, as a change of the step order', async () => {
+    const saved = await createWorkflow(twoSteps);
+    const [first, second] = saved.steps;
+
+    await saveSteps(saved, [second, first]);
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+    expect(changesByField(event).stepOrder).to.deep.include({
+      before: [first.stepId, second.stepId],
+      after: [second.stepId, first.stepId],
+    });
+  });
+
+  it('records a removed step with the new step order, and keeps its type', async () => {
+    const saved = await createWorkflow(twoSteps);
+    const [kept, removed] = saved.steps;
+
+    await saveSteps(saved, [kept]);
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+    const changes = changesByField(event);
+    expect(changes.stepOrder).to.deep.include({ before: [kept.stepId, removed.stepId], after: [kept.stepId] });
+    expect(changes[`steps.${removed.stepId}.stepId`]).to.deep.include({ before: removed.stepId });
+    expect(changes[`steps.${removed.stepId}.stepId`]).to.not.have.property('after');
+    expect(event.details?.stepTypes).to.deep.include({ [removed.stepId]: StepTypeEnum.EMAIL });
+  });
+
   it("records a save with the settings and the steps' content it changed", async () => {
     const saved = await createWorkflow();
 

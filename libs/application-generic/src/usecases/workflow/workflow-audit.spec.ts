@@ -113,6 +113,34 @@ describe('workflow audit views', () => {
     expect(view.steps[1]).toMatchObject({ id: 'message-2' });
   });
 
+  it('keeps the order the steps run in, by the key each step is told apart by', () => {
+    const view = workflowEntityAuditView({
+      name: 'Welcome',
+      steps: [
+        { _id: 'step-2', _templateId: 'message-2', name: 'SMS' },
+        { _id: 'step-1', _templateId: 'message-1', stepId: 'send-email', name: 'Email' },
+      ],
+    } as unknown as NotificationTemplateEntity);
+
+    expect(view.stepOrder).toEqual(['message-2', 'send-email']);
+  });
+
+  it("changes only the step order when a save moves a step, so the move shows in the save's changes", () => {
+    const steps = [
+      { _id: 'step-1', _templateId: 'message-1', stepId: 'send-email', name: 'Email' },
+      { _id: 'step-2', _templateId: 'message-2', stepId: 'send-sms', name: 'SMS' },
+    ];
+    const before = workflowEntityAuditView({ name: 'Welcome', steps } as unknown as NotificationTemplateEntity);
+    const after = workflowEntityAuditView({
+      name: 'Welcome',
+      steps: [steps[1], steps[0]],
+    } as unknown as NotificationTemplateEntity);
+
+    expect(before.stepOrder).toEqual(['send-email', 'send-sms']);
+    expect(after.stepOrder).toEqual(['send-sms', 'send-email']);
+    expect({ ...after, steps: before.steps, stepOrder: before.stepOrder }).toEqual(before);
+  });
+
   it('compares the preferences set on a workflow only when both sides were read for it', () => {
     const workflow = {
       ...storedWorkflow(code('Hi')),

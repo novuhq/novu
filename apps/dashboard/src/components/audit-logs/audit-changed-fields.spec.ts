@@ -7,6 +7,8 @@ import {
   changedFieldGroupsOf,
   changedFieldLinesOf,
   changeValuePreviewOf,
+  fieldPathKeys,
+  fieldPathOf,
 } from './audit-changed-fields';
 
 const workflow = { resource: { type: AuditResourceTypeEnum.WORKFLOW, id: 'wf-1', name: 'Payment failed' } };
@@ -174,6 +176,80 @@ describe('changed field groups', () => {
 
     expect(groups).toHaveLength(1);
     expect(groups[0]).toMatchObject({ kind: 'all', rows: [{ shortLabel: 'Production value' }] });
+  });
+
+  it('reads a step whose id has a dot, written in brackets, as a part of its own', () => {
+    const groups = changedFieldGroupsOf(
+      [
+        { field: 'steps["send.email"].controlValues.subject', before: 'Hi', after: 'Hello' },
+        { field: 'steps["send.email"].name', before: 'Email', after: 'Welcome email' },
+      ],
+      { ...workflow, details: { stepTypes: { 'send.email': 'email' } } }
+    );
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ key: 'step:send.email', title: 'Welcome email', stepType: 'email' });
+    expect(groups[0].rows.map((row) => row.shortLabel)).toEqual(['subject', 'name']);
+  });
+
+  it('names a bracketed key inside a step as the log writes it', () => {
+    const [group] = changedFieldGroupsOf(
+      [{ field: 'steps.in-app.controlValues.data["user.email"]', before: 'a', after: 'b' }],
+      workflow
+    );
+
+    expect(group.rows[0].shortLabel).toBe('data["user.email"]');
+  });
+
+  it('reads a path the way the log writes it, writes it back the same way, and keeps one it cannot read whole', () => {
+    expect(fieldPathKeys('steps["send.email"].controlValues.data["a\\"b"]')).toEqual([
+      'steps',
+      'send.email',
+      'controlValues',
+      'data',
+      'a"b',
+    ]);
+    expect(fieldPathOf(['steps', 'send.email', 'name'])).toBe('steps["send.email"].name');
+    expect(fieldPathKeys('not..a path')).toEqual(['not..a path']);
+  });
+
+  it('marks a step the save removed, names it as it was, and drops the rows its header already names', () => {
+    const [group] = changedFieldGroupsOf(
+      [
+        { field: 'steps.sms.controlValues.body', before: 'Order confirmed.' },
+        { field: 'steps.sms.name', before: 'Text message' },
+        { field: 'steps.sms.stepId', before: 'sms' },
+        { field: 'steps.sms.type', before: 'sms' },
+      ],
+      workflow
+    );
+
+    expect(group).toMatchObject({ status: 'removed', title: 'Text message', stepType: 'sms' });
+    expect(group.rows.map((row) => row.shortLabel)).toEqual(['body', 'name']);
+  });
+
+  it('marks a step the save added', () => {
+    const [group] = changedFieldGroupsOf(
+      [
+        { field: 'steps.push.name', after: 'Mobile push' },
+        { field: 'steps.push.stepId', after: 'push' },
+        { field: 'steps.push.type', after: 'push' },
+      ],
+      workflow
+    );
+
+    expect(group).toMatchObject({ status: 'added', title: 'Mobile push' });
+    expect(group.rows.map((row) => row.shortLabel)).toEqual(['name']);
+  });
+
+  it('does not take a cleared field for a removed step', () => {
+    const [group] = changedFieldGroupsOf(
+      [{ field: 'steps.in-app.controlValues.avatar', before: 'logo.png' }],
+      workflow
+    );
+
+    expect(group.status).toBeUndefined();
+    expect(group.rows.map((row) => row.shortLabel)).toEqual(['avatar']);
   });
 
   it("keeps a secret's values out of its items too", () => {

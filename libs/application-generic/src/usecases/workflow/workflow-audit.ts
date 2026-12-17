@@ -101,6 +101,8 @@ export function workflowAuditView(workflow: WorkflowResponseDto) {
       ...(step.providerOverrides ? { providerOverrides: step.providerOverrides } : {}),
       ...(step.integrationOverrides ? { integrationOverrides: step.integrationOverrides } : {}),
     })),
+    // Steps are compared by id, so the order they run in shows only here: a save that moves a step changes this.
+    stepOrder: workflow.steps.map((step) => step.stepId),
   };
 }
 
@@ -137,6 +139,12 @@ export function workflowEntityAuditView(workflow: StoredWorkflow, options: Workf
       ...storedStepView(step),
       ...(step.stepId && code?.steps.has(step.stepId) ? { code: code.steps.get(step.stepId) } : {}),
     })),
+    // The order the steps run in, by the same key each step is told apart by above.
+    stepOrder: (workflow.steps ?? []).flatMap((step) => {
+      const key = step.stepId || (step._templateId ? String(step._templateId) : undefined);
+
+      return key ? [key] : [];
+    }),
   };
 }
 

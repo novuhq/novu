@@ -1,5 +1,5 @@
 import type { IAuditEvent, IAuditEventChange } from '@novu/shared';
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useId, useMemo, useState } from 'react';
 import type { IconType } from 'react-icons';
 import {
   RiArrowDownSLine,
@@ -71,6 +71,7 @@ function ChangedFieldPart({
   defaultOpen: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
+  const regionId = useId();
   const Icon = GROUP_ICONS[group.kind];
   // Every step ends with its type, written as the workflow's code writes it: `chat`, `email`, `in-app`.
   const stepTypeTag = group.kind === 'step' && group.stepType ? group.stepType.replace(/_/g, '-') : undefined;
@@ -81,6 +82,7 @@ function ChangedFieldPart({
         type="button"
         onClick={() => setIsOpen((open) => !open)}
         aria-expanded={isOpen}
+        aria-controls={regionId}
         className="bg-bg-weak/70 hover:bg-bg-weak flex min-h-8 w-full items-center gap-1.5 py-1.5 pl-2.5 pr-3 text-left transition-colors duration-150 ease-out motion-reduce:transition-none"
       >
         <RiArrowDownSLine
@@ -98,6 +100,16 @@ function ChangedFieldPart({
             {stepTypeTag}
           </span>
         )}
+        {group.status && (
+          <span
+            className={cn(
+              'text-label-xs shrink-0 rounded-full px-1.5 py-px',
+              group.status === 'removed' ? 'bg-error-lighter text-error-base' : 'bg-success-lighter text-success-base'
+            )}
+          >
+            {group.status === 'removed' ? 'Removed' : 'Added'}
+          </span>
+        )}
         <span className="text-text-soft text-paragraph-xs ml-auto shrink-0 tabular-nums">{group.rows.length}</span>
       </button>
       {/* Folds by its own height, so the parts below slide up rather than jump. */}
@@ -107,7 +119,8 @@ function ChangedFieldPart({
           isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
         )}
       >
-        <div className="min-h-0 overflow-hidden">
+        {/* A folded part takes no focus and is hidden from screen readers, as if it weren't there. */}
+        <div id={regionId} className="min-h-0 overflow-hidden" inert={!isOpen}>
           <ChangedFieldRows rows={group.rows} />
         </div>
       </div>
