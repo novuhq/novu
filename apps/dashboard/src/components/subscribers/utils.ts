@@ -29,6 +29,18 @@ export const getSubscriberTitle = (subscriber: ISubscriberResponseDto | Subscrib
   );
 };
 
+/** The columns the subscribers table sorts by; the first is the default. */
+export const SUBSCRIBERS_SORTABLE_COLUMNS = ['_id', 'updatedAt'] as const;
+
+export type SubscribersSortableColumn = (typeof SUBSCRIBERS_SORTABLE_COLUMNS)[number];
+
+/**
+ * The column a subscribers link sorts by, or the default when it names one the table can't sort by. Hide refuses a
+ * sort by a customer field, so an old or edited link would otherwise fail the whole list.
+ */
+export const toSortableColumn = (value: string | null): SubscribersSortableColumn =>
+  SUBSCRIBERS_SORTABLE_COLUMNS.find((column) => column === value) ?? SUBSCRIBERS_SORTABLE_COLUMNS[0];
+
 /**
  * The subscribers filter without the searches Hide refuses (name, email, phone), for a member whose subscriber details
  * it hides. A value already in the URL stays out of the query too.
