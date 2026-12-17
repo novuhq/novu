@@ -42,6 +42,11 @@ export interface NovuAdapterConfig {
    * rejected.
    * @default 300000 (5 minutes)
    */
+  signatureToleranceMs?: number;
+  /**
+   * @deprecated Use `signatureToleranceMs`. The window now applies in both directions, so a timestamp up to this far
+   * in the future is accepted too (it used to be 30 s).
+   */
   maxSignatureAgeMs?: number;
   /**
    * Refuse requests signed only with the legacy `v1` signature. `v1` covers the timestamp and body but not the
