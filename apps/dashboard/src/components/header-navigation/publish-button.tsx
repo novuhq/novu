@@ -64,8 +64,8 @@ export const PublishButton = () => {
 
   const changesCount = calculateChangesCount(diffData);
 
-  // Invalidate diff cache when workflows or agent channels change
-  useInvalidateDiffOnResourceChange(!!targetEnvironment);
+  // Invalidate diff cache when workflows or agent channels change, whatever the number of target environments
+  useInvalidateDiffOnResourceChange();
 
   const handleEnvironmentSelect = useCallback(
     (environment: IEnvironment, hasChanges: boolean) => {
@@ -316,12 +316,10 @@ const usePublishState = () => {
   return { state, actions };
 };
 
-const useInvalidateDiffOnResourceChange = (enabled: boolean = true) => {
+const useInvalidateDiffOnResourceChange = () => {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    if (!enabled) return;
-
     const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
       const key = event.query.queryKey;
       const affectsDiff = key.includes(QueryKeys.fetchWorkflows) || key.includes(AGENT_INTEGRATIONS_QUERY_KEY);
@@ -332,7 +330,7 @@ const useInvalidateDiffOnResourceChange = (enabled: boolean = true) => {
     });
 
     return unsubscribe;
-  }, [queryClient, enabled]);
+  }, [queryClient]);
 };
 
 type ChangeIndicatorProps = {

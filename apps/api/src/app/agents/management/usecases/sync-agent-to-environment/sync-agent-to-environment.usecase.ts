@@ -11,7 +11,8 @@ import { ChatProviderIdEnum } from '@novu/shared';
 import { AgentChannelSyncPlanner } from './agent-channel-sync-planner';
 import { SyncAgentToEnvironmentCommand } from './sync-agent-to-environment.command';
 
-type TargetIntegration = { channel: LinkedIntegration; existingId: string | null };
+type OwnerLink = { linkId: string; agentId: string };
+type TargetIntegration = { channel: LinkedIntegration; existingId: string | null; handOverFrom: OwnerLink | null };
 
 @Injectable()
 export class SyncAgentToEnvironment {
@@ -87,6 +88,15 @@ export class SyncAgentToEnvironment {
     saved?.();
 
     for (const targetIntegration of targetIntegrations) {
+      if (targetIntegration.handOverFrom) {
+        await this.agentIntegrationRepository.softDisconnect({
+          agentIntegrationId: targetIntegration.handOverFrom.linkId,
+          agentId: targetIntegration.handOverFrom.agentId,
+          environmentId: targetEnvironmentId,
+          organizationId,
+        });
+      }
+
       const integrationId =
         targetIntegration.existingId ??
         (await this.createEmptyIntegration(targetIntegration.channel, targetEnvironmentId, organizationId));
@@ -163,31 +173,33 @@ export class SyncAgentToEnvironment {
       );
     }
 
-    if (match && match.providerId === ChatProviderIdEnum.Telegram) {
-      await this.assertNotOwnedByAnotherAgent(match._id, channel.identifier, targetAgentId, environments);
-    }
+    const handOverFrom =
+      match && match.providerId === ChatProviderIdEnum.Telegram
+        ? await this.findOwnerToHandOverFrom(match._id, channel.identifier, targetAgentId, environments)
+        : null;
 
-    return { channel, existingId: match?._id ?? null };
+    return { channel, existingId: match?._id ?? null, handOverFrom };
   }
 
   /**
    * A Telegram bot delivers each chat to one agent, the rule adding the channel in the dashboard enforces. An owner the
-   * source environment no longer has is on its way out of the target, so the bot can move to its replacement.
+   * source environment still has keeps the bot. An owner the source environment deleted hands it over to this agent,
+   * whether or not this publish also removes that owner.
    */
-  private async assertNotOwnedByAnotherAgent(
+  private async findOwnerToHandOverFrom(
     integrationId: string,
     identifier: string,
     targetAgentId: string | null,
     environments: { sourceEnvironmentId: string; targetEnvironmentId: string; organizationId: string }
-  ): Promise<void> {
+  ): Promise<OwnerLink | null> {
     const { sourceEnvironmentId, targetEnvironmentId, organizationId } = environments;
     const owner = await this.agentIntegrationRepository.findOne(
       { _integrationId: integrationId, _environmentId: targetEnvironmentId, _organizationId: organizationId },
-      ['_agentId']
+      ['_id', '_agentId']
     );
 
     if (!owner || owner._agentId === targetAgentId) {
-      return;
+      return null;
     }
 
     const ownerAgent = await this.agentRepository.findOne(
@@ -206,6 +218,8 @@ export class SyncAgentToEnvironment {
         `The integration "${identifier}" is already linked to a different agent in the target environment.`
       );
     }
+
+    return { linkId: owner._id, agentId: owner._agentId };
   }
 
   private async createEmptyIntegration(

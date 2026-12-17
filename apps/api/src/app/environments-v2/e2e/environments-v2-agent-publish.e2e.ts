@@ -487,6 +487,51 @@ describe('Agent Promotion - /v2/environments/:targetEnvironmentId/publish (POST)
     expect(res.status).to.equal(409);
   });
 
+  it('should hand a Telegram bot over to the replacement agent when only the replacement is published', async () => {
+    const stamp = Date.now();
+    const oldAgent = `e2e-tg-old-${stamp}`;
+    const newAgent = `e2e-tg-new-${stamp}`;
+    const prodEnv = await getProductionEnvironment();
+    const bot = await integrationRepository.create({
+      providerId: ChatProviderIdEnum.Telegram,
+      channel: ChannelTypeEnum.CHAT,
+      name: `tg-${stamp}`,
+      identifier: `tg-${stamp}`,
+      credentials: {},
+      active: true,
+      _environmentId: session.environment._id,
+      _organizationId: session.organization._id,
+    });
+
+    await session.testAgent.post('/v1/agents').send({ name: 'Old Bot Owner', identifier: oldAgent });
+    await linkChannel(oldAgent, bot.identifier);
+    await publish(prodEnv._id);
+
+    await session.testAgent.delete(`/v1/agents/${encodeURIComponent(oldAgent)}`);
+    await session.testAgent.post('/v1/agents').send({ name: 'New Bot Owner', identifier: newAgent });
+    await linkChannel(newAgent, bot.identifier);
+    await session.testAgent
+      .post(`/v2/environments/${prodEnv._id}/publish`)
+      .send({ resources: [{ resourceType: 'agent', resourceId: newAgent }] })
+      .expect(200);
+
+    const prodBot = await integrationRepository.findOne({
+      identifier: bot.identifier,
+      _environmentId: prodEnv._id,
+      _organizationId: session.organization._id,
+    });
+    const owners = await agentIntegrationRepository.find(
+      { _integrationId: prodBot!._id, _environmentId: prodEnv._id, _organizationId: session.organization._id },
+      ['_agentId']
+    );
+    const newProdAgent = await agentRepository.findOne(
+      { identifier: newAgent, _environmentId: prodEnv._id, _organizationId: session.organization._id },
+      ['_id']
+    );
+
+    expect(owners.map((owner) => owner._agentId)).to.deep.equal([newProdAgent!._id]);
+  });
+
   it('should reject a publish when the prod integration with the same identifier uses another provider', async () => {
     const identifier = `e2e-promote-mismatch-${Date.now()}`;
     const prodEnv = await getProductionEnvironment();
