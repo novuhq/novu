@@ -2,8 +2,9 @@ import { NovuAdapterImpl } from './adapter.js';
 import type { NovuAdapter, NovuAdapterConfig } from './types.js';
 
 export type { ReceivedRequest, VerifyFailure, VerifyResult } from '@novu/bridge-signature';
-export { verifyNovuSignature } from '@novu/bridge-signature';
+export { NOVU_SIGNATURE_HEADER, verifyNovuSignature as verifyNovuRequest } from '@novu/bridge-signature';
 export { getNovuContext } from './novu-context.js';
+export { verifyNovuSignature } from './signature.js';
 
 export type {
   AddReactionPayload,
@@ -43,7 +44,7 @@ export { AgentEvent } from './types.js';
  *
  * Credentials fall back to environment variables when omitted:
  * `NOVU_SECRET_KEY` (`apiKey` + `bridgeSecret`), `NOVU_AGENT_IDENTIFIER`
- * (`agentIdentifier`), `NOVU_API_BASE_URL` (`apiBaseUrl`), and
+ * (`agentIdentifier`), `NOVU_API_BASE_URL` (`apiBaseUrl`),
  * `NOVU_BRIDGE_URL` (`bridgeUrl`), and `NOVU_REQUIRE_SIGNATURE_V2=true`
  * (`requireSignatureV2`). Explicit config always takes precedence.
  *

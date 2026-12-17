@@ -35,6 +35,9 @@
   "files": [
     "dist/"
   ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "prepublishOnly": "pnpm build",
     "prebuild": "rimraf dist",
