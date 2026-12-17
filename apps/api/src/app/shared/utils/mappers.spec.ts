@@ -203,6 +203,43 @@ describe('buildErrorLog', () => {
     expect(JSON.parse(row?.response_body ?? '').message).to.equal('Token [filtered] has expired');
   });
 
+  it("replaces a value wherever the error quotes it, even URL-encoded, but never in the error's own time or id", () => {
+    const codeReq = { ...triggerReq, originalUrl: '/v1/events/trigger?code=12' } as unknown as RequestWithReqId;
+    const errorDto = {
+      statusCode: 500,
+      timestamp: '2026-12-16T00:12:00.000Z',
+      path: '/v1/events/trigger?code=12',
+      message: 'Code 12 sent to https%3A%2F%2Fnovu.co%2Fverify%2F12 has expired',
+      errorId: 'err-12',
+    };
+    const row = buildErrorLog(codeReq, 500, errorDto, user, createSensitiveFieldMatcher(['code']));
+
+    expect(JSON.parse(row?.response_body ?? '')).to.deep.include({
+      timestamp: '2026-12-16T00:12:00.000Z',
+      path: '/v1/events/trigger?code=[filtered]',
+      message: 'Code [filtered] sent to https%3A%2F%2Fnovu.co%2Fverify%2F[filtered] has expired',
+      errorId: 'err-12',
+    });
+  });
+
+  it('replaces a value the error quotes URL-encoded, though the request hands it over decoded', () => {
+    const tokenReq = {
+      ...triggerReq,
+      originalUrl: '/v1/events/trigger?token=a%2Fb+c',
+    } as unknown as RequestWithReqId;
+    const errorDto = {
+      statusCode: 400,
+      timestamp: '2026-12-16T00:00:00.000Z',
+      path: '/v1/events/trigger',
+      message: 'Token a/b c is invalid, retry at /verify?token=a%2Fb+c or /verify/a%2Fb%20c',
+    };
+    const row = buildErrorLog(tokenReq, 400, errorDto, user, createSensitiveFieldMatcher(['token']));
+
+    expect(JSON.parse(row?.response_body ?? '').message).to.equal(
+      'Token [filtered] is invalid, retry at /verify?token=[filtered] or /verify/[filtered]'
+    );
+  });
+
   it('filters the value a payload schema error lists next to the name of its field', () => {
     const errorDto = {
       statusCode: 400,

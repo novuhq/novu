@@ -10,6 +10,7 @@ import {
   SensitiveFieldMatcher,
   UserSessionData,
 } from '@novu/shared';
+import { escapeRegExp } from 'lodash';
 import type { ErrorDto } from '../../../error-dto';
 import { sanitizePayload } from '../../../utils/payload-sanitizer';
 import { normalizeRoutePath } from '../../auth/api-key-revocation/api-key-revocation.policy';
@@ -35,6 +36,8 @@ type StoredErrorBody = {
 const INTEGRATIONS_ROUTE = '/v1/integrations';
 const MAX_ERROR_BODY_BYTES = 2048;
 const ELLIPSIS = '…';
+// ErrorDto fields Novu sets itself, which never quote the request.
+const GENERATED_ERROR_FIELDS = new Set(['timestamp', 'errorId']);
 
 function extractTransactionIdFromBody(body: unknown): string | undefined {
   if (!body || typeof body !== 'object') return undefined;
@@ -125,39 +128,57 @@ export function buildApiKeyRequestLog(
 /**
  * The error with each value sent in a route or query parameter whose name matches set to `[filtered]` wherever its
  * text quotes it, as `Subscriber 'abc' was not found` quotes a route's subscriber ID: the row's URL holds `[filtered]`
- * in their place, so its error mustn't keep them.
+ * in their place, so its error mustn't keep them. Matched anywhere, even inside a longer word, as sent decoded or
+ * URL-encoded (`%20` or `+` for a space), since a log message replaced too much loses less than one that keeps a token.
+ * The `timestamp` and `errorId` Novu sets never quote the request, so they stay as they are.
  */
 function replaceParamValues(errorDto: ErrorDto, req: RequestWithReqId, matcher: SensitiveFieldMatcher): ErrorDto {
   const values = getMatchingParamValues(req, matcher);
+  if (values.length === 0) {
+    return errorDto;
+  }
 
-  return values.length > 0 ? replaceInStrings(errorDto, values) : errorDto;
+  // One pass, so a value is never matched inside a `[filtered]` that replaced another.
+  const quoted = new RegExp(values.map(escapeRegExp).join('|'), 'g');
+
+  return Object.fromEntries(
+    Object.entries(errorDto).map(([key, value]) => [
+      key,
+      GENERATED_ERROR_FIELDS.has(key) ? value : replaceInStrings(value, quoted, 1),
+    ])
+  ) as ErrorDto;
 }
 
 function getMatchingParamValues(req: RequestWithReqId, matcher: SensitiveFieldMatcher): string[] {
   const queryStart = req.originalUrl.indexOf('?');
   const query = queryStart === -1 ? [] : [...new URLSearchParams(req.originalUrl.slice(queryStart + 1))];
+  // Express and URLSearchParams hand over decoded values; an error may quote one encoded, as a URL holds it.
   const values = [...Object.entries(req.params ?? {}), ...query]
     .filter(([name, value]) => typeof value === 'string' && value !== '' && matcher.match(name))
-    .map(([, value]) => value);
+    .flatMap(([, value]) => {
+      const encoded = encodeURIComponent(value);
+
+      return [value, encoded, encoded.replace(/%20/g, '+')];
+    });
 
   // Longest first, so a value that contains another is replaced whole.
   return [...new Set(values)].sort((a, b) => b.length - a.length);
 }
 
-/** `value` with `values` replaced in its strings, down to `MAX_SENSITIVE_FIELD_DEPTH` levels like the key filter. */
-function replaceInStrings<T>(value: T, values: string[], depth = 0): T {
+/** `value` with `quoted` replaced in its strings, down to `MAX_SENSITIVE_FIELD_DEPTH` levels like the key filter. */
+function replaceInStrings<T>(value: T, quoted: RegExp, depth = 0): T {
   if (typeof value === 'string') {
-    return values.reduce((text, quoted) => text.split(quoted).join(FILTERED_VALUE), value as string) as T;
+    return value.replace(quoted, FILTERED_VALUE) as T;
   }
   if (depth >= MAX_SENSITIVE_FIELD_DEPTH) {
     return value;
   }
   if (Array.isArray(value)) {
-    return value.map((item) => replaceInStrings(item, values, depth + 1)) as T;
+    return value.map((item) => replaceInStrings(item, quoted, depth + 1)) as T;
   }
   if (isRecord(value)) {
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, replaceInStrings(item, values, depth + 1)])
+      Object.entries(value).map(([key, item]) => [key, replaceInStrings(item, quoted, depth + 1)])
     ) as T;
   }
 
