@@ -156,6 +156,10 @@ describe('Audit log: workflows #novu-v2', () => {
     const changes = changesByField(event);
     expect(changes.name).to.deep.include({ before: 'Welcome email', after: 'Welcome' });
     expect(Object.keys(changes).some((field) => field.includes('controlValues.body'))).to.equal(true);
+    // Each step's type, by the key its changes use, so the drawer can say which kind of step changed.
+    const [step] = saved.steps;
+    expect(Object.keys(changes)).to.include(`steps.${step.stepId}.controlValues.body`);
+    expect(event.details?.stepTypes).to.deep.equal({ [step.stepId]: StepTypeEnum.IN_APP });
   });
 
   it('merges saves in a row by the same member into one row', async () => {
@@ -223,6 +227,9 @@ describe('Audit log: workflows #novu-v2', () => {
     expectMemberFromDashboard(event, session());
     const subject = Object.entries(changesByField(event)).find(([field]) => field.endsWith('message.subject'));
     expect(subject?.[1]).to.deep.include({ before: 'Welcome', after: 'Welcome aboard' });
+    // The older API's step is named by the same key its changes use, with its message's type.
+    const stepKey = String(subject?.[0].split('.')[1]);
+    expect(event.details?.stepTypes).to.deep.equal({ [stepKey]: StepTypeEnum.EMAIL });
   });
 
   it('records a deleted workflow', async () => {

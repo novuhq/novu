@@ -251,6 +251,14 @@ describe('audit log format', () => {
     expect(isChangeLabelDetail({ resource: workflow }, 'environments')).toBe(false);
   });
 
+  it("keeps a workflow's step types out of its details: they only say which kind of step each change is in", () => {
+    const variable = { type: AuditResourceTypeEnum.ENVIRONMENT_VARIABLE, id: 'var-1', name: 'PAYMENTS_KEY' };
+
+    expect(isChangeLabelDetail({ resource: workflow }, 'stepTypes')).toBe(true);
+    expect(isChangeLabelDetail({ resource: workflow }, 'duplicatedFrom')).toBe(false);
+    expect(isChangeLabelDetail({ resource: variable }, 'stepTypes')).toBe(false);
+  });
+
   it('names the environments an organization-wide change touched, as the event names them, else as they are now', () => {
     const environments = [
       { _id: 'env-dev', name: 'Development' },

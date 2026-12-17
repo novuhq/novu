@@ -12,6 +12,7 @@ import {
   workflowEntityAuditView,
   workflowResource,
   workflowStatusReport,
+  workflowUpdatedReport,
 } from './workflow-audit';
 
 function storedWorkflow(rawData: unknown): NotificationTemplateEntity {
@@ -124,6 +125,40 @@ describe('workflow audit views', () => {
       user: { all: { enabled: true, readOnly: true }, channels: {} },
       default: { all: { enabled: true, readOnly: false }, channels: {} },
     });
+  });
+
+  it("names each step's type in a save, by the key its changes use, including a step the save removed", () => {
+    const resource = workflowResource({ _id: 'wf-1', name: 'Welcome' });
+    const before = {
+      steps: [
+        { stepId: 'send-email', type: 'email' },
+        { stepId: 'old-push', type: 'push' },
+      ],
+    };
+    const after = workflowEntityAuditView({
+      name: 'Welcome',
+      steps: [
+        { _id: 'step-1', _templateId: 'message-1', stepId: 'send-email', template: { type: 'email' } },
+        { _id: 'step-2', _templateId: 'message-2', template: { type: 'sms' } },
+      ],
+    } as unknown as NotificationTemplateEntity);
+
+    expect(workflowUpdatedReport('env-1', resource, before, after)).toEqual({
+      action: AuditActionEnum.WORKFLOW_UPDATED,
+      environmentId: 'env-1',
+      resource,
+      before,
+      after,
+      details: { stepTypes: { 'send-email': 'email', 'old-push': 'push', 'message-2': 'sms' } },
+    });
+  });
+
+  it('adds no details to a save of a workflow without steps', () => {
+    const resource = workflowResource({ _id: 'wf-1', name: 'Welcome' });
+
+    expect(workflowUpdatedReport('env-1', resource, { name: 'Welcome' }, { name: 'Hello' })).not.toHaveProperty(
+      'details'
+    );
   });
 
   it('records a status change only when a save turned the workflow on or off', () => {
