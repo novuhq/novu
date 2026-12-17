@@ -83,8 +83,8 @@ When preparing for deployment, choose the environment that will serve as your pr
 - Store keys in `.env` file or your server’s environment variables.
 - Confirm your `applicationIdentifier` matches your chosen production environment. Create subscriber tokens with the secret key of the same environment.
 
-- Add these two props, if using the EU region:
-  - `apiUrl` with value **https://eu.api.novu.co**
+- Add these two props to `<Inbox />`, if using the EU region:
+  - `backendUrl` with value **https://eu.api.novu.co**
   - `socketUrl` with value **wss://eu.socket.novu.co**
 
 <div id="secure-your-inbox-with-hmac-encryption" />
