@@ -6,6 +6,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signNovuRequest } from '@novu/bridge-signature';
 import express from 'express';
+import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { Client } from '../client';
@@ -14,7 +15,10 @@ import { agent } from '../resources/agent/agent.resource';
 import { createMockBridgeRequest } from '../resources/agent/bridge-request.fixture';
 import { workflow } from '../resources/workflow/workflow.resource';
 import { serve as serveExpress } from './express';
+import { serve as serveHono } from './hono';
+import { serve as serveLambda } from './lambda';
 import { serve as serveNext } from './next';
+import { serve as serveRemix } from './remix';
 
 /*
  * Replays captured `novu-signature` headers against real bridges (design NV-9473 §4 rows 2-8 and 14-16) and writes
@@ -25,7 +29,7 @@ const SECRET_KEY = 'sk_test_bridge_signature_e2e';
 const BRIDGE_PATH = '/api/novu';
 const ARTIFACT = resolve(dirname(fileURLToPath(import.meta.url)), '../../.artifacts/signature-replay.json');
 
-type AdapterName = 'express-raw-body' | 'express-parsed-body' | 'next-app-router';
+type AdapterName = 'express-raw-body' | 'express-parsed-body' | 'next-app-router' | 'hono' | 'lambda' | 'lambda-base64';
 type Mode = 'default' | 'requireSignatureV2' | 'NOVU_REQUIRE_SIGNATURE_V2=true';
 
 interface WireRequest {
@@ -138,18 +142,56 @@ async function startExpress(mode: Mode, keepRawBody: boolean): Promise<Send> {
 function startNext(mode: Mode): Send {
   const handler = serveNext(serveOptions(mode));
 
+  return async (request) => {
+    const response = await handler[request.method](fetchRequest(request) as never, undefined);
+
+    return parseExchange(response.status, await response.text());
+  };
+}
+
+function fetchRequest({ method, query, body, header }: WireRequest): Request {
+  return new Request(toUrl('https://bridge.example.com', query), {
+    method,
+    body,
+    headers: {
+      host: 'bridge.example.com',
+      ...(body !== undefined && { 'content-type': 'application/json' }),
+      ...(header !== undefined && { 'novu-signature': header }),
+    },
+  });
+}
+
+function startHono(mode: Mode): Send {
+  const app = new Hono();
+  app.on(['GET', 'POST'], BRIDGE_PATH, serveHono(serveOptions(mode)));
+
+  return async (request) => {
+    const response = await app.fetch(fetchRequest(request));
+
+    return parseExchange(response.status, await response.text());
+  };
+}
+
+/** An API Gateway REST (v1) proxy event, the body base64-encoded the way API Gateway sends binary media types. */
+function startLambda(mode: Mode, base64: boolean): Send {
+  const handler = serveLambda(serveOptions(mode));
+
   return async ({ method, query, body, header }) => {
-    const request = new Request(toUrl('https://bridge.example.com', query), {
-      method,
-      body,
+    const event = {
+      httpMethod: method,
+      path: BRIDGE_PATH,
       headers: {
+        host: 'bridge.example.com',
         ...(body !== undefined && { 'content-type': 'application/json' }),
         ...(header !== undefined && { 'novu-signature': header }),
       },
-    });
-    const response = await handler[method](request as never, undefined);
+      queryStringParameters: Object.fromEntries(query),
+      body: body === undefined ? null : base64 ? Buffer.from(body).toString('base64') : body,
+      isBase64Encoded: base64 && body !== undefined,
+    };
+    const result = await handler(event as never);
 
-    return parseExchange(response.status, await response.text());
+    return parseExchange(result.statusCode, result.body);
   };
 }
 
@@ -158,6 +200,8 @@ async function bridge(adapter: AdapterName, mode: Mode): Promise<Send> {
   let send = bridges.get(key);
   if (!send) {
     if (adapter === 'next-app-router') send = startNext(mode);
+    else if (adapter === 'hono') send = startHono(mode);
+    else if (adapter === 'lambda' || adapter === 'lambda-base64') send = startLambda(mode, adapter === 'lambda-base64');
     else send = await startExpress(mode, adapter === 'express-raw-body');
     bridges.set(key, send);
   }
@@ -426,7 +470,14 @@ const rows: Row[] = [
       return { ...signed, body: JSON.stringify(executeEvent('w1', 'execute'), null, 2) };
     },
     // Without the raw bytes the bridge re-serializes the parsed body, which equals what Novu signed.
-    expect: { 'express-raw-body': mismatch, 'express-parsed-body': ok, 'next-app-router': mismatch },
+    expect: {
+      'express-raw-body': mismatch,
+      'express-parsed-body': ok,
+      'next-app-router': mismatch,
+      hono: mismatch,
+      lambda: mismatch,
+      'lambda-base64': mismatch,
+    },
   },
   {
     row: '14',
@@ -500,7 +551,14 @@ const rows: Row[] = [
   },
 ];
 
-const adapters: AdapterName[] = ['express-raw-body', 'express-parsed-body', 'next-app-router'];
+const adapters: AdapterName[] = [
+  'express-raw-body',
+  'express-parsed-body',
+  'next-app-router',
+  'hono',
+  'lambda',
+  'lambda-base64',
+];
 
 function expectationFor(row: Row, adapter: AdapterName): Expectation {
   const expected = row.expect as Partial<Record<AdapterName, Expectation>>;
@@ -556,4 +614,14 @@ describe('novu-signature replay against real bridges', () => {
       }
     });
   }
+
+  it('a body already read by middleware is a 401 signature error, not a 500', async () => {
+    const signed = await novuRequest('POST', executeParams('w1'), executeEvent('w1', 'execute'));
+    const request = fetchRequest(signed);
+    await request.text();
+
+    const response = await serveRemix(serveOptions('default'))({ request });
+
+    expect({ status: response.status, code: ((await response.json()) as { code?: string }).code }).toEqual(mismatch);
+  });
 });
