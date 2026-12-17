@@ -441,6 +441,23 @@ describe('GetRequestResponseDtoRedactor', () => {
     });
   });
 
+  it('hides raw data as one block with Subscriber details while Payloads shows, as it can hold the recipients', () => {
+    const invalidRecipients = {
+      ...traces[0],
+      rawData: JSON.stringify({ invalidRecipients: [{ subscriberId: 'sub-2', email: 'jane@acme.com' }] }),
+    };
+
+    const redacted = GetRequestResponseDtoRedactor.redact(
+      { request: requestLog(), traces: [invalidRecipients] },
+      SUBSCRIBER_ONLY
+    );
+
+    expect(JSON.parse(redacted.traces[0].rawData as string)).to.deep.equal({
+      invalidRecipients: [{ subscriberId: H, email: H }],
+    });
+    expect(redacted.redaction?.wholeBlocks).to.include('traces.0.rawData');
+  });
+
   it('hides only the matching keys of raw data with "Sensitive fields only"', () => {
     const redacted = GetRequestResponseDtoRedactor.redact({ request: requestLog(), traces }, SENSITIVE_ONLY);
 

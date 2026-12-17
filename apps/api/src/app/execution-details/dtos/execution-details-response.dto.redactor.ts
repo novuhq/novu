@@ -1,13 +1,13 @@
-import { defineRedactor, maskContactDetails } from '@novu/application-generic';
-import { DataClassEnum } from '@novu/shared';
+import { defineRedactor, maskContactDetails, stepRawData } from '@novu/application-generic';
 import { ExecutionDetailsWithRawResponseDto } from './execution-details-response.dto';
 
 /** The route returns the stored record, with its document version. */
 type StoredExecutionDetailFields = { __v?: number };
 
 /**
- * The raw data follows Payloads as step data; the detail line hides the email addresses and phone numbers a provider
- * quotes, with Subscriber details; IDs and status stay.
+ * The raw data is one hidden block with Subscriber details or Message content, and follows Payloads otherwise; the
+ * detail line hides the email addresses and phone numbers a provider quotes, with Subscriber details; IDs and status
+ * stay.
  */
 export const ExecutionDetailsWithRawResponseDtoRedactor = defineRedactor<
   ExecutionDetailsWithRawResponseDto,
@@ -34,7 +34,7 @@ export const ExecutionDetailsWithRawResponseDtoRedactor = defineRedactor<
     updatedAt: 'visible',
     webhookStatus: 'visible',
     __v: 'visible',
-    raw: { block: DataClassEnum.STEP_DATA, json: true },
+    raw: stepRawData,
   },
   'ExecutionDetailsWithRawResponseDto'
 );
