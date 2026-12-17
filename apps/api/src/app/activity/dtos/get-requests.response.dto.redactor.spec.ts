@@ -226,12 +226,21 @@ describe('RequestLogResponseDtoRedactor', () => {
   });
 
   describe('the response body', () => {
-    it("keeps the trigger's own response, and a bulk trigger's list of them, whatever is hidden", () => {
+    const BULK_RESPONSE = {
+      data: [
+        { acknowledged: true, status: 'processed', transactionId: 'txn-1' },
+        {
+          acknowledged: true,
+          status: 'error',
+          error: ['Bridge request to https://bridge.acme.com?token=secret failed'],
+          transactionId: 'txn-2',
+        },
+      ],
+    };
+
+    it("keeps the trigger's own response, and a bulk trigger's list of them without errors, whatever is hidden", () => {
       const bulk = JSON.stringify({
-        data: [
-          { acknowledged: true, status: 'processed', transactionId: 'txn-1' },
-          { acknowledged: true, status: 'error', error: ['Workflow not found'] },
-        ],
+        data: [BULK_RESPONSE.data[0], { ...BULK_RESPONSE.data[0], transactionId: 'txn-2' }],
       });
 
       for (const policy of [SUBSCRIBER_ONLY, PAYLOADS_ALL_ONLY, SUBSCRIBER_AND_SENSITIVE]) {
@@ -240,6 +249,24 @@ describe('RequestLogResponseDtoRedactor', () => {
         );
         expect(RequestLogResponseDtoRedactor.redact(requestLog({ responseBody: bulk }), policy).responseBody).to.equal(
           bulk
+        );
+      }
+    });
+
+    it("hides a failed event's errors as an error body's, keeping its status and IDs", () => {
+      const responseBody = JSON.stringify(BULK_RESPONSE);
+
+      for (const policy of [SUBSCRIBER_ONLY, PAYLOADS_ALL_ONLY, SUBSCRIBER_AND_SENSITIVE]) {
+        const redacted = RequestLogResponseDtoRedactor.redact(requestLog({ responseBody }), policy);
+
+        expect(JSON.parse(redacted.responseBody)).to.deep.equal({
+          data: [BULK_RESPONSE.data[0], { ...BULK_RESPONSE.data[1], error: [H] }],
+        });
+      }
+
+      for (const policy of [SENSITIVE_ONLY, MESSAGE_CONTENT_ONLY]) {
+        expect(RequestLogResponseDtoRedactor.redact(requestLog({ responseBody }), policy).responseBody).to.equal(
+          responseBody
         );
       }
     });
