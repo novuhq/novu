@@ -3749,6 +3749,9 @@ importers:
       '@novu/agent-event-protocol':
         specifier: workspace:*
         version: link:../agent-event-protocol
+      '@novu/bridge-signature':
+        specifier: workspace:*
+        version: link:../bridge-signature
       '@types/react':
         specifier: ^19.0.0
         version: 19.2.8
@@ -3767,6 +3770,9 @@ importers:
 
   packages/chat-adapter-email:
     dependencies:
+      '@novu/bridge-signature':
+        specifier: workspace:*
+        version: link:../bridge-signature
       '@novu/shared':
         specifier: workspace:*
         version: link:../shared
