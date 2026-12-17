@@ -5,10 +5,12 @@ import {
   MessageTemplateRepository,
   NotificationTemplateRepository,
 } from '@novu/dal';
-import { SeverityLevelEnum, workflow } from '@novu/framework';
+import { agent, SeverityLevelEnum, workflow } from '@novu/framework';
+import { Client, serve } from '@novu/framework/express';
 import { ResourceOriginEnum, ResourceTypeEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
+import express from 'express';
 import getPort from 'get-port';
 import { TestBridgeServer } from '../../../../e2e/test-bridge-server';
 
@@ -48,6 +50,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
     });
 
     expect(result.body.data?.length).to.equal(0);
+    expect(result.body.agents).to.deep.equal([]);
 
     const environment = await environmentRepository.findOne({ _id: session.environment._id });
 
@@ -1007,6 +1010,39 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
       expect(result.body.data.isValid).to.equal(false);
       expect(result.body.data.error).to.match(/private or reserved/i);
     });
+  });
+
+  it('should return the agents the bridge serves next to the synced workflows', async () => {
+    const app = express();
+    app.use(express.json());
+    app.use(
+      serve({
+        client: new Client({ strictAuthentication: false }),
+        workflows: [
+          workflow('agent-digest', async ({ step }) => {
+            await step.email('send-email', () => ({ subject: 'Digest', body: 'Body' }));
+          }),
+        ],
+        agents: [
+          agent('support-bot', { onMessage: async () => {} }),
+          agent('billing-bot', { onMessage: async () => {} }),
+        ],
+      })
+    );
+    const port = await getPort();
+    const server = await new Promise<http.Server>((resolve) => {
+      const listening = app.listen(port, '127.0.0.1', () => resolve(listening));
+    });
+
+    try {
+      const result = await session.testAgent.post(`/v1/bridge/sync`).send({ bridgeUrl: `http://127.0.0.1:${port}` });
+
+      expect(result.status).to.equal(201);
+      expect(result.body.data.map((synced) => synced.triggers[0].identifier)).to.deep.equal(['agent-digest']);
+      expect(result.body.agents).to.deep.equal([{ agentId: 'support-bot' }, { agentId: 'billing-bot' }]);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 
   it('should allow syncing a workflow with same ID if original was created externally', async () => {
