@@ -161,8 +161,19 @@ export function EditableJsonViewer({
 
   useHideRootNode(containerRef, value);
 
+  // Callers pass `filtered` inline, so its fields, not the object, decide when the node definitions are rebuilt.
+  const filteredNote = filtered?.note;
+  const filteredRoot = filtered?.root;
+  const filteredSource = filtered?.source;
+
   const customNodeDefinitions = useMemo(() => {
-    const valueChips = filtered ? [createFilteredValueNode(filtered), HIDDEN_VALUE_NODE] : [HIDDEN_VALUE_NODE];
+    const valueChips =
+      filteredRoot !== undefined && filteredSource
+        ? [
+            createFilteredValueNode({ note: filteredNote, root: filteredRoot, source: filteredSource }),
+            HIDDEN_VALUE_NODE,
+          ]
+        : [HIDDEN_VALUE_NODE];
 
     // Don't show custom editable components in read-only mode; hidden and filtered values still show as chips
     if (isReadOnly) {
@@ -196,7 +207,7 @@ export function EditableJsonViewer({
     ];
 
     return components;
-  }, [isReadOnly, filtered]);
+  }, [isReadOnly, filteredNote, filteredRoot, filteredSource]);
 
   return (
     <div
