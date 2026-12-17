@@ -40,6 +40,21 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
     await bridgeServer.stop();
   });
 
+  const syncAgainstStaticResponse = async (contentType: string, body: string) => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': contentType });
+      res.end(body);
+    });
+    const port = await getPort();
+    await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
+
+    try {
+      return await session.testAgent.post(`/v1/bridge/sync`).send({ bridgeUrl: `http://127.0.0.1:${port}` });
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  };
+
   it('should update bridge url', async () => {
     await bridgeServer.start({ workflows: [] });
 
@@ -906,21 +921,6 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
   });
 
   describe('when the bridge URL does not answer with a discover response', () => {
-    const syncAgainstStaticResponse = async (contentType: string, body: string) => {
-      const server = http.createServer((_req, res) => {
-        res.writeHead(200, { 'content-type': contentType });
-        res.end(body);
-      });
-      const port = await getPort();
-      await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
-
-      try {
-        return await session.testAgent.post(`/v1/bridge/sync`).send({ bridgeUrl: `http://127.0.0.1:${port}` });
-      } finally {
-        await new Promise<void>((resolve) => server.close(() => resolve()));
-      }
-    };
-
     beforeEach(async () => {
       const existingWorkflow = workflow('existing-workflow', async ({ step }) => {
         await step.email('send-email', () => ({ subject: 'Welcome!', body: 'Hello there' }));
@@ -948,37 +948,23 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
   });
 
   describe('when the bridge reports malformed agents', () => {
-    const syncAgainstDiscover = async (discover: unknown) => {
-      const server = http.createServer((_req, res) => {
-        res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify(discover));
+    const rows: Array<[string, unknown, unknown[]]> = [
+      ['agents is not a list', { agentId: 'support-bot' }, []],
+      [
+        'only agents with a non-empty string agentId pass, without extra fields',
+        [null, 'billing-bot', { agentId: 42 }, { agentId: '' }, { agentId: 'support-bot', secret: 'x' }],
+        [{ agentId: 'support-bot' }],
+      ],
+    ];
+
+    for (const [name, agents, expectedAgents] of rows) {
+      it(`should sync and report the cleaned agents: ${name}`, async () => {
+        const result = await syncAgainstStaticResponse('application/json', JSON.stringify({ workflows: [], agents }));
+
+        expect(result.status).to.equal(201);
+        expect(result.body.agents).to.deep.equal(expectedAgents);
       });
-      const port = await getPort();
-      await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
-
-      try {
-        return await session.testAgent.post(`/v1/bridge/sync`).send({ bridgeUrl: `http://127.0.0.1:${port}` });
-      } finally {
-        await new Promise<void>((resolve) => server.close(() => resolve()));
-      }
-    };
-
-    it('should sync and report no agents when agents is not a list', async () => {
-      const result = await syncAgainstDiscover({ workflows: [], agents: { agentId: 'support-bot' } });
-
-      expect(result.status).to.equal(201);
-      expect(result.body.agents).to.deep.equal([]);
-    });
-
-    it('should report only the agents with a non-empty string agentId', async () => {
-      const result = await syncAgainstDiscover({
-        workflows: [],
-        agents: [null, 'billing-bot', { agentId: 42 }, { agentId: '' }, { agentId: 'support-bot', secret: 'x' }],
-      });
-
-      expect(result.status).to.equal(201);
-      expect(result.body.agents).to.deep.equal([{ agentId: 'support-bot' }]);
-    });
+    }
   });
 
   describe('/bridge/validate (POST)', () => {

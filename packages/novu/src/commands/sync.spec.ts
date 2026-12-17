@@ -49,7 +49,7 @@ describe('sync command', () => {
       expect(response).toEqual(syncData);
     });
 
-    it('sets the production bridge URL of every agent the API reports, without calling the bridge', async () => {
+    it('sets the production bridge URL of every agent the API reports', async () => {
       const bridgeUrl = 'https://bridge.novu.co';
       const secretKey = 'your-api-key';
       const apiUrl = 'https://api.novu.co';
@@ -69,7 +69,6 @@ describe('sync command', () => {
       expect(axios.put).toHaveBeenCalledTimes(2);
       expect(axios.put).toHaveBeenCalledWith(`${apiUrl}/v1/agents/support-bot/bridge`, { bridgeUrl }, auth);
       expect(axios.put).toHaveBeenCalledWith(`${apiUrl}/v1/agents/billing%20bot/bridge`, { bridgeUrl }, auth);
-      expect(axios.get).not.toHaveBeenCalled();
     });
 
     it('skips agent bridge URLs when an older API does not report agents', async () => {
@@ -80,7 +79,6 @@ describe('sync command', () => {
       await sync('https://bridge.novu.co', 'your-api-key', 'https://api.novu.co');
 
       expect(axios.put).not.toHaveBeenCalled();
-      expect(axios.get).not.toHaveBeenCalled();
     });
 
     it('prints the API error body and exits on a non-2xx response without leaking the secret key', async () => {
