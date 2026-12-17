@@ -6,9 +6,11 @@ function buildHiddenCardMessageIds(activities: ConversationActivityDto[]): Set<s
   const ids = new Set<string>();
 
   for (const activity of activities) {
+    // A message ID Hide hid reads the same `••••••` on every message, so it can't name the card's own message.
     if (
       (activity.type === 'tool_approval_request' || activity.type === 'human_interaction_request') &&
-      activity.platformMessageId
+      activity.platformMessageId &&
+      !isHiddenValue(activity.platformMessageId)
     ) {
       ids.add(activity.platformMessageId);
     }
