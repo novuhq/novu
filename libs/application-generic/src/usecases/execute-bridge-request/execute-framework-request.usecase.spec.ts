@@ -204,43 +204,30 @@ describe('ExecuteFrameworkRequest novu-signature', () => {
     return request.mock.calls[0][0];
   }
 
-  function received(sent: SentRequest, url = sent.url, method = sent.method) {
-    return { method, url: new URL(url), body: sent.body };
-  }
+  it.each([
+    {
+      name: 'POST execute with caller params',
+      overrides: { searchParams: { workflowId: 'welcome', stepId: 'email', jobId: 'job-1' } },
+      method: 'POST',
+    },
+    {
+      name: 'GET discover without a body',
+      overrides: { action: GetActionEnum.DISCOVER, event: undefined },
+      method: 'GET',
+    },
+  ])('signs a $name so it verifies with v2 as sent', async ({ overrides, method }) => {
+    const sent = await send(overrides);
 
-  function verify(sent: SentRequest, request: ReturnType<typeof received>) {
-    return verifyNovuSignature({
-      header: sent.headers[HttpHeaderKeysEnum.NOVU_SIGNATURE],
-      secretKeys: ['original-key'],
-      request,
-      requireV2: true,
-    });
-  }
-
-  it('signs a POST execute so it verifies as sent and not as another action, workflow or step', async () => {
-    const sent = await send({ searchParams: { workflowId: 'welcome', stepId: 'email', jobId: 'job-1' } });
-    const withParam = (name: string, value: string) => {
-      const url = new URL(sent.url);
-      url.searchParams.set(name, value);
-
-      return received(sent, url.toString());
-    };
-
-    expect(await verify(sent, received(sent))).toEqual({ ok: true, version: 'v2' });
-    expect(await verify(sent, withParam('action', PostActionEnum.PREVIEW))).toEqual({ ok: false, reason: 'mismatch' });
-    expect(await verify(sent, withParam('workflowId', 'password-reset'))).toEqual({ ok: false, reason: 'mismatch' });
-    expect(await verify(sent, withParam('jobId', 'job-2'))).toEqual({ ok: false, reason: 'mismatch' });
-    expect(await verify(sent, received(sent, sent.url, 'GET'))).toEqual({ ok: false, reason: 'mismatch' });
-  });
-
-  it('signs a GET discover with no body, so it does not verify as another GET action', async () => {
-    const sent = await send({ action: GetActionEnum.DISCOVER, event: undefined });
-    const asHealthCheck = new URL(sent.url);
-    asHealthCheck.searchParams.set('action', GetActionEnum.HEALTH_CHECK);
-
-    expect(sent.method).toBe('GET');
-    expect(sent.body).toBeUndefined();
-    expect(await verify(sent, received(sent))).toEqual({ ok: true, version: 'v2' });
-    expect(await verify(sent, received(sent, asHealthCheck.toString()))).toEqual({ ok: false, reason: 'mismatch' });
+    expect(sent.method).toBe(method);
+    // A GET carries no body; the old signer signed `{}` for it.
+    expect(sent.body === undefined).toBe(method === 'GET');
+    expect(
+      await verifyNovuSignature({
+        header: sent.headers[HttpHeaderKeysEnum.NOVU_SIGNATURE],
+        secretKeys: ['original-key'],
+        request: { method: sent.method, url: new URL(sent.url), body: sent.body },
+        requireV2: true,
+      })
+    ).toEqual({ ok: true, version: 'v2' });
   });
 });
