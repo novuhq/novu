@@ -1,5 +1,6 @@
 import { ClientSession } from '@novu/dal';
 import { UserSessionData } from '@novu/shared';
+import type { WorkflowPartsListener } from '../../workflows-v2/usecases/sync-to-environment/sync-to-environment.usecase';
 
 export enum ResourceTypeEnum {
   WORKFLOW = 'workflow',
@@ -48,6 +49,26 @@ export interface ISyncContext {
   user: UserSessionData;
   options: ISyncOptions;
   session?: ClientSession | null;
+  /**
+   * When given, told about the layouts and agent each workflow copies along, before and after it copies them, so the
+   * publish's audit event can list the ones that changed.
+   */
+  workflowParts?: WorkflowPartsListener;
+  /**
+   * When given, filled as resources are published: each one's id in the target environment, keyed by
+   * `publishedIdKey`. The sync result names resources only by identifier; the audit log names them by id too.
+   */
+  publishedIds?: Map<string, string>;
+}
+
+/** The key `ISyncContext.publishedIds` keeps a published resource's id under: its type and identifier. */
+export function publishedIdKey(resourceType: ResourceTypeEnum, identifier: string): string {
+  return `${resourceType}:${identifier}`;
+}
+
+/** A resource a publish would create or update, with its id in the environment it is published from. */
+export interface IPendingChange extends ISyncedEntity {
+  sourceId: string;
 }
 
 export interface ISyncedEntity {

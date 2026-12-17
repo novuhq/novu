@@ -68,6 +68,29 @@ New agents default to **Smart**. Agents created before this setting existed use 
 
 Your handler does not need to know which kind of conversation it is in. `ctx.reply()` posts to the conversation that triggered the handler, in that conversation's Slack thread. The call is the same for a DM, a channel, and a group DM.
 
+## Welcome message
+
+The first time someone opens the agent's **Messages** tab in Slack, the agent sends a welcome message, so a new user does not land in an empty conversation.
+
+<Note>
+  Slack does not require a welcome message. Its [Slack Marketplace guidelines](https://docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements) ask apps to onboard first-time users and give them a clear next step, and Slack checks this when it reviews an app. The welcome message helps you meet that guideline. It does not replace the rest of your onboarding, such as the page users see after they install the app.
+</Note>
+
+Set the text in the dashboard under **Agent behavior** > **Welcome message**:
+
+- Leave the text empty to send the default: `Hi, I'm <agent name>! How can I help you today?`
+- Enter your own text, up to 2,000 characters. Novu sends it as Slack [mrkdwn](https://docs.slack.dev/messaging/formatting-message-text), so use Slack's formatting, such as `*bold*`.
+- Turn the toggle off to send nothing.
+
+Through the API, set `behavior.welcomeMessage` when you [update an agent](/api-reference/agents/update-an-agent). An empty string restores the default and `null` turns the message off. Agent behavior is read-only in Production, so change it in Development and use **Publish changes**.
+
+Novu sends the welcome message only when all of these are true:
+
+- The agent is active.
+- The Slack app subscribes to the `app_home_opened` bot event and has the `im:history` and `chat:write` scopes. Apps created from Novu's manifest or Quick Setup already do.
+- The workspace installed the app through Novu, with the [connect component](#connect-component) or a Novu OAuth URL, on the Slack integration linked to the agent. Novu posts the message with that workspace's bot token. If the workspace installed the app through your own OAuth flow, Novu has no token and sends nothing.
+- The DM between the user and the app has no messages yet. People who already talked to the app, including before you moved it to Novu, are not greeted again.
+
 ## Create a Slack app
 
 When the dashboard or CLI asks for a Slack App Configuration Token:
@@ -84,6 +107,38 @@ When the dashboard or CLI asks for a Slack App Configuration Token:
  ![Install app](/images/agents/quickstart/install-app.png)
 
 The configuration token is used once to create the Slack app. Novu does not store it.
+
+## Use an existing Slack app
+
+If your product already has a Slack app, for example one that sends workflow notifications or one listed in the Slack Marketplace, connect that app to the agent instead of creating a second one.
+
+When a Slack integration for the app already exists in Novu, link the agent to that integration. Workflows and the agent can share one Slack integration, and your connect button then needs a single `integrationIdentifier`.
+
+<Steps>
+  <Step title="Save the app credentials in Novu">
+    Open the agent's Slack setup guide. If it shows **Quick Setup**, switch to **Manual Setup**. If the integration has no credentials yet, click **Configure credentials** and paste the App ID, Client ID, Client Secret and Signing Secret from **Basic Information** in your Slack app.
+  </Step>
+  <Step title="Point Slack at Novu">
+    In the setup guide, expand **Using your own Slack app? Show request URL** and copy the URL. In your Slack app, set it as the **Request URL** in both **Event Subscriptions** and **Interactivity & Shortcuts**.
+
+    The request URL is different for each agent and each environment. Copy it from the environment you are setting up.
+  </Step>
+  <Step title="Match the Novu manifest">
+    In the setup guide, expand **Show manifest**. It is the configuration Novu uses when it creates a Slack app for the agent. Add these parts to your app where they are missing, and keep the rest of your app as it is:
+
+    - **Bot events** (`settings.event_subscriptions.bot_events`): add them under **Event Subscriptions** > **Subscribe to bot events**.
+    - **Bot scopes** (`oauth_config.scopes.bot`): add them under **OAuth & Permissions**.
+    - **Redirect URL** (`oauth_config.redirect_urls`): add it under **OAuth & Permissions** > **Redirect URLs**.
+    - **Messages tab** (`features.app_home`): under **App Home**, switch on the **Messages Tab** toggle so users can DM the app.
+  </Step>
+  <Step title="Install through Novu and send a message">
+    Install the app with the button in the setup guide, then message the agent in Slack to confirm that it replies.
+  </Step>
+</Steps>
+
+<Warning>
+  Slack locks the live version of an app listed in the Slack Marketplace. Changes to the request URL, events and scopes take effect only after you submit them for review and publish them once Slack approves. Until then, the live app keeps its previous configuration and the agent receives nothing. See [Updating your app](https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide) in Slack's review guide.
+</Warning>
 
 ## Distribute to other workspaces
 
@@ -135,6 +190,10 @@ export function SlackConnect() {
 }
 ```
 
+Set `integrationIdentifier` to the Slack integration linked to the agent, in the same environment as your `applicationIdentifier`. Find the identifier in the [Integration Store](https://dashboard.novu.co/integrations) by opening the integration.
+
+Novu links a Slack user to a subscriber per integration. If someone connects through a different Slack integration, such as a second one that only your workflows use, the agent does not recognize them. Their messages follow the agent's [access mode](/agents/channels/access#access-modes) for unknown senders, and `event.subscriberId` is `null` in platform events. To fix it, point the button at the agent's integration and have the person connect again.
+
 Props and appearance options: [Connect components](/agents/custom-code-agent/connect-components#slack-connect-button).
 
 ## Platform events
@@ -168,6 +227,8 @@ Platform events need an agent connected with your own Slack app.
     | `star_added`, `star_removed` | `stars:read` |
 
     Other events, such as `team_join`, `channel_created` and `member_joined_channel`, are covered by the agent's default scopes.
+
+    If you pass your own `scope` to `SlackConnectButton` or to the OAuth URL, Novu requests exactly that list and adds nothing. Include the scopes from the table in it.
   </Step>
 </Steps>
 
@@ -288,6 +349,21 @@ onPlatformEvent: async (platform, event, ctx) => {
 ```
 
 A button with a `url` only opens the link, but Slack still sends `block_actions` for it; ignore the action IDs you don't handle.
+
+### Work Objects
+
+`chat.unfurl` also accepts Slack [Work Objects](https://docs.slack.dev/messaging/work-objects-overview). Pass `metadata.entities` in the same `ctx.platformApi.call('chat.unfurl', ...)` call, in place of `unfurls` or next to it.
+
+Slack renders Work Objects only for entity types your app has enabled. In your Slack app settings, open **Work Object Previews**, enable the toggle, select the entity types you send and click **Save**. See Slack's [implementation guide](https://docs.slack.dev/messaging/work-objects-implementation).
+
+### Troubleshoot link unfurls
+
+| Symptom | What to check |
+| --- | --- |
+| `onPlatformEvent` never runs for a shared link | Platform events are enabled for your organization. `link_shared` is listed under **Platform events** in Novu and under **Subscribe to bot events** in Slack. The link's domain is listed under **App unfurl domains**. The workspace connected through Novu with `links:read`. |
+| The event arrives with `subscriberId: null` | The person who shared the link has not connected Slack through the agent's integration. See [Connect component](#connect-component). |
+| `chat.unfurl` returns `cannot_unfurl_url` | Slack returns this error when the event was not acknowledged or when the domain is on the workspace's administrative blocklist. Novu acknowledges every event, so ask a workspace admin to remove the domain from the blocklist. |
+| `chat.unfurl` returns `missing_scope` | The workspace connected without `links:write`. Add the scope and have the workspace connect again through Novu. |
 
 ### Slash commands
 

@@ -22,7 +22,10 @@ export type AuditEventFilters = {
   sources?: AuditSourceEnum[];
   actorIds?: string[];
   actorTypes?: AuditActorTypeEnum[];
-  /** The resource's id, or a workflow's identifier. */
+  /**
+   * The resource's id, or a workflow's identifier. An event that took the resource in, such as a publish that included
+   * the workflow, matches too.
+   */
   resourceId?: string;
   /**
    * An IP address, matched exactly, or part of one such as `74.` or `189`, which matches the addresses holding it. An
@@ -282,7 +285,7 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
     if (filters.resourceId) {
       const resourceIds = await this.resourceIdsFor(organizationId, filters.resourceId);
 
-      query['resource.id'] = { $in: resourceIds };
+      alternatives.push([{ 'resource.id': { $in: resourceIds } }, { relatedResourceIds: { $in: resourceIds } }]);
     }
 
     if (filters.ip) {

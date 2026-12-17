@@ -58,8 +58,12 @@ export class UpsertLayout {
     this.logger.setContext(this.constructor.name);
   }
 
+  /**
+   * Saves the layout, then its translations and control values. `whenSaved` hears once the layout itself is saved,
+   * before those, which can still fail after: a caller that records what was saved counts the layout either way.
+   */
   @InstrumentUsecase()
-  async execute(command: UpsertLayoutCommand): Promise<LayoutResponseDto> {
+  async execute(command: UpsertLayoutCommand, whenSaved?: () => void): Promise<LayoutResponseDto> {
     // Read only for the audit event: while audit logs are on, and not where nothing is recorded, such as a publish
     // copying layouts.
     const audit = await this.auditLogService.forOrganization(command.organizationId);
@@ -76,6 +80,7 @@ export class UpsertLayout {
       saved.layout = await runWithoutAuditRecording(() =>
         this.upsert(command, (identifier) => {
           saved.identifier = identifier;
+          whenSaved?.();
         })
       );
 
