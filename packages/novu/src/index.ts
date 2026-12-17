@@ -20,6 +20,7 @@ import {
 } from './commands/connect/types';
 import { CloudRegionEnum } from './commands/dev/enums';
 import { IInitCommandOptions, init } from './commands/init';
+import { type SetupCommandOptions, setupCommand } from './commands/setup';
 import { stepPublish } from './commands/step';
 import { sync } from './commands/sync';
 import { pullTranslations, pushTranslations } from './commands/translations';
@@ -263,6 +264,7 @@ program
   )
   .addHelpText('after', CONNECT_HELP_TEXT)
   .showHelpAfterError('(run `novu connect --help` for the non-interactive contract and examples)')
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: existing connect option handling is outside this change
   .action(async (positionalPrompt: string | undefined, options: ConnectCommandInput) => {
     analytics.track({
       identity: {
@@ -368,6 +370,16 @@ program
   .option('-t, --template <name>', 'The template to use (notifications or chat-sdk)')
   .action(async (options: IInitCommandOptions) => {
     return await init(options, anonymousId);
+  });
+
+program
+  .command('setup')
+  .description('Sign a coding agent in with the token from the setup prompt (never asks a question)')
+  .option('-t, --token <token>', 'The token from the setup prompt (or set NOVU_AGENT_TOKEN)')
+  .option('-a, --api-url <url>', 'Override the Novu API URL (default follows --region)')
+  .option('--region <region>', `Novu region (${Object.values(CloudRegionEnum).join(' | ')})`, CloudRegionEnum.US)
+  .action(async (options: SetupCommandOptions) => {
+    await setupCommand(options, config);
   });
 
 const translationsCommand = program.command('translations').description('Manage Novu translations');
