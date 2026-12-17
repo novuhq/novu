@@ -35,8 +35,8 @@ const TOOL_WEBHOOK_ENDPOINT = {
 
 const MASKED_TOOL_WEBHOOK_ENDPOINT = {
   url: maskSecret(VALID_TOOL_WEBHOOK_URL),
-  // A value with a space has no meaningful first or last characters, so its mask is the fill alone.
-  headers: { Authorization: MASKED_SECRET_FILL, 'X-Api-Key': maskSecret(API_KEY_HEADER) },
+  // A known authorization scheme shows, and only its token is masked.
+  headers: { Authorization: maskSecret(BEARER_TOKEN), 'X-Api-Key': maskSecret(API_KEY_HEADER) },
   method: 'POST',
 } satisfies ToolWebhookEndpoint;
 
