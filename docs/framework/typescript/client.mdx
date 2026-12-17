@@ -20,6 +20,12 @@ By default, we will inject a new instance of the `Client` class in your `serve` 
 - **Default**: `true`, unless `NODE_ENV` is `development` or `dev`. Any other value, **including an unset `NODE_ENV`**, keeps it `true` (fail closed). Runtimes that leave `NODE_ENV` unset, such as AWS Lambda, therefore require signed requests.
 - **Description**: When `true`, Novu verifies the HMAC signature on every bridge request. Set it to `false` (or use `NOVU_STRICT_AUTHENTICATION_ENABLED=false`) to bypass verification for [local development](/framework/studio) and testing against the Dashboard's Local environment. Keep it on in production.
 
+### requireSignatureV2
+
+- **Type**: `boolean`
+- **Default**: `process.env.NOVU_REQUIRE_SIGNATURE_V2 === 'true'`
+- **Description**: When `true`, the bridge rejects requests whose `novu-signature` header has no `v2` signature with `SignatureVersionInvalidError`. Turn it on once every Novu that calls the bridge sends `v2`; older self-hosted Novu is then rejected. See [Require `v2`](/framework/deployment/production#require-v2).
+
 ### verbose
 
 - **Type**: `boolean`

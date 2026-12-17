@@ -20,10 +20,65 @@ HMAC Verification is turned on by default for all "production" NODE_ENV environm
   (via `npx novu dev`) can reach your endpoint.
 </Note>
 
-The `Novu-Signature` header included in each signed event contains a timestamp and one or more signatures that we verify.
-The timestamp is prefixed by `t=`, and each signature is prefixed by a scheme.
-Schemes start with `v`, followed by an integer. Currently, the only valid live signature scheme is v1.
+The `Novu-Signature` header included in each signed request carries a timestamp and one or more signatures:
 
-{/* todo add an example of the x-novu-signature header here */}
+```
+novu-signature: t=1765958400000,v1=2fea625a3bf7e487e092668c1e4fc4e7898f5281d0fbd0f5030aa9cc359595f3,v2=XWsWIoqU4mSfPMiPwY6_dem1_BflUJRqzzgCUWYkYYY,q=action.environmentType.stepId.workflowId
+```
+
+- `t` is the time Novu signed the request, in Unix milliseconds.
+- `v1` signs the timestamp and the body. Older Novu versions send only `v1`.
+- `v2` signs the timestamp, the HTTP method, the query parameters Novu set, and the raw body bytes.
+- `q` lists the query parameters `v2` covers, joined with `.`.
+
+There is one `v1` and one `v2` per secret key, so a key rotation sends both the old and the new signature.
+Because `v2` covers the method, the query and the exact body, a captured header cannot be replayed against another action, workflow, step, method or body.
 
 Handling the signature verification is done by the Novu Framework, so you don't need to perform any action.
+The Framework checks `v2` when the header has it, and `v1` only when it doesn't.
+A request signed more than 5 minutes before or after the bridge's clock is rejected.
+
+### Keep the raw body
+
+`v2` signs the exact bytes Novu sent. The Framework reads them directly with Next.js (App Router), Remix, SvelteKit, Hono, h3, Nuxt and AWS Lambda.
+
+With Express and NestJS, keep the raw body on the request:
+
+<CodeGroup>
+```ts Express
+app.use(
+  express.json({
+    verify: (req, _res, buf) => {
+      Object.assign(req, { rawBody: buf });
+    },
+  })
+);
+```
+
+```ts NestJS
+const app = await NestFactory.create(AppModule, { rawBody: true });
+```
+</CodeGroup>
+
+Without the raw body, the Framework serializes the parsed body again and checks that. This is the case for the Next.js Pages Router, so keep its body parser on.
+The check passes unless a middleware changed the parsed body. Then the request fails with `SignatureMismatchError`.
+
+### Require `v2`
+
+While the bridge still accepts `v1`, someone who captured a header can remove its `v2` and replay the request as `v1`.
+Set `NOVU_REQUIRE_SIGNATURE_V2=true`, or pass `requireSignatureV2: true` to the `Client`, to reject every request without `v2`:
+
+```ts
+import { Client } from '@novu/framework';
+
+const client = new Client({
+  secretKey: process.env.NOVU_SECRET_KEY,
+  requireSignatureV2: true,
+});
+```
+
+Turn it on once every Novu that calls the bridge sends `v2`. Self-hosted Novu versions without `v2` are then rejected.
+
+### Removed: `action=code`
+
+The bridge no longer answers `GET ?action=code`. It returned step source code, and Novu no longer calls it.
