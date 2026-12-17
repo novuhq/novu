@@ -19,8 +19,8 @@ import {
   isBridgeConnectMode,
 } from './commands/connect/types';
 import { CloudRegionEnum } from './commands/dev/enums';
-import { IInitCommandOptions, init } from './commands/init';
-import { type SetupCommandOptions, setupCommand } from './commands/setup';
+import { init } from './commands/init';
+import { type InitModeOptions, resolveInitMode, setupCommand } from './commands/setup';
 import { stepPublish } from './commands/step';
 import { sync } from './commands/sync';
 import { pullTranslations, pushTranslations } from './commands/translations';
@@ -361,25 +361,43 @@ program
 
 program
   .command('init')
-  .description(`Create a new Novu application`)
+  .description(
+    'Create a new Novu application (--framework, the default), or sign a coding agent in for onboarding (--onboarding)'
+  )
+  .option('--framework', 'Create a new Novu application from a template (the default mode)')
+  .option(
+    '--onboarding',
+    'Sign a coding agent in with the token from the onboarding prompt (never asks a question). Requires --token or NOVU_AGENT_TOKEN'
+  )
   .option(
     '-s, --secret-key <secret-key>',
-    `The Novu development environment Secret Key. Note that your Novu app won't work outside of local mode without it.`
+    `With --framework: the Novu development environment Secret Key. Note that your Novu app won't work outside of local mode without it.`
   )
   .option('-a, --api-url <url>', 'The Novu Cloud API URL', 'https://api.novu.co')
-  .option('-t, --template <name>', 'The template to use (notifications or chat-sdk)')
-  .action(async (options: IInitCommandOptions) => {
-    return await init(options, anonymousId);
-  });
+  .option('-t, --template <name>', 'With --framework: the template to use (notifications or chat-sdk)')
+  .option('--token <token>', 'With --onboarding: the token from the onboarding prompt (or set NOVU_AGENT_TOKEN)')
+  .option(
+    '--region <region>',
+    `With --onboarding: Novu region (${Object.values(CloudRegionEnum).join(' | ')})`,
+    CloudRegionEnum.US
+  )
+  .action(async (options: InitModeOptions, command: Command) => {
+    const mode = resolveInitMode(options);
+    if ('error' in mode) {
+      console.error(`Novu init failed: ${mode.error}`);
+      process.exit(1);
+    }
 
-program
-  .command('setup')
-  .description('Sign a coding agent in with the token from the setup prompt (never asks a question)')
-  .option('-t, --token <token>', 'The token from the setup prompt (or set NOVU_AGENT_TOKEN)')
-  .option('-a, --api-url <url>', 'Override the Novu API URL (default follows --region)')
-  .option('--region <region>', `Novu region (${Object.values(CloudRegionEnum).join(' | ')})`, CloudRegionEnum.US)
-  .action(async (options: SetupCommandOptions) => {
-    await setupCommand(options, config);
+    if (mode.name === 'onboarding') {
+      // `--api-url` has a default for the framework mode; here an unset one follows `--region` instead.
+      const apiUrl = command.getOptionValueSource('apiUrl') === 'default' ? undefined : options.apiUrl;
+
+      await setupCommand({ token: options.token, region: options.region, apiUrl }, config);
+
+      return;
+    }
+
+    return await init(options, anonymousId);
   });
 
 const translationsCommand = program.command('translations').description('Manage Novu translations');

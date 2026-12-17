@@ -6,7 +6,8 @@ import { type AgentTokenClaims, InvalidAgentTokenError, readAgentTokenClaims } f
 
 export const AGENT_TOKEN_ENV = 'NOVU_AGENT_TOKEN';
 
-const NEW_PROMPT_HINT = 'Ask the user to copy a new setup prompt from the Novu dashboard, then run this command again.';
+const NEW_PROMPT_HINT =
+  'Ask the user to copy a new onboarding prompt from the Novu dashboard, then run this command again.';
 
 export type SetupCommandOptions = {
   token?: string;
@@ -101,7 +102,7 @@ export async function runSetup(options: SetupCommandOptions, deps: SetupDeps): P
       `Organization: ${claims.organizationId}`,
       `API: ${apiUrl}`,
       `Access ends: ${session.expiresAt}`,
-      'Next: continue with the next step of your setup prompt.',
+      'Next: continue with the next step of your onboarding prompt.',
     ],
   };
 }

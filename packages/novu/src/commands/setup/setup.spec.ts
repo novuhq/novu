@@ -44,7 +44,7 @@ async function failure(promise: Promise<unknown>): Promise<Error> {
   throw new Error('Expected the command to fail');
 }
 
-describe('novu setup', () => {
+describe('novu init --onboarding', () => {
   it('checks the token with the API, keeps the session and says what the agent is signed in to', async () => {
     const { deps: d, saved, fetchEnvironment } = deps();
     const accessToken = token();
@@ -106,7 +106,7 @@ describe('novu setup', () => {
 
     expect(error).toBeInstanceOf(SetupError);
     expect(error.message).toContain('No token given');
-    expect(error.message).toContain('copy a new setup prompt');
+    expect(error.message).toContain('copy a new onboarding prompt');
     expect(fetchEnvironment).not.toHaveBeenCalled();
     expect(saved).toEqual([]);
   });
@@ -135,7 +135,7 @@ describe('novu setup', () => {
 
     expect(error).toBeInstanceOf(SetupError);
     expect(error.message).toContain('did not accept the token');
-    expect(error.message).toContain('copy a new setup prompt');
+    expect(error.message).toContain('copy a new onboarding prompt');
     expect(saved).toEqual([]);
   });
 
