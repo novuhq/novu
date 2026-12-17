@@ -14,7 +14,7 @@ function toSnapshot(agent: SyncableAgent, channels: SyncableAgent['channels']): 
     name: agent.name,
     description: agent.description,
     behavior: agent.behavior,
-    channels: channels.map((channel) => channel.identifier).sort(),
+    channels: channels.map((channel) => `${channel.identifier} (${channel.providerId})`).sort(),
   };
 }
 

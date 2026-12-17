@@ -436,6 +436,57 @@ describe('Agent Promotion - /v2/environments/:targetEnvironmentId/publish (POST)
     );
   });
 
+  it('should unlink a prod channel whose dev integration was deleted', async () => {
+    const identifier = `e2e-promote-deleted-${Date.now()}`;
+    const prodEnv = await getProductionEnvironment();
+    const devChannel = await createDevOnlySlackIntegration(`${identifier}-slack`);
+
+    await session.testAgent.post('/v1/agents').send({ name: 'Deleted Channel Agent', identifier });
+    await linkChannel(identifier, devChannel.identifier);
+    await publish(prodEnv._id);
+
+    await session.testAgent.delete(`/v1/integrations/${devChannel._id}`).expect(200);
+
+    const { body } = await getDiff(prodEnv._id);
+    const agentDiff = body.data.resources.find(
+      (r: { resourceType: string; sourceResource?: { id: string } }) =>
+        r.resourceType === 'agent' && r.sourceResource?.id === identifier
+    );
+
+    expect(agentDiff, 'removing the channel in dev is a change to publish').to.exist;
+
+    await publish(prodEnv._id);
+
+    expect(await prodChannelsOf(identifier, prodEnv._id)).to.deep.equal([]);
+  });
+
+  it('should reject a publish when an already linked identifier changed provider in dev', async () => {
+    const identifier = `e2e-promote-provider-${Date.now()}`;
+    const prodEnv = await getProductionEnvironment();
+    const devChannel = await createDevOnlySlackIntegration(`${identifier}-chat`);
+
+    await session.testAgent.post('/v1/agents').send({ name: 'Provider Change Agent', identifier });
+    await linkChannel(identifier, devChannel.identifier);
+    await publish(prodEnv._id);
+
+    await session.testAgent.delete(`/v1/integrations/${devChannel._id}`).expect(200);
+    await integrationRepository.create({
+      providerId: ChatProviderIdEnum.Discord,
+      channel: ChannelTypeEnum.CHAT,
+      name: devChannel.identifier,
+      identifier: devChannel.identifier,
+      credentials: {},
+      active: true,
+      _environmentId: session.environment._id,
+      _organizationId: session.organization._id,
+    });
+    await linkChannel(identifier, devChannel.identifier);
+
+    const res = await session.testAgent.post(`/v2/environments/${prodEnv._id}/publish`).send({});
+
+    expect(res.status).to.equal(409);
+  });
+
   it('should reject a publish when the prod integration with the same identifier uses another provider', async () => {
     const identifier = `e2e-promote-mismatch-${Date.now()}`;
     const prodEnv = await getProductionEnvironment();

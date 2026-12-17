@@ -11,9 +11,9 @@ export type AgentChannelSyncPlan<T extends Channel> = {
 };
 
 /**
- * Publishing manages only the target channels whose integration identifier exists in the source environment. A target
- * link to an integration the source environment doesn't have was made in the target (a webhook heal, a quick setup,
- * an identifier renamed in the source since), and publishing keeps it.
+ * Publishing manages only the target channels whose integration identifier the source environment has, or had before
+ * deleting it (removing a Novu Email channel deletes its integration). A target link to an identifier the source never
+ * had was made in the target (a webhook heal, a quick setup, an identifier renamed in the source since), and stays.
  */
 @Injectable()
 export class AgentChannelSyncPlanner {
@@ -52,11 +52,6 @@ export class AgentChannelSyncPlanner {
       return new Set();
     }
 
-    const integrations = await this.integrationRepository.find(
-      { _environmentId: environmentId, _organizationId: organizationId, identifier: { $in: identifiers } },
-      'identifier'
-    );
-
-    return new Set(integrations.map((integration) => integration.identifier));
+    return this.integrationRepository.findIdentifiersIncludingDeleted(environmentId, organizationId, identifiers);
   }
 }

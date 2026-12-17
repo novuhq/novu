@@ -64,12 +64,19 @@ export class SyncAgentToEnvironment {
       sourceEnvironmentId,
       organizationId,
     });
-    // Every conflict surfaces before the first write, so a refused publish leaves the target as it was.
-    const targetIntegrations = await Promise.all(
-      plan.link.map((channel) =>
-        this.resolveTargetIntegration(channel, existingTargetAgent?._id ?? null, targetEnvironmentId, organizationId)
+    // Every source channel is checked before the first write, linked or not, so a refused publish leaves the target as
+    // it was and a provider change on an already linked identifier is refused too.
+    const resolved = await Promise.all(
+      sourceChannels.map((channel) =>
+        this.resolveTargetIntegration(channel, existingTargetAgent?._id ?? null, {
+          sourceEnvironmentId,
+          targetEnvironmentId,
+          organizationId,
+        })
       )
     );
+    const toLink = new Set(plan.link);
+    const targetIntegrations = resolved.filter((target) => toLink.has(target.channel));
 
     const targetAgent = await this.upsertTargetAgent(
       sourceAgent,
@@ -134,9 +141,9 @@ export class SyncAgentToEnvironment {
   private async resolveTargetIntegration(
     channel: LinkedIntegration,
     targetAgentId: string | null,
-    targetEnvironmentId: string,
-    organizationId: string
+    environments: { sourceEnvironmentId: string; targetEnvironmentId: string; organizationId: string }
   ): Promise<TargetIntegration> {
+    const { targetEnvironmentId, organizationId } = environments;
     const existing = await this.integrationRepository.find(
       { identifier: channel.identifier, _environmentId: targetEnvironmentId, _organizationId: organizationId },
       '_id providerId'
@@ -157,32 +164,44 @@ export class SyncAgentToEnvironment {
     }
 
     if (match && match.providerId === ChatProviderIdEnum.Telegram) {
-      await this.assertNotLinkedToAnotherAgent(
-        match._id,
-        channel.identifier,
-        targetAgentId,
-        targetEnvironmentId,
-        organizationId
-      );
+      await this.assertNotOwnedByAnotherAgent(match._id, channel.identifier, targetAgentId, environments);
     }
 
     return { channel, existingId: match?._id ?? null };
   }
 
-  /** A Telegram bot delivers each chat to one agent, the same rule adding the channel in the dashboard enforces. */
-  private async assertNotLinkedToAnotherAgent(
+  /**
+   * A Telegram bot delivers each chat to one agent, the rule adding the channel in the dashboard enforces. An owner the
+   * source environment no longer has is on its way out of the target, so the bot can move to its replacement.
+   */
+  private async assertNotOwnedByAnotherAgent(
     integrationId: string,
     identifier: string,
     targetAgentId: string | null,
-    targetEnvironmentId: string,
-    organizationId: string
+    environments: { sourceEnvironmentId: string; targetEnvironmentId: string; organizationId: string }
   ): Promise<void> {
-    const linkedElsewhere = await this.agentIntegrationRepository.findOne(
+    const { sourceEnvironmentId, targetEnvironmentId, organizationId } = environments;
+    const owner = await this.agentIntegrationRepository.findOne(
       { _integrationId: integrationId, _environmentId: targetEnvironmentId, _organizationId: organizationId },
       ['_agentId']
     );
 
-    if (linkedElsewhere && linkedElsewhere._agentId !== targetAgentId) {
+    if (!owner || owner._agentId === targetAgentId) {
+      return;
+    }
+
+    const ownerAgent = await this.agentRepository.findOne(
+      { _id: owner._agentId, _environmentId: targetEnvironmentId, _organizationId: organizationId },
+      ['identifier']
+    );
+    const ownerStaysInSource =
+      ownerAgent &&
+      (await this.agentRepository.findOne(
+        { identifier: ownerAgent.identifier, _environmentId: sourceEnvironmentId, _organizationId: organizationId },
+        ['_id']
+      ));
+
+    if (ownerStaysInSource) {
       throw new ConflictException(
         `The integration "${identifier}" is already linked to a different agent in the target environment.`
       );
