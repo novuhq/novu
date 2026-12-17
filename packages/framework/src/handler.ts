@@ -226,7 +226,7 @@ export class NovuRequestHandler<Input extends any[] = any[], Output = any> {
         this.waitUntil ?? actions.waitUntil,
         streamReplies
       );
-      const getActionMap = this.getGetActionMap(workflowId, stepId);
+      const getActionMap = this.getGetActionMap();
 
       if (method === HttpMethodEnum.POST) {
         return await this.handlePostAction(action, postActionMap);
@@ -385,7 +385,7 @@ export class NovuRequestHandler<Input extends any[] = any[], Output = any> {
     };
   }
 
-  private getGetActionMap(workflowId: string, stepId: string): Record<GetActionEnum, () => Promise<IActionResponse>> {
+  private getGetActionMap(): Record<GetActionEnum, () => Promise<IActionResponse>> {
     return {
       [GetActionEnum.DISCOVER]: async () => {
         const result = await this.client.discover();
@@ -394,11 +394,6 @@ export class NovuRequestHandler<Input extends any[] = any[], Output = any> {
       },
       [GetActionEnum.HEALTH_CHECK]: async () => {
         const result = await this.client.healthCheck();
-
-        return this.createResponse(HttpStatusEnum.OK, result);
-      },
-      [GetActionEnum.CODE]: async () => {
-        const result = await this.client.getCode(workflowId, stepId);
 
         return this.createResponse(HttpStatusEnum.OK, result);
       },

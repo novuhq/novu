@@ -26,7 +26,6 @@ import type {
   ActionStep,
   Awaitable,
   ClientOptions,
-  CodeResult,
   DiscoverOutput,
   DiscoverProviderOutput,
   DiscoverStepOutput,
@@ -992,36 +991,6 @@ export class Client {
 
   private getStepState(event: Event, stepId: string): State | undefined {
     return event.state.find((state) => state.stepId === stepId);
-  }
-
-  private getStepCode(workflowId: string, stepId: string): CodeResult {
-    const step = this.getStep(workflowId, stepId);
-
-    return {
-      code: step.resolve.toString(),
-    };
-  }
-
-  private getWorkflowCode(workflowId: string): CodeResult {
-    const workflow = this.getWorkflow(workflowId);
-
-    return {
-      code: workflow.execute.toString(),
-    };
-  }
-
-  public getCode(workflowId: string, stepId?: string): CodeResult {
-    let getCodeResult: CodeResult;
-
-    if (!workflowId) {
-      throw new WorkflowNotFoundError(workflowId);
-    } else if (stepId) {
-      getCodeResult = this.getStepCode(workflowId, stepId);
-    } else {
-      getCodeResult = this.getWorkflowCode(workflowId);
-    }
-
-    return getCodeResult;
   }
 }
 function buildSteps(stateArray: State[]) {

@@ -2607,51 +2607,6 @@ describe('Novu Client', () => {
     });
   });
 
-  describe('getCode method', () => {
-    let getCodeClientInstance: Client;
-
-    const stepExecuteFunc = async () => ({
-      body: 'Test Body',
-      subject: 'Subject',
-    });
-
-    const workflowExecuteFunc = async ({ step }: { step: Step }) => {
-      await step.email('send-email', stepExecuteFunc);
-    };
-
-    beforeEach(async () => {
-      getCodeClientInstance = new Client({ secretKey: 'some-secret-key' });
-
-      const newWorkflow = workflow('setup-workflow', workflowExecuteFunc);
-
-      await getCodeClientInstance.addWorkflows([newWorkflow]);
-    });
-
-    it('should throw an error when workflow ID is not found', () => {
-      expect(() => getCodeClientInstance.getCode('non-existent-workflow')).toThrow(WorkflowNotFoundError);
-    });
-
-    it('should throw an error when step ID is provided but not found in the workflow', async () => {
-      const newWorkflow = workflow('test-workflow', workflowExecuteFunc);
-
-      await getCodeClientInstance.addWorkflows([newWorkflow]);
-
-      expect(() => getCodeClientInstance.getCode('test-workflow', 'non-existent-step')).toThrow(StepNotFoundError);
-    });
-
-    it('should return code for the entire workflow when only workflow ID is provided', () => {
-      const codeResult = getCodeClientInstance.getCode('setup-workflow');
-
-      expect(codeResult.code).toEqual(workflowExecuteFunc.toString());
-    });
-
-    it('should return code for a specific step when both workflow ID and step ID are provided', async () => {
-      const codeResult = getCodeClientInstance.getCode('setup-workflow', 'send-email');
-
-      expect(codeResult.code).toEqual(stepExecuteFunc.toString());
-    });
-  });
-
   describe('healthCheck method', () => {
     it('should return expected data from healthCheck method', () => {
       const toCheck = client.healthCheck();
