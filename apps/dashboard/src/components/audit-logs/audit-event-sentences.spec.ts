@@ -125,7 +125,7 @@ const SENTENCES: Array<[AuditActionEnum, Partial<IAuditEvent>, string]> = [
   ],
   [
     AuditActionEnum.WORKFLOW_PUBLISHED,
-    { details: { fromEnvironment: 'Development' } },
+    { details: { fromEnvironment: { id: 'env-dev', name: 'Development' } } },
     'Sophia Williams published Welcome from Development to Production',
   ],
   [AuditActionEnum.WORKFLOW_PREFERENCES_UPDATED, {}, 'Sophia Williams updated the preferences of Welcome'],
@@ -229,7 +229,11 @@ const SENTENCES: Array<[AuditActionEnum, Partial<IAuditEvent>, string]> = [
     AuditActionEnum.ENVIRONMENT_PUBLISHED,
     {
       resource: resource(AuditResourceTypeEnum.ENVIRONMENT, 'Production'),
-      details: { fromEnvironment: 'Development' },
+      details: {
+        fromEnvironment: { id: 'env-dev', name: 'Development' },
+        published: [{ type: 'workflow', id: 'wf-2', identifier: 'welcome', name: 'Welcome', action: 'updated' }],
+        publishedCount: 1,
+      },
     },
     'Sophia Williams published changes from Development to Production',
   ],
@@ -559,6 +563,15 @@ describe('audit event sentences', () => {
         event(AuditActionEnum.WORKFLOW_PUBLISHED, { details: { fromEnvironment: 'Development', failed: true } })
       )
     ).toBe('Sophia Williams tried to publish Welcome from Development to Production');
+    // Publishes recorded before the source environment kept its id name it as text.
+    expect(
+      auditEventSentence(
+        event(AuditActionEnum.ENVIRONMENT_PUBLISHED, {
+          resource: resource(AuditResourceTypeEnum.ENVIRONMENT, 'Production'),
+          details: { fromEnvironment: 'Development', published: ['workflow updated: Welcome'] },
+        })
+      )
+    ).toBe('Sophia Williams published changes from Development to Production');
     expect(
       auditEventSentence(
         event(AuditActionEnum.BILLING_PLAN_CHANGED, {

@@ -1,4 +1,4 @@
-import type { IAuditEvent, IAuditEventsPage } from '@novu/shared';
+import type { IAuditEventSummary, IAuditEventsPage } from '@novu/shared';
 import { useMemo, useState } from 'react';
 import { RiWebhookLine } from 'react-icons/ri';
 import { useNavigate } from 'react-router-dom';
@@ -18,7 +18,7 @@ import {
 import { useCanReadAuditLogs } from '@/hooks/use-can-read-audit-logs';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useDelayedLoading } from '@/hooks/use-delayed-loading';
-import { useFetchAuditEvent, useFetchAuditEvents } from '@/hooks/use-fetch-audit-events';
+import { useFetchAuditEvent, useFetchAuditEvents, usePrefetchAuditEvents } from '@/hooks/use-fetch-audit-events';
 import { LONGEST_AUDIT_LOG_DATE_RANGE, occurredRangeOf, timeRangePhraseOf } from '@/utils/audit-log-time-range';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
@@ -130,24 +130,22 @@ function useShownFilters(filters: AuditLogFilters, isShowingLastPage: boolean): 
   return isShowingLastPage ? shown : filters;
 }
 
-/** The event open in the drawer: from the page when it is on it, or fetched when a link opened it. */
-function useSelectedAuditEvent(events: IAuditEvent[], selectedEventId: string | null, isPagePending: boolean) {
+/**
+ * The event open in the drawer, read whole, since the page's rows leave out what changed; its row on the page, when it
+ * is on it, names it while it loads. The rows above and below it are read ahead, so stepping to them is instant.
+ */
+function useSelectedAuditEvent(events: IAuditEventSummary[], selectedEventId: string | null) {
   const selectedIndex = events.findIndex((event) => event.id === selectedEventId);
-  const selectedFromPage = selectedIndex >= 0 ? events[selectedIndex] : undefined;
-  const {
-    data: selectedFromLink,
-    isLoading,
-    error,
-    refetch,
-  } = useFetchAuditEvent(selectedEventId, {
-    enabled: Boolean(selectedEventId) && !selectedFromPage && !isPagePending,
-  });
+  const { data, isPending, error, refetch } = useFetchAuditEvent(selectedEventId);
+  usePrefetchAuditEvents(selectedIndex >= 0 ? [events[selectedIndex - 1]?.id, events[selectedIndex + 1]?.id] : []);
 
   return {
     selectedIndex,
-    selectedEvent: selectedFromPage ?? selectedFromLink,
-    isLoading: isLoading || (isPagePending && !selectedFromPage),
-    error: selectedFromPage ? null : error,
+    summary: selectedIndex >= 0 ? events[selectedIndex] : undefined,
+    // Kept only while it is the open one: the query keeps no other event's answer as a stand-in.
+    selectedEvent: data?.id === selectedEventId ? data : undefined,
+    isLoading: Boolean(selectedEventId) && isPending,
+    error,
     retry: () => refetch(),
   };
 }
@@ -171,7 +169,7 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
   const isRefreshing = useDelayedLoading(isPlaceholderData, 500) && isPlaceholderData;
   const events = isIpUnsearchable ? [] : (page?.data ?? []);
   const isLoading = isPending && !isIpUnsearchable;
-  const selected = useSelectedAuditEvent(events, selectedEventId, isPending);
+  const selected = useSelectedAuditEvent(events, selectedEventId);
   // What the shown page says about itself follows the filters it was read with, until the next page arrives.
   const shownFilters = useShownFilters(filters, isPlaceholderData && !isIpUnsearchable);
   const isShownNarrowed = isNarrowedBy(shownFilters);
@@ -252,6 +250,7 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
 
       <AuditEventDrawer
         isOpen={Boolean(selectedEventId)}
+        summary={selected.summary}
         event={selected.selectedEvent}
         isLoading={selected.isLoading}
         error={selected.error}

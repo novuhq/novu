@@ -2,7 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import type { AgentEntity, AgentIntegrationEntity, IntegrationEntity } from '@novu/dal';
 import { AgentSubscriberAccessEnum, ChannelTypeEnum } from '@novu/shared';
 import { expect } from 'chai';
-import { restore, stub } from 'sinon';
+import { restore, spy, stub } from 'sinon';
 import { SyncAgentToEnvironmentCommand } from './sync-agent-to-environment.command';
 import { SyncAgentToEnvironment } from './sync-agent-to-environment.usecase';
 
@@ -273,6 +273,56 @@ describe('SyncAgentToEnvironment usecase', () => {
       await buildUsecase().execute(baseCommand());
 
       expect(agentIntegrationRepo.delete.called).to.equal(false);
+    });
+  });
+
+  describe('telling the caller the agent is saved', () => {
+    it('tells the caller once the agent is saved, so a failed integration link after it still counts the agent', async () => {
+      const linkFailed = new Error('link failed');
+      agentRepo.findOne.onFirstCall().resolves(makeAgent());
+      agentRepo.findOne.onSecondCall().resolves(null);
+      agentIntegrationRepo.find.onFirstCall().resolves([makeLink()]);
+      integrationRepo.find.onFirstCall().resolves([makeIntegration()]);
+      agentRepo.create.resolves(makeAgent({ _id: 'target-agent-id', active: false, _environmentId: TARGET_ENV }));
+      agentIntegrationRepo.find.onSecondCall().resolves([]);
+      integrationRepo.find.onSecondCall().resolves([]);
+      integrationRepo.findOne.resolves(null);
+      integrationRepo.create.resolves(makeIntegration({ _id: 'stub-id', _environmentId: TARGET_ENV }));
+      agentIntegrationRepo.createOrReviveLink.rejects(linkFailed);
+      const saved = spy();
+
+      const error = await buildUsecase()
+        .execute(baseCommand(), saved)
+        .catch((caught: unknown) => caught);
+
+      expect(error).to.equal(linkFailed);
+      expect(saved.calledOnce).to.equal(true);
+      expect(saved.calledAfter(agentRepo.create)).to.equal(true);
+    });
+
+    it('tells the caller once an existing agent is updated, before its integration links', async () => {
+      agentRepo.findOne.onFirstCall().resolves(makeAgent());
+      agentRepo.findOne.onSecondCall().resolves(makeAgent({ _id: 'target-id', _environmentId: TARGET_ENV }));
+      agentIntegrationRepo.find.resolves([]);
+      integrationRepo.find.resolves([]);
+      const saved = spy();
+
+      await buildUsecase().execute(baseCommand(), saved);
+
+      expect(saved.calledOnce).to.equal(true);
+      expect(saved.calledAfter(agentRepo.update)).to.equal(true);
+      expect(agentRepo.create.called).to.equal(false);
+    });
+
+    it('does not tell the caller when the source agent is missing', async () => {
+      agentRepo.findOne.resolves(null);
+      const saved = spy();
+
+      await buildUsecase()
+        .execute(baseCommand(), saved)
+        .catch(() => undefined);
+
+      expect(saved.called).to.equal(false);
     });
   });
 });

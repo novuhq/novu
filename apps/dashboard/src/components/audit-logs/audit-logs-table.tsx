@@ -1,4 +1,4 @@
-import type { IAuditEvent, IEnvironment } from '@novu/shared';
+import type { IAuditEventSummary, IEnvironment } from '@novu/shared';
 import { Skeleton } from '@/components/primitives/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/primitives/table';
 import type { AuditLogFilters } from '@/hooks/use-audit-logs-url-state';
@@ -24,11 +24,11 @@ const COLUMNS = ['Date', 'Actor', 'Event', 'Resource', 'Environment', 'IP addres
 const CELL = 'h-11 px-3 py-0 border-b border-stroke-weak';
 
 type AuditLogsTableProps = {
-  events: IAuditEvent[];
+  events: IAuditEventSummary[];
   environments: IEnvironment[];
   isLoading: boolean;
   selectedEventId: string | null;
-  onSelect: (event: IAuditEvent) => void;
+  onSelect: (event: IAuditEventSummary) => void;
   /** Narrows the log from a hover card's "Filter by event" or "Filter by actor". */
   onFilter: (patch: Partial<AuditLogFilters>) => void;
   footer?: React.ReactNode;
@@ -85,10 +85,10 @@ function AuditLogRow({
   onSelect,
   onFilter,
 }: {
-  event: IAuditEvent;
+  event: IAuditEventSummary;
   environments: IEnvironment[];
   isSelected: boolean;
-  onSelect: (event: IAuditEvent) => void;
+  onSelect: (event: IAuditEventSummary) => void;
   onFilter: (patch: Partial<AuditLogFilters>) => void;
 }) {
   const occurredAt = new Date(event.occurredAt);
