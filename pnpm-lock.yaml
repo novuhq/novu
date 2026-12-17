@@ -3919,6 +3919,9 @@ importers:
       '@novu/agent-event-protocol':
         specifier: workspace:*
         version: link:../agent-event-protocol
+      '@novu/bridge-signature':
+        specifier: workspace:*
+        version: link:../bridge-signature
       '@novu/stateless':
         specifier: workspace:*
         version: link:../stateless

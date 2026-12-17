@@ -13,3 +13,6 @@ logs
 
 # Vitest
 tsconfig.vitest-temp.json
+
+# Test artifacts
+.artifacts
