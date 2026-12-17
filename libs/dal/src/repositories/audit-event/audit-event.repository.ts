@@ -12,7 +12,7 @@ import {
   pageSortDirection,
   slicePage,
 } from '../cursor-pagination';
-import { AuditEventDBModel, AuditEventEntity } from './audit-event.entity';
+import { AuditEventDBModel, AuditEventEntity, AuditEventSummaryEntity } from './audit-event.entity';
 import { AuditEvent } from './audit-event.schema';
 
 /** What the audit log can be narrowed to. Every list is a match on any of its values; empty lists match all. */
@@ -40,7 +40,8 @@ export type AuditEventFilters = {
 export type AuditEventPosition = { occurredAt: Date; id: string };
 
 export type AuditEventPage = {
-  events: AuditEventEntity[];
+  /** Each row without its changes, which the list never shows; `findOne` reads a whole event. */
+  events: AuditEventSummaryEntity[];
   /** Whether there are rows older than the page's last one. */
   hasOlder: boolean;
   /** Whether there are rows newer than the page's first one. */
@@ -62,6 +63,9 @@ export type AuditResourceSummaryRow = {
 };
 
 const PAGE_KEY = { sortBy: 'occurredAt', paginateField: '_id' };
+
+/** What a list page leaves out of each row: the changes, the bulk of a big update, which only the drawer shows. */
+const SUMMARY_PROJECTION = { changes: 0 } as const;
 
 @Injectable()
 export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, AuditEventEntity, EnforceEnvOrOrgIds> {
@@ -90,7 +94,8 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
 
   /**
    * One page of an organization's audit log, newest first: the rows older than `after`, the rows newer than
-   * `before`, or the newest rows when neither is given. A merged update sits at its last save.
+   * `before`, or the newest rows when neither is given. A merged update sits at its last save. Rows come without their
+   * changes, so MongoDB doesn't send them.
    */
   async findPage(params: {
     organizationId: string;
@@ -117,7 +122,7 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
     const cursor = before ?? after;
     const boundedQuery = cursor ? withTimeBound(pageQuery, cursor.occurredAt, isBackward) : pageQuery;
 
-    const rows = await this.MongooseModel.find(boundedQuery)
+    const rows = await this.MongooseModel.find(boundedQuery, SUMMARY_PROJECTION)
       .sort(buildCursorSort(PAGE_KEY, pageSortDirection(true, isBackward)))
       .limit(limit + 1)
       .lean()
@@ -134,7 +139,7 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
     const hasNewer = isBackward ? hasExtraItem : Boolean(after) && (await this.hasRowBeyond(query, first, true));
 
     return {
-      events: this.mapProjectedEntities(pageResults) as AuditEventEntity[],
+      events: this.mapProjectedEntities(pageResults) as AuditEventSummaryEntity[],
       hasOlder,
       hasNewer,
     };

@@ -15,6 +15,7 @@ import {
   type IAuditActorSummary,
   type IAuditEvent,
   type IAuditEventActor,
+  type IAuditEventSummary,
   type IAuditEventsPage,
   MemberRoleEnum,
   PermissionsEnum,
@@ -196,9 +197,11 @@ describe('Reading the audit log #novu-v2', () => {
     expect(body.data.map((event: IAuditEvent) => event.id)).to.not.include(otherOrganizationEvent._id);
   });
 
-  it('shows each event with its environment, actor, resource, changes and run', async () => {
+  it('lists each event as a summary: its environment, actor, resource and run, without its changes', async () => {
     const { body } = await list();
-    const byId = new Map<string, IAuditEvent>(body.data.map((event: IAuditEvent) => [event.id, event]));
+    const byId = new Map<string, IAuditEventSummary>(
+      (body as IAuditEventsPage).data.map((event): [string, IAuditEventSummary] => [event.id, event])
+    );
     const updated = byId.get(events.wfUpdated._id);
 
     expect(updated).to.deep.include({
@@ -211,7 +214,6 @@ describe('Reading the audit log #novu-v2', () => {
     });
     expect(updated?.actor).to.deep.equal(member);
     expect(byId.get(events.keyRegenerated._id)?.actor).to.deep.equal(keyCreatedByEmma);
-    expect(updated?.changes).to.deep.equal([{ field: 'name', before: 'Payment', after: 'Paid' }]);
     expect(updated?.run).to.deep.equal({
       id: 'run-1',
       saves: 3,
@@ -219,6 +221,37 @@ describe('Reading the audit log #novu-v2', () => {
       lastSaveAt: at(50).toISOString(),
     });
     expect(byId.get(events.roleChanged._id)?.environment).to.equal(null);
+
+    for (const event of byId.values()) {
+      expect(event, event.id).to.not.have.property('changes');
+    }
+  });
+
+  it('reads a list page without the changes, so MongoDB never sends them', async () => {
+    const find: sinon.SinonSpy = sinon.spy(AuditEvent, 'find');
+
+    try {
+      await idsOf();
+
+      expect(find.lastCall.args[1]).to.deep.equal({ changes: 0 });
+    } finally {
+      find.restore();
+    }
+  });
+
+  it('returns one event whole, with the changes the list leaves out', async () => {
+    const { body, statusCode } = await session.testAgent.get(`/v2/audit-logs/${events.wfUpdated._id}`);
+    const event = body.data as IAuditEvent;
+
+    expect(statusCode).to.equal(200);
+    expect(event.changes).to.deep.equal([{ field: 'name', before: 'Payment', after: 'Paid' }]);
+    expect(event.run).to.deep.equal({
+      id: 'run-1',
+      saves: 3,
+      firstSaveAt: at(60).toISOString(),
+      lastSaveAt: at(50).toISOString(),
+    });
+    expect(event).to.deep.include({ id: events.wfUpdated._id, ip: '192.0.2.10', occurredAt: at(50).toISOString() });
   });
 
   it('pages back and forth with the next and previous cursors', async () => {
