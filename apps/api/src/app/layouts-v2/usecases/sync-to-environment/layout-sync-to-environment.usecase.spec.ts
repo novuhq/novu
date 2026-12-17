@@ -34,8 +34,11 @@ describe('LayoutSyncToEnvironmentUseCase', () => {
     // Not in the target yet.
     getLayout.execute.onSecondCall().rejects(new Error('Layout not found'));
     upsertLayout = sinon.createStubInstance(UpsertLayout);
-    upsertLayout.execute.callsFake(async () => {
+    // As the upsert does: the layout is saved first, then its control values.
+    upsertLayout.execute.callsFake(async (_command, whenSaved) => {
       steps.push('saved in the target');
+      whenSaved?.();
+      steps.push('control values saved');
 
       return { ...sourceLayout, _id: 'target_layout_id' } as LayoutResponseDto;
     });
@@ -53,10 +56,29 @@ describe('LayoutSyncToEnvironmentUseCase', () => {
 
   afterEach(() => sinon.restore());
 
-  it("tells the caller once the layout is saved in the target, before it publishes the layout's translations", async () => {
+  it('tells the caller at the save point of the layout itself, before its control values and translations', async () => {
     await useCase.execute(command, () => steps.push('caller told'));
 
-    expect(steps).to.deep.equal(['saved in the target', 'caller told', 'translations published']);
+    expect(steps).to.deep.equal([
+      'saved in the target',
+      'caller told',
+      'control values saved',
+      'translations published',
+    ]);
+  });
+
+  it('has told the caller about the saved layout when a later step of its save fails', async () => {
+    const controlValuesFailed = new Error('control values failed');
+    upsertLayout.execute.callsFake(async (_command, whenSaved) => {
+      whenSaved?.();
+      throw controlValuesFailed;
+    });
+    const saved = sinon.spy();
+
+    const error = await useCase.execute(command, saved).catch((caught: unknown) => caught);
+
+    expect(error).to.equal(controlValuesFailed);
+    expect(saved.calledOnce).to.equal(true);
   });
 
   it('has told the caller about the saved layout when publishing its translations fails', async () => {

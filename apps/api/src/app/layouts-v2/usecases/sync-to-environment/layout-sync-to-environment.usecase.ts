@@ -37,8 +37,8 @@ export class LayoutSyncToEnvironmentUseCase {
 
   /**
    * Copies the layout into the target environment and publishes its translations there. `saved` hears once the layout
-   * is saved in the target, before its translations: a caller that records what reached the target counts the layout
-   * even when publishing its translations fails.
+   * itself is saved in the target, at the upsert's own save point, before its control values and translations: a caller
+   * that records what reached the target counts the layout even when a later step fails.
    */
   @InstrumentUsecase()
   async execute(command: LayoutSyncToEnvironmentCommand, saved?: () => void): Promise<LayoutResponseDto> {
@@ -70,9 +70,9 @@ export class LayoutSyncToEnvironmentUseCase {
         userId: command.user._id,
         layoutIdOrInternalId: targetLayout?.layoutId,
         layoutDto,
-      })
+      }),
+      saved
     );
-    saved?.();
 
     await this.publishTranslationGroup(sourceLayout.layoutId, LocalizationResourceEnum.LAYOUT, command);
 
