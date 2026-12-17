@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
   buildInvalidJsonBodyDetail,
-  buildNovuSignatureHeader,
   buildWorkflowVariables,
   CreateExecutionDetails,
   CreateExecutionDetailsCommand,
@@ -20,6 +19,7 @@ import {
   shouldIncludeBody,
   toHeadersRecord,
 } from '@novu/application-generic';
+import { signNovuRequest } from '@novu/bridge-signature';
 import {
   ControlValuesRepository,
   JobRepository,
@@ -27,7 +27,12 @@ import {
   NotificationTemplateEntity,
   NotificationTemplateRepository,
 } from '@novu/dal';
-import { compileJsonControlValues, createLiquidEngine, repairJsonString } from '@novu/framework/internal';
+import {
+  compileJsonControlValues,
+  createLiquidEngine,
+  HttpHeaderKeysEnum,
+  repairJsonString,
+} from '@novu/framework/internal';
 import {
   ControlValuesLevelEnum,
   DeliveryLifecycleDetail,
@@ -228,12 +233,12 @@ export class ExecuteHttpRequestStep extends SendMessageType {
       };
     }
 
-    const hasBody = shouldIncludeBody(bodyObject, method);
+    const body = shouldIncludeBody(bodyObject, method) ? JSON.stringify(bodyObject) : undefined;
     // HMAC is attached only after the URL has passed the synchronous SSRF
     // check. The connect-time DNS guard and redirect re-validation happen
     // inside HttpClientService when enforceSsrfProtection is enabled.
     const signatureHeaders = {
-      'novu-signature': buildNovuSignatureHeader(secretKeys, hasBody ? bodyObject : {}),
+      [HttpHeaderKeysEnum.NOVU_SIGNATURE]: await signNovuRequest({ secretKeys, request: { method, body } }),
     };
     const mergedHeaders = { ...headersRecord, ...signatureHeaders };
 
@@ -247,7 +252,7 @@ export class ExecuteHttpRequestStep extends SendMessageType {
         timeout,
         responseType: 'text',
         enforceSsrfProtection: isOutboundSsrfProtectionEnabled(),
-        ...(hasBody ? { body: bodyObject } : {}),
+        body,
       });
 
       const parsedBody = tryParseJson(response.body);

@@ -1,4 +1,6 @@
 import { createHmac } from 'node:crypto';
+import { verifyNovuSignature } from '@novu/bridge-signature';
+import { HttpHeaderKeysEnum } from '@novu/framework/internal';
 import { SECRET_MASK } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
@@ -172,7 +174,7 @@ describe('ExecuteHttpRequestStep - steps namespace', () => {
     expect(result.status).to.equal(SendMessageStatus.SUCCESS);
 
     const requestArgs = httpClientService.request.firstCall.args[0];
-    expect(requestArgs.body).to.deep.equal({ eventCount: 2 });
+    expect(JSON.parse(requestArgs.body as string)).to.deep.equal({ eventCount: 2 });
   });
 
   it('signs the request with every active secret key, original key first', async () => {
@@ -191,15 +193,39 @@ describe('ExecuteHttpRequestStep - steps namespace', () => {
     expect(result.status).to.equal(SendMessageStatus.SUCCESS);
 
     const requestArgs = httpClientService.request.firstCall.args[0];
-    const header = requestArgs.headers['novu-signature'] as string;
-    const [timestampPart, first, second, extra] = header.split(',');
-    const timestamp = timestampPart.slice(2);
-    const signedPayload = `${timestamp}.${JSON.stringify(requestArgs.body)}`;
+    const header = requestArgs.headers?.[HttpHeaderKeysEnum.NOVU_SIGNATURE] as string;
+    const fields = header.split(',');
+    const timestamp = fields.find((field) => field.startsWith('t='))?.slice(2);
+    const signedPayload = `${timestamp}.${requestArgs.body}`;
     const hmacFor = (secretKey: string) => createHmac('sha256', secretKey).update(signedPayload).digest('hex');
 
-    expect(extra).to.equal(undefined);
-    expect(first).to.equal(`v1=${hmacFor('original-key')}`);
-    expect(second).to.equal(`v1=${hmacFor('rotated-key')}`);
+    expect(fields.filter((field) => field.startsWith('v1='))).to.deep.equal([
+      `v1=${hmacFor('original-key')}`,
+      `v1=${hmacFor('rotated-key')}`,
+    ]);
+  });
+
+  it('signs the method and the body it sends, so the header does not verify for another method', async () => {
+    const { usecase, httpClientService } = buildUsecase({
+      url: 'https://example.com/webhook',
+      method: 'POST',
+      body: '{"ok":true}',
+    });
+
+    await usecase.execute(buildCommand());
+
+    const requestArgs = httpClientService.request.firstCall.args[0];
+    const verifyAs = (method: string, body: string | undefined) =>
+      verifyNovuSignature({
+        header: requestArgs.headers?.[HttpHeaderKeysEnum.NOVU_SIGNATURE],
+        secretKeys: ['secret-key'],
+        request: { method, url: new URL(requestArgs.url), body },
+        requireV2: true,
+      });
+
+    expect(await verifyAs('POST', requestArgs.body as string)).to.deep.equal({ ok: true, version: 'v2' });
+    expect(await verifyAs('PUT', requestArgs.body as string)).to.deep.equal({ ok: false, reason: 'mismatch' });
+    expect(await verifyAs('GET', undefined)).to.deep.equal({ ok: false, reason: 'mismatch' });
   });
 
   it('uses the condition evaluation detail instead of a generic bridge skip detail when tracing succeeds', async () => {
@@ -245,7 +271,7 @@ describe('ExecuteHttpRequestStep - steps namespace', () => {
     expect(result.status).to.equal(SendMessageStatus.SUCCESS);
 
     const requestArgs = httpClientService.request.firstCall.args[0];
-    expect(requestArgs.body).to.deep.equal({
+    expect(JSON.parse(requestArgs.body as string)).to.deep.equal({
       events: buildDigestStepsMap()['digest-step'].events,
     });
   });
@@ -265,7 +291,7 @@ describe('ExecuteHttpRequestStep - steps namespace', () => {
     const requestArgs = httpClientService.request.firstCall.args[0];
     expect(requestArgs.url).to.equal('https://example.com/2 notifications');
     expect(requestArgs.headers['X-Digest-Summary']).to.equal('Ada, Grace');
-    expect(requestArgs.body).to.deep.equal({ summary: '2 notifications' });
+    expect(JSON.parse(requestArgs.body as string)).to.deep.equal({ summary: '2 notifications' });
   });
 
   it('records an execution detail when the compiled body cannot be repaired into valid JSON', async () => {
@@ -398,6 +424,6 @@ describe('ExecuteHttpRequestStep - steps namespace', () => {
     expect(result.status).to.equal(SendMessageStatus.SUCCESS);
 
     const requestArgs = httpClientService.request.firstCall.args[0];
-    expect(requestArgs.body).to.deep.equal({ workflowName: 'Workflow Actual Name' });
+    expect(JSON.parse(requestArgs.body as string)).to.deep.equal({ workflowName: 'Workflow Actual Name' });
   });
 });
