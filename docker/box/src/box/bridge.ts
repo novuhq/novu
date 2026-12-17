@@ -1,8 +1,6 @@
-import { createHmac } from 'node:crypto';
 import fs from 'node:fs';
 import { dirname } from 'node:path';
 import * as z from 'zod';
-import { fetchJson } from '../node/http.ts';
 import { log } from '../node/main.ts';
 import {
   ApiCreated,
@@ -11,7 +9,6 @@ import {
   ApiIntegrations,
   ApiSynced,
   ApiUser,
-  BridgeDiscovery,
 } from '../shared/contracts.ts';
 import { api, apiHas } from './api.ts';
 import { BRIDGE_APP_ID, BRIDGE_SECRET, BRIDGE_SUBSCRIBER_ID, BRIDGE_URL, MANAGED_AGENT } from './paths.ts';
@@ -40,8 +37,8 @@ function bridgeKey(): string {
 
 export async function syncBridge(): Promise<void> {
   const headers = { Authorization: `ApiKey ${bridgeKey()}` };
-  const { agents } = await discoverBridge();
-  const synced = await api('/v1/bridge/sync?source=box', ApiSynced, {
+  await waitForHttp(`${BRIDGE_URL}?action=health-check`, 120);
+  const { data: workflows, agents = [] } = await api('/v1/bridge/sync?source=box', ApiSynced, {
     method: 'POST',
     headers,
     json: { bridgeUrl: BRIDGE_URL },
@@ -58,17 +55,7 @@ export async function syncBridge(): Promise<void> {
     }
     await api(`/v1/agents/${agentId}/bridge`, z.unknown(), { method: 'PUT', headers, json: { bridgeUrl: BRIDGE_URL } });
   }
-  log(`bridge synced: ${synced.data.length} workflows and ${agents.length} agents from ${BRIDGE_URL}`);
-}
-
-async function discoverBridge() {
-  await waitForHttp(`${BRIDGE_URL}?action=health-check`, 120);
-  const timestamp = Date.now();
-  const signature = createHmac('sha256', bridgeKey()).update(`${timestamp}.{}`).digest('hex');
-
-  return fetchJson(`${BRIDGE_URL}?action=discover`, BridgeDiscovery, {
-    headers: { 'novu-signature': `t=${timestamp},v1=${signature}` },
-  });
+  log(`bridge synced: ${workflows.length} workflows and ${agents.length} agents from ${BRIDGE_URL}`);
 }
 
 export async function seedManagedAgent(): Promise<void> {
