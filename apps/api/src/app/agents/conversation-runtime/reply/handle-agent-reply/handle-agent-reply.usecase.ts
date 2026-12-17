@@ -5,6 +5,7 @@ import {
   ConversationChannel,
   ConversationEntity,
   ConversationParticipantTypeEnum,
+  ConversationStatusEnum,
   HumanInteractionEntity,
   SubscriberRepository,
 } from '@novu/dal';
@@ -153,9 +154,32 @@ export class HandleAgentReply {
     }
 
     await this.applyMessageMutations(command, conversation, channel, agentName, config);
+    await this.filterWritesAfterResolve(command, conversation);
     this.trackProcessed(command);
 
     return replyInfo ?? null;
+  }
+
+  /**
+   * Tool results and signals that reach a conversation already resolved, such as those its onResolve handler sends
+   * back, come after the resolve filter ran, so the conversation is filtered again.
+   */
+  private async filterWritesAfterResolve(
+    command: HandleAgentReplyCommand,
+    conversation: ConversationEntity
+  ): Promise<void> {
+    if (
+      conversation.status !== ConversationStatusEnum.RESOLVED ||
+      !commandHasAny(command, ['toolResults', 'signals'])
+    ) {
+      return;
+    }
+
+    await this.conversationService.filterResolvedConversation({
+      conversationId: conversation._id,
+      environmentId: command.environmentId,
+      organizationId: command.organizationId,
+    });
   }
 
   private shouldRecordPostedOutbound(

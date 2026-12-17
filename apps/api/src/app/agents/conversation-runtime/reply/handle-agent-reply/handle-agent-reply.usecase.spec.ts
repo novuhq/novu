@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { ConversationStatusEnum } from '@novu/dal';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { AGENT_PAUSED } from '../../../human-relay/agent-paused.error';
@@ -525,6 +526,35 @@ describe('HandleAgentReply - active-conversation counting', () => {
 
       sinon.assert.calledOnce(logger.error);
       sinon.assert.calledOnceWithExactly(conversationService.filterResolvedConversation, resolvedConversation);
+    });
+
+    it('filters a resolved conversation again when the onResolve handler sends back tool results or signals', async () => {
+      const { usecase, baseCommand, conversationService, conversation } = setup();
+      Object.assign(conversation, { status: ConversationStatusEnum.RESOLVED });
+      Object.assign(conversationService, {
+        persistToolResult: sinon.stub().resolves(undefined),
+        updateMetadata: sinon.stub().resolves(undefined),
+      });
+
+      await usecase.execute({
+        ...baseCommand,
+        toolResults: [{ toolCallId: 'call-1', toolName: 'lookup', output: { token: 'abc' } }],
+        signals: [{ type: 'metadata', key: 'token', value: 'abc' }],
+      } as any);
+
+      sinon.assert.calledOnceWithExactly(conversationService.filterResolvedConversation, resolvedConversation);
+    });
+
+    it('leaves an active conversation for the resolve filter', async () => {
+      const { usecase, baseCommand, conversationService } = setup();
+      Object.assign(conversationService, { persistToolResult: sinon.stub().resolves(undefined) });
+
+      await usecase.execute({
+        ...baseCommand,
+        toolResults: [{ toolCallId: 'call-1', toolName: 'lookup', output: { token: 'abc' } }],
+      } as any);
+
+      sinon.assert.notCalled(conversationService.filterResolvedConversation);
     });
   });
 });
