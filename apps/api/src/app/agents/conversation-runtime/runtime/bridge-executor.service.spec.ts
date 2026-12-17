@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { bridgeSigningScope, clearAcceptedSigningKeys, runWithAuditRequest } from '@novu/application-generic';
+import { verifyNovuSignature } from '@novu/bridge-signature';
 import { AgentEventEnum, HttpHeaderKeysEnum } from '@novu/framework/internal';
 import * as safeOutboundHttp from '@novu/shared/utils/safe-outbound-http';
 import * as ssrfUrlValidation from '@novu/shared/utils/ssrf-url-validation';
@@ -22,7 +23,7 @@ describe('BridgeExecutorService', () => {
     };
   }
 
-  function makeService(overrides: { attachmentStorage?: { signRead: sinon.SinonStub } } = {}) {
+  function makeService(overrides: { attachmentStorage?: { signRead: sinon.SinonStub }; secretKeys?: string[] } = {}) {
     const logger = makeLogger();
     const attachmentStorage = overrides.attachmentStorage ?? { signRead: sinon.stub().resolves('https://signed/read') };
     const conversationService = { listForView: sinon.stub().resolves({ data: [], hasMore: false }) };
@@ -31,8 +32,10 @@ describe('BridgeExecutorService', () => {
       markBridgeHandlesOnAbort: sinon.stub().resolves(),
     };
 
+    const getDecryptedSecretKey = { executeAll: sinon.stub().resolves(overrides.secretKeys ?? []) };
+
     const service = new BridgeExecutorService(
-      {} as any,
+      getDecryptedSecretKey as any,
       logger as any,
       attachmentStorage as any,
       conversationService as any,
@@ -99,9 +102,9 @@ describe('BridgeExecutorService', () => {
       bridgeUrlOverride?: string
     ): { url: string | null; logger: ReturnType<typeof makeLogger> } {
       const { service, logger } = makeService();
-      const url = (service as any).resolveBridgeUrl(config, 'agent-1', AgentEventEnum.ON_MESSAGE, bridgeUrlOverride);
+      const target = (service as any).resolveBridgeUrl(config, 'agent-1', AgentEventEnum.ON_MESSAGE, bridgeUrlOverride);
 
-      return { url, logger };
+      return { url: target ? target.url.toString() : null, logger };
     }
 
     it('uses the agent default bridge URL when no override or dev bridge is set', () => {
@@ -366,7 +369,9 @@ describe('BridgeExecutorService', () => {
         execute: sinon.stub().resolves('secret'),
         executeAll: sinon.stub().resolves(['secret']),
       };
-      sinon.stub(service as any, 'resolveBridgeUrl').returns('https://bridge.example.com');
+      sinon
+        .stub(service as any, 'resolveBridgeUrl')
+        .returns({ url: new URL('https://bridge.example.com'), signedParams: [] });
       sinon.stub(service as any, 'fireWithRetries').resolves({ headers, body: { resume: sinon.stub() } });
     }
 
@@ -437,7 +442,9 @@ describe('BridgeExecutorService', () => {
         execute: sinon.stub().resolves('secret'),
         executeAll: sinon.stub().resolves(['secret']),
       };
-      sinon.stub(service as any, 'resolveBridgeUrl').returns('https://bridge.example.com');
+      sinon
+        .stub(service as any, 'resolveBridgeUrl')
+        .returns({ url: new URL('https://bridge.example.com'), signedParams: [] });
       sinon.stub(service as any, 'fireWithRetries').rejects(new Error('Bridge returned 503: Service Unavailable'));
 
       await service.execute({
@@ -479,7 +486,9 @@ describe('BridgeExecutorService', () => {
     async function sentTurn(overrides: Record<string, unknown> = {}, secretKeys = [NOVU_KEY]) {
       const { service } = makeService();
       (service as any).getDecryptedSecretKey = { executeAll: sinon.stub().resolves(secretKeys) };
-      sinon.stub(service as any, 'resolveBridgeUrl').returns('https://api.novu.co/v1/bridge/novu');
+      sinon
+        .stub(service as any, 'resolveBridgeUrl')
+        .returns({ url: new URL('https://api.novu.co/v1/bridge/novu'), signedParams: [] });
       const fire = sinon
         .stub(service as any, 'fireWithRetries')
         .resolves({ headers: {}, body: { resume: sinon.stub() } });
@@ -587,7 +596,7 @@ describe('BridgeExecutorService', () => {
       sinon.stub(service as any, 'delay').resolves();
 
       return (service as any).fireWithRetries(
-        bridgeUrl,
+        { url: new URL(bridgeUrl), signedParams: [] },
         payload,
         keys,
         bridgeSigningScope('env-1', bridgeUrl),
@@ -632,6 +641,49 @@ describe('BridgeExecutorService', () => {
       expect(requestStub.callCount).to.equal(3);
     });
 
+    it('signs the agent event it sends so it verifies only for that agent, event and body', async () => {
+      requestStub.callsFake(async () => respond(200, { ok: true }));
+      const { service } = makeService();
+      const target = (service as any).resolveBridgeUrl(
+        { bridgeUrl: 'https://93.184.216.34/api/novu' },
+        'agent-1',
+        AgentEventEnum.ON_MESSAGE
+      );
+      const url = target.url.toString();
+
+      await (service as any).fireWithRetries(
+        target,
+        payload,
+        ['original-key'],
+        bridgeSigningScope('env-1', url),
+        'agent-1',
+        false
+      );
+
+      const sent = requestStub.firstCall.args[0];
+      const verifyAs = (request: { url: string; body: string }) =>
+        verifyNovuSignature({
+          header: sent.headers[HttpHeaderKeysEnum.NOVU_SIGNATURE],
+          secretKeys: ['original-key'],
+          request: { method: sent.method, url: new URL(request.url), body: request.body },
+          requireV2: true,
+        });
+
+      expect(await verifyAs(sent)).to.deep.equal({ ok: true, version: 'v2' });
+      expect(await verifyAs({ ...sent, url: url.replace('onMessage', 'onResolve') })).to.deep.equal({
+        ok: false,
+        reason: 'mismatch',
+      });
+      expect(await verifyAs({ ...sent, url: url.replace('agent-1', 'agent-2') })).to.deep.equal({
+        ok: false,
+        reason: 'mismatch',
+      });
+      expect(await verifyAs({ ...sent, body: JSON.stringify({ ...payload, event: 'onResolve' }) })).to.deep.equal({
+        ok: false,
+        reason: 'mismatch',
+      });
+    });
+
     it('keeps the key order on failures other than 401', async () => {
       requestStub.callsFake(async () => respond(503));
 
@@ -642,6 +694,30 @@ describe('BridgeExecutorService', () => {
       }
 
       expect(firstKeysSent()).to.deep.equal(['original-key', 'original-key', 'original-key']);
+    });
+  });
+
+  describe('prepareSignedBridgeRequest', () => {
+    it('signs the body it returns for the bridge URL it returns', async () => {
+      const { service } = makeService({ secretKeys: ['original-key'] });
+      const params = makeExecutionParams();
+      params.config = { ...params.config, bridgeUrl: 'https://bridge.example.com/api/novu' } as any;
+
+      const prepared = await service.prepareSignedBridgeRequest(params as any);
+      const verifyAt = (url: string) =>
+        verifyNovuSignature({
+          header: prepared.signatureHeader,
+          secretKeys: ['original-key'],
+          request: { method: 'POST', url: new URL(url), body: prepared.body },
+          requireV2: true,
+        });
+
+      expect(prepared.body).to.equal(JSON.stringify(prepared.payload));
+      expect(await verifyAt(prepared.bridgeUrl)).to.deep.equal({ ok: true, version: 'v2' });
+      expect(await verifyAt(prepared.bridgeUrl.replace('agent-event', 'execute'))).to.deep.equal({
+        ok: false,
+        reason: 'mismatch',
+      });
     });
   });
 

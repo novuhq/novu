@@ -3,7 +3,6 @@ import type { Readable } from 'node:stream';
 import { Injectable } from '@nestjs/common';
 import {
   bridgeSigningScope,
-  buildNovuSignatureHeader,
   GetDecryptedSecretKey,
   GetDecryptedSecretKeyCommand,
   isNovuTlsEnabled,
@@ -13,6 +12,7 @@ import {
   readAuditRequestOrigin,
   rememberAcceptedSigningKey,
 } from '@novu/application-generic';
+import { signNovuRequest } from '@novu/bridge-signature';
 import type { WebChatRawMessage } from '@novu/chat-adapter-web-chat';
 import { ConversationActivityEntity, ConversationEntity, SubscriberEntity } from '@novu/dal';
 import type {
@@ -28,7 +28,7 @@ import type {
   AgentSubscriber,
 } from '@novu/framework';
 import type { AgentBridgeRequest, AgentPlatformEventBridgeRequest } from '@novu/framework/internal';
-import { AgentEventEnum, HttpHeaderKeysEnum } from '@novu/framework/internal';
+import { AgentEventEnum, HttpHeaderKeysEnum, HttpQueryKeysEnum, PostActionEnum } from '@novu/framework/internal';
 import type { AuditRequestOrigin } from '@novu/shared';
 import { type SafeOutboundStreamResponse, safeOutboundStreamRequest } from '@novu/shared/utils/safe-outbound-http';
 import {
@@ -205,6 +205,16 @@ function bridgeHandlesOnAbort(headers: SafeOutboundStreamResponse['headers']): b
   return handledEvents.split(',').some((handledEvent) => handledEvent.trim() === AgentEventEnum.ON_ABORT);
 }
 
+/** A bridge URL with the query params Novu set on it, which the signature covers. */
+interface BridgeTarget {
+  url: URL;
+  signedParams: readonly string[];
+}
+
+function signAgentEventRequest(secretKeys: readonly string[], target: BridgeTarget, body: string): Promise<string> {
+  return signNovuRequest({ secretKeys, request: { method: 'POST', ...target, body } });
+}
+
 export class NoBridgeUrlError extends Error {
   constructor(agentIdentifier: string) {
     super(`No bridge URL configured for agent ${agentIdentifier}`);
@@ -227,13 +237,16 @@ export class BridgeExecutorService {
   async prepareSignedBridgeRequest(params: AgentExecutionParams): Promise<{
     bridgeUrl: string;
     payload: Awaited<ReturnType<BridgeExecutorService['buildPayload']>>;
+    body: string;
     signatureHeader: string;
   }> {
     const agentIdentifier = params.config.agentIdentifier;
-    const bridgeUrl = this.resolveBridgeUrl(params.config, agentIdentifier, params.event, params.bridgeUrlOverride);
-    if (!bridgeUrl) {
+    const target = this.resolveBridgeUrl(params.config, agentIdentifier, params.event, params.bridgeUrlOverride);
+    if (!target) {
       throw new NoBridgeUrlError(agentIdentifier);
     }
+
+    const bridgeUrl = target.url.toString();
 
     const secretKeys = await this.getDecryptedSecretKey.executeAll(
       GetDecryptedSecretKeyCommand.create({
@@ -243,11 +256,13 @@ export class BridgeExecutorService {
     );
     const payload = this.withPersonOrigin(await this.buildPayload(params), params, secretKeys);
     const signingKeys = orderSigningKeys(bridgeSigningScope(params.config.environmentId, bridgeUrl), secretKeys);
+    const body = JSON.stringify(payload);
 
     return {
       bridgeUrl,
       payload,
-      signatureHeader: buildNovuSignatureHeader(signingKeys, payload),
+      body,
+      signatureHeader: await signAgentEventRequest(signingKeys, target, body),
     };
   }
 
@@ -257,8 +272,8 @@ export class BridgeExecutorService {
     try {
       const { config, event } = params;
 
-      const bridgeUrl = this.resolveBridgeUrl(config, agentIdentifier, event, params.bridgeUrlOverride);
-      if (!bridgeUrl) {
+      const target = this.resolveBridgeUrl(config, agentIdentifier, event, params.bridgeUrlOverride);
+      if (!target) {
         throw new NoBridgeUrlError(agentIdentifier);
       }
 
@@ -282,9 +297,9 @@ export class BridgeExecutorService {
         });
       }
 
-      const signingScope = bridgeSigningScope(config.environmentId, bridgeUrl);
+      const signingScope = bridgeSigningScope(config.environmentId, target.url.toString());
 
-      this.fireWithRetries(bridgeUrl, payload, secretKeys, signingScope, agentIdentifier, !!onEventStream)
+      this.fireWithRetries(target, payload, secretKeys, signingScope, agentIdentifier, !!onEventStream)
         .then((response) => {
           if (stoppable && bridgeHandlesOnAbort(response.headers)) {
             void this.turnAbortStore.markBridgeHandlesOnAbort(conversationId, payload.deliveryId);
@@ -343,8 +358,8 @@ export class BridgeExecutorService {
     platformEvent: AgentPlatformEventBridgeRequest['platformEvent']
   ): Promise<void> {
     const agentIdentifier = config.agentIdentifier;
-    const bridgeUrl = this.resolveBridgeUrl(config, agentIdentifier, AgentEventEnum.ON_PLATFORM_EVENT);
-    if (!bridgeUrl) {
+    const target = this.resolveBridgeUrl(config, agentIdentifier, AgentEventEnum.ON_PLATFORM_EVENT);
+    if (!target) {
       return;
     }
 
@@ -369,10 +384,10 @@ export class BridgeExecutorService {
       };
 
       const response = await this.fireWithRetries(
-        bridgeUrl,
+        target,
         payload,
         secretKeys,
-        bridgeSigningScope(config.environmentId, bridgeUrl),
+        bridgeSigningScope(config.environmentId, target.url.toString()),
         agentIdentifier,
         false,
         0
@@ -398,7 +413,7 @@ export class BridgeExecutorService {
   }
 
   private async fireWithRetries(
-    url: string,
+    target: BridgeTarget,
     payload: AgentBridgeRequest | AgentPlatformEventBridgeRequest,
     secretKeys: readonly string[],
     signingScope: string,
@@ -410,13 +425,15 @@ export class BridgeExecutorService {
     const accept = streamReply ? 'text/event-stream, application/json' : 'application/json';
     let signingKeys = orderSigningKeys(signingScope, secretKeys);
     let keyOrderChanged = false;
+    const url = target.url.toString();
+    const body = JSON.stringify(payload);
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       await this.assertBridgeUrlIsSafe(url);
 
       // HMAC is computed and attached only after the destination has been
       // validated, so a blocked URL never sees the signed payload.
-      const signatureHeader = buildNovuSignatureHeader(signingKeys, payload);
+      const signatureHeader = await signAgentEventRequest(signingKeys, target, body);
 
       try {
         const response = await safeOutboundStreamRequest({
@@ -432,7 +449,7 @@ export class BridgeExecutorService {
             // via an attacker-controlled `replyUrl`.
             [HttpHeaderKeysEnum.NOVU_SIGNATURE]: signatureHeader,
           },
-          body: JSON.stringify(payload),
+          body,
           idleTimeoutMs: LIVE_REPLY_IDLE_TIMEOUT_MS,
         });
 
@@ -551,7 +568,7 @@ export class BridgeExecutorService {
     agentIdentifier: string,
     event: AgentEventEnum,
     bridgeUrlOverride?: string
-  ): string | null {
+  ): BridgeTarget | null {
     let baseUrl: string | undefined;
 
     // Precedence: active dev bridge (local development) > per-context override > agent default.
@@ -573,12 +590,17 @@ export class BridgeExecutorService {
       return null;
     }
 
+    const params: Record<string, string> = {
+      [HttpQueryKeysEnum.ACTION]: PostActionEnum.AGENT_EVENT,
+      [HttpQueryKeysEnum.AGENT_ID]: agentIdentifier,
+      [HttpQueryKeysEnum.EVENT]: event,
+    };
     const url = new URL(baseUrl);
-    url.searchParams.set('action', 'agent-event');
-    url.searchParams.set('agentId', agentIdentifier);
-    url.searchParams.set('event', event);
+    for (const [name, value] of Object.entries(params)) {
+      url.searchParams.set(name, value);
+    }
 
-    return url.toString();
+    return { url, signedParams: Object.keys(params) };
   }
 
   private async buildPayload(params: AgentExecutionParams): Promise<AgentBridgeRequest> {

@@ -1,7 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import {
   buildInvalidJsonBodyDetail,
-  buildNovuSignatureHeader,
   enhanceStepsMap,
   GetDecryptedSecretKey,
   GetDecryptedSecretKeyCommand,
@@ -14,7 +13,13 @@ import {
   resolveHttpRequestBody,
   shouldIncludeBody,
 } from '@novu/application-generic';
-import { compileJsonControlValues, createLiquidEngine, repairJsonString } from '@novu/framework/internal';
+import { signNovuRequest } from '@novu/bridge-signature';
+import {
+  compileJsonControlValues,
+  createLiquidEngine,
+  HttpHeaderKeysEnum,
+  repairJsonString,
+} from '@novu/framework/internal';
 import { isOutboundSsrfProtectionEnabled } from '@novu/shared';
 import { assertSafeOutboundUrl, SsrfBlockedError } from '@novu/shared/utils/ssrf-url-validation';
 import { Liquid } from 'liquidjs';
@@ -81,9 +86,13 @@ export class TestHttpEndpointUsecase {
     const secretKeys = await this.getDecryptedSecretKey.executeAll(
       GetDecryptedSecretKeyCommand.create({ environmentId: command.user.environmentId })
     );
-    resolvedHeaders['novu-signature'] = buildNovuSignatureHeader(secretKeys, hasBody ? resolvedBody.body : {});
+    const sentBody = hasBody ? JSON.stringify(resolvedBody.body) : undefined;
+    resolvedHeaders[HttpHeaderKeysEnum.NOVU_SIGNATURE] = await signNovuRequest({
+      secretKeys,
+      request: { method, body: sentBody },
+    });
 
-    return this.sendTestRequest(resolvedUrl, method, resolvedHeaders, resolvedBody.body, hasBody, startTime);
+    return this.sendTestRequest(resolvedUrl, method, resolvedHeaders, resolvedBody.body, sentBody, startTime);
   }
 
   private async compileControls(
@@ -157,14 +166,14 @@ export class TestHttpEndpointUsecase {
     method: string,
     resolvedHeaders: Record<string, string>,
     resolvedBody: Record<string, unknown> | unknown[] | undefined,
-    hasBody: boolean,
+    sentBody: string | undefined,
     startTime: number
   ): Promise<TestHttpEndpointResponseDto> {
     const resolvedRequest = {
       url: resolvedUrl,
       method,
       headers: resolvedHeaders,
-      ...(hasBody ? { body: resolvedBody } : {}),
+      ...(sentBody !== undefined ? { body: resolvedBody } : {}),
     };
 
     try {
@@ -172,7 +181,7 @@ export class TestHttpEndpointUsecase {
         url: resolvedUrl,
         method: method as HttpRequestOptions['method'],
         headers: resolvedHeaders,
-        ...(hasBody ? { body: resolvedBody } : {}),
+        body: sentBody,
         timeout: 30_000,
         responseType: 'text',
         enforceSsrfProtection: isOutboundSsrfProtectionEnabled(),
