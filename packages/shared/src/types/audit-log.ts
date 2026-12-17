@@ -365,11 +365,10 @@ export interface IAuditEventRun {
 }
 
 /**
- * One audit event, as the read API returns it and an audit webhook carries it. A merged update stands for its run:
- * `occurredAt` is its last save and `changes` the run's net change. Each save of a run is sent as an audit webhook of
- * its own, with its own id and changes and the run it belongs to.
+ * One row of the audit log as the list returns it: who did what to which resource, when, from where and through what.
+ * It leaves out what changed, which can be large; `GET /v2/audit-logs/:eventId` returns the whole event.
  */
-export interface IAuditEvent {
+export interface IAuditEventSummary {
   id: string;
   action: AuditActionEnum;
   /** When the change happened; for a merged update, its last save. */
@@ -385,21 +384,29 @@ export interface IAuditEvent {
   actor: IAuditEventActor;
   source: AuditSourceEnum;
   resource: IAuditEventResource;
-  /**
-   * What changed. For a merged update, the net change across the run's saves; if two saves overlap, the final value can
-   * lag, so read the resource itself for its current state.
-   */
-  changes: IAuditEventChange[];
   details?: Record<string, unknown>;
-  /** For a merged update, the run of saves it stands for; its `changes` are the run's net change. */
+  /** For a merged update, the run of saves it stands for. */
   run?: IAuditEventRun;
   ip?: string;
   userAgent?: string;
 }
 
-/** A page of the audit log, newest first. */
+/**
+ * One audit event, whole, as `GET /v2/audit-logs/:eventId` returns it and an audit webhook carries it. A merged update
+ * stands for its run: `occurredAt` is its last save and `changes` the run's net change. Each save of a run is sent as an
+ * audit webhook of its own, with its own id and changes and the run it belongs to.
+ */
+export interface IAuditEvent extends IAuditEventSummary {
+  /**
+   * What changed. For a merged update, the net change across the run's saves; if two saves overlap, the final value can
+   * lag, so read the resource itself for its current state.
+   */
+  changes: IAuditEventChange[];
+}
+
+/** A page of the audit log, newest first. Each row is a summary, without its changes. */
 export interface IAuditEventsPage {
-  data: IAuditEvent[];
+  data: IAuditEventSummary[];
   /** The cursor of the next, older page; `null` on the last page. */
   next: string | null;
   /** The cursor of the previous, newer page; `null` on the first page. */

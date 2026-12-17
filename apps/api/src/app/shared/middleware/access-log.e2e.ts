@@ -132,14 +132,30 @@ describe('Access log #novu-v2', () => {
     expect(JSON.stringify(lines)).not.to.include(deviceCode);
   });
 
-  it('records the path a request no controller answered was sent to, without the query string', async () => {
+  it('records the path a request no controller answered was sent to, and its query with the values filtered', async () => {
     const response = await session.testAgent
       .get('/wp-admin/v1/setup-config.php?step=1')
       .set(HttpRequestHeaderKeysEnum.USER_AGENT, userAgent);
     const [line] = await accessLines(1);
 
     expect(response.statusCode).to.equal(404);
-    expect(line).to.include({ path: '/wp-admin/v1/setup-config.php', statusCode: 404 });
+    expect(line).to.include({ path: '/wp-admin/v1/setup-config.php', query: '[filtered]=[filtered]', statusCode: 404 });
+  });
+
+  it('records the query string with the subscriber profile filtered', async () => {
+    const response = await session.testAgent
+      .get('/v2/subscribers?email=jane@acme.com&limit=10')
+      .set(HttpRequestHeaderKeysEnum.AUTHORIZATION, `${ApiAuthSchemeEnum.API_KEY} ${session.apiKey}`)
+      .set(HttpRequestHeaderKeysEnum.USER_AGENT, userAgent);
+    const [line] = await accessLines(1);
+
+    expect(response.statusCode).to.equal(200);
+    expect(line).to.include({
+      route: '/v2/subscribers',
+      path: '/v2/subscribers',
+      query: 'email=[filtered]&limit=10',
+    });
+    expect(JSON.stringify(line)).not.to.include('jane');
   });
 
   it("records a trigger call, the worker's bridge call and an Inbox call", async () => {

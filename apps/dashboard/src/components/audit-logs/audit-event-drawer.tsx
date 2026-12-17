@@ -1,4 +1,10 @@
-import { AuditActorTypeEnum, AuditResourceTypeEnum, type IAuditEvent, type IEnvironment } from '@novu/shared';
+import {
+  AuditActorTypeEnum,
+  AuditResourceTypeEnum,
+  type IAuditEvent,
+  type IAuditEventSummary,
+  type IEnvironment,
+} from '@novu/shared';
 import { RiArrowDownSLine, RiArrowUpSLine, RiCloseLine } from 'react-icons/ri';
 import { useHref, useLinkClickHandler } from 'react-router-dom';
 import { Button } from '@/components/primitives/button';
@@ -47,9 +53,12 @@ function atTime(value: string): string {
 }
 
 type AuditEventDrawerProps = {
+  /** The event's row on the list's page, which names it while the whole event loads. */
+  summary?: IAuditEventSummary;
+  /** The whole event, with what changed. */
   event: IAuditEvent | undefined;
   isLoading: boolean;
-  /** Why the event opened by a link couldn't be shown. */
+  /** Why the whole event couldn't be read. */
   error: Error | null;
   onRetry: () => void;
   isOpen: boolean;
@@ -60,6 +69,7 @@ type AuditEventDrawerProps = {
 };
 
 export function AuditEventDrawer({
+  summary,
   event,
   isLoading,
   error,
@@ -71,6 +81,8 @@ export function AuditEventDrawer({
   environments,
 }: AuditEventDrawerProps) {
   const state = drawerStateOf({ hasEvent: Boolean(event), isLoading, error });
+  // The header names the event from its row at once, while the rest waits for the whole event.
+  const named = event ?? summary;
 
   return (
     <NonModalSheet
@@ -87,10 +99,10 @@ export function AuditEventDrawer({
       <header className="border-stroke-soft bg-bg-weak flex items-center gap-2 border-b pb-2.75 pt-3 pl-5 pr-3">
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
           <span className="text-label-md text-text-strong truncate">
-            {event ? formatAuditAction(event.action) : 'Audit event'}
+            {named ? formatAuditAction(named.action) : 'Audit event'}
           </span>
-          {event && (
-            <span className="text-text-soft font-code text-label-xs truncate tracking-[-0.24px]">{event.action}</span>
+          {named && (
+            <span className="text-text-soft font-code text-label-xs truncate tracking-[-0.24px]">{named.action}</span>
           )}
         </div>
         <CompactButton
@@ -334,7 +346,7 @@ function changedFields(event: IAuditEvent): string {
   return more > 0 ? `${shown}, +${more} more` : shown;
 }
 
-/** A detail's value, one line per key for an object. */
+/** A detail's value, one line per key for an object or per item a publish changed. */
 function DetailValue({ lines }: { lines: string[] }) {
   if (lines.length === 1) {
     return <>{lines[0]}</>;
@@ -342,8 +354,9 @@ function DetailValue({ lines }: { lines: string[] }) {
 
   return (
     <span className="flex min-w-0 flex-col">
-      {lines.map((line) => (
-        <span key={line}>{line}</span>
+      {/* Lines can repeat, as two published workflows with the same name do, so each is keyed by its place. */}
+      {lines.map((line, index) => (
+        <span key={index}>{line}</span>
       ))}
     </span>
   );
