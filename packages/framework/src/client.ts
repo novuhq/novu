@@ -26,6 +26,7 @@ import type {
   ActionStep,
   Awaitable,
   ClientOptions,
+  CodeResult,
   DiscoverOutput,
   DiscoverProviderOutput,
   DiscoverStepOutput,
@@ -999,6 +1000,21 @@ export class Client {
 
   private getStepState(event: Event, stepId: string): State | undefined {
     return event.state.find((state) => state.stepId === stepId);
+  }
+
+  /**
+   * @deprecated Bridges no longer serve `action=code`. Removed in the next major.
+   */
+  public getCode(workflowId: string, stepId?: string): CodeResult {
+    if (!workflowId) {
+      throw new WorkflowNotFoundError(workflowId);
+    }
+
+    if (stepId) {
+      return { code: this.getStep(workflowId, stepId).resolve.toString() };
+    }
+
+    return { code: this.getWorkflow(workflowId).execute.toString() };
   }
 }
 function buildSteps(stateArray: State[]) {
