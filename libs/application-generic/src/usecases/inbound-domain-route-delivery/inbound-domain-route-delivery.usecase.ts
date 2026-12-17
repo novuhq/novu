@@ -1,5 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { signNovuRequest } from '@novu/bridge-signature';
 import { AgentIntegrationRepository, DomainEntity, DomainRouteEntity, IntegrationRepository } from '@novu/dal';
+import { HttpHeaderKeysEnum } from '@novu/framework/internal';
 import {
   AGENT_INBOX_PROVIDER_IDS,
   ChannelTypeEnum,
@@ -16,7 +18,6 @@ import { FeatureFlagsService } from '../../services/feature-flags';
 import { HttpClientService } from '../../services/http-client/http-client.service';
 import { getNovuServiceCa } from '../../services/tls';
 import { pickAgentInboxIntegration } from '../../utils/agent-shared-inbox';
-import { buildNovuSignatureHeader } from '../../utils/hmac';
 import { normalizeReferences } from '../../utils/inbound-email-references';
 import type { InboundEmailWebhookObject } from '../../webhooks/dtos/inbound-email-webhook.dto';
 import { SendWebhookMessage } from '../../webhooks/usecases/send-webhook-message/send-webhook-message.usecase';
@@ -225,7 +226,6 @@ export class InboundDomainRouteDelivery {
       route: params.route,
       originToken: params.originToken,
     });
-    const signature = buildNovuSignatureHeader(secretKey, payload);
     const apiBaseUrl = process.env.API_ROOT_URL;
 
     if (!apiBaseUrl) {
@@ -233,12 +233,14 @@ export class InboundDomainRouteDelivery {
     }
 
     const url = `${apiBaseUrl}/v1/agents/${encodeURIComponent(agentId)}/webhook/${encodeURIComponent(integrationIdentifier)}`;
+    const body = JSON.stringify(payload);
+    const signature = await signNovuRequest({ secretKeys: secretKey, request: { method: 'POST', body } });
 
     const response = await this.httpClientService.request<unknown>({
       url,
       method: 'POST',
-      body: payload,
-      headers: { 'novu-signature': signature, 'content-type': 'application/json' },
+      body,
+      headers: { [HttpHeaderKeysEnum.NOVU_SIGNATURE]: signature, 'content-type': 'application/json' },
       timeout: 30_000,
       ca: getNovuServiceCa(),
     });

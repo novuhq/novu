@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { verifyNovuSignature } from '@novu/bridge-signature';
 import { GetActionEnum, HttpHeaderKeysEnum, PostActionEnum } from '@novu/framework/internal';
 import { EnvironmentTypeEnum, ResourceOriginEnum } from '@novu/shared';
 import { encryptApiKey } from '../../encryption';
@@ -30,11 +31,12 @@ function firstSignatureMatches(header: string, secretKey: string, event: unknown
 
 /**
  * Simulates a bridge on an older `@novu/framework` that checks only the first
- * `v1`, configured with `bridgeKey`.
+ * `v1`, configured with `bridgeKey`, over the body it parsed.
  */
 function bridgeOnKey(bridgeKey: string) {
-  return vi.fn(async (options: { headers: Record<string, string>; body: unknown }) => {
-    if (!firstSignatureMatches(options.headers[HttpHeaderKeysEnum.NOVU_SIGNATURE], bridgeKey, options.body ?? {})) {
+  return vi.fn(async (options: { headers: Record<string, string>; body?: string }) => {
+    const parsedBody = options.body === undefined ? {} : JSON.parse(options.body);
+    if (!firstSignatureMatches(options.headers[HttpHeaderKeysEnum.NOVU_SIGNATURE], bridgeKey, parsedBody)) {
       throw signatureMismatch();
     }
 
@@ -178,5 +180,67 @@ describe('ExecuteFrameworkRequest TLS certificate verification', () => {
 
   it('ignores a dev-type environment renamed to Production', async () => {
     expect(await rejectUnauthorizedFor({ name: 'Production', type: EnvironmentTypeEnum.DEV })).toBe(false);
+  });
+});
+
+describe('ExecuteFrameworkRequest novu-signature', () => {
+  interface SentRequest {
+    url: string;
+    method: string;
+    headers: Record<string, string>;
+    body?: string;
+  }
+
+  beforeEach(() => {
+    clearAcceptedSigningKeys();
+  });
+
+  async function send(overrides: Record<string, unknown>): Promise<SentRequest> {
+    const request = vi.fn(async (_options: SentRequest) => ({ body: { workflows: [] } }));
+    const { usecase, command } = setup(request, ['original-key']);
+
+    await usecase.execute({ ...command, ...overrides } as never);
+
+    return request.mock.calls[0][0];
+  }
+
+  function received(sent: SentRequest, url = sent.url, method = sent.method) {
+    return { method, url: new URL(url), body: sent.body };
+  }
+
+  function verify(sent: SentRequest, request: ReturnType<typeof received>) {
+    return verifyNovuSignature({
+      header: sent.headers[HttpHeaderKeysEnum.NOVU_SIGNATURE],
+      secretKeys: ['original-key'],
+      request,
+      requireV2: true,
+    });
+  }
+
+  it('signs a POST execute so it verifies as sent and not as another action, workflow or step', async () => {
+    const sent = await send({ searchParams: { workflowId: 'welcome', stepId: 'email', jobId: 'job-1' } });
+    const withParam = (name: string, value: string) => {
+      const url = new URL(sent.url);
+      url.searchParams.set(name, value);
+
+      return received(sent, url.toString());
+    };
+
+    expect(await verify(sent, received(sent))).toEqual({ ok: true, version: 'v2' });
+    expect(await verify(sent, withParam('action', PostActionEnum.PREVIEW))).toEqual({ ok: false, reason: 'mismatch' });
+    expect(await verify(sent, withParam('workflowId', 'password-reset'))).toEqual({ ok: false, reason: 'mismatch' });
+    expect(await verify(sent, withParam('jobId', 'job-2'))).toEqual({ ok: false, reason: 'mismatch' });
+    expect(await verify(sent, received(sent, sent.url, 'GET'))).toEqual({ ok: false, reason: 'mismatch' });
+  });
+
+  it('signs a GET discover with no body, so it does not verify as another GET action', async () => {
+    const sent = await send({ action: GetActionEnum.DISCOVER, event: undefined });
+    const asHealthCheck = new URL(sent.url);
+    asHealthCheck.searchParams.set('action', GetActionEnum.HEALTH_CHECK);
+
+    expect(sent.method).toBe('GET');
+    expect(sent.body).toBeUndefined();
+    expect(await verify(sent, received(sent))).toEqual({ ok: true, version: 'v2' });
+    expect(await verify(sent, received(sent, asHealthCheck.toString()))).toEqual({ ok: false, reason: 'mismatch' });
   });
 });

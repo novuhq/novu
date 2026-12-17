@@ -1,4 +1,5 @@
 import { BadRequestException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { SignedRequest, signNovuRequest } from '@novu/bridge-signature';
 import { EnvironmentRepository } from '@novu/dal';
 import {
   DiscoverOutput,
@@ -25,7 +26,6 @@ import { getNovuServiceCa, isNovuTlsEnabled } from '../../services/tls';
 import {
   BRIDGE_EXECUTION_ERROR,
   bridgeSigningScope,
-  buildNovuSignatureHeader,
   isBridgeSignatureMismatch,
   nextSigningKeyOrder,
   orderSigningKeys,
@@ -99,13 +99,15 @@ export class ExecuteFrameworkRequest {
         message: BRIDGE_EXECUTION_ERROR.INVALID_BRIDGE_URL.message(bridgeUrl),
       });
     }
-    bridgeActionUrl.searchParams.set(HttpQueryKeysEnum.ACTION, command.action);
+    const novuParams: Record<string, string> = { [HttpQueryKeysEnum.ACTION]: command.action };
 
     if (environment.type) {
-      bridgeActionUrl.searchParams.set('environmentType', environment.type);
+      novuParams.environmentType = environment.type;
     }
 
-    for (const [key, value] of Object.entries(command.searchParams || {})) {
+    Object.assign(novuParams, command.searchParams);
+
+    for (const [key, value] of Object.entries(novuParams)) {
       bridgeActionUrl.searchParams.set(key, value);
     }
 
@@ -114,6 +116,12 @@ export class ExecuteFrameworkRequest {
     const method = [PostActionEnum.EXECUTE, PostActionEnum.PREVIEW].includes(command.action as PostActionEnum)
       ? 'POST'
       : 'GET';
+    const signedRequest: SignedRequest = {
+      method,
+      url: bridgeActionUrl,
+      signedParams: Object.keys(novuParams),
+      body: method === 'POST' && command.event !== undefined ? JSON.stringify(command.event) : undefined,
+    };
 
     const signingKeys = await this.resolveSigningKeys(command);
 
@@ -136,12 +144,12 @@ export class ExecuteFrameworkRequest {
       body = await this.sendWithSigningKeyFallback(
         bridgeSigningScope(command.environmentId, bridgeUrl),
         signingKeys,
-        (orderedKeys) =>
+        async (orderedKeys) =>
           this.sendBridgeRequest<T>({
             url,
             method,
-            headers: this.buildRequestHeaders(orderedKeys, command.event),
-            body: command.event,
+            headers: await this.buildRequestHeaders(orderedKeys, signedRequest),
+            body: signedRequest.body,
             timeout,
             retriesLimit,
             environmentType: environment.type,
@@ -214,7 +222,7 @@ export class ExecuteFrameworkRequest {
     url: string;
     method: 'GET' | 'POST';
     headers: Record<string, string>;
-    body: ExecuteBridgeRequestCommand['event'];
+    body: string | undefined;
     timeout: number;
     retriesLimit: number;
     environmentType: EnvironmentTypeEnum | undefined;
@@ -264,11 +272,11 @@ export class ExecuteFrameworkRequest {
    * Built per attempt so every send carries a fresh timestamp and the key
    * order for that attempt.
    */
-  private buildRequestHeaders(signingKeys: readonly string[], event: ExecuteBridgeRequestCommand['event']) {
+  private async buildRequestHeaders(signingKeys: readonly string[], request: SignedRequest) {
     return {
       [HttpRequestHeaderKeysEnum.BYPASS_TUNNEL_REMINDER]: 'true',
       [HttpRequestHeaderKeysEnum.CONTENT_TYPE]: 'application/json',
-      [HttpHeaderKeysEnum.NOVU_SIGNATURE]: buildNovuSignatureHeader(signingKeys, event || {}),
+      [HttpHeaderKeysEnum.NOVU_SIGNATURE]: await signNovuRequest({ secretKeys: signingKeys, request }),
     };
   }
 
