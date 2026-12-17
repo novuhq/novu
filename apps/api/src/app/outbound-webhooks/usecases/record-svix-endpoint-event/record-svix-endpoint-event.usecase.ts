@@ -13,7 +13,7 @@ import { EnvironmentRepository } from '@novu/dal';
 import { AuditActionEnum, AuditActorTypeEnum, AuditResourceTypeEnum, AuditSourceEnum } from '@novu/shared';
 import { Webhook, WebhookVerificationError } from 'svix';
 import { EndpointTogglePairs } from './endpoint-toggle-pairs';
-import { EndpointChange, endpointUpdateChanges } from './endpoint-update-changes';
+import { EndpointChange, endpointUpdateChanges, recordedEndpointUrl } from './endpoint-update-changes';
 
 /** The operational events Svix sends about an environment's webhook endpoints, and what each one records. */
 const ENDPOINT_ACTIONS: Record<string, AuditActionEnum> = {
@@ -119,6 +119,7 @@ export class RecordSvixEndpointEvent {
           name,
         },
         ...(change.before ? { before: change.before, after: change.after } : {}),
+        ...(change.secretFields ? { secretFields: change.secretFields } : {}),
         actor: isAutomatic ? SVIX_ACTOR : { type: AuditActorTypeEnum.UNKNOWN },
         source: isAutomatic ? AuditSourceEnum.SVIX : AuditSourceEnum.DASHBOARD,
         // Svix delivers a message again after a failed attempt; each change it reported is recorded once.
@@ -129,8 +130,8 @@ export class RecordSvixEndpointEvent {
 
   /**
    * What the event records, compared with what the audit log last saw of the endpoint, and the endpoint's name: its
-   * URL as the portal shows it, else its uid or id. Without Svix, or when Svix or the cache can't be read, it records
-   * the event as Svix sent it.
+   * URL as the portal shows it, without the parts that can hold a key, else its uid or id. Without Svix, or when Svix
+   * or the cache can't be read, it records the event as Svix sent it.
    */
   private async changesOf(
     event: SvixEndpointEvent,
@@ -180,7 +181,7 @@ export class RecordSvixEndpointEvent {
 
       return {
         changes: [{ action: AuditActionEnum.WEBHOOK_ENDPOINT_DELETED }],
-        name: previous?.settings.url ?? fallbackName,
+        name: previous ? recordedEndpointUrl(previous.settings.url) : fallbackName,
       };
     }
 
@@ -197,12 +198,12 @@ export class RecordSvixEndpointEvent {
         await pairs.toggle(endpointId);
       }
 
-      return { changes: [{ action: ENDPOINT_ACTIONS[event.type] }], name: current.settings.url };
+      return { changes: [{ action: ENDPOINT_ACTIONS[event.type] }], name: recordedEndpointUrl(current.settings.url) };
     }
 
     const before = previous ?? (await this.waitForToggle(states, endpointId));
     const current = await states.current(appId, endpointId, true);
-    const name = current.settings.url;
+    const name = recordedEndpointUrl(current.settings.url);
 
     await states.save(endpointId, {
       ...current,

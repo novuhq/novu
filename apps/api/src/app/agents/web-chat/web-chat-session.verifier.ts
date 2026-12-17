@@ -16,22 +16,6 @@ export class WebChatSessionVerifier {
   ) {}
 
   /**
-   * The adapter's check behind `POST /v1/web-chat/conversations`: the session must belong to the environment and
-   * organization of the published agent the controller resolved. A refusal thrown by `verifySession` becomes a 401.
-   */
-  async verifySessionIn(
-    request: Request,
-    scope: { environmentId: string; organizationId: string }
-  ): Promise<WebChatSession | null> {
-    const session = await this.verifySession(request);
-    if (session?.environmentId !== scope.environmentId || session.organizationId !== scope.organizationId) {
-      return null;
-    }
-
-    return session;
-  }
-
-  /**
    * Any valid session; the caller binds it to the session's own environment.
    * Throws `subscriber_token_required` (401) for a session without a token while the environment requires one.
    */

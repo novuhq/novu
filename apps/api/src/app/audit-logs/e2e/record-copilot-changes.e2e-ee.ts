@@ -1,3 +1,4 @@
+import type { AuditEventEntity } from '@novu/dal';
 import {
   ApiAuthSchemeEnum,
   AuditActionEnum,
@@ -10,7 +11,7 @@ import {
 import { expect } from 'chai';
 import jwt from 'jsonwebtoken';
 import sinon from 'sinon';
-import { expectOneAuditEvent, useAuditedSession } from './audit-e2e.helpers';
+import { changesByField, expectOneAuditEvent, findAuditEvents, useAuditedSession } from './audit-e2e.helpers';
 
 const SECRET = 'audit-copilot-e2e-secret';
 const FROM_THE_BROWSER = { ip: '198.51.100.7', userAgent: 'Mozilla/5.0 (audit-e2e)' };
@@ -76,6 +77,20 @@ describe('Audit log: the Copilot #novu-v2', () => {
       .expect(201);
   }
 
+  /** A save with the Copilot's token, the whole workflow as the editor sends it. */
+  function saveWithCopilotToken(
+    saved: { _id: string },
+    changes: { name: string },
+    claims: Record<string, unknown> = {}
+  ) {
+    return session()
+      .testAgent.put(`/v2/workflows/${saved._id}`)
+      .set('Authorization', `${ApiAuthSchemeEnum.INTERNAL} ${internalToken(claims)}`)
+      .set('User-Agent', 'node')
+      .send({ ...saved, steps: [], ...changes })
+      .expect(200);
+  }
+
   it("records the member's change through the Copilot with the IP address and browser of their request to the chat", async () => {
     await createWithCopilotToken({ origin: FROM_THE_BROWSER });
 
@@ -90,5 +105,42 @@ describe('Audit log: the Copilot #novu-v2', () => {
     const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_CREATED);
     expect(event.source).to.equal(AuditSourceEnum.COPILOT);
     expect([event.ip, event.userAgent]).to.deep.equal([undefined, undefined]);
+  });
+
+  describe("the member's Discard of the Copilot's edit", () => {
+    const DISCARD = { ...FROM_THE_BROWSER, source: AuditSourceEnum.DASHBOARD };
+
+    it("records it as their own change in the dashboard, apart from the Copilot's run, which keeps the edit", async () => {
+      const { body } = await createWithCopilotToken({ origin: FROM_THE_BROWSER });
+      await saveWithCopilotToken(body.data, { name: 'Order on its way' }, { origin: FROM_THE_BROWSER });
+      await saveWithCopilotToken(body.data, { name: 'Order shipped' }, { origin: DISCARD });
+
+      const updates = await findAuditEvents(session(), AuditActionEnum.WORKFLOW_UPDATED);
+      const bySource = new Map(updates.map((update) => [update.source, update]));
+      const copilotSave = bySource.get(AuditSourceEnum.COPILOT) as AuditEventEntity;
+      const discard = bySource.get(AuditSourceEnum.DASHBOARD) as AuditEventEntity;
+
+      expect(updates).to.have.length(2);
+      expect([...bySource.keys()].sort()).to.deep.equal([AuditSourceEnum.COPILOT, AuditSourceEnum.DASHBOARD]);
+      expect(changesByField(copilotSave).name).to.deep.include({ before: 'Order shipped', after: 'Order on its way' });
+      expect(discard.actor).to.deep.include({ type: AuditActorTypeEnum.MEMBER, id: session().user._id });
+      expect(discard).to.deep.include(FROM_THE_BROWSER);
+      expect(changesByField(discard).name).to.deep.include({ before: 'Order on its way', after: 'Order shipped' });
+    });
+
+    it('records the Discard of a workflow the Copilot created as their own deletion in the dashboard', async () => {
+      const { body } = await createWithCopilotToken({ origin: FROM_THE_BROWSER });
+
+      await session()
+        .testAgent.delete(`/v2/workflows/${body.data._id}`)
+        .set('Authorization', `${ApiAuthSchemeEnum.INTERNAL} ${internalToken({ origin: DISCARD })}`)
+        .expect(204);
+
+      const created = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_CREATED);
+      const deleted = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_DELETED);
+      expect(created.source).to.equal(AuditSourceEnum.COPILOT);
+      expect(deleted.actor).to.deep.include({ type: AuditActorTypeEnum.MEMBER, id: session().user._id });
+      expect(deleted).to.deep.include({ source: AuditSourceEnum.DASHBOARD, ...FROM_THE_BROWSER });
+    });
   });
 });

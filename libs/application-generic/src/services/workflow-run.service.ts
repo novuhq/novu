@@ -18,12 +18,7 @@ import {
   SeverityLevelEnum,
 } from '@novu/shared';
 import { PinoLogger } from '../logging';
-import {
-  TraceLogRepository,
-  WorkflowRunRepository,
-  WorkflowRunStatusEnum,
-  WorkflowRunTraceInput,
-} from './analytic-logs';
+import { TraceLogRepository, WorkflowRunStatusEnum, WorkflowRunTraceInput } from './analytic-logs';
 import { LogRepository } from './analytic-logs/log.repository';
 import { FeatureFlagsService } from './feature-flags';
 
@@ -46,10 +41,11 @@ export type NotificationForTrace = {
   _subscriberId: string;
   transactionId: string;
   channels?: string[];
+  // biome-ignore lint/suspicious/noExplicitAny: any trigger recipient shape; only subscriberId is read
   to?: { subscriberId?: string } | any;
-  payload?: any;
-  controls?: any;
-  topics?: any[];
+  payload?: unknown;
+  controls?: unknown;
+  topics?: unknown[];
   _digestedNotificationId?: string;
   createdAt?: string;
   severity?: string;
@@ -143,7 +139,6 @@ export class WorkflowRunService {
   constructor(
     private jobRepository: JobRepository,
     private messageRepository: MessageRepository,
-    private workflowRunRepository: WorkflowRunRepository,
     private notificationRepository: NotificationRepository,
     private notificationTemplateRepository: NotificationTemplateRepository,
     private traceLogRepository: TraceLogRepository,
@@ -227,18 +222,6 @@ export class WorkflowRunService {
         );
         notification = result.notification;
         workflow = result.workflow;
-
-        await this.workflowRunRepository.updateWorkflowRunState(
-          notificationId,
-          workflowStatus,
-          {
-            organizationId,
-            environmentId,
-          },
-          deliveryLifecycleStatus,
-          deliveryLifecycleDetail,
-          { notification: notification as never, workflow }
-        );
 
         for (const emittedStatus of emittedStatuses) {
           await this.createDeliveryLifecycleTrace(
@@ -353,18 +336,6 @@ export class WorkflowRunService {
         );
 
         if (shouldTraceSent) {
-          await this.workflowRunRepository.updateWorkflowRunState(
-            notificationId,
-            workflowStatus,
-            {
-              organizationId,
-              environmentId,
-            },
-            DeliveryLifecycleStatusEnum.SENT,
-            undefined,
-            { notification: notification as never, workflow }
-          );
-
           await this.createWorkflowRunTraceUpdate(
             notificationId,
             organizationId,
@@ -382,18 +353,6 @@ export class WorkflowRunService {
         messages,
         isWorkflowComplete,
         currentJob
-      );
-
-      await this.workflowRunRepository.updateWorkflowRunState(
-        notificationId,
-        workflowStatus,
-        {
-          organizationId,
-          environmentId,
-        },
-        deliveryLifecycleStatus,
-        deliveryLifecycleDetail,
-        { notification: notification as never, workflow }
       );
 
       if (shouldTrace) {

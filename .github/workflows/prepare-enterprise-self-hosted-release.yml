@@ -171,9 +171,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
-          submodules: true
           fetch-depth: 0
-          token: ${{ secrets.SUBMODULES_TOKEN }}
+
+      - name: Checkout enterprise submodule
+        uses: ./.github/actions/checkout-submodules
+        with:
+          ssh-key: ${{ secrets.SUBMODULES_SSH_KEY }}
+          fetch-depth: 0
 
       - name: Variables
         shell: bash

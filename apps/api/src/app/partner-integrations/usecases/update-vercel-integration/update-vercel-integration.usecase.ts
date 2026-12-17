@@ -11,7 +11,7 @@ import {
 } from '@novu/dal';
 import { lastValueFrom } from 'rxjs';
 import { Sync } from '../../../bridge/usecases/sync';
-import { vercelProjectLinksReport } from '../vercel-audit';
+import { vercelProjectLinksReports } from '../vercel-audit';
 import { UpdateVercelIntegrationCommand } from './update-vercel-integration.command';
 
 interface ISetEnvironment {
@@ -101,15 +101,17 @@ export class UpdateVercelIntegration {
       const organizationIds = Object.keys(orgIdsToProjectIds);
       const environments = await this.getEnvironments(organizationIds);
 
-      await this.auditLogService.record(organizationId, () =>
-        vercelProjectLinksReport({
-          configurationId,
-          previousProjectIds: configuration.projectIds ?? [],
-          projectIds: orgIdsToProjectIds[organizationId],
-          projectNames: new Map([...previousProjectNames, ...requestedProjectNames]),
-          environments: environments.filter((environment) => String(environment._organizationId) === organizationId),
-        })
-      );
+      const reports = vercelProjectLinksReports({
+        configurationId,
+        previousProjectIds: configuration.projectIds ?? [],
+        projectIds: orgIdsToProjectIds[organizationId],
+        projectNames: new Map([...previousProjectNames, ...requestedProjectNames]),
+        environments: environments.filter((environment) => String(environment._organizationId) === organizationId),
+      });
+
+      for (const report of reports) {
+        await this.auditLogService.record(organizationId, () => report);
+      }
 
       for (const env of environments) {
         const projectIds = orgIdsToProjectIds[env._organizationId];

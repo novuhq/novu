@@ -14,7 +14,6 @@ describe('Get activity - /notifications/:notificationId (GET) #novu-v2', async (
   let novuClient: Novu;
   let originalTraceReadValue: string | undefined;
   let originalTraceWriteValue: string | undefined;
-  let originalStepRunEnvValue: string | undefined;
   const messageRepository: MessageRepository = new MessageRepository();
   const notificationRepository: NotificationRepository = new NotificationRepository();
 
@@ -50,12 +49,6 @@ describe('Get activity - /notifications/:notificationId (GET) #novu-v2', async (
       delete (process.env as any).IS_TRACE_LOGS_ENABLED;
     } else {
       (process.env as any).IS_TRACE_LOGS_ENABLED = originalTraceWriteValue;
-    }
-    if (originalStepRunEnvValue === undefined) {
-      delete (process.env as any).IS_STEP_RUN_LOGS_READ_ENABLED;
-    }
-    if (originalStepRunEnvValue !== undefined) {
-      (process.env as any).IS_STEP_RUN_LOGS_READ_ENABLED = originalStepRunEnvValue;
     }
   });
 
@@ -279,49 +272,7 @@ describe('Get activity - /notifications/:notificationId (GET) #novu-v2', async (
     });
   });
 
-  it('should use step runs when both trace and step run feature flags are enabled', async () => {
-    // Enable both feature flags
-    (process.env as any).IS_STEP_RUN_LOGS_READ_ENABLED = 'true';
-
-    const triggerResponse = await novuClient.trigger({
-      workflowId: template.triggers[0].identifier,
-      to: session.subscriberId,
-      payload: { name: 'Test User' },
-    });
-
-    expect(triggerResponse.result?.acknowledged).to.equal(true);
-
-    await session.waitForJobCompletion(template._id);
-
-    const notification = await notificationRepository.findOne({
-      _environmentId: session.environment._id,
-      _subscriberId: session.subscriberProfile?._id,
-      _templateId: template._id,
-      transactionId: triggerResponse.result?.transactionId,
-    });
-    expect(notification).to.be.ok;
-    if (!notification) throw new Error('Notification not found');
-
-    const activityResponse = await session.testAgent.get(`/v1/notifications/${notification._id}`).expect(200);
-    const activity: ActivityNotificationResponseDto = activityResponse.body.data;
-    expect(activity).to.be.ok;
-
-    expect(activity.jobs?.length).to.be.equal(2);
-    expect(activity.jobs?.[0].type).to.be.equal(StepTypeEnum.TRIGGER);
-    expect(activity.jobs?.[0].status).to.be.equal(JobStatusEnum.COMPLETED);
-    expect(activity.jobs?.[1].type).to.be.equal(StepTypeEnum.IN_APP);
-    expect(activity.jobs?.[1].status).to.be.equal(JobStatusEnum.COMPLETED);
-
-    // Reset feature flag
-    delete (process.env as any).IS_STEP_RUN_LOGS_READ_ENABLED;
-  });
-
-  it('should fallback to trace log method when step runs are not found', async () => {
-    /*
-     *  Enable both feature flags
-     * (process.env as any).IS_STEP_RUN_LOGS_READ_ENABLED = 'true';
-     */
-
+  it('should return the jobs from Mongo with trace execution details', async () => {
     const triggerResponse = await novuClient.trigger({
       workflowId: template.triggers[0].identifier,
       to: session.subscriberId,
@@ -355,7 +306,6 @@ describe('Get activity - /notifications/:notificationId (GET) #novu-v2', async (
     const activity: ActivityNotificationResponseDto = activityResponse.body.data;
     expect(activity).to.be.ok;
 
-    // Should still return jobs (even if from step_runs)
     expect(activity.jobs?.length).to.be.equal(1);
     expect(activity.jobs?.[0].type).to.be.equal(StepTypeEnum.IN_APP);
     expect(activity.jobs?.[0].status).to.be.equal(JobStatusEnum.COMPLETED);

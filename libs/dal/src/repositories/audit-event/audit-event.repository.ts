@@ -1,4 +1,4 @@
-import { isIP } from 'node:net';
+import { isIP, isIPv4 } from 'node:net';
 import { Injectable } from '@nestjs/common';
 import type { AuditActionEnum, AuditActorTypeEnum, AuditSourceEnum, IAuditEventActor } from '@novu/shared';
 import { FilterQuery } from 'mongoose';
@@ -24,7 +24,10 @@ export type AuditEventFilters = {
   actorTypes?: AuditActorTypeEnum[];
   /** The resource's id, or a workflow's identifier. */
   resourceId?: string;
-  /** An IP address, matched exactly, or part of one such as `74.` or `189`, which matches the addresses holding it. */
+  /**
+   * An IP address, matched exactly, or part of one such as `74.` or `189`, which matches the addresses holding it. An
+   * IPv4 address also matches itself written the IPv6 way, `::ffff:1.2.3.4`, as older rows may hold it.
+   */
   ip?: string;
   occurredGte?: Date;
   occurredLte?: Date;
@@ -278,9 +281,7 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
     }
 
     if (filters.ip) {
-      // A whole address matches only itself: `1.2.3.4` is also part of `11.2.3.45`. Part of one can be anywhere in it,
-      // so the IP index can't narrow it; the organization and time range bound what is read.
-      query.ip = isIP(filters.ip) ? filters.ip : { $regex: escapeRegExp(filters.ip) };
+      query.ip = ipMatchOf(filters.ip);
     }
 
     if (filters.occurredGte || filters.occurredLte) {
@@ -360,4 +361,23 @@ function withoutEmpty<T extends Record<string, unknown>>(value: T): T {
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * An IPv4 address written the IPv6 way, as a dual-stack socket reports it: `::ffff:1.2.3.4`. Rows recorded before
+ * addresses were kept plain may hold one.
+ */
+const IPV4_MAPPED_PREFIX = '::ffff:';
+
+/**
+ * What the IP filter matches. A whole address matches only itself: `1.2.3.4` is also part of `11.2.3.45`. An IPv4
+ * address matches itself written either way, plain or as `::ffff:1.2.3.4`, both read through the IP index. Part of an
+ * address can be anywhere in one, so the IP index can't narrow it; the organization and time range bound what is read.
+ */
+function ipMatchOf(ip: string): string | { $in: string[] } | { $regex: string } {
+  if (isIPv4(ip)) {
+    return { $in: [ip, `${IPV4_MAPPED_PREFIX}${ip}`] };
+  }
+
+  return isIP(ip) ? ip : { $regex: escapeRegExp(ip) };
 }

@@ -6,7 +6,6 @@ import {
   MessageInteractionService,
   MessageInteractionTrace,
   PinoLogger,
-  StepRunRepository,
   StepRunV2Writer,
   StepType,
 } from '@novu/application-generic';
@@ -19,7 +18,6 @@ import { CancelDelayedCommand } from './cancel-delayed.command';
 export class CancelDelayed {
   constructor(
     private jobRepository: JobRepository,
-    private stepRunRepository: StepRunRepository,
     private messageInteractionService: MessageInteractionService,
     private logger: PinoLogger,
     private stepRunV2Writer: StepRunV2Writer
@@ -74,10 +72,6 @@ export class CancelDelayed {
 
     await this.recordCancellationTraces(jobs);
 
-    await this.stepRunRepository.createMany(jobs, {
-      status: JobStatusEnum.CANCELED,
-    });
-
     const mainDigestJob = jobs.find((job) => isMainDigest(job.type, job.status));
 
     if (!mainDigestJob) {
@@ -106,10 +100,6 @@ export class CancelDelayed {
     if (!mainFollowerDigestJob) {
       return true;
     }
-
-    await this.stepRunRepository.create(mainFollowerDigestJob, {
-      status: JobStatusEnum.DELAYED,
-    });
 
     // update new main follower from Merged to Delayed
     const promotedFollower = await this.jobRepository.findOneAndUpdate(
