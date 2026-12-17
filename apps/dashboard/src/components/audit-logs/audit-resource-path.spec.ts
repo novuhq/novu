@@ -11,6 +11,8 @@ describe('audit resource path', () => {
     expect(auditResourcePathOf({ type: AuditResourceTypeEnum.LAYOUT, id: ID, name: 'Brand' }, 'development')).toBe(
       `/env/development/layouts/${ID}`
     );
+    // A layout named alone, as duplicates recorded before they kept the source's id name it, has no page to open.
+    expect(auditResourcePathOf({ type: AuditResourceTypeEnum.LAYOUT, name: 'Brand' }, 'development')).toBeUndefined();
   });
 
   it('opens an agent by its identifier and a domain by its name, in their environment', () => {

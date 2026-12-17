@@ -55,8 +55,8 @@ describe('Audit log: layouts #novu-v2', () => {
     expect(event.resource).to.deep.include({ id, name: 'Audit layout' });
   });
 
-  it('records a duplicate once, naming the layout it copies, with no separate created row', async () => {
-    await createLayout();
+  it('records a duplicate once, naming the layout it copies by id and name, with no separate created row', async () => {
+    const originalId = await createLayout();
 
     const { body } = await session()
       .testAgent.post('/v2/layouts/audit-layout/duplicate')
@@ -66,7 +66,7 @@ describe('Audit log: layouts #novu-v2', () => {
     const event = await expectOneAuditEvent(session(), AuditActionEnum.LAYOUT_DUPLICATED);
     expectMemberFromDashboard(event, session());
     expect(event.resource).to.deep.include({ id: body.data._id, name: 'Audit layout copy' });
-    expect(event.details).to.deep.equal({ duplicatedFrom: 'Audit layout' });
+    expect(event.details).to.deep.equal({ duplicatedFrom: { id: originalId, name: 'Audit layout' } });
     expect(await findAuditEvents(session(), AuditActionEnum.LAYOUT_CREATED)).to.have.length(1);
   });
 

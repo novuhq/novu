@@ -463,7 +463,10 @@ function publishedItemLine(item: PublishedItem): string {
   return `${formatAuditAction(`${item.type}.${item.action}`)}: ${item.name}`;
 }
 
-/** The detail a duplicate keeps of what it copied: a workflow's id and name, or a layout's name. */
+/**
+ * The detail a duplicate keeps of what it copied: the workflow's or layout's id and name. Layout duplicates recorded
+ * before they kept the id have the name only.
+ */
 export const DUPLICATED_FROM_DETAIL = 'duplicatedFrom';
 
 /** The detail an integration set as primary keeps of the integration that was primary before. */
@@ -482,7 +485,7 @@ export function previousPrimaryOf(event: Pick<IAuditEvent, 'details'>): { id?: s
   return resourceDetailOf(event, PREVIOUS_PRIMARY_DETAIL);
 }
 
-/** A detail that names another resource, as `{ id, name }` or, as layout duplicates keep it, by name alone. */
+/** A detail that names another resource, as `{ id, name }` or, as older layout duplicates keep it, by name alone. */
 function resourceDetailOf(event: Pick<IAuditEvent, 'details'>, key: string): { id?: string; name: string } | undefined {
   const value = event.details?.[key];
 
