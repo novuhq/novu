@@ -3,7 +3,7 @@ import { createMemoryState } from '@chat-adapter/state-memory';
 import { signNovuRequest } from '@novu/bridge-signature';
 import { Chat } from 'chat';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createNovuAdapter } from './index.js';
+import { createNovuAdapter, verifyNovuRequest, verifyNovuSignature } from './index.js';
 import type { AgentBridgeRequest, NovuAdapterConfig } from './types.js';
 
 const KEY = 'bridge-secret';
@@ -12,7 +12,7 @@ const BRIDGE_URL = 'https://bridge.example.com/api/novu';
 const AGENT_EVENT_PARAMS = ['action', 'agentId', 'event'];
 const MINUTE = 60_000;
 
-function bridgeRequest(event = 'onMessage'): AgentBridgeRequest {
+function bridgeRequest(event = 'onMessage', agentId = 'support-agent'): AgentBridgeRequest {
   const now = new Date().toISOString();
 
   return {
@@ -20,7 +20,7 @@ function bridgeRequest(event = 'onMessage'): AgentBridgeRequest {
     timestamp: now,
     deliveryId: `d-${Math.random()}`,
     event,
-    agentId: 'support-agent',
+    agentId,
     replyUrl: 'https://api.novu.co/reply',
     conversationId: 'conv-1',
     integrationIdentifier: 'slack-prod',
@@ -86,20 +86,35 @@ async function buildAdapter(config: Partial<NovuAdapterConfig> = {}) {
   return { adapter, handled };
 }
 
-async function deliver(
-  config: Partial<NovuAdapterConfig>,
-  request: { header: string; body: string; url?: URL; method?: string }
-): Promise<{ status: number; dispatched: boolean }> {
+type Delivery = { header?: string; body: string; url?: URL; method?: string };
+
+async function send(config: Partial<NovuAdapterConfig>, request: Delivery) {
   const { adapter, handled } = await buildAdapter(config);
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (request.header !== undefined) {
+    headers['novu-signature'] = request.header;
+  }
   const response = await adapter.handleWebhook(
-    new Request(request.url ?? agentEventUrl(), {
-      method: request.method ?? 'POST',
-      headers: { 'content-type': 'application/json', 'novu-signature': request.header },
-      body: request.body,
-    })
+    new Request(request.url ?? agentEventUrl(), { method: request.method ?? 'POST', headers, body: request.body })
   );
 
-  return { status: response.status, dispatched: handled.mock.calls.length > 0 };
+  return { response, dispatched: handled.mock.calls.length > 0 };
+}
+
+async function deliver(
+  config: Partial<NovuAdapterConfig>,
+  request: Delivery
+): Promise<{ status: number; dispatched: boolean }> {
+  const { response, dispatched } = await send(config, request);
+
+  return { status: response.status, dispatched };
+}
+
+async function refusalReason(config: Partial<NovuAdapterConfig>, request: Delivery): Promise<unknown> {
+  const { response } = await send(config, request);
+  expect(response.status).toBe(401);
+
+  return ((await response.json()) as { error?: unknown }).error;
 }
 
 const ACCEPTED = { status: 200, dispatched: true };
@@ -121,6 +136,19 @@ describe('chat adapter bridge signature', () => {
     const header = await novuSign(body);
 
     expect(await deliver({}, { header, body, url: agentEventUrl('other-agent') })).toEqual(REFUSED);
+  });
+
+  it("refuses an unchanged request delivered to another agent's adapter", async () => {
+    const body = JSON.stringify(bridgeRequest());
+    const header = await novuSign(body);
+
+    expect(await deliver({ agentIdentifier: 'other-agent' }, { header, body })).toEqual(REFUSED);
+  });
+
+  it("refuses a v1 request whose body names another agent, delivered to this agent's adapter", async () => {
+    const body = JSON.stringify(bridgeRequest('onMessage', 'other-agent'));
+
+    expect(await deliver({}, { header: legacyV1Header(body), body })).toEqual(REFUSED);
   });
 
   it('refuses the header replayed as another event', async () => {
@@ -211,6 +239,27 @@ describe('chat adapter bridge signature', () => {
     expect(await deliver({ maxSignatureAgeMs: MINUTE }, { header, body })).toEqual(REFUSED);
   });
 
+  it('applies signatureToleranceMs as the tolerance', async () => {
+    const body = JSON.stringify(bridgeRequest());
+    const header = await novuSign(body, { now: Date.now() - 2 * MINUTE });
+
+    expect(await deliver({ signatureToleranceMs: MINUTE }, { header, body })).toEqual(REFUSED);
+    expect(await deliver({ signatureToleranceMs: 3 * MINUTE }, { header, body })).toEqual(ACCEPTED);
+  });
+
+  it('says why it refused in the 401 body', async () => {
+    const body = JSON.stringify(bridgeRequest());
+
+    expect(await refusalReason({}, { body })).toBe('missing');
+    expect(await refusalReason({}, { header: legacyV1Header(body, Date.now() - 6 * MINUTE), body })).toBe('expired');
+    expect(await refusalReason({ requireSignatureV2: true }, { header: legacyV1Header(body), body })).toBe(
+      'v2-required'
+    );
+    expect(await refusalReason({ agentIdentifier: 'other-agent' }, { header: await novuSign(body), body })).toBe(
+      'agent-mismatch'
+    );
+  });
+
   it('accepts a header signed during a key rotation, in either key order', async () => {
     const body = JSON.stringify(bridgeRequest());
 
@@ -227,5 +276,47 @@ describe('chat adapter bridge signature', () => {
     const header = `${legacyV1Header(body, now)},${v2FromOtherKey},q=action.agentId.event`;
 
     expect(await deliver({}, { header, body })).toEqual(REFUSED);
+  });
+});
+
+describe('verifyNovuRequest', () => {
+  it('verifies the method, signed query and raw body', async () => {
+    const body = JSON.stringify(bridgeRequest());
+    const header = await novuSign(body);
+    const verify = (method: string) =>
+      verifyNovuRequest({ header, secretKeys: [KEY], request: { method, url: agentEventUrl(), body } });
+
+    expect(await verify('POST')).toEqual({ ok: true, version: 'v2' });
+    expect(await verify('PUT')).toEqual({ ok: false, reason: 'mismatch' });
+  });
+});
+
+describe('deprecated verifyNovuSignature(header, rawBody, secret)', () => {
+  const body = JSON.stringify(bridgeRequest());
+
+  it('accepts the v1 inside the header current Novu sends', async () => {
+    expect(verifyNovuSignature(await novuSign(body), body, KEY)).toBe(true);
+  });
+
+  it('accepts a v1-only header from an older Novu', () => {
+    expect(verifyNovuSignature(legacyV1Header(body), body, KEY)).toBe(true);
+  });
+
+  it('refuses a changed body, a wrong secret, a missing header and an expired header', async () => {
+    const header = await novuSign(body);
+
+    expect(verifyNovuSignature(header, `${body} `, KEY)).toBe(false);
+    expect(verifyNovuSignature(header, body, OLD_KEY)).toBe(false);
+    expect(verifyNovuSignature(null, body, KEY)).toBe(false);
+    expect(verifyNovuSignature(legacyV1Header(body, Date.now() - 6 * MINUTE), body, KEY)).toBe(false);
+  });
+
+  it('fails closed when called with the object shape of verifyNovuRequest', async () => {
+    const header = await novuSign(body);
+    const objectCall = verifyNovuSignature as unknown as (args: object) => unknown;
+
+    expect(objectCall({ header, secretKeys: [KEY], request: { method: 'POST', url: agentEventUrl(), body } })).toBe(
+      false
+    );
   });
 });
