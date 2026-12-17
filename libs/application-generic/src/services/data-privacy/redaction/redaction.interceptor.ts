@@ -59,6 +59,7 @@ export class RedactionInterceptor implements NestInterceptor {
       return next.handle();
     }
 
+    assertSortAllowed(request);
     assertSearchAllowed(context, request, policy);
 
     return next.handle().pipe(
@@ -113,6 +114,24 @@ export class RedactionInterceptor implements NestInterceptor {
       },
       'redactionFailed'
     );
+  }
+}
+
+/**
+ * The sort keys that rank rows by nothing Hide hides: IDs and timestamps. A list sorted by any other field, such as
+ * `email`, shows where a hidden value falls next to one the caller saved, which finds it as a search would.
+ */
+const VISIBLE_SORT_KEYS = new Set(['_id', 'createdAt', 'updatedAt', 'lastActivityAt']);
+
+/** The 403 for a sort by any other key. */
+export const HIDDEN_SORT_MESSAGE = 'Hidden values can’t be sorted by. Sort by ID or by date.';
+
+/** Refuses a restricted caller's `orderBy` other than an ID or a timestamp. */
+function assertSortAllowed(request: RedactionRequest): void {
+  const orderBy = request.query?.orderBy;
+
+  if (isSearchValue(orderBy) && !VISIBLE_SORT_KEYS.has(String(orderBy))) {
+    throw new ForbiddenException(HIDDEN_SORT_MESSAGE);
   }
 }
 

@@ -1,3 +1,4 @@
+import { HIDDEN_SORT_MESSAGE } from '@novu/application-generic';
 import { HIDDEN_SEARCH_MESSAGE, HIDDEN_VALUE } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
@@ -39,6 +40,17 @@ describe('Searching subscribers under Hide - /v2/subscribers #novu-v2', () => {
       expect(body.message).to.equal(HIDDEN_SEARCH_MESSAGE);
     });
   }
+
+  it("refuses an Author's sort by email, which ranks subscribers by the hidden value, and keeps the dashboard's sorts", async () => {
+    await signInAsAuthor(session);
+
+    const { body } = await session.testAgent.get('/v2/subscribers').query({ orderBy: 'email' }).expect(403);
+    expect(body.message).to.equal(HIDDEN_SORT_MESSAGE);
+
+    for (const orderBy of ['_id', 'updatedAt']) {
+      await session.testAgent.get('/v2/subscribers').query({ orderBy }).expect(200);
+    }
+  });
 
   it('finds the subscriber by ID for an Author, masked', async () => {
     await signInAsAuthor(session);
