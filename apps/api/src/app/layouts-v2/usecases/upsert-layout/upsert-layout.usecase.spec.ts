@@ -860,6 +860,51 @@ describe('UpsertLayoutUseCase', () => {
       });
     });
 
+    it('tells the caller once the layout is saved, before its control values, so their failure still counts it', async () => {
+      const error = new Error('Failed to upsert control values');
+      getLayoutUseV0CaseMock.execute.resolves(undefined);
+      createLayoutUseCaseMock.execute.resolves(mockCreatedLayout);
+      upsertControlValuesUseCaseMock.execute.rejects(error);
+      const saved = sinon.spy();
+
+      const thrownError = await upsertLayoutUseCase
+        .execute(
+          UpsertLayoutCommand.create({
+            userId: mockUser._id,
+            environmentId: mockUser.environmentId,
+            organizationId: mockUser.organizationId,
+            layoutDto: mockLayoutDto,
+          }),
+          saved
+        )
+        .catch((caught: unknown) => caught);
+
+      expect(thrownError).to.equal(error);
+      expect(saved.calledOnce).to.equal(true);
+      expect(saved.calledAfter(createLayoutUseCaseMock.execute)).to.equal(true);
+      expect(saved.calledBefore(upsertControlValuesUseCaseMock.execute)).to.equal(true);
+    });
+
+    it('does not tell the caller when the layout itself could not be saved', async () => {
+      getLayoutUseV0CaseMock.execute.resolves(undefined);
+      createLayoutUseCaseMock.execute.rejects(new Error('Failed to create layout'));
+      const saved = sinon.spy();
+
+      await upsertLayoutUseCase
+        .execute(
+          UpsertLayoutCommand.create({
+            userId: mockUser._id,
+            environmentId: mockUser.environmentId,
+            organizationId: mockUser.organizationId,
+            layoutDto: mockLayoutDto,
+          }),
+          saved
+        )
+        .catch(() => undefined);
+
+      expect(saved.called).to.equal(false);
+    });
+
     it('should propagate errors from getLayoutUseCase', async () => {
       const error = new Error('Failed to generate schema');
       getLayoutUseV0CaseMock.execute.resolves(undefined);

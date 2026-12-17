@@ -292,7 +292,7 @@ describe('Audit log: workflows #novu-v2', () => {
     const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_PUBLISHED);
     expectMemberFromDashboard(event, session());
     expect(String(event._environmentId)).to.equal(prodEnvironmentId);
-    expect(event.details).to.deep.include({ fromEnvironment: 'Development' });
+    expect(event.details).to.deep.include({ fromEnvironment: { id: devEnvironmentId, name: 'Development' } });
     const created = await findAuditEvents(session(), AuditActionEnum.WORKFLOW_CREATED);
     expect(created.map((createdEvent) => String(createdEvent._environmentId))).to.deep.equal([devEnvironmentId]);
     await expectNoAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);

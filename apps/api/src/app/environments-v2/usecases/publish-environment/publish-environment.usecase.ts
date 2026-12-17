@@ -1,26 +1,31 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { AuditLogService, InstrumentUsecase, PinoLogger, runWithoutAuditRecording } from '@novu/application-generic';
-import { BaseRepository, EnvironmentEntity } from '@novu/dal';
-import { AuditActionEnum } from '@novu/shared';
-import { environmentResource } from '../../../environments-v1/usecases/environment-audit';
+import {
+  AuditLogService,
+  AuditScope,
+  InstrumentUsecase,
+  PinoLogger,
+  runWithoutAuditRecording,
+} from '@novu/application-generic';
+import { AgentRepository, BaseRepository, EnvironmentEntity, LayoutRepository } from '@novu/dal';
 import { EnvironmentValidationService } from '../../services';
 import {
   IPublishResult,
   ISyncContext,
+  ISyncedEntity,
   ISyncOptions,
   ISyncResult,
   ISyncStrategy,
-  SyncActionEnum,
+  publishedIdKey,
+  ResourceTypeEnum,
 } from '../../types/sync.types';
 import { AgentSyncStrategy } from '../sync-strategies/agent-sync.strategy';
 import { partialSyncResultOf } from '../sync-strategies/base/operations/partial-sync-result';
 import { LayoutSyncStrategy } from '../sync-strategies/layout-sync.strategy';
 import { WorkflowSyncStrategy } from '../sync-strategies/workflow-sync.strategy';
 import { PublishEnvironmentCommand } from './publish-environment.command';
+import { copiedAlongTracker, environmentPublishReport } from './publish-environment-audit';
 
 const PUBLISH_BATCH_SIZE = 100;
-/** How many published resources an audit event names; the rest are counted. */
-const MAX_AUDITED_RESOURCES = 100;
 
 @Injectable()
 export class PublishEnvironmentUseCase {
@@ -30,7 +35,9 @@ export class PublishEnvironmentUseCase {
     private workflowSyncStrategy: WorkflowSyncStrategy,
     private layoutSyncStrategy: LayoutSyncStrategy,
     private agentSyncStrategy: AgentSyncStrategy,
-    private auditLogService: AuditLogService
+    private auditLogService: AuditLogService,
+    private layoutRepository: LayoutRepository,
+    private agentRepository: AgentRepository
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -63,26 +70,36 @@ export class PublishEnvironmentUseCase {
         targetEnvironmentId: command.targetEnvironmentId,
         user: command.user,
         options,
+        publishedIds: new Map(),
       };
 
       this.logger.info(`Starting environment publish from ${sourceEnvironmentId} to ${command.targetEnvironmentId}`);
 
       const strategies = [this.workflowSyncStrategy, this.layoutSyncStrategy, this.agentSyncStrategy];
       const results: ISyncResult[] = [];
+      const audit = options.dryRun
+        ? undefined
+        : await this.auditLogService.forOrganization(command.user.organizationId);
+      // A workflow copies the layouts its emails use and its agent before their own strategies run, which then find
+      // them unchanged: while recording, the tracker asks about each before it is copied, so the event lists the ones
+      // that changed.
+      const tracker = audit?.isRecording ? this.copiedAlongTrackerFor(audit, syncContext) : undefined;
+      syncContext.workflowParts = tracker?.listener;
 
       try {
         // One publish: the workflows, layouts and agents it saves in the target record nothing on their own.
         await runWithoutAuditRecording(() => this.executeSync(strategies, syncContext, results));
       } catch (error) {
         // What reached the target before the failure stays there: the publish still records it, with the failure.
-        if (!options.dryRun) {
+        if (audit) {
           const partial = error instanceof Error ? partialSyncResultOf(error) : undefined;
-          await this.recordPublish(
-            command,
+          await this.recordPublish(audit, {
             sourceEnvironment,
             targetEnvironment,
-            partial ? [...results, partial] : results
-          );
+            results: partial ? [...results, partial] : results,
+            syncContext,
+            copiedAlong: tracker?.copiedParts() ?? [],
+          });
         }
 
         throw error;
@@ -90,8 +107,14 @@ export class PublishEnvironmentUseCase {
 
       const summary = this.calculateSummary(results);
 
-      if (!options.dryRun) {
-        await this.recordPublish(command, sourceEnvironment, targetEnvironment, results);
+      if (audit) {
+        await this.recordPublish(audit, {
+          sourceEnvironment,
+          targetEnvironment,
+          results,
+          syncContext,
+          copiedAlong: tracker?.copiedParts() ?? [],
+        });
       }
 
       this.logger.info(
@@ -128,38 +151,98 @@ export class PublishEnvironmentUseCase {
     }
   }
 
-  /** Names what the publish changed in the target; a publish that changed nothing records nothing. */
+  /**
+   * Lists what the publish changed in the target, with the layouts and agent a workflow copied along; a publish that
+   * changed nothing records nothing.
+   */
   private async recordPublish(
-    command: PublishEnvironmentCommand,
-    sourceEnvironment: EnvironmentEntity,
-    targetEnvironment: EnvironmentEntity,
-    results: ISyncResult[]
-  ): Promise<void> {
-    const changed = results
-      .flatMap((result) => result.successful)
-      .filter((entity) => entity.action !== SyncActionEnum.SKIPPED);
-
-    if (changed.length === 0) {
-      return;
+    audit: AuditScope,
+    {
+      sourceEnvironment,
+      targetEnvironment,
+      results,
+      syncContext,
+      copiedAlong,
+    }: {
+      sourceEnvironment: EnvironmentEntity;
+      targetEnvironment: EnvironmentEntity;
+      results: ISyncResult[];
+      syncContext: ISyncContext;
+      copiedAlong: ISyncedEntity[];
     }
+  ): Promise<void> {
+    await audit.record(async () => {
+      await this.rememberTargetIds(copiedAlong, syncContext);
 
-    const named = changed
-      .slice(0, MAX_AUDITED_RESOURCES)
-      .map((entity) => `${entity.resourceType} ${entity.action}: ${entity.resourceName}`);
-    const unnamed = changed.length - named.length;
+      return environmentPublishReport({
+        source: sourceEnvironment,
+        target: targetEnvironment,
+        results,
+        publishedIds: syncContext.publishedIds ?? new Map(),
+        copiedAlong,
+      });
+    });
+  }
 
-    await this.auditLogService.record(command.user.organizationId, () => ({
-      action: AuditActionEnum.ENVIRONMENT_PUBLISHED,
-      environmentId: targetEnvironment._id,
-      resource: environmentResource(targetEnvironment),
-      details: {
-        fromEnvironment: sourceEnvironment.name,
-        published: unnamed > 0 ? [...named, `and ${unnamed} more`] : named,
-        ...(results.some((result) => result.failed.length > 0)
-          ? { failed: results.reduce((count, result) => count + result.failed.length, 0) }
-          : {}),
-      },
-    }));
+  /**
+   * Follows the layouts and agent the workflows copy along: before each copy, it asks the layout or agent strategy what
+   * publishing that part would change. The checks run only while recording and never stop the publish. A failed one
+   * leaves that part out of the event, which still lists everything else the publish changed.
+   */
+  private copiedAlongTrackerFor(audit: AuditScope, context: ISyncContext) {
+    return copiedAlongTracker((type, identifiersOrIds) =>
+      audit.read(async () => {
+        try {
+          return await (type === ResourceTypeEnum.AGENT
+            ? this.agentSyncStrategy
+            : this.layoutSyncStrategy
+          ).pendingChangesFor(context, identifiersOrIds);
+        } catch (error) {
+          this.logger.warn(
+            { err: error, auditLogRecordingFailed: true, organizationId: context.user.organizationId },
+            'Could not check what a copied-along part changes; the publish event leaves it out'
+          );
+
+          return undefined;
+        }
+      })
+    );
+  }
+
+  /**
+   * Keeps each copied resource's id in the target, as the strategies keep those they publish themselves. A failed lookup
+   * leaves the ids out: the event still lists those resources, by their identifiers.
+   */
+  private async rememberTargetIds(copied: ISyncedEntity[], context: ISyncContext): Promise<void> {
+    const identifiersOf = (type: ResourceTypeEnum) =>
+      copied.filter((entity) => entity.resourceType === type).map((entity) => entity.resourceId);
+    const layouts = identifiersOf(ResourceTypeEnum.LAYOUT);
+    const agents = identifiersOf(ResourceTypeEnum.AGENT);
+    const inTarget = { _environmentId: context.targetEnvironmentId, _organizationId: context.user.organizationId };
+
+    try {
+      const [targetLayouts, targetAgents] = await Promise.all([
+        layouts.length > 0
+          ? this.layoutRepository.find({ ...inTarget, identifier: { $in: layouts } }, '_id identifier')
+          : [],
+        agents.length > 0
+          ? this.agentRepository.find({ ...inTarget, identifier: { $in: agents } }, ['_id', 'identifier'])
+          : [],
+      ]);
+
+      for (const layout of targetLayouts) {
+        context.publishedIds?.set(publishedIdKey(ResourceTypeEnum.LAYOUT, layout.identifier), String(layout._id));
+      }
+
+      for (const agent of targetAgents) {
+        context.publishedIds?.set(publishedIdKey(ResourceTypeEnum.AGENT, agent.identifier), String(agent._id));
+      }
+    } catch (error) {
+      this.logger.warn(
+        { err: error, auditLogRecordingFailed: true, organizationId: context.user.organizationId },
+        'Could not look up the copied-along parts in the target; the publish event lists them without ids'
+      );
+    }
   }
 
   private calculateSummary(results: ISyncResult[]) {
