@@ -14,7 +14,7 @@ import {
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { PinoLogger } from '../../../logging';
 import { REDACTION_SERVICE } from '../../../utils/constants';
-import type { RedactionRequest } from './redaction.interceptor';
+import { HIDDEN_SORT_MESSAGE, type RedactionRequest } from './redaction.interceptor';
 import { type IRedactionService, type RedactionPolicy, UNRESTRICTED_POLICY } from './redaction-policy';
 import { arrayOf, custom, defineRedactor } from './redactor';
 import { SearchesCustomerData } from './searches-customer-data.decorator';
@@ -276,6 +276,37 @@ describe('RedactionInterceptor', () => {
       const { call } = await createHarness({ getPolicy });
 
       expect(await call('listProfiles', { user: USER, query: { email: SECRET_EMAIL } })).toHaveLength(1);
+    });
+  });
+
+  describe('sorting', () => {
+    it('refuses a sort by a customer field, which ranks rows by its hidden value, before the handler runs', async () => {
+      const { call, controller } = await createHarness({ getPolicy });
+
+      // A repeated `orderBy` arrives as an array, which names no single key.
+      for (const orderBy of ['email', 'data.plan', 'title', ['_id', 'email']]) {
+        const sorting = call('listProfiles', { user: USER, query: { orderBy } });
+
+        await expect(sorting).rejects.toBeInstanceOf(ForbiddenException);
+        await expect(sorting).rejects.toThrow(HIDDEN_SORT_MESSAGE);
+      }
+      expect(HIDDEN_SORT_MESSAGE).toBe('Hidden values can’t be sorted by. Sort by ID or by date.');
+      expect(controller.calls).toBe(0);
+    });
+
+    it('allows a sort by an ID or a timestamp', async () => {
+      const { call } = await createHarness({ getPolicy });
+
+      for (const orderBy of ['_id', 'createdAt', 'updatedAt', 'lastActivityAt', '']) {
+        expect(await call('listProfiles', { user: USER, query: { orderBy } })).toHaveLength(1);
+      }
+    });
+
+    it('allows an unrestricted caller to sort by any field', async () => {
+      getPolicy.mockResolvedValue(UNRESTRICTED_POLICY);
+      const { call } = await createHarness({ getPolicy });
+
+      expect(await call('listProfiles', { user: USER, query: { orderBy: 'email' } })).toHaveLength(1);
     });
   });
 });

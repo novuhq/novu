@@ -8,11 +8,16 @@ import { getPersistedPageSize, usePersistedPageSize } from '@/hooks/use-persiste
 import { QueryKeys } from '@/utils/query-keys';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { useDebounce } from '../../../hooks/use-debounce';
-import { withoutHiddenSearch } from '../utils';
+import {
+  SUBSCRIBERS_SORTABLE_COLUMNS,
+  type SubscribersSortableColumn,
+  toSortableColumn,
+  withoutHiddenSearch,
+} from '../utils';
 
 const SUBSCRIBERS_TABLE_ID = 'subscribers-list';
 
-export type SubscribersSortableColumn = '_id' | 'updatedAt';
+export type { SubscribersSortableColumn };
 export interface SubscribersFilter {
   email?: string;
   phone?: string;
@@ -33,7 +38,7 @@ export const defaultSubscribersFilter: Required<SubscribersFilter> = {
   limit: getPersistedPageSize(SUBSCRIBERS_TABLE_ID, 10),
   after: '',
   before: '',
-  orderBy: '_id',
+  orderBy: SUBSCRIBERS_SORTABLE_COLUMNS[0],
   orderDirection: DirectionEnum.DESC,
 };
 
@@ -76,7 +81,7 @@ export function useSubscribersUrlState(props: UseSubscribersUrlStateProps = {}):
       limit: parseInt(searchParams.get('limit') || defaultSubscribersFilter.limit.toString(), 10),
       after: searchParams.get('after') || '',
       before: searchParams.get('before') || '',
-      orderBy: (searchParams.get('orderBy') as SubscribersSortableColumn) || defaultSubscribersFilter.orderBy,
+      orderBy: toSortableColumn(searchParams.get('orderBy')),
       orderDirection: (searchParams.get('orderDirection') as DirectionEnum) || DirectionEnum.DESC,
       includeCursor: searchParams.get('includeCursor') || '',
     };

@@ -1,6 +1,12 @@
 import { HIDDEN_VALUE, type ISubscriberResponseDto } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
-import { getSubscriberFullName, getSubscriberNameOrId, getSubscriberTitle, withoutHiddenSearch } from './utils';
+import {
+  getSubscriberFullName,
+  getSubscriberNameOrId,
+  getSubscriberTitle,
+  toSortableColumn,
+  withoutHiddenSearch,
+} from './utils';
 
 const subscriber = (fields: Partial<ISubscriberResponseDto>): ISubscriberResponseDto => ({
   subscriberId: 'sub_8f21',
@@ -86,6 +92,17 @@ describe('getSubscriberTitle', () => {
         subscriber({ firstName: HIDDEN_VALUE, lastName: HIDDEN_VALUE, email: HIDDEN_VALUE, phone: HIDDEN_VALUE })
       )
     ).toBe('sub_8f21');
+  });
+});
+
+describe('toSortableColumn', () => {
+  it('keeps a column the table sorts by, and falls back to _id for any other', () => {
+    expect(toSortableColumn('updatedAt')).toBe('updatedAt');
+    expect(toSortableColumn('_id')).toBe('_id');
+
+    for (const value of ['email', 'createdAtx', '', null]) {
+      expect(toSortableColumn(value)).toBe('_id');
+    }
   });
 });
 
