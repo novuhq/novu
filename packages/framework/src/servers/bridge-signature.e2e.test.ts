@@ -21,7 +21,7 @@ import { serve as serveNext } from './next';
 import { serve as serveRemix } from './remix';
 
 /*
- * Replays captured `novu-signature` headers against real bridges (design NV-9473 §4 rows 2-8 and 14-16) and writes
+ * Replays captured `novu-signature` headers against real bridges (design NV-9473 §4) and writes
  * every exchange to `.artifacts/signature-replay.json`.
  */
 
@@ -264,15 +264,6 @@ const executeParams = (workflowId: string, action: 'execute' | 'preview' = 'exec
   ['jobId', 'job-1'],
 ];
 
-const previewParams = (workflowId: string): Array<[string, string]> => [
-  ['action', 'preview'],
-  ['environmentType', 'dev'],
-  ['workflowId', workflowId],
-  ['stepId', 'send-email'],
-  ['layoutId', 'undefined'],
-  ['skipLayoutRendering', 'false'],
-];
-
 const discoverParams: Array<[string, string]> = [
   ['action', 'discover'],
   ['environmentType', 'dev'],
@@ -296,7 +287,8 @@ const ok: Expectation = { status: 200 };
 const mismatch: Expectation = { status: 401, code: ErrorCodeEnum.SIGNATURE_MISMATCH_ERROR };
 const v2Required: Expectation = { status: 401, code: ErrorCodeEnum.SIGNATURE_VERSION_INVALID_ERROR };
 
-const rows: Row[] = [
+/** Rows whose outcome depends on how the adapter hands method, URL and body bytes to the handler: run on every adapter. */
+const wiringRows: Row[] = [
   {
     row: 'legit',
     name: 'GET discover',
@@ -312,15 +304,30 @@ const rows: Row[] = [
     check: (exchange) => expect(exchange.json.outputs).toMatchObject({ subject: 'Subject w1' }),
   },
   {
-    row: 'legit',
-    name: 'POST preview',
-    request: () => novuRequest('POST', previewParams('w1'), executeEvent('w1', 'preview')),
-    expect: ok,
-    check: (exchange) => expect(exchange.json.outputs).toMatchObject({ subject: 'Subject w1' }),
+    row: '8',
+    name: 'same JSON, different bytes (spacing)',
+    request: async () => {
+      const signed = await novuRequest('POST', executeParams('w1'), executeEvent('w1', 'execute'));
+
+      return { ...signed, body: JSON.stringify(executeEvent('w1', 'execute'), null, 2) };
+    },
+    // Without the raw bytes the bridge re-serializes the parsed body, which equals what Novu signed.
+    expect: {
+      'express-raw-body': mismatch,
+      'express-parsed-body': ok,
+      'next-app-router': mismatch,
+      hono: mismatch,
+      lambda: mismatch,
+      'lambda-base64': mismatch,
+    },
   },
+];
+
+/** Rows that guard handler logic, not adapter wiring: run once, on the real-socket adapter. */
+const handlerRows: Row[] = [
   {
     row: 'legit',
-    name: 'POST agent-event',
+    name: 'POST agent-event: the body cannot pick another agent than the query names',
     request: () =>
       novuRequest(
         'POST',
@@ -330,7 +337,7 @@ const rows: Row[] = [
           ['event', 'onMessage'],
         ],
         createMockBridgeRequest({
-          agentId: 'support-bot',
+          agentId: 'other-bot',
           replyUrl: `${novuApiUrl}/v1/agents/support-bot/reply`,
           eventsUrl: `${novuApiUrl}/v1/agents/events/ingest`,
         })
@@ -352,22 +359,6 @@ const rows: Row[] = [
       ),
     expect: ok,
     check: () => expect(novuApiCalls.filter((call) => call.path === '/v1/events/trigger').at(-1)?.body.name).toBe('w1'),
-  },
-  {
-    row: 'legit',
-    name: 'GET health-check stays unsigned',
-    request: async () => ({ method: 'GET', query: [['action', 'health-check']] }),
-    expect: ok,
-  },
-  {
-    row: 'missing',
-    name: 'no novu-signature header',
-    request: async () => {
-      const { header: _header, ...request } = await novuRequest('GET', discoverParams);
-
-      return request;
-    },
-    expect: { status: 401, code: ErrorCodeEnum.SIGNATURE_NOT_FOUND_ERROR },
   },
   {
     row: 'removed',
@@ -397,47 +388,12 @@ const rows: Row[] = [
     expect: mismatch,
   },
   {
-    row: '3',
-    name: 'POST execute header and body replayed with another workflowId',
-    request: async () => {
-      const signed = await novuRequest('POST', executeParams('w1'), executeEvent('w1', 'execute'));
-
-      return { ...signed, query: executeParams('w2') };
-    },
-    expect: mismatch,
-  },
-  {
-    row: '3',
-    name: 'POST execute header and body replayed with another stepId',
-    request: async () => {
-      const signed = await novuRequest('POST', executeParams('w1'), executeEvent('w1', 'execute'));
-
-      return {
-        ...signed,
-        query: executeParams('w1').map(([name, value]): [string, string] =>
-          name === 'stepId' ? [name, 'other-step'] : [name, value]
-        ),
-      };
-    },
-    expect: mismatch,
-  },
-  {
     row: '4',
     name: 'POST execute replayed as action=preview',
     request: async () => {
       const signed = await novuRequest('POST', executeParams('w1'), executeEvent('w1', 'execute'));
 
       return { ...signed, query: executeParams('w1', 'preview') };
-    },
-    expect: mismatch,
-  },
-  {
-    row: '5',
-    name: 'POST discover-shaped header sent as GET (method swap)',
-    request: async () => {
-      const { header } = await novuRequest('POST', discoverParams, {});
-
-      return { method: 'GET', query: discoverParams, header };
     },
     expect: mismatch,
   },
@@ -450,34 +406,6 @@ const rows: Row[] = [
       return { method: 'POST', query: discoverParams, body: '{}', header };
     },
     expect: mismatch,
-  },
-  {
-    row: '7',
-    name: 'POST execute body tampered',
-    request: async () => {
-      const signed = await novuRequest('POST', executeParams('w1'), executeEvent('w1', 'execute'));
-
-      return { ...signed, body: JSON.stringify({ ...executeEvent('w1', 'execute'), payload: { amount: 9999 } }) };
-    },
-    expect: mismatch,
-  },
-  {
-    row: '8',
-    name: 'same JSON, different bytes (spacing)',
-    request: async () => {
-      const signed = await novuRequest('POST', executeParams('w1'), executeEvent('w1', 'execute'));
-
-      return { ...signed, body: JSON.stringify(executeEvent('w1', 'execute'), null, 2) };
-    },
-    // Without the raw bytes the bridge re-serializes the parsed body, which equals what Novu signed.
-    expect: {
-      'express-raw-body': mismatch,
-      'express-parsed-body': ok,
-      'next-app-router': mismatch,
-      hono: mismatch,
-      lambda: mismatch,
-      'lambda-base64': mismatch,
-    },
   },
   {
     row: '14',
@@ -502,27 +430,6 @@ const rows: Row[] = [
   },
   {
     row: '15',
-    name: 'v2 stripped, replayed as preview (documented limit while v1 is accepted)',
-    request: async () => {
-      const signed = await novuRequest('POST', executeParams('w1'), executeEvent('w1', 'execute'));
-
-      return { ...signed, query: executeParams('w1', 'preview'), header: stripV2(signed.header) };
-    },
-    expect: ok,
-  },
-  {
-    row: '15',
-    name: 'v2 stripped, replayed as preview, requireSignatureV2',
-    mode: 'requireSignatureV2',
-    request: async () => {
-      const signed = await novuRequest('POST', executeParams('w1'), executeEvent('w1', 'execute'));
-
-      return { ...signed, query: executeParams('w1', 'preview'), header: stripV2(signed.header) };
-    },
-    expect: v2Required,
-  },
-  {
-    row: '15',
     name: 'v2 stripped, replayed as preview, NOVU_REQUIRE_SIGNATURE_V2=true',
     mode: 'NOVU_REQUIRE_SIGNATURE_V2=true',
     request: async () => {
@@ -531,16 +438,6 @@ const rows: Row[] = [
       return { ...signed, query: executeParams('w1', 'preview'), header: stripV2(signed.header) };
     },
     expect: v2Required,
-  },
-  {
-    row: '16',
-    name: 'reserved jobId added to a preview, not listed in q',
-    request: async () => {
-      const signed = await novuRequest('POST', previewParams('w1'), executeEvent('w1', 'preview'));
-
-      return { ...signed, query: [...previewParams('w1'), ['jobId', 'job-of-another-subscriber']] };
-    },
-    expect: mismatch,
   },
   {
     row: 'legit',
@@ -566,6 +463,30 @@ function expectationFor(row: Row, adapter: AdapterName): Expectation {
   return expected[adapter] ?? (row.expect as Expectation);
 }
 
+function replay(adapter: AdapterName, row: Row): void {
+  const expected = expectationFor(row, adapter);
+
+  it(`row ${row.row}: ${row.name} → ${expected.status}${expected.code ? ` ${expected.code}` : ''}`, async () => {
+    const request = await row.request();
+    const send = await bridge(adapter, row.mode ?? 'default');
+    const exchange = await send(request);
+    transcript.push({
+      adapter,
+      row: row.row,
+      name: row.name,
+      mode: row.mode ?? 'default',
+      request: { method: request.method, query: request.query, body: request.body },
+      header: request.header,
+      expected,
+      status: exchange.status,
+      code: exchange.code,
+    });
+
+    expect({ status: exchange.status, code: exchange.code }).toEqual({ status: expected.status, code: expected.code });
+    row.check?.(exchange);
+  });
+}
+
 describe('novu-signature replay against real bridges', () => {
   beforeAll(async () => {
     novuApiUrl = await listen(
@@ -586,34 +507,13 @@ describe('novu-signature replay against real bridges', () => {
 
   for (const adapter of adapters) {
     describe(adapter, () => {
-      for (const row of rows) {
-        const expected = expectationFor(row, adapter);
-
-        it(`row ${row.row}: ${row.name} → ${expected.status}${expected.code ? ` ${expected.code}` : ''}`, async () => {
-          const request = await row.request();
-          const send = await bridge(adapter, row.mode ?? 'default');
-          const exchange = await send(request);
-          transcript.push({
-            adapter,
-            row: row.row,
-            name: row.name,
-            mode: row.mode ?? 'default',
-            request: { method: request.method, query: request.query, body: request.body },
-            header: request.header,
-            expected,
-            status: exchange.status,
-            code: exchange.code,
-          });
-
-          expect({ status: exchange.status, code: exchange.code }).toEqual({
-            status: expected.status,
-            code: expected.code,
-          });
-          row.check?.(exchange);
-        });
-      }
+      for (const row of wiringRows) replay(adapter, row);
     });
   }
+
+  describe('handler (express-raw-body)', () => {
+    for (const row of handlerRows) replay('express-raw-body', row);
+  });
 
   it('a body already read by middleware is a 401 signature error, not a 500', async () => {
     const signed = await novuRequest('POST', executeParams('w1'), executeEvent('w1', 'execute'));

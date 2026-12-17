@@ -62,11 +62,6 @@ function withParams(request: ReceivedRequest, params: Record<string, string>): R
   return { ...request, url };
 }
 
-/** The header an older Novu sends: `t` plus `v1` over `t.body` (`{}` when there is no body). */
-async function legacyV1Header(key: string, body: string | undefined, t = NOW): Promise<string> {
-  return `t=${t},v1=${await hmacHex(key, `${t}.${body ?? '{}'}`)}`;
-}
-
 function stripV2(header: string): string {
   return header
     .split(',')
@@ -74,42 +69,12 @@ function stripV2(header: string): string {
     .join(',');
 }
 
-const encoder = new TextEncoder();
-
-function base64Url(bytes: ArrayBuffer): string {
-  return btoa(String.fromCharCode(...new Uint8Array(bytes)))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-}
-
-async function hmacSha256(key: string, input: string): Promise<ArrayBuffer> {
-  const cryptoKey = await crypto.subtle.importKey(
-    'raw',
-    encoder.encode(key),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign']
-  );
-
-  return crypto.subtle.sign('HMAC', cryptoKey, encoder.encode(input));
-}
-
-async function hmacHex(key: string, input: string): Promise<string> {
-  return Array.from(new Uint8Array(await hmacSha256(key, input)), (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-async function hmacBase64Url(key: string, input: string): Promise<string> {
-  return base64Url(await hmacSha256(key, input));
-}
-
-async function sha256Base64Url(input: string): Promise<string> {
-  return base64Url(await crypto.subtle.digest('SHA-256', encoder.encode(input)));
-}
-
 const OK_V2: VerifyResult = { ok: true, version: 'v2' };
 const OK_V1: VerifyResult = { ok: true, version: 'v1' };
 const MISMATCH: VerifyResult = { ok: false, reason: 'mismatch' };
+
+/** What an older Novu sends for execA with KEY: `t` plus `v1` over `t.body` (openssl, see the wire-format vectors). */
+const LEGACY_V1_EXEC = `t=${NOW},v1=80f9a7a14caf6f166158715bc174d5f9adfecae8eaf039334d00f0a72588db0c`;
 
 describe('novu-signature failure modes', () => {
   it('1. accepts a legit GET discover and a legit POST execute', async () => {
@@ -152,12 +117,6 @@ describe('novu-signature failure modes', () => {
     expect(await verify(await sign(execA), { ...received(execA), body: tampered })).toEqual(MISMATCH);
   });
 
-  it('8. rejects the same JSON with different bytes', async () => {
-    const respaced = JSON.stringify(JSON.parse(EXEC_BODY), null, 1);
-
-    expect(await verify(await sign(execA), { ...received(execA), body: respaced })).toEqual(MISMATCH);
-  });
-
   it('9. accepts a header signed over bytes JSON.stringify would not produce, verified on those raw bytes', async () => {
     const raw = '{ "amount": 1.0, "name": "Ren\\u00e9" }';
     const request = novuRequest('POST', { action: 'execute', workflowId: 'w', stepId: 's' }, raw);
@@ -191,7 +150,7 @@ describe('novu-signature failure modes', () => {
   });
 
   it('14. accepts an older v1-only header unless v2 is required', async () => {
-    const header = await legacyV1Header(KEY, EXEC_BODY);
+    const header = LEGACY_V1_EXEC;
 
     expect(await verify(header, received(execA))).toEqual(OK_V1);
     expect(await verify(header, received(execA), { requireV2: true })).toEqual({ ok: false, reason: 'v2-required' });
@@ -258,39 +217,27 @@ describe('novu-signature failure modes', () => {
 });
 
 describe('novu-signature wire format', () => {
-  it('signs t in ms, one v1 and one v2 per key in key order, and the sorted q list', async () => {
-    const request = novuRequest('post', { workflowId: 'welcome', action: 'execute', stepId: 'send email' }, EXEC_BODY);
-    const header = await sign(request, { keys: [OLD_KEY, NEW_KEY] });
-
-    const canonical = [
-      'novu-bridge-v2',
-      String(NOW),
-      'POST',
-      'action=execute&stepId=send%20email&workflowId=welcome',
-      await sha256Base64Url(EXEC_BODY),
-    ].join('\n');
-    const v1 = [await hmacHex(OLD_KEY, `${NOW}.${EXEC_BODY}`), await hmacHex(NEW_KEY, `${NOW}.${EXEC_BODY}`)];
-    const v2 = [await hmacBase64Url(OLD_KEY, canonical), await hmacBase64Url(NEW_KEY, canonical)];
-
-    expect(header.split(',').sort()).toEqual(
-      [`t=${NOW}`, `v1=${v1[0]}`, `v1=${v1[1]}`, `v2=${v2[0]}`, `v2=${v2[1]}`, 'q=action.stepId.workflowId'].sort()
-    );
-  });
-
-  it('keeps t then every v1 in key order at the start of the header, where older SDKs read them', async () => {
-    const header = await sign(execA, { keys: [OLD_KEY, NEW_KEY] });
-    const v1 = [await hmacHex(OLD_KEY, `${NOW}.${EXEC_BODY}`), await hmacHex(NEW_KEY, `${NOW}.${EXEC_BODY}`)];
-
-    expect(header.startsWith(`t=${NOW},v1=${v1[0]},v1=${v1[1]},v2=`)).toBe(true);
-  });
-
-  it('signs v1 over {} and v2 over the empty body and query for a request without a body or params, with no q', async () => {
-    const header = await sign({ method: 'GET' }, { keys: KEY });
-    const canonical = `novu-bridge-v2\n${NOW}\nGET\n\n${await sha256Base64Url('')}`;
-
-    expect(header.split(',').sort()).toEqual(
-      [`t=${NOW}`, `v1=${await hmacHex(KEY, `${NOW}.{}`)}`, `v2=${await hmacBase64Url(KEY, canonical)}`].sort()
-    );
+  // Known-answer vectors, computed outside the module with openssl, t = NOW:
+  //   v1 = printf '%s' "$t.$body" | openssl dgst -sha256 -hmac "$key"            (hex; body '{}' when empty)
+  //   v2 = printf 'novu-bridge-v2\n%s\n%s\n%s\n%s' "$t" "$METHOD" "$query" \
+  //          "$(printf '%s' "$body" | openssl dgst -sha256 -binary | base64url)" \
+  //        | openssl dgst -sha256 -hmac "$key" -binary | base64url
+  // Older SDKs read t and the v1 fields by position, so the whole string is pinned.
+  it.each<[string, SignedRequest, string[], string]>([
+    [
+      'POST with params: t in ms, every v1 then every v2 in key order, sorted q',
+      novuRequest('post', { workflowId: 'welcome', action: 'execute', stepId: 'send email' }, EXEC_BODY),
+      [OLD_KEY, NEW_KEY],
+      `t=${NOW},v1=dafbcb8d26c48dfc3c3d85e3dc6674292c3e625ba75496e79bc1ec3f4f3e7086,v1=822cc076c5435201211bb9e8bc32f228987f303e82f9ff15ee4df7165eb8fc47,v2=B_Re34fhjpzZ9_ywYw1WbmoSuGrMs_Gx2DW-pWZKNtw,v2=OHzn4bYHkJUaWEGJpyrFXFFoJLQToFOhfpknnDpUNGM,q=action.stepId.workflowId`,
+    ],
+    [
+      'GET without body or params: v1 over {}, v2 over the empty query and body, no q',
+      { method: 'GET' },
+      [KEY],
+      `t=${NOW},v1=dfebf02f38b9782c4b0d38031bc1cb5a5e491f53a7a5ce95dd5c525e2f77b240,v2=5Q1o7paCeo7sIvz9cc_trlvu9JmEwezFgGIWnnIKiyU`,
+    ],
+  ])('signs the reference vector: %s', async (_name, request, keys, expected) => {
+    expect(await sign(request, { keys })).toBe(expected);
   });
 
   it('signs a listed param missing from the URL as an empty value', async () => {

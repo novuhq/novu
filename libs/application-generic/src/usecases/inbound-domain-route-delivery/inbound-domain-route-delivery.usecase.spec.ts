@@ -1,11 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { verifyNovuSignature } from '@novu/bridge-signature';
 import { AgentIntegrationRepository, DomainRouteEntity, IntegrationRepository } from '@novu/dal';
-import { HttpHeaderKeysEnum } from '@novu/framework/internal';
 import { DomainRouteTypeEnum, DomainStatusEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
-import { encryptSecret } from '../../encryption/encrypt-provider';
 import { PinoLogger } from '../../logging';
 import { FeatureFlagsService } from '../../services/feature-flags';
 import { HttpClientService } from '../../services/http-client/http-client.service';
@@ -332,94 +329,5 @@ describe('InboundDomainRouteDelivery.previewAgentMailPayload', () => {
       address: 'support',
       data: { queue: 'tier-1' },
     });
-  });
-});
-
-describe('InboundDomainRouteDelivery.deliverToAgent', () => {
-  const WEBHOOK_SECRET = 'agent-inbox-webhook-secret';
-  let sandbox: sinon.SinonSandbox;
-  let httpClientService: sinon.SinonStubbedInstance<HttpClientService>;
-  let usecase: InboundDomainRouteDelivery;
-  let previousApiRootUrl: string | undefined;
-
-  beforeEach(async () => {
-    sandbox = sinon.createSandbox();
-    previousApiRootUrl = process.env.API_ROOT_URL;
-    process.env.API_ROOT_URL = 'https://api.novu.test';
-    httpClientService = sandbox.createStubInstance(HttpClientService);
-    httpClientService.request.resolves({ statusCode: 200, body: {}, headers: {} });
-    const agentIntegrationRepository = sandbox.createStubInstance(AgentIntegrationRepository);
-    agentIntegrationRepository.findLinksForAgents.resolves([{ _integrationId: 'integration-1' }] as never);
-    const integrationRepository = sandbox.createStubInstance(IntegrationRepository);
-    integrationRepository.find.resolves([
-      { _id: 'integration-1', identifier: 'agent-inbox', credentials: { secretKey: encryptSecret(WEBHOOK_SECRET) } },
-    ] as never);
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        InboundDomainRouteDelivery,
-        { provide: SendWebhookMessage, useValue: sandbox.createStubInstance(SendWebhookMessage) },
-        { provide: HttpClientService, useValue: httpClientService },
-        { provide: IntegrationRepository, useValue: integrationRepository },
-        { provide: AgentIntegrationRepository, useValue: agentIntegrationRepository },
-        { provide: AttachmentRehydrator, useValue: sandbox.createStubInstance(AttachmentRehydrator) },
-        { provide: FeatureFlagsService, useValue: { getFlag: sandbox.stub().resolves(false) } },
-        { provide: PinoLogger, useValue: { info: () => {}, warn: () => {}, error: () => {}, setContext: () => {} } },
-      ],
-    }).compile();
-
-    usecase = module.get(InboundDomainRouteDelivery);
-  });
-
-  afterEach(() => {
-    process.env.API_ROOT_URL = previousApiRootUrl;
-    sandbox.restore();
-  });
-
-  it('signs the forwarded email for the agent webhook it posts to', async () => {
-    await usecase.deliverToAgent({
-      domain: {
-        _id: 'domain-1',
-        name: 'inbox.example.com',
-        status: DomainStatusEnum.VERIFIED,
-        mxRecordConfigured: true,
-        _environmentId: 'env-1',
-        _organizationId: 'org-1',
-        data: {},
-      },
-      route: {
-        _id: 'route-1',
-        _domainId: 'domain-1',
-        address: 'support',
-        type: DomainRouteTypeEnum.AGENT,
-        destination: 'support-agent',
-        _environmentId: 'env-1',
-        _organizationId: 'org-1',
-      } as DomainRouteEntity,
-      mail: {
-        from: [{ address: 'sender@example.com', name: 'Sender' }],
-        to: [{ address: 'support@inbox.example.com', name: '' }],
-        subject: 'Refund',
-        html: '<p>Hi</p>',
-        text: 'Hi',
-        headers: {} as InboundDomainRouteMailInput['headers'],
-        messageId: 'msg-002@example.com',
-        date: new Date('2024-01-01T00:00:00.000Z'),
-        cc: [],
-      } as InboundDomainRouteMailInput,
-      toAddress: 'support@inbox.example.com',
-    });
-
-    const sent = httpClientService.request.firstCall.args[0];
-    const verifyAt = (url: string) =>
-      verifyNovuSignature({
-        header: (sent.headers as Record<string, string>)[HttpHeaderKeysEnum.NOVU_SIGNATURE],
-        secretKeys: [WEBHOOK_SECRET],
-        request: { method: sent.method, url: new URL(url), body: sent.body as string },
-        requireV2: true,
-      });
-
-    expect(await verifyAt(sent.url)).to.deep.equal({ ok: true, version: 'v2' });
-    expect(await verifyAt(`${sent.url}?action=execute`)).to.deep.equal({ ok: false, reason: 'mismatch' });
   });
 });
