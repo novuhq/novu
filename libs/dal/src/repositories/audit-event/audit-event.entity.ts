@@ -35,6 +35,12 @@ export class AuditEventEntity {
   /** The environments an organization-wide change touched, such as those whose value of a variable it changed. */
   environmentIds?: EnvironmentId[];
 
+  /**
+   * Ids of other resources the change took in, such as each workflow a publish changed, so the Resource ID filter finds
+   * the event under each. For search only: never in the read API or an audit webhook.
+   */
+  relatedResourceIds?: string[];
+
   action: AuditActionEnum;
 
   actor: IAuditEventActor;
@@ -68,5 +74,8 @@ export class AuditEventEntity {
 
   updatedAt: string;
 }
+
+/** A row of the audit log as the list reads it: the event without what changed, which only the drawer shows. */
+export type AuditEventSummaryEntity = Omit<AuditEventEntity, 'changes'>;
 
 export type AuditEventDBModel = ChangePropsValueType<AuditEventEntity, '_environmentId' | '_organizationId'>;

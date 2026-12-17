@@ -35,8 +35,8 @@ function workspaceIdOf(payload: SlackAppHomeOpenedPayload): string | undefined {
 }
 
 /**
- * Sends the agent's welcome message the first time someone opens its Slack Messages tab. Slack Marketplace
- * review requires the app to respond to that open.
+ * Sends the agent's welcome message the first time someone opens its Slack Messages tab. Slack does not
+ * require it; its Marketplace guidelines ask apps to onboard first-time users, and review checks for that.
  *
  * "First time" is read from Slack itself: the DM with the bot has no messages yet. No state of ours, and users
  * who already talked to the app (e.g. through a backend it used before Novu) are not greeted again.

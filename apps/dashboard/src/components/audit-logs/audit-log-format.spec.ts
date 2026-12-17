@@ -149,15 +149,26 @@ describe('audit log format', () => {
       suffix: 'as Welcome (Copy)',
     });
     expect(duplicatedFromOf(duplicated)).toEqual({ id: 'wf-1', name: 'Welcome' });
-    // A layout's duplicate keeps only the name it copied.
-    expect(
-      describeAuditEvent({
-        action: AuditActionEnum.LAYOUT_DUPLICATED,
-        resource: { type: AuditResourceTypeEnum.LAYOUT, id: 'l-2', name: 'Audit layout copy' },
-        changes: [],
-        details: { duplicatedFrom: 'Audit layout' },
-      })
-    ).toEqual({ verb: 'duplicated', object: 'Audit layout', suffix: 'as Audit layout copy' });
+    // A layout's duplicate keeps the id and name it copied, so the drawer can link it.
+    const layoutDuplicated = {
+      action: AuditActionEnum.LAYOUT_DUPLICATED,
+      resource: { type: AuditResourceTypeEnum.LAYOUT, id: 'l-2', name: 'Audit layout copy' },
+      changes: [],
+      details: { duplicatedFrom: { id: 'l-1', name: 'Audit layout' } },
+    };
+    expect(describeAuditEvent(layoutDuplicated)).toEqual({
+      verb: 'duplicated',
+      object: 'Audit layout',
+      suffix: 'as Audit layout copy',
+    });
+    expect(duplicatedFromOf(layoutDuplicated)).toEqual({ id: 'l-1', name: 'Audit layout' });
+    // One recorded before it kept the id names it alone, as plain text.
+    expect(describeAuditEvent({ ...layoutDuplicated, details: { duplicatedFrom: 'Audit layout' } })).toEqual({
+      verb: 'duplicated',
+      object: 'Audit layout',
+      suffix: 'as Audit layout copy',
+    });
+    expect(duplicatedFromOf({ details: { duplicatedFrom: 'Audit layout' } })).toEqual({ name: 'Audit layout' });
     expect(describeAuditEvent({ ...duplicated, details: undefined })).toEqual({
       verb: 'duplicated',
       object: 'Welcome (Copy)',
@@ -169,6 +180,8 @@ describe('audit log format', () => {
     expect(formatAuditDetailLabel('sessionId')).toBe('Session');
     expect(formatAuditDetailLabel('previousDefaultLayout')).toBe('Previous default layout');
     expect(formatAuditDetailLabel('replacedKeys')).toBe('Replaced keys');
+    expect(formatAuditDetailLabel('publishedCount')).toBe('Published items');
+    expect(formatAuditDetailLabel('moreCount')).toBe('Not listed');
     expect(formatAuditDetailLabel('endpointUrl')).toBe('Endpoint URL');
     expect(formatAuditDetailLabel('display_phone_number')).toBe('Display phone number');
   });
@@ -177,6 +190,14 @@ describe('audit log format', () => {
     expect(formatAuditDetailValue('published', ['Welcome email', 'Password reset', 'and 4 more'])).toEqual([
       'Welcome email, Password reset, and 4 more',
     ]);
+    expect(
+      formatAuditDetailValue('published', [
+        { type: 'workflow', id: 'wf-1', identifier: 'payment-failed', name: 'Payment Failed', action: 'updated' },
+        { type: 'layout', id: 'layout-1', identifier: 'brand', name: 'Brand', action: 'created' },
+        { type: 'agent', identifier: 'support-bot', name: 'Support bot', action: 'deleted' },
+      ])
+    ).toEqual(['Workflow updated: Payment Failed', 'Layout created: Brand', 'Agent deleted: Support bot']);
+    expect(formatAuditDetailValue('fromEnvironment', { id: 'env-dev', name: 'Development' })).toEqual(['Development']);
     expect(formatAuditDetailValue('duplicatedFrom', { id: 'wf-1', name: 'Welcome' })).toEqual(['Welcome']);
     expect(formatAuditDetailValue('limits', { region: 'eu-central-1', retries: 3, strict: true })).toEqual([
       'Region: eu-central-1',
