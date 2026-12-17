@@ -1,11 +1,11 @@
-import { arrayOf, defineRedactor, maskContactDetails } from '@novu/application-generic';
-import { DataClassEnum } from '@novu/shared';
+import { arrayOf, defineRedactor, maskContactDetails, stepRawData } from '@novu/application-generic';
 import { GetRequestResponseDto, TraceResponseDto } from './get-request.response.dto';
 import { RequestLogResponseDtoRedactor } from './get-requests.response.dto.redactor';
 
 /**
- * A trace's raw data follows Payloads as step data; its title and message hide the email addresses and phone numbers
- * a provider quotes, with Subscriber details; its event and IDs stay.
+ * A trace's raw data is one hidden block with Subscriber details or Message content, and follows Payloads otherwise;
+ * its title and message hide the email addresses and phone numbers a provider quotes, with Subscriber details; its
+ * event and IDs stay.
  */
 const TraceResponseDtoRedactor = defineRedactor<TraceResponseDto>(
   {
@@ -14,7 +14,7 @@ const TraceResponseDtoRedactor = defineRedactor<TraceResponseDto>(
     eventType: 'visible',
     title: maskContactDetails,
     message: maskContactDetails,
-    rawData: { block: DataClassEnum.STEP_DATA, json: true },
+    rawData: stepRawData,
     status: 'visible',
     entityType: 'visible',
     entityId: 'visible',

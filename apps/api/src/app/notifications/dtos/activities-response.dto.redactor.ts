@@ -4,6 +4,7 @@ import {
   exceptOwnSubscriber,
   listOf,
   maskContactDetails,
+  stepRawData,
   TriggerRecipientsRedactor,
 } from '@novu/application-generic';
 import { DataClassEnum } from '@novu/shared';
@@ -57,7 +58,7 @@ const ActivityNotificationExecutionDetailResponseDtoRedactor =
       isRetry: 'visible',
       isTest: 'visible',
       providerId: 'visible',
-      raw: { block: DataClassEnum.STEP_DATA, json: true },
+      raw: stepRawData,
       source: 'visible',
     },
     'ActivityNotificationExecutionDetailResponseDto'
