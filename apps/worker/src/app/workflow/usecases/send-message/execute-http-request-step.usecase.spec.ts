@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { DetailEnum } from '@novu/application-generic';
 import { SECRET_MASK } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
@@ -399,5 +400,64 @@ describe('ExecuteHttpRequestStep - steps namespace', () => {
 
     const requestArgs = httpClientService.request.firstCall.args[0];
     expect(requestArgs.body).to.deep.equal({ workflowName: 'Workflow Actual Name' });
+  });
+
+  describe('a response over the stored size', () => {
+    const largeResponse = JSON.stringify({ user: { otp: '482913' }, blob: 'x'.repeat(12_000) });
+
+    function buildLargeResponseUsecase(controls: Record<string, unknown> = {}) {
+      const built = buildUsecase({ url: 'https://example.com/webhook', method: 'GET', ...controls });
+      built.httpClientService.request.resolves({ statusCode: 200, body: largeResponse, headers: {} });
+
+      return built;
+    }
+
+    function buildCommandWithSensitiveFields() {
+      const command = buildCommand();
+      command.job.sensitiveFields = ['otp'];
+
+      return command;
+    }
+
+    function findRaw(createExecutionDetails: { execute: sinon.SinonStub }, detail: DetailEnum): string | undefined {
+      return createExecutionDetails.execute
+        .getCalls()
+        .map((call) => call.args[0] as { detail: string; raw?: string })
+        .find((args) => args.detail === detail)?.raw;
+    }
+
+    it("stores the step's result with the run's sensitive values filtered before it is truncated", async () => {
+      const { usecase, createExecutionDetails } = buildLargeResponseUsecase();
+
+      const result = await usecase.execute(buildCommandWithSensitiveFields());
+
+      expect(result.status).to.equal(SendMessageStatus.SUCCESS);
+      const raw = findRaw(createExecutionDetails, DetailEnum.STEP_PROCESSED);
+      expect(raw).to.include('"otp":"[filtered]"');
+      expect(raw).to.not.include('482913');
+      expect(raw?.endsWith('... [truncated]')).to.equal(true);
+    });
+
+    it('stores a response that failed schema validation with its sensitive values filtered too', async () => {
+      const { usecase, createExecutionDetails } = buildLargeResponseUsecase({
+        enforceSchemaValidation: true,
+        responseBodySchema: { type: 'object', required: ['orderId'] },
+      });
+
+      const result = await usecase.execute(buildCommandWithSensitiveFields());
+
+      expect(result.status).to.equal(SendMessageStatus.FAILED);
+      const raw = findRaw(createExecutionDetails, DetailEnum.RESPONSE_SCHEMA_VALIDATION_FAILED);
+      expect(raw).to.include('"otp":"[filtered]"');
+      expect(raw).to.not.include('482913');
+    });
+
+    it('keeps the values of a run without sensitive fields', async () => {
+      const { usecase, createExecutionDetails } = buildLargeResponseUsecase();
+
+      await usecase.execute(buildCommand());
+
+      expect(findRaw(createExecutionDetails, DetailEnum.STEP_PROCESSED)).to.include('"otp":"482913"');
+    });
   });
 });

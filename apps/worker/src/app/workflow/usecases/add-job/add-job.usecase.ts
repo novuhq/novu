@@ -167,6 +167,8 @@ export class AddJob {
     // Overrides-dedup: same rule for trigger overrides, which delay and digest
     // durations read (`overrides.delay`).
     job.overrides = getEffectiveJobOverrides(job, notification);
+    // The run's sensitive fields, in memory only, so the step's execution details are stored filtered.
+    job.sensitiveFields = notification?.sensitiveFields;
 
     const topicsContext =
       notification?.topics && notification.topics.length > 0

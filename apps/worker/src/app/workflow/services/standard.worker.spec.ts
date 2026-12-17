@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import {
   EventBridgeSchedulerService,
   FeatureFlagsService,
+  FilterRunIfDone,
   JobsOptions,
   PinoLogger,
   SqsService,
@@ -36,6 +37,7 @@ import {
 } from '@novu/testing';
 import { expect } from 'chai';
 import { formatISO } from 'date-fns';
+import sinon from 'sinon';
 import { setTimeout } from 'timers/promises';
 import { v4 as uuid } from 'uuid';
 import { SharedModule } from '../../shared/shared.module';
@@ -90,6 +92,7 @@ describe('Standard Worker', () => {
   let jobsService: JobsService;
   let runJob: RunJob;
   let stepRunV2Writer: StepRunV2Writer;
+  let filterRunIfDone: FilterRunIfDone;
 
   before(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -159,6 +162,7 @@ describe('Standard Worker', () => {
     const featureFlagsService = moduleRef.get<FeatureFlagsService>(FeatureFlagsService);
     // Same singleton RunJob was injected with, so stubbing it here reaches the use case.
     stepRunV2Writer = moduleRef.get<StepRunV2Writer>(StepRunV2Writer);
+    filterRunIfDone = moduleRef.get<FilterRunIfDone>(FilterRunIfDone);
 
     standardWorker = new StandardWorker(
       handleLastFailedJob,
@@ -170,7 +174,8 @@ describe('Standard Worker', () => {
       mockSqsService,
       mockLogger,
       featureFlagsService,
-      stepRunV2Writer
+      stepRunV2Writer,
+      filterRunIfDone
     );
   });
 
@@ -535,6 +540,18 @@ describe('Standard Worker', () => {
       expect(notReleased).to.equal(null);
     });
 
+    const completeViaWorker = async (job: JobEntity) => {
+      // biome-ignore lint/suspicious/noExplicitAny: jobHasCompleted is the private completion handler under test
+      await (standardWorker as any).jobHasCompleted({
+        data: {
+          _id: job._id,
+          _environmentId: job._environmentId,
+          _organizationId: job._organizationId,
+          _userId: job._userId,
+        },
+      });
+    };
+
     describe('step_runs_v2 write on completion', () => {
       let writtenJobs: (JobEntity | null | undefined)[];
       let originalWrite: StepRunV2Writer['write'];
@@ -550,18 +567,6 @@ describe('Standard Worker', () => {
       afterEach(() => {
         stepRunV2Writer.write = originalWrite;
       });
-
-      const completeViaWorker = async (job: JobEntity) => {
-        // biome-ignore lint/suspicious/noExplicitAny: jobHasCompleted is the private completion handler under test
-        await (standardWorker as any).jobHasCompleted({
-          data: {
-            _id: job._id,
-            _environmentId: job._environmentId,
-            _organizationId: job._organizationId,
-            _userId: job._userId,
-          },
-        });
-      };
 
       it('writes the completed job when the RUNNING -> COMPLETED update matched', async () => {
         const running = await jobRepository.create(buildJob(JobStatusEnum.RUNNING));
@@ -582,6 +587,59 @@ describe('Standard Worker', () => {
         expect(writtenJobs[0]).to.equal(null);
         const fresh = await jobRepository.findOne({ _id: canceled._id, _environmentId: canceled._environmentId });
         expect(fresh?.status).to.equal(JobStatusEnum.CANCELED);
+      });
+    });
+
+    describe('sensitive fields of an unsnoozed run', () => {
+      let filterRun: sinon.SinonStub;
+
+      beforeEach(() => {
+        filterRun = sinon.stub(filterRunIfDone, 'execute').resolves();
+      });
+
+      afterEach(() => {
+        filterRun.restore();
+      });
+
+      const buildUnsnoozeJob = (status: JobStatusEnum) =>
+        buildJob(status, { type: StepTypeEnum.IN_APP, delay: 60_000, payload: { unsnooze: true } });
+
+      it('asks to filter the run, with string ids, once the unsnooze job is stored as completed', async () => {
+        const running = await jobRepository.create(buildUnsnoozeJob(JobStatusEnum.RUNNING));
+
+        await completeViaWorker(running);
+
+        sinon.assert.calledOnceWithExactly(filterRun, {
+          notificationId: String(running._notificationId),
+          environmentId: String(running._environmentId),
+          organizationId: String(running._organizationId),
+        });
+        const stored = await jobRepository.findOne({ _id: running._id, _environmentId: running._environmentId });
+        expect(stored?.status).to.equal(JobStatusEnum.COMPLETED);
+      });
+
+      for (const [name, otherJob] of [
+        ['a trigger job', () => buildJob(JobStatusEnum.RUNNING)],
+        [
+          'a delayed in-app job that is not an unsnooze',
+          () => buildJob(JobStatusEnum.RUNNING, { type: StepTypeEnum.IN_APP, delay: 60_000 }),
+        ],
+      ] as const) {
+        it(`leaves ${name} to RunJob`, async () => {
+          const running = await jobRepository.create(otherJob());
+
+          await completeViaWorker(running);
+
+          sinon.assert.notCalled(filterRun);
+        });
+      }
+
+      it('does nothing when the unsnooze job already left RUNNING', async () => {
+        const canceled = await jobRepository.create(buildUnsnoozeJob(JobStatusEnum.CANCELED));
+
+        await completeViaWorker(canceled);
+
+        sinon.assert.notCalled(filterRun);
       });
     });
 

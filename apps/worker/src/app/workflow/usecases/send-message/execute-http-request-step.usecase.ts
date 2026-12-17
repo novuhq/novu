@@ -30,11 +30,13 @@ import {
 import { compileJsonControlValues, createLiquidEngine, repairJsonString } from '@novu/framework/internal';
 import {
   ControlValuesLevelEnum,
+  createSensitiveFieldMatcher,
   DeliveryLifecycleDetail,
   DeliveryLifecycleStatusEnum,
   EnvironmentSystemVariables,
   ExecutionDetailsSourceEnum,
   ExecutionDetailsStatusEnum,
+  filterSensitiveFields,
   isOutboundSsrfProtectionEnabled,
   ResourceOriginEnum,
 } from '@novu/shared';
@@ -310,7 +312,7 @@ export class ExecuteHttpRequestStep extends SendMessageType {
             status: ExecutionDetailsStatusEnum.FAILED,
             isTest: false,
             isRetry: false,
-            raw: truncateRaw({ errors, responseBody: result.body }),
+            raw: truncateRaw({ errors, responseBody: result.body }, command.job.sensitiveFields),
           })
         );
 
@@ -335,7 +337,7 @@ export class ExecuteHttpRequestStep extends SendMessageType {
         status: ExecutionDetailsStatusEnum.SUCCESS,
         isTest: false,
         isRetry: false,
-        raw: truncateRaw(result),
+        raw: truncateRaw(result, command.job.sensitiveFields),
       })
     );
 
@@ -494,8 +496,15 @@ function tryParseJson(text: string): HttpResponseBody {
   }
 }
 
-function truncateRaw(obj: unknown, maxSize: number = MAX_RAW_SIZE): string {
-  const serialized = JSON.stringify(obj);
+/**
+ * The object serialized for an execution detail's `raw`, cut at `maxSize`. The run's sensitive values are filtered
+ * first: a cut leaves invalid JSON, which the filter at write can't parse.
+ */
+function truncateRaw(obj: unknown, sensitiveFields: string[] | undefined, maxSize: number = MAX_RAW_SIZE): string {
+  const filtered = sensitiveFields?.length
+    ? filterSensitiveFields(obj, createSensitiveFieldMatcher(sensitiveFields))
+    : obj;
+  const serialized = JSON.stringify(filtered);
   if (serialized.length <= maxSize) {
     return serialized;
   }

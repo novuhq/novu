@@ -69,3 +69,13 @@ export function toPreviewSubscriber<T extends { data?: unknown; redaction?: Reda
 
   return preview as PreviewSubscriber<T>;
 }
+
+/**
+ * The sensitive field entry the key of the value at `path` matched when Filter replaced it, or undefined when the note
+ * doesn't list that value. A value reading `[filtered]` that the note leaves out was sent that way, so it stays text.
+ */
+export function getFilteredWord(note: RedactionNote | undefined, path: RedactionPath): string | undefined {
+  const notePath = toNotePath(path);
+
+  return note?.filtered.find((field) => field.path === notePath)?.word;
+}

@@ -64,6 +64,11 @@ export class CreateExecutionDetailsCommand extends EnvironmentWithSubscriber {
   @IsDate()
   createdAt?: Date;
 
+  /** The run's sensitive fields (`JobEntity.sensitiveFields`): `raw` is stored with their values filtered. Never stored. */
+  @IsOptional()
+  @IsString({ each: true })
+  sensitiveFields?: string[];
+
   webhookStatus?: EmailEventStatusEnum | SmsEventStatusEnum | PushEventStatusEnum;
 
   static getDetailsFromJob(
@@ -81,6 +86,7 @@ export class CreateExecutionDetailsCommand extends EnvironmentWithSubscriber {
     | 'transactionId'
     | 'channel'
     | 'workflowRunIdentifier'
+    | 'sensitiveFields'
   > {
     return {
       environmentId: job._environmentId,
@@ -95,6 +101,7 @@ export class CreateExecutionDetailsCommand extends EnvironmentWithSubscriber {
       transactionId: job.transactionId,
       channel: job.type,
       workflowRunIdentifier: job.identifier,
+      sensitiveFields: job.sensitiveFields,
     };
   }
 

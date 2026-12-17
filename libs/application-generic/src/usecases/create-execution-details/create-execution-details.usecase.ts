@@ -181,7 +181,8 @@ export class CreateExecutionDetails {
       await this.executionDetailsRepository.create(entity, { writeConcern: 1 });
     }
 
-    await this.createTraceLogEntry(command, new Date().toISOString());
+    // The mapped raw, with the run's sensitive fields filtered, so the trace never holds their values either.
+    await this.createTraceLogEntry(command, entity.raw, new Date().toISOString());
   }
 
   private cleanFromNulls(
@@ -196,7 +197,11 @@ export class CreateExecutionDetails {
     return cleanEntity;
   }
 
-  private async createTraceLogEntry(command: CreateExecutionDetailsCommand, createdAt: string): Promise<void> {
+  private async createTraceLogEntry(
+    command: CreateExecutionDetailsCommand,
+    raw: string | null | undefined,
+    createdAt: string
+  ): Promise<void> {
     // Handle dynamic provider selection messages
     const eventType = this.getEventType(command.detail);
 
@@ -210,7 +215,7 @@ export class CreateExecutionDetails {
       event_type: eventType,
       title: command.detail,
       message: null,
-      raw_data: command.raw || null,
+      raw_data: raw || null,
       status: this.mapExecutionStatusToTraceStatus(command.status),
       entity_id: command.jobId,
       step_run_type: command.channel as StepType,
