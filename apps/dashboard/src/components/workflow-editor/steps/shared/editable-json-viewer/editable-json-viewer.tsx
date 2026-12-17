@@ -115,23 +115,22 @@ export function EditableJsonViewer({
         return true;
       }
 
-      const isValid = ajvValidator(data);
+      // Ajv sets `errors` whenever the data is invalid; a value Hide hid is never one of them.
+      ajvValidator(data);
       const errors = visibleSchemaErrors(ajvValidator.errors, data);
 
-      if (isValid || (ajvValidator.errors?.length && errors.length === 0)) {
+      if (errors.length === 0) {
         setValidationErrors([]);
         return true;
       }
 
-      const errorMessages = errors.length
-        ? errors.map((error) => {
-            const path = error.instancePath ? `${error.instancePath}: ` : '';
+      setValidationErrors(
+        errors.map((error) => {
+          const path = error.instancePath ? `${error.instancePath}: ` : '';
 
-            return `${path}${error.message}`;
-          })
-        : ['Validation failed'];
-
-      setValidationErrors(errorMessages);
+          return `${path}${error.message}`;
+        })
+      );
       return false;
     },
     [ajvValidator]

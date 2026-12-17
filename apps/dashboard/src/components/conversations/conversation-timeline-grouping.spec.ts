@@ -90,6 +90,18 @@ describe('groupActivitiesForTimeline', () => {
     expect(groupActivitiesForTimeline([request, message({})]).map((activity) => activity._id)).toEqual(['req']);
   });
 
+  it('keeps every agent message when Hide hid the message IDs', () => {
+    const request = message({
+      _id: 'req',
+      type: 'human_interaction_request',
+      platform: 'whatsapp',
+      platformMessageId: HIDDEN_VALUE,
+    });
+    const reply = message({ _id: 'reply', platform: 'whatsapp', platformMessageId: HIDDEN_VALUE });
+
+    expect(groupActivitiesForTimeline([request, reply]).map((activity) => activity._id)).toEqual(['req', 'reply']);
+  });
+
   it('keeps tool approval request and decision rows', () => {
     const request = message({
       _id: 'req',

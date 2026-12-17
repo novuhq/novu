@@ -373,7 +373,7 @@ describe('Sensitive fields only', () => {
     expect(JSON.parse(redacted.payload.body as string)).toEqual({ otp: H, city: 'Rome' });
   });
 
-  it('parses and serializes a JSON string once, however many of its keys match', () => {
+  it('parses a JSON string at most twice, however many of its keys match', () => {
     const body = JSON.stringify(Object.fromEntries(Array.from({ length: 500 }, (_, index) => [`otp${index}`, 'x'])));
     const parse = vi.spyOn(JSON, 'parse');
 
@@ -419,10 +419,12 @@ describe('deeply nested blocks', () => {
     expect(levels).toBe(32);
   });
 
-  it('hides a JSON block nested deeper than the walk can go without failing', () => {
+  it('keeps the shape of a hidden JSON block to the same depth and hides the rest as one value', () => {
     const raw = `${'['.repeat(20_000)}1${']'.repeat(20_000)}`;
 
-    expect(() => ActivityRedactor.redact(activity({ raw }), HIDE_ALL)).not.toThrow();
+    const redacted = ActivityRedactor.redact(activity({ raw }), HIDE_ALL);
+
+    expect(redacted.raw).toBe(`${'['.repeat(32)}"${H}"${']'.repeat(32)}`);
   });
 });
 
