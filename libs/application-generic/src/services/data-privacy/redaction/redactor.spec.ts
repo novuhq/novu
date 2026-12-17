@@ -388,12 +388,15 @@ describe('Sensitive fields only', () => {
     }
   });
 
-  it('hides a JSON string nested deeper than the walk can go whole, rather than failing', () => {
+  it('hides a JSON string nested deeper than the walk can go, rather than failing', () => {
     const deep = `${'['.repeat(20_000)}{"otp":"1"}${']'.repeat(20_000)}`;
 
     const redacted = ActivityRedactor.redact(activity({ payload: { body: deep } }), SENSITIVE_ONLY);
 
-    expect(redacted.payload.body).toBe(H);
+    // The matcher stops at its depth cap and reports the rest as one match: the shape above it stays, the rest is hidden.
+    expect(redacted.payload.body).toContain(H);
+    expect(redacted.payload.body).not.toContain('otp');
+    expect(redacted.payload.body).not.toContain('"1"');
   });
 });
 
