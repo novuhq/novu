@@ -24,7 +24,6 @@ import { useLinkAgentIntegration } from '@/hooks/use-link-agent-integration';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { AGENT_IMESSAGE_LABEL } from '@/utils/agent-channel-branding';
 import { getAgentChannelDisplayName } from '@/utils/agent-email-provider-display';
-import { QueryKeys } from '@/utils/query-keys';
 import { buildRoute } from '@/utils/routes';
 import { TelemetryEvent } from '@/utils/telemetry';
 import { cn } from '@/utils/ui';
@@ -362,7 +361,6 @@ export function AgentIntegrationsTab({ agent, integrationIdentifier }: AgentInte
       await queryClient.invalidateQueries({
         queryKey: getAgentDetailQueryKey(currentEnvironment?._id, agent.identifier),
       });
-      await queryClient.invalidateQueries({ queryKey: [QueryKeys.diffEnvironments] });
       handleBackFromGuide();
     },
     onError: (err: Error) => {

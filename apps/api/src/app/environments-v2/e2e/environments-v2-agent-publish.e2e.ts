@@ -160,7 +160,7 @@ describe('Agent Promotion - /v2/environments/:targetEnvironmentId/publish (POST)
     expect(prodIntegration, 'placeholder integration should exist').to.exist;
     expect(prodIntegration!.identifier).to.equal(devChannel.identifier);
     expect(prodIntegration!.providerId).to.equal(ChatProviderIdEnum.Slack);
-    expect(prodIntegration!.credentials, 'prod never receives dev credentials').to.deep.equal({});
+    expect(prodIntegration!.credentials ?? {}, 'prod never receives dev credentials').to.deep.equal({});
   });
 
   it('should link the integration prod already has with the same identifier on first publish', async () => {
