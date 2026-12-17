@@ -4838,6 +4838,9 @@ importers:
       '@novu/api':
         specifier: workspace:*
         version: link:../../libs/internal-sdk
+      '@novu/bridge-signature':
+        specifier: workspace:*
+        version: link:../../packages/bridge-signature
       '@novu/chat-sdk-adapter':
         specifier: workspace:*
         version: link:../../packages/chat-adapter

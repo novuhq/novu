@@ -1,5 +1,5 @@
-import { createHmac } from 'node:crypto';
 import { createMemoryState } from '@chat-adapter/state-memory';
+import { signNovuRequest } from '@novu/bridge-signature';
 import { type AgentBridgeRequest, createNovuAdapter } from '@novu/chat-sdk-adapter';
 import { Chat } from 'chat';
 import { registerHandlers } from '../agent';
@@ -8,13 +8,6 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const SIM_SECRET = process.env.NOVU_SECRET_KEY ?? 'playground-dev-secret';
-
-function sign(body: string, secret: string): string {
-  const ts = Date.now();
-  const hmac = createHmac('sha256', secret).update(`${ts}.${body}`).digest('hex');
-
-  return `t=${ts},v1=${hmac}`;
-}
 
 interface SimulateBody {
   text?: string;
@@ -111,9 +104,17 @@ export async function POST(req: Request): Promise<Response> {
 
   const bridge = buildBridge(input);
   const body = JSON.stringify(bridge);
-  const request = new Request('http://local/simulate', {
+  const url = new URL('http://local/simulate');
+  url.searchParams.set('action', 'agent-event');
+  url.searchParams.set('agentId', bridge.agentId);
+  url.searchParams.set('event', bridge.event);
+  const signature = await signNovuRequest({
+    secretKeys: SIM_SECRET,
+    request: { method: 'POST', url, signedParams: ['action', 'agentId', 'event'], body },
+  });
+  const request = new Request(url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'novu-signature': sign(body, SIM_SECRET) },
+    headers: { 'content-type': 'application/json', 'novu-signature': signature },
     body,
   });
 
