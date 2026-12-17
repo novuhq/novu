@@ -50,7 +50,7 @@ import { GetBridgeStatusCommand } from './usecases/get-bridge-status/get-bridge-
 import { GetBridgeStatus } from './usecases/get-bridge-status/get-bridge-status.usecase';
 import { StoreControlValuesCommand, StoreControlValuesUseCase } from './usecases/store-control-values';
 import { SyncCommand } from './usecases/sync';
-import { Sync } from './usecases/sync/sync.usecase';
+import { Sync, SyncResult } from './usecases/sync/sync.usecase';
 
 @Controller('/bridge')
 @UseInterceptors(ClassSerializerInterceptor)
@@ -109,12 +109,12 @@ export class BridgeController {
     @UserSession() user: UserSessionData,
     @Body() body: CreateBridgeRequestDto,
     @Query('source') source?: string
-  ): Promise<CreateBridgeResponseDto> {
+  ): Promise<{ data: SyncResult['workflows']; agents: SyncResult['agents'] }> {
     if (anonymousId) {
       this.analyticsService.alias(anonymousId, user._id);
     }
 
-    return this.syncUsecase.execute(
+    const { workflows, agents } = await this.syncUsecase.execute(
       SyncCommand.create({
         organizationId: user.organizationId,
         userId: user._id,
@@ -124,6 +124,8 @@ export class BridgeController {
         source,
       })
     );
+
+    return { data: workflows, agents };
   }
 
   @Post('/diff')

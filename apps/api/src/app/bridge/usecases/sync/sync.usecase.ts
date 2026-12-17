@@ -27,7 +27,13 @@ import {
   NotificationTemplateEntity,
   NotificationTemplateRepository,
 } from '@novu/dal';
-import { DiscoverOutput, DiscoverStepOutput, DiscoverWorkflowOutput, GetActionEnum } from '@novu/framework/internal';
+import {
+  DiscoverAgentOutput,
+  DiscoverOutput,
+  DiscoverStepOutput,
+  DiscoverWorkflowOutput,
+  GetActionEnum,
+} from '@novu/framework/internal';
 import {
   AuditActionEnum,
   ResourceOriginEnum,
@@ -42,7 +48,6 @@ import { isEqual } from 'es-toolkit';
 import { environmentResource } from '../../../environments-v1/usecases/environment-audit';
 import { DeleteWorkflowCommand } from '../../../workflows-v1/usecases/delete-workflow/delete-workflow.command';
 import { DeleteWorkflowUseCase } from '../../../workflows-v1/usecases/delete-workflow/delete-workflow.usecase';
-import { CreateBridgeResponseDto } from '../../dtos/create-bridge-response.dto';
 import {
   buildDiscoveredWorkflowRawData,
   getDiscoveredWorkflowActive,
@@ -52,6 +57,11 @@ import {
   getDiscoveredWorkflowTags,
 } from '../../utils/discover-workflow.mapper';
 import { SyncCommand } from './sync.command';
+
+export interface SyncResult {
+  workflows: NotificationTemplateEntity[];
+  agents: DiscoverAgentOutput[];
+}
 
 interface BridgeSyncBuildContext {
   environmentContext: IPreloadedEnvironmentContext;
@@ -76,7 +86,7 @@ export class Sync {
     private getWorkflowWithPreferencesUseCase: GetWorkflowWithPreferencesUseCase,
     private auditLogService: AuditLogService
   ) {}
-  async execute(command: SyncCommand): Promise<CreateBridgeResponseDto> {
+  async execute(command: SyncCommand): Promise<SyncResult> {
     this.assertSafeBridgeUrl(command.bridgeUrl);
 
     const environment = await this.findEnvironment(command);
@@ -87,7 +97,10 @@ export class Sync {
     await this.disposeOldWorkflows(command, persistedWorkflowsInBridge);
     await this.updateBridgeUrl(command, environment);
 
-    return persistedWorkflowsInBridge;
+    return {
+      workflows: persistedWorkflowsInBridge,
+      agents: (discover.agents ?? []).map(({ agentId }) => ({ agentId })),
+    };
   }
 
   // The sync use-case persists `bridgeUrl` on the environment and immediately
