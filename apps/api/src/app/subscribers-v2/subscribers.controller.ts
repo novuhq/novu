@@ -34,7 +34,9 @@ import {
 import {
   ApiRateLimitCategoryEnum,
   ButtonTypeEnum,
+  DataClassEnum,
   DirectionEnum,
+  HIDDEN_SEARCH_MESSAGE,
   MessageActionStatusEnum,
   PermissionsEnum,
   SubscriberCustomData,
@@ -589,6 +591,7 @@ export class SubscribersController {
   }
 
   @Get('/:subscriberId/notifications/count')
+  @UseInterceptors(RedactionInterceptor)
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Retrieve subscriber notifications count',
@@ -602,9 +605,22 @@ export class SubscribersController {
   @RequirePermissions(PermissionsEnum.SUBSCRIBER_READ)
   async getSubscriberNotificationsCount(
     @UserSession() user: UserSessionData,
+    @Req() request: RedactionRequest,
     @Param('subscriberId') subscriberId: string,
     @Query() query: GetSubscriberNotificationsCountQueryDto
   ): Promise<{ data: GetSubscriberNotificationsCountResponseDto[] }> {
+    /*
+     * A filter keeps keys the DTO doesn't declare, and the count reads `data` and `payload` from it, so a caller Hide
+     * restricts could find a hidden value by counting the notifications that hold it. Refused as the list's `data` is.
+     */
+    const policy = request.redactionPolicy;
+    const hidesMessageData =
+      policy?.restricted &&
+      (policy.modes[DataClassEnum.MESSAGE_CONTENT] !== 'visible' || policy.modes[DataClassEnum.PAYLOAD] !== 'visible');
+    if (hidesMessageData && query.filters.some((filter) => 'data' in filter || 'payload' in filter)) {
+      throw new ForbiddenException(HIDDEN_SEARCH_MESSAGE);
+    }
+
     return await this.notificationsCountUsecase.execute(
       NotificationsCountCommand.create({
         organizationId: user.organizationId,
