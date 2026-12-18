@@ -185,6 +185,14 @@ export function touchedEnvironmentsOf(
 }
 
 /**
+ * Whether an event belongs to the organization only: it happened in no environment and touched none, such as a member
+ * invited or a plan changed. The Environment filter's Organization choice finds these.
+ */
+export function isOrganizationWide(event: Pick<IAuditEvent, 'environment' | 'environmentIds'>): boolean {
+  return !event.environment && (event.environmentIds ?? []).length === 0;
+}
+
+/**
  * Details that only name what the changes refer to, not facts of their own: a variable's environments, and the type of
  * each step a workflow's changes are in.
  */

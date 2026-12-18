@@ -2,6 +2,7 @@ import { AuditActorTypeEnum, AuditSourceEnum, type IAuditEvent, type IEnvironmen
 import type { ComponentType } from 'react';
 import type { IconType } from 'react-icons';
 import {
+  RiBuildingLine,
   RiCodeSSlashLine,
   RiCustomerService2Line,
   RiKey2Line,
@@ -224,8 +225,26 @@ export function ResourceCell({ resource }: { resource: IAuditEvent['resource'] }
 }
 
 /**
+ * The mark of organization-wide events, which happened in no environment, in the frame of an environment's icon: `sm`
+ * as the list draws it, `xs` as the drawer does.
+ */
+export function OrganizationIcon({ size = 'sm' }: { size?: 'xs' | 'sm' }) {
+  return (
+    <span
+      className={cn(
+        'text-icon-sub flex shrink-0 items-center justify-center rounded-[6px]',
+        size === 'sm' ? 'border-stroke-soft bg-bg-weak size-5 border p-1' : 'size-4'
+      )}
+    >
+      <RiBuildingLine className="size-3" />
+    </span>
+  );
+}
+
+/**
  * The environment an event happened in, colored like the environment switcher. An organization-wide event shows the
- * environments it touched, such as those whose value of a variable it changed, and "—" when it touched none.
+ * environments it touched, such as those whose value of a variable it changed, and Organization when it touched none,
+ * as the Environment filter's Organization choice finds it.
  */
 export function EnvironmentCell({
   environment,
@@ -238,7 +257,12 @@ export function EnvironmentCell({
 }) {
   if (!environment) {
     if (touched.length === 0) {
-      return <span className="text-text-soft text-paragraph-xs">—</span>;
+      return (
+        <div className="flex min-w-0 items-center gap-2">
+          <OrganizationIcon />
+          <span className="text-paragraph-xs text-text-sub truncate">Organization</span>
+        </div>
+      );
     }
 
     const first = environments?.find((candidate) => candidate._id === touched[0].id);

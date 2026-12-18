@@ -7,8 +7,9 @@ import type {
   FilterOption,
 } from '@/components/primitives/form/faceted-filter/facated-form-filter';
 import { FacetedFormFilter } from '@/components/primitives/form/faceted-filter/facated-form-filter';
-import type { AuditLogFilters } from '@/hooks/use-audit-logs-url-state';
+import { type AuditLogFilters, environmentQueryOf, ORGANIZATION_ENVIRONMENT } from '@/hooks/use-audit-logs-url-state';
 import { useFetchAuditActors } from '@/hooks/use-fetch-audit-events';
+import { ALL_ENVIRONMENTS, checkedEnvironmentsOf, nextEnvironmentsOf } from './audit-environment-filter';
 import {
   checkedActionsOf,
   eventFilterLabelsOf,
@@ -25,8 +26,6 @@ import {
   formatAuditActorName,
 } from './audit-log-format';
 import { AuditLogsTimeRangeFilter } from './audit-logs-time-range-filter';
-
-const ALL_ENVIRONMENTS = 'all';
 
 const EVENT_OPTIONS: FilterOption[] = (Object.keys(AUDIT_ACTION_GROUPS) as AuditActionGroupEnum[]).flatMap((group) =>
   AUDIT_ACTION_GROUPS[group].map((action) => ({
@@ -59,19 +58,20 @@ export function AuditLogsFilters({
   environments,
   occurredRange,
 }: AuditLogsFiltersProps) {
-  const environmentIds = filters.environmentId ? [filters.environmentId] : undefined;
   const {
     data: actors,
     isLoading: isLoadingActors,
     isError: hasActorsError,
     isFetching: isFetchingActors,
     refetch: refetchActors,
-  } = useFetchAuditActors({ ...occurredRange, environmentIds });
+  } = useFetchAuditActors({ ...occurredRange, ...environmentQueryOf(filters.environments) });
 
+  // Organization picks organization-wide events, such as members and billing, alone or beside environments.
   const environmentOptions = useMemo<FilterOption[]>(
     () => [
       { value: ALL_ENVIRONMENTS, label: 'All environments' },
       ...environments.map((environment) => ({ value: environment._id, label: environment.name })),
+      { value: ORGANIZATION_ENVIRONMENT, label: 'Organization' },
     ],
     [environments]
   );
@@ -120,14 +120,14 @@ export function AuditLogsFilters({
         />
         <FacetedFormFilter
           size="small"
-          type="single"
+          type="multi"
           hideClear
           hideSearch
           hideTitle
           title="Environment"
           options={environmentOptions}
-          selected={[filters.environmentId || ALL_ENVIRONMENTS]}
-          onSelect={([value]) => onFiltersChange({ environmentId: value === ALL_ENVIRONMENTS ? '' : value })}
+          selected={checkedEnvironmentsOf(filters.environments)}
+          onSelect={(checked) => onFiltersChange({ environments: nextEnvironmentsOf(filters.environments, checked) })}
           icon={RiStackLine}
           className="-ml-px rounded-l-none"
         />

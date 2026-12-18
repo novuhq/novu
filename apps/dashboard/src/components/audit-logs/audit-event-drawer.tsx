@@ -23,7 +23,7 @@ import { drawerStateOf } from './audit-event-drawer-state';
 import { AuditEventPayload, CopyPayloadButton } from './audit-event-payload';
 import { AuditEventSaves } from './audit-event-saves';
 import { auditSavesViewOf } from './audit-event-saves-view';
-import { ActorAvatar, ResourceIcon } from './audit-log-cells';
+import { ActorAvatar, OrganizationIcon, ResourceIcon } from './audit-log-cells';
 import {
   auditActorInSentence,
   auditResourceName,
@@ -37,6 +37,7 @@ import {
   formatAuditSourceDetail,
   isChangeLabelDetail,
   isMergedUpdate,
+  isOrganizationWide,
   previousPrimaryOf,
   RESOURCE_DETAILS,
   summarizeUserAgent,
@@ -195,6 +196,13 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
                 <span>·</span>
                 <EnvironmentBranchIcon size="xs" mode="ghost" environment={environment} />
                 <span className="text-feature">{environment.name}</span>
+              </>
+            )}
+            {isOrganizationWide(event) && (
+              <>
+                <span>·</span>
+                <OrganizationIcon size="xs" />
+                <span>Organization</span>
               </>
             )}
           </div>

@@ -14,6 +14,7 @@ import { useAuditLogsGate } from '@/hooks/use-audit-logs-gate';
 import {
   AUDIT_LOG_PAGE_SIZES,
   type AuditLogFilters,
+  environmentQueryOf,
   isNarrowedBy,
   useAuditLogsUrlState,
 } from '@/hooks/use-audit-logs-url-state';
@@ -107,7 +108,7 @@ function useAuditLogQuery(urlState: ReturnType<typeof useAuditLogsUrlState>) {
       limit,
       cursor,
       ...occurredRange,
-      environmentIds: filters.environmentId ? [filters.environmentId] : undefined,
+      ...environmentQueryOf(filters.environments),
       actions: filters.actions.length ? filters.actions : undefined,
       sources: filters.sources.length ? filters.sources : undefined,
       resourceId: resourceId || undefined,

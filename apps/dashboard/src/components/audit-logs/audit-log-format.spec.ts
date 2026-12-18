@@ -24,6 +24,7 @@ import {
   formatAuditSignIn,
   formatAuditSourceDetail,
   isChangeLabelDetail,
+  isOrganizationWide,
   parseAuditActorFilterValue,
   previousPrimaryOf,
   RESOURCE_DETAILS,
@@ -279,5 +280,12 @@ describe('audit log format', () => {
       { id: 'env-gone', name: 'env-gone' },
     ]);
     expect(touchedEnvironmentsOf({}, environments)).toEqual([]);
+  });
+
+  it('calls an event organization-wide when it happened in no environment and touched none', () => {
+    expect(isOrganizationWide({ environment: null })).toBe(true);
+    expect(isOrganizationWide({ environment: null, environmentIds: [] })).toBe(true);
+    expect(isOrganizationWide({ environment: null, environmentIds: ['env-prod'] })).toBe(false);
+    expect(isOrganizationWide({ environment: { id: 'env-prod', name: 'Production' } })).toBe(false);
   });
 });
