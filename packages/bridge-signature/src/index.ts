@@ -19,8 +19,8 @@ export const NOVU_RESERVED_QUERY_PARAMS: readonly string[] = [
 
 /**
  * What Novu sends. When Novu sets query params, build the URL first, then pass it with the names of the params Novu
- * set on it: the signed values are read back from `url`, so they equal what goes on the wire by construction. A
- * request whose params Novu doesn't control passes neither. `body` is the exact text sent; omit it when the request
+ * set on it: the signed values are read back from `url`, so they equal what goes on the wire by construction. Reserved
+ * params the configured URL already carries are signed too. A request whose params Novu doesn't control passes neither. `body` is the exact text sent; omit it when the request
  * has no body.
  */
 export type SignedRequest = { method: string; body?: string } & (
@@ -60,7 +60,8 @@ export async function signNovuRequest(args: {
   }
 
   const t = Math.floor(args.now ?? Date.now());
-  const q = [...new Set(signedParams)].sort();
+  const presentReserved = NOVU_RESERVED_QUERY_PARAMS.filter((name) => url?.searchParams.has(name));
+  const q = [...new Set([...signedParams, ...presentReserved])].sort();
   const bodyBytes = toBytes(body);
   const v1Input = v1SigningInput(t, bodyBytes);
   const v2Input = await v2SigningInput(t, method, canonicalQuery(url?.searchParams, q), bodyBytes);
@@ -166,13 +167,22 @@ function parseHeader(header: string): ParsedHeader | null {
 }
 
 /**
- * A reserved param outside `q` or any listed or reserved param sent twice fails: the header doesn't cover it, and
- * frameworks disagree on which duplicate they read.
+ * A reserved param outside `q`, any listed or reserved param sent twice, or its bracket form (`name[]`) fails: the
+ * header doesn't cover it, and frameworks disagree on which duplicate they read (Express's extended parser merges
+ * `name[]` into `name`).
  */
 function queryMatchesSignedList(searchParams: URLSearchParams, q: readonly string[]): boolean {
-  for (const name of new Set([...q, ...NOVU_RESERVED_QUERY_PARAMS])) {
+  const guarded = new Set([...q, ...NOVU_RESERVED_QUERY_PARAMS]);
+  for (const name of guarded) {
     const count = searchParams.getAll(name).length;
     if (count > 1 || (count === 1 && !q.includes(name))) {
+      return false;
+    }
+  }
+
+  for (const key of searchParams.keys()) {
+    const bracket = key.indexOf('[');
+    if (bracket > 0 && guarded.has(key.slice(0, bracket))) {
       return false;
     }
   }
