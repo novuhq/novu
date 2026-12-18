@@ -41,7 +41,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
   });
 
   it('should update bridge url', async () => {
-    await bridgeServer.start({ workflows: [] });
+    await bridgeServer.start({ workflows: [], secretKey: session.apiKey });
 
     const result = await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,
@@ -55,6 +55,15 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
 
     const workflows = await workflowsRepository.find({ _environmentId: session.environment._id });
     expect(workflows.length).to.equal(0);
+  });
+
+  it('should sync a bridge whose URL already carries a query param a bridge reads', async () => {
+    await bridgeServer.start({ workflows: [], secretKey: session.apiKey });
+
+    await session.testAgent
+      .post(`/v1/bridge/sync`)
+      .send({ bridgeUrl: `${bridgeServer.serverPath}?event=notifications` })
+      .expect(201);
   });
 
   it('should create a workflow', async () => {
@@ -92,7 +101,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         } as const,
       }
     );
-    await bridgeServer.start({ workflows: [newWorkflow] });
+    await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
     const result = await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,
@@ -133,7 +142,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         body: 'Hello there',
       }));
     });
-    await bridgeServer.start({ workflows: [spaceSeparatedIdWorkflow] });
+    await bridgeServer.start({ workflows: [spaceSeparatedIdWorkflow], secretKey: session.apiKey });
 
     const result = await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,
@@ -190,7 +199,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         } as const,
       }
     );
-    await bridgeServer.start({ workflows: [newWorkflow] });
+    await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
     const result = await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,
@@ -250,7 +259,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         } as const,
       }
     );
-    await bridgeServer.start({ workflows: [newWorkflow] });
+    await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
     await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,
@@ -298,7 +307,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         } as const,
       }
     );
-    await bridgeServer.start({ workflows: [newWorkflow2] });
+    await bridgeServer.start({ workflows: [newWorkflow2], secretKey: session.apiKey });
 
     await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,
@@ -347,7 +356,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         },
       }
     );
-    await bridgeServer.start({ workflows: [newWorkflow] });
+    await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
     const result = await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,
@@ -390,7 +399,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         name: 'My Workflow',
       }
     );
-    await bridgeServer.start({ workflows: [newWorkflow] });
+    await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
     const result = await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,
@@ -414,7 +423,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         body: 'Hello there',
       }));
     });
-    await bridgeServer.start({ workflows: [newWorkflow] });
+    await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
     const result = await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,
@@ -438,7 +447,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         body: 'Hello there',
       }));
     });
-    await bridgeServer.start({ workflows: [newWorkflow] });
+    await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
     const result = await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,
@@ -469,7 +478,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         name: 'My Workflow',
       }
     );
-    await bridgeServer.start({ workflows: [newWorkflowWithName] });
+    await bridgeServer.start({ workflows: [newWorkflowWithName], secretKey: session.apiKey });
 
     await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,
@@ -499,7 +508,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         description: 'This is a description',
       }
     );
-    await bridgeServer.start({ workflows: [newWorkflow] });
+    await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
     const result = await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,
@@ -529,7 +538,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         description: 'This is a description',
       }
     );
-    await bridgeServer.start({ workflows: [newWorkflow] });
+    await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
     const result = await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,
@@ -553,7 +562,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         body: 'Hello there',
       }));
     });
-    await bridgeServer.start({ workflows: [newWorkflowWithName] });
+    await bridgeServer.start({ workflows: [newWorkflowWithName], secretKey: session.apiKey });
 
     await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,
@@ -577,7 +586,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         body: 'Hello there',
       }));
     });
-    await bridgeServer.start({ workflows: [spaceSeparatedIdWorkflow] });
+    await bridgeServer.start({ workflows: [spaceSeparatedIdWorkflow], secretKey: session.apiKey });
 
     const firstSyncResponse = await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,
@@ -668,7 +677,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         body: 'Hello there',
       }));
     });
-    await bridgeServer.start({ workflows: [newWorkflow] });
+    await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
     const firstSync = await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,
@@ -725,7 +734,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         body: 'Hello there',
       }));
     });
-    await bridgeServer.start({ workflows: [newWorkflow] });
+    await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
     const result = await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,
@@ -822,7 +831,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
     const sync = async (workflows: ReturnType<typeof buildWorkflow>[]) => {
       await bridgeServer.stop();
       bridgeServer = new TestBridgeServer(await getPort());
-      await bridgeServer.start({ workflows });
+      await bridgeServer.start({ workflows, secretKey: session.apiKey });
       const result = await session.testAgent.post(`/v1/bridge/sync`).send({ bridgeUrl: bridgeServer.serverPath });
       expect(result.status).to.equal(201);
 
@@ -924,7 +933,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
       const existingWorkflow = workflow('existing-workflow', async ({ step }) => {
         await step.email('send-email', () => ({ subject: 'Welcome!', body: 'Hello there' }));
       });
-      await bridgeServer.start({ workflows: [existingWorkflow] });
+      await bridgeServer.start({ workflows: [existingWorkflow], secretKey: session.apiKey });
       const result = await session.testAgent.post(`/v1/bridge/sync`).send({ bridgeUrl: bridgeServer.serverPath });
       expect(result.status).to.equal(201);
     });
@@ -1031,7 +1040,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         body: 'Updated Hello there',
       }));
     });
-    await bridgeServer.start({ workflows: [newWorkflow] });
+    await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
     const result = await session.testAgent.post(`/v1/bridge/sync`).send({
       bridgeUrl: bridgeServer.serverPath,

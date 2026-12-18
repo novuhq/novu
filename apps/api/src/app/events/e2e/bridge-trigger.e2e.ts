@@ -125,7 +125,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -138,7 +138,7 @@ contexts.forEach((context: Context) => {
         }
       }
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
       await triggerEvent(session, workflowId, subscriber.subscriberId, { name: 'test_name' }, bridge);
       await session.waitForJobCompletion();
 
@@ -184,7 +184,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [bridgeWorkflow] });
+      await bridgeServer.start({ workflows: [bridgeWorkflow], secretKey: session.apiKey });
       await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
 
       const foundWorkflow = await workflowsRepository.findByTriggerIdentifier(session.environment._id, workflowId);
@@ -330,7 +330,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [workflowWithCustomMiddle] });
+      await bridgeServer.start({ workflows: [workflowWithCustomMiddle], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await syncWorkflow(session, workflowsRepository, workflowId, bridgeServer);
@@ -350,7 +350,7 @@ contexts.forEach((context: Context) => {
        */
       const chatBridgePort = await getPort();
       const bridgeServerChat = new TestBridgeServer(chatBridgePort);
-      await bridgeServerChat.start({ workflows: [workflowWithChatMiddle] });
+      await bridgeServerChat.start({ workflows: [workflowWithChatMiddle], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await syncWorkflow(session, workflowsRepository, workflowId, bridgeServerChat);
@@ -400,7 +400,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await syncWorkflow(session, workflowsRepository, workflowIdSkipByStatic, bridgeServer);
@@ -464,7 +464,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await syncWorkflow(session, workflowsRepository, workflowIdSkipByVariable, bridgeServer);
@@ -515,7 +515,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -596,7 +596,7 @@ contexts.forEach((context: Context) => {
         });
       });
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -674,7 +674,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -756,7 +756,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -793,7 +793,7 @@ contexts.forEach((context: Context) => {
       });
 
       await bridgeServer.stop();
-      await bridgeServer.start({ workflows: [exceedMaxTierDurationWorkflow] });
+      await bridgeServer.start({ workflows: [exceedMaxTierDurationWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, exceedMaxTierDurationWorkflowId, bridgeServer);
@@ -847,7 +847,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -911,7 +911,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -939,7 +939,7 @@ contexts.forEach((context: Context) => {
         await step.inApp('send-in-app2', () => ({ body: 'Hello there 2' }));
       });
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -975,7 +975,7 @@ contexts.forEach((context: Context) => {
       // @ts-expect-error - preferences is not part of the resolved object
       sinon.stub(newWorkflow, 'discover').resolves(rest);
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -1012,7 +1012,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -1049,7 +1049,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -1100,7 +1100,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -1135,7 +1135,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -1186,7 +1186,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -1238,7 +1238,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -1301,7 +1301,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -1351,7 +1351,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -1419,7 +1419,7 @@ contexts.forEach((context: Context) => {
           }
         );
 
-        await bridgeServer.start({ workflows: [newWorkflow] });
+        await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
 
@@ -1473,7 +1473,7 @@ contexts.forEach((context: Context) => {
           }
         );
 
-        await bridgeServer.start({ workflows: [newWorkflow] });
+        await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
 
@@ -1538,7 +1538,7 @@ contexts.forEach((context: Context) => {
           }
         );
 
-        await bridgeServer.start({ workflows: [newWorkflow] });
+        await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
 
@@ -1601,7 +1601,7 @@ contexts.forEach((context: Context) => {
           }
         );
 
-        await bridgeServer.start({ workflows: [newWorkflow] });
+        await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
 
@@ -1701,7 +1701,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -1780,7 +1780,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -1841,7 +1841,7 @@ contexts.forEach((context: Context) => {
         }
       );
 
-      await bridgeServer.start({ workflows: [newWorkflow] });
+      await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
       if (context.isStateful) {
         await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -1918,7 +1918,7 @@ contexts.forEach((context: Context) => {
           );
         });
 
-        await bridgeServer.start({ workflows: [newWorkflow] });
+        await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
         if (context.isStateful) {
           await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -1993,7 +1993,7 @@ contexts.forEach((context: Context) => {
           );
         });
 
-        await bridgeServer.start({ workflows: [newWorkflow] });
+        await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
         if (context.isStateful) {
           await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
@@ -2085,7 +2085,7 @@ contexts.forEach((context: Context) => {
           );
         });
 
-        await bridgeServer.start({ workflows: [newWorkflow] });
+        await bridgeServer.start({ workflows: [newWorkflow], secretKey: session.apiKey });
 
         if (context.isStateful) {
           await discoverAndSyncBridge(session, workflowsRepository, workflowId, bridgeServer);
