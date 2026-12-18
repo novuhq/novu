@@ -634,8 +634,12 @@ export function IntegrationSettings({
   const savedCredentialsKey = JSON.stringify(integration?.credentials ?? {});
   const [replacingSavedCredentialsKey, setReplacingSavedCredentialsKey] = useState<string | null>(null);
   const isReplacingCredentials = replacingSavedCredentialsKey === savedCredentialsKey;
+  // With no saved secret (Inbox has only a switch) every field is already editable, so there is nothing to replace.
+  const hasSavedSecret = providerCredentials.some((credential) =>
+    isMaskedSecret(integration?.credentials?.[credential.key as keyof IIntegration['credentials']])
+  );
   const canReplaceCredentials =
-    mode === 'update' && !!integration && !isToolWebhookProvider && !isReadOnly && providerCredentials.length > 0;
+    mode === 'update' && !!integration && !isToolWebhookProvider && !isReadOnly && hasSavedSecret;
   const credentialPaths = providerCredentials.map((credential) => `credentials.${credential.key}` as const);
   const integrationEnvironment = environments?.find((env) => env._id === integration?._environmentId);
   const canVerifyCredentials = !!integration && !!integrationEnvironment && canVerifyIntegration(integration);
