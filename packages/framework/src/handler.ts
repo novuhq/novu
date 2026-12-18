@@ -1,3 +1,4 @@
+import { type ReceivedRequest, type VerifyFailure, verifyNovuSignature } from '@novu/bridge-signature';
 import { Client } from './client';
 import {
   GetActionEnum,
@@ -6,7 +7,6 @@ import {
   HttpQueryKeysEnum,
   HttpStatusEnum,
   PostActionEnum,
-  SIGNATURE_TIMESTAMP_TOLERANCE,
 } from './constants';
 import {
   BridgeError,
@@ -18,6 +18,7 @@ import {
   SignatureInvalidError,
   SignatureMismatchError,
   SignatureNotFoundError,
+  SignatureVersionInvalidError,
   SigningKeyNotFoundError,
 } from './errors';
 import { isPlatformError } from './errors/guard.errors';
@@ -27,8 +28,7 @@ import { dispatchAgentEvent } from './resources/agent/agent-dispatch';
 import { AgentLiveStream } from './resources/agent/agent-live-stream';
 import { dispatchPlatformEvent, parsePlatformEventBridgeRequest } from './resources/agent/platform-event';
 import type { Awaitable, EventTriggerParams, Workflow } from './types';
-import { createHmacSubtle, initApiClient, timingSafeEqual } from './utils';
-import { parseSignatureHeader } from './utils/bridge-signature';
+import { initApiClient } from './utils';
 
 /** Novu sends `onAbort` only to a bridge that lists it here: older frameworks fail the turn on an unknown event. */
 const HANDLED_AGENT_EVENTS = Object.values(AgentEventEnum).join(',');
@@ -79,6 +79,12 @@ type Handler<Input extends any[] = any[], Output = any> = (...args: Input) => Ha
 type HandlerResponse<Output = any> = {
   // biome-ignore lint/suspicious/noExplicitAny: request bodies are not validated per action yet
   body: () => Awaitable<any>;
+  /**
+   * The request body exactly as received, which `novu-signature` v2 is verified against. When it returns a value,
+   * the handler parses the JSON from it and never calls `body()`, so a fetch `Request` body is read once. Return
+   * `undefined` when the runtime has already consumed the bytes; the handler then verifies `JSON.stringify(body())`.
+   */
+  rawBody?: () => Awaitable<string | Uint8Array | undefined>;
   headers: (key: string) => Awaitable<string | null | undefined>;
   method: () => Awaitable<string>;
   queryString?: (key: string, url: URL) => Awaitable<string | null | undefined>;
@@ -107,6 +113,7 @@ export class NovuRequestHandler<Input extends any[] = any[], Output = any> {
 
   public readonly client: Client;
   private readonly hmacEnabled: boolean;
+  private readonly requireSignatureV2: boolean;
   private readonly http;
   private readonly workflows: Array<Workflow>;
   private readonly agents: Array<Agent>;
@@ -120,6 +127,7 @@ export class NovuRequestHandler<Input extends any[] = any[], Output = any> {
     this.http = initApiClient(this.client.secretKey, this.client.apiUrl);
     this.frameworkName = options.frameworkName;
     this.hmacEnabled = this.client.strictAuthentication;
+    this.requireSignatureV2 = this.client.requireSignatureV2;
     this.waitUntil = options.waitUntil;
     this.client.addAgents(this.agents);
   }
@@ -201,18 +209,11 @@ export class NovuRequestHandler<Input extends any[] = any[], Output = any> {
     const acceptHeader = (await actions.headers(HttpHeaderKeysEnum.ACCEPT)) || '';
     const streamReplies = !!actions.transformStreamResponse && acceptHeader.includes('text/event-stream');
 
-    let body: Record<string, unknown> = {};
     try {
-      if (method === HttpMethodEnum.POST) {
-        body = await actions.body();
-      }
-    } catch (error) {
-      // NO-OP - body was not provided
-    }
+      const { body, rawBody } = await readBody(actions, method);
 
-    try {
       if (action !== GetActionEnum.HEALTH_CHECK) {
-        await this.validateHmac(body, signatureHeader);
+        await this.verifySignature(signatureHeader, { method, url, body: rawBody });
       }
 
       const postActionMap = this.getPostActionMap(
@@ -226,7 +227,7 @@ export class NovuRequestHandler<Input extends any[] = any[], Output = any> {
         this.waitUntil ?? actions.waitUntil,
         streamReplies
       );
-      const getActionMap = this.getGetActionMap(workflowId, stepId);
+      const getActionMap = this.getGetActionMap();
 
       if (method === HttpMethodEnum.POST) {
         return await this.handlePostAction(action, postActionMap);
@@ -259,7 +260,7 @@ export class NovuRequestHandler<Input extends any[] = any[], Output = any> {
     streamReplies = false
   ): Record<PostActionEnum, () => Promise<IActionResponse>> {
     return {
-      [PostActionEnum.TRIGGER]: this.triggerAction({ workflowId, ...body }),
+      [PostActionEnum.TRIGGER]: this.triggerAction({ ...body, workflowId: workflowId || body.workflowId }),
       [PostActionEnum.EXECUTE]: async () => {
         const result = await this.client.executeWorkflow({
           ...body,
@@ -289,7 +290,7 @@ export class NovuRequestHandler<Input extends any[] = any[], Output = any> {
 
         // Platform events are not conversation turns: no live stream, no turn lifecycle.
         if (agentEvent === AgentEventEnum.ON_PLATFORM_EVENT) {
-          const platformEventRequest = parsePlatformEventBridgeRequest(body);
+          const platformEventRequest = parsePlatformEventBridgeRequest({ ...body, agentId });
           if (!platformEventRequest) {
             return this.createResponse(HttpStatusEnum.BAD_REQUEST, { error: 'Invalid platform event' });
           }
@@ -314,7 +315,7 @@ export class NovuRequestHandler<Input extends any[] = any[], Output = any> {
         const handlerPromise = dispatchAgentEvent({
           agent: registeredAgent,
           event: agentEvent,
-          bridge: body as AgentBridgeRequest,
+          bridge: { ...body, agentId, event: agentEvent } as AgentBridgeRequest,
           secretKey: this.client.secretKey,
           logger: this.client.logger,
           live,
@@ -385,7 +386,7 @@ export class NovuRequestHandler<Input extends any[] = any[], Output = any> {
     };
   }
 
-  private getGetActionMap(workflowId: string, stepId: string): Record<GetActionEnum, () => Promise<IActionResponse>> {
+  private getGetActionMap(): Record<GetActionEnum, () => Promise<IActionResponse>> {
     return {
       [GetActionEnum.DISCOVER]: async () => {
         const result = await this.client.discover();
@@ -394,11 +395,6 @@ export class NovuRequestHandler<Input extends any[] = any[], Output = any> {
       },
       [GetActionEnum.HEALTH_CHECK]: async () => {
         const result = await this.client.healthCheck();
-
-        return this.createResponse(HttpStatusEnum.OK, result);
-      },
-      [GetActionEnum.CODE]: async () => {
-        const result = await this.client.getCode(workflowId, stepId);
 
         return this.createResponse(HttpStatusEnum.OK, result);
       },
@@ -452,57 +448,72 @@ export class NovuRequestHandler<Input extends any[] = any[], Output = any> {
     }
   }
 
-  private async validateHmac(payload: unknown, hmacHeader: string | null): Promise<void> {
+  private async verifySignature(header: string, request: ReceivedRequest): Promise<void> {
     if (!this.hmacEnabled) return;
-    if (!hmacHeader) {
-      throw new SignatureNotFoundError();
-    }
 
-    const secretKeys = this.client.verificationSecretKeys;
-    if (secretKeys.length === 0) {
-      throw new SigningKeyNotFoundError();
-    }
+    const result = await verifyNovuSignature({
+      header,
+      secretKeys: this.client.verificationSecretKeys,
+      request,
+      requireV2: this.requireSignatureV2,
+    });
 
-    const parsed = parseSignatureHeader(hmacHeader);
-    if (parsed.v1s.length === 0 || parsed.t === undefined) {
-      throw new SignatureInvalidError();
-    }
-
-    const now = Date.now();
-    if (parsed.t < now - SIGNATURE_TIMESTAMP_TOLERANCE || parsed.t > now + SIGNATURE_TIMESTAMP_TOLERANCE) {
-      throw new SignatureExpiredError();
-    }
-
-    const signedPayload = `${parsed.t}.${JSON.stringify(payload)}`;
-    const matched = await this.signatureMatchesAnyKey(secretKeys, signedPayload, parsed.v1s);
-
-    if (!matched) {
-      throw new SignatureMismatchError();
+    if (!result.ok) {
+      throw signatureErrors[result.reason]();
     }
   }
+}
 
-  /**
-   * Compare every signature against every active key. A match on any pair is
-   * enough, which is what lets a bridge keep the new key while Novu still
-   * signs with the original key as well.
-   */
-  private async signatureMatchesAnyKey(
-    secretKeys: readonly string[],
-    signedPayload: string,
-    candidates: readonly string[]
-  ): Promise<boolean> {
-    let matched = false;
+const signatureErrors: Record<VerifyFailure, () => FrameworkError> = {
+  missing: () => new SignatureNotFoundError(),
+  'no-keys': () => new SigningKeyNotFoundError(),
+  malformed: () => new SignatureInvalidError(),
+  expired: () => new SignatureExpiredError(),
+  mismatch: () => new SignatureMismatchError(),
+  'v2-required': () => new SignatureVersionInvalidError(),
+};
 
-    for (const secretKey of secretKeys) {
-      const localHash = await createHmacSubtle(secretKey, signedPayload);
+const decoder = new TextDecoder();
 
-      for (const candidate of candidates) {
-        if (timingSafeEqual(localHash, candidate)) {
-          matched = true;
-        }
-      }
-    }
+/**
+ * A POST body as parsed JSON plus the bytes the signature covers. Without raw bytes from the adapter, those bytes are
+ * `JSON.stringify` of the parsed body, which matches what Novu signs but not other spellings of the same JSON.
+ */
+async function readBody(
+  actions: Pick<HandlerResponse, 'body' | 'rawBody'>,
+  method: string
+): Promise<{ body: Record<string, unknown>; rawBody?: string | Uint8Array }> {
+  if (method !== HttpMethodEnum.POST) return { body: {} };
 
-    return matched;
+  let rawBody: string | Uint8Array | undefined;
+  try {
+    rawBody = await actions.rawBody?.();
+  } catch {
+    // The runtime could not hand over the bytes (e.g. a middleware read the stream): fall back to `body()`.
   }
+  if (rawBody !== undefined) {
+    return { body: parseJsonObject(typeof rawBody === 'string' ? rawBody : decoder.decode(rawBody)), rawBody };
+  }
+
+  let body: Record<string, unknown> = {};
+  try {
+    body = (await actions.body()) ?? {};
+  } catch {
+    // An empty or non-JSON body is treated as `{}`.
+  }
+
+  return { body, rawBody: JSON.stringify(body) };
+}
+
+function parseJsonObject(text: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(text.replace(/^\uFEFF/, ''));
+    if (typeof parsed === 'object' && parsed !== null) {
+      return parsed;
+    }
+  } catch {
+    // An empty or non-JSON body is treated as `{}`.
+  }
+
+  return {};
 }

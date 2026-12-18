@@ -139,6 +139,8 @@ export class Client {
 
   public strictAuthentication: boolean;
 
+  public requireSignatureV2: boolean;
+
   public verbose: boolean;
 
   public logger: Logger;
@@ -149,6 +151,7 @@ export class Client {
     this.secretKey = builtOpts.secretKey;
     this.verificationSecretKeys = verificationSecretsFor(builtOpts.secretKey, builtOpts.secretKeys);
     this.strictAuthentication = builtOpts.strictAuthentication;
+    this.requireSignatureV2 = builtOpts.requireSignatureV2;
     this.verbose = builtOpts.verbose;
     this.logger = builtOpts.logger;
     this.templateEngine = createLiquidEngine();
@@ -160,6 +163,7 @@ export class Client {
       secretKey: resolveSecretKey(providedOptions?.secretKey),
       secretKeys: providedOptions?.secretKeys?.filter((key) => key.length > 0) ?? [],
       strictAuthentication: !isRuntimeInDevelopment(),
+      requireSignatureV2: process.env.NOVU_REQUIRE_SIGNATURE_V2 === 'true',
       verbose: isRuntimeInDevelopment(),
       logger: console,
     };
@@ -168,6 +172,10 @@ export class Client {
       builtConfiguration.strictAuthentication = providedOptions.strictAuthentication;
     } else if (process.env.NOVU_STRICT_AUTHENTICATION_ENABLED !== undefined) {
       builtConfiguration.strictAuthentication = process.env.NOVU_STRICT_AUTHENTICATION_ENABLED === 'true';
+    }
+
+    if (providedOptions?.requireSignatureV2 !== undefined) {
+      builtConfiguration.requireSignatureV2 = providedOptions.requireSignatureV2;
     }
 
     if (providedOptions?.verbose !== undefined) {
@@ -994,34 +1002,19 @@ export class Client {
     return event.state.find((state) => state.stepId === stepId);
   }
 
-  private getStepCode(workflowId: string, stepId: string): CodeResult {
-    const step = this.getStep(workflowId, stepId);
-
-    return {
-      code: step.resolve.toString(),
-    };
-  }
-
-  private getWorkflowCode(workflowId: string): CodeResult {
-    const workflow = this.getWorkflow(workflowId);
-
-    return {
-      code: workflow.execute.toString(),
-    };
-  }
-
+  /**
+   * @deprecated Bridges no longer serve `action=code`. Removed in the next major.
+   */
   public getCode(workflowId: string, stepId?: string): CodeResult {
-    let getCodeResult: CodeResult;
-
     if (!workflowId) {
       throw new WorkflowNotFoundError(workflowId);
-    } else if (stepId) {
-      getCodeResult = this.getStepCode(workflowId, stepId);
-    } else {
-      getCodeResult = this.getWorkflowCode(workflowId);
     }
 
-    return getCodeResult;
+    if (stepId) {
+      return { code: this.getStep(workflowId, stepId).resolve.toString() };
+    }
+
+    return { code: this.getWorkflow(workflowId).execute.toString() };
   }
 }
 function buildSteps(stateArray: State[]) {

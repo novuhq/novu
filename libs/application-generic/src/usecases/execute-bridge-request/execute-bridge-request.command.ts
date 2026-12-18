@@ -1,6 +1,5 @@
 import type { EnvironmentEntity } from '@novu/dal';
 import {
-  CodeResult,
   DiscoverOutput,
   Event,
   ExecuteOutput,
@@ -75,10 +74,8 @@ export type ExecuteBridgeRequestDto<T extends PostActionEnum | GetActionEnum> = 
   ? DiscoverOutput
   : T extends GetActionEnum.HEALTH_CHECK
     ? HealthCheck
-    : T extends GetActionEnum.CODE
-      ? CodeResult
-      : T extends PostActionEnum.EXECUTE
+    : T extends PostActionEnum.EXECUTE
+      ? ExecuteOutput
+      : T extends PostActionEnum.PREVIEW
         ? ExecuteOutput
-        : T extends PostActionEnum.PREVIEW
-          ? ExecuteOutput
-          : never;
+        : never;

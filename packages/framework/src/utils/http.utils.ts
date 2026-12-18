@@ -73,3 +73,13 @@ export const initApiClient = (secretKey: string, apiUrl: string) => {
     },
   };
 };
+
+/**
+ * The bytes a Node body parser kept on the request, e.g. `express.json({ verify })` setting `req.rawBody` or Nest's
+ * `rawBody: true`. Anything else means the bytes are gone.
+ */
+export function keptRawBody(request: object): string | Uint8Array | undefined {
+  const { rawBody } = request as { rawBody?: unknown };
+
+  return typeof rawBody === 'string' || rawBody instanceof Uint8Array ? rawBody : undefined;
+}

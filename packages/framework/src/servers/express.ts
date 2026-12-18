@@ -3,7 +3,7 @@ import { type Request, type Response } from 'express';
 
 import { NovuRequestHandler, ServeHandlerOptions } from '../handler';
 import { Either, type SupportedFrameworkName } from '../types';
-import { pipeToNodeResponse } from '../utils';
+import { keptRawBody, pipeToNodeResponse } from '../utils';
 
 /*
  * Re-export all top level exports from the main package.
@@ -34,8 +34,8 @@ export const frameworkName: SupportedFrameworkName = 'express';
  * import { serve } from "@novu/framework/express";
  * import { myWorkflow } from "./src/novu/workflows"; // Your workflows
  *
- * // Important:  ensure you add JSON middleware to process incoming JSON POST payloads.
- * app.use(express.json());
+ * // Parse JSON and keep the raw bytes, which `novu-signature` is verified against.
+ * app.use(express.json({ verify: (req, _res, buf) => Object.assign(req, { rawBody: buf }) }));
  * app.use(
  *   // Expose the middleware on our recommended path at `/api/novu`.
  *   "/api/novu",
@@ -53,6 +53,7 @@ export const serve = (options: ServeHandlerOptions): any => {
      */
     handler: (incomingRequest: Either<VercelRequest, Request>, response: Either<Response, VercelResponse>) => ({
       body: () => incomingRequest.body,
+      rawBody: () => keptRawBody(incomingRequest),
       headers: (key) => {
         const header = incomingRequest.headers[key];
 

@@ -5,7 +5,7 @@ import * as NextServer from 'next/server.js';
 
 import { NovuRequestHandler, type ServeHandlerOptions } from '../handler';
 import { type Either, type SupportedFrameworkName } from '../types';
-import { getResponse, pipeToNodeResponse } from '../utils';
+import { getResponse, keptRawBody, pipeToNodeResponse } from '../utils';
 
 /*
  * Re-export all top level exports from the main package.
@@ -136,6 +136,10 @@ export const serve = (
 
       return {
         body: () => (typeof request.json === 'function' ? request.json() : request.body),
+        rawBody: async () =>
+          typeof request.arrayBuffer === 'function'
+            ? new Uint8Array(await request.arrayBuffer())
+            : keptRawBody(request),
         waitUntil: getAfterWaitUntil(),
         headers: extractHeader,
         method: () => {

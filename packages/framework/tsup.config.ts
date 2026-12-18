@@ -30,13 +30,13 @@ const baseConfig: Options = {
   sourcemap: false,
   clean: true,
   dts: {
-    resolve: ['@novu/agent-event-protocol'],
+    resolve: ['@novu/agent-event-protocol', '@novu/bridge-signature'],
   },
   minify: true,
   minifyWhitespace: true,
   minifyIdentifiers: true,
   minifySyntax: true,
-  noExternal: ['chat', '@novu/agent-event-protocol'],
+  noExternal: ['chat', '@novu/agent-event-protocol', '@novu/bridge-signature'],
   define: {
     SDK_VERSION: `"${version}"`,
     FRAMEWORK_VERSION: `"2024-06-26"`,

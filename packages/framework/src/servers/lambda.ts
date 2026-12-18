@@ -36,6 +36,7 @@ export const serve = (options: ServeHandlerOptions) => {
     frameworkName,
     ...options,
     handler: (event: Either<APIGatewayEvent, APIGatewayProxyEventV2>) => {
+      const rawBody = event.body && event.isBase64Encoded ? Buffer.from(event.body, 'base64') : (event.body ?? '');
       const eventIsV2 = ((ev: APIGatewayEvent | APIGatewayProxyEventV2): ev is APIGatewayProxyEventV2 => {
         return (ev as APIGatewayProxyEventV2).version === '2.0';
       })(event);
@@ -55,14 +56,8 @@ export const serve = (options: ServeHandlerOptions) => {
 
           return url;
         },
-        body: () => {
-          let bodyContent = '{}';
-          if (event.body) {
-            bodyContent = event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString() : event.body;
-          }
-
-          return JSON.parse(bodyContent);
-        },
+        body: () => JSON.parse(rawBody.toString() || '{}'),
+        rawBody: () => rawBody,
         headers: (key) => event.headers[key],
         queryString: (key) => {
           return event.queryStringParameters?.[key];

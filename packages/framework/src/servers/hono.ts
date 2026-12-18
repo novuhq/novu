@@ -78,6 +78,7 @@ export const serve = (options: ServeHandlerOptions): ((c: Context) => Promise<Re
     handler: (c: Context) => {
       return {
         body: () => c.req.json(),
+        rawBody: async () => new Uint8Array(await c.req.arrayBuffer()),
         waitUntil: getExecutionCtxWaitUntil(c),
         headers: (key) => c.req.header(key),
         method: () => c.req.method,

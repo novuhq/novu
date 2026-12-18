@@ -8,5 +8,4 @@ export enum PostActionEnum {
 export enum GetActionEnum {
   DISCOVER = 'discover',
   HEALTH_CHECK = 'health-check',
-  CODE = 'code',
 }

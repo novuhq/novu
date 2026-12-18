@@ -48,6 +48,7 @@ export const serve = (
     handler: ({ request: req }: { request: Request }) => {
       return {
         body: () => req.json(),
+        rawBody: async () => new Uint8Array(await req.arrayBuffer()),
         headers: (key) => req.headers.get(key),
         method: () => req.method,
         url: () => new URL(req.url, `https://${req.headers.get('host') || ''}`),
