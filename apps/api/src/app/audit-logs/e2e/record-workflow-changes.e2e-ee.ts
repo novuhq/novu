@@ -146,6 +146,57 @@ describe('Audit log: workflows #novu-v2', () => {
     });
   });
 
+  /** A save of the workflow with these steps, in this order, each as it was saved. */
+  function saveSteps(saved: SavedWorkflow, steps: SavedStep[]) {
+    return session()
+      .testAgent.put(`/v2/workflows/${saved._id}`)
+      .send({
+        ...saved,
+        steps: steps.map((step) => ({
+          _id: step._id,
+          stepId: step.stepId,
+          name: step.name,
+          type: step.type,
+          controlValues: step.controls.values,
+        })),
+      })
+      .expect(200);
+  }
+
+  const twoSteps: NewWorkflow = {
+    steps: [
+      { name: 'In-App Step', type: StepTypeEnum.IN_APP, controlValues: { body: 'Hello' } },
+      { name: 'Email Step', type: StepTypeEnum.EMAIL, controlValues: { subject: 'Hi', body: 'Hello' } },
+    ],
+  };
+
+  it('records a save that only moves a step, as a change of the step order', async () => {
+    const saved = await createWorkflow(twoSteps);
+    const [first, second] = saved.steps;
+
+    await saveSteps(saved, [second, first]);
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+    expect(changesByField(event).stepOrder).to.deep.include({
+      before: [first.stepId, second.stepId],
+      after: [second.stepId, first.stepId],
+    });
+  });
+
+  it('records a removed step with the new step order, and keeps its type', async () => {
+    const saved = await createWorkflow(twoSteps);
+    const [kept, removed] = saved.steps;
+
+    await saveSteps(saved, [kept]);
+
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+    const changes = changesByField(event);
+    expect(changes.stepOrder).to.deep.include({ before: [kept.stepId, removed.stepId], after: [kept.stepId] });
+    expect(changes[`steps.${removed.stepId}.stepId`]).to.deep.include({ before: removed.stepId });
+    expect(changes[`steps.${removed.stepId}.stepId`]).to.not.have.property('after');
+    expect(event.details?.stepTypes).to.deep.include({ [removed.stepId]: StepTypeEnum.EMAIL });
+  });
+
   it("records a save with the settings and the steps' content it changed", async () => {
     const saved = await createWorkflow();
 
@@ -156,6 +207,10 @@ describe('Audit log: workflows #novu-v2', () => {
     const changes = changesByField(event);
     expect(changes.name).to.deep.include({ before: 'Welcome email', after: 'Welcome' });
     expect(Object.keys(changes).some((field) => field.includes('controlValues.body'))).to.equal(true);
+    // Each step's type, by the key its changes use, so the drawer can say which kind of step changed.
+    const [step] = saved.steps;
+    expect(Object.keys(changes)).to.include(`steps.${step.stepId}.controlValues.body`);
+    expect(event.details?.stepTypes).to.deep.equal({ [step.stepId]: StepTypeEnum.IN_APP });
   });
 
   it('merges saves in a row by the same member into one row', async () => {
@@ -223,6 +278,9 @@ describe('Audit log: workflows #novu-v2', () => {
     expectMemberFromDashboard(event, session());
     const subject = Object.entries(changesByField(event)).find(([field]) => field.endsWith('message.subject'));
     expect(subject?.[1]).to.deep.include({ before: 'Welcome', after: 'Welcome aboard' });
+    // The older API's step is named by the same key its changes use, with its message's type.
+    const stepKey = String(subject?.[0].split('.')[1]);
+    expect(event.details?.stepTypes).to.deep.equal({ [stepKey]: StepTypeEnum.EMAIL });
   });
 
   it('records a deleted workflow', async () => {
