@@ -1,4 +1,5 @@
 import { AuditEventEntity, AuditEventRepository } from '@novu/dal';
+import { netChangeOf } from '@novu/ee-audit-logs';
 import {
   ApiServiceLevelEnum,
   AuditActionEnum,
@@ -79,7 +80,9 @@ export function expectMemberFromDashboard(event: AuditEventEntity, session: User
   expect(event.source).to.equal(AuditSourceEnum.DASHBOARD);
 }
 
-/** The changed fields of an update, by their path. */
+/** The changed fields of an update, by their path; for a run of saves, its net change, as the read API shows it. */
 export function changesByField(event: AuditEventEntity): Record<string, unknown> {
-  return Object.fromEntries(event.changes.map((change) => [change.field, change]));
+  const changes = event.saves?.length ? netChangeOf(event.saves) : event.changes;
+
+  return Object.fromEntries(changes.map((change) => [change.field, change]));
 }

@@ -341,7 +341,13 @@ export interface IAuditEventChange {
   before?: unknown;
   after?: unknown;
   secret?: true;
+  /** A value longer than 4,000 characters is cut to them. */
   truncated?: true;
+  /**
+   * The save changed more than its values can hold (128 KB), so this field keeps only its name: it changed, and the
+   * values are not kept.
+   */
+  omitted?: true;
 }
 
 /** How long an audit event is kept. A merged update counts from its last save. */
@@ -355,13 +361,26 @@ export const AUDIT_EVENT_RETENTION_MONTHS = 12;
 export const AUDIT_CLI_USER_AGENT_PREFIX = 'novu-cli/';
 export const AUDIT_MCP_USER_AGENT_PREFIX = 'novu-mcp/';
 
-/** A run of one actor's saves to one workflow, shown in the audit log as one merged update. */
+/**
+ * A run of one actor's saves to one workflow, through one source and from one IP address, shown in the audit log as
+ * one merged update. A row holds at most 50 saves or 1 MB of them; the next save starts a new row.
+ */
 export interface IAuditEventRun {
   id: string;
   /** How many saves the run has had so far. */
   saves: number;
   firstSaveAt: string;
   lastSaveAt: string;
+}
+
+/** One save of a merged update: an audit event of its own, kept inside the row with its own changes. */
+export interface IAuditEventSave {
+  /** The save's own id, which its audit webhook carries; `GET /v2/audit-logs/:eventId` finds this row by it. */
+  id: string;
+  occurredAt: string;
+  changes: IAuditEventChange[];
+  ip?: string;
+  userAgent?: string;
 }
 
 /**
@@ -371,7 +390,7 @@ export interface IAuditEventRun {
 export interface IAuditEventSummary {
   id: string;
   action: AuditActionEnum;
-  /** When the change happened; for a merged update, its last save. */
+  /** When the change happened; for a merged update, its first save, which stays its place in the log. */
   occurredAt: string;
   organizationId: string;
   /** The environment the change was made in, named as it was then; `null` for organization-wide events. */
@@ -393,15 +412,22 @@ export interface IAuditEventSummary {
 
 /**
  * One audit event, whole, as `GET /v2/audit-logs/:eventId` returns it and an audit webhook carries it. A merged update
- * stands for its run: `occurredAt` is its last save and `changes` the run's net change. Each save of a run is sent as an
- * audit webhook of its own, with its own id and changes and the run it belongs to.
+ * stands for its run: `occurredAt` is its first save, `changes` the run's net change and `saves` each save. Each save
+ * is also sent as an audit webhook of its own, right away, with its own id and changes and the run it belongs to; that
+ * id reads back the merged update that holds it.
  */
 export interface IAuditEvent extends IAuditEventSummary {
   /**
-   * What changed. For a merged update, the net change across the run's saves; if two saves overlap, the final value can
-   * lag, so read the resource itself for its current state.
+   * What changed. For a merged update, the net change across the run's saves: each field as it was before the first
+   * save and as it is after the last. A field that ends where it started drops out, though each save still shows it.
+   * Saves that overlap can each start from the same value, so read the resource itself for its current state.
    */
   changes: IAuditEventChange[];
+  /**
+   * For a merged update, each of its saves, in the order they were made. Merged updates recorded before saves were
+   * kept have only their net change.
+   */
+  saves?: IAuditEventSave[];
 }
 
 /** A page of the audit log, newest first. Each row is a summary, without its changes. */

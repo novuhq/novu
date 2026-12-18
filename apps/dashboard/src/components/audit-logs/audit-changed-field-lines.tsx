@@ -15,7 +15,9 @@ import {
   type ChangedFieldRow,
   type ChangeValueText,
   changedFieldGroupsOf,
+  partsShownOf,
 } from './audit-changed-fields';
+import { MoreItems } from './audit-show-more';
 
 const GROUP_ICONS: Record<ChangedFieldGroup['kind'], IconType> = {
   workflow: RiInformationLine,
@@ -35,14 +37,18 @@ const CHIP_TONE: Record<Side, string> = {
 
 /**
  * What changed, field by field. A workflow's changes come in parts (the workflow, each step, preferences, the payload
- * schema), each one folding away; any other event's changes are one plain list.
+ * schema), each one folding away, and two of them show before "Show N more"; any other event's changes are one plain
+ * list.
  */
 export function AuditChangedFieldLines({
   changes,
   event,
+  showAllParts = false,
 }: {
   changes: IAuditEventChange[];
   event: Pick<IAuditEvent, 'resource' | 'details'>;
+  /** A save shows all its parts: the Saves section has the one "Show more" for all of them. */
+  showAllParts?: boolean;
 }) {
   const groups = useMemo(() => changedFieldGroupsOf(changes, event), [changes, event]);
   const hasParts = groups.length > 1 || groups[0]?.kind === 'step';
@@ -51,12 +57,30 @@ export function AuditChangedFieldLines({
     return <ChangedFieldRows rows={groups[0]?.rows ?? []} />;
   }
 
+  const { shown, rest, restFields } = partsShownOf(groups, showAllParts);
+
   return (
     <div className="flex flex-col">
       {/* The first part shows its changes; the others fold to their name and count until opened. */}
-      {groups.map((group, index) => (
+      {shown.map((group, index) => (
         <ChangedFieldPart key={group.key} group={group} isFirst={index === 0} defaultOpen={index === 0} />
       ))}
+      {rest.length > 0 && (
+        <MoreItems
+          label={
+            <>
+              Show {rest.length} more{' '}
+              <span className="text-text-soft">
+                · {restFields} {restFields === 1 ? 'field' : 'fields'}
+              </span>
+            </>
+          }
+        >
+          {rest.map((group) => (
+            <ChangedFieldPart key={group.key} group={group} isFirst={false} defaultOpen={false} />
+          ))}
+        </MoreItems>
+      )}
     </div>
   );
 }
@@ -112,15 +136,17 @@ function ChangedFieldPart({
         )}
         <span className="text-text-soft text-paragraph-xs ml-auto shrink-0 tabular-nums">{group.rows.length}</span>
       </button>
-      {/* Folds by its own height, so the parts below slide up rather than jump. */}
+      {/* Folds by its own height, so the parts below slide up rather than jump. The grid clips the lines, not their
+          row: mid-animation Chrome sizes the row shorter than the grid, and clipping at the row would show an empty
+          band above the next part. */}
       <div
         className={cn(
-          'grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none',
+          'grid overflow-hidden transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none',
           isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
         )}
       >
         {/* A folded part takes no focus and is hidden from screen readers, as if it weren't there. */}
-        <div id={regionId} className="min-h-0 overflow-hidden" inert={!isOpen}>
+        <div id={regionId} className="min-h-0" inert={!isOpen}>
           <ChangedFieldRows rows={group.rows} />
         </div>
       </div>
@@ -139,7 +165,8 @@ function ChangedFieldRows({ rows }: { rows: ChangedFieldRow[] }) {
 }
 
 function ChangedFieldRowView({ row }: { row: ChangedFieldRow }) {
-  const isStacked = !row.isSecret && (isLongValue(row.before) || isLongValue(row.after));
+  const hasValues = !row.isSecret && !row.isOmitted;
+  const isStacked = hasValues && (isLongValue(row.before) || isLongValue(row.after));
 
   return (
     <li className="grid min-h-9 grid-cols-[148px_minmax(0,1fr)] items-baseline gap-x-3 py-2 pl-3.5 pr-3">
@@ -148,7 +175,8 @@ function ChangedFieldRowView({ row }: { row: ChangedFieldRow }) {
       </span>
       <div className="min-w-0">
         {row.isSecret && <SecretChanged />}
-        {!row.isSecret && !isStacked && <InlineChange row={row} />}
+        {row.isOmitted && <OmittedChange />}
+        {hasValues && !isStacked && <InlineChange row={row} />}
         {isStacked && <StackedChange row={row} />}
       </div>
     </li>
@@ -178,6 +206,15 @@ function SecretChanged() {
       <RiLockLine aria-hidden className="text-text-soft size-3.5 shrink-0" />
       changed
       <span className="text-text-soft">· values are never kept</span>
+    </span>
+  );
+}
+
+/** A field a save kept only by name: the save changed more than its values can hold. */
+function OmittedChange() {
+  return (
+    <span className="text-text-sub text-paragraph-xs">
+      changed <span className="text-text-soft">· values not kept, the save was too large</span>
     </span>
   );
 }
@@ -278,6 +315,7 @@ function ValueBlock({ value, side }: { value: ChangeValueText; side: Side }) {
   );
 }
 
+/** A change whose long value the log cut, as every value past 4,000 characters is. */
 function CutMark() {
   return (
     <span className="text-text-soft text-paragraph-xs font-sans" title="The log keeps only the start of a long value.">

@@ -5,6 +5,7 @@ import {
   AuditActorTypeEnum,
   AuditResourceTypeEnum,
   AuditSourceEnum,
+  type IAuditEvent,
   StepTypeEnum,
   WorkflowCreationSourceEnum,
 } from '@novu/shared';
@@ -25,7 +26,10 @@ type SavedStep = { _id: string; stepId: string; name: string; type: string; cont
 type SavedWorkflow = { _id: string; steps: SavedStep[] };
 type WorkflowChanges = { name?: string; description?: string; active?: boolean };
 type StepChanges = { controlValues?: Record<string, string> };
-type NewWorkflow = { steps?: Array<{ name: string; type: StepTypeEnum; controlValues: Record<string, string> }> };
+type NewWorkflow = {
+  steps?: Array<{ name: string; type: StepTypeEnum; controlValues: Record<string, string> }>;
+  tags?: string[];
+};
 
 const WORKFLOW_ACTIONS = [
   AuditActionEnum.WORKFLOW_CREATED,
@@ -221,6 +225,108 @@ describe('Audit log: workflows #novu-v2', () => {
 
     const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
     expect(event.run?.saves).to.equal(2);
+    expect(event.saves).to.have.length(2);
+  });
+
+  describe('a merged update', () => {
+    /** One save as an API client sends it, from `ip` when given. */
+    function patchWorkflow(saved: SavedWorkflow, body: Record<string, unknown>, ip?: string) {
+      const request = session().testAgent.patch(`/v2/workflows/${saved._id}`);
+
+      return (ip ? request.set('CF-Connecting-IP', ip).set('X-Forwarded-For', ip) : request).send(body).expect(200);
+    }
+
+    async function readEvent(eventId: string): Promise<IAuditEvent> {
+      const { body } = await session().testAgent.get(`/v2/audit-logs/${eventId}`).expect(200);
+
+      return body.data;
+    }
+
+    it('keeps each save, so a change undone inside the run still shows, and stays at its first save', async () => {
+      const saved = await createWorkflow({ tags: ['team-a'] });
+
+      await patchWorkflow(saved, { tags: ['EVIL-INTERMEDIATE'] });
+      await patchWorkflow(saved, { tags: ['team-a'], name: 'Welcome' });
+
+      const row = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+      const event = await readEvent(row._id);
+
+      expect(event.saves).to.have.length(2);
+      expect(event.saves?.[0].changes).to.deep.equal([
+        { field: 'tags', before: ['team-a'], after: ['EVIL-INTERMEDIATE'] },
+      ]);
+      expect(event.saves?.[1].changes).to.deep.include({
+        field: 'tags',
+        before: ['EVIL-INTERMEDIATE'],
+        after: ['team-a'],
+      });
+      // The tags ended where they started, so only the name is a net change; the saves still show the tags.
+      expect(event.changes).to.deep.equal([{ field: 'name', before: 'Welcome email', after: 'Welcome' }]);
+      expect(event.occurredAt).to.equal(event.saves?.[0].occurredAt);
+      expect(event.run?.firstSaveAt).to.equal(event.saves?.[0].occurredAt);
+      expect(event.run?.lastSaveAt).to.equal(event.saves?.[1].occurredAt);
+    });
+
+    it('finds the merged update that holds a save by the id its audit webhook carries', async () => {
+      const saved = await createWorkflow();
+
+      await patchWorkflow(saved, { description: 'First' });
+      await patchWorkflow(saved, { description: 'Second' });
+
+      const row = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+      const second = row.saves?.[1];
+      const event = await readEvent(String(second?.id));
+
+      expect(event.id).to.equal(String(row._id));
+      expect(event.saves?.map((save) => save.id)).to.deep.equal(row.saves?.map((save) => save.id));
+      expect(event.saves?.[1].changes).to.deep.equal([{ field: 'description', before: 'First', after: 'Second' }]);
+    });
+
+    it('puts saves sent at the same moment into one row, each once, with its own values', async () => {
+      const saved = await createWorkflow();
+
+      await patchWorkflow(saved, { description: 'desc v2' });
+      await Promise.all(
+        Array.from({ length: 10 }, (_, index) => patchWorkflow(saved, { description: `burst-${index}` }))
+      );
+
+      const row = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
+      const afters = row.saves?.map((save) => save.changes.find((change) => change.field === 'description')?.after);
+
+      expect(row.run?.saves).to.equal(11);
+      expect(row.saves).to.have.length(11);
+      expect(new Set(row.saves?.map((save) => save.id)).size).to.equal(11);
+      expect(afters?.[0]).to.equal('desc v2');
+      expect([...(afters ?? [])].slice(1).sort()).to.deep.equal(
+        Array.from({ length: 10 }, (_, index) => `burst-${index}`).sort()
+      );
+    });
+
+    it('starts a new row for a save from another IP address', async () => {
+      const saved = await createWorkflow();
+
+      await patchWorkflow(saved, { description: 'From the office' }, '198.51.100.7');
+      await patchWorkflow(saved, { description: 'From home' }, '203.0.113.9');
+
+      const rows = await findAuditEvents(session(), AuditActionEnum.WORKFLOW_UPDATED);
+
+      expect(rows.map((row) => row.ip).sort()).to.deep.equal(['198.51.100.7', '203.0.113.9']);
+      expect(rows.every((row) => row.run?.saves === 1)).to.equal(true);
+    });
+
+    it('starts a new row once a row holds 50 saves, keeping every save', async () => {
+      const saved = await createWorkflow();
+
+      for (let index = 0; index < 51; index += 1) {
+        await patchWorkflow(saved, { description: `Save ${index}` });
+      }
+
+      const rows = await findAuditEvents(session(), AuditActionEnum.WORKFLOW_UPDATED);
+      const counts = rows.map((row) => row.saves?.length).sort((a = 0, b = 0) => b - a);
+
+      expect(counts).to.deep.equal([50, 1]);
+      expect(rows.map((row) => row.run?.saves).sort((a = 0, b = 0) => b - a)).to.deep.equal([50, 1]);
+    });
   });
 
   it('records turning a workflow off as a status change, without an update', async () => {
