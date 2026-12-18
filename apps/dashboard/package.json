@@ -13,6 +13,7 @@
     "dev": "pnpm start",
     "build": "NODE_OPTIONS='--max-old-space-size=8192' vite build",
     "docker:build": "docker buildx build --load -f ./dockerfile -t novu-dashboard ./../.. $DOCKER_BUILD_ARGUMENTS",
+    "docker:build:community": "docker buildx build --load -f ./dockerfile.community -t novu-dashboard ./../.. $DOCKER_BUILD_ARGUMENTS",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
     "format": "biome format .",
