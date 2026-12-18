@@ -638,8 +638,13 @@ export function IntegrationSettings({
   const hasSavedSecret = providerCredentials.some((credential) =>
     isMaskedSecret(integration?.credentials?.[credential.key as keyof IIntegration['credentials']])
   );
+  // A replacement in progress keeps its Cancel and Verify when another authentication method changes the fields shown.
   const canReplaceCredentials =
-    mode === 'update' && !!integration && !isToolWebhookProvider && !isReadOnly && hasSavedSecret;
+    mode === 'update' &&
+    !!integration &&
+    !isToolWebhookProvider &&
+    !isReadOnly &&
+    (hasSavedSecret || isReplacingCredentials);
   const credentialPaths = providerCredentials.map((credential) => `credentials.${credential.key}` as const);
   const integrationEnvironment = environments?.find((env) => env._id === integration?._environmentId);
   const canVerifyCredentials = !!integration && !!integrationEnvironment && canVerifyIntegration(integration);
