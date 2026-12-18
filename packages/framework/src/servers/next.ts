@@ -136,7 +136,10 @@ export const serve = (
 
       return {
         body: () => (typeof request.json === 'function' ? request.json() : request.body),
-        rawBody: () => (typeof request.text === 'function' ? request.text() : keptRawBody(request)),
+        rawBody: async () =>
+          typeof request.arrayBuffer === 'function'
+            ? new Uint8Array(await request.arrayBuffer())
+            : keptRawBody(request),
         waitUntil: getAfterWaitUntil(),
         headers: extractHeader,
         method: () => {

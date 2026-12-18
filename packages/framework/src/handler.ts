@@ -507,7 +507,7 @@ async function readBody(
 
 function parseJsonObject(text: string): Record<string, unknown> {
   try {
-    const parsed = JSON.parse(text);
+    const parsed = JSON.parse(text.replace(/^\uFEFF/, ''));
     if (typeof parsed === 'object' && parsed !== null) {
       return parsed;
     }

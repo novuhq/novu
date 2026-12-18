@@ -1,6 +1,8 @@
 import { NOVU_SIGNATURE_HEADER, type VerifyFailure, verifyNovuSignature } from '@novu/bridge-signature';
 import type { AgentBridgeRequest } from './types.js';
 
+const decoder = new TextDecoder();
+
 /** Why a bridge request was refused with 401. `agent-mismatch`: Novu signed it for another agent. */
 export type RefusalReason = VerifyFailure | 'agent-mismatch';
 
@@ -15,8 +17,9 @@ interface SignatureOptions {
 }
 
 /**
- * Verifies `novu-signature` over the method, URL and *raw* body, then parses the `AgentBridgeRequest`. The body is
- * read once with `request.text()`: the signature covers those exact bytes.
+ * Verifies `novu-signature` over the method, URL and *raw* body bytes, then parses the `AgentBridgeRequest`. The body
+ * is read once with `request.arrayBuffer()`: `text()` would drop a leading BOM, so the hash wouldn't cover the exact
+ * bytes.
  *
  * Every agent in an environment shares the secret, so a valid signature alone does not say the request is for this
  * agent. The signed `agentId` query param (v2) and the body's `agentId` (v1 signs only the body) must both name it.
@@ -29,7 +32,7 @@ export class WebhookHandler {
   ) {}
 
   async parseAndVerify(request: Request): Promise<ParseResult> {
-    const rawBody = await request.text();
+    const rawBody = new Uint8Array(await request.arrayBuffer());
     const url = new URL(request.url);
     const verified = await verifyNovuSignature({
       header: request.headers.get(NOVU_SIGNATURE_HEADER),
@@ -49,7 +52,7 @@ export class WebhookHandler {
 
     let parsed: AgentBridgeRequest;
     try {
-      parsed = JSON.parse(rawBody) as AgentBridgeRequest;
+      parsed = JSON.parse(decoder.decode(rawBody)) as AgentBridgeRequest;
     } catch {
       return { request: null, status: 400 };
     }
