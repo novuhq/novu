@@ -48,7 +48,7 @@ export const serve = (
       return {
         method: () => reqMethod || event.request.method || '',
         body: () => event.request.json(),
-        rawBody: () => event.request.text(),
+        rawBody: async () => new Uint8Array(await event.request.arrayBuffer()),
         headers: (key) => event.request.headers.get(key),
         url: () => {
           const protocol =
