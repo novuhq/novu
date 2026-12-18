@@ -19,7 +19,8 @@ import {
   isBridgeConnectMode,
 } from './commands/connect/types';
 import { CloudRegionEnum } from './commands/dev/enums';
-import { IInitCommandOptions, init } from './commands/init';
+import { init } from './commands/init';
+import { type InitModeOptions, resolveInitMode, setupCommand } from './commands/setup';
 import { stepPublish } from './commands/step';
 import { sync } from './commands/sync';
 import { pullTranslations, pushTranslations } from './commands/translations';
@@ -263,6 +264,7 @@ program
   )
   .addHelpText('after', CONNECT_HELP_TEXT)
   .showHelpAfterError('(run `novu connect --help` for the non-interactive contract and examples)')
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: existing connect option handling is outside this change
   .action(async (positionalPrompt: string | undefined, options: ConnectCommandInput) => {
     analytics.track({
       identity: {
@@ -359,14 +361,42 @@ program
 
 program
   .command('init')
-  .description(`Create a new Novu application`)
+  .description(
+    'Create a new Novu application (--framework, the default), or sign a coding agent in for onboarding (--onboarding)'
+  )
+  .option('--framework', 'Create a new Novu application from a template (the default mode)')
+  .option(
+    '--onboarding',
+    'Sign a coding agent in for onboarding: prints a link the user approves in the Novu dashboard, then waits for it'
+  )
   .option(
     '-s, --secret-key <secret-key>',
-    `The Novu development environment Secret Key. Note that your Novu app won't work outside of local mode without it.`
+    `With --framework: the Novu development environment Secret Key. Note that your Novu app won't work outside of local mode without it.`
   )
   .option('-a, --api-url <url>', 'The Novu Cloud API URL', 'https://api.novu.co')
-  .option('-t, --template <name>', 'The template to use (notifications or chat-sdk)')
-  .action(async (options: IInitCommandOptions) => {
+  .option('-t, --template <name>', 'With --framework: the template to use (notifications or chat-sdk)')
+  .option('--dashboard-url <url>', 'With --onboarding: override the Novu dashboard URL (default follows --region)')
+  .option(
+    '--region <region>',
+    `With --onboarding: Novu region (${Object.values(CloudRegionEnum).join(' | ')})`,
+    CloudRegionEnum.US
+  )
+  .action(async (options: InitModeOptions, command: Command) => {
+    const mode = resolveInitMode(options);
+    if ('error' in mode) {
+      console.error(`Novu init failed: ${mode.error}`);
+      process.exit(1);
+    }
+
+    if (mode.name === 'onboarding') {
+      // `--api-url` has a default for the framework mode; here an unset one follows `--region` instead.
+      const apiUrl = command.getOptionValueSource('apiUrl') === 'default' ? undefined : options.apiUrl;
+
+      await setupCommand({ region: options.region, apiUrl, dashboardUrl: options.dashboardUrl }, config);
+
+      return;
+    }
+
     return await init(options, anonymousId);
   });
 
