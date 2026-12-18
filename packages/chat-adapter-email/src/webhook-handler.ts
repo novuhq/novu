@@ -1,6 +1,8 @@
 import { NOVU_SIGNATURE_HEADER, verifyNovuSignature } from '@novu/bridge-signature';
 import type { EmailWebhookPayload } from './types.js';
 
+const decoder = new TextDecoder();
+
 interface VerifyResult {
   payload: EmailWebhookPayload | null;
   status: number;
@@ -10,7 +12,7 @@ export class WebhookHandler {
   constructor(private readonly signingSecret: string) {}
 
   async parseAndVerify(request: Request): Promise<VerifyResult> {
-    const body = await request.text();
+    const body = new Uint8Array(await request.arrayBuffer());
     const verified = await verifyNovuSignature({
       header: request.headers.get(NOVU_SIGNATURE_HEADER),
       secretKeys: [this.signingSecret],
@@ -21,7 +23,7 @@ export class WebhookHandler {
     }
 
     try {
-      const payload = JSON.parse(body) as EmailWebhookPayload;
+      const payload = JSON.parse(decoder.decode(body)) as EmailWebhookPayload;
       if (!payload.messageId || !payload.from?.address) {
         return { status: 400, payload: null };
       }
