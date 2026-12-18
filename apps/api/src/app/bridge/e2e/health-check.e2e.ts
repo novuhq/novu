@@ -23,7 +23,7 @@ describe('Bridge Health Check #novu-v2', async () => {
     });
     const port = await getPort();
     bridgeServer = new TestBridgeServer(port);
-    await bridgeServer.start({ workflows: [healthCheckWorkflow] });
+    await bridgeServer.start({ workflows: [healthCheckWorkflow], secretKey: session.apiKey });
   });
 
   after(async () => {

@@ -47,7 +47,7 @@ describe('Stateless Bridge - /bridge/stateless/* (POST) #novu-v2', () => {
     await session.initialize();
     const port = await getPort();
     bridgeServer = new TestBridgeServer(port);
-    await bridgeServer.start({ workflows: [testWorkflow] });
+    await bridgeServer.start({ workflows: [testWorkflow], secretKey: session.apiKey });
   });
 
   afterEach(async () => {

@@ -17,9 +17,7 @@
  *   `UserSession`). The bridge SDK uses it as `Authorization: ApiKey ...` when
  *   calling back into `/v1/agents/:id/reply`, so it must match the test
  *   environment's API key for the reply to authenticate.
- * - `strictAuthentication: false` mirrors the existing `TestBridgeServer` and
- *   `mock-agent-handler` posture so we don't have to forge HMAC signatures from
- *   the bridge side too.
+ * - The bridge verifies `novu-signature` v2 like a production bridge, so every agent turn proves Novu signs it.
  */
 
 import http from 'node:http';
@@ -53,7 +51,8 @@ export async function startBridgeServer(opts: {
       agents: [novuAgent],
       client: new Client({
         secretKey: opts.secretKey,
-        strictAuthentication: false,
+        strictAuthentication: true,
+        requireSignatureV2: true,
       }),
     })
   );

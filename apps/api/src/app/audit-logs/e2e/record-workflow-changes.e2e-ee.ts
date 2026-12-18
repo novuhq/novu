@@ -379,7 +379,7 @@ describe('Audit log: workflows #novu-v2', () => {
     async function syncCode(workflows: ReturnType<typeof emailWorkflow>[]) {
       await bridgeServer?.stop();
       bridgeServer = new TestBridgeServer(await getPort());
-      await bridgeServer.start({ workflows });
+      await bridgeServer.start({ workflows, secretKey: session().apiKey });
       await session().testAgent.post('/v1/bridge/sync').send({ bridgeUrl: bridgeServer.serverPath }).expect(201);
     }
 
