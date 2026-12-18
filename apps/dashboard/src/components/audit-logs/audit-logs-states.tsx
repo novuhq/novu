@@ -196,6 +196,39 @@ export function AuditLogsNoMatchState({ tag, onClear }: { tag?: string; onClear:
   );
 }
 
+/** The API doesn't take one of the filters, such as an old link's value it no longer knows. */
+export function AuditLogsInvalidFilterState({ onClear }: { onClear: () => void }) {
+  return (
+    <StateLayout
+      variant="no-match"
+      title="This link has a filter we don’t recognize"
+      description="Clear the filters to see the audit log, then set them again."
+      action={
+        <Button variant="secondary" mode="outline" size="2xs" className={STATE_BUTTON} onClick={onClear}>
+          Clear filters
+        </Button>
+      }
+    />
+  );
+}
+
+/** The IP filter holds something no IP address can match, so the log isn't asked. */
+export function AuditLogsInvalidIpState({ ip, onClear }: { ip: string; onClear: () => void }) {
+  return (
+    <StateLayout
+      variant="no-match"
+      tag={ip}
+      title="Not a valid IP address"
+      description="Enter an IP address, or part of one, such as 74. or 2001:db8."
+      action={
+        <Button variant="secondary" mode="outline" size="2xs" className={STATE_BUTTON} onClick={onClear}>
+          Clear filters
+        </Button>
+      }
+    />
+  );
+}
+
 export function AuditLogsErrorState({ onRetry }: { onRetry: () => void }) {
   return (
     <StateLayout
