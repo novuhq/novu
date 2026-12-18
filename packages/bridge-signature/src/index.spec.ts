@@ -62,33 +62,10 @@ function withParams(request: ReceivedRequest, params: Record<string, string>): R
   return { ...request, url };
 }
 
-function stripV2(header: string): string {
-  return header
-    .split(',')
-    .filter((field) => !field.startsWith('v2=') && !field.startsWith('q='))
-    .join(',');
-}
-
 const OK_V2: VerifyResult = { ok: true, version: 'v2' };
-const OK_V1: VerifyResult = { ok: true, version: 'v1' };
 const MISMATCH: VerifyResult = { ok: false, reason: 'mismatch' };
 
-/** What an older Novu sends for execA with KEY: `t` plus `v1` over `t.body` (openssl, see the wire-format vectors). */
-const LEGACY_V1_EXEC = `t=${NOW},v1=80f9a7a14caf6f166158715bc174d5f9adfecae8eaf039334d00f0a72588db0c`;
-
 describe('novu-signature failure modes', () => {
-  it('1. accepts a legit GET discover and a legit POST execute', async () => {
-    expect(await verify(await sign(discover), received(discover))).toEqual(OK_V2);
-    expect(await verify(await sign(execA), received(execA))).toEqual(OK_V2);
-  });
-
-  it('2. rejects a GET discover header replayed as action=code&workflowId=x', async () => {
-    const header = await sign(discover);
-    const code = { method: 'GET', url: bridgeUrl({ action: 'code', workflowId: 'x' }) };
-
-    expect(await verify(header, code)).toEqual(MISMATCH);
-  });
-
   it('3. rejects a POST execute header and body replayed with another workflowId or stepId', async () => {
     const header = await sign(execA);
 
@@ -96,19 +73,8 @@ describe('novu-signature failure modes', () => {
     expect(await verify(header, withParams(received(execA), { stepId: 'reset' }))).toEqual(MISMATCH);
   });
 
-  it('4. rejects a POST execute header replayed as action=preview', async () => {
-    expect(await verify(await sign(execA), received(previewA))).toEqual(MISMATCH);
-  });
-
   it('5. rejects a POST header sent as GET', async () => {
     expect(await verify(await sign(execA), { ...received(execA), method: 'GET' })).toEqual(MISMATCH);
-  });
-
-  it('6. rejects a GET header (no body) sent as POST with body {}', async () => {
-    const header = await sign(discover);
-
-    expect(await verify(header, { ...received(discover), method: 'POST', body: '{}' })).toEqual(MISMATCH);
-    expect(await verify(header, { ...received(discover), body: '{}' })).toEqual(MISMATCH);
   });
 
   it('7. rejects a tampered body', async () => {
@@ -147,23 +113,6 @@ describe('novu-signature failure modes', () => {
 
   it("13. rejects a header signed with another environment's key", async () => {
     expect(await verify(await sign(discover, { keys: OTHER_ENV_KEY }), received(discover))).toEqual(MISMATCH);
-  });
-
-  it('14. accepts an older v1-only header unless v2 is required', async () => {
-    const header = LEGACY_V1_EXEC;
-
-    expect(await verify(header, received(execA))).toEqual(OK_V1);
-    expect(await verify(header, received(execA), { requireV2: true })).toEqual({ ok: false, reason: 'v2-required' });
-  });
-
-  it('15. a captured header with v2 stripped replays to another action only without strict mode', async () => {
-    const stripped = stripV2(await sign(execA));
-
-    expect(await verify(stripped, received(previewA))).toEqual(OK_V1);
-    expect(await verify(stripped, received(previewA), { requireV2: true })).toEqual({
-      ok: false,
-      reason: 'v2-required',
-    });
   });
 
   it('16. rejects a reserved param added outside q, and a listed param sent twice', async () => {

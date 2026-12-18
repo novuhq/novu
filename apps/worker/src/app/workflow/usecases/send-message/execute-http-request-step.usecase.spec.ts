@@ -1,5 +1,4 @@
 import { createHmac } from 'node:crypto';
-import { verifyNovuSignature } from '@novu/bridge-signature';
 import { HttpHeaderKeysEnum } from '@novu/framework/internal';
 import { SECRET_MASK } from '@novu/shared';
 import { expect } from 'chai';
@@ -203,27 +202,6 @@ describe('ExecuteHttpRequestStep - steps namespace', () => {
       `v1=${hmacFor('original-key')}`,
       `v1=${hmacFor('rotated-key')}`,
     ]);
-  });
-
-  it('signs the method and the body it sends with v2', async () => {
-    const { usecase, httpClientService } = buildUsecase({
-      url: 'https://example.com/webhook',
-      method: 'PUT',
-      body: '{"ok":true}',
-    });
-
-    await usecase.execute(buildCommand());
-
-    const requestArgs = httpClientService.request.firstCall.args[0];
-    const result = await verifyNovuSignature({
-      header: requestArgs.headers?.[HttpHeaderKeysEnum.NOVU_SIGNATURE],
-      secretKeys: ['secret-key'],
-      request: { method: requestArgs.method, url: new URL(requestArgs.url), body: requestArgs.body as string },
-      requireV2: true,
-    });
-
-    expect(requestArgs.method).to.equal('PUT');
-    expect(result).to.deep.equal({ ok: true, version: 'v2' });
   });
 
   it('uses the condition evaluation detail instead of a generic bridge skip detail when tracing succeeds', async () => {

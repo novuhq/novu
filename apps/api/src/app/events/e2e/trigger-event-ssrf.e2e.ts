@@ -135,7 +135,7 @@ describe('Trigger Event SSRF protection - /v1/events/trigger (POST) #novu-v2', (
     const port = await getPort();
     const bridgeServer = new TestBridgeServer(port);
     try {
-      await bridgeServer.start({ workflows: [] });
+      await bridgeServer.start({ workflows: [], secretKey: session.apiKey });
 
       const result = await trigger(`${bridgeServer.serverPath}/novu`);
 
