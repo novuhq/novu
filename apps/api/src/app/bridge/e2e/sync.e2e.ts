@@ -1042,7 +1042,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
   it('should return the agents the bridge serves next to the synced workflows', async () => {
     await bridgeServer.start({
       workflows: [
-        workflow('agent-digest', async ({ step, secretKey: session.apiKey }) => {
+        workflow('agent-digest', async ({ step }) => {
           await step.email('send-email', () => ({ subject: 'Digest', body: 'Body' }));
         }),
       ],
@@ -1050,6 +1050,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
         agent('support-bot', { onMessage: async () => {} }),
         agent('billing-bot', { onMessage: async () => {} }),
       ],
+      secretKey: session.apiKey,
     });
 
     const result = await session.testAgent.post(`/v1/bridge/sync`).send({ bridgeUrl: bridgeServer.serverPath });
