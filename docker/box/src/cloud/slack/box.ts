@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { BRIDGE_URL } from '../../shared/bridge.ts';
+import { BRIDGE_AGENTS } from '../../shared/bridge.ts';
 import { decode, type Phase } from '../../shared/contracts.ts';
 import { messageOf } from '../../shared/errors.ts';
 import { boxOfOrigin } from '../../shared/names.ts';
@@ -11,15 +11,9 @@ const BAKED = '/data/.baked.json';
 const API_KEY = '/data/bridge/secret-key';
 const WithIds = z.object({ data: z.array(z.object({ identifier: z.string(), _id: z.string() })) });
 const Agents = z.object({
-  data: z.array(
-    z.object({
-      identifier: z.string(),
-      _id: z.string(),
-      runtime: z.string().optional(),
-      bridgeUrl: z.string().nullish(),
-    })
-  ),
+  data: z.array(z.object({ identifier: z.string(), _id: z.string(), runtime: z.string().optional() })),
 });
+const Served = z.array(z.string());
 const Connections = z.object({ data: z.array(z.object({ identifier: z.string() })) });
 
 export interface SlackBox {
@@ -73,11 +67,17 @@ export async function connectSlack(box: SlackBox): Promise<void> {
   if (!origin || !key) return;
   box.apiKey = key;
   const name = boxOfOrigin(origin);
-  const all = await list(box, origin, '/v1/agents?limit=50', Agents);
-  // The bridge agents are the ones syncBridge pointed at the box bridge.
-  if (!all.some((agent) => agent.bridgeUrl === BRIDGE_URL)) return;
+  // What the bridge served at its last sync: an agent removed from the bridge keeps its bridgeUrl in the API.
+  const served = decode(
+    Served,
+    await box.output(['sh', '-c', `cat ${BRIDGE_AGENTS} 2>/dev/null || echo []`], 'reading the served agents'),
+    'the served agents'
+  );
+  if (!served.length) return;
   // Managed agents answer from Novu's managed runtime, not the bridge, and the box seeds its own after the bridge.
-  const agents = all.filter((agent) => agent.bridgeUrl === BRIDGE_URL || agent.runtime === 'managed');
+  const agents = (await list(box, origin, '/v1/agents?limit=50', Agents)).filter(
+    (agent) => served.includes(agent.identifier) || agent.runtime === 'managed'
+  );
   const wanted = agents
     .map((agent) => agent.identifier)
     .sort()

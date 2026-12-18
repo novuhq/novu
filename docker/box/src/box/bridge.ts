@@ -11,7 +11,14 @@ import {
   ApiUser,
 } from '../shared/contracts.ts';
 import { api, apiHas } from './api.ts';
-import { BRIDGE_APP_ID, BRIDGE_SECRET, BRIDGE_SUBSCRIBER_ID, BRIDGE_URL, MANAGED_AGENT } from './paths.ts';
+import {
+  BRIDGE_AGENTS,
+  BRIDGE_APP_ID,
+  BRIDGE_SECRET,
+  BRIDGE_SUBSCRIBER_ID,
+  BRIDGE_URL,
+  MANAGED_AGENT,
+} from './paths.ts';
 import { waitForHttp } from './runtime.ts';
 import { pc } from './supervisor.ts';
 
@@ -55,6 +62,7 @@ export async function syncBridge(): Promise<void> {
     }
     await api(`/v1/agents/${agentId}/bridge`, z.unknown(), { method: 'PUT', headers, json: { bridgeUrl: BRIDGE_URL } });
   }
+  fs.writeFileSync(BRIDGE_AGENTS, JSON.stringify(agents.map(({ agentId }) => agentId)));
   log(`bridge synced: ${workflows.length} workflows and ${agents.length} agents from ${BRIDGE_URL}`);
 }
 

@@ -19,7 +19,7 @@ export const REDIS_TLS = `${DATA}/redis/tls`;
 export const REDIS_PORTS = [7000, 7001, 7002] as const;
 export const MAIL_HOST = 'mail.box.internal';
 export const SINK_URL = 'http://sink.box.internal:8026';
-export { BRIDGE_URL } from '../shared/bridge.ts';
+export { BRIDGE_AGENTS, BRIDGE_URL } from '../shared/bridge.ts';
 export const BRIDGE_SECRET = `${DATA}/bridge/secret-key`;
 export const BRIDGE_APP_ID = `${DATA}/bridge/app-id`;
 export const BRIDGE_SUBSCRIBER_ID = `${DATA}/bridge/subscriber-id`;
