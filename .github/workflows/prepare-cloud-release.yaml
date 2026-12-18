@@ -62,6 +62,17 @@ jobs:
             echo "branch_name=release_$(date +'%Y_%m_%d_%H_%M')" >> "$GITHUB_OUTPUT"
           fi
 
+      # -X ours below doesn't cover the .source pointer. When a hotfix moved it on
+      # prod and next moved it since, git settles that conflict only from the
+      # enterprise history: it keeps next's commit when it contains prod's, and
+      # stops when they diverged, so an enterprise hotfix is never dropped.
+      - name: Checkout enterprise submodule
+        if: ${{ steps.output-variables.outputs.release_type == 'regular' }}
+        uses: ./.github/actions/checkout-submodules
+        with:
+          ssh-key: ${{ secrets.SUBMODULES_SSH_KEY }}
+          fetch-depth: 0
+
       - name: Create Novu Cloud release branch
         if: ${{ steps.output-variables.outputs.release_type == 'regular' }}
         run: |
@@ -70,8 +81,13 @@ jobs:
           # last full release. Content on next is the source of truth, so any
           # conflicting hunks resolve in favor of next (-X ours). This guarantees
           # the release PR always merges cleanly, even after partial hotfixes.
-          git merge -X ours --no-edit origin/prod \
-            -m "chore(root): merge prod back into release branch"
+          if ! git merge -X ours --no-edit origin/prod \
+            -m "chore(root): merge prod back into release branch"; then
+            if git diff --name-only --diff-filter=U | grep -qx '.source'; then
+              echo "::error::next's .source doesn't contain prod's enterprise commit. Move next's .source to a commit that includes it, then run this again."
+            fi
+            exit 1
+          fi
 
       - name: Create Novu Cloud hotfix branch
         if: ${{ steps.output-variables.outputs.release_type == 'hotfix' }}
