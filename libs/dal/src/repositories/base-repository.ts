@@ -14,6 +14,7 @@ import {
   UpdateQuery,
 } from 'mongoose';
 import { DalException } from '../shared';
+import { isDuplicateKeyError } from '../types/error.enum';
 import {
   buildAdjacentPageQuery,
   buildCursorSort,
@@ -472,12 +473,28 @@ export class BaseRepository<T_DBModel, T_MappedEntity, T_Enforcement> {
     return await Promise.all(promises);
   }
 
+  /**
+   * Two upserts for a document that doesn't exist yet can both miss it and both insert one. A unique index on the
+   * query's fields lets only the first in and fails the other with a duplicate key error; running that one again finds
+   * the first one's document and updates it, so it reports `updatedExisting` like any later upsert.
+   */
   async upsert(query: FilterQuery<T_DBModel> & T_Enforcement, data: FilterQuery<T_DBModel> & T_Enforcement) {
-    return await this.MongooseModel.findOneAndUpdate(query, data, {
-      upsert: true,
-      new: true,
-      includeResultMetadata: true,
-    });
+    const upsertOnce = () =>
+      this.MongooseModel.findOneAndUpdate(query, data, {
+        upsert: true,
+        new: true,
+        includeResultMetadata: true,
+      });
+
+    try {
+      return await upsertOnce();
+    } catch (error) {
+      if (!isDuplicateKeyError(error)) {
+        throw error;
+      }
+
+      return await upsertOnce();
+    }
   }
 
   async bulkWrite(bulkOperations: AnyBulkWriteOperation[], ordered = false) {
