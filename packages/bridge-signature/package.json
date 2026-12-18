@@ -1,0 +1,43 @@
+{
+  "name": "@novu/bridge-signature",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Sign and verify the novu-signature header on bridge requests (private workspace package).",
+  "main": "./dist/cjs/index.cjs",
+  "types": "./dist/cjs/index.d.cts",
+  "module": "./dist/esm/index.js",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "require": {
+        "types": "./dist/cjs/index.d.cts",
+        "default": "./dist/cjs/index.cjs"
+      },
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc --noEmit && tsup",
+    "lint": "biome lint .",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest --passWithNoTests"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "tsup": "^9.0.0",
+    "typescript": "6.0.3",
+    "vitest": "^4.1.0"
+  },
+  "nx": {
+    "tags": [
+      "type:package"
+    ]
+  }
+}

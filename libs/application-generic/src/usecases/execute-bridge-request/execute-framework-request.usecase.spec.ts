@@ -30,11 +30,12 @@ function firstSignatureMatches(header: string, secretKey: string, event: unknown
 
 /**
  * Simulates a bridge on an older `@novu/framework` that checks only the first
- * `v1`, configured with `bridgeKey`.
+ * `v1`, configured with `bridgeKey`, over the body it parsed.
  */
 function bridgeOnKey(bridgeKey: string) {
-  return vi.fn(async (options: { headers: Record<string, string>; body: unknown }) => {
-    if (!firstSignatureMatches(options.headers[HttpHeaderKeysEnum.NOVU_SIGNATURE], bridgeKey, options.body ?? {})) {
+  return vi.fn(async (options: { headers: Record<string, string>; body?: string }) => {
+    const parsedBody = options.body === undefined ? {} : JSON.parse(options.body);
+    if (!firstSignatureMatches(options.headers[HttpHeaderKeysEnum.NOVU_SIGNATURE], bridgeKey, parsedBody)) {
       throw signatureMismatch();
     }
 

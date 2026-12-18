@@ -99,9 +99,9 @@ describe('BridgeExecutorService', () => {
       bridgeUrlOverride?: string
     ): { url: string | null; logger: ReturnType<typeof makeLogger> } {
       const { service, logger } = makeService();
-      const url = (service as any).resolveBridgeUrl(config, 'agent-1', AgentEventEnum.ON_MESSAGE, bridgeUrlOverride);
+      const target = (service as any).resolveBridgeUrl(config, 'agent-1', AgentEventEnum.ON_MESSAGE, bridgeUrlOverride);
 
-      return { url, logger };
+      return { url: target ? target.url.toString() : null, logger };
     }
 
     it('uses the agent default bridge URL when no override or dev bridge is set', () => {
@@ -366,7 +366,9 @@ describe('BridgeExecutorService', () => {
         execute: sinon.stub().resolves('secret'),
         executeAll: sinon.stub().resolves(['secret']),
       };
-      sinon.stub(service as any, 'resolveBridgeUrl').returns('https://bridge.example.com');
+      sinon
+        .stub(service as any, 'resolveBridgeUrl')
+        .returns({ url: new URL('https://bridge.example.com'), signedParams: [] });
       sinon.stub(service as any, 'fireWithRetries').resolves({ headers, body: { resume: sinon.stub() } });
     }
 
@@ -437,7 +439,9 @@ describe('BridgeExecutorService', () => {
         execute: sinon.stub().resolves('secret'),
         executeAll: sinon.stub().resolves(['secret']),
       };
-      sinon.stub(service as any, 'resolveBridgeUrl').returns('https://bridge.example.com');
+      sinon
+        .stub(service as any, 'resolveBridgeUrl')
+        .returns({ url: new URL('https://bridge.example.com'), signedParams: [] });
       sinon.stub(service as any, 'fireWithRetries').rejects(new Error('Bridge returned 503: Service Unavailable'));
 
       await service.execute({
@@ -479,7 +483,9 @@ describe('BridgeExecutorService', () => {
     async function sentTurn(overrides: Record<string, unknown> = {}, secretKeys = [NOVU_KEY]) {
       const { service } = makeService();
       (service as any).getDecryptedSecretKey = { executeAll: sinon.stub().resolves(secretKeys) };
-      sinon.stub(service as any, 'resolveBridgeUrl').returns('https://api.novu.co/v1/bridge/novu');
+      sinon
+        .stub(service as any, 'resolveBridgeUrl')
+        .returns({ url: new URL('https://api.novu.co/v1/bridge/novu'), signedParams: [] });
       const fire = sinon
         .stub(service as any, 'fireWithRetries')
         .resolves({ headers: {}, body: { resume: sinon.stub() } });
@@ -585,12 +591,13 @@ describe('BridgeExecutorService', () => {
     function fire(keys: string[]) {
       const { service } = makeService();
       sinon.stub(service as any, 'delay').resolves();
+      const target = (service as any).resolveBridgeUrl({ bridgeUrl }, 'agent-1', AgentEventEnum.ON_MESSAGE);
 
       return (service as any).fireWithRetries(
-        bridgeUrl,
+        target,
         payload,
         keys,
-        bridgeSigningScope('env-1', bridgeUrl),
+        bridgeSigningScope('env-1', target.url.toString()),
         'agent-1',
         false
       );

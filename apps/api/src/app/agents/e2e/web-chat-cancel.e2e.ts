@@ -55,7 +55,9 @@ describe('Web Chat - Stop a running turn #novu-v2', () => {
 
     // The real dispatch runs (so the active turn is recorded); only the HTTP call to the bridge is faked.
     const bridgeExecutor = testServer.getService(BridgeExecutorService);
-    sinon.stub(bridgeExecutor as any, 'resolveBridgeUrl').returns('https://bridge.e2e.test/api/novu');
+    sinon
+      .stub(bridgeExecutor as any, 'resolveBridgeUrl')
+      .returns({ url: new URL('https://bridge.e2e.test/api/novu'), signedParams: [] });
     fireStub = sinon.stub(bridgeExecutor as any, 'fireWithRetries').resolves({
       headers: { [HttpHeaderKeysEnum.NOVU_FRAMEWORK_AGENT_EVENTS]: 'onMessage,onAction,onResolve,onAbort' },
       body: { resume: () => undefined },

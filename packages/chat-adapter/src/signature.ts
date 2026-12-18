@@ -11,8 +11,8 @@ export interface VerifyOptions {
 }
 
 /**
- * Verify the `novu-signature` HMAC produced by Novu's `buildNovuSignatureHeader`
- * (libs/application-generic/src/utils/hmac.ts):
+ * Verify the `v1` field of the `novu-signature` header Novu builds with `signNovuRequest`
+ * (`@novu/bridge-signature`):
  *
  *   header  = `t=<timestamp>,v1=<hmac-hex>[,v1=<hmac-hex>...]`
  *   message = `<timestamp>.<rawBody>`

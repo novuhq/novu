@@ -42,6 +42,7 @@ export interface HttpRequestOptions {
   url: string;
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
   headers?: Record<string, string>;
+  /** Sent as JSON: an object is serialized, a string is JSON text sent byte for byte. */
   body?: unknown;
   timeout?: number;
   responseType?: 'json' | 'text';

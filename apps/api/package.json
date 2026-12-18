@@ -70,6 +70,7 @@
     "@novu/api": "workspace:*",
     "@novu/application-generic": "workspace:*",
     "@novu/agent-event-protocol": "workspace:*",
+    "@novu/bridge-signature": "workspace:*",
     "@novu/chat-adapter-email": "workspace:*",
     "@novu/chat-adapter-photon-imessage": "workspace:*",
     "@novu/chat-adapter-sendblue": "workspace:*",
