@@ -53,7 +53,7 @@ export const serve = (options: ServeHandlerOptions) => {
     handler: (event: H3Event) => {
       return {
         body: () => readBody(event),
-        rawBody: () => readRawBody(event),
+        rawBody: () => readRawBody(event, false),
         headers: (key) => getHeader(event, key),
         method: () => event.method,
         url: () =>

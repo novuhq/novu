@@ -30,7 +30,7 @@ export const serve = (options: ServeHandlerOptions) => {
     handler: (event: H3Event) => ({
       queryString: (key) => String(getQuery(event)[key]),
       body: () => readBody(event),
-      rawBody: () => readRawBody(event),
+      rawBody: () => readRawBody(event, false),
       headers: (key) => getHeader(event, key),
       url: () =>
         new URL(

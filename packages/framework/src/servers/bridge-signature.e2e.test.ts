@@ -321,6 +321,33 @@ const wiringRows: Row[] = [
       'lambda-base64': mismatch,
     },
   },
+  {
+    row: 'legit',
+    name: 'POST execute whose signed body starts with a UTF-8 BOM',
+    request: async () => {
+      const body = `\uFEFF${JSON.stringify(executeEvent('w1', 'execute'))}`;
+      const header = await signNovuRequest({
+        secretKeys: [SECRET_KEY],
+        request: {
+          method: 'POST',
+          url: toUrl('https://bridge.example.com', executeParams('w1')),
+          signedParams: executeParams('w1').map(([name]) => name),
+          body,
+        },
+      });
+
+      return { method: 'POST', query: executeParams('w1'), body, header };
+    },
+    // express.json() drops the BOM, so a bridge without the raw bytes can't rebuild what Novu signed.
+    expect: {
+      'express-raw-body': ok,
+      'express-parsed-body': mismatch,
+      'next-app-router': ok,
+      hono: ok,
+      lambda: ok,
+      'lambda-base64': ok,
+    },
+  },
 ];
 
 /** Rows that guard handler logic, not adapter wiring: run once, on the real-socket adapter. */
