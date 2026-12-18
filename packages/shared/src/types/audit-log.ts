@@ -242,6 +242,51 @@ export const AUDIT_ACTION_GROUPS: Record<AuditActionGroupEnum, AuditActionEnum[]
   [AuditActionGroupEnum.ORGANIZATION]: [AuditActionEnum.ORGANIZATION_UPDATED],
 };
 
+/** How a filter names every action of one kind: the kind, then this, such as `integration.*`. */
+export const AUDIT_ACTION_WILDCARD_SUFFIX = '.*';
+
+/** The kind of resource an action is about: the part of its name before the dot, such as `integration`. */
+export function auditActionPrefixOf(action: string): string {
+  const dot = action.indexOf('.');
+
+  return dot < 0 ? action : action.slice(0, dot);
+}
+
+/**
+ * Every action of one kind as a filter value: `integration.*`. A filter that holds it takes in actions of that kind
+ * added later, so a saved link or a script's query stays complete.
+ */
+export function auditActionWildcardOf(prefix: string): string {
+  return `${prefix}${AUDIT_ACTION_WILDCARD_SUFFIX}`;
+}
+
+/** One `<kind>.*` for each kind of action the log records. */
+export const AUDIT_ACTION_WILDCARDS: string[] = [
+  ...new Set(Object.values(AuditActionEnum).map((action) => auditActionWildcardOf(auditActionPrefixOf(action)))),
+];
+
+/** What an Event filter can hold: an action, or every action of one kind. */
+export const AUDIT_ACTION_FILTER_VALUES: string[] = [...Object.values(AuditActionEnum), ...AUDIT_ACTION_WILDCARDS];
+
+/**
+ * The actions an Event filter's values stand for, each once: an action itself, and for `<kind>.*` every action of that
+ * kind. A value that is neither stands for nothing.
+ */
+export function expandAuditActionFilter(values: string[]): AuditActionEnum[] {
+  const actions = Object.values(AuditActionEnum);
+  const expanded = values.flatMap((value) => {
+    if (value.endsWith(AUDIT_ACTION_WILDCARD_SUFFIX)) {
+      const prefix = value.slice(0, -AUDIT_ACTION_WILDCARD_SUFFIX.length);
+
+      return actions.filter((action) => auditActionPrefixOf(action) === prefix);
+    }
+
+    return actions.filter((action) => action === value);
+  });
+
+  return [...new Set(expanded)];
+}
+
 /** Who an audit event is attributed to. */
 export enum AuditActorTypeEnum {
   /** A person, signed in to the dashboard, MCP or the Copilot. */

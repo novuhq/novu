@@ -380,6 +380,17 @@ describe('Reading the audit log #novu-v2', () => {
     expect(await idsOf(`?sources=${AuditSourceEnum.CLI}&ip=192.0.2.10`)).to.deep.equal([]);
   });
 
+  it('filters by every event of a kind, such as workflow.*, next to single events', async () => {
+    expect(await idsOf('?actions=workflow.*')).to.deep.equal(idsFor('wfDeleted', 'wfUpdated'));
+    // The Integrations group of the Event filter, as the dashboard asks for it.
+    expect(await idsOf('?actions=integration.*&actions=vercel.*')).to.deep.equal(idsFor('integration'));
+    expect(await idsOf(`?actions=workflow.*&actions=${AuditActionEnum.MEMBER_ROLE_CHANGED}`)).to.deep.equal(
+      idsFor('wfDeleted', 'roleChanged', 'wfUpdated')
+    );
+    // A kind is matched by the part of the name before the dot: `workflow.*` isn't `workflow_preferences.*`.
+    expect(await idsOf('?actions=workflow_preferences.*')).to.deep.equal([]);
+  });
+
   it('finds the addresses that hold part of one anywhere, and a whole address only exactly', async () => {
     expect(await idsOf('?ip=203.0')).to.deep.equal(idsFor('wfDeleted', 'keyRegenerated'));
     expect(await idsOf('?ip=113.4')).to.deep.equal(idsFor('wfDeleted', 'keyRegenerated'));
@@ -776,6 +787,8 @@ describe('Reading the audit log #novu-v2', () => {
 
     for (const query of [
       '?actions=workflow.exploded',
+      '?actions=workflows.*',
+      '?actions=*',
       '?ip=not-an-ip',
       '?ip[$ne]=1',
       '?resourceId[$ne]=x',
