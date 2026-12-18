@@ -42,7 +42,7 @@ import { isEqual } from 'es-toolkit';
 import { environmentResource } from '../../../environments-v1/usecases/environment-audit';
 import { DeleteWorkflowCommand } from '../../../workflows-v1/usecases/delete-workflow/delete-workflow.command';
 import { DeleteWorkflowUseCase } from '../../../workflows-v1/usecases/delete-workflow/delete-workflow.usecase';
-import { CreateBridgeResponseDto } from '../../dtos/create-bridge-response.dto';
+import { SyncedAgentDto } from '../../dtos/sync-bridge-response.dto';
 import {
   buildDiscoveredWorkflowRawData,
   getDiscoveredWorkflowActive,
@@ -52,6 +52,11 @@ import {
   getDiscoveredWorkflowTags,
 } from '../../utils/discover-workflow.mapper';
 import { SyncCommand } from './sync.command';
+
+export interface SyncResult {
+  workflows: NotificationTemplateEntity[];
+  agents: SyncedAgentDto[];
+}
 
 interface BridgeSyncBuildContext {
   environmentContext: IPreloadedEnvironmentContext;
@@ -76,18 +81,22 @@ export class Sync {
     private getWorkflowWithPreferencesUseCase: GetWorkflowWithPreferencesUseCase,
     private auditLogService: AuditLogService
   ) {}
-  async execute(command: SyncCommand): Promise<CreateBridgeResponseDto> {
+  async execute(command: SyncCommand): Promise<SyncResult> {
     this.assertSafeBridgeUrl(command.bridgeUrl);
 
     const environment = await this.findEnvironment(command);
     const discover = await this.executeDiscover(command);
+    const agents = toSyncedAgents(discover.agents);
     this.sendAnalytics(command, environment, discover);
     const persistedWorkflowsInBridge = await this.processWorkflows(command, discover.workflows);
 
     await this.disposeOldWorkflows(command, persistedWorkflowsInBridge);
     await this.updateBridgeUrl(command, environment);
 
-    return persistedWorkflowsInBridge;
+    return {
+      workflows: persistedWorkflowsInBridge,
+      agents,
+    };
   }
 
   // The sync use-case persists `bridgeUrl` on the environment and immediately
@@ -544,4 +553,15 @@ export class Sync {
     // biome-ignore lint/suspicious/noExplicitAny: bridge discover payloads include fields that are not modeled yet
     return param as any;
   }
+}
+
+// The bridge is untrusted and older frameworks report no agents: keep only well-formed ids.
+function toSyncedAgents(agents: unknown): SyncedAgentDto[] {
+  if (!Array.isArray(agents)) {
+    return [];
+  }
+
+  return agents.flatMap((agent) =>
+    typeof agent?.agentId === 'string' && agent.agentId ? [{ agentId: agent.agentId }] : []
+  );
 }

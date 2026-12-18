@@ -43,6 +43,7 @@ import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { CreateBridgeRequestDto } from './dtos/create-bridge-request.dto';
 import { CreateBridgeResponseDto } from './dtos/create-bridge-response.dto';
 import { StatelessBridgeRequestDto, StatelessPreviewRequestDto } from './dtos/stateless-bridge-request.dto';
+import { SyncBridgeResponseDto } from './dtos/sync-bridge-response.dto';
 import { ValidateBridgeUrlRequestDto } from './dtos/validate-bridge-url-request.dto';
 import { ValidateBridgeUrlResponseDto } from './dtos/validate-bridge-url-response.dto';
 import { DiscoverVirtualWorkflows, DiscoverVirtualWorkflowsCommand } from './usecases/discover-virtual-workflows';
@@ -109,12 +110,12 @@ export class BridgeController {
     @UserSession() user: UserSessionData,
     @Body() body: CreateBridgeRequestDto,
     @Query('source') source?: string
-  ): Promise<CreateBridgeResponseDto> {
+  ): Promise<SyncBridgeResponseDto> {
     if (anonymousId) {
       this.analyticsService.alias(anonymousId, user._id);
     }
 
-    return this.syncUsecase.execute(
+    const { workflows, agents } = await this.syncUsecase.execute(
       SyncCommand.create({
         organizationId: user.organizationId,
         userId: user._id,
@@ -124,6 +125,8 @@ export class BridgeController {
         source,
       })
     );
+
+    return { data: workflows, agents };
   }
 
   @Post('/diff')

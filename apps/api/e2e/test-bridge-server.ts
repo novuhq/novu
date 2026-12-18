@@ -21,7 +21,7 @@ export class TestBridgeServer {
    * Serves the workflows the way a customer's production bridge does: every request must carry a `novu-signature` v2
    * made with `secretKey`, the API key of the environment Novu signs for.
    */
-  async start(options: Pick<ServeHandlerOptions, 'workflows'> & { secretKey: string }) {
+  async start(options: Pick<ServeHandlerOptions, 'workflows' | 'agents'> & { secretKey: string }) {
     if (this.isServerRunning) {
       await this.stop();
     }
@@ -57,7 +57,7 @@ export class TestBridgeServer {
 
     // Serve Novu workflows
     const client = new Client({ secretKey: options.secretKey, strictAuthentication: true, requireSignatureV2: true });
-    this.server.use(serve({ client, workflows: options.workflows }));
+    this.server.use(serve({ client, workflows: options.workflows, agents: options.agents }));
 
     return new Promise<void>((resolve, reject) => {
       this.app = this.server.listen(this.port, () => {

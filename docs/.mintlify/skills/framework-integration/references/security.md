@@ -4,16 +4,49 @@ The Bridge Endpoint is a public HTTP route, so Novu Framework includes builtin p
 
 ## HMAC Authentication
 
-Each request from Novu Cloud to your Bridge includes a `Novu-Signature` header containing a timestamp and a signature. The Framework's `serve` wrapper verifies the signature against `NOVU_SECRET_KEY` before invoking your workflow handler.
+Each request from Novu Cloud to your Bridge includes a `Novu-Signature` header containing a timestamp and signatures. The Framework's `serve` wrapper verifies it against `NOVU_SECRET_KEY` before invoking your workflow handler.
 
 ### Header format
 
 ```
-Novu-Signature: t=<timestamp>,v1=<signature>
+Novu-Signature: t=<unix_ms>,v1=<hex>,v2=<base64url>,q=<param>.<param>
 ```
 
-- `t=<unix_seconds>` — when the request was signed
-- `v1=<sha256_signature>` — current valid signature scheme (more may come; always begin with `v`)
+- `t=<unix_ms>` — when the request was signed, in milliseconds
+- `v1=<hex>` — `HMAC-SHA256(key, t + "." + body)`. Older Novu versions send only `v1`.
+- `v2=<base64url>` — HMAC-SHA256 over the timestamp, the HTTP method, the query params Novu set, and the SHA-256 of the raw body bytes
+- `q=<names>` — the query params `v2` covers, sorted and joined with `.`
+
+One `v1` and one `v2` per secret key, so a rotation carries both keys. A captured header can't be replayed against another action, workflow, step, method or body: `v2` no longer matches.
+
+### Verification rules
+
+- `v2` present → only `v2` is checked. No fallback to `v1`.
+- No `v2` → `v1` is checked, unless `requireSignatureV2` is on.
+- One window: a request signed more than 5 minutes before or after the bridge clock is rejected.
+- A reserved Novu query param (`action`, `workflowId`, `stepId`, `jobId`, …) present in the URL but missing from `q`, or sent twice, is rejected.
+
+### Raw body
+
+`v2` signs the exact bytes. Next.js App Router, Remix, SvelteKit, Hono, h3, Nuxt and Lambda read them directly. Express and NestJS need the raw body kept on the request:
+
+```typescript
+// Express
+app.use(express.json({ verify: (req, _res, buf) => { Object.assign(req, { rawBody: buf }); } }));
+
+// NestJS
+const app = await NestFactory.create(AppModule, { rawBody: true });
+```
+
+Without it (Next.js Pages Router included), the Framework re-serializes the parsed body. That passes unless a middleware changed the body.
+
+### Require v2
+
+While `v1` is accepted, someone holding a captured header can strip `v2` and replay it as `v1`. `NOVU_REQUIRE_SIGNATURE_V2=true` (or `requireSignatureV2: true` on the `Client`) rejects requests without `v2`. Turn it on once every Novu that calls the bridge sends `v2`; older self-hosted Novu is then rejected.
+
+### Removed: `action=code`
+
+The bridge no longer answers `GET ?action=code`.
 
 ### When is HMAC enforced?
 
@@ -71,6 +104,7 @@ The Framework reads these env vars by default (you can override with the `Client
 | --- | --- | --- |
 | `NOVU_SECRET_KEY` | — | HMAC signing key; verifies request authenticity |
 | `NOVU_API_URL` | `https://api.novu.co` | Cloud API URL — set to `https://eu.api.novu.co` for EU |
+| `NOVU_REQUIRE_SIGNATURE_V2` | `false` | If `true`, reject requests signed with `v1` only |
 | `NODE_ENV` | — | If `development`, HMAC is disabled |
 
 ### EU Region Setup

@@ -1,9 +1,9 @@
 import axios from 'axios';
-import { createHmac } from 'crypto';
 import { NOVU_USER_AGENT_HEADERS } from './shared/novu-user-agent';
 
-interface DiscoverResponse {
-  workflows: unknown[];
+interface SyncResponse {
+  data: unknown[];
+  // Absent on APIs older than the agents field.
   agents?: Array<{ agentId: string }>;
 }
 
@@ -38,7 +38,7 @@ export async function sync(bridgeUrl: string, secretKey: string, apiUrl: string)
     process.exit(1);
   }
 
-  await syncAgentBridgeUrls(bridgeUrl, secretKey, apiUrl);
+  await syncAgentBridgeUrls(syncResult.data.agents, bridgeUrl, secretKey, apiUrl);
 
   return syncResult.data;
 }
@@ -46,7 +46,7 @@ export async function sync(bridgeUrl: string, secretKey: string, apiUrl: string)
 export async function executeSync(apiUrl: string, bridgeUrl: string, secretKey: string) {
   const url = `${apiUrl}/v1/bridge/sync?source=cli`;
 
-  return await axios.post(
+  return await axios.post<SyncResponse>(
     url,
     {
       bridgeUrl,
@@ -63,59 +63,49 @@ export async function executeSync(apiUrl: string, bridgeUrl: string, secretKey: 
   );
 }
 
-async function syncAgentBridgeUrls(bridgeUrl: string, secretKey: string, apiUrl: string) {
-  try {
-    const discoverUrl = `${bridgeUrl}?action=discover`;
-    const discoverRes = await axios.get<DiscoverResponse>(discoverUrl, {
-      timeout: 5000,
-      headers: { 'novu-signature': buildSignature(secretKey) },
-    });
-    const agents = discoverRes.data?.agents ?? [];
-
-    if (agents.length === 0) {
-      return;
-    }
-
-    console.log(`Setting production bridge URL for ${agents.length} agent(s)...`);
-
-    const results = await Promise.allSettled(
-      agents.map((agent) =>
-        axios.put(
-          `${apiUrl}/v1/agents/${encodeURIComponent(agent.agentId)}/bridge`,
-          { bridgeUrl },
-          {
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `ApiKey ${secretKey}`,
-              ...NOVU_USER_AGENT_HEADERS,
-            },
-          }
-        )
-      )
+async function syncAgentBridgeUrls(
+  agents: SyncResponse['agents'],
+  bridgeUrl: string,
+  secretKey: string,
+  apiUrl: string
+) {
+  if (!agents) {
+    console.warn(
+      "Skipped agent bridge URLs: this Novu API does not report agents on sync. Upgrade Novu, or set each agent's bridge URL in the dashboard or with PUT /v1/agents/:agentId/bridge."
     );
 
-    for (let i = 0; i < results.length; i++) {
-      const result = results[i];
-      const agentId = agents[i].agentId;
-      if (result.status === 'fulfilled') {
-        console.log(`  ✓ ${agentId}`);
-      } else {
-        console.warn(`  ✗ ${agentId}: ${result.reason?.message || 'unknown error'}`);
-      }
-    }
-  } catch {
-    console.warn('Could not discover agents for bridge URL sync (bridge may not expose agents yet).');
+    return;
   }
-}
 
-export function buildSignature(secretKey: string) {
-  const timestamp = Date.now();
+  if (agents.length === 0) {
+    return;
+  }
 
-  return `t=${timestamp},v1=${buildHmac(secretKey, timestamp)}`;
-}
+  console.log(`Setting production bridge URL for ${agents.length} agent(s)...`);
 
-export function buildHmac(secretKey: string, timestamp: number) {
-  return createHmac('sha256', secretKey)
-    .update(`${timestamp}.${JSON.stringify({})}`)
-    .digest('hex');
+  const results = await Promise.allSettled(
+    agents.map((agent) =>
+      axios.put(
+        `${apiUrl}/v1/agents/${encodeURIComponent(agent.agentId)}/bridge`,
+        { bridgeUrl },
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `ApiKey ${secretKey}`,
+            ...NOVU_USER_AGENT_HEADERS,
+          },
+        }
+      )
+    )
+  );
+
+  for (let i = 0; i < results.length; i++) {
+    const result = results[i];
+    const agentId = agents[i].agentId;
+    if (result.status === 'fulfilled') {
+      console.log(`  ✓ ${agentId}`);
+    } else {
+      console.warn(`  ✗ ${agentId}: ${result.reason?.message || 'unknown error'}`);
+    }
+  }
 }

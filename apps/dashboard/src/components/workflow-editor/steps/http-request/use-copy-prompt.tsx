@@ -18,8 +18,8 @@ function buildLlmPrompt(
   const headersBlock =
     activeHeaders.length > 0
       ? activeHeaders.map((h) => `  ${h.key}: ${h.value}`).join('\n') +
-        '\n  novu-signature: t=<timestamp>,v1=<hmac-sha256>'
-      : '  novu-signature: t=<timestamp>,v1=<hmac-sha256>';
+        '\n  novu-signature: t=<timestamp>,v1=<hmac-sha256>,v2=<signature>'
+      : '  novu-signature: t=<timestamp>,v1=<hmac-sha256>,v2=<signature>';
 
   const canHaveBody = canMethodHaveBody(method);
   const bodyObject =
@@ -59,11 +59,11 @@ ${headersBlock}${bodyBlock}
 ## Signature verification
 
 Every request from Novu includes a \`novu-signature\` header to prove authenticity.
-Format: \`t=<timestamp>,v1=<signature>\`. During a secret key rotation the header contains one \`v1\` per active key.
+Format: \`t=<timestamp>,v1=<signature>,v2=<signature>\`, with \`t\` in Unix milliseconds. During a secret key rotation the header contains one \`v1\` per active key.
 
 To verify:
-1. Parse the header: split on \`,\`, extract \`t\` (timestamp) and every \`v1\` (HMAC)
-2. Build the signed string: \`\${timestamp}.\${JSON.stringify(requestBody)}\`
+1. Parse the header: split on \`,\`, extract \`t\` (timestamp) and every \`v1\` (HMAC). Ignore \`v2\` and any other field.
+2. Build the signed string: \`\${timestamp}.\${rawBody}\`, where \`rawBody\` is the raw request body text, or \`{}\` when the request has no body
 3. Compute HMAC-SHA256 of that string using your Novu secret key
 4. Compare (constant-time) your computed HMAC against each \`v1\` value. Accept the request when any one matches.
 5. Optionally reject requests where the timestamp is more than 5 minutes old${schemaSection}

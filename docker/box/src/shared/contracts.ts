@@ -270,8 +270,11 @@ export const ApiEnvironment = data(ApiId);
 export const ApiCreated = data(ApiId);
 export const ApiIntegrations = data(z.array(ApiId.extend({ providerId: z.string(), _environmentId: z.string() })));
 export const ApiSubscription = data(z.object({ apiServiceLevel: z.string().nullish(), status: z.string().nullish() }));
-export const ApiSynced = data(z.array(z.unknown()));
-export const BridgeDiscovery = z.object({ agents: z.array(z.object({ agentId: z.string() })).default([]) });
+export const ApiSynced = z.object({
+  data: z.array(z.unknown()),
+  // Optional: an API older than this contract doesn't report agents.
+  agents: z.array(z.object({ agentId: z.string() })).optional(),
+});
 
 const Usage = z.object({ recurring: z.object({ usage_type: z.string() }) });
 export const StripeCustomer = WithId.extend({

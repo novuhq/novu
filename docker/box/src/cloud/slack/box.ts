@@ -1,27 +1,19 @@
 import * as z from 'zod';
-import { decode, fromJson, type Phase } from '../../shared/contracts.ts';
+import { BRIDGE_AGENTS } from '../../shared/bridge.ts';
+import { decode, type Phase } from '../../shared/contracts.ts';
 import { messageOf } from '../../shared/errors.ts';
 import { boxOfOrigin } from '../../shared/names.ts';
 import { CALL_MS, withTimeout } from '../container.ts';
 import type { HostEnv } from '../env.ts';
 import type { SlackAgent, SlackAnswer, SlackEvent, SlackEventNote } from './types.ts';
 
-const DISCOVER = `
-const key = require('fs').readFileSync('/data/bridge/secret-key', 'utf8').trim();
-const t = Date.now();
-const v1 = require('crypto').createHmac('sha256', key).update(t + '.{}').digest('hex');
-fetch('http://127.0.0.1:4000/api/novu?action=discover', {
-  headers: { 'novu-signature': 't=' + t + ',v1=' + v1 },
-  signal: AbortSignal.timeout(20000),
-})
-  .then((response) => response.json())
-  .then(({ agents = [] }) => console.log(JSON.stringify({ key, served: agents.map((agent) => agent.agentId) })));
-`;
-const Discovered = fromJson(z.object({ key: z.string(), served: z.array(z.string()) }));
+const BAKED = '/data/.baked.json';
+const API_KEY = '/data/bridge/secret-key';
 const WithIds = z.object({ data: z.array(z.object({ identifier: z.string(), _id: z.string() })) });
 const Agents = z.object({
   data: z.array(z.object({ identifier: z.string(), _id: z.string(), runtime: z.string().optional() })),
 });
+const Served = z.array(z.string());
 const Connections = z.object({ data: z.array(z.object({ identifier: z.string() })) });
 
 export interface SlackBox {
@@ -71,11 +63,16 @@ export async function unregisterSlack(box: SlackBox): Promise<void> {
 export async function connectSlack(box: SlackBox): Promise<void> {
   if (!enabled(box)) return;
   const origin = await box.storage.get<string>('origin');
-  const output = await box.output(['sh', '-c', 'test -f /data/.baked.json && node -e "$0"', DISCOVER], 'discover');
-  if (!origin || !output) return;
-  const { key, served } = Discovered.parse(output);
+  const key = await box.output(['sh', '-c', `test -f ${BAKED} && cat ${API_KEY}`], 'reading the API key');
+  if (!origin || !key) return;
   box.apiKey = key;
   const name = boxOfOrigin(origin);
+  // What the bridge served at its last sync: an agent removed from the bridge keeps its bridgeUrl in the API.
+  const served = decode(
+    Served,
+    await box.output(['sh', '-c', `cat ${BRIDGE_AGENTS} 2>/dev/null || echo []`], 'reading the served agents'),
+    'the served agents'
+  );
   if (!served.length) return;
   // Managed agents answer from Novu's managed runtime, not the bridge, and the box seeds its own after the bridge.
   const agents = (await list(box, origin, '/v1/agents?limit=50', Agents)).filter(
@@ -220,7 +217,7 @@ async function deliver(box: SlackBox, origin: string, event: SlackEvent): Promis
 
 async function api(box: SlackBox, origin: string, path: string, init: ApiInit = {}): Promise<string> {
   const method = init.method ?? 'GET';
-  box.apiKey ||= await box.output(['cat', '/data/bridge/secret-key'], 'reading the API key');
+  box.apiKey ||= await box.output(['cat', API_KEY], 'reading the API key');
   const call = async () => {
     const response = await box.port().fetch(`${insideOrigin(origin)}${path}`, {
       method,

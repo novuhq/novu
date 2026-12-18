@@ -1,8 +1,7 @@
-import { agent, Client, NovuRequestHandler } from '@novu/framework';
 import axios from 'axios';
 import { afterEach, describe, expect, it, MockedFunction, vi } from 'vitest';
 
-import { buildSignature, sync } from './sync';
+import { sync } from './sync';
 
 vi.mock('axios', () => {
   return {
@@ -50,42 +49,36 @@ describe('sync command', () => {
       expect(response).toEqual(syncData);
     });
 
-    it('sets the production bridge URL for agents served by a bridge with strict authentication', async () => {
+    it('sets the production bridge URL of every agent the API reports', async () => {
       const bridgeUrl = 'https://bridge.novu.co';
       const secretKey = 'your-api-key';
       const apiUrl = 'https://api.novu.co';
 
-      const bridge = new NovuRequestHandler({
-        frameworkName: 'test',
-        agents: [agent('support-bot', { onMessage: async () => {} })],
-        client: new Client({ secretKey, strictAuthentication: true }),
-        handler: (url: string, headers: Record<string, string>) => ({
-          body: () => ({}),
-          headers: (key: string) => headers[key] ?? null,
-          method: () => 'GET',
-          url: () => new URL(url),
-          transformResponse: (res) => res,
-        }),
-      }).createHandler();
-
-      (axios.post as MockedFunction<typeof axios.post>).mockResolvedValueOnce({ data: {} });
-      (axios.get as MockedFunction<typeof axios.get>).mockImplementationOnce(async (url, config) => {
-        const res = await bridge(url, (config?.headers ?? {}) as Record<string, string>);
-        if (res.status !== 200) {
-          throw new Error(res.body);
-        }
-
-        return { data: JSON.parse(res.body) };
+      (axios.post as MockedFunction<typeof axios.post>).mockResolvedValueOnce({
+        status: 201,
+        data: { data: [], agents: [{ agentId: 'support-bot' }, { agentId: 'billing bot' }] },
       });
-      (axios.put as MockedFunction<typeof axios.put>).mockResolvedValueOnce({ data: {} });
+      (axios.put as MockedFunction<typeof axios.put>).mockResolvedValue({ data: {} });
+      vi.spyOn(console, 'log').mockImplementation(() => {});
 
       await sync(bridgeUrl, secretKey, apiUrl);
 
-      expect(axios.put).toHaveBeenCalledWith(
-        `${apiUrl}/v1/agents/support-bot/bridge`,
-        { bridgeUrl },
-        expect.objectContaining({ headers: expect.objectContaining({ Authorization: `ApiKey ${secretKey}` }) })
-      );
+      const auth = expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: `ApiKey ${secretKey}` }),
+      });
+      expect(axios.put).toHaveBeenCalledTimes(2);
+      expect(axios.put).toHaveBeenCalledWith(`${apiUrl}/v1/agents/support-bot/bridge`, { bridgeUrl }, auth);
+      expect(axios.put).toHaveBeenCalledWith(`${apiUrl}/v1/agents/billing%20bot/bridge`, { bridgeUrl }, auth);
+    });
+
+    it('skips agent bridge URLs when an older API does not report agents', async () => {
+      (axios.post as MockedFunction<typeof axios.post>).mockResolvedValueOnce({ status: 201, data: { data: [] } });
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      await sync('https://bridge.novu.co', 'your-api-key', 'https://api.novu.co');
+
+      expect(axios.put).not.toHaveBeenCalled();
     });
 
     it('prints the API error body and exits on a non-2xx response without leaking the secret key', async () => {
@@ -136,29 +129,6 @@ describe('sync command', () => {
       expect(printed).not.toBe(networkError);
       expect((printed as Error).message).toBe('Failed to sync with the Novu API: connect ECONNREFUSED 127.0.0.1:4999');
       expect(Object.keys(printed as Error)).toEqual([]);
-    });
-  });
-
-  describe('buildSignature function', () => {
-    it('buildSignature - generates valid signature format', () => {
-      const secretKey = 'your-api-key';
-      const signature = buildSignature(secretKey);
-
-      expect(signature).toMatch(/^t=\d+,v1=[0-9a-f]{64}$/); // Matches format: t=<timestamp>,v1=<hex hash>
-    });
-
-    it('buildSignature - generates different signatures for different timestamps', async () => {
-      const secretKey = 'your-api-key';
-      const signature1 = buildSignature(secretKey);
-
-      // make sure we have different timestamps
-      await new Promise((resolve) => {
-        setTimeout(resolve, 10);
-      });
-
-      const signature2 = buildSignature(secretKey);
-
-      expect(signature1).not.toEqual(signature2); // Check for different hashes with different timestamps
     });
   });
 });

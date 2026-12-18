@@ -409,12 +409,18 @@ There is no line in your access log, because Novu failed before the request was 
 Novu puts a `novu-signature` header on every bridge request except the health check:
 
 ```
-novu-signature: t=1710000000000,v1=ab12cd34...
+novu-signature: t=1710000000000,v1=ab12cd34...,v2=Xk9_...,q=action.workflowId
 ```
 
-`t` is a Unix timestamp in milliseconds. `v1` is HMAC-SHA256 of the text `<t>.<json body>`, using an environment secret key as the key. A GET with no body is signed over `{}`. While two secret keys are active, the header contains one `v1` per key. The bridge accepts the request when any of them matches its secret key.
+`t` is a Unix timestamp in milliseconds. Each signature is an HMAC-SHA256 keyed with an environment secret key:
 
-Your bridge computes the same HMAC with its own copy of that secret and compares it to each `v1`. The check runs when strict authentication is on, which is the default. Only an explicit `NODE_ENV` of `development` or `dev` turns it off; any other value, **including an unset `NODE_ENV`**, keeps it on. Runtimes that leave `NODE_ENV` unset, such as AWS Lambda, therefore require signed requests. `strictAuthentication` on the framework client, or `NOVU_STRICT_AUTHENTICATION_ENABLED`, overrides the default either way. For local development on a runtime that leaves `NODE_ENV` unset, set `NODE_ENV=development` or `NOVU_STRICT_AUTHENTICATION_ENABLED=false`. Leave it on in production.
+- `v1` covers the text `<t>.<json body>`. A GET with no body is signed over `{}`. Older Novu versions send only `v1`.
+- `v2` covers `t`, the HTTP method, the query parameters listed in `q`, and the raw body bytes.
+- `q` lists the query parameters `v2` covers, joined with `.`.
+
+While two secret keys are active, the header contains one `v1` and one `v2` per key. The bridge accepts the request when any of them matches its secret key.
+
+Your bridge computes the same HMAC with its own copy of that secret and compares it to the header. The check runs when strict authentication is on, which is the default. Only an explicit `NODE_ENV` of `development` or `dev` turns it off; any other value, **including an unset `NODE_ENV`**, keeps it on. Runtimes that leave `NODE_ENV` unset, such as AWS Lambda, therefore require signed requests. `strictAuthentication` on the framework client, or `NOVU_STRICT_AUTHENTICATION_ENABLED`, overrides the default either way. For local development on a runtime that leaves `NODE_ENV` unset, set `NODE_ENV=development` or `NOVU_STRICT_AUTHENTICATION_ENABLED=false`. Leave it on in production.
 
 The secret the bridge uses is `secretKey` on the client, otherwise `NOVU_SECRET_KEY` or `NOVU_API_KEY` environment variables. It has to be the secret key of the environment that sent the request. The Development key and the Production key are different. A webhook signing secret from another product will not work here.
 
@@ -422,9 +428,11 @@ Novu checks in this order, and stops at the first failure:
 
 1. No header → `SignatureNotFoundError`
 2. Empty secret on the bridge → `SigningKeyNotFoundError`
-3. Header is missing `t` or `v1` → `SignatureInvalidError`
+3. Header has no single numeric `t`, or neither `v1` nor `v2` → `SignatureInvalidError`
 4. `t` is more than 5 minutes from the bridge clock → `SignatureExpiredError`
-5. None of the `v1` values match → `SignatureMismatchError`
+5. Header has `v2`: a Novu query parameter (`action`, `workflowId`, `stepId`, …) is in the URL but not in `q`, or is sent twice, or no `v2` matches → `SignatureMismatchError`. The bridge never falls back to `v1`.
+6. Header has no `v2` and the bridge requires it → `SignatureVersionInvalidError`
+7. Header has no `v2` and none of the `v1` values match → `SignatureMismatchError`
 
 Before chasing a signature code, confirm the request reached the framework:
 
@@ -440,7 +448,7 @@ You want JSON from the framework. An HTML page or a `401` from Clerk means the s
 
 **Message:** ``Signature does not match the expected signature. Please ensure the signature provided in the `novu-signature` header is correct and try again.``
 
-The header was well formed and fresh. The HMAC did not match. The two things that go into it are the secret key and the exact JSON body.
+The header was well formed and fresh. The HMAC did not match. What goes into it is the secret key, the exact body, and for `v2` the method and Novu's query parameters.
 
 **Compare the keys.** In the Dashboard, select the environment you actually called. That is the environment of the secret key you passed to `novu sync`, or the environment you triggered. Open **API Keys** and copy the secret key.
 
@@ -454,7 +462,7 @@ Compare the first 4 characters and the length with the Dashboard key. Do not pri
 
 A non-empty `secretKey` on the client is the key that is used. If you omit it, or pass `''`, the client uses `NOVU_SECRET_KEY`, then `NOVU_API_KEY`. An empty string does not replace those variables.
 
-**If the keys match, the body changed.** Novu signed `JSON.stringify` of the body it sent. The bridge hashed a different string. In Next.js this is usually `middleware.ts` running on the bridge path and reading the body, or an auth wrapper doing the same. Exclude the path:
+**If the keys match, the request changed.** Novu signed the exact body bytes it sent. With Express or NestJS, keep the raw body on the request (see [Keep the raw body](/framework/deployment/production#keep-the-raw-body)). Without it, the framework hashes `JSON.stringify` of the parsed body, which fails when a middleware changed that body. A proxy that rewrites the query string, or adds `action`, `workflowId` or `stepId` to it, breaks `v2` too. In Next.js this is usually `middleware.ts` running on the bridge path and reading the body, or an auth wrapper doing the same. Exclude the path:
 
 ```ts
 export const config = {
@@ -462,7 +470,7 @@ export const config = {
 };
 ```
 
-A custom `serve` handler has to return the parsed object from `body()`. Returning a string, or an object you copied and then added fields to, changes the HMAC. If `body()` throws, the framework hashes `{}` instead, and you get this error. It does not log that exception. Log it inside your `body()` callback.
+A custom `serve` handler should return the exact body text or bytes from `rawBody()`. Without `rawBody()`, it has to return the parsed object from `body()`. Returning a string, or an object you copied and then added fields to, changes the HMAC. If `body()` throws, the framework hashes `{}` instead, and you get this error. It does not log that exception. Log it inside your `body()` callback.
 
 ### SignatureNotFoundError
 
@@ -482,7 +490,7 @@ If the log shows the header and you still get this error, the framework is readi
 
 **Message:** ``Signature is invalid. Please provide a valid signature in the `novu-signature` header``
 
-The header arrived, and it is not `t=<milliseconds>,v1=<hex>`. Log the header value for one request. A missing half, a non-numeric `t`, or a proxy that rewrote the value shows up immediately. Novu sends both parts. Something between Novu and the framework changed them.
+The header arrived, and it is not `t=<milliseconds>` followed by at least one `v1` or `v2`. Log the header value for one request. A missing half, a non-numeric `t`, or a proxy that rewrote the value shows up immediately. Novu sends both parts. Something between Novu and the framework changed them.
 
 ### SignatureExpiredError
 
@@ -507,6 +515,14 @@ That prints the bridge clock in Unix milliseconds. If it is more than 5 minutes 
 The header was present, and the bridge has no secret to check it with. Run the `node -e` one-liner from [`SignatureMismatchError`](#signaturemismatcherror) on the running process. It will print `NOVU_SECRET_KEY is empty`. Also check `NOVU_API_KEY`. The client uses that only when the secret key is unset.
 
 Set `NOVU_SECRET_KEY` to the secret key of this environment and redeploy. A variable added in the host's UI does nothing until the next deploy. This error means the constructor `secretKey`, `NOVU_SECRET_KEY`, and `NOVU_API_KEY` are all empty. Passing `secretKey: ''` does not override the environment variables. The client skips an empty string and reads them next.
+
+### SignatureVersionInvalidError
+
+**Status:** `401`
+
+**Message:** ``Signature version is invalid. This bridge requires a `v2` signature in the `novu-signature` header (`requireSignatureV2` or `NOVU_REQUIRE_SIGNATURE_V2=true`). Upgrade Novu, or turn the option off to accept `v1`.``
+
+The bridge requires `v2`, and the header has only `v1`. Either the Novu that called the bridge is older than `v2` (self-hosted), or something removed `v2` from the header. Upgrade that Novu, or set `requireSignatureV2: false` on the client and unset `NOVU_REQUIRE_SIGNATURE_V2` until every Novu that calls the bridge sends `v2`.
 
 ## Errors raised by your bridge
 
