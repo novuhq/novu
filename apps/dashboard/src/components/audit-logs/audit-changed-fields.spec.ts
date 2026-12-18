@@ -9,6 +9,7 @@ import {
   changeValuePreviewOf,
   fieldPathKeys,
   fieldPathOf,
+  partsShownOf,
 } from './audit-changed-fields';
 
 const workflow = { resource: { type: AuditResourceTypeEnum.WORKFLOW, id: 'wf-1', name: 'Payment failed' } };
@@ -54,6 +55,12 @@ describe('changed field lines', () => {
 
     expect(secret).toMatchObject({ isSecret: true, before: {}, after: {} });
     expect(JSON.stringify(secret)).not.toContain('sk_');
+  });
+
+  it('shows a field a large save kept only by name, with no values', () => {
+    const [named] = changedFieldLinesOf([{ field: 'payloadSchema.properties.a', omitted: true }], workflow);
+
+    expect(named).toMatchObject({ isOmitted: true, isSecret: false, before: {}, after: {} });
   });
 
   it("names a variable's value by its environment, as the event names it", () => {
@@ -252,10 +259,42 @@ describe('changed field groups', () => {
     expect(group.rows.map((row) => row.shortLabel)).toEqual(['avatar']);
   });
 
+  it('keeps the values of a field a large save kept only by name out of its items too', () => {
+    const [group] = changedFieldGroupsOf([{ field: 'tags', omitted: true }], workflow);
+
+    expect(group.rows[0]).not.toHaveProperty('afterItems');
+    expect(group.rows[0]).toMatchObject({ isOmitted: true, before: {}, after: {} });
+  });
+
   it("keeps a secret's values out of its items too", () => {
     const [group] = changedFieldGroupsOf([{ field: 'tags', before: ['a'], after: ['b'], secret: true }], workflow);
 
     expect(group.rows[0]).not.toHaveProperty('afterItems');
     expect(group.rows[0]).toMatchObject({ isSecret: true, before: {}, after: {} });
+  });
+});
+
+describe('the parts the drawer shows at once', () => {
+  const parts = changedFieldGroupsOf(
+    [
+      { field: 'name', before: 'Payment', after: 'Paid' },
+      { field: 'steps.in-app.controlValues.body', before: 'a', after: 'b' },
+      { field: 'steps.email.controlValues.subject', before: 'Hi', after: 'Hello' },
+      { field: 'steps.email.name', before: 'Email', after: 'Receipt' },
+      { field: 'preferences.default.all.enabled', before: true, after: false },
+    ],
+    workflow
+  );
+
+  it('shows two parts and keeps the others, with the fields they hold, behind Show more', () => {
+    const { shown, rest, restFields } = partsShownOf(parts);
+
+    expect(shown.map((group) => group.key)).toEqual(['workflow', 'step:in-app']);
+    expect(rest.map((group) => group.key)).toEqual(['step:email', 'preferences']);
+    expect(restFields).toBe(3);
+  });
+
+  it('shows every part of a save, since the Saves section has the one Show more', () => {
+    expect(partsShownOf(parts, true)).toEqual({ shown: parts, rest: [], restFields: 0 });
   });
 });

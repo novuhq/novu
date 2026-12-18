@@ -23,6 +23,7 @@ import { LONGEST_AUDIT_LOG_DATE_RANGE, occurredRangeOf, timeRangePhraseOf } from
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
 import { AuditEventDrawer } from './audit-event-drawer';
+import { answersEventId } from './audit-event-saves-view';
 import { parseAuditActorFilterValue } from './audit-log-format';
 import { AuditLogsFilters } from './audit-logs-filters';
 import { isIpSearch, listEndLabelOf, listStateOf, pageCursorsOf } from './audit-logs-list-state';
@@ -142,8 +143,8 @@ function useSelectedAuditEvent(events: IAuditEventSummary[], selectedEventId: st
   return {
     selectedIndex,
     summary: selectedIndex >= 0 ? events[selectedIndex] : undefined,
-    // Kept only while it is the open one: the query keeps no other event's answer as a stand-in.
-    selectedEvent: data?.id === selectedEventId ? data : undefined,
+    // The open event, or the merged update that holds the save a link names: no other event's answer stands in.
+    selectedEvent: answersEventId(data, selectedEventId) ? data : undefined,
     isLoading: Boolean(selectedEventId) && isPending,
     error,
     retry: () => refetch(),

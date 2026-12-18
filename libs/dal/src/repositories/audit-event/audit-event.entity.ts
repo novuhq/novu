@@ -15,6 +15,20 @@ export type AuditEventRun = {
   saves: number;
   firstSaveAt: Date;
   lastSaveAt: Date;
+  /** Bytes of the changes its saves kept, as JSON, counted as each save joins, so a full row takes no more. */
+  bytes?: number;
+  /** Set on the one row of a workflow and environment that the next save may join; removed once the run ends. */
+  open?: true;
+};
+
+/** One save of a run, kept in its row with its own id, time, changes and origin. */
+export type AuditEventSave = {
+  /** The save's own id, which its audit webhook carries. */
+  id: string;
+  occurredAt: Date;
+  changes: IAuditEventChange[];
+  ip?: string;
+  userAgent?: string;
 };
 
 /**
@@ -49,8 +63,17 @@ export class AuditEventEntity {
 
   resource: IAuditEventResource;
 
-  /** Only the fields an update changed; empty for a create or a delete. */
+  /**
+   * Only the fields an update changed; empty for a create or a delete. Empty too for a run whose saves are kept: each
+   * save keeps its own, and the run's net change is worked out from them when read.
+   */
   changes: IAuditEventChange[];
+
+  /**
+   * For a run of workflow saves, each save, in the order they were made. Rows recorded before saves were kept have
+   * none.
+   */
+  saves?: AuditEventSave[];
 
   /** Facts specific to the action, such as the role an invite gives. */
   details?: Record<string, unknown>;
@@ -64,10 +87,10 @@ export class AuditEventEntity {
   /** Set for changes reported by something that may report them twice, so a repeat records nothing. */
   idempotencyKey?: string;
 
-  /** When the change happened; for a run of saves, the last save. */
+  /** When the change happened; for a run of saves, its first save, which stays the row's place in the log. */
   occurredAt: Date;
 
-  /** When the event is deleted, 12 months after it happened. */
+  /** When the event is deleted, 12 months after it happened; for a run of saves, after its last save. */
   expireAt: Date;
 
   createdAt: string;
@@ -76,6 +99,6 @@ export class AuditEventEntity {
 }
 
 /** A row of the audit log as the list reads it: the event without what changed, which only the drawer shows. */
-export type AuditEventSummaryEntity = Omit<AuditEventEntity, 'changes'>;
+export type AuditEventSummaryEntity = Omit<AuditEventEntity, 'changes' | 'saves'>;
 
 export type AuditEventDBModel = ChangePropsValueType<AuditEventEntity, '_environmentId' | '_organizationId'>;

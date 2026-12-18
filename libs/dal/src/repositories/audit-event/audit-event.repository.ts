@@ -64,8 +64,17 @@ export type AuditResourceSummaryRow = {
 
 const PAGE_KEY = { sortBy: 'occurredAt', paginateField: '_id' };
 
-/** What a list page leaves out of each row: the changes, the bulk of a big update, which only the drawer shows. */
-const SUMMARY_PROJECTION = { changes: 0 } as const;
+/**
+ * What a list page leaves out of each row: the changes and a run's saves, the bulk of a big update, which only the
+ * drawer shows.
+ */
+const SUMMARY_PROJECTION = { changes: 0, saves: 0 } as const;
+
+/** A row's place in time for "last changed": a run's last save, any other event's own time. */
+const LAST_CHANGED_AT = { $ifNull: ['$run.lastSaveAt', '$occurredAt'] };
+
+/** What a save needs to know about the open run of its workflow, to join it or end it. */
+export type OpenAuditRun = Pick<AuditEventEntity, '_id' | 'actor' | 'source' | 'ip' | 'run'>;
 
 @Injectable()
 export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, AuditEventEntity, EnforceEnvOrOrgIds> {
@@ -73,29 +82,60 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
     super(AuditEvent, AuditEventEntity);
   }
 
-  /** The newest event of one action about one resource: the row a save may merge into. */
-  async findLatestForResource(params: {
+  /**
+   * The open run of one workflow in one environment: the row its next save may join, read through the index that
+   * keeps it the only one, without its saves.
+   */
+  async findOpenRun(params: {
     organizationId: string;
-    environmentId?: string;
-    action: string;
+    environmentId: string;
+    action: AuditActionEnum;
     resourceId: string;
-  }): Promise<AuditEventEntity | null> {
+  }): Promise<OpenAuditRun | null> {
     return this.findOne(
       {
         _organizationId: params.organizationId,
-        ...(params.environmentId ? { _environmentId: params.environmentId } : {}),
-        action: params.action,
+        _environmentId: params.environmentId,
         'resource.id': params.resourceId,
+        'run.open': true,
+        action: params.action,
       },
-      '*',
-      { query: { sort: { occurredAt: -1 } } }
+      ['_id', 'actor', 'source', 'ip', 'run']
+    );
+  }
+
+  /**
+   * The row that holds a save, found by the save's id. A run's row sits at its first save and lasts at most `runMaxMs`,
+   * so only rows that began in that window before the save are read, through the index on action and time.
+   */
+  async findRowOfSave(params: {
+    organizationId: string;
+    action: AuditActionEnum;
+    saveId: string;
+    savedAt: Date;
+    runMaxMs: number;
+  }): Promise<AuditEventEntity | null> {
+    // A minute either side covers ids made to the second and clocks that differ a little.
+    const slackMs = 60 * 1000;
+
+    return this.findOne(
+      {
+        _organizationId: params.organizationId,
+        action: params.action,
+        occurredAt: {
+          $gte: new Date(params.savedAt.getTime() - params.runMaxMs - slackMs),
+          $lte: new Date(params.savedAt.getTime() + slackMs),
+        },
+        'saves.id': params.saveId,
+      },
+      '*'
     );
   }
 
   /**
    * One page of an organization's audit log, newest first: the rows older than `after`, the rows newer than
-   * `before`, or the newest rows when neither is given. A merged update sits at its last save. Rows come without their
-   * changes, so MongoDB doesn't send them.
+   * `before`, or the newest rows when neither is given. A merged update sits at its first save, so it never moves
+   * past a cursor. Rows come without their changes and saves, so MongoDB doesn't send them.
    */
   async findPage(params: {
     organizationId: string;
@@ -188,7 +228,7 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
         $group: {
           _id: '$_environmentId',
           name: { $first: '$environmentName' },
-          lastChangedAt: { $first: '$occurredAt' },
+          lastChangedAt: { $max: LAST_CHANGED_AT },
         },
       },
       { $sort: { lastChangedAt: -1 } },
@@ -239,7 +279,7 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
           name: { $first: '$actor.name' },
           email: { $first: '$actor.email' },
           keyLast4: { $first: '$actor.keyLast4' },
-          lastSeenAt: { $first: '$occurredAt' },
+          lastSeenAt: { $max: LAST_CHANGED_AT },
         },
       },
       { $sort: { lastSeenAt: -1 } },
