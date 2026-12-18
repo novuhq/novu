@@ -2,10 +2,21 @@ import { AUDIT_ACTION_GROUPS, AuditActionGroupEnum, AuditSourceEnum, type IEnvir
 import { useMemo } from 'react';
 import { RiStackLine } from 'react-icons/ri';
 import type { AuditActorsQuery } from '@/api/audit-logs';
-import type { FilterOption } from '@/components/primitives/form/faceted-filter/facated-form-filter';
+import type {
+  FilterGroupSelection,
+  FilterOption,
+} from '@/components/primitives/form/faceted-filter/facated-form-filter';
 import { FacetedFormFilter } from '@/components/primitives/form/faceted-filter/facated-form-filter';
 import type { AuditLogFilters } from '@/hooks/use-audit-logs-url-state';
 import { useFetchAuditActors } from '@/hooks/use-fetch-audit-events';
+import {
+  checkedActionsOf,
+  eventFilterLabelsOf,
+  groupOfLabel,
+  groupStateOf,
+  nextEventFilterOf,
+  toggleGroup,
+} from './audit-event-filter';
 import {
   AUDIT_ACTION_GROUP_LABELS,
   AUDIT_SOURCE_LABELS,
@@ -63,6 +74,26 @@ export function AuditLogsFilters({
       ...environments.map((environment) => ({ value: environment._id, label: environment.name })),
     ],
     [environments]
+  );
+
+  // A group's heading picks every action of its kinds, such as `integration.*`, so events added later are included.
+  const checkedEvents = useMemo(() => checkedActionsOf(filters.actions), [filters.actions]);
+  const eventGroupSelection = useMemo<FilterGroupSelection>(
+    () => ({
+      stateOf: (label) => {
+        const group = groupOfLabel(label);
+
+        return group ? groupStateOf(group, filters.actions) : false;
+      },
+      onToggle: (label) => {
+        const group = groupOfLabel(label);
+
+        if (group) {
+          onFiltersChange({ actions: toggleGroup(group, filters.actions) });
+        }
+      },
+    }),
+    [filters.actions, onFiltersChange]
   );
 
   const actorOptions = useMemo<FilterOption[]>(() => {
@@ -123,8 +154,10 @@ export function AuditLogsFilters({
         placeholder="Search events..."
         options={EVENT_OPTIONS}
         optionLabelClassName="font-code tracking-[-0.24px]"
-        selected={filters.actions}
-        onSelect={(actions) => onFiltersChange({ actions })}
+        selected={checkedEvents}
+        selectedLabels={eventFilterLabelsOf(filters.actions)}
+        onSelect={(checked) => onFiltersChange({ actions: nextEventFilterOf(filters.actions, checked) })}
+        groupSelection={eventGroupSelection}
       />
       <FacetedFormFilter
         size="small"

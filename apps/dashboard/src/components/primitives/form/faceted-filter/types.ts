@@ -39,6 +39,17 @@ export interface FacetedFilterProps {
   loadError?: FilterLoadError;
   /** Extra classes for each option's label, such as a code font. */
   optionLabelClassName?: string;
+  /** Makes each group's heading pick the whole group (multi only). */
+  groupSelection?: FilterGroupSelection;
+  /** What the button names as picked, in place of the picked options' labels, such as a group picked whole. */
+  selectedLabels?: string[];
+}
+
+export interface FilterGroupSelection {
+  /** Whether a group's heading shows as picked: all of the group, part of it, or none. */
+  stateOf: (group: string) => boolean | 'indeterminate';
+  /** Picks the whole group, or clears it when all of it is picked. */
+  onToggle: (group: string) => void;
 }
 
 export interface FilterLoadError {

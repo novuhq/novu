@@ -11,6 +11,7 @@ describe('audit log link repair', () => {
   it('leaves a link the page can read as it is', () => {
     expect(repaired('')).toBeUndefined();
     expect(repaired('events=workflow.updated,member.invited&ip=74.&eventId=abc')).toBeUndefined();
+    expect(repaired('events=integration.*,vercel.*,member.invited')).toBeUndefined();
     expect(repaired('range=7d&cursor=next-page')).toBeUndefined();
     expect(repaired('range=custom&from=2026-11-01T00:00:00.000Z&to=2026-12-01T00:00:00.000Z')).toBeUndefined();
   });
@@ -19,6 +20,13 @@ describe('audit log link repair', () => {
     expect(repaired('events=not.real,workflow.updated&ip=74.&eventId=abc&cursor=c')).toEqual({
       search: 'events=workflow.updated&ip=74.&eventId=abc&cursor=c',
       removedEvents: ['not.real'],
+    });
+  });
+
+  it('drops a kind the log does not record, such as a mistyped one', () => {
+    expect(repaired('events=integration.*,integrations.*')).toEqual({
+      search: 'events=integration.*',
+      removedEvents: ['integrations.*'],
     });
   });
 

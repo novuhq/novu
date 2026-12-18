@@ -1,4 +1,4 @@
-import { AuditActionEnum } from '@novu/shared';
+import { AUDIT_ACTION_FILTER_VALUES } from '@novu/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import {
@@ -38,8 +38,11 @@ function readList(value: string | null): string[] {
   return value ? value.split(',').filter(Boolean) : [];
 }
 
-/** The event names the Event filter knows. A link can hold others, such as an event renamed since it was shared. */
-const KNOWN_EVENTS: ReadonlySet<string> = new Set(Object.values(AuditActionEnum));
+/**
+ * What the Event filter knows: event names, and kinds such as `integration.*`. A link can hold others, such as an
+ * event renamed since it was shared.
+ */
+const KNOWN_EVENTS: ReadonlySet<string> = new Set(AUDIT_ACTION_FILTER_VALUES);
 
 function isKnownEvent(value: string): boolean {
   return KNOWN_EVENTS.has(value);
