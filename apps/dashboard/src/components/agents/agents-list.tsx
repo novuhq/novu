@@ -91,7 +91,7 @@ export function AgentsList() {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const { templates: agentTemplates } = useAgentTemplates();
-  const { integrations } = useFetchIntegrations();
+  const { integrations } = useFetchIntegrations({ currentEnvironmentOnly: true });
 
   const handleCreateOpenChange = useCallback((next: boolean) => {
     setCreateOpen(next);

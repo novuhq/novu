@@ -133,7 +133,7 @@ export function ConnectAgentStep({
   const queryClient = useQueryClient();
   const { currentEnvironment } = useEnvironment();
   const { submit, isPending } = useCreateAgentMutation();
-  const { integrations } = useFetchIntegrations();
+  const { integrations } = useFetchIntegrations({ currentEnvironmentOnly: true });
   const {
     templates: agentSuggestions,
     isFetching: isFetchingAgentSuggestions,

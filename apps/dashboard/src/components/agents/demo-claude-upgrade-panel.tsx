@@ -50,7 +50,11 @@ function dropdownStatusFor(verify: VerifyStatus, hasUsableSelectedIntegration: b
 export function DemoClaudeUpgradePanel({ agent, open, onOpenChange }: DemoClaudeUpgradePanelProps) {
   const { currentEnvironment } = useEnvironment();
   const queryClient = useQueryClient();
-  const { integrations, isLoading: isLoadingIntegrations, isFetched: areIntegrationsFetched } = useFetchIntegrations();
+  const {
+    integrations,
+    isLoading: isLoadingIntegrations,
+    isFetched: areIntegrationsFetched,
+  } = useFetchIntegrations({ currentEnvironmentOnly: true });
   const { mutateAsync: createIntegration } = useCreateIntegration();
   const verifyMutation = useVerifyManagedCredentials();
   const verifiedCredentialsRef = useRef<string | null>(null);
