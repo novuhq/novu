@@ -233,7 +233,7 @@ describe('audit log format', () => {
     expect(formatAuditSignIn(AuditSourceEnum.MCP)).toBe('OAuth token');
     expect(formatAuditSignIn(AuditSourceEnum.COPILOT)).toBe('Copilot session');
     expect(formatAuditSignIn(AuditSourceEnum.CLI)).toBe('CLI');
-    expect(formatAuditRecordedOn({ environment: { id: 'env-1', name: 'Production' } })).toBe('All environments');
+    expect(formatAuditRecordedOn({ environment: { id: 'env-1', name: 'Production' } })).toBe('Each environment');
     expect(formatAuditRecordedOn({ environment: null })).toBe('Organization');
   });
 

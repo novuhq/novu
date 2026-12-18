@@ -244,7 +244,7 @@ export function OrganizationIcon({ size = 'sm' }: { size?: 'xs' | 'sm' }) {
 /**
  * The environment an event happened in, colored like the environment switcher. An organization-wide event shows the
  * environments it touched, such as those whose value of a variable it changed, and Organization when it touched none,
- * as the Environment filter's Organization choice finds it.
+ * as the Scope filter's Organization choice finds it.
  */
 export function EnvironmentCell({
   environment,

@@ -11,7 +11,7 @@ import {
 export const AUDIT_LOG_PAGE_SIZES = [20, 50, 100];
 const DEFAULT_PAGE_SIZE = 50;
 
-/** The Environment filter's choice for organization-wide events, which happened in no environment and touched none. */
+/** The Scope filter's choice for organization-wide events, which happened in no environment and touched none. */
 export const ORGANIZATION_ENVIRONMENT = 'organization';
 
 export type AuditLogFilters = AuditLogTimeRange & {
@@ -93,7 +93,7 @@ export function repairAuditLogLink(
 }
 
 /**
- * What the API is asked for by the Environment filter: the environments' ids, and organization-wide events when
+ * What the API is asked for by the Scope filter: the environments' ids, and organization-wide events when
  * Organization is chosen.
  */
 export function environmentQueryOf(environments: string[]): { environmentIds?: string[]; organizationWide?: true } {

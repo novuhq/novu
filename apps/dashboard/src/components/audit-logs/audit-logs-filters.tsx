@@ -7,9 +7,9 @@ import type {
   FilterOption,
 } from '@/components/primitives/form/faceted-filter/facated-form-filter';
 import { FacetedFormFilter } from '@/components/primitives/form/faceted-filter/facated-form-filter';
-import { type AuditLogFilters, environmentQueryOf, ORGANIZATION_ENVIRONMENT } from '@/hooks/use-audit-logs-url-state';
+import { type AuditLogFilters, environmentQueryOf } from '@/hooks/use-audit-logs-url-state';
 import { useFetchAuditActors } from '@/hooks/use-fetch-audit-events';
-import { ALL_ENVIRONMENTS, checkedEnvironmentsOf, nextEnvironmentsOf } from './audit-environment-filter';
+import { checkedEnvironmentsOf, nextEnvironmentsOf, scopeOptionsOf } from './audit-environment-filter';
 import {
   checkedActionsOf,
   eventFilterLabelsOf,
@@ -66,15 +66,8 @@ export function AuditLogsFilters({
     refetch: refetchActors,
   } = useFetchAuditActors({ ...occurredRange, ...environmentQueryOf(filters.environments) });
 
-  // Organization picks organization-wide events, such as members and billing, alone or beside environments.
-  const environmentOptions = useMemo<FilterOption[]>(
-    () => [
-      { value: ALL_ENVIRONMENTS, label: 'All environments' },
-      ...environments.map((environment) => ({ value: environment._id, label: environment.name })),
-      { value: ORGANIZATION_ENVIRONMENT, label: 'Organization' },
-    ],
-    [environments]
-  );
+  // Scope: the organization's own events, such as members and billing, and each environment's; several can be picked.
+  const scopeOptions = useMemo(() => scopeOptionsOf(environments), [environments]);
 
   // A group's heading picks every action of its kinds, such as `integration.*`, so events added later are included.
   const checkedEvents = useMemo(() => checkedActionsOf(filters.actions), [filters.actions]);
@@ -124,8 +117,8 @@ export function AuditLogsFilters({
           hideClear
           hideSearch
           hideTitle
-          title="Environment"
-          options={environmentOptions}
+          title="Scope"
+          options={scopeOptions}
           selected={checkedEnvironmentsOf(filters.environments)}
           onSelect={(checked) => onFiltersChange({ environments: nextEnvironmentsOf(filters.environments, checked) })}
           icon={RiStackLine}
