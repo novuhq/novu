@@ -159,7 +159,7 @@ export function CreateAgentDialog({
   const isManagedEnabled = useManagedAgentRuntimeEnabled();
   const { currentEnvironment } = useEnvironment();
   const queryClient = useQueryClient();
-  const { integrations } = useFetchIntegrations({ currentEnvironmentOnly: true });
+  const { integrations } = useFetchIntegrations();
   const {
     templates: agentTemplates,
     isFetching: isFetchingAgentTemplates,
