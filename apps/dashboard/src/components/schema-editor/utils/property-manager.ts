@@ -34,6 +34,16 @@ export function parsePropertyPath(fullPath: string): PropertyPath | null {
   return { segments, keyName, parentPath };
 }
 
+/**
+ * The keys from the top-level property down to the one at `fullPath`, the dotted path the schema rows build, where an
+ * array's items add `[n]` to the array's key: `user.addresses[n].zip` gives `user`, `addresses`, `zip`. A saved name
+ * can't hold `.` or `[`, but a name being typed can: until it's fixed, a `.` splits it into two keys and a trailing
+ * `[n]` is dropped like an array's.
+ */
+export function toPropertyKeys(fullPath: string | undefined): string[] {
+  return fullPath ? fullPath.split('.').map((key) => key.replace(/\[n\]$/, '')) : [];
+}
+
 export function createPropertyItem(
   propertyData: PropertyData,
   defaultType: JSONSchema7TypeName = 'string'

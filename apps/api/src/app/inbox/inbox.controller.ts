@@ -60,6 +60,7 @@ import { ExcludeFromIdempotency } from '../shared/framework/exclude-from-idempot
 import { ApiCommonResponses } from '../shared/framework/response.decorator';
 import { KeylessAccessible } from '../shared/framework/swagger/keyless.security';
 import { SubscriberSession } from '../shared/framework/user.decorator';
+import type { WithAccessLogFacts } from '../shared/middleware/access-log-facts';
 import { RequestWithReqId } from '../shared/middleware/request-id.middleware';
 import { getClientIp } from '../shared/utils/client-ip';
 import {
@@ -123,6 +124,7 @@ import { UpdateNotificationActionCommand } from './usecases/update-notification-
 import { UpdateNotificationAction } from './usecases/update-notification-action/update-notification-action.usecase';
 import { UpdatePreferencesCommand } from './usecases/update-preferences/update-preferences.command';
 import { UpdatePreferences } from './usecases/update-preferences/update-preferences.usecase';
+import { InboxSessionAccessFacts } from './utils/inbox-session-access-facts';
 import { sessionConnectContext } from './utils/session-connect-context';
 import {
   stripHiddenChannelsFromInboxPreference,
@@ -171,16 +173,25 @@ export class InboxController {
     @Body() body: SubscriberSessionRequestDto,
     @Headers('origin') origin: string,
     @Headers('novu-client-version') clientVersion: string,
-    @Req() request: Request
+    @Req() request: Request & WithAccessLogFacts
   ): Promise<SubscriberSessionResponseDto> {
-    return await this.initializeSessionUsecase.execute(
-      SessionCommand.create({
-        requestData: body,
-        origin,
-        clientIp: getClientIp(request),
-        clientVersion,
-      })
-    );
+    const facts = new InboxSessionAccessFacts(body, clientVersion);
+    try {
+      return await this.initializeSessionUsecase.execute(
+        SessionCommand.create({
+          requestData: body,
+          origin,
+          clientIp: getClientIp(request),
+          clientVersion,
+        }),
+        facts.report
+      );
+    } catch (error) {
+      facts.refused(error);
+      throw error;
+    } finally {
+      request.accessLogFacts = facts.toAccessLogFacts();
+    }
   }
 
   @UseGuards(AuthGuard('subscriberJwt'))

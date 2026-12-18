@@ -2,7 +2,7 @@ import {
   AuditActorTypeEnum,
   AuditResourceTypeEnum,
   AuditSourceEnum,
-  type IAuditEvent,
+  type IAuditEventSummary,
   type IAuditResourceSummary,
   type IEnvironment,
 } from '@novu/shared';
@@ -187,7 +187,7 @@ export function AuditEventHoverCard({
   onFilter,
   children,
 }: {
-  event: IAuditEvent;
+  event: IAuditEventSummary;
   onFilter: FilterHandler;
   children: ReactNode;
 }) {
@@ -222,7 +222,7 @@ function withRole(name: string, role: string | undefined): string {
 }
 
 /** A secret key: the environment it belongs to, who created it and its last four characters. */
-function secretKeyCard(event: IAuditEvent, environments: IEnvironment[]): ActorCard {
+function secretKeyCard(event: IAuditEventSummary, environments: IEnvironment[]): ActorCard {
   const { actor } = event;
   const environment = environments.find((candidate) => candidate._id === event.environment?.id);
   const environmentName = event.environment?.name ?? environment?.name;
@@ -244,7 +244,7 @@ function secretKeyCard(event: IAuditEvent, environments: IEnvironment[]): ActorC
  * A person, with the role they had when they acted. Signed in to the dashboard they act as themselves; through MCP or
  * the Copilot, those act as them.
  */
-function memberCard(event: IAuditEvent): ActorCard {
+function memberCard(event: IAuditEventSummary): ActorCard {
   const { actor, source } = event;
   const name = formatAuditActorName(actor);
   const signedInWith = { label: 'Signed in with', value: formatAuditSignIn(source) };
@@ -266,7 +266,7 @@ function memberCard(event: IAuditEvent): ActorCard {
   };
 }
 
-function novuSupportCard(event: IAuditEvent): ActorCard {
+function novuSupportCard(event: IAuditEventSummary): ActorCard {
   const { actingAs } = event.actor;
   const actingAsName = actingAs?.name || actingAs?.email;
 
@@ -281,7 +281,7 @@ function novuSupportCard(event: IAuditEvent): ActorCard {
   };
 }
 
-function actorCardOf(event: IAuditEvent, environments: IEnvironment[]): ActorCard {
+function actorCardOf(event: IAuditEventSummary, environments: IEnvironment[]): ActorCard {
   switch (event.actor.type) {
     case AuditActorTypeEnum.SECRET_KEY:
       return secretKeyCard(event, environments);
@@ -306,7 +306,7 @@ export function AuditActorHoverCard({
   onFilter,
   children,
 }: {
-  event: IAuditEvent;
+  event: IAuditEventSummary;
   environments: IEnvironment[];
   onFilter: FilterHandler;
   children: ReactNode;
@@ -345,7 +345,7 @@ function environmentNamesOf(summary: IAuditResourceSummary, environments: IEnvir
 
 /** A workflow opens in the editor of the environment the event was in, unless the log says it is gone. */
 function workflowPathOf(
-  event: IAuditEvent,
+  event: IAuditEventSummary,
   environments: IEnvironment[],
   summary: IAuditResourceSummary | undefined
 ): string | undefined {
@@ -368,7 +368,7 @@ function ResourceCardBody({
   environments,
   onFilter,
 }: {
-  event: IAuditEvent;
+  event: IAuditEventSummary;
   environments: IEnvironment[];
   onFilter: FilterHandler;
 }) {
@@ -436,7 +436,7 @@ export function AuditResourceHoverCard({
   onFilter,
   children,
 }: {
-  event: IAuditEvent;
+  event: IAuditEventSummary;
   environments: IEnvironment[];
   onFilter: FilterHandler;
   children: ReactNode;

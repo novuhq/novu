@@ -29,16 +29,13 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-        name: Checkout with submodules
-        if: ${{ inputs.ee }}
-        with:
-          submodules: true
-          token: ${{ secrets.SUBMODULES_TOKEN }}
-
-      # Else checkout without submodules if the token is not provided
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         name: Checkout
-        if: ${{ !inputs.ee }}
+
+      - name: Checkout enterprise submodule
+        if: ${{ inputs.ee }}
+        uses: ./.github/actions/checkout-submodules
+        with:
+          ssh-key: ${{ secrets.SUBMODULES_SSH_KEY }}
 
       - uses: ./.github/actions/setup-project
         name: Setup project

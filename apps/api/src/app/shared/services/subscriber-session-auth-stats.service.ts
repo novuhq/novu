@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { CacheService, PinoLogger } from '@novu/application-generic';
 import { SubscriberSessionAuthMethodEnum } from '@novu/shared';
+import { parseSessionClient, SubscriberSessionSourceEnum, sessionClientLabel } from '../utils/session-client';
+
+export { SubscriberSessionSourceEnum };
 
 const DAY_SECONDS = 24 * 60 * 60;
 export const SUBSCRIBER_SESSION_STATS_RETENTION_DAYS = 35;
@@ -35,18 +38,6 @@ end
 redis.call('EXPIRE', KEYS[1], countsTtl)
 return 1
 `;
-
-const SESSION_CLIENT_RE = /^@novu\/([a-z0-9-]{1,32})@(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})(?:[-+].*)?$/;
-
-export enum SubscriberSessionSourceEnum {
-  INBOX = 'inbox',
-  LEGACY_WIDGET = 'legacy-widget',
-}
-
-const FALLBACK_CLIENT: Record<SubscriberSessionSourceEnum, string> = {
-  [SubscriberSessionSourceEnum.INBOX]: 'unknown',
-  [SubscriberSessionSourceEnum.LEGACY_WIDGET]: 'legacy-widget',
-};
 
 const AUTH_METHODS = new Set<string>(Object.values(SubscriberSessionAuthMethodEnum));
 
@@ -85,7 +76,7 @@ export class SubscriberSessionAuthStatsService {
 
     const { authMethod } = params;
     const parsedClient = parseSessionClient(params.clientVersion);
-    const client = parsedClient ?? FALLBACK_CLIENT[params.source];
+    const client = sessionClientLabel(params.clientVersion, params.source);
 
     try {
       const now = new Date();
@@ -111,26 +102,10 @@ export class SubscriberSessionAuthStatsService {
     }
   }
 
-  /** `null` means the counts are unavailable, which callers must not read as zero sessions. */
-  async countLastDays(environmentId: string, days: number): Promise<SubscriberSessionAuthCount[] | null> {
-    const byDay = await this.countByDay(environmentId, days);
-    if (!byDay) {
-      return null;
-    }
-
-    const totals = new Map<string, SubscriberSessionAuthCount>();
-    for (const { counts } of byDay) {
-      for (const row of counts) {
-        const key = encodeField(row.authMethod, row.client);
-        const total = totals.get(key);
-        totals.set(key, total ? { ...total, count: total.count + row.count } : { ...row });
-      }
-    }
-
-    return [...totals.values()];
-  }
-
-  /** One entry per UTC day of the window, newest first; `null` means the counts are unavailable. */
+  /**
+   * One entry per UTC day of the window, newest first. `null` means the counts are unavailable, which callers must not
+   * read as zero sessions.
+   */
   async countByDay(environmentId: string, days: number): Promise<SubscriberSessionDayCounts[] | null> {
     const client = this.cacheService.client;
     if (!client || !this.cacheService.cacheEnabled()) {
@@ -159,15 +134,6 @@ export class SubscriberSessionAuthStatsService {
       }),
     }));
   }
-}
-
-function parseSessionClient(clientVersionHeader?: string): string | undefined {
-  const match = clientVersionHeader ? SESSION_CLIENT_RE.exec(clientVersionHeader) : null;
-  if (!match) {
-    return undefined;
-  }
-
-  return `@novu/${match[1]}@${match[2]}.${match[3]}.${match[4]}`;
 }
 
 function encodeField(authMethod: SubscriberSessionAuthMethodEnum, client: string): string {

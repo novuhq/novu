@@ -18,12 +18,7 @@ import {
   SeverityLevelEnum,
 } from '@novu/shared';
 import { PinoLogger } from '../logging';
-import {
-  TraceLogRepository,
-  WorkflowRunRepository,
-  WorkflowRunStatusEnum,
-  WorkflowRunTraceInput,
-} from './analytic-logs';
+import { TraceLogRepository, WorkflowRunStatusEnum, WorkflowRunTraceInput } from './analytic-logs';
 import { LogRepository } from './analytic-logs/log.repository';
 import { FeatureFlagsService } from './feature-flags';
 
@@ -46,10 +41,11 @@ export type NotificationForTrace = {
   _subscriberId: string;
   transactionId: string;
   channels?: string[];
+  // biome-ignore lint/suspicious/noExplicitAny: any trigger recipient shape; only subscriberId is read
   to?: { subscriberId?: string } | any;
-  payload?: any;
-  controls?: any;
-  topics?: any[];
+  payload?: unknown;
+  controls?: unknown;
+  topics?: unknown[];
   _digestedNotificationId?: string;
   createdAt?: string;
   severity?: string;
@@ -143,7 +139,6 @@ export class WorkflowRunService {
   constructor(
     private jobRepository: JobRepository,
     private messageRepository: MessageRepository,
-    private workflowRunRepository: WorkflowRunRepository,
     private notificationRepository: NotificationRepository,
     private notificationTemplateRepository: NotificationTemplateRepository,
     private traceLogRepository: TraceLogRepository,
@@ -187,7 +182,14 @@ export class WorkflowRunService {
       let deliveryLifecycleDetail: DeliveryLifecycleDetail | undefined;
 
       const [jobs, messages] = await Promise.all([
-        this.getJobsForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId),
+        this.getJobsUnlessStatusProvided({
+          notificationId,
+          environmentId,
+          organizationId,
+          _subscriberId,
+          providedStatus,
+          isJobsUsedForProvidedStatus: false,
+        }),
         this.getMessagesForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId),
       ]);
 
@@ -227,18 +229,6 @@ export class WorkflowRunService {
         );
         notification = result.notification;
         workflow = result.workflow;
-
-        await this.workflowRunRepository.updateWorkflowRunState(
-          notificationId,
-          workflowStatus,
-          {
-            organizationId,
-            environmentId,
-          },
-          deliveryLifecycleStatus,
-          deliveryLifecycleDetail,
-          { notification: notification as never, workflow }
-        );
 
         for (const emittedStatus of emittedStatuses) {
           await this.createDeliveryLifecycleTrace(
@@ -314,7 +304,17 @@ export class WorkflowRunService {
         workflowStatus === WorkflowRunStatusEnum.COMPLETED || workflowStatus === WorkflowRunStatusEnum.SUCCESS;
 
       const [jobs, messages] = await Promise.all([
-        this.getJobsForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId),
+        this.getJobsUnlessStatusProvided({
+          notificationId,
+          environmentId,
+          organizationId,
+          _subscriberId,
+          providedStatus,
+          // SENT and DELIVERED decide their trace from the channel jobs (see shouldCreateTrace).
+          isJobsUsedForProvidedStatus:
+            providedStatus === DeliveryLifecycleStatusEnum.SENT ||
+            providedStatus === DeliveryLifecycleStatusEnum.DELIVERED,
+        }),
         this.getMessagesForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId),
       ]);
 
@@ -353,18 +353,6 @@ export class WorkflowRunService {
         );
 
         if (shouldTraceSent) {
-          await this.workflowRunRepository.updateWorkflowRunState(
-            notificationId,
-            workflowStatus,
-            {
-              organizationId,
-              environmentId,
-            },
-            DeliveryLifecycleStatusEnum.SENT,
-            undefined,
-            { notification: notification as never, workflow }
-          );
-
           await this.createWorkflowRunTraceUpdate(
             notificationId,
             organizationId,
@@ -382,18 +370,6 @@ export class WorkflowRunService {
         messages,
         isWorkflowComplete,
         currentJob
-      );
-
-      await this.workflowRunRepository.updateWorkflowRunState(
-        notificationId,
-        workflowStatus,
-        {
-          organizationId,
-          environmentId,
-        },
-        deliveryLifecycleStatus,
-        deliveryLifecycleDetail,
-        { notification: notification as never, workflow }
       );
 
       if (shouldTrace) {
@@ -798,6 +774,43 @@ export class WorkflowRunService {
         'Failed to create delivery lifecycle trace'
       );
     }
+  }
+
+  /**
+   * A caller that provides the status does not need the run's jobs to work it out. With
+   * IS_FINISHED_JOB_READS_DISABLED on that read is skipped, which also covers updates that arrive after the
+   * run has finished (inbox and provider-webhook interactions), when its jobs may be gone.
+   */
+  private async getJobsUnlessStatusProvided({
+    notificationId,
+    environmentId,
+    organizationId,
+    _subscriberId,
+    providedStatus,
+    isJobsUsedForProvidedStatus,
+  }: {
+    notificationId: string;
+    environmentId: string;
+    organizationId: string;
+    _subscriberId: string;
+    providedStatus?: DeliveryLifecycleStatusEnum;
+    isJobsUsedForProvidedStatus: boolean;
+  }): Promise<JobResult[]> {
+    if (providedStatus && !isJobsUsedForProvidedStatus) {
+      const isFinishedJobReadsDisabled = await this.featureFlagsService.getFlag({
+        key: FeatureFlagsKeysEnum.IS_FINISHED_JOB_READS_DISABLED,
+        organization: { _id: organizationId },
+        environment: { _id: environmentId },
+        user: { _id: null },
+        defaultValue: false,
+      });
+
+      if (isFinishedJobReadsDisabled) {
+        return [];
+      }
+    }
+
+    return this.getJobsForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId);
   }
 
   private async getJobsForWorkflowRun(

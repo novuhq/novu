@@ -73,6 +73,8 @@ describe('buildAccessLog', () => {
     expect(buildAccessLog(req, buildResponse(), MEASURED)).to.deep.equal({
       method: 'GET',
       route: '/v1/environments/:environmentId/api-keys',
+      path: '/v1/environments/env-id/api-keys',
+      query: 'token=[filtered]',
       statusCode: 200,
       responseTime: 12,
       aborted: undefined,
@@ -154,15 +156,197 @@ describe('buildAccessLog', () => {
     expect(buildAccessLog(req, buildResponse(), MEASURED).environmentId).to.equal(undefined);
   });
 
-  it('logs the route pattern without an API context path, never the path that was called', () => {
-    const req = buildRequest({ routePath: '/api/v1/environments/:environmentId/api-keys' });
-    const line = buildAccessLog(req, buildResponse(), MEASURED);
+  it('logs the route pattern and the path that was called without an API context path or the query string', () => {
+    const req = buildRequest({
+      url: '/api/v1/environments/env-id/api-keys?token=query-secret',
+      routePath: '/api/v1/environments/:environmentId/api-keys',
+    });
 
-    expect(line.route).to.equal('/v1/environments/:environmentId/api-keys');
-    expect(JSON.stringify(line)).not.to.include('env-id');
+    expect(buildAccessLog(req, buildResponse(), MEASURED)).to.include({
+      route: '/v1/environments/:environmentId/api-keys',
+      path: '/v1/environments/env-id/api-keys',
+    });
   });
 
-  it('keeps tokens, cookies, the query string and the session out of the line', () => {
+  for (const [routePath, url, path] of [
+    [
+      '/v1/cli/device-sessions/:deviceCode/poll',
+      '/v1/cli/device-sessions/param-secret/poll',
+      '/v1/cli/device-sessions/:deviceCode/poll',
+    ],
+    ['/api/v1/agents/mcp/r/:token', '/api/v1/agents/mcp/r/param-secret', '/v1/agents/mcp/r/:token'],
+    ['/v1/invites/:inviteToken/accept', '/v1/invites/param-secret/accept', '/v1/invites/:inviteToken/accept'],
+    [
+      '/v1/apps/:appId/secrets/:clientSecret',
+      '/v1/apps/app-1/secrets/param-secret',
+      '/v1/apps/app-1/secrets/:clientSecret',
+    ],
+    ['/v1/reset/:password', '/v1/reset/param-secret', '/v1/reset/:password'],
+    ['/v1/hooks/:webhookSignature', '/v1/hooks/param-secret', '/v1/hooks/:webhookSignature'],
+  ]) {
+    it(`keeps the name of a credential param in the path of ${routePath}`, () => {
+      const line = buildAccessLog(buildRequest({ url, routePath }), buildResponse(), MEASURED);
+
+      expect(line.path).to.equal(path);
+      expect(JSON.stringify(line)).not.to.include('param-secret');
+    });
+  }
+
+  it('logs only the route when the path does not line up with a route that has a credential param', () => {
+    const req = buildRequest({
+      url: '/v1/cli/device-sessions/param-secret/extra/poll',
+      routePath: '/v1/cli/device-sessions/:deviceCode/poll',
+    });
+    const line = buildAccessLog(req, buildResponse(), MEASURED);
+
+    expect(line.path).to.equal('/v1/cli/device-sessions/:deviceCode/poll');
+    expect(JSON.stringify(line)).not.to.include('param-secret');
+  });
+
+  it('keeps the path of a request that matched no route as it was sent, without the query string', () => {
+    const req = buildRequest({ url: '/api/wp-admin/setup-config.php?step=1&token=query-secret' });
+    const line = buildAccessLog(req, buildResponse({ statusCode: 404 }), MEASURED);
+
+    expect(line).to.include({ route: undefined, path: '/api/wp-admin/setup-config.php' });
+    expect(JSON.stringify(line)).not.to.include('query-secret');
+  });
+
+  it("keeps the path as sent on the logger's catch-all route, which answers a request no controller did", () => {
+    const req = buildRequest({ url: '/wp-admin/v1/setup-config.php?step=1', routePath: '/{*path}' });
+
+    expect(buildAccessLog(req, buildResponse({ statusCode: 404 }), MEASURED).path).to.equal(
+      '/wp-admin/v1/setup-config.php'
+    );
+  });
+
+  for (const [url, routePath, path] of [
+    ['/v1/cli/device-sessions/param-secret/poll', undefined, '/v1/cli/device-sessions/:secret/poll'],
+    ['/v1/cli/device-sessions/param-secret/poll', '/{*path}', '/v1/cli/device-sessions/:secret/poll'],
+    ['/api/v1/agents/mcp/r/param-secret?x=1', '/{*path}', '/api/v1/agents/mcp/r/:secret'],
+    ['/V1/CLI/Device-Sessions/param-secret/approve', '/{*path}', '/V1/CLI/Device-Sessions/:secret/approve'],
+  ]) {
+    it(`masks the credential in ${url} when no controller answered it`, () => {
+      const line = buildAccessLog(buildRequest({ url, routePath }), buildResponse({ statusCode: 404 }), MEASURED);
+
+      expect(line.path).to.equal(path);
+      expect(JSON.stringify(line)).not.to.include('param-secret');
+    });
+  }
+
+  it('cuts a long path short', () => {
+    const subscriberPath = `/v1/subscribers/${'a'.repeat(1000)}`;
+    const matched = buildRequest({ url: subscriberPath, routePath: '/v1/subscribers/:subscriberId' });
+    const unmatched = buildRequest({ url: `/${'b'.repeat(1000)}` });
+
+    expect(buildAccessLog(matched, buildResponse(), MEASURED).path).to.have.length(256);
+    expect(buildAccessLog(unmatched, buildResponse(), MEASURED).path).to.have.length(256);
+  });
+
+  it('masks a credential param before cutting the path short', () => {
+    const req = buildRequest({
+      url: `/v1/cli/device-sessions/${'s'.repeat(1000)}/poll`,
+      routePath: '/v1/cli/device-sessions/:deviceCode/poll',
+    });
+
+    expect(buildAccessLog(req, buildResponse(), MEASURED).path).to.equal('/v1/cli/device-sessions/:deviceCode/poll');
+  });
+
+  it('keeps the values of the query params it knows, in the order and encoding they were sent', () => {
+    const query =
+      'limit=10&offset=20&orderDirection=DESC&subscriberId=sub%2B1&statuses=sent&createdGte=2026-12-01T00%3A00%3A00Z';
+    const req = buildRequest({ url: `/v2/subscribers?${query}`, routePath: '/v2/subscribers' });
+
+    expect(buildAccessLog(req, buildResponse(), MEASURED)).to.include({ path: '/v2/subscribers', query });
+  });
+
+  // A key the API does not define may itself be a secret or personal data, and no shape or length tells them apart.
+  for (const [description, pair, logged] of [
+    ['a JWT sent as a bare key', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln', '[filtered]'],
+    ['a secret key sent as a key', '0123456789abcdef0123456789abc4f2=1', '[filtered]=[filtered]'],
+    ['an email sent as a key', 'jane%40acme.com=1', '[filtered]=[filtered]'],
+    ['a misspelled param', 'subscriberID=leak-value', '[filtered]=[filtered]'],
+    ['a param the API does not define', 'unknownParam=leak-value', '[filtered]=[filtered]'],
+    ['a nested param', 'filter[name]=leak-value', '[filtered]=[filtered]'],
+  ]) {
+    it(`filters the name and value of ${description}`, () => {
+      const req = buildRequest({ url: `/v1/notifications?limit=10&${pair}&page=2` });
+      const line = buildAccessLog(req, buildResponse(), MEASURED);
+
+      expect(line.query).to.equal(`limit=10&${logged}&page=2`);
+      expect(JSON.stringify(line)).not.to.include(pair.split('=')[0]);
+      expect(JSON.stringify(line)).not.to.include('leak-value');
+    });
+  }
+
+  // Tokens, signatures, OAuth state and subscriber profile filters that real routes take in the query string.
+  for (const name of [
+    't',
+    'sig',
+    'exp',
+    'state',
+    'iss',
+    'email',
+    'phone',
+    'name',
+    'code',
+    'token',
+    'search',
+    'query',
+  ]) {
+    it(`filters the value of the ${name} query param`, () => {
+      const req = buildRequest({ url: `/v2/subscribers?${name}=leak-value&limit=10`, routePath: '/v2/subscribers' });
+      const line = buildAccessLog(req, buildResponse(), MEASURED);
+
+      expect(line.query).to.equal(`${name}=[filtered]&limit=10`);
+      expect(JSON.stringify(line)).not.to.include('leak-value');
+    });
+  }
+
+  it('keeps every value of a repeated or array query param it knows', () => {
+    const req = buildRequest({
+      url: '/v1/notifications?tags[]=a&tags[]=b&tags=c&tags%5B%5D=d&statuses[0]=sent&emails[]=jane%40acme.com&emails[]=x',
+    });
+
+    expect(buildAccessLog(req, buildResponse(), MEASURED).query).to.equal(
+      'tags[]=a&tags[]=b&tags=c&tags%5B%5D=d&statuses[0]=sent&emails[]=[filtered]&emails[]=[filtered]'
+    );
+  });
+
+  it('keeps a bare key the API defines, and filters one it does not', () => {
+    const req = buildRequest({ url: '/v1/notifications?refresh&email&jane%40acme.com&limit=10' });
+    const line = buildAccessLog(req, buildResponse(), MEASURED);
+
+    expect(line.query).to.equal('refresh&email&[filtered]&limit=10');
+    expect(JSON.stringify(line)).not.to.include('jane');
+  });
+
+  it('keeps the name of a known param sent percent-encoded, as it was sent', () => {
+    const req = buildRequest({ url: '/v1/notifications?%65mail=jane%40acme.com&%6Cimit=10' });
+
+    expect(buildAccessLog(req, buildResponse(), MEASURED).query).to.equal('%65mail=[filtered]&%6Cimit=10');
+  });
+
+  it('filters a query key with malformed percent-encoding, and keeps a known value as it was sent', () => {
+    const req = buildRequest({ url: '/v1/notifications?%E0%A4%A=leak-value&limit=%E0%A4%A' });
+
+    expect(buildAccessLog(req, buildResponse(), MEASURED).query).to.equal('[filtered]=[filtered]&limit=%E0%A4%A');
+  });
+
+  for (const url of ['/v1/notifications', '/v1/notifications?', '/v1/notifications?&&']) {
+    it(`logs no query string for ${url}`, () => {
+      const line = buildAccessLog(buildRequest({ url }), buildResponse(), MEASURED);
+
+      expect(line).to.include({ path: '/v1/notifications', query: undefined });
+    });
+  }
+
+  it('cuts a long query string short', () => {
+    const req = buildRequest({ url: `/v1/notifications?subscriberId=${'a'.repeat(1000)}` });
+
+    expect(buildAccessLog(req, buildResponse(), MEASURED).query).to.have.length(256);
+  });
+
+  it('keeps tokens, cookies, query values and the session out of the line', () => {
     const req = buildRequest({
       headers: {
         authorization: `Bearer ${SESSION_TOKEN}`,
@@ -174,7 +358,10 @@ describe('buildAccessLog', () => {
       authScheme: 'Bearer',
       user: USER_SESSION,
     });
-    const line = JSON.stringify(buildAccessLog(req, buildResponse(), MEASURED));
+    const built = buildAccessLog(req, buildResponse(), MEASURED);
+    const line = JSON.stringify(built);
+
+    expect(built.query).to.equal('token=[filtered]');
 
     for (const secret of [
       SESSION_TOKEN,
@@ -287,9 +474,16 @@ describe('accessLogMiddleware', () => {
   });
 
   it('writes a line for a request that matched no route', () => {
-    handle(buildRequest()).close(undefined, 404);
+    handle(buildRequest({ url: '/v1/does-not-exist' })).close(undefined, 404);
 
-    expect(info.firstCall.args[0]).to.include({ statusCode: 404 });
+    expect(info.firstCall.args[0]).to.include({ statusCode: 404, path: '/v1/does-not-exist' });
+  });
+
+  it('writes a line for a query string with malformed percent-encoding', () => {
+    handle(buildRequest({ url: '/v1/notifications?%E0%A4%A&%=1&limit=10' })).close('/v1/notifications');
+
+    expect(info.calledOnce).to.equal(true);
+    expect(info.firstCall.args[0].query).to.equal('[filtered]&[filtered]=[filtered]&limit=10');
   });
 
   for (const [method, routePath] of [

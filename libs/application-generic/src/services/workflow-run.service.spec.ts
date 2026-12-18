@@ -4,7 +4,7 @@ import { DeliveryLifecycleStatusEnum, FeatureFlagsKeysEnum } from '@novu/shared'
 import type { Mock } from 'vitest';
 import { PinoLogger } from '../logging';
 import { TraceLogRepository } from './analytic-logs/trace-log';
-import { WorkflowRunRepository, WorkflowRunStatusEnum } from './analytic-logs/workflow-run';
+import { WorkflowRunStatusEnum } from './analytic-logs/types';
 import { FeatureFlagsService } from './feature-flags';
 import { WorkflowRunService } from './workflow-run.service';
 
@@ -22,8 +22,8 @@ describe('WorkflowRunService', () => {
   };
   let notificationTemplateRepository: { findOne: Mock };
   let traceLogRepository: { createWorkflowRun: Mock };
-  let workflowRunRepository: { updateWorkflowRunState: Mock };
   let featureFlagsService: { getFlag: Mock };
+  let jobRepository: { find: Mock };
   let logger: { setContext: Mock; debug: Mock; trace: Mock; error: Mock };
 
   const notificationId = 'notif-1';
@@ -64,9 +64,7 @@ describe('WorkflowRunService', () => {
     traceLogRepository = {
       createWorkflowRun: vi.fn().mockResolvedValue(undefined),
     };
-    workflowRunRepository = {
-      updateWorkflowRunState: vi.fn().mockResolvedValue(undefined),
-    };
+    jobRepository = { find: vi.fn().mockResolvedValue([]) };
     featureFlagsService = {
       getFlag: vi.fn().mockImplementation(({ key }) => {
         if (key === FeatureFlagsKeysEnum.IS_WORKFLOW_RUN_TRACES_WRITE_ENABLED) {
@@ -86,9 +84,8 @@ describe('WorkflowRunService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WorkflowRunService,
-        { provide: JobRepository, useValue: { find: vi.fn().mockResolvedValue([]) } },
+        { provide: JobRepository, useValue: jobRepository },
         { provide: MessageRepository, useValue: { find: vi.fn().mockResolvedValue([]) } },
-        { provide: WorkflowRunRepository, useValue: workflowRunRepository },
         { provide: NotificationRepository, useValue: notificationRepository },
         { provide: NotificationTemplateRepository, useValue: notificationTemplateRepository },
         { provide: TraceLogRepository, useValue: traceLogRepository },
@@ -213,5 +210,70 @@ describe('WorkflowRunService', () => {
       expect(notificationRepository.tryWorkflowStatusTransition).not.toHaveBeenCalled();
       expect(statusTraceCalls()).toHaveLength(0);
     });
+  });
+
+  describe('jobs read with IS_FINISHED_JOB_READS_DISABLED', () => {
+    const enableFlags = (...enabled: FeatureFlagsKeysEnum[]) => {
+      featureFlagsService.getFlag.mockImplementation(({ key }) => Promise.resolve(enabled.includes(key)));
+    };
+
+    const update = (deliveryLifecycleStatus?: DeliveryLifecycleStatusEnum) =>
+      service.updateDeliveryLifecycle({
+        workflowStatus: WorkflowRunStatusEnum.COMPLETED,
+        notificationId,
+        environmentId,
+        organizationId,
+        _subscriberId: subscriberId,
+        ...(deliveryLifecycleStatus && { deliveryLifecycleStatus }),
+        notification,
+        workflow,
+        emitStatusTrace: false,
+      });
+
+    // What an update leaves behind: the lifecycle transitions on the notification and the traces it emits.
+    const writes = () => ({
+      transitions: notificationRepository.tryDeliveryLifecycleTransition.mock.calls,
+      traces: traceLogRepository.createWorkflowRun.mock.calls.map((call) => call[0]?.[0]?.event_type),
+    });
+
+    it.each([
+      ['legacy', []],
+      ['transition', [FeatureFlagsKeysEnum.IS_DELIVERY_LIFECYCLE_TRANSITION_ENABLED]],
+    ])('skips the jobs read for a provided status and writes the same result (%s path)', async (_path, pathFlags) => {
+      const tracesFlag = FeatureFlagsKeysEnum.IS_WORKFLOW_RUN_TRACES_WRITE_ENABLED;
+      enableFlags(tracesFlag, ...pathFlags);
+      await update(DeliveryLifecycleStatusEnum.INTERACTED);
+      expect(jobRepository.find).toHaveBeenCalledTimes(1);
+      const writesWithJobsRead = structuredClone(writes());
+      expect(writesWithJobsRead.transitions.length + writesWithJobsRead.traces.length).toBeGreaterThan(0);
+
+      jobRepository.find.mockClear();
+      notificationRepository.tryDeliveryLifecycleTransition.mockClear();
+      traceLogRepository.createWorkflowRun.mockClear();
+      enableFlags(tracesFlag, ...pathFlags, FeatureFlagsKeysEnum.IS_FINISHED_JOB_READS_DISABLED);
+      await update(DeliveryLifecycleStatusEnum.INTERACTED);
+
+      expect(jobRepository.find).not.toHaveBeenCalled();
+      expect(writes()).toEqual(writesWithJobsRead);
+    });
+
+    it('still reads jobs when no status is provided', async () => {
+      enableFlags(FeatureFlagsKeysEnum.IS_FINISHED_JOB_READS_DISABLED);
+
+      await update();
+
+      expect(jobRepository.find).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([DeliveryLifecycleStatusEnum.SENT, DeliveryLifecycleStatusEnum.DELIVERED])(
+      'still reads jobs on the legacy path for a provided %s status',
+      async (status) => {
+        enableFlags(FeatureFlagsKeysEnum.IS_FINISHED_JOB_READS_DISABLED);
+
+        await update(status);
+
+        expect(jobRepository.find).toHaveBeenCalledTimes(1);
+      }
+    );
   });
 });

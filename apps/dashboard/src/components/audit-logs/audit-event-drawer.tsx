@@ -1,4 +1,11 @@
-import { AuditActorTypeEnum, AuditResourceTypeEnum, type IAuditEvent, type IEnvironment } from '@novu/shared';
+import {
+  AUDIT_EVENT_RETENTION_MONTHS,
+  AuditActorTypeEnum,
+  AuditResourceTypeEnum,
+  type IAuditEvent,
+  type IAuditEventSummary,
+  type IEnvironment,
+} from '@novu/shared';
 import { RiArrowDownSLine, RiArrowUpSLine, RiCloseLine } from 'react-icons/ri';
 import { useHref, useLinkClickHandler } from 'react-router-dom';
 import { Button } from '@/components/primitives/button';
@@ -10,8 +17,12 @@ import { Skeleton } from '@/components/primitives/skeleton';
 import { VisuallyHidden } from '@/components/primitives/visually-hidden';
 import { useFetchAuditResourceSummary } from '@/hooks/use-fetch-audit-events';
 import { cn } from '@/utils/ui';
+import { AuditChangedFieldLines } from './audit-changed-field-lines';
+import { changedFieldsCountLabel } from './audit-changed-fields';
 import { drawerStateOf } from './audit-event-drawer-state';
 import { AuditEventPayload, CopyPayloadButton } from './audit-event-payload';
+import { AuditEventSaves } from './audit-event-saves';
+import { auditSavesViewOf } from './audit-event-saves-view';
 import { ActorAvatar, ResourceIcon } from './audit-log-cells';
 import {
   auditActorInSentence,
@@ -20,7 +31,6 @@ import {
   duplicatedFromOf,
   formatAuditAction,
   formatAuditActorName,
-  formatAuditChangedField,
   formatAuditDetailLabel,
   formatAuditDetailValue,
   formatAuditResourceType,
@@ -37,9 +47,6 @@ const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', y
 const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 const HOUR_MINUTE = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
 
-/** Changed fields shown in the details before "+N more". */
-const VISIBLE_CHANGED_FIELDS = 2;
-
 function atTime(value: string): string {
   const date = new Date(value);
 
@@ -47,9 +54,12 @@ function atTime(value: string): string {
 }
 
 type AuditEventDrawerProps = {
+  /** The event's row on the list's page, which names it while the whole event loads. */
+  summary?: IAuditEventSummary;
+  /** The whole event, with what changed. */
   event: IAuditEvent | undefined;
   isLoading: boolean;
-  /** Why the event opened by a link couldn't be shown. */
+  /** Why the whole event couldn't be read. */
   error: Error | null;
   onRetry: () => void;
   isOpen: boolean;
@@ -60,6 +70,7 @@ type AuditEventDrawerProps = {
 };
 
 export function AuditEventDrawer({
+  summary,
   event,
   isLoading,
   error,
@@ -71,6 +82,8 @@ export function AuditEventDrawer({
   environments,
 }: AuditEventDrawerProps) {
   const state = drawerStateOf({ hasEvent: Boolean(event), isLoading, error });
+  // The header names the event from its row at once, while the rest waits for the whole event.
+  const named = event ?? summary;
 
   return (
     <NonModalSheet
@@ -87,10 +100,10 @@ export function AuditEventDrawer({
       <header className="border-stroke-soft bg-bg-weak flex items-center gap-2 border-b pb-2.75 pt-3 pl-5 pr-3">
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
           <span className="text-label-md text-text-strong truncate">
-            {event ? formatAuditAction(event.action) : 'Audit event'}
+            {named ? formatAuditAction(named.action) : 'Audit event'}
           </span>
-          {event && (
-            <span className="text-text-soft font-code text-label-xs truncate tracking-[-0.24px]">{event.action}</span>
+          {named && (
+            <span className="text-text-soft font-code text-label-xs truncate tracking-[-0.24px]">{named.action}</span>
           )}
         </div>
         <CompactButton
@@ -121,7 +134,15 @@ export function AuditEventDrawer({
           {event && <AuditEventDetail event={event} environments={environments} />}
           {state === 'loading' && <AuditEventDetailSkeleton />}
           {state === 'missing' && (
-            <p className="text-paragraph-xs text-text-soft">This event is no longer in the audit log.</p>
+            <div className="flex flex-col items-start gap-1">
+              <p className="text-label-sm text-text-strong">Event not found</p>
+              <p className="text-paragraph-xs text-text-soft">
+                The link may be wrong, or the event is older than {AUDIT_EVENT_RETENTION_MONTHS} months.
+              </p>
+              <Button variant="secondary" mode="outline" size="2xs" className="mt-1" onClick={onClose}>
+                Close
+              </Button>
+            </div>
           )}
           {state === 'error' && (
             <div className="flex flex-col items-start gap-2" role="alert">
@@ -145,6 +166,7 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
       ({ name: event.environment.name } as IEnvironment))
     : undefined;
   const isMerged = isMergedUpdate(event);
+  const savesView = auditSavesViewOf(event);
   const payload = JSON.stringify(event, null, 2);
   const environmentSlug = environments.find((candidate) => candidate._id === event.environment?.id)?.slug;
 
@@ -225,7 +247,6 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
               <Row label="Last save" value={atTime(event.run.lastSaveAt)} />
             </>
           )}
-          {event.changes.length > 0 && <Row label="Changed fields" value={changedFields(event)} code />}
           {Object.entries(event.details ?? {})
             .filter(([key]) => !RESOURCE_DETAILS.includes(key) && !isChangeLabelDetail(event, key))
             .map(([key, value]) => (
@@ -239,6 +260,26 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
           {event.userAgent && <Row label="User agent" value={summarizeUserAgent(event.userAgent)} />}
         </dl>
       </Section>
+
+      {event.changes.length > 0 && (
+        <Section
+          title="Changed fields"
+          action={
+            <span className="text-paragraph-xs text-text-soft pr-1">
+              {changedFieldsCountLabel(event.changes)}
+              {isMerged && event.run ? ` · net change of ${event.run.saves} saves` : ''}
+            </span>
+          }
+        >
+          <AuditChangedFieldLines changes={event.changes} event={event} />
+        </Section>
+      )}
+
+      {savesView.kind !== 'none' && (
+        <Section title="Saves">
+          <AuditEventSaves view={savesView} event={event} />
+        </Section>
+      )}
 
       <Section title="Payload" action={<CopyPayloadButton payload={payload} />}>
         <AuditEventPayload payload={payload} />
@@ -326,15 +367,7 @@ function actorDescription(event: IAuditEvent): string {
   return event.actor.email && event.actor.name ? `${event.actor.name} (${event.actor.email})` : name;
 }
 
-function changedFields(event: IAuditEvent): string {
-  const fields = event.changes.map((change) => formatAuditChangedField(change, event));
-  const shown = fields.slice(0, VISIBLE_CHANGED_FIELDS).join(', ');
-  const more = fields.length - VISIBLE_CHANGED_FIELDS;
-
-  return more > 0 ? `${shown}, +${more} more` : shown;
-}
-
-/** A detail's value, one line per key for an object. */
+/** A detail's value, one line per key for an object or per item a publish changed. */
 function DetailValue({ lines }: { lines: string[] }) {
   if (lines.length === 1) {
     return <>{lines[0]}</>;
@@ -342,8 +375,9 @@ function DetailValue({ lines }: { lines: string[] }) {
 
   return (
     <span className="flex min-w-0 flex-col">
-      {lines.map((line) => (
-        <span key={line}>{line}</span>
+      {/* Lines can repeat, as two published workflows with the same name do, so each is keyed by its place. */}
+      {lines.map((line, index) => (
+        <span key={index}>{line}</span>
       ))}
     </span>
   );

@@ -603,7 +603,7 @@ export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnha
  * @example Basic usage with OR conditions:
  * ```typescript
  * // Using the fluent callback approach
- * const query1 = new QueryBuilder<WorkflowRun>({ environmentId: 'env123' })
+ * const query1 = new QueryBuilder<Trace>({ environmentId: 'env123' })
  *   .whereEquals('organization_id', 'org456')
  *   .whereIn('status', ['pending', 'running'])
  *   .or(builder => {
@@ -614,7 +614,7 @@ export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnha
  *   .build();
  *
  * // Using the direct array approach
- * const query2 = new QueryBuilder<WorkflowRun>({ environmentId: 'env123' })
+ * const query2 = new QueryBuilder<Trace>({ environmentId: 'env123' })
  *   .whereEquals('organization_id', 'org456')
  *   .orWhere([
  *     { field: 'priority', operator: '=', value: 'high' },
@@ -632,7 +632,7 @@ export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnha
  *
  * @example Real-world usage (from GetWorkflowRuns use case):
  * ```typescript
- * const queryBuilder = new QueryBuilder<WorkflowRun>({ environmentId: 'env123' })
+ * const queryBuilder = new QueryBuilder<Trace>({ environmentId: 'env123' })
  *   .whereEquals('organization_id', 'org456')
  *   .whereIn('status', ['completed', 'failed'])
  *   .whereGreaterThanOrEqual('created_at', new Date('2024-01-01'))
@@ -777,7 +777,7 @@ export class QueryBuilder<T> {
    *
    * @example
    * ```typescript
-   * const query = new QueryBuilder<WorkflowRun>({ environmentId: 'env123' })
+   * const query = new QueryBuilder<Trace>({ environmentId: 'env123' })
    *   .whereEquals('status', 'active')
    *   .or(builder => {
    *     builder
@@ -818,7 +818,7 @@ export class QueryBuilder<T> {
    * @example Simple filtering (recommended approach):
    * ```typescript
    * // Filtering by multiple channels
-   * const query = new QueryBuilder<WorkflowRun>({ environmentId: 'env123' })
+   * const query = new QueryBuilder<Trace>({ environmentId: 'env123' })
    *   .whereEquals('organization_id', 'org456')
    *   .orWhere(
    *     channels.map(channel => ({
@@ -832,7 +832,7 @@ export class QueryBuilder<T> {
    *
    * @example Multiple status filtering:
    * ```typescript
-   * const query = new QueryBuilder<WorkflowRun>({ environmentId: 'env123' })
+   * const query = new QueryBuilder<Trace>({ environmentId: 'env123' })
    *   .whereEquals('organization_id', 'org456')
    *   .orWhere([
    *     { field: 'status', operator: '=', value: 'completed' },
@@ -848,7 +848,7 @@ export class QueryBuilder<T> {
    *
    * @example Array operators (IN, NOT IN):
    * ```typescript
-   * const query = new QueryBuilder<WorkflowRun>({ environmentId: 'env123' })
+   * const query = new QueryBuilder<Trace>({ environmentId: 'env123' })
    *   .orWhere([
    *     { field: 'workflow_id', operator: 'IN', value: ['wf1', 'wf2'] },
    *     { field: 'status', operator: '=', value: 'urgent' }

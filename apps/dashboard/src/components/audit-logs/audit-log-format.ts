@@ -184,9 +184,15 @@ export function touchedEnvironmentsOf(
   });
 }
 
-/** Details that only name what the changes refer to, such as a variable's environments: not facts of their own. */
+/**
+ * Details that only name what the changes refer to, not facts of their own: a variable's environments, and the type of
+ * each step a workflow's changes are in.
+ */
 export function isChangeLabelDetail(event: Pick<IAuditEvent, 'resource'>, key: string): boolean {
-  return event.resource.type === AuditResourceTypeEnum.ENVIRONMENT_VARIABLE && key === 'environments';
+  return (
+    (event.resource.type === AuditResourceTypeEnum.ENVIRONMENT_VARIABLE && key === 'environments') ||
+    (event.resource.type === AuditResourceTypeEnum.WORKFLOW && key === 'stepTypes')
+  );
 }
 
 /** What a resource is called in the log: its name at the time, else its identifier, else its id. */
@@ -336,6 +342,8 @@ const DETAIL_LABELS: Record<string, string> = {
   previousPrimary: 'Replaced',
   replacedKeys: 'Replaced keys',
   published: 'Published',
+  publishedCount: 'Published items',
+  moreCount: 'Not listed',
   fromEnvironment: 'From environment',
   role: 'Role',
   runtime: 'Runtime',
@@ -390,6 +398,11 @@ export function formatAuditDetailValue(key: string, value: unknown): string[] {
     return [inlineDetail(Object.values(value))];
   }
 
+  // What a publish changed, one line each, such as "Workflow updated: Payment Failed".
+  if (key === 'published' && Array.isArray(value) && value.some(isPublishedItem)) {
+    return value.map((item) => (isPublishedItem(item) ? publishedItemLine(item) : inlineDetail(item)));
+  }
+
   if (isPlainObject(value) && !isNamed(value)) {
     return Object.entries(value).map(
       ([childKey, child]) => `${formatAuditDetailLabel(childKey)}: ${inlineDetail(child)}`
@@ -439,7 +452,27 @@ function isNamed(value: Record<string, unknown>): value is Record<string, unknow
   return typeof value.name === 'string' && value.name !== '';
 }
 
-/** The detail a duplicate keeps of what it copied: a workflow's id and name, or a layout's name. */
+type PublishedItem = { type: string; name: string; action: string };
+
+/** A resource a publish changed, as `environment.published` lists it: `{ type, id, identifier, name, action }`. */
+function isPublishedItem(value: unknown): value is PublishedItem {
+  return (
+    isPlainObject(value) &&
+    typeof value.type === 'string' &&
+    typeof value.action === 'string' &&
+    typeof value.name === 'string'
+  );
+}
+
+/** A resource a publish changed, as the drawer lists it: "Workflow updated: Payment Failed". */
+function publishedItemLine(item: PublishedItem): string {
+  return `${formatAuditAction(`${item.type}.${item.action}`)}: ${item.name}`;
+}
+
+/**
+ * The detail a duplicate keeps of what it copied: the workflow's or layout's id and name. Layout duplicates recorded
+ * before they kept the id have the name only.
+ */
 export const DUPLICATED_FROM_DETAIL = 'duplicatedFrom';
 
 /** The detail an integration set as primary keeps of the integration that was primary before. */
@@ -458,7 +491,7 @@ export function previousPrimaryOf(event: Pick<IAuditEvent, 'details'>): { id?: s
   return resourceDetailOf(event, PREVIOUS_PRIMARY_DETAIL);
 }
 
-/** A detail that names another resource, as `{ id, name }` or, as layout duplicates keep it, by name alone. */
+/** A detail that names another resource, as `{ id, name }` or, as older layout duplicates keep it, by name alone. */
 function resourceDetailOf(event: Pick<IAuditEvent, 'details'>, key: string): { id?: string; name: string } | undefined {
   const value = event.details?.[key];
 
@@ -501,6 +534,13 @@ function detailText(event: SentenceEvent, key: string): string | undefined {
   const value = event.details?.[key];
 
   return typeof value === 'string' && value ? value : undefined;
+}
+
+/** A detail that names something, as `{ id, name }` or, as events recorded before it named ids, by name alone. */
+function detailName(event: SentenceEvent, key: string): string | undefined {
+  const value = event.details?.[key];
+
+  return isPlainObject(value) && isNamed(value) ? value.name : detailText(event, key);
 }
 
 /** Whether the person changed is the one who made the change, as when a member leaves or joins by themselves. */
@@ -565,7 +605,7 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
   }),
   // Recorded in the environment it went to; a publish that failed partway says so.
   [AuditActionEnum.WORKFLOW_PUBLISHED]: (event, name) => {
-    const from = detailText(event, 'fromEnvironment');
+    const from = detailName(event, 'fromEnvironment');
     const to = event.environment?.name;
     const route = [from ? `from ${from}` : undefined, to ? `to ${to}` : undefined].filter(Boolean).join(' ');
 
@@ -621,7 +661,7 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
     return locale ? { verb: 'changed the default locale to', object: locale } : { verb: 'changed the default locale' };
   },
   [AuditActionEnum.ENVIRONMENT_PUBLISHED]: (event, name) => {
-    const from = detailText(event, 'fromEnvironment');
+    const from = detailName(event, 'fromEnvironment');
 
     return from
       ? { verb: 'published changes from', object: from, suffix: `to ${name}` }
@@ -651,9 +691,11 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
       suffix: channel ? `the primary ${channel} integration` : 'the primary integration',
     };
   },
-  // The connection is named "Vercel"; a save of the linked projects names the project when it was one.
+  // The connection is named "Vercel"; a link or an unlink names the project when it was one.
   [AuditActionEnum.VERCEL_CONNECTED]: (_event, name) => ({ verb: 'connected', object: name }),
-  [AuditActionEnum.VERCEL_PROJECTS_LINKED]: (event, name) => vercelProjectsSentence(event, name),
+  [AuditActionEnum.VERCEL_PROJECTS_LINKED]: (event) => vercelProjectsSentence(event, 'linked', 'linkedProjects'),
+  [AuditActionEnum.VERCEL_PROJECTS_UNLINKED]: (event) => vercelProjectsSentence(event, 'unlinked', 'unlinkedProjects'),
+  [AuditActionEnum.VERCEL_DISCONNECTED]: (_event, name) => ({ verb: 'disconnected', object: name }),
   [AuditActionEnum.AGENT_BRIDGE_UPDATED]: (_event, name) => ({ verb: 'changed the bridge of', object: name }),
   [AuditActionEnum.AGENT_RUNTIME_UPDATED]: (_event, name) => ({ verb: 'changed the runtime of', object: name }),
   [AuditActionEnum.AGENT_MCP_SERVER_ADDED]: (event, name) => agentPart(event, 'added the MCP server', name, 'to'),
@@ -691,26 +733,17 @@ function agentPart(event: SentenceEvent, verb: string, name: string, preposition
   return { verb, object: name, ...(agent ? { suffix: `${preposition} ${agent}` } : {}) };
 }
 
-/**
- * What a save of the linked Vercel projects did: "linked the Vercel project acme-web", "unlinked 2 Vercel projects", or
- * "disconnected Vercel" when it removed the connection.
- */
-function vercelProjectsSentence(event: SentenceEvent, name: string): AuditEventSentence {
-  if (event.details?.disconnected === true) {
-    return { verb: 'disconnected', object: name };
+/** The projects a link or an unlink names: "linked the Vercel project acme-web", or "unlinked 2 Vercel projects". */
+function vercelProjectsSentence(event: SentenceEvent, verb: string, key: string): AuditEventSentence {
+  const projects = projectNamesIn(event, key);
+
+  if (projects.length === 1) {
+    return { verb: `${verb} the Vercel project`, object: projects[0] };
   }
 
-  const linked = projectNamesIn(event, 'linkedProjects');
-  const unlinked = projectNamesIn(event, 'unlinkedProjects');
-  const [verb, projects]: [string, string[]] = unlinked.length === 0 ? ['linked', linked] : ['unlinked', unlinked];
-
-  if ((linked.length > 0 && unlinked.length > 0) || projects.length === 0) {
-    return { verb: 'changed the linked Vercel projects' };
-  }
-
-  return projects.length === 1
-    ? { verb: `${verb} the Vercel project`, object: projects[0] }
-    : { verb, object: `${projects.length} Vercel projects` };
+  return projects.length > 1
+    ? { verb, object: `${projects.length} Vercel projects` }
+    : { verb: `${verb} Vercel projects` };
 }
 
 /** The projects a detail lists, by name, else by id. */

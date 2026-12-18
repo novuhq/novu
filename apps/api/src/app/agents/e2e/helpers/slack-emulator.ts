@@ -36,6 +36,8 @@ interface EmulatorInstance {
 export interface RecordedSlackCall {
   method: string;
   options: Record<string, unknown>;
+  /** The bot token the client was built with. The emulator accepts any token, so this is the only place to check it. */
+  token?: string;
 }
 
 let emulator: EmulatorInstance | undefined;
@@ -285,6 +287,7 @@ function emulatorClientOptions(opts?: Record<string, unknown>): Record<string, u
 }
 
 type WebClientInstance = {
+  token?: string;
   slackApiUrl?: string;
   axios?: { defaults?: { baseURL?: string } };
   retryConfig?: Record<string, unknown>;
@@ -382,7 +385,7 @@ function applyWebClientPatch(webApi: SlackWebApiModule): void {
       // assert against what the production adapter handed off to the
       // WebClient, not against what the emulator stored.
       const [method, options] = args as [string, Record<string, unknown> | undefined];
-      recordedCalls.push({ method, options: { ...(options ?? {}) } });
+      recordedCalls.push({ method, options: { ...(options ?? {}) }, token: this.token });
 
       const stub = syntheticUserStub(method, options);
       if (stub) {

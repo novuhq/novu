@@ -7,6 +7,7 @@ import { EnrichOrganizationBrand } from './enrich-organization-brand/enrich-orga
 import { GetCopilotAdmins } from './get-copilot-admins/get-copilot-admins.usecase';
 import { GetCopilotPreviousUse } from './get-copilot-previous-use/get-copilot-previous-use.usecase';
 import { GetCopilotSettings } from './get-copilot-settings/get-copilot-settings.usecase';
+import { GetDataPrivacySettings } from './get-data-privacy-settings/get-data-privacy-settings.usecase';
 import { GetMyOrganization } from './get-my-organization/get-my-organization.usecase';
 import { GetOrganization } from './get-organization/get-organization.usecase';
 import { GetOrganizationSettings } from './get-organization-settings/get-organization-settings.usecase';
@@ -16,6 +17,7 @@ import { GetMembers } from './membership/get-members/get-members.usecase';
 import { RenameOrganization } from './rename-organization/rename-organization.usecase';
 import { UpdateBrandingDetails } from './update-branding-details/update-branding-details.usecase';
 import { UpdateCopilotSettings } from './update-copilot-settings/update-copilot-settings.usecase';
+import { UpdateDataPrivacySettings } from './update-data-privacy-settings/update-data-privacy-settings.usecase';
 import { UpdateOrganizationSettings } from './update-organization-settings/update-organization-settings.usecase';
 
 // TODO: move ee.organization.controller.ts to EE package
@@ -64,5 +66,7 @@ export const USE_CASES = [
   UpdateCopilotSettings,
   GetCopilotAdmins,
   GetCopilotPreviousUse,
+  GetDataPrivacySettings,
+  UpdateDataPrivacySettings,
   ...getEnterpriseUsecases(),
 ];

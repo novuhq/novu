@@ -73,10 +73,20 @@ jobs:
 
 ## PR authorship token
 
-The sync workflow opens its PR with `secrets.SKILLS_SYNC_TOKEN` when present,
-falling back to `GITHUB_TOKEN`. Provide a bot PAT as `SKILLS_SYNC_TOKEN` if you
-want the PR to trigger downstream CI checks (PRs created with the default
-`GITHUB_TOKEN` do not trigger other workflows).
+The sync workflow pushes its branch and opens its PR with an installation token
+from the release GitHub App (`actions/create-github-app-token`), not
+`GITHUB_TOKEN`, so the PR triggers the usual pull request CI. It needs:
+
+- A `release-bot` environment (Settings → Environments) whose deployment
+  branches are limited to `next` and `main`, with administrator bypass turned
+  off. The sync job runs in this environment, and scheduled and
+  `repository_dispatch` runs use the default branch (`next`).
+- Environment variable `RELEASE_APP_CLIENT_ID`: the App's Client ID.
+- Environment secret `RELEASE_APP_PRIVATE_KEY`: the App's private key (.pem).
+  Keep both credentials in the environment only, not at the repository
+  level, so jobs outside `release-bot` can't read them.
+- The App installed on `novuhq/novu` with **Contents** and **Pull requests**
+  set to Read and write.
 
 ## Known issue: skills missing frontmatter
 

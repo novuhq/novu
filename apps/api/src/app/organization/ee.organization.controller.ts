@@ -11,6 +11,7 @@ import {
   CopilotSettingsDto,
   UpdateCopilotSettingsDto,
 } from './dtos/copilot-settings.dto';
+import { DataPrivacySettingsDto, UpdateDataPrivacySettingsDto } from './dtos/data-privacy-settings.dto';
 import { IGetMyOrganizationDto } from './dtos/get-my-organization.dto';
 import { GetOrganizationSettingsDto } from './dtos/get-organization-settings.dto';
 import { OrganizationBrandingResponseDto, OrganizationResponseDto } from './dtos/organization-response.dto';
@@ -23,6 +24,8 @@ import { GetCopilotPreviousUseCommand } from './usecases/get-copilot-previous-us
 import { GetCopilotPreviousUse } from './usecases/get-copilot-previous-use/get-copilot-previous-use.usecase';
 import { GetCopilotSettingsCommand } from './usecases/get-copilot-settings/get-copilot-settings.command';
 import { GetCopilotSettings } from './usecases/get-copilot-settings/get-copilot-settings.usecase';
+import { GetDataPrivacySettingsCommand } from './usecases/get-data-privacy-settings/get-data-privacy-settings.command';
+import { GetDataPrivacySettings } from './usecases/get-data-privacy-settings/get-data-privacy-settings.usecase';
 import { GetMyOrganizationCommand } from './usecases/get-my-organization/get-my-organization.command';
 import { GetMyOrganization } from './usecases/get-my-organization/get-my-organization.usecase';
 import { GetOrganizationSettingsCommand } from './usecases/get-organization-settings/get-organization-settings.command';
@@ -33,6 +36,8 @@ import { UpdateBrandingDetailsCommand } from './usecases/update-branding-details
 import { UpdateBrandingDetails } from './usecases/update-branding-details/update-branding-details.usecase';
 import { UpdateCopilotSettingsCommand } from './usecases/update-copilot-settings/update-copilot-settings.command';
 import { UpdateCopilotSettings } from './usecases/update-copilot-settings/update-copilot-settings.usecase';
+import { UpdateDataPrivacySettingsCommand } from './usecases/update-data-privacy-settings/update-data-privacy-settings.command';
+import { UpdateDataPrivacySettings } from './usecases/update-data-privacy-settings/update-data-privacy-settings.usecase';
 import { UpdateOrganizationSettingsCommand } from './usecases/update-organization-settings/update-organization-settings.command';
 import { UpdateOrganizationSettings } from './usecases/update-organization-settings/update-organization-settings.usecase';
 
@@ -52,7 +57,9 @@ export class EEOrganizationController {
     private getCopilotSettingsUsecase: GetCopilotSettings,
     private updateCopilotSettingsUsecase: UpdateCopilotSettings,
     private getCopilotAdminsUsecase: GetCopilotAdmins,
-    private getCopilotPreviousUseUsecase: GetCopilotPreviousUse
+    private getCopilotPreviousUseUsecase: GetCopilotPreviousUse,
+    private getDataPrivacySettingsUsecase: GetDataPrivacySettings,
+    private updateDataPrivacySettingsUsecase: UpdateDataPrivacySettings
   ) {}
 
   /**
@@ -220,6 +227,50 @@ export class EEOrganizationController {
         dashboardEnabled: body.dashboardEnabled,
         slackEnabled: body.slackEnabled,
         editsEnabled: body.editsEnabled,
+      })
+    );
+  }
+
+  @Get('/settings/data-privacy')
+  @ApiResponse(DataPrivacySettingsDto)
+  @ApiOperation({
+    summary: 'Get Data privacy settings',
+    description:
+      'Every member reads them: Authors and Viewers see them read-only, and the payload schema shows which fields match a word.',
+  })
+  @SkipPermissionsCheck()
+  async getDataPrivacySettings(@UserSession() user: UserSessionData): Promise<DataPrivacySettingsDto> {
+    return await this.getDataPrivacySettingsUsecase.execute(
+      GetDataPrivacySettingsCommand.create({
+        userId: user._id,
+        organizationId: user.organizationId,
+      })
+    );
+  }
+
+  @Patch('/settings/data-privacy')
+  @ApiResponse(DataPrivacySettingsDto)
+  @ApiOperation({
+    summary: 'Update Data privacy settings',
+  })
+  @RequirePermissions(PermissionsEnum.ORG_SETTINGS_WRITE)
+  async updateDataPrivacySettings(
+    @UserSession() user: UserSessionData,
+    @Body() body: UpdateDataPrivacySettingsDto
+  ): Promise<DataPrivacySettingsDto> {
+    return await this.updateDataPrivacySettingsUsecase.execute(
+      UpdateDataPrivacySettingsCommand.create({
+        userId: user._id,
+        organizationId: user.organizationId,
+        user: {
+          firstName: user.firstName,
+          lastName: user.lastName,
+          email: user.email,
+          impersonatorId: user.impersonatorId,
+        },
+        hide: body.hide,
+        filter: body.filter,
+        sensitiveFields: body.sensitiveFields,
       })
     );
   }

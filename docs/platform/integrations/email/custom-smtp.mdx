@@ -9,55 +9,86 @@ Send transactional email through your own SMTP server. Novu opens the connection
 ## Create the integration
 
 <Steps>
-  <Step>
-    ## Add the Custom SMTP provider
+  <Step title="Open the Custom SMTP setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-customsmtp) and click **Add provider**. Search for **Custom SMTP** and select it.
 
-    Open the [Integrations](https://dashboard.novu.co/integrations?utm_campaign=docs-customsmtp) page, select **Add a provider**, then select **Custom SMTP**.
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
   </Step>
-  <Step>
-    ## Fill in the server and the sender
+  <Step title="Connect your SMTP server">
+    Copy the values from your email service's SMTP settings:
 
-    **Host**, **Port**, **From email address**, and **Sender name** are required. Set **User** and **Password** when the server requires authentication. Pick the TLS toggles for your port as described in [TLS settings](#tls-settings).
+    - **Host** and **Port**: where the server listens.
+    - **Encryption**: how the connection is secured. See [Encryption](#encryption).
+    - **Username** and **Password**: set both when the server requires authentication.
+
+    Click **Add TLS options** if the server needs extra TLS settings, such as a private certificate authority.
+
+    <Tip>
+      Paste a connection URL such as `smtps://user:pass@smtp.acme.com:465`, or a `.env` block with your SMTP variables, into any field. Novu fills in the host, port, encryption, username, password, and sender from it.
+    </Tip>
   </Step>
-  <Step>
-    ## Activate the integration
+  <Step title="Set the sender">
+    Enter the **From email address** and **Sender name**. Use an address your SMTP server is allowed to send as.
+  </Step>
+  <Step title="Send a test email">
+    Click **Send test email**. Novu sends one email through your SMTP server to the address you are signed in to Novu with. Nothing is saved at this point.
+  </Step>
+  <Step title="Sign with DKIM (optional)">
+    Click **Add a DKIM key** to have Novu sign each email with your domain's DKIM key. Skip this if your SMTP server already signs outgoing email. See [DKIM](#dkim).
+  </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
 
-    Switch the integration from **Disabled** to **Active**, then select **Update**.
+    To change the integration name or identifier before connecting, open **Advanced settings**.
   </Step>
 </Steps>
+
+<Frame>
+  <img src="/images/channels-and-providers/email/custom-smtp/connect-custom-smtp.png" alt="Connect Custom SMTP panel in the Novu dashboard with server, encryption, and sender fields" width="520" />
+</Frame>
+
+<Note>
+  After you connect, Novu stores the credentials encrypted and shows each secret as a mask. To change them later, use **Replace credentials** on the integration. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+</Note>
+
+A few servers have their own rules for SMTP logins:
+
+- Gmail takes an app password, not your Google account password.
+- Amazon SES takes the SMTP credentials you create in the SES console, not an IAM access key.
+- For SendGrid, the username is the word `apikey` and the password is your API key.
 
 ## Configuration fields
 
 | Field | Required | What to enter |
 | --- | --- | --- |
-| **User** | No | SMTP username. |
-| **Password** | No | SMTP password or the app password your provider issued for SMTP. |
 | **Host** | Yes | Hostname of the SMTP server, with no `smtp://` prefix, port, or path. |
 | **Port** | Yes | TCP port, an integer from 1 to 65535. |
-| **Secure** | No | Use implicit TLS. |
-| **Require TLS** | No | Fail the send if the server does not offer STARTTLS. |
-| **Ignore TLS** | No | Skip STARTTLS and send on a plain connection. |
+| **Encryption** | No | **STARTTLS** (default), **SSL/TLS**, **Auto**, or **None**. See [Encryption](#encryption). |
+| **Username** | No | SMTP username. |
+| **Password** | No | SMTP password or the app password your provider issued for SMTP. |
 | **TLS options** | No | The only JSON field. Paste one JSON object of extra [Node.js TLS settings](https://nodejs.org/api/tls.html#tlsconnectoptions-callback). Every other field on this form is plain text. |
-| **DKIM: Domain name** | No | Domain placed in the DKIM signature (`d=`). |
-| **DKIM: Private key** | No | PEM private key, including the `-----BEGIN` and `-----END` lines. |
-| **DKIM: Key selector** | No | Selector placed in the DKIM signature (`s=`). |
 | **From email address** | Yes | Address recipients see in **From**. The SMTP account must be allowed to send as this address. |
 | **Sender name** | Yes | Display name shown next to the From address, such as `Acme`. |
+| **DKIM: Domain name** | No | Domain placed in the DKIM signature (`d=`). |
+| **DKIM: Private key** | No | PEM private key, including the `-----BEGIN` and `-----END` lines. |
+| **DKIM: Key selector** | No | Selector placed in the DKIM signature (`s=`). It is the part before `._domainkey` in the DNS record that holds the public key. |
 
-Novu authenticates only when both **User** and **Password** have a value. Novu waits 10 seconds to open the TCP connection and 10 seconds on the socket after that.
+Novu authenticates only when both **Username** and **Password** have a value. Novu waits 10 seconds to open the TCP connection and 10 seconds on the socket after that.
 
-## TLS settings
+## Encryption
 
-**Secure** selects the connection mode, and the other TLS controls depend on it.
+**Encryption** selects the connection mode. Until you pick one, it follows the port you type: `465` selects **SSL/TLS** and other ports select **STARTTLS**.
 
-| Port | Secure | Require TLS | Ignore TLS | TLS options |
-| --- | --- | --- | --- | --- |
-| `465` | On | Ignored | Ignored | Applied |
-| `587` or `25` | Off | Optional | Optional | Ignored |
+| Encryption | Usual port | What Novu does | TLS options |
+| --- | --- | --- | --- |
+| **STARTTLS** | `587` | Opens a plain connection and upgrades it to TLS before logging in. The send fails if the server does not offer the upgrade. | Ignored |
+| **SSL/TLS** | `465` | Encrypts the connection before the first SMTP command. | Applied |
+| **Auto** | Any | Upgrades to TLS only if the server offers it, and sends unencrypted if it doesn't. | Ignored |
+| **None** | Any | Sends without encryption, including the password. Use it only for servers without TLS. | Ignored |
 
-With **Secure** on, the connection is encrypted before the first SMTP command. With **Secure** off, Novu opens a plain connection and upgrades with STARTTLS when the server advertises it. **Require TLS** fails the send if that upgrade does not happen. **Ignore TLS** skips the upgrade, and it wins if both toggles are on.
+If you manage the integration through the Novu API, these modes map to the `secure`, `requireTls`, and `ignoreTls` credentials: **SSL/TLS** sets `secure`, **STARTTLS** sets `requireTls`, **None** sets `ignoreTls`, and **Auto** sets none of them.
 
-**TLS options** is a text area. Paste one JSON object into it. Novu rejects a string, an array, or invalid JSON, and ignores the field while **Secure** is off.
+**TLS options** is a text area. Paste one JSON object into it. Novu rejects a string, an array, or invalid JSON, and uses the field only with **SSL/TLS** encryption.
 
 ```json
 {
@@ -65,7 +96,7 @@ With **Secure** on, the connection is encrypted before the first SMTP command. W
 }
 ```
 
-To trust a private certificate authority, turn **Secure** on and set `ca` to that authority's PEM certificate. `ca` replaces the default public authorities for this connection, so the server certificate must chain to the authority you supply. Keep line breaks in the PEM as `\n` inside the JSON string.
+To trust a private certificate authority, select **SSL/TLS** and set `ca` to that authority's PEM certificate. `ca` replaces the default public authorities for this connection, so the server certificate must chain to the authority you supply. Keep line breaks in the PEM as `\n` inside the JSON string.
 
 ```json
 {
@@ -85,11 +116,11 @@ Novu signs the message only when all three DKIM fields are set. Publish the matc
 
 | Symptom | Action |
 | --- | --- |
-| Authentication failed | Set both **User** and **Password**, and confirm the account may send as **From email address**. |
+| Authentication failed | Set both **Username** and **Password**, and confirm the account may send as **From email address**. |
 | Connection timed out | Confirm **Host** and **Port**, and allow SMTP from the public internet. Novu Cloud workers do not use a fixed IP address. |
 | `Requests to private or reserved IP addresses are not allowed` | Set **Host** to a hostname that resolves to the private address, and add that hostname or address to `NOVU_SAFE_OUTBOUND_ALLOW` on the API and worker. `localhost` cannot be allow-listed. A literal private IP such as `10.0.0.1` is also rejected in **Host**. See [Deploy Novu with Docker](/community/self-hosting-novu/deploy-with-docker#faqs). |
-| TLS handshake failed on `587` or `25` | Turn **Secure** off. Those ports use STARTTLS. |
-| `is not in the cert's altnames` | Set **Host** to a name on the certificate, as described in [TLS settings](#tls-settings). |
+| TLS handshake failed on `587` or `25` | Set **Encryption** to **STARTTLS**. Those ports don't use SSL/TLS from the start of the connection. |
+| `is not in the cert's altnames` | Set **Host** to a name on the certificate, as described in [Encryption](#encryption). |
 
 ## Next steps
 

@@ -8,7 +8,7 @@ import { MultiFilterContent } from './components/multi-filter-content';
 import { SingleFilterContent } from './components/single-filter-content';
 import { TextFilterContent } from './components/text-filter-content';
 import { STYLES } from './styles';
-import { FacetedFilterProps } from './types';
+import { FacetedFilterProps, FilterOption } from './types';
 
 export function FacetedFormFilter({
   title,
@@ -35,6 +35,8 @@ export function FacetedFormFilter({
   isLoading = false,
   loadError,
   optionLabelClassName,
+  groupSelection,
+  selectedLabels,
 }: FacetedFilterProps) {
   const [internalSearchQuery, setInternalSearchQuery] = React.useState('');
   const [internalOpen, setInternalOpen] = React.useState(false);
@@ -110,7 +112,11 @@ export function FacetedFormFilter({
     if (selectedValues.size === 0) return null;
 
     const selectedCount = selectedValues.size;
-    const selectedItems = options.filter((option) => selectedValues.has(option.value));
+    // Names given, such as a group picked whole, show in place of the ticked options' labels; one can stand for several.
+    const selectedItems: Pick<FilterOption, 'value' | 'label'>[] = selectedLabels
+      ? selectedLabels.map((label) => ({ value: label, label }))
+      : options.filter((option) => selectedValues.has(option.value));
+    const namedCount = selectedLabels ? selectedLabels.length : selectedCount;
 
     return (
       <>
@@ -118,7 +124,7 @@ export function FacetedFormFilter({
           <FilterBadge content={selectedCount} size={size} />
         </div>
         <div className="hidden space-x-1 lg:flex">
-          {selectedCount > 2 && type === 'multi' ? (
+          {namedCount > 2 && type === 'multi' ? (
             <FilterBadge content={`${selectedCount} selected`} size={size} />
           ) : (
             selectedItems.map((option) => <FilterBadge key={option.value} content={option.label} size={size} />)
@@ -174,7 +180,11 @@ export function FacetedFormFilter({
       optionLabelClassName,
     };
 
-    return type === 'single' ? <SingleFilterContent {...filterProps} /> : <MultiFilterContent {...filterProps} />;
+    return type === 'single' ? (
+      <SingleFilterContent {...filterProps} />
+    ) : (
+      <MultiFilterContent {...filterProps} groupSelection={groupSelection} />
+    );
   };
 
   return (

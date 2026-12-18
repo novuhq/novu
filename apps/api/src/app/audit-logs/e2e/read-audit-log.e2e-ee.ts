@@ -15,6 +15,7 @@ import {
   type IAuditActorSummary,
   type IAuditEvent,
   type IAuditEventActor,
+  type IAuditEventSummary,
   type IAuditEventsPage,
   MemberRoleEnum,
   PermissionsEnum,
@@ -28,7 +29,11 @@ const MINUTE = 60 * 1000;
 describe('Reading the audit log #novu-v2', () => {
   const auditEventRepository = new AuditEventRepository();
   const environmentRepository = new EnvironmentRepository();
-  const savedEnv = { flag: process.env.IS_AUDIT_LOGS_ENABLED, rbac: process.env.IS_RBAC_ENABLED };
+  const savedEnv = {
+    flag: process.env.IS_AUDIT_LOGS_ENABLED,
+    rbac: process.env.IS_RBAC_ENABLED,
+    selfHosted: process.env.IS_SELF_HOSTED,
+  };
   const now = Date.now();
   const keyCreatedByEmma: IAuditEventActor = {
     type: AuditActorTypeEnum.SECRET_KEY,
@@ -49,6 +54,7 @@ describe('Reading the audit log #novu-v2', () => {
   after(() => {
     restore('IS_AUDIT_LOGS_ENABLED', savedEnv.flag);
     restore('IS_RBAC_ENABLED', savedEnv.rbac);
+    restore('IS_SELF_HOSTED', savedEnv.selfHosted);
   });
 
   beforeEach(async () => {
@@ -138,6 +144,7 @@ describe('Reading the audit log #novu-v2', () => {
 
   afterEach(() => {
     restore('IS_RBAC_ENABLED', savedEnv.rbac);
+    restore('IS_SELF_HOSTED', savedEnv.selfHosted);
     process.env.IS_AUDIT_LOGS_ENABLED = 'true';
   });
 
@@ -156,6 +163,15 @@ describe('Reading the audit log #novu-v2', () => {
 
   function list(query = '', authorization = session.token) {
     return session.testAgent.get(`/v2/audit-logs${query}`).set('Authorization', authorization);
+  }
+
+  function readWith(path: string, authorization: string) {
+    return session.testAgent.get(`/v2/audit-logs${path}`).set('Authorization', authorization);
+  }
+
+  /** The read routes besides the list: the Actor filter's list, one event and a resource's card. */
+  function readRoutesOtherThanTheList(): string[] {
+    return ['/actors', `/${events.integration._id}`, '/resources/int-1'];
   }
 
   async function idsOf(query = ''): Promise<string[]> {
@@ -181,9 +197,11 @@ describe('Reading the audit log #novu-v2', () => {
     expect(body.data.map((event: IAuditEvent) => event.id)).to.not.include(otherOrganizationEvent._id);
   });
 
-  it('shows each event with its environment, actor, resource, changes and run', async () => {
+  it('lists each event as a summary: its environment, actor, resource and run, without its changes', async () => {
     const { body } = await list();
-    const byId = new Map<string, IAuditEvent>(body.data.map((event: IAuditEvent) => [event.id, event]));
+    const byId = new Map<string, IAuditEventSummary>(
+      (body as IAuditEventsPage).data.map((event): [string, IAuditEventSummary] => [event.id, event])
+    );
     const updated = byId.get(events.wfUpdated._id);
 
     expect(updated).to.deep.include({
@@ -196,7 +214,6 @@ describe('Reading the audit log #novu-v2', () => {
     });
     expect(updated?.actor).to.deep.equal(member);
     expect(byId.get(events.keyRegenerated._id)?.actor).to.deep.equal(keyCreatedByEmma);
-    expect(updated?.changes).to.deep.equal([{ field: 'name', before: 'Payment', after: 'Paid' }]);
     expect(updated?.run).to.deep.equal({
       id: 'run-1',
       saves: 3,
@@ -204,6 +221,37 @@ describe('Reading the audit log #novu-v2', () => {
       lastSaveAt: at(50).toISOString(),
     });
     expect(byId.get(events.roleChanged._id)?.environment).to.equal(null);
+
+    for (const event of byId.values()) {
+      expect(event, event.id).to.not.have.property('changes');
+    }
+  });
+
+  it("reads a list page without the changes and a run's saves, so MongoDB never sends them", async () => {
+    const find: sinon.SinonSpy = sinon.spy(AuditEvent, 'find');
+
+    try {
+      await idsOf();
+
+      expect(find.lastCall.args[1]).to.deep.equal({ changes: 0, saves: 0 });
+    } finally {
+      find.restore();
+    }
+  });
+
+  it('returns one event whole, with the changes the list leaves out', async () => {
+    const { body, statusCode } = await session.testAgent.get(`/v2/audit-logs/${events.wfUpdated._id}`);
+    const event = body.data as IAuditEvent;
+
+    expect(statusCode).to.equal(200);
+    expect(event.changes).to.deep.equal([{ field: 'name', before: 'Payment', after: 'Paid' }]);
+    expect(event.run).to.deep.equal({
+      id: 'run-1',
+      saves: 3,
+      firstSaveAt: at(60).toISOString(),
+      lastSaveAt: at(50).toISOString(),
+    });
+    expect(event).to.deep.include({ id: events.wfUpdated._id, ip: '192.0.2.10', occurredAt: at(50).toISOString() });
   });
 
   it('pages back and forth with the next and previous cursors', async () => {
@@ -299,13 +347,21 @@ describe('Reading the audit log #novu-v2', () => {
     });
   });
 
-  it('puts a merged update where its last save is', async () => {
+  it('keeps a merged update at its first save while its run goes on, and counts its last save as its last change', async () => {
+    const firstPage = (await list('?limit=4')).body as IAuditEventsPage;
+
     await auditEventRepository.update(
       { _id: events.wfUpdated._id, _organizationId: session.organization._id },
-      { $set: { occurredAt: at(1), 'run.lastSaveAt': at(1), 'run.saves': 4 } }
+      { $set: { 'run.lastSaveAt': at(1), 'run.saves': 4 } }
     );
 
-    expect((await idsOf())[0]).to.equal(events.wfUpdated._id);
+    // A client paging on from before the save still finds the row on the next page, and nowhere else.
+    const nextPage = (await list(`?limit=4&cursor=${firstPage.next}`)).body as IAuditEventsPage;
+    expect(nextPage.data.map((event) => event.id)).to.deep.equal(idsFor('wfUpdated'));
+    expect((await idsOf()).at(-1)).to.equal(events.wfUpdated._id);
+
+    const { body } = await session.testAgent.get('/v2/audit-logs/resources/wf-old');
+    expect(body.data.lastChangedAt).to.equal(at(1).toISOString());
   });
 
   it('filters by event, source, actor, environment, IP and time', async () => {
@@ -324,6 +380,17 @@ describe('Reading the audit log #novu-v2', () => {
     expect(await idsOf(`?sources=${AuditSourceEnum.CLI}&ip=192.0.2.10`)).to.deep.equal([]);
   });
 
+  it('filters by every event of a kind, such as workflow.*, next to single events', async () => {
+    expect(await idsOf('?actions=workflow.*')).to.deep.equal(idsFor('wfDeleted', 'wfUpdated'));
+    // The Integrations group of the Event filter, as the dashboard asks for it.
+    expect(await idsOf('?actions=integration.*&actions=vercel.*')).to.deep.equal(idsFor('integration'));
+    expect(await idsOf(`?actions=workflow.*&actions=${AuditActionEnum.MEMBER_ROLE_CHANGED}`)).to.deep.equal(
+      idsFor('wfDeleted', 'roleChanged', 'wfUpdated')
+    );
+    // A kind is matched by the part of the name before the dot: `workflow.*` isn't `workflow_preferences.*`.
+    expect(await idsOf('?actions=workflow_preferences.*')).to.deep.equal([]);
+  });
+
   it('finds the addresses that hold part of one anywhere, and a whole address only exactly', async () => {
     expect(await idsOf('?ip=203.0')).to.deep.equal(idsFor('wfDeleted', 'keyRegenerated'));
     expect(await idsOf('?ip=113.4')).to.deep.equal(idsFor('wfDeleted', 'keyRegenerated'));
@@ -334,6 +401,34 @@ describe('Reading the audit log #novu-v2', () => {
     expect(await idsOf('?ip=192.0.2.1')).to.deep.equal([]);
     // A dot is only a dot: 198.51.100.7 doesn't hold this.
     expect(await idsOf('?ip=1.8')).to.deep.equal([]);
+  });
+
+  it('finds an IPv4 address whether it was recorded plain or the IPv6 way, without an in-memory sort', async () => {
+    const organizationChange = {
+      action: AuditActionEnum.ORGANIZATION_UPDATED,
+      actor: member,
+      source: AuditSourceEnum.DASHBOARD,
+      resource: { type: AuditResourceTypeEnum.ORGANIZATION, id: session.organization._id, name: 'Acme' },
+    };
+    const mapped = await seed({ ...organizationChange, ip: '::ffff:10.0.18.86', occurredAt: at(4) });
+    const plain = await seed({ ...organizationChange, ip: '10.0.18.86', occurredAt: at(3) });
+    const find: sinon.SinonSpy = sinon.spy(AuditEvent, 'find');
+
+    expect(await idsOf('?ip=10.0.18.86')).to.deep.equal([plain._id, mapped._id]);
+
+    const explained = JSON.stringify(
+      await AuditEvent.find(find.lastCall.args[0]).sort({ occurredAt: -1, _id: -1 }).limit(51).explain('queryPlanner')
+    );
+    const winningPlan = explained.slice(explained.indexOf('"winningPlan"'), explained.indexOf('"rejectedPlans"'));
+
+    expect(winningPlan).to.include('"indexName":"_organizationId_1_ip_1_occurredAt_-1__id_-1"');
+    expect(winningPlan).not.to.include('"stage":"SORT"');
+
+    expect(await idsOf('?ip=::ffff:10.0.18.86')).to.deep.equal([plain._id, mapped._id]);
+    expect(await idsOf('?ip=::FFFF:10.0.18.86')).to.deep.equal([plain._id, mapped._id]);
+    expect(await idsOf('?ip=18.86')).to.deep.equal([plain._id, mapped._id]);
+    // A whole address still matches only itself.
+    expect(await idsOf('?ip=10.0.18.8')).to.deep.equal([]);
   });
 
   it('takes up to 100 values in each list filter, however the query repeats them, and refuses 101', async () => {
@@ -406,6 +501,37 @@ describe('Reading the audit log #novu-v2', () => {
     expect(await idsOf('?resourceId=wf-new')).to.deep.equal(idsFor('wfDeleted'));
     expect(await idsOf('?resourceId=payment-failed')).to.deep.equal(idsFor('wfDeleted', 'wfUpdated'));
     expect(await idsOf('?resourceId=int-1')).to.deep.equal(idsFor('integration'));
+  });
+
+  it('finds an event by a resource it took in, such as a publish by its workflows, without an in-memory sort', async () => {
+    const publish = await seed({
+      _environmentId: productionId,
+      environmentName: 'Production',
+      action: AuditActionEnum.ENVIRONMENT_PUBLISHED,
+      actor: member,
+      source: AuditSourceEnum.DASHBOARD,
+      resource: { type: AuditResourceTypeEnum.ENVIRONMENT, id: productionId, name: 'Production' },
+      relatedResourceIds: ['wf-prod', 'payment-failed', 'layout-prod'],
+      occurredAt: at(3),
+    });
+    const find: sinon.SinonSpy = sinon.spy(AuditEvent, 'find');
+
+    expect(await idsOf('?resourceId=payment-failed')).to.deep.equal([publish._id, ...idsFor('wfDeleted', 'wfUpdated')]);
+
+    const explained = JSON.stringify(
+      await AuditEvent.find(find.lastCall.args[0]).sort({ occurredAt: -1, _id: -1 }).limit(51).explain('queryPlanner')
+    );
+    const winningPlan = explained.slice(explained.indexOf('"winningPlan"'), explained.indexOf('"rejectedPlans"'));
+
+    expect(winningPlan).to.include('"stage":"IXSCAN"');
+    expect(winningPlan).not.to.include('"stage":"SORT"');
+
+    expect(await idsOf('?resourceId=layout-prod')).to.deep.equal([publish._id]);
+    expect(await idsOf('?resourceId=wf-prod')).to.deep.equal([publish._id]);
+    expect(await idsOf('?resourceId=int-1')).to.deep.equal(idsFor('integration'));
+
+    const { body } = await list('?resourceId=payment-failed');
+    expect((body as IAuditEventsPage).data[0]).not.to.have.property('relatedResourceIds');
   });
 
   it("returns one event, and treats another organization's event as missing", async () => {
@@ -562,12 +688,34 @@ describe('Reading the audit log #novu-v2', () => {
     expect(winningPlan).not.to.include('"stage":"SORT"');
   });
 
-  it("lets any of the organization's secret keys read the whole log", async () => {
+  it('turns a secret key away on Novu Cloud, on every read route', async () => {
+    const key = `ApiKey ${session.apiKey}`;
+    const refused = await list('', key);
+
+    expect(refused.statusCode).to.equal(403);
+    expect(refused.body.message).to.include('signed in to the dashboard');
+
+    for (const path of readRoutesOtherThanTheList()) {
+      expect((await readWith(path, key)).statusCode, path).to.equal(403);
+    }
+
+    // The owner's signed-in session still reads it.
+    expect((await list()).statusCode).to.equal(200);
+  });
+
+  it("lets any of the organization's secret keys read the whole log on a self-hosted install", async () => {
+    process.env.IS_SELF_HOSTED = 'true';
+    const key = `ApiKey ${session.apiKey}`;
+
     // The session's key belongs to Development, yet it reads Production's and the organization-wide events too.
-    const { body, statusCode } = await list('', `ApiKey ${session.apiKey}`);
+    const { body, statusCode } = await list('', key);
 
     expect(statusCode).to.equal(200);
     expect(body.data).to.have.length(5);
+
+    for (const path of readRoutesOtherThanTheList()) {
+      expect((await readWith(path, key)).statusCode, path).to.equal(200);
+    }
   });
 
   it('lets only owners and admins read it and set up its webhooks, whether roles are on or not', async () => {
@@ -639,6 +787,8 @@ describe('Reading the audit log #novu-v2', () => {
 
     for (const query of [
       '?actions=workflow.exploded',
+      '?actions=workflows.*',
+      '?actions=*',
       '?ip=not-an-ip',
       '?ip[$ne]=1',
       '?resourceId[$ne]=x',

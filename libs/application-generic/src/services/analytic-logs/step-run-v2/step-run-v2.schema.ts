@@ -1,5 +1,4 @@
-import { StepRunFinalStatus, StepRunStatus } from '../step-run/step-run.schema';
-import { StepType } from '../types';
+import { StepRunFinalStatus, StepRunStatus, StepType } from '../types';
 
 export const TABLE_NAME = 'step_runs_v2';
 

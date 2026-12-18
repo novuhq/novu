@@ -11,6 +11,18 @@ import {
   workflowRunCountSchema,
 } from './workflow-run-count.schema';
 
+/**
+ * `workflow_run_id` holds the workflow's trigger identifier, so a workflow filter is a list of identifiers.
+ * Undefined means no filter.
+ */
+function workflowIdentifierCondition(workflowIdentifiers?: string[]): string {
+  return workflowIdentifiers ? 'AND workflow_run_id IN {workflowIdentifiers:Array(String)}' : '';
+}
+
+function workflowIdentifierParams(workflowIdentifiers?: string[]): Record<string, string[]> {
+  return workflowIdentifiers ? { workflowIdentifiers } : {};
+}
+
 @Injectable()
 export class WorkflowRunCountRepository extends LogRepository<typeof workflowRunCountSchema, WorkflowRunCount> {
   public readonly table = WORKFLOW_RUN_COUNT_TABLE_NAME;
@@ -320,7 +332,8 @@ export class WorkflowRunCountRepository extends LogRepository<typeof workflowRun
     organizationId: string,
     startDate: Date,
     endDate: Date,
-    limit: number = 5
+    limit: number = 5,
+    workflowIdentifiers?: string[]
   ): Promise<Array<{ workflow_run_id: string; count: string }>> {
     const query = `
       SELECT 
@@ -333,6 +346,7 @@ export class WorkflowRunCountRepository extends LogRepository<typeof workflowRun
         AND date >= {startDate:Date}
         AND date <= {endDate:Date}
         AND event_type = 'workflow_run_status_processing'
+        ${workflowIdentifierCondition(workflowIdentifiers)}
       GROUP BY workflow_run_id
       ORDER BY count DESC
       LIMIT {limit:UInt32}
@@ -344,6 +358,7 @@ export class WorkflowRunCountRepository extends LogRepository<typeof workflowRun
       startDate: startDate.toISOString().split('T')[0],
       endDate: endDate.toISOString().split('T')[0],
       limit,
+      ...workflowIdentifierParams(workflowIdentifiers),
     };
 
     const result = await this.clickhouseService.query<{
@@ -361,17 +376,19 @@ export class WorkflowRunCountRepository extends LogRepository<typeof workflowRun
     environmentId: string,
     organizationId: string,
     startDate: Date,
-    endDate: Date
+    endDate: Date,
+    workflowIdentifiers?: string[]
   ): Promise<number> {
     const query = `
       SELECT sum(count) as total
       FROM ${WORKFLOW_RUN_COUNT_TABLE_NAME}
-      WHERE 
+      WHERE
         environment_id = {environmentId:String}
         AND organization_id = {organizationId:String}
         AND date >= {startDate:Date}
         AND date <= {endDate:Date}
         AND event_type = 'workflow_run_status_processing'
+        ${workflowIdentifierCondition(workflowIdentifiers)}
     `;
 
     const params: Record<string, unknown> = {
@@ -379,6 +396,7 @@ export class WorkflowRunCountRepository extends LogRepository<typeof workflowRun
       organizationId,
       startDate: startDate.toISOString().split('T')[0],
       endDate: endDate.toISOString().split('T')[0],
+      ...workflowIdentifierParams(workflowIdentifiers),
     };
 
     const result = await this.clickhouseService.query<{ total: string }>({
@@ -393,20 +411,22 @@ export class WorkflowRunCountRepository extends LogRepository<typeof workflowRun
     environmentId: string,
     organizationId: string,
     startDate: Date,
-    endDate: Date
+    endDate: Date,
+    workflowIdentifiers?: string[]
   ): Promise<Array<{ date: string; event_type: string; count: string }>> {
     const query = `
-      SELECT 
+      SELECT
         date,
         event_type,
         sum(count) as count
       FROM ${WORKFLOW_RUN_COUNT_TABLE_NAME}
-      WHERE 
+      WHERE
         environment_id = {environmentId:String}
         AND organization_id = {organizationId:String}
         AND date >= {startDate:Date}
         AND date <= {endDate:Date}
         AND event_type IN ('workflow_run_status_processing', 'workflow_run_status_completed', 'workflow_run_status_error')
+        ${workflowIdentifierCondition(workflowIdentifiers)}
       GROUP BY date, event_type
       ORDER BY date, event_type
     `;
@@ -416,6 +436,7 @@ export class WorkflowRunCountRepository extends LogRepository<typeof workflowRun
       organizationId,
       startDate: startDate.toISOString().split('T')[0],
       endDate: endDate.toISOString().split('T')[0],
+      ...workflowIdentifierParams(workflowIdentifiers),
     };
 
     const result = await this.clickhouseService.query<{

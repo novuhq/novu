@@ -2,11 +2,13 @@ import { SignIn as SignInForm, useAuth } from '@clerk/react';
 import { useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AuthSideBanner } from '@/components/auth/auth-side-banner';
+import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
 import { RegionPicker } from '@/components/auth/region-picker';
 import { PageMeta } from '@/components/page-meta';
 import { IS_CLOUD } from '@/config';
 import { useSegment } from '@/context/segment';
-import { clerkSignupAppearance } from '@/utils/clerk-appearance';
+import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
+import { clerkSignupAppearance, clerkSignupRedesignAppearance } from '@/utils/clerk-appearance';
 import {
   appendRedirectUrlParam,
   buildCliAuthReturnUrlFromSearchParams,
@@ -26,6 +28,7 @@ import { TelemetryEvent } from '@/utils/telemetry';
 import { getReferrer, getUtmParams } from '@/utils/tracking';
 
 export const SignInPage = () => {
+  const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
   const segment = useSegment();
   const { isSignedIn, isLoaded } = useAuth();
   const navigate = useNavigate();
@@ -105,23 +108,38 @@ export const SignInPage = () => {
     return null;
   }
 
-  return (
-    <div className="flex min-h-screen w-full flex-col md:max-w-[1120px] md:flex-row md:gap-10 xl:gap-36">
-      <PageMeta title="Sign in to Novu" />
-      <div className="w-full shrink-0 md:w-auto">
-        <AuthSideBanner />
-      </div>
-      <div className="flex flex-1 justify-center items-center px-4 py-0 sm:py-0 xl:justify-end md:px-0">
-        <div className="flex w-full max-w-[400px] flex-col items-start justify-start gap-[18px] [&>.cl-rootBox,.cl-cardBox]:w-full!">
-          <SignInForm
-            path={ROUTES.SIGN_IN}
-            signUpUrl={signUpUrlWithRedirect}
-            appearance={clerkSignupAppearance}
-            forceRedirectUrl={cliAuthReturnUrl ?? connectClaimReturnUrl ?? undefined}
-          />
-          {IS_CLOUD && <RegionPicker />}
+  if (!isAgentSetupOnboardingEnabled) {
+    return (
+      <div className="flex min-h-screen w-full flex-col md:max-w-[1120px] md:flex-row md:gap-10 xl:gap-36">
+        <PageMeta title="Sign in to Novu" />
+        <div className="w-full shrink-0 md:w-auto">
+          <AuthSideBanner />
+        </div>
+        <div className="flex flex-1 justify-center items-center px-4 py-0 sm:py-0 xl:justify-end md:px-0">
+          <div className="flex w-full max-w-[400px] flex-col items-start justify-start gap-[18px] [&>.cl-rootBox,.cl-cardBox]:w-full!">
+            <SignInForm
+              path={ROUTES.SIGN_IN}
+              signUpUrl={signUpUrlWithRedirect}
+              appearance={clerkSignupAppearance}
+              forceRedirectUrl={cliAuthReturnUrl ?? connectClaimReturnUrl ?? undefined}
+            />
+            {IS_CLOUD && <RegionPicker />}
+          </div>
         </div>
       </div>
-    </div>
+    );
+  }
+
+  return (
+    <AuthSplitLayout>
+      <PageMeta title="Sign in to Novu" />
+      <SignInForm
+        path={ROUTES.SIGN_IN}
+        signUpUrl={signUpUrlWithRedirect}
+        appearance={clerkSignupRedesignAppearance}
+        forceRedirectUrl={cliAuthReturnUrl ?? connectClaimReturnUrl ?? undefined}
+      />
+      {IS_CLOUD && <RegionPicker />}
+    </AuthSplitLayout>
   );
 };

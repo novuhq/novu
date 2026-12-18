@@ -57,31 +57,20 @@ describe('Activity - API key access #novu-v2', () => {
     expect(detail.data.request).to.include({ transactionId, apiKeyLast4: session.apiKey.slice(-4) });
   });
 
-  it('lists workflow runs and looks up a run with an API key', async () => {
-    const { body } = await withApiKey('/v1/activity/workflow-runs').expect(200);
-    expect(body.data).to.be.an('array');
-
-    // Past the auth guard: an unknown run is a 404, not a 401.
-    await withApiKey('/v1/activity/workflow-runs/non-existent-workflow-run-id').expect(404);
-  });
-
   it('keeps charts out of API key access', async () => {
     await withApiKey('/v1/activity/charts')
       .query({ reportType: ['delivery-trend'] })
       .expect(401);
   });
 
-  it('publishes the four activity routes, and not charts, in the public OpenAPI document', async () => {
+  it('publishes the request routes, and not charts or the removed workflow-runs routes, in the public OpenAPI document', async () => {
     const { body: document } = await session.testAgent.get('/openapi.json').expect(200);
 
-    for (const path of [
-      '/v1/activity/requests',
-      '/v1/activity/requests/{requestId}',
-      '/v1/activity/workflow-runs',
-      '/v1/activity/workflow-runs/{workflowRunId}',
-    ]) {
+    for (const path of ['/v1/activity/requests', '/v1/activity/requests/{requestId}']) {
       expect(document.paths[path]?.get?.security, path).to.deep.equal([{ secretKey: [] }]);
     }
     expect(document.paths['/v1/activity/charts']).to.equal(undefined);
+    expect(document.paths['/v1/activity/workflow-runs']).to.equal(undefined);
+    expect(document.paths['/v1/activity/workflow-runs/{workflowRunId}']).to.equal(undefined);
   });
 });

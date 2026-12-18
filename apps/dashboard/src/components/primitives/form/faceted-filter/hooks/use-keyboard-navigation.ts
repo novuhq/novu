@@ -38,6 +38,11 @@ export function useKeyboardNavigation({
           setFocusedIndex((prev) => (prev > 0 ? prev - 1 : prev));
           break;
         case 'Enter':
+          // A focused button, such as a group's heading or Reset, takes Enter itself: the browser clicks it.
+          if (e.target instanceof Element && e.target.closest('button')) {
+            break;
+          }
+
           e.preventDefault();
 
           if (focusedIndex >= 0 && focusedIndex < options.length) {
