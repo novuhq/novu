@@ -6,6 +6,9 @@ import { formatAuditChangedField } from './audit-log-format';
 export const CHANGE_PREVIEW_LINES = 3;
 export const CHANGE_PREVIEW_CHARACTERS = 140;
 
+/** Parts of a workflow's changes the drawer shows before "Show N more". */
+export const VISIBLE_PARTS = 2;
+
 /** One side of a changed field as the drawer reads it. Both are missing when the field had no value. */
 export type ChangeValueText = {
   text?: string;
@@ -19,6 +22,8 @@ export type ChangedFieldLine = {
   /** How the field reads: a variable's value as "<environment> value", any other field by its path. */
   label: string;
   isSecret: boolean;
+  /** The save changed more than its values can hold, so the log kept only this field's name. */
+  isOmitted: boolean;
   before: ChangeValueText;
   after: ChangeValueText;
   /** The log kept only the start of a long value. */
@@ -35,14 +40,16 @@ export function changedFieldLinesOf(
 ): ChangedFieldLine[] {
   return changes.map((change) => {
     const isSecret = Boolean(change.secret);
+    const hasValues = !isSecret && !change.omitted;
 
     return {
       field: change.field,
       label: formatAuditChangedField(change, event),
       isSecret,
+      isOmitted: !isSecret && Boolean(change.omitted),
       // A secret's values are never kept; if any reached the event, they still don't show.
-      before: isSecret ? {} : valueTextOf(change.before),
-      after: isSecret ? {} : valueTextOf(change.after),
+      before: hasValues ? valueTextOf(change.before) : {},
+      after: hasValues ? valueTextOf(change.after) : {},
       isCut: Boolean(change.truncated),
     };
   });
@@ -216,6 +223,20 @@ export function changedFieldGroupsOf(
   return [...groups.values()].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
 }
 
+/**
+ * The parts the drawer shows at once, and those behind "Show N more" with the number of fields they hold. A save shows
+ * all its parts, since the Saves section has the one "Show more" for all of them.
+ */
+export function partsShownOf(
+  groups: ChangedFieldGroup[],
+  showAll = false
+): { shown: ChangedFieldGroup[]; rest: ChangedFieldGroup[]; restFields: number } {
+  const shown = showAll ? groups : groups.slice(0, VISIBLE_PARTS);
+  const rest = groups.slice(shown.length);
+
+  return { shown, rest, restFields: rest.reduce((count, group) => count + group.rows.length, 0) };
+}
+
 /** Which part of a workflow a change belongs to, and the field's name within that part. */
 function placementOf(
   row: ChangedFieldRow,
@@ -296,7 +317,8 @@ function stepTypeOf(stepId: string, event: Pick<IAuditEvent, 'details'>): StepTy
 }
 
 function withItems(line: ChangedFieldLine, change: IAuditEventChange | undefined): ChangedFieldRow {
-  if (line.isSecret || !change) {
+  // A secret's values, or those a large save didn't keep, never show as items either.
+  if (line.isSecret || line.isOmitted || !change) {
     return { ...line, shortLabel: line.label };
   }
 

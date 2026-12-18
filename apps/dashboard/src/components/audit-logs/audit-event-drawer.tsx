@@ -20,6 +20,8 @@ import { AuditChangedFieldLines } from './audit-changed-field-lines';
 import { changedFieldsCountLabel } from './audit-changed-fields';
 import { drawerStateOf } from './audit-event-drawer-state';
 import { AuditEventPayload, CopyPayloadButton } from './audit-event-payload';
+import { AuditEventSaves } from './audit-event-saves';
+import { auditSavesViewOf } from './audit-event-saves-view';
 import { ActorAvatar, ResourceIcon } from './audit-log-cells';
 import {
   auditActorInSentence,
@@ -155,6 +157,7 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
       ({ name: event.environment.name } as IEnvironment))
     : undefined;
   const isMerged = isMergedUpdate(event);
+  const savesView = auditSavesViewOf(event);
   const payload = JSON.stringify(event, null, 2);
   const environmentSlug = environments.find((candidate) => candidate._id === event.environment?.id)?.slug;
 
@@ -253,10 +256,19 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
         <Section
           title="Changed fields"
           action={
-            <span className="text-paragraph-xs text-text-soft pr-1">{changedFieldsCountLabel(event.changes)}</span>
+            <span className="text-paragraph-xs text-text-soft pr-1">
+              {changedFieldsCountLabel(event.changes)}
+              {isMerged && event.run ? ` · net change of ${event.run.saves} saves` : ''}
+            </span>
           }
         >
           <AuditChangedFieldLines changes={event.changes} event={event} />
+        </Section>
+      )}
+
+      {savesView.kind !== 'none' && (
+        <Section title="Saves">
+          <AuditEventSaves view={savesView} event={event} />
         </Section>
       )}
 

@@ -2,6 +2,18 @@ import mongoose, { Schema } from 'mongoose';
 import { schemaOptions } from '../schema-default.options';
 import { AuditEventDBModel } from './audit-event.entity';
 
+/** One save of a run, kept in its row; it has an id of its own, so it needs no Mongo `_id`. */
+const auditEventSaveSchema = new Schema(
+  {
+    id: { type: Schema.Types.String, required: true },
+    occurredAt: { type: Schema.Types.Date, required: true },
+    changes: [Schema.Types.Mixed],
+    ip: Schema.Types.String,
+    userAgent: Schema.Types.String,
+  },
+  { _id: false }
+);
+
 const auditEventSchema = new Schema<AuditEventDBModel>(
   {
     _organizationId: {
@@ -60,7 +72,11 @@ const auditEventSchema = new Schema<AuditEventDBModel>(
       saves: Schema.Types.Number,
       firstSaveAt: Schema.Types.Date,
       lastSaveAt: Schema.Types.Date,
+      bytes: Schema.Types.Number,
+      open: Schema.Types.Boolean,
     },
+    // Left out when there are none, as on every event but a run of workflow saves.
+    saves: { type: [auditEventSaveSchema], default: undefined },
     ip: Schema.Types.String,
     userAgent: Schema.Types.String,
     idempotencyKey: Schema.Types.String,
@@ -100,6 +116,15 @@ auditEventSchema.index({ _organizationId: 1, ip: 1, occurredAt: -1, _id: -1 });
 auditEventSchema.index(
   { _organizationId: 1, 'resource.identifier': 1 },
   { partialFilterExpression: { 'resource.identifier': { $exists: true } } }
+);
+
+/*
+ * One open run per workflow and environment: saves sent at the same moment join one row, instead of each opening a row
+ * whose values before overlap the others'. A save that can't join ends the run before it opens its own.
+ */
+auditEventSchema.index(
+  { _organizationId: 1, _environmentId: 1, 'resource.id': 1 },
+  { unique: true, partialFilterExpression: { 'run.open': true } }
 );
 
 // A change reported twice, such as a webhook delivered again, is saved once.
