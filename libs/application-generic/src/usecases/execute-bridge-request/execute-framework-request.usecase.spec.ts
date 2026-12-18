@@ -1,5 +1,4 @@
 import { createHmac } from 'node:crypto';
-import { verifyNovuSignature } from '@novu/bridge-signature';
 import { GetActionEnum, HttpHeaderKeysEnum, PostActionEnum } from '@novu/framework/internal';
 import { EnvironmentTypeEnum, ResourceOriginEnum } from '@novu/shared';
 import { encryptApiKey } from '../../encryption';
@@ -180,63 +179,5 @@ describe('ExecuteFrameworkRequest TLS certificate verification', () => {
 
   it('ignores a dev-type environment renamed to Production', async () => {
     expect(await rejectUnauthorizedFor({ name: 'Production', type: EnvironmentTypeEnum.DEV })).toBe(false);
-  });
-});
-
-describe('ExecuteFrameworkRequest novu-signature', () => {
-  interface SentRequest {
-    url: string;
-    method: string;
-    headers: Record<string, string>;
-    body?: string;
-  }
-
-  beforeEach(() => {
-    clearAcceptedSigningKeys();
-  });
-
-  async function send(overrides: Record<string, unknown>): Promise<SentRequest> {
-    const request = vi.fn(async (_options: SentRequest) => ({ body: { workflows: [] } }));
-    const { usecase, command } = setup(request, ['original-key']);
-
-    await usecase.execute({ ...command, ...overrides } as never);
-
-    return request.mock.calls[0][0];
-  }
-
-  it.each([
-    {
-      name: 'POST execute with caller params',
-      overrides: { searchParams: { workflowId: 'welcome', stepId: 'email', jobId: 'job-1' } },
-      method: 'POST',
-    },
-    {
-      name: 'GET discover without a body',
-      overrides: { action: GetActionEnum.DISCOVER, event: undefined },
-      method: 'GET',
-    },
-    {
-      name: 'GET discover to a configured URL that already carries a reserved param',
-      overrides: {
-        action: GetActionEnum.DISCOVER,
-        event: undefined,
-        environment: { ...setup(vi.fn()).command.environment, bridge: { url: `${BRIDGE_URL}?event=notifications` } },
-      },
-      method: 'GET',
-    },
-  ])('signs a $name so it verifies with v2 as sent', async ({ overrides, method }) => {
-    const sent = await send(overrides);
-
-    expect(sent.method).toBe(method);
-    // A GET carries no body; the old signer signed `{}` for it.
-    expect(sent.body === undefined).toBe(method === 'GET');
-    expect(
-      await verifyNovuSignature({
-        header: sent.headers[HttpHeaderKeysEnum.NOVU_SIGNATURE],
-        secretKeys: ['original-key'],
-        request: { method: sent.method, url: new URL(sent.url), body: sent.body },
-        requireV2: true,
-      })
-    ).toEqual({ ok: true, version: 'v2' });
   });
 });

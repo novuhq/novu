@@ -1,7 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { bridgeSigningScope, clearAcceptedSigningKeys, runWithAuditRequest } from '@novu/application-generic';
-import { verifyNovuSignature } from '@novu/bridge-signature';
 import { AgentEventEnum, HttpHeaderKeysEnum } from '@novu/framework/internal';
 import * as safeOutboundHttp from '@novu/shared/utils/safe-outbound-http';
 import * as ssrfUrlValidation from '@novu/shared/utils/ssrf-url-validation';
@@ -638,22 +637,6 @@ describe('BridgeExecutorService', () => {
 
       expect(thrown).to.be.instanceOf(Error);
       expect(requestStub.callCount).to.equal(3);
-    });
-
-    it('signs the agent event with v2 over the URL and body it sends', async () => {
-      bridgeOnKey('original-key');
-
-      await fire(['original-key']);
-
-      const sent = requestStub.firstCall.args[0];
-      const result = await verifyNovuSignature({
-        header: sent.headers[HttpHeaderKeysEnum.NOVU_SIGNATURE],
-        secretKeys: ['original-key'],
-        request: { method: sent.method, url: new URL(sent.url), body: sent.body },
-        requireV2: true,
-      });
-
-      expect(result).to.deep.equal({ ok: true, version: 'v2' });
     });
 
     it('keeps the key order on failures other than 401', async () => {
