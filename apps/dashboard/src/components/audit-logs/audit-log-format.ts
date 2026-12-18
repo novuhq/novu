@@ -184,9 +184,15 @@ export function touchedEnvironmentsOf(
   });
 }
 
-/** Details that only name what the changes refer to, such as a variable's environments: not facts of their own. */
+/**
+ * Details that only name what the changes refer to, not facts of their own: a variable's environments, and the type of
+ * each step a workflow's changes are in.
+ */
 export function isChangeLabelDetail(event: Pick<IAuditEvent, 'resource'>, key: string): boolean {
-  return event.resource.type === AuditResourceTypeEnum.ENVIRONMENT_VARIABLE && key === 'environments';
+  return (
+    (event.resource.type === AuditResourceTypeEnum.ENVIRONMENT_VARIABLE && key === 'environments') ||
+    (event.resource.type === AuditResourceTypeEnum.WORKFLOW && key === 'stepTypes')
+  );
 }
 
 /** What a resource is called in the log: its name at the time, else its identifier, else its id. */

@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import {
   AttachmentRehydrator,
   CompileTemplate,
+  FeatureFlagsService,
   HttpClientService,
   InboundDomainRouteDelivery,
   PinoLogger,
@@ -12,10 +13,15 @@ import {
   AgentRepository,
   DomainRepository,
   DomainRouteRepository,
+  EnvironmentRepository,
   IntegrationRepository,
   JobRepository,
   MessageRepository,
+  NotificationRepository,
+  NotificationTemplateRepository,
+  SubscriberRepository,
 } from '@novu/dal';
+import { ChannelTypeEnum, FeatureFlagsKeysEnum } from '@novu/shared';
 import * as ssrfUrlValidationModule from '@novu/shared/utils/safe-outbound-http';
 import axios, { AxiosResponse } from 'axios';
 import { expect } from 'chai';
@@ -40,6 +46,13 @@ describe('Should handle the new arrived mail', () => {
   let sandbox;
   let attachmentRehydrator: sinon.SinonStubbedInstance<AttachmentRehydrator>;
   let logInboundEmailRequest: sinon.SinonStubbedInstance<LogInboundEmailRequest>;
+  let jobRepository: sinon.SinonStubbedInstance<JobRepository>;
+  let messageRepository: sinon.SinonStubbedInstance<MessageRepository>;
+  let notificationRepository: sinon.SinonStubbedInstance<NotificationRepository>;
+  let notificationTemplateRepository: sinon.SinonStubbedInstance<NotificationTemplateRepository>;
+  let subscriberRepository: sinon.SinonStubbedInstance<SubscriberRepository>;
+  let environmentRepository: sinon.SinonStubbedInstance<EnvironmentRepository>;
+  let featureFlagsService: { getFlag: sinon.SinonStub };
 
   beforeEach(async () => {
     sandbox = sinon.createSandbox();
@@ -49,6 +62,13 @@ describe('Should handle the new arrived mail', () => {
     logInboundEmailRequest = sandbox.createStubInstance(LogInboundEmailRequest);
     // Default: return empty array (no attachments to rehydrate)
     attachmentRehydrator.rehydrate.resolves([]);
+    jobRepository = sandbox.createStubInstance(JobRepository);
+    messageRepository = sandbox.createStubInstance(MessageRepository);
+    notificationRepository = sandbox.createStubInstance(NotificationRepository);
+    notificationTemplateRepository = sandbox.createStubInstance(NotificationTemplateRepository);
+    subscriberRepository = sandbox.createStubInstance(SubscriberRepository);
+    environmentRepository = sandbox.createStubInstance(EnvironmentRepository);
+    featureFlagsService = { getFlag: sandbox.stub().resolves(false) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -56,8 +76,13 @@ describe('Should handle the new arrived mail', () => {
         ReplyToStrategy,
         DomainRouteStrategy,
         { provide: LogInboundEmailRequest, useValue: logInboundEmailRequest },
-        { provide: JobRepository, useValue: sandbox.createStubInstance(JobRepository) },
-        { provide: MessageRepository, useValue: sandbox.createStubInstance(MessageRepository) },
+        { provide: JobRepository, useValue: jobRepository },
+        { provide: MessageRepository, useValue: messageRepository },
+        { provide: NotificationRepository, useValue: notificationRepository },
+        { provide: NotificationTemplateRepository, useValue: notificationTemplateRepository },
+        { provide: SubscriberRepository, useValue: subscriberRepository },
+        { provide: EnvironmentRepository, useValue: environmentRepository },
+        { provide: FeatureFlagsService, useValue: featureFlagsService },
         { provide: DomainRepository, useValue: sandbox.createStubInstance(DomainRepository) },
         { provide: DomainRouteRepository, useValue: sandbox.createStubInstance(DomainRouteRepository) },
         { provide: AgentRepository, useValue: sandbox.createStubInstance(AgentRepository) },
@@ -255,8 +280,127 @@ describe('Should handle the new arrived mail', () => {
     expect(logArg.outcome.message).to.equal('Domain is not in environment white list');
   });
 
+  describe('with IS_FINISHED_JOB_READS_DISABLED on', () => {
+    const entities = () => JSON.parse(JSON.stringify(getEntitiesStubObject)) as typeof getEntitiesStubObject;
+
+    function stubRunResolvedFromMessage(overrides: { message?: Record<string, unknown>; template?: unknown } = {}) {
+      const { template, notification, subscriber, environment, message } = entities();
+      const emailMessage = { ...message, ...overrides.message };
+
+      featureFlagsService.getFlag
+        .withArgs(sinon.match({ key: FeatureFlagsKeysEnum.IS_FINISHED_JOB_READS_DISABLED }))
+        .resolves(true);
+      messageRepository.findOne.resolves(emailMessage as any);
+      notificationTemplateRepository.findOne.resolves((overrides.template ?? template) as any);
+      notificationRepository.findOne.resolves(notification as any);
+      subscriberRepository.findOne.resolves(subscriber as any);
+      environmentRepository.findOne.resolves(environment as any);
+
+      return { emailMessage, notification, environment };
+    }
+
+    function stubSuccessfulWebhook() {
+      compileTemplate.execute.resolves(USER_PARSE_WEBHOOK.replace('{{compiledVariable}}', 'test-env'));
+
+      return sandbox.stub(ssrfUrlValidationModule, 'safeOutboundJsonRequest').resolves({
+        statusCode: 200,
+        statusMessage: 'OK',
+        headers: {},
+        body: {},
+      } as any);
+    }
+
+    it('resolves the reply from the email message without reading jobs', async () => {
+      const { emailMessage, notification, environment } = stubRunResolvedFromMessage();
+      const safeRequestStub = stubSuccessfulWebhook();
+      const mail = getMailData();
+
+      await inboundEmailParseUsecase.execute(InboundEmailParseCommand.create(mail));
+
+      sinon.assert.notCalled(jobRepository.findOnePopulate);
+      sinon.assert.calledOnce(messageRepository.findOne);
+      expect(messageRepository.findOne.firstCall.args[0]).to.include({ channel: ChannelTypeEnum.EMAIL });
+      expect(notificationRepository.findOne.firstCall.args[0]).to.deep.equal({
+        _id: emailMessage._notificationId,
+        _environmentId: emailMessage._environmentId,
+      });
+      expect(environmentRepository.findOne.firstCall.args[0]).to.deep.equal({
+        _id: emailMessage._environmentId,
+        _organizationId: emailMessage._organizationId,
+      });
+
+      sinon.assert.calledOnce(safeRequestStub);
+      const { body } = safeRequestStub.getCall(0).args[0] as { body: IUserWebhookPayload };
+      expect(body.templateIdentifier).to.equal(emailMessage.templateIdentifier);
+      expect(body.payload).to.deep.equal(notification.payload);
+      expect(body.message).to.deep.equal(emailMessage);
+      expect(body.hmac).to.be.ok;
+      expect(environment.apiKeys).to.have.length(1);
+
+      const logArg = logInboundEmailRequest.execute.getCall(0).args[0];
+      expect(logArg.outcome.status).to.equal(200);
+      expect(logArg.outcome.organizationId).to.equal(emailMessage._organizationId);
+    });
+
+    it('matches the reply step by step identifier when the message template changed', async () => {
+      const { template } = entities();
+      (template.steps[0] as Record<string, unknown>).stepId = 'email-step';
+      stubRunResolvedFromMessage({
+        message: { _messageTemplateId: '657ec2402c5ac81fb1e0ffff', stepId: 'email-step' },
+        template,
+      });
+      const safeRequestStub = stubSuccessfulWebhook();
+
+      await inboundEmailParseUsecase.execute(InboundEmailParseCommand.create(getMailData()));
+
+      sinon.assert.calledOnce(safeRequestStub);
+    });
+
+    it('uses the reply callback of the parent step when the email was sent from a variant', async () => {
+      const { template } = entities();
+      const variantTemplateId = '657ec2402c5ac81fb1e0fffe';
+      (template.steps[0] as Record<string, unknown>).variants = [{ _templateId: variantTemplateId }];
+      stubRunResolvedFromMessage({
+        message: { _messageTemplateId: variantTemplateId, stepId: undefined },
+        template,
+      });
+      const safeRequestStub = stubSuccessfulWebhook();
+
+      await inboundEmailParseUsecase.execute(InboundEmailParseCommand.create(getMailData()));
+
+      sinon.assert.calledOnce(safeRequestStub);
+      const logArg = logInboundEmailRequest.execute.getCall(0).args[0];
+      expect(logArg.outcome.status).to.equal(200);
+    });
+
+    it('fails with 422 when no step of the workflow has the reply callback of the message', async () => {
+      stubRunResolvedFromMessage({ message: { _messageTemplateId: '657ec2402c5ac81fb1e0ffff', stepId: undefined } });
+      const safeRequestStub = stubSuccessfulWebhook();
+
+      await inboundEmailParseUsecase.execute(InboundEmailParseCommand.create(getMailData()));
+
+      sinon.assert.notCalled(safeRequestStub);
+      const logArg = logInboundEmailRequest.execute.getCall(0).args[0];
+      expect(logArg.outcome.status).to.equal(422);
+      expect(logArg.outcome.message).to.contain('Missing parse webhook on template');
+    });
+
+    it('keeps reading the job when the flag is off', async () => {
+      const { message } = entities();
+      messageRepository.findOne.resolves(message as any);
+      const getEntitiesStub = sandbox.stub(replyToStrategy as any, 'getEntities').resolves(entities());
+      stubSuccessfulWebhook();
+
+      await inboundEmailParseUsecase.execute(InboundEmailParseCommand.create(getMailData()));
+
+      sinon.assert.calledOnce(getEntitiesStub);
+      sinon.assert.notCalled(notificationRepository.findOne);
+    });
+  });
+
   it('should not send webhook request when missing replay callback url', async () => {
-    const entitiesWithMissingParseWebhook = getEntitiesStubObject;
+    // A copy: the fixture is shared with the other tests.
+    const entitiesWithMissingParseWebhook = JSON.parse(JSON.stringify(getEntitiesStubObject));
     entitiesWithMissingParseWebhook.template.steps[0].replyCallback = {} as any;
 
     const mail = getMailData();

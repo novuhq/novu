@@ -16,8 +16,12 @@ import { Skeleton } from '@/components/primitives/skeleton';
 import { VisuallyHidden } from '@/components/primitives/visually-hidden';
 import { useFetchAuditResourceSummary } from '@/hooks/use-fetch-audit-events';
 import { cn } from '@/utils/ui';
+import { AuditChangedFieldLines } from './audit-changed-field-lines';
+import { changedFieldsCountLabel } from './audit-changed-fields';
 import { drawerStateOf } from './audit-event-drawer-state';
 import { AuditEventPayload, CopyPayloadButton } from './audit-event-payload';
+import { AuditEventSaves } from './audit-event-saves';
+import { auditSavesViewOf } from './audit-event-saves-view';
 import { ActorAvatar, ResourceIcon } from './audit-log-cells';
 import {
   auditActorInSentence,
@@ -26,7 +30,6 @@ import {
   duplicatedFromOf,
   formatAuditAction,
   formatAuditActorName,
-  formatAuditChangedField,
   formatAuditDetailLabel,
   formatAuditDetailValue,
   formatAuditResourceType,
@@ -42,9 +45,6 @@ import { auditResourcePathOf, eventResourcePathOf, linkedPathOf } from './audit-
 const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 const HOUR_MINUTE = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
-
-/** Changed fields shown in the details before "+N more". */
-const VISIBLE_CHANGED_FIELDS = 2;
 
 function atTime(value: string): string {
   const date = new Date(value);
@@ -157,6 +157,7 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
       ({ name: event.environment.name } as IEnvironment))
     : undefined;
   const isMerged = isMergedUpdate(event);
+  const savesView = auditSavesViewOf(event);
   const payload = JSON.stringify(event, null, 2);
   const environmentSlug = environments.find((candidate) => candidate._id === event.environment?.id)?.slug;
 
@@ -237,7 +238,6 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
               <Row label="Last save" value={atTime(event.run.lastSaveAt)} />
             </>
           )}
-          {event.changes.length > 0 && <Row label="Changed fields" value={changedFields(event)} code />}
           {Object.entries(event.details ?? {})
             .filter(([key]) => !RESOURCE_DETAILS.includes(key) && !isChangeLabelDetail(event, key))
             .map(([key, value]) => (
@@ -251,6 +251,26 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
           {event.userAgent && <Row label="User agent" value={summarizeUserAgent(event.userAgent)} />}
         </dl>
       </Section>
+
+      {event.changes.length > 0 && (
+        <Section
+          title="Changed fields"
+          action={
+            <span className="text-paragraph-xs text-text-soft pr-1">
+              {changedFieldsCountLabel(event.changes)}
+              {isMerged && event.run ? ` · net change of ${event.run.saves} saves` : ''}
+            </span>
+          }
+        >
+          <AuditChangedFieldLines changes={event.changes} event={event} />
+        </Section>
+      )}
+
+      {savesView.kind !== 'none' && (
+        <Section title="Saves">
+          <AuditEventSaves view={savesView} event={event} />
+        </Section>
+      )}
 
       <Section title="Payload" action={<CopyPayloadButton payload={payload} />}>
         <AuditEventPayload payload={payload} />
@@ -336,14 +356,6 @@ function actorDescription(event: IAuditEvent): string {
   }
 
   return event.actor.email && event.actor.name ? `${event.actor.name} (${event.actor.email})` : name;
-}
-
-function changedFields(event: IAuditEvent): string {
-  const fields = event.changes.map((change) => formatAuditChangedField(change, event));
-  const shown = fields.slice(0, VISIBLE_CHANGED_FIELDS).join(', ');
-  const more = fields.length - VISIBLE_CHANGED_FIELDS;
-
-  return more > 0 ? `${shown}, +${more} more` : shown;
 }
 
 /** A detail's value, one line per key for an object or per item a publish changed. */

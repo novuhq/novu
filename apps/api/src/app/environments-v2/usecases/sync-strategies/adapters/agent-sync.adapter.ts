@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { AgentEntity } from '@novu/dal';
 
 import {
   SyncAgentToEnvironment,
@@ -7,12 +6,13 @@ import {
 } from '../../../../agents/management/usecases/sync-agent-to-environment';
 import { ISyncContext } from '../../../types/sync.types';
 import { IBaseSyncService } from '../base/interfaces/base-sync.interface';
+import { SyncableAgent } from './agent-repository.adapter';
 
 @Injectable()
-export class AgentSyncAdapter implements IBaseSyncService<AgentEntity> {
+export class AgentSyncAdapter implements IBaseSyncService<SyncableAgent> {
   constructor(private readonly syncAgentToEnvironment: SyncAgentToEnvironment) {}
 
-  async syncResourceToTarget(context: ISyncContext, resource: AgentEntity): Promise<string> {
+  async syncResourceToTarget(context: ISyncContext, resource: SyncableAgent): Promise<string> {
     return this.syncAgentToEnvironment.execute(
       SyncAgentToEnvironmentCommand.create({
         agentIdentifier: resource.identifier,
