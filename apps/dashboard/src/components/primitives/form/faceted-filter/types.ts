@@ -39,6 +39,12 @@ export interface FacetedFilterProps {
   loadError?: FilterLoadError;
   /** Extra classes for each option's label, such as a code font. */
   optionLabelClassName?: string;
+  /**
+   * Locks the filter, saying why on hover: the empty chip with a lock in place of the plus and its title disabled, which
+   * doesn't open. For a filter the member can't use, such as a search Hide refuses. It shows no value, so keep a locked
+   * filter's value out of the query.
+   */
+  lockedReason?: React.ReactNode;
 }
 
 export interface FilterLoadError {

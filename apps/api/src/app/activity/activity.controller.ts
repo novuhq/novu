@@ -1,6 +1,12 @@
 import { ClassSerializerInterceptor, Controller, Get, Param, Post, Query, Req, UseInterceptors } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation } from '@nestjs/swagger';
-import { FeatureFlagsService, RequirePermissions, ResourceCategory, UserSession } from '@novu/application-generic';
+import {
+  FeatureFlagsService,
+  RequirePermissions,
+  ResourceCategory,
+  SensitiveResource,
+  UserSession,
+} from '@novu/application-generic';
 import { PermissionsEnum, ResourceEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible, OAuthAccessible } from '../auth/framework/external-api.decorator';
@@ -14,8 +20,10 @@ import { canReadRawTraces } from '../shared/utils/auth.utils';
 import { GetChartsRequestDto } from './dtos/get-charts.request.dto';
 import { GetChartsResponseDto } from './dtos/get-charts.response.dto';
 import { GetRequestResponseDto } from './dtos/get-request.response.dto';
+import { GetRequestResponseDtoRedactor } from './dtos/get-request.response.dto.redactor';
 import { GetRequestsDto } from './dtos/get-requests.dto';
 import { GetRequestsResponseDto } from './dtos/get-requests.response.dto';
+import { GetRequestsResponseDtoRedactor } from './dtos/get-requests.response.dto.redactor';
 import { GetChartsCommand } from './usecases/get-charts/get-charts.command';
 import { GetCharts } from './usecases/get-charts/get-charts.usecase';
 import { GetRequestCommand } from './usecases/get-request/get-request.command';
@@ -39,6 +47,7 @@ export class ActivityController {
   ) {}
 
   @Get('requests')
+  @SensitiveResource(GetRequestsResponseDtoRedactor)
   @ExternalApiAccessible()
   @OAuthAccessible()
   @ApiCommonResponses()
@@ -62,6 +71,7 @@ export class ActivityController {
   }
 
   @Get('requests/:requestId')
+  @SensitiveResource(GetRequestResponseDtoRedactor)
   @ExternalApiAccessible()
   @OAuthAccessible()
   @ApiCommonResponses()

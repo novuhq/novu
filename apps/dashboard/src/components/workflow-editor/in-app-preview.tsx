@@ -1,6 +1,8 @@
 import { parseMarkdownIntoTokens } from '@novu/js/internal';
+import { isHiddenValue } from '@novu/shared';
 import { HTMLAttributes, ReactNode, useMemo } from 'react';
 
+import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
 import { InboxArrowDown } from '@/components/icons/inbox-arrow-down';
 import { InboxBell } from '@/components/icons/inbox-bell';
 import { InboxEllipsis } from '@/components/icons/inbox-ellipsis';
@@ -83,6 +85,11 @@ export const InAppPreviewAvatar = (props: InAppPreviewAvatarProps) => {
 
   if (!src) {
     return <div className={cn('bg-background size-7 rounded-full')} />;
+  }
+
+  // A step avatar taken from the preview subscriber (`{{subscriber.avatar}}`) reads `••••••` while Hide hides it.
+  if (isHiddenValue(src)) {
+    return <HiddenAvatar className="size-7" />;
   }
 
   return <img src={src} alt="avatar" className={cn('bg-background size-7 rounded-full')} {...rest} />;

@@ -1,6 +1,12 @@
-import { Body, Controller, Delete, Param, Post, Req, Scope } from '@nestjs/common';
+import { Body, Controller, Delete, Inject, Optional, Param, Post, Req, Scope } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { FeatureFlagsService, RequirePermissions, ResourceCategory } from '@novu/application-generic';
+import {
+  FeatureFlagsService,
+  type IRedactionService,
+  REDACTION_SERVICE,
+  RequirePermissions,
+  ResourceCategory,
+} from '@novu/application-generic';
 import {
   AddressingTypeEnum,
   ApiRateLimitCategoryEnum,
@@ -37,6 +43,7 @@ import { ParseEventRequest, ParseEventRequestMulticastCommand } from './usecases
 import { ProcessBulkTrigger, ProcessBulkTriggerCommand } from './usecases/process-bulk-trigger';
 import { SendTestEmail, SendTestEmailCommand } from './usecases/send-test-email';
 import { TriggerEventToAll, TriggerEventToAllCommand } from './usecases/trigger-event-to-all';
+import { withoutHiddenRecipientValues } from './utils/hidden-recipient-values';
 import { checkTriggerKillSwitch } from './utils/trigger-kill-switch';
 
 @ThrottlerCategory(ApiRateLimitCategoryEnum.TRIGGER)
@@ -55,7 +62,9 @@ export class EventsController {
     private sendTestEmail: SendTestEmail,
     private parseEventRequest: ParseEventRequest,
     private processBulkTriggerUsecase: ProcessBulkTrigger,
-    private featureFlagsService: FeatureFlagsService
+    private featureFlagsService: FeatureFlagsService,
+    // Enterprise only: whether Hide restricts the caller, asked only when a trigger's recipients hold a ••••••.
+    @Optional() @Inject(REDACTION_SERVICE) private redactionService?: IRedactionService
   ) {}
 
   @KeylessAccessible()
@@ -83,6 +92,10 @@ export class EventsController {
     @Body() body: TriggerEventRequestDto
   ): Promise<TriggerEventResponseDto> {
     await checkTriggerKillSwitch(this.featureFlagsService, user);
+    const [{ to, actor }] = await withoutHiddenRecipientValues([body], {
+      user,
+      redactionService: this.redactionService,
+    });
 
     const result = await this.parseEventRequest.execute(
       ParseEventRequestMulticastCommand.create({
@@ -92,8 +105,8 @@ export class EventsController {
         identifier: body.name,
         payload: body.payload || {},
         overrides: body.overrides || {},
-        to: body.to,
-        actor: body.actor,
+        to,
+        actor,
         tenant: body.tenant,
         context: body.context,
         transactionId: body.transactionId,
@@ -135,13 +148,18 @@ export class EventsController {
     @Req() req: RequestWithReqId
   ): Promise<TriggerEventResponseDto[]> {
     await checkTriggerKillSwitch(this.featureFlagsService, user);
+    const events = await withoutHiddenRecipientValues(body.events, {
+      user,
+      redactionService: this.redactionService,
+      listPath: 'events',
+    });
 
     return this.processBulkTriggerUsecase.execute(
       ProcessBulkTriggerCommand.create({
         userId: user._id,
         organizationId: user.organizationId,
         environmentId: user.environmentId,
-        events: body.events,
+        events,
         requestId: req._nvRequestId,
       })
     );
@@ -174,6 +192,7 @@ export class EventsController {
     @Req() req: RequestWithReqId
   ): Promise<TriggerEventResponseDto> {
     await checkTriggerKillSwitch(this.featureFlagsService, user);
+    const [{ actor }] = await withoutHiddenRecipientValues([body], { user, redactionService: this.redactionService });
 
     return this.triggerEventToAll.execute(
       TriggerEventToAllCommand.create({
@@ -185,7 +204,7 @@ export class EventsController {
         tenant: body.tenant,
         transactionId: body.transactionId,
         overrides: body.overrides || {},
-        actor: body.actor,
+        actor,
         context: body.context,
         requestId: req._nvRequestId,
         ...(body.agentId !== undefined && { agentId: body.agentId }),

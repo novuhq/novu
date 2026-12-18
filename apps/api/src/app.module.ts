@@ -92,6 +92,10 @@ const enterpriseImports = (): Array<Type | DynamicModule | Promise<DynamicModule
       modules.push(require('@novu/ee-api')?.InboundWebhooksModule);
     }
 
+    if (require('@novu/ee-api')?.DataPrivacyModule) {
+      modules.push(require('@novu/ee-api')?.DataPrivacyModule);
+    }
+
     if (require('@novu/ee-ai')?.AiModule) {
       modules.push(require('@novu/ee-ai')?.AiModule);
     }
