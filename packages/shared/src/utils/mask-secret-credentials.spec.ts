@@ -31,6 +31,30 @@ describe('maskSecret', () => {
     expect(maskSecret('-----BEGIN KEY-----\nabcdefghijkl')).toBe(MASKED_SECRET_FILL);
   });
 
+  it('keeps a known authorization scheme and masks its token', () => {
+    expect(maskSecret('Bearer nv9604-demo-bearer-token')).toBe(`Bearer nv9${MASKED_SECRET_FILL}oken`);
+    expect(maskSecret('bearer nv9604-demo-bearer-token')).toBe(`bearer nv9${MASKED_SECRET_FILL}oken`);
+    expect(maskSecret('Token ghp_abcdefghijkl')).toBe(`Token ghp${MASKED_SECRET_FILL}ijkl`);
+    expect(maskSecret('Bot MTIzNDU2Nzg5MDEy')).toBe(`Bot MTI${MASKED_SECRET_FILL}MDEy`);
+    expect(maskSecret('ApiKey nvsk_abcdefghijkl')).toBe(`ApiKey nvs${MASKED_SECRET_FILL}ijkl`);
+  });
+
+  it('masks the token of a known scheme by the rules of any secret', () => {
+    expect(maskSecret('Bearer hunter2024')).toBe(`Bearer ${MASKED_SECRET_FILL}2024`);
+    expect(maskSecret('Bearer hunter2')).toBe(`Bearer ${MASKED_SECRET_FILL}`);
+    expect(maskSecret('Bearer {"token":"abcdefghijkl"}')).toBe(`Bearer ${MASKED_SECRET_FILL}`);
+  });
+
+  it('shows nothing of a Basic credential, whose token is a username and password in base64', () => {
+    expect(maskSecret('Basic dXNlcm5hbWU6cGFzc3dvcmQ=')).toBe(MASKED_SECRET_FILL);
+  });
+
+  it('shows nothing of an unknown scheme or of a value with more than one space', () => {
+    expect(maskSecret('Custom abcdefghijklmnop')).toBe(MASKED_SECRET_FILL);
+    expect(maskSecret('Bearer abcdefghijkl extra')).toBe(MASKED_SECRET_FILL);
+    expect(maskSecret('Bearer  abcdefghijkl')).toBe(MASKED_SECRET_FILL);
+  });
+
   it('masks secrets of different lengths to the same length', () => {
     expect(maskSecret('a'.repeat(20)).length).toBe(maskSecret('a'.repeat(200)).length);
   });

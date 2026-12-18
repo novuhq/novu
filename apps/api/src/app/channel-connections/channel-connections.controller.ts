@@ -20,6 +20,7 @@ import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.de
 import { KeylessAccessible } from '../shared/framework/swagger/keyless.security';
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
+import { CredentialsViewService } from '../shared/services/credentials-view.service';
 import { CreateChannelConnectionRequestDto } from './dtos/create-channel-connection-request.dto';
 import { mapChannelConnectionEntityToDto } from './dtos/dto.mapper';
 import { GetChannelConnectionResponseDto } from './dtos/get-channel-connection-response.dto';
@@ -50,7 +51,8 @@ export class ChannelConnectionsController {
     private readonly createChannelConnectionUsecase: CreateChannelConnection,
     private readonly updateChannelConnectionUsecase: UpdateChannelConnection,
     private readonly deleteChannelConnectionUsecase: DeleteChannelConnection,
-    private readonly listChannelConnectionsUsecase: ListChannelConnections
+    private readonly listChannelConnectionsUsecase: ListChannelConnections,
+    private readonly credentialsViewService: CredentialsViewService
   ) {}
 
   @Get()
@@ -88,8 +90,10 @@ export class ChannelConnectionsController {
       })
     );
 
+    const credentialsView = await this.credentialsViewService.getSubscriberCredentialsView(user);
+
     return {
-      data: result.data.map(mapChannelConnectionEntityToDto),
+      data: result.data.map((channelConnection) => mapChannelConnectionEntityToDto(channelConnection, credentialsView)),
       next: result.next,
       previous: result.previous,
       totalCount: result.totalCount ?? 0,
@@ -123,8 +127,9 @@ export class ChannelConnectionsController {
         auth: body.auth,
       })
     );
+    const credentialsView = await this.credentialsViewService.getSubscriberCredentialsView(user);
 
-    return mapChannelConnectionEntityToDto(channelConnection);
+    return mapChannelConnectionEntityToDto(channelConnection, credentialsView);
   }
 
   @Get('/:identifier')
@@ -148,8 +153,9 @@ export class ChannelConnectionsController {
         identifier,
       })
     );
+    const credentialsView = await this.credentialsViewService.getSubscriberCredentialsView(user);
 
-    return mapChannelConnectionEntityToDto(channelConnection);
+    return mapChannelConnectionEntityToDto(channelConnection, credentialsView);
   }
 
   @Patch('/:identifier')
@@ -176,8 +182,9 @@ export class ChannelConnectionsController {
         auth: body.auth,
       })
     );
+    const credentialsView = await this.credentialsViewService.getSubscriberCredentialsView(user);
 
-    return mapChannelConnectionEntityToDto(channelConnection);
+    return mapChannelConnectionEntityToDto(channelConnection, credentialsView);
   }
 
   @Delete('/:identifier')

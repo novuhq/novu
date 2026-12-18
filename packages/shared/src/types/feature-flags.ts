@@ -429,6 +429,13 @@ export enum FeatureFlagsKeysEnum {
    */
   IS_INTEGRATION_CREDENTIALS_MASK_ENABLED = 'IS_INTEGRATION_CREDENTIALS_MASK_ENABLED',
   /**
+   * Has the API return subscriber credentials (channel connection access tokens and channel endpoint secrets) masked
+   * to API-key callers instead of decrypted. A mask sent back on update is restored to the stored value. Dashboard
+   * members follow `IS_INTEGRATION_CREDENTIALS_MASK_ENABLED`. Organization-scoped. Create the boolean in LaunchDarkly
+   * for cloud. Self-hosted, set `IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED=true` (API). Default off.
+   */
+  IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED = 'IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED',
+  /**
    * Records config and access changes in the audit log, for an organization whose plan includes audit logs, and
    * shows the Audit logs tab under Activity. Organization-scoped. Create the boolean in LaunchDarkly for cloud and
    * make it available to client-side SDKs. Self-hosted Enterprise, set `IS_AUDIT_LOGS_ENABLED=true` (API) and
