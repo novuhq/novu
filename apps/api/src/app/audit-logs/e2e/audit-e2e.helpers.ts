@@ -1,5 +1,4 @@
 import { AuditEventEntity, AuditEventRepository } from '@novu/dal';
-import { netChangeOf } from '@novu/ee-audit-logs';
 import {
   ApiServiceLevelEnum,
   AuditActionEnum,
@@ -82,7 +81,13 @@ export function expectMemberFromDashboard(event: AuditEventEntity, session: User
 
 /** The changed fields of an update, by their path; for a run of saves, its net change, as the read API shows it. */
 export function changesByField(event: AuditEventEntity): Record<string, unknown> {
-  const changes = event.saves?.length ? netChangeOf(event.saves) : event.changes;
+  const changes = event.saves?.length ? netChangeOfSaves(event.saves) : event.changes;
 
   return Object.fromEntries(changes.map((change) => [change.field, change]));
+}
+
+/** The API's build compiles this file too, so the enterprise package is loaded only when a run is read. */
+function netChangeOfSaves(saves: NonNullable<AuditEventEntity['saves']>): AuditEventEntity['changes'] {
+  // biome-ignore lint/style/noCommonJs: dynamic require keeps @novu/ee-audit-logs optional for OSS builds
+  return require('@novu/ee-audit-logs').netChangeOf(saves);
 }

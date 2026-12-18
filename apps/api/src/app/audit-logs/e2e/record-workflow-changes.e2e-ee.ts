@@ -27,6 +27,7 @@ type SavedWorkflow = { _id: string; steps: SavedStep[] };
 type WorkflowChanges = { name?: string; description?: string; active?: boolean };
 type StepChanges = { controlValues?: Record<string, string> };
 type NewWorkflow = {
+  description?: string;
   steps?: Array<{ name: string; type: StepTypeEnum; controlValues: Record<string, string> }>;
   tags?: string[];
 };
@@ -283,23 +284,29 @@ describe('Audit log: workflows #novu-v2', () => {
     });
 
     it('puts saves sent at the same moment into one row, each once, with its own values', async () => {
-      const saved = await createWorkflow();
+      const saved = await createWorkflow({ description: 'desc v1' });
+      const bursts = Array.from({ length: 10 }, (_, index) => `burst-${index}`);
 
       await patchWorkflow(saved, { description: 'desc v2' });
-      await Promise.all(
-        Array.from({ length: 10 }, (_, index) => patchWorkflow(saved, { description: `burst-${index}` }))
-      );
+      await Promise.all(bursts.map((description) => patchWorkflow(saved, { description })));
 
       const row = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_UPDATED);
-      const afters = row.saves?.map((save) => save.changes.find((change) => change.field === 'description')?.after);
+      const descriptions = row.saves?.map((save) => save.changes.find((change) => change.field === 'description'));
+      const afters = descriptions?.map((change) => change?.after);
 
       expect(row.run?.saves).to.equal(11);
       expect(row.saves).to.have.length(11);
       expect(new Set(row.saves?.map((save) => save.id)).size).to.equal(11);
       expect(afters?.[0]).to.equal('desc v2');
-      expect([...(afters ?? [])].slice(1).sort()).to.deep.equal(
-        Array.from({ length: 10 }, (_, index) => `burst-${index}`).sort()
-      );
+      expect([...(afters ?? [])].slice(1).sort()).to.deep.equal([...bursts].sort());
+      // Each save keeps the value it found. The first save found the workflow's own value. A save in the burst found
+      // 'desc v2' or a value another save in the burst wrote: the burst runs in no set order.
+      expect(descriptions?.[0]?.before).to.equal('desc v1');
+      for (const change of descriptions?.slice(1) ?? []) {
+        expect(['desc v2', ...bursts]).to.include(change?.before);
+      }
+      // The row's net change starts at the workflow's own value.
+      expect(changesByField(row).description).to.deep.include({ before: 'desc v1', after: afters?.slice(-1)[0] });
     });
 
     it('starts a new row for a save from another IP address', async () => {
