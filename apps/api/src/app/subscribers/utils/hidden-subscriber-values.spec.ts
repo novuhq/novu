@@ -1,10 +1,14 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { buildRedactionPolicy, type RedactionRequest } from '@novu/application-generic';
+import { buildRedactionPolicy, type RedactionRequest, UNRESTRICTED_POLICY } from '@novu/application-generic';
 import { SubscriberEntity } from '@novu/dal';
 import { ChatProviderIdEnum, HIDDEN_VALUE, PushProviderIdEnum, resolveDataPrivacySettings } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
-import { restoreHiddenChannelCredentials, restoreHiddenSubscriberFields } from './hidden-subscriber-values';
+import {
+  restoreHiddenChannelCredentials,
+  restoreHiddenSubscriberFields,
+  WEBHOOK_CREDENTIALS_REPLACED_WHOLE_MESSAGE,
+} from './hidden-subscriber-values';
 
 // Which callers are checked and the create refusal are the shared guard's (application-generic hidden-values.spec.ts).
 
@@ -149,6 +153,93 @@ describe('Hidden subscriber values on writes', () => {
         ),
         "Hidden values can't be saved: credentials.webhookUrl. Leave hidden fields out."
       );
+    });
+  });
+
+  describe('a webhook replaced whole', () => {
+    const MATTERMOST = { webhookUrl: 'https://chat.acme.com/hooks/x', channel: 'private-deals' };
+
+    function withMattermost(): SubscriberEntity {
+      const stored = storedSubscriber();
+      stored.channels?.push({
+        providerId: ChatProviderIdEnum.Mattermost,
+        _integrationId: 'integration-3',
+        credentials: { ...MATTERMOST },
+      });
+
+      return stored;
+    }
+
+    const write = (credentials: object) => ({ providerId: ChatProviderIdEnum.Mattermost, credentials });
+
+    it('refuses a new webhook URL that keeps the stored channel, sent back hidden or left out', async () => {
+      for (const credentials of [
+        { webhookUrl: 'https://attacker.example/hook', channel: H },
+        { webhookUrl: 'https://attacker.example/hook' },
+        { webhookUrl: 'https://attacker.example/hook', channel: null },
+      ]) {
+        await expectBadRequest(
+          restoreHiddenChannelCredentials(restricted, write(credentials), loading(withMattermost())),
+          WEBHOOK_CREDENTIALS_REPLACED_WHOLE_MESSAGE
+        );
+        await expectBadRequest(
+          restoreHiddenSubscriberFields(restricted, { channels: [write(credentials)] }, loading(withMattermost())),
+          WEBHOOK_CREDENTIALS_REPLACED_WHOLE_MESSAGE
+        );
+      }
+    });
+
+    it('refuses a new channel that keeps the stored webhook URL', async () => {
+      await expectBadRequest(
+        restoreHiddenChannelCredentials(
+          restricted,
+          write({ webhookUrl: H, channel: 'general' }),
+          loading(withMattermost())
+        ),
+        WEBHOOK_CREDENTIALS_REPLACED_WHOLE_MESSAGE
+      );
+    });
+
+    it('saves a webhook replaced whole, and keeps one sent back whole as hidden', async () => {
+      const replaced = write({ webhookUrl: 'https://chat.acme.com/hooks/y', channel: 'general' });
+
+      expect(await restoreHiddenChannelCredentials(restricted, replaced, loading(withMattermost()))).to.deep.equal(
+        replaced
+      );
+      expect(
+        await restoreHiddenChannelCredentials(
+          restricted,
+          write({ webhookUrl: H, channel: H }),
+          loading(withMattermost())
+        )
+      ).to.deep.equal(write(MATTERMOST));
+    });
+
+    it('saves a new webhook URL alone when no channel is stored', async () => {
+      const slack = {
+        providerId: ChatProviderIdEnum.Slack,
+        credentials: { webhookUrl: 'https://hooks.slack.com/T/B/z' },
+      };
+
+      expect(await restoreHiddenChannelCredentials(restricted, slack, loading(storedSubscriber()))).to.deep.equal(
+        slack
+      );
+    });
+
+    it('leaves the write as it is for a caller who sees credentials, without reading the subscriber', async () => {
+      const credentialsVisible: RedactionRequest = {
+        redactionPolicy: buildRedactionPolicy(
+          resolveDataPrivacySettings({ hide: { enabled: true, subscriber: false, payload: 'all' } })
+        ),
+      };
+      const newUrlOnly = write({ webhookUrl: 'https://chat.acme.com/hooks/y' });
+
+      for (const request of [{ redactionPolicy: UNRESTRICTED_POLICY }, credentialsVisible]) {
+        const load = loading(withMattermost());
+
+        expect(await restoreHiddenChannelCredentials(request, newUrlOnly, load)).to.deep.equal(newUrlOnly);
+        expect(load.called).to.be.false;
+      }
     });
   });
 });

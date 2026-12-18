@@ -1,5 +1,11 @@
 import { BaseRepository, IntegrationRepository, MessageRepository } from '@novu/dal';
-import { ButtonTypeEnum, ChannelCTATypeEnum, ChannelTypeEnum, PushProviderIdEnum } from '@novu/shared';
+import {
+  ButtonTypeEnum,
+  ChannelCTATypeEnum,
+  ChannelTypeEnum,
+  ChatProviderIdEnum,
+  PushProviderIdEnum,
+} from '@novu/shared';
 import { UserSession } from '@novu/testing';
 
 export const PROFILE = {
@@ -33,6 +39,19 @@ export async function createPushIntegration(session: UserSession): Promise<void>
     credentials: {},
     active: true,
     identifier: `fcm-${Date.now()}`,
+  });
+}
+
+/** An active Mattermost integration in the current environment, so the v1 credentials routes accept a webhook. */
+export async function createMattermostIntegration(session: UserSession): Promise<void> {
+  await new IntegrationRepository().create({
+    _environmentId: session.environment._id,
+    _organizationId: session.organization._id,
+    providerId: ChatProviderIdEnum.Mattermost,
+    channel: ChannelTypeEnum.CHAT,
+    credentials: {},
+    active: true,
+    identifier: `mattermost-${Date.now()}`,
   });
 }
 

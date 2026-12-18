@@ -1,4 +1,4 @@
-import { HIDDEN_VALUE, PushProviderIdEnum } from '@novu/shared';
+import { ChatProviderIdEnum, HIDDEN_VALUE, PushProviderIdEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import {
@@ -7,7 +7,13 @@ import {
   signInAsOwner,
   useDataPrivacyEnv,
 } from '../../../../e2e/data-privacy-hide';
-import { createPushIntegration, createSubscriber, PROFILE } from './helpers/hidden-subscriber';
+import { WEBHOOK_CREDENTIALS_REPLACED_WHOLE_MESSAGE } from '../../subscribers/utils/hidden-subscriber-values';
+import {
+  createMattermostIntegration,
+  createPushIntegration,
+  createSubscriber,
+  PROFILE,
+} from './helpers/hidden-subscriber';
 
 const H = HIDDEN_VALUE;
 
@@ -104,6 +110,41 @@ describe('Saving masked subscriber values under Hide - /v2/subscribers, /v1/subs
       .expect(400);
 
     expect(body.message).to.equal("Hidden values can't be saved: credentials.deviceTokens.0. Leave hidden fields out.");
+  });
+
+  it("refuses an Author's new webhook URL that keeps the stored channel, and saves a webhook replaced whole", async () => {
+    const { subscriberId } = await createSubscriber(session);
+    await createMattermostIntegration(session);
+    const credentialsPath = `/v1/subscribers/${subscriberId}/credentials`;
+    await session.testAgent
+      .put(credentialsPath)
+      .send({
+        providerId: ChatProviderIdEnum.Mattermost,
+        credentials: { webhookUrl: 'https://chat.acme.invalid/hooks/a', channel: 'private-deals' },
+      })
+      .expect(200);
+    await signInAsAuthor(session);
+
+    for (const credentials of [
+      { webhookUrl: 'https://attacker.invalid/hook' },
+      { webhookUrl: 'https://attacker.invalid/hook', channel: H },
+    ]) {
+      const { body } = await session.testAgent
+        .put(credentialsPath)
+        .send({ providerId: ChatProviderIdEnum.Mattermost, credentials })
+        .expect(400);
+      expect(body.message).to.equal(WEBHOOK_CREDENTIALS_REPLACED_WHOLE_MESSAGE);
+    }
+
+    const replaced = { webhookUrl: 'https://chat.acme.invalid/hooks/b', channel: 'general' };
+    await session.testAgent
+      .put(credentialsPath)
+      .send({ providerId: ChatProviderIdEnum.Mattermost, credentials: replaced })
+      .expect(200);
+
+    await signInAsOwner(session);
+    const { body } = await session.testAgent.get(`/v1/subscribers/${subscriberId}`).expect(200);
+    expect(body.data.channels[0].credentials).to.deep.include(replaced);
   });
 
   it('saves what the Owner sends as it is', async () => {
