@@ -1,6 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-const SIGNATURE_HEADER = 'novu-signature';
 const DEFAULT_MAX_AGE_MS = 5 * 60 * 1000; // 5 minutes
 const MAX_FUTURE_SKEW_MS = 30 * 1000; // 30s tolerance for clock drift
 
@@ -11,6 +10,9 @@ export interface VerifyOptions {
 }
 
 /**
+ * @deprecated Use `verifyNovuRequest`, which also checks the `v2` signature over the method and signed query params,
+ * so a captured header can't be replayed to another agent or event. This checks only `v1` (timestamp and body).
+ *
  * Verify the `v1` field of the `novu-signature` header Novu builds with `signNovuRequest`
  * (`@novu/bridge-signature`):
  *
@@ -32,7 +34,7 @@ export function verifyNovuSignature(
   secret: string,
   options: VerifyOptions = {}
 ): boolean {
-  if (!signatureHeader) {
+  if (typeof signatureHeader !== 'string' || typeof rawBody !== 'string' || typeof secret !== 'string') {
     return false;
   }
 
@@ -72,8 +74,4 @@ export function verifyNovuSignature(
   }
 
   return matched;
-}
-
-export function getSignatureHeader(request: Request): string | null {
-  return request.headers.get(SIGNATURE_HEADER);
 }

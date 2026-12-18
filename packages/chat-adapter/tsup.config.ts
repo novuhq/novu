@@ -7,7 +7,7 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   dts: {
-    resolve: ['@novu/agent-event-protocol'],
+    resolve: ['@novu/agent-event-protocol', '@novu/bridge-signature'],
   },
-  noExternal: ['@novu/agent-event-protocol'],
+  noExternal: ['@novu/agent-event-protocol', '@novu/bridge-signature'],
 });

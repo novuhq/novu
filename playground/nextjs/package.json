@@ -22,6 +22,7 @@
     "@langchain/core": "^1.1.48",
     "@novu/agent-toolkit": "workspace:*",
     "@novu/api": "workspace:*",
+    "@novu/bridge-signature": "workspace:*",
     "@novu/chat-sdk-adapter": "workspace:*",
     "@novu/nextjs": "workspace:*",
     "@novu/react": "workspace:*",

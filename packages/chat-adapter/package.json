@@ -35,6 +35,9 @@
   "files": [
     "dist/"
   ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "prepublishOnly": "pnpm build",
     "prebuild": "rimraf dist",
@@ -60,6 +63,7 @@
   "devDependencies": {
     "@chat-adapter/state-memory": "4.48.0",
     "@novu/agent-event-protocol": "workspace:*",
+    "@novu/bridge-signature": "workspace:*",
     "@types/react": "^19.0.0",
     "rimraf": "~3.0.2",
     "tsup": "^9.0.0",

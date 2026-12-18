@@ -108,7 +108,10 @@ export class NovuAdapterImpl implements NovuTypedAdapter {
 
     this.config = config;
     this.userName = `novu-agent-${config.agentIdentifier}`;
-    this.webhookHandler = new WebhookHandler(config.bridgeSecret, config.maxSignatureAgeMs);
+    this.webhookHandler = new WebhookHandler(config.bridgeSecret, config.agentIdentifier, {
+      toleranceMs: config.signatureToleranceMs ?? config.maxSignatureAgeMs,
+      requireV2: config.requireSignatureV2,
+    });
   }
 
   async initialize(chat: ChatInstance): Promise<void> {
@@ -164,10 +167,15 @@ export class NovuAdapterImpl implements NovuTypedAdapter {
       throw new Error('Adapter not initialized. Call initialize() first.');
     }
 
-    const { request: bridge, status } = await this.webhookHandler.parseAndVerify(request);
-    if (!bridge) {
-      return new Response(null, { status });
+    const parsed = await this.webhookHandler.parseAndVerify(request);
+    if (parsed.status === 401) {
+      return Response.json({ error: parsed.reason }, { status: 401 });
     }
+    if (parsed.status === 400) {
+      return new Response(null, { status: 400 });
+    }
+
+    const bridge = parsed.request;
 
     const state = this.state();
     const dedupeKey = deliveryKey(bridge.deliveryId);
