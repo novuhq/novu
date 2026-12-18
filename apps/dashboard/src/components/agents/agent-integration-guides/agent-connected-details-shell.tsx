@@ -119,12 +119,14 @@ export function SectionLinkButton({
   children,
   onClick,
   href,
+  disabled,
 }: {
   icon: typeof RiArrowRightUpLine;
   iconPosition?: 'leading' | 'trailing';
   children: ReactNode;
   onClick?: () => void;
   href?: string;
+  disabled?: boolean;
 }) {
   const content = (
     <>
@@ -135,7 +137,7 @@ export function SectionLinkButton({
   );
 
   const className =
-    'text-text-sub hover:text-text-strong text-label-xs inline-flex items-center gap-1 font-medium leading-4 transition-colors';
+    'text-text-sub hover:text-text-strong text-label-xs inline-flex items-center gap-1 whitespace-nowrap font-medium leading-4 transition-colors disabled:pointer-events-none disabled:opacity-50';
 
   if (href) {
     return (
@@ -146,7 +148,7 @@ export function SectionLinkButton({
   }
 
   return (
-    <button type="button" onClick={onClick} className={className}>
+    <button type="button" onClick={onClick} disabled={disabled} className={className}>
       {content}
     </button>
   );
