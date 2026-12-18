@@ -215,6 +215,15 @@ describe('ExecuteFrameworkRequest novu-signature', () => {
       overrides: { action: GetActionEnum.DISCOVER, event: undefined },
       method: 'GET',
     },
+    {
+      name: 'GET discover to a configured URL that already carries a reserved param',
+      overrides: {
+        action: GetActionEnum.DISCOVER,
+        event: undefined,
+        environment: { ...setup(vi.fn()).command.environment, bridge: { url: `${BRIDGE_URL}?event=notifications` } },
+      },
+      method: 'GET',
+    },
   ])('signs a $name so it verifies with v2 as sent', async ({ overrides, method }) => {
     const sent = await send(overrides);
 

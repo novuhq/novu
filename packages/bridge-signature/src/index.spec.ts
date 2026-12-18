@@ -176,6 +176,14 @@ describe('novu-signature failure modes', () => {
     expect(await verify(header, duplicated)).toEqual(MISMATCH);
   });
 
+  it('16b. rejects the bracket form of a signed or reserved param, which Express parses into the same key', async () => {
+    const header = await sign(previewA);
+    const bracketed = received(previewA);
+    bracketed.url.searchParams.append('skipLayoutRendering[]', 'true');
+
+    expect(await verify(header, bracketed)).toEqual(MISMATCH);
+  });
+
   it('17. accepts a request a proxy added an unrelated param to, under another basePath', async () => {
     const header = await sign(execA);
     const proxied = new URL(execA.url.search, 'https://edge.example/novu');
