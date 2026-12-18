@@ -380,6 +380,72 @@ describe('Reading the audit log #novu-v2', () => {
     expect(await idsOf(`?sources=${AuditSourceEnum.CLI}&ip=192.0.2.10`)).to.deep.equal([]);
   });
 
+  describe('organization-wide events', () => {
+    let variableInProduction: AuditEventEntity;
+    let variableWithoutValues: AuditEventEntity;
+
+    beforeEach(async () => {
+      variableInProduction = await seed({
+        action: AuditActionEnum.ENVIRONMENT_VARIABLE_UPDATED,
+        actor: member,
+        source: AuditSourceEnum.DASHBOARD,
+        resource: { type: AuditResourceTypeEnum.ENVIRONMENT_VARIABLE, id: 'var-1', name: 'API_URL' },
+        environmentIds: [productionId],
+        occurredAt: at(25),
+      });
+      variableWithoutValues = await seed({
+        action: AuditActionEnum.ENVIRONMENT_VARIABLE_CREATED,
+        actor: keyCreatedByEmma,
+        source: AuditSourceEnum.API,
+        resource: { type: AuditResourceTypeEnum.ENVIRONMENT_VARIABLE, id: 'var-2', name: 'EMPTY' },
+        occurredAt: at(15),
+      });
+    });
+
+    it('lists only the events that happened in no environment and touched none', async () => {
+      expect(await idsOf('?organizationWide=true')).to.deep.equal([variableWithoutValues._id, events.roleChanged._id]);
+      expect(await idsOf('?organizationWide=false')).to.have.length(7);
+    });
+
+    it('adds them to the chosen environments, which keep their own meaning without it', async () => {
+      expect(await idsOf(`?environmentIds=${productionId}&organizationWide=true`)).to.deep.equal([
+        events.integration._id,
+        variableWithoutValues._id,
+        variableInProduction._id,
+        events.roleChanged._id,
+        events.keyRegenerated._id,
+      ]);
+      expect(await idsOf(`?environmentIds=${productionId}`)).to.deep.equal([
+        events.integration._id,
+        variableInProduction._id,
+        events.keyRegenerated._id,
+      ]);
+    });
+
+    it('lists the actors of organization-wide events for the Actor filter', async () => {
+      const { body } = await session.testAgent.get('/v2/audit-logs/actors?organizationWide=true').expect(200);
+
+      expect((body.data as IAuditActorSummary[]).map((actor) => actor.type)).to.deep.equal([
+        AuditActorTypeEnum.SECRET_KEY,
+        AuditActorTypeEnum.UNKNOWN,
+      ]);
+    });
+
+    it('reads them in order from an index, without an in-memory sort', async () => {
+      const find: sinon.SinonSpy = sinon.spy(AuditEvent, 'find');
+
+      await list(`?environmentIds=${productionId}&organizationWide=true`);
+
+      const explained = JSON.stringify(
+        await AuditEvent.find(find.lastCall.args[0]).sort({ occurredAt: -1, _id: -1 }).limit(51).explain('queryPlanner')
+      );
+      const winningPlan = explained.slice(explained.indexOf('"winningPlan"'), explained.indexOf('"rejectedPlans"'));
+
+      expect(winningPlan).to.include('"stage":"IXSCAN"');
+      expect(winningPlan).not.to.include('"stage":"SORT"');
+    });
+  });
+
   it('filters by every event of a kind, such as workflow.*, next to single events', async () => {
     expect(await idsOf('?actions=workflow.*')).to.deep.equal(idsFor('wfDeleted', 'wfUpdated'));
     // The Integrations group of the Event filter, as the dashboard asks for it.
@@ -789,6 +855,7 @@ describe('Reading the audit log #novu-v2', () => {
       '?actions=workflow.exploded',
       '?actions=workflows.*',
       '?actions=*',
+      '?organizationWide=yes',
       '?ip=not-an-ip',
       '?ip[$ne]=1',
       '?resourceId[$ne]=x',

@@ -24,6 +24,7 @@ import {
   formatAuditSignIn,
   formatAuditSourceDetail,
   isChangeLabelDetail,
+  isOrganizationWide,
   parseAuditActorFilterValue,
   previousPrimaryOf,
   RESOURCE_DETAILS,
@@ -232,7 +233,7 @@ describe('audit log format', () => {
     expect(formatAuditSignIn(AuditSourceEnum.MCP)).toBe('OAuth token');
     expect(formatAuditSignIn(AuditSourceEnum.COPILOT)).toBe('Copilot session');
     expect(formatAuditSignIn(AuditSourceEnum.CLI)).toBe('CLI');
-    expect(formatAuditRecordedOn({ environment: { id: 'env-1', name: 'Production' } })).toBe('All environments');
+    expect(formatAuditRecordedOn({ environment: { id: 'env-1', name: 'Production' } })).toBe('Each environment');
     expect(formatAuditRecordedOn({ environment: null })).toBe('Organization');
   });
 
@@ -279,5 +280,12 @@ describe('audit log format', () => {
       { id: 'env-gone', name: 'env-gone' },
     ]);
     expect(touchedEnvironmentsOf({}, environments)).toEqual([]);
+  });
+
+  it('calls an event organization-wide when it happened in no environment and touched none', () => {
+    expect(isOrganizationWide({ environment: null })).toBe(true);
+    expect(isOrganizationWide({ environment: null, environmentIds: [] })).toBe(true);
+    expect(isOrganizationWide({ environment: null, environmentIds: ['env-prod'] })).toBe(false);
+    expect(isOrganizationWide({ environment: { id: 'env-prod', name: 'Production' } })).toBe(false);
   });
 });

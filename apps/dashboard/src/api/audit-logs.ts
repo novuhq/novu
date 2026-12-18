@@ -12,6 +12,8 @@ export type AuditEventsQuery = {
   limit: number;
   cursor?: string;
   environmentIds?: string[];
+  /** Also organization-wide events; alone, only those. */
+  organizationWide?: boolean;
   actions?: string[];
   sources?: string[];
   actorIds?: string[];
@@ -22,7 +24,10 @@ export type AuditEventsQuery = {
   occurredLte?: string;
 };
 
-export type AuditActorsQuery = Pick<AuditEventsQuery, 'environmentIds' | 'occurredGte' | 'occurredLte'>;
+export type AuditActorsQuery = Pick<
+  AuditEventsQuery,
+  'environmentIds' | 'organizationWide' | 'occurredGte' | 'occurredLte'
+>;
 
 export type AuditWebhookPortalToken = { url: string; token: string; appId: string };
 

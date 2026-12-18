@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { repairAuditLogLink } from './use-audit-logs-url-state';
+import { environmentQueryOf, repairAuditLogLink } from './use-audit-logs-url-state';
 
 function repaired(search: string) {
   const repair = repairAuditLogLink(new URLSearchParams(search));
@@ -57,5 +57,17 @@ describe('audit log link repair', () => {
       search: 'range=7d',
       removedEvents: [],
     });
+  });
+});
+
+describe('audit log Environment filter asked for', () => {
+  it('asks for the chosen environments, and organization-wide events when Organization is chosen', () => {
+    expect(environmentQueryOf([])).toEqual({});
+    expect(environmentQueryOf(['env-prod'])).toEqual({ environmentIds: ['env-prod'] });
+    expect(environmentQueryOf(['env-prod', 'organization'])).toEqual({
+      environmentIds: ['env-prod'],
+      organizationWide: true,
+    });
+    expect(environmentQueryOf(['organization'])).toEqual({ organizationWide: true });
   });
 });
