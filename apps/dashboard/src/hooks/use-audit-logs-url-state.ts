@@ -1,6 +1,12 @@
-import { useCallback, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { type AuditLogTimeRange, DEFAULT_AUDIT_LOG_DATE_RANGE, readTimeRange } from '@/utils/audit-log-time-range';
+import { AuditActionEnum } from '@novu/shared';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import {
+  type AuditLogTimeRange,
+  CUSTOM_AUDIT_LOG_DATE_RANGE,
+  DEFAULT_AUDIT_LOG_DATE_RANGE,
+  readTimeRange,
+} from '@/utils/audit-log-time-range';
 
 export const AUDIT_LOG_PAGE_SIZES = [20, 50, 100];
 const DEFAULT_PAGE_SIZE = 50;
@@ -32,6 +38,54 @@ function readList(value: string | null): string[] {
   return value ? value.split(',').filter(Boolean) : [];
 }
 
+/** The event names the Event filter knows. A link can hold others, such as an event renamed since it was shared. */
+const KNOWN_EVENTS: ReadonlySet<string> = new Set(Object.values(AuditActionEnum));
+
+function isKnownEvent(value: string): boolean {
+  return KNOWN_EVENTS.has(value);
+}
+
+/**
+ * A link's filters the page can't use, fixed in place. Event names the log doesn't know are dropped, so the other
+ * filters still apply. A time range that can't be read, such as one that starts after it ends, gives way to the
+ * default range the page falls back to, so the URL says what the list shows. `undefined` when nothing needs fixing.
+ */
+export function repairAuditLogLink(
+  params: URLSearchParams
+): { params: URLSearchParams; removedEvents: string[] } | undefined {
+  const next = new URLSearchParams(params);
+  const events = readList(params.get(FILTER_PARAMS.actions));
+  const removedEvents = events.filter((event) => !isKnownEvent(event));
+
+  if (removedEvents.length > 0) {
+    const kept = events.filter(isKnownEvent);
+
+    if (kept.length > 0) {
+      next.set(FILTER_PARAMS.actions, kept.join(','));
+    } else {
+      next.delete(FILTER_PARAMS.actions);
+    }
+  }
+
+  const linkedRange = params.get(FILTER_PARAMS.dateRange);
+  const range = readTimeRange(linkedRange, params.get(FILTER_PARAMS.from), params.get(FILTER_PARAMS.to));
+
+  if (linkedRange !== null && linkedRange !== range.dateRange) {
+    if (range.dateRange === DEFAULT_AUDIT_LOG_DATE_RANGE) {
+      next.delete(FILTER_PARAMS.dateRange);
+    } else {
+      next.set(FILTER_PARAMS.dateRange, range.dateRange);
+    }
+  }
+
+  if (range.dateRange !== CUSTOM_AUDIT_LOG_DATE_RANGE) {
+    next.delete(FILTER_PARAMS.from);
+    next.delete(FILTER_PARAMS.to);
+  }
+
+  return next.toString() === params.toString() ? undefined : { params: next, removedEvents };
+}
+
 /** Whether filters other than the time range are on, which narrow what the range holds. */
 export function isNarrowedBy(filters: AuditLogFilters): boolean {
   return (
@@ -44,6 +98,7 @@ export function isNarrowedBy(filters: AuditLogFilters): boolean {
 /** The Audit logs tab keeps its filters, page and open event in the URL, so a link shows the same rows. */
 export function useAuditLogsUrlState() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
 
   const filters = useMemo<AuditLogFilters>(() => {
     return {
@@ -54,7 +109,8 @@ export function useAuditLogsUrlState() {
       ),
       environmentId: searchParams.get(FILTER_PARAMS.environmentId) ?? '',
       actor: searchParams.get(FILTER_PARAMS.actor) ?? '',
-      actions: readList(searchParams.get(FILTER_PARAMS.actions)),
+      // A link's unknown event names are never asked for; the link is fixed below.
+      actions: readList(searchParams.get(FILTER_PARAMS.actions)).filter(isKnownEvent),
       sources: readList(searchParams.get(FILTER_PARAMS.sources)),
       resourceId: searchParams.get(FILTER_PARAMS.resourceId) ?? '',
       ip: searchParams.get(FILTER_PARAMS.ip) ?? '',
@@ -65,6 +121,25 @@ export function useAuditLogsUrlState() {
   const selectedEventId = searchParams.get('eventId');
   const limitParam = Number(searchParams.get('limit'));
   const limit = AUDIT_LOG_PAGE_SIZES.includes(limitParam) ? limitParam : DEFAULT_PAGE_SIZE;
+  // The event names fixing a link dropped, for the note that says so.
+  const [removedFromLink, setRemovedFromLink] = useState<string[]>([]);
+
+  // Checked on each navigation, not only when the search differs from the last render: the environment provider writes
+  // the URL from its own render when the environments load, which can bring the old link back in the same batch as
+  // this fix, so the search this hook last read looks unchanged.
+  useEffect(() => {
+    const repair = repairAuditLogLink(new URLSearchParams(location.search));
+
+    if (!repair) {
+      return;
+    }
+
+    setSearchParams(repair.params, { replace: true });
+
+    if (repair.removedEvents.length > 0) {
+      setRemovedFromLink(repair.removedEvents);
+    }
+  }, [location, setSearchParams]);
 
   const update = useCallback(
     (change: (params: URLSearchParams) => void) => {
@@ -159,5 +234,6 @@ export function useAuditLogsUrlState() {
     setLimit,
     selectedEventId,
     selectEvent,
+    removedFromLink,
   };
 }
