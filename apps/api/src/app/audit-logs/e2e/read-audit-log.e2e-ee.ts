@@ -31,9 +31,10 @@ const MINUTE = 60 * 1000;
 
 /**
  * The test server can't reach Clerk, so the members repositories get a Clerk that holds these Clerk users as the
- * organization's members, for the list's "Former member".
+ * organization's members, for the list's "Former member", and these accounts of people with no Novu user here, as the
+ * Novu id each keeps to its Clerk id.
  */
-function useClerkMembers(memberClerkIds: string[] | Error) {
+function useClerkMembers(memberClerkIds: string[] | Error, accounts: Record<string, string> = {}) {
   const getOrganizationMembershipList = sinon.stub().callsFake(async (params: { userId?: string[] }) => {
     if (memberClerkIds instanceof Error) {
       throw memberClerkIds;
@@ -45,6 +46,17 @@ function useClerkMembers(memberClerkIds: string[] | Error) {
         .map((userId) => ({ publicUserData: { userId } })),
     };
   });
+  const getUserList = sinon.stub().callsFake(async (params: { externalId: string[] }) => {
+    if (memberClerkIds instanceof Error) {
+      throw memberClerkIds;
+    }
+
+    return {
+      data: params.externalId
+        .filter((novuId) => novuId in accounts)
+        .map((novuId) => ({ id: accounts[novuId], externalId: novuId })),
+    };
+  });
   const moduleRef: ModuleRef = testServer.getService(ModuleRef);
 
   for (const repository of new Set(moduleRef.get('MEMBER_REPOSITORY', { strict: false, each: true }))) {
@@ -53,7 +65,7 @@ function useClerkMembers(memberClerkIds: string[] | Error) {
         // biome-ignore lint/plugin: the repository keeps its Clerk client private, so the test swaps it in place
         repository as unknown as { clerkClient: unknown },
         'clerkClient',
-        { organizations: { getOrganizationMembershipList } }
+        { organizations: { getOrganizationMembershipList }, users: { getUserList } }
       );
     }
   }
@@ -502,11 +514,15 @@ describe('Reading the audit log #novu-v2', () => {
       expect(membershipList.callCount).to.equal(2);
     });
 
-    it('marks a person whose account was deleted as a former member, and leaves an invite unmarked', async () => {
+    it('tells a deleted account from a member from another region, and leaves an invite unmarked', async () => {
       // Deleting a Clerk account deletes the person's Novu user, so their id is no longer any user's.
       const deletedPerson = AuditEventRepository.createObjectId();
+      // Clerk keeps the Novu id from the region a person started in, so a member can act here with no Novu user here.
+      const movedPerson = AuditEventRepository.createObjectId();
       // Better Auth names an invite by an ObjectId, as Novu names a person.
       const invite = AuditEventRepository.createObjectId();
+      sinon.restore();
+      useClerkMembers([session.user.externalId as string, 'user_clerk_moved'], { [movedPerson]: 'user_clerk_moved' });
       const removed = await seed({
         action: AuditActionEnum.MEMBER_REMOVED,
         actor: { type: AuditActorTypeEnum.MEMBER, id: deletedPerson, name: 'Dana Former' },
@@ -521,12 +537,21 @@ describe('Reading the audit log #novu-v2', () => {
         resource: { type: AuditResourceTypeEnum.MEMBER, id: invite, name: 'ivy@acme.com' },
         occurredAt: at(1),
       });
+      const joined = await seed({
+        action: AuditActionEnum.MEMBER_JOINED,
+        actor: { type: AuditActorTypeEnum.MEMBER, id: movedPerson, name: 'Mo Moved' },
+        source: AuditSourceEnum.DASHBOARD,
+        resource: { type: AuditResourceTypeEnum.MEMBER, id: movedPerson, name: 'Mo Moved' },
+        occurredAt: at(3),
+      });
 
       const { body } = await list();
       const read = (seeded: AuditEventEntity) => (body.data as IAuditEvent[]).find((event) => event.id === seeded._id);
 
       expect(read(removed)?.actor.isFormerMember).to.equal(true);
       expect(read(removed)?.resource.isDeleted).to.equal(true);
+      expect(read(joined)?.actor.isFormerMember).to.equal(false);
+      expect(read(joined)?.resource.isDeleted).to.equal(false);
       expect(read(invited)?.actor.isFormerMember).to.equal(false);
       expect(read(invited)?.resource).not.to.have.property('isDeleted');
     });
