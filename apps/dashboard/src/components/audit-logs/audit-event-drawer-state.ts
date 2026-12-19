@@ -1,3 +1,5 @@
+import type { IAuditEvent, IAuditEventSummary } from '@novu/shared';
+import { useState } from 'react';
 import { responseStatusOf } from './audit-logs-errors';
 
 export type DrawerState = 'event' | 'loading' | 'missing' | 'error';
@@ -24,4 +26,32 @@ export function drawerStateOf({
   }
 
   return !error || responseStatusOf(error) === 404 ? 'missing' : 'error';
+}
+
+/** What the drawer shows of its event: the row it was opened on, the whole event, and how reading the event went. */
+export type DrawerContent = {
+  summary?: IAuditEventSummary;
+  event?: IAuditEvent;
+  isLoading: boolean;
+  error: Error | null;
+};
+
+/**
+ * The drawer's content while it is open and, while it slides out, the content it showed last. The page lets go of the
+ * event as soon as the drawer closes, so without this the drawer would show "Event not found" on its way out.
+ */
+export function useContentWhileClosing(content: DrawerContent, isOpen: boolean): DrawerContent {
+  const [kept, setKept] = useState(content);
+  const isNew =
+    kept.summary !== content.summary ||
+    kept.event !== content.event ||
+    kept.isLoading !== content.isLoading ||
+    kept.error !== content.error;
+
+  // Kept during the render, the way React lets a component keep a value from an earlier one: no frame shows older content.
+  if (isOpen && isNew) {
+    setKept(content);
+  }
+
+  return isOpen ? content : kept;
 }

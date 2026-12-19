@@ -19,13 +19,15 @@ import { useFetchAuditResourceSummary } from '@/hooks/use-fetch-audit-events';
 import { cn } from '@/utils/ui';
 import { AuditChangedFieldLines } from './audit-changed-field-lines';
 import { changedFieldsCountLabel } from './audit-changed-fields';
-import { drawerStateOf } from './audit-event-drawer-state';
+import { drawerStateOf, useContentWhileClosing } from './audit-event-drawer-state';
 import { AuditEventPayload, CopyPayloadButton } from './audit-event-payload';
 import { AuditEventSaves } from './audit-event-saves';
 import { auditSavesViewOf } from './audit-event-saves-view';
-import { ActorAvatar, OrganizationIcon, ResourceIcon } from './audit-log-cells';
+import { ActorAvatar, AuditName, OrganizationIcon, ResourceIcon } from './audit-log-cells';
 import {
+  auditActorGoneLabelOf,
   auditActorInSentence,
+  auditResourceGoneLabelOf,
   auditResourceName,
   describeAuditEvent,
   duplicatedFromOf,
@@ -42,7 +44,7 @@ import {
   RESOURCE_DETAILS,
   summarizeUserAgent,
 } from './audit-log-format';
-import { auditResourcePathOf, eventResourcePathOf, linkedPathOf } from './audit-resource-path';
+import { auditResourcePathOf, eventResourcePathOf, linkedResourcePathOf } from './audit-resource-path';
 
 const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
@@ -82,9 +84,11 @@ export function AuditEventDrawer({
   onNext,
   environments,
 }: AuditEventDrawerProps) {
-  const state = drawerStateOf({ hasEvent: Boolean(event), isLoading, error });
+  // As it slides out, the drawer keeps what it showed: the page lets go of the event as soon as it closes.
+  const shown = useContentWhileClosing({ summary, event, isLoading, error }, isOpen);
+  const state = drawerStateOf({ hasEvent: Boolean(shown.event), isLoading: shown.isLoading, error: shown.error });
   // The header names the event from its row at once, while the rest waits for the whole event.
-  const named = event ?? summary;
+  const named = shown.event ?? shown.summary;
 
   return (
     <NonModalSheet
@@ -129,10 +133,10 @@ export function AuditEventDrawer({
       <div className="flex-1 overflow-y-auto">
         {/* Each event rises in by CSS as it replaces the last: Motion's fades end on a frame that blinks. */}
         <div
-          key={event?.id ?? state}
+          key={shown.event?.id ?? state}
           className="flex flex-col gap-5 px-5 pb-6 pt-5 animate-in fade-in-0 slide-in-from-bottom-1 duration-150 ease-out motion-reduce:animate-none"
         >
-          {event && <AuditEventDetail event={event} environments={environments} />}
+          {shown.event && <AuditEventDetail event={shown.event} environments={environments} />}
           {state === 'loading' && <AuditEventDetailSkeleton />}
           {state === 'missing' && (
             <div className="flex flex-col items-start gap-1">
@@ -170,6 +174,7 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
   const savesView = auditSavesViewOf(event);
   const payload = JSON.stringify(event, null, 2);
   const environmentSlug = environments.find((candidate) => candidate._id === event.environment?.id)?.slug;
+  const goneLabel = auditResourceGoneLabelOf(event.resource);
 
   return (
     <>
@@ -177,10 +182,24 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
         <ActorAvatar event={event} size="md" />
         <div className="flex min-w-0 flex-col gap-1">
           <p className="text-label-sm text-text-sub wrap-anywhere">
-            <span className="text-text-strong">{formatAuditActorName(event.actor)}</span>
+            <AuditName
+              name={formatAuditActorName(event.actor)}
+              goneLabel={auditActorGoneLabelOf(event.actor)}
+              className="text-text-strong"
+            />
             {via && <span className="text-text-soft"> {via}</span>}
             <span className="text-text-soft"> {verb}</span>
-            {object && <span className="text-text-strong"> {object}</span>}
+            {/* The object is most often the resource, struck through with it when it's gone. */}
+            {object && (
+              <>
+                {' '}
+                <AuditName
+                  name={object}
+                  goneLabel={object === auditResourceName(event.resource) ? goneLabel : undefined}
+                  className="text-text-strong"
+                />
+              </>
+            )}
             {suffix && <span className="text-text-soft"> {suffix}</span>}
           </p>
           <div className="text-paragraph-xs text-text-soft flex flex-wrap items-center gap-1">
@@ -213,7 +232,7 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
         <dl className="divide-stroke-weak divide-y">
           <Row label="Event ID" value={event.id} code copy />
           <Row label="Event" value={event.action} code />
-          <Row label="Actor" value={actorDescription(event)} />
+          <Row label="Actor" value={<ActorDescription event={event} />} />
           <Row label="Source" value={formatAuditSourceDetail(event)} />
           <Row
             label="Resource"
@@ -224,6 +243,8 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
                   name={auditResourceName(event.resource)}
                   resourceId={event.resource.id}
                   path={eventResourcePathOf(event, environmentSlug)}
+                  isDeleted={event.resource.isDeleted}
+                  goneLabel={goneLabel}
                 />
                 <span className="text-text-soft shrink-0 whitespace-nowrap">
                   {formatAuditResourceType(event.resource.type)}
@@ -331,14 +352,35 @@ function ResourceDetailRow({
 
 /**
  * A resource's name, which links to the resource's page once the log says the resource is still there. It stays one
- * element as the link arrives, so the underline fades in under the name instead of the name being swapped.
+ * element as the link arrives, so the underline fades in under the name instead of the name being swapped. A resource
+ * the read API found gone has no page: its name is struck through instead.
  */
-function ResourceName({ name, resourceId, path }: { name: string; resourceId?: string; path: string | undefined }) {
-  const { data: summary, isError } = useFetchAuditResourceSummary(path && resourceId ? resourceId : '');
+function ResourceName({
+  name,
+  resourceId,
+  path,
+  isDeleted,
+  goneLabel,
+}: {
+  name: string;
+  resourceId?: string;
+  path: string | undefined;
+  /** Whether the read API found the resource gone; when it couldn't check, the log's summary decides. */
+  isDeleted?: boolean;
+  /** What the struck-out name says on hover, when the read API found the resource gone. */
+  goneLabel?: string;
+}) {
+  // The summary is asked for only when the read API couldn't say: a link known from the start doesn't pop in.
+  const needsSummary = isDeleted === undefined && Boolean(path && resourceId);
+  const { data: summary, isError } = useFetchAuditResourceSummary(needsSummary ? (resourceId ?? '') : '');
   // A check that fails links nothing, even when an answer from before is still at hand.
-  const linkedPath = linkedPathOf(path, isError ? undefined : summary);
+  const linkedPath = linkedResourcePathOf(path, { isDeleted, summary: isError ? undefined : summary });
   const href = useHref(linkedPath ?? '');
   const followLink = useLinkClickHandler(linkedPath ?? '');
+
+  if (goneLabel) {
+    return <AuditName name={name} goneLabel={goneLabel} className="min-w-0 truncate" />;
+  }
 
   return (
     // Without an address the anchor is plain text: it can't be focused and isn't announced as a link.
@@ -373,6 +415,22 @@ function actorDescription(event: IAuditEvent): string {
   }
 
   return event.actor.email && event.actor.name ? `${event.actor.name} (${event.actor.email})` : name;
+}
+
+/** Who acted, in the Actor row. A person who has left is struck through, with their email still readable after it. */
+function ActorDescription({ event }: { event: IAuditEvent }) {
+  const goneLabel = auditActorGoneLabelOf(event.actor);
+
+  if (!goneLabel) {
+    return <>{actorDescription(event)}</>;
+  }
+
+  return (
+    <span className="min-w-0">
+      <AuditName name={formatAuditActorName(event.actor)} goneLabel={goneLabel} />
+      {event.actor.email && event.actor.name ? ` (${event.actor.email})` : ''}
+    </span>
+  );
 }
 
 /** A detail's value, one line per key for an object or per item a publish changed. */

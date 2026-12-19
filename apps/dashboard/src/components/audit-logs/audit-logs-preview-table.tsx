@@ -9,14 +9,15 @@ import {
   RiStackLine,
   RiTerminalFill,
   RiUser3Line,
+  RiUserLine,
 } from 'react-icons/ri';
 import { cn } from '@/utils/ui';
 import { McpLogo } from './audit-log-cells';
 
 /*
  * The log the upgrade screens show, faded, behind their card. It is the design's sample log as drawn: the same people,
- * photos, events and resources, plus the IP address column the audit log table has. Display data only; nothing here
- * comes from or goes to the API.
+ * photos, events and resources, plus the IP address column the audit log table has, and a person who left drawn as the
+ * log draws them. Display data only; nothing here comes from or goes to the API.
  */
 
 const ASSETS = '/images/audit-logs/preview';
@@ -25,14 +26,16 @@ const PROVIDER_LOGOS = '/images/providers/light/square';
 type Icon = ComponentType<{ className?: string }>;
 
 type ActorPicture =
-  | { kind: 'photo'; src: string; faded?: boolean }
+  | { kind: 'photo'; src: string }
   | { kind: 'secret-key' }
+  /** A person who has left the organization: a gray figure, and their name struck through. */
+  | { kind: 'former-member' }
   | { kind: 'logo'; src: string };
 
 type PreviewActor = {
   name: string;
   picture: ActorPicture;
-  /** The line under the name, such as "via CLI" or "Removed". */
+  /** The line under the name, such as "via CLI" or "System". */
   detail?: string;
   badge?: 'cli' | 'mcp' | 'copilot';
 };
@@ -49,8 +52,8 @@ type PreviewRow = {
   ip?: string;
 };
 
-function photo(file: string, faded?: boolean): ActorPicture {
-  return { kind: 'photo', src: `${ASSETS}/${file}.webp`, faded };
+function photo(file: string): ActorPicture {
+  return { kind: 'photo', src: `${ASSETS}/${file}.webp` };
 }
 
 const SOPHIA: PreviewActor = { name: 'Sophia Williams', picture: photo('sophia-williams') };
@@ -141,7 +144,7 @@ const ROWS: PreviewRow[] = [
   {
     day: NOV_10,
     time: '15:19:47',
-    actor: { name: 'Arthur Taylor', picture: photo('arthur-taylor', true), detail: 'Removed' },
+    actor: { name: 'Arthur Taylor', picture: { kind: 'former-member' } },
     event: 'integration.deleted',
     resource: { name: 'Twilio', type: 'Integration', icon: `${PROVIDER_LOGOS}/twilio.svg` },
     environment: 'Development',
@@ -201,10 +204,12 @@ const ENVIRONMENT_ICON_STYLES: Record<NonNullable<PreviewRow['environment']>, st
 };
 
 function ActorImage({ picture }: { picture: ActorPicture }) {
-  if (picture.kind === 'secret-key') {
+  if (picture.kind === 'secret-key' || picture.kind === 'former-member') {
+    const SymbolIcon = picture.kind === 'secret-key' ? RiKey2Line : RiUserLine;
+
     return (
       <span className="border-stroke-weak bg-bg-weak text-icon-sub flex size-6 items-center justify-center rounded-full border">
-        <RiKey2Line className="size-2.5" />
+        <SymbolIcon className="size-2.5" />
       </span>
     );
   }
@@ -213,9 +218,7 @@ function ActorImage({ picture }: { picture: ActorPicture }) {
     return <img src={picture.src} alt="" className="size-6 rounded-[5px] object-cover" />;
   }
 
-  return (
-    <img src={picture.src} alt="" className={cn('size-6 rounded-full object-cover', picture.faded && 'opacity-50')} />
-  );
+  return <img src={picture.src} alt="" className="size-6 rounded-full object-cover" />;
 }
 
 function ActorCell({ actor }: { actor: PreviewActor }) {
@@ -232,7 +235,14 @@ function ActorCell({ actor }: { actor: PreviewActor }) {
         )}
       </span>
       <span className="flex min-w-0 flex-1 flex-col justify-center">
-        <span className="text-label-xs text-text-strong max-w-[150px] truncate">{actor.name}</span>
+        <span
+          className={cn(
+            'text-label-xs text-text-strong max-w-[150px] truncate',
+            actor.picture.kind === 'former-member' && 'line-through'
+          )}
+        >
+          {actor.name}
+        </span>
         {actor.detail && <span className="text-text-soft text-[11px] font-normal leading-[14px]">{actor.detail}</span>}
       </span>
     </div>
