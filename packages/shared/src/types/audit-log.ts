@@ -365,6 +365,11 @@ export interface IAuditEventActor {
   createdBy?: IAuditEventPerson;
   /** The member whose account Novu support was signed in as, with that member's role. */
   actingAs?: IAuditEventPerson & { role?: MemberRoleEnum };
+  /**
+   * Read API only: whether the person has left the organization since, checked when the log is read. Left out when it
+   * couldn't be checked, and never in audit webhooks.
+   */
+  isFormerMember?: boolean;
 }
 
 /** What an audit event is about, named as it was at the time. */
@@ -374,6 +379,11 @@ export interface IAuditEventResource {
   /** The identifier people know it by, such as a workflow's `payment-failed`. */
   identifier?: string;
   name?: string;
+  /**
+   * Read API only: whether the resource is gone since, checked when the log is read; for a member or an account,
+   * whether the person has left the organization. Left out when it couldn't be checked, and never in audit webhooks.
+   */
+  isDeleted?: boolean;
 }
 
 /** A field an update gave a new value. A secret carries no values, only that it changed. */

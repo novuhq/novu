@@ -10,6 +10,8 @@ import { describe, expect, it } from 'vitest';
 import {
   auditActionGroupOf,
   auditActorFilterValue,
+  auditActorGoneLabelOf,
+  auditResourceGoneLabelOf,
   describeAuditEvent,
   duplicatedFromOf,
   formatAuditAction,
@@ -287,5 +289,19 @@ describe('audit log format', () => {
     expect(isOrganizationWide({ environment: null, environmentIds: [] })).toBe(true);
     expect(isOrganizationWide({ environment: null, environmentIds: ['env-prod'] })).toBe(false);
     expect(isOrganizationWide({ environment: { id: 'env-prod', name: 'Production' } })).toBe(false);
+  });
+
+  it('calls a resource that is gone deleted, and a person who left a former member', () => {
+    expect(auditResourceGoneLabelOf({ type: AuditResourceTypeEnum.WORKFLOW, isDeleted: true })).toBe('Deleted');
+    expect(auditResourceGoneLabelOf({ type: AuditResourceTypeEnum.MEMBER, isDeleted: true })).toBe('Former member');
+    expect(auditResourceGoneLabelOf({ type: AuditResourceTypeEnum.ACCOUNT, isDeleted: true })).toBe('Former member');
+    expect(auditResourceGoneLabelOf({ type: AuditResourceTypeEnum.WORKFLOW, isDeleted: false })).toBeUndefined();
+    expect(auditResourceGoneLabelOf({ type: AuditResourceTypeEnum.WORKFLOW })).toBeUndefined();
+  });
+
+  it('calls a person who acted and has left since a former member, and says nothing of one who is still there', () => {
+    expect(auditActorGoneLabelOf({ isFormerMember: true })).toBe('Former member');
+    expect(auditActorGoneLabelOf({ isFormerMember: false })).toBeUndefined();
+    expect(auditActorGoneLabelOf({})).toBeUndefined();
   });
 });

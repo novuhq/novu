@@ -9,11 +9,15 @@ import {
   RiQuestionMark,
   RiSparklingFill,
   RiTerminalFill,
+  RiUserLine,
 } from 'react-icons/ri';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/primitives/avatar';
 import { EnvironmentBranchIcon } from '@/components/primitives/environment-branch-icon';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { cn } from '@/utils/ui';
 import {
+  auditActorGoneLabelOf,
+  auditResourceGoneLabelOf,
   auditResourceName,
   formatAuditActorDetail,
   formatAuditActorName,
@@ -120,8 +124,29 @@ const ACTOR_SYMBOLS: Partial<Record<AuditActorTypeEnum, IconType>> = {
 };
 
 /**
+ * A name as the log shows it. When what it names is gone, the name is struck through and says why on hover: "Deleted",
+ * or "Former member" for a person who left the organization. It is an `<s>`, the element for text that is no longer
+ * accurate.
+ */
+export function AuditName({ name, goneLabel, className }: { name: string; goneLabel?: string; className?: string }) {
+  if (!goneLabel) {
+    return <span className={className}>{name}</span>;
+  }
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <s className={cn('line-through', className)}>{name}</s>
+      </TooltipTrigger>
+      <TooltipContent>{goneLabel}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
  * An actor's picture: a person's photo from when they acted (initials without one), a symbol for a key, Unknown or
- * Novu support, and a service's initial. A badge names the source when it wasn't the dashboard.
+ * Novu support, and a service's initial. A badge names the source when it wasn't the dashboard. A person who has left
+ * the organization is a gray figure in place of their photo.
  */
 export function ActorAvatar({
   event,
@@ -134,7 +159,7 @@ export function ActorAvatar({
   const BadgeIcon = actor.type === AuditActorTypeEnum.SERVICE ? undefined : SOURCE_BADGE_ICONS[source];
   const sizes = ACTOR_AVATAR_SIZES[size];
   const picture = BadgeIcon ? sizes.pictureWithBadge : sizes.picture;
-  const SymbolIcon = ACTOR_SYMBOLS[actor.type];
+  const SymbolIcon = actor.isFormerMember ? RiUserLine : ACTOR_SYMBOLS[actor.type];
 
   return (
     <span className={cn('relative flex shrink-0', sizes.box)}>
@@ -186,9 +211,11 @@ export function ActorCell({ event }: { event: Pick<IAuditEvent, 'actor' | 'sourc
     <div className="flex min-w-0 items-center gap-2">
       <ActorAvatar event={event} />
       <div className="flex min-w-0 flex-col">
-        <span className="text-label-xs text-text-strong max-w-[150px] truncate">
-          {formatAuditActorName(event.actor)}
-        </span>
+        <AuditName
+          name={formatAuditActorName(event.actor)}
+          goneLabel={auditActorGoneLabelOf(event.actor)}
+          className="text-label-xs text-text-strong max-w-[150px] truncate"
+        />
         {detail && <span className="text-text-soft max-w-[150px] truncate text-[11px] leading-[14px]">{detail}</span>}
       </div>
     </div>
@@ -216,7 +243,11 @@ export function ResourceCell({ resource }: { resource: IAuditEvent['resource'] }
   return (
     <div className="flex min-w-0 max-w-[248px] items-center gap-2">
       <ResourceIcon type={resource.type} />
-      <span className="text-label-xs text-text-strong min-w-0 truncate">{auditResourceName(resource)}</span>
+      <AuditName
+        name={auditResourceName(resource)}
+        goneLabel={auditResourceGoneLabelOf(resource)}
+        className="text-label-xs text-text-strong min-w-0 truncate"
+      />
       <span className="text-paragraph-xs text-text-soft shrink-0 whitespace-nowrap">
         {formatAuditResourceType(resource.type)}
       </span>

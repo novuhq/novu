@@ -185,6 +185,33 @@ export function touchedEnvironmentsOf(
 }
 
 /**
+ * What the log calls a person who left the organization. Wherever it names them, in a row, a card or the drawer, their
+ * name is struck through and says this on hover.
+ */
+export const FORMER_MEMBER_LABEL = 'Former member';
+/** What the log calls a resource that is gone, on hover over its struck-out name. */
+export const DELETED_LABEL = 'Deleted';
+
+/** What a person who acted says on hover when they have left the organization since. */
+export function auditActorGoneLabelOf(actor: Pick<IAuditEventActor, 'isFormerMember'>): string | undefined {
+  return actor.isFormerMember ? FORMER_MEMBER_LABEL : undefined;
+}
+
+/** Resources that are people: one that's gone has left the organization rather than been deleted. */
+const PERSON_RESOURCES: string[] = [AuditResourceTypeEnum.MEMBER, AuditResourceTypeEnum.ACCOUNT];
+
+/** What a resource that's gone says on hover: "Former member" for a person, "Deleted" for anything else. */
+export function auditResourceGoneLabelOf(
+  resource: Pick<IAuditEvent['resource'], 'type' | 'isDeleted'>
+): string | undefined {
+  if (!resource.isDeleted) {
+    return undefined;
+  }
+
+  return PERSON_RESOURCES.includes(resource.type) ? FORMER_MEMBER_LABEL : DELETED_LABEL;
+}
+
+/**
  * Whether an event belongs to the organization only: it happened in no environment and touched none, such as a member
  * invited or a plan changed. The Scope filter's Organization choice finds these.
  */
