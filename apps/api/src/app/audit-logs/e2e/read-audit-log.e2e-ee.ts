@@ -502,6 +502,35 @@ describe('Reading the audit log #novu-v2', () => {
       expect(membershipList.callCount).to.equal(2);
     });
 
+    it('marks a person whose account was deleted as a former member, and leaves an invite unmarked', async () => {
+      // Deleting a Clerk account deletes the person's Novu user, so their id is no longer any user's.
+      const deletedPerson = AuditEventRepository.createObjectId();
+      // Better Auth names an invite by an ObjectId, as Novu names a person.
+      const invite = AuditEventRepository.createObjectId();
+      const removed = await seed({
+        action: AuditActionEnum.MEMBER_REMOVED,
+        actor: { type: AuditActorTypeEnum.MEMBER, id: deletedPerson, name: 'Dana Former' },
+        source: AuditSourceEnum.DASHBOARD,
+        resource: { type: AuditResourceTypeEnum.MEMBER, id: deletedPerson, name: 'Dana Former' },
+        occurredAt: at(2),
+      });
+      const invited = await seed({
+        action: AuditActionEnum.MEMBER_INVITED,
+        actor: member,
+        source: AuditSourceEnum.DASHBOARD,
+        resource: { type: AuditResourceTypeEnum.MEMBER, id: invite, name: 'ivy@acme.com' },
+        occurredAt: at(1),
+      });
+
+      const { body } = await list();
+      const read = (seeded: AuditEventEntity) => (body.data as IAuditEvent[]).find((event) => event.id === seeded._id);
+
+      expect(read(removed)?.actor.isFormerMember).to.equal(true);
+      expect(read(removed)?.resource.isDeleted).to.equal(true);
+      expect(read(invited)?.actor.isFormerMember).to.equal(false);
+      expect(read(invited)?.resource).not.to.have.property('isDeleted');
+    });
+
     it("answers without the marks when Clerk can't be asked, never failing the list", async () => {
       sinon.restore();
       useClerkMembers(new Error('Clerk is down'));
