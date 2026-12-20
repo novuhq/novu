@@ -21,6 +21,7 @@ export type ApprovedSignIn = {
 export type OnboardingSession = {
   secretKey: string;
   apiUrl: string;
+  region?: CloudRegionEnum;
   environmentId: string;
   environmentName?: string;
   organizationId?: string;
@@ -73,6 +74,7 @@ export async function runSetup(options: SetupCommandOptions, deps: SetupDeps): P
   const session: OnboardingSession = {
     secretKey: approved.secretKey,
     apiUrl,
+    region,
     environmentId: approved.environmentId,
     ...(approved.environmentName ? { environmentName: approved.environmentName } : {}),
     ...(approved.organizationId ? { organizationId: approved.organizationId } : {}),

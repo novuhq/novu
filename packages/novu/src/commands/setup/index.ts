@@ -8,6 +8,7 @@ import {
 } from './setup';
 
 export { type InitModeOptions, resolveInitMode } from './init-mode';
+export { describeSavedSession, readOnboardingSession, savedSessionCredentials } from './saved-session';
 export type { OnboardingSession, SetupCommandOptions } from './setup';
 
 /** `novu init --onboarding`: prints what happens as plain lines for an agent to read, and exits 1 with the reason on failure. */

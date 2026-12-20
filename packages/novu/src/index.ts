@@ -19,8 +19,16 @@ import {
   isBridgeConnectMode,
 } from './commands/connect/types';
 import { CloudRegionEnum } from './commands/dev/enums';
+import { resolveRegionUrls } from './commands/dev/resolve-region-urls';
 import { init } from './commands/init';
-import { type InitModeOptions, resolveInitMode, setupCommand } from './commands/setup';
+import {
+  describeSavedSession,
+  type InitModeOptions,
+  readOnboardingSession,
+  resolveInitMode,
+  savedSessionCredentials,
+  setupCommand,
+} from './commands/setup';
 import { stepPublish } from './commands/step';
 import { sync } from './commands/sync';
 import { pullTranslations, pushTranslations } from './commands/translations';
@@ -62,6 +70,62 @@ function getCliVersion(): string {
   return '0.0.0';
 }
 
+/**
+ * A command that got no secret key uses the sign-in `novu init --onboarding` saved, so an agent that signed in
+ * once does not have to pass the key to every command. A key from a flag or `NOVU_SECRET_KEY` always wins.
+ */
+function withSavedSession<T extends { secretKey?: string; apiUrl?: string }>(options: T, command: Command): T {
+  // `--api-url` has a default on most commands; only a flag or `NOVU_API_URL` counts as a choice.
+  const chosenApiUrl = command.getOptionValueSource('apiUrl') === 'cli' ? options.apiUrl : NOVU_API_URL;
+  const session = savedSessionCredentials(
+    { secretKey: options.secretKey, apiUrl: chosenApiUrl },
+    readOnboardingSession(config)
+  );
+  if (!session) {
+    return options;
+  }
+
+  console.error(describeSavedSession(session));
+
+  return { ...options, secretKey: session.secretKey, apiUrl: session.apiUrl };
+}
+
+/**
+ * `novu connect` uses the saved sign-in the way it uses `NOVU_SECRET_KEY`: only when nobody is at the terminal.
+ * A person at a terminal still picks the environment in the dashboard.
+ */
+function withSavedConnectSession(options: ConnectCommandInput, command: Command): ConnectCommandInput {
+  const isInteractive = Boolean(process.stdin.isTTY && process.stdout.isTTY) && process.env.CI !== 'true';
+  if (isInteractive || options.keyless) {
+    return options;
+  }
+
+  const choseRegion = options.staging || command.getOptionValueSource('region') === 'cli';
+  const region = options.staging ? CloudRegionEnum.STAGING : options.region;
+  const apiUrlOverride = options.apiUrl ?? NOVU_API_URL;
+  const chosenApiUrl =
+    choseRegion && Object.values(CloudRegionEnum).includes(region)
+      ? resolveRegionUrls(region, { apiUrl: apiUrlOverride }).apiUrl
+      : apiUrlOverride;
+  const session = savedSessionCredentials(
+    { secretKey: options.secretKey || NOVU_SECRET_KEY, apiUrl: chosenApiUrl },
+    readOnboardingSession(config)
+  );
+  if (!session) {
+    return options;
+  }
+
+  console.error(describeSavedSession(session));
+
+  return {
+    ...options,
+    secretKey: session.secretKey,
+    apiUrl: session.apiUrl,
+    // The dashboard links follow the region, so an unchosen one follows the sign-in.
+    region: choseRegion ? options.region : (session.region ?? options.region),
+  };
+}
+
 const program = new Command();
 
 program
@@ -91,7 +155,8 @@ program
     'The Novu Secret Key. Obtainable at https://dashboard.novu.co/api-keys',
     NOVU_SECRET_KEY || ''
   )
-  .action(async (options) => {
+  .action(async (rawOptions, command: Command) => {
+    const options = withSavedSession(rawOptions, command);
     analytics.track({
       identity: {
         anonymousId,
@@ -265,7 +330,8 @@ program
   .addHelpText('after', CONNECT_HELP_TEXT)
   .showHelpAfterError('(run `novu connect --help` for the non-interactive contract and examples)')
   // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: existing connect option handling is outside this change
-  .action(async (positionalPrompt: string | undefined, options: ConnectCommandInput) => {
+  .action(async (positionalPrompt: string | undefined, rawOptions: ConnectCommandInput, command: Command) => {
+    const options = withSavedConnectSession(rawOptions, command);
     analytics.track({
       identity: {
         anonymousId,
@@ -408,7 +474,7 @@ translationsCommand
   .option('-s, --secret-key <secret-key>', 'The Novu Secret Key', NOVU_SECRET_KEY || '')
   .option('-a, --api-url <url>', 'The Novu Cloud API URL', NOVU_API_URL || 'https://api.novu.co')
   .option('-d, --directory <path>', 'Directory to save translation files', './translations')
-  .action(async (options) => {
+  .action(async (options, command: Command) => {
     analytics.track({
       identity: {
         anonymousId,
@@ -416,7 +482,7 @@ translationsCommand
       data: {},
       event: 'Pull Translations',
     });
-    await pullTranslations(options);
+    await pullTranslations(withSavedSession(options, command));
   });
 
 translationsCommand
@@ -425,7 +491,7 @@ translationsCommand
   .option('-s, --secret-key <secret-key>', 'The Novu Secret Key', NOVU_SECRET_KEY || '')
   .option('-a, --api-url <url>', 'The Novu Cloud API URL', NOVU_API_URL || 'https://api.novu.co')
   .option('-d, --directory <path>', 'Directory containing translation files', './translations')
-  .action(async (options) => {
+  .action(async (options, command: Command) => {
     analytics.track({
       identity: {
         anonymousId,
@@ -433,7 +499,7 @@ translationsCommand
       data: {},
       event: 'Push Translations',
     });
-    await pushTranslations(options);
+    await pushTranslations(withSavedSession(options, command));
   });
 
 const stepCommand = program.command('step').description('Manage Novu step resolvers');
@@ -453,7 +519,7 @@ stepCommand
   )
   .option('--bundle-out-dir [path]', 'Write bundled workflow artifacts to a directory for debugging')
   .option('--dry-run', 'Bundle without deploying')
-  .action(async (options) => {
+  .action(async (options, command: Command) => {
     analytics.track({
       identity: {
         anonymousId,
@@ -461,7 +527,7 @@ stepCommand
       data: {},
       event: 'Step Publish Command',
     });
-    await stepPublish(options);
+    await stepPublish(withSavedSession(options, command));
   });
 
 program.parse(process.argv);

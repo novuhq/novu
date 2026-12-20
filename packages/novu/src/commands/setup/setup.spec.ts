@@ -60,6 +60,7 @@ describe('novu init --onboarding', () => {
       {
         secretKey: 'sk_test_secret',
         apiUrl: 'https://api.novu.co',
+        region: CloudRegionEnum.US,
         environmentId: 'env_dev_123',
         environmentName: 'Development',
         organizationId: 'org_1',
