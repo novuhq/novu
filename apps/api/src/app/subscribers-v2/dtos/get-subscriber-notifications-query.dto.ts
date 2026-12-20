@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { SeverityLevelEnum, type TagsFilter } from '@novu/shared';
+import { SearchesCustomerData } from '@novu/application-generic';
+import { DataClassEnum, SeverityLevelEnum, type TagsFilter } from '@novu/shared';
 import { Transform } from 'class-transformer';
 import { IsArray, IsBoolean, IsInt, IsOptional, IsString } from 'class-validator';
 import { parseTagsQueryValue } from '../../inbox/utils/parse-tags-query';
@@ -67,6 +68,7 @@ export class GetSubscriberNotificationsQueryDto
   @ApiPropertyOptional({
     description: 'Filter by data attributes (JSON string)',
   })
+  @SearchesCustomerData(DataClassEnum.MESSAGE_CONTENT, DataClassEnum.PAYLOAD)
   data?: string;
 
   @IsOptional()

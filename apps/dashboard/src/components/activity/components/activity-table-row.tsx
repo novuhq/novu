@@ -1,6 +1,7 @@
-import type { IActivity, ISubscriber } from '@novu/shared';
+import type { IActivity } from '@novu/shared';
 import { BroomSparkle } from '@/components/icons/broom-sparkle';
 import { TableCell, TableRow } from '@/components/primitives/table';
+import { getSubscriberNameOrId } from '@/components/subscribers/utils';
 import { formatDateSimple } from '@/utils/format-date';
 import { cn } from '@/utils/ui';
 import { ActivityStatusBadge } from './status-badge';
@@ -20,35 +21,13 @@ function truncateText(text: string, maxLength: number = 26): string {
   return text.slice(0, maxLength) + '...';
 }
 
-function getSubscriberDisplay(
-  subscriber?: Pick<ISubscriber, '_id' | 'subscriberId' | 'firstName' | 'lastName'>,
-  variant: 'default' | 'compact' = 'default'
-) {
-  if (!subscriber) return variant === 'compact' ? 'Deleted' : '';
-
-  if (variant === 'compact') {
-    return subscriber.subscriberId || 'Deleted';
-  }
-
-  if (subscriber.firstName || subscriber.lastName) {
-    return `${subscriber.firstName || ''} ${subscriber.lastName || ''}`.trim();
-  }
-
-  if (subscriber.subscriberId) {
-    return subscriber.subscriberId;
-  }
-
-  return '';
-}
-
 export function ActivityTableRow({ activity, isSelected, onClick, onAskCopilot, className }: ActivityTableRowProps) {
   const handleClick = () => {
     onClick?.(activity._id);
   };
 
-  const subscriberDisplay = getSubscriberDisplay(
-    activity.subscriber as Pick<ISubscriber, '_id' | 'subscriberId' | 'firstName' | 'lastName'>
-  );
+  // While Hide hides the name, the pill and its title show the subscriber ID instead.
+  const subscriberDisplay = getSubscriberNameOrId(activity.subscriber);
   const truncatedTransactionId = truncateText(activity.transactionId);
   const truncatedSubscriberDisplay = subscriberDisplay ? truncateText(subscriberDisplay) : '';
 

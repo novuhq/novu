@@ -51,15 +51,6 @@ const WORD_CHIP_CLASS = cn(
 
 const ADD_BUTTON_CLASS = 'text-text-strong rounded-6 h-7 gap-1 px-2 [&>svg]:size-[15px]';
 
-/** The `~` before a word: it matches anywhere in a field name, as a whole word. */
-function Wildcard() {
-  return (
-    <span aria-hidden className="text-text-disabled">
-      ~
-    </span>
-  );
-}
-
 const MATCHING_EXAMPLES = [
   { fieldName: 'otpCode', matches: true },
   { fieldName: 'user_otp', matches: true },
@@ -130,10 +121,7 @@ function SensitiveFieldTag({
   // The root passes `disabled` to the remove button, which only styles it, so the click checks it too.
   return (
     <TagRoot variant="stroke" disabled={disabled} className={cn(WORD_CHIP_CLASS, 'gap-0.5 pl-1.5 pr-0.5 ring-0')}>
-      <span className="whitespace-nowrap">
-        <Wildcard />
-        <span className="text-text-strong">{word}</span>
-      </span>
+      <span className="text-text-strong whitespace-nowrap">{word}</span>
       {onRemove && (
         <TagDismissButton
           aria-label={`Remove ${word}`}
@@ -256,7 +244,6 @@ function AddSensitiveField({
             error && 'outline-error-base outline-1'
           )}
         >
-          <Wildcard />
           <input
             ref={inputRef}
             size={1}

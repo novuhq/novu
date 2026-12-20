@@ -185,6 +185,8 @@ export class HandleNovuTools {
         integrationIdentifier: command.integrationIdentifier,
         reply: delivery.content,
         slackNative: delivery.slackNative,
+        // The card's Connect buttons hold the links, so it's stored as this connection's request, as on web chat.
+        mcpConnection: { actionId: command.toolUseId, mcpId: command.mcpId, displayName: mcpName },
       })
     );
 

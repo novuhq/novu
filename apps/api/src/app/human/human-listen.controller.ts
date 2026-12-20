@@ -12,7 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
-import { RequirePermissions } from '@novu/application-generic';
+import { RequirePermissions, SensitiveResource } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../auth/framework/external-api.decorator';
@@ -31,6 +31,7 @@ import {
   type ReleaseListenLeaseResponseDto,
   TakeListenLeaseRequestDto,
 } from './dtos/human-listen.dto';
+import { ListenMessagesResponseDtoRedactor } from './dtos/human-listen.dto.redactor';
 import { HumanAgentPausedGuard } from './guards/human-agent-paused.guard';
 import {
   AGENT_INBOX_HOST_HEADER,
@@ -139,6 +140,7 @@ export class HumanListenController {
 
   /** Waits for the messages that may start a host. Only the computer and host holding the lease may. */
   @Get('/messages')
+  @SensitiveResource(ListenMessagesResponseDtoRedactor)
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_READ)

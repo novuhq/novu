@@ -1,6 +1,7 @@
 import type { IEnvironment } from '@novu/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
+import { NovuApiError } from '@/api/api.client';
 import {
   type AuditActorsQuery,
   type AuditEventsQuery,
@@ -28,6 +29,13 @@ export function requireEnvironment(environment: IEnvironment | undefined): IEnvi
  */
 const IN_PLACE_ERRORS = { showError: false };
 
+/** Tries a failed read again a few times, unless the API refused it: asking again gets the same answer. */
+export function retryUnlessRefused(failureCount: number, error: Error): boolean {
+  const isRefused = error instanceof NovuApiError && error.status >= 400 && error.status < 500;
+
+  return !isRefused && failureCount < 3;
+}
+
 /** One page of the organization's audit log; its previous page stays on screen while the next one loads. */
 export function useFetchAuditEvents(query: AuditEventsQuery, { enabled = true }: { enabled?: boolean } = {}) {
   const { currentEnvironment } = useEnvironment();
@@ -42,6 +50,8 @@ export function useFetchAuditEvents(query: AuditEventsQuery, { enabled = true }:
     // A new function each render, so a page that is already standing in is checked again after a switch.
     placeholderData: (previousPage, previousQuery) =>
       previousQuery?.queryKey[1] === organizationId ? previousPage : undefined,
+    // A link with a filter the API doesn't take shows why at once, rather than after a few tries.
+    retry: retryUnlessRefused,
     refetchOnWindowFocus: false,
     meta: IN_PLACE_ERRORS,
   });
