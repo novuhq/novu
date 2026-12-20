@@ -18,6 +18,7 @@ import {
   type ChannelChoice,
   isBridgeConnectMode,
 } from './commands/connect/types';
+import { type CopilotOptions, copilotCommand, runCopilot } from './commands/copilot';
 import { CloudRegionEnum } from './commands/dev/enums';
 import { resolveRegionUrls } from './commands/dev/resolve-region-urls';
 import { init } from './commands/init';
@@ -530,6 +531,34 @@ setupSubcommandOf('test <workflow>', 'Send one test notification of a workflow t
       command: Command
     ) => {
       await setupSubcommand(withSavedSession(options, command), (deps) => runSendTest(workflowId, options, deps));
+    }
+  );
+
+program
+  .command('copilot <request>')
+  .description(
+    'Have the Novu Copilot build a workflow from a description, or change one with --workflow. The Copilot works on workflows only, and only where it is enabled'
+  )
+  .option('-w, --workflow <identifier>', 'The trigger identifier of an existing workflow to change')
+  .option(
+    '-s, --secret-key <secret-key>',
+    'The Novu Secret Key of the Development environment. Default: the sign-in `novu init --onboarding` saved',
+    NOVU_SECRET_KEY || ''
+  )
+  .option('-a, --api-url <url>', 'The Novu Cloud API URL', NOVU_API_URL || 'https://api.novu.co')
+  .addHelpText(
+    'after',
+    `
+Examples:
+  npx novu copilot "Tell the customer their order shipped, with a tracking link. In-app and email."
+  npx novu copilot --workflow order-shipped "Add a 1 hour digest before the email"`
+  )
+  .action(
+    async (request: string, options: CopilotOptions & { secretKey?: string; apiUrl?: string }, command: Command) => {
+      await copilotCommand(withSavedSession(options, command), (deps) => runCopilot(request, options, deps), {
+        apiUrl: command.getOptionValueSource('apiUrl') === 'cli',
+        secretKey: command.getOptionValueSource('secretKey') === 'cli',
+      });
     }
   );
 
