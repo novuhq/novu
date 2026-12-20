@@ -1,4 +1,6 @@
 import type { ConfigService } from '../../services';
+import { createSetupApi, type SetupCredentials } from './api';
+import { type SetupCommandDeps } from './commands';
 import {
   type OnboardingSession,
   runSetup,
@@ -7,6 +9,13 @@ import {
   signInThroughDashboard,
 } from './setup';
 
+export {
+  type CreateWorkflowOptions,
+  runCreateWorkflow,
+  runSendTest,
+  runStatus,
+  type SendTestOptions,
+} from './commands';
 export { type InitModeOptions, resolveInitMode } from './init-mode';
 export { describeSavedSession, readOnboardingSession, savedSessionCredentials } from './saved-session';
 export type { OnboardingSession, SetupCommandOptions } from './setup';
@@ -23,6 +32,32 @@ export async function setupCommand(options: SetupCommandOptions, config: ConfigS
   } catch (error) {
     if (error instanceof SetupError) {
       console.error(`Novu init failed: ${error.message}`);
+      process.exit(1);
+    }
+    throw error;
+  }
+}
+
+/**
+ * Runs one `novu setup` command with the given credentials. Prints plain lines for an agent to read, and exits 1
+ * with the reason on failure. With no secret key it says how to sign in instead of asking for one.
+ */
+export async function setupSubcommand(
+  credentials: Partial<SetupCredentials>,
+  run: (deps: SetupCommandDeps) => Promise<void>
+): Promise<void> {
+  try {
+    if (!credentials.secretKey || !credentials.apiUrl) {
+      throw new SetupError('Not signed in. Run `npx novu init --onboarding` first.');
+    }
+
+    await run({
+      api: createSetupApi({ secretKey: credentials.secretKey, apiUrl: credentials.apiUrl }),
+      print: (line) => console.log(line),
+    });
+  } catch (error) {
+    if (error instanceof SetupError) {
+      console.error(`Novu setup failed: ${error.message}`);
       process.exit(1);
     }
     throw error;
