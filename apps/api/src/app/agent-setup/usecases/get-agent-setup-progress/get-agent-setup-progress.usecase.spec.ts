@@ -1,0 +1,167 @@
+import { AgentSetupStepEnum, ChannelTypeEnum } from '@novu/shared';
+import { expect } from 'chai';
+import sinon from 'sinon';
+
+import type { AgentSetupReports } from '../../services/agent-setup-reports.service';
+import { GetAgentSetupProgressCommand } from './get-agent-setup-progress.command';
+import { GetAgentSetupProgress } from './get-agent-setup-progress.usecase';
+
+describe('GetAgentSetupProgress', () => {
+  const command = GetAgentSetupProgressCommand.create({ organizationId: 'org-1', environmentId: 'env-1' });
+
+  function makeUsecase(
+    data: {
+      reports?: AgentSetupReports;
+      workflows?: { name: string; identifier: string; createdAt: string }[];
+      inboxLoaded?: boolean;
+      firstMessageAt?: string;
+    } = {}
+  ) {
+    const reports = { get: sinon.stub().resolves(data.reports ?? { steps: {} }) };
+    const notificationTemplateRepository = {
+      find: sinon.stub().resolves(
+        (data.workflows ?? []).map((workflow) => ({
+          name: workflow.name,
+          triggers: [{ identifier: workflow.identifier }],
+          createdAt: workflow.createdAt,
+        }))
+      ),
+    };
+    const integrationRepository = {
+      findOne: sinon.stub().resolves(data.inboxLoaded ? { _id: 'integration-1' } : null),
+    };
+    const messageRepository = {
+      find: sinon.stub().resolves(data.firstMessageAt ? [{ createdAt: data.firstMessageAt }] : []),
+    };
+
+    const usecase = new GetAgentSetupProgress(
+      reports as any,
+      notificationTemplateRepository as any,
+      integrationRepository as any,
+      messageRepository as any
+    );
+
+    return { usecase, reports, notificationTemplateRepository, integrationRepository, messageRepository };
+  }
+
+  function statuses(progress: { steps: { id: string; status: string }[] }) {
+    return Object.fromEntries(progress.steps.map((step) => [step.id, step.status]));
+  }
+
+  it('shows every step pending, and the first one as current, before the agent did anything', async () => {
+    const progress = await makeUsecase().usecase.execute(command);
+
+    expect(progress.steps.map((step) => step.id)).to.deep.equal([
+      'signed-in',
+      'events-found',
+      'workflows-created',
+      'inbox-added',
+      'inbox-loaded',
+      'first-notification',
+    ]);
+    expect(progress.steps.every((step) => step.status === 'pending')).to.equal(true);
+    expect(progress.currentStep).to.equal(AgentSetupStepEnum.SIGNED_IN);
+    expect(progress.workflows).to.deep.equal([]);
+    expect(progress.lastActivityAt).to.equal(undefined);
+  });
+
+  it('shows what the agent reported, with its note and time', async () => {
+    const { usecase } = makeUsecase({
+      reports: {
+        steps: {
+          'signed-in': { at: '2026-12-20T09:00:00.000Z' },
+          'events-found': { at: '2026-12-20T09:02:00.000Z', note: 'order-shipped' },
+        },
+        lastReportAt: '2026-12-20T09:02:00.000Z',
+      },
+    });
+
+    const progress = await usecase.execute(command);
+
+    expect(progress.steps[1]).to.deep.equal({
+      id: 'events-found',
+      status: 'completed',
+      completedAt: '2026-12-20T09:02:00.000Z',
+      note: 'order-shipped',
+    });
+    expect(progress.currentStep).to.equal(AgentSetupStepEnum.WORKFLOWS_CREATED);
+    expect(progress.lastActivityAt).to.equal('2026-12-20T09:02:00.000Z');
+  });
+
+  it("reads the workflows, the Inbox connection and the first message from Novu's own data", async () => {
+    const { usecase } = makeUsecase({
+      workflows: [
+        { name: 'Payment failed', identifier: 'payment-failed', createdAt: '2026-12-20T09:10:00.000Z' },
+        { name: 'Demo', identifier: 'onboarding-demo-workflow', createdAt: '2026-12-20T09:08:00.000Z' },
+        { name: 'Order shipped', identifier: 'order-shipped', createdAt: '2026-12-20T09:05:00.000Z' },
+      ],
+      inboxLoaded: true,
+      firstMessageAt: '2026-12-20T09:20:00.000Z',
+    });
+
+    const progress = await usecase.execute(command);
+
+    expect(progress.workflows).to.deep.equal([
+      { workflowId: 'payment-failed', name: 'Payment failed' },
+      { workflowId: 'order-shipped', name: 'Order shipped' },
+    ]);
+    expect(progress.steps[2]).to.deep.equal({
+      id: 'workflows-created',
+      status: 'completed',
+      completedAt: '2026-12-20T09:05:00.000Z',
+    });
+    expect(progress.steps[5]).to.deep.equal({
+      id: 'first-notification',
+      status: 'completed',
+      completedAt: '2026-12-20T09:20:00.000Z',
+    });
+    expect(progress.currentStep).to.equal(undefined);
+    expect(progress.lastActivityAt).to.equal('2026-12-20T09:10:00.000Z');
+  });
+
+  it('treats a step the agent did not report as done when a later step that needs it is done', async () => {
+    const { usecase } = makeUsecase({
+      workflows: [{ name: 'Order shipped', identifier: 'order-shipped', createdAt: '2026-12-20T09:05:00.000Z' }],
+    });
+
+    const progress = await usecase.execute(command);
+
+    expect(statuses(progress)).to.deep.equal({
+      'signed-in': 'completed',
+      'events-found': 'completed',
+      'workflows-created': 'completed',
+      'inbox-added': 'pending',
+      'inbox-loaded': 'pending',
+      'first-notification': 'pending',
+    });
+    expect(progress.currentStep).to.equal(AgentSetupStepEnum.INBOX_ADDED);
+  });
+
+  it('does not count the demo workflow as a workflow the agent created', async () => {
+    const { usecase } = makeUsecase({
+      workflows: [{ name: 'Demo', identifier: 'onboarding-demo-workflow', createdAt: '2026-12-20T09:08:00.000Z' }],
+    });
+
+    const progress = await usecase.execute(command);
+
+    expect(statuses(progress)['workflows-created']).to.equal('pending');
+    expect(progress.workflows).to.deep.equal([]);
+  });
+
+  it('filters every read by the environment and the organization', async () => {
+    const { usecase, reports, notificationTemplateRepository, integrationRepository, messageRepository } =
+      makeUsecase();
+
+    await usecase.execute(command);
+
+    const scope = { _environmentId: 'env-1', _organizationId: 'org-1' };
+    sinon.assert.calledOnceWithExactly(reports.get, { organizationId: 'org-1', environmentId: 'env-1' });
+    expect(notificationTemplateRepository.find.firstCall.args[0]).to.deep.equal(scope);
+    expect(integrationRepository.findOne.firstCall.args[0]).to.deep.equal({
+      ...scope,
+      channel: ChannelTypeEnum.IN_APP,
+      connected: true,
+    });
+    expect(messageRepository.find.firstCall.args[0]).to.deep.equal(scope);
+  });
+});

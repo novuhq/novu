@@ -1,0 +1,79 @@
+import { Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Post } from '@nestjs/common';
+import { ApiExcludeController, ApiTags } from '@nestjs/swagger';
+import { ExternalApiAccessible, FeatureFlagsService, RequirePermissions } from '@novu/application-generic';
+import { ApiRateLimitCategoryEnum, FeatureFlagsKeysEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
+
+import { RequireAuthentication } from '../auth/framework/auth.decorator';
+import { ThrottlerCategory } from '../rate-limiting/guards';
+import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.decorator';
+import { UserSession } from '../shared/framework/user.decorator';
+import { AgentSetupProgressResponseDto, ReportAgentSetupStepRequestDto } from './dtos/agent-setup-progress.dto';
+import { GetAgentSetupProgressCommand } from './usecases/get-agent-setup-progress/get-agent-setup-progress.command';
+import { GetAgentSetupProgress } from './usecases/get-agent-setup-progress/get-agent-setup-progress.usecase';
+import { ReportAgentSetupStepCommand } from './usecases/report-agent-setup-step/report-agent-setup-step.command';
+import { ReportAgentSetupStep } from './usecases/report-agent-setup-step/report-agent-setup-step.usecase';
+
+/**
+ * The progress of the agent setup (onboarding 3.0). The coding agent's CLI reports steps with the environment's
+ * secret key, and the dashboard reads the same progress with the user's session. Both sides get the environment and
+ * the organization from their own credentials, never from the request.
+ */
+@ThrottlerCategory(ApiRateLimitCategoryEnum.CONFIGURATION)
+@ApiCommonResponses()
+@Controller('/agent-setup/progress')
+@ApiTags('Agent Setup')
+@ApiExcludeController()
+@RequireAuthentication()
+export class AgentSetupController {
+  constructor(
+    private readonly getAgentSetupProgress: GetAgentSetupProgress,
+    private readonly reportAgentSetupStep: ReportAgentSetupStep,
+    private readonly featureFlagsService: FeatureFlagsService
+  ) {}
+
+  @Get()
+  @ExternalApiAccessible()
+  @RequirePermissions(PermissionsEnum.WORKFLOW_READ)
+  @ApiResponse(AgentSetupProgressResponseDto, 200)
+  async getProgress(@UserSession() user: UserSessionData): Promise<AgentSetupProgressResponseDto> {
+    await this.assertEnabled(user);
+
+    return this.getAgentSetupProgress.execute(
+      GetAgentSetupProgressCommand.create({ organizationId: user.organizationId, environmentId: user.environmentId })
+    );
+  }
+
+  @Post()
+  @HttpCode(HttpStatus.OK)
+  @ExternalApiAccessible()
+  @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
+  @ApiResponse(AgentSetupProgressResponseDto, 200)
+  async reportStep(
+    @UserSession() user: UserSessionData,
+    @Body() body: ReportAgentSetupStepRequestDto
+  ): Promise<AgentSetupProgressResponseDto> {
+    await this.assertEnabled(user);
+
+    return this.reportAgentSetupStep.execute(
+      ReportAgentSetupStepCommand.create({
+        organizationId: user.organizationId,
+        environmentId: user.environmentId,
+        step: body.step,
+        note: body.note,
+      })
+    );
+  }
+
+  /** The flag is off by default, so an installation without the agent setup answers as if the route did not exist. */
+  private async assertEnabled(user: UserSessionData): Promise<void> {
+    const isEnabled = await this.featureFlagsService.getFlag({
+      key: FeatureFlagsKeysEnum.IS_AGENT_SETUP_ONBOARDING_ENABLED,
+      defaultValue: false,
+      organization: { _id: user.organizationId },
+    });
+
+    if (!isEnabled) {
+      throw new NotFoundException('Feature not enabled');
+    }
+  }
+}

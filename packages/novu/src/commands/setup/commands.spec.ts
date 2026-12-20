@@ -1,6 +1,7 @@
+import { type AgentSetupProgress, AgentSetupStepEnum } from '@novu/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { type SetupApi, SetupApiError } from './api';
-import { runCreateWorkflow, runSendTest, runStatus } from './commands';
+import { runCreateWorkflow, runNext, runSendTest, runStatus, runStepDone } from './commands';
 import { SetupError } from './setup';
 
 const DEVELOPMENT = {
@@ -10,6 +11,33 @@ const DEVELOPMENT = {
   organizationId: 'org_1',
   applicationIdentifier: 'app_abc',
 };
+
+const STEPS = [
+  AgentSetupStepEnum.SIGNED_IN,
+  AgentSetupStepEnum.EVENTS_FOUND,
+  AgentSetupStepEnum.WORKFLOWS_CREATED,
+  AgentSetupStepEnum.INBOX_ADDED,
+  AgentSetupStepEnum.INBOX_LOADED,
+  AgentSetupStepEnum.FIRST_NOTIFICATION,
+];
+
+/** Progress where every step before `current` is done. Without `current`, the setup is complete. */
+function progress(
+  current?: AgentSetupStepEnum,
+  notes: Partial<Record<AgentSetupStepEnum, string>> = {}
+): AgentSetupProgress {
+  const currentIndex = current ? STEPS.indexOf(current) : STEPS.length;
+
+  return {
+    steps: STEPS.map((id, index) => ({
+      id,
+      status: index < currentIndex ? 'completed' : 'pending',
+      ...(notes[id] ? { note: notes[id] } : {}),
+    })),
+    ...(current ? { currentStep: current } : {}),
+    workflows: [],
+  };
+}
 
 function makeDeps(overrides: Partial<SetupApi> = {}) {
   const lines: string[] = [];
@@ -23,6 +51,8 @@ function makeDeps(overrides: Partial<SetupApi> = {}) {
       stepTypes: [],
     })),
     trigger: vi.fn(async () => ({ acknowledged: true, status: 'processed', transactionId: 'txn_1', errors: [] })),
+    getProgress: vi.fn(async () => progress(AgentSetupStepEnum.EVENTS_FOUND)),
+    reportStep: vi.fn(async () => progress(AgentSetupStepEnum.WORKFLOWS_CREATED)),
     ...overrides,
   };
 
@@ -174,5 +204,90 @@ describe('every setup command', () => {
     });
 
     await expect(runStatus(deps)).rejects.toThrow('npx novu init --onboarding');
+  });
+});
+
+describe('novu setup next', () => {
+  it('prints the progress and what to do in the current step', async () => {
+    const { deps, lines } = makeDeps({
+      getProgress: async () =>
+        progress(AgentSetupStepEnum.WORKFLOWS_CREATED, { [AgentSetupStepEnum.EVENTS_FOUND]: 'order-shipped' }),
+    });
+
+    await runNext(deps);
+
+    expect(lines.slice(0, 5)).toEqual([
+      'Setup progress: 2 of 6 steps done.',
+      '[x] Sign in to Novu',
+      '[x] Find the app events that notify users (order-shipped)',
+      '[ ] Create a workflow for each event',
+      '[ ] Add the Inbox to the app',
+    ]);
+    expect(lines).toContain('Current step: Create a workflow for each event');
+    expect(lines[lines.length - 1]).toBe('Then run `npx novu setup next`.');
+  });
+
+  it('says so when every step is done', async () => {
+    const { deps, lines } = makeDeps({ getProgress: async () => progress() });
+
+    await runNext(deps);
+
+    expect(lines[0]).toBe('Setup progress: 6 of 6 steps done.');
+    expect(lines[lines.length - 1]).toMatch(/^The setup is complete\./);
+  });
+
+  it('prints every step at once when Novu does not keep setup progress', async () => {
+    const { deps, lines } = makeDeps({ getProgress: async () => undefined });
+
+    await runNext(deps);
+
+    expect(lines[0]).toBe('This Novu installation does not keep setup progress. Do these steps in order:');
+    expect(lines).toContain('6. Send the first notification');
+    expect(lines.join('\n')).not.toContain('npx novu setup done');
+    expect(lines.join('\n')).not.toContain('npx novu setup next');
+  });
+});
+
+describe('novu setup done', () => {
+  it('saves the step with its note, then prints what comes next', async () => {
+    const { deps, lines, api } = makeDeps();
+
+    await runStepDone('Events-Found', { note: '  order-shipped, payment-failed ' }, deps);
+
+    expect(api.reportStep).toHaveBeenCalledWith(AgentSetupStepEnum.EVENTS_FOUND, 'order-shipped, payment-failed');
+    expect(lines[0]).toBe('Recorded: Find the app events that notify users.');
+    expect(lines).toContain('Current step: Create a workflow for each event');
+  });
+
+  it('saves nothing for a step Novu checks by itself, and shows where the setup stands', async () => {
+    const { deps, lines, api } = makeDeps();
+
+    await runStepDone('workflows-created', {}, deps);
+
+    expect(api.reportStep).not.toHaveBeenCalled();
+    expect(lines[0]).toBe('Novu checks "Create a workflow for each event" by itself. Nothing to report.');
+    expect(lines[1]).toBe('Setup progress: 1 of 6 steps done.');
+  });
+
+  it('refuses a step it does not know, before it calls the API', async () => {
+    const { deps, api } = makeDeps();
+
+    await expect(runStepDone('deployed', {}, deps)).rejects.toThrow(/Unknown step "deployed"\. Use one of: signed-in,/);
+    expect(api.getEnvironment).not.toHaveBeenCalled();
+  });
+
+  it('refuses a note that is too long', async () => {
+    const { deps, api } = makeDeps();
+
+    await expect(runStepDone('events-found', { note: 'x'.repeat(501) }, deps)).rejects.toThrow(/at most 500/);
+    expect(api.reportStep).not.toHaveBeenCalled();
+  });
+
+  it('prints every step at once when Novu does not keep setup progress', async () => {
+    const { deps, lines } = makeDeps({ reportStep: async () => undefined });
+
+    await runStepDone('inbox-added', {}, deps);
+
+    expect(lines[0]).toBe('This Novu installation does not keep setup progress. Do these steps in order:');
   });
 });

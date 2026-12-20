@@ -1,4 +1,11 @@
+import {
+  AGENT_REPORTED_SETUP_STEPS,
+  AGENT_SETUP_NOTE_MAX_LENGTH,
+  AGENT_SETUP_STEPS,
+  AgentSetupStepEnum,
+} from '@novu/shared';
 import { type SetupApi, SetupApiError, type SetupEnvironment } from './api';
+import { fullGuideLines, guideLines, stepTitle } from './guide';
 import { SetupError } from './setup';
 
 export type SetupCommandDeps = {
@@ -10,6 +17,8 @@ export type SetupCommandDeps = {
 export type CreateWorkflowOptions = { name?: string; subject?: string; body?: string };
 
 export type SendTestOptions = { subscriberId: string; email?: string; payload?: string };
+
+export type StepDoneOptions = { note?: string };
 
 const SIGN_IN_AGAIN = 'Run `npx novu init --onboarding` to sign in again.';
 const WORKFLOW_ID_REGEX = /^[a-zA-Z0-9]+(?:[-_.][a-zA-Z0-9]+)*$/;
@@ -105,6 +114,60 @@ export async function runSendTest(workflowId: string, options: SendTestOptions, 
       : 'No --email was given. The Email step sends only if this subscriber already has an email address.'
   );
   deps.print(`Next: check that the notification shows in <Inbox /> for subscriber ${subscriberId}.`);
+}
+
+/** `novu setup next`: where the setup stands and what the agent does now. */
+export async function runNext(deps: SetupCommandDeps): Promise<void> {
+  await developmentEnvironment(deps.api);
+
+  const progress = await call(() => deps.api.getProgress());
+  for (const line of progress ? guideLines(progress) : fullGuideLines()) {
+    deps.print(line);
+  }
+}
+
+/**
+ * `novu setup done <step>`: saves a step the agent finished, then says what comes next. The dashboard shows the same
+ * steps, so the user sees the agent's progress while it works.
+ */
+export async function runStepDone(stepName: string, options: StepDoneOptions, deps: SetupCommandDeps): Promise<void> {
+  const step = toStep(stepName);
+  const note = options.note?.trim() || undefined;
+  if (note && note.length > AGENT_SETUP_NOTE_MAX_LENGTH) {
+    throw new SetupError(`--note can have at most ${AGENT_SETUP_NOTE_MAX_LENGTH} characters.`);
+  }
+
+  await developmentEnvironment(deps.api);
+
+  // Novu reads these steps from its own data, so there is nothing to save: the guide shows whether it has seen them.
+  if (!AGENT_REPORTED_SETUP_STEPS.includes(step)) {
+    deps.print(`Novu checks "${stepTitle(step)}" by itself. Nothing to report.`);
+
+    return runNext(deps);
+  }
+
+  const progress = await call(() => deps.api.reportStep(step, note));
+  if (!progress) {
+    for (const line of fullGuideLines()) {
+      deps.print(line);
+    }
+
+    return;
+  }
+
+  deps.print(`Recorded: ${stepTitle(step)}.`);
+  for (const line of guideLines(progress)) {
+    deps.print(line);
+  }
+}
+
+function toStep(name: string): AgentSetupStepEnum {
+  const step = AGENT_SETUP_STEPS.find((candidate) => candidate === name.trim().toLowerCase());
+  if (!step) {
+    throw new SetupError(`Unknown step "${name}". Use one of: ${AGENT_SETUP_STEPS.join(', ')}.`);
+  }
+
+  return step;
 }
 
 /** Every setup command acts on Development only, so a key of another environment stops here. */

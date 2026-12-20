@@ -1,3 +1,4 @@
+import { AgentSetupStepEnum } from '@novu/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { CloudRegionEnum } from '../dev/enums';
 import { type OnboardingSession, runSetup, type SetupDeps, SetupError } from './setup';
@@ -114,5 +115,41 @@ describe('novu init --onboarding', () => {
     expect(error.message).toContain('Authorization session expired');
     expect(error.message).toContain('Run this command again');
     expect(saved).toEqual([]);
+  });
+
+  it('reports the sign-in and prints the next step when Novu keeps setup progress', async () => {
+    const reportSignedIn = vi.fn(async () => ({
+      steps: [
+        { id: AgentSetupStepEnum.SIGNED_IN, status: 'completed' as const },
+        { id: AgentSetupStepEnum.EVENTS_FOUND, status: 'pending' as const },
+      ],
+      currentStep: AgentSetupStepEnum.EVENTS_FOUND,
+      workflows: [],
+    }));
+    const { deps, lines, saved } = makeDeps({ reportSignedIn });
+
+    await runSetup({}, deps);
+
+    expect(reportSignedIn).toHaveBeenCalledWith(saved[0]);
+    expect(lines).toContain('Setup progress: 1 of 2 steps done.');
+    expect(lines).toContain('Current step: Find the app events that notify users');
+    expect(lines).not.toContain('Next: continue with the next step of your onboarding prompt.');
+  });
+
+  it('stays signed in and points to the prompt when the report fails or progress is not kept', async () => {
+    const outcomes: NonNullable<SetupDeps['reportSignedIn']>[] = [
+      async () => undefined,
+      async () => {
+        throw new Error('network');
+      },
+    ];
+    for (const reportSignedIn of outcomes) {
+      const { deps, lines, saved } = makeDeps({ reportSignedIn });
+
+      await runSetup({}, deps);
+
+      expect(saved).toHaveLength(1);
+      expect(lines[lines.length - 1]).toBe('Next: continue with the next step of your onboarding prompt.');
+    }
   });
 });
