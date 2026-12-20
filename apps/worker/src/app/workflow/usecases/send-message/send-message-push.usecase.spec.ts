@@ -1,6 +1,7 @@
 import { DetailEnum, PushFactory } from '@novu/application-generic';
 import {
   ChannelTypeEnum,
+  FILTERED_VALUE,
   INTEGRATION_OVERRIDES_OUTPUT_KEY,
   PushProviderIdEnum,
   TriggerOverrides,
@@ -265,6 +266,26 @@ describe('SendMessagePush - provider content overrides', () => {
     expect(result.status).to.equal(SendMessageStatus.SUCCESS);
     sinon.assert.calledOnce(sendStub);
     expect(sendStub.firstCall.args[0].bridgeProviderData).to.deep.equal(persistedFcmOverride);
+  });
+
+  it("stores the message's payload and overrides filtered and sends the real values", async () => {
+    const loginLink = 'https://novu.co/login?token=abc';
+    const sendStub = sinon.stub().resolves({ id: 'fcm_1' });
+    sinon.stub(PushFactory.prototype, 'getHandler').returns({ send: sendStub } as never);
+    const messageRepository = buildMessageRepository();
+    const command = buildCommand({
+      overrides: { [PushProviderIdEnum.FCM]: { data: { loginLink } } } as TriggerOverrides,
+    });
+    command.payload = { loginLink, name: 'Ada' };
+    command.job.sensitiveFields = ['loginLink'];
+
+    await buildUsecase(messageRepository).execute(command);
+
+    const stored = messageRepository.create.firstCall.args[0];
+    expect(stored.payload).to.deep.equal({ loginLink: FILTERED_VALUE, name: 'Ada' });
+    expect(stored.overrides).to.deep.equal({ data: { loginLink: FILTERED_VALUE } });
+    expect(sendStub.firstCall.args[0].overrides).to.deep.equal({ data: { loginLink } });
+    expect(sendStub.firstCall.args[0].payload).to.include({ loginLink });
   });
 
   it('lets a step-scoped trigger override win over the persisted FCM bridge override', async () => {

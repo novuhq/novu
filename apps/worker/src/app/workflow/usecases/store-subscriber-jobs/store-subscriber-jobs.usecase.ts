@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   BulkCreateExecutionDetails,
   buildStepRunTraceFromJob,
+  FilterRunIfDone,
   InstrumentUsecase,
   mapEventTypeToTitle,
   StepRunV2Writer,
@@ -9,7 +10,7 @@ import {
 } from '@novu/application-generic';
 import { DalException, JobEntity, JobRepository } from '@novu/dal';
 import { PlatformException } from '../../../shared/utils';
-import { AddJob } from '../add-job';
+import { AddJob, mayHaveEndedRun } from '../add-job';
 import { StoreSubscriberJobsCommand } from './store-subscriber-jobs.command';
 
 @Injectable()
@@ -19,7 +20,8 @@ export class StoreSubscriberJobs {
     private jobRepository: JobRepository,
     protected bulkCreateExecutionDetails: BulkCreateExecutionDetails,
     private traceLogRepository: TraceLogRepository,
-    private stepRunV2Writer: StepRunV2Writer
+    private stepRunV2Writer: StepRunV2Writer,
+    private filterRunIfDone: FilterRunIfDone
   ) {}
 
   @InstrumentUsecase()
@@ -50,7 +52,16 @@ export class StoreSubscriberJobs {
       controlVariables: firstJob.controlVariables,
     };
 
-    await this.addJob.execute(addJobCommand);
+    const addJobResult = await this.addJob.execute(addJobCommand);
+
+    // No worker job may be left to filter a run its skipped first step ended.
+    if (mayHaveEndedRun(addJobResult)) {
+      await this.filterRunIfDone.execute({
+        notificationId: firstJob._notificationId,
+        environmentId: firstJob._environmentId,
+        organizationId: firstJob._organizationId,
+      });
+    }
   }
 
   private async emitStepCreatedTraces(storedJobs: JobEntity[]): Promise<void> {

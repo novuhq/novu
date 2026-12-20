@@ -1,6 +1,6 @@
 import { HIDDEN_VALUE, type RedactionNote } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
-import { isHiddenPath, isWholeBlock, toPreviewSubscriber } from './redaction-note';
+import { getFilteredWord, isHiddenPath, isWholeBlock, toPreviewSubscriber } from './redaction-note';
 
 function note(changes: Partial<RedactionNote>): RedactionNote {
   return { hidden: [], wholeBlocks: [], filtered: [], ...changes };
@@ -150,5 +150,50 @@ describe('toPreviewSubscriber', () => {
     toPreviewSubscriber(subscriber, hiddenProfile);
 
     expect(subscriber).toEqual(masked);
+  });
+});
+
+describe('getFilteredWord', () => {
+  const filtered = note({
+    filtered: [
+      { path: 'payload.otp', word: 'otp' },
+      { path: 'payload.user.resetToken', word: 'token' },
+      { path: 'jobs.0.digest.events.1.otp', word: 'otp' },
+    ],
+  });
+
+  it('is undefined without a note', () => {
+    expect(getFilteredWord(undefined, 'payload.otp')).toBeUndefined();
+  });
+
+  it('is the word the key of a filtered value matched', () => {
+    expect(getFilteredWord(filtered, 'payload.otp')).toBe('otp');
+    expect(getFilteredWord(filtered, 'payload.user.resetToken')).toBe('token');
+  });
+
+  it('is undefined for a value the note leaves out, even one that reads [filtered]', () => {
+    expect(getFilteredWord(filtered, 'payload.name')).toBeUndefined();
+    expect(getFilteredWord(filtered, 'overrides.otp')).toBeUndefined();
+  });
+
+  it('is undefined for the parent of a filtered value', () => {
+    expect(getFilteredWord(filtered, 'payload.user')).toBeUndefined();
+    expect(getFilteredWord(filtered, 'payload')).toBeUndefined();
+  });
+
+  it('is undefined for a value the note lists as hidden only', () => {
+    expect(getFilteredWord(note({ hidden: ['payload.otp'] }), 'payload.otp')).toBeUndefined();
+  });
+
+  it('reads a path given as keys and array indexes', () => {
+    expect(getFilteredWord(filtered, ['jobs', 0, 'digest', 'events', 1, 'otp'])).toBe('otp');
+    expect(getFilteredWord(filtered, ['jobs', 0, 'digest', 'events', 0, 'otp'])).toBeUndefined();
+  });
+
+  it('keeps a key with a dot apart from a nested path', () => {
+    const dotted = note({ filtered: [{ path: 'requestBody.user\\.token', word: 'token' }] });
+
+    expect(getFilteredWord(dotted, ['requestBody', 'user.token'])).toBe('token');
+    expect(getFilteredWord(dotted, ['requestBody', 'user', 'token'])).toBeUndefined();
   });
 });

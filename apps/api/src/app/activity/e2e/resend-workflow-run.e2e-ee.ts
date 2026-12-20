@@ -1,4 +1,4 @@
-import { NotificationRepository } from '@novu/dal';
+import { NotificationEntity, NotificationRepository } from '@novu/dal';
 import { GetEventResourceUsage } from '@novu/ee-billing';
 import { ApiServiceLevelEnum, HIDDEN_VALUE, StepTypeEnum } from '@novu/shared';
 import { SubscribersService, UserSession } from '@novu/testing';
@@ -57,6 +57,78 @@ describe('Resend workflow run - event quota #novu-v2', () => {
 
     expect(response.status).to.equal(402);
     expect(response.headers['x-quotalimit-limit']).to.equal('100');
+  });
+});
+
+describe('Resend workflow run - filtered sensitive values #novu-v2', () => {
+  let session: UserSession;
+  let templateId: string;
+  let subscriberId: string;
+
+  beforeEach(async () => {
+    session = new UserSession();
+    await session.initialize();
+    const template = await session.createTemplate({ steps: [{ type: StepTypeEnum.IN_APP, content: 'Hello' }] });
+    const subscriber = await new SubscribersService(
+      session.organization._id,
+      session.environment._id
+    ).createSubscriber();
+    templateId = template._id;
+    subscriberId = subscriber._id;
+  });
+
+  /** A run as the worker stores it: with Filter on it carries `sensitiveFields`, and `[filtered]` once it ended. */
+  function createStoredRun(run: Pick<NotificationEntity, 'payload' | 'overrides' | 'sensitiveFields'>) {
+    return new NotificationRepository().create({
+      _environmentId: session.environment._id,
+      _organizationId: session.organization._id,
+      _templateId: templateId,
+      _subscriberId: subscriberId,
+      transactionId: `txn_${NotificationRepository.createObjectId()}`,
+      topics: [],
+      channels: [StepTypeEnum.IN_APP],
+      ...run,
+    });
+  }
+
+  function resend(workflowRunId: string) {
+    return session.testAgent.post(`/v1/activity/workflow-runs/${workflowRunId}/resend`);
+  }
+
+  it('refuses a run whose payload was filtered, since resending would deliver [filtered]', async () => {
+    const run = await createStoredRun({ payload: { code: '[filtered]', name: 'Ada' }, sensitiveFields: ['code'] });
+
+    const { body } = await resend(run._id).expect(409);
+
+    expect(body.message).to.equal('Can’t resend. Sensitive values were filtered.');
+  });
+
+  it('refuses a run whose overrides were filtered', async () => {
+    const run = await createStoredRun({
+      payload: { name: 'Ada' },
+      overrides: { email: { apiKey: '[filtered]' } },
+      sensitiveFields: ['api key'],
+    });
+
+    await resend(run._id).expect(409);
+  });
+
+  it('refuses a run filtered under a key named like the payload itself', async () => {
+    const run = await createStoredRun({ payload: { payload: '[filtered]' }, sensitiveFields: ['payload'] });
+
+    await resend(run._id).expect(409);
+  });
+
+  it('resends a run with sensitive fields whose values are still real, before the run ended', async () => {
+    const run = await createStoredRun({ payload: { code: '123456' }, sensitiveFields: ['code'] });
+
+    await resend(run._id).expect(201);
+  });
+
+  it('resends a run without sensitive fields, whatever its values read', async () => {
+    const run = await createStoredRun({ payload: { code: '[filtered]' } });
+
+    await resend(run._id).expect(201);
   });
 });
 

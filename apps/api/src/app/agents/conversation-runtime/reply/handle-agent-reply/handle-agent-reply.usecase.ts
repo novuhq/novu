@@ -5,6 +5,7 @@ import {
   ConversationChannel,
   ConversationEntity,
   ConversationParticipantTypeEnum,
+  ConversationStatusEnum,
   HumanInteractionEntity,
   SubscriberRepository,
 } from '@novu/dal';
@@ -153,9 +154,32 @@ export class HandleAgentReply {
     }
 
     await this.applyMessageMutations(command, conversation, channel, agentName, config);
+    await this.filterWritesAfterResolve(command, conversation);
     this.trackProcessed(command);
 
     return replyInfo ?? null;
+  }
+
+  /**
+   * Tool results and signals that reach a conversation already resolved, such as those its onResolve handler sends
+   * back, come after the resolve filter ran, so the conversation is filtered again.
+   */
+  private async filterWritesAfterResolve(
+    command: HandleAgentReplyCommand,
+    conversation: ConversationEntity
+  ): Promise<void> {
+    if (
+      conversation.status !== ConversationStatusEnum.RESOLVED ||
+      !commandHasAny(command, ['toolResults', 'signals'])
+    ) {
+      return;
+    }
+
+    await this.conversationService.filterResolvedConversation({
+      conversationId: conversation._id,
+      environmentId: command.environmentId,
+      organizationId: command.organizationId,
+    });
   }
 
   private shouldRecordPostedOutbound(
@@ -935,21 +959,47 @@ export class HandleAgentReply {
     channel: ConversationChannel,
     options: { summary?: string }
   ): Promise<void> {
-    await this.conversationService.resolveConversation({
-      conversationId: conversation._id,
-      channel,
-      agentIdentifier: command.agentIdentifier,
-      summary: options.summary,
-      environmentId: command.environmentId,
-      organizationId: command.organizationId,
-    });
+    // onResolve is delivery, so it gets the real values: the filter runs once the onResolve call has them.
+    await this.conversationService.resolveConversation(
+      {
+        conversationId: conversation._id,
+        channel,
+        agentIdentifier: command.agentIdentifier,
+        summary: options.summary,
+        environmentId: command.environmentId,
+        organizationId: command.organizationId,
+      },
+      { skipSensitiveFieldFilter: true }
+    );
 
     this.reactOnResolve(config, conversation, channel).catch((err) => {
       this.logger.warn(err, `[agent:${command.agentIdentifier}] Failed to add resolve reaction`);
     });
 
-    this.fireOnResolveBridgeCall(command, config, conversation, channel).catch((err) => {
+    void this.fireOnResolveThenFilter(command, config, conversation, channel);
+  }
+
+  /**
+   * `BridgeExecutorService.execute` resolves once the onResolve payload, its history included, is built, before the
+   * first HTTP attempt, and its retries resend that payload, so filtering after it never reaches the bridge.
+   * `filterResolvedConversation` logs its own failures and never throws.
+   */
+  private async fireOnResolveThenFilter(
+    command: HandleAgentReplyCommand,
+    config: ResolvedAgentConfig,
+    conversation: ConversationEntity,
+    channel: ConversationChannel
+  ): Promise<void> {
+    try {
+      await this.fireOnResolveBridgeCall(command, config, conversation, channel);
+    } catch (err) {
       this.logger.error(err, `[agent:${command.agentIdentifier}] Failed to fire onResolve bridge call`);
+    }
+
+    await this.conversationService.filterResolvedConversation({
+      conversationId: conversation._id,
+      environmentId: command.environmentId,
+      organizationId: command.organizationId,
     });
   }
 

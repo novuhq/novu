@@ -63,6 +63,12 @@ export class NotificationEntity {
    */
   overrides?: TriggerOverrides;
 
+  /**
+   * The organization's sensitive fields when the run started, saved only in Production while Filter is on. The run is
+   * filtered with this list for its whole life; a run without it is never filtered.
+   */
+  sensitiveFields?: string[];
+
   createdAt?: string;
   updatedAt?: string;
   tags?: string[];

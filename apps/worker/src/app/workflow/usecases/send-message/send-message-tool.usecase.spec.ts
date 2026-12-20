@@ -1,6 +1,6 @@
 import { DetailEnum, ToolFactory } from '@novu/application-generic';
 import { ExecuteOutput } from '@novu/framework/internal';
-import { ChannelTypeEnum, INTEGRATION_OVERRIDES_OUTPUT_KEY, ToolProviderIdEnum } from '@novu/shared';
+import { ChannelTypeEnum, FILTERED_VALUE, INTEGRATION_OVERRIDES_OUTPUT_KEY, ToolProviderIdEnum } from '@novu/shared';
 import { ENDPOINT_TYPES } from '@novu/stateless';
 import { expect } from 'chai';
 import sinon from 'sinon';
@@ -158,6 +158,33 @@ describe('SendMessageTool - Opsgenie endpoint-routed send path', () => {
     expect(sendArgs.subscriberId).to.equal('sub_1');
     expect(sendArgs.stepId).to.equal('step_1');
     expect(sendArgs.content).to.equal('alert body');
+  });
+
+  it("stores the message's payload and overrides filtered and sends the real values", async () => {
+    const loginLink = 'https://novu.co/login?token=abc';
+    const { usecase, messageRepository } = buildUsecase({
+      endpointGroups: [
+        {
+          integrationIdentifier: 'opsgenie-main',
+          providerId: ToolProviderIdEnum.Opsgenie,
+          channelData: [opsgenieChannelData],
+        },
+      ],
+    });
+    const sendStub = sinon.stub().resolves({ id: 'alert_1' });
+    sinon.stub(ToolFactory.prototype, 'getHandler').returns({ send: sendStub } as never);
+    const command = buildCommand();
+    command.payload = { loginLink, name: 'Ada' };
+    // Read as `overrides[integration.channel]`, a key `TriggerOverrides` doesn't declare.
+    command.overrides = { tool: { customData: { loginLink } } } as never;
+    command.job.sensitiveFields = ['loginLink'];
+
+    await usecase.execute(command);
+
+    const stored = messageRepository.create.firstCall.args[0];
+    expect(stored.payload).to.deep.equal({ loginLink: FILTERED_VALUE, name: 'Ada' });
+    expect(stored.overrides).to.deep.equal({ customData: { loginLink: FILTERED_VALUE } });
+    expect(sendStub.firstCall.args[0].customData).to.deep.equal({ loginLink });
   });
 });
 

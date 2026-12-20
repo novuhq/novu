@@ -766,7 +766,7 @@ export class SendMessagePush extends SendMessageBase {
       content: this.storeContent() ? content : null,
       title,
       payload: this.payloadToPersist(command, command.payload) as never,
-      overrides: overrides as never,
+      overrides: this.filterSensitiveFieldsToPersist(command, overrides) as never,
       providerId: integration.providerId,
       templateIdentifier: command.identifier,
       stepId: command.step?.stepId,

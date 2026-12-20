@@ -20,6 +20,7 @@ import {
   JSONSchemaEntity,
   LocalizationResourceEnum,
   MessageTemplateEntity,
+  NotificationRepository,
   NotificationStepEntity,
   NotificationTemplateEntity,
   NotificationTemplateRepository,
@@ -145,6 +146,7 @@ export class ConstructFrameworkWorkflow {
     private throttleOutputRendererUseCase: ThrottleOutputRendererUsecase,
     private inMemoryLRUCacheService: InMemoryLRUCacheService,
     private jobRepository: JobRepository,
+    private notificationRepository: NotificationRepository,
     private createStepConditionEvaluationDetail: CreateStepConditionEvaluationDetail
   ) {
     this.logger.setContext(this.constructor.name);
@@ -765,8 +767,14 @@ export class ConstructFrameworkWorkflow {
         return;
       }
 
+      // The job read from Mongo has no sensitive fields (`JobEntity.sensitiveFields` is never stored): read the run's.
+      const notification = await this.notificationRepository.findOne(
+        { _id: job._notificationId, _environmentId: environmentId },
+        'sensitiveFields'
+      );
+
       await this.createStepConditionEvaluationDetail.executeAfterEnabledCheck({
-        job,
+        job: { ...job, sensitiveFields: notification?.sensitiveFields },
         conditions,
         evaluatedValues: extractRuleVariables(conditions, evaluationData),
         passed,

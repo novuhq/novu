@@ -15,6 +15,7 @@ import {
   LogRepository,
   mapEventTypeToTitle,
   PinoLogger,
+  SensitiveFieldsReader,
   StorageHelperService,
   TraceLogRepository,
   WorkflowQueueService,
@@ -31,6 +32,7 @@ import {
 import { DiscoverWorkflowOutput, GetActionEnum } from '@novu/framework/internal';
 import {
   FeatureFlagsKeysEnum,
+  filterWithSensitiveFields,
   ResourceOriginEnum,
   TriggerEventStatusEnum,
   TriggerRecipientsPayload,
@@ -67,7 +69,8 @@ export class ParseEventRequest {
     private featureFlagService: FeatureFlagsService,
     private traceLogRepository: TraceLogRepository,
     protected moduleRef: ModuleRef,
-    private agentRepository: AgentRepository
+    private agentRepository: AgentRepository,
+    private sensitiveFieldsReader: SensitiveFieldsReader
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -271,7 +274,7 @@ export class ParseEventRequest {
         event_type: eventType,
         title: mapEventTypeToTitle(eventType),
         message: message || '',
-        raw_data: rawData ? JSON.stringify(rawData) : '',
+        raw_data: await this.serializeRawData(command, rawData),
         status,
         entity_id: requestId,
         workflow_run_identifier: command.identifier,
@@ -292,6 +295,24 @@ export class ParseEventRequest {
         'Failed to create request trace'
       );
     }
+  }
+
+  /**
+   * A trace's raw data as stored, with the organization's sensitive fields filtered like the request's log. Read only
+   * for the traces that carry data, which report a failure or invalid recipients, in line before the trace is written;
+   * a failed read rejects, so no trace is stored unfiltered.
+   */
+  private async serializeRawData(command: ParseEventRequestCommand, rawData: unknown): Promise<string> {
+    if (!rawData) {
+      return '';
+    }
+
+    const words = await this.sensitiveFieldsReader.getWords({
+      organizationId: command.organizationId,
+      environmentId: command.environmentId,
+    });
+
+    return JSON.stringify(filterWithSensitiveFields(rawData, words));
   }
 
   @Instrument()
