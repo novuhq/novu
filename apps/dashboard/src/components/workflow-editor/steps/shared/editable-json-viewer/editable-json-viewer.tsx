@@ -1,8 +1,10 @@
+import { isHiddenValue } from '@novu/shared';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import { CustomNodeDefinition, JsonEditor, UpdateFunctionProps } from 'json-edit-react';
 import JSON5 from 'json5';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { InlineToast } from '@/components/primitives/inline-toast';
 import { cn } from '@/utils/ui';
 import { CUSTOM_THEME } from './constants';
@@ -11,6 +13,23 @@ import { JSON_EDITOR_ICONS } from './icons';
 import { SingleClickEditableValue } from './single-click-editable-value';
 import { EditableJsonViewerProps } from './types';
 import { useHideRootNode } from './use-hide-root-node';
+import { visibleSchemaErrors } from './visible-schema-errors';
+
+function HiddenValueNode() {
+  return <HiddenValue />;
+}
+
+/**
+ * A value Hide replaced, wherever it sits: the Hidden value chip in its place, its key kept. Matched before the
+ * editable nodes, so clicking the chip doesn't edit it; in an editable viewer the edit button still replaces it with a
+ * value of the member's own. The copy button copies what's shown, `••••••`.
+ */
+const HIDDEN_VALUE_NODE: CustomNodeDefinition = {
+  condition: ({ value }) => isHiddenValue(value),
+  element: HiddenValueNode,
+  showOnView: true,
+  showOnEdit: false,
+};
 
 /**
  * EditableJsonViewer - A JSON editor component with optional schema validation
@@ -64,20 +83,22 @@ export function EditableJsonViewer({
         return true;
       }
 
-      const isValid = ajvValidator(data);
+      // Ajv sets `errors` whenever the data is invalid; a value Hide hid is never one of them.
+      ajvValidator(data);
+      const errors = visibleSchemaErrors(ajvValidator.errors, data);
 
-      if (isValid) {
+      if (errors.length === 0) {
         setValidationErrors([]);
         return true;
       }
 
-      const errorMessages = ajvValidator.errors?.map((error) => {
-        const path = error.instancePath ? `${error.instancePath}: ` : '';
+      setValidationErrors(
+        errors.map((error) => {
+          const path = error.instancePath ? `${error.instancePath}: ` : '';
 
-        return `${path}${error.message}`;
-      }) || ['Validation failed'];
-
-      setValidationErrors(errorMessages);
+          return `${path}${error.message}`;
+        })
+      );
       return false;
     },
     [ajvValidator]
@@ -109,13 +130,14 @@ export function EditableJsonViewer({
   useHideRootNode(containerRef, value);
 
   const customNodeDefinitions = useMemo(() => {
-    // Don't show custom editable components in read-only mode
+    // Don't show custom editable components in read-only mode; hidden values still show as chips
     if (isReadOnly) {
-      return [];
+      return [HIDDEN_VALUE_NODE];
     }
 
     // biome-ignore lint/plugin: Existing custom node typing is outside this change.
     const components: CustomNodeDefinition<Record<string, any>, Record<string, any>>[] = [
+      HIDDEN_VALUE_NODE,
       {
         condition: ({ value }) => typeof value === 'string',
         element: SingleClickEditableValue,

@@ -40,10 +40,14 @@ jobs:
   sync:
     name: Sync skills and open PR
     runs-on: ubuntu-latest
-    # The release GitHub App credentials live in this environment, which only
-    # allows the next and main branches. Scheduled and repository_dispatch runs
-    # use the default branch (next).
+    # This environment only allows the next and main branches. Scheduled and
+    # repository_dispatch runs use the default branch (next). The release
+    # GitHub App's federation policies trust this file on those branches only.
     environment: release-bot
+    # id-token is exchanged for the release GitHub App token.
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
@@ -70,10 +74,11 @@ jobs:
 
       - name: Create release GitHub App token
         id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        # No private-key: the token comes from this workflow's OIDC token, through
+        # a workload federation policy on the release App that trusts this file.
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
 

@@ -1,4 +1,5 @@
 import { ApiProperty, getSchemaPath } from '@nestjs/swagger';
+import { RedactionNoteDto, RedactionNoteProperty } from '@novu/application-generic';
 import {
   ChannelEndpointType,
   ChannelTypeEnum,
@@ -130,4 +131,7 @@ export class GetChannelEndpointResponseDto {
     type: String,
   })
   updatedAt: string;
+
+  @RedactionNoteProperty()
+  redaction?: RedactionNoteDto;
 }

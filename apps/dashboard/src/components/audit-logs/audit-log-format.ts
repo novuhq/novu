@@ -104,7 +104,7 @@ export function formatAuditRole(role: string): string {
  * the ones that belong to no environment, such as members, sign-ins and billing.
  */
 export function formatAuditRecordedOn(event: Pick<IAuditEvent, 'environment'>): string {
-  return event.environment ? 'All environments' : 'Organization';
+  return event.environment ? 'Each environment' : 'Organization';
 }
 
 const RESOURCE_TYPE_LABELS: Record<AuditResourceTypeEnum, string> = {
@@ -184,9 +184,23 @@ export function touchedEnvironmentsOf(
   });
 }
 
-/** Details that only name what the changes refer to, such as a variable's environments: not facts of their own. */
+/**
+ * Whether an event belongs to the organization only: it happened in no environment and touched none, such as a member
+ * invited or a plan changed. The Scope filter's Organization choice finds these.
+ */
+export function isOrganizationWide(event: Pick<IAuditEvent, 'environment' | 'environmentIds'>): boolean {
+  return !event.environment && (event.environmentIds ?? []).length === 0;
+}
+
+/**
+ * Details that only name what the changes refer to, not facts of their own: a variable's environments, and the type of
+ * each step a workflow's changes are in.
+ */
 export function isChangeLabelDetail(event: Pick<IAuditEvent, 'resource'>, key: string): boolean {
-  return event.resource.type === AuditResourceTypeEnum.ENVIRONMENT_VARIABLE && key === 'environments';
+  return (
+    (event.resource.type === AuditResourceTypeEnum.ENVIRONMENT_VARIABLE && key === 'environments') ||
+    (event.resource.type === AuditResourceTypeEnum.WORKFLOW && key === 'stepTypes')
+  );
 }
 
 /** What a resource is called in the log: its name at the time, else its identifier, else its id. */
@@ -336,6 +350,8 @@ const DETAIL_LABELS: Record<string, string> = {
   previousPrimary: 'Replaced',
   replacedKeys: 'Replaced keys',
   published: 'Published',
+  publishedCount: 'Published items',
+  moreCount: 'Not listed',
   fromEnvironment: 'From environment',
   role: 'Role',
   runtime: 'Runtime',
@@ -390,6 +406,11 @@ export function formatAuditDetailValue(key: string, value: unknown): string[] {
     return [inlineDetail(Object.values(value))];
   }
 
+  // What a publish changed, one line each, such as "Workflow updated: Payment Failed".
+  if (key === 'published' && Array.isArray(value) && value.some(isPublishedItem)) {
+    return value.map((item) => (isPublishedItem(item) ? publishedItemLine(item) : inlineDetail(item)));
+  }
+
   if (isPlainObject(value) && !isNamed(value)) {
     return Object.entries(value).map(
       ([childKey, child]) => `${formatAuditDetailLabel(childKey)}: ${inlineDetail(child)}`
@@ -439,7 +460,27 @@ function isNamed(value: Record<string, unknown>): value is Record<string, unknow
   return typeof value.name === 'string' && value.name !== '';
 }
 
-/** The detail a duplicate keeps of what it copied: a workflow's id and name, or a layout's name. */
+type PublishedItem = { type: string; name: string; action: string };
+
+/** A resource a publish changed, as `environment.published` lists it: `{ type, id, identifier, name, action }`. */
+function isPublishedItem(value: unknown): value is PublishedItem {
+  return (
+    isPlainObject(value) &&
+    typeof value.type === 'string' &&
+    typeof value.action === 'string' &&
+    typeof value.name === 'string'
+  );
+}
+
+/** A resource a publish changed, as the drawer lists it: "Workflow updated: Payment Failed". */
+function publishedItemLine(item: PublishedItem): string {
+  return `${formatAuditAction(`${item.type}.${item.action}`)}: ${item.name}`;
+}
+
+/**
+ * The detail a duplicate keeps of what it copied: the workflow's or layout's id and name. Layout duplicates recorded
+ * before they kept the id have the name only.
+ */
 export const DUPLICATED_FROM_DETAIL = 'duplicatedFrom';
 
 /** The detail an integration set as primary keeps of the integration that was primary before. */
@@ -458,7 +499,7 @@ export function previousPrimaryOf(event: Pick<IAuditEvent, 'details'>): { id?: s
   return resourceDetailOf(event, PREVIOUS_PRIMARY_DETAIL);
 }
 
-/** A detail that names another resource, as `{ id, name }` or, as layout duplicates keep it, by name alone. */
+/** A detail that names another resource, as `{ id, name }` or, as older layout duplicates keep it, by name alone. */
 function resourceDetailOf(event: Pick<IAuditEvent, 'details'>, key: string): { id?: string; name: string } | undefined {
   const value = event.details?.[key];
 
@@ -501,6 +542,13 @@ function detailText(event: SentenceEvent, key: string): string | undefined {
   const value = event.details?.[key];
 
   return typeof value === 'string' && value ? value : undefined;
+}
+
+/** A detail that names something, as `{ id, name }` or, as events recorded before it named ids, by name alone. */
+function detailName(event: SentenceEvent, key: string): string | undefined {
+  const value = event.details?.[key];
+
+  return isPlainObject(value) && isNamed(value) ? value.name : detailText(event, key);
 }
 
 /** Whether the person changed is the one who made the change, as when a member leaves or joins by themselves. */
@@ -565,7 +613,7 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
   }),
   // Recorded in the environment it went to; a publish that failed partway says so.
   [AuditActionEnum.WORKFLOW_PUBLISHED]: (event, name) => {
-    const from = detailText(event, 'fromEnvironment');
+    const from = detailName(event, 'fromEnvironment');
     const to = event.environment?.name;
     const route = [from ? `from ${from}` : undefined, to ? `to ${to}` : undefined].filter(Boolean).join(' ');
 
@@ -621,7 +669,7 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
     return locale ? { verb: 'changed the default locale to', object: locale } : { verb: 'changed the default locale' };
   },
   [AuditActionEnum.ENVIRONMENT_PUBLISHED]: (event, name) => {
-    const from = detailText(event, 'fromEnvironment');
+    const from = detailName(event, 'fromEnvironment');
 
     return from
       ? { verb: 'published changes from', object: from, suffix: `to ${name}` }

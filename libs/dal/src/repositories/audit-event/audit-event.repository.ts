@@ -12,17 +12,25 @@ import {
   pageSortDirection,
   slicePage,
 } from '../cursor-pagination';
-import { AuditEventDBModel, AuditEventEntity } from './audit-event.entity';
+import { AuditEventDBModel, AuditEventEntity, AuditEventSummaryEntity } from './audit-event.entity';
 import { AuditEvent } from './audit-event.schema';
 
 /** What the audit log can be narrowed to. Every list is a match on any of its values; empty lists match all. */
 export type AuditEventFilters = {
   environmentIds?: string[];
+  /**
+   * Also organization-wide events: those that happened in no environment and touched none, such as members, roles,
+   * organization settings and billing. Alone, only those; with `environmentIds`, those environments' events and these.
+   */
+  organizationWide?: boolean;
   actions?: AuditActionEnum[];
   sources?: AuditSourceEnum[];
   actorIds?: string[];
   actorTypes?: AuditActorTypeEnum[];
-  /** The resource's id, or a workflow's identifier. */
+  /**
+   * The resource's id, or a workflow's identifier. An event that took the resource in, such as a publish that included
+   * the workflow, matches too.
+   */
   resourceId?: string;
   /**
    * An IP address, matched exactly, or part of one such as `74.` or `189`, which matches the addresses holding it. An
@@ -37,7 +45,8 @@ export type AuditEventFilters = {
 export type AuditEventPosition = { occurredAt: Date; id: string };
 
 export type AuditEventPage = {
-  events: AuditEventEntity[];
+  /** Each row without its changes, which the list never shows; `findOne` reads a whole event. */
+  events: AuditEventSummaryEntity[];
   /** Whether there are rows older than the page's last one. */
   hasOlder: boolean;
   /** Whether there are rows newer than the page's first one. */
@@ -60,34 +69,78 @@ export type AuditResourceSummaryRow = {
 
 const PAGE_KEY = { sortBy: 'occurredAt', paginateField: '_id' };
 
+/**
+ * What a list page leaves out of each row: the changes and a run's saves, the bulk of a big update, which only the
+ * drawer shows.
+ */
+const SUMMARY_PROJECTION = { changes: 0, saves: 0 } as const;
+
+/** A row's place in time for "last changed": a run's last save, any other event's own time. */
+const LAST_CHANGED_AT = { $ifNull: ['$run.lastSaveAt', '$occurredAt'] };
+
+/** What a save needs to know about the open run of its workflow, to join it or end it. */
+export type OpenAuditRun = Pick<AuditEventEntity, '_id' | 'actor' | 'source' | 'ip' | 'run'>;
+
 @Injectable()
 export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, AuditEventEntity, EnforceEnvOrOrgIds> {
   constructor() {
     super(AuditEvent, AuditEventEntity);
   }
 
-  /** The newest event of one action about one resource: the row a save may merge into. */
-  async findLatestForResource(params: {
+  /**
+   * The open run of one workflow in one environment: the row its next save may join, read through the index that
+   * keeps it the only one, without its saves.
+   */
+  async findOpenRun(params: {
     organizationId: string;
-    environmentId?: string;
-    action: string;
+    environmentId: string;
+    action: AuditActionEnum;
     resourceId: string;
-  }): Promise<AuditEventEntity | null> {
+  }): Promise<OpenAuditRun | null> {
     return this.findOne(
       {
         _organizationId: params.organizationId,
-        ...(params.environmentId ? { _environmentId: params.environmentId } : {}),
-        action: params.action,
+        _environmentId: params.environmentId,
         'resource.id': params.resourceId,
+        'run.open': true,
+        action: params.action,
       },
-      '*',
-      { query: { sort: { occurredAt: -1 } } }
+      ['_id', 'actor', 'source', 'ip', 'run']
+    );
+  }
+
+  /**
+   * The row that holds a save, found by the save's id. A run's row sits at its first save and lasts at most `runMaxMs`,
+   * so only rows that began in that window before the save are read, through the index on action and time.
+   */
+  async findRowOfSave(params: {
+    organizationId: string;
+    action: AuditActionEnum;
+    saveId: string;
+    savedAt: Date;
+    runMaxMs: number;
+  }): Promise<AuditEventEntity | null> {
+    // A minute either side covers ids made to the second and clocks that differ a little.
+    const slackMs = 60 * 1000;
+
+    return this.findOne(
+      {
+        _organizationId: params.organizationId,
+        action: params.action,
+        occurredAt: {
+          $gte: new Date(params.savedAt.getTime() - params.runMaxMs - slackMs),
+          $lte: new Date(params.savedAt.getTime() + slackMs),
+        },
+        'saves.id': params.saveId,
+      },
+      '*'
     );
   }
 
   /**
    * One page of an organization's audit log, newest first: the rows older than `after`, the rows newer than
-   * `before`, or the newest rows when neither is given. A merged update sits at its last save.
+   * `before`, or the newest rows when neither is given. A merged update sits at its first save, so it never moves
+   * past a cursor. Rows come without their changes and saves, so MongoDB doesn't send them.
    */
   async findPage(params: {
     organizationId: string;
@@ -114,7 +167,7 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
     const cursor = before ?? after;
     const boundedQuery = cursor ? withTimeBound(pageQuery, cursor.occurredAt, isBackward) : pageQuery;
 
-    const rows = await this.MongooseModel.find(boundedQuery)
+    const rows = await this.MongooseModel.find(boundedQuery, SUMMARY_PROJECTION)
       .sort(buildCursorSort(PAGE_KEY, pageSortDirection(true, isBackward)))
       .limit(limit + 1)
       .lean()
@@ -131,7 +184,7 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
     const hasNewer = isBackward ? hasExtraItem : Boolean(after) && (await this.hasRowBeyond(query, first, true));
 
     return {
-      events: this.mapProjectedEntities(pageResults) as AuditEventEntity[],
+      events: this.mapProjectedEntities(pageResults) as AuditEventSummaryEntity[],
       hasOlder,
       hasNewer,
     };
@@ -180,7 +233,7 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
         $group: {
           _id: '$_environmentId',
           name: { $first: '$environmentName' },
-          lastChangedAt: { $first: '$occurredAt' },
+          lastChangedAt: { $max: LAST_CHANGED_AT },
         },
       },
       { $sort: { lastChangedAt: -1 } },
@@ -201,6 +254,8 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
   async findActors(params: {
     organizationId: string;
     environmentIds?: string[];
+    /** Also the actors of organization-wide events, as the list's `organizationWide` filter reads them. */
+    organizationWide?: boolean;
     occurredGte?: Date;
     occurredLte?: Date;
     limit: number;
@@ -208,9 +263,13 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
     // Aggregations aren't cast by Mongoose, so ids are matched as ObjectIds here.
     const match: Record<string, unknown> = { _organizationId: this.convertStringToObjectId(params.organizationId) };
 
-    if (params.environmentIds?.length) {
-      const environmentIds = params.environmentIds.map((id) => this.convertStringToObjectId(id));
-      match.$or = [{ _environmentId: { $in: environmentIds } }, { environmentIds: { $in: environmentIds } }];
+    const environmentAlternatives = environmentMatchesOf(
+      params.environmentIds?.map((id) => this.convertStringToObjectId(id)),
+      params.organizationWide
+    );
+
+    if (environmentAlternatives.length > 0) {
+      match.$or = environmentAlternatives;
     }
 
     if (params.occurredGte || params.occurredLte) {
@@ -231,7 +290,7 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
           name: { $first: '$actor.name' },
           email: { $first: '$actor.email' },
           keyLast4: { $first: '$actor.keyLast4' },
-          lastSeenAt: { $first: '$occurredAt' },
+          lastSeenAt: { $max: LAST_CHANGED_AT },
         },
       },
       { $sort: { lastSeenAt: -1 } },
@@ -250,12 +309,10 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
     // Filters that match either of two fields; each becomes one `$or`, and several are combined with `$and`.
     const alternatives: FilterQuery<AuditEventDBModel>[][] = [];
 
-    if (filters.environmentIds?.length) {
-      // An organization-wide change is found by the environments it touched too.
-      alternatives.push([
-        { _environmentId: { $in: filters.environmentIds } },
-        { environmentIds: { $in: filters.environmentIds } },
-      ]);
+    const environmentAlternatives = environmentMatchesOf(filters.environmentIds, filters.organizationWide);
+
+    if (environmentAlternatives.length > 0) {
+      alternatives.push(environmentAlternatives);
     }
 
     if (filters.actions?.length) {
@@ -277,7 +334,7 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
     if (filters.resourceId) {
       const resourceIds = await this.resourceIdsFor(organizationId, filters.resourceId);
 
-      query['resource.id'] = { $in: resourceIds };
+      alternatives.push([{ 'resource.id': { $in: resourceIds } }, { relatedResourceIds: { $in: resourceIds } }]);
     }
 
     if (filters.ip) {
@@ -353,6 +410,29 @@ function withTimeBound(
   const bound = towardsNewer ? { $gte: occurredAt } : { $lte: occurredAt };
 
   return { ...query, $and: [...(query.$and ?? []), { occurredAt: bound }] };
+}
+
+/**
+ * What the Environment filter matches: an event that happened in one of the environments, an organization-wide change
+ * that touched one of them, such as a variable's value there, and when asked, organization-wide events that happened
+ * in no environment and touched none. Each is a branch of one `$or`, read through its own index. Empty matches all.
+ */
+function environmentMatchesOf<TId>(
+  environmentIds: TId[] | undefined,
+  organizationWide: boolean | undefined
+): FilterQuery<AuditEventDBModel>[] {
+  const matches: FilterQuery<AuditEventDBModel>[] = [];
+
+  if (environmentIds?.length) {
+    matches.push({ _environmentId: { $in: environmentIds } }, { environmentIds: { $in: environmentIds } });
+  }
+
+  if (organizationWide) {
+    // `null` matches a field that isn't there: organization-wide events have no environment and touch none.
+    matches.push({ _environmentId: null, environmentIds: null });
+  }
+
+  return matches;
 }
 
 function withoutEmpty<T extends Record<string, unknown>>(value: T): T {

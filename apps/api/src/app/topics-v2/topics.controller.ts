@@ -15,7 +15,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { ExternalApiAccessible, RequirePermissions } from '@novu/application-generic';
+import { ExternalApiAccessible, RequirePermissions, SensitiveResource } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
 import { Response } from 'express';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
@@ -26,6 +26,10 @@ import {
   CreateSubscriptionsResponseDto,
   SubscriptionResponseDto,
 } from '../shared/dtos/subscriptions/create-subscriptions-response.dto';
+import {
+  CreateSubscriptionsResponseDtoRedactor,
+  SubscriptionResponseDtoRedactor,
+} from '../shared/dtos/subscriptions/create-subscriptions-response.dto.redactor';
 import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.decorator';
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
@@ -42,8 +46,10 @@ import {
   DeleteTopicSubscriptionsRequestDto,
 } from './dtos/delete-topic-subscriptions.dto';
 import { DeleteTopicSubscriptionsResponseDto } from './dtos/delete-topic-subscriptions-response.dto';
+import { DeleteTopicSubscriptionsResponseDtoRedactor } from './dtos/delete-topic-subscriptions-response.dto.redactor';
 import { ListTopicSubscriptionsQueryDto } from './dtos/list-topic-subscriptions-query.dto';
 import { ListTopicSubscriptionsResponseDto } from './dtos/list-topic-subscriptions-response.dto';
+import { ListTopicSubscriptionsResponseDtoRedactor } from './dtos/list-topic-subscriptions-response.dto.redactor';
 import { ListTopicsQueryDto } from './dtos/list-topics-query.dto';
 import { ListTopicsResponseDto } from './dtos/list-topics-response.dto';
 import { TopicResponseDto } from './dtos/topic-response.dto';
@@ -240,6 +246,7 @@ export class TopicsController {
   }
 
   @Get('/:topicKey/subscriptions')
+  @SensitiveResource(ListTopicSubscriptionsResponseDtoRedactor)
   @ExternalApiAccessible()
   @SdkGroupName('Topics.Subscriptions')
   @ApiOperation({
@@ -273,6 +280,7 @@ export class TopicsController {
   }
 
   @Post('/:topicKey/subscriptions')
+  @SensitiveResource(CreateSubscriptionsResponseDtoRedactor)
   @ExternalApiAccessible()
   @SdkGroupName('Topics.Subscriptions')
   @SdkMethodName('create')
@@ -325,6 +333,7 @@ export class TopicsController {
   }
 
   @Delete('/:topicKey/subscriptions')
+  @SensitiveResource(DeleteTopicSubscriptionsResponseDtoRedactor)
   @ExternalApiAccessible()
   @SdkGroupName('Topics.Subscriptions')
   @SdkMethodName('delete')
@@ -413,6 +422,7 @@ export class TopicsController {
   }
 
   @Patch('/:topicKey/subscriptions/:identifier')
+  @SensitiveResource(SubscriptionResponseDtoRedactor)
   @ExternalApiAccessible()
   @SdkGroupName('Topics.Subscriptions')
   @SdkMethodName('update')

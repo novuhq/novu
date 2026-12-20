@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isIpSearch, listEndLabelOf, listStateOf, pageCursorsOf } from './audit-logs-list-state';
+import { isIpSearch, listEndLabelOf, listStateOf, pageCursorsOf, removedFromLinkNoteOf } from './audit-logs-list-state';
 
 /** An error as the API client throws it, with the status the API answered. */
 function answered(status: number): Error {
@@ -24,6 +24,22 @@ describe('audit log list state', () => {
 
   it('says no match when another filter is on, or past the first page', () => {
     expect(listStateOf({ error: null, isEmpty: true, isNarrowed: true })).toBe('no-match');
+  });
+
+  it("offers to clear the filters when the API refuses one, such as an old link's value or a bad cursor", () => {
+    expect(listStateOf({ error: answered(422), isEmpty: true, isNarrowed: true })).toBe('invalid-filter');
+    expect(listStateOf({ error: answered(400), isEmpty: true, isNarrowed: true })).toBe('invalid-filter');
+  });
+
+  it('says an IP filter that no address can match is not an IP address, rather than no match', () => {
+    expect(listStateOf({ error: null, isEmpty: true, isNarrowed: true, isIpInvalid: true })).toBe('invalid-ip');
+  });
+});
+
+describe('audit log link note', () => {
+  it('names the event filters a link lost', () => {
+    expect(removedFromLinkNoteOf(['workflow.renamed'])).toBe('1 filter from the link was removed: workflow.renamed');
+    expect(removedFromLinkNoteOf(['a.b', 'c.d'])).toBe('2 filters from the link were removed: a.b, c.d');
   });
 });
 

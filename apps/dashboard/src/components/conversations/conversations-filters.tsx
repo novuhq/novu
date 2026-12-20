@@ -1,10 +1,12 @@
 import { useOrganization } from '@clerk/react';
-import { DirectionEnum, PermissionsEnum } from '@novu/shared';
+import { DataClassEnum, DirectionEnum, PermissionsEnum } from '@novu/shared';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { getAgentsListQueryKey, listAgents } from '@/api/agents';
+import { HIDDEN_SEARCH_TOOLTIP } from '@/components/data-privacy/hidden-data-copy';
+import { useHidesDataClass } from '@/components/data-privacy/hooks/use-hides-data-class';
 import { requireEnvironment, useEnvironment } from '@/context/environment/hooks';
 import { useConversationalProviders } from '@/hooks/use-conversational-providers';
 import { useDebouncedForm } from '@/hooks/use-debounced-form';
@@ -15,7 +17,7 @@ import { buildActivityDateFilters } from '@/utils/activityFilters';
 import { cn } from '@/utils/ui';
 import { IS_CLOUD } from '../../config';
 import { Button } from '../primitives/button';
-import { FacetedFormFilter } from '../primitives/form/faceted-filter/facated-form-filter';
+import { FacetedFormFilter, LockedFilter } from '../primitives/form/faceted-filter/facated-form-filter';
 import { Form, FormField, FormItem, FormRoot } from '../primitives/form/form';
 import { buildProviderFilterOptions } from './constants';
 
@@ -42,6 +44,8 @@ export function ConversationFilters({
   const { currentEnvironment } = useEnvironment();
   const has = useHasPermission();
   const canReadAgents = has({ permission: PermissionsEnum.AGENT_READ });
+  // No conversation message filter exists; the locked chip only tells members Hide restricts why they can't have one.
+  const isConversationContentHidden = useHidesDataClass(DataClassEnum.CONVERSATION_CONTENT);
   const conversationalProviders = useConversationalProviders();
   const providerOptions = useMemo(() => buildProviderFilterOptions(conversationalProviders), [conversationalProviders]);
 
@@ -154,6 +158,10 @@ export function ConversationFilters({
               </FormItem>
             )}
           />
+        )}
+
+        {isConversationContentHidden && (
+          <LockedFilter size="small" title="Conversation message" reason={HIDDEN_SEARCH_TOOLTIP.conversation} />
         )}
 
         <FormField

@@ -43,13 +43,14 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     # Only stable releases open a PR, so only they use the release-bot
-    # environment that holds the release GitHub App credentials (next and main
-    # only). Nightly and rc runs get no environment and keep working from any
-    # branch.
+    # environment (next and main only), and the release GitHub App's
+    # federation policies trust this file on those branches only. Nightly and
+    # rc runs get no environment and keep working from any branch.
     environment: ${{ github.event.inputs.release_type == 'stable' && 'release-bot' || '' }}
     # The stable release PR is opened with the release GitHub App token, not
     # GITHUB_TOKEN, so this job needs no write access of its own. id-token is
-    # for npm trusted publishing (nightly and rc).
+    # for npm trusted publishing (nightly and rc) and is exchanged for the App
+    # token (stable).
     permissions:
       contents: read
       id-token: write
@@ -177,10 +178,11 @@ jobs:
       - name: Create release GitHub App token
         id: app-token
         if: github.event.inputs.release_type == 'stable'
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        # No private-key: the token comes from this workflow's OIDC token, through
+        # a workload federation policy on the release App that trusts this file.
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
 

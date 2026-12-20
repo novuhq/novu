@@ -15,6 +15,7 @@ import {
   type IAuditActorSummary,
   type IAuditEvent,
   type IAuditEventActor,
+  type IAuditEventSummary,
   type IAuditEventsPage,
   MemberRoleEnum,
   PermissionsEnum,
@@ -196,9 +197,11 @@ describe('Reading the audit log #novu-v2', () => {
     expect(body.data.map((event: IAuditEvent) => event.id)).to.not.include(otherOrganizationEvent._id);
   });
 
-  it('shows each event with its environment, actor, resource, changes and run', async () => {
+  it('lists each event as a summary: its environment, actor, resource and run, without its changes', async () => {
     const { body } = await list();
-    const byId = new Map<string, IAuditEvent>(body.data.map((event: IAuditEvent) => [event.id, event]));
+    const byId = new Map<string, IAuditEventSummary>(
+      (body as IAuditEventsPage).data.map((event): [string, IAuditEventSummary] => [event.id, event])
+    );
     const updated = byId.get(events.wfUpdated._id);
 
     expect(updated).to.deep.include({
@@ -211,7 +214,6 @@ describe('Reading the audit log #novu-v2', () => {
     });
     expect(updated?.actor).to.deep.equal(member);
     expect(byId.get(events.keyRegenerated._id)?.actor).to.deep.equal(keyCreatedByEmma);
-    expect(updated?.changes).to.deep.equal([{ field: 'name', before: 'Payment', after: 'Paid' }]);
     expect(updated?.run).to.deep.equal({
       id: 'run-1',
       saves: 3,
@@ -219,6 +221,37 @@ describe('Reading the audit log #novu-v2', () => {
       lastSaveAt: at(50).toISOString(),
     });
     expect(byId.get(events.roleChanged._id)?.environment).to.equal(null);
+
+    for (const event of byId.values()) {
+      expect(event, event.id).to.not.have.property('changes');
+    }
+  });
+
+  it("reads a list page without the changes and a run's saves, so MongoDB never sends them", async () => {
+    const find: sinon.SinonSpy = sinon.spy(AuditEvent, 'find');
+
+    try {
+      await idsOf();
+
+      expect(find.lastCall.args[1]).to.deep.equal({ changes: 0, saves: 0 });
+    } finally {
+      find.restore();
+    }
+  });
+
+  it('returns one event whole, with the changes the list leaves out', async () => {
+    const { body, statusCode } = await session.testAgent.get(`/v2/audit-logs/${events.wfUpdated._id}`);
+    const event = body.data as IAuditEvent;
+
+    expect(statusCode).to.equal(200);
+    expect(event.changes).to.deep.equal([{ field: 'name', before: 'Payment', after: 'Paid' }]);
+    expect(event.run).to.deep.equal({
+      id: 'run-1',
+      saves: 3,
+      firstSaveAt: at(60).toISOString(),
+      lastSaveAt: at(50).toISOString(),
+    });
+    expect(event).to.deep.include({ id: events.wfUpdated._id, ip: '192.0.2.10', occurredAt: at(50).toISOString() });
   });
 
   it('pages back and forth with the next and previous cursors', async () => {
@@ -314,13 +347,21 @@ describe('Reading the audit log #novu-v2', () => {
     });
   });
 
-  it('puts a merged update where its last save is', async () => {
+  it('keeps a merged update at its first save while its run goes on, and counts its last save as its last change', async () => {
+    const firstPage = (await list('?limit=4')).body as IAuditEventsPage;
+
     await auditEventRepository.update(
       { _id: events.wfUpdated._id, _organizationId: session.organization._id },
-      { $set: { occurredAt: at(1), 'run.lastSaveAt': at(1), 'run.saves': 4 } }
+      { $set: { 'run.lastSaveAt': at(1), 'run.saves': 4 } }
     );
 
-    expect((await idsOf())[0]).to.equal(events.wfUpdated._id);
+    // A client paging on from before the save still finds the row on the next page, and nowhere else.
+    const nextPage = (await list(`?limit=4&cursor=${firstPage.next}`)).body as IAuditEventsPage;
+    expect(nextPage.data.map((event) => event.id)).to.deep.equal(idsFor('wfUpdated'));
+    expect((await idsOf()).at(-1)).to.equal(events.wfUpdated._id);
+
+    const { body } = await session.testAgent.get('/v2/audit-logs/resources/wf-old');
+    expect(body.data.lastChangedAt).to.equal(at(1).toISOString());
   });
 
   it('filters by event, source, actor, environment, IP and time', async () => {
@@ -337,6 +378,83 @@ describe('Reading the audit log #novu-v2', () => {
       idsFor('wfDeleted', 'roleChanged')
     );
     expect(await idsOf(`?sources=${AuditSourceEnum.CLI}&ip=192.0.2.10`)).to.deep.equal([]);
+  });
+
+  describe('organization-wide events', () => {
+    let variableInProduction: AuditEventEntity;
+    let variableWithoutValues: AuditEventEntity;
+
+    beforeEach(async () => {
+      variableInProduction = await seed({
+        action: AuditActionEnum.ENVIRONMENT_VARIABLE_UPDATED,
+        actor: member,
+        source: AuditSourceEnum.DASHBOARD,
+        resource: { type: AuditResourceTypeEnum.ENVIRONMENT_VARIABLE, id: 'var-1', name: 'API_URL' },
+        environmentIds: [productionId],
+        occurredAt: at(25),
+      });
+      variableWithoutValues = await seed({
+        action: AuditActionEnum.ENVIRONMENT_VARIABLE_CREATED,
+        actor: keyCreatedByEmma,
+        source: AuditSourceEnum.API,
+        resource: { type: AuditResourceTypeEnum.ENVIRONMENT_VARIABLE, id: 'var-2', name: 'EMPTY' },
+        occurredAt: at(15),
+      });
+    });
+
+    it('lists only the events that happened in no environment and touched none', async () => {
+      expect(await idsOf('?organizationWide=true')).to.deep.equal([variableWithoutValues._id, events.roleChanged._id]);
+      expect(await idsOf('?organizationWide=false')).to.have.length(7);
+    });
+
+    it('adds them to the chosen environments, which keep their own meaning without it', async () => {
+      expect(await idsOf(`?environmentIds=${productionId}&organizationWide=true`)).to.deep.equal([
+        events.integration._id,
+        variableWithoutValues._id,
+        variableInProduction._id,
+        events.roleChanged._id,
+        events.keyRegenerated._id,
+      ]);
+      expect(await idsOf(`?environmentIds=${productionId}`)).to.deep.equal([
+        events.integration._id,
+        variableInProduction._id,
+        events.keyRegenerated._id,
+      ]);
+    });
+
+    it('lists the actors of organization-wide events for the Actor filter', async () => {
+      const { body } = await session.testAgent.get('/v2/audit-logs/actors?organizationWide=true').expect(200);
+
+      expect((body.data as IAuditActorSummary[]).map((actor) => actor.type)).to.deep.equal([
+        AuditActorTypeEnum.SECRET_KEY,
+        AuditActorTypeEnum.UNKNOWN,
+      ]);
+    });
+
+    it('reads them in order from an index, without an in-memory sort', async () => {
+      const find: sinon.SinonSpy = sinon.spy(AuditEvent, 'find');
+
+      await list(`?environmentIds=${productionId}&organizationWide=true`);
+
+      const explained = JSON.stringify(
+        await AuditEvent.find(find.lastCall.args[0]).sort({ occurredAt: -1, _id: -1 }).limit(51).explain('queryPlanner')
+      );
+      const winningPlan = explained.slice(explained.indexOf('"winningPlan"'), explained.indexOf('"rejectedPlans"'));
+
+      expect(winningPlan).to.include('"stage":"IXSCAN"');
+      expect(winningPlan).not.to.include('"stage":"SORT"');
+    });
+  });
+
+  it('filters by every event of a kind, such as workflow.*, next to single events', async () => {
+    expect(await idsOf('?actions=workflow.*')).to.deep.equal(idsFor('wfDeleted', 'wfUpdated'));
+    // The Integrations group of the Event filter, as the dashboard asks for it.
+    expect(await idsOf('?actions=integration.*&actions=vercel.*')).to.deep.equal(idsFor('integration'));
+    expect(await idsOf(`?actions=workflow.*&actions=${AuditActionEnum.MEMBER_ROLE_CHANGED}`)).to.deep.equal(
+      idsFor('wfDeleted', 'roleChanged', 'wfUpdated')
+    );
+    // A kind is matched by the part of the name before the dot: `workflow.*` isn't `workflow_preferences.*`.
+    expect(await idsOf('?actions=workflow_preferences.*')).to.deep.equal([]);
   });
 
   it('finds the addresses that hold part of one anywhere, and a whole address only exactly', async () => {
@@ -449,6 +567,37 @@ describe('Reading the audit log #novu-v2', () => {
     expect(await idsOf('?resourceId=wf-new')).to.deep.equal(idsFor('wfDeleted'));
     expect(await idsOf('?resourceId=payment-failed')).to.deep.equal(idsFor('wfDeleted', 'wfUpdated'));
     expect(await idsOf('?resourceId=int-1')).to.deep.equal(idsFor('integration'));
+  });
+
+  it('finds an event by a resource it took in, such as a publish by its workflows, without an in-memory sort', async () => {
+    const publish = await seed({
+      _environmentId: productionId,
+      environmentName: 'Production',
+      action: AuditActionEnum.ENVIRONMENT_PUBLISHED,
+      actor: member,
+      source: AuditSourceEnum.DASHBOARD,
+      resource: { type: AuditResourceTypeEnum.ENVIRONMENT, id: productionId, name: 'Production' },
+      relatedResourceIds: ['wf-prod', 'payment-failed', 'layout-prod'],
+      occurredAt: at(3),
+    });
+    const find: sinon.SinonSpy = sinon.spy(AuditEvent, 'find');
+
+    expect(await idsOf('?resourceId=payment-failed')).to.deep.equal([publish._id, ...idsFor('wfDeleted', 'wfUpdated')]);
+
+    const explained = JSON.stringify(
+      await AuditEvent.find(find.lastCall.args[0]).sort({ occurredAt: -1, _id: -1 }).limit(51).explain('queryPlanner')
+    );
+    const winningPlan = explained.slice(explained.indexOf('"winningPlan"'), explained.indexOf('"rejectedPlans"'));
+
+    expect(winningPlan).to.include('"stage":"IXSCAN"');
+    expect(winningPlan).not.to.include('"stage":"SORT"');
+
+    expect(await idsOf('?resourceId=layout-prod')).to.deep.equal([publish._id]);
+    expect(await idsOf('?resourceId=wf-prod')).to.deep.equal([publish._id]);
+    expect(await idsOf('?resourceId=int-1')).to.deep.equal(idsFor('integration'));
+
+    const { body } = await list('?resourceId=payment-failed');
+    expect((body as IAuditEventsPage).data[0]).not.to.have.property('relatedResourceIds');
   });
 
   it("returns one event, and treats another organization's event as missing", async () => {
@@ -704,6 +853,9 @@ describe('Reading the audit log #novu-v2', () => {
 
     for (const query of [
       '?actions=workflow.exploded',
+      '?actions=workflows.*',
+      '?actions=*',
+      '?organizationWide=yes',
       '?ip=not-an-ip',
       '?ip[$ne]=1',
       '?resourceId[$ne]=x',

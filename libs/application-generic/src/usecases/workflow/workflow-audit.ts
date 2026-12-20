@@ -101,6 +101,8 @@ export function workflowAuditView(workflow: WorkflowResponseDto) {
       ...(step.providerOverrides ? { providerOverrides: step.providerOverrides } : {}),
       ...(step.integrationOverrides ? { integrationOverrides: step.integrationOverrides } : {}),
     })),
+    // Steps are compared by id, so the order they run in shows only here: a save that moves a step changes this.
+    stepOrder: workflow.steps.map((step) => step.stepId),
   };
 }
 
@@ -137,6 +139,12 @@ export function workflowEntityAuditView(workflow: StoredWorkflow, options: Workf
       ...storedStepView(step),
       ...(step.stepId && code?.steps.has(step.stepId) ? { code: code.steps.get(step.stepId) } : {}),
     })),
+    // The order the steps run in, by the same key each step is told apart by above.
+    stepOrder: (workflow.steps ?? []).flatMap((step) => {
+      const key = step.stepId || (step._templateId ? String(step._templateId) : undefined);
+
+      return key ? [key] : [];
+    }),
   };
 }
 
@@ -179,14 +187,47 @@ function messageView(template: MessageTemplateEntity) {
   };
 }
 
-/** A save's changes to a workflow; the audit log drops it when nothing but the status changed. */
+/**
+ * A save's changes to a workflow; the audit log drops it when nothing but the status changed. Its details name each
+ * step's type by the key its changes use (`steps.<key>.…`): a step's type never changes, so its changes can't say it.
+ */
 export function workflowUpdatedReport(
   environmentId: string,
   resource: IAuditEventResource,
   before: object,
   after: object
 ): AuditScopedReport {
-  return { action: AuditActionEnum.WORKFLOW_UPDATED, environmentId, resource, before, after };
+  // A step the save removed keeps the type it had.
+  const stepTypes = { ...stepTypesOf(before), ...stepTypesOf(after) };
+
+  return {
+    action: AuditActionEnum.WORKFLOW_UPDATED,
+    environmentId,
+    resource,
+    before,
+    after,
+    ...(Object.keys(stepTypes).length > 0 ? { details: { stepTypes } } : {}),
+  };
+}
+
+/**
+ * Each step's type by the key the audit log gives its changes: the step's id, or its message's id for an older step
+ * without one. The type is the step's own, or its message's in the older API's view.
+ */
+function stepTypesOf(view: object): Record<string, string> {
+  const steps = isRecord(view) ? view.steps : undefined;
+  const types: Record<string, string> = {};
+
+  for (const step of Array.isArray(steps) ? steps.filter(isRecord) : []) {
+    const key = typeof step.stepId === 'string' && step.stepId ? step.stepId : step.id;
+    const type = typeof step.type === 'string' ? step.type : isRecord(step.message) ? step.message.type : undefined;
+
+    if (typeof key === 'string' && key && typeof type === 'string' && type) {
+      types[key] = type;
+    }
+  }
+
+  return types;
 }
 
 /** A save that turned a workflow on or off; nothing when it stayed as it was. */
