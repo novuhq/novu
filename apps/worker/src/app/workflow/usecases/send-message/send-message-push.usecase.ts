@@ -266,7 +266,7 @@ export class SendMessagePush extends SendMessageBase {
       let overrides: Record<string, unknown> = command.overrides[integration.providerId] || {};
       const target = (overrides as { deviceTokens?: string[] }).deviceTokens || deviceTokens;
 
-      await this.sendSelectedIntegrationExecution(command.job, selection);
+      await this.recordSelectedIntegration(command.job, selection);
 
       const isPushUnreadCountEnabled = await this.featureFlagsService.getFlag({
         key: FeatureFlagsKeysEnum.IS_PUSH_UNREAD_COUNT_ENABLED,

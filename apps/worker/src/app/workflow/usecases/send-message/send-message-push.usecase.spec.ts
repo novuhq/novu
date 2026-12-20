@@ -1,4 +1,4 @@
-import { PushFactory } from '@novu/application-generic';
+import { DetailEnum, PushFactory } from '@novu/application-generic';
 import {
   ChannelTypeEnum,
   INTEGRATION_OVERRIDES_OUTPUT_KEY,
@@ -126,12 +126,13 @@ describe('SendMessagePush - provider content overrides', () => {
   function buildUsecase(
     messageRepository = buildMessageRepository(),
     selectIntegrationExecute = sinon.stub().resolves({ integration: fcmIntegration }),
-    sendWebhookExecute = sinon.stub().resolves(undefined)
+    sendWebhookExecute = sinon.stub().resolves(undefined),
+    createExecutionDetails = { execute: sinon.stub().resolves(undefined) }
   ) {
     const usecase = new SendMessagePush(
       {} as never, // subscriberRepository
       messageRepository as never,
-      { execute: sinon.stub().resolves(undefined) } as never, // createExecutionDetails
+      createExecutionDetails as never,
       {} as never, // compileTemplate
       { execute: selectIntegrationExecute } as never, // selectIntegration
       {} as never, // getNovuProviderCredentials
@@ -235,6 +236,24 @@ describe('SendMessagePush - provider content overrides', () => {
     sinon.assert.calledTwice(sendStub);
     expect(sendStub.firstCall.args[0].target).to.deep.equal(['device-token-1']);
     expect(sendStub.secondCall.args[0].target).to.deep.equal(['device-token-2']);
+  });
+
+  it('records FCM on the sent trace when the job snapshot is another push provider', async () => {
+    sinon.stub(PushFactory.prototype, 'getHandler').returns({ send: sinon.stub().resolves({ id: 'fcm_1' }) } as never);
+    const createExecutionDetails = { execute: sinon.stub().resolves(undefined) };
+    const command = buildCommand();
+    command.job.providerId = PushProviderIdEnum.APNS;
+
+    const result = await buildUsecase(undefined, undefined, undefined, createExecutionDetails).execute(command);
+
+    expect(result.status).to.equal(SendMessageStatus.SUCCESS);
+
+    const sentTrace = createExecutionDetails.execute
+      .getCalls()
+      .map((call) => call.args[0])
+      .find((detail) => detail.detail === DetailEnum.MESSAGE_SENT);
+
+    expect(sentTrace?.providerId).to.equal(PushProviderIdEnum.FCM);
   });
 
   it('delivers persisted FCM bridge provider overrides as bridgeProviderData', async () => {

@@ -274,7 +274,7 @@ export class SendMessageTool extends SendMessageBase {
     channelData: ChannelData | undefined,
     matchedConditions?: IntegrationEndpoints['matchedConditions']
   ): Promise<SendMessageResult> {
-    await this.sendSelectedIntegrationExecution(command.job, {
+    await this.recordSelectedIntegration(command.job, {
       integration,
       ...(matchedConditions && { matchedConditions }),
     });
