@@ -1,4 +1,5 @@
 import {
+  AgentIntegrationRepository,
   ConversationActivityRepository,
   ConversationActivitySenderTypeEnum,
   ConversationParticipantTypeEnum,
@@ -37,6 +38,7 @@ const integrationRepository = new IntegrationRepository();
 const conversationRepository = new ConversationRepository();
 const conversationActivityRepository = new ConversationActivityRepository();
 const humanInteractionRepository = new HumanInteractionRepository();
+const agentIntegrationRepository = new AgentIntegrationRepository();
 
 /**
  * Each test starts in Production with Hide on, signed in as the Owner who turned it on. The relay's thread, message
@@ -124,7 +126,13 @@ describe('Human relay under Hide - /human/inbox, /human/interactions, /human/con
       expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     } as never);
 
-    return { contactId, threadId: conversation.identifier, interactionId: interaction.identifier };
+    return {
+      contactId,
+      agentId,
+      integrationId: integration._id,
+      threadId: conversation.identifier,
+      interactionId: interaction.identifier,
+    };
   }
 
   async function get(path: string, query: Record<string, unknown> = {}) {
@@ -185,6 +193,37 @@ describe('Human relay under Hide - /human/inbox, /human/interactions, /human/con
       phone: H,
       data: { role: H },
     });
+  });
+
+  it('gives an Author no invite link and no new invite, as the invite page shows the contact unmasked', async () => {
+    const { contactId, agentId, integrationId } = await seedRelay();
+    // An invite offers the relay's chat apps, so it needs one linked.
+    await agentIntegrationRepository.create({
+      _agentId: agentId,
+      _integrationId: integrationId,
+      _environmentId: session.environment._id,
+      _organizationId: session.organization._id,
+    });
+    const { body: created } = await session.testAgent
+      .post('/v1/human/invites')
+      .send({ subscriberId: contactId })
+      .expect(201);
+    const ownerView = await get('/v1/human/contacts');
+    expect(ownerView.data.find((contact) => contact.id === contactId).invite.url).to.equal(created.data.url);
+
+    await signInAsAuthor(session);
+    const contacts = await get('/v1/human/contacts');
+    const maya = contacts.data.find((contact) => contact.id === contactId);
+    expect(maya.invite.expiresAt).to.equal(created.data.expiresAt);
+    expect(maya.invite).to.not.have.property('url');
+
+    const { body: refused } = await session.testAgent
+      .post('/v1/human/invites')
+      .send({ subscriberId: contactId })
+      .expect(403);
+    expect(refused.message).to.equal(
+      "Invites can't be created while Hide is on for your role. Owners and Admins can create them."
+    );
   });
 
   it('shows an Author each interaction with the question and the answer hidden, the recipients kept', async () => {
