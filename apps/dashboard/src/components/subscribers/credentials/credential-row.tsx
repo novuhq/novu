@@ -19,20 +19,15 @@ import {
   CREDENTIAL_FIELD_BOX_CLASS,
   CREDENTIAL_FIELD_LABEL_CLASS,
   CREDENTIAL_HOVER_ACTIONS_CLASS,
+  getOverviewFieldLabel,
 } from './credential-fields';
 import { CredentialVisibilityToggle } from './credential-visibility-toggle';
+import { HiddenCredentialRow } from './hidden-credential-card';
+import { hasHiddenCredentials } from './hidden-credentials';
 import { maskCredentialValue } from './mask-credential-value';
 import { PushIntegrationCard } from './push-integration-card';
 
 const iconButtonClassName = 'p-0.5 hover:bg-transparent';
-
-function getOverviewFieldLabel(overviewField: OverviewField): string {
-  if (overviewField === 'email') {
-    return 'Email';
-  }
-
-  return 'Phone number';
-}
 
 export type CredentialActions = {
   onSaveItem: (item: ChatCredentialItem, payload: ChannelEndpointPayload) => Promise<boolean>;
@@ -152,6 +147,10 @@ export function CredentialRow({
   autoStartAdding = false,
   onAddCancelled,
 }: CredentialRowProps) {
+  if (hasHiddenCredentials(row)) {
+    return <HiddenCredentialRow row={row} />;
+  }
+
   if (row.kind === 'chatIntegration') {
     return (
       <ChatIntegrationCard

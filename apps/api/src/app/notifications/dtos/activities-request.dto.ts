@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { ChannelTypeEnum, SeverityLevelEnum } from '@novu/shared';
+import { SearchesCustomerData } from '@novu/application-generic';
+import { ChannelTypeEnum, DataClassEnum, SeverityLevelEnum } from '@novu/shared';
 import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { parseQueryList } from '../../shared/utils/parse-query-list';
@@ -43,6 +44,7 @@ export class ActivitiesRequestDto {
   @IsArray()
   @ArrayMaxSize(MAX_FILTER_VALUES, maxFilterValues)
   @IsString({ each: true })
+  @SearchesCustomerData(DataClassEnum.SUBSCRIBER_PROFILE)
   emails?: string[];
 
   @ApiPropertyOptional({
@@ -51,6 +53,7 @@ export class ActivitiesRequestDto {
     description: 'Search term (deprecated)',
   })
   @IsOptional()
+  @SearchesCustomerData(DataClassEnum.SUBSCRIBER_PROFILE)
   search?: string;
 
   @ApiPropertyOptional({

@@ -1,4 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { type RedactionNoteDto, SearchesCustomerData } from '@novu/application-generic';
+import { DataClassEnum } from '@novu/shared';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
@@ -47,6 +49,7 @@ export class InboxViewQueryDto {
   @IsOptional()
   @IsString()
   @MaxLength(INBOX_SEARCH_MAX_LENGTH)
+  @SearchesCustomerData(DataClassEnum.CONVERSATION_CONTENT, DataClassEnum.SUBSCRIBER_PROFILE)
   search?: string;
 
   @ApiPropertyOptional({
@@ -194,6 +197,8 @@ export interface InboxThreadDto {
   /** When the agent last read the thread, or null if it never did. */
   lastReadAt: string | null;
   lastActivityAt: string;
+  /** Present when values were hidden or filtered. */
+  redaction?: RedactionNoteDto;
 }
 
 export interface InboxAttachmentDto {
@@ -288,6 +293,8 @@ export interface GetInboxThreadResponseDto {
   /** More messages lie past this page: older ones, or with `after`, newer ones. */
   hasMore: boolean;
   details: InboxThreadDetailsDto;
+  /** Present when values were hidden or filtered. */
+  redaction?: RedactionNoteDto;
 }
 
 export interface InboxCountsResponseDto {

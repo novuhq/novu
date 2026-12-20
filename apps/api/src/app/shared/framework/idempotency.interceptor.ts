@@ -37,6 +37,8 @@ enum ReqStatusEnum {
 
 const DOCS_LINK = 'https://docs.novu.co/additional-resources/idempotency';
 const ALLOWED_METHODS = ['post', 'patch'];
+/** Callers that are the organization's own client rather than one of its members, so they share one cache scope. */
+const ORGANIZATION_CLIENT_SCHEMES = new Set<string>([ApiAuthSchemeEnum.API_KEY, ApiAuthSchemeEnum.KEYLESS]);
 
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
@@ -153,13 +155,14 @@ export class IdempotencyInterceptor implements NestInterceptor {
     }
     const env = process.env.NODE_ENV;
     /*
-     * An API key is the organization's own client, but Internal tokens act for different members of
-     * the same organization, so one member's key must never replay another member's response.
+     * An API key is the organization's own client, but dashboard sessions, OAuth and Internal tokens act for
+     * different members of the same organization, so one member's key must never replay another member's
+     * response: Hide may mask what one member sees and not another.
      */
     // The `:internal:` tag keeps an API key caller from forging a member's key by prefixing a user id.
-    const scope = isInternalAuthScheme(user.scheme)
-      ? `${user.organizationId}:internal:${user._id}`
-      : user.organizationId;
+    const scope = ORGANIZATION_CLIENT_SCHEMES.has(user.scheme)
+      ? user.organizationId
+      : `${user.organizationId}:internal:${user._id}`;
 
     return `${env}-${scope}-${this.getIdempotencyKey(context)}`;
   }
