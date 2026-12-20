@@ -38,8 +38,8 @@ export class WebhookHandler {
   }
 
   /**
-   * Verify HMAC signature matching the format produced by
-   * `buildNovuSignatureHeader` in libs/application-generic/src/utils/hmac.ts.
+   * Verify the `v1` field of the `novu-signature` header Novu builds with
+   * `signNovuRequest` (`@novu/bridge-signature`).
    *
    * Format: t={timestamp},v1={hmac-hex}[,v1={hmac-hex}...]
    * HMAC input: "{timestamp}.{body}"

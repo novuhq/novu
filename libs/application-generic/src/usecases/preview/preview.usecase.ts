@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { signNovuRequest } from '@novu/bridge-signature';
 import { EnvironmentRepository, EnvironmentVariableRepository } from '@novu/dal';
 import { ContextResolved } from '@novu/framework/internal';
 import { ChannelTypeEnum, EnvironmentSystemVariables, ResourceOriginEnum, StepTypeEnum } from '@novu/shared';
@@ -12,7 +13,6 @@ import { Instrument, InstrumentUsecase } from '../../instrumentation';
 import { ControlValueSanitizerService } from '../../services/control-value-sanitizer.service';
 import { resolveHttpRequestBody, shouldIncludeBody } from '../../services/http-client/http-request.utils';
 import { buildVariables } from '../../utils/build-variables';
-import { buildNovuSignatureHeader } from '../../utils/hmac';
 import { withStitchedProviderOverrides } from '../../utils/provider-overrides';
 import { isStepResolverActive } from '../../utils/step-resolver-control-state';
 import { BuildStepDataUsecase } from '../build-step-data';
@@ -297,9 +297,11 @@ export class PreviewUsecase {
       const body = resolvedOutputs?.body as string | Array<{ key: string; value: string }> | undefined;
       const method = (resolvedOutputs?.method as string) ?? 'GET';
       const bodyRecord = resolveHttpRequestBody(body);
-      const payload = shouldIncludeBody(bodyRecord, method) ? bodyRecord : {};
 
-      return buildNovuSignatureHeader(secretKeys, payload);
+      return await signNovuRequest({
+        secretKeys,
+        request: { method, body: shouldIncludeBody(bodyRecord, method) ? JSON.stringify(bodyRecord) : undefined },
+      });
     } catch {
       return undefined;
     }

@@ -49,6 +49,7 @@
     "@clickhouse/client": "^1.20.0",
     "@google-cloud/storage": "^6.2.3",
     "@launchdarkly/node-server-sdk": "^9.7.3",
+    "@novu/bridge-signature": "workspace:*",
     "@novu/dal": "workspace:*",
     "@novu/framework": "workspace:*",
     "@novu/maily-render": "workspace:*",

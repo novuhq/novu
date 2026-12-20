@@ -36,7 +36,7 @@ export function stubBridgeExecutorWithRealHttp(bridgeExecutor: BridgeExecutorSer
           'content-type': 'application/json',
           [HttpHeaderKeysEnum.NOVU_SIGNATURE]: prepared.signatureHeader,
         },
-        body: prepared.payload,
+        body: prepared.body,
       });
 
       if (response.statusCode < 200 || response.statusCode >= 300) {

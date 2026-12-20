@@ -67,6 +67,27 @@ function normalizeHeaders(headers: Record<string, string | string[] | undefined>
   return Object.fromEntries(Object.entries(headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : (v ?? '')]));
 }
 
+/**
+ * A string body is JSON the caller already serialized, sent as is so signed callers send the exact bytes they signed.
+ * Both paths then label it `application/json`, as they do an object body.
+ */
+function withJsonContentType(headers: HttpRequestOptions['headers'], body: HttpRequestOptions['body']) {
+  const hasContentType = Object.keys(headers ?? {}).some((name) => name.toLowerCase() === 'content-type');
+  if (typeof body !== 'string' || hasContentType) {
+    return headers;
+  }
+
+  return { ...headers, 'content-type': 'application/json' };
+}
+
+function gotBodyOptions(body: HttpRequestOptions['body']): Pick<OptionsOfJSONResponseBody, 'json' | 'body'> {
+  if (body === undefined) {
+    return {};
+  }
+
+  return typeof body === 'string' ? { body } : { json: body };
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
@@ -83,7 +104,6 @@ export class HttpClientService {
     const {
       url,
       method,
-      headers,
       body,
       timeout = 5_000,
       responseType = 'json',
@@ -97,6 +117,7 @@ export class HttpClientService {
       throw new Error('HttpClientService: `ca` cannot be combined with `enforceSsrfProtection`.');
     }
 
+    const headers = withJsonContentType(options.headers, body);
     const retriesLimit = retry?.limit ?? 0;
     const retryStatusCodes = retry?.statusCodes ?? RETRYABLE_HTTP_CODES;
     const retryErrorCodes = retry?.errorCodes ?? RETRYABLE_ERROR_CODES;
@@ -267,7 +288,7 @@ export class HttpClientService {
       headers,
       timeout,
       responseType: 'text',
-      ...(body !== undefined ? { json: body } : {}),
+      ...gotBodyOptions(body),
       retry: retryOptions,
       https: httpsOptions,
     };
@@ -290,7 +311,7 @@ export class HttpClientService {
       headers,
       timeout,
       responseType: 'json',
-      ...(body !== undefined ? { json: body } : {}),
+      ...gotBodyOptions(body),
       retry: retryOptions,
       https: httpsOptions,
     };

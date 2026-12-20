@@ -1,4 +1,5 @@
-import { buildNovuSignatureHeader, readAuditRequestOrigin, runWithAuditRequest } from '@novu/application-generic';
+import { readAuditRequestOrigin, runWithAuditRequest } from '@novu/application-generic';
+import { signNovuRequest } from '@novu/bridge-signature';
 import { agent } from '@novu/framework';
 import { AgentEventEnum, HttpHeaderKeysEnum } from '@novu/framework/internal';
 import { Client, NovuHandler, type ServeHandlerOptions } from '@novu/framework/nest';
@@ -71,6 +72,15 @@ function buildResponse() {
 
 const agentEventQuery = { action: 'agent-event', agentId: 'novu-copilot', event: 'onMessage' };
 
+function signAgentTurn(secretKey: string, body: unknown): Promise<string> {
+  const url = new URL(`http://localhost:3000/v1/bridge/novu?${new URLSearchParams(agentEventQuery)}`);
+
+  return signNovuRequest({
+    secretKeys: secretKey,
+    request: { method: 'POST', url, signedParams: Object.keys(agentEventQuery), body: JSON.stringify(body) },
+  });
+}
+
 function flushBackgroundTurn(): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, 20);
@@ -127,7 +137,7 @@ describe('NovuInternalBridgeClient', () => {
         method: 'POST',
         query: agentEventQuery,
         body,
-        signature: buildNovuSignatureHeader('another-environment-key', body),
+        signature: await signAgentTurn('another-environment-key', body),
       }),
       res as unknown as Response
     );
@@ -146,7 +156,7 @@ describe('NovuInternalBridgeClient', () => {
         method: 'POST',
         query: agentEventQuery,
         body,
-        signature: buildNovuSignatureHeader(SECRET_KEY, body),
+        signature: await signAgentTurn(SECRET_KEY, body),
       }),
       res as unknown as Response
     );
@@ -165,6 +175,7 @@ describe('NovuInternalBridgeClient', () => {
 
     for (const requestOrigin of [{ ip: '198.51.100.7', userAgent: 'Mozilla/5.0' }, undefined]) {
       const body = { ...buildTurnBody(), ...(requestOrigin ? { requestOrigin } : {}) };
+      const signature = await signAgentTurn(SECRET_KEY, body);
 
       await runWithAuditRequest(
         fromTheBridgeCall,
@@ -175,7 +186,7 @@ describe('NovuInternalBridgeClient', () => {
               method: 'POST',
               query: agentEventQuery,
               body,
-              signature: buildNovuSignatureHeader(SECRET_KEY, body),
+              signature,
             }),
             buildResponse() as unknown as Response
           )
@@ -195,7 +206,7 @@ describe('NovuInternalBridgeClient', () => {
         method: 'POST',
         query: agentEventQuery,
         body,
-        signature: buildNovuSignatureHeader(SECRET_KEY, body),
+        signature: await signAgentTurn(SECRET_KEY, body),
       }),
       res as unknown as Response
     );

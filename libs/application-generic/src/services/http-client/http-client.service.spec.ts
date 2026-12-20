@@ -276,3 +276,82 @@ describe('HttpClientService — per-request ca', () => {
     expect((caught as Error).message).to.contain('`ca` cannot be combined with `enforceSsrfProtection`');
   });
 });
+
+describe('HttpClientService — pre-serialized body', () => {
+  // Signed callers hash the exact text they send, so a re-serialized body would break their signature.
+  const SIGNED_BODY = '{ "amount": 1.0, "name": "Ren\\u00e9", "nested": {"b":2,"a":1} }';
+
+  let server: http.Server;
+  let baseUrl: string;
+  let received: { body: string; contentType: string | undefined }[];
+
+  beforeAll(() => {
+    process.env.NOVU_SAFE_OUTBOUND_TEST_ALLOW_IPS = '127.0.0.1';
+  });
+
+  afterAll(() => {
+    if (ORIGINAL_ALLOW === undefined) {
+      delete process.env.NOVU_SAFE_OUTBOUND_TEST_ALLOW_IPS;
+    } else {
+      process.env.NOVU_SAFE_OUTBOUND_TEST_ALLOW_IPS = ORIGINAL_ALLOW;
+    }
+  });
+
+  beforeEach(async () => {
+    received = [];
+    server = http.createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (chunk: Buffer) => chunks.push(chunk));
+      req.on('end', () => {
+        received.push({ body: Buffer.concat(chunks).toString('utf8'), contentType: req.headers['content-type'] });
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end('{}');
+      });
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+    const { port } = server.address() as AddressInfo;
+    baseUrl = `http://127.0.0.1:${port}`;
+  });
+
+  afterEach(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  for (const [path, enforceSsrfProtection] of [
+    ['got', false],
+    ['SSRF-safe', true],
+  ] as const) {
+    for (const responseType of ['json', 'text'] as const) {
+      it(`sends a string body byte for byte as JSON on the ${path} path (${responseType} response)`, async () => {
+        await createService().request({
+          url: baseUrl,
+          method: 'POST',
+          body: SIGNED_BODY,
+          responseType,
+          enforceSsrfProtection,
+        });
+
+        expect(received).to.deep.equal([{ body: SIGNED_BODY, contentType: 'application/json' }]);
+      });
+    }
+
+    it(`keeps a content-type the caller set on the ${path} path`, async () => {
+      await createService().request({
+        url: baseUrl,
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        body: SIGNED_BODY,
+        enforceSsrfProtection,
+      });
+
+      expect(received).to.deep.equal([{ body: SIGNED_BODY, contentType: 'application/json; charset=utf-8' }]);
+    });
+
+    it(`still serializes an object body as JSON on the ${path} path`, async () => {
+      await createService().request({ url: baseUrl, method: 'POST', body: { b: 2, a: 1 }, enforceSsrfProtection });
+
+      expect(received).to.deep.equal([{ body: '{"b":2,"a":1}', contentType: 'application/json' }]);
+    });
+  }
+});
