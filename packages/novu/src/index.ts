@@ -22,12 +22,18 @@ import { CloudRegionEnum } from './commands/dev/enums';
 import { resolveRegionUrls } from './commands/dev/resolve-region-urls';
 import { init } from './commands/init';
 import {
+  type CreateWorkflowOptions,
   describeSavedSession,
   type InitModeOptions,
   readOnboardingSession,
   resolveInitMode,
+  runCreateWorkflow,
+  runSendTest,
+  runStatus,
+  type SendTestOptions,
   savedSessionCredentials,
   setupCommand,
+  setupSubcommand,
 } from './commands/setup';
 import { type SavedCredentialsLookup, stepPublish } from './commands/step';
 import { sync } from './commands/sync';
@@ -472,6 +478,60 @@ program
 
     return await init(options, anonymousId);
   });
+
+const setupGroup = program
+  .command('setup')
+  .description(
+    'Commands a coding agent runs after `novu init --onboarding`: read the setup state, create workflows, send a test'
+  );
+
+/** The setup commands share how they get credentials: a flag, `NOVU_SECRET_KEY`, or the saved sign-in. */
+function setupSubcommandOf(name: string, description: string): Command {
+  return setupGroup
+    .command(name)
+    .description(description)
+    .option(
+      '-s, --secret-key <secret-key>',
+      'The Novu Secret Key. Default: the sign-in `novu init --onboarding` saved',
+      NOVU_SECRET_KEY || ''
+    )
+    .option('-a, --api-url <url>', 'The Novu Cloud API URL', NOVU_API_URL || 'https://api.novu.co');
+}
+
+setupSubcommandOf(
+  'status',
+  'Print the Development environment, the application identifier for <Inbox /> and the existing workflows'
+).action(async (options, command: Command) => {
+  await setupSubcommand(withSavedSession(options, command), runStatus);
+});
+
+setupSubcommandOf('workflow <event>', 'Create one In-app + Email workflow for an app event, for example order-shipped')
+  .option('-n, --name <name>', 'The workflow name. Default: made from the event')
+  .option('--subject <text>', 'The notification subject. Can use {{payload.*}} variables')
+  .option('--body <text>', 'The notification body. Can use {{payload.*}} variables')
+  .action(
+    async (
+      event: string,
+      options: CreateWorkflowOptions & { secretKey?: string; apiUrl?: string },
+      command: Command
+    ) => {
+      await setupSubcommand(withSavedSession(options, command), (deps) => runCreateWorkflow(event, options, deps));
+    }
+  );
+
+setupSubcommandOf('test <workflow>', 'Send one test notification of a workflow to one subscriber')
+  .option('--subscriber-id <id>', 'The subscriber to notify: the id your app gives <Inbox />')
+  .option('--email <email>', 'The email address of the subscriber, for the Email step')
+  .option('--payload <json>', 'The payload as a JSON object')
+  .action(
+    async (
+      workflowId: string,
+      options: SendTestOptions & { secretKey?: string; apiUrl?: string },
+      command: Command
+    ) => {
+      await setupSubcommand(withSavedSession(options, command), (deps) => runSendTest(workflowId, options, deps));
+    }
+  );
 
 const translationsCommand = program.command('translations').description('Manage Novu translations');
 
