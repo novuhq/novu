@@ -326,6 +326,23 @@ describe('ExecuteHttpRequestStep - steps namespace', () => {
     expect(raw.bodyExcerpt).to.contain('"order":{"sku" }');
   });
 
+  it('leaves the excerpt out for a run with sensitive fields, since invalid JSON cannot be filtered', async () => {
+    const { usecase, createExecutionDetails } = buildUsecase({
+      url: 'https://example.com/webhook',
+      method: 'POST',
+      body: '{"order":{"lines":[{"item":{"sku" }}]}}',
+    });
+    const command = buildCommand();
+    command.job.sensitiveFields = ['otp'];
+
+    await usecase.execute(command);
+
+    const raw = JSON.parse(findFailureDetail(createExecutionDetails)?.raw ?? '{}');
+    expect(raw.error).to.contain('Colon expected');
+    expect(raw.hint).to.be.a('string');
+    expect(raw).to.not.have.property('bodyExcerpt');
+  });
+
   it('runs the HTTP step when a workflow.name skip condition matches', async () => {
     const { usecase, httpClientService, createStepConditionEvaluationDetail } = buildUsecase(
       {

@@ -209,6 +209,12 @@ export class ExecuteHttpRequestStep extends SendMessageType {
         typeof compiledBody === 'string' && compiledBody.trim() ? repairJsonString(compiledBody) : compiledBody;
       bodyObject = resolveHttpRequestBody(rawBody);
     } catch (parseError) {
+      const { bodyExcerpt, ...invalidBodyDetail } = buildInvalidJsonBodyDetail(
+        parseError,
+        compiledBody,
+        collectSecretEnvValues(command.compileContext?.env)
+      );
+
       await this.createExecutionDetails.execute(
         CreateExecutionDetailsCommand.create({
           ...CreateExecutionDetailsCommand.getDetailsFromJob(command.job),
@@ -217,8 +223,10 @@ export class ExecuteHttpRequestStep extends SendMessageType {
           status: ExecutionDetailsStatusEnum.FAILED,
           isTest: false,
           isRetry: false,
+          // The excerpt is cut from the rendered body, which can hold the run's sensitive values: invalid JSON can't be
+          // filtered, so a run with sensitive fields keeps only the error and hint.
           raw: JSON.stringify(
-            buildInvalidJsonBodyDetail(parseError, compiledBody, collectSecretEnvValues(command.compileContext?.env))
+            command.job.sensitiveFields?.length ? invalidBodyDetail : { ...invalidBodyDetail, bodyExcerpt }
           ),
         })
       );
