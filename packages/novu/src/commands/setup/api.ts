@@ -51,6 +51,9 @@ export class SetupApiError extends Error {
 
 type Json = Record<string, unknown>;
 
+const WORKFLOW_PAGE_SIZE = 100;
+const MAX_WORKFLOW_PAGES = 50;
+
 export function createSetupApi(credentials: SetupCredentials): SetupApi {
   const client = createNovuAxios({
     apiUrl: credentials.apiUrl,
@@ -89,10 +92,21 @@ export function createSetupApi(credentials: SetupCredentials): SetupApi {
       };
     },
     listWorkflows: async () => {
-      const data = await request('GET', '/v2/workflows?limit=100&offset=0');
-      const workflows = Array.isArray(data.workflows) ? data.workflows : [];
+      const workflows: SetupWorkflow[] = [];
 
-      return workflows.map(toWorkflow);
+      // The API gives one page at a time. Stop at the total it reports, or at a page that adds nothing.
+      for (let page = 0; page < MAX_WORKFLOW_PAGES; page += 1) {
+        const data = await request('GET', `/v2/workflows?limit=${WORKFLOW_PAGE_SIZE}&offset=${workflows.length}`);
+        const items = Array.isArray(data.workflows) ? data.workflows : [];
+        workflows.push(...items.map(toWorkflow));
+
+        const total = typeof data.totalCount === 'number' ? data.totalCount : workflows.length;
+        if (items.length === 0 || workflows.length >= total) {
+          break;
+        }
+      }
+
+      return workflows;
     },
     findWorkflow: async (workflowId) => {
       try {

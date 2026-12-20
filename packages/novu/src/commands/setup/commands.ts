@@ -89,7 +89,8 @@ export async function runSendTest(workflowId: string, options: SendTestOptions, 
   await developmentEnvironment(deps.api);
 
   const result = await call(() => deps.api.trigger({ workflowId, subscriberId, email, payload }));
-  if (!result.acknowledged || result.errors.length > 0 || result.status === 'error') {
+  // Novu acknowledges a trigger it does not run, for example of an inactive workflow, so only `processed` is a send.
+  if (!result.acknowledged || result.errors.length > 0 || result.status !== 'processed') {
     const reason = result.errors.join('; ') || `status ${result.status || 'unknown'}`;
     throw new SetupError(`Novu did not accept the test for ${workflowId}: ${reason}`);
   }

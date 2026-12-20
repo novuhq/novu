@@ -142,6 +142,15 @@ describe('novu setup test', () => {
 
     await expect(runSendTest('missing', { subscriberId: 'user_1' }, deps)).rejects.toThrow('workflow_not_found');
   });
+
+  it('fails when Novu acknowledges the trigger but does not run it', async () => {
+    const { deps, lines } = makeDeps({
+      trigger: async () => ({ acknowledged: true, status: 'trigger_not_active', errors: [] }),
+    });
+
+    await expect(runSendTest('order-shipped', { subscriberId: 'user_1' }, deps)).rejects.toThrow('trigger_not_active');
+    expect(lines).toEqual([]);
+  });
 });
 
 describe('every setup command', () => {
