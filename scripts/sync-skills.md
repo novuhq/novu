@@ -82,9 +82,13 @@ from the release GitHub App (`actions/create-github-app-token`), not
   off. The sync job runs in this environment, and scheduled and
   `repository_dispatch` runs use the default branch (`next`).
 - Environment variable `RELEASE_APP_CLIENT_ID`: the App's Client ID.
-- Environment secret `RELEASE_APP_PRIVATE_KEY`: the App's private key (.pem).
-  Keep both credentials in the environment only, not at the repository
-  level, so jobs outside `release-bot` can't read them.
+- No private key. The job gets the token through workload federation: it
+  exchanges its GitHub Actions OIDC token (`id-token: write`) for an
+  installation token. The App has a workload federation policy that trusts
+  `.github/workflows/sync-skills.yml` in `novuhq/novu` on `next`, for the
+  `schedule`, `workflow_dispatch` and `repository_dispatch` events.
+  `prepare-cloud-release.yaml` and `release-packages.yml` have their own
+  policies (`workflow_dispatch` only, on `next` and on `main`).
 - The App installed on `novuhq/novu` with **Contents** and **Pull requests**
   set to Read and write.
 
