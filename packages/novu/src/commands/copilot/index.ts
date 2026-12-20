@@ -9,7 +9,8 @@ export { type CopilotOptions, runCopilot } from './copilot';
  */
 export async function copilotCommand(
   credentials: Partial<CopilotCredentials>,
-  run: (deps: CopilotCommandDeps) => Promise<void>
+  run: (deps: CopilotCommandDeps) => Promise<void>,
+  givenFlags: CopilotCommandDeps['givenFlags'] = {}
 ): Promise<void> {
   try {
     if (!credentials.secretKey || !credentials.apiUrl) {
@@ -19,6 +20,7 @@ export async function copilotCommand(
     await run({
       api: createCopilotApi({ secretKey: credentials.secretKey, apiUrl: credentials.apiUrl }),
       apiUrl: credentials.apiUrl,
+      givenFlags,
       print: (line) => console.log(line),
     });
   } catch (error) {

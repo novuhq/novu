@@ -167,6 +167,26 @@ describe('runCopilot', () => {
     expect(failure.message).toContain('https://api.example.test did not accept the secret key');
   });
 
+  it('repeats the API address and asks for the same key in the next command when they were given as flags', async () => {
+    const { lines, deps } = setup({
+      findWorkflow: vi.fn(async () => ({ ...WORKFLOW, payload: [], payloadExample: undefined })),
+    });
+
+    await runCopilot(
+      'Tell the customer their order shipped',
+      {},
+      {
+        ...deps,
+        givenFlags: { apiUrl: true, secretKey: true },
+      }
+    );
+
+    const next = lines[lines.length - 1];
+    expect(next).toBe(
+      'Next: send a test with `npx novu setup test order-shipped --subscriber-id <id> --api-url https://api.example.test --secret-key <the same key>`.'
+    );
+  });
+
   it('asks for a payload without making one up when the API gives no example', async () => {
     const { lines, deps } = setup({ findWorkflow: vi.fn(async () => ({ ...WORKFLOW, payloadExample: undefined })) });
 

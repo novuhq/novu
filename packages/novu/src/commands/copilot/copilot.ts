@@ -5,6 +5,11 @@ export type CopilotCommandDeps = {
   api: CopilotApi;
   /** Where the API is, for messages only. */
   apiUrl: string;
+  /**
+   * The connection flags the caller gave on the command line. The next command it is told to run needs the same ones,
+   * or it signs in again by its own rules and may reach another workspace.
+   */
+  givenFlags?: { apiUrl?: boolean; secretKey?: boolean };
   /** One line at a time, written for an agent to read. The secret key never goes through here. */
   print: (line: string) => void;
 };
@@ -85,14 +90,15 @@ export async function runCopilot(request: string, options: CopilotOptions, deps:
     );
   }
 
-  printWorkflow(workflow, { changed: turn.tools.length > 0, created: !existing }, deps.print);
+  printWorkflow(workflow, { changed: turn.tools.length > 0, created: !existing }, deps);
 }
 
 function printWorkflow(
   workflow: CopilotWorkflow,
   outcome: { changed: boolean; created: boolean },
-  print: (line: string) => void
+  deps: CopilotCommandDeps
 ): void {
+  const { print } = deps;
   const verb = outcome.created ? 'Created' : outcome.changed ? 'Changed' : 'Did not change';
   print(`${verb} workflow ${workflow.workflowId} (${workflow.name}).`);
 
@@ -108,8 +114,16 @@ function printWorkflow(
 
   print(`Trigger identifier: ${workflow.workflowId}`);
   print(
-    `Next: send a test with \`npx novu setup test ${workflow.workflowId} --subscriber-id <id>${payloadFlag(workflow)}\`.`
+    `Next: send a test with \`npx novu setup test ${workflow.workflowId} --subscriber-id <id>${payloadFlag(workflow)}${connectionFlags(deps)}\`.`
   );
+}
+
+/** The API address is repeated as given. The key is never printed: the agent is told to pass the one it used. */
+function connectionFlags(deps: CopilotCommandDeps): string {
+  const apiUrl = deps.givenFlags?.apiUrl ? ` --api-url ${deps.apiUrl}` : '';
+  const secretKey = deps.givenFlags?.secretKey ? ' --secret-key <the same key>' : '';
+
+  return `${apiUrl}${secretKey}`;
 }
 
 /** Changes the Copilot made before a tool failed stay in the workflow, so the agent is told to look. */

@@ -555,7 +555,10 @@ Examples:
   )
   .action(
     async (request: string, options: CopilotOptions & { secretKey?: string; apiUrl?: string }, command: Command) => {
-      await copilotCommand(withSavedSession(options, command), (deps) => runCopilot(request, options, deps));
+      await copilotCommand(withSavedSession(options, command), (deps) => runCopilot(request, options, deps), {
+        apiUrl: command.getOptionValueSource('apiUrl') === 'cli',
+        secretKey: command.getOptionValueSource('secretKey') === 'cli',
+      });
     }
   );
 
