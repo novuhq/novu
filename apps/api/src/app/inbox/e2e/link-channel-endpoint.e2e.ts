@@ -121,7 +121,7 @@ describe('Inbox - link channel endpoint - POST /v1/inbox/channel-endpoints/link 
       .send({
         integrationIdentifier,
         context: { key: 'value2' },
-        contextHash: 'unused-when-session-validated',
+        contextHash: 'caller-context-hash',
       });
 
     expect(response.status).to.equal(200);
@@ -129,8 +129,8 @@ describe('Inbox - link channel endpoint - POST /v1/inbox/channel-endpoints/link 
     const command = issueTelegramSubscriberLinkStub.firstCall.args[0];
     expect(command.contextKeys).to.deep.equal(sessionContextKeys);
     expect(command.context).to.deep.equal({ key: 'value2' });
-    expect(command.contextHash).to.equal('unused-when-session-validated');
-    expect(command.isContextValidated).to.equal(true);
+    expect(command.contextHash).to.equal('caller-context-hash');
+    expect(command.isContextValidated).to.equal(false);
   });
 
   it('rejects non-Telegram providers with 400', async () => {

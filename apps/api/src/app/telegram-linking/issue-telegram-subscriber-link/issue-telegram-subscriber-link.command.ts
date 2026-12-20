@@ -39,7 +39,7 @@ export class IssueTelegramSubscriberLinkCommand extends EnvironmentCommand {
   contextHash?: string;
 
   /**
-   * True when the subscriber session JWT already carries HMAC-verified contextKeys.
+   * True for subscriber-token sessions, whose contextKeys were signed into the token.
    */
   @IsOptional()
   @IsBoolean()

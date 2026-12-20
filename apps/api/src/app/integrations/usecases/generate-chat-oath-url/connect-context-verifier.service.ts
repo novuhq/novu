@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { EnvironmentRepository, IntegrationEntity } from '@novu/dal';
 import { ContextPayload } from '@novu/shared';
 import { ApiKeyRevocationService } from '../../../auth/api-key-revocation/api-key-revocation.service';
+import { haveSameKeys, resolveCallerContextKeys } from '../../../channel-connections/usecases/channel-connection.utils';
 import { validateContextHmacEncryption } from '../../../inbox/utils/encryption';
 
 /**
@@ -15,9 +16,11 @@ import { validateContextHmacEncryption } from '../../../inbox/utils/encryption';
  * OAuth flow.
  *
  * Trust is skipped in two cases: the integration does not have HMAC enabled
- * (regular integrations keep working without a signature), or the session
- * already HMAC-verified an equivalent context (`isContextValidated`), so
- * re-verification would be redundant.
+ * (regular integrations keep working without a signature), or the caller is a
+ * subscriber-token session whose context was signed into the token
+ * (`isContextValidated`). Any other caller that carries `contextKeys` must sign
+ * exactly that context, because the issued state binds `contextKeys` over the
+ * raw `context`.
  */
 @Injectable()
 export class ConnectContextVerifier {
@@ -29,18 +32,18 @@ export class ConnectContextVerifier {
   async verify(params: {
     integration: IntegrationEntity;
     context?: ContextPayload;
+    contextKeys?: string[];
     contextHash?: string;
     isContextValidated?: boolean;
   }): Promise<void> {
-    const { integration, context, contextHash, isContextValidated } = params;
+    const { integration, context, contextKeys, contextHash, isContextValidated } = params;
 
     if (!integration.credentials?.hmac) {
       return;
     }
 
-    // The Inbox session already HMAC-verified this context against its own
-    // environment; the same authenticated session is making this call, so trust
-    // it rather than demanding a second signature.
+    // A subscriber token carries a context its backend signed; the same session is
+    // making this call, so trust it rather than demanding a second signature.
     if (isContextValidated) {
       return;
     }
@@ -57,6 +60,10 @@ export class ConnectContextVerifier {
 
     // Throws BadRequestException on mismatch; rotation-safe + timing-safe.
     validateContextHmacEncryption({ apiKeys, context, contextHash });
+
+    if (contextKeys?.length && !haveSameKeys(resolveCallerContextKeys({ context }), contextKeys)) {
+      throw new BadRequestException('The signed context does not match the session context.');
+    }
   }
 
   private async getSigningKeys(integration: IntegrationEntity): Promise<string[]> {

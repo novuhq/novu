@@ -26,6 +26,7 @@ export class GenerateLinkUserOauthUrl {
     await this.connectContextVerifier.verify({
       integration,
       context: command.context,
+      contextKeys: command.contextKeys,
       contextHash: command.contextHash,
       isContextValidated: command.isContextValidated,
     });

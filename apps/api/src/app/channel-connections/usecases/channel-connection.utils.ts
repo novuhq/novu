@@ -164,7 +164,7 @@ export function resolveCallerContextKeys(caller: { context?: ContextPayload; con
   });
 }
 
-function haveSameKeys(left: string[], right: string[]): boolean {
+export function haveSameKeys(left: string[], right: string[]): boolean {
   const rightKeys = new Set(right);
 
   return left.length === rightKeys.size && left.every((key) => rightKeys.has(key));

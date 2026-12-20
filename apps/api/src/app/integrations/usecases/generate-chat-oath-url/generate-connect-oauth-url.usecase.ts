@@ -31,6 +31,7 @@ export class GenerateConnectOauthUrl {
     await this.connectContextVerifier.verify({
       integration,
       context: command.context,
+      contextKeys: command.contextKeys,
       contextHash: command.contextHash,
       isContextValidated: command.isContextValidated,
     });
