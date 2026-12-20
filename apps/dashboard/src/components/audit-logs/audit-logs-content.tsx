@@ -1,10 +1,12 @@
 import type { IAuditEventSummary, IAuditEventsPage } from '@novu/shared';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RiWebhookLine } from 'react-icons/ri';
 import { useNavigate } from 'react-router-dom';
 import type { AuditEventsQuery } from '@/api/audit-logs';
 import { Button } from '@/components/primitives/button';
 import { Skeleton } from '@/components/primitives/skeleton';
+import { ToastIcon } from '@/components/primitives/sonner';
+import { showToast } from '@/components/primitives/sonner-helpers';
 import { IS_CLOUD } from '@/config';
 import { useAuth } from '@/context/auth/hooks';
 import { useEnvironment } from '@/context/environment/hooks';
@@ -12,6 +14,7 @@ import { useAuditLogsGate } from '@/hooks/use-audit-logs-gate';
 import {
   AUDIT_LOG_PAGE_SIZES,
   type AuditLogFilters,
+  environmentQueryOf,
   isNarrowedBy,
   useAuditLogsUrlState,
 } from '@/hooks/use-audit-logs-url-state';
@@ -26,11 +29,20 @@ import { AuditEventDrawer } from './audit-event-drawer';
 import { answersEventId } from './audit-event-saves-view';
 import { parseAuditActorFilterValue } from './audit-log-format';
 import { AuditLogsFilters } from './audit-logs-filters';
-import { isIpSearch, listEndLabelOf, listStateOf, pageCursorsOf } from './audit-logs-list-state';
+import {
+  isIpSearch,
+  type ListState,
+  listEndLabelOf,
+  listStateOf,
+  pageCursorsOf,
+  removedFromLinkNoteOf,
+} from './audit-logs-list-state';
 import { AuditLogsPagination } from './audit-logs-pagination';
 import {
   AuditLogsEmptyState,
   AuditLogsErrorState,
+  AuditLogsInvalidFilterState,
+  AuditLogsInvalidIpState,
   AuditLogsListEnd,
   AuditLogsNoAccessState,
   AuditLogsNoMatchState,
@@ -96,7 +108,7 @@ function useAuditLogQuery(urlState: ReturnType<typeof useAuditLogsUrlState>) {
       limit,
       cursor,
       ...occurredRange,
-      environmentIds: filters.environmentId ? [filters.environmentId] : undefined,
+      ...environmentQueryOf(filters.environments),
       actions: filters.actions.length ? filters.actions : undefined,
       sources: filters.sources.length ? filters.sources : undefined,
       resourceId: resourceId || undefined,
@@ -129,6 +141,28 @@ function useShownFilters(filters: AuditLogFilters, isShowingLastPage: boolean): 
   }
 
   return isShowingLastPage ? shown : filters;
+}
+
+/** One note at a time: a link fixed twice, as React's strict mode runs effects twice, updates the note it showed. */
+const REMOVED_FROM_LINK_TOAST_ID = 'audit-logs-removed-from-link';
+
+/** Says which of a link's event names were dropped, since the log doesn't know them, such as a renamed event. */
+function useRemovedFromLinkNote(removedEvents: string[]) {
+  useEffect(() => {
+    if (removedEvents.length === 0) {
+      return;
+    }
+
+    showToast({
+      children: () => (
+        <>
+          <ToastIcon variant="info" />
+          <span className="text-sm">{removedFromLinkNoteOf(removedEvents)}</span>
+        </>
+      ),
+      options: { id: REMOVED_FROM_LINK_TOAST_ID },
+    });
+  }, [removedEvents]);
 }
 
 /**
@@ -178,7 +212,10 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
     error,
     isEmpty: !isLoading && events.length === 0,
     isNarrowed: isShownNarrowed || Boolean(cursor),
+    isIpInvalid: isIpUnsearchable,
   });
+
+  useRemovedFromLinkNote(urlState.removedFromLink);
   const rangePhrase = timeRangePhraseOf(shownFilters);
   const isLongestRange = shownFilters.dateRange === LONGEST_AUDIT_LOG_DATE_RANGE;
 
@@ -210,10 +247,14 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
       </div>
 
       <div key={state} className={cn('flex min-h-0 flex-1 flex-col', VIEW_FADE_IN)}>
-        {state === 'error' && <AuditLogsErrorState onRetry={() => refetch()} />}
-        {state === 'empty' && (
-          <AuditLogsEmptyState
+        {state !== 'list' && (
+          <AuditLogsStateView
+            state={state}
             rangePhrase={rangePhrase}
+            tag={shownFilters.actions[0]}
+            ip={filters.ip}
+            onRetry={() => refetch()}
+            onClear={clearFilters}
             onShowLongest={
               isLongestRange
                 ? undefined
@@ -221,7 +262,6 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
             }
           />
         )}
-        {state === 'no-match' && <AuditLogsNoMatchState tag={shownFilters.actions[0]} onClear={clearFilters} />}
         {state === 'list' && (
           <div className="flex min-h-0 flex-col gap-2">
             <div
@@ -267,6 +307,42 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
       />
     </div>
   );
+}
+
+/** What the page shows in place of the rows: why there are none, or why they couldn't be read, and what to do. */
+function AuditLogsStateView({
+  state,
+  rangePhrase,
+  tag,
+  ip,
+  onRetry,
+  onClear,
+  onShowLongest,
+}: {
+  state: ListState;
+  rangePhrase: string;
+  /** The first Event filter, which the no-match illustration shows. */
+  tag?: string;
+  ip: string;
+  onRetry: () => void;
+  onClear: () => void;
+  /** Widens the range to everything the log keeps; not offered at that range already. */
+  onShowLongest?: () => void;
+}) {
+  switch (state) {
+    case 'error':
+      return <AuditLogsErrorState onRetry={onRetry} />;
+    case 'empty':
+      return <AuditLogsEmptyState rangePhrase={rangePhrase} onShowLongest={onShowLongest} />;
+    case 'no-match':
+      return <AuditLogsNoMatchState tag={tag} onClear={onClear} />;
+    case 'invalid-filter':
+      return <AuditLogsInvalidFilterState onClear={onClear} />;
+    case 'invalid-ip':
+      return <AuditLogsInvalidIpState ip={ip} onClear={onClear} />;
+    default:
+      return null;
+  }
 }
 
 function AuditLogsFooter({

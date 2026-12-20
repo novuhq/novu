@@ -1,4 +1,5 @@
 import {
+  AUDIT_EVENT_RETENTION_MONTHS,
   AuditActorTypeEnum,
   AuditResourceTypeEnum,
   type IAuditEvent,
@@ -22,7 +23,7 @@ import { drawerStateOf } from './audit-event-drawer-state';
 import { AuditEventPayload, CopyPayloadButton } from './audit-event-payload';
 import { AuditEventSaves } from './audit-event-saves';
 import { auditSavesViewOf } from './audit-event-saves-view';
-import { ActorAvatar, ResourceIcon } from './audit-log-cells';
+import { ActorAvatar, OrganizationIcon, ResourceIcon } from './audit-log-cells';
 import {
   auditActorInSentence,
   auditResourceName,
@@ -36,6 +37,7 @@ import {
   formatAuditSourceDetail,
   isChangeLabelDetail,
   isMergedUpdate,
+  isOrganizationWide,
   previousPrimaryOf,
   RESOURCE_DETAILS,
   summarizeUserAgent,
@@ -133,7 +135,15 @@ export function AuditEventDrawer({
           {event && <AuditEventDetail event={event} environments={environments} />}
           {state === 'loading' && <AuditEventDetailSkeleton />}
           {state === 'missing' && (
-            <p className="text-paragraph-xs text-text-soft">This event is no longer in the audit log.</p>
+            <div className="flex flex-col items-start gap-1">
+              <p className="text-label-sm text-text-strong">Event not found</p>
+              <p className="text-paragraph-xs text-text-soft">
+                The link may be wrong, or the event is older than {AUDIT_EVENT_RETENTION_MONTHS} months.
+              </p>
+              <Button variant="secondary" mode="outline" size="2xs" className="mt-1" onClick={onClose}>
+                Close
+              </Button>
+            </div>
           )}
           {state === 'error' && (
             <div className="flex flex-col items-start gap-2" role="alert">
@@ -186,6 +196,13 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
                 <span>·</span>
                 <EnvironmentBranchIcon size="xs" mode="ghost" environment={environment} />
                 <span className="text-feature">{environment.name}</span>
+              </>
+            )}
+            {isOrganizationWide(event) && (
+              <>
+                <span>·</span>
+                <OrganizationIcon size="xs" />
+                <span>Organization</span>
               </>
             )}
           </div>

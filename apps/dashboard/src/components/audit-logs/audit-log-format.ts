@@ -104,7 +104,7 @@ export function formatAuditRole(role: string): string {
  * the ones that belong to no environment, such as members, sign-ins and billing.
  */
 export function formatAuditRecordedOn(event: Pick<IAuditEvent, 'environment'>): string {
-  return event.environment ? 'All environments' : 'Organization';
+  return event.environment ? 'Each environment' : 'Organization';
 }
 
 const RESOURCE_TYPE_LABELS: Record<AuditResourceTypeEnum, string> = {
@@ -182,6 +182,14 @@ export function touchedEnvironmentsOf(
         typeof name === 'string' && name ? name : (environments.find((candidate) => candidate._id === id)?.name ?? id),
     };
   });
+}
+
+/**
+ * Whether an event belongs to the organization only: it happened in no environment and touched none, such as a member
+ * invited or a plan changed. The Scope filter's Organization choice finds these.
+ */
+export function isOrganizationWide(event: Pick<IAuditEvent, 'environment' | 'environmentIds'>): boolean {
+  return !event.environment && (event.environmentIds ?? []).length === 0;
 }
 
 /**

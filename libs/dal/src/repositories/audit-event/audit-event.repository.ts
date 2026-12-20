@@ -18,6 +18,11 @@ import { AuditEvent } from './audit-event.schema';
 /** What the audit log can be narrowed to. Every list is a match on any of its values; empty lists match all. */
 export type AuditEventFilters = {
   environmentIds?: string[];
+  /**
+   * Also organization-wide events: those that happened in no environment and touched none, such as members, roles,
+   * organization settings and billing. Alone, only those; with `environmentIds`, those environments' events and these.
+   */
+  organizationWide?: boolean;
   actions?: AuditActionEnum[];
   sources?: AuditSourceEnum[];
   actorIds?: string[];
@@ -249,6 +254,8 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
   async findActors(params: {
     organizationId: string;
     environmentIds?: string[];
+    /** Also the actors of organization-wide events, as the list's `organizationWide` filter reads them. */
+    organizationWide?: boolean;
     occurredGte?: Date;
     occurredLte?: Date;
     limit: number;
@@ -256,9 +263,13 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
     // Aggregations aren't cast by Mongoose, so ids are matched as ObjectIds here.
     const match: Record<string, unknown> = { _organizationId: this.convertStringToObjectId(params.organizationId) };
 
-    if (params.environmentIds?.length) {
-      const environmentIds = params.environmentIds.map((id) => this.convertStringToObjectId(id));
-      match.$or = [{ _environmentId: { $in: environmentIds } }, { environmentIds: { $in: environmentIds } }];
+    const environmentAlternatives = environmentMatchesOf(
+      params.environmentIds?.map((id) => this.convertStringToObjectId(id)),
+      params.organizationWide
+    );
+
+    if (environmentAlternatives.length > 0) {
+      match.$or = environmentAlternatives;
     }
 
     if (params.occurredGte || params.occurredLte) {
@@ -298,12 +309,10 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
     // Filters that match either of two fields; each becomes one `$or`, and several are combined with `$and`.
     const alternatives: FilterQuery<AuditEventDBModel>[][] = [];
 
-    if (filters.environmentIds?.length) {
-      // An organization-wide change is found by the environments it touched too.
-      alternatives.push([
-        { _environmentId: { $in: filters.environmentIds } },
-        { environmentIds: { $in: filters.environmentIds } },
-      ]);
+    const environmentAlternatives = environmentMatchesOf(filters.environmentIds, filters.organizationWide);
+
+    if (environmentAlternatives.length > 0) {
+      alternatives.push(environmentAlternatives);
     }
 
     if (filters.actions?.length) {
@@ -401,6 +410,29 @@ function withTimeBound(
   const bound = towardsNewer ? { $gte: occurredAt } : { $lte: occurredAt };
 
   return { ...query, $and: [...(query.$and ?? []), { occurredAt: bound }] };
+}
+
+/**
+ * What the Environment filter matches: an event that happened in one of the environments, an organization-wide change
+ * that touched one of them, such as a variable's value there, and when asked, organization-wide events that happened
+ * in no environment and touched none. Each is a branch of one `$or`, read through its own index. Empty matches all.
+ */
+function environmentMatchesOf<TId>(
+  environmentIds: TId[] | undefined,
+  organizationWide: boolean | undefined
+): FilterQuery<AuditEventDBModel>[] {
+  const matches: FilterQuery<AuditEventDBModel>[] = [];
+
+  if (environmentIds?.length) {
+    matches.push({ _environmentId: { $in: environmentIds } }, { environmentIds: { $in: environmentIds } });
+  }
+
+  if (organizationWide) {
+    // `null` matches a field that isn't there: organization-wide events have no environment and touch none.
+    matches.push({ _environmentId: null, environmentIds: null });
+  }
+
+  return matches;
 }
 
 function withoutEmpty<T extends Record<string, unknown>>(value: T): T {
