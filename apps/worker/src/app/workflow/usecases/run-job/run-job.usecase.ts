@@ -48,7 +48,7 @@ import { setUser } from '@sentry/node';
 import { differenceInMilliseconds } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
 import { PlatformException, shouldHaltOnStepFailure } from '../../../shared/utils';
-import { AddJob } from '../add-job';
+import { AddJob, mayHaveEndedRun } from '../add-job';
 import { PartialNotificationEntity } from '../add-job/add-job.command';
 import { CancelPendingSteps } from '../cancel-pending-steps';
 import { ExecuteBridgeJob, ExecuteBridgeJobCommand } from '../execute-bridge-job';
@@ -700,7 +700,7 @@ export class RunJob {
         if (addJobResult.workflowStatus === WorkflowRunStatusEnum.ERROR) {
           // AddJob failed the next step and nothing queues the steps after it, so the chain ends here.
           await this.endChainAfterFailedStep(job, nextJob, notification);
-        } else if (this.hasThrottleEndedRun(nextJob, addJobResult)) {
+        } else if (mayHaveEndedRun(addJobResult)) {
           await this.filterSensitiveFieldsAtRunEnd(job, notification);
         }
       } catch (error: unknown) {
@@ -823,17 +823,6 @@ export class RunJob {
     await this.cancelPendingSteps.execute(failedJob, 'Failed to cancel pending jobs after next job failure');
     await this.deleteChainAttachments(job, notification);
     await this.filterSensitiveFieldsAtRunEnd(job, notification);
-  }
-
-  /**
-   * A throttle that reports completed skipped the steps after it, so the run is over. A digest that reports completed
-   * doesn't end the run: a merged one ends with its owner's, a skipped one queued the step after it.
-   */
-  private hasThrottleEndedRun(
-    nextJob: JobEntity,
-    { workflowStatus }: Pick<Awaited<ReturnType<AddJob['execute']>>, 'workflowStatus'>
-  ): boolean {
-    return workflowStatus === WorkflowRunStatusEnum.COMPLETED && nextJob.type === StepTypeEnum.THROTTLE;
   }
 
   private assignLogger(job: JobEntity) {

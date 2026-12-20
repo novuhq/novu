@@ -732,20 +732,35 @@ describe('RunJob - sensitive fields', () => {
       });
     });
 
-    for (const deliveryLifecycleStatus of [DeliveryLifecycleStatusEnum.MERGED, DeliveryLifecycleStatusEnum.SKIPPED]) {
-      it(`waits when the digest is ${deliveryLifecycleStatus}: its owner or the next step still runs`, async () => {
-        usecase.jobRepository.claimNextChildAsQueued.resolves(
-          buildJob({ _id: 'digest-job-id', type: StepTypeEnum.DIGEST })
-        );
-        usecase.addJobUsecase.execute.resolves({
-          workflowStatus: WorkflowRunStatusEnum.COMPLETED,
-          deliveryLifecycleStatus,
-        });
-
-        await usecase.tryQueueNextJobs(triggerJob, notification);
-
-        sinon.assert.notCalled(usecase.filterRunIfDone.execute);
+    it('waits when the digest is merged: its owner still runs', async () => {
+      usecase.jobRepository.claimNextChildAsQueued.resolves(
+        buildJob({ _id: 'digest-job-id', type: StepTypeEnum.DIGEST })
+      );
+      usecase.addJobUsecase.execute.resolves({
+        workflowStatus: WorkflowRunStatusEnum.COMPLETED,
+        deliveryLifecycleStatus: DeliveryLifecycleStatusEnum.MERGED,
       });
-    }
+
+      await usecase.tryQueueNextJobs(triggerJob, notification);
+
+      sinon.assert.notCalled(usecase.filterRunIfDone.execute);
+    });
+
+    it('asks the run filter when the digest is skipped: no step may be left after it', async () => {
+      usecase.jobRepository.claimNextChildAsQueued.resolves(
+        buildJob({ _id: 'digest-job-id', type: StepTypeEnum.DIGEST })
+      );
+      usecase.addJobUsecase.execute.resolves({
+        workflowStatus: WorkflowRunStatusEnum.COMPLETED,
+        deliveryLifecycleStatus: DeliveryLifecycleStatusEnum.SKIPPED,
+      });
+
+      await usecase.tryQueueNextJobs(triggerJob, notification);
+
+      sinon.assert.calledOnceWithExactly(usecase.filterRunIfDone.execute, {
+        ...RUN,
+        sensitiveFields: SENSITIVE_FIELDS,
+      });
+    });
   });
 });
