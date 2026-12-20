@@ -35,6 +35,7 @@ export * from './repositories/message-template';
 export * from './repositories/notification';
 export * from './repositories/notification-group';
 export * from './repositories/notification-template';
+export * from './repositories/novu-integration-usage';
 export * from './repositories/organization';
 export * from './repositories/preferences';
 export * from './repositories/projection.types';
