@@ -142,6 +142,38 @@ describe('Feed and message redactors', () => {
     expect(contentOnly.cta.data).to.deep.equal({ url: H });
   });
 
+  it('hides a provider error while Message content is hidden, as it can quote the request, and else its addresses', () => {
+    // A failed provider request as the worker stores it: the error with the request body it sent.
+    const requestError = JSON.stringify({
+      message: 'Request failed with status code 400 for ada@example.com',
+      config: { data: '{"text":"Your code is 424242"}' },
+    });
+    const withError = (errorText: string) =>
+      Object.assign(new MessageResponseDto(), { _id: 'message-1', channel: ChannelTypeEnum.CHAT, errorText });
+
+    const contentOnly = MessageResponseDtoRedactor.redact(
+      withError(requestError),
+      hiding({ payload: 'off', messageContent: true, subscriber: false })
+    );
+    expect(JSON.parse(contentOnly.errorText ?? '')).to.deep.equal({ message: H, config: { data: H } });
+    expect(contentOnly.redaction?.wholeBlocks).to.deep.equal(['errorText']);
+    expect(
+      MessageResponseDtoRedactor.redact(
+        withError('Your code is 424242 was rejected'),
+        hiding({ payload: 'off', messageContent: true, subscriber: false })
+      ).errorText
+    ).to.equal(H);
+
+    const subscriberOnly = MessageResponseDtoRedactor.redact(
+      withError(requestError),
+      hiding({ payload: 'off', messageContent: false, subscriber: true })
+    );
+    expect(JSON.parse(subscriberOnly.errorText ?? '')).to.deep.equal({
+      message: `Request failed with status code 400 for ${H}`,
+      config: { data: '{"text":"Your code is 424242"}' },
+    });
+  });
+
   it('hides only what Payloads covers in a stored message, keeping the fields its DTO leaves out', () => {
     const stored = Object.assign(new MessageResponseDto(), {
       _id: 'message-1',

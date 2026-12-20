@@ -1,6 +1,7 @@
 import {
   arrayOf,
   defineRedactor,
+  type FieldRule,
   listOf,
   maskContactDetails,
   type SubscriberResponseDto,
@@ -104,6 +105,16 @@ export const MessageCtaRedactor = defineRedactor<MessageCTA>(
   'MessageCTA'
 );
 
+/**
+ * A provider error can be the whole failed request, such as Slack's with the message text in `config.data`, so like a
+ * step's raw data it's hidden while Message content is; otherwise only the addresses it quotes hide.
+ */
+const providerErrorText: FieldRule<string | undefined, unknown> = when<string | undefined, unknown>(
+  (_text, _message, policy) => policy.modes[DataClassEnum.MESSAGE_CONTENT] !== 'visible',
+  { block: DataClassEnum.MESSAGE_CONTENT, json: true },
+  maskContactDetails
+);
+
 export const MessageResponseDtoRedactor = defineRedactor<MessageResponseDto, StoredMessageFields>(
   {
     _id: 'visible',
@@ -149,7 +160,7 @@ export const MessageResponseDtoRedactor = defineRedactor<MessageResponseDto, Sto
     seen: 'visible',
     status: 'visible',
     errorId: 'visible',
-    errorText: maskContactDetails,
+    errorText: providerErrorText,
     contextKeys: 'visible',
     subject: DataClassEnum.MESSAGE_CONTENT,
     title: DataClassEnum.MESSAGE_CONTENT,
