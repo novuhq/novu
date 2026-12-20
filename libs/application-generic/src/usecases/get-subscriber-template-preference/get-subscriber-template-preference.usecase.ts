@@ -117,7 +117,7 @@ export class GetSubscriberTemplatePreference {
     );
     const subscriberPreferenceType = subscriberWorkflowPreference.type;
     const critical = subscriberWorkflowPreference.preferences?.all?.readOnly;
-    const enabled = true;
+    const enabled = GetPreferences.isWorkflowEnabledForSubscriber(subscriberWorkflowPreference);
 
     return {
       channels: subscriberWorkflowChannels,

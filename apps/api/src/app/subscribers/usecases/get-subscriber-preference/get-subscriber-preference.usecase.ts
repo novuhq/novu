@@ -187,7 +187,7 @@ export class GetSubscriberPreference {
         const preference: ISubscriberPreferenceResponse = {
           preference: {
             channels,
-            enabled: true,
+            enabled: GetPreferences.isWorkflowEnabledForSubscriber(merged),
             overrides,
             ...(preferences.subscriberWorkflowPreference?.updatedAt && {
               updatedAt: preferences.subscriberWorkflowPreference.updatedAt,
@@ -238,6 +238,7 @@ export class GetSubscriberPreference {
 
     for (const step of workflow.steps) {
       if (step.active && step.template?.type) {
+        // biome-ignore lint/plugin: Existing step-type to channel-type cast is outside this change.
         channelSet.add(step.template.type as unknown as ChannelTypeEnum);
       }
     }

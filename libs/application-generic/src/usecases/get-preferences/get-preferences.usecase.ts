@@ -111,8 +111,10 @@ export class GetPreferences {
       };
     }
 
+    const globalPreferences = subscriberGlobalPreference.preferences as WorkflowPreferencesPartial | undefined;
+
     return {
-      enabled: true,
+      enabled: globalPreferences?.all?.enabled ?? true,
       channels: GetPreferences.mapWorkflowPreferencesToChannelPreferences(
         subscriberGlobalPreference.preferences as WorkflowPreferencesPartial
       ),
@@ -179,6 +181,22 @@ export class GetPreferences {
       }
       throw e;
     }
+  }
+
+  /**
+   * Whether the subscriber allows the workflow as a whole, based on the subscriber's own `all.enabled`
+   * (workflow-level choice first, then global). The workflow's own `all.enabled` is only a default for
+   * channels without an explicit value, so it is not used here. Read-only workflows ignore subscriber overrides.
+   */
+  public static isWorkflowEnabledForSubscriber(merged: Pick<GetPreferencesResponseDto, 'source'>): boolean {
+    const { source } = merged;
+    const isReadOnly = [source.WORKFLOW_RESOURCE, source.USER_WORKFLOW].some((preference) => preference?.all?.readOnly);
+
+    if (isReadOnly) {
+      return true;
+    }
+
+    return source.SUBSCRIBER_WORKFLOW?.all?.enabled ?? source.SUBSCRIBER_GLOBAL?.all?.enabled ?? true;
   }
 
   /** Transform WorkflowPreferences into IPreferenceChannels */
