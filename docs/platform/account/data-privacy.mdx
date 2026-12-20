@@ -149,6 +149,7 @@ With the default words, this trigger payload is stored like this once the run fi
 - **Subscriber data.** Hide controls who sees it.
 - **Context, topic, and tenant data.**
 - **Webhooks.** Novu sends webhooks before a run is filtered, so filtering doesn't change what your endpoint already received. Webhook logs on the **Webhooks** page aren't filtered either.
+- **A digest's group value.** When a digest step groups events by a sensitive field, for example **Group events by** `payload.token`, the value it groups by isn't filtered. Later digests look up earlier events by that value, so filtering it would change what gets digested.
 - **Your providers' own logs.**
 - **Earlier runs.** Runs that started before you turned Filter on aren't filtered. A run keeps the word list it had when it started, so a word you add later doesn't apply to it.
 
