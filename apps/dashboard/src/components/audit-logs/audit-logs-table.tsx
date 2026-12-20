@@ -20,7 +20,7 @@ const TIME_FORMAT = new Intl.DateTimeFormat('en-GB', {
   hour12: false,
 });
 
-const COLUMNS = ['Date', 'Actor', 'Event', 'Resource', 'Environment', 'IP address'];
+const COLUMNS = ['Date', 'Actor', 'Event', 'Resource', 'Scope', 'IP address'];
 const CELL = 'h-11 px-3 py-0 border-b border-stroke-weak';
 
 type AuditLogsTableProps = {

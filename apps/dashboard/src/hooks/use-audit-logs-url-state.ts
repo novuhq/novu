@@ -11,9 +11,12 @@ import {
 export const AUDIT_LOG_PAGE_SIZES = [20, 50, 100];
 const DEFAULT_PAGE_SIZE = 50;
 
+/** The Scope filter's choice for organization-wide events, which happened in no environment and touched none. */
+export const ORGANIZATION_ENVIRONMENT = 'organization';
+
 export type AuditLogFilters = AuditLogTimeRange & {
-  /** Empty for every environment. */
-  environmentId: string;
+  /** Environment ids, and `organization` for organization-wide events. Empty for every environment. */
+  environments: string[];
   /** An actor filter value: `id:<actor id>` or `type:<actor type>`. */
   actor: string;
   actions: string[];
@@ -26,7 +29,7 @@ const FILTER_PARAMS: Record<keyof AuditLogFilters, string> = {
   dateRange: 'range',
   from: 'from',
   to: 'to',
-  environmentId: 'environment',
+  environments: 'environment',
   actor: 'actor',
   actions: 'events',
   sources: 'sources',
@@ -89,10 +92,24 @@ export function repairAuditLogLink(
   return next.toString() === params.toString() ? undefined : { params: next, removedEvents };
 }
 
+/**
+ * What the API is asked for by the Scope filter: the environments' ids, and organization-wide events when
+ * Organization is chosen.
+ */
+export function environmentQueryOf(environments: string[]): { environmentIds?: string[]; organizationWide?: true } {
+  const environmentIds = environments.filter((value) => value !== ORGANIZATION_ENVIRONMENT);
+
+  return {
+    ...(environmentIds.length > 0 ? { environmentIds } : {}),
+    ...(environments.includes(ORGANIZATION_ENVIRONMENT) ? { organizationWide: true } : {}),
+  };
+}
+
 /** Whether filters other than the time range are on, which narrow what the range holds. */
 export function isNarrowedBy(filters: AuditLogFilters): boolean {
   return (
-    Boolean(filters.environmentId || filters.actor || filters.resourceId || filters.ip) ||
+    Boolean(filters.actor || filters.resourceId || filters.ip) ||
+    filters.environments.length > 0 ||
     filters.actions.length > 0 ||
     filters.sources.length > 0
   );
@@ -110,7 +127,7 @@ export function useAuditLogsUrlState() {
         searchParams.get(FILTER_PARAMS.from),
         searchParams.get(FILTER_PARAMS.to)
       ),
-      environmentId: searchParams.get(FILTER_PARAMS.environmentId) ?? '',
+      environments: readList(searchParams.get(FILTER_PARAMS.environments)),
       actor: searchParams.get(FILTER_PARAMS.actor) ?? '',
       // A link's unknown event names are never asked for; the link is fixed below.
       actions: readList(searchParams.get(FILTER_PARAMS.actions)).filter(isKnownEvent),
