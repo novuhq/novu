@@ -27,4 +27,17 @@ describe('novu init modes', () => {
       error: expect.stringContaining('--secret-key and --template cannot be used with --onboarding'),
     });
   });
+
+  it('refuses the onboarding options when it creates an application', () => {
+    expect(resolveInitMode({ ...base, secretKey: 'sk', region: 'eu' }, { region: true })).toEqual({
+      error: expect.stringContaining('--region can only be used with --onboarding'),
+    });
+    expect(resolveInitMode({ ...base, dashboardUrl: 'http://localhost:4201' })).toEqual({
+      error: expect.stringContaining('--dashboard-url can only be used with --onboarding'),
+    });
+  });
+
+  it('accepts the default region when it creates an application', () => {
+    expect(resolveInitMode({ ...base, region: 'us' })).toEqual({ name: 'framework' });
+  });
 });

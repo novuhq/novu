@@ -30,6 +30,7 @@ import {
   setupCommand,
 } from './commands/setup';
 import { stepPublish } from './commands/step';
+import { loadConfig } from './commands/step/config';
 import { sync } from './commands/sync';
 import { pullTranslations, pushTranslations } from './commands/translations';
 // Wizard command is parked while we ship Connect. Re-enable by uncommenting
@@ -74,9 +75,14 @@ function getCliVersion(): string {
  * A command that got no secret key uses the sign-in `novu init --onboarding` saved, so an agent that signed in
  * once does not have to pass the key to every command. A key from a flag or `NOVU_SECRET_KEY` always wins.
  */
-function withSavedSession<T extends { secretKey?: string; apiUrl?: string }>(options: T, command: Command): T {
-  // `--api-url` has a default on most commands; only a flag or `NOVU_API_URL` counts as a choice.
-  const chosenApiUrl = command.getOptionValueSource('apiUrl') === 'cli' ? options.apiUrl : NOVU_API_URL;
+function withSavedSession<T extends { secretKey?: string; apiUrl?: string }>(
+  options: T,
+  command: Command,
+  projectApiUrl?: string
+): T {
+  // `--api-url` has a default on most commands; only a flag, `NOVU_API_URL` or the project's config counts as a choice.
+  const chosenApiUrl =
+    command.getOptionValueSource('apiUrl') === 'cli' ? options.apiUrl : NOVU_API_URL || projectApiUrl;
   const session = savedSessionCredentials(
     { secretKey: options.secretKey, apiUrl: chosenApiUrl },
     readOnboardingSession(config)
@@ -448,7 +454,7 @@ program
     CloudRegionEnum.US
   )
   .action(async (options: InitModeOptions, command: Command) => {
-    const mode = resolveInitMode(options);
+    const mode = resolveInitMode(options, { region: command.getOptionValueSource('region') === 'cli' });
     if ('error' in mode) {
       console.error(`Novu init failed: ${mode.error}`);
       process.exit(1);
@@ -527,7 +533,18 @@ stepCommand
       data: {},
       event: 'Step Publish Command',
     });
-    await stepPublish(withSavedSession(options, command));
+    // The project's `novu.config` can choose the API, so read it before the saved sign-in is considered.
+    let projectApiUrl: string | undefined;
+    try {
+      projectApiUrl = (await loadConfig(options.config))?.apiUrl;
+    } catch {
+      // `stepPublish` loads the config again and reports what is wrong with it.
+      await stepPublish(options);
+
+      return;
+    }
+
+    await stepPublish(withSavedSession(options, command, projectApiUrl));
   });
 
 program.parse(process.argv);

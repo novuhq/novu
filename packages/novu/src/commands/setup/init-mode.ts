@@ -11,7 +11,7 @@ export type InitModeOptions = IInitCommandOptions & {
 export type InitMode = { name: 'framework' } | { name: 'onboarding' } | { error: string };
 
 /** Picks the mode, and refuses options that belong to the other one so a wrong call fails instead of doing something else. */
-export function resolveInitMode(options: InitModeOptions): InitMode {
+export function resolveInitMode(options: InitModeOptions, chosen: { region?: boolean } = {}): InitMode {
   if (options.framework && options.onboarding) {
     return { error: 'Use either --framework or --onboarding, not both.' };
   }
@@ -26,6 +26,15 @@ export function resolveInitMode(options: InitModeOptions): InitMode {
     }
 
     return { name: 'onboarding' };
+  }
+
+  // `--region` has a default, so `chosen.region` says whether the caller passed it.
+  const misplaced = [chosen.region && '--region', options.dashboardUrl && '--dashboard-url'].filter(Boolean);
+
+  if (misplaced.length > 0) {
+    return {
+      error: `${misplaced.join(' and ')} can only be used with --onboarding. To create an application for another region, pass --api-url.`,
+    };
   }
 
   return { name: 'framework' };

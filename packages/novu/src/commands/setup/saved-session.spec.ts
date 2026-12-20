@@ -46,6 +46,13 @@ describe('the saved onboarding session', () => {
     expect(savedSessionCredentials({ apiUrl: 'https://api.novu.co/' }, SESSION)).toBe(SESSION);
   });
 
+  it('treats the host without case but keeps the case of the path', () => {
+    const session = { ...SESSION, apiUrl: 'https://novu.internal/TeamA' };
+
+    expect(savedSessionCredentials({ apiUrl: 'https://NOVU.internal/TeamA/' }, session)).toBe(session);
+    expect(savedSessionCredentials({ apiUrl: 'https://novu.internal/teama' }, session)).toBeUndefined();
+  });
+
   it('describes the environment without the secret key', () => {
     const line = describeSavedSession(SESSION);
 

@@ -57,6 +57,13 @@ export function describeSavedSession(session: OnboardingSession): string {
   return `Using the Novu sign-in saved by \`novu init --onboarding\`: ${environment} (${session.environmentId}) at ${session.apiUrl}.`;
 }
 
+/** Host and scheme compare without case, the path keeps its case, and a trailing slash does not count. */
 function normalizeUrl(url: string): string {
-  return url.replace(/\/+$/, '').toLowerCase();
+  try {
+    const parsed = new URL(url);
+
+    return `${parsed.protocol}//${parsed.host}${parsed.pathname.replace(/\/+$/, '')}${parsed.search}`;
+  } catch {
+    return url.replace(/\/+$/, '');
+  }
 }
