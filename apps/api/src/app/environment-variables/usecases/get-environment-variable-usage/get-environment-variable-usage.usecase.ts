@@ -1,21 +1,16 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InstrumentUsecase, PinoLogger } from '@novu/application-generic';
 import {
-  ControlValuesEntity,
   ControlValuesRepository,
   EnvironmentVariableRepository,
   NotificationTemplateEntity,
   NotificationTemplateRepository,
 } from '@novu/dal';
-import { ControlValuesLevelEnum } from '@novu/shared';
 import {
   EnvironmentVariableWorkflowInfoDto,
   GetEnvironmentVariableUsageResponseDto,
 } from '../../dtos/get-environment-variable-usage-response.dto';
 import { GetEnvironmentVariableUsageCommand } from './get-environment-variable-usage.command';
-
-const CONTROL_VALUES_SELECT = ['_workflowId', '_environmentId', 'controls'] as const;
-type ControlValuesUsageFetchResult = Pick<ControlValuesEntity, (typeof CONTROL_VALUES_SELECT)[number]>;
 
 @Injectable()
 export class GetEnvironmentVariableUsage {
@@ -39,23 +34,13 @@ export class GetEnvironmentVariableUsage {
       throw new NotFoundException(`Environment variable with key "${command.variableKey}" not found`);
     }
 
-    const envVarPattern = `env.${variable.key}`;
-    const controlValues: ControlValuesUsageFetchResult[] = await this.controlValuesRepository.find(
+    const uniqueWorkflowIds = await this.controlValuesRepository.findWorkflowIdsWithStepControlsMatching(
       {
-        _organizationId: command.organizationId,
-        level: ControlValuesLevelEnum.STEP_CONTROLS,
-        ...(command.scopeToEnvironment ? { _environmentId: command.environmentId } : {}),
+        organizationId: command.organizationId,
+        environmentId: command.scopeToEnvironment ? command.environmentId : undefined,
       },
-      CONTROL_VALUES_SELECT.join(' ')
+      this.buildEnvVarReferencePattern(variable.key)
     );
-
-    const referencingControlValues = controlValues.filter((cv) =>
-      this.controlsReferenceEnvVar(cv.controls, envVarPattern)
-    );
-
-    const uniqueWorkflowIds = [
-      ...new Set(referencingControlValues.filter((cv) => cv._workflowId).map((cv) => cv._workflowId as string)),
-    ];
 
     if (uniqueWorkflowIds.length === 0) {
       return { workflows: [] };
@@ -89,10 +74,9 @@ export class GetEnvironmentVariableUsage {
    * so a bare `env.KEY` search covers all control value storage formats without false negatives.
    * Uses token-boundary regex to avoid false positives on similarly prefixed keys (e.g. env.KEY vs env.KEY_EXTRA).
    */
-  private controlsReferenceEnvVar(controls: ControlValuesUsageFetchResult['controls'], envVarPattern: string): boolean {
-    const escaped = envVarPattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const boundaryRegex = new RegExp(`(^|[^\\w$])${escaped}(?![\\w$])`);
+  private buildEnvVarReferencePattern(variableKey: string): string {
+    const escaped = `env.${variableKey}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-    return boundaryRegex.test(JSON.stringify(controls));
+    return `(^|[^\\w$])${escaped}(?![\\w$])`;
   }
 }
