@@ -4,31 +4,39 @@ description: "Use the useCounts hook to fetch and subscribe to notification coun
 ---
 
 
-The `useCounts` hook provides a way to fetch various notification counts, including unread, unseen, and total counts. This hook is useful for displaying notification badges and indicators in your application.
+The `useCounts` hook returns the number of notifications that match each filter you pass, such as unread, unseen, or high severity. This hook is useful for displaying notification badges and indicators in your application.
 
-## Hook Parameters
+## Hook parameters
 
-| Parameter | Type   | Required | Description                               |
-| --------- | ------ | -------- | ----------------------------------------- |
-| storeId   | string | No       | Filter counts by a specific store ID      |
-| query     | object | No       | Additional query parameters for filtering |
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `filters` | `NotificationFilter[]` | Yes | Array of filters. The hook returns one count for each filter. |
+| `realtime` | `boolean` | No | When `false`, turns off the count updates that come over the WebSocket. When omitted, the `<NovuProvider />` value (default `true`) is used. |
+| `onSuccess` | `(data: Count[]) => void` | No | Callback function called when counts are successfully fetched |
+| `onError` | `(error: NovuError) => void` | No | Callback function called when an error occurs |
 
-## Return Value
+A `NotificationFilter` for counts can contain `read`, `seen`, `archived`, `snoozed`, `tags`, `data`, and `severity`.
+
+## Return value
 
 ```typescript
-type CountsReturn = {
-  data: {
-    unreadCount: number;
-    unseenCount: number;
-    total: number;
-  };
+type Count = {
+  count: number;
+  filter: NotificationFilter;
+};
+
+type UseCountsResult = {
+  counts?: Count[];
+  error?: NovuError;
   isLoading: boolean;
-  error: Error | null;
-  refetch: () => void;
+  isFetching: boolean;
+  refetch: () => Promise<void>;
 };
 ```
 
-## Example Usage
+`counts` has the same order as `filters`.
+
+## Example usage
 
 Here's how to use the `useCounts` hook to fetch and display notification counts:
 
@@ -37,68 +45,54 @@ import { View, Text, ActivityIndicator } from 'react-native';
 import { useCounts } from '@novu/react-native';
 
 function NotificationBadge() {
-  const { data, isLoading, error } = useCounts();
+  const { counts, isLoading, error } = useCounts({
+    filters: [
+      { read: false }, // Unread notifications
+      { seen: false }, // Unseen notifications
+      {}, // All notifications
+    ],
+  });
 
   if (isLoading) return <ActivityIndicator />;
   if (error) return <Text>Error: {error.message}</Text>;
 
   return (
     <View>
-      <Text>Unread: {data?.unreadCount}</Text>
-      <Text>Unseen: {data?.unseenCount}</Text>
-      <Text>Total: {data?.total}</Text>
+      <Text>Unread: {counts?.[0]?.count ?? 0}</Text>
+      <Text>Unseen: {counts?.[1]?.count ?? 0}</Text>
+      <Text>Total: {counts?.[2]?.count ?? 0}</Text>
     </View>
   );
 }
 ```
 
-### With Store ID
+### With tags and severity
 
-You can filter counts for a specific store:
+Combine properties in one filter to count a narrower set of notifications:
 
 ```tsx
 import { View, Text, ActivityIndicator } from 'react-native';
-function StoreNotifications({ storeId }) {
-  const { data, isLoading } = useCounts({
-    storeId: storeId,
+import { SeverityLevelEnum, useCounts } from '@novu/react-native';
+
+function FilteredCounts() {
+  const { counts, isLoading } = useCounts({
+    filters: [
+      { read: false, tags: ['orders', 'billing'] }, // Unread with one of these tags
+      { read: false, severity: SeverityLevelEnum.HIGH }, // Unread with high severity
+    ],
   });
 
   if (isLoading) return <ActivityIndicator />;
 
   return (
     <View>
-      <Text>Store Notifications: {data?.total}</Text>
-      <Text>Unread: {data?.unreadCount}</Text>
+      <Text>Orders and billing: {counts?.[0]?.count ?? 0}</Text>
+      <Text>High severity: {counts?.[1]?.count ?? 0}</Text>
     </View>
   );
 }
 ```
 
-### With Query Filters
+## Real-time count updates
 
-You can also apply additional filters using the query parameter:
-
-```tsx
-import { View, Text, ActivityIndicator } from 'react-native';
-function FilteredNotifications() {
-  const { data, isLoading } = useCounts({
-    query: {
-      templates: ['welcome-template', 'order-update'],
-      emails: ['user@example.com'],
-    },
-  });
-
-  if (isLoading) return <ActivityIndicator />;
-
-  return (
-    <View>
-      <Text>Filtered Notifications: {data?.total}</Text>
-      <Text>Unread: {data?.unreadCount}</Text>
-    </View>
-  );
-}
-```
-
-<Note>
-  `refetch` function can be used to refetch updated counts after notifications are marked as read/unread/archived etc.
-</Note>
+The counts update automatically when the state of a notification (read, seen, archived, snoozed) changes or when a new notification arrives. Call `refetch` to update them yourself, for example when you set `realtime` to `false`.

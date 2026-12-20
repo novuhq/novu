@@ -36,13 +36,13 @@ type UseCountsResult = {
 Here's how to use the `useCounts` hook to fetch and display various notification counts, including unread, unseen, and counts based on severity.
 
 ```tsx
-import { useCounts } from "@novu/react";
+import { SeverityLevelEnum, useCounts } from "@novu/react";
 
 function BellButton() {
   const { counts } = useCounts({ 
     filters: [
       { read: false }, // Unread notifications
-      { seen: false }  // Unseen notifications
+      { seen: false }, // Unseen notifications
       { severity: SeverityLevelEnum.HIGH } // High severity notifications
     ] 
   });

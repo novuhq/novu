@@ -71,7 +71,7 @@ function NovuInbox() {
       subscriber={{
         subscriberId: "SUBSCRIBER_ID",
       }}
-      apiUrl="https://api.novu.co"
+      backendUrl="https://api.novu.co"
       socketUrl="https://socket.novu.co"
       placement="right"
       placementOffset={10}
@@ -439,9 +439,9 @@ function NotificationBell() {
       renderBell={(unreadCount) => (
         <div className="relative">
           <BellIcon className="h-6 w-6" />
-          {unreadCount > 0 && (
+          {unreadCount.total > 0 && (
             <span className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-5 h-5 text-xs flex items-center justify-center">
-              {unreadCount}
+              {unreadCount.total}
             </span>
           )}
         </div>
