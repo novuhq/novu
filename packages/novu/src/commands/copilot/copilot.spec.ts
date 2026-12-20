@@ -14,6 +14,7 @@ const WORKFLOW: CopilotWorkflow = {
     { name: 'orderNumber', required: true },
     { name: 'note', required: false },
   ],
+  payloadExample: { orderNumber: 1001, note: "it's here" },
 };
 
 function setup(overrides: Partial<CopilotApi> = {}) {
@@ -26,6 +27,7 @@ function setup(overrides: Partial<CopilotApi> = {}) {
       messageId: 'message-1',
       text: 'Created the workflow.',
       tools: ['setWorkflowMetadata', 'addStep'],
+      failedTools: [],
       createdWorkflowId: 'wf-internal-1',
     })),
     keepChanges: vi.fn(async () => {}),
@@ -54,13 +56,18 @@ describe('runCopilot', () => {
       '- digest "Digest Step"',
       'Payload: orderNumber (required), note',
       'Trigger identifier: order-shipped',
-      'Next: send a test with `npx novu setup test order-shipped --subscriber-id <id> --payload \'{"orderNumber":"..."}\'`.',
+      `Next: send a test with \`npx novu setup test order-shipped --subscriber-id <id> --payload '{"orderNumber":1001,"note":"it'\\''s here"}'\`.`,
     ]);
   });
 
   it('changes the workflow named by --workflow', async () => {
     const { api, lines, deps } = setup({
-      send: vi.fn(async () => ({ messageId: 'message-2', text: 'Added a digest.', tools: ['addStep'] })),
+      send: vi.fn(async () => ({
+        messageId: 'message-2',
+        text: 'Added a digest.',
+        tools: ['addStep'],
+        failedTools: [],
+      })),
     });
 
     await runCopilot('Add a digest', { workflow: 'order-shipped' }, deps);
@@ -73,7 +80,12 @@ describe('runCopilot', () => {
 
   it('says so when the Copilot answered without changing the workflow', async () => {
     const { api, lines, deps } = setup({
-      send: vi.fn(async () => ({ messageId: 'message-3', text: 'It already has a digest.', tools: [] })),
+      send: vi.fn(async () => ({
+        messageId: 'message-3',
+        text: 'It already has a digest.',
+        tools: [],
+        failedTools: [],
+      })),
     });
 
     await runCopilot('Add a digest', { workflow: 'order-shipped' }, deps);
@@ -104,6 +116,7 @@ describe('runCopilot', () => {
         messageId: 'message-4',
         text: '',
         tools: ['setWorkflowMetadata'],
+        failedTools: [],
         createdWorkflowId: 'wf-internal-1',
         error: 'Token budget used up',
       })),
@@ -117,7 +130,12 @@ describe('runCopilot', () => {
 
   it('fails when the Copilot only answered and created nothing', async () => {
     const { lines, deps } = setup({
-      send: vi.fn(async () => ({ messageId: 'message-5', text: 'Which channels do you want?', tools: [] })),
+      send: vi.fn(async () => ({
+        messageId: 'message-5',
+        text: 'Which channels do you want?',
+        tools: [],
+        failedTools: [],
+      })),
     });
 
     await expect(runCopilot('Something', {}, deps)).rejects.toThrow(/did not create a workflow/);
@@ -147,6 +165,46 @@ describe('runCopilot', () => {
 
     expect(failure).toBeInstanceOf(CopilotError);
     expect(failure.message).toContain('https://api.example.test did not accept the secret key');
+  });
+
+  it('asks for a payload without making one up when the API gives no example', async () => {
+    const { lines, deps } = setup({ findWorkflow: vi.fn(async () => ({ ...WORKFLOW, payloadExample: undefined })) });
+
+    await runCopilot('Tell the customer their order shipped', {}, deps);
+
+    expect(lines[lines.length - 1]).toBe(
+      'Next: send a test with `npx novu setup test order-shipped --subscriber-id <id> --payload <json with the required fields>`.'
+    );
+  });
+
+  it('fails when a tool call failed and was not made good, and does not keep the changes', async () => {
+    const { api, lines, deps } = setup({
+      send: vi.fn(async () => ({
+        messageId: 'message-6',
+        text: 'I could not add the digest.',
+        tools: ['setWorkflowMetadata'],
+        failedTools: [{ name: 'addStep', error: 'Tool call failed with TimeoutError.' }],
+      })),
+    });
+
+    await expect(runCopilot('Add a digest', { workflow: 'order-shipped' }, deps)).rejects.toThrow(
+      'The Copilot could not finish the request (addStep: Tool call failed with TimeoutError.). Part of the request was applied; run `npx novu setup status` to see the workflow.'
+    );
+    expect(lines).toContain('Copilot: I could not add the digest.');
+    expect(lines.join('\n')).not.toContain('Changed workflow');
+    expect(api.keepChanges).not.toHaveBeenCalled();
+  });
+
+  it('points to the template command when the API has no Copilot routes at all', async () => {
+    const { deps } = setup({
+      createChat: vi.fn(async () => {
+        throw new CopilotApiError('Cannot POST /v2/ai/chat', 404);
+      }),
+    });
+
+    await expect(runCopilot('Welcome email', {}, deps)).rejects.toThrow(
+      /The Copilot is not available .*npx novu setup workflow <event>/
+    );
   });
 
   it('refuses an empty request', async () => {

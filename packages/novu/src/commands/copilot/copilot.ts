@@ -1,4 +1,5 @@
 import { type CopilotApi, CopilotApiError, type CopilotWorkflow } from './api';
+import type { CopilotTurn } from './stream';
 
 export type CopilotCommandDeps = {
   api: CopilotApi;
@@ -44,7 +45,7 @@ export async function runCopilot(request: string, options: CopilotOptions, deps:
     );
   }
 
-  const chatId = await call(deps, () => deps.api.createChat(existing?.id));
+  const chatId = await call(deps, () => deps.api.createChat(existing?.id), { opensCopilot: true });
   deps.print(
     existing
       ? `Asking the Copilot to change ${existing.workflowId}. This can take a minute.`
@@ -63,6 +64,10 @@ export async function runCopilot(request: string, options: CopilotOptions, deps:
 
   if (turn.text) {
     deps.print(`Copilot: ${turn.text}`);
+  }
+
+  if (turn.failedTools.length > 0) {
+    throw new CopilotError(describeFailedTools(turn));
   }
 
   if (!workflowId) {
@@ -107,20 +112,40 @@ function printWorkflow(
   );
 }
 
-/** A `--payload` example with every required field, so the test trigger passes the workflow's payload check. */
+/** Changes the Copilot made before a tool failed stay in the workflow, so the agent is told to look. */
+function describeFailedTools(turn: CopilotTurn): string {
+  const failures = turn.failedTools.map((failed) => `${failed.name}: ${failed.error}`).join('; ');
+  const partly =
+    turn.tools.length > 0 || turn.createdWorkflowId
+      ? ' Part of the request was applied; run `npx novu setup status` to see the workflow.'
+      : ' Nothing was changed.';
+
+  return `The Copilot could not finish the request (${failures}).${partly}`;
+}
+
+/**
+ * A `--payload` for the test trigger. The example comes from the API, which makes it from the workflow's payload
+ * schema, so every field has a value of the right type and the trigger passes the workflow's payload check. Without
+ * one, the agent is told that a payload is needed, not given a wrong one.
+ */
 function payloadFlag(workflow: CopilotWorkflow): string {
-  const required = workflow.payload.filter((field) => field.required);
-  if (required.length === 0) {
-    return '';
+  if (workflow.payloadExample && Object.keys(workflow.payloadExample).length > 0) {
+    return ` --payload ${shellQuote(JSON.stringify(workflow.payloadExample))}`;
   }
 
-  const example = Object.fromEntries(required.map((field) => [field.name, '...']));
+  return workflow.payload.some((field) => field.required) ? ' --payload <json with the required fields>' : '';
+}
 
-  return ` --payload '${JSON.stringify(example)}'`;
+function shellQuote(text: string): string {
+  return `'${text.replace(/'/g, `'\\''`)}'`;
 }
 
 /** Turns an API failure into a line the agent can act on. */
-async function call<T>(deps: CopilotCommandDeps, request: () => Promise<T>): Promise<T> {
+async function call<T>(
+  deps: CopilotCommandDeps,
+  request: () => Promise<T>,
+  options: { opensCopilot?: boolean } = {}
+): Promise<T> {
   try {
     return await request();
   } catch (error) {
@@ -132,7 +157,9 @@ async function call<T>(deps: CopilotCommandDeps, request: () => Promise<T>): Pro
         `The Novu API at ${deps.apiUrl} did not accept the secret key. Check the key and --api-url, or run \`npx novu init --onboarding\` to sign in again.`
       );
     }
-    if (error.status === 404 && /feature not enabled/i.test(error.message)) {
+    // 404 on opening a chat: the Copilot is switched off for the organization, or this API has no Copilot at all
+    // (Community edition), where the route itself is missing.
+    if (error.status === 404 && (options.opensCopilot || /feature not enabled/i.test(error.message))) {
       throw new CopilotError(
         `The Copilot is not available for this organization or Novu installation. ${TEMPLATE_HINT}`
       );

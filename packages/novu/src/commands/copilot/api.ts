@@ -15,6 +15,8 @@ export type CopilotWorkflow = {
   steps: CopilotWorkflowStep[];
   /** The payload fields the workflow uses, with whether a trigger must send them. */
   payload: { name: string; required: boolean }[];
+  /** A payload the API made from the workflow's schema: every field with a value of the right type. */
+  payloadExample?: Record<string, unknown>;
 };
 
 /** What `novu copilot` needs from the Novu API. The key decides the environment, so no call names one. */
@@ -158,6 +160,7 @@ function toWorkflow(workflow: Json): CopilotWorkflow {
       name,
       required: required.includes(name),
     })),
+    ...(asRecord(workflow.payloadExample) ? { payloadExample: asRecord(workflow.payloadExample) } : {}),
   };
 }
 
