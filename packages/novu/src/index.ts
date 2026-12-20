@@ -29,8 +29,7 @@ import {
   savedSessionCredentials,
   setupCommand,
 } from './commands/setup';
-import { stepPublish } from './commands/step';
-import { loadConfig } from './commands/step/config';
+import { type SavedCredentialsLookup, stepPublish } from './commands/step';
 import { sync } from './commands/sync';
 import { pullTranslations, pushTranslations } from './commands/translations';
 // Wizard command is parked while we ship Connect. Re-enable by uncommenting
@@ -72,28 +71,30 @@ function getCliVersion(): string {
 }
 
 /**
- * A command that got no secret key uses the sign-in `novu init --onboarding` saved, so an agent that signed in
- * once does not have to pass the key to every command. A key from a flag or `NOVU_SECRET_KEY` always wins.
+ * The saved sign-in's credentials, when it applies to what the caller chose. Says on stderr which environment the
+ * command is about to act in.
  */
-function withSavedSession<T extends { secretKey?: string; apiUrl?: string }>(
-  options: T,
-  command: Command,
-  projectApiUrl?: string
-): T {
-  // `--api-url` has a default on most commands; only a flag, `NOVU_API_URL` or the project's config counts as a choice.
-  const chosenApiUrl =
-    command.getOptionValueSource('apiUrl') === 'cli' ? options.apiUrl : NOVU_API_URL || projectApiUrl;
-  const session = savedSessionCredentials(
-    { secretKey: options.secretKey, apiUrl: chosenApiUrl },
-    readOnboardingSession(config)
-  );
+const savedCredentials: SavedCredentialsLookup = (chosen) => {
+  const session = savedSessionCredentials(chosen, readOnboardingSession(config));
   if (!session) {
-    return options;
+    return undefined;
   }
 
   console.error(describeSavedSession(session));
 
-  return { ...options, secretKey: session.secretKey, apiUrl: session.apiUrl };
+  return { secretKey: session.secretKey, apiUrl: session.apiUrl };
+};
+
+/**
+ * A command that got no secret key uses the sign-in `novu init --onboarding` saved, so an agent that signed in
+ * once does not have to pass the key to every command. A key from a flag or `NOVU_SECRET_KEY` always wins.
+ */
+function withSavedSession<T extends { secretKey?: string; apiUrl?: string }>(options: T, command: Command): T {
+  // `--api-url` has a default on these commands; only a flag or `NOVU_API_URL` counts as a choice.
+  const chosenApiUrl = command.getOptionValueSource('apiUrl') === 'cli' ? options.apiUrl : NOVU_API_URL;
+  const saved = savedCredentials({ secretKey: options.secretKey, apiUrl: chosenApiUrl });
+
+  return saved ? { ...options, ...saved } : options;
 }
 
 /**
@@ -525,7 +526,7 @@ stepCommand
   )
   .option('--bundle-out-dir [path]', 'Write bundled workflow artifacts to a directory for debugging')
   .option('--dry-run', 'Bundle without deploying')
-  .action(async (options, command: Command) => {
+  .action(async (options) => {
     analytics.track({
       identity: {
         anonymousId,
@@ -533,18 +534,8 @@ stepCommand
       data: {},
       event: 'Step Publish Command',
     });
-    // The project's `novu.config` can choose the API, so read it before the saved sign-in is considered.
-    let projectApiUrl: string | undefined;
-    try {
-      projectApiUrl = (await loadConfig(options.config))?.apiUrl;
-    } catch {
-      // `stepPublish` loads the config again and reports what is wrong with it.
-      await stepPublish(options);
-
-      return;
-    }
-
-    await stepPublish(withSavedSession(options, command, projectApiUrl));
+    // `stepPublish` reads the project's `novu.config` first, because it can choose the API.
+    await stepPublish(options, savedCredentials);
   });
 
 program.parse(process.argv);
