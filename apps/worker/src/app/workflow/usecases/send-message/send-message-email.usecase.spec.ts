@@ -16,7 +16,7 @@ import { SendMessageStatus } from './send-message-type.usecase';
 
 class TestSendMessageEmail extends SendMessageEmail {
   public logSelectedIntegration(job: JobEntity, selection: IntegrationSelectionResult): Promise<void> {
-    return this.sendSelectedIntegrationExecution(job, selection);
+    return this.recordSelectedIntegration(job, selection);
   }
 
   public integrationFilterData(command: SendMessageChannelCommand) {
@@ -71,7 +71,7 @@ describe('SendMessageEmail - email-webhook payloadDetails', () => {
     sinon.stub(usecase as never, 'processVariants').resolves(undefined);
     sinon.stub(usecase as never, 'getOverrideLayoutId').resolves(undefined);
     if (stubSelectionExecution) {
-      sinon.stub(usecase as never, 'sendSelectedIntegrationExecution').resolves(undefined);
+      sinon.stub(usecase as never, 'recordSelectedIntegration').resolves(undefined);
     }
     sinon.stub(usecase as never, 'initiateTranslations').resolves(undefined);
     sinon.stub(usecase as never, 'storeContent').returns(false);
@@ -210,7 +210,7 @@ describe('SendMessageEmail - email-webhook payloadDetails', () => {
   });
 
   it('records the selected provider on the sent trace when the job snapshot is Novu Email', async () => {
-    const { usecase, createExecutionDetails } = buildUsecase();
+    const { usecase, createExecutionDetails } = buildUsecase(false);
     const command = buildCommand({ bridgeBody: renderedEmailBody });
     command.job.providerId = EmailProviderIdEnum.Novu;
 
@@ -415,7 +415,7 @@ describe('SendMessageEmail - agent sender / reply-to precedence', () => {
     });
     sinon.stub(usecase as never, 'processVariants').resolves(undefined);
     sinon.stub(usecase as never, 'getOverrideLayoutId').resolves(undefined);
-    sinon.stub(usecase as never, 'sendSelectedIntegrationExecution').resolves(undefined);
+    sinon.stub(usecase as never, 'recordSelectedIntegration').resolves(undefined);
     sinon.stub(usecase as never, 'initiateTranslations').resolves(undefined);
     sinon.stub(usecase as never, 'storeContent').returns(false);
     sinon.stub(usecase as never, 'buildEmailProviderOverrides').returns({});
@@ -704,7 +704,7 @@ describe('SendMessageEmail - email recipient overrides', () => {
     });
     sinon.stub(usecase as never, 'processVariants').resolves(undefined);
     sinon.stub(usecase as never, 'getOverrideLayoutId').resolves(undefined);
-    sinon.stub(usecase as never, 'sendSelectedIntegrationExecution').resolves(undefined);
+    sinon.stub(usecase as never, 'recordSelectedIntegration').resolves(undefined);
     sinon.stub(usecase as never, 'storeContent').returns(false);
 
     return usecase;

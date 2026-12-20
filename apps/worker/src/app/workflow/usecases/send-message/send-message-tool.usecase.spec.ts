@@ -1,4 +1,4 @@
-import { ToolFactory } from '@novu/application-generic';
+import { DetailEnum, ToolFactory } from '@novu/application-generic';
 import { ExecuteOutput } from '@novu/framework/internal';
 import { ChannelTypeEnum, INTEGRATION_OVERRIDES_OUTPUT_KEY, ToolProviderIdEnum } from '@novu/shared';
 import { ENDPOINT_TYPES } from '@novu/stateless';
@@ -307,6 +307,24 @@ describe('SendMessageTool - Webhook static vs dynamic routing', () => {
     expect(result.status).to.equal(SendMessageStatus.SUCCESS);
     sinon.assert.calledOnce(sendStub);
     expect(sendStub.firstCall.args[0].channelData).to.equal(undefined);
+  });
+
+  it('records the webhook provider on the sent trace when the job snapshot is another tool provider', async () => {
+    const { usecase, createExecutionDetails } = buildUsecase({ integration: buildWebhookIntegration('static') });
+    sinon.stub(ToolFactory.prototype, 'getHandler').returns({ send: sinon.stub().resolves({ status: 200 }) } as never);
+    const command = buildCommand();
+    command.job.providerId = ToolProviderIdEnum.PagerDuty;
+
+    const result = await usecase.execute(command);
+
+    expect(result.status).to.equal(SendMessageStatus.SUCCESS);
+
+    const sentTrace = createExecutionDetails.execute
+      .getCalls()
+      .map((call) => call.args[0])
+      .find((detail) => detail.detail === DetailEnum.MESSAGE_SENT);
+
+    expect(sentTrace?.providerId).to.equal(ToolProviderIdEnum.Webhook);
   });
 
   it('sends once with channelData undefined when routingMode is missing (defaults to static)', async () => {

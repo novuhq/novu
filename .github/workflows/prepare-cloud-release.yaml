@@ -14,23 +14,26 @@ on:
 jobs:
   prepare-cloud-release:
     runs-on: ubuntu-latest
-    # The release GitHub App credentials live in this environment, which only
-    # allows the next and main branches.
+    # This environment only allows the next and main branches. The release
+    # GitHub App's federation policies trust this file on those branches only.
     environment: release-bot
     # Branch pushes, PR creation, closing superseded PRs and auto-merge all use
     # the release GitHub App token below, not GITHUB_TOKEN. This lets the
     # "Allow GitHub Actions to create and approve pull requests" setting stay
     # off, and makes the release PR trigger the usual pull_request workflows.
+    # id-token is exchanged for that App token.
     permissions:
       contents: read
+      id-token: write
     timeout-minutes: 10
     steps:
       - name: Create release GitHub App token
         id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        # No private-key: the token comes from this workflow's OIDC token, through
+        # a workload federation policy on the release App that trusts this file.
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
 

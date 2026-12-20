@@ -1,6 +1,9 @@
 import { RiArrowRightUpLine, RiRobot2Line } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
-import { ConversationActivityDto, ConversationDto } from '@/api/conversations';
+import { ConversationActivityDto, ConversationDto, ConversationParticipantDto } from '@/api/conversations';
+import { isSubscriberProfileHidden } from '@/components/data-privacy/hidden-subscriber';
+import { HiddenTextParts } from '@/components/data-privacy/hidden-text-parts';
+import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { TimeDisplayHoverCard } from '@/components/time-display-hover-card';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useAgentRoutes } from '@/hooks/use-agent-routes';
@@ -8,7 +11,7 @@ import { getProviderSquareIconFileName } from '@/utils/provider-square-icon';
 import { buildRoute } from '@/utils/routes';
 import { getHitlOverviewState } from './conversation-hitl';
 import { ConversationStatusBadge } from './conversation-status-badge';
-import { SubscriberFallbackAvatar } from './subscriber-fallback-avatar';
+import { ParticipantAvatar } from './participant-avatar';
 
 type ConversationOverviewProps = {
   conversation: ConversationDto;
@@ -129,11 +132,13 @@ export function ConversationOverview({
           {hitlOverview && (
             <MetaRow label="Human in the loop" isLast isStacked>
               <span className="flex w-full flex-col gap-0.5">
-                <span className="text-text-sub font-medium wrap-break-word">{hitlOverview.title}</span>
+                <span className="text-text-sub font-medium wrap-break-word">
+                  <HiddenTextParts parts={hitlOverview.title} />
+                </span>
                 <span
                   className={hitlOverview.isPending ? 'text-warning-base font-normal' : 'text-text-soft font-normal'}
                 >
-                  {hitlOverview.detail}
+                  <HiddenTextParts parts={hitlOverview.detail} />
                 </span>
               </span>
             </MetaRow>
@@ -144,30 +149,32 @@ export function ConversationOverview({
           <div className="border-stroke-soft h-2 border-l" />
         </div>
 
-        {subscriber &&
-          (() => {
-            const sub = subscriber.subscriber;
-            const displayName = [sub?.firstName, sub?.lastName].filter(Boolean).join(' ') || subscriber.id;
-            const subscriberId = sub?.subscriberId ?? subscriber.id;
+        {subscriber && <SubscriberParticipantCard participant={subscriber} />}
+      </div>
+    </div>
+  );
+}
 
-            return (
-              <div className="border-stroke-soft rounded-lg border bg-white p-1">
-                <div className="bg-bg-weak flex items-center gap-2 overflow-hidden rounded p-1">
-                  {sub?.avatar ? (
-                    <img src={sub.avatar} alt="" className="size-8 shrink-0 rounded-full object-cover" />
-                  ) : (
-                    <SubscriberFallbackAvatar className="size-8" />
-                  )}
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-text-strong text-label-xs truncate font-medium">{displayName}</span>
-                    <span className="text-text-soft font-code text-label-xs truncate font-medium" title={subscriberId}>
-                      {subscriberId}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
+/** The subscriber the conversation is with; while Hide hides them, the hidden avatar and a bare `••••••`, ID kept. */
+function SubscriberParticipantCard({ participant }: { participant: ConversationParticipantDto }) {
+  const sub = participant.subscriber;
+  const displayName = [sub?.firstName, sub?.lastName].filter(Boolean).join(' ') || participant.id;
+  const subscriberId = sub?.subscriberId ?? participant.id;
+
+  return (
+    <div className="border-stroke-soft rounded-lg border bg-white p-1">
+      <div className="bg-bg-weak flex items-center gap-2 overflow-hidden rounded p-1">
+        <ParticipantAvatar subscriber={sub} size={32} />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          {isSubscriberProfileHidden(sub) ? (
+            <HiddenValue icon={false} background={false} className="self-start" />
+          ) : (
+            <span className="text-text-strong text-label-xs truncate font-medium">{displayName}</span>
+          )}
+          <span className="text-text-soft font-code text-label-xs truncate font-medium" title={subscriberId}>
+            {subscriberId}
+          </span>
+        </div>
       </div>
     </div>
   );

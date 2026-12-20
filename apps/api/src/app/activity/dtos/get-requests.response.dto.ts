@@ -1,5 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { RequestLogSource, RequestLogSourceEnum } from '@novu/application-generic';
+import {
+  RedactionNoteDto,
+  RedactionNoteProperty,
+  RequestLogSource,
+  RequestLogSourceEnum,
+} from '@novu/application-generic';
 import { Type } from 'class-transformer';
 import { IsNumber, IsOptional, IsString } from 'class-validator';
 
@@ -92,6 +97,9 @@ export class RequestLogResponseDto {
   })
   @IsString()
   source: RequestLogSource;
+
+  @RedactionNoteProperty()
+  redaction?: RedactionNoteDto;
 }
 
 export class GetRequestsResponseDto {
