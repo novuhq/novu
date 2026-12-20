@@ -43,7 +43,9 @@ jobs:
   validate-submodule-sync:
     runs-on: ubuntu-latest
     needs: [check_submodule_token]
-    if: needs.check_submodule_token.outputs.has_token == 'true'
+    # novuhq/packages-enterprise has no prod branch to compare against. Release PRs into prod
+    # carry the pointer the release workflow already settled, so the check is skipped for them.
+    if: needs.check_submodule_token.outputs.has_token == 'true' && github.base_ref != 'prod'
 
     steps:
       - name: Checkout main repository

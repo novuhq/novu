@@ -127,6 +127,8 @@ Bootstrap a complete bridge app with a sample workflow. Designed for first-run u
 npx novu init --secret-key=<YOUR_NOVU_SECRET_KEY>
 ```
 
+`--framework` is the default mode, so `npx novu init --framework` does the same.
+
 Created files:
 - A working `/api/novu` route (Next.js)
 - `.env` with `NOVU_SECRET_KEY`

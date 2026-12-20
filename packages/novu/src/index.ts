@@ -19,8 +19,17 @@ import {
   isBridgeConnectMode,
 } from './commands/connect/types';
 import { CloudRegionEnum } from './commands/dev/enums';
-import { IInitCommandOptions, init } from './commands/init';
-import { stepPublish } from './commands/step';
+import { resolveRegionUrls } from './commands/dev/resolve-region-urls';
+import { init } from './commands/init';
+import {
+  describeSavedSession,
+  type InitModeOptions,
+  readOnboardingSession,
+  resolveInitMode,
+  savedSessionCredentials,
+  setupCommand,
+} from './commands/setup';
+import { type SavedCredentialsLookup, stepPublish } from './commands/step';
 import { sync } from './commands/sync';
 import { pullTranslations, pushTranslations } from './commands/translations';
 // Wizard command is parked while we ship Connect. Re-enable by uncommenting
@@ -61,6 +70,69 @@ function getCliVersion(): string {
   return '0.0.0';
 }
 
+/**
+ * The saved sign-in's credentials, when it applies to what the caller chose. Says on stderr which environment the
+ * command is about to act in.
+ */
+const savedCredentials: SavedCredentialsLookup = (chosen) => {
+  const session = savedSessionCredentials(chosen, readOnboardingSession(config));
+  if (!session) {
+    return undefined;
+  }
+
+  console.error(describeSavedSession(session));
+
+  return { secretKey: session.secretKey, apiUrl: session.apiUrl };
+};
+
+/**
+ * A command that got no secret key uses the sign-in `novu init --onboarding` saved, so an agent that signed in
+ * once does not have to pass the key to every command. A key from a flag or `NOVU_SECRET_KEY` always wins.
+ */
+function withSavedSession<T extends { secretKey?: string; apiUrl?: string }>(options: T, command: Command): T {
+  // `--api-url` has a default on these commands; only a flag or `NOVU_API_URL` counts as a choice.
+  const chosenApiUrl = command.getOptionValueSource('apiUrl') === 'cli' ? options.apiUrl : NOVU_API_URL;
+  const saved = savedCredentials({ secretKey: options.secretKey, apiUrl: chosenApiUrl });
+
+  return saved ? { ...options, ...saved } : options;
+}
+
+/**
+ * `novu connect` uses the saved sign-in the way it uses `NOVU_SECRET_KEY`: only when nobody is at the terminal.
+ * A person at a terminal still picks the environment in the dashboard.
+ */
+function withSavedConnectSession(options: ConnectCommandInput, command: Command): ConnectCommandInput {
+  const isInteractive = Boolean(process.stdin.isTTY && process.stdout.isTTY) && process.env.CI !== 'true';
+  if (isInteractive || options.keyless) {
+    return options;
+  }
+
+  const choseRegion = options.staging || command.getOptionValueSource('region') === 'cli';
+  const region = options.staging ? CloudRegionEnum.STAGING : options.region;
+  const apiUrlOverride = options.apiUrl ?? NOVU_API_URL;
+  const chosenApiUrl =
+    choseRegion && Object.values(CloudRegionEnum).includes(region)
+      ? resolveRegionUrls(region, { apiUrl: apiUrlOverride }).apiUrl
+      : apiUrlOverride;
+  const session = savedSessionCredentials(
+    { secretKey: options.secretKey || NOVU_SECRET_KEY, apiUrl: chosenApiUrl },
+    readOnboardingSession(config)
+  );
+  if (!session) {
+    return options;
+  }
+
+  console.error(describeSavedSession(session));
+
+  return {
+    ...options,
+    secretKey: session.secretKey,
+    apiUrl: session.apiUrl,
+    // The dashboard links follow the region, so an unchosen one follows the sign-in.
+    region: choseRegion ? options.region : (session.region ?? options.region),
+  };
+}
+
 const program = new Command();
 
 program
@@ -90,7 +162,8 @@ program
     'The Novu Secret Key. Obtainable at https://dashboard.novu.co/api-keys',
     NOVU_SECRET_KEY || ''
   )
-  .action(async (options) => {
+  .action(async (rawOptions, command: Command) => {
+    const options = withSavedSession(rawOptions, command);
     analytics.track({
       identity: {
         anonymousId,
@@ -263,7 +336,9 @@ program
   )
   .addHelpText('after', CONNECT_HELP_TEXT)
   .showHelpAfterError('(run `novu connect --help` for the non-interactive contract and examples)')
-  .action(async (positionalPrompt: string | undefined, options: ConnectCommandInput) => {
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: existing connect option handling is outside this change
+  .action(async (positionalPrompt: string | undefined, rawOptions: ConnectCommandInput, command: Command) => {
+    const options = withSavedConnectSession(rawOptions, command);
     analytics.track({
       identity: {
         anonymousId,
@@ -359,14 +434,42 @@ program
 
 program
   .command('init')
-  .description(`Create a new Novu application`)
+  .description(
+    'Create a new Novu application (--framework, the default), or sign a coding agent in for onboarding (--onboarding)'
+  )
+  .option('--framework', 'Create a new Novu application from a template (the default mode)')
+  .option(
+    '--onboarding',
+    'Sign a coding agent in for onboarding: prints a link the user approves in the Novu dashboard, then waits for it'
+  )
   .option(
     '-s, --secret-key <secret-key>',
-    `The Novu development environment Secret Key. Note that your Novu app won't work outside of local mode without it.`
+    `With --framework: the Novu development environment Secret Key. Note that your Novu app won't work outside of local mode without it.`
   )
   .option('-a, --api-url <url>', 'The Novu Cloud API URL', 'https://api.novu.co')
-  .option('-t, --template <name>', 'The template to use (notifications or chat-sdk)')
-  .action(async (options: IInitCommandOptions) => {
+  .option('-t, --template <name>', 'With --framework: the template to use (notifications or chat-sdk)')
+  .option('--dashboard-url <url>', 'With --onboarding: override the Novu dashboard URL (default follows --region)')
+  .option(
+    '--region <region>',
+    `With --onboarding: Novu region (${Object.values(CloudRegionEnum).join(' | ')})`,
+    CloudRegionEnum.US
+  )
+  .action(async (options: InitModeOptions, command: Command) => {
+    const mode = resolveInitMode(options, { region: command.getOptionValueSource('region') === 'cli' });
+    if ('error' in mode) {
+      console.error(`Novu init failed: ${mode.error}`);
+      process.exit(1);
+    }
+
+    if (mode.name === 'onboarding') {
+      // `--api-url` has a default for the framework mode; here an unset one follows `--region` instead.
+      const apiUrl = command.getOptionValueSource('apiUrl') === 'default' ? undefined : options.apiUrl;
+
+      await setupCommand({ region: options.region, apiUrl, dashboardUrl: options.dashboardUrl }, config);
+
+      return;
+    }
+
     return await init(options, anonymousId);
   });
 
@@ -378,7 +481,7 @@ translationsCommand
   .option('-s, --secret-key <secret-key>', 'The Novu Secret Key', NOVU_SECRET_KEY || '')
   .option('-a, --api-url <url>', 'The Novu Cloud API URL', NOVU_API_URL || 'https://api.novu.co')
   .option('-d, --directory <path>', 'Directory to save translation files', './translations')
-  .action(async (options) => {
+  .action(async (options, command: Command) => {
     analytics.track({
       identity: {
         anonymousId,
@@ -386,7 +489,7 @@ translationsCommand
       data: {},
       event: 'Pull Translations',
     });
-    await pullTranslations(options);
+    await pullTranslations(withSavedSession(options, command));
   });
 
 translationsCommand
@@ -395,7 +498,7 @@ translationsCommand
   .option('-s, --secret-key <secret-key>', 'The Novu Secret Key', NOVU_SECRET_KEY || '')
   .option('-a, --api-url <url>', 'The Novu Cloud API URL', NOVU_API_URL || 'https://api.novu.co')
   .option('-d, --directory <path>', 'Directory containing translation files', './translations')
-  .action(async (options) => {
+  .action(async (options, command: Command) => {
     analytics.track({
       identity: {
         anonymousId,
@@ -403,7 +506,7 @@ translationsCommand
       data: {},
       event: 'Push Translations',
     });
-    await pushTranslations(options);
+    await pushTranslations(withSavedSession(options, command));
   });
 
 const stepCommand = program.command('step').description('Manage Novu step resolvers');
@@ -431,7 +534,8 @@ stepCommand
       data: {},
       event: 'Step Publish Command',
     });
-    await stepPublish(options);
+    // `stepPublish` reads the project's `novu.config` first, because it can choose the API.
+    await stepPublish(options, savedCredentials);
   });
 
 program.parse(process.argv);
