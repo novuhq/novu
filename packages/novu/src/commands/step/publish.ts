@@ -47,16 +47,22 @@ type ScaffoldResult = { mode: 'react-email'; templatePath: string } | { mode: 'p
 
 const KNOWN_STEP_TYPES = new Set(['email', 'sms', 'push', 'chat', 'in_app', 'tool', 'delay', 'digest', 'throttle']);
 
-export async function stepPublish(options: PublishOptions): Promise<void> {
+/** Gives the credentials of a saved sign-in, when one applies to the secret key and API the caller chose. */
+export type SavedCredentialsLookup = (chosen: {
+  secretKey?: string;
+  apiUrl?: string;
+}) => { secretKey: string; apiUrl: string } | undefined;
+
+export async function stepPublish(options: PublishOptions, savedCredentials?: SavedCredentialsLookup): Promise<void> {
   try {
     const startTime = Date.now();
     const rootDir = process.cwd();
     const config = await loadConfig(options.config);
-    const apiUrl = options.apiUrl || process.env.NOVU_API_URL || config?.apiUrl || DEFAULT_API_URL;
-    const secretKey = options.secretKey || process.env.NOVU_SECRET_KEY;
+    const { apiUrl, secretKey } = resolveCredentials(options, config, savedCredentials);
     assertSecretKey(secretKey);
 
-    const stepsDirLabel = options.out || config?.outDir || DEFAULT_STEPS_DIR;
+    const effectiveOutDir = options.out || config?.outDir;
+    const stepsDirLabel = effectiveOutDir || DEFAULT_STEPS_DIR;
     const stepsDir = path.resolve(rootDir, stepsDirLabel);
     console.log('');
     const client = new StepResolverClient(apiUrl, secretKey);
@@ -66,30 +72,9 @@ export async function stepPublish(options: PublishOptions): Promise<void> {
     assertStepRequiresWorkflow(options.step, options.workflow);
     assertTemplateRequiresWorkflowAndStep(options.template, options.workflow, options.step);
 
-    const effectiveOutDir = options.out || config?.outDir;
-
-    let scaffoldResult: ScaffoldResult | undefined;
-    if (options.template) {
-      const workflowIds = normalizeRequestedWorkflows(options.workflow);
-      const stepIds = normalizeRequestedWorkflows(options.step);
-      const remoteStepType =
-        workflowIds[0] && stepIds[0] ? await client.getStepType(workflowIds[0], stepIds[0]) : undefined;
-
-      if (remoteStepType && remoteStepType !== 'email') {
-        console.error('');
-        console.error(
-          red(
-            `❌ The --template flag is only supported for email steps, but step '${stepIds[0]}' is of type '${remoteStepType}'.`
-          )
-        );
-        console.error('');
-        process.exit(1);
-      }
-
-      scaffoldResult = { mode: 'react-email', templatePath: options.template };
-    } else {
-      scaffoldResult = await resolveScaffoldInteractively(client, options, rootDir, effectiveOutDir);
-    }
+    const scaffoldResult = options.template
+      ? await resolveTemplateScaffold(client, options, options.template)
+      : await resolveScaffoldInteractively(client, options, rootDir, effectiveOutDir);
 
     let isFirstTimeScaffold = false;
     if (scaffoldResult) {
@@ -522,6 +507,45 @@ function selectStepsByStepId(
   return selectedSteps;
 }
 
+/** `--template` scaffolds a React Email handler, which only an email step can use. */
+async function resolveTemplateScaffold(
+  client: StepResolverClient,
+  options: PublishOptions,
+  templatePath: string
+): Promise<ScaffoldResult> {
+  const workflowIds = normalizeRequestedWorkflows(options.workflow);
+  const stepIds = normalizeRequestedWorkflows(options.step);
+  const remoteStepType =
+    workflowIds[0] && stepIds[0] ? await client.getStepType(workflowIds[0], stepIds[0]) : undefined;
+
+  if (remoteStepType && remoteStepType !== 'email') {
+    console.error('');
+    console.error(
+      red(
+        `❌ The --template flag is only supported for email steps, but step '${stepIds[0]}' is of type '${remoteStepType}'.`
+      )
+    );
+    console.error('');
+    process.exit(1);
+  }
+
+  return { mode: 'react-email', templatePath };
+}
+
+/** A flag wins over the environment, which wins over the project's config. A saved sign-in fills in a missing key. */
+function resolveCredentials(
+  options: PublishOptions,
+  config: Awaited<ReturnType<typeof loadConfig>>,
+  savedCredentials?: SavedCredentialsLookup
+): { apiUrl: string; secretKey?: string } {
+  const chosenApiUrl = options.apiUrl || process.env.NOVU_API_URL || config?.apiUrl;
+  const secretKey = options.secretKey || process.env.NOVU_SECRET_KEY;
+
+  return (
+    savedCredentials?.({ secretKey, apiUrl: chosenApiUrl }) ?? { apiUrl: chosenApiUrl || DEFAULT_API_URL, secretKey }
+  );
+}
+
 function assertSecretKey(secretKey?: string): asserts secretKey is string {
   if (secretKey) {
     return;
@@ -534,6 +558,7 @@ function assertSecretKey(secretKey?: string): asserts secretKey is string {
   console.error('  1. CLI flag: npx novu step publish --secret-key nv-xxx');
   console.error('  2. Environment: export NOVU_SECRET_KEY=nv-xxx');
   console.error('  3. .env file: NOVU_SECRET_KEY=nv-xxx');
+  console.error('  4. Sign in once: npx novu init --onboarding');
   console.error('');
   console.error('Get your API key at: https://dashboard.novu.co/api-keys');
   console.error('');
