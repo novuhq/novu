@@ -14,6 +14,7 @@ import {
   Post,
   Put,
   Query,
+  Req,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -21,11 +22,18 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiExcludeController } from '@nestjs/swagger';
-import { RequirePermissions, SensitiveResource } from '@novu/application-generic';
+import {
+  RedactionInterceptor,
+  type RedactionPolicy,
+  type RedactionRequest,
+  RequirePermissions,
+  SensitiveResource,
+} from '@novu/application-generic';
 import type { AgentLook } from '@novu/dal';
 import {
   ApiAuthSchemeEnum,
   ApiRateLimitCategoryEnum,
+  DataClassEnum,
   NOVU_ANALYTICS_SOURCE_HEADER,
   PermissionsEnum,
   UserSessionData,
@@ -285,7 +293,8 @@ export class HumanInteractionsController {
   @RequirePermissions(PermissionsEnum.AGENT_READ)
   listContacts(
     @UserSession() user: UserSessionData,
-    @Query() query: ListContactsQueryDto
+    @Query() query: ListContactsQueryDto,
+    @Req() request: RedactionRequest
   ): Promise<ListContactsResponseDto> {
     return this.listContactsUsecase.execute(
       ListContactsCommand.create({
@@ -296,7 +305,7 @@ export class HumanInteractionsController {
         after: query.after,
         subscriberId: query.subscriberId,
         agentIdentifier: query.agentIdentifier,
-        includeInviteLinks: mayCreateInvites(user),
+        includeInviteLinks: mayCreateInvites(user, request.redactionPolicy),
       })
     );
   }
@@ -757,14 +766,23 @@ export class HumanInteractionsController {
   }
 
   @Post('/invites')
+  @UseInterceptors(RedactionInterceptor)
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
   createInvite(
     @UserSession() user: UserSessionData,
     @Body() body: CreateHumanInviteRequestDto,
+    @Req() request: RedactionRequest,
     @Headers(NOVU_ANALYTICS_SOURCE_HEADER) analyticsSource?: string
   ): Promise<CreateHumanInviteResponseDto> {
+    // `@RequirePermissions` already checked `AGENT_WRITE`; a Community session carries no permissions to read here.
+    if (hidesContactDetails(request.redactionPolicy)) {
+      throw new ForbiddenException(
+        "Invites can't be created while Hide is on for your role. Owners and Admins can create them."
+      );
+    }
+
     return this.createHumanInviteUsecase.execute(
       CreateHumanInviteCommand.create({
         environmentId: user.environmentId,
@@ -782,14 +800,31 @@ export class HumanInteractionsController {
 
 /**
  * Whoever may create an invite may also see the links of the ones still waiting. An environment's own
- * key (the `human` CLI, the Human dashboard's server) always may; a signed-in member needs `AGENT_WRITE`.
+ * key (the `human` CLI, the Human dashboard's server) always may; a signed-in member needs `AGENT_WRITE`,
+ * and Hide mustn't hide the contact's details from them.
  */
-function mayCreateInvites(user: UserSessionData): boolean {
+function mayCreateInvites(user: UserSessionData, policy: RedactionPolicy | undefined): boolean {
   if (user.scheme === ApiAuthSchemeEnum.API_KEY || user.scheme === ApiAuthSchemeEnum.KEYLESS) {
     return true;
   }
 
+  if (hidesContactDetails(policy)) {
+    return false;
+  }
+
   return user.permissions?.includes(PermissionsEnum.AGENT_WRITE) === true;
+}
+
+/**
+ * Whether Hide hides a contact's name or addresses from the caller. An invite link opens the public invite page,
+ * which shows them unmasked, so such a caller neither creates invites nor sees their links.
+ */
+function hidesContactDetails(policy: RedactionPolicy | undefined): boolean {
+  return (
+    policy?.restricted === true &&
+    (policy.modes[DataClassEnum.SUBSCRIBER_PROFILE] !== 'visible' ||
+      policy.modes[DataClassEnum.SUBSCRIBER_CREDENTIALS] !== 'visible')
+  );
 }
 
 /** The relay agent a call is about: the one it names, or the one `human setup` makes when asked for no other. */

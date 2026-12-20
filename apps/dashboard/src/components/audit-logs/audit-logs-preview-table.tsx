@@ -311,7 +311,7 @@ export function AuditLogsPreviewTable() {
           <span className="w-[200px] shrink-0">Actor</span>
           <span className="w-[230px] shrink-0">Event</span>
           <span className="min-w-[180px] flex-1">Resource</span>
-          <span className="w-[140px] shrink-0">Environment</span>
+          <span className="w-[140px] shrink-0">Scope</span>
           <span className="w-[120px] shrink-0">IP address</span>
         </div>
         {ROWS.map((row) => (

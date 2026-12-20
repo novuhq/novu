@@ -53,7 +53,8 @@ const HumanContactDtoRedactor = defineRedactor<HumanContactDto>(
     isOperator: 'visible',
     listenTo: 'visible',
     fullAccess: 'visible',
-    // Anyone who may read it may also create another one.
+    // Anyone who gets the link may also create another one: the route leaves it out for a member Hide hides the
+    // contact's details from, as the invite page shows them unmasked.
     invite: 'visible',
     createdAt: 'visible',
     updatedAt: 'visible',

@@ -1,4 +1,5 @@
 import {
+  arrayOf,
   custom,
   defineRedactor,
   jsonOf,
@@ -10,32 +11,60 @@ import {
   when,
 } from '@novu/application-generic';
 import { DataClassEnum, HIDDEN_VALUE, type HideMode } from '@novu/shared';
+import type { TriggerEventResponseDto } from '../../events/dtos/trigger-event-response.dto';
 import { showsTriggerBody, TriggerRequestBodyRedactor } from '../shared/trigger-request.redaction';
 import { GetRequestsResponseDto, RequestLogResponseDto } from './get-requests.response.dto';
 
-/** The keys of the trigger's own response, which stays visible. */
+/** The keys of the trigger's own response. */
 const TRIGGER_RESPONSE_KEYS = new Set(['acknowledged', 'status', 'error', 'transactionId', 'activityFeedLink']);
 
 const hidesSubscriberDetails = (_value: unknown, _parent: unknown, policy: RestrictedRedactionPolicy) =>
   policy.modes[DataClassEnum.SUBSCRIBER_PROFILE] !== 'visible';
 
-/** An error body, or any body that isn't the trigger's own response, may quote a subscriber's details or a payload. */
-const ErrorBodyRedactor = jsonOf(
-  redactorOf(
-    when<RedactableValue, unknown>(
-      hidesSubscriberDetails,
-      { block: DataClassEnum.SUBSCRIBER_PROFILE },
-      { block: DataClassEnum.PAYLOAD }
-    ),
-    'ErrorBody'
+/** An error may quote a subscriber's details or a payload. */
+const ERROR_RULE = when<RedactableValue, unknown>(
+  hidesSubscriberDetails,
+  { block: DataClassEnum.SUBSCRIBER_PROFILE },
+  { block: DataClassEnum.PAYLOAD }
+);
+
+/** An error body, or any body that isn't the trigger's own response. */
+const ErrorBodyRedactor = jsonOf(redactorOf(ERROR_RULE, 'ErrorBody'));
+
+/** One event's response: its outcome stays, and the errors of an event that failed follow an error body's rule. */
+const TriggerEventResponseRedactor = defineRedactor<
+  Pick<TriggerEventResponseDto, 'acknowledged' | 'status' | 'error' | 'transactionId' | 'activityFeedLink'>
+>(
+  {
+    acknowledged: 'visible',
+    status: 'visible',
+    error: redactorOf(ERROR_RULE, 'TriggerEventErrors'),
+    transactionId: 'visible',
+    activityFeedLink: 'visible',
+  },
+  'TriggerEventResponse'
+);
+
+/** The trigger's own response inside the `{ data }` the API answers with: one event's, or a bulk trigger's list. */
+const TriggerResponseBodyRedactor = jsonOf(
+  defineRedactor<{ data: RedactableValue }>(
+    {
+      data: when(
+        (data: RedactableValue) => Array.isArray(data),
+        arrayOf<RedactableValue>(TriggerEventResponseRedactor),
+        TriggerEventResponseRedactor
+      ),
+    },
+    'TriggerResponseBody'
   )
 );
 
 /**
  * A request log, field-aware: a trigger body by its fields (see `TriggerRequestBodyRedactor`), untouched while the
- * caller sees everything a trigger body holds. What a log can't tell apart, an error body or a query value, may quote
- * a subscriber's details or a payload: every value hides while Subscriber details is checked, otherwise it follows
- * Payloads (all of it, the keys that match the word list, or none). An inbound mail's metadata (addresses and subject)
+ * caller sees everything a trigger body holds. What a log can't tell apart, an error body, a failed event's errors in
+ * the trigger's response or a query value, may quote a subscriber's details or a payload: every value hides while
+ * Subscriber details is checked, otherwise it follows Payloads (all of it, the keys that match the word list, or
+ * none); the rest of the trigger's response stays. An inbound mail's metadata (addresses and subject)
  * hides whole while Subscriber details or Message content is checked. Path, URL pattern, method, status and timing
  * stay.
  */
@@ -62,7 +91,11 @@ export const RequestLogResponseDtoRedactor = defineRedactor<RequestLogResponseDt
       ),
       when((_body, _log, policy) => showsTriggerBody(policy), 'visible', TriggerRequestBodyRedactor)
     ),
-    responseBody: when((body) => isTriggerResponseBody(parseJson(body)), 'visible', ErrorBodyRedactor),
+    responseBody: when(
+      (body) => isTriggerResponseBody(parseJson(body)),
+      TriggerResponseBodyRedactor,
+      ErrorBodyRedactor
+    ),
     userId: 'visible',
     organizationId: 'visible',
     environmentId: 'visible',

@@ -93,4 +93,22 @@ describe('Searching subscribers under Hide - /v2/subscribers #novu-v2', () => {
 
     expect(body.message).to.equal(HIDDEN_SEARCH_MESSAGE);
   });
+
+  for (const key of ['data', 'payload']) {
+    it(`refuses an Author's notifications count filtered by ${key}, and keeps the other count filters`, async () => {
+      await signInAsAuthor(session);
+      const countPath = `/v2/subscribers/${subscriberId}/notifications/count`;
+
+      const { body } = await session.testAgent
+        .get(countPath)
+        .query({ filters: JSON.stringify([{ read: false }, { [key]: { otp: '4821' } }]) })
+        .expect(403);
+      expect(body.message).to.equal(HIDDEN_SEARCH_MESSAGE);
+
+      await session.testAgent
+        .get(countPath)
+        .query({ filters: JSON.stringify([{ read: false }]) })
+        .expect(200);
+    });
+  }
 });

@@ -48,6 +48,23 @@ describe('InteractionResponseDtoRedactor', () => {
     });
   });
 
+  it('hides a stranger’s address among a thread’s recipients, keeping contacts and address-free IDs', () => {
+    const toThread: InteractionResponseDto = {
+      ...answeredAsk(),
+      to: ['maya', 'email:jane@example.com', 'whatsapp:15551234567', 'slack:U123', 'acme:custom'],
+      failedTo: ['email:jane@example.com'],
+    };
+
+    const redacted = InteractionResponseDtoRedactor.redact(toThread, hiding({ messageContent: false }));
+
+    expect(redacted.to).to.deep.equal(['maya', H, H, 'slack:U123', 'acme:custom']);
+    expect(redacted.failedTo).to.deep.equal([H]);
+    expect(redacted.redaction?.hidden).to.have.members(['to.1', 'to.2', 'failedTo.0', 'response.respondedBy']);
+    expect(InteractionResponseDtoRedactor.redact(toThread, hiding({ subscriber: false })).to).to.deep.equal(
+      toThread.to
+    );
+  });
+
   it('keeps who answered with Subscriber details unchecked', () => {
     const redacted = InteractionResponseDtoRedactor.redact(answeredAsk(), hiding({ subscriber: false }));
 
