@@ -408,9 +408,17 @@ export abstract class SendMessageBase extends SendMessageType {
     };
   }
 
+  /**
+   * Call once for each integration a step sends through, before sending. The job carries a provider
+   * snapshot taken when the run was created (the channel's primary or first active integration);
+   * conditions, overrides and fan-out can send through another. Traces are built from the job, so
+   * stamping it here makes message_sent, which usage counts per provider, name the one that sent.
+   */
   @Instrument()
-  protected async sendSelectedIntegrationExecution(job: JobEntity, selection: IntegrationSelectionResult) {
+  protected async recordSelectedIntegration(job: JobEntity, selection: IntegrationSelectionResult) {
     const { integration, matchedConditions } = selection;
+    job.providerId = integration.providerId;
+
     const providerDisplayName = providers.find((el) => el.id === integration.providerId)?.displayName || 'Unknown';
     const details = [
       CreateExecutionDetailsCommand.create({

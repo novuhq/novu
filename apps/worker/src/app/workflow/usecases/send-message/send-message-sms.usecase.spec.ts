@@ -42,7 +42,6 @@ describe('SendMessageSms - trigger provider overrides', () => {
     });
     sinon.stub(usecase as never, 'processVariants').resolves(undefined);
     const initiateTranslations = sinon.stub(usecase as never, 'initiateTranslations').resolves(undefined);
-    sinon.stub(usecase as never, 'sendSelectedIntegrationExecution').resolves(undefined);
     sinon.stub(usecase as never, 'storeContent').returns(false);
 
     const sendStub = sinon.stub().resolves({ id: 'provider_msg_1' });
