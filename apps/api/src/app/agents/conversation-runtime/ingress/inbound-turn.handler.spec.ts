@@ -352,6 +352,7 @@ describe('AgentInboundHandler', () => {
       inboundAck,
       planLimitGate,
       connectClaimTokenService,
+      keylessAbuseGuard,
       keylessEmailGate,
       contactHandles,
       whatsAppBindInbound,
@@ -2216,6 +2217,50 @@ describe('AgentInboundHandler', () => {
         sender: address,
       });
     });
+
+    for (const stop of ['replies-disabled', 'reply-cap'] as const) {
+      it(`keeps the claim link out of the keyless signup card posted on the chat thread (${stop})`, async () => {
+        const keylessConfig = { ...config, isKeyless: true };
+        const {
+          handler,
+          managedAgentService,
+          outboundGateway,
+          connectClaimTokenService,
+          keylessAbuseGuard,
+          conversationService,
+        } = makeHandler({
+          subscriberResolve: sinon.stub().resolves(null),
+          agentFindOne: sinon.stub().resolves(makeManagedAgentStub()),
+        });
+
+        if (stop === 'replies-disabled') {
+          keylessAbuseGuard.isKeylessAgentAiEnabled.resolves(false);
+        } else {
+          conversationService.countAgentMessages.resolves(1000);
+        }
+
+        await handler.handle(
+          'agent1',
+          keylessConfig as any,
+          makeSlackDmThread() as any,
+          makeSlackDmMessage() as any,
+          AgentEventEnum.ON_MESSAGE
+        );
+
+        expect(managedAgentService.dispatch.called).to.equal(false);
+        expect(outboundGateway.replyOnThreadWithCard.calledOnce).to.equal(true);
+        expect(connectClaimTokenService.issueOrGetForEnvironment.called).to.equal(false);
+        expect(connectClaimTokenService.issue.called).to.equal(false);
+
+        const [, card, opts] = outboundGateway.replyOnThreadWithCard.firstCall.args;
+        const posted = JSON.stringify({ card, persisted: opts?.persist });
+
+        expect(posted).to.not.contain('claim-token');
+        expect(posted).to.not.contain('/connect/claim');
+        expect(posted).to.not.contain('link-button');
+        expect(connectClaimTokenService.tryMarkSignupCtaPosted.calledOnceWith('conversation1')).to.equal(true);
+      });
+    }
 
     it('releases the once-flag when the claim email fails to send', async () => {
       const emailConfig = {

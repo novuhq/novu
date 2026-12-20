@@ -61,27 +61,21 @@ export function buildKeylessWelcomeCard(welcomeText: string, claimUrl: string): 
   };
 }
 
-export function buildKeylessSignupCard(claimUrl: string): CardElement {
+/**
+ * Posted on the inbound thread, which other people in a shared channel or group
+ * can read. It must never carry the claim link: whoever opens that link takes
+ * the whole keyless setup, credentials included.
+ */
+export function buildKeylessSignupCard(): CardElement {
   return {
     type: 'card',
     children: [
       {
         type: 'text',
         content:
-          "You've reached the limit of this free demo. Sign up for a free Novu account to keep this agent — your " +
-          'conversation and setup carry over, and the agent picks up right where it left off.',
-      },
-      { type: 'divider' },
-      {
-        type: 'actions',
-        children: [
-          {
-            type: 'link-button',
-            label: 'Sign up & keep this agent',
-            url: claimUrl,
-            style: 'primary',
-          },
-        ],
+          "You've reached the limit of this free demo. The person who set up this agent can keep it by signing up " +
+          'with the claim link they got during setup — the conversation and setup carry over, and the agent picks ' +
+          'up right where it left off.',
       },
     ],
   };

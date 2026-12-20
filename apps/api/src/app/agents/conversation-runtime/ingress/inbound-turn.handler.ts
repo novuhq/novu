@@ -26,7 +26,7 @@ import { ConnectClaimTokenService } from '../../../connect/services/connect-clai
 import { parsePositiveIntEnv } from '../../../keyless/keyless-abuse.constants';
 import { KeylessAbuseGuardService } from '../../../keyless/keyless-abuse-guard.service';
 import { KeylessEmailGateService, keylessEmailClaimCtaKey } from '../../../keyless/keyless-email-gate.service';
-import { buildConnectClaimUrl, buildKeylessSignupCard } from '../../../keyless/keyless-signup.helpers';
+import { buildKeylessSignupCard } from '../../../keyless/keyless-signup.helpers';
 import { LinkTelegramChatToSubscriberCommand } from '../../../telegram-linking/link-telegram-chat-to-subscriber/link-telegram-chat-to-subscriber.command';
 import { LinkTelegramChatToSubscriber } from '../../../telegram-linking/link-telegram-chat-to-subscriber/link-telegram-chat-to-subscriber.usecase';
 import { agentTelegramLinkScope } from '../../../telegram-linking/telegram-link-scope';
@@ -1841,13 +1841,8 @@ export class AgentInboundHandler implements OnModuleInit {
         return;
       }
 
-      const { token } = await this.connectClaimTokenService.issueOrGetForEnvironment({
-        env: config.environmentId,
-        org: config.organizationId,
-      });
-      const claimUrl = buildConnectClaimUrl(token);
       const channel = this.conversationService.getPrimaryChannel(conversation);
-      const card = buildKeylessSignupCard(claimUrl);
+      const card = buildKeylessSignupCard();
 
       await this.outboundGateway.replyOnThreadWithCard(thread, card, {
         persist: {

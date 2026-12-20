@@ -99,15 +99,15 @@ describe('keyless-signup.helpers', () => {
     expect(JSON.stringify(card)).to.not.contain('Novu');
   });
 
-  it('buildKeylessSignupCard includes a primary signup button', () => {
-    const card = buildKeylessSignupCard('https://example.com/claim');
-    const actions = card.children?.find((child) => child.type === 'actions');
+  it('buildKeylessSignupCard carries no claim link, since shared threads can read it', () => {
+    process.env.DASHBOARD_URL = 'https://dashboard.example.com';
 
-    expect(actions?.children?.[0]).to.deep.equal({
-      type: 'link-button',
-      label: 'Sign up & keep this agent',
-      url: 'https://example.com/claim',
-      style: 'primary',
-    });
+    const card = buildKeylessSignupCard();
+    const serialized = JSON.stringify(card);
+
+    expect(card.children?.find((child) => child.type === 'actions')).to.equal(undefined);
+    expect(serialized).to.not.contain('token');
+    expect(serialized).to.not.contain('/connect/claim');
+    expect(serialized).to.not.contain('https://');
   });
 });
