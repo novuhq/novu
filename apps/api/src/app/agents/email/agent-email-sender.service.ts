@@ -265,20 +265,20 @@ export class AgentEmailSender {
       );
     }
 
-    const limit = await this.calculateLimitNovuIntegration.execute({
+    if (!areNovuEmailCredentialsSet()) {
+      throw new BadRequestException(
+        'Novu demo email is not configured on this deployment. Attach an outbound email provider to send replies.'
+      );
+    }
+
+    const limit = await this.calculateLimitNovuIntegration.reserve({
       channelType: ChannelTypeEnum.EMAIL,
       environmentId: config.environmentId,
       organizationId: config.organizationId,
     });
-    if (limit && limit.count >= limit.limit) {
+    if (limit && !limit.reserved) {
       throw new BadRequestException(
         `Novu demo email quota exhausted for this environment (${limit.count}/${limit.limit} this month). Attach an outbound email provider (e.g. SendGrid) to remove this cap.`
-      );
-    }
-
-    if (!areNovuEmailCredentialsSet()) {
-      throw new BadRequestException(
-        'Novu demo email is not configured on this deployment. Attach an outbound email provider to send replies.'
       );
     }
 

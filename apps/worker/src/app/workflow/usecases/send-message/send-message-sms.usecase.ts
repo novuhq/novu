@@ -124,6 +124,7 @@ export class SendMessageSms extends SendMessageBase {
         }
       }
     } catch (e) {
+      await this.releaseNovuProviderQuota(selection);
       await this.sendErrorHandlebars(command.job, e.message);
 
       return {

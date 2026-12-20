@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { CommunityUserRepository, EnvironmentEntity, OrganizationEntity, UserEntity } from '@novu/dal';
 import {
+  ChannelTypeEnum,
   ChatProviderIdEnum,
   EmailProviderIdEnum,
   FeatureFlagsKeysEnum,
@@ -22,11 +23,7 @@ export class GetNovuProviderCredentials {
   ) {}
 
   async execute(integration: GetNovuProviderCredentialsCommand): Promise<ICredentials> {
-    if (
-      integration.providerId === EmailProviderIdEnum.Novu ||
-      integration.providerId === SmsProviderIdEnum.Novu ||
-      integration.providerId === ChatProviderIdEnum.Novu
-    ) {
+    if (isNovuProvider(integration.providerId)) {
       const isTestProviderLimitsEnabled = await this.featureFlagService.getFlag({
         user: { _id: integration.userId } as UserEntity,
         environment: { _id: integration.environmentId } as EnvironmentEntity,
@@ -39,11 +36,15 @@ export class GetNovuProviderCredentials {
         await this.assertSharedProviderRecipient(integration, isTestProviderLimitsEnabled);
       }
 
-      const limit = await this.calculateLimitNovuIntegration.execute({
+      const limitCommand = {
         channelType: integration.channelType,
         environmentId: integration.environmentId,
         organizationId: integration.organizationId,
-      });
+      };
+      const limit =
+        integration.reserveQuota === false
+          ? await this.calculateLimitNovuIntegration.execute(limitCommand)
+          : await this.calculateLimitNovuIntegration.reserve(limitCommand);
 
       if (!limit) {
         throw new ConflictException(
@@ -51,7 +52,9 @@ export class GetNovuProviderCredentials {
         );
       }
 
-      if (limit.count >= limit.limit) {
+      const limitReached = 'reserved' in limit ? !limit.reserved : limit.count >= limit.limit;
+
+      if (limitReached) {
         this.analyticsService.track('[Novu Integration] - Limit reached', integration.userId, {
           channelType: integration.channelType,
           environmentId: integration.environmentId,
@@ -92,6 +95,27 @@ export class GetNovuProviderCredentials {
     );
   }
 
+  /**
+   * Returns the quota unit taken by {@link execute} when the send stopped before
+   * reaching the provider.
+   */
+  async releaseQuota(params: {
+    channelType: ChannelTypeEnum;
+    providerId: string;
+    environmentId: string;
+    organizationId: string;
+  }): Promise<void> {
+    if (!isNovuProvider(params.providerId)) {
+      return;
+    }
+
+    await this.calculateLimitNovuIntegration.release({
+      channelType: params.channelType,
+      environmentId: params.environmentId,
+      organizationId: params.organizationId,
+    });
+  }
+
   private async assertSharedProviderRecipient(
     integration: GetNovuProviderCredentialsCommand,
     isTestProviderLimitsEnabled: boolean
@@ -110,6 +134,14 @@ export class GetNovuProviderCredentials {
       throw new ForbiddenException(sharedProviderRecipientMismatch(integration.recipientEmail));
     }
   }
+}
+
+function isNovuProvider(providerId: string): boolean {
+  return (
+    providerId === EmailProviderIdEnum.Novu ||
+    providerId === SmsProviderIdEnum.Novu ||
+    providerId === ChatProviderIdEnum.Novu
+  );
 }
 
 function sharedProviderRecipientMismatch(recipientEmail: string): string {

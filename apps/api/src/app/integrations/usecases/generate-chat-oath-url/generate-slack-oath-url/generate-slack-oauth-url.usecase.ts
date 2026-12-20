@@ -217,6 +217,7 @@ export class GenerateSlackOauthUrl {
         environmentId: integration._environmentId,
         organizationId: integration._organizationId,
         userId: 'system',
+        reserveQuota: false,
       })
     );
   }

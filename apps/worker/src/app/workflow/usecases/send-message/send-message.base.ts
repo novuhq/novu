@@ -353,6 +353,25 @@ export abstract class SendMessageBase extends SendMessageType {
     return selection;
   }
 
+  /**
+   * Gives back the shared Novu provider quota unit taken by {@link getIntegration}
+   * when the send stops before reaching the provider.
+   */
+  protected async releaseNovuProviderQuota(selection: IntegrationSelectionResult | undefined): Promise<void> {
+    if (!selection) {
+      return;
+    }
+
+    const { integration } = selection;
+
+    await this.getNovuProviderCredentials.releaseQuota({
+      channelType: this.channelType,
+      providerId: integration.providerId,
+      environmentId: integration._environmentId,
+      organizationId: integration._organizationId,
+    });
+  }
+
   protected getIntegrationFilterData(command: SendMessageChannelCommand) {
     return {
       tenant: command.job.tenant,
