@@ -6,6 +6,7 @@ import { useEnvironment } from '@/context/environment/hooks';
 import { QueryKeys } from '@/utils/query-keys';
 
 const POLL_INTERVAL_MS = 2000;
+const WORKFLOW_STEPS_POLL_INTERVAL_MS = 5000;
 
 export type AgentSetupWorkflowPreview = { workflowId: string; name: string; stepTypes: StepTypeEnum[] };
 
@@ -34,8 +35,8 @@ export function useAgentSetupProgress({ enabled = true }: { enabled?: boolean } 
 
   const workflowIds = progress?.workflows.map((workflow) => workflow.workflowId) ?? [];
 
-  // The progress has the names of the workflows. Their steps come from the workflow list, read again only when
-  // the agent creates a workflow.
+  // The progress has the names of the workflows. Their steps come from the workflow list. It is read again when the
+  // agent creates a workflow, and polled at a slower rate, because the agent can also change the steps of a workflow.
   const { data: stepTypesByWorkflow } = useQuery({
     queryKey: [QueryKeys.fetchWorkflows, environment?._id, 'agent-setup', workflowIds.join(',')],
     queryFn: async () => {
@@ -46,6 +47,7 @@ export function useAgentSetupProgress({ enabled = true }: { enabled?: boolean } 
       return Object.fromEntries(workflows.map((workflow) => [workflow.workflowId, workflow.stepTypeOverviews ?? []]));
     },
     enabled: enabled && !!environment && workflowIds.length > 0,
+    refetchInterval: WORKFLOW_STEPS_POLL_INTERVAL_MS,
     refetchOnWindowFocus: false,
   });
 

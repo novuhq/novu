@@ -114,8 +114,9 @@ function ProgressRow({ row, workflows }: { row: AgentProgressRow; workflows: Age
   const isWorkflowsRow = row.id === AgentSetupStepEnum.WORKFLOWS_CREATED;
   const hasWorkflows = isWorkflowsRow && row.status === 'completed' && workflows.length > 0;
   const canOpen = hasWorkflows || row.details.length > 0;
-  // The workflows are what the user wants to see, so their row starts open.
-  const [isOpen, setIsOpen] = useState(isWorkflowsRow);
+  // The workflows row starts open only when the workflows are there as the card first shows, as after a reload.
+  // When they come in live the row stays closed until the user opens it, so the rows below it do not move.
+  const [isOpen, setIsOpen] = useState(hasWorkflows);
   const isShown = canOpen && isOpen;
 
   const line = (
