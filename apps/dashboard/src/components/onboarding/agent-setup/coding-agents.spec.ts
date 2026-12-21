@@ -1,3 +1,6 @@
+/**
+ * @vitest-environment jsdom
+ */
 import { describe, expect, it } from 'vitest';
 import { AGENT_SETUP_PROMPT, AGENT_SETUP_URL, CODING_AGENTS, getCodingAgent } from './coding-agents';
 
@@ -53,7 +56,8 @@ describe('coding agents', () => {
     expect(getCodingAgent(null).id).toBe('grok-build');
   });
 
-  it('points the prompt at agent-setup.md', () => {
-    expect(AGENT_SETUP_PROMPT).toContain(AGENT_SETUP_URL);
+  it('points the prompt at agent-setup.md on novu.co when no website is set in the environment', () => {
+    expect(AGENT_SETUP_URL).toBe('https://novu.co/agent-setup.md');
+    expect(AGENT_SETUP_PROMPT).toContain(`Fetch ${AGENT_SETUP_URL} and`);
   });
 });
