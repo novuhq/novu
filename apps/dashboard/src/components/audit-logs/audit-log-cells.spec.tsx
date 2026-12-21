@@ -41,15 +41,27 @@ function markup(cell: ReactNode): string {
   return renderToStaticMarkup(<TooltipProvider>{cell}</TooltipProvider>);
 }
 
-/** What the cell says once the pointer moves over its struck-out name. */
-async function saidOnHover(cell: ReactNode): Promise<string | null | undefined> {
+/** The cell's markup as it shows on screen, without the text only screen readers get. */
+function onScreen(cell: ReactNode): string {
+  return markup(cell).replace(/<span class="sr-only">[^<]*<\/span>/g, '');
+}
+
+/** What the cell says once the pointer moves over its struck-out name, or the keyboard reaches it. */
+async function said(cell: ReactNode, how: 'hover' | 'focus' = 'hover'): Promise<string | null | undefined> {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
 
   act(() => root.render(<TooltipProvider delayDuration={0}>{cell}</TooltipProvider>));
   await act(async () => {
-    container.querySelector('s')?.dispatchEvent(new MouseEvent('pointermove', { bubbles: true }));
+    const name = container.querySelector('s');
+
+    if (how === 'focus') {
+      name?.focus();
+    } else {
+      name?.dispatchEvent(new MouseEvent('pointermove', { bubbles: true }));
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
@@ -63,7 +75,7 @@ async function saidOnHover(cell: ReactNode): Promise<string | null | undefined> 
 
 describe('audit log cells', () => {
   it('strikes out the name of a resource that is gone, with no tag by it, and keeps its type', () => {
-    const html = markup(<ResourceCell resource={DELETED_WORKFLOW} />);
+    const html = onScreen(<ResourceCell resource={DELETED_WORKFLOW} />);
 
     expect(html).toMatch(/<s [^>]*>Welcome<\/s>/);
     expect(html).toContain('Workflow');
@@ -73,9 +85,20 @@ describe('audit log cells', () => {
   it('says on hover why a name is struck out: deleted, or a former member for a person', async () => {
     const formerMember = { type: AuditResourceTypeEnum.MEMBER, id: 'user-1', name: 'Ann', isDeleted: true };
 
-    expect(await saidOnHover(<ResourceCell resource={DELETED_WORKFLOW} />)).toBe('Deleted');
-    expect(await saidOnHover(<ResourceCell resource={formerMember} />)).toBe('Former member');
-    expect(await saidOnHover(<ActorCell event={FORMER_MEMBER_ACTED} />)).toBe('Former member');
+    expect(await said(<ResourceCell resource={DELETED_WORKFLOW} />)).toBe('Deleted');
+    expect(await said(<ResourceCell resource={formerMember} />)).toBe('Former member');
+    expect(await said(<ActorCell event={FORMER_MEMBER_ACTED} />)).toBe('Former member');
+  });
+
+  it('lets keyboard and screen reader users reach why a name is struck out', async () => {
+    // Tab stops on the struck-out name and shows the same tooltip; a screen reader reads the reason after the name.
+    expect(await said(<ResourceCell resource={DELETED_WORKFLOW} />, 'focus')).toBe('Deleted');
+    expect(await said(<ActorCell event={FORMER_MEMBER_ACTED} />, 'focus')).toBe('Former member');
+    expect(markup(<ResourceCell resource={DELETED_WORKFLOW} />)).toMatch(
+      /<s [^>]*tabindex="0"[^>]*>Welcome<span class="sr-only"> \(Deleted\)<\/span><\/s>/
+    );
+    // A name that is still there has nothing to say, so Tab passes it by.
+    expect(markup(<ResourceCell resource={{ ...DELETED_WORKFLOW, isDeleted: false }} />)).not.toContain('tabindex');
   });
 
   it('strikes out nothing that is still there', () => {
@@ -88,7 +111,7 @@ describe('audit log cells', () => {
   });
 
   it('draws a person who left as a gray figure with their name struck out, and no line under it saying so', () => {
-    const html = markup(<ActorCell event={FORMER_MEMBER_ACTED} />);
+    const html = onScreen(<ActorCell event={FORMER_MEMBER_ACTED} />);
 
     expect(html).toMatch(/<s [^>]*>Arthur Taylor<\/s>/);
     expect(html).not.toContain('>AT<');

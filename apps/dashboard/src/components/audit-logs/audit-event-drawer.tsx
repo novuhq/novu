@@ -163,9 +163,44 @@ export function AuditEventDrawer({
   );
 }
 
-function AuditEventDetail({ event, environments }: { event: IAuditEvent; environments: IEnvironment[] }) {
-  const { verb, object, suffix } = describeAuditEvent(event);
+/**
+ * The sentence the drawer opens with: who did what, to what. The resource is struck out where the sentence names it,
+ * when it's gone: most often as the object, or last, as a duplicate's copy.
+ */
+function EventSentence({ event }: { event: IAuditEvent }) {
+  const { verb, object, suffix, resourceName } = describeAuditEvent(event);
   const via = auditActorInSentence(event);
+  const goneLabel = auditResourceGoneLabelOf(event.resource);
+  // A sentence that names the resource last has something else as its object, such as what a duplicate copied.
+  const objectGoneLabel = !resourceName && object === auditResourceName(event.resource) ? goneLabel : undefined;
+
+  return (
+    <p className="text-label-sm text-text-sub wrap-anywhere">
+      <AuditName
+        name={formatAuditActorName(event.actor)}
+        goneLabel={auditActorGoneLabelOf(event.actor)}
+        className="text-text-strong"
+      />
+      {via && <span className="text-text-soft"> {via}</span>}
+      <span className="text-text-soft"> {verb}</span>
+      {object && (
+        <>
+          {' '}
+          <AuditName name={object} goneLabel={objectGoneLabel} className="text-text-strong" />
+        </>
+      )}
+      {suffix && <span className="text-text-soft"> {suffix}</span>}
+      {resourceName && (
+        <>
+          {' '}
+          <AuditName name={resourceName} goneLabel={goneLabel} className="text-text-soft" />
+        </>
+      )}
+    </p>
+  );
+}
+
+function AuditEventDetail({ event, environments }: { event: IAuditEvent; environments: IEnvironment[] }) {
   const environment = event.environment
     ? (environments.find((candidate) => candidate._id === event.environment?.id) ??
       ({ name: event.environment.name } as IEnvironment))
@@ -181,27 +216,7 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
       <div className="flex items-start gap-3">
         <ActorAvatar event={event} size="md" />
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="text-label-sm text-text-sub wrap-anywhere">
-            <AuditName
-              name={formatAuditActorName(event.actor)}
-              goneLabel={auditActorGoneLabelOf(event.actor)}
-              className="text-text-strong"
-            />
-            {via && <span className="text-text-soft"> {via}</span>}
-            <span className="text-text-soft"> {verb}</span>
-            {/* The object is most often the resource, struck through with it when it's gone. */}
-            {object && (
-              <>
-                {' '}
-                <AuditName
-                  name={object}
-                  goneLabel={object === auditResourceName(event.resource) ? goneLabel : undefined}
-                  className="text-text-strong"
-                />
-              </>
-            )}
-            {suffix && <span className="text-text-soft"> {suffix}</span>}
-          </p>
+          <EventSentence event={event} />
           <div className="text-paragraph-xs text-text-soft flex flex-wrap items-center gap-1">
             <span>
               {isMerged && event.run

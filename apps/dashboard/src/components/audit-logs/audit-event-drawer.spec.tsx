@@ -66,7 +66,18 @@ afterEach(() => {
   container.remove();
 });
 
-/** The drawer's text after the page renders it with this. */
+/** Text as it shows on screen, without what only screen readers get. */
+function onScreen(element: Element): string {
+  const copy = element.cloneNode(true) as Element;
+
+  for (const hidden of Array.from(copy.querySelectorAll('.sr-only'))) {
+    hidden.remove();
+  }
+
+  return copy.textContent ?? '';
+}
+
+/** The drawer's text on screen after the page renders it with this. */
 function render(shown: Shown): string {
   act(() => {
     root?.render(
@@ -78,7 +89,7 @@ function render(shown: Shown): string {
     );
   });
 
-  return container.textContent ?? '';
+  return onScreen(container);
 }
 
 describe('Audit event drawer', () => {
@@ -128,11 +139,39 @@ describe('Audit event drawer', () => {
     };
 
     const text = render({ isOpen: true, summary: event, event, isLoading: false, error: null });
-    const struck = Array.from(container.querySelectorAll('s'), (element) => element.textContent);
+    const struck = Array.from(container.querySelectorAll('s'), onScreen);
 
     // The sentence names both, and so do the Actor and Resource rows.
     expect(struck).toEqual(['Dana Former', 'Order shipped', 'Dana Former', 'Order shipped']);
     expect(text).toContain('Dana Former (dana@example.com)');
     expect(text).not.toMatch(/\bFormer member\b|\bDeleted\b/);
+    // Screen readers still hear why each is struck out.
+    expect(container.textContent).toContain('Dana Former (Former member)');
+    expect(container.textContent).toContain('Order shipped (Deleted)');
+  });
+
+  it('strikes out a deleted copy where the sentence names it, and leaves what it copied alone', () => {
+    const duplicated: IAuditEvent = {
+      ...ORDER_SHIPPED,
+      action: AuditActionEnum.WORKFLOW_DUPLICATED,
+      resource: { type: AuditResourceTypeEnum.WORKFLOW, id: 'wf-copy', name: 'Welcome (Copy)', isDeleted: true },
+      changes: [],
+      details: { duplicatedFrom: { id: 'wf-1', name: 'Welcome' } },
+    };
+
+    const text = render({ isOpen: true, summary: duplicated, event: duplicated, isLoading: false, error: null });
+
+    expect(text).toContain('Agent User duplicated Welcome as Welcome (Copy)');
+    // The sentence and the Resource row strike out the copy; the Duplicated from row keeps what it copied.
+    expect(Array.from(container.querySelectorAll('s'), onScreen)).toEqual(['Welcome (Copy)', 'Welcome (Copy)']);
+
+    // A copy named like what it copied: the sentence still strikes out the copy, the name it ends with.
+    const sameName: IAuditEvent = { ...duplicated, resource: { ...duplicated.resource, name: 'Welcome' } };
+    render({ isOpen: true, summary: sameName, event: sameName, isLoading: false, error: null });
+    const sentence = Array.from(container.querySelectorAll('p')).find((p) => onScreen(p).startsWith('Agent User '));
+    const struckInSentence = sentence ? Array.from(sentence.querySelectorAll('s'), onScreen) : [];
+
+    expect(struckInSentence).toEqual(['Welcome']);
+    expect(sentence?.lastElementChild?.tagName).toBe('S');
   });
 });

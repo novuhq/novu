@@ -124,9 +124,10 @@ const ACTOR_SYMBOLS: Partial<Record<AuditActorTypeEnum, IconType>> = {
 };
 
 /**
- * A name as the log shows it. When what it names is gone, the name is struck through and says why on hover: "Deleted",
- * or "Former member" for a person who left the organization. It is an `<s>`, the element for text that is no longer
- * accurate.
+ * A name as the log shows it. When what it names is gone, the name is struck through and says why on hover or keyboard
+ * focus: "Deleted", or "Former member" for a person who left the organization. It is an `<s>`, the element for text
+ * that is no longer accurate, and only then a tab stop, as only then it has something to say. Screen readers read the
+ * reason after the name, from text only they get: a tooltip that isn't open gives them nothing.
  */
 export function AuditName({ name, goneLabel, className }: { name: string; goneLabel?: string; className?: string }) {
   if (!goneLabel) {
@@ -136,7 +137,14 @@ export function AuditName({ name, goneLabel, className }: { name: string; goneLa
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <s className={cn('line-through', className)}>{name}</s>
+        <s
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so the tooltip saying why opens from the keyboard
+          tabIndex={0}
+          className={cn('line-through', className)}
+        >
+          {name}
+          <span className="sr-only">{` (${goneLabel})`}</span>
+        </s>
       </TooltipTrigger>
       <TooltipContent>{goneLabel}</TooltipContent>
     </Tooltip>
