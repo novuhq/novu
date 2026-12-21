@@ -45,7 +45,7 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
   // user apply there instead of the anonymous context's values. Once an organization is active the effect below
   // identifies both.
   useEffect(() => {
-    if (!ldClient || !currentUser || currentOrganization) return;
+    if (!ldClient || !currentUser?._id || currentOrganization) return;
 
     const regionConfig = getRegionConfig(selectedRegion);
     const awsRegion = regionConfig?.awsRegion || '';
@@ -70,7 +70,7 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
   }, [ldClient, currentUser, currentOrganization, selectedRegion]);
 
   useEffect(() => {
-    if (!currentOrganization || !currentUser) return;
+    if (!currentOrganization?._id || !currentUser?._id) return;
 
     const hasExternalId = currentUser._id;
     const hasOrganization = currentOrganization._id;
