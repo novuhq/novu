@@ -27,10 +27,12 @@ import type { AuditLogFilters } from '@/hooks/use-audit-logs-url-state';
 import { useFetchAuditResourceSummary } from '@/hooks/use-fetch-audit-events';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
-import { ActorAvatar } from './audit-log-cells';
+import { ActorAvatar, AuditName } from './audit-log-cells';
 import {
   auditActionGroupOf,
   auditActorFilterValue,
+  auditActorGoneLabelOf,
+  auditResourceGoneLabelOf,
   auditResourceName,
   formatAuditAction,
   formatAuditActorDetail,
@@ -75,12 +77,27 @@ function AuditHoverCard({ trigger, children }: { trigger: ReactNode; children: R
   );
 }
 
-function CardHead({ media, title, subtitle }: { media: ReactNode; title: string; subtitle?: ReactNode }) {
+/** The card's head. A title that names something gone is struck through, and says why on hover. */
+function CardHead({
+  media,
+  title,
+  goneLabel,
+  subtitle,
+}: {
+  media: ReactNode;
+  title: string;
+  goneLabel?: string;
+  subtitle?: ReactNode;
+}) {
   return (
     <div className="flex items-center gap-2.5 px-3 py-2.5">
       {media}
       <div className="flex min-w-0 flex-1 flex-col gap-px">
-        <span className="text-label-sm text-text-strong truncate tracking-[-0.084px]">{title}</span>
+        <AuditName
+          name={title}
+          goneLabel={goneLabel}
+          className="text-label-sm text-text-strong truncate tracking-[-0.084px]"
+        />
         {subtitle}
       </div>
     </div>
@@ -215,7 +232,15 @@ export function AuditEventHoverCard({
   );
 }
 
-type ActorCard = { media: ReactNode; title: string; subtitle?: string; rows: CardRow[]; apiKeysPath?: string };
+type ActorCard = {
+  media: ReactNode;
+  title: string;
+  /** Why the title is struck through: the person has left the organization. */
+  goneLabel?: string;
+  subtitle?: string;
+  rows: CardRow[];
+  apiKeysPath?: string;
+};
 
 function withRole(name: string, role: string | undefined): string {
   return role ? `${name} · ${formatAuditRole(role)}` : name;
@@ -261,6 +286,7 @@ function memberCard(event: IAuditEventSummary): ActorCard {
   return {
     media: <ActorAvatar event={event} size="lg" />,
     title: name,
+    goneLabel: auditActorGoneLabelOf(actor),
     subtitle: [actor.email, formatAuditActorDetail(event)].filter(Boolean).join(' · ') || undefined,
     rows,
   };
@@ -318,6 +344,7 @@ export function AuditActorHoverCard({
       <CardHead
         media={card.media}
         title={card.title}
+        goneLabel={card.goneLabel}
         subtitle={card.subtitle && <span className="text-paragraph-xs text-text-sub truncate">{card.subtitle}</span>}
       />
       <CardRows rows={card.rows} />
@@ -343,14 +370,17 @@ function environmentNamesOf(summary: IAuditResourceSummary, environments: IEnvir
     .filter((name): name is string => Boolean(name));
 }
 
-/** A workflow opens in the editor of the environment the event was in, unless the log says it is gone. */
+/**
+ * A workflow opens in the editor of the environment the event was in, unless it is gone: as the read API marked it
+ * with the row, so "Open workflow" never shows for a deleted one, or else as the log's summary says.
+ */
 function workflowPathOf(
   event: IAuditEventSummary,
   environments: IEnvironment[],
   summary: IAuditResourceSummary | undefined
 ): string | undefined {
   const environmentSlug = environments.find((candidate) => candidate._id === event.environment?.id)?.slug;
-  const isDeleted = summary?.isDeleted ?? event.action.endsWith('.deleted');
+  const isDeleted = event.resource.isDeleted ?? summary?.isDeleted ?? event.action.endsWith('.deleted');
 
   if (event.resource.type !== AuditResourceTypeEnum.WORKFLOW || !environmentSlug || isDeleted) {
     return undefined;
@@ -404,6 +434,7 @@ function ResourceCardBody({
       <CardHead
         media={<CardGlyph icon={resourceIconFor(resource.type)} />}
         title={auditResourceName(resource)}
+        goneLabel={auditResourceGoneLabelOf(resource)}
         subtitle={
           <span className="text-paragraph-xs text-text-sub truncate">{formatAuditResourceType(resource.type)}</span>
         }

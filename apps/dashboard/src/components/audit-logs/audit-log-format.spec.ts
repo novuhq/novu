@@ -10,6 +10,8 @@ import { describe, expect, it } from 'vitest';
 import {
   auditActionGroupOf,
   auditActorFilterValue,
+  auditActorGoneLabelOf,
+  auditResourceGoneLabelOf,
   describeAuditEvent,
   duplicatedFromOf,
   formatAuditAction,
@@ -147,7 +149,8 @@ describe('audit log format', () => {
     expect(describeAuditEvent(duplicated)).toEqual({
       verb: 'duplicated',
       object: 'Welcome',
-      suffix: 'as Welcome (Copy)',
+      suffix: 'as',
+      resourceName: 'Welcome (Copy)',
     });
     expect(duplicatedFromOf(duplicated)).toEqual({ id: 'wf-1', name: 'Welcome' });
     // A layout's duplicate keeps the id and name it copied, so the drawer can link it.
@@ -160,14 +163,16 @@ describe('audit log format', () => {
     expect(describeAuditEvent(layoutDuplicated)).toEqual({
       verb: 'duplicated',
       object: 'Audit layout',
-      suffix: 'as Audit layout copy',
+      suffix: 'as',
+      resourceName: 'Audit layout copy',
     });
     expect(duplicatedFromOf(layoutDuplicated)).toEqual({ id: 'l-1', name: 'Audit layout' });
     // One recorded before it kept the id names it alone, as plain text.
     expect(describeAuditEvent({ ...layoutDuplicated, details: { duplicatedFrom: 'Audit layout' } })).toEqual({
       verb: 'duplicated',
       object: 'Audit layout',
-      suffix: 'as Audit layout copy',
+      suffix: 'as',
+      resourceName: 'Audit layout copy',
     });
     expect(duplicatedFromOf({ details: { duplicatedFrom: 'Audit layout' } })).toEqual({ name: 'Audit layout' });
     expect(describeAuditEvent({ ...duplicated, details: undefined })).toEqual({
@@ -175,6 +180,27 @@ describe('audit log format', () => {
       object: 'Welcome (Copy)',
     });
     expect(duplicatedFromOf({ details: { duplicatedFrom: { id: 'wf-1' } } })).toBe(undefined);
+  });
+
+  it('names the resource last when the sentence ends with it, so the drawer can strike it out there', () => {
+    const published = {
+      action: AuditActionEnum.ENVIRONMENT_PUBLISHED,
+      resource: { type: AuditResourceTypeEnum.ENVIRONMENT, id: 'env-prod', name: 'Production' },
+      changes: [],
+      details: { fromEnvironment: { id: 'env-dev', name: 'Development' } },
+    };
+
+    expect(describeAuditEvent(published)).toEqual({
+      verb: 'published changes from',
+      object: 'Development',
+      suffix: 'to',
+      resourceName: 'Production',
+    });
+    // Without where the changes came from, the environment is the object, as in most sentences.
+    expect(describeAuditEvent({ ...published, details: undefined })).toEqual({
+      verb: 'published changes to',
+      object: 'Production',
+    });
   });
 
   it('labels the details the log keeps in words, and spells out any other key', () => {
@@ -287,5 +313,19 @@ describe('audit log format', () => {
     expect(isOrganizationWide({ environment: null, environmentIds: [] })).toBe(true);
     expect(isOrganizationWide({ environment: null, environmentIds: ['env-prod'] })).toBe(false);
     expect(isOrganizationWide({ environment: { id: 'env-prod', name: 'Production' } })).toBe(false);
+  });
+
+  it('calls a resource that is gone deleted, and a person who left a former member', () => {
+    expect(auditResourceGoneLabelOf({ type: AuditResourceTypeEnum.WORKFLOW, isDeleted: true })).toBe('Deleted');
+    expect(auditResourceGoneLabelOf({ type: AuditResourceTypeEnum.MEMBER, isDeleted: true })).toBe('Former member');
+    expect(auditResourceGoneLabelOf({ type: AuditResourceTypeEnum.ACCOUNT, isDeleted: true })).toBe('Former member');
+    expect(auditResourceGoneLabelOf({ type: AuditResourceTypeEnum.WORKFLOW, isDeleted: false })).toBeUndefined();
+    expect(auditResourceGoneLabelOf({ type: AuditResourceTypeEnum.WORKFLOW })).toBeUndefined();
+  });
+
+  it('calls a person who acted and has left since a former member, and says nothing of one who is still there', () => {
+    expect(auditActorGoneLabelOf({ isFormerMember: true })).toBe('Former member');
+    expect(auditActorGoneLabelOf({ isFormerMember: false })).toBeUndefined();
+    expect(auditActorGoneLabelOf({})).toBeUndefined();
   });
 });
