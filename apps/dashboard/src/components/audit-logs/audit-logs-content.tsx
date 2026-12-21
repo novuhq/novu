@@ -44,6 +44,7 @@ import {
   removedFromLinkNoteOf,
 } from './audit-logs-list-state';
 import { AuditLogsPagination } from './audit-logs-pagination';
+import { AuditLogsRefresh } from './audit-logs-refresh';
 import {
   AuditLogsEmptyState,
   AuditLogsErrorState,
@@ -269,6 +270,7 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
     error,
     isPlaceholderData,
     refetch,
+    dataUpdatedAt,
   } = useFetchAuditEvents(query, {
     enabled: !isIpUnsearchable,
   });
@@ -317,7 +319,7 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
 
   return (
     <div className={cn('flex flex-col gap-2 px-2.5 pb-2.5 pt-1.5', contentHeight)}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-start justify-between gap-2">
         <AuditLogsFilters
           filters={filters}
           onFiltersChange={setFilters}
@@ -326,7 +328,11 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
           environments={environments}
           occurredRange={occurredRange}
         />
-        <AuditWebhooksButton />
+        {/* Level with the filters' first line, also when the filters need a second one. */}
+        <div className="flex min-h-8 shrink-0 items-center gap-2">
+          <AuditLogsRefresh updatedAt={dataUpdatedAt} />
+          <AuditWebhooksButton />
+        </div>
       </div>
 
       <div key={state} className={cn('flex min-h-0 flex-1 flex-col', VIEW_FADE_IN)}>
