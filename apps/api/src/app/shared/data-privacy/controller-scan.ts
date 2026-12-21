@@ -19,6 +19,8 @@ const APPLICATION_GENERIC_BUILD_DIR = path.join(REPO_ROOT, 'libs/application-gen
 const REDACTOR_DECLARATIONS = path.join('services', 'data-privacy', 'redaction', 'redactor.d.ts');
 
 const SUBSCRIBER_JWT = 'subscriber JWT, a subscriber reads their own data';
+const PUBLIC_LINK = 'a public link the person it was sent to opens, with no member session for Hide to restrict';
+const SIGNED_CALLER = 'a signed machine caller, with no member session for Hide to restrict';
 
 /** Controllers whose routes return and search customer data unmasked on purpose, with the reason. */
 export const EXEMPT_CONTROLLERS: Record<string, string> = {
@@ -26,6 +28,26 @@ export const EXEMPT_CONTROLLERS: Record<string, string> = {
   'apps/api/src/app/inbox/inbox.topic.controller.ts': SUBSCRIBER_JWT,
   'apps/api/src/app/widgets/widgets.controller.ts': SUBSCRIBER_JWT,
   'apps/api/src/app/agents/web-chat/web-chat.controller.ts': SUBSCRIBER_JWT,
+  'apps/api/src/app/human/human-agent-cards-public.controller.ts': PUBLIC_LINK,
+  'apps/api/src/app/human/human-invites-public.controller.ts': PUBLIC_LINK,
+  'apps/api/src/app/agents/email/agent-email-actions.controller.ts': PUBLIC_LINK,
+  'apps/api/src/app/agents/human-relay/human-email-actions.controller.ts': PUBLIC_LINK,
+  'apps/api/src/app/environments-v1/novu-bridge.controller.ts': `${SIGNED_CALLER}: Novu's bridge, signed with the environment secret key`,
+  'apps/api/src/app/agents/copilot-bridge/novu-copilot-bridge.controller.ts': `${SIGNED_CALLER}: Novu's own bridge executor, signed with NOVU_SECRET_API_KEY`,
+  'apps/api/src/app/agents/conversation-runtime/ingress/agent-inbound.controller.ts': `${SIGNED_CALLER}: chat platform webhooks, signed by the platform`,
+};
+
+/**
+ * Routes that send customer data to callers Hide restricts, with the ticket that fixes each. They carry neither label
+ * until then; the route check fails once one does, so its entry goes with the fix.
+ */
+export const KNOWN_LEAKS: Record<string, string> = {
+  'apps/api/src/app/human/human-hosts.controller.ts#HumanHostsController.getHosts':
+    'NV-9976: a contact’s name and a conversation subject in waitingMessage',
+  'apps/api/src/app/agents/channels/integrations/agent-integrations.controller.ts#AgentIntegrationsController.sendAgentWhatsAppTestTemplate':
+    'NV-9976: the subscriber’s phone number in the recipient_not_allowed error',
+  'apps/api/src/app/agents/conversation-runtime/platform-events/platform-api/platform-api.controller.ts#PlatformApiController.callPlatformApi':
+    'NV-9976: Slack messages and user profiles from any Web API call',
 };
 
 const HTTP_METHOD_DECORATORS = new Set(['Get', 'Post', 'Put', 'Patch', 'Delete', 'Options', 'Head', 'All', 'Search']);

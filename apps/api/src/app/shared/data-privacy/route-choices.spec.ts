@@ -6,6 +6,7 @@ import {
   findControllerFiles,
   findRedactorFiles,
   getNoCustomerDataReason,
+  KNOWN_LEAKS,
   type ScanViolation,
   scanControllers,
   toRepoPath,
@@ -21,19 +22,30 @@ const UNLABELLED =
   "has neither @SensitiveResource nor @NoCustomerData: mark it @SensitiveResource(redactor) if its response can carry customer data, else @NoCustomerData('<what it returns>')";
 const BOTH = 'has both @SensitiveResource and @NoCustomerData: keep one';
 const NO_REASON = '@NoCustomerData needs a non-empty string literal saying what the route returns';
+const FIXED_LEAK = 'is labelled, so its leak is fixed: remove it from KNOWN_LEAKS';
+const STALE_LEAK = 'is in KNOWN_LEAKS but names no route';
 
 /**
  * Every route says whether its response can carry customer data: `@SensitiveResource` masks it, `@NoCustomerData`
- * says what it returns instead. Exempt controllers (a subscriber reads their own data) say neither.
+ * says what it returns instead. Exempt controllers (a subscriber reads their own data) say neither, and so does a
+ * known leak until its ticket fixes it.
  */
-function checkRouteChoices(scan: ControllerScan, exemptControllers: Record<string, string>): ScanViolation[] {
-  return scan.routes.flatMap((route): ScanViolation[] => {
+function checkRouteChoices(
+  scan: ControllerScan,
+  exemptControllers: Record<string, string>,
+  knownLeaks: Record<string, string> = {}
+): ScanViolation[] {
+  const routeViolations = scan.routes.flatMap((route): ScanViolation[] => {
     if (exemptControllers[toRepoPath(route.file)]) {
       return [];
     }
 
     const marked = route.decorators.includes('SensitiveResource');
     const reason = getNoCustomerDataReason(scan, route);
+
+    if (knownLeaks[route.label]) {
+      return marked || reason !== undefined ? [{ route: route.label, problem: FIXED_LEAK }] : [];
+    }
 
     if (marked && reason !== undefined) {
       return [{ route: route.label, problem: BOTH }];
@@ -45,6 +57,12 @@ function checkRouteChoices(scan: ControllerScan, exemptControllers: Record<strin
 
     return reason === '' ? [{ route: route.label, problem: NO_REASON }] : [];
   });
+  const routeLabels = new Set(scan.routes.map((route) => route.label));
+  const staleLeaks = Object.keys(knownLeaks)
+    .filter((label) => !routeLabels.has(label))
+    .map((label) => ({ route: label, problem: STALE_LEAK }));
+
+  return [...routeViolations, ...staleLeaks];
 }
 
 const API_LISTS: RepositoryLists = {
@@ -75,6 +93,22 @@ describe('Route choices', function () {
 
     it('lets an exempt controller go unlabelled', () => {
       expect(checkRouteChoices(scan(), { [toRepoPath(fixtureFile)]: 'reason' })).to.deep.equal([]);
+    });
+
+    it('lets a known leak go unlabelled until it is fixed, and flags a known leak that names no route', () => {
+      const knownLeaks = {
+        [route('unlabelled')]: 'NV-1: emails',
+        [route('labelled')]: 'NV-2: phone numbers',
+        'apps/api/src/app/gone/gone.controller.ts#GoneController.route': 'NV-3: names',
+      };
+
+      expect(checkRouteChoices(scan(), {}, knownLeaks)).to.deep.equal([
+        { route: route('both'), problem: BOTH },
+        { route: route('emptyReason'), problem: NO_REASON },
+        { route: route('computedReason'), problem: NO_REASON },
+        { route: route('labelled'), problem: FIXED_LEAK },
+        { route: 'apps/api/src/app/gone/gone.controller.ts#GoneController.route', problem: STALE_LEAK },
+      ]);
     });
   });
 
@@ -125,7 +159,7 @@ describe('Route choices', function () {
     const scan = () => scanControllers(findControllerFiles(), findRedactorFiles());
 
     it('labels every route', () => {
-      expect(checkRouteChoices(scan(), EXEMPT_CONTROLLERS)).to.deep.equal([]);
+      expect(checkRouteChoices(scan(), EXEMPT_CONTROLLERS, KNOWN_LEAKS)).to.deep.equal([]);
     });
 
     it('lists every repository a route can reach as holding customer data or not', () => {
