@@ -28,6 +28,7 @@ export {
 } from '../resources/agent/workflow-origin-injection';
 export { actionStepSchemas, channelStepSchemas } from '../schemas';
 export * from '../types';
+export { verifyBridgeSignature } from '../utils/bridge-signature';
 export {
   compileJsonControlValues,
   parseLiquidControlValue,

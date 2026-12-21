@@ -14,7 +14,7 @@ import {
   ToolProviderIdEnum,
 } from '@novu/shared';
 import { expect } from 'chai';
-import { ConstructFrameworkWorkflow } from './construct-framework-workflow.usecase';
+import { ConstructFrameworkWorkflow, withRequestControlValues } from './construct-framework-workflow.usecase';
 
 type StepOptions = {
   controlSchema: { properties?: Record<string, unknown> };
@@ -506,5 +506,27 @@ describe('ConstructFrameworkWorkflow step conditions trace', () => {
       [{ _id: 'notification-id', _environmentId: 'env-id' }, 'sensitiveFields'],
     ]);
     expect(tracedJobs.map((job) => job.sensitiveFields)).to.deep.equal([['otp']]);
+  });
+});
+
+describe('withRequestControlValues', () => {
+  const storedWorkflow = asWorkflowEntity({
+    _id: 'workflow-id',
+    steps: [{ stepId: 'digest-step', controlVariables: { amount: 5 } }, { stepId: 'email-step' }],
+  });
+
+  it('puts the request controls on every step of a copy and leaves the stored workflow unchanged', () => {
+    const controlValues = { amount: 10, unit: 'minutes' };
+
+    const workflow = withRequestControlValues(storedWorkflow, controlValues);
+
+    expect(workflow).to.not.equal(storedWorkflow);
+    expect(workflow.steps.map((step) => step.controlVariables)).to.deep.equal([controlValues, controlValues]);
+    expect(storedWorkflow.steps[0].controlVariables).to.deep.equal({ amount: 5 });
+    expect(storedWorkflow.steps[1].controlVariables).to.equal(undefined);
+  });
+
+  it('returns the stored workflow when the request has no controls', () => {
+    expect(withRequestControlValues(storedWorkflow, undefined)).to.equal(storedWorkflow);
   });
 });
