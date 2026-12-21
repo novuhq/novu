@@ -9,15 +9,11 @@ describe('coding agents', () => {
       'Codex',
       'GitHub Copilot',
       'Zed',
-      'OpenCode',
-      'Replit',
     ]);
   });
 
   it('puts the whole prompt in every link, so the agent gets the same text as Copy prompt', () => {
     for (const agent of CODING_AGENTS) {
-      if (!agent.buildPromptLink) continue;
-
       const link = agent.buildPromptLink(AGENT_SETUP_PROMPT);
       const decoded = decodeURIComponent(decodeURIComponent(link));
 
@@ -26,21 +22,21 @@ describe('coding agents', () => {
   });
 
   it('keeps Grok Build links under the 10,000 character limit', () => {
-    const link = getCodingAgent('grok-build').buildPromptLink?.(AGENT_SETUP_PROMPT) ?? '';
+    const link = getCodingAgent('grok-build').buildPromptLink(AGENT_SETUP_PROMPT);
 
     expect(link.length).toBeLessThan(10000);
   });
 
-  it('gives every agent a link or a place to paste the prompt, never both and never neither', () => {
-    for (const agent of CODING_AGENTS) {
-      expect(Boolean(agent.buildPromptLink) !== Boolean(agent.pasteHint), agent.label).toBe(true);
-    }
+  it('keeps Claude Code links under the 5,000 character limit of the prompt', () => {
+    const link = getCodingAgent('claude-code').buildPromptLink(AGENT_SETUP_PROMPT);
+
+    expect(link.startsWith('claude-cli://open?q=')).toBe(true);
+    expect(AGENT_SETUP_PROMPT.length).toBeLessThan(5000);
   });
 
-  it('copies the prompt for the agents whose link needs the path of the project', () => {
-    const copied = CODING_AGENTS.filter((agent) => agent.pasteHint).map((agent) => agent.id);
-
-    expect(copied).toEqual(['claude-code', 'opencode', 'replit']);
+  it('falls back to the first agent when the remembered one is no longer in the picker', () => {
+    expect(getCodingAgent('opencode').id).toBe('grok-build');
+    expect(getCodingAgent('replit').id).toBe('grok-build');
   });
 
   it('falls back to the first agent for an unknown or missing id', () => {

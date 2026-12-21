@@ -5,7 +5,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/primitives/dropdown-menu';
-import { showErrorToast, showSuccessToast } from '@/components/primitives/sonner-helpers';
+import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { cn } from '@/utils/ui';
 import {
   AGENT_SETUP_PROMPT,
@@ -78,13 +78,7 @@ function openAppLink(link: string): Promise<boolean> {
 // The copy and the link both start inside the click, before anything is awaited: browsers allow them only there.
 async function openInAgent(agent: CodingAgent) {
   const copying = copyPrompt();
-  const link = agent.buildPromptLink?.(AGENT_SETUP_PROMPT);
-
-  if (!link) {
-    if (await copying) showSuccessToast(`Prompt copied. ${agent.pasteHint ?? `Paste it into ${agent.label}.`}`);
-
-    return;
-  }
+  const link = agent.buildPromptLink(AGENT_SETUP_PROMPT);
 
   if (link.startsWith('https://')) {
     window.open(link, '_blank', 'noopener,noreferrer');
@@ -138,7 +132,7 @@ function OpenInAgentButton() {
       >
         <img src={agent.icon} alt="" className="size-4 shrink-0" />
         <span className="whitespace-nowrap px-1 text-[13px] font-medium leading-[1.6] text-[#0e121b]">
-          {agent.buildPromptLink ? 'Open in' : 'Copy for'} {agent.label}
+          Open in {agent.label}
         </span>
       </button>
       <span aria-hidden className="w-px bg-[#e1e4ea]" />
