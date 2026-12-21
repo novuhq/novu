@@ -1,4 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { SearchesCustomerData } from '@novu/application-generic';
+import { DataClassEnum } from '@novu/shared';
 import { Transform } from 'class-transformer';
 import { PaginationRequestDto } from '../../shared/dtos/pagination-request';
 
@@ -35,5 +37,6 @@ export class GetInAppNotificationsFeedForSubscriberDto extends PaginationRequest
     description: 'Base64 encoded string of the partial payload JSON object',
     example: 'btoa(JSON.stringify({ foo: 123 })) results in base64 encoded string like eyJmb28iOjEyM30=',
   })
+  @SearchesCustomerData(DataClassEnum.PAYLOAD)
   payload?: string;
 }

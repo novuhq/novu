@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { RedactionNoteDto, RedactionNoteProperty } from '@novu/application-generic';
 import { ChannelTypeEnum, ProvidersIdEnum, ProvidersIdEnumConst } from '@novu/shared';
 import { AuthDto, WorkspaceDto } from './shared.dto';
 
@@ -62,4 +63,7 @@ export class GetChannelConnectionResponseDto {
     type: String,
   })
   updatedAt: string;
+
+  @RedactionNoteProperty()
+  redaction?: RedactionNoteDto;
 }

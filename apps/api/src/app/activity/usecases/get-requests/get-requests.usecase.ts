@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { LogRepository, QueryBuilder, RequestLog, RequestLogRepository, Where } from '@novu/application-generic';
 import { ActivityRetentionService } from '../../../shared/services/activity-retention.service';
+import { RequestLogSensitiveFields } from '../../../shared/services/request-log-sensitive-fields.service';
 import { GetRequestsResponseDto } from '../../dtos/get-requests.response.dto';
 import { mapRequestLogToResponseDto } from '../../shared/mappers';
 import { requestLogSelectColumns } from '../../shared/select.const';
@@ -27,7 +28,8 @@ function escapeLikePattern(value: string): string {
 export class GetRequests {
   constructor(
     private readonly requestLogRepository: RequestLogRepository,
-    private readonly activityRetentionService: ActivityRetentionService
+    private readonly activityRetentionService: ActivityRetentionService,
+    private readonly requestLogSensitiveFields: RequestLogSensitiveFields
   ) {}
 
   async execute(command: GetRequestsCommand): Promise<GetRequestsResponseDto> {
@@ -49,7 +51,14 @@ export class GetRequests {
       query.whereHas('transaction_ids', transactionId);
     }
 
-    let result = await this.findPage(query.build(), limit, offset);
+    const [firstPage, matcher] = await Promise.all([
+      this.findPage(query.build(), limit, offset),
+      this.requestLogSensitiveFields.forNote({
+        organizationId: command.organizationId,
+        environmentId: command.environmentId,
+      }),
+    ]);
+    let result = firstPage;
 
     // A partial id equals no element of transaction_ids; only then scan the stored ids for it.
     if (transactionId && result.total === 0) {
@@ -61,7 +70,7 @@ export class GetRequests {
     }
 
     return {
-      data: result.data.map(mapRequestLogToResponseDto),
+      data: result.data.map((request) => mapRequestLogToResponseDto(request, matcher)),
       total: result.total,
       pageSize: limit,
       page,

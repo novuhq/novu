@@ -19,6 +19,10 @@ import { ConstructFrameworkWorkflow, ConstructFrameworkWorkflowCommand } from '.
  */
 const frameworkName = 'novu-nest';
 
+export function shouldConstructBridgeWorkflow(req: Pick<Request, 'method' | 'query'>): boolean {
+  return req.method === 'POST' && Object.values(PostActionEnum).includes(req.query.action as PostActionEnum);
+}
+
 /**
  * This class overrides the default NestJS Novu Bridge Client to allow for dynamic construction of
  * workflows to serve on the Novu Bridge.
@@ -50,13 +54,13 @@ export class NovuBridgeClient {
      * Non-POST requests don't have a `workflowId` query parameter, so we can't construct a workflow.
      * Those non-POST requests are handled for the purpose of returning a successful health-check.
      */
-    if (Object.values(PostActionEnum).includes(req.query.action as PostActionEnum)) {
+    if (shouldConstructBridgeWorkflow(req)) {
       const programmaticallyConstructedWorkflow = await this.constructFrameworkWorkflow.execute(
         ConstructFrameworkWorkflowCommand.create({
           environmentId,
           workflowId: req.query.workflowId as string,
           layoutId: req.query.layoutId as string,
-          controlValues: req.body.controls,
+          controlValues: req.body?.controls ?? {},
           action: req.query.action as PostActionEnum,
           skipLayoutRendering: req.query.skipLayoutRendering === 'true',
           jobId: req.query.jobId ? (req.query.jobId as string) : undefined,

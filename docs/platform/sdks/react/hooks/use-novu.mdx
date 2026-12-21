@@ -164,7 +164,7 @@ Workflow's channel preferences can be updated using `novu.preferences.update` me
 import { useNovu } from '@novu/react';
 
 function UpdateSinglePreferences() {
-  const { novu } = useNovu();
+  const novu = useNovu();
 
   const updatePreferences = async () => {
     await novu.preferences.update({
@@ -176,7 +176,7 @@ function UpdateSinglePreferences() {
     });
   };
 
-  return <Button title="Update Single Preferences" onPress={updatePreferences} />;
+  return <button onClick={updatePreferences}>Update Single Preferences</button>;
 }
 ```
 
@@ -243,9 +243,9 @@ function NotificationListener() {
     };
 
     // Handler for unread count changes
-    const handleUnreadCountChanged = ({ result }: { result: number }) => {
+    const handleUnreadCountChanged = ({ result }: { result: { total: number } }) => {
       // Update favicon or title to show unread count
-      document.title = result > 0 ? `(${result}) My App` : "My App";
+      document.title = result.total > 0 ? `(${result.total}) My App` : "My App";
     };
 
     // Subscribe to events

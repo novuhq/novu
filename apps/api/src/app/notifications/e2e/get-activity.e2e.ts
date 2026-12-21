@@ -95,6 +95,33 @@ describe('Get activity - /notifications/:notificationId (GET) #novu-v2', async (
     expect(businessBody.data._id).to.equal(notificationId.toString());
   });
 
+  it('returns the payload and override values Filter replaced, with the word each one matched', async () => {
+    const run = await notificationRepository.create({
+      _environmentId: session.environment._id,
+      _organizationId: session.organization._id,
+      _templateId: template._id,
+      _subscriberId: session.subscriberProfile?._id as string,
+      transactionId: `txn_${NotificationRepository.createObjectId()}`,
+      payload: { otp: '[filtered]', name: 'Ada' },
+      overrides: { email: { apiKey: '[filtered]' } },
+      topics: [],
+      channels: [ChannelTypeEnum.IN_APP],
+      sensitiveFields: ['otp', 'api key'],
+    });
+
+    const { body } = await session.testAgent.get(`/v1/notifications/${run._id}`).expect(200);
+
+    expect(body.data.payload).to.deep.equal({ otp: '[filtered]', name: 'Ada' });
+    expect(body.data.redaction).to.deep.equal({
+      hidden: [],
+      wholeBlocks: [],
+      filtered: [
+        { path: 'payload.otp', word: 'otp' },
+        { path: 'overrides.email.apiKey', word: 'api key' },
+      ],
+    });
+  });
+
   it('should return traces in activity feed when traces feature flag is enabled', async () => {
     // Step 1: Trigger a notification to create trace logs
     const triggerResponse = await novuClient.trigger({

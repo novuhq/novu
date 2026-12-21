@@ -1,6 +1,7 @@
-import { PushFactory } from '@novu/application-generic';
+import { DetailEnum, PushFactory } from '@novu/application-generic';
 import {
   ChannelTypeEnum,
+  FILTERED_VALUE,
   INTEGRATION_OVERRIDES_OUTPUT_KEY,
   PushProviderIdEnum,
   TriggerOverrides,
@@ -126,12 +127,13 @@ describe('SendMessagePush - provider content overrides', () => {
   function buildUsecase(
     messageRepository = buildMessageRepository(),
     selectIntegrationExecute = sinon.stub().resolves({ integration: fcmIntegration }),
-    sendWebhookExecute = sinon.stub().resolves(undefined)
+    sendWebhookExecute = sinon.stub().resolves(undefined),
+    createExecutionDetails = { execute: sinon.stub().resolves(undefined) }
   ) {
     const usecase = new SendMessagePush(
       {} as never, // subscriberRepository
       messageRepository as never,
-      { execute: sinon.stub().resolves(undefined) } as never, // createExecutionDetails
+      createExecutionDetails as never,
       {} as never, // compileTemplate
       { execute: selectIntegrationExecute } as never, // selectIntegration
       {} as never, // getNovuProviderCredentials
@@ -237,6 +239,24 @@ describe('SendMessagePush - provider content overrides', () => {
     expect(sendStub.secondCall.args[0].target).to.deep.equal(['device-token-2']);
   });
 
+  it('records FCM on the sent trace when the job snapshot is another push provider', async () => {
+    sinon.stub(PushFactory.prototype, 'getHandler').returns({ send: sinon.stub().resolves({ id: 'fcm_1' }) } as never);
+    const createExecutionDetails = { execute: sinon.stub().resolves(undefined) };
+    const command = buildCommand();
+    command.job.providerId = PushProviderIdEnum.APNS;
+
+    const result = await buildUsecase(undefined, undefined, undefined, createExecutionDetails).execute(command);
+
+    expect(result.status).to.equal(SendMessageStatus.SUCCESS);
+
+    const sentTrace = createExecutionDetails.execute
+      .getCalls()
+      .map((call) => call.args[0])
+      .find((detail) => detail.detail === DetailEnum.MESSAGE_SENT);
+
+    expect(sentTrace?.providerId).to.equal(PushProviderIdEnum.FCM);
+  });
+
   it('delivers persisted FCM bridge provider overrides as bridgeProviderData', async () => {
     const sendStub = sinon.stub().resolves({ id: 'fcm_1' });
     sinon.stub(PushFactory.prototype, 'getHandler').returns({ send: sendStub } as never);
@@ -246,6 +266,26 @@ describe('SendMessagePush - provider content overrides', () => {
     expect(result.status).to.equal(SendMessageStatus.SUCCESS);
     sinon.assert.calledOnce(sendStub);
     expect(sendStub.firstCall.args[0].bridgeProviderData).to.deep.equal(persistedFcmOverride);
+  });
+
+  it("stores the message's payload and overrides filtered and sends the real values", async () => {
+    const loginLink = 'https://novu.co/login?token=abc';
+    const sendStub = sinon.stub().resolves({ id: 'fcm_1' });
+    sinon.stub(PushFactory.prototype, 'getHandler').returns({ send: sendStub } as never);
+    const messageRepository = buildMessageRepository();
+    const command = buildCommand({
+      overrides: { [PushProviderIdEnum.FCM]: { data: { loginLink } } } as TriggerOverrides,
+    });
+    command.payload = { loginLink, name: 'Ada' };
+    command.job.sensitiveFields = ['loginLink'];
+
+    await buildUsecase(messageRepository).execute(command);
+
+    const stored = messageRepository.create.firstCall.args[0];
+    expect(stored.payload).to.deep.equal({ loginLink: FILTERED_VALUE, name: 'Ada' });
+    expect(stored.overrides).to.deep.equal({ data: { loginLink: FILTERED_VALUE } });
+    expect(sendStub.firstCall.args[0].overrides).to.deep.equal({ data: { loginLink } });
+    expect(sendStub.firstCall.args[0].payload).to.include({ loginLink });
   });
 
   it('lets a step-scoped trigger override win over the persisted FCM bridge override', async () => {
