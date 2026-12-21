@@ -277,6 +277,7 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
                 selectedEventId={selectedEventId}
                 onSelect={(event) => selectEvent(event.id)}
                 onFilter={setFilters}
+                onViewHistory={urlState.showResourceHistory}
               />
               {!isLoading && events.length > 0 && !page?.next && (
                 <AuditLogsListEnd

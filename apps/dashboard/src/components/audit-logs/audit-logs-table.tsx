@@ -31,6 +31,8 @@ type AuditLogsTableProps = {
   onSelect: (event: IAuditEventSummary) => void;
   /** Narrows the log from a hover card's "Filter by event" or "Filter by actor". */
   onFilter: (patch: Partial<AuditLogFilters>) => void;
+  /** Shows a resource's whole history from its card's "View history", in place of the filters. */
+  onViewHistory: (resourceId: string) => void;
   footer?: React.ReactNode;
 };
 
@@ -41,6 +43,7 @@ export function AuditLogsTable({
   selectedEventId,
   onSelect,
   onFilter,
+  onViewHistory,
   footer,
 }: AuditLogsTableProps) {
   return (
@@ -69,6 +72,7 @@ export function AuditLogsTable({
               isSelected={event.id === selectedEventId}
               onSelect={onSelect}
               onFilter={onFilter}
+              onViewHistory={onViewHistory}
             />
           ))}
           {footer}
@@ -84,12 +88,14 @@ function AuditLogRow({
   isSelected,
   onSelect,
   onFilter,
+  onViewHistory,
 }: {
   event: IAuditEventSummary;
   environments: IEnvironment[];
   isSelected: boolean;
   onSelect: (event: IAuditEventSummary) => void;
   onFilter: (patch: Partial<AuditLogFilters>) => void;
+  onViewHistory: (resourceId: string) => void;
 }) {
   const occurredAt = new Date(event.occurredAt);
 
@@ -120,7 +126,7 @@ function AuditLogRow({
         </AuditEventHoverCard>
       </TableCell>
       <TableCell className={CELL}>
-        <AuditResourceHoverCard event={event} environments={environments} onFilter={onFilter}>
+        <AuditResourceHoverCard event={event} environments={environments} onViewHistory={onViewHistory}>
           <ResourceCell resource={event.resource} />
         </AuditResourceHoverCard>
       </TableCell>

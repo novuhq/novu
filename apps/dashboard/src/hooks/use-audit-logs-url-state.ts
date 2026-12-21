@@ -5,6 +5,7 @@ import {
   type AuditLogTimeRange,
   CUSTOM_AUDIT_LOG_DATE_RANGE,
   DEFAULT_AUDIT_LOG_DATE_RANGE,
+  LONGEST_AUDIT_LOG_DATE_RANGE,
   readTimeRange,
 } from '@/utils/audit-log-time-range';
 
@@ -103,6 +104,20 @@ export function environmentQueryOf(environments: string[]): { environmentIds?: s
     ...(environmentIds.length > 0 ? { environmentIds } : {}),
     ...(environments.includes(ORGANIZATION_ENVIRONMENT) ? { organizationWide: true } : {}),
   };
+}
+
+/**
+ * Sets a link to the whole history of one resource: only that resource, over the longest range, so no filter left
+ * from before hides part of it. The page size and the open event stay.
+ */
+export function showResourceHistoryIn(params: URLSearchParams, resourceId: string): void {
+  for (const param of Object.values(FILTER_PARAMS)) {
+    params.delete(param);
+  }
+
+  params.delete('cursor');
+  params.set(FILTER_PARAMS.resourceId, resourceId);
+  params.set(FILTER_PARAMS.dateRange, LONGEST_AUDIT_LOG_DATE_RANGE);
 }
 
 /** Whether filters other than the time range are on, which narrow what the range holds. */
@@ -208,6 +223,12 @@ export function useAuditLogsUrlState() {
     [update]
   );
 
+  /** "View history": the resource's whole history, in place of the filters, unlike "Filter by…", which narrows. */
+  const showResourceHistory = useCallback(
+    (resourceId: string) => update((params) => showResourceHistoryIn(params, resourceId)),
+    [update]
+  );
+
   const setCursor = useCallback(
     (next: string | null) =>
       update((params) => {
@@ -247,6 +268,7 @@ export function useAuditLogsUrlState() {
     filters,
     setFilters,
     clearFilters,
+    showResourceHistory,
     hasActiveFilters,
     cursor,
     setCursor,
