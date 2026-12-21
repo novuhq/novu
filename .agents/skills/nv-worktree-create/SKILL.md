@@ -3,9 +3,9 @@ name: nv-worktree-create
 description: >-
   Create a git worktree under the repo's gitignored `.claude/worktrees/` folder
   and a new branch with the same name, copy local `.env` files, optionally
-  initialize the enterprise submodule (`--enterprise`), install dependencies
-  from the shared pnpm store, and move the agent into the worktree. Use when the user asks for a worktree, parallel branch checkout,
-  or `/worktree` with a branch name.
+  initialize the enterprise submodule (`--enterprise`), install dependencies,
+  and move the agent into the worktree. Use when the user asks for a worktree,
+  parallel branch checkout, or `/worktree` with a branch name.
 disable-model-invocation: true
 ---
 
@@ -59,25 +59,17 @@ Use the name as-is for the git branch. Use the sanitized name for the directory 
      ```
    - If enterprise setup fails, warn and continue in OSS mode — do not block the worktree. For troubleshooting, read `enterprise-submodule`.
 
-5. **Install dependencies** — skip with `--no-install`. From the worktree root, after step 4 so enterprise packages are linked.
-
-   First check whether this machine uses pnpm's shared store (see `nv-worktree-commands` → Install / build):
-   ```bash
-   pnpm config get virtualStoreType --location=global
-   ```
-   If it is not `global`, ask the user once per session: with the shared store, an install in a new worktree takes ~3s and a few MB instead of ~55s and ~5 GB; it changes their pnpm config for every project on this machine; and each existing checkout that has `node_modules` needs one `pnpm install` afterwards (until then, pnpm commands there fail in a non-interactive shell). Only on a yes, run `pnpm config set virtualStoreType global --location=global`. On a no, install anyway.
-
-   Then install:
+5. **Install dependencies** — skip with `--no-install`. If `pnpm config get virtualStoreType --location=global` is not `global`, offer the shared pnpm store once (see `nv-worktree-commands` → Install / build). Then, from the worktree root:
    ```bash
    pnpm install --frozen-lockfile
    ```
-   If it fails, report the error and continue; do not retry with other flags or delete the store.
+   If it fails, report the error and continue.
 
 6. **Hand off** — move the agent into the absolute worktree path:
    - Cursor: `move_agent_to_root`. Not `move_agent_to_cloned_root`.
    - Claude Code: `EnterWorktree` with `path`.
 
-7. **Confirm** — branch name, worktree path, base ref, copied env files, enterprise submodule status (or "skipped"), install result and time (or "skipped"). Workspace packages (`@novu/shared`, `@novu/dal`, …) resolve to their `dist`/`build` output, which a new worktree does not have yet: build what the task needs with `pnpm exec nx run-many -t build -p <project>` (Nx builds its dependencies first).
+7. **Confirm** — branch name, worktree path, base ref, copied env files, enterprise submodule status (or "skipped"), install result (or "skipped").
 
 ## Example
 
@@ -95,7 +87,7 @@ Then copy `.env`, run `pnpm install --frozen-lockfile`, and hand off (`move_agen
 
 - Check out an existing branch — this skill always creates a **new** branch.
 - Copy the whole repo — only `.env`.
-- Run `pnpm build` (the whole monorepo) or `pnpm setup:agent` as part of creating the worktree. Build only the projects the task needs, when it needs them.
-- Turn on the shared pnpm store without the user's yes, or set it per command (`PNPM_CONFIG_VIRTUAL_STORE_TYPE`, `--config.virtual-store-type`): every pnpm command in a checkout must see the same value, or pnpm deletes `node_modules` to install again (and fails with `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY` in a non-interactive shell).
+- Run `pnpm build` or `pnpm setup:agent`.
+- Turn on the shared pnpm store without the user's yes.
 - Symlink `node_modules` from the parent checkout.
 - Pick the branch name without the user providing it (or confirming a suggested name).
