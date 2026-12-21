@@ -220,6 +220,8 @@ export function AgentSetup({ onManualSetup }: AgentSetupProps) {
   const navigate = useNavigate();
   const telemetry = useTelemetry();
   const isInboxConnected = useIsInboxConnected();
+  const { currentEnvironment, environments, switchEnvironment } = useEnvironment();
+  const developmentEnvironment = environments?.find((environment) => environment.type === EnvironmentTypeEnum.DEV);
   const wasWaiting = useRef(false);
 
   // Move on only when the Inbox connects while this screen is open, so an organization whose Inbox was connected
@@ -232,9 +234,14 @@ export function AgentSetup({ onManualSetup }: AgentSetupProps) {
     }
 
     if (isInboxConnected && wasWaiting.current) {
+      // The next screens work on the selected environment, so select the one that just connected.
+      if (developmentEnvironment && currentEnvironment?._id !== developmentEnvironment._id) {
+        switchEnvironment(developmentEnvironment.slug);
+      }
+
       void navigate(ROUTES.INBOX_EMBED);
     }
-  }, [isInboxConnected, navigate]);
+  }, [isInboxConnected, navigate, developmentEnvironment, currentEnvironment?._id, switchEnvironment]);
 
   const handleSkip = () => {
     telemetry(TelemetryEvent.SKIP_ONBOARDING_CLICKED, { usecase: 'inbox', skippedFrom: 'agent-setup' });
