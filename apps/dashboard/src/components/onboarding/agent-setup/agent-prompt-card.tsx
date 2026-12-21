@@ -177,8 +177,10 @@ function OpenInAgentButton() {
   );
 }
 
-function CopyPromptButton() {
+/** Copies the setup prompt. `stroke` is the quiet button the progress card uses, where copying is no longer the main action. */
+export function CopyPromptButton({ variant = 'neutral' }: { variant?: 'neutral' | 'stroke' }) {
   const [isCopied, setIsCopied] = useState(false);
+  const isStroke = variant === 'stroke';
 
   const handleCopy = async () => {
     if (!(await copyPrompt())) return;
@@ -192,21 +194,39 @@ function CopyPromptButton() {
       type="button"
       onClick={handleCopy}
       className={cn(
-        'flex items-center justify-center gap-0.5 overflow-hidden rounded-md border border-[#ffffff1f] py-1 pl-1.5 pr-1',
-        'shadow-[0_1px_2px_0_#1b1c1d7a,0_0_0_1px_#242628] hover:brightness-125',
+        'flex items-center justify-center gap-0.5 overflow-hidden rounded-md',
+        isStroke
+          ? 'px-1.5 py-1 shadow-[0_1px_3px_0_#0e121b1f,0_0_0_1px_#e1e4ea] hover:bg-[#fafafa]'
+          : 'border border-[#ffffff1f] py-1 pl-1.5 pr-1 shadow-[0_1px_2px_0_#1b1c1d7a,0_0_0_1px_#242628] hover:brightness-125',
         FOCUS_RING
       )}
-      style={NEUTRAL_BUTTON_STYLE}
+      style={isStroke ? STROKE_BUTTON_STYLE : NEUTRAL_BUTTON_STYLE}
     >
-      <img src={`${ASSETS}/copy.svg`} alt="" className="size-4 shrink-0" />
+      {isStroke ? null : <img src={`${ASSETS}/copy.svg`} alt="" className="size-4 shrink-0" />}
       {/* Both labels are laid out, so the button keeps its width when the label changes. */}
-      <span className="grid px-1 text-[13px] font-medium leading-[1.6] text-white">
+      <span
+        className={cn('grid px-1 text-[13px] font-medium leading-[1.6]', isStroke ? 'text-[#525866]' : 'text-white')}
+      >
         <span className={cn('col-start-1 row-start-1 whitespace-nowrap', isCopied && 'invisible')}>Copy prompt</span>
         <span aria-hidden={!isCopied} className={cn('col-start-1 row-start-1', !isCopied && 'invisible')}>
           Copied
         </span>
       </span>
     </button>
+  );
+}
+
+export function DocsLink() {
+  return (
+    <a
+      href={DOCS_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cn('flex items-center gap-0.5 rounded-lg px-1 py-1.5 text-[#525866] hover:text-[#0e121b]', FOCUS_RING)}
+    >
+      <img src={`${ASSETS}/book-mark-line.svg`} alt="" className="size-4 shrink-0" />
+      <span className="px-1 text-xs font-medium leading-4 underline">Learn more in docs</span>
+    </a>
   );
 }
 
@@ -218,18 +238,7 @@ export function AgentPromptCard() {
         <PromptText />
       </div>
       <div className="flex min-h-10 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 px-px py-1">
-        <a
-          href={DOCS_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={cn(
-            'flex items-center gap-0.5 rounded-lg px-1 py-1.5 text-[#525866] hover:text-[#0e121b]',
-            FOCUS_RING
-          )}
-        >
-          <img src={`${ASSETS}/book-mark-line.svg`} alt="" className="size-4 shrink-0" />
-          <span className="px-1 text-xs font-medium leading-4 underline">Learn more in docs</span>
-        </a>
+        <DocsLink />
         <div className="flex items-center gap-1.5">
           <OpenInAgentButton />
           <CopyPromptButton />

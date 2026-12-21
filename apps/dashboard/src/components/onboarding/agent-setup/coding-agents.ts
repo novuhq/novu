@@ -84,6 +84,13 @@ export function loadLastCodingAgent(): CodingAgent {
   return getCodingAgent(loadFromStorage<string>(STORAGE_KEY, DATA_KEY));
 }
 
+/** The agent the user opened the prompt in, when they chose one. Unlike `loadLastCodingAgent`, it does not guess. */
+export function loadChosenCodingAgent(): CodingAgent | undefined {
+  const id = loadFromStorage<string>(STORAGE_KEY, DATA_KEY);
+
+  return CODING_AGENTS.find((agent) => agent.id === id);
+}
+
 export function saveLastCodingAgent(agent: CodingAgent): void {
   saveToStorage(STORAGE_KEY, agent.id, DATA_KEY);
 }
