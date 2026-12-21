@@ -31,7 +31,7 @@ import { LONGEST_AUDIT_LOG_DATE_RANGE, occurredRangeOf, timeRangePhraseOf } from
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
 import { AuditEventDrawer } from './audit-event-drawer';
-import { drawerStepOf } from './audit-event-drawer-state';
+import { drawerStepOf, openStepPage } from './audit-event-drawer-state';
 import { answersEventId } from './audit-event-saves-view';
 import { parseAuditActorFilterValue } from './audit-log-format';
 import { AuditLogsFilters } from './audit-logs-filters';
@@ -191,9 +191,10 @@ function useDrawerSteps({
 }): { newer?: () => void; older?: () => void } {
   const readPage = useReadAuditEventsPage();
   const [isTurningPage, setIsTurningPage] = useState(false);
-  // The event open now: a page that arrives after the drawer moved on or closed opens nothing.
-  const openEventId = useRef(urlState.selectedEventId);
-  openEventId.current = urlState.selectedEventId;
+  // What the list and the drawer show now. A page read for a step opens its row only if none of it changed meanwhile:
+  // a filter, the page, the page size or the open event, which the drawer closing clears.
+  const shown = useRef('');
+  shown.current = JSON.stringify([urlState.filters, urlState.cursor, urlState.limit, urlState.selectedEventId]);
 
   const stepTo = (direction: 'newer' | 'older') => {
     const step = drawerStepOf({ events, selectedIndex, cursors, direction });
@@ -207,16 +208,16 @@ function useDrawerSteps({
     }
 
     return async () => {
-      const startedFrom = openEventId.current;
+      const startedFrom = shown.current;
       setIsTurningPage(true);
 
       try {
-        const { data } = await readPage({ ...query, cursor: step.cursor });
-        const edgeEvent = step.edge === 'first' ? data[0] : data[data.length - 1];
-
-        if (edgeEvent && openEventId.current === startedFrom) {
-          urlState.openEventOnPage(step.cursor, edgeEvent.id);
-        }
+        await openStepPage({
+          step,
+          read: (cursor) => readPage({ ...query, cursor }),
+          stillCurrent: () => shown.current === startedFrom,
+          open: urlState.openEventOnPage,
+        });
       } catch {
         // The arrow stays, to try again.
       } finally {

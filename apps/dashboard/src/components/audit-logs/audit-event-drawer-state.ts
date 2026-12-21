@@ -95,3 +95,27 @@ export function drawerStepOf({
 
   return cursors.previous ? { kind: 'page', cursor: cursors.previous, edge: 'last' } : undefined;
 }
+
+/**
+ * Reads the page a step turns to and opens its edge row: its first going older, its last going newer. It opens nothing
+ * when what the list and the drawer show changed while the page was read, such as a filter or the page: the answer
+ * belongs to what was shown when the step began.
+ */
+export async function openStepPage({
+  step,
+  read,
+  stillCurrent,
+  open,
+}: {
+  step: Extract<DrawerStep, { kind: 'page' }>;
+  read: (cursor: string) => Promise<{ data: Array<{ id: string }> }>;
+  stillCurrent: () => boolean;
+  open: (cursor: string, eventId: string) => void;
+}): Promise<void> {
+  const { data } = await read(step.cursor);
+  const edge = step.edge === 'first' ? data[0] : data[data.length - 1];
+
+  if (edge && stillCurrent()) {
+    open(step.cursor, edge.id);
+  }
+}

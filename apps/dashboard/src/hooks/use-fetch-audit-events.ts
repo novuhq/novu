@@ -1,5 +1,5 @@
 import type { IAuditEventsPage, IEnvironment } from '@novu/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import { NovuApiError } from '@/api/api.client';
 import {
@@ -36,8 +36,25 @@ export function retryUnlessRefused(failureCount: number, error: Error): boolean 
   return !isRefused && failureCount < 3;
 }
 
-function auditEventsQueryKey(organizationId: string | undefined, query: AuditEventsQuery) {
-  return [QueryKeys.fetchAuditEvents, organizationId, query];
+/**
+ * How long a page of the log counts as fresh. The page the drawer reads for a step is the one the list turns to a
+ * moment later, and the list shows it without reading it again: each read also asks Clerk and Svix what is gone.
+ */
+export const AUDIT_EVENTS_PAGE_STALE_MS = 10 * 1000;
+
+/** One page of the log, as the list reads it and as the drawer's steps read the page next to it ahead of the list. */
+export function auditEventsPageQuery(
+  organizationId: string | undefined,
+  environment: IEnvironment | undefined,
+  query: AuditEventsQuery
+) {
+  return queryOptions({
+    queryKey: [QueryKeys.fetchAuditEvents, organizationId, query],
+    queryFn: ({ signal }) => getAuditEvents(requireEnvironment(environment), query, signal),
+    // A link with a filter the API doesn't take shows why at once, rather than after a few tries.
+    retry: retryUnlessRefused,
+    staleTime: AUDIT_EVENTS_PAGE_STALE_MS,
+  });
 }
 
 /**
@@ -52,11 +69,7 @@ export function useReadAuditEventsPage(): (query: AuditEventsQuery) => Promise<I
 
   return useCallback(
     (query: AuditEventsQuery) =>
-      queryClient.fetchQuery({
-        queryKey: auditEventsQueryKey(organizationId, query),
-        queryFn: ({ signal }) => getAuditEvents(requireEnvironment(currentEnvironment), query, signal),
-        retry: retryUnlessRefused,
-      }),
+      queryClient.fetchQuery(auditEventsPageQuery(organizationId, currentEnvironment, query)),
     [queryClient, organizationId, currentEnvironment]
   );
 }
@@ -68,15 +81,12 @@ export function useFetchAuditEvents(query: AuditEventsQuery, { enabled = true }:
   const organizationId = currentOrganization?._id;
 
   return useQuery({
-    queryKey: auditEventsQueryKey(organizationId, query),
-    queryFn: ({ signal }) => getAuditEvents(requireEnvironment(currentEnvironment), query, signal),
+    ...auditEventsPageQuery(organizationId, currentEnvironment, query),
     enabled: enabled && Boolean(currentEnvironment && currentOrganization),
     // Another organization's page never stands in: after a switch the list waits for the new organization's page.
     // A new function each render, so a page that is already standing in is checked again after a switch.
     placeholderData: (previousPage, previousQuery) =>
       previousQuery?.queryKey[1] === organizationId ? previousPage : undefined,
-    // A link with a filter the API doesn't take shows why at once, rather than after a few tries.
-    retry: retryUnlessRefused,
     refetchOnWindowFocus: false,
     meta: IN_PLACE_ERRORS,
   });
