@@ -127,6 +127,16 @@ This has a few practical consequences:
 - Non-secret values, such as the From address, sender name, region, or app ID, stay visible and editable.
 - Requests made with a Novu API key never return provider secrets, masked or not.
 
+### Give Novu least-privilege credentials
+
+Novu only needs credentials that can send through the provider. Create a dedicated key, user, or service account for Novu, give it only the permissions it sends with, and don't reuse an administrator or owner credential. Use one per environment, so you can revoke one without affecting the others.
+
+For providers that run on AWS or Google Cloud, these guides list the exact permissions Novu uses:
+
+- [Amazon SES](/platform/integrations/email/amazon-ses#least-privilege-permissions): a send-only IAM policy, optionally restricted to your From addresses
+- [AWS SNS](/platform/integrations/sms/aws-sns#create-an-aws-sns-integration-with-novu): a publish-only IAM policy
+- [Firebase Cloud Messaging](/platform/integrations/push/fcm#use-a-least-privilege-service-account): a dedicated service account with a custom role that has only `cloudmessaging.messages.create`
+
 ### Replace credentials
 
 Saved secrets are locked by default. To change them:
