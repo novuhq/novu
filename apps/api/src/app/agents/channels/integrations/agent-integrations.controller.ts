@@ -14,7 +14,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ProductFeature, RequirePermissions } from '@novu/application-generic';
+import { NoCustomerData, ProductFeature, RequirePermissions } from '@novu/application-generic';
 import {
   ApiRateLimitCategoryEnum,
   DirectionEnum,
@@ -155,6 +155,7 @@ export class AgentIntegrationsController {
   ) {}
 
   @Post('/:identifier/integrations')
+  @NoCustomerData('integration settings without credentials')
   @ExternalApiAccessible()
   @KeylessAccessible()
   @SdkGroupName('Agents.Integrations')
@@ -189,6 +190,7 @@ export class AgentIntegrationsController {
   }
 
   @Get('/:identifier/integrations')
+  @NoCustomerData('integration settings without credentials')
   @OAuthAccessible()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -227,6 +229,7 @@ export class AgentIntegrationsController {
   }
 
   @Patch('/:identifier/integrations/:agentIntegrationId')
+  @NoCustomerData('integration settings without credentials')
   @ExternalApiAccessible()
   @SdkGroupName('Agents.Integrations')
   @SdkMethodName('update')
@@ -261,6 +264,7 @@ export class AgentIntegrationsController {
   }
 
   @Delete('/:identifier/integrations/:agentIntegrationId')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @SdkGroupName('Agents.Integrations')
   @SdkMethodName('delete')
@@ -293,6 +297,7 @@ export class AgentIntegrationsController {
   }
 
   @Post('/:identifier/integrations/:integrationIdentifier/whatsapp/auto-configure')
+  @NoCustomerData('whether the webhook was registered, and its callback url')
   @ApiExcludeEndpoint()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -319,6 +324,7 @@ export class AgentIntegrationsController {
   }
 
   @Post('/:identifier/integrations/:integrationIdentifier/sendblue/configure-webhook')
+  @NoCustomerData('whether the webhook was registered, and its callback url and secret')
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -347,6 +353,7 @@ export class AgentIntegrationsController {
   }
 
   @Post('/:identifier/integrations/:integrationIdentifier/sendblue/remove-webhooks')
+  @NoCustomerData('the webhook urls that were removed')
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -408,6 +415,7 @@ export class AgentIntegrationsController {
   }
 
   @Post('/:identifier/integrations/:integrationIdentifier/sendblue/test-message')
+  @NoCustomerData('whether the provider accepted the test message')
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -440,6 +448,7 @@ export class AgentIntegrationsController {
   }
 
   @Post('/:identifier/integrations/:integrationIdentifier/photon/device-auth/start')
+  @NoCustomerData('a device sign-in code for photon')
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -469,6 +478,7 @@ export class AgentIntegrationsController {
   }
 
   @Post('/:identifier/integrations/:integrationIdentifier/photon/device-auth/poll')
+  @NoCustomerData('the photon sign-in status and project id')
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -501,6 +511,7 @@ export class AgentIntegrationsController {
   }
 
   @Post('/:identifier/integrations/:integrationIdentifier/photon/register-recipient')
+  @NoCustomerData('whether the recipient was registered and the shared number they text')
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -534,6 +545,7 @@ export class AgentIntegrationsController {
   }
 
   @Post('/:identifier/integrations/:integrationIdentifier/photon/configure-webhook')
+  @NoCustomerData('whether the webhook was registered, and its callback url')
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -564,6 +576,7 @@ export class AgentIntegrationsController {
   }
 
   @Post('/:identifier/integrations/:integrationIdentifier/photon/remove-webhooks')
+  @NoCustomerData('the webhook urls that were removed')
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -597,6 +610,7 @@ export class AgentIntegrationsController {
   }
 
   @Post('/:identifier/integrations/:integrationIdentifier/photon/test-message')
+  @NoCustomerData('whether the provider accepted the test message')
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -629,6 +643,7 @@ export class AgentIntegrationsController {
   }
 
   @Post('/:identifier/test-email')
+  @NoCustomerData('whether the test email was sent')
   @ApiExcludeEndpoint()
   @HttpCode(HttpStatus.OK)
   @ProductFeature(ProductFeatureKeyEnum.AGENT_EMAIL_INTEGRATION)
@@ -658,6 +673,7 @@ export class AgentIntegrationsController {
   }
 
   @Patch('/:identifier/inbox/shared')
+  @NoCustomerData('integration settings without credentials')
   @ApiExcludeEndpoint()
   @ApiResponse(AgentIntegrationResponseDto)
   @ApiOperation({
@@ -687,6 +703,7 @@ export class AgentIntegrationsController {
   }
 
   @Post('/:identifier/welcome-message')
+  @NoCustomerData('whether the welcome message was sent, with its conversation id')
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -718,6 +735,7 @@ export class AgentIntegrationsController {
   }
 
   @Post('/:identifier/integrations/:integrationId/slack/setup-link')
+  @NoCustomerData('a slack setup link and its expiry')
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @KeylessAccessible()

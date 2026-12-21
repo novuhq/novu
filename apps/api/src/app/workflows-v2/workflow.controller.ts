@@ -20,6 +20,7 @@ import {
   GeneratePreviewResponseDto,
   GetWorkflowCommand,
   GetWorkflowUseCase,
+  NoCustomerData,
   OAuthAccessible,
   ParseSlugEnvironmentIdPipe,
   ParseSlugIdPipe,
@@ -100,6 +101,7 @@ export class WorkflowController {
   ) {}
 
   @Post('')
+  @NoCustomerData('the created workflow definition')
   @OAuthAccessible()
   @ApiOperation({
     summary: 'Create a workflow',
@@ -129,6 +131,7 @@ export class WorkflowController {
   }
 
   @Put(':workflowId/sync')
+  @NoCustomerData('the synced workflow definition')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Sync a workflow',
@@ -154,6 +157,7 @@ export class WorkflowController {
   }
 
   @Put(':workflowId')
+  @NoCustomerData('the updated workflow definition')
   @OAuthAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
@@ -195,6 +199,7 @@ export class WorkflowController {
   }
 
   @Get('/usage/limit')
+  @NoCustomerData('workflow counts against the plan limit')
   @ApiExcludeEndpoint()
   @ApiOperation({
     summary: 'Get workflow limit usage',
@@ -211,6 +216,7 @@ export class WorkflowController {
   }
 
   @Get(':workflowId')
+  @NoCustomerData('a workflow definition the team wrote')
   @ExternalApiAccessible()
   @OAuthAccessible()
   @ApiOperation({
@@ -247,6 +253,7 @@ export class WorkflowController {
   }
 
   @Delete(':workflowId')
+  @NoCustomerData('no body')
   @OAuthAccessible()
   @ExternalApiAccessible()
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -271,6 +278,7 @@ export class WorkflowController {
   }
 
   @Get('')
+  @NoCustomerData('workflow definitions the team wrote')
   @OAuthAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
@@ -299,6 +307,7 @@ export class WorkflowController {
   }
 
   @Post(':workflowId/duplicate')
+  @NoCustomerData('the duplicated workflow definition')
   @ApiOperation({
     summary: 'Duplicate a workflow',
     description:
@@ -323,6 +332,7 @@ export class WorkflowController {
   }
 
   @Post('/:workflowId/step/:stepId/preview')
+  @NoCustomerData('a step preview rendered from the payload the caller sent or example data')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Generate a step preview',
@@ -350,6 +360,7 @@ export class WorkflowController {
   }
 
   @Post('/steps/test-http-request')
+  @NoCustomerData('the team endpoint’s response to a test request built from the payload the caller sent')
   @ApiOperation({
     summary: 'Test HTTP request step',
     description:
@@ -376,6 +387,7 @@ export class WorkflowController {
   }
 
   @Get('/:workflowId/steps/:stepId')
+  @NoCustomerData('a step definition the team wrote')
   @ApiOperation({
     summary: 'Retrieve workflow step',
     description: 'Retrieves data for a specific step in a workflow',
@@ -396,6 +408,7 @@ export class WorkflowController {
   }
 
   @Patch('/:workflowId')
+  @NoCustomerData('the updated workflow definition')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Update a workflow',
@@ -416,6 +429,7 @@ export class WorkflowController {
   }
 
   @Get('/:workflowId/test-data')
+  @NoCustomerData('a mock test payload and the caller’s own recipient defaults')
   @ApiOperation({
     summary: 'Retrieve workflow test data',
     description: 'Retrieves test data for a specific workflow by its unique identifier **workflowId**',

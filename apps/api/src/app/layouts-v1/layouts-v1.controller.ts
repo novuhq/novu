@@ -12,7 +12,13 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { GetLayoutCommandV0, GetLayoutUseCaseV0, OtelSpan, PinoLogger } from '@novu/application-generic';
+import {
+  GetLayoutCommandV0,
+  GetLayoutUseCaseV0,
+  NoCustomerData,
+  OtelSpan,
+  PinoLogger,
+} from '@novu/application-generic';
 import { OrderByEnum, OrderDirectionEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../auth/framework/external-api.decorator';
@@ -69,6 +75,7 @@ export class LayoutsControllerV1 {
   }
 
   @Post('')
+  @NoCustomerData('the new layout id')
   @ExternalApiAccessible()
   @ApiResponse(CreateLayoutResponseDto, 201)
   @ApiOperation({ summary: 'Layout creation', description: 'Create a layout' })
@@ -102,6 +109,7 @@ export class LayoutsControllerV1 {
   }
 
   @Get()
+  @NoCustomerData('layout definitions the team wrote')
   @ExternalApiAccessible()
   @ApiOkResponse({
     description: 'The list of layouts that match the criteria of the query params are successfully returned.',
@@ -152,6 +160,7 @@ export class LayoutsControllerV1 {
   }
 
   @Get('/:layoutId')
+  @NoCustomerData('a layout definition the team wrote')
   @ExternalApiAccessible()
   @ApiResponse(GetLayoutResponseDto)
   @ApiNotFoundResponse({
@@ -173,6 +182,7 @@ export class LayoutsControllerV1 {
   }
 
   @Delete('/:layoutId')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @ApiNoContentResponse({
     description: 'The layout has been deleted correctly',
@@ -199,6 +209,7 @@ export class LayoutsControllerV1 {
   }
 
   @Patch('/:layoutId')
+  @NoCustomerData('the updated layout definition')
   @ExternalApiAccessible()
   @ApiResponse(UpdateLayoutResponseDto)
   @ApiBadRequestResponse({
@@ -243,6 +254,7 @@ export class LayoutsControllerV1 {
   }
 
   @Post('/:layoutId/default')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @ApiNoContentResponse({
     description: 'The selected layout has been set as the default for the environment.',

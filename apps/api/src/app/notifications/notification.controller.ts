@@ -1,6 +1,6 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions, SensitiveResource } from '@novu/application-generic';
+import { NoCustomerData, RequirePermissions, SensitiveResource } from '@novu/application-generic';
 import { PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible, OAuthAccessible } from '../auth/framework/external-api.decorator';
@@ -88,6 +88,7 @@ export class NotificationsController {
     deprecated: true,
   })
   @Get('/stats')
+  @NoCustomerData('weekly and monthly sent counts')
   @ExternalApiAccessible()
   @SdkGroupName('Notifications.Stats')
   @RequirePermissions(PermissionsEnum.NOTIFICATION_READ)
@@ -101,6 +102,7 @@ export class NotificationsController {
   }
 
   @Get('/graph/stats')
+  @NoCustomerData('daily event counts with workflow ids and channels')
   @ExternalApiAccessible()
   @ApiExcludeEndpoint()
   @ApiResponse(ActivityGraphStatesResponse, 200, true)

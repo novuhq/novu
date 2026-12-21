@@ -17,6 +17,7 @@ import { ApiBody, ApiExtraModels, ApiOperation, ApiParam, ApiTags, getSchemaPath
 import {
   assertNoHiddenValues,
   ExternalApiAccessible,
+  NoCustomerData,
   type RedactionRequest,
   RequirePermissions,
   restoreHiddenValuesFrom,
@@ -326,6 +327,7 @@ export class ChannelEndpointsController {
   }
 
   @Delete('/:identifier')
+  @NoCustomerData('no body')
   @HttpCode(204)
   @ApiOperation({
     summary: 'Delete a channel endpoint',

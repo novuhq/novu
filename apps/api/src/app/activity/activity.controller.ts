@@ -2,6 +2,7 @@ import { ClassSerializerInterceptor, Controller, Get, Param, Post, Query, Req, U
 import { ApiExcludeEndpoint, ApiOperation } from '@nestjs/swagger';
 import {
   FeatureFlagsService,
+  NoCustomerData,
   RequirePermissions,
   ResourceCategory,
   SensitiveResource,
@@ -99,6 +100,7 @@ export class ActivityController {
    * covers API keys only, so it doesn't apply here.
    */
   @Post('workflow-runs/:workflowRunId/resend')
+  @NoCustomerData('an acknowledgement and the new run’s transaction id')
   @ApiExcludeEndpoint()
   @ResourceCategory(ResourceEnum.EVENTS)
   @LogAnalytics(AnalyticsStrategyEnum.EVENTS)
@@ -122,6 +124,7 @@ export class ActivityController {
   }
 
   @Get('charts')
+  @NoCustomerData('activity chart counts by channel, workflow and provider')
   @RequirePermissions(PermissionsEnum.NOTIFICATION_READ)
   @SdkGroupName('Activity.Charts')
   @SdkMethodName('retrieve')

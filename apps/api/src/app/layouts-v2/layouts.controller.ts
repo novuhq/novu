@@ -18,6 +18,7 @@ import {
   GetLayoutCommand,
   GetLayoutUseCase,
   LayoutResponseDto,
+  NoCustomerData,
   ParseSlugEnvironmentIdPipe,
   ParseSlugIdPipe,
   RequirePermissions,
@@ -63,6 +64,7 @@ export class LayoutsController {
   ) {}
 
   @Post('')
+  @NoCustomerData('the created layout definition')
   @ApiOperation({
     summary: 'Create a layout',
     description: 'Creates a new layout in the Novu Cloud environment',
@@ -94,6 +96,7 @@ export class LayoutsController {
   }
 
   @Put(':layoutId')
+  @NoCustomerData('the updated layout definition')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Update a layout',
@@ -121,6 +124,7 @@ export class LayoutsController {
   }
 
   @Get(':layoutId')
+  @NoCustomerData('a layout definition the team wrote')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Retrieve a layout',
@@ -143,6 +147,7 @@ export class LayoutsController {
   }
 
   @Delete(':layoutId')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
@@ -166,6 +171,7 @@ export class LayoutsController {
   }
 
   @Post(':layoutId/duplicate')
+  @NoCustomerData('the duplicated layout definition')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Duplicate a layout',
@@ -193,6 +199,7 @@ export class LayoutsController {
   }
 
   @Get('')
+  @NoCustomerData('layout definitions the team wrote')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'List all layouts',
@@ -217,6 +224,7 @@ export class LayoutsController {
   }
 
   @Post(':layoutId/preview')
+  @NoCustomerData('a layout preview rendered from the payload the caller sent or mock data')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Generate layout preview',
@@ -241,6 +249,7 @@ export class LayoutsController {
   }
 
   @Get(':layoutId/usage')
+  @NoCustomerData('the workflows that use the layout')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Get layout usage',

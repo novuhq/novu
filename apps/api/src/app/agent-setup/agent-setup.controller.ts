@@ -1,6 +1,11 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Post } from '@nestjs/common';
 import { ApiExcludeController, ApiTags } from '@nestjs/swagger';
-import { ExternalApiAccessible, FeatureFlagsService, RequirePermissions } from '@novu/application-generic';
+import {
+  ExternalApiAccessible,
+  FeatureFlagsService,
+  NoCustomerData,
+  RequirePermissions,
+} from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, FeatureFlagsKeysEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
 
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
@@ -32,6 +37,7 @@ export class AgentSetupController {
   ) {}
 
   @Get()
+  @NoCustomerData('agent setup step statuses and workflow names')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_READ)
   @ApiResponse(AgentSetupProgressResponseDto, 200)
@@ -44,6 +50,7 @@ export class AgentSetupController {
   }
 
   @Post()
+  @NoCustomerData('agent setup step statuses and workflow names')
   @HttpCode(HttpStatus.OK)
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)

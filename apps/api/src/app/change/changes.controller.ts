@@ -1,5 +1,6 @@
 import { Body, ClassSerializerInterceptor, Controller, Get, Param, Post, Query, UseInterceptors } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { ApiRateLimitCostEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../auth/framework/external-api.decorator';
@@ -34,6 +35,7 @@ export class ChangesController {
   ) {}
 
   @Get('/')
+  @NoCustomerData('pending changes to workflow, layout and translation definitions')
   @ApiOkResponse({
     type: ChangesResponseDto,
   })
@@ -58,6 +60,7 @@ export class ChangesController {
   }
 
   @Get('/count')
+  @NoCustomerData('a count of pending changes')
   @ApiOkResponse({
     type: DataNumberDto,
   })
@@ -78,6 +81,7 @@ export class ChangesController {
 
   @ThrottlerCost(ApiRateLimitCostEnum.BULK)
   @Post('/bulk/apply')
+  @NoCustomerData('the applied changes to workflow, layout and translation definitions')
   @ApiResponse(ChangeResponseDto, 201, true)
   @ApiOperation({
     summary: 'Apply changes',
@@ -99,6 +103,7 @@ export class ChangesController {
   }
 
   @Post('/:changeId/apply')
+  @NoCustomerData('the applied changes to workflow, layout and translation definitions')
   @ApiResponse(ChangeResponseDto, 201, true)
   @ApiOperation({
     summary: 'Apply change',

@@ -15,6 +15,7 @@ import { ApiExcludeController, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CreateWorkflowCommandV0,
   CreateWorkflowV0,
+  NoCustomerData,
   RequirePermissions,
   UpdateWorkflowCommandV0,
   UpdateWorkflowV0,
@@ -75,6 +76,7 @@ export class WorkflowControllerV1 {
   ) {}
 
   @Get('')
+  @NoCustomerData('workflow definitions the team wrote')
   @ApiResponse(WorkflowsResponseDto)
   @ApiOperation({
     summary: 'Get workflows',
@@ -99,6 +101,7 @@ export class WorkflowControllerV1 {
   }
 
   @Put('/:workflowId')
+  @NoCustomerData('the updated workflow definition')
   @ApiResponse(WorkflowResponse)
   @ApiOperation({
     summary: 'Update workflow',
@@ -135,6 +138,7 @@ export class WorkflowControllerV1 {
   }
 
   @Delete('/:workflowId')
+  @NoCustomerData('whether the workflow was deleted')
   @UseGuards(RootEnvironmentGuard)
   @ApiOkResponse({
     type: DataBooleanDto,
@@ -158,6 +162,7 @@ export class WorkflowControllerV1 {
   }
 
   @Get('/variables')
+  @NoCustomerData('the system and translation variables a workflow can use')
   @ApiResponse(VariablesResponseDto)
   @ApiOperation({
     summary: 'Get available variables',
@@ -177,6 +182,7 @@ export class WorkflowControllerV1 {
   }
 
   @Get('/:workflowId')
+  @NoCustomerData('a workflow definition the team wrote')
   @ApiResponse(WorkflowResponse)
   @ApiOperation({
     summary: 'Get workflow',
@@ -199,6 +205,7 @@ export class WorkflowControllerV1 {
   }
 
   @Post('')
+  @NoCustomerData('the created workflow definition')
   @ApiResponse(WorkflowResponse, 201)
   @ApiOperation({
     summary: 'Create workflow',
@@ -240,6 +247,7 @@ export class WorkflowControllerV1 {
   }
 
   @Put('/:workflowId/status')
+  @NoCustomerData('the workflow definition with its new status')
   @UseGuards(RootEnvironmentGuard)
   @ApiResponse(WorkflowResponse)
   @ApiOperation({

@@ -20,6 +20,7 @@ import {
   FeatureFlagsService,
   GetTenant,
   GetTenantCommand,
+  NoCustomerData,
   UpdateTenant,
   UpdateTenantCommand,
 } from '@novu/application-generic';
@@ -72,6 +73,7 @@ export class TenantController {
   ) {}
 
   @Get('')
+  @NoCustomerData('a page of tenants')
   @ExternalApiAccessible()
   @ApiOkPaginatedResponse(GetTenantResponseDto)
   @ApiOperation({
@@ -98,6 +100,7 @@ export class TenantController {
   }
 
   @Get('/:identifier')
+  @NoCustomerData('a tenant and its data')
   @ApiResponse(GetTenantResponseDto)
   @ApiOperation({
     summary: 'Get tenant',
@@ -123,6 +126,7 @@ export class TenantController {
   }
 
   @Post('/')
+  @NoCustomerData('a tenant and its data')
   @ExternalApiAccessible()
   @ApiResponse(CreateTenantResponseDto)
   @ApiOperation({
@@ -151,6 +155,7 @@ export class TenantController {
   }
 
   @Patch('/:identifier')
+  @NoCustomerData('a tenant and its data')
   @ExternalApiAccessible()
   @ApiResponse(UpdateTenantResponseDto)
   @ApiOperation({
@@ -181,6 +186,7 @@ export class TenantController {
   }
 
   @Delete('/:identifier')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Delete tenant',

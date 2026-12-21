@@ -15,7 +15,12 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { ExternalApiAccessible, RequirePermissions, SensitiveResource } from '@novu/application-generic';
+import {
+  ExternalApiAccessible,
+  NoCustomerData,
+  RequirePermissions,
+  SensitiveResource,
+} from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
 import { Response } from 'express';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
@@ -92,6 +97,7 @@ export class TopicsController {
   ) {}
 
   @Get('')
+  @NoCustomerData('a page of topics')
   @ExternalApiAccessible()
   @SdkMethodName('list')
   @ApiOperation({
@@ -124,6 +130,7 @@ export class TopicsController {
   }
 
   @Post('')
+  @NoCustomerData('a topic and its data')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Create a topic',
@@ -167,6 +174,7 @@ export class TopicsController {
   }
 
   @Get('/:topicKey')
+  @NoCustomerData('a topic and its data')
   @ExternalApiAccessible()
   @SdkMethodName('get')
   @ApiOperation({
@@ -187,6 +195,7 @@ export class TopicsController {
   }
 
   @Patch('/:topicKey')
+  @NoCustomerData('a topic and its data')
   @ExternalApiAccessible()
   @SdkMethodName('update')
   @ApiOperation({
@@ -214,6 +223,7 @@ export class TopicsController {
   }
 
   @Delete('/:topicKey')
+  @NoCustomerData('an acknowledgement')
   @ExternalApiAccessible()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -382,6 +392,7 @@ export class TopicsController {
   }
 
   @Get('/:topicKey/subscriptions/:identifier')
+  @NoCustomerData('a topic subscription and its preference rules')
   @ExternalApiAccessible()
   @SdkGroupName('Topics.Subscriptions')
   @SdkMethodName('getSubscription')
