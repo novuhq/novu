@@ -68,4 +68,23 @@ describe('Get organizations - /organizations (GET) #novu-v0-os', async () => {
     expect(organization.partnerConfigurations?.[0]).to.not.have.property('accessToken');
     expect(JSON.stringify(body.data)).to.not.include('secret-vercel-token');
   });
+
+  it('should not expose the Data privacy settings, and keep every other field', async () => {
+    const findOrganization = (organizations: Array<{ _id: string }>) =>
+      organizations.find((item) => item._id === session.organization._id);
+    const { body: before } = await thirdSession.testAgent.get('/v1/organizations').expect(200);
+
+    const stored = await organizationRepository.update(
+      { _id: session.organization._id },
+      { $set: { dataPrivacySettings: { filter: { enabled: true }, sensitiveFields: ['otp'] } } }
+    );
+    expect(stored.modified).to.equal(1);
+
+    const { body } = await thirdSession.testAgent.get('/v1/organizations').expect(200);
+    const organization = findOrganization(body.data);
+
+    expect(organization).to.exist;
+    expect(organization).to.not.have.property('dataPrivacySettings');
+    expect(Object.keys(organization as object)).to.have.members(Object.keys(findOrganization(before.data) as object));
+  });
 });

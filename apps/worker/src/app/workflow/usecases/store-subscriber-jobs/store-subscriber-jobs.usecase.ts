@@ -2,15 +2,15 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   BulkCreateExecutionDetails,
   buildStepRunTraceFromJob,
+  FilterRunIfDone,
   InstrumentUsecase,
   mapEventTypeToTitle,
-  StepRunRepository,
   StepRunV2Writer,
   TraceLogRepository,
 } from '@novu/application-generic';
-import { DalException, JobEntity, JobRepository, JobStatusEnum } from '@novu/dal';
+import { DalException, JobEntity, JobRepository } from '@novu/dal';
 import { PlatformException } from '../../../shared/utils';
-import { AddJob } from '../add-job';
+import { AddJob, mayHaveEndedRun } from '../add-job';
 import { StoreSubscriberJobsCommand } from './store-subscriber-jobs.command';
 
 @Injectable()
@@ -19,9 +19,9 @@ export class StoreSubscriberJobs {
     private addJob: AddJob,
     private jobRepository: JobRepository,
     protected bulkCreateExecutionDetails: BulkCreateExecutionDetails,
-    private stepRunRepository: StepRunRepository,
     private traceLogRepository: TraceLogRepository,
-    private stepRunV2Writer: StepRunV2Writer
+    private stepRunV2Writer: StepRunV2Writer,
+    private filterRunIfDone: FilterRunIfDone
   ) {}
 
   @InstrumentUsecase()
@@ -36,7 +36,6 @@ export class StoreSubscriberJobs {
       throw e;
     }
 
-    await this.stepRunRepository.createMany(storedJobs, { status: JobStatusEnum.QUEUED });
     this.stepRunV2Writer.writeMany(storedJobs);
 
     await this.emitStepCreatedTraces(storedJobs);
@@ -53,7 +52,16 @@ export class StoreSubscriberJobs {
       controlVariables: firstJob.controlVariables,
     };
 
-    await this.addJob.execute(addJobCommand);
+    const addJobResult = await this.addJob.execute(addJobCommand);
+
+    // No worker job may be left to filter a run its skipped first step ended.
+    if (mayHaveEndedRun(addJobResult)) {
+      await this.filterRunIfDone.execute({
+        notificationId: firstJob._notificationId,
+        environmentId: firstJob._environmentId,
+        organizationId: firstJob._organizationId,
+      });
+    }
   }
 
   private async emitStepCreatedTraces(storedJobs: JobEntity[]): Promise<void> {

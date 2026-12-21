@@ -40,6 +40,7 @@ import { GetAgentWebChatHash } from '../management/usecases/get-agent-web-chat-h
 import { ListAgents } from '../management/usecases/list-agents/list-agents.usecase';
 import { MigrateAgentRuntime } from '../management/usecases/migrate-agent-runtime/migrate-agent-runtime.usecase';
 import { ProvisionManagedAgent } from '../management/usecases/provision-managed-agent/provision-managed-agent.usecase';
+import { AgentChannelSyncPlanner } from '../management/usecases/sync-agent-to-environment/agent-channel-sync-planner';
 import { SyncAgentToEnvironment } from '../management/usecases/sync-agent-to-environment/sync-agent-to-environment.usecase';
 import { UpdateAgent } from '../management/usecases/update-agent/update-agent.usecase';
 import { UpdateAgentInboxShared } from '../management/usecases/update-agent-inbox-shared/update-agent-inbox-shared.usecase';
@@ -105,6 +106,7 @@ export const USE_CASES = [
   SendAgentWelcomeMessage,
   SendWhatsAppTestTemplate,
   SyncAgentToEnvironment,
+  AgentChannelSyncPlanner,
   EnableAgentMcpServer,
   DisableAgentMcpServer,
   SetAgentMcpServers,

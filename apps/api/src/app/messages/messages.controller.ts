@@ -1,6 +1,6 @@
 import { Controller, Delete, Get, HttpCode, HttpStatus, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions } from '@novu/application-generic';
+import { RequirePermissions, SensitiveResource } from '@novu/application-generic';
 import { PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../auth/framework/external-api.decorator';
@@ -13,6 +13,7 @@ import {
 import { SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
 import { MessagesResponseDto } from '../widgets/dtos/message-response.dto';
+import { MessagesResponseDtoRedactor } from '../widgets/dtos/message-response.dto.redactor';
 import { DeleteMessageResponseDto } from './dtos/delete-message-response.dto';
 import { GetMessagesRequestDto } from './dtos/get-messages-requests.dto';
 import { DeleteMessageByTransactionIdRequestDto } from './dtos/remove-messages-by-transactionId-request.dto';
@@ -34,6 +35,7 @@ export class MessagesController {
   ) {}
 
   @Get('')
+  @SensitiveResource(MessagesResponseDtoRedactor)
   @ExternalApiAccessible()
   @ApiOkResponse({
     type: MessagesResponseDto,

@@ -12,6 +12,33 @@ The `useNovu` hook provides direct access to the [Novu client instance](/platfor
 | --- | --- | --- |
 | `novu` | `Novu` | The Novu client instance that provides access to all Novu API methods |
 
+The client also has these members. They control the [subscriber token](/platform/sdks/authenticate-subscribers) session:
+
+| Member | Description |
+| --- | --- |
+| `signOut()` | Drops the session and cached data, and closes the WebSocket. The hooks and the Inbox show no data until `signIn()`. |
+| `signIn()` | With `tokenEndpoint` or `getToken`, asks your token route for a token at once and shows the user the token is for. Call it after a user logs in without a page reload. With a deprecated hash, it signs the same subscriber in again after `signOut()`. |
+| `isSignedOut` | `true` after `signOut()`, or after your token route answered that nobody is signed in. |
+
+Calls made while signed out fail with a `NovuError` whose `originalError` is a `SignedOutError`. See [Sign out and sign in](/platform/sdks/authenticate-subscribers#sign-out-and-sign-in).
+
+```tsx
+import { useNovu } from "@novu/react";
+
+function LogOutButton() {
+  const novu = useNovu();
+
+  const logOut = async () => {
+    await appLogOut();
+    await novu.signOut();
+  };
+
+  return <button onClick={logOut}>Log out</button>;
+}
+```
+
+`appLogOut` stands for your app's own logout code.
+
 ## Example usage
 
 Here's how to use the `useNovu` hook to interact with the Novu client:
@@ -137,7 +164,7 @@ Workflow's channel preferences can be updated using `novu.preferences.update` me
 import { useNovu } from '@novu/react';
 
 function UpdateSinglePreferences() {
-  const { novu } = useNovu();
+  const novu = useNovu();
 
   const updatePreferences = async () => {
     await novu.preferences.update({
@@ -149,7 +176,7 @@ function UpdateSinglePreferences() {
     });
   };
 
-  return <Button title="Update Single Preferences" onPress={updatePreferences} />;
+  return <button onClick={updatePreferences}>Update Single Preferences</button>;
 }
 ```
 
@@ -216,9 +243,9 @@ function NotificationListener() {
     };
 
     // Handler for unread count changes
-    const handleUnreadCountChanged = ({ result }: { result: number }) => {
+    const handleUnreadCountChanged = ({ result }: { result: { total: number } }) => {
       // Update favicon or title to show unread count
-      document.title = result > 0 ? `(${result}) My App` : "My App";
+      document.title = result.total > 0 ? `(${result.total}) My App` : "My App";
     };
 
     // Subscribe to events

@@ -1,17 +1,22 @@
+import { useOrganization } from '@clerk/react';
 import { ProductUseCasesEnum } from '@novu/shared';
+import { useMutation } from '@tanstack/react-query';
 import { Bot, ChevronDown, Mail, MessageCircle, MoreHorizontal, Settings, Smartphone } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { RiCheckLine } from 'react-icons/ri';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { updateExternalOrganization } from '@/api/organization';
 import { LogoCircle } from '@/components/icons/logo-circle';
 import { Notification5Fill } from '@/components/icons/notification-5-fill';
 import { AgentOnboardingPreview } from '@/components/onboarding/agent-onboarding-preview';
+import { ChoosePath, type OnboardingPath } from '@/components/onboarding/choose-path';
 import { OnboardingContinueFooter } from '@/components/onboarding/onboarding-continue-footer';
 import { OnboardingShell } from '@/components/onboarding/onboarding-shell';
 import { OnboardingStepHeader } from '@/components/onboarding/step-header';
 import { PageMeta } from '@/components/page-meta';
 import { useAreConversationalAgentsAvailable } from '@/hooks/use-are-conversational-agents-available';
+import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
 import { useOnboardingProvisioningActive, useOnboardingProvisioningDismiss } from '@/hooks/use-onboarding-provisioning';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { useUpdateProductUseCases } from '@/hooks/use-update-product-use-cases';
@@ -301,8 +306,53 @@ function UsecaseSelector({ selected, onSelect }: { selected: UsecaseId; onSelect
   );
 }
 
+// The path chooser of the agent setup onboarding. Both paths lead where the use-case picker leads today.
+function ChoosePathStep() {
+  const navigate = useNavigate();
+  const telemetry = useTelemetry();
+  const { organization } = useOrganization();
+
+  const saveChoice = useMutation({
+    mutationFn: async (path: OnboardingPath) => {
+      await updateExternalOrganization({
+        productUseCases: {
+          [ProductUseCasesEnum.IN_APP]: path === 'inbox',
+          [ProductUseCasesEnum.AGENTS]: path === 'agents',
+        },
+      });
+    },
+    onSuccess: async () => {
+      await organization?.reload();
+    },
+  });
+
+  const handleChoose = (path: OnboardingPath) => {
+    telemetry(TelemetryEvent.USECASE_SELECTED, { usecase: path });
+    // Fire-and-forget, as in the use-case picker: navigation continues regardless.
+    saveChoice.mutate(path);
+
+    if (path === 'inbox') {
+      beginOnboardingProvisioning('platform');
+      void navigate(ROUTES.INBOX_USECASE);
+
+      return;
+    }
+
+    void trackAgentsUsecaseSelected('usecase_picker');
+    void navigate(ROUTES.AGENTS_PERSONALIZE);
+  };
+
+  return (
+    <>
+      <PageMeta title="What do you want to build first?" />
+      <ChoosePath onChoose={handleChoose} />
+    </>
+  );
+}
+
 export function UsecaseSelectPage() {
   const areAgentsAvailable = useAreConversationalAgentsAvailable();
+  const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
   const telemetry = useTelemetry();
   const [selected, setSelected] = useState<UsecaseId>('inbox');
   const provisioningActive = useOnboardingProvisioningActive();
@@ -322,6 +372,10 @@ export function UsecaseSelectPage() {
 
   if (!areAgentsAvailable) {
     return <Navigate to={ROUTES.INBOX_USECASE} replace />;
+  }
+
+  if (isAgentSetupOnboardingEnabled) {
+    return <ChoosePathStep />;
   }
 
   const leftContent = (

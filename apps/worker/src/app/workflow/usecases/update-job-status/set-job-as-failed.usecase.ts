@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
+  FilterRunIfDone,
   InstrumentUsecase,
-  StepRunRepository,
   WorkflowRunService,
   WorkflowRunStatusEnum,
 } from '@novu/application-generic';
@@ -17,7 +17,7 @@ export class SetJobAsFailed {
     private updateJobStatus: UpdateJobStatus,
     private jobRepository: JobRepository,
     private workflowRunService: WorkflowRunService,
-    private stepRunRepository: StepRunRepository
+    private filterRunIfDone: FilterRunIfDone
   ) {}
 
   @InstrumentUsecase()
@@ -36,12 +36,6 @@ export class SetJobAsFailed {
 
     await this.jobRepository.setError(command.organizationId, command.jobId, error);
 
-    await this.stepRunRepository.create(jobEntity, {
-      status: JobStatusEnum.FAILED,
-      errorCode: 'job_failed',
-      errorMessage: error.message,
-    });
-
     await this.workflowRunService.updateDeliveryLifecycle({
       notificationId: jobEntity._notificationId,
       environmentId: command.environmentId,
@@ -49,6 +43,17 @@ export class SetJobAsFailed {
       _subscriberId: jobEntity._subscriberId,
       workflowStatus: command.isLastJobFailed ? WorkflowRunStatusEnum.COMPLETED : WorkflowRunStatusEnum.PROCESSING,
       currentJob: { type: jobEntity.type, _id: jobEntity._id },
+    });
+
+    /*
+     * On every failure, not only when `isLastJobFailed`: that guess misses runs whose later steps were skipped or
+     * finished before this job was failed. The ids come from the command: `updateStatus` returns the raw document,
+     * whose ids aren't strings.
+     */
+    await this.filterRunIfDone.execute({
+      notificationId: String(jobEntity._notificationId),
+      environmentId: command.environmentId,
+      organizationId: command.organizationId,
     });
 
     return jobEntity;

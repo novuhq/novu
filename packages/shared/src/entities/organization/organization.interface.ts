@@ -79,6 +79,40 @@ export interface IOrganizationCopilotSettings {
   enabledAt?: string;
 }
 
+export const DATA_PRIVACY_PAYLOAD_MODES = ['off', 'all', 'sensitive'] as const;
+
+/** What Hide covers in payloads and step results: nothing, every field, or only the fields that match a sensitive field. */
+export type DataPrivacyPayloadMode = (typeof DATA_PRIVACY_PAYLOAD_MODES)[number];
+
+/** The Owner or Admin who last saved the Data privacy settings, with their name as it was then. */
+export interface IOrganizationDataPrivacyUpdatedBy {
+  /** The member's user id, or the Clerk id of the Novu staff member signed in as them. */
+  _userId: string;
+  name: string;
+}
+
+/**
+ * The organization's Data privacy settings, saved by an Owner or Admin in Organization settings. Hide masks customer
+ * data from Authors and Viewers; Filter replaces the values of sensitive fields in what Novu keeps after delivery. Both
+ * apply only in Production, with Enterprise and RBAC on. Read them through `resolveDataPrivacySettings`.
+ */
+export interface IOrganizationDataPrivacySettings {
+  hide?: {
+    enabled?: boolean;
+    payload?: DataPrivacyPayloadMode;
+    messageContent?: boolean;
+    /** Subscriber details, credentials included. */
+    subscriber?: boolean;
+  };
+  filter?: {
+    enabled?: boolean;
+  };
+  /** Words matched against field names. Absent until an Owner or Admin saves, which means the default words. */
+  sensitiveFields?: string[];
+  updatedBy?: IOrganizationDataPrivacyUpdatedBy;
+  updatedAt?: string;
+}
+
 export interface IOrganizationEntity {
   _id: string;
   name: string;
@@ -106,6 +140,7 @@ export interface IOrganizationEntity {
   onboardingWorkflowsStatus?: OnboardingWorkflowsStatus;
   usageLimits?: IOrganizationUsageLimits;
   copilotSettings?: IOrganizationCopilotSettings;
+  dataPrivacySettings?: IOrganizationDataPrivacySettings;
   createdAt: string;
   updatedAt: string;
   externalId?: string;

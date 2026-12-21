@@ -1,4 +1,4 @@
-import type { IAuditEvent, IEnvironment } from '@novu/shared';
+import type { IAuditEventSummary, IEnvironment } from '@novu/shared';
 import { Skeleton } from '@/components/primitives/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/primitives/table';
 import type { AuditLogFilters } from '@/hooks/use-audit-logs-url-state';
@@ -20,17 +20,19 @@ const TIME_FORMAT = new Intl.DateTimeFormat('en-GB', {
   hour12: false,
 });
 
-const COLUMNS = ['Date', 'Actor', 'Event', 'Resource', 'Environment', 'IP address'];
+const COLUMNS = ['Date', 'Actor', 'Event', 'Resource', 'Scope', 'IP address'];
 const CELL = 'h-11 px-3 py-0 border-b border-stroke-weak';
 
 type AuditLogsTableProps = {
-  events: IAuditEvent[];
+  events: IAuditEventSummary[];
   environments: IEnvironment[];
   isLoading: boolean;
   selectedEventId: string | null;
-  onSelect: (event: IAuditEvent) => void;
+  onSelect: (event: IAuditEventSummary) => void;
   /** Narrows the log from a hover card's "Filter by event" or "Filter by actor". */
   onFilter: (patch: Partial<AuditLogFilters>) => void;
+  /** Shows a resource's whole history from its card's "View history", in place of the filters. */
+  onViewHistory: (resourceId: string) => void;
   footer?: React.ReactNode;
 };
 
@@ -41,6 +43,7 @@ export function AuditLogsTable({
   selectedEventId,
   onSelect,
   onFilter,
+  onViewHistory,
   footer,
 }: AuditLogsTableProps) {
   return (
@@ -69,6 +72,7 @@ export function AuditLogsTable({
               isSelected={event.id === selectedEventId}
               onSelect={onSelect}
               onFilter={onFilter}
+              onViewHistory={onViewHistory}
             />
           ))}
           {footer}
@@ -84,12 +88,14 @@ function AuditLogRow({
   isSelected,
   onSelect,
   onFilter,
+  onViewHistory,
 }: {
-  event: IAuditEvent;
+  event: IAuditEventSummary;
   environments: IEnvironment[];
   isSelected: boolean;
-  onSelect: (event: IAuditEvent) => void;
+  onSelect: (event: IAuditEventSummary) => void;
   onFilter: (patch: Partial<AuditLogFilters>) => void;
+  onViewHistory: (resourceId: string) => void;
 }) {
   const occurredAt = new Date(event.occurredAt);
 
@@ -120,7 +126,7 @@ function AuditLogRow({
         </AuditEventHoverCard>
       </TableCell>
       <TableCell className={CELL}>
-        <AuditResourceHoverCard event={event} environments={environments} onFilter={onFilter}>
+        <AuditResourceHoverCard event={event} environments={environments} onViewHistory={onViewHistory}>
           <ResourceCell resource={event.resource} />
         </AuditResourceHoverCard>
       </TableCell>

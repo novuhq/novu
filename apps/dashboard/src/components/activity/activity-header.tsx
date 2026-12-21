@@ -1,44 +1,22 @@
-import { type ContextPayload, IActivity } from '@novu/shared';
+import { blocksResend, FILTERED_RESEND_MESSAGE, IActivity } from '@novu/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { RiCloseLine, RiRouteFill } from 'react-icons/ri';
-import { getActivityList } from '@/api/activity';
+import { getActivityList, resendWorkflowRun } from '@/api/activity';
 import { BroomSparkle } from '@/components/icons/broom-sparkle';
 import { Button } from '@/components/primitives/button';
 import { showErrorToast, showSuccessToast } from '@/components/primitives/sonner-helpers';
+import { Tooltip, TooltipTrigger } from '@/components/primitives/tooltip';
+import { DataPrivacyTooltipContent } from '@/components/settings/data-privacy-info';
 import { useEnvironment } from '@/context/environment/hooks';
 import { fadeIn } from '@/utils/animation';
 import { QueryKeys } from '@/utils/query-keys';
 import { cn } from '@/utils/ui';
-import { triggerWorkflow } from '../../api/workflows';
 import { RepeatPlay } from '../icons/repeat-play';
-
-function contextKeysToContextPayload(contextKeys: string[] | undefined): ContextPayload | undefined {
-  if (!contextKeys?.length) {
-    return undefined;
-  }
-
-  const payload: ContextPayload = {};
-
-  for (const key of contextKeys) {
-    const [type, ...idParts] = key.split(':');
-    const id = idParts.join(':');
-
-    if (!type || !id) {
-      continue;
-    }
-
-    payload[type] = id;
-  }
-
-  return Object.keys(payload).length > 0 ? payload : undefined;
-}
 
 type ActivityHeaderProps = {
   className?: string;
   activity?: IActivity;
-  /** The activity is a list row shown while the full run loads; it lacks the payload and overrides Resend sends. */
-  isPlaceholder?: boolean;
   onTransactionIdChange?: (transactionId: string, activityId: string) => void;
   onClose?: () => void;
   /** Opens the page Copilot with a question about this run; the button shows only when it is passed. */
@@ -48,34 +26,19 @@ type ActivityHeaderProps = {
 export const ActivityHeader = ({
   className,
   activity,
-  isPlaceholder = false,
   onTransactionIdChange,
   onClose,
   onAskCopilot,
 }: ActivityHeaderProps) => {
   const queryClient = useQueryClient();
   const { currentEnvironment } = useEnvironment();
-
-  const resentMetadata = activity?.payload
-    ? {
-        __resent_transaction_id: activity.transactionId,
-        __resent_at: new Date().toISOString(),
-      }
-    : {};
-
-  const resentPayload = activity?.payload ? { ...activity.payload, ...resentMetadata } : resentMetadata;
-  /*
-   * The run's overrides as stored on its notification; present even when its steps are not readable yet.
-   * Runs triggered before overrides moved onto the notification keep them only on their jobs, so fall back
-   * to the first job until those runs are backfilled or age out.
-   */
-  const resentOverrides =
-    activity?.overrides ?? (activity?.jobs?.[0]?.overrides as Record<string, unknown> | undefined);
   const workflowExists = !!activity?.template;
+  // The same rule as the API's 409: a value filtered in the payload or overrides would be resent as `[filtered]`.
+  const isResendFiltered = blocksResend(activity?.redaction?.filtered);
 
   const { mutate: handleResend, isPending } = useMutation({
     mutationFn: async () => {
-      if (!activity || isPlaceholder) throw new Error('No activity data available');
+      if (!activity) throw new Error('No activity data available');
 
       if (!currentEnvironment) {
         throw new Error('No environment selected');
@@ -83,14 +46,7 @@ export const ActivityHeader = ({
 
       const {
         data: { transactionId: newTransactionId },
-      } = await triggerWorkflow({
-        name: activity.template?.triggers[0].identifier ?? '',
-        to: activity.subscriber?.subscriberId,
-        payload: resentPayload,
-        environment: currentEnvironment,
-        context: contextKeysToContextPayload(activity.contextKeys),
-        overrides: resentOverrides,
-      });
+      } = await resendWorkflowRun(activity._id, currentEnvironment);
 
       if (!newTransactionId) {
         throw new Error(
@@ -136,6 +92,23 @@ export const ActivityHeader = ({
     },
   });
 
+  const resendButton = (
+    <Button
+      variant="secondary"
+      mode="ghost"
+      size="2xs"
+      onClick={() => handleResend()}
+      // Disabled, it only fades and keeps its colours; while loading it keeps the loader's look
+      className="h-[20px] [&:disabled:not(.loading)]:text-text-sub [&:disabled:not(.loading)]:opacity-45"
+      isLoading={isPending}
+      disabled={isResendFiltered}
+      type="button"
+      trailingIcon={RepeatPlay}
+    >
+      Resend
+    </Button>
+  );
+
   return (
     <motion.header
       {...fadeIn}
@@ -163,21 +136,21 @@ export const ActivityHeader = ({
             Ask Copilot
           </Button>
         )}
-        {activity && workflowExists && (
-          <Button
-            variant="secondary"
-            mode="ghost"
-            size="2xs"
-            onClick={() => handleResend()}
-            className="h-[20px]"
-            disabled={isPlaceholder}
-            isLoading={isPending}
-            type="button"
-            trailingIcon={RepeatPlay}
-          >
-            Resend
-          </Button>
-        )}
+        {activity &&
+          workflowExists &&
+          (isResendFiltered ? (
+            // A disabled button takes no hover, so a wrapper carries the tooltip.
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex shrink-0">{resendButton}</span>
+              </TooltipTrigger>
+              <DataPrivacyTooltipContent side="top" align="end">
+                {FILTERED_RESEND_MESSAGE}
+              </DataPrivacyTooltipContent>
+            </Tooltip>
+          ) : (
+            resendButton
+          ))}
         {onClose && (
           <Button
             variant="secondary"

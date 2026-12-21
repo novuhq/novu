@@ -414,7 +414,7 @@ novu-signature: t=1710000000000,v1=ab12cd34...
 
 `t` is a Unix timestamp in milliseconds. `v1` is HMAC-SHA256 of the text `<t>.<json body>`, using an environment secret key as the key. A GET with no body is signed over `{}`. While two secret keys are active, the header contains one `v1` per key. The bridge accepts the request when any of them matches its secret key.
 
-Your bridge computes the same HMAC with its own copy of that secret and compares it to each `v1`. The check runs when strict authentication is on. That is the default when `NODE_ENV` is not `development`, `dev`, or unset. `strictAuthentication: true` on the framework client, or `NOVU_STRICT_AUTHENTICATION_ENABLED=true`, turns it on anyway. Leave it on in production.
+Your bridge computes the same HMAC with its own copy of that secret and compares it to each `v1`. The check runs when strict authentication is on, which is the default. Only an explicit `NODE_ENV` of `development` or `dev` turns it off; any other value, **including an unset `NODE_ENV`**, keeps it on. Runtimes that leave `NODE_ENV` unset, such as AWS Lambda, therefore require signed requests. `strictAuthentication` on the framework client, or `NOVU_STRICT_AUTHENTICATION_ENABLED`, overrides the default either way. For local development on a runtime that leaves `NODE_ENV` unset, set `NODE_ENV=development` or `NOVU_STRICT_AUTHENTICATION_ENABLED=false`. Leave it on in production.
 
 The secret the bridge uses is `secretKey` on the client, otherwise `NOVU_SECRET_KEY` or `NOVU_API_KEY` environment variables. It has to be the secret key of the environment that sent the request. The Development key and the Production key are different. A webhook signing secret from another product will not work here.
 

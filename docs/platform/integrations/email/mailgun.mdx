@@ -6,7 +6,7 @@ description: "Connect Sinch Mailgun to Novu to send transactional emails through
 
 You can use [Sinch Mailgun](https://www.mailgun.com/) to send transactional emails to your customers through Novu.
 
-Mailgun is Sinch's email product. In the Novu Integrations Store it still appears as **Mailgun**. Use the same credentials from your Sinch Mailgun account.
+Mailgun is Sinch's email product. In the Novu Integration Store it still appears as **Mailgun**. Use the same credentials from your Sinch Mailgun account.
 
 ## Getting Started
 
@@ -17,8 +17,9 @@ To use Sinch Mailgun in the email channel, create a Mailgun account and add your
 To generate a new API key in Mailgun:
 
 - [Sign up](https://signup.mailgun.com/new/signup) or [Log in](https://login.mailgun.com/login/) to your Mailgun account.
-- Click on the **Profile** section in the top right corner of the screen, and then click "API Keys" from the drop-down menu.
-- On the [API Keys](https://app.mailgun.com/app/account/security/api_keys) page, copy the generated **Private API Key**
+- Open the [API Security](https://app.mailgun.com/settings/api_security) page and create an API key for Novu.
+
+Use an account API key where you can. With it, Novu can list your sending domains and set up delivery tracking for you. A domain's sending key can only send, so you enter the domain and its region yourself.
 
 ## Adding a new domain name
 
@@ -30,20 +31,45 @@ Mailgun recommends that you add a subdomain as a domain name. To do so:
 
 ## Creating a Sinch Mailgun integration with Novu
 
-- Visit the [Integrations](https://dashboard.novu.co/integrations?utm_campaign=docs-mailgun) page on Novu.
-- Click on Add a Provider.
-- Select **Mailgun**.
-- Enter your Mailgun API Key.
-- Enter your Base URL.
-  - For domains created in the EU region, the base URL is: `https://api.eu.mailgun.net/`
-  - Otherwise, leave the base URL blank.
-- Fill in the `Username`.
-- Fill in the `Domain name` registered on Mailgun.
-- Fill in the `From email address` field using the authenticated email from the previous step.
-- Fill in the `Sender's name`.
-- Click on the `Disabled` button and mark it as `Active`.
-- Click on the **Update** button.
-- You should now be able to send notifications using Sinch Mailgun in Novu.
+<Steps>
+  <Step title="Open the Mailgun setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-mailgun) and click **Add provider**. Search for **Mailgun** and select it.
+
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
+  </Step>
+  <Step title="Create an API key for Novu">
+    Click **Open Mailgun API keys**. In Mailgun, open **API Security** and create an API key named after the environment, for example `Novu - Development`.
+  </Step>
+  <Step title="Enter your credentials">
+    Fill in the following fields:
+
+    - **API Key**: paste the key. Novu looks up the sending domains of the account.
+    - **Domain**: pick the domain to send from. Novu sets the **Region** (US or EU) from the domain, so you don't need to enter a base URL. If the key cannot list domains, type the domain and choose its region.
+    - **From email address**: an address on that domain.
+    - **Sender name**: the name recipients see next to the From address.
+
+    The API user name is `api` for every Mailgun account. Click **Change the API user name** only if your setup needs a different one.
+  </Step>
+  <Step title="Send a test email">
+    Click **Send test email** under the credentials. Novu sends one email through Mailgun to the address you are signed in to Novu with. Nothing is saved at this point, so you can fix the key or the sender and try again.
+  </Step>
+  <Step title="Track delivery and opens (optional)">
+    Leave **Email Activity Tracking** on to see delivered, opened, clicked, and bounced events in the Activity Feed. After you connect, Novu adds the delivery webhooks in Mailgun with your API key and reads the webhook signing key. If the key cannot do that, Novu gives you a webhook URL to add yourself. See [Email activity tracking for Mailgun](/platform/integrations/email/activity-tracking/manual-configuration/mailgun).
+  </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
+
+    To change the integration name or identifier before connecting, open **Advanced settings**.
+  </Step>
+</Steps>
+
+<Frame>
+  <img src="/images/channels-and-providers/email/mailgun/connect-mailgun.png" alt="Connect Mailgun panel in the Novu dashboard with setup steps and credential fields" width="520" />
+</Frame>
+
+<Note>
+  After you connect, Novu stores the credentials encrypted and shows each secret as a mask. To change them later, use **Replace credentials** on the integration. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+</Note>
 
 ## Next Steps
 

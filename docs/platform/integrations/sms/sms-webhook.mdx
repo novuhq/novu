@@ -14,39 +14,54 @@ Use this integration when your SMS gateway exposes a REST API that is not listed
   <Step title="Prepare your SMS endpoint">
     Your endpoint must accept `POST` requests and return a JSON response. For local testing, use a tool like [webhook.site](https://webhook.site/).
   </Step>
+  <Step title="Open the SMS Webhook setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-sms-webhook) and click **Add provider**. Search for **SMS Webhook** and select it.
 
-  <Step title="Open the Integration Store">
-    In the Novu dashboard, go to **Integrations Store** and click **Connect Provider**.
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
   </Step>
+  <Step title="Enter the endpoint">
+    Fill in the main fields:
 
-  <Step title="Select SMS Webhook">
-    Under **SMS**, select **SMS Webhook** and click **Create Integration**.
-  </Step>
-
-  <Step title="Fill in integration fields">
     | Field | Required | Description |
     | --- | --- | --- |
-    | **Base URL** | Yes | The URL Novu calls to send each SMS. |
-    | **API Key Request Header** | Yes | Header name for your API key (for example, `X-API-KEY`). |
-    | **API Key** | Yes | Value sent in that header. |
-    | **Secret Key Request Header** | No | Optional second header name. |
-    | **Secret Key** | No | Value for the optional secret header. |
-    | **From** | Yes | Default sender ID shown on outbound messages. |
-    | **Id Path** | Yes | Dot path to the message ID in your JSON response (default: `data.id`). |
-    | **Date Path** | No | Dot path to the sent date in your response (default: `data.date`). |
-    | **Authenticate by token** | No | Fetch a token from an auth URL before each send. |
-    | **Auth URL** | If token auth | URL Novu calls to obtain the token. |
-    | **Authentication Token Key** | If token auth | Response field and header name for the token. |
-  </Step>
+    | **Endpoint URL** | Yes | The URL Novu calls to send each SMS. It must be reachable from the internet. |
+    | **API key header** | Yes | Header name for your API key (for example, `X-API-Key`). |
+    | **API key** | Yes | Value sent in that header. |
+    | **From** | Yes | Default sender ID or phone number shown on outbound messages. A workflow step can set its own. |
 
-  <Step title="Activate the integration">
-    Mark the integration as **Active** and save.
+    Open **More options** for the fields most setups leave as they are:
+
+    | Field | Required | Description |
+    | --- | --- | --- |
+    | **Secret header** | No | A second header name, for endpoints that check a key and a secret. |
+    | **Secret** | No | Value for the secret header. |
+    | **Message ID path** | No | Dot path to the message ID in your JSON response, such as `data.id`. |
+    | **Date path** | No | Dot path to the sent date in your response, such as `data.date`. Novu uses the time it sent the message when the date is missing. |
+    | **Authenticate with a token** | No | Fetch a token from an auth URL before each send. See [Token authentication](#token-authentication-optional). |
+    | **Auth URL** | If token auth | URL Novu calls to obtain the token. |
+    | **Token header** | If token auth | Response field and header name for the token. |
+  </Step>
+  <Step title="Send a test request">
+    Click **Send test request**. Novu sends your endpoint one sample request with the headers you configured, so you can confirm that the endpoint is reachable and accepts it. Nothing is saved at this point.
+  </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
+
+    To change the integration name or identifier before connecting, open **Advanced settings**.
   </Step>
 </Steps>
 
+<Frame>
+  <img src="/images/channels-and-providers/sms/sms-webhook/connect-sms-webhook.png" alt="Connect SMS Webhook panel in the Novu dashboard with endpoint and API key fields" width="520" />
+</Frame>
+
+<Note>
+  After you connect, Novu stores the credentials encrypted and shows each secret as a mask. To change them later, use **Replace credentials** on the integration. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+</Note>
+
 ## Request format
 
-For each SMS, Novu sends a `POST` request to your **Base URL** with the configured API key headers.
+For each SMS, Novu sends a `POST` request to your **Endpoint URL** with the configured API key headers.
 
 ```json
 {
@@ -64,9 +79,9 @@ For each SMS, Novu sends a `POST` request to your **Base URL** with the configur
 
 ## Response format
 
-Return a `2xx` JSON response. Novu reads the message ID and date using the **Id Path** and **Date Path** you configured.
+Return a `2xx` JSON response. Novu reads the message ID and date using the **Message ID path** and **Date path** you configured.
 
-Example response when **Id Path** is `message.id` and **Date Path** is `message.date`:
+Example response when **Message ID path** is `message.id` and **Date path** is `message.date`:
 
 ```json
 {
@@ -81,11 +96,11 @@ If the date field is missing, Novu uses the current timestamp.
 
 ## Token authentication (optional)
 
-When **Authenticate by token** is enabled:
+When **Authenticate with a token** is enabled:
 
 1. Novu `POST`s to your **Auth URL** with the API key headers.
-2. Novu reads the token from `data.<Authentication Token Key>` in the response.
-3. Novu sends the SMS request to **Base URL** with that token in a header named after **Authentication Token Key**.
+2. Novu reads the token from `data.<Token header>` in the response.
+3. Novu sends the SMS request to **Endpoint URL** with only that token, in a header named after **Token header**.
 
 ## Customize the request body
 
@@ -116,5 +131,5 @@ await novu.trigger({
 The `_passthrough.body` fields are deep-merged into the default payload. See [SMS overrides](/platform/integrations/sms#override-sms-settings) to change `to`, `from`, or `content` at trigger time.
 
 <Note>
-  On Novu Cloud, **Base URL** and **Auth URL** must be publicly reachable HTTPS endpoints. Private or internal URLs are blocked by SSRF protection.
+  On Novu Cloud, **Endpoint URL** and **Auth URL** must be publicly reachable HTTPS endpoints. Private or internal URLs are blocked by SSRF protection.
 </Note>

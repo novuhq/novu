@@ -2,12 +2,14 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import {
   JobEntity,
   JobRepository,
+  NotificationRepository,
   NotificationTemplateEntity,
   NotificationTemplateRepository,
   SubscriberEntity,
 } from '@novu/dal';
 import {
   AddressingTypeEnum,
+  FeatureFlagsKeysEnum,
   ISubscribersDefine,
   ITenantDefine,
   TriggerRecipientSubscriber,
@@ -41,6 +43,7 @@ export class TriggerEvent {
   constructor(
     private createOrUpdateSubscriberUsecase: CreateOrUpdateSubscriberUseCase,
     private jobRepository: JobRepository,
+    private notificationRepository: NotificationRepository,
     private notificationTemplateRepository: NotificationTemplateRepository,
     private processTenant: ProcessTenant,
     private logger: PinoLogger,
@@ -100,7 +103,7 @@ export class TriggerEvent {
 
       Logger.debug(mappedCommand.actor);
 
-      await this.validateTransactionIdProperty(mappedCommand.transactionId, environmentId);
+      await this.validateTransactionIdProperty(mappedCommand.transactionId, environmentId, organizationId);
 
       addBreadcrumb({
         message: 'Sending trigger',
@@ -403,15 +406,27 @@ export class TriggerEvent {
     );
   }
 
+  /**
+   * With IS_FINISHED_JOB_READS_DISABLED on, uniqueness is checked against notifications, which outlive the
+   * jobs of a finished run. One indexed read either way (`{ transactionId, _environmentId, createdAt }`).
+   */
   @Instrument()
-  private async validateTransactionIdProperty(transactionId: string, environmentId: string): Promise<void> {
-    const found = (await this.jobRepository.findOne(
-      {
-        transactionId,
-        _environmentId: environmentId,
-      },
-      '_id'
-    )) as Pick<JobEntity, '_id'>;
+  private async validateTransactionIdProperty(
+    transactionId: string,
+    environmentId: string,
+    organizationId: string
+  ): Promise<void> {
+    const isFinishedJobReadsDisabled = await this.featureFlagsService.getFlag({
+      key: FeatureFlagsKeysEnum.IS_FINISHED_JOB_READS_DISABLED,
+      defaultValue: false,
+      organization: { _id: organizationId },
+      environment: { _id: environmentId },
+    });
+
+    const query = { transactionId, _environmentId: environmentId };
+    const found = isFinishedJobReadsDisabled
+      ? await this.notificationRepository.findOne(query, '_id')
+      : ((await this.jobRepository.findOne(query, '_id')) as Pick<JobEntity, '_id'>);
 
     if (found) {
       throw new BadRequestException(

@@ -79,6 +79,14 @@ class InboxTestController {
   }
 }
 
+@Controller('cli/device-sessions')
+class DeviceSessionsTestController {
+  @Post('/:deviceCode/poll')
+  poll() {
+    return { status: 'pending' };
+  }
+}
+
 @Controller('health-check')
 class HealthCheckTestController {
   @Get()
@@ -118,6 +126,7 @@ describe('Access log in a Nest app', () => {
             EnvironmentsTestController,
             EventsTestController,
             InboxTestController,
+            DeviceSessionsTestController,
             HealthCheckTestController,
           ],
           providers: [SessionGuard, DenyGuard],
@@ -164,19 +173,67 @@ describe('Access log in a Nest app', () => {
         expect(status).to.equal(403);
         expect(line).to.include({
           route: '/v1/environments/:environmentId/api-keys',
+          path: '/v1/environments/env-id/api-keys',
           statusCode: 403,
           organizationId: 'org-id',
           userId: 'user-id',
         });
       });
 
-      it('writes a line for a request that matches no route, without the path', async () => {
-        const status = await call('GET', 'v1/does-not-exist/path-secret');
+      it('logs the query string with the values of unknown params filtered', async () => {
+        const status = await call(
+          'GET',
+          'v1/environments/env-id/api-keys?limit=10&email=jane%40acme.com&tags[]=a&t=query-secret&orderBy=createdAt'
+        );
+        const [line] = await accessLines(1);
+
+        expect(status).to.equal(200);
+        expect(line).to.include({
+          path: '/v1/environments/env-id/api-keys',
+          query: 'limit=10&email=[filtered]&tags[]=a&t=[filtered]&orderBy=createdAt',
+        });
+        expect(JSON.stringify(line)).not.to.include('query-secret');
+        expect(JSON.stringify(line)).not.to.include('jane');
+      });
+
+      it('keeps the name of a credential param in the path', async () => {
+        const status = await call('POST', 'v1/cli/device-sessions/param-secret/poll?token=query-secret');
+        const [line] = await accessLines(1);
+
+        expect(status).to.equal(201);
+        expect(line).to.include({
+          route: '/v1/cli/device-sessions/:deviceCode/poll',
+          path: '/v1/cli/device-sessions/:deviceCode/poll',
+        });
+        expect(JSON.stringify(line)).not.to.include('-secret');
+      });
+
+      it('keeps the credential out of the path when no controller answered the credential route', async () => {
+        expect(await call('GET', 'v1/cli/device-sessions/param-secret/poll')).to.equal(404);
+        expect(
+          await call(
+            'POST',
+            'v1/cli/device-sessions/param-secret/poll',
+            { 'content-type': 'application/json' },
+            '{"broken'
+          )
+        ).to.equal(400);
+        const lines = await accessLines(2);
+
+        expect(lines.map((line) => line.path)).to.deep.equal([
+          `/${contextPath}v1/cli/device-sessions/:secret/poll`,
+          `/${contextPath}v1/cli/device-sessions/:secret/poll`,
+        ]);
+        expect(JSON.stringify(lines)).not.to.include('param-secret');
+      });
+
+      it('writes a line with the path as sent for a request that matches no route', async () => {
+        const status = await call('GET', 'v1/does-not-exist/probe?token=query-secret');
         const [line] = await accessLines(1);
 
         expect(status).to.equal(404);
-        expect(line).to.include({ method: 'GET', statusCode: 404 });
-        expect(JSON.stringify(line)).not.to.include('path-secret');
+        expect(line).to.include({ method: 'GET', statusCode: 404, path: `/${contextPath}v1/does-not-exist/probe` });
+        expect(JSON.stringify(line)).not.to.include('query-secret');
       });
 
       it('writes a line for a body the parser rejects', async () => {

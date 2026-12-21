@@ -5,6 +5,7 @@ import {
   DeferReasonEnum,
   DetailEnum,
   EventBridgeSchedulerService,
+  FilterRunIfDone,
   PinoLogger,
 } from '@novu/application-generic';
 import { ChannelTypeEnum, JobEntity, JobRepository, JobStatusEnum, MessageRepository } from '@novu/dal';
@@ -24,7 +25,8 @@ export class UnsnoozeNotification {
     private markNotificationAs: MarkNotificationAs,
     private createExecutionDetails: CreateExecutionDetails,
     private getSubscriber: GetSubscriber,
-    private schedulerService: EventBridgeSchedulerService
+    private schedulerService: EventBridgeSchedulerService,
+    private filterRunIfDone: FilterRunIfDone
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -110,6 +112,13 @@ export class UnsnoozeNotification {
         .catch((error) => {
           this.logger.error({ err: error }, 'Failed to create execution details');
         });
+
+      // The unsnooze job is deleted, so no worker completes it and asks to filter the run. Never fails the unsnooze.
+      await this.filterRunIfDone.execute({
+        notificationId,
+        environmentId: command.environmentId,
+        organizationId: command.organizationId,
+      });
     } else {
       this.logger.error(
         `Could not find a scheduled job for snoozed notification '${notificationId}'. ` +

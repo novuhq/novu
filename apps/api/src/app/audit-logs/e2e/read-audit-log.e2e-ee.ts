@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { ModuleRef } from '@nestjs/core';
 import {
   AuditEvent,
   AuditEventEntity,
@@ -15,20 +16,71 @@ import {
   type IAuditActorSummary,
   type IAuditEvent,
   type IAuditEventActor,
+  type IAuditEventSummary,
   type IAuditEventsPage,
   MemberRoleEnum,
   PermissionsEnum,
+  StepTypeEnum,
+  WorkflowCreationSourceEnum,
 } from '@novu/shared';
-import { UserSession } from '@novu/testing';
+import { testServer, UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import sinon from 'sinon';
 
 const MINUTE = 60 * 1000;
 
+/**
+ * The test server can't reach Clerk, so the members repositories get a Clerk that holds these Clerk users as the
+ * organization's members, for the list's "Former member", and these accounts of people with no Novu user here, as the
+ * Novu id each keeps to its Clerk id.
+ */
+function useClerkMembers(memberClerkIds: string[] | Error, accounts: Record<string, string> = {}) {
+  const getOrganizationMembershipList = sinon.stub().callsFake(async (params: { userId?: string[] }) => {
+    if (memberClerkIds instanceof Error) {
+      throw memberClerkIds;
+    }
+
+    return {
+      data: (params.userId ?? [])
+        .filter((userId) => memberClerkIds.includes(userId))
+        .map((userId) => ({ publicUserData: { userId } })),
+    };
+  });
+  const getUserList = sinon.stub().callsFake(async (params: { externalId: string[] }) => {
+    if (memberClerkIds instanceof Error) {
+      throw memberClerkIds;
+    }
+
+    return {
+      data: params.externalId
+        .filter((novuId) => novuId in accounts)
+        .map((novuId) => ({ id: accounts[novuId], externalId: novuId })),
+    };
+  });
+  const moduleRef: ModuleRef = testServer.getService(ModuleRef);
+
+  for (const repository of new Set(moduleRef.get('MEMBER_REPOSITORY', { strict: false, each: true }))) {
+    if (repository && typeof repository === 'object' && 'clerkClient' in repository) {
+      sinon.replace(
+        // biome-ignore lint/plugin: the repository keeps its Clerk client private, so the test swaps it in place
+        repository as unknown as { clerkClient: unknown },
+        'clerkClient',
+        { organizations: { getOrganizationMembershipList }, users: { getUserList } }
+      );
+    }
+  }
+
+  return getOrganizationMembershipList;
+}
+
 describe('Reading the audit log #novu-v2', () => {
   const auditEventRepository = new AuditEventRepository();
   const environmentRepository = new EnvironmentRepository();
-  const savedEnv = { flag: process.env.IS_AUDIT_LOGS_ENABLED, rbac: process.env.IS_RBAC_ENABLED };
+  const savedEnv = {
+    flag: process.env.IS_AUDIT_LOGS_ENABLED,
+    rbac: process.env.IS_RBAC_ENABLED,
+    selfHosted: process.env.IS_SELF_HOSTED,
+  };
   const now = Date.now();
   const keyCreatedByEmma: IAuditEventActor = {
     type: AuditActorTypeEnum.SECRET_KEY,
@@ -49,6 +101,7 @@ describe('Reading the audit log #novu-v2', () => {
   after(() => {
     restore('IS_AUDIT_LOGS_ENABLED', savedEnv.flag);
     restore('IS_RBAC_ENABLED', savedEnv.rbac);
+    restore('IS_SELF_HOSTED', savedEnv.selfHosted);
   });
 
   beforeEach(async () => {
@@ -62,6 +115,8 @@ describe('Reading the audit log #novu-v2', () => {
     );
     productionId = production?._id as string;
     const developmentId = session.environment._id;
+    // The session's person is still a member of the organization, as Clerk says.
+    useClerkMembers([session.user.externalId as string]);
     member = {
       type: AuditActorTypeEnum.MEMBER,
       id: session.user._id,
@@ -138,6 +193,7 @@ describe('Reading the audit log #novu-v2', () => {
 
   afterEach(() => {
     restore('IS_RBAC_ENABLED', savedEnv.rbac);
+    restore('IS_SELF_HOSTED', savedEnv.selfHosted);
     process.env.IS_AUDIT_LOGS_ENABLED = 'true';
   });
 
@@ -156,6 +212,15 @@ describe('Reading the audit log #novu-v2', () => {
 
   function list(query = '', authorization = session.token) {
     return session.testAgent.get(`/v2/audit-logs${query}`).set('Authorization', authorization);
+  }
+
+  function readWith(path: string, authorization: string) {
+    return session.testAgent.get(`/v2/audit-logs${path}`).set('Authorization', authorization);
+  }
+
+  /** The read routes besides the list: the Actor filter's list, one event and a resource's card. */
+  function readRoutesOtherThanTheList(): string[] {
+    return ['/actors', `/${events.integration._id}`, '/resources/int-1'];
   }
 
   async function idsOf(query = ''): Promise<string[]> {
@@ -181,9 +246,11 @@ describe('Reading the audit log #novu-v2', () => {
     expect(body.data.map((event: IAuditEvent) => event.id)).to.not.include(otherOrganizationEvent._id);
   });
 
-  it('shows each event with its environment, actor, resource, changes and run', async () => {
+  it('lists each event as a summary: its environment, actor, resource and run, without its changes', async () => {
     const { body } = await list();
-    const byId = new Map<string, IAuditEvent>(body.data.map((event: IAuditEvent) => [event.id, event]));
+    const byId = new Map<string, IAuditEventSummary>(
+      (body as IAuditEventsPage).data.map((event): [string, IAuditEventSummary] => [event.id, event])
+    );
     const updated = byId.get(events.wfUpdated._id);
 
     expect(updated).to.deep.include({
@@ -194,9 +261,8 @@ describe('Reading the audit log #novu-v2', () => {
       ip: '192.0.2.10',
       occurredAt: at(50).toISOString(),
     });
-    expect(updated?.actor).to.deep.equal(member);
+    expect(updated?.actor).to.deep.equal({ ...member, isFormerMember: false });
     expect(byId.get(events.keyRegenerated._id)?.actor).to.deep.equal(keyCreatedByEmma);
-    expect(updated?.changes).to.deep.equal([{ field: 'name', before: 'Payment', after: 'Paid' }]);
     expect(updated?.run).to.deep.equal({
       id: 'run-1',
       saves: 3,
@@ -204,6 +270,37 @@ describe('Reading the audit log #novu-v2', () => {
       lastSaveAt: at(50).toISOString(),
     });
     expect(byId.get(events.roleChanged._id)?.environment).to.equal(null);
+
+    for (const event of byId.values()) {
+      expect(event, event.id).to.not.have.property('changes');
+    }
+  });
+
+  it("reads a list page without the changes and a run's saves, so MongoDB never sends them", async () => {
+    const find: sinon.SinonSpy = sinon.spy(AuditEvent, 'find');
+
+    try {
+      await idsOf();
+
+      expect(find.lastCall.args[1]).to.deep.equal({ changes: 0, saves: 0 });
+    } finally {
+      find.restore();
+    }
+  });
+
+  it('returns one event whole, with the changes the list leaves out', async () => {
+    const { body, statusCode } = await session.testAgent.get(`/v2/audit-logs/${events.wfUpdated._id}`);
+    const event = body.data as IAuditEvent;
+
+    expect(statusCode).to.equal(200);
+    expect(event.changes).to.deep.equal([{ field: 'name', before: 'Payment', after: 'Paid' }]);
+    expect(event.run).to.deep.equal({
+      id: 'run-1',
+      saves: 3,
+      firstSaveAt: at(60).toISOString(),
+      lastSaveAt: at(50).toISOString(),
+    });
+    expect(event).to.deep.include({ id: events.wfUpdated._id, ip: '192.0.2.10', occurredAt: at(50).toISOString() });
   });
 
   it('pages back and forth with the next and previous cursors', async () => {
@@ -299,13 +396,21 @@ describe('Reading the audit log #novu-v2', () => {
     });
   });
 
-  it('puts a merged update where its last save is', async () => {
+  it('keeps a merged update at its first save while its run goes on, and counts its last save as its last change', async () => {
+    const firstPage = (await list('?limit=4')).body as IAuditEventsPage;
+
     await auditEventRepository.update(
       { _id: events.wfUpdated._id, _organizationId: session.organization._id },
-      { $set: { occurredAt: at(1), 'run.lastSaveAt': at(1), 'run.saves': 4 } }
+      { $set: { 'run.lastSaveAt': at(1), 'run.saves': 4 } }
     );
 
-    expect((await idsOf())[0]).to.equal(events.wfUpdated._id);
+    // A client paging on from before the save still finds the row on the next page, and nowhere else.
+    const nextPage = (await list(`?limit=4&cursor=${firstPage.next}`)).body as IAuditEventsPage;
+    expect(nextPage.data.map((event) => event.id)).to.deep.equal(idsFor('wfUpdated'));
+    expect((await idsOf()).at(-1)).to.equal(events.wfUpdated._id);
+
+    const { body } = await session.testAgent.get('/v2/audit-logs/resources/wf-old');
+    expect(body.data.lastChangedAt).to.equal(at(1).toISOString());
   });
 
   it('filters by event, source, actor, environment, IP and time', async () => {
@@ -324,6 +429,222 @@ describe('Reading the audit log #novu-v2', () => {
     expect(await idsOf(`?sources=${AuditSourceEnum.CLI}&ip=192.0.2.10`)).to.deep.equal([]);
   });
 
+  describe('deleted resources and former members', () => {
+    async function createWorkflow(workflowId: string): Promise<{ _id: string }> {
+      const { body } = await session.testAgent
+        .post('/v2/workflows')
+        .send({
+          name: workflowId,
+          workflowId,
+          source: WorkflowCreationSourceEnum.EDITOR,
+          active: true,
+          steps: [{ name: 'In-App Step', type: StepTypeEnum.IN_APP, controlValues: { body: 'Hello' } }],
+        })
+        .expect(201);
+
+      return body.data;
+    }
+
+    it('marks a workflow deleted since as deleted, and one still there as not, in the list and in one event', async () => {
+      const kept = await createWorkflow('kept-workflow');
+      const gone = await createWorkflow('gone-workflow');
+      await session.testAgent.delete(`/v2/workflows/${gone._id}`).expect(204);
+
+      const { body } = await list(`?actions=${AuditActionEnum.WORKFLOW_CREATED}`).expect(200);
+      const createdFor = (workflow: { _id: string }) =>
+        (body.data as IAuditEvent[]).find((event) => event.resource.id === workflow._id);
+
+      expect(createdFor(kept)?.resource.isDeleted).to.equal(false);
+      expect(createdFor(gone)?.resource.isDeleted).to.equal(true);
+
+      const one = await session.testAgent.get(`/v2/audit-logs/${createdFor(gone)?.id}`).expect(200);
+
+      expect(one.body.data.resource.isDeleted).to.equal(true);
+    });
+
+    it('marks a secret key deleted since by its hash, and one still there as not', async () => {
+      const savedFlag = process.env.IS_MULTIPLE_SECRET_KEYS_ALLOWED;
+      process.env.IS_MULTIPLE_SECRET_KEYS_ALLOWED = 'true';
+      const known = new Set([session.apiKey]);
+
+      async function createKey(): Promise<{ key: string; hash: string }> {
+        const { body } = await session.testAgent.post('/v1/environments/api-keys').send({}).expect(201);
+        const created = (body.data as Array<{ key: string; hash: string }>).find((apiKey) => !known.has(apiKey.key));
+        known.add(created?.key as string);
+
+        return created as { key: string; hash: string };
+      }
+
+      try {
+        // An environment holds two keys at most: the session's and one more.
+        const gone = await createKey();
+        await session.testAgent.delete(`/v1/environments/api-keys/${gone.hash}`).expect(204);
+        const kept = await createKey();
+
+        const { body } = await list(`?actions=${AuditActionEnum.API_KEY_CREATED}`).expect(200);
+        const createdFor = (hash: string) =>
+          (body.data as IAuditEvent[]).find((event) => event.resource.id === hash)?.resource;
+
+        expect(createdFor(kept.hash)?.isDeleted).to.equal(false);
+        expect(createdFor(gone.hash)?.isDeleted).to.equal(true);
+      } finally {
+        restore('IS_MULTIPLE_SECRET_KEYS_ALLOWED', savedFlag);
+      }
+    });
+
+    it('leaves a resource it has no way to look up unmarked', async () => {
+      const { body } = await list();
+
+      expect(
+        (body.data as IAuditEvent[]).find((event) => event.id === events.keyRegenerated._id)?.resource
+      ).to.deep.equal({ type: AuditResourceTypeEnum.API_KEY, id: 'key-1', name: '…a1b2' });
+    });
+
+    it('marks a person who left the organization as a former member, asking Clerk on every read, keeping nothing', async () => {
+      sinon.restore();
+      const membershipList = useClerkMembers([]);
+
+      const first = await list();
+      const second = await list();
+
+      expect(
+        (first.body.data as IAuditEvent[]).find((event) => event.id === events.wfUpdated._id)?.actor.isFormerMember
+      ).to.equal(true);
+      expect(second.statusCode).to.equal(200);
+      expect(membershipList.callCount).to.equal(2);
+    });
+
+    it('tells a deleted account from a member from another region, and leaves an invite unmarked', async () => {
+      // Deleting a Clerk account deletes the person's Novu user, so their id is no longer any user's.
+      const deletedPerson = AuditEventRepository.createObjectId();
+      // Clerk keeps the Novu id from the region a person started in, so a member can act here with no Novu user here.
+      const movedPerson = AuditEventRepository.createObjectId();
+      // Better Auth names an invite by an ObjectId, as Novu names a person.
+      const invite = AuditEventRepository.createObjectId();
+      sinon.restore();
+      useClerkMembers([session.user.externalId as string, 'user_clerk_moved'], { [movedPerson]: 'user_clerk_moved' });
+      const removed = await seed({
+        action: AuditActionEnum.MEMBER_REMOVED,
+        actor: { type: AuditActorTypeEnum.MEMBER, id: deletedPerson, name: 'Dana Former' },
+        source: AuditSourceEnum.DASHBOARD,
+        resource: { type: AuditResourceTypeEnum.MEMBER, id: deletedPerson, name: 'Dana Former' },
+        occurredAt: at(2),
+      });
+      const invited = await seed({
+        action: AuditActionEnum.MEMBER_INVITED,
+        actor: member,
+        source: AuditSourceEnum.DASHBOARD,
+        resource: { type: AuditResourceTypeEnum.MEMBER, id: invite, name: 'ivy@acme.com' },
+        occurredAt: at(1),
+      });
+      const joined = await seed({
+        action: AuditActionEnum.MEMBER_JOINED,
+        actor: { type: AuditActorTypeEnum.MEMBER, id: movedPerson, name: 'Mo Moved' },
+        source: AuditSourceEnum.DASHBOARD,
+        resource: { type: AuditResourceTypeEnum.MEMBER, id: movedPerson, name: 'Mo Moved' },
+        occurredAt: at(3),
+      });
+
+      const { body } = await list();
+      const read = (seeded: AuditEventEntity) => (body.data as IAuditEvent[]).find((event) => event.id === seeded._id);
+
+      expect(read(removed)?.actor.isFormerMember).to.equal(true);
+      expect(read(removed)?.resource.isDeleted).to.equal(true);
+      expect(read(joined)?.actor.isFormerMember).to.equal(false);
+      expect(read(joined)?.resource.isDeleted).to.equal(false);
+      expect(read(invited)?.actor.isFormerMember).to.equal(false);
+      expect(read(invited)?.resource).not.to.have.property('isDeleted');
+    });
+
+    it("answers without the marks when Clerk can't be asked, never failing the list", async () => {
+      sinon.restore();
+      useClerkMembers(new Error('Clerk is down'));
+
+      const { body, statusCode } = await list();
+      const updated = (body.data as IAuditEvent[]).find((event) => event.id === events.wfUpdated._id);
+
+      expect(statusCode).to.equal(200);
+      expect(updated?.actor).to.deep.equal(member);
+    });
+  });
+
+  describe('organization-wide events', () => {
+    let variableInProduction: AuditEventEntity;
+    let variableWithoutValues: AuditEventEntity;
+
+    beforeEach(async () => {
+      variableInProduction = await seed({
+        action: AuditActionEnum.ENVIRONMENT_VARIABLE_UPDATED,
+        actor: member,
+        source: AuditSourceEnum.DASHBOARD,
+        resource: { type: AuditResourceTypeEnum.ENVIRONMENT_VARIABLE, id: 'var-1', name: 'API_URL' },
+        environmentIds: [productionId],
+        occurredAt: at(25),
+      });
+      variableWithoutValues = await seed({
+        action: AuditActionEnum.ENVIRONMENT_VARIABLE_CREATED,
+        actor: keyCreatedByEmma,
+        source: AuditSourceEnum.API,
+        resource: { type: AuditResourceTypeEnum.ENVIRONMENT_VARIABLE, id: 'var-2', name: 'EMPTY' },
+        occurredAt: at(15),
+      });
+    });
+
+    it('lists only the events that happened in no environment and touched none', async () => {
+      expect(await idsOf('?organizationWide=true')).to.deep.equal([variableWithoutValues._id, events.roleChanged._id]);
+      expect(await idsOf('?organizationWide=false')).to.have.length(7);
+    });
+
+    it('adds them to the chosen environments, which keep their own meaning without it', async () => {
+      expect(await idsOf(`?environmentIds=${productionId}&organizationWide=true`)).to.deep.equal([
+        events.integration._id,
+        variableWithoutValues._id,
+        variableInProduction._id,
+        events.roleChanged._id,
+        events.keyRegenerated._id,
+      ]);
+      expect(await idsOf(`?environmentIds=${productionId}`)).to.deep.equal([
+        events.integration._id,
+        variableInProduction._id,
+        events.keyRegenerated._id,
+      ]);
+    });
+
+    it('lists the actors of organization-wide events for the Actor filter', async () => {
+      const { body } = await session.testAgent.get('/v2/audit-logs/actors?organizationWide=true').expect(200);
+
+      expect((body.data as IAuditActorSummary[]).map((actor) => actor.type)).to.deep.equal([
+        AuditActorTypeEnum.SECRET_KEY,
+        AuditActorTypeEnum.UNKNOWN,
+      ]);
+    });
+
+    it('reads them in order from an index, without an in-memory sort', async () => {
+      const find: sinon.SinonSpy = sinon.spy(AuditEvent, 'find');
+
+      await list(`?environmentIds=${productionId}&organizationWide=true`);
+
+      const explained = JSON.stringify(
+        await AuditEvent.find(find.lastCall.args[0]).sort({ occurredAt: -1, _id: -1 }).limit(51).explain('queryPlanner')
+      );
+      const winningPlan = explained.slice(explained.indexOf('"winningPlan"'), explained.indexOf('"rejectedPlans"'));
+
+      expect(winningPlan).to.include('"stage":"IXSCAN"');
+      expect(winningPlan).not.to.include('"stage":"SORT"');
+    });
+  });
+
+  it('filters by every event of a kind, such as workflow.*, next to single events', async () => {
+    expect(await idsOf('?actions=workflow.*')).to.deep.equal(idsFor('wfDeleted', 'wfUpdated'));
+    // The Integrations group of the Event filter, as the dashboard asks for it.
+    expect(await idsOf('?actions=integration.*&actions=vercel.*')).to.deep.equal(idsFor('integration'));
+    expect(await idsOf(`?actions=workflow.*&actions=${AuditActionEnum.MEMBER_ROLE_CHANGED}`)).to.deep.equal(
+      idsFor('wfDeleted', 'roleChanged', 'wfUpdated')
+    );
+    // A kind is matched by the part of the name before the dot: `workflow.*` isn't `workflow_preferences.*`.
+    expect(await idsOf('?actions=workflow_preferences.*')).to.deep.equal([]);
+  });
+
   it('finds the addresses that hold part of one anywhere, and a whole address only exactly', async () => {
     expect(await idsOf('?ip=203.0')).to.deep.equal(idsFor('wfDeleted', 'keyRegenerated'));
     expect(await idsOf('?ip=113.4')).to.deep.equal(idsFor('wfDeleted', 'keyRegenerated'));
@@ -334,6 +655,34 @@ describe('Reading the audit log #novu-v2', () => {
     expect(await idsOf('?ip=192.0.2.1')).to.deep.equal([]);
     // A dot is only a dot: 198.51.100.7 doesn't hold this.
     expect(await idsOf('?ip=1.8')).to.deep.equal([]);
+  });
+
+  it('finds an IPv4 address whether it was recorded plain or the IPv6 way, without an in-memory sort', async () => {
+    const organizationChange = {
+      action: AuditActionEnum.ORGANIZATION_UPDATED,
+      actor: member,
+      source: AuditSourceEnum.DASHBOARD,
+      resource: { type: AuditResourceTypeEnum.ORGANIZATION, id: session.organization._id, name: 'Acme' },
+    };
+    const mapped = await seed({ ...organizationChange, ip: '::ffff:10.0.18.86', occurredAt: at(4) });
+    const plain = await seed({ ...organizationChange, ip: '10.0.18.86', occurredAt: at(3) });
+    const find: sinon.SinonSpy = sinon.spy(AuditEvent, 'find');
+
+    expect(await idsOf('?ip=10.0.18.86')).to.deep.equal([plain._id, mapped._id]);
+
+    const explained = JSON.stringify(
+      await AuditEvent.find(find.lastCall.args[0]).sort({ occurredAt: -1, _id: -1 }).limit(51).explain('queryPlanner')
+    );
+    const winningPlan = explained.slice(explained.indexOf('"winningPlan"'), explained.indexOf('"rejectedPlans"'));
+
+    expect(winningPlan).to.include('"indexName":"_organizationId_1_ip_1_occurredAt_-1__id_-1"');
+    expect(winningPlan).not.to.include('"stage":"SORT"');
+
+    expect(await idsOf('?ip=::ffff:10.0.18.86')).to.deep.equal([plain._id, mapped._id]);
+    expect(await idsOf('?ip=::FFFF:10.0.18.86')).to.deep.equal([plain._id, mapped._id]);
+    expect(await idsOf('?ip=18.86')).to.deep.equal([plain._id, mapped._id]);
+    // A whole address still matches only itself.
+    expect(await idsOf('?ip=10.0.18.8')).to.deep.equal([]);
   });
 
   it('takes up to 100 values in each list filter, however the query repeats them, and refuses 101', async () => {
@@ -406,6 +755,37 @@ describe('Reading the audit log #novu-v2', () => {
     expect(await idsOf('?resourceId=wf-new')).to.deep.equal(idsFor('wfDeleted'));
     expect(await idsOf('?resourceId=payment-failed')).to.deep.equal(idsFor('wfDeleted', 'wfUpdated'));
     expect(await idsOf('?resourceId=int-1')).to.deep.equal(idsFor('integration'));
+  });
+
+  it('finds an event by a resource it took in, such as a publish by its workflows, without an in-memory sort', async () => {
+    const publish = await seed({
+      _environmentId: productionId,
+      environmentName: 'Production',
+      action: AuditActionEnum.ENVIRONMENT_PUBLISHED,
+      actor: member,
+      source: AuditSourceEnum.DASHBOARD,
+      resource: { type: AuditResourceTypeEnum.ENVIRONMENT, id: productionId, name: 'Production' },
+      relatedResourceIds: ['wf-prod', 'payment-failed', 'layout-prod'],
+      occurredAt: at(3),
+    });
+    const find: sinon.SinonSpy = sinon.spy(AuditEvent, 'find');
+
+    expect(await idsOf('?resourceId=payment-failed')).to.deep.equal([publish._id, ...idsFor('wfDeleted', 'wfUpdated')]);
+
+    const explained = JSON.stringify(
+      await AuditEvent.find(find.lastCall.args[0]).sort({ occurredAt: -1, _id: -1 }).limit(51).explain('queryPlanner')
+    );
+    const winningPlan = explained.slice(explained.indexOf('"winningPlan"'), explained.indexOf('"rejectedPlans"'));
+
+    expect(winningPlan).to.include('"stage":"IXSCAN"');
+    expect(winningPlan).not.to.include('"stage":"SORT"');
+
+    expect(await idsOf('?resourceId=layout-prod')).to.deep.equal([publish._id]);
+    expect(await idsOf('?resourceId=wf-prod')).to.deep.equal([publish._id]);
+    expect(await idsOf('?resourceId=int-1')).to.deep.equal(idsFor('integration'));
+
+    const { body } = await list('?resourceId=payment-failed');
+    expect((body as IAuditEventsPage).data[0]).not.to.have.property('relatedResourceIds');
   });
 
   it("returns one event, and treats another organization's event as missing", async () => {
@@ -562,12 +942,34 @@ describe('Reading the audit log #novu-v2', () => {
     expect(winningPlan).not.to.include('"stage":"SORT"');
   });
 
-  it("lets any of the organization's secret keys read the whole log", async () => {
+  it('turns a secret key away on Novu Cloud, on every read route', async () => {
+    const key = `ApiKey ${session.apiKey}`;
+    const refused = await list('', key);
+
+    expect(refused.statusCode).to.equal(403);
+    expect(refused.body.message).to.include('signed in to the dashboard');
+
+    for (const path of readRoutesOtherThanTheList()) {
+      expect((await readWith(path, key)).statusCode, path).to.equal(403);
+    }
+
+    // The owner's signed-in session still reads it.
+    expect((await list()).statusCode).to.equal(200);
+  });
+
+  it("lets any of the organization's secret keys read the whole log on a self-hosted install", async () => {
+    process.env.IS_SELF_HOSTED = 'true';
+    const key = `ApiKey ${session.apiKey}`;
+
     // The session's key belongs to Development, yet it reads Production's and the organization-wide events too.
-    const { body, statusCode } = await list('', `ApiKey ${session.apiKey}`);
+    const { body, statusCode } = await list('', key);
 
     expect(statusCode).to.equal(200);
     expect(body.data).to.have.length(5);
+
+    for (const path of readRoutesOtherThanTheList()) {
+      expect((await readWith(path, key)).statusCode, path).to.equal(200);
+    }
   });
 
   it('lets only owners and admins read it and set up its webhooks, whether roles are on or not', async () => {
@@ -639,6 +1041,9 @@ describe('Reading the audit log #novu-v2', () => {
 
     for (const query of [
       '?actions=workflow.exploded',
+      '?actions=workflows.*',
+      '?actions=*',
+      '?organizationWide=yes',
       '?ip=not-an-ip',
       '?ip[$ne]=1',
       '?resourceId[$ne]=x',

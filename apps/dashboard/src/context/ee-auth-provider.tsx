@@ -3,6 +3,7 @@ import { PropsWithChildren } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { buttonVariants } from '@/components/primitives/button';
 import { CLERK_PUBLISHABLE_KEY, EE_AUTH_PROVIDER, IS_SELF_HOSTED_CE } from '@/config';
+import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
 import { isAbsoluteUrl } from '@/utils/apps';
 import { buildClerkAllowedRedirectOrigins } from '@/utils/product-auth-urls';
 import { ROUTES } from '@/utils/routes';
@@ -11,6 +12,7 @@ type EEAuthProviderProps = PropsWithChildren;
 
 export const EEAuthProvider = (props: EEAuthProviderProps) => {
   const navigate = useNavigate();
+  const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
   const { children } = props;
 
   if (IS_SELF_HOSTED_CE) {
@@ -111,6 +113,9 @@ export const EEAuthProvider = (props: EEAuthProviderProps) => {
           action__signOutAll: 'Log out from all accounts',
           action__manageAccount: 'Settings',
         },
+        ...(isAgentSetupOnboardingEnabled
+          ? { signUp: { start: { subtitle: 'Takes 30 seconds. No credit card required.' } } }
+          : {}),
         formFieldLabel__organizationSlug: 'URL friendly identifier',
         unstable__errors: {
           form_identifier_exists: 'Already taken, please choose another',

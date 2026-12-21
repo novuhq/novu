@@ -42,34 +42,39 @@ Generate an access token from your dashboard. This token authorizes Novu to send
 
 ### Step 2: Connect Expo Push to Novu
 
-Next, add the access token to your Expo integration in the Novu dashboard.
+Next, add the access token to an Expo integration in the Novu dashboard.
 
 <Steps>
-  <Step title="Log in to the Novu dashboard">
-    Open the [Novu Dashboard](https://dashboard.novu.co).
-  </Step>
+  <Step title="Open the Expo Push setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-push-expo) and click **Add provider**. Search for **Expo Push** and select it.
 
-<Step title="Open Integration Store">
-    On the Novu dashboard, navigate to the **Integration Store**.
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
   </Step>
-
-<Step title="Connect a provider">
-    In the **Integration Store**, click **Connect provider** to begin setup.
+  <Step title="Create an access token for Novu">
+    If you have not created the token yet, click **Open Expo access tokens** and create one named after the environment, for example `Novu - Development`. A separate token can be revoked without touching your builds.
   </Step>
+  <Step title="Paste the access token">
+    Paste the token into the **Access Token** field. Novu sends it with every push.
 
-<Step title="Select Expo Push">
-    In the **Push** tab, choose **Expo Push** from the provider list.
+    To have Expo refuse pushes that are sent without a token, turn on enhanced push security on the same Expo page.
   </Step>
-
-<Step title="Paste the access token">
-    In the Expo integration form, paste the access token that you copied from Expo into the **Access Token** field.
-    ![Expo Integration in Novu](/images/channels-and-providers/push/expo-push/expo-integration.png)
+  <Step title="Track delivery and opens (optional)">
+    **Push Activity Tracking** is off by default. Turn it on to see delivered and opened events in the Activity Feed. Every push carries `__nvMessageId`. After you connect, your app reports events to Novu with the Environment ID and Integration ID shown on the integration. See [Activity tracking](#activity-tracking).
   </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
 
-<Step title="Create the integration">
-    Review your credentials, then click **Create Integration** to save.
+    To change the integration name or identifier before connecting, open **Advanced settings**.
   </Step>
 </Steps>
+
+<Frame>
+  <img src="/images/channels-and-providers/push/expo-push/expo-integration.png" alt="Connect Expo Push panel in the Novu dashboard with the access token field" width="520" />
+</Frame>
+
+<Note>
+  After you connect, Novu stores the credentials encrypted and shows each secret as a mask. To change them later, use **Replace credentials** on the integration. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+</Note>
 
 ## Using Expo Push with Novu
 

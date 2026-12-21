@@ -1,0 +1,96 @@
+import { AGENT_SETUP_STEPS, type AgentSetupProgress, AgentSetupStepEnum } from '@novu/shared';
+
+type StepGuide = { title: string; instructions: string[] };
+
+/**
+ * What the agent does in each step, one step at a time. A step the agent reports ends with the command that reports
+ * it; a step Novu reads from its own data ends with `setup next`, which shows whether Novu has seen it yet.
+ */
+const GUIDE: Record<AgentSetupStepEnum, StepGuide> = {
+  [AgentSetupStepEnum.SIGNED_IN]: {
+    title: 'Sign in to Novu',
+    instructions: ['Run `npx novu init --onboarding` and ask the user to approve the sign-in in the Novu dashboard.'],
+  },
+  [AgentSetupStepEnum.EVENTS_FOUND]: {
+    title: 'Choose the app events to notify users about',
+    instructions: [
+      "Read the app's code and find 3 events that should notify its users, for example an order that shipped or a payment that failed.",
+      'Show the 3 options to the user and ask which to set up: one of them, or all 3. Continue with the chosen events only.',
+      'Then run `npx novu setup done events-found --note "<the chosen event names, separated by commas>"`.',
+    ],
+  },
+  [AgentSetupStepEnum.WORKFLOWS_CREATED]: {
+    title: 'Create a workflow for each chosen event',
+    instructions: [
+      'For each chosen event, run `npx novu copilot "<what the notification tells the user and what data it shows>"`.',
+      'If the Copilot is not available, run `npx novu setup workflow <event>` instead.',
+      "In the app's server code, trigger each workflow where its event happens, with the trigger identifier and the payload fields the command printed.",
+      'Then run `npx novu setup next`.',
+    ],
+  },
+  [AgentSetupStepEnum.INBOX_ADDED]: {
+    title: 'Add the Inbox to the app',
+    instructions: [
+      'Run `npx novu setup status` to read the application identifier.',
+      "Add Novu's `<Inbox />` component to the app's layout, with that application identifier and the id of the signed-in user as the subscriber.",
+      'Then run `npx novu setup done inbox-added`.',
+    ],
+  },
+  [AgentSetupStepEnum.INBOX_LOADED]: {
+    title: 'Open the app so the Inbox loads',
+    instructions: [
+      'Start the app and ask the user to open a page that shows the Inbox while signed in. Novu sees the first time it loads.',
+      'Then run `npx novu setup next`.',
+    ],
+  },
+  [AgentSetupStepEnum.FIRST_NOTIFICATION]: {
+    title: 'Send the first notification',
+    instructions: [
+      "Run the test command that `npx novu copilot` or `npx novu setup workflow` printed for one of the workflows, with the signed-in user's id as the subscriber.",
+      "If you no longer have it, run `npx novu setup test <workflow> --subscriber-id <the signed-in user's id> --payload '<JSON with the workflow's payload fields>'`.",
+      'Then run `npx novu setup next`.',
+    ],
+  },
+};
+
+export function stepTitle(step: AgentSetupStepEnum): string {
+  return GUIDE[step].title;
+}
+
+/** The lines that tell the agent where the setup stands and what to do now. */
+export function guideLines(progress: AgentSetupProgress): string[] {
+  const done = progress.steps.filter((step) => step.status === 'completed').length;
+  const lines = [`Setup progress: ${done} of ${progress.steps.length} steps done.`];
+
+  for (const step of progress.steps) {
+    const note = step.note ? ` (${step.note})` : '';
+    lines.push(`${step.status === 'completed' ? '[x]' : '[ ]'} ${stepTitle(step.id)}${note}`);
+  }
+
+  if (!progress.currentStep) {
+    lines.push('The setup is complete. Tell the user that Novu is set up and that the dashboard shows the result.');
+
+    return lines;
+  }
+
+  lines.push(`Current step: ${stepTitle(progress.currentStep)}`, ...GUIDE[progress.currentStep].instructions);
+
+  return lines;
+}
+
+/** Every step at once, for a Novu installation that does not keep setup progress. */
+export function fullGuideLines(): string[] {
+  const lines = ['This Novu installation does not keep setup progress. Do these steps in order:'];
+
+  AGENT_SETUP_STEPS.forEach((step, index) => {
+    lines.push(`${index + 1}. ${stepTitle(step)}`);
+    for (const instruction of GUIDE[step].instructions) {
+      // Nothing is saved here, so the commands that report or reread progress would only confuse the agent.
+      if (!instruction.startsWith('Then run `npx novu setup')) {
+        lines.push(`   ${instruction}`);
+      }
+    }
+  });
+
+  return lines;
+}

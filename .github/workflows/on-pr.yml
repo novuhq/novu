@@ -22,6 +22,9 @@ jobs:
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
 
   find-flags:
+    permissions:
+      contents: read
+      pull-requests: write
     runs-on: blacksmith-4vcpu-ubuntu-2404
     name: Find LaunchDarkly feature flags in diff
     # Skip on fork PRs: `LD_ACCESS_TOKEN` is unavailable, so LaunchDarkly's
@@ -353,7 +356,7 @@ jobs:
     name: Unit test backend services
     runs-on: blacksmith-4vcpu-ubuntu-2404
     needs: [get-affected]
-    # Fork PRs don't receive SUBMODULES_TOKEN, so the private submodule checkout below can't run for them.
+    # Fork PRs don't receive SUBMODULES_SSH_KEY, so the private submodule checkout below can't run for them.
     if: ${{ fromJson(needs.get-affected.outputs.test-unit-services)[0] && github.event.pull_request.head.repo.fork != true }}
     timeout-minutes: 80
     strategy:
@@ -368,10 +371,12 @@ jobs:
     steps:
       - run: echo ${{ matrix.projectName }}
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-        name: Checkout with submodules
+        name: Checkout
+
+      - name: Checkout enterprise submodule
+        uses: ./.github/actions/checkout-submodules
         with:
-          submodules: true
-          token: ${{ secrets.SUBMODULES_TOKEN }}
+          ssh-key: ${{ secrets.SUBMODULES_SSH_KEY }}
 
       # Both projects need Mongo, Redis and ClickHouse.
       - uses: ./.github/actions/setup-project
@@ -399,7 +404,7 @@ jobs:
     name: Unit test other apps and enterprise packages
     runs-on: blacksmith-4vcpu-ubuntu-2404
     needs: [get-affected]
-    # Fork PRs don't receive SUBMODULES_TOKEN, so the private submodule checkout below can't run for them.
+    # Fork PRs don't receive SUBMODULES_SSH_KEY, so the private submodule checkout below can't run for them.
     if: ${{ fromJson(needs.get-affected.outputs.test-unit-apps)[0] && github.event.pull_request.head.repo.fork != true }}
     timeout-minutes: 80
     permissions:
@@ -412,10 +417,12 @@ jobs:
         run: echo '${{ needs.get-affected.outputs.test-unit-apps }}'
 
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-        name: Checkout with submodules
+        name: Checkout
+
+      - name: Checkout enterprise submodule
+        uses: ./.github/actions/checkout-submodules
         with:
-          submodules: true
-          token: ${{ secrets.SUBMODULES_TOKEN }}
+          ssh-key: ${{ secrets.SUBMODULES_SSH_KEY }}
 
       - uses: ./.github/actions/setup-project
         with:
@@ -451,7 +458,7 @@ jobs:
     name: Type check tests
     runs-on: blacksmith-4vcpu-ubuntu-2404
     needs: [get-affected]
-    # Fork PRs don't receive SUBMODULES_TOKEN, so the private submodule checkout below can't run for them.
+    # Fork PRs don't receive SUBMODULES_SSH_KEY, so the private submodule checkout below can't run for them.
     if: ${{ fromJson(needs.get-affected.outputs.typecheck-spec)[0] && github.event.pull_request.head.repo.fork != true }}
     timeout-minutes: 40
     permissions:
@@ -461,10 +468,12 @@ jobs:
         run: echo '${{ needs.get-affected.outputs.typecheck-spec }}'
 
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-        name: Checkout with submodules
+        name: Checkout
+
+      - name: Checkout enterprise submodule
+        uses: ./.github/actions/checkout-submodules
         with:
-          submodules: true
-          token: ${{ secrets.SUBMODULES_TOKEN }}
+          ssh-key: ${{ secrets.SUBMODULES_SSH_KEY }}
 
       - uses: ./.github/actions/setup-project
         with:
@@ -504,6 +513,11 @@ jobs:
       - uses: ./.github/actions/validate-openapi
 
   test_e2e_api:
+    permissions:
+      contents: read
+      packages: write
+      deployments: write
+      id-token: write
     name: E2E test API
     needs: [get-affected]
     # Runs when the API side is affected; see the "Plan test jobs" step in get-affected.
@@ -513,8 +527,7 @@ jobs:
       # PRs opened from forks (community contributions) do not receive repo
       # secrets — even after a maintainer approves the run — so the EE branch,
       # which checks out the private enterprise submodule using
-      # ${{ secrets.SUBMODULES_TOKEN }}, fails immediately with
-      # "Input required and not supplied: token". Fall back to the community
+      # ${{ secrets.SUBMODULES_SSH_KEY }}, fails immediately. Fall back to the community
       # edition Novu V2 e2e suite for fork PRs so the change still gets validated.
       ee: ${{ github.event.pull_request.head.repo.fork != true }}
     secrets: inherit

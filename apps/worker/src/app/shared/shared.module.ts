@@ -32,7 +32,7 @@ import {
   QueuesModule,
   RequestLogRepository,
   SafeOutboundHttpService,
-  StepRunRepository,
+  SensitiveFieldsReader,
   StepRunV2Repository,
   StepRunV2Writer,
   StepTemplateHydrationService,
@@ -43,7 +43,6 @@ import {
   UpdateSubscriber,
   UpdateSubscriberChannel,
   UpdateTenant,
-  WorkflowRunRepository,
   WorkflowRunService,
 } from '@novu/application-generic';
 import {
@@ -115,9 +114,7 @@ const dalService = {
 const ANALYTICS_PROVIDERS = [
   // Repositories
   TraceLogRepository,
-  StepRunRepository,
   StepRunV2Repository,
-  WorkflowRunRepository,
   RequestLogRepository,
 
   // Services
@@ -147,6 +144,7 @@ const PROVIDERS = [
   InMemoryLRUCacheService,
   InvalidateCacheService,
   NotificationPayloadService,
+  SensitiveFieldsReader,
   StepTemplateHydrationService,
   StorageHelperService,
   storageService,

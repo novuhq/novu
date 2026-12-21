@@ -1,5 +1,5 @@
 import { NotificationStepEntity } from '@novu/dal';
-import { DigestTypeEnum, FeatureFlagsKeysEnum, ResourceEnum, StepTypeEnum } from '@novu/shared';
+import { DigestTypeEnum, FeatureFlagsKeysEnum, FILTERED_VALUE, ResourceEnum, StepTypeEnum } from '@novu/shared';
 import type { Mock } from 'vitest';
 import { buildUsageKey } from '../../services/cache';
 import { DigestFilterSteps } from '../digest-filter-steps';
@@ -36,20 +36,20 @@ describe('CreateNotificationJobs', () => {
         channels: [],
       }),
     };
-    const workflowRunRepository = { create: vi.fn() };
     const traceLogRepository = { createWorkflowRun: vi.fn() };
     const featureFlagsService = { getFlag: vi.fn().mockResolvedValue(false) };
     const cacheService = { incrIfExistsAtomic: vi.fn() };
+    const sensitiveFieldsReader = { getWords: vi.fn().mockResolvedValue(undefined) };
     const logger = { error: vi.fn(), setContext: vi.fn() };
     const digestFilterSteps = new DigestFilterSteps();
 
     const usecase = new CreateNotificationJobs(
       digestFilterSteps,
       notificationRepository as never,
-      workflowRunRepository as never,
       traceLogRepository as never,
       featureFlagsService as never,
       cacheService as never,
+      sensitiveFieldsReader as never,
       logger as never
     );
 
@@ -60,6 +60,7 @@ describe('CreateNotificationJobs', () => {
       traceLogRepository,
       featureFlagsService,
       cacheService,
+      sensitiveFieldsReader,
       logger,
     };
   }
@@ -346,4 +347,61 @@ describe('CreateNotificationJobs', () => {
       });
     }
   );
+
+  describe('sensitive fields', () => {
+    const LOGIN_LINK = 'https://novu.co/login?token=abc';
+
+    it("stores the organization's sensitive fields on the notification when Filter applies to the run", async () => {
+      const { usecase, notificationRepository, sensitiveFieldsReader } = buildUsecase();
+      sensitiveFieldsReader.getWords.mockResolvedValueOnce(['loginLink']);
+
+      await usecase.execute(buildCommand([buildEmailStep()]));
+
+      expect(sensitiveFieldsReader.getWords).toHaveBeenCalledWith({
+        organizationId: ORGANIZATION_ID,
+        environmentId: ENVIRONMENT_ID,
+      });
+      expect(notificationRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ sensitiveFields: ['loginLink'] })
+      );
+    });
+
+    it('leaves the field out of the notification when Filter does not apply', async () => {
+      const { usecase, notificationRepository } = buildUsecase();
+
+      await usecase.execute(buildCommand([buildEmailStep()]));
+
+      expect(notificationRepository.create.mock.calls[0][0]).not.toHaveProperty('sensitiveFields');
+    });
+
+    it('writes the processing traces with the sensitive fields filtered and keeps the real payload for delivery', async () => {
+      const { usecase, notificationRepository, traceLogRepository, featureFlagsService, sensitiveFieldsReader } =
+        buildUsecase();
+      sensitiveFieldsReader.getWords.mockResolvedValueOnce(['loginLink']);
+      notificationRepository.create.mockImplementation(async (notification: object) => ({
+        _id: NOTIFICATION_ID,
+        ...notification,
+      }));
+      featureFlagsService.getFlag.mockImplementation(
+        async ({ key }: { key: FeatureFlagsKeysEnum }) =>
+          key === FeatureFlagsKeysEnum.IS_WORKFLOW_RUN_TRACES_WRITE_ENABLED
+      );
+      const command = buildCommand([buildEmailStep()]);
+      command.payload = { loginLink: LOGIN_LINK, name: 'Ada' };
+      command.controls = { steps: { email: { loginLink: LOGIN_LINK, subject: 'Hi' } } };
+
+      await usecase.execute(command);
+
+      const [traces] = traceLogRepository.createWorkflowRun.mock.calls[0];
+      expect(traces.map((trace: { payload: string }) => JSON.parse(trace.payload))).toEqual([
+        { loginLink: FILTERED_VALUE, name: 'Ada' },
+        { loginLink: FILTERED_VALUE, name: 'Ada' },
+      ]);
+      expect(traces.map((trace: { control_values: string }) => JSON.parse(trace.control_values))).toEqual([
+        { steps: { email: { loginLink: FILTERED_VALUE, subject: 'Hi' } } },
+        { steps: { email: { loginLink: FILTERED_VALUE, subject: 'Hi' } } },
+      ]);
+      expect(notificationRepository.create.mock.calls[0][0].payload).toEqual({ loginLink: LOGIN_LINK, name: 'Ada' });
+    });
+  });
 });

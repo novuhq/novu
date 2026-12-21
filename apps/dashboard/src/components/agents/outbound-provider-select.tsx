@@ -95,7 +95,7 @@ export function OutboundProviderSelect({
   const [open, setOpen] = useState(false);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const [expandedProviderId, setExpandedProviderId] = useState<string | null>(null);
-  const { integrations } = useFetchIntegrations();
+  const { integrations } = useFetchIntegrations({ currentEnvironmentOnly: true });
   const { currentEnvironment } = useEnvironment();
   const queryClient = useQueryClient();
 

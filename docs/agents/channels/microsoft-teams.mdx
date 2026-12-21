@@ -61,23 +61,20 @@ Changes can take up to 24 hours to propagate. To distribute to many customers wi
 
 ## Connect component
 
-Use `MsTeamsConnectButton` from `@novu/react` so end users can admin-consent and link Teams to your agent from your product UI. In subscriber mode, `autoLinkUser` defaults to `true` so the per-user Teams identity is linked after consent. Render it on an authenticated page and pass the signed-in user's id as `subscriberId`. See [Connect components in production](/agents/custom-code-agent/connect-components#use-connect-components-in-production).
+Use `MsTeamsConnectButton` from `@novu/react` so end users can admin-consent and link Teams to your agent from your product UI. In subscriber mode, `autoLinkUser` defaults to `true` so the per-user Teams identity is linked after consent. Render it on an authenticated page, inside a `NovuProvider` that signs the user in with a [subscriber token](/platform/sdks/authenticate-subscribers). The token decides the subscriber, so you don't pass `subscriberId`. See [Connect components in production](/agents/custom-code-agent/connect-components#use-connect-components-in-production).
 
 ```tsx
 import { NovuProvider, MsTeamsConnectButton } from '@novu/react';
 
-// userId: the signed-in user's id from your app's auth session
-export function TeamsConnect({ userId }: { userId: string }) {
-  const subscriberId = userId;
-  const integrationIdentifier = 'msteams-integration-identifier';
+export function TeamsConnect() {
 
   return (
     <NovuProvider
       applicationIdentifier={process.env.NEXT_PUBLIC_NOVU_APPLICATION_IDENTIFIER!}
-      subscriberId={subscriberId}
+      tokenEndpoint="/api/novu-token"
     >
       <MsTeamsConnectButton
-        integrationIdentifier={integrationIdentifier}
+        integrationIdentifier="YOUR_INTEGRATION_IDENTIFIER"
         connectionMode="subscriber"
         connectLabel="Install agent ↗"
         connectedLabel="Connected to MS Teams"

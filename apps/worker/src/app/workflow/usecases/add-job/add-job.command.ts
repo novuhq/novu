@@ -23,6 +23,7 @@ export type PartialNotificationEntity = Pick<
   | 'critical'
   | 'contextKeys'
   | 'tags'
+  | 'sensitiveFields'
 >;
 
 export class AddJobCommand extends EnvironmentWithUserCommand {

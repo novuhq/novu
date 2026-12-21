@@ -2,17 +2,22 @@ import { AuditActorTypeEnum, AuditSourceEnum, type IAuditEvent, type IEnvironmen
 import type { ComponentType } from 'react';
 import type { IconType } from 'react-icons';
 import {
+  RiBuildingLine,
   RiCodeSSlashLine,
   RiCustomerService2Line,
   RiKey2Line,
   RiQuestionMark,
   RiSparklingFill,
   RiTerminalFill,
+  RiUserLine,
 } from 'react-icons/ri';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/primitives/avatar';
 import { EnvironmentBranchIcon } from '@/components/primitives/environment-branch-icon';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { cn } from '@/utils/ui';
 import {
+  auditActorGoneLabelOf,
+  auditResourceGoneLabelOf,
   auditResourceName,
   formatAuditActorDetail,
   formatAuditActorName,
@@ -119,8 +124,37 @@ const ACTOR_SYMBOLS: Partial<Record<AuditActorTypeEnum, IconType>> = {
 };
 
 /**
+ * A name as the log shows it. When what it names is gone, the name is struck through and says why on hover or keyboard
+ * focus: "Deleted", or "Former member" for a person who left the organization. It is an `<s>`, the element for text
+ * that is no longer accurate, and only then a tab stop, as only then it has something to say. Screen readers read the
+ * reason after the name, from text only they get: a tooltip that isn't open gives them nothing.
+ */
+export function AuditName({ name, goneLabel, className }: { name: string; goneLabel?: string; className?: string }) {
+  if (!goneLabel) {
+    return <span className={className}>{name}</span>;
+  }
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <s
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so the tooltip saying why opens from the keyboard
+          tabIndex={0}
+          className={cn('line-through', className)}
+        >
+          {name}
+          <span className="sr-only">{` (${goneLabel})`}</span>
+        </s>
+      </TooltipTrigger>
+      <TooltipContent>{goneLabel}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
  * An actor's picture: a person's photo from when they acted (initials without one), a symbol for a key, Unknown or
- * Novu support, and a service's initial. A badge names the source when it wasn't the dashboard.
+ * Novu support, and a service's initial. A badge names the source when it wasn't the dashboard. A person who has left
+ * the organization is a gray figure in place of their photo.
  */
 export function ActorAvatar({
   event,
@@ -133,7 +167,7 @@ export function ActorAvatar({
   const BadgeIcon = actor.type === AuditActorTypeEnum.SERVICE ? undefined : SOURCE_BADGE_ICONS[source];
   const sizes = ACTOR_AVATAR_SIZES[size];
   const picture = BadgeIcon ? sizes.pictureWithBadge : sizes.picture;
-  const SymbolIcon = ACTOR_SYMBOLS[actor.type];
+  const SymbolIcon = actor.isFormerMember ? RiUserLine : ACTOR_SYMBOLS[actor.type];
 
   return (
     <span className={cn('relative flex shrink-0', sizes.box)}>
@@ -185,9 +219,11 @@ export function ActorCell({ event }: { event: Pick<IAuditEvent, 'actor' | 'sourc
     <div className="flex min-w-0 items-center gap-2">
       <ActorAvatar event={event} />
       <div className="flex min-w-0 flex-col">
-        <span className="text-label-xs text-text-strong max-w-[150px] truncate">
-          {formatAuditActorName(event.actor)}
-        </span>
+        <AuditName
+          name={formatAuditActorName(event.actor)}
+          goneLabel={auditActorGoneLabelOf(event.actor)}
+          className="text-label-xs text-text-strong max-w-[150px] truncate"
+        />
         {detail && <span className="text-text-soft max-w-[150px] truncate text-[11px] leading-[14px]">{detail}</span>}
       </div>
     </div>
@@ -215,7 +251,11 @@ export function ResourceCell({ resource }: { resource: IAuditEvent['resource'] }
   return (
     <div className="flex min-w-0 max-w-[248px] items-center gap-2">
       <ResourceIcon type={resource.type} />
-      <span className="text-label-xs text-text-strong min-w-0 truncate">{auditResourceName(resource)}</span>
+      <AuditName
+        name={auditResourceName(resource)}
+        goneLabel={auditResourceGoneLabelOf(resource)}
+        className="text-label-xs text-text-strong min-w-0 truncate"
+      />
       <span className="text-paragraph-xs text-text-soft shrink-0 whitespace-nowrap">
         {formatAuditResourceType(resource.type)}
       </span>
@@ -224,8 +264,26 @@ export function ResourceCell({ resource }: { resource: IAuditEvent['resource'] }
 }
 
 /**
+ * The mark of organization-wide events, which happened in no environment, in the frame of an environment's icon: `sm`
+ * as the list draws it, `xs` as the drawer does.
+ */
+export function OrganizationIcon({ size = 'sm' }: { size?: 'xs' | 'sm' }) {
+  return (
+    <span
+      className={cn(
+        'text-icon-sub flex shrink-0 items-center justify-center rounded-[6px]',
+        size === 'sm' ? 'border-stroke-soft bg-bg-weak size-5 border p-1' : 'size-4'
+      )}
+    >
+      <RiBuildingLine className="size-3" />
+    </span>
+  );
+}
+
+/**
  * The environment an event happened in, colored like the environment switcher. An organization-wide event shows the
- * environments it touched, such as those whose value of a variable it changed, and "—" when it touched none.
+ * environments it touched, such as those whose value of a variable it changed, and Organization when it touched none,
+ * as the Scope filter's Organization choice finds it.
  */
 export function EnvironmentCell({
   environment,
@@ -238,7 +296,12 @@ export function EnvironmentCell({
 }) {
   if (!environment) {
     if (touched.length === 0) {
-      return <span className="text-text-soft text-paragraph-xs">—</span>;
+      return (
+        <div className="flex min-w-0 items-center gap-2">
+          <OrganizationIcon />
+          <span className="text-paragraph-xs text-text-sub truncate">Organization</span>
+        </div>
+      );
     }
 
     const first = environments?.find((candidate) => candidate._id === touched[0].id);

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from '@novu/application-generic';
 import { UserSessionData } from '@novu/shared';
-import { IDiffResult, ISyncContext, ISyncResult, ResourceTypeEnum } from '../../types/sync.types';
+import { IDiffResult, IPendingChange, ISyncContext, ISyncResult, ResourceTypeEnum } from '../../types/sync.types';
 import { BaseSyncStrategy } from './base/base-sync.strategy';
 import { LayoutDiffOperation } from './operations/layout-diff.operation';
 import { LayoutSyncOperation } from './operations/layout-sync.operation';
@@ -31,6 +31,11 @@ export class LayoutSyncStrategy extends BaseSyncStrategy {
     userContext: UserSessionData
   ): Promise<IDiffResult[]> {
     return this.layoutDiffOperation.execute(sourceEnvId, targetEnvId, organizationId, userContext);
+  }
+
+  /** What publishing the given layouts would change in the target; see `BaseSyncOperation.pendingChangesFor`. */
+  async pendingChangesFor(context: ISyncContext, identifiersOrIds: string[]): Promise<IPendingChange[]> {
+    return this.layoutSyncOperation.pendingChangesFor(context, identifiersOrIds);
   }
 
   async getAvailableResourceIds(sourceEnvironmentId: string, organizationId: string): Promise<string[]> {

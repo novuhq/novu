@@ -19,6 +19,7 @@ import {
   ExecuteFrameworkRequest,
   ExecuteStepResolverRequest,
   FeatureFlagsService,
+  FilterRunIfDone,
   featureFlagsService,
   GetDecryptedSecretKey,
   HttpClientService,
@@ -31,15 +32,15 @@ import {
   QueuesModule,
   RequestLogRepository,
   SafeOutboundHttpService,
-  StepRunRepository,
+  SensitiveFieldsReader,
   StepRunV2Repository,
   StepRunV2Writer,
   SubscriberTokensRequirement,
+  sensitiveFieldFilterProvider,
   storageService,
   TraceLogRepository,
   TraceRollupRepository,
   WorkflowRunCountRepository,
-  WorkflowRunRepository,
 } from '@novu/application-generic';
 import {
   AgentIntegrationRepository,
@@ -50,6 +51,7 @@ import {
   CommunityOrganizationRepository,
   CommunityUserRepository,
   ControlValuesRepository,
+  ConversationActivityRepository,
   DalService,
   DomainRepository,
   DomainRouteRepository,
@@ -80,6 +82,7 @@ import packageJson from '../../../package.json';
 import { ApiKeyRevocationService } from '../auth/api-key-revocation/api-key-revocation.service';
 import { ActivityRetentionService } from './services/activity-retention.service';
 import { NovuTokens } from './services/novu-tokens.service';
+import { RequestLogSensitiveFields } from './services/request-log-sensitive-fields.service';
 import { SubscriberSessionAuthStatsService } from './services/subscriber-session-auth-stats.service';
 import { SubscriberSessionVerifier } from './services/subscriber-session-verifier.service';
 import { getClientIp } from './utils/client-ip';
@@ -139,6 +142,7 @@ const DAL_MODELS = [
   DomainRepository,
   DomainRouteRepository,
   AuditEventRepository,
+  ConversationActivityRepository,
 ];
 
 const dalService = {
@@ -173,9 +177,7 @@ const ANALYTICS_PROVIDERS = [
   // Repositories
   requestLogRepository,
   TraceLogRepository,
-  StepRunRepository,
   StepRunV2Repository,
-  WorkflowRunRepository,
   WorkflowRunCountRepository,
   TraceRollupRepository,
   DeliveryTrendCountsRepository,
@@ -193,6 +195,8 @@ const PROVIDERS = [
   AgentEmailInboxQuotaService,
   // The hook every config or access change calls; it does nothing unless @novu/ee-audit-logs is loaded.
   AuditLogService,
+  SensitiveFieldsReader,
+  RequestLogSensitiveFields,
   SubscriberSessionAuthStatsService,
   SubscriberTokensRequirement,
   analyticsService,
@@ -216,6 +220,9 @@ const PROVIDERS = [
   GetDecryptedSecretKey,
   HttpClientService,
   SafeOutboundHttpService,
+  // SENSITIVE_FIELD_FILTER: filters a run's and a conversation's stored copies; a no-op outside Enterprise.
+  sensitiveFieldFilterProvider,
+  FilterRunIfDone,
   ...ANALYTICS_PROVIDERS,
 ];
 

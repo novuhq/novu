@@ -176,12 +176,8 @@ export class SendMessageEmail extends SendMessageBase {
     const [template, overrideLayoutId] = await Promise.all([
       this.processVariants(command),
       this.getOverrideLayoutId(command, !!bridgeOutputs),
-      this.sendSelectedIntegrationExecution(command.job, selection),
+      this.recordSelectedIntegration(command.job, selection),
     ]);
-
-    // Conditions or an integration override can send through a different provider
-    // than the one snapshotted onto the job. message_sent traces read job.providerId.
-    command.job.providerId = integration.providerId;
 
     if (template) {
       step.template = template;
@@ -227,7 +223,7 @@ export class SendMessageEmail extends SendMessageBase {
       email,
       providerId: integration?.providerId,
       payload: this.payloadToPersist(command, messagePayload),
-      overrides,
+      overrides: this.filterSensitiveFieldsToPersist(command, overrides),
       templateIdentifier: command.identifier,
       stepId: command.step.stepId,
       _jobId: command.jobId,

@@ -159,11 +159,7 @@ export class SendMessageSms extends SendMessageBase {
 
     const { integration } = selection;
 
-    // Conditions or an integration override can send through a different provider
-    // than the one snapshotted onto the job. message_sent traces read job.providerId.
-    command.job.providerId = integration.providerId;
-
-    await this.sendSelectedIntegrationExecution(command.job, selection);
+    await this.recordSelectedIntegration(command.job, selection);
 
     const overrides = mergeTriggerProviderOverrides(
       command.overrides,
@@ -189,7 +185,7 @@ export class SendMessageSms extends SendMessageBase {
       content: this.storeContent() ? content : null,
       providerId: integration?.providerId,
       payload: this.payloadToPersist(command, messagePayload),
-      overrides,
+      overrides: this.filterSensitiveFieldsToPersist(command, overrides),
       templateIdentifier: command.identifier,
       stepId: command.step.stepId,
       _jobId: command.jobId,

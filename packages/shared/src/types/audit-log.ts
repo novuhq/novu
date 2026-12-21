@@ -68,8 +68,12 @@ export enum AuditActionEnum {
   INTEGRATION_PRIMARY_SET = 'integration.primary_set',
   /** Novu stored the connection Vercel's OAuth gave it, for the Vercel configuration that was installed. */
   VERCEL_CONNECTED = 'vercel.connected',
-  /** The Vercel projects linked to the organization changed: Novu writes its environments' keys to each one. */
+  /** Vercel projects were linked to the organization: Novu wrote its environments' keys to each one. */
   VERCEL_PROJECTS_LINKED = 'vercel.projects_linked',
+  /** Vercel projects were unlinked from the organization: Novu removed its keys from each one. */
+  VERCEL_PROJECTS_UNLINKED = 'vercel.projects_unlinked',
+  /** The organization's connection to Vercel was removed, after unlinking every project; pairs with `vercel.connected`. */
+  VERCEL_DISCONNECTED = 'vercel.disconnected',
 
   WEBHOOK_ENDPOINT_CREATED = 'webhook_endpoint.created',
   WEBHOOK_ENDPOINT_UPDATED = 'webhook_endpoint.updated',
@@ -197,6 +201,8 @@ export const AUDIT_ACTION_GROUPS: Record<AuditActionGroupEnum, AuditActionEnum[]
     AuditActionEnum.INTEGRATION_PRIMARY_SET,
     AuditActionEnum.VERCEL_CONNECTED,
     AuditActionEnum.VERCEL_PROJECTS_LINKED,
+    AuditActionEnum.VERCEL_PROJECTS_UNLINKED,
+    AuditActionEnum.VERCEL_DISCONNECTED,
   ],
   [AuditActionGroupEnum.WEBHOOK_ENDPOINTS]: [
     AuditActionEnum.WEBHOOK_ENDPOINT_CREATED,
@@ -235,6 +241,51 @@ export const AUDIT_ACTION_GROUPS: Record<AuditActionGroupEnum, AuditActionEnum[]
   ],
   [AuditActionGroupEnum.ORGANIZATION]: [AuditActionEnum.ORGANIZATION_UPDATED],
 };
+
+/** How a filter names every action of one kind: the kind, then this, such as `integration.*`. */
+export const AUDIT_ACTION_WILDCARD_SUFFIX = '.*';
+
+/** The kind of resource an action is about: the part of its name before the dot, such as `integration`. */
+export function auditActionPrefixOf(action: string): string {
+  const dot = action.indexOf('.');
+
+  return dot < 0 ? action : action.slice(0, dot);
+}
+
+/**
+ * Every action of one kind as a filter value: `integration.*`. A filter that holds it takes in actions of that kind
+ * added later, so a saved link or a script's query stays complete.
+ */
+export function auditActionWildcardOf(prefix: string): string {
+  return `${prefix}${AUDIT_ACTION_WILDCARD_SUFFIX}`;
+}
+
+/** One `<kind>.*` for each kind of action the log records. */
+export const AUDIT_ACTION_WILDCARDS: string[] = [
+  ...new Set(Object.values(AuditActionEnum).map((action) => auditActionWildcardOf(auditActionPrefixOf(action)))),
+];
+
+/** What an Event filter can hold: an action, or every action of one kind. */
+export const AUDIT_ACTION_FILTER_VALUES: string[] = [...Object.values(AuditActionEnum), ...AUDIT_ACTION_WILDCARDS];
+
+/**
+ * The actions an Event filter's values stand for, each once: an action itself, and for `<kind>.*` every action of that
+ * kind. A value that is neither stands for nothing.
+ */
+export function expandAuditActionFilter(values: string[]): AuditActionEnum[] {
+  const actions = Object.values(AuditActionEnum);
+  const expanded = values.flatMap((value) => {
+    if (value.endsWith(AUDIT_ACTION_WILDCARD_SUFFIX)) {
+      const prefix = value.slice(0, -AUDIT_ACTION_WILDCARD_SUFFIX.length);
+
+      return actions.filter((action) => auditActionPrefixOf(action) === prefix);
+    }
+
+    return actions.filter((action) => action === value);
+  });
+
+  return [...new Set(expanded)];
+}
 
 /** Who an audit event is attributed to. */
 export enum AuditActorTypeEnum {
@@ -314,6 +365,11 @@ export interface IAuditEventActor {
   createdBy?: IAuditEventPerson;
   /** The member whose account Novu support was signed in as, with that member's role. */
   actingAs?: IAuditEventPerson & { role?: MemberRoleEnum };
+  /**
+   * Read API only: whether the person has left the organization since, checked when the log is read. Left out when it
+   * couldn't be checked, and never in audit webhooks.
+   */
+  isFormerMember?: boolean;
 }
 
 /** What an audit event is about, named as it was at the time. */
@@ -323,6 +379,11 @@ export interface IAuditEventResource {
   /** The identifier people know it by, such as a workflow's `payment-failed`. */
   identifier?: string;
   name?: string;
+  /**
+   * Read API only: whether the resource is gone since, checked when the log is read; for a member or an account,
+   * whether the person has left the organization. Left out when it couldn't be checked, and never in audit webhooks.
+   */
+  isDeleted?: boolean;
 }
 
 /** A field an update gave a new value. A secret carries no values, only that it changed. */
@@ -335,7 +396,13 @@ export interface IAuditEventChange {
   before?: unknown;
   after?: unknown;
   secret?: true;
+  /** A value longer than 4,000 characters is cut to them. */
   truncated?: true;
+  /**
+   * The save changed more than its values can hold (128 KB), so this field keeps only its name: it changed, and the
+   * values are not kept.
+   */
+  omitted?: true;
 }
 
 /** How long an audit event is kept. A merged update counts from its last save. */
@@ -349,7 +416,10 @@ export const AUDIT_EVENT_RETENTION_MONTHS = 12;
 export const AUDIT_CLI_USER_AGENT_PREFIX = 'novu-cli/';
 export const AUDIT_MCP_USER_AGENT_PREFIX = 'novu-mcp/';
 
-/** A run of one actor's saves to one workflow, shown in the audit log as one merged update. */
+/**
+ * A run of one actor's saves to one workflow, through one source and from one IP address, shown in the audit log as
+ * one merged update. A row holds at most 50 saves or 1 MB of them; the next save starts a new row.
+ */
 export interface IAuditEventRun {
   id: string;
   /** How many saves the run has had so far. */
@@ -358,15 +428,24 @@ export interface IAuditEventRun {
   lastSaveAt: string;
 }
 
+/** One save of a merged update: an audit event of its own, kept inside the row with its own changes. */
+export interface IAuditEventSave {
+  /** The save's own id, which its audit webhook carries; `GET /v2/audit-logs/:eventId` finds this row by it. */
+  id: string;
+  occurredAt: string;
+  changes: IAuditEventChange[];
+  ip?: string;
+  userAgent?: string;
+}
+
 /**
- * One audit event, as the read API returns it and an audit webhook carries it. A merged update stands for its run:
- * `occurredAt` is its last save and `changes` the run's net change. Each save of a run is sent as an audit webhook of
- * its own, with its own id and changes and the run it belongs to.
+ * One row of the audit log as the list returns it: who did what to which resource, when, from where and through what.
+ * It leaves out what changed, which can be large; `GET /v2/audit-logs/:eventId` returns the whole event.
  */
-export interface IAuditEvent {
+export interface IAuditEventSummary {
   id: string;
   action: AuditActionEnum;
-  /** When the change happened; for a merged update, its last save. */
+  /** When the change happened; for a merged update, its first save, which stays its place in the log. */
   occurredAt: string;
   organizationId: string;
   /** The environment the change was made in, named as it was then; `null` for organization-wide events. */
@@ -379,21 +458,36 @@ export interface IAuditEvent {
   actor: IAuditEventActor;
   source: AuditSourceEnum;
   resource: IAuditEventResource;
-  /**
-   * What changed. For a merged update, the net change across the run's saves; if two saves overlap, the final value can
-   * lag, so read the resource itself for its current state.
-   */
-  changes: IAuditEventChange[];
   details?: Record<string, unknown>;
-  /** For a merged update, the run of saves it stands for; its `changes` are the run's net change. */
+  /** For a merged update, the run of saves it stands for. */
   run?: IAuditEventRun;
   ip?: string;
   userAgent?: string;
 }
 
-/** A page of the audit log, newest first. */
+/**
+ * One audit event, whole, as `GET /v2/audit-logs/:eventId` returns it and an audit webhook carries it. A merged update
+ * stands for its run: `occurredAt` is its first save, `changes` the run's net change and `saves` each save. Each save
+ * is also sent as an audit webhook of its own, right away, with its own id and changes and the run it belongs to; that
+ * id reads back the merged update that holds it.
+ */
+export interface IAuditEvent extends IAuditEventSummary {
+  /**
+   * What changed. For a merged update, the net change across the run's saves: each field as it was before the first
+   * save and as it is after the last. A field that ends where it started drops out, though each save still shows it.
+   * Saves that overlap can each start from the same value, so read the resource itself for its current state.
+   */
+  changes: IAuditEventChange[];
+  /**
+   * For a merged update, each of its saves, in the order they were made. Merged updates recorded before saves were
+   * kept have only their net change.
+   */
+  saves?: IAuditEventSave[];
+}
+
+/** A page of the audit log, newest first. Each row is a summary, without its changes. */
 export interface IAuditEventsPage {
-  data: IAuditEvent[];
+  data: IAuditEventSummary[];
   /** The cursor of the next, older page; `null` on the last page. */
   next: string | null;
   /** The cursor of the previous, newer page; `null` on the first page. */

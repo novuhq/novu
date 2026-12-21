@@ -1,5 +1,6 @@
-import { Injectable, Scope } from '@nestjs/common';
-import { OrganizationEntity, OrganizationRepository } from '@novu/dal';
+import { Injectable } from '@nestjs/common';
+import { OrganizationRepository } from '@novu/dal';
+import { toOrganizationResponse } from '../../utils/organization-response';
 import { GetOrganizationCommand } from './get-organization.command';
 
 @Injectable()
@@ -9,13 +10,6 @@ export class GetOrganization {
   async execute(command: GetOrganizationCommand) {
     const organization = await this.organizationRepository.findById(command.id);
 
-    if (!organization?.partnerConfigurations?.length) {
-      return organization;
-    }
-
-    return {
-      ...organization,
-      partnerConfigurations: organization.partnerConfigurations.map(({ accessToken, ...configuration }) => configuration),
-    } as OrganizationEntity;
+    return organization ? toOrganizationResponse(organization) : organization;
   }
 }
