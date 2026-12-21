@@ -19,6 +19,7 @@ const LD_CONFIG: AsyncProviderConfig = {
   context: {
     kind: 'multi',
     user: {
+      key: 'anonymous',
       anonymous: true,
     },
     region: {
