@@ -100,7 +100,7 @@ export class TenantController {
   }
 
   @Get('/:identifier')
-  @NoCustomerData('a tenant and its data')
+  @NoCustomerData('a tenant and its custom data, which Hide leaves visible')
   @ApiResponse(GetTenantResponseDto)
   @ApiOperation({
     summary: 'Get tenant',
@@ -126,7 +126,7 @@ export class TenantController {
   }
 
   @Post('/')
-  @NoCustomerData('a tenant and its data')
+  @NoCustomerData('a tenant and its custom data, which Hide leaves visible')
   @ExternalApiAccessible()
   @ApiResponse(CreateTenantResponseDto)
   @ApiOperation({
@@ -155,7 +155,7 @@ export class TenantController {
   }
 
   @Patch('/:identifier')
-  @NoCustomerData('a tenant and its data')
+  @NoCustomerData('a tenant and its custom data, which Hide leaves visible')
   @ExternalApiAccessible()
   @ApiResponse(UpdateTenantResponseDto)
   @ApiOperation({

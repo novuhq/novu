@@ -6,18 +6,14 @@ import { RoutePathFactory } from '@nestjs/core/router/route-path-factory';
 import { CONTEXT_PATH } from '../../../../config';
 import {
   type ControllerRoute,
-  EXEMPT_CONTROLLERS,
   findControllerFiles,
   findRedactorFiles,
+  isExempt,
+  isMarked,
   scanControllers,
-  toRepoPath,
 } from '../controller-scan';
+import { REACH_LISTS } from '../customer-data-lists';
 import { type CustomerDataReach, createReachWalker } from '../customer-data-reach';
-import {
-  CUSTOMER_DATA_REPOSITORIES,
-  NO_CUSTOMER_DATA_REPOSITORIES,
-  REVIEWED_RUNTIME_LOOKUPS,
-} from '../customer-data-repositories';
 
 /**
  * The routes the Author leak test calls: every route the running API mounted, with the controller method behind it
@@ -41,7 +37,7 @@ export type LeakCheckRoute = MountedRoute & {
   reach?: CustomerDataReach;
   /** Marked `@SensitiveResource`, so its response goes through a redactor. */
   marked: boolean;
-  /** Served by a controller a subscriber calls with their own JWT, where Hide doesn't apply. */
+  /** Served by a controller in `EXEMPT_CONTROLLERS`: no member session reaches it, so Hide doesn't apply. */
   exempt: boolean;
 };
 
@@ -144,15 +140,10 @@ const NOT_SCANNED: CustomerDataReach = { reaches: 'a controller outside the rout
  */
 export function classifyRoutes(routes: MountedRoute[]): LeakCheckRoute[] {
   const scan = scanControllers(findControllerFiles(), findRedactorFiles());
-  const walker = createReachWalker(scan, {
-    customerData: CUSTOMER_DATA_REPOSITORIES,
-    noCustomerData: NO_CUSTOMER_DATA_REPOSITORIES,
-    reviewedLookups: REVIEWED_RUNTIME_LOOKUPS,
-  });
+  const walker = createReachWalker(scan, REACH_LISTS);
   const scannedByHandler = new Map<string, ControllerRoute[]>();
   for (const route of scan.routes) {
-    const handler = `${route.controllerName}.${route.declaration.name.getText()}`;
-    scannedByHandler.set(handler, [...(scannedByHandler.get(handler) ?? []), route]);
+    scannedByHandler.set(route.handler, [...(scannedByHandler.get(route.handler) ?? []), route]);
   }
 
   return routes.map((route): LeakCheckRoute => {
@@ -164,8 +155,8 @@ export function classifyRoutes(routes: MountedRoute[]): LeakCheckRoute[] {
     return {
       ...route,
       reach: scanned.map((method) => walker.reachOf(method)).find(Boolean),
-      marked: scanned.every((method) => method.decorators.includes('SensitiveResource')),
-      exempt: scanned.every((method) => toRepoPath(method.file) in EXEMPT_CONTROLLERS),
+      marked: scanned.every((method) => isMarked(method)),
+      exempt: scanned.every((method) => isExempt(method)),
     };
   });
 }

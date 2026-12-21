@@ -130,7 +130,7 @@ export class TopicsController {
   }
 
   @Post('')
-  @NoCustomerData('a topic and its data')
+  @NoCustomerData('a topic and its custom data, which Hide leaves visible')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Create a topic',
@@ -174,7 +174,7 @@ export class TopicsController {
   }
 
   @Get('/:topicKey')
-  @NoCustomerData('a topic and its data')
+  @NoCustomerData('a topic and its custom data, which Hide leaves visible')
   @ExternalApiAccessible()
   @SdkMethodName('get')
   @ApiOperation({
@@ -195,7 +195,7 @@ export class TopicsController {
   }
 
   @Patch('/:topicKey')
-  @NoCustomerData('a topic and its data')
+  @NoCustomerData('a topic and its custom data, which Hide leaves visible')
   @ExternalApiAccessible()
   @SdkMethodName('update')
   @ApiOperation({

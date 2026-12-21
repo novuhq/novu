@@ -1,3 +1,10 @@
+import type { RepositoryLists } from './customer-data-reach';
+
+/**
+ * The lists the reach walk (`customer-data-reach.ts`) reads. Every repository class goes on the first or the second,
+ * and the route check fails a new one on neither.
+ */
+
 /**
  * Repositories whose records hold customer data, the data Hide hides: payloads and step results, message content and
  * agent conversations, subscriber details and credentials. A `@NoCustomerData` route whose code can reach one of these
@@ -90,4 +97,11 @@ export const NO_CUSTOMER_DATA_REPOSITORIES: Record<string, string> = {
   UserRepository: 'team members’ accounts',
   WorkflowOverrideRepository: 'workflow settings per tenant',
   WorkflowRunCountRepository: 'run counts',
+};
+
+/** All three lists, as the route check and the Author leak test give them to the reach walk. */
+export const REACH_LISTS: RepositoryLists = {
+  customerData: CUSTOMER_DATA_REPOSITORIES,
+  noCustomerData: NO_CUSTOMER_DATA_REPOSITORIES,
+  reviewedLookups: REVIEWED_RUNTIME_LOOKUPS,
 };

@@ -8,6 +8,7 @@ import {
   findRedactedTypeInResponse,
   findRedactorFiles,
   findSourceDirs,
+  isExempt,
   type ScanViolation,
   scanControllers,
   toRepoPath,
@@ -31,7 +32,7 @@ function checkSensitiveRoutes(scan: ControllerScan, exemptControllers: Record<st
       return runsAfterRedaction ? [{ route: route.label, problem: INTERCEPTOR_AFTER_REDACTION }] : [];
     }
 
-    if (exemptControllers[toRepoPath(route.file)]) {
+    if (isExempt(route, exemptControllers)) {
       return [];
     }
 
@@ -98,8 +99,15 @@ describe('Sensitive routes', function () {
     });
 
     it('exempts only controllers that exist', () => {
-      for (const file of Object.keys(EXEMPT_CONTROLLERS)) {
-        expect(existsSync(path.resolve(__dirname, '../../../../../..', file)), file).to.equal(true);
+      const repoRoot = path.resolve(__dirname, '../../../../../..');
+      // The Community checkout has no `.source`, so an Enterprise controller's entry is checked where it's checked out.
+      const enterpriseCheckedOut = existsSync(path.join(repoRoot, '.source'));
+      const files = Object.keys(EXEMPT_CONTROLLERS).filter(
+        (file) => enterpriseCheckedOut || !file.startsWith('.source/')
+      );
+
+      for (const file of files) {
+        expect(existsSync(path.join(repoRoot, file)), file).to.equal(true);
       }
     });
   });

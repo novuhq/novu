@@ -52,7 +52,7 @@ export class ContextsController {
   ) {}
 
   @Post('')
-  @NoCustomerData('a context and its data')
+  @NoCustomerData('a context and its custom data, which Hide leaves visible')
   @ApiResponse(GetContextResponseDto, 201)
   @ApiOperation({
     summary: 'Create a context',
@@ -81,7 +81,7 @@ export class ContextsController {
   }
 
   @Patch('/:type/:id')
-  @NoCustomerData('a context and its data')
+  @NoCustomerData('a context and its custom data, which Hide leaves visible')
   @ApiParam({ name: 'type', type: String, description: 'Context type' })
   @ApiParam({ name: 'id', type: String, description: 'Context ID' })
   @ApiResponse(GetContextResponseDto, 200)
@@ -157,7 +157,7 @@ export class ContextsController {
   }
 
   @Get('/:type/:id')
-  @NoCustomerData('a context and its data')
+  @NoCustomerData('a context and its custom data, which Hide leaves visible')
   @ApiParam({ name: 'type', type: String, description: 'Context type' })
   @ApiParam({ name: 'id', type: String, description: 'Context ID' })
   @ApiResponse(GetContextResponseDto, 200)

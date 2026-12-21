@@ -3,9 +3,18 @@ import path from 'node:path';
 import * as ts from 'typescript';
 
 /**
- * Reads the API's controllers with the TypeScript compiler, for the checks that keep customer data behind Hide: every
- * route that returns a DTO with a redactor carries `@SensitiveResource`, and every query field that searches customer
- * data carries `@SearchesCustomerData`.
+ * Reads the API's controllers with the TypeScript compiler, for the checks that keep customer data behind Hide:
+ * - every route carries `@SensitiveResource(redactor)` or `@NoCustomerData('<what it returns>')`
+ *   (`route-choices.spec.ts`), and one that returns a DTO with a redactor carries `@SensitiveResource`
+ *   (`sensitive-routes.spec.ts`);
+ * - every query field that searches customer data carries `@SearchesCustomerData` (`search-fields.spec.ts`);
+ * - every repository is listed as holding customer data or not (`customer-data-lists.ts`), so the reach walk
+ *   (`customer-data-reach.ts`) can tell which routes' code can reach customer data. The Author leak test
+ *   (`e2e/author-leak-check.e2e-ee.ts`) calls those routes and fails if a seeded customer value comes back.
+ *
+ * Adding a route: label it. If it's a write route whose code can reach customer data and it answers 4xx to an empty
+ * body, give it a sample request in `e2e/leak-check-requests.ts`, or a skip with a reason. A route with no member
+ * session goes in `EXEMPT_CONTROLLERS`; one that leaks and can't be fixed yet goes in `KNOWN_LEAKS` with its ticket.
  */
 
 const API_ROOT = path.resolve(__dirname, '../../../..');
@@ -21,6 +30,7 @@ const REDACTOR_DECLARATIONS = path.join('services', 'data-privacy', 'redaction',
 const SUBSCRIBER_JWT = 'subscriber JWT, a subscriber reads their own data';
 const PUBLIC_LINK = 'a public link the person it was sent to opens, with no member session for Hide to restrict';
 const SIGNED_CALLER = 'a signed machine caller, with no member session for Hide to restrict';
+const PROVIDER_WEBHOOK = 'a delivery provider’s webhook, with no member session for Hide to restrict';
 
 /** Controllers whose routes return and search customer data unmasked on purpose, with the reason. */
 export const EXEMPT_CONTROLLERS: Record<string, string> = {
@@ -35,6 +45,7 @@ export const EXEMPT_CONTROLLERS: Record<string, string> = {
   'apps/api/src/app/environments-v1/novu-bridge.controller.ts': `${SIGNED_CALLER}: Novu's bridge, signed with the environment secret key`,
   'apps/api/src/app/agents/copilot-bridge/novu-copilot-bridge.controller.ts': `${SIGNED_CALLER}: Novu's own bridge executor, signed with NOVU_SECRET_API_KEY`,
   'apps/api/src/app/agents/conversation-runtime/ingress/agent-inbound.controller.ts': `${SIGNED_CALLER}: chat platform webhooks, signed by the platform`,
+  '.source/api/src/inbound-webhooks/inbound-webhooks.controller.ts': PROVIDER_WEBHOOK,
 };
 
 /**
@@ -60,6 +71,8 @@ export type ControllerRoute = {
   file: string;
   /** `SubscribersController` */
   controllerName: string;
+  /** `SubscribersController.getSubscriber`, how the Author leak test matches a mounted route to its method. */
+  handler: string;
   controller: ts.ClassDeclaration;
   declaration: ts.MethodDeclaration;
   decorators: string[];
@@ -146,6 +159,19 @@ export function getDecoratorName(decorator: ts.Decorator): string {
   return ts.isPropertyAccessExpression(expression) ? expression.name.text : expression.getText();
 }
 
+/** The route carries `@SensitiveResource`, so a redactor masks its response for a caller Hide restricts. */
+export function isMarked(route: ControllerRoute): boolean {
+  return route.decorators.includes('SensitiveResource');
+}
+
+/** The route's controller is exempt: no member session reaches it, or a subscriber reads their own data. */
+export function isExempt(
+  route: ControllerRoute,
+  exemptControllers: Record<string, string> = EXEMPT_CONTROLLERS
+): boolean {
+  return toRepoPath(route.file) in exemptControllers;
+}
+
 /**
  * What a route's `@NoCustomerData` says it returns: `undefined` without the label, and `''` when its reason isn't a
  * non-empty string literal, which a reviewer can't read in the diff.
@@ -205,10 +231,12 @@ function findRoutes(sourceFile: ts.SourceFile): ControllerRoute[] {
       const decorators = getDecoratorNames(member);
       if (decorators.some((name) => HTTP_METHOD_DECORATORS.has(name))) {
         const controllerName = statement.name?.text ?? '';
+        const handler = `${controllerName}.${member.name.getText()}`;
         routes.push({
-          label: `${toRepoPath(sourceFile.fileName)}#${controllerName}.${member.name.getText()}`,
+          label: `${toRepoPath(sourceFile.fileName)}#${handler}`,
           file: sourceFile.fileName,
           controllerName,
+          handler,
           controller: statement,
           declaration: member,
           decorators,

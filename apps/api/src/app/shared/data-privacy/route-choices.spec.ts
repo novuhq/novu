@@ -1,22 +1,21 @@
 import path from 'node:path';
 import { expect } from 'chai';
 import {
+  type ControllerRoute,
   type ControllerScan,
   EXEMPT_CONTROLLERS,
   findControllerFiles,
   findRedactorFiles,
   getNoCustomerDataReason,
+  isExempt,
+  isMarked,
   KNOWN_LEAKS,
   type ScanViolation,
   scanControllers,
   toRepoPath,
 } from './controller-scan';
-import { createReachWalker, type RepositoryLists } from './customer-data-reach';
-import {
-  CUSTOMER_DATA_REPOSITORIES,
-  NO_CUSTOMER_DATA_REPOSITORIES,
-  REVIEWED_RUNTIME_LOOKUPS,
-} from './customer-data-repositories';
+import { CUSTOMER_DATA_REPOSITORIES, NO_CUSTOMER_DATA_REPOSITORIES, REACH_LISTS } from './customer-data-lists';
+import { createReachWalker, findUnlistedRepositories, type RepositoryLists } from './customer-data-reach';
 
 const UNLABELLED =
   "has neither @SensitiveResource nor @NoCustomerData: mark it @SensitiveResource(redactor) if its response can carry customer data, else @NoCustomerData('<what it returns>')";
@@ -36,11 +35,11 @@ function checkRouteChoices(
   knownLeaks: Record<string, string> = {}
 ): ScanViolation[] {
   const routeViolations = scan.routes.flatMap((route): ScanViolation[] => {
-    if (exemptControllers[toRepoPath(route.file)]) {
+    if (isExempt(route, exemptControllers)) {
       return [];
     }
 
-    const marked = route.decorators.includes('SensitiveResource');
+    const marked = isMarked(route);
     const reason = getNoCustomerDataReason(scan, route);
 
     if (knownLeaks[route.label]) {
@@ -64,12 +63,6 @@ function checkRouteChoices(
 
   return [...routeViolations, ...staleLeaks];
 }
-
-const API_LISTS: RepositoryLists = {
-  customerData: CUSTOMER_DATA_REPOSITORIES,
-  noCustomerData: NO_CUSTOMER_DATA_REPOSITORIES,
-  reviewedLookups: REVIEWED_RUNTIME_LOOKUPS,
-};
 
 describe('Route choices', function () {
   // Compiling every controller takes a few seconds, more on a busy CI runner.
@@ -142,16 +135,25 @@ describe('Route choices', function () {
         byUnknownToken: { reaches: 'IFixtureMailer', through: [] },
         unlisted: { reaches: 'FixtureUnlistedRepository', through: [] },
         nothing: undefined,
+        cycleService: { reaches: 'FixtureCustomerRepository', through: ['FixtureCycleService'] },
+        cycleHelper: { reaches: 'FixtureCustomerRepository', through: ['FixtureCycleHelper', 'FixtureCycleService'] },
       });
     });
 
-    it('reports each repository on neither list', () => {
+    it('finds the same reach through a dependency cycle, whichever route it is asked about first', () => {
+      const helperRoute = scan().routes.find((route) => route.handler === 'FixtureReachController.cycleHelper');
       const walker = createReachWalker(scan(), lists);
-      for (const route of scan().routes) {
-        walker.reachOf(route);
-      }
 
-      expect(walker.unlistedRepositories()).to.deep.equal(['FixtureUnlistedRepository']);
+      expect(walker.reachOf(helperRoute as ControllerRoute)).to.deep.equal({
+        reaches: 'FixtureCustomerRepository',
+        through: ['FixtureCycleHelper', 'FixtureCycleService'],
+      });
+    });
+
+    it('reports each repository on neither list, and none a repository extends', () => {
+      const fixtureRepositories = findUnlistedRepositories(scan(), lists).filter((name) => name.startsWith('Fixture'));
+
+      expect(fixtureRepositories).to.deep.equal(['FixtureUnlistedRepository']);
     });
   });
 
@@ -162,13 +164,8 @@ describe('Route choices', function () {
       expect(checkRouteChoices(scan(), EXEMPT_CONTROLLERS, KNOWN_LEAKS)).to.deep.equal([]);
     });
 
-    it('lists every repository a route can reach as holding customer data or not', () => {
-      const walker = createReachWalker(scan(), API_LISTS);
-      for (const route of scan().routes) {
-        walker.reachOf(route);
-      }
-
-      expect(walker.unlistedRepositories()).to.deep.equal([]);
+    it('lists every repository as holding customer data or not', () => {
+      expect(findUnlistedRepositories(scan(), REACH_LISTS)).to.deep.equal([]);
     });
 
     it('lists each repository on one list only', () => {
@@ -178,9 +175,9 @@ describe('Route choices', function () {
     });
 
     it('finds every marked route able to reach customer data', () => {
-      const walker = createReachWalker(scan(), API_LISTS);
+      const walker = createReachWalker(scan(), REACH_LISTS);
       const markedWithoutReach = scan()
-        .routes.filter((route) => route.decorators.includes('SensitiveResource') && !walker.reachOf(route))
+        .routes.filter((route) => isMarked(route) && !walker.reachOf(route))
         .map((route) => route.label);
 
       expect(markedWithoutReach).to.deep.equal([]);

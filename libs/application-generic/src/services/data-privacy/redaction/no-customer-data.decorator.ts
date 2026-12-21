@@ -1,6 +1,9 @@
 import { SetMetadata } from '@nestjs/common';
 
-/** The metadata key `@NoCustomerData` stores its reason under. */
+/**
+ * The metadata key `@NoCustomerData` stores its reason under. Nothing reads it at run time: the route check reads the
+ * decorator from the source, as it does `@SensitiveResource`.
+ */
 export const NO_CUSTOMER_DATA = 'novu:noCustomerData';
 
 /**

@@ -88,8 +88,8 @@ export const LEAK_CHECK_REQUESTS: Record<string, LeakCheckRequest> = {
 };
 
 /**
- * Routes the test doesn't call, each with the reason. A route the test found showing an Author a customer value is here
- * with `LEAK:` until it's fixed.
+ * Routes the test doesn't call, each with the reason. A route that leaks and can't be fixed yet goes in `KNOWN_LEAKS`
+ * (`controller-scan.ts`) with its ticket, not here.
  */
 export const LEAK_CHECK_SKIPS: Record<string, string> = {
   // Called by a provider, with its signature or a code only it issues.

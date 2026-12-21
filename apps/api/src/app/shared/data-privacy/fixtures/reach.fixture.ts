@@ -74,6 +74,29 @@ export class FixtureReviewedLookup {
   }
 }
 
+/** Needs the helper, which needs it back (`forwardRef` in Nest), and reaches the customer repository itself. */
+@Injectable()
+export class FixtureCycleService {
+  constructor(
+    readonly helper: FixtureCycleHelper,
+    private readonly customerRepository: FixtureCustomerRepository
+  ) {}
+
+  execute() {
+    return this.customerRepository.find();
+  }
+}
+
+/** Reaches the customer repository only through the service that needs it. */
+@Injectable()
+export class FixtureCycleHelper {
+  constructor(private readonly service: FixtureCycleService) {}
+
+  execute() {
+    return this.service.execute();
+  }
+}
+
 /** Routes the reach walk must follow. Never mounted. */
 @Controller('fixture-reach')
 export class FixtureReachController {
@@ -85,7 +108,9 @@ export class FixtureReachController {
     private readonly reviewed: FixtureReviewedLookup,
     @Inject('CUSTOMERS') private readonly customers: IFixtureCustomerRepository,
     @Inject('MAILER') private readonly mailer: IFixtureMailer,
-    private readonly unlistedRepository: FixtureUnlistedRepository
+    private readonly unlistedRepository: FixtureUnlistedRepository,
+    private readonly service: FixtureCycleService,
+    private readonly helper: FixtureCycleHelper
   ) {}
 
   @Get('profiles')
@@ -136,6 +161,16 @@ export class FixtureReachController {
   @Get('nothing')
   nothing() {
     return { ok: true };
+  }
+
+  @Get('cycle-service')
+  cycleService() {
+    return this.service.execute();
+  }
+
+  @Get('cycle-helper')
+  cycleHelper() {
+    return this.helper.execute();
   }
 
   private loadProfiles() {
