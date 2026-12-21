@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { environmentQueryOf, repairAuditLogLink, showResourceHistoryIn } from './use-audit-logs-url-state';
+import {
+  closesDrawerByGoingBack,
+  environmentQueryOf,
+  repairAuditLogLink,
+  showResourceHistoryIn,
+} from './use-audit-logs-url-state';
 
 function repaired(search: string) {
   const repair = repairAuditLogLink(new URLSearchParams(search));
@@ -89,5 +94,29 @@ describe('audit log resource history', () => {
     showResourceHistoryIn(params, 'wf-1');
 
     expect(params.toString()).toBe('resourceId=wf-1&range=12m');
+  });
+});
+
+describe('audit log drawer history entry', () => {
+  const openedFrom = { auditDrawerOpenedFrom: 'events=workflow.updated&limit=20' };
+
+  it('closes by going back from the entry it added, while the list behind it is unchanged', () => {
+    expect(
+      closesDrawerByGoingBack(openedFrom, new URLSearchParams('events=workflow.updated&limit=20&eventId=e2'))
+    ).toBe(true);
+  });
+
+  it('stays on the new list once the filters or the page changed while it was open', () => {
+    expect(closesDrawerByGoingBack(openedFrom, new URLSearchParams('events=member.invited&limit=20&eventId=e2'))).toBe(
+      false
+    );
+    expect(
+      closesDrawerByGoingBack(openedFrom, new URLSearchParams('events=workflow.updated&limit=20&cursor=c&eventId=e2'))
+    ).toBe(false);
+  });
+
+  it('stays when the drawer was opened by a link rather than from the list', () => {
+    expect(closesDrawerByGoingBack(null, new URLSearchParams('eventId=e2'))).toBe(false);
+    expect(closesDrawerByGoingBack({ other: true }, new URLSearchParams('eventId=e2'))).toBe(false);
   });
 });

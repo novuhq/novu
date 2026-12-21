@@ -86,6 +86,8 @@ type AuditEventDrawerProps = {
   onFilter: (patch: Partial<AuditLogFilters>) => void;
   /** The resource's "View history": its whole history, in place of the filters. */
   onViewHistory: (resourceId: string) => void;
+  /** Gives focus back to where the drawer was opened from, such as the event's row, once it closes. */
+  onReturnFocus?: () => boolean;
 };
 
 export function AuditEventDrawer({
@@ -101,6 +103,7 @@ export function AuditEventDrawer({
   environments,
   onFilter,
   onViewHistory,
+  onReturnFocus,
 }: AuditEventDrawerProps) {
   // As it slides out, the drawer keeps what it showed: the page lets go of the event as soon as it closes.
   const shown = useContentWhileClosing({ summary, event, isLoading, error }, isOpen);
@@ -114,7 +117,17 @@ export function AuditEventDrawer({
       onOpenChange={(open) => !open && onClose()}
       className="bg-bg-white flex w-full flex-col gap-0 p-0 sm:max-w-[560px]"
       hideCloseButton
-      onOpenAutoFocus={(focusEvent) => focusEvent.preventDefault()}
+      // Focus moves into the drawer, so Esc, Tab and screen readers land in it: on its title, not the sheet's edge,
+      // which sends Tab round to the last control.
+      onOpenAutoFocus={(focusEvent) => {
+        focusEvent.preventDefault();
+        focusDrawerStart(focusEvent.currentTarget);
+      }}
+      onCloseAutoFocus={(focusEvent) => {
+        if (onReturnFocus?.()) {
+          focusEvent.preventDefault();
+        }
+      }}
     >
       <VisuallyHidden>
         <SheetTitle>Audit event</SheetTitle>
@@ -122,7 +135,12 @@ export function AuditEventDrawer({
       </VisuallyHidden>
       <header className="border-stroke-soft bg-bg-weak flex items-center gap-2 border-b pb-2.75 pt-3 pl-5 pr-3">
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
-          <span className="text-label-md text-text-strong truncate">
+          {/* Where focus lands when the drawer opens: Tab goes on to its controls, Shift+Tab round to the last. */}
+          <span
+            data-drawer-focus-start=""
+            tabIndex={-1}
+            className="text-label-md text-text-strong truncate outline-none"
+          >
             {named ? formatAuditAction(named.action) : 'Audit event'}
           </span>
           {named && (
@@ -186,6 +204,13 @@ export function AuditEventDrawer({
       </div>
     </NonModalSheet>
   );
+}
+
+/** Focuses the drawer's title, where its content starts. */
+function focusDrawerStart(container: EventTarget | null): void {
+  if (container instanceof HTMLElement) {
+    (container.querySelector<HTMLElement>('[data-drawer-focus-start]') ?? container).focus({ preventScroll: true });
+  }
 }
 
 /**
@@ -647,7 +672,7 @@ function Row({
           <CopyButton
             valueToCopy={value}
             size="xs"
-            className="p-0 opacity-0 transition-opacity duration-150 group-hover/row:opacity-100"
+            className="p-0 opacity-0 transition-opacity duration-150 group-focus-within/row:opacity-100 group-hover/row:opacity-100"
           />
         )}
         {actions && (
