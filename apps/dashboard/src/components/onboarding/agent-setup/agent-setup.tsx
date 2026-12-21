@@ -1,4 +1,4 @@
-import { ChannelTypeEnum } from '@novu/shared';
+import { ChannelTypeEnum, EnvironmentTypeEnum } from '@novu/shared';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { RiArrowRightSLine, RiCheckboxCircleFill } from 'react-icons/ri';
 import { useNavigate } from 'react-router-dom';
@@ -21,17 +21,20 @@ type AgentSetupProps = {
   onManualSetup: () => void;
 };
 
-// The Inbox of the user's own app marks the Development In-App integration as connected when it first loads.
+// The Inbox of the user's own app marks the Development In-App integration as connected when it first loads. The
+// prompt tells the agent to work on Development, so that environment is watched, whichever one the user has selected.
 function useIsInboxConnected(): boolean | undefined {
-  const { currentEnvironment } = useEnvironment();
+  const { currentEnvironment, environments } = useEnvironment();
   const { integrations } = useFetchIntegrations({ refetchInterval: 2000, refetchOnWindowFocus: false });
+  const watchedEnvironment =
+    environments?.find((environment) => environment.type === EnvironmentTypeEnum.DEV) ?? currentEnvironment;
 
-  if (!integrations || !currentEnvironment) return undefined;
+  if (!integrations || !watchedEnvironment) return undefined;
 
   return Boolean(
     integrations.find(
       (integration) =>
-        integration._environmentId === currentEnvironment._id && integration.channel === ChannelTypeEnum.IN_APP
+        integration._environmentId === watchedEnvironment._id && integration.channel === ChannelTypeEnum.IN_APP
     )?.connected
   );
 }
