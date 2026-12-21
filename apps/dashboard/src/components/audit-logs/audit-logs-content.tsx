@@ -370,7 +370,12 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
               />
               {!isLoading && events.length > 0 && !page?.next && (
                 <AuditLogsListEnd
-                  label={listEndLabelOf({ rangePhrase, isLongestRange, isNarrowed: isShownNarrowed })}
+                  label={listEndLabelOf({
+                    rangePhrase,
+                    isLongestRange,
+                    isNarrowed: isShownNarrowed,
+                    oldestShownAt: events.at(-1)?.occurredAt,
+                  })}
                 />
               )}
             </div>
