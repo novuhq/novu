@@ -57,6 +57,8 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 ENV COREPACK_HOME=/data/corepack \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     NX_DAEMON=false \
+    # pnpm-workspace.yaml turns on the global virtual store for dev worktrees; the box keeps node_modules inside its own checkout.
+    PNPM_CONFIG_VIRTUAL_STORE_TYPE=project \
     WRANGLER_SEND_METRICS=false \
     # `pnpm deploy --prod` marks the workspace prod-only, so pnpm would reinstall it without devDependencies
     # before every script. The box runs `pnpm install` itself when the lockfile changes.

@@ -2,7 +2,7 @@
 name: nv-worktree-commands
 description: >-
   Git worktree command reference: path naming, create/remove/prune, `.env`
-  copy and cleanup. Use when implementing or
+  copy, dependency install and cleanup. Use when implementing or
   debugging worktree setup — not as the primary user-facing workflow (see
   nv-worktree-create).
 ---
@@ -91,7 +91,17 @@ After copying, report the list that was sent (the commands above copy ~8 files).
 
 ## Install / build
 
-**Never run install or build** (`pnpm install`, `pnpm build`, `pnpm setup:agent`) as part of worktree creation. If the user wants them, they will ask.
+`pnpm-workspace.yaml` sets `virtualStoreType: global` ([pnpm docs](https://pnpm.io/git-worktrees)): packages live once in the shared store (`pnpm store path`, then `links/`) and each worktree's `node_modules` is symlinks into it.
+
+```bash
+pnpm install --frozen-lockfile   # ~3s and a few MB per worktree once the store is warm
+```
+
+- Run it in every new worktree; `nv-worktree-create` does. Before the install, Node finds third-party packages through the main checkout's `node_modules` (a parent folder) at that checkout's versions, and workspace packages don't resolve at all.
+- Workspace packages resolve to their build output. Build only what the task needs: `pnpm exec nx run-many -t build -p <project>`. Don't run `pnpm build` or `pnpm setup:agent` as part of creating a worktree.
+- Don't override the setting per command (`PNPM_CONFIG_VIRTUAL_STORE_TYPE`, `--config.virtual-store-type`). If one pnpm command sees a different value than the install did, pnpm wants to delete `node_modules` and install again, and in a non-interactive shell it fails with `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`. The fix is one `pnpm install` with the repo's setting, run by the user in a terminal (it asks to confirm the purge) or with `CI=true`.
+- Docker images, GitHub Actions and Netlify set `PNPM_CONFIG_VIRTUAL_STORE_TYPE=project` on purpose; keep that when adding a new place that runs `pnpm install` outside a dev machine.
+- The store is shared and writable by every checkout: only share it among worktrees and agents you trust.
 
 ## Remove
 
@@ -111,3 +121,4 @@ For auditing merged/stale worktrees and batch cleanup, read `nv-worktree-cleanup
 - Reusing `~/.cursor/worktrees/…` detached paths when a `.claude/worktrees/<name>` worktree is enough.
 - Creating worktrees next to the repo (`../<name>`): Claude Code then asks for approval every time it enters one.
 - Running full setup scripts (`pnpm setup:agent`) in Cursor Cloud child worktrees when the parent already ran them.
+- Symlinking or copying `node_modules` from another checkout instead of running `pnpm install`.

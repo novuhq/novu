@@ -8,6 +8,10 @@ on:
   pull_request:
     branches: ["next"]
 
+env:
+  # pnpm-workspace.yaml turns on the global virtual store for dev worktrees; CI keeps node_modules per project.
+  PNPM_CONFIG_VIRTUAL_STORE_TYPE: project
+
 jobs:
   # Only run if this is a community contribution (not team member)
   check-contributor:
