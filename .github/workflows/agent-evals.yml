@@ -9,10 +9,6 @@ on:
       - libs/agent-evals/**
       - .github/workflows/agent-evals.yml
 
-env:
-  # pnpm-workspace.yaml turns on the global virtual store for dev worktrees; CI keeps node_modules per project.
-  PNPM_CONFIG_VIRTUAL_STORE_TYPE: project
-
 jobs:
   evals:
     runs-on: ubuntu-latest

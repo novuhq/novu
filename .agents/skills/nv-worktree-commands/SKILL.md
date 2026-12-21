@@ -91,17 +91,25 @@ After copying, report the list that was sent (the commands above copy ~8 files).
 
 ## Install / build
 
-`pnpm-workspace.yaml` sets `virtualStoreType: global` ([pnpm docs](https://pnpm.io/git-worktrees)): packages live once in the shared store (`pnpm store path`, then `links/`) and each worktree's `node_modules` is symlinks into it.
+Run `pnpm install --frozen-lockfile` in every new worktree; `nv-worktree-create` does. Before the install, Node finds third-party packages through the main checkout's `node_modules` (a parent folder) at that checkout's versions, and workspace packages don't resolve at all.
+
+**Shared store (per developer, opt-in).** With pnpm's global virtual store ([pnpm docs](https://pnpm.io/git-worktrees)), packages live once in the shared store (`pnpm store path`, then `links/`) and each worktree's `node_modules` is symlinks into it:
+
+| `pnpm install` in a new worktree | Time | `node_modules` |
+|---|---|---|
+| Per-project store (pnpm default) | ~55 s | ~5 GB |
+| Shared store, once warm | ~3 s | ~4 MB |
 
 ```bash
-pnpm install --frozen-lockfile   # ~3s and a few MB per worktree once the store is warm
+pnpm config get virtualStoreType --location=global          # `global` = on
+pnpm config set virtualStoreType global --location=global   # turn on (user's pnpm config)
 ```
 
-- Run it in every new worktree; `nv-worktree-create` does. Before the install, Node finds third-party packages through the main checkout's `node_modules` (a parent folder) at that checkout's versions, and workspace packages don't resolve at all.
-- Workspace packages resolve to their build output. Build only what the task needs: `pnpm exec nx run-many -t build -p <project>`. Don't run `pnpm build` or `pnpm setup:agent` as part of creating a worktree.
-- Don't override the setting per command (`PNPM_CONFIG_VIRTUAL_STORE_TYPE`, `--config.virtual-store-type`). If one pnpm command sees a different value than the install did, pnpm wants to delete `node_modules` and install again, and in a non-interactive shell it fails with `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`. The fix is one `pnpm install` with the repo's setting, run by the user in a terminal (it asks to confirm the purge) or with `CI=true`.
-- Docker images, GitHub Actions and Netlify set `PNPM_CONFIG_VIRTUAL_STORE_TYPE=project` on purpose; keep that when adding a new place that runs `pnpm install` outside a dev machine.
+- It lives in the user's pnpm config, not in the repo, so CI, Docker images and deploys never see it. `pnpm setup:project` offers to turn it on (`scripts/enable-pnpm-global-store.mjs`). Turning it on changes pnpm for every project on the machine: ask the user first.
+- Every pnpm command in a checkout must see the same value as the install did. After turning it on, each checkout that already has `node_modules` needs one `pnpm install`: in a terminal it asks to confirm the rebuild; in a non-interactive shell use `CI=true pnpm install`. Until then, pnpm commands there fail with `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`. For the same reason, don't override it per command (`PNPM_CONFIG_VIRTUAL_STORE_TYPE`, `--config.virtual-store-type`).
 - The store is shared and writable by every checkout: only share it among worktrees and agents you trust.
+
+Workspace packages resolve to their build output. Build only what the task needs: `pnpm exec nx run-many -t build -p <project>`. Don't run `pnpm build` or `pnpm setup:agent` as part of creating a worktree.
 
 ## Remove
 

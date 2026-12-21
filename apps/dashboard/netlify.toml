@@ -3,8 +3,6 @@
 
 [build.environment]
   NODE_OPTIONS="--max_old_space_size=8192"
-  # pnpm-workspace.yaml turns on the global virtual store for dev worktrees; builds keep node_modules per project.
-  PNPM_CONFIG_VIRTUAL_STORE_TYPE="project"
 
 [context.deploy-preview]
   command = "pnpm run build:dashboard --skip-nx-cache"

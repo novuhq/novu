@@ -27,15 +27,6 @@ strictPeerDependencies: false
 fetchRetryMaxtimeout: 10000
 enablePrePostScripts: true
 
-# Keep packages in one shared store (~/Library/pnpm/store/<v>/links on macOS) and symlink each
-# checkout's node_modules into it, so `pnpm install` in a new git worktree takes seconds instead
-# of a minute and adds megabytes instead of gigabytes. See https://pnpm.io/git-worktrees.
-# Docker images, GitHub Actions and Netlify builds set PNPM_CONFIG_VIRTUAL_STORE_TYPE=project
-# (the env var wins over this file): a store outside the build tree breaks images and adds
-# nothing on a cold runner. Every pnpm command in a checkout must see the same value, or pnpm
-# wants to delete node_modules and install again.
-virtualStoreType: global
-
 # pnpm >= 11.28 resolves debug's optional supports-color peer per project, and that suffix
 # spreads up to @nestjs/common/core, so apps and libs load different Nest copies and DI
 # breaks. Giving debug its own supports-color removes the peer variant. 8.x is the last CJS major.

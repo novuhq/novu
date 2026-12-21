@@ -59,11 +59,19 @@ Use the name as-is for the git branch. Use the sanitized name for the directory 
      ```
    - If enterprise setup fails, warn and continue in OSS mode — do not block the worktree. For troubleshooting, read `enterprise-submodule`.
 
-5. **Install dependencies** — skip with `--no-install`. From the worktree root, after step 4 so enterprise packages are linked:
+5. **Install dependencies** — skip with `--no-install`. From the worktree root, after step 4 so enterprise packages are linked.
+
+   First check whether this machine uses pnpm's shared store (see `nv-worktree-commands` → Install / build):
+   ```bash
+   pnpm config get virtualStoreType --location=global
+   ```
+   If it is not `global`, ask the user once per session: with the shared store, an install in a new worktree takes ~3s and a few MB instead of ~55s and ~5 GB; it changes their pnpm config for every project on this machine; and each existing checkout that has `node_modules` needs one `pnpm install` afterwards (until then, pnpm commands there fail in a non-interactive shell). Only on a yes, run `pnpm config set virtualStoreType global --location=global`. On a no, install anyway.
+
+   Then install:
    ```bash
    pnpm install --frozen-lockfile
    ```
-   `pnpm-workspace.yaml` sets `virtualStoreType: global`, so `node_modules` is symlinks into the shared pnpm store: ~3s and a few MB once the store is warm (the first install on a machine takes about a minute). If it fails, report the error and continue; do not retry with other flags or delete the store.
+   If it fails, report the error and continue; do not retry with other flags or delete the store.
 
 6. **Hand off** — move the agent into the absolute worktree path:
    - Cursor: `move_agent_to_root`. Not `move_agent_to_cloned_root`.
@@ -88,6 +96,6 @@ Then copy `.env`, run `pnpm install --frozen-lockfile`, and hand off (`move_agen
 - Check out an existing branch — this skill always creates a **new** branch.
 - Copy the whole repo — only `.env`.
 - Run `pnpm build` (the whole monorepo) or `pnpm setup:agent` as part of creating the worktree. Build only the projects the task needs, when it needs them.
-- Set `PNPM_CONFIG_VIRTUAL_STORE_TYPE` or pass `--config.virtual-store-type` in a worktree: every pnpm command in a checkout must see the same value, or pnpm deletes `node_modules` to install again (and fails with `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY` in a non-interactive shell).
+- Turn on the shared pnpm store without the user's yes, or set it per command (`PNPM_CONFIG_VIRTUAL_STORE_TYPE`, `--config.virtual-store-type`): every pnpm command in a checkout must see the same value, or pnpm deletes `node_modules` to install again (and fails with `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY` in a non-interactive shell).
 - Symlink `node_modules` from the parent checkout.
 - Pick the branch name without the user providing it (or confirming a suggested name).

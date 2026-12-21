@@ -29,8 +29,6 @@ on:
 
 env:
   NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
-  # pnpm-workspace.yaml turns on the global virtual store for dev worktrees; CI keeps node_modules per project.
-  PNPM_CONFIG_VIRTUAL_STORE_TYPE: project
 
 permissions:
   contents: read

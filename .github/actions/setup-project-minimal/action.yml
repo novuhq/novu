@@ -5,12 +5,6 @@ description: Minimal setup for Nx operations with separate cache from main CI
 runs:
   using: composite
   steps:
-    # pnpm-workspace.yaml turns on the global virtual store for dev worktrees. A cold runner gains
-    # nothing from it, and every later pnpm step in the job must see the same value.
-    - name: Use per-project pnpm virtual store
-      shell: bash
-      run: echo "PNPM_CONFIG_VIRTUAL_STORE_TYPE=project" >> "$GITHUB_ENV"
-
     - name: Install pnpm
       uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
       with:

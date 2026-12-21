@@ -1,8 +1,6 @@
 FROM node:24.24.0-alpine3.24 AS dev_base
 RUN apk add --no-cache g++ make py3-pip
 ENV NX_DAEMON=false
-# pnpm-workspace.yaml turns on the shared global virtual store for dev worktrees; images need node_modules inside the build tree.
-ENV PNPM_CONFIG_VIRTUAL_STORE_TYPE=project
 
 # Install global dependencies
 RUN npm --no-update-notifier --no-fund --global install pm2@6.0.14 pnpm@11.28.2&& \
