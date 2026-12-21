@@ -11,7 +11,7 @@ export type CreateWorkflowOptions = { name?: string; subject?: string; body?: st
 
 export type SendTestOptions = { subscriberId: string; email?: string; payload?: string };
 
-const SIGN_IN_AGAIN = 'Run `npx novu init --onboarding` to sign in again.';
+const SIGN_IN_AGAIN = 'Run `npx novu init` to sign in again.';
 const WORKFLOW_ID_REGEX = /^[a-zA-Z0-9]+(?:[-_.][a-zA-Z0-9]+)*$/;
 
 /** `novu setup status`: where the agent is signed in, what `<Inbox />` needs and which workflows exist. */

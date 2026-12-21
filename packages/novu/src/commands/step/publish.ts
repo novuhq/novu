@@ -558,7 +558,7 @@ function assertSecretKey(secretKey?: string): asserts secretKey is string {
   console.error('  1. CLI flag: npx novu step publish --secret-key nv-xxx');
   console.error('  2. Environment: export NOVU_SECRET_KEY=nv-xxx');
   console.error('  3. .env file: NOVU_SECRET_KEY=nv-xxx');
-  console.error('  4. Sign in once: npx novu init --onboarding');
+  console.error('  4. Sign in once: npx novu init');
   console.error('');
   console.error('Get your API key at: https://dashboard.novu.co/api-keys');
   console.error('');

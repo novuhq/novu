@@ -28,7 +28,7 @@ function makeDeps(overrides: Partial<SetupDeps> = {}) {
   return { deps, lines, saved, signIn };
 }
 
-describe('novu init --onboarding', () => {
+describe('novu init', () => {
   it('prints the approval link before it waits, then says what it signed in to', async () => {
     const { deps, lines } = makeDeps();
 

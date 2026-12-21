@@ -168,7 +168,7 @@ async function call<T>(
     }
     if (error.status === 401) {
       throw new CopilotError(
-        `The Novu API at ${deps.apiUrl} did not accept the secret key. Check the key and --api-url, or run \`npx novu init --onboarding\` to sign in again.`
+        `The Novu API at ${deps.apiUrl} did not accept the secret key. Check the key and --api-url, or run \`npx novu init\` to sign in again.`
       );
     }
     // 404 on opening a chat: the Copilot is switched off for the organization, or this API has no Copilot at all

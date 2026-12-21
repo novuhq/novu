@@ -93,7 +93,7 @@ const savedCredentials: SavedCredentialsLookup = (chosen) => {
 };
 
 /**
- * A command that got no secret key uses the sign-in `novu init --onboarding` saved, so an agent that signed in
+ * A command that got no secret key uses the sign-in `novu init` saved, so an agent that signed in
  * once does not have to pass the key to every command. A key from a flag or `NOVU_SECRET_KEY` always wins.
  */
 function withSavedSession<T extends { secretKey?: string; apiUrl?: string }>(options: T, command: Command): T {
@@ -480,9 +480,7 @@ program
 
 const setupGroup = program
   .command('setup')
-  .description(
-    'Commands a coding agent runs after `novu init --onboarding`: read the setup state, create workflows, send a test'
-  );
+  .description('Commands a coding agent runs after `novu init`: read the setup state, create workflows, send a test');
 
 /** The setup commands share how they get credentials: a flag, `NOVU_SECRET_KEY`, or the saved sign-in. */
 function setupSubcommandOf(name: string, description: string): Command {
@@ -491,7 +489,7 @@ function setupSubcommandOf(name: string, description: string): Command {
     .description(description)
     .option(
       '-s, --secret-key <secret-key>',
-      'The Novu Secret Key. Default: the sign-in `novu init --onboarding` saved',
+      'The Novu Secret Key. Default: the sign-in `novu init` saved',
       NOVU_SECRET_KEY || ''
     )
     .option('-a, --api-url <url>', 'The Novu Cloud API URL', NOVU_API_URL || 'https://api.novu.co');
@@ -540,7 +538,7 @@ program
   .option('-w, --workflow <identifier>', 'The trigger identifier of an existing workflow to change')
   .option(
     '-s, --secret-key <secret-key>',
-    'The Novu Secret Key of the Development environment. Default: the sign-in `novu init --onboarding` saved',
+    'The Novu Secret Key of the Development environment. Default: the sign-in `novu init` saved',
     NOVU_SECRET_KEY || ''
   )
   .option('-a, --api-url <url>', 'The Novu Cloud API URL', NOVU_API_URL || 'https://api.novu.co')

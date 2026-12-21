@@ -1,7 +1,7 @@
 import type { ConfigService } from '../../services';
 import type { OnboardingSession } from './setup';
 
-/** The session `novu init --onboarding` saved, or nothing when there is none or it can't be read. */
+/** The session `novu init` saved, or nothing when there is none or it can't be read. */
 export function readOnboardingSession(config: Pick<ConfigService, 'getValue'>): OnboardingSession | undefined {
   const raw = config.getValue('onboardingSession');
   if (typeof raw !== 'string' || !raw) {
@@ -54,7 +54,7 @@ export function savedSessionCredentials(
 export function describeSavedSession(session: OnboardingSession): string {
   const environment = session.environmentName ?? 'Development';
 
-  return `Using the Novu sign-in saved by \`novu init --onboarding\`: ${environment} (${session.environmentId}) at ${session.apiUrl}.`;
+  return `Using the Novu sign-in saved by \`novu init\`: ${environment} (${session.environmentId}) at ${session.apiUrl}.`;
 }
 
 /** Host and scheme compare without case, the path keeps its case, and a trailing slash does not count. */

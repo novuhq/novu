@@ -20,7 +20,7 @@ export { type InitModeOptions, resolveInitMode } from './init-mode';
 export { describeSavedSession, readOnboardingSession, savedSessionCredentials } from './saved-session';
 export type { OnboardingSession, SetupCommandOptions } from './setup';
 
-/** `novu init --onboarding`: prints what happens as plain lines for an agent to read, and exits 1 with the reason on failure. */
+/** `novu init`: prints what happens as plain lines for an agent to read, and exits 1 with the reason on failure. */
 export async function setupCommand(options: SetupCommandOptions, config: ConfigService): Promise<void> {
   try {
     await runSetup(options, {
@@ -48,7 +48,7 @@ export async function setupSubcommand(
 ): Promise<void> {
   try {
     if (!credentials.secretKey || !credentials.apiUrl) {
-      throw new SetupError('Not signed in. Run `npx novu init --onboarding` first.');
+      throw new SetupError('Not signed in. Run `npx novu init` first.');
     }
 
     await run({

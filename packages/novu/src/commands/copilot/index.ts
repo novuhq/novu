@@ -14,7 +14,7 @@ export async function copilotCommand(
 ): Promise<void> {
   try {
     if (!credentials.secretKey || !credentials.apiUrl) {
-      throw new CopilotError('Not signed in. Run `npx novu init --onboarding` first, or pass --secret-key.');
+      throw new CopilotError('Not signed in. Run `npx novu init` first, or pass --secret-key.');
     }
 
     await run({

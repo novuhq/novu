@@ -173,6 +173,6 @@ describe('every setup command', () => {
       },
     });
 
-    await expect(runStatus(deps)).rejects.toThrow('npx novu init --onboarding');
+    await expect(runStatus(deps)).rejects.toThrow('npx novu init');
   });
 });

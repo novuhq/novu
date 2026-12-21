@@ -14,7 +14,7 @@ function configWith(value: unknown) {
 }
 
 describe('the saved onboarding session', () => {
-  it('reads back what novu init --onboarding saved', () => {
+  it('reads back what novu init saved', () => {
     expect(readOnboardingSession(configWith(JSON.stringify(SESSION)))).toEqual(SESSION);
   });
 
