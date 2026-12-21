@@ -5,9 +5,8 @@ import { useEnvironment } from '@/context/environment/hooks';
 import {
   COPILOT_REVIEW_CONFIRM_COPY,
   type CopilotUndoingReviewAction,
-  isSavedAfterCopilot,
+  isSavedAfterReviewCard,
   isUndoingReviewAction,
-  parseReviewButtonValue,
   withConfirmedUpdatedAt,
 } from './copilot-review-confirm';
 import { getReviewWorkflowId } from './copilot-steps';
@@ -19,9 +18,10 @@ type PendingConfirm = { actionId: CopilotUndoingReviewAction; confirmed: Copilot
 
 /**
  * Sends a click on the review card or the canvas toast. Discard and Try again put the whole workflow back as the review
- * found it, so when the workflow was saved after the Copilot's last save they first ask whether to undo that save too,
- * and the click then carries the save the user agreed to undo. The agent still checks: a save after that one, or a click
- * the dashboard couldn't check, gets its warning in the chat. `onSend` runs once the click goes out.
+ * found it, so when the workflow was saved after the review card was posted (the agent posts it once the Copilot's last
+ * save is done) they first ask whether to undo that save too, and the click then carries the save the user agreed to
+ * undo. The agent still checks: a save after that one, or a click the dashboard couldn't check, gets its warning in the
+ * chat. `onSend` runs once the click goes out.
  */
 export function useCopilotReviewAction({ onSend }: { onSend?: () => void } = {}): {
   sendReviewAction: (action: CopilotCardAction) => Promise<void>;
@@ -48,17 +48,18 @@ export function useCopilotReviewAction({ onSend }: { onSend?: () => void } = {})
     onSend?.();
   };
 
-  /** The workflow's `updatedAt` when it was saved after the Copilot's last save. */
-  const findLaterSave = async (value: string, sourceMessageId: string): Promise<string | undefined> => {
-    const { copilotSavedAt } = parseReviewButtonValue(value);
-    const workflowId = getReviewWorkflowId(chat?.messages ?? [], sourceMessageId);
-    if (!copilotSavedAt || !workflowId || !currentEnvironment) return undefined;
+  /** The workflow's `updatedAt` when it was saved after the review card was posted. */
+  const findLaterSave = async (sourceMessageId: string): Promise<string | undefined> => {
+    const messages = chat?.messages ?? [];
+    const cardPostedAt = messages.find((message) => message.id === sourceMessageId)?.createdAt;
+    const workflowId = getReviewWorkflowId(messages, sourceMessageId);
+    if (!cardPostedAt || !workflowId || !currentEnvironment) return undefined;
 
     setIsChecking(true);
     try {
       const { updatedAt } = await getWorkflow({ environment: currentEnvironment, workflowSlug: workflowId });
 
-      return isSavedAfterCopilot(updatedAt, copilotSavedAt) ? updatedAt : undefined;
+      return isSavedAfterReviewCard(updatedAt, cardPostedAt) ? updatedAt : undefined;
     } catch {
       // Unread (another environment's workflow, a network error): the agent's own check warns in the chat.
       return undefined;
@@ -71,7 +72,7 @@ export function useCopilotReviewAction({ onSend }: { onSend?: () => void } = {})
     const { actionId, value } = action;
     const conversationId = conversationIdRef.current;
     const updatedAt =
-      isUndoingReviewAction(actionId) && value ? await findLaterSave(value, action.sourceMessageId) : undefined;
+      isUndoingReviewAction(actionId) && value ? await findLaterSave(action.sourceMessageId) : undefined;
     if (conversationIdRef.current !== conversationId) return;
     if (!updatedAt || !value || !isUndoingReviewAction(actionId)) {
       send(action);
