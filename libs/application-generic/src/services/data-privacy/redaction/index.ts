@@ -6,6 +6,7 @@ export {
   containsHiddenValue,
   restoreHiddenValuesFrom,
 } from './hidden-values';
+export * from './no-customer-data.decorator';
 export * from './redaction.interceptor';
 export * from './redaction-policy';
 export * from './redactor';

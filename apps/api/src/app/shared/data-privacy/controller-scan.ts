@@ -36,6 +36,9 @@ export type ControllerRoute = {
   /** `apps/api/src/app/subscribers/subscribers.controller.ts#SubscribersController.getSubscriber` */
   label: string;
   file: string;
+  /** `SubscribersController` */
+  controllerName: string;
+  controller: ts.ClassDeclaration;
   declaration: ts.MethodDeclaration;
   decorators: string[];
 };
@@ -43,6 +46,7 @@ export type ControllerRoute = {
 export type ScanViolation = { route: string; problem: string };
 
 export type ControllerScan = {
+  program: ts.Program;
   checker: ts.TypeChecker;
   routes: ControllerRoute[];
   /** Names of the types with a redactor, keyed by their symbol. */
@@ -102,7 +106,7 @@ export function scanControllers(controllerFiles: string[], extraFiles: string[] 
     .filter((sourceFile) => controllerSet.has(path.resolve(sourceFile.fileName)))
     .flatMap((sourceFile) => findRoutes(sourceFile));
 
-  const scan: ControllerScan = { checker, routes, redactedTypes: collectRedactedTypes(program, checker) };
+  const scan: ControllerScan = { program, checker, routes, redactedTypes: collectRedactedTypes(program, checker) };
   scans.set(key, scan);
 
   return scan;
@@ -118,6 +122,24 @@ export function getDecoratorName(decorator: ts.Decorator): string {
   const expression = ts.isCallExpression(decorator.expression) ? decorator.expression.expression : decorator.expression;
 
   return ts.isPropertyAccessExpression(expression) ? expression.name.text : expression.getText();
+}
+
+/**
+ * What a route's `@NoCustomerData` says it returns: `undefined` without the label, and `''` when its reason isn't a
+ * non-empty string literal, which a reviewer can't read in the diff.
+ */
+export function getNoCustomerDataReason(scan: ControllerScan, route: ControllerRoute): string | undefined {
+  const label = ts
+    .getDecorators(route.declaration)
+    ?.find((decorator) => getDecoratorName(decorator) === 'NoCustomerData');
+  if (!label) {
+    return undefined;
+  }
+
+  const argument = ts.isCallExpression(label.expression) ? label.expression.arguments[0] : undefined;
+  const type = argument && scan.checker.getTypeAtLocation(argument);
+
+  return type?.isStringLiteral() ? type.value.trim() : '';
 }
 
 /**
@@ -160,9 +182,12 @@ function findRoutes(sourceFile: ts.SourceFile): ControllerRoute[] {
 
       const decorators = getDecoratorNames(member);
       if (decorators.some((name) => HTTP_METHOD_DECORATORS.has(name))) {
+        const controllerName = statement.name?.text ?? '';
         routes.push({
-          label: `${toRepoPath(sourceFile.fileName)}#${statement.name?.text}.${member.name.getText()}`,
+          label: `${toRepoPath(sourceFile.fileName)}#${controllerName}.${member.name.getText()}`,
           file: sourceFile.fileName,
+          controllerName,
+          controller: statement,
           declaration: member,
           decorators,
         });
