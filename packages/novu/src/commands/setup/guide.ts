@@ -9,7 +9,7 @@ type StepGuide = { title: string; instructions: string[] };
 const GUIDE: Record<AgentSetupStepEnum, StepGuide> = {
   [AgentSetupStepEnum.SIGNED_IN]: {
     title: 'Sign in to Novu',
-    instructions: ['Run `npx novu init --onboarding` and ask the user to approve the sign-in in the Novu dashboard.'],
+    instructions: ['Run `npx novu init` and ask the user to approve the sign-in in the Novu dashboard.'],
   },
   [AgentSetupStepEnum.EVENTS_FOUND]: {
     title: 'Find the app events that notify users',
