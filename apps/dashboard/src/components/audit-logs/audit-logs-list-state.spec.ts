@@ -63,7 +63,7 @@ describe('audit log list end', () => {
     );
   });
 
-  it('names the retention limit only when the oldest event shown is close to it', () => {
+  it('names the retention limit when the oldest event shown is close to it, and not otherwise', () => {
     const now = Date.UTC(2026, 11, 15);
 
     for (const isNarrowed of [false, true]) {
