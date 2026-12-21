@@ -80,7 +80,7 @@ Give Novu a dedicated service account with a custom role that contains only this
       --permissions="cloudmessaging.messages.create" \
       --stage=GA
 
-    gcloud iam service-accounts create novu-fcm-sender \
+    gcloud iam service-accounts create novu-fcm-sender --project=PROJECT_ID \
       --display-name="Novu FCM sender"
 
     gcloud projects add-iam-policy-binding PROJECT_ID \
