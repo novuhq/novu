@@ -36,6 +36,13 @@ describe('coding agents', () => {
     expect(AGENT_SETUP_PROMPT.length).toBeLessThan(5000);
   });
 
+  it('opens GitHub Copilot in VS Code first, then in the GitHub Copilot app, without the redirect page', () => {
+    const agent = getCodingAgent('github-copilot');
+
+    expect(agent.buildPromptLink(AGENT_SETUP_PROMPT).startsWith('vscode://agents/new?prompt=')).toBe(true);
+    expect(agent.buildFallbackLink?.(AGENT_SETUP_PROMPT).startsWith('ghapp://session/new?prompt=')).toBe(true);
+  });
+
   it('falls back to the first agent when the remembered one is no longer in the picker', () => {
     expect(getCodingAgent('opencode').id).toBe('grok-build');
     expect(getCodingAgent('replit').id).toBe('grok-build');

@@ -59,8 +59,11 @@ export const CODING_AGENTS: CodingAgent[] = [
     id: 'github-copilot',
     label: 'GitHub Copilot',
     icon: `${ICONS}/github-copilot.svg`,
-    buildPromptLink: (prompt) =>
-      `https://vscode.dev/redirect?url=${encodeURIComponent(`vscode://agents/new?prompt=${encodeURIComponent(prompt)}`)}`,
+    // VS Code 1.140 or later: a new agent session with the prompt typed in. The link goes straight to the app,
+    // because the `vscode.dev/redirect` page blocks it.
+    buildPromptLink: (prompt) => `vscode://agents/new?prompt=${encodeURIComponent(prompt)}`,
+    // The GitHub Copilot app, for users without VS Code.
+    buildFallbackLink: (prompt) => `ghapp://session/new?prompt=${encodeURIComponent(prompt)}`,
   },
   {
     id: 'zed',
