@@ -1,7 +1,8 @@
-import { CLI_DEVICE_SESSION_NAME_NOVU_CONNECT } from '@novu/shared';
+import { type AgentSetupProgress, CLI_DEVICE_SESSION_NAME_NOVU_CONNECT } from '@novu/shared';
 import { CloudRegionEnum } from '../dev/enums';
 import { resolveRegionUrls } from '../dev/resolve-region-urls';
 import { browserDeviceAuth } from '../wizard/auth/device-auth';
+import { guideLines } from './guide';
 
 export type SetupCommandOptions = {
   apiUrl?: string;
@@ -39,6 +40,11 @@ export type SetupDeps = {
     onApprovalUrl: (url: string) => void;
   }) => Promise<ApprovedSignIn>;
   saveSession: (session: OnboardingSession) => void;
+  /**
+   * Tells Novu that the agent signed in, so the dashboard shows it, and gives the setup progress. Gives nothing when
+   * this Novu installation does not keep setup progress.
+   */
+  reportSignedIn?: (session: OnboardingSession) => Promise<AgentSetupProgress | undefined>;
   /** Lines go out as they happen, because the approval link has to be read before the wait ends. */
   print: (line: string) => void;
   env: Record<string, string | undefined>;
@@ -87,9 +93,27 @@ export async function runSetup(options: SetupCommandOptions, deps: SetupDeps): P
     deps.print(`Organization: ${session.organizationId}`);
   }
   deps.print(`API: ${apiUrl}`);
-  deps.print('Next: continue with the next step of your onboarding prompt.');
+
+  const progress = await reportSignedIn(session, deps);
+  if (!progress) {
+    deps.print('Next: continue with the next step of your onboarding prompt.');
+
+    return session;
+  }
+  for (const line of guideLines(progress)) {
+    deps.print(line);
+  }
 
   return session;
+}
+
+/** The sign-in already worked and is saved. A report that fails must not make the command fail. */
+async function reportSignedIn(session: OnboardingSession, deps: SetupDeps): Promise<AgentSetupProgress | undefined> {
+  try {
+    return await deps.reportSignedIn?.(session);
+  } catch {
+    return undefined;
+  }
 }
 
 function resolveUrls(options: SetupCommandOptions, env: Record<string, string | undefined>) {

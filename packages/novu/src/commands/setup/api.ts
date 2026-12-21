@@ -1,3 +1,4 @@
+import type { AgentSetupProgress, AgentSetupStepEnum } from '@novu/shared';
 import { createNovuAxios, extractNovuApiMessage } from '../shared/novu-http';
 
 export type SetupCredentials = { secretKey: string; apiUrl: string };
@@ -37,6 +38,10 @@ export type SetupApi = {
   findWorkflow: (workflowId: string) => Promise<SetupWorkflow | undefined>;
   createWorkflow: (workflow: NewWorkflow) => Promise<SetupWorkflow>;
   trigger: (input: TestTrigger) => Promise<TestTriggerResult>;
+  /** Where the setup stands, or nothing when this Novu installation does not keep setup progress. */
+  getProgress: () => Promise<AgentSetupProgress | undefined>;
+  /** Saves a step the agent finished and gives the new progress, or nothing when progress is not kept. */
+  reportStep: (step: AgentSetupStepEnum, note?: string) => Promise<AgentSetupProgress | undefined>;
 };
 
 /** A response the API gave with an error status. `status` 401 means the key is no longer accepted. */
@@ -134,6 +139,48 @@ export function createSetupApi(credentials: SetupCredentials): SetupApi {
         errors: Array.isArray(data.error) ? data.error.map(String) : [],
       };
     },
+    getProgress: () => progressOrNothing(() => request('GET', PROGRESS_PATH)),
+    reportStep: (step, note) =>
+      progressOrNothing(() => request('POST', PROGRESS_PATH, { step, ...(note ? { note } : {}) })),
+  };
+}
+
+const PROGRESS_PATH = '/v1/agent-setup/progress';
+
+/** 404: the agent setup is switched off for the organization, or this API does not have it (self-hosted). */
+async function progressOrNothing(request: () => Promise<Json>): Promise<AgentSetupProgress | undefined> {
+  try {
+    return toProgress(await request());
+  } catch (error) {
+    if (error instanceof SetupApiError && error.status === 404) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+function toProgress(data: Json): AgentSetupProgress {
+  const steps = Array.isArray(data.steps) ? data.steps : [];
+  const workflows = Array.isArray(data.workflows) ? data.workflows : [];
+
+  return {
+    steps: steps.map((raw) => {
+      const step = asRecord(raw) ?? {};
+
+      return {
+        id: asString(step.id) as AgentSetupStepEnum,
+        status: step.status === 'completed' ? 'completed' : 'pending',
+        ...(typeof step.completedAt === 'string' ? { completedAt: step.completedAt } : {}),
+        ...(typeof step.note === 'string' && step.note ? { note: step.note } : {}),
+      };
+    }),
+    ...(typeof data.currentStep === 'string' ? { currentStep: data.currentStep as AgentSetupStepEnum } : {}),
+    workflows: workflows.map((raw) => {
+      const workflow = asRecord(raw) ?? {};
+
+      return { workflowId: asString(workflow.workflowId), name: asString(workflow.name) };
+    }),
+    ...(typeof data.lastActivityAt === 'string' ? { lastActivityAt: data.lastActivityAt } : {}),
   };
 }
 

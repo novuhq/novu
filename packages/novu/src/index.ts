@@ -29,9 +29,12 @@ import {
   readOnboardingSession,
   resolveInitMode,
   runCreateWorkflow,
+  runNext,
   runSendTest,
   runStatus,
+  runStepDone,
   type SendTestOptions,
+  type StepDoneOptions,
   savedSessionCredentials,
   setupCommand,
   setupSubcommand,
@@ -503,6 +506,23 @@ setupSubcommandOf(
 ).action(async (options, command: Command) => {
   await setupSubcommand(withSavedSession(options, command), runStatus);
 });
+
+setupSubcommandOf('next', 'Print where the setup stands and what to do now').action(
+  async (options, command: Command) => {
+    await setupSubcommand(withSavedSession(options, command), runNext);
+  }
+);
+
+setupSubcommandOf(
+  'done <step>',
+  'Report a step you finished (events-found, inbox-added), then print what to do next. The dashboard shows it to the user'
+)
+  .option('--note <text>', 'What you did in the step, for example the events the user chose')
+  .action(
+    async (step: string, options: StepDoneOptions & { secretKey?: string; apiUrl?: string }, command: Command) => {
+      await setupSubcommand(withSavedSession(options, command), (deps) => runStepDone(step, options, deps));
+    }
+  );
 
 setupSubcommandOf('workflow <event>', 'Create one In-app + Email workflow for an app event, for example order-shipped')
   .option('-n, --name <name>', 'The workflow name. Default: made from the event')
