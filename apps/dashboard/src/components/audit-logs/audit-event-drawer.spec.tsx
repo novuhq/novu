@@ -54,11 +54,16 @@ const LET_GO: Shown = { isOpen: false, summary: undefined, event: undefined, isL
 
 let root: Root | undefined;
 let container: HTMLDivElement;
+/** What the page does with a detail's "Filter by…" and the resource's "View history". */
+const onFilter = vi.fn();
+const onViewHistory = vi.fn();
 
 beforeEach(() => {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
+  onFilter.mockClear();
+  onViewHistory.mockClear();
 });
 
 afterEach(() => {
@@ -83,7 +88,14 @@ function render(shown: Shown): string {
     root?.render(
       <MemoryRouter>
         <TooltipProvider>
-          <AuditEventDrawer {...shown} onRetry={() => undefined} onClose={() => undefined} environments={[]} />
+          <AuditEventDrawer
+            {...shown}
+            onRetry={() => undefined}
+            onClose={() => undefined}
+            environments={[]}
+            onFilter={onFilter}
+            onViewHistory={onViewHistory}
+          />
         </TooltipProvider>
       </MemoryRouter>
     );
@@ -173,5 +185,35 @@ describe('Audit event drawer', () => {
 
     expect(struckInSentence).toEqual(['Welcome']);
     expect(sentence?.lastElementChild?.tagName).toBe('S');
+  });
+
+  it("filters the log by a detail's value, and shows the resource's whole history", () => {
+    const event: IAuditEvent = { ...ORDER_SHIPPED, source: AuditSourceEnum.CLI, ip: '203.0.113.42' };
+
+    render({ isOpen: true, summary: event, event, isLoading: false, error: null });
+    const press = (button: HTMLElement | null | undefined) => act(() => button?.click());
+    const action = (label: string) => container.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+
+    press(action('Filter by event'));
+    press(action('Filter by actor'));
+    press(action('Filter by source'));
+    press(action('Filter by IP'));
+    press(action('Filter by scope'));
+    press(action('View history'));
+
+    // Each narrows the log by one value and keeps the other filters, as the hover cards do.
+    expect(onFilter.mock.calls.map(([patch]) => patch)).toEqual([
+      { actions: ['workflow.updated'] },
+      { actor: 'id:user-1' },
+      { sources: ['cli'] },
+      { ip: '203.0.113.42' },
+      { environments: ['env-1'] },
+    ]);
+    // A workflow's history is found by its identifier, so it covers the workflow in every environment.
+    expect(onViewHistory.mock.calls).toEqual([['6b2557dca816857fe3aa8e54']]);
+    // The heading names the environment as plain text: the Scope row is where it filters.
+    expect(Array.from(container.querySelectorAll('button'), (button) => button.textContent)).not.toContain(
+      'Development'
+    );
   });
 });

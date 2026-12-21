@@ -298,6 +298,8 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
         error={selected.error}
         onRetry={selected.retry}
         environments={environments}
+        onFilter={setFilters}
+        onViewHistory={urlState.showResourceHistory}
         onClose={() => selectEvent(null)}
         onPrevious={selected.selectedIndex > 0 ? () => selectEvent(events[selected.selectedIndex - 1].id) : undefined}
         onNext={

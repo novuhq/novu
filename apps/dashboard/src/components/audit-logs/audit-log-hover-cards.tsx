@@ -28,9 +28,9 @@ import { useFetchAuditResourceSummary } from '@/hooks/use-fetch-audit-events';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
 import { ActorAvatar, AuditName } from './audit-log-cells';
+import { auditHistoryIdOf, filterByActorOf, filterByEventOf } from './audit-log-filter-patches';
 import {
   auditActionGroupOf,
-  auditActorFilterValue,
   auditActorGoneLabelOf,
   auditResourceGoneLabelOf,
   auditResourceName,
@@ -225,7 +225,7 @@ export function AuditEventHoverCard({
       />
       <CardRows rows={rows} />
       <CardActions>
-        <CardButton label="Filter by event" onClick={() => onFilter({ actions: [event.action] })} />
+        <CardButton label="Filter by event" onClick={() => onFilter(filterByEventOf(event))} />
         <CopyKeyButton value={event.action} />
       </CardActions>
     </AuditHoverCard>
@@ -349,7 +349,7 @@ export function AuditActorHoverCard({
       />
       <CardRows rows={card.rows} />
       <CardActions>
-        <CardButton label="Filter by actor" onClick={() => onFilter({ actor: auditActorFilterValue(event.actor) })} />
+        <CardButton label="Filter by actor" onClick={() => onFilter(filterByActorOf(event))} />
         {card.apiKeysPath && <OpenLink to={card.apiKeysPath} label="Open API keys" />}
       </CardActions>
     </AuditHoverCard>
@@ -424,9 +424,7 @@ function ResourceCardBody({
       : []),
     { label: 'Last change', value: lastChange },
   ];
-  // A workflow's history is found by its identifier, so it covers the workflow in every environment.
-  const historyId =
-    resource.type === AuditResourceTypeEnum.WORKFLOW && resource.identifier ? resource.identifier : resource.id;
+  const historyId = auditHistoryIdOf(resource);
   const workflowPath = workflowPathOf(event, environments, summary);
 
   return (
