@@ -132,7 +132,7 @@ describe('novu init --onboarding', () => {
 
     expect(reportSignedIn).toHaveBeenCalledWith(saved[0]);
     expect(lines).toContain('Setup progress: 1 of 2 steps done.');
-    expect(lines).toContain('Current step: Find the app events that notify users');
+    expect(lines).toContain('Current step: Choose the app events to notify users about');
     expect(lines).not.toContain('Next: continue with the next step of your onboarding prompt.');
   });
 

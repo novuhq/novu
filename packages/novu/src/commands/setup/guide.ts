@@ -9,19 +9,20 @@ type StepGuide = { title: string; instructions: string[] };
 const GUIDE: Record<AgentSetupStepEnum, StepGuide> = {
   [AgentSetupStepEnum.SIGNED_IN]: {
     title: 'Sign in to Novu',
-    instructions: ['Run `npx novu init` and ask the user to approve the sign-in in the Novu dashboard.'],
+    instructions: ['Run `npx novu init --onboarding` and ask the user to approve the sign-in in the Novu dashboard.'],
   },
   [AgentSetupStepEnum.EVENTS_FOUND]: {
-    title: 'Find the app events that notify users',
+    title: 'Choose the app events to notify users about',
     instructions: [
-      "Read the app's code and find the events that should notify its users, for example an order that shipped or a payment that failed. Choose at most 3 to start with.",
-      'Then run `npx novu setup done events-found --note "<the event names, separated by commas>"`.',
+      "Read the app's code and find 3 events that should notify its users, for example an order that shipped or a payment that failed.",
+      'Show the 3 options to the user and ask which to set up: one of them, or all 3. Continue with the chosen events only.',
+      'Then run `npx novu setup done events-found --note "<the chosen event names, separated by commas>"`.',
     ],
   },
   [AgentSetupStepEnum.WORKFLOWS_CREATED]: {
-    title: 'Create a workflow for each event',
+    title: 'Create a workflow for each chosen event',
     instructions: [
-      'For each event, run `npx novu copilot "<what the notification tells the user and what data it shows>"`.',
+      'For each chosen event, run `npx novu copilot "<what the notification tells the user and what data it shows>"`.',
       'If the Copilot is not available, run `npx novu setup workflow <event>` instead.',
       "In the app's server code, trigger each workflow where its event happens, with the trigger identifier and the payload fields the command printed.",
       'Then run `npx novu setup next`.',

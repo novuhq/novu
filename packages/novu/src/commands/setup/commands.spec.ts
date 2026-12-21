@@ -219,11 +219,11 @@ describe('novu setup next', () => {
     expect(lines.slice(0, 5)).toEqual([
       'Setup progress: 2 of 6 steps done.',
       '[x] Sign in to Novu',
-      '[x] Find the app events that notify users (order-shipped)',
-      '[ ] Create a workflow for each event',
+      '[x] Choose the app events to notify users about (order-shipped)',
+      '[ ] Create a workflow for each chosen event',
       '[ ] Add the Inbox to the app',
     ]);
-    expect(lines).toContain('Current step: Create a workflow for each event');
+    expect(lines).toContain('Current step: Create a workflow for each chosen event');
     expect(lines[lines.length - 1]).toBe('Then run `npx novu setup next`.');
   });
 
@@ -255,8 +255,8 @@ describe('novu setup done', () => {
     await runStepDone('Events-Found', { note: '  order-shipped, payment-failed ' }, deps);
 
     expect(api.reportStep).toHaveBeenCalledWith(AgentSetupStepEnum.EVENTS_FOUND, 'order-shipped, payment-failed');
-    expect(lines[0]).toBe('Recorded: Find the app events that notify users.');
-    expect(lines).toContain('Current step: Create a workflow for each event');
+    expect(lines[0]).toBe('Recorded: Choose the app events to notify users about.');
+    expect(lines).toContain('Current step: Create a workflow for each chosen event');
   });
 
   it('saves nothing for a step Novu checks by itself, and shows where the setup stands', async () => {
@@ -265,7 +265,7 @@ describe('novu setup done', () => {
     await runStepDone('workflows-created', {}, deps);
 
     expect(api.reportStep).not.toHaveBeenCalled();
-    expect(lines[0]).toBe('Novu checks "Create a workflow for each event" by itself. Nothing to report.');
+    expect(lines[0]).toBe('Novu checks "Create a workflow for each chosen event" by itself. Nothing to report.');
     expect(lines[1]).toBe('Setup progress: 1 of 6 steps done.');
   });
 

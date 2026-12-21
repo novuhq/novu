@@ -519,7 +519,7 @@ setupSubcommandOf(
   'done <step>',
   'Report a step you finished (events-found, inbox-added), then print what to do next. The dashboard shows it to the user'
 )
-  .option('--note <text>', 'What you did in the step, for example the events you found')
+  .option('--note <text>', 'What you did in the step, for example the events the user chose')
   .action(
     async (step: string, options: StepDoneOptions & { secretKey?: string; apiUrl?: string }, command: Command) => {
       await setupSubcommand(withSavedSession(options, command), (deps) => runStepDone(step, options, deps));
