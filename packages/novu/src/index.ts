@@ -441,13 +441,11 @@ program
 
 program
   .command('init')
-  .description(
-    'Create a new Novu application (--framework, the default), or sign a coding agent in for onboarding (--onboarding)'
-  )
-  .option('--framework', 'Create a new Novu application from a template (the default mode)')
+  .description('Sign a coding agent in for onboarding (the default), or create a new Novu application (--framework)')
+  .option('--framework', 'Create a new Novu application from a template. Implied by --secret-key or --template')
   .option(
     '--onboarding',
-    'Sign a coding agent in for onboarding: prints a link the user approves in the Novu dashboard, then waits for it'
+    'Sign a coding agent in for onboarding (the default mode): prints a link the user approves in the Novu dashboard, then waits for it'
   )
   .option(
     '-s, --secret-key <secret-key>',
@@ -455,10 +453,10 @@ program
   )
   .option('-a, --api-url <url>', 'The Novu Cloud API URL', 'https://api.novu.co')
   .option('-t, --template <name>', 'With --framework: the template to use (notifications or chat-sdk)')
-  .option('--dashboard-url <url>', 'With --onboarding: override the Novu dashboard URL (default follows --region)')
+  .option('--dashboard-url <url>', 'For onboarding: override the Novu dashboard URL (default follows --region)')
   .option(
     '--region <region>',
-    `With --onboarding: Novu region (${Object.values(CloudRegionEnum).join(' | ')})`,
+    `For onboarding: Novu region (${Object.values(CloudRegionEnum).join(' | ')})`,
     CloudRegionEnum.US
   )
   .action(async (options: InitModeOptions, command: Command) => {
