@@ -232,7 +232,6 @@ async function uploadSingle(
       messageId,
       filename,
       attachmentSource: 's3' satisfies AttachmentSource,
-      storagePath,
       size: content.byteLength,
     },
     'Attachment stored in S3'

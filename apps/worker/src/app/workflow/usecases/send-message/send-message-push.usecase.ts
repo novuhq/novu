@@ -81,6 +81,11 @@ export function isSubscriberError(errorMessage: string): boolean {
   return SUBSCRIBER_ERROR_PATTERNS.some((pattern) => errorMessage.includes(pattern));
 }
 
+/** A provider's error message without the device token APNs and Expo write into it. */
+export function maskDeviceToken(errorMessage: string, deviceToken: string | undefined): string {
+  return deviceToken ? errorMessage.split(deviceToken).join('[device token]') : errorMessage;
+}
+
 /** Safe for Axios / Node errors that may contain circular socket references. */
 export function serializePushProviderError(error: unknown): string {
   const serialized = safeJsonStringify(error);
@@ -650,13 +655,16 @@ export class SendMessagePush extends SendMessageBase {
 
       return { success: true, error: undefined };
     } catch (e) {
+      const reason = maskDeviceToken(String(e?.message || e), deviceToken);
+
       Logger.log(
         {
           jobId: command.jobId,
           providerId: integration.providerId,
-          err: e,
+          errorName: e?.name,
+          errorCode: e?.code,
         },
-        `Failed push delivery for jobId ${command.jobId} ${e.message || e.toString()}`,
+        `Failed push delivery for jobId ${command.jobId} ${reason}`,
         LOG_CONTEXT
       );
 

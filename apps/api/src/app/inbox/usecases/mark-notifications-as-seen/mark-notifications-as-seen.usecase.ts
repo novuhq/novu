@@ -23,7 +23,7 @@ import {
 } from '@novu/shared';
 
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
-import { AnalyticsEventsEnum, toTrackedFilter } from '../../utils';
+import { AnalyticsEventsEnum } from '../../utils';
 import { validateDataStructure } from '../../utils/validate-data';
 import { MarkNotificationsAsSeenCommand } from './mark-notifications-as-seen.command';
 
@@ -194,7 +194,7 @@ export class MarkNotificationsAsSeen {
       _organization: command.organizationId,
       _subscriberId,
       method: 'by_filters',
-      filters: toTrackedFilter(fromFilters),
+      filters: fromFilters,
     });
   }
 

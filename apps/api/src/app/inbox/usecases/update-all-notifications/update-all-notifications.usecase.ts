@@ -11,7 +11,7 @@ import { EnvironmentEntity, EnvironmentRepository, MessageEntity, MessageReposit
 import { normalizeTagGroups, WebhookEventEnum, WebhookObjectTypeEnum, WebSocketEventEnum } from '@novu/shared';
 
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
-import { AnalyticsEventsEnum, toTrackedFilter } from '../../utils';
+import { AnalyticsEventsEnum } from '../../utils';
 import { validateDataStructure } from '../../utils/validate-data';
 import { UpdateAllNotificationsCommand } from './update-all-notifications.command';
 
@@ -85,8 +85,9 @@ export class UpdateAllNotifications {
     this.analyticsService.track(AnalyticsEventsEnum.UPDATE_ALL_NOTIFICATIONS, '', {
       _organization: command.organizationId,
       _subscriberId: subscriber._id,
-      from: toTrackedFilter(command.from),
-      to: toTrackedFilter(command.to),
+      from: command.from,
+      // Not `to`, which redaction filters as a trigger's recipients.
+      toFilter: command.to,
       contextKeys: command.contextKeys,
     });
 

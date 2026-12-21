@@ -142,15 +142,87 @@ describe('createNestLoggingModuleOptions', () => {
     });
   });
 
-  it('filters a field named `to`, but not names that only hold the word', () => {
+  it("filters a subscriber's custom data and a message's content, but not names that only hold those words", () => {
     const { root, lines } = createLoggers();
 
     root.info(
-      { to: { subscriberId: 'subscriber-1', data: { plan: 'gold' } }, toDate: '2026-12-21', timeToLiveMs: 5000 },
+      {
+        to: '4155550100',
+        subscriber: { subscriberId: 'subscriber-1', Data: { plan: 'Jane' } },
+        message: { content: 'Hi Jane', subject: 'Welcome Jane', text: 'Hi Jane', contentType: 'text/html' },
+        metadata: { region: 'eu' },
+        toDate: '2026-12-21',
+      },
       'Trigger received'
     );
 
-    expect(lines[0]).toMatchObject({ to: '[filtered]', toDate: '2026-12-21', timeToLiveMs: 5000 });
+    expect(lines[0]).toMatchObject({
+      to: '[filtered]',
+      subscriber: { subscriberId: 'subscriber-1', Data: '[filtered]' },
+      message: { content: '[filtered]', subject: '[filtered]', text: '[filtered]', contentType: 'text/html' },
+      metadata: { region: 'eu' },
+      toDate: '2026-12-21',
+    });
+    expectNoCustomerData(lines);
+  });
+
+  it('filters numbers under a sensitive name unless they count, and keeps client IPs and base64', () => {
+    const { root, lines } = createLoggers();
+
+    root.info(
+      {
+        phone: 4155550100,
+        creditCard: 4242424242424242,
+        payloadSize: 120,
+        ip_address: '10.0.0.1',
+        remoteAddress: '10.0.0.2',
+        digest: 'abc+1234567890xyz=',
+      },
+      'Request received'
+    );
+
+    expect(lines[0]).toMatchObject({
+      phone: '[filtered]',
+      creditCard: '[filtered]',
+      payloadSize: 120,
+      ip_address: '10.0.0.1',
+      remoteAddress: '10.0.0.2',
+      digest: 'abc+1234567890xyz=',
+    });
+  });
+
+  it('masks email addresses and phone numbers that are percent-encoded, as in a path or a query', () => {
+    const { requestLogger, lines } = createLoggers();
+
+    requestLogger.child({ req: { id: 'req-1', method: 'GET', url: '/v2/subscribers/jane%40acme.test' } }).info('Read');
+    requestLogger.info({ url: '/v2/subscribers?phone=%2B15550100' }, 'Searched');
+
+    expect(lines[0].req).toEqual({ id: 'req-1', method: 'GET', url: '/v2/subscribers/[email]' });
+    expect(JSON.stringify(lines[1])).toContain('phone=[phone]');
+    expectNoCustomerData(lines);
+  });
+
+  it('masks email addresses used as field names', () => {
+    const { root, lines } = createLoggers();
+
+    root.info({ deliveries: { 'jane@acme.test': 'sent' } }, 'Delivered');
+
+    expect(lines[0]).toMatchObject({ deliveries: { '[email]': 'sent' } });
+  });
+
+  it('writes the line without the object when listing its fields throws', () => {
+    const { root, lines } = createLoggers();
+    const object = new Proxy(
+      {},
+      {
+        ownKeys() {
+          throw new Error('Not listable');
+        },
+      }
+    );
+
+    expect(() => root.info(object, 'Still logged')).not.toThrow();
+    expect(lines[0].msg).toBe('Still logged');
   });
 
   it('looks inside strings that hold JSON', () => {
@@ -167,14 +239,14 @@ describe('createNestLoggingModuleOptions', () => {
     expectNoCustomerData(lines);
   });
 
-  it('masks email addresses and phone numbers in messages and in the values they interpolate', () => {
+  it('masks email addresses and phone numbers in messages, interpolated values included', () => {
     const { root, lines } = createLoggers();
 
     root.info('Sent the welcome email to jane@acme.test and an SMS to +15550100');
-    root.info('Job started: %o', { id: 'job-1', payload: { otp: '424242' } });
+    root.info('Sending to %s', 'jane.work@acme.test');
 
     expect(lines[0].msg).toBe('Sent the welcome email to [email] and an SMS to [phone]');
-    expect(lines[1].msg).toContain('job-1');
+    expect(lines[1].msg).toBe('Sending to [email]');
     expectNoCustomerData(lines);
   });
 

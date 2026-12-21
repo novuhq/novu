@@ -12,11 +12,26 @@ import sinon from 'sinon';
 import { SendMessageChannelCommand } from './send-message-channel.command';
 import {
   isSubscriberError,
+  maskDeviceToken,
   SendMessagePush,
   SUBSCRIBER_ERROR_PATTERNS,
   serializePushProviderError,
 } from './send-message-push.usecase';
 import { SendMessageStatus } from './send-message-type.usecase';
+
+describe('maskDeviceToken', () => {
+  it('masks every occurrence of the device token in a provider error message', () => {
+    const token = 'ExponentPushToken[abc123]';
+
+    expect(maskDeviceToken(`"${token}" is not a registered push notification recipient (${token})`, token)).to.equal(
+      '"[device token]" is not a registered push notification recipient ([device token])'
+    );
+  });
+
+  it('leaves the message as it is without a device token', () => {
+    expect(maskDeviceToken('Unexpected Expo status', undefined)).to.equal('Unexpected Expo status');
+  });
+});
 
 describe('isSubscriberError', () => {
   for (const pattern of SUBSCRIBER_ERROR_PATTERNS) {

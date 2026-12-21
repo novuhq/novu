@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { CacheInMemoryProviderService, WorkflowInMemoryProviderService } from '../in-memory-provider';
-import { buildThrottleGroupingSuffix } from './resolve-throttle-grouping';
+import { buildThrottleGroupingSuffix, DEFAULT_GROUPING } from './resolve-throttle-grouping';
 import { IThrottleReservationParams, IThrottleReservationResult } from './throttle.types';
 
 const LOG_CONTEXT = 'RedisThrottleService';
@@ -113,7 +113,7 @@ export class RedisThrottleService implements OnModuleDestroy {
 
   /**
    * The reservation's IDs and limits. The throttle key and value, and the Redis key built from them, can hold a payload
-   * value, so only whether one was used is logged.
+   * value, so only whether the reservation is grouped by one is logged.
    */
   private getLoggableParams(params: IThrottleReservationParams) {
     return {
@@ -125,7 +125,7 @@ export class RedisThrottleService implements OnModuleDestroy {
       windowMs: params.windowMs,
       limit: params.limit,
       nowMs: params.nowMs,
-      groupedByThrottleKey: Boolean(buildThrottleGroupingSuffix(params)),
+      groupedByThrottleKey: buildThrottleGroupingSuffix(params) !== '' && params.throttleKey !== DEFAULT_GROUPING,
     };
   }
 

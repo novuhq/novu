@@ -1,12 +1,13 @@
-import { createSensitiveFieldMatcher, FILTERED_VALUE } from '@novu/shared';
+import { createSensitiveFieldMatcher, FILTERED_VALUE, splitFieldName } from '@novu/shared';
 
 /**
- * Personal data of the people Novu's customers notify, and what carries it. Matched by words, case ignored, at any
- * depth (see `createSensitiveFieldMatcher`): `email` also catches `Email`, `user_email` and `emailAddress`, but not
- * `emails`, so plurals are listed too. The lists are Novu-wide: an organization's own sensitive fields belong to Hide
- * and Filter, not to the logs.
+ * Field names whose value never reaches a log line, Sentry or Mixpanel. Matched by words, case ignored, at any depth
+ * (see `createSensitiveFieldMatcher`): `email` also catches `Email`, `user_email` and `emailAddress`, but not `emails`,
+ * so plurals are listed too. The list is Novu-wide: an organization's own sensitive fields belong to Hide and Filter,
+ * not to the logs.
  */
-const PERSONAL_FIELDS = [
+const SENSITIVE_FIELDS = [
+  // Personal data of the people Novu's customers notify
   'email',
   'emails',
   'phone',
@@ -30,16 +31,7 @@ const PERSONAL_FIELDS = [
   // Trigger payloads
   'payload',
   'payloads',
-];
-
-/**
- * Field names matched whole, case ignored, because as a word they'd catch too much: `to`, a trigger's recipients, but
- * not `toDate` or `timeToLiveMs`.
- */
-const WHOLE_NAME_FIELDS: ReadonlySet<string> = new Set(['to']);
-
-/** Credentials, keys and session cookies. No secret is a number or a boolean, so those stay: `totalTokens: 1200`. */
-const SECRET_FIELDS = [
+  // Credentials, keys and session cookies
   'password',
   'passwords',
   'secret',
@@ -64,19 +56,39 @@ const SECRET_FIELDS = [
   'webhookUrls',
 ];
 
-/** Fields Novu fills with a value that is safe to log, though their name matches a word above. */
-const SAFE_FIELDS: ReadonlySet<string> = new Set([
-  // The last four characters of an API key, which tell keys apart without being usable.
-  'apiKeyLast4',
-  // Why a subscriber token was refused, as a fixed reason.
-  'subscriberTokenError',
-  // Client IP addresses, which `address` would catch. Whether they're logged is decided apart (NV-9973).
-  'remoteAddress',
-  'ipAddress',
-]);
+/**
+ * Field names matched whole, because as a word they'd catch too much: a trigger's recipients, a subscriber's custom
+ * `data` and a message's content, but not `toDate`, `metadata` or `contentType`.
+ */
+const WHOLE_NAMES: ReadonlySet<string> = new Set(['to', 'data', 'content', 'subject', 'body', 'html', 'text']);
 
-const personalMatcher = createSensitiveFieldMatcher(PERSONAL_FIELDS);
-const secretMatcher = createSensitiveFieldMatcher(SECRET_FIELDS);
+/**
+ * The last word of a field name whose number counts or measures, so it stays: `payloadSize`, `totalTokens`. Any other
+ * number under a sensitive name is filtered, since phone and card numbers and one-time codes can be sent as numbers.
+ */
+const COUNT_WORDS: ReadonlySet<string> = new Set(['count', 'counts', 'size', 'length', 'tokens', 'bytes', 'ms']);
+
+/** Fields Novu fills with a value that is safe to log, though their name matches a word above. */
+const SAFE_NAMES: ReadonlySet<string> = new Set(
+  [
+    // The last four characters of an API key, which tell keys apart without being usable.
+    'apiKeyLast4',
+    // Why a subscriber token was refused, as a fixed reason.
+    'subscriberTokenError',
+    // Client IP addresses, which `address` would catch. Whether they're logged is decided apart (NV-9973).
+    'remoteAddress',
+    'ipAddress',
+  ].map(normalizeFieldName)
+);
+
+const matcher = createSensitiveFieldMatcher(SENSITIVE_FIELDS);
+
+/** What a field name hides: nothing, every value but a number, or every value. */
+type FieldPolicy = 'keep' | 'all-but-numbers' | 'all';
+
+/** The policy of each field name seen: log lines repeat the same few hundred names, and matching costs. */
+const fieldPolicies = new Map<string, FieldPolicy>();
+const MAX_CACHED_NAMES = 10_000;
 
 /** Objects and arrays deeper than this are replaced whole: walking further could overflow the stack. */
 const MAX_DEPTH = 32;
@@ -92,11 +104,13 @@ const NOT_CHECKED = '[Not checked]';
 
 /*
  * Email addresses and phone numbers written into text: a message, an error's message or stack, a URL or any string
- * value. A phone number counts only with its `+` and country code, since a run of digits alone is as likely an ID or a
- * timestamp. Every part has a length limit, so a long string can't make either pattern backtrack for long.
+ * value, with `@` and `+` sent as such or percent-encoded. A phone number counts only with its `+` and country code,
+ * since a run of digits alone is as likely an ID or a timestamp, and only when it stands apart, since base64 holds `+`
+ * between letters and digits too. Every part has a length limit, so a long string can't make either pattern backtrack
+ * for long.
  */
-const EMAIL_IN_TEXT = /[\w.%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){0,8}\.[A-Za-z]{2,24}/g;
-const PHONE_IN_TEXT = /\+\d[\d ().-]{6,18}\d/g;
+const EMAIL_IN_TEXT = /[\w.%+-]{1,64}(?:@|%40)[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){0,8}\.[A-Za-z]{2,24}/g;
+const PHONE_IN_TEXT = /(?<![\w+])(?:\+|%2B)\d[\d ().-]{6,18}\d(?!\w)/gi;
 const MASKED_EMAIL = '[email]';
 const MASKED_PHONE = '[phone]';
 
@@ -117,10 +131,11 @@ type Walk = { containers: number; ancestors: Set<object> };
  * The value as `JSON.stringify` would write it, with customer data replaced, at any depth and inside strings that
  * hold JSON:
  *
- * - A key that matches the lists above has its value replaced with `[filtered]`, except a boolean, and a number under
- *   a secret's name.
- * - An error keeps only what tells what failed: its type, message, stack, codes and statuses, and for an HTTP client's
- *   error the method and the origin it called. Its request, headers and bodies stay out.
+ * - A field whose name matches the lists above has its value replaced with `[filtered]`, unless it's a boolean, or
+ *   a number that counts or measures.
+ * - Email addresses and phone numbers in field names are masked too.
+ * - An error keeps only what tells what failed: its type, message, codes and statuses, the method and origin of an
+ *   HTTP client's call, and its stack. Its request, headers and bodies stay out.
  * - Email addresses and phone numbers in any other string are masked.
  *
  * The value itself isn't changed: what changes is copied.
@@ -134,32 +149,9 @@ export function redactSensitiveFields(value: LoggedValue): LoggedValue {
   }
 }
 
-/**
- * A pino log call's arguments with email addresses and phone numbers masked in its message, which no formatter sees,
- * and the values its message interpolates (`%s`, `%o`) redacted. An error logged without a message gives the line its
- * message, so that message is added, masked. For pino's `hooks.logMethod`.
- */
-export function maskLogArguments(args: LoggedValue[]): LoggedValue[] {
-  const masked = args.map((arg, index) => {
-    if (typeof arg === 'string') {
-      return maskPersonalText(arg);
-    }
-
-    return index === 0 ? arg : redactSensitiveFields(arg);
-  });
-
-  const [first] = args;
-  const error = first instanceof Error ? first : (first as { err?: LoggedValue } | null | undefined)?.err;
-  if (args.length === 1 && error instanceof Error) {
-    masked.push(maskPersonalText(String(error.message)));
-  }
-
-  return masked;
-}
-
 /** The text with email addresses and phone numbers masked. */
 export function maskPersonalText(text: string): string {
-  if (!text.includes('@') && !text.includes('+')) {
+  if (!text.includes('@') && !text.includes('+') && !text.includes('%')) {
     return text;
   }
 
@@ -247,29 +239,66 @@ function redactArray(array: LoggedValue[], depth: number, walk: Walk): LoggedVal
 }
 
 function redactObject(object: object, depth: number, walk: Walk): object {
-  const copy = {};
-  let changed = false;
-  for (const [key, field] of Object.entries(object) as [string, LoggedValue][]) {
+  const entries = Object.entries(object) as [string, LoggedValue][];
+  let copy: object | undefined;
+  entries.forEach(([key, field], index) => {
+    // An object keyed by email address or phone number, such as a map of recipients.
+    const maskedKey = maskPersonalText(key);
     const redacted = isFiltered(key, field) ? FILTERED_VALUE : redact(field, depth + 1, walk);
-    changed ||= redacted !== field;
-    // An own property, so a key such as `__proto__` in parsed JSON stays a key.
-    Object.defineProperty(copy, key, { value: redacted, enumerable: true, writable: true, configurable: true });
-  }
+    if ((redacted !== field || maskedKey !== key) && !copy) {
+      copy = {};
+      for (const [earlierKey, earlierField] of entries.slice(0, index)) {
+        defineField(copy, earlierKey, earlierField);
+      }
+    }
+    if (copy) {
+      defineField(copy, maskedKey, redacted);
+    }
+  });
 
-  return changed ? copy : object;
+  return copy ?? object;
 }
 
-/** Whether a field's value is replaced whole for its name. An empty value has nothing to hide, nor does a boolean. */
+/** An own property, so a key such as `__proto__` in parsed JSON stays a key. */
+function defineField(object: object, key: string, value: LoggedValue): void {
+  Object.defineProperty(object, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
+/** Whether a field's value is replaced whole for its name. An empty value or a boolean has nothing to hide. */
 function isFiltered(key: string, value: LoggedValue): boolean {
-  if (value === null || value === undefined || typeof value === 'boolean' || SAFE_FIELDS.has(key)) {
+  if (value === null || value === undefined || typeof value === 'boolean') {
     return false;
   }
 
-  if (secretMatcher.match(key)) {
-    return typeof value !== 'number';
+  let policy = fieldPolicies.get(key);
+  if (policy === undefined) {
+    policy = getFieldPolicy(key);
+    if (fieldPolicies.size >= MAX_CACHED_NAMES) {
+      fieldPolicies.clear();
+    }
+    fieldPolicies.set(key, policy);
   }
 
-  return WHOLE_NAME_FIELDS.has(key.toLowerCase()) || personalMatcher.match(key) !== undefined;
+  if (typeof value === 'number' || typeof value === 'bigint') {
+    return policy === 'all';
+  }
+
+  return policy !== 'keep';
+}
+
+function getFieldPolicy(key: string): FieldPolicy {
+  const words = splitFieldName(key);
+  const normalized = words.join('');
+  if (SAFE_NAMES.has(normalized) || (!WHOLE_NAMES.has(normalized) && matcher.match(key) === undefined)) {
+    return 'keep';
+  }
+
+  return COUNT_WORDS.has(words[words.length - 1] ?? '') ? 'all-but-numbers' : 'all';
+}
+
+/** A field name's words written together, lower-cased: `ip_address` and `ipAddress` are both `ipaddress`. */
+function normalizeFieldName(name: string): string {
+  return splitFieldName(name).join('');
 }
 
 /** A string that holds a JSON object or array, redacted; any other string with its addresses and numbers masked. */
@@ -305,12 +334,8 @@ function redactError(error: Error, depth: number, walk: Walk): LoggedRecord {
     ...getErrorCodes(fields),
   };
 
-  // A Nest `HttpException`: what its body says went wrong. Other fields of the body, such as a bridge's error `data`,
-  // can echo the request.
   if (typeof fields.getResponse === 'function') {
-    const response = (fields.getResponse as () => LoggedValue)();
-    const body = asRecord(response);
-    redacted.response = redact(body ? pickFields(body, HTTP_EXCEPTION_RESPONSE_FIELDS) : response, depth + 1, walk);
+    redacted.response = redactHttpExceptionBody(fields.getResponse as () => LoggedValue, depth, walk);
   }
 
   if (fields.cause !== undefined) {
@@ -326,6 +351,21 @@ function redactError(error: Error, depth: number, walk: Walk): LoggedRecord {
   redacted.stack = typeof error.stack === 'string' ? maskPersonalText(error.stack) : undefined;
 
   return redacted;
+}
+
+/**
+ * What a Nest `HttpException`'s body says went wrong. Its other fields, such as a bridge's error `data`, can echo the
+ * request. A body that can't be read is left out alone, keeping the rest of the error.
+ */
+function redactHttpExceptionBody(getResponse: () => LoggedValue, depth: number, walk: Walk): LoggedValue {
+  try {
+    const response = getResponse();
+    const body = asRecord(response);
+
+    return redact(body ? pickFields(body, HTTP_EXCEPTION_RESPONSE_FIELDS) : response, depth + 1, walk);
+  } catch {
+    return NOT_CHECKED;
+  }
 }
 
 /**
