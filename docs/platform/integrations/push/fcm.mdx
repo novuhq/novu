@@ -14,6 +14,10 @@ This guide explains the process of configuring and using FCM with Novu, from get
 
 Get your project's service account credentials from the Firebase Console.
 
+<Warning>
+  **Generate new private key** in the Firebase console creates a key for the project's default Firebase Admin SDK service account. Firebase advises against using that account for a backend that only sends messages. For production, create a dedicated service account that can only send messages, as described in [Use a least-privilege service account](#use-a-least-privilege-service-account).
+</Warning>
+
 1. Log in to the [Firebase console](https://console.firebase.google.com/).
 2. Create a new Firebase project or select an existing project.
 ![Select Firebase Project](/images/channels-and-providers/push/select-firebase-project.png)
@@ -40,6 +44,73 @@ Get your project's service account credentials from the Firebase Console.
       "client_x509_cert_url": "CLIENT_X509_CERT_URL"
     }
     ```
+
+### Use a least-privilege service account
+
+Novu makes one kind of Google API call with this key: it sends messages through the FCM HTTP v1 API ([`projects.messages.send`](https://firebase.google.com/docs/reference/fcm/rest/v1/projects.messages/send)) to the project in the key's `project_id`. That method requires one IAM permission on the project:
+
+| Permission | What it allows |
+| --- | --- |
+| `cloudmessaging.messages.create` | Send notification and data messages to a registration token, topic, or condition |
+
+This is the only permission Novu needs. It covers every way Novu sends: to the subscriber's device tokens, and to a `token`, `topic`, or `condition` you set in an [override](#configure-fcm-overrides).
+
+Novu never subscribes or unsubscribes device tokens to FCM topics. Your app or backend does that, and Novu topics are separate from FCM topics. If your backend manages FCM topic subscriptions with the Admin SDK, give that backend its own service account, for example with the **Firebase Cloud Messaging API Admin** role, which Firebase documents as allowing server-side topic management. Novu's key doesn't need that access. Novu also doesn't read FCM delivery data or use any other Firebase or Google Cloud product.
+
+Getting an access token needs no role: Novu signs the token request with the key itself. **Verify integration** works the same way, so it confirms that the key is valid, not that it can send. Send a test notification to check the permission.
+
+Give Novu a dedicated service account with a custom role that contains only this permission. Create both in your Firebase project, because Novu sends to the project the key belongs to. Don't use the Owner, Editor, or Firebase Admin roles, or the default Firebase Admin SDK service account.
+
+<Tabs>
+  <Tab title="Google Cloud console">
+    1. In the [Google Cloud console](https://console.cloud.google.com/iam-admin/roles), select your Firebase project and open **IAM & Admin** → **Roles**.
+    2. Click **Create role**. Set **Title** to `Novu FCM sender`, **ID** to `novuFcmSender`, and **Role launch stage** to **General Availability**.
+    3. Click **Add permissions**, add `cloudmessaging.messages.create`, and click **Create**.
+    4. Open **IAM & Admin** → **Service accounts** and click **Create service account**. Name it, for example `novu-fcm-sender`.
+    5. Under **Permissions**, grant the **Novu FCM sender** role and finish creating the account.
+    6. Open the new service account, go to the **Keys** tab, and click **Add key** → **Create new key**. Choose **JSON** and click **Create**.
+  </Tab>
+  <Tab title="gcloud CLI">
+    Replace `PROJECT_ID` with your Firebase project ID.
+
+    ```bash
+    gcloud iam roles create novuFcmSender --project=PROJECT_ID \
+      --title="Novu FCM sender" \
+      --description="Send messages through Firebase Cloud Messaging only" \
+      --permissions="cloudmessaging.messages.create" \
+      --stage=GA
+
+    gcloud iam service-accounts create novu-fcm-sender \
+      --display-name="Novu FCM sender"
+
+    gcloud projects add-iam-policy-binding PROJECT_ID \
+      --member="serviceAccount:novu-fcm-sender@PROJECT_ID.iam.gserviceaccount.com" \
+      --role="projects/PROJECT_ID/roles/novuFcmSender" \
+      --condition=None
+
+    gcloud iam service-accounts keys create novu-fcm-key.json \
+      --iam-account=novu-fcm-sender@PROJECT_ID.iam.gserviceaccount.com
+    ```
+  </Tab>
+</Tabs>
+
+Use the downloaded JSON key in [Step 2](#step-2-connect-fcm-to-novu). It has the same fields as the file the Firebase console generates.
+
+<Accordion title="If you can't use custom roles">
+  Grant the predefined **Firebase Cloud Messaging API Admin** role (`roles/firebasecloudmessaging.admin`) instead. It's the role Firebase recommends for backend services that send messages, and the narrowest predefined role that can send. Besides `cloudmessaging.messages.create`, it also allows Novu's key to:
+
+  - Manage topic subscriptions: `cloudmessaging.topicSubscriptions.create`, `.delete`, `.get`, `.list`, and `.update`
+  - Read FCM delivery data: `fcmdata.deliverydata.list`
+  - Read project metadata: `resourcemanager.projects.get` and `resourcemanager.projects.list`
+
+  Don't use the deprecated `roles/firebasenotifications.admin` or `roles/firebasenotifications.viewer` roles. Despite their names, they can't send messages.
+</Accordion>
+
+<Note>
+  If key creation is blocked, your organization enforces the `iam.disableServiceAccountKeyCreation` policy. Google enforces it by default for organizations created on or after May 3, 2024. Ask your Google Cloud administrator for an exception for this service account.
+</Note>
+
+Treat the key as a secret even with a narrow role. Firebase warns that a leaked private key of any service account in the project, including one with no IAM roles, can sign Firebase custom tokens that impersonate any user in the project. If a key leaks, delete it in the Google Cloud console and add a new one to Novu with **Replace credentials**.
 
 ## Step 2: Connect FCM to Novu
 
