@@ -1,5 +1,5 @@
 import type { IAuditEventSummary, IAuditEventsPage } from '@novu/shared';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { RiWebhookLine } from 'react-icons/ri';
 import { useNavigate } from 'react-router-dom';
 import type { AuditEventsQuery } from '@/api/audit-logs';
@@ -21,11 +21,17 @@ import {
 import { useCanReadAuditLogs } from '@/hooks/use-can-read-audit-logs';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useDelayedLoading } from '@/hooks/use-delayed-loading';
-import { useFetchAuditEvent, useFetchAuditEvents, usePrefetchAuditEvents } from '@/hooks/use-fetch-audit-events';
+import {
+  useFetchAuditEvent,
+  useFetchAuditEvents,
+  usePrefetchAuditEvents,
+  useReadAuditEventsPage,
+} from '@/hooks/use-fetch-audit-events';
 import { LONGEST_AUDIT_LOG_DATE_RANGE, occurredRangeOf, timeRangePhraseOf } from '@/utils/audit-log-time-range';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
 import { AuditEventDrawer } from './audit-event-drawer';
+import { drawerStepOf } from './audit-event-drawer-state';
 import { answersEventId } from './audit-event-saves-view';
 import { parseAuditActorFilterValue } from './audit-log-format';
 import { AuditLogsFilters } from './audit-logs-filters';
@@ -166,6 +172,63 @@ function useRemovedFromLinkNote(removedEvents: string[]) {
 }
 
 /**
+ * The drawer's Newer and Older: the next row, or past the page's end the next page, which the list turns to as its
+ * edge row opens, so the list behind the drawer shows where it is. They go nowhere at the true start or end of the
+ * filtered log, and wait while a page is read.
+ */
+function useDrawerSteps({
+  events,
+  selectedIndex,
+  cursors,
+  query,
+  urlState,
+}: {
+  events: IAuditEventSummary[];
+  selectedIndex: number;
+  cursors: Pick<IAuditEventsPage, 'previous' | 'next'>;
+  query: AuditEventsQuery;
+  urlState: ReturnType<typeof useAuditLogsUrlState>;
+}): { newer?: () => void; older?: () => void } {
+  const readPage = useReadAuditEventsPage();
+  const [isTurningPage, setIsTurningPage] = useState(false);
+  // The event open now: a page that arrives after the drawer moved on or closed opens nothing.
+  const openEventId = useRef(urlState.selectedEventId);
+  openEventId.current = urlState.selectedEventId;
+
+  const stepTo = (direction: 'newer' | 'older') => {
+    const step = drawerStepOf({ events, selectedIndex, cursors, direction });
+
+    if (!step || isTurningPage) {
+      return undefined;
+    }
+
+    if (step.kind === 'row') {
+      return () => urlState.selectEvent(step.eventId);
+    }
+
+    return async () => {
+      const startedFrom = openEventId.current;
+      setIsTurningPage(true);
+
+      try {
+        const { data } = await readPage({ ...query, cursor: step.cursor });
+        const edgeEvent = step.edge === 'first' ? data[0] : data[data.length - 1];
+
+        if (edgeEvent && openEventId.current === startedFrom) {
+          urlState.openEventOnPage(step.cursor, edgeEvent.id);
+        }
+      } catch {
+        // The arrow stays, to try again.
+      } finally {
+        setIsTurningPage(false);
+      }
+    };
+  };
+
+  return { newer: stepTo('newer'), older: stepTo('older') };
+}
+
+/**
  * The event open in the drawer, read whole, since the page's rows leave out what changed; its row on the page, when it
  * is on it, names it while it loads. The rows above and below it are read ahead, so stepping to them is instant.
  */
@@ -214,6 +277,10 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
     isNarrowed: isShownNarrowed || Boolean(cursor),
     isIpInvalid: isIpUnsearchable,
   });
+
+  // Previous and Next of the footer, and the drawer's Newer and Older past a page's end, go by the same cursors.
+  const cursors = pageCursorsOf(page, isPlaceholderData || isSettling);
+  const steps = useDrawerSteps({ events, selectedIndex: selected.selectedIndex, cursors, query, urlState });
 
   useRemovedFromLinkNote(urlState.removedFromLink);
   const rangePhrase = timeRangePhraseOf(shownFilters);
@@ -285,7 +352,7 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
                 />
               )}
             </div>
-            <AuditLogsFooter urlState={urlState} cursors={pageCursorsOf(page, isPlaceholderData || isSettling)} />
+            <AuditLogsFooter urlState={urlState} cursors={cursors} />
           </div>
         )}
       </div>
@@ -301,12 +368,8 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
         onFilter={setFilters}
         onViewHistory={urlState.showResourceHistory}
         onClose={() => selectEvent(null)}
-        onPrevious={selected.selectedIndex > 0 ? () => selectEvent(events[selected.selectedIndex - 1].id) : undefined}
-        onNext={
-          selected.selectedIndex >= 0 && selected.selectedIndex < events.length - 1
-            ? () => selectEvent(events[selected.selectedIndex + 1].id)
-            : undefined
-        }
+        onPrevious={steps.newer}
+        onNext={steps.older}
       />
     </div>
   );

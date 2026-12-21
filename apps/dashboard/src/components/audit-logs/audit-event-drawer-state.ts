@@ -55,3 +55,43 @@ export function useContentWhileClosing(content: DrawerContent, isOpen: boolean):
 
   return isOpen ? content : kept;
 }
+
+/** Where the drawer's Newer or Older goes from the open event. */
+export type DrawerStep =
+  | { kind: 'row'; eventId: string }
+  /** The page next to this one, opened at its first row (going older) or its last (going newer). */
+  | { kind: 'page'; cursor: string; edge: 'first' | 'last' };
+
+/**
+ * The next row on the page, or past the page's end the page next to it, as the footer's cursors reach it. Nowhere at the
+ * true start or end of the filtered log, or for an event that isn't on the page, such as one opened by a link.
+ */
+export function drawerStepOf({
+  events,
+  selectedIndex,
+  cursors,
+  direction,
+}: {
+  events: Array<{ id: string }>;
+  selectedIndex: number;
+  cursors: { previous: string | null; next: string | null };
+  direction: 'newer' | 'older';
+}): DrawerStep | undefined {
+  if (selectedIndex < 0 || selectedIndex >= events.length) {
+    return undefined;
+  }
+
+  if (direction === 'older') {
+    if (selectedIndex < events.length - 1) {
+      return { kind: 'row', eventId: events[selectedIndex + 1].id };
+    }
+
+    return cursors.next ? { kind: 'page', cursor: cursors.next, edge: 'first' } : undefined;
+  }
+
+  if (selectedIndex > 0) {
+    return { kind: 'row', eventId: events[selectedIndex - 1].id };
+  }
+
+  return cursors.previous ? { kind: 'page', cursor: cursors.previous, edge: 'last' } : undefined;
+}

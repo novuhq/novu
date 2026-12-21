@@ -1,6 +1,6 @@
-import type { IEnvironment } from '@novu/shared';
+import type { IAuditEventsPage, IEnvironment } from '@novu/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { NovuApiError } from '@/api/api.client';
 import {
   type AuditActorsQuery,
@@ -36,6 +36,31 @@ export function retryUnlessRefused(failureCount: number, error: Error): boolean 
   return !isRefused && failureCount < 3;
 }
 
+function auditEventsQueryKey(organizationId: string | undefined, query: AuditEventsQuery) {
+  return [QueryKeys.fetchAuditEvents, organizationId, query];
+}
+
+/**
+ * Reads a page of the audit log the way the list does and keeps it for the list, such as the page the drawer steps
+ * into, so the list shows it without asking again.
+ */
+export function useReadAuditEventsPage(): (query: AuditEventsQuery) => Promise<IAuditEventsPage> {
+  const queryClient = useQueryClient();
+  const { currentEnvironment } = useEnvironment();
+  const { currentOrganization } = useAuth();
+  const organizationId = currentOrganization?._id;
+
+  return useCallback(
+    (query: AuditEventsQuery) =>
+      queryClient.fetchQuery({
+        queryKey: auditEventsQueryKey(organizationId, query),
+        queryFn: ({ signal }) => getAuditEvents(requireEnvironment(currentEnvironment), query, signal),
+        retry: retryUnlessRefused,
+      }),
+    [queryClient, organizationId, currentEnvironment]
+  );
+}
+
 /** One page of the organization's audit log; its previous page stays on screen while the next one loads. */
 export function useFetchAuditEvents(query: AuditEventsQuery, { enabled = true }: { enabled?: boolean } = {}) {
   const { currentEnvironment } = useEnvironment();
@@ -43,7 +68,7 @@ export function useFetchAuditEvents(query: AuditEventsQuery, { enabled = true }:
   const organizationId = currentOrganization?._id;
 
   return useQuery({
-    queryKey: [QueryKeys.fetchAuditEvents, organizationId, query],
+    queryKey: auditEventsQueryKey(organizationId, query),
     queryFn: ({ signal }) => getAuditEvents(requireEnvironment(currentEnvironment), query, signal),
     enabled: enabled && Boolean(currentEnvironment && currentOrganization),
     // Another organization's page never stands in: after a switch the list waits for the new organization's page.

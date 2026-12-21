@@ -250,6 +250,21 @@ export function useAuditLogsUrlState() {
     [update]
   );
 
+  /** Opens an event on another page of the log, which the list moves to with it, as the drawer's steps do. */
+  const openEventOnPage = useCallback(
+    (pageCursor: string | null, eventId: string) =>
+      update((params) => {
+        if (pageCursor) {
+          params.set('cursor', pageCursor);
+        } else {
+          params.delete('cursor');
+        }
+
+        params.set('eventId', eventId);
+      }),
+    [update]
+  );
+
   const selectEvent = useCallback(
     (eventId: string | null) =>
       update((params) => {
@@ -276,6 +291,7 @@ export function useAuditLogsUrlState() {
     setLimit,
     selectedEventId,
     selectEvent,
+    openEventOnPage,
     removedFromLink,
   };
 }
