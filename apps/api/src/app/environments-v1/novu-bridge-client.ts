@@ -6,12 +6,11 @@ import {
   InMemoryLRUCacheStore,
   PinoLogger,
 } from '@novu/application-generic';
-import { PostActionEnum, type Workflow } from '@novu/framework/internal';
+import { HttpHeaderKeysEnum, PostActionEnum, verifyBridgeSignature, type Workflow } from '@novu/framework/internal';
 import { Client, NovuHandler, NovuRequestHandler } from '@novu/framework/nest';
 import { EnvironmentTypeEnum } from '@novu/shared';
 import type { Request, Response } from 'express';
 import { getBridgeSecretKeysCacheKey } from './bridge-secret-keys-cache';
-import { hasValidBridgeSignature } from './bridge-signature';
 import { ConstructFrameworkWorkflow, ConstructFrameworkWorkflowCommand } from './usecases/construct-framework-workflow';
 
 /*
@@ -22,6 +21,26 @@ const frameworkName = 'novu-nest';
 
 export function shouldConstructBridgeWorkflow(req: Pick<Request, 'method' | 'query'>): boolean {
   return req.method === 'POST' && Object.values(PostActionEnum).includes(req.query.action as PostActionEnum);
+}
+
+/**
+ * Whether the request carries a valid `novu-signature` for one of the environment's secret keys. The
+ * framework handler runs the same check again and sends the error response; this only decides whether
+ * the bridge may load a workflow for the request.
+ */
+export async function isBridgeRequestSigned(
+  req: Pick<Request, 'headers' | 'body'>,
+  secretKeys: readonly string[]
+): Promise<boolean> {
+  const header = req.headers[HttpHeaderKeysEnum.NOVU_SIGNATURE];
+
+  try {
+    await verifyBridgeSignature(req.body, Array.isArray(header) ? header[0] : header, secretKeys);
+
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -117,7 +136,7 @@ export class NovuBridgeClient {
      * environment's workflows or tell which ones exist. Without a valid signature no workflow is built
      * and the framework handler below rejects the request with its usual authentication error.
      */
-    if (shouldConstructBridgeWorkflow(req) && hasValidBridgeSignature(req, secretKeys)) {
+    if (shouldConstructBridgeWorkflow(req) && (await isBridgeRequestSigned(req, secretKeys))) {
       const programmaticallyConstructedWorkflow = await this.constructFrameworkWorkflow.execute(
         ConstructFrameworkWorkflowCommand.create({
           environmentId,
