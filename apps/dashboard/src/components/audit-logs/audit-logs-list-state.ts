@@ -1,4 +1,5 @@
-import type { IAuditEventsPage } from '@novu/shared';
+import { AUDIT_EVENT_RETENTION_MONTHS, type IAuditEventsPage } from '@novu/shared';
+import { subMonths } from 'date-fns';
 import { responseStatusOf } from './audit-logs-errors';
 
 export type ListState =
@@ -75,19 +76,37 @@ export function pageCursorsOf(
 }
 
 /**
- * What the end of the list says when there are no older events. It is the start of the audit history only when all
- * of it is shown, over the longest range with no other filter; otherwise older events may exist beyond them.
+ * Whether an event is close to its deletion: within the last month of the time events are kept, when the end of the
+ * list says why there are no older events.
+ */
+function isNearRetentionLimit(occurredAt: Date | string, now: number): boolean {
+  return new Date(occurredAt) <= subMonths(new Date(now), AUDIT_EVENT_RETENTION_MONTHS - 1);
+}
+
+/**
+ * What the end of the list says when there are no older events. The retention limit is named only where it is the
+ * reason, when the oldest event shown is close to it; otherwise there are no older events in the range, or matching
+ * the filters.
  */
 export function listEndLabelOf({
   rangePhrase,
   isLongestRange,
   isNarrowed,
+  oldestShownAt,
+  now = Date.now(),
 }: {
   /** The range in a sentence, such as "in the last 30 days". */
   rangePhrase: string;
   isLongestRange: boolean;
   isNarrowed: boolean;
+  /** When the oldest event shown happened. */
+  oldestShownAt?: Date | string;
+  now?: number;
 }): string {
+  if (oldestShownAt && isNearRetentionLimit(oldestShownAt, now)) {
+    return `Older events are deleted after ${AUDIT_EVENT_RETENTION_MONTHS} months`;
+  }
+
   if (isNarrowed) {
     return 'No older events match these filters';
   }
@@ -96,7 +115,7 @@ export function listEndLabelOf({
     return `No older events ${rangePhrase}`;
   }
 
-  return 'Start of your audit history · kept for 12 months';
+  return 'No older events';
 }
 
 /** The note shown when a link's event names the log doesn't know were dropped, naming them. */
