@@ -21,10 +21,12 @@ export type CodingAgent = {
   label: string;
   icon: string;
   /**
-   * The agent's documented link that opens it with the prompt filled in; the user sends it there. Agents without a
-   * documented link have none, and Open in copies the prompt instead.
+   * The agent's documented link that opens it with the prompt filled in; the user sends it there. Only agents whose
+   * link opens in the project the user has open have one.
    */
   buildPromptLink?: (prompt: string) => string;
+  /** For an agent without a link: where to paste the copied prompt. */
+  pasteHint?: string;
 };
 
 const ICONS = '/images/onboarding/agent-setup/agents';
@@ -37,11 +39,13 @@ export const CODING_AGENTS: CodingAgent[] = [
     // Grok Build is the renamed Cursor and keeps Cursor's link.
     buildPromptLink: (prompt) => `https://cursor.com/link/prompt?text=${encodeURIComponent(prompt)}`,
   },
+  // Claude Code's link (`claude-cli://open`) opens a terminal in the home folder unless it is given the project's
+  // path, which a web page does not know. So the prompt is copied for the user to paste in their project.
   {
     id: 'claude-code',
     label: 'Claude Code',
     icon: `${ICONS}/claude-code.svg`,
-    buildPromptLink: (prompt) => `claude-cli://open?q=${encodeURIComponent(prompt)}`,
+    pasteHint: 'Run claude in your project folder and paste it.',
   },
   {
     id: 'codex',
@@ -62,9 +66,20 @@ export const CODING_AGENTS: CodingAgent[] = [
     icon: `${ICONS}/zed.svg`,
     buildPromptLink: (prompt) => `zed://agent?prompt=${encodeURIComponent(prompt)}`,
   },
-  // OpenCode documents no prompt link. Replit's needs the prompt LZ-compressed, which the dashboard has no library for.
-  { id: 'opencode', label: 'OpenCode', icon: `${ICONS}/opencode.svg` },
-  { id: 'replit', label: 'Replit', icon: `${ICONS}/replit.svg` },
+  // OpenCode's link (`opencode://new-session`) takes a prompt only together with the project's local path.
+  {
+    id: 'opencode',
+    label: 'OpenCode',
+    icon: `${ICONS}/opencode.svg`,
+    pasteHint: 'Run opencode in your project folder and paste it.',
+  },
+  // Replit's link starts a new app; the setup is for the app the user already has.
+  {
+    id: 'replit',
+    label: 'Replit',
+    icon: `${ICONS}/replit.svg`,
+    pasteHint: 'Open your app in Replit and paste it into Agent.',
+  },
 ];
 
 export const DEFAULT_CODING_AGENT = CODING_AGENTS[0];

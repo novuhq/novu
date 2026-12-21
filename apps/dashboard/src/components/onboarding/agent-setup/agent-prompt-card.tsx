@@ -42,13 +42,46 @@ async function copyPrompt(): Promise<boolean> {
   }
 }
 
-function openInAgent(agent: CodingAgent) {
+// How long the browser gets to hand an app link to the agent's app before Open in says it did not open.
+const APP_OPEN_WAIT_MS = 2000;
+
+/**
+ * Opens an app link (`zed://...`). The page loses focus when the browser hands the link to an app or asks to open
+ * it; when the agent is not installed nothing happens, and that is the only sign a page gets.
+ */
+function openAppLink(link: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const finish = (isOpened: boolean) => {
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onHidden);
+      clearTimeout(timer);
+      resolve(isOpened);
+    };
+    const onBlur = () => finish(true);
+    const onHidden = () => {
+      if (document.hidden) finish(true);
+    };
+    const timer = setTimeout(() => finish(false), APP_OPEN_WAIT_MS);
+
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onHidden);
+
+    try {
+      window.location.href = link;
+    } catch {
+      finish(false);
+    }
+  });
+}
+
+// Every path also leaves the prompt on the clipboard, so the user can paste it when the agent does not take it.
+// The copy and the link both start inside the click, before anything is awaited: browsers allow them only there.
+async function openInAgent(agent: CodingAgent) {
+  const copying = copyPrompt();
   const link = agent.buildPromptLink?.(AGENT_SETUP_PROMPT);
 
   if (!link) {
-    void copyPrompt().then((isCopied) => {
-      if (isCopied) showSuccessToast(`Prompt copied. Paste it into ${agent.label}.`);
-    });
+    if (await copying) showSuccessToast(`Prompt copied. ${agent.pasteHint ?? `Paste it into ${agent.label}.`}`);
 
     return;
   }
@@ -59,8 +92,15 @@ function openInAgent(agent: CodingAgent) {
     return;
   }
 
-  // An app link: the browser hands it to the agent's app and stays on this page.
-  window.location.href = link;
+  const [isOpened, isCopied] = await Promise.all([openAppLink(link), copying]);
+
+  if (!isOpened) {
+    showErrorToast(
+      isCopied
+        ? `${agent.label} did not open. The prompt is copied: paste it into ${agent.label}.`
+        : `${agent.label} did not open. Copy the prompt and paste it into ${agent.label}.`
+    );
+  }
 }
 
 // The prompt as the design shows it: the link to the instructions stands out from the rest.
@@ -83,7 +123,7 @@ function OpenInAgentButton() {
   const handleChoose = (chosen: CodingAgent) => {
     setAgent(chosen);
     saveLastCodingAgent(chosen);
-    openInAgent(chosen);
+    void openInAgent(chosen);
   };
 
   return (
@@ -93,12 +133,12 @@ function OpenInAgentButton() {
     >
       <button
         type="button"
-        onClick={() => openInAgent(agent)}
+        onClick={() => void openInAgent(agent)}
         className={cn('flex items-center gap-0.5 py-1 pl-2 pr-1 hover:bg-[#0000000a]', FOCUS_RING)}
       >
         <img src={agent.icon} alt="" className="size-4 shrink-0" />
         <span className="whitespace-nowrap px-1 text-[13px] font-medium leading-[1.6] text-[#0e121b]">
-          Open in {agent.label}
+          {agent.buildPromptLink ? 'Open in' : 'Copy for'} {agent.label}
         </span>
       </button>
       <span aria-hidden className="w-px bg-[#e1e4ea]" />

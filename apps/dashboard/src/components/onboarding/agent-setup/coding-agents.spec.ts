@@ -31,9 +31,16 @@ describe('coding agents', () => {
     expect(link.length).toBeLessThan(10000);
   });
 
-  it('gives no link for agents that document none', () => {
-    expect(getCodingAgent('opencode').buildPromptLink).toBeUndefined();
-    expect(getCodingAgent('replit').buildPromptLink).toBeUndefined();
+  it('gives every agent a link or a place to paste the prompt, never both and never neither', () => {
+    for (const agent of CODING_AGENTS) {
+      expect(Boolean(agent.buildPromptLink) !== Boolean(agent.pasteHint), agent.label).toBe(true);
+    }
+  });
+
+  it('copies the prompt for the agents whose link needs the path of the project', () => {
+    const copied = CODING_AGENTS.filter((agent) => agent.pasteHint).map((agent) => agent.id);
+
+    expect(copied).toEqual(['claude-code', 'opencode', 'replit']);
   });
 
   it('falls back to the first agent for an unknown or missing id', () => {
