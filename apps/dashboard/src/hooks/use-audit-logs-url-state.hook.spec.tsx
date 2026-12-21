@@ -3,7 +3,7 @@
  */
 import { act, useEffect, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
+import { MemoryRouter, type NavigateFunction, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useAuditLogsUrlState } from './use-audit-logs-url-state';
 
@@ -75,5 +75,99 @@ describe('the link the Audit logs page fixes', () => {
 
   it('fixes the link again when another part of the page writes the old one back in the same update', async () => {
     expect(await open(LINK, { withOldLinkWriter: true })).toBe('?resourceId=r1');
+  });
+});
+
+/** The Audit logs page with what a test drives: the drawer's link, and the browser's Back. */
+type DrawerPage = {
+  pathname: string;
+  search: string;
+  /** How the page got to its link: `PUSH` for a new history entry, `REPLACE` in place, `POP` for Back. */
+  navigationType: string;
+  urlState: ReturnType<typeof useAuditLogsUrlState>;
+  navigate: NavigateFunction;
+};
+
+function AuditLogsDrawerPage({ onRender }: { onRender: (page: DrawerPage) => void }) {
+  const urlState = useAuditLogsUrlState();
+  const { pathname, search } = useLocation();
+  const navigationType = useNavigationType();
+  const navigate = useNavigate();
+  onRender({ pathname, search, navigationType, urlState, navigate });
+
+  return null;
+}
+
+/** Opens the log on the last of the links, as a browser tab whose history holds them all. */
+async function openLog(history: string[]): Promise<() => DrawerPage> {
+  let latest: DrawerPage | undefined;
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+
+  await act(async () => {
+    root?.render(
+      <MemoryRouter initialEntries={history} initialIndex={history.length - 1}>
+        <AuditLogsDrawerPage
+          onRender={(page) => {
+            latest = page;
+          }}
+        />
+      </MemoryRouter>
+    );
+  });
+
+  return () => {
+    if (!latest) {
+      throw new Error('the page never rendered');
+    }
+
+    return latest;
+  };
+}
+
+describe("the drawer's history entry", () => {
+  it('is added when the drawer opens, so Back closes the drawer and stays on Audit logs', async () => {
+    const page = await openLog(['/audit-logs?limit=20']);
+
+    await act(async () => page().urlState.selectEvent('e1'));
+    expect(page().navigationType).toBe('PUSH');
+    expect(new URLSearchParams(page().search).get('eventId')).toBe('e1');
+
+    await act(async () => {
+      void page().navigate(-1);
+    });
+    expect(page().pathname).toBe('/audit-logs');
+    expect(page().search).toBe('?limit=20');
+  });
+
+  it('is taken back when the drawer closes, so one Back after it leaves Audit logs', async () => {
+    const page = await openLog(['/workflows', '/audit-logs?limit=20']);
+
+    await act(async () => page().urlState.selectEvent('e1'));
+    // Another event replaces the entry.
+    await act(async () => page().urlState.selectEvent('e2'));
+    await act(async () => page().urlState.selectEvent(null));
+    expect(page().navigationType).toBe('POP');
+    expect(page().search).toBe('?limit=20');
+
+    await act(async () => {
+      void page().navigate(-1);
+    });
+    expect(page().pathname).toBe('/workflows');
+  });
+
+  it('stays once the filters changed while the drawer was open, and closing keeps the new filters', async () => {
+    const page = await openLog(['/audit-logs?limit=20']);
+
+    await act(async () => page().urlState.selectEvent('e1'));
+    await act(async () => page().urlState.setFilters({ actor: 'user-1' }));
+    expect(page().navigationType).toBe('REPLACE');
+
+    await act(async () => page().urlState.selectEvent(null));
+    const params = new URLSearchParams(page().search);
+    expect(page().navigationType).toBe('REPLACE');
+    expect(params.get('eventId')).toBeNull();
+    expect(params.get('actor')).toBe('user-1');
   });
 });

@@ -229,6 +229,14 @@ function useDrawerSteps({
   return { newer: stepTo('newer'), older: stepTo('older') };
 }
 
+/** Focuses an event's row, when it is on the page; says whether it was. */
+function focusEventRow(eventId: string | null): boolean {
+  const row = eventId ? document.querySelector<HTMLElement>(`[data-audit-event-row="${CSS.escape(eventId)}"]`) : null;
+  row?.focus({ preventScroll: false });
+
+  return Boolean(row);
+}
+
 /**
  * The event open in the drawer, read whole, since the page's rows leave out what changed; its row on the page, when it
  * is on it, names it while it loads. The rows above and below it are read ahead, so stepping to them is instant.
@@ -278,6 +286,13 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
     isNarrowed: isShownNarrowed || Boolean(cursor),
     isIpInvalid: isIpUnsearchable,
   });
+
+  // The event the drawer showed last, whose row takes focus back when it closes.
+  const lastOpenEventId = useRef(selectedEventId);
+
+  if (selectedEventId) {
+    lastOpenEventId.current = selectedEventId;
+  }
 
   // Previous and Next of the footer, and the drawer's Newer and Older past a page's end, go by the same cursors.
   const cursors = pageCursorsOf(page, isPlaceholderData || isSettling);
@@ -368,6 +383,7 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
         environments={environments}
         onFilter={setFilters}
         onViewHistory={urlState.showResourceHistory}
+        onReturnFocus={() => focusEventRow(lastOpenEventId.current)}
         onClose={() => selectEvent(null)}
         onPrevious={steps.newer}
         onNext={steps.older}

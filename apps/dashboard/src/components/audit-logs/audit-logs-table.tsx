@@ -100,12 +100,24 @@ function AuditLogRow({
   const occurredAt = new Date(event.occurredAt);
 
   return (
+    // A row takes keyboard focus and opens with Enter or Space, as it opens on a click.
     <TableRow
+      tabIndex={0}
+      data-audit-event-row={event.id}
+      aria-current={isSelected ? 'true' : undefined}
       className={cn(
-        'group cursor-pointer transition-colors duration-150 ease-out hover:bg-neutral-50',
+        'group cursor-pointer outline-none transition-colors duration-150 ease-out hover:bg-neutral-50',
+        'focus-visible:bg-neutral-50 focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-stroke-strong',
         isSelected && 'bg-bg-weak'
       )}
       onClick={() => onSelect(event)}
+      onKeyDown={(keyEvent) => {
+        // Keys pressed in the row's cards stay theirs.
+        if (keyEvent.target === keyEvent.currentTarget && (keyEvent.key === 'Enter' || keyEvent.key === ' ')) {
+          keyEvent.preventDefault();
+          onSelect(event);
+        }
+      }}
     >
       <TableCell className={cn(CELL, 'whitespace-nowrap')}>
         <AuditTimeHoverCard date={occurredAt}>
