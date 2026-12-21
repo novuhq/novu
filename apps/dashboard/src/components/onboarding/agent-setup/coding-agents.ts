@@ -25,6 +25,8 @@ export type CodingAgent = {
    * picker only when it has such a link that needs nothing a web page does not know, such as the project's folder.
    */
   buildPromptLink: (prompt: string) => string;
+  /** A second documented or shipped link, tried when the first one opens nothing. */
+  buildFallbackLink?: (prompt: string) => string;
 };
 
 const ICONS = '/images/onboarding/agent-setup/agents';
@@ -41,8 +43,11 @@ export const CODING_AGENTS: CodingAgent[] = [
     id: 'claude-code',
     label: 'Claude Code',
     icon: `${ICONS}/claude-code.svg`,
-    // Opens a terminal with the prompt typed in. The CLI registers the link after its first use.
-    buildPromptLink: (prompt) => `claude-cli://open?q=${encodeURIComponent(prompt)}`,
+    // The Claude desktop app: a new Code session with the prompt typed in, and the user picks the project folder.
+    buildPromptLink: (prompt) => `claude://code/new?q=${encodeURIComponent(prompt)}`,
+    // The CLI, for users without the desktop app: a terminal with the prompt typed in. The CLI registers the link
+    // after its first use.
+    buildFallbackLink: (prompt) => `claude-cli://open?q=${encodeURIComponent(prompt)}`,
   },
   {
     id: 'codex',

@@ -86,7 +86,9 @@ async function openInAgent(agent: CodingAgent) {
     return;
   }
 
-  const [isOpened, isCopied] = await Promise.all([openAppLink(link), copying]);
+  const fallbackLink = agent.buildFallbackLink?.(AGENT_SETUP_PROMPT);
+  const isOpened = (await openAppLink(link)) || (fallbackLink ? await openAppLink(fallbackLink) : false);
+  const isCopied = await copying;
 
   if (!isOpened) {
     showErrorToast(

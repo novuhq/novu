@@ -27,10 +27,12 @@ describe('coding agents', () => {
     expect(link.length).toBeLessThan(10000);
   });
 
-  it('keeps Claude Code links under the 5,000 character limit of the prompt', () => {
-    const link = getCodingAgent('claude-code').buildPromptLink(AGENT_SETUP_PROMPT);
+  it('opens Claude Code in the desktop app first, then in the CLI', () => {
+    const agent = getCodingAgent('claude-code');
 
-    expect(link.startsWith('claude-cli://open?q=')).toBe(true);
+    expect(agent.buildPromptLink(AGENT_SETUP_PROMPT).startsWith('claude://code/new?q=')).toBe(true);
+    expect(agent.buildFallbackLink?.(AGENT_SETUP_PROMPT).startsWith('claude-cli://open?q=')).toBe(true);
+    // The CLI link takes a prompt of 5,000 characters at most.
     expect(AGENT_SETUP_PROMPT.length).toBeLessThan(5000);
   });
 
