@@ -580,7 +580,6 @@ export class SendMessagePush extends SendMessageBase {
     );
   }
 
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Existing provider orchestration is outside this change.
   private async sendMessage(
     command: SendMessageChannelCommand,
     message: MessageEntity,
@@ -597,7 +596,7 @@ export class SendMessagePush extends SendMessageBase {
 
     try {
       Logger.log(
-        { jobId: command.jobId, deviceToken, overrides, step },
+        { jobId: command.jobId, messageId: message._id, providerId: integration.providerId },
         `Sending push notification for jobId ${command.jobId}`,
         LOG_CONTEXT
       );
@@ -605,7 +604,7 @@ export class SendMessagePush extends SendMessageBase {
       const bridgeOutputs = command.bridgeData?.outputs;
 
       Logger.debug(
-        { jobId: command.jobId, deviceToken, overrides, step },
+        { jobId: command.jobId, messageId: message._id, providerId: integration.providerId },
         `Push handler obtained for jobId ${command.jobId}`,
         LOG_CONTEXT
       );
@@ -654,10 +653,8 @@ export class SendMessagePush extends SendMessageBase {
       Logger.log(
         {
           jobId: command.jobId,
-          errorContent: serializePushProviderError(e),
-          code: e?.code,
-          message: e?.message,
-          details: e?.details,
+          providerId: integration.providerId,
+          err: e,
         },
         `Failed push delivery for jobId ${command.jobId} ${e.message || e.toString()}`,
         LOG_CONTEXT

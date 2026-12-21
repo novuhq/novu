@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { AuthGuard, IAuthModuleOptions } from '@nestjs/passport';
 import { PinoLogger } from '@novu/application-generic';
 import { ApiAuthSchemeEnum, NONE_AUTH_SCHEME, PassportStrategyEnum } from '@novu/shared';
+import { getLoggableAuthScheme } from '../../shared/utils/auth-scheme';
 
 @Injectable()
 export class CommunityUserAuthGuard extends AuthGuard([PassportStrategyEnum.JWT, PassportStrategyEnum.HEADER_API_KEY]) {
@@ -21,7 +22,7 @@ export class CommunityUserAuthGuard extends AuthGuard([PassportStrategyEnum.JWT,
     const authScheme = authorizationHeader?.split(' ')[0] || NONE_AUTH_SCHEME;
     request.authScheme = authScheme;
 
-    this.logger.assign({ authScheme });
+    this.logger.assign({ authScheme: getLoggableAuthScheme(authScheme) });
 
     switch (authScheme) {
       case ApiAuthSchemeEnum.BEARER: {

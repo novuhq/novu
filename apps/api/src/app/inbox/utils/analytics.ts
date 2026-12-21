@@ -9,3 +9,14 @@ export enum AnalyticsEventsEnum {
   MARK_NOTIFICATIONS_AS_SEEN = 'Mark Notifications As Seen - [Inbox]',
   DELETE_ALL_NOTIFICATIONS = 'Delete All Notifications - [Inbox]',
 }
+
+/** A notification filter as tracked: whether it filters by `data`, without the subscriber's data it filters by. */
+export function toTrackedFilter<T extends { data?: unknown }>(filter: T | undefined) {
+  if (!filter) {
+    return filter;
+  }
+
+  const { data, ...rest } = filter;
+
+  return { ...rest, hasDataFilter: Boolean(data) };
+}

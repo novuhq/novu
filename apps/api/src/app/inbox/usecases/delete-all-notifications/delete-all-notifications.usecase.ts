@@ -11,7 +11,7 @@ import { EnvironmentEntity, EnvironmentRepository, MessageEntity, MessageReposit
 import { normalizeTagGroups, WebhookEventEnum, WebhookObjectTypeEnum, WebSocketEventEnum } from '@novu/shared';
 
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
-import { AnalyticsEventsEnum } from '../../utils';
+import { AnalyticsEventsEnum, toTrackedFilter } from '../../utils';
 import { validateDataStructure } from '../../utils/validate-data';
 import { DeleteAllNotificationsCommand } from './delete-all-notifications.command';
 
@@ -84,7 +84,7 @@ export class DeleteAllNotifications {
     this.analyticsService.track(AnalyticsEventsEnum.DELETE_ALL_NOTIFICATIONS, '', {
       _organization: command.organizationId,
       _subscriberId: subscriber._id,
-      filters: command.filters,
+      filters: toTrackedFilter(command.filters),
       contextKeys: command.contextKeys,
     });
 

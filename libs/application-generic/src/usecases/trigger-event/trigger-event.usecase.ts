@@ -9,6 +9,8 @@ import {
 } from '@novu/dal';
 import {
   AddressingTypeEnum,
+  ContextPayload,
+  createContextKey,
   FeatureFlagsKeysEnum,
   ISubscribersDefine,
   ITenantDefine,
@@ -101,7 +103,7 @@ export class TriggerEvent {
       // The workflow worker binds the transaction, environment and organization ids when the job starts.
       this.logger.assign({ contextKeys: mappedCommand.contextKeys });
 
-      Logger.debug(mappedCommand.actor);
+      Logger.debug({ actorSubscriberId: mappedCommand.actor?.subscriberId }, 'Trigger actor mapped');
 
       await this.validateTransactionIdProperty(mappedCommand.transactionId, environmentId, organizationId);
 
@@ -156,7 +158,14 @@ export class TriggerEvent {
       // We might have a single actor for every trigger, so we only need to check for it once
       let actorProcessed: SubscriberEntity | undefined;
       if (mappedCommand.actor) {
-        this.logger.debug(mappedCommand, 'Processing actor');
+        this.logger.debug(
+          {
+            transactionId: mappedCommand.transactionId,
+            triggerIdentifier: identifier,
+            actorSubscriberId: mappedCommand.actor.subscriberId,
+          },
+          'Processing actor'
+        );
 
         try {
           actorProcessed = await this.createOrUpdateSubscriberUsecase.execute(
@@ -489,13 +498,15 @@ export class TriggerEvent {
 
       return contexts.map((context) => context.key);
     } catch (error) {
+      const contextKeys = this.getContextKeys(command.context);
+
       this.logger.error(
         {
-          error,
+          err: error,
           transactionId: command.transactionId,
           organizationId: command.organizationId,
           environmentId: command.environmentId,
-          context: command.context,
+          contextKeys,
         },
         'Failed to resolve context'
       );
@@ -511,8 +522,15 @@ export class TriggerEvent {
         });
       }
       throw new BadRequestException(
-        `Failed to resolve context: ${error instanceof Error ? error.message : String(error)} | Context: ${JSON.stringify(command.context)}`
+        `Failed to resolve context: ${error instanceof Error ? error.message : String(error)} | Context: ${contextKeys.join(', ')}`
       );
     }
+  }
+
+  /** The trigger's contexts as `type:id` keys, without their data. */
+  private getContextKeys(context: ContextPayload): string[] {
+    return Object.entries(context).flatMap(([type, value]) =>
+      value ? [createContextKey(type, typeof value === 'string' ? value : value.id)] : []
+    );
   }
 }
