@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { CacheService, PinoLogger } from '@novu/application-generic';
 import { AGENT_REPORTED_SETUP_STEPS, type AgentSetupStepEnum } from '@novu/shared';
 
@@ -44,7 +44,7 @@ export class AgentSetupReportsService {
   }
 
   /**
-   * Two reports at the same moment could lose one of them. One agent reports its steps one after the other, so the
+   * Throws when the report cannot be saved. Two reports at the same moment could lose one of them. One agent reports its steps one after the other, so the
    * record is read and written back without a lock.
    */
   async report(
@@ -54,9 +54,7 @@ export class AgentSetupReportsService {
     now: Date
   ): Promise<AgentSetupReports> {
     if (!this.cacheService.cacheEnabled()) {
-      this.logger.warn('Cache unavailable: the agent setup report is not saved');
-
-      return { steps: {} };
+      throw notSaved();
     }
 
     const reports = await this.get(scope);
@@ -70,10 +68,20 @@ export class AgentSetupReportsService {
     };
     reports.lastReportAt = at;
 
-    await this.cacheService.set(cacheKey(scope), JSON.stringify(reports), { ttl: AGENT_SETUP_REPORTS_TTL_SECONDS });
+    const saved = await this.cacheService.set(cacheKey(scope), JSON.stringify(reports), {
+      ttl: AGENT_SETUP_REPORTS_TTL_SECONDS,
+    });
+    if (!saved) {
+      throw notSaved();
+    }
 
     return reports;
   }
+}
+
+/** The caller must not read an unsaved report as a saved one, so it gets an error instead of the old progress. */
+function notSaved(): ServiceUnavailableException {
+  return new ServiceUnavailableException('Novu could not save the setup step. Try again in a moment.');
 }
 
 /** Both ids are in the key, so one organization or environment never reads another's reports. */

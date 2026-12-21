@@ -162,6 +162,10 @@ describe('GetAgentSetupProgress', () => {
       channel: ChannelTypeEnum.IN_APP,
       connected: true,
     });
-    expect(messageRepository.find.firstCall.args[0]).to.deep.equal(scope);
+    expect(messageRepository.find.firstCall.args[0]).to.deep.equal({
+      ...scope,
+      channel: ChannelTypeEnum.IN_APP,
+      status: 'sent',
+    });
   });
 });

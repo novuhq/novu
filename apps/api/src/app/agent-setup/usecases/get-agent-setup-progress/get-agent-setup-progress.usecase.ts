@@ -94,13 +94,22 @@ export class GetAgentSetupProgress {
     return Boolean(integration);
   }
 
-  /** The time of the environment's oldest message, or nothing when it has sent none. */
+  /**
+   * The time of the first notification that reached an Inbox. An In-App message is in the subscriber's feed as soon as
+   * its record exists. Other channels save the record before the provider sends, so they do not count, and neither
+   * does a message that ended in an error.
+   */
   private async findFirstNotification(scope: {
     organizationId: string;
     environmentId: string;
   }): Promise<string | undefined> {
     const [message] = await this.messageRepository.find(
-      { _environmentId: scope.environmentId, _organizationId: scope.organizationId },
+      {
+        _environmentId: scope.environmentId,
+        _organizationId: scope.organizationId,
+        channel: ChannelTypeEnum.IN_APP,
+        status: 'sent',
+      },
       'createdAt',
       { limit: 1, sort: { createdAt: 1 } }
     );

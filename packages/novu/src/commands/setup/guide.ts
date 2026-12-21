@@ -45,7 +45,8 @@ const GUIDE: Record<AgentSetupStepEnum, StepGuide> = {
   [AgentSetupStepEnum.FIRST_NOTIFICATION]: {
     title: 'Send the first notification',
     instructions: [
-      "Run `npx novu setup test <workflow> --subscriber-id <the signed-in user's id>` with one of the workflows.",
+      "Run the test command that `npx novu copilot` or `npx novu setup workflow` printed for one of the workflows, with the signed-in user's id as the subscriber.",
+      "If you no longer have it, run `npx novu setup test <workflow> --subscriber-id <the signed-in user's id> --payload '<JSON with the workflow's payload fields>'`.",
       'Then run `npx novu setup next`.',
     ],
   },

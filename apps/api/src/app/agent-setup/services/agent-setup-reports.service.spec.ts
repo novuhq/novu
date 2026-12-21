@@ -70,14 +70,28 @@ describe('AgentSetupReportsService', () => {
     expect(await makeService({ stored }).service.get(scope)).to.deep.equal({ steps: {} });
   });
 
-  it('saves and reads nothing without a cache', async () => {
+  it('reads nothing without a cache, and fails a report it cannot save', async () => {
     const { service, cacheService } = makeService({ cacheEnabled: false });
 
-    expect(await service.report(scope, AgentSetupStepEnum.SIGNED_IN, undefined, new Date())).to.deep.equal({
-      steps: {},
-    });
     expect(await service.get(scope)).to.deep.equal({ steps: {} });
-    sinon.assert.notCalled(cacheService.set);
     sinon.assert.notCalled(cacheService.get);
+
+    let error: any;
+    await service.report(scope, AgentSetupStepEnum.SIGNED_IN, undefined, new Date()).catch((e) => {
+      error = e;
+    });
+    expect(error?.getStatus()).to.equal(503);
+    sinon.assert.notCalled(cacheService.set);
+  });
+
+  it('fails the report when the cache does not confirm the write', async () => {
+    const { service, cacheService } = makeService();
+    cacheService.set.resolves(null);
+
+    let error: any;
+    await service.report(scope, AgentSetupStepEnum.SIGNED_IN, undefined, new Date()).catch((e) => {
+      error = e;
+    });
+    expect(error?.getStatus()).to.equal(503);
   });
 });

@@ -64,8 +64,15 @@ export class AgentSetupController {
     );
   }
 
-  /** The flag is off by default, so an installation without the agent setup answers as if the route did not exist. */
+  /**
+   * The agent setup is Cloud only, and its flag is off by default. An installation without it answers as if the route
+   * did not exist. Self-hosted is refused before the flag is read, because there an environment variable can set it.
+   */
   private async assertEnabled(user: UserSessionData): Promise<void> {
+    if (process.env.IS_SELF_HOSTED === 'true') {
+      throw new NotFoundException('Feature not enabled');
+    }
+
     const isEnabled = await this.featureFlagsService.getFlag({
       key: FeatureFlagsKeysEnum.IS_AGENT_SETUP_ONBOARDING_ENABLED,
       defaultValue: false,
