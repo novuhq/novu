@@ -1,16 +1,27 @@
 import { ChannelTypeEnum, EnvironmentTypeEnum } from '@novu/shared';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef } from 'react';
 import { RiArrowRightSLine, RiCheckboxCircleFill } from 'react-icons/ri';
 import { useNavigate } from 'react-router-dom';
 import { PanelEdge, StoryBackdrop } from '@/components/auth/auth-split-layout';
+import { useAuth } from '@/context/auth/hooks';
 import { useEnvironment } from '@/context/environment/hooks';
+import { type AgentSetupWorkflowPreview, useAgentSetupProgress } from '@/hooks/use-agent-setup-progress';
 import { useFetchIntegrations } from '@/hooks/use-fetch-integrations';
 import { useTelemetry } from '@/hooks/use-telemetry';
+import { loadFromStorage, saveToStorage } from '@/utils/local-storage';
 import { ROUTES } from '@/utils/routes';
 import { TelemetryEvent } from '@/utils/telemetry';
 import { cn } from '@/utils/ui';
+import {
+  type AgentProgressRow,
+  buildAgentProgressRows,
+  isAgentConnected,
+  isAgentInstallComplete,
+} from './agent-progress';
+import { AgentProgressCard } from './agent-progress-card';
 import { AgentPromptCard } from './agent-prompt-card';
-import { AgentSetupFigure } from './agent-setup-figure';
+import { AgentSetupFigure, type AgentSetupFigureWorkflow } from './agent-setup-figure';
+import { loadChosenCodingAgent } from './coding-agents';
 
 const ASSETS = '/images/onboarding/agent-setup';
 const INTER_FEATURES = "[font-feature-settings:'cv09'_1,'ss11'_1,'calt'_0,'liga'_0]";
@@ -39,19 +50,28 @@ function useIsInboxConnected(): boolean | undefined {
   );
 }
 
-function StatusLine({ isConnected }: { isConnected: boolean }) {
+type SetupStatus = { tone: 'waiting' | 'done' | 'connected'; text: string };
+
+function StatusLine({ status }: { status: SetupStatus }) {
   return (
-    <div className="flex items-center gap-1 text-[13px] font-medium leading-5 tracking-[-0.006em] text-[#52525b]">
-      {isConnected ? (
-        <RiCheckboxCircleFill className="size-3.5 shrink-0 text-[#347868]" />
-      ) : (
+    <div
+      className={cn(
+        'flex items-center gap-1 text-[13px] font-medium leading-5 tracking-[-0.006em]',
+        status.tone === 'connected' ? 'text-[#1fc16b]' : 'text-[#52525b]'
+      )}
+    >
+      {status.tone === 'waiting' ? (
         <img
           src={`${ASSETS}/loader-fill.svg`}
           alt=""
           className="size-3.5 shrink-0 animate-spin [animation-duration:3s] motion-reduce:animate-none"
         />
+      ) : (
+        <RiCheckboxCircleFill
+          className={cn('size-3.5 shrink-0', status.tone === 'connected' ? 'text-[#1fc16b]' : 'text-[#347868]')}
+        />
       )}
-      <span aria-live="polite">{isConnected ? 'Your Inbox is connected' : 'Waiting for your Inbox to load'}</span>
+      <span aria-live="polite">{status.text}</span>
     </div>
   );
 }
@@ -100,12 +120,14 @@ function StepNumber({ children, isActive }: { children: ReactNode; isActive: boo
 function Step({
   number,
   title,
+  description,
   isActive,
   isLast = false,
   children,
 }: {
   number: number;
   title: string;
+  description?: string;
   isActive: boolean;
   isLast?: boolean;
   children?: ReactNode;
@@ -137,6 +159,7 @@ function Step({
           >
             {title}
           </h2>
+          {description ? <p className="text-[13px] leading-5 text-[#99a0ae]">{description}</p> : null}
         </div>
         {children}
       </div>
@@ -166,13 +189,45 @@ function SkipSetup({ onSkip }: { onSkip: () => void }) {
   );
 }
 
+/** What the screen shows once the agent has signed in: its steps and the workflows it created. */
+export type AgentSetupLiveProgress = {
+  /** `Grok Build`, or undefined when the user copied the prompt and Novu does not know the agent. */
+  agentLabel?: string;
+  rows: AgentProgressRow[];
+  workflows: AgentSetupWorkflowPreview[];
+  isInstallComplete: boolean;
+};
+
 type AgentSetupViewProps = AgentSetupProps & {
   isInboxConnected: boolean;
+  /** Absent until the agent connects: the screen then shows the prompt. */
+  liveProgress?: AgentSetupLiveProgress;
   onSkip: () => void;
 };
 
-/** The agent setup screen without its data: the container below gives it the Inbox state and the actions. */
-export function AgentSetupView({ isInboxConnected, onManualSetup, onSkip }: AgentSetupViewProps) {
+function setupStatus(isInboxConnected: boolean, liveProgress?: AgentSetupLiveProgress): SetupStatus {
+  if (isInboxConnected) return { tone: 'done', text: 'Your Inbox is connected' };
+  if (!liveProgress) return { tone: 'waiting', text: 'Waiting for your Inbox to load' };
+  if (liveProgress.isInstallComplete) return { tone: 'waiting', text: 'Waiting for your app to load the Inbox' };
+
+  return { tone: 'connected', text: `${liveProgress.agentLabel ?? 'Your agent'} connected` };
+}
+
+function figureWorkflow(liveProgress?: AgentSetupLiveProgress): AgentSetupFigureWorkflow | undefined {
+  // The progress lists the workflows newest first. The preview shows the first one the agent created.
+  const first = liveProgress?.workflows[liveProgress.workflows.length - 1];
+
+  if (!liveProgress || !first) return undefined;
+
+  const from = liveProgress.agentLabel ? ` FROM ${liveProgress.agentLabel.toUpperCase()}` : '';
+
+  return { ...first, caption: `1 OF ${liveProgress.workflows.length}${from}` };
+}
+
+/** The agent setup screen without its data: the container below gives it the progress and the actions. */
+export function AgentSetupView({ isInboxConnected, liveProgress, onManualSetup, onSkip }: AgentSetupViewProps) {
+  const agent = liveProgress?.agentLabel;
+
   return (
     <div className={cn('flex min-h-screen w-full self-stretch bg-[#fafafa]', INTER_FEATURES)}>
       <div className="relative z-10 flex min-w-0 flex-1 flex-col bg-white">
@@ -180,7 +235,7 @@ export function AgentSetupView({ isInboxConnected, onManualSetup, onSkip }: Agen
         <PanelEdge className="w-9 md:hidden xl:block" />
         <main className="relative flex w-full max-w-[776px] flex-col px-6 py-10 lg:pb-16 lg:pl-[88px] lg:pr-6 lg:pt-[112px]">
           <header className="flex flex-col gap-2">
-            <StatusLine isConnected={isInboxConnected} />
+            <StatusLine status={setupStatus(isInboxConnected, liveProgress)} />
             <div className="flex flex-col gap-1.5">
               <h1 className="text-2xl font-medium leading-8 tracking-[-0.02em] text-[#232529]">
                 Add notifications to your app
@@ -194,13 +249,35 @@ export function AgentSetupView({ isInboxConnected, onManualSetup, onSkip }: Agen
           <div className="mt-9 flex flex-col gap-6">
             <MethodSwitch onManualSetup={onManualSetup} />
             <ol className="flex w-full flex-col">
-              <Step number={1} title="Prompt your agent to install Novu" isActive>
-                <p className="-mt-2 text-[13px] font-medium leading-[1.6] text-[#99a0ae]">
-                  Paste it into any coding agent. It asks before it changes a file.
-                </p>
-                <AgentPromptCard />
-              </Step>
-              <Step number={2} title="Run your app and open the Inbox" isActive={false} isLast />
+              {liveProgress ? (
+                <Step
+                  number={1}
+                  title={`${agent ?? 'Your agent'} ${liveProgress.isInstallComplete ? 'installed' : 'is installing'} Novu`}
+                  description={`Stay in ${agent ?? 'your agent'}. Each step shows up here as it happens.`}
+                  isActive
+                >
+                  <AgentProgressCard rows={liveProgress.rows} workflows={liveProgress.workflows} />
+                </Step>
+              ) : (
+                <Step number={1} title="Prompt your agent to install Novu" isActive>
+                  <p className="-mt-2 text-[13px] font-medium leading-[1.6] text-[#99a0ae]">
+                    Paste it into any coding agent. It asks before it changes a file.
+                  </p>
+                  <AgentPromptCard />
+                </Step>
+              )}
+              <Step
+                number={2}
+                title="Run your app and open the Inbox"
+                description={
+                  liveProgress
+                    ? 'Start your dev server and open your app. Your first notification lands there.'
+                    : undefined
+                }
+                isActive={Boolean(liveProgress)}
+                isLast={!liveProgress}
+              />
+              {liveProgress ? <Step number={3} title="Send your first notification" isActive={false} isLast /> : null}
             </ol>
           </div>
 
@@ -209,10 +286,46 @@ export function AgentSetupView({ isInboxConnected, onManualSetup, onSkip }: Agen
       </div>
 
       <div className="sticky top-0 hidden h-screen w-[570px] shrink-0 pl-9 xl:block">
-        <AgentSetupFigure />
+        <AgentSetupFigure workflow={figureWorkflow(liveProgress)} />
       </div>
     </div>
   );
+}
+
+const STARTED_AT_STORAGE_KEY = 'novu-agent-setup-started-at';
+
+// When the user first opened the setup screen for this environment: the zero of the steps' times. It is kept so a
+// reload shows the same times.
+function useSetupStartedAt(environmentId: string | undefined): string | undefined {
+  return useMemo(() => {
+    if (!environmentId) return undefined;
+
+    const stored = loadFromStorage<string>(`${STARTED_AT_STORAGE_KEY}-${environmentId}`, 'startedAt');
+
+    if (stored) return stored;
+
+    const now = new Date().toISOString();
+    saveToStorage(`${STARTED_AT_STORAGE_KEY}-${environmentId}`, now, 'startedAt');
+
+    return now;
+  }, [environmentId]);
+}
+
+function useLiveProgress(): AgentSetupLiveProgress | undefined {
+  const { currentOrganization } = useAuth();
+  const { progress, workflows, environment } = useAgentSetupProgress();
+  const startedAt = useSetupStartedAt(environment?._id);
+
+  if (!progress || !isAgentConnected(progress)) return undefined;
+
+  const workspace = [currentOrganization?.name, environment?.name].filter(Boolean).join(' · ');
+
+  return {
+    agentLabel: loadChosenCodingAgent()?.label,
+    rows: buildAgentProgressRows(progress, { workspace: workspace || undefined, startedAt }),
+    workflows,
+    isInstallComplete: isAgentInstallComplete(progress),
+  };
 }
 
 /** The first screen of the Product notifications path: the prompt for the user's coding agent. */
@@ -220,6 +333,7 @@ export function AgentSetup({ onManualSetup }: AgentSetupProps) {
   const navigate = useNavigate();
   const telemetry = useTelemetry();
   const isInboxConnected = useIsInboxConnected();
+  const liveProgress = useLiveProgress();
   const { currentEnvironment, environments, switchEnvironment } = useEnvironment();
   const developmentEnvironment = environments?.find((environment) => environment.type === EnvironmentTypeEnum.DEV);
   const wasWaiting = useRef(false);
@@ -249,6 +363,11 @@ export function AgentSetup({ onManualSetup }: AgentSetupProps) {
   };
 
   return (
-    <AgentSetupView isInboxConnected={isInboxConnected === true} onManualSetup={onManualSetup} onSkip={handleSkip} />
+    <AgentSetupView
+      isInboxConnected={isInboxConnected === true}
+      liveProgress={liveProgress}
+      onManualSetup={onManualSetup}
+      onSkip={handleSkip}
+    />
   );
 }
