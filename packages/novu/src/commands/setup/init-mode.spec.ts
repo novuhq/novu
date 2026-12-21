@@ -4,16 +4,24 @@ import { resolveInitMode } from './init-mode';
 const base = { apiUrl: 'https://api.novu.co' };
 
 describe('novu init modes', () => {
-  it('creates an application when no mode is given, as before', () => {
-    expect(resolveInitMode({ ...base, secretKey: 'sk', template: 'chat-sdk' })).toEqual({ name: 'framework' });
+  it('signs an agent in when no mode is given', () => {
+    expect(resolveInitMode(base)).toEqual({ name: 'onboarding' });
+    expect(resolveInitMode({ ...base, region: 'us' })).toEqual({ name: 'onboarding' });
+  });
+
+  it('signs an agent in with --onboarding, and with the onboarding options alone', () => {
+    expect(resolveInitMode({ ...base, onboarding: true })).toEqual({ name: 'onboarding' });
+    expect(resolveInitMode({ ...base, region: 'eu' }, { region: true })).toEqual({ name: 'onboarding' });
+    expect(resolveInitMode({ ...base, dashboardUrl: 'http://localhost:4201' })).toEqual({ name: 'onboarding' });
   });
 
   it('creates an application with --framework', () => {
     expect(resolveInitMode({ ...base, framework: true })).toEqual({ name: 'framework' });
   });
 
-  it('signs an agent in with --onboarding', () => {
-    expect(resolveInitMode({ ...base, onboarding: true })).toEqual({ name: 'onboarding' });
+  it('creates an application for --secret-key or --template without a mode, as older commands expect', () => {
+    expect(resolveInitMode({ ...base, secretKey: 'sk' })).toEqual({ name: 'framework' });
+    expect(resolveInitMode({ ...base, template: 'chat-sdk' })).toEqual({ name: 'framework' });
   });
 
   it('refuses both modes together', () => {
@@ -30,14 +38,10 @@ describe('novu init modes', () => {
 
   it('refuses the onboarding options when it creates an application', () => {
     expect(resolveInitMode({ ...base, secretKey: 'sk', region: 'eu' }, { region: true })).toEqual({
-      error: expect.stringContaining('--region can only be used with --onboarding'),
+      error: expect.stringContaining('--region cannot be used when creating an application'),
     });
-    expect(resolveInitMode({ ...base, dashboardUrl: 'http://localhost:4201' })).toEqual({
-      error: expect.stringContaining('--dashboard-url can only be used with --onboarding'),
+    expect(resolveInitMode({ ...base, framework: true, dashboardUrl: 'http://localhost:4201' })).toEqual({
+      error: expect.stringContaining('--dashboard-url cannot be used when creating an application'),
     });
-  });
-
-  it('accepts the default region when it creates an application', () => {
-    expect(resolveInitMode({ ...base, region: 'us' })).toEqual({ name: 'framework' });
   });
 });
