@@ -396,11 +396,11 @@ function workflowPathOf(
 function ResourceCardBody({
   event,
   environments,
-  onFilter,
+  onViewHistory,
 }: {
   event: IAuditEventSummary;
   environments: IEnvironment[];
-  onFilter: FilterHandler;
+  onViewHistory: (resourceId: string) => void;
 }) {
   const { resource } = event;
   const { data: summary, isPending, isFetching, error, refetch } = useFetchAuditResourceSummary(resource.id);
@@ -441,7 +441,7 @@ function ResourceCardBody({
       />
       <CardRows rows={rows} />
       <CardActions>
-        <CardButton icon={RiHistoryLine} label="View history" onClick={() => onFilter({ resourceId: historyId })} />
+        <CardButton icon={RiHistoryLine} label="View history" onClick={() => onViewHistory(historyId)} />
         {workflowPath && <OpenLink to={workflowPath} label="Open workflow" />}
       </CardActions>
     </>
@@ -464,17 +464,18 @@ function SummaryLoadError({ onRetry }: { onRetry: () => void }) {
 export function AuditResourceHoverCard({
   event,
   environments,
-  onFilter,
+  onViewHistory,
   children,
 }: {
   event: IAuditEventSummary;
   environments: IEnvironment[];
-  onFilter: FilterHandler;
+  /** "View history": the resource's whole history, in place of the filters. */
+  onViewHistory: (resourceId: string) => void;
   children: ReactNode;
 }) {
   return (
     <AuditHoverCard trigger={children}>
-      <ResourceCardBody event={event} environments={environments} onFilter={onFilter} />
+      <ResourceCardBody event={event} environments={environments} onViewHistory={onViewHistory} />
     </AuditHoverCard>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { environmentQueryOf, repairAuditLogLink } from './use-audit-logs-url-state';
+import { environmentQueryOf, repairAuditLogLink, showResourceHistoryIn } from './use-audit-logs-url-state';
 
 function repaired(search: string) {
   const repair = repairAuditLogLink(new URLSearchParams(search));
@@ -69,5 +69,25 @@ describe('audit log Environment filter asked for', () => {
       organizationWide: true,
     });
     expect(environmentQueryOf(['organization'])).toEqual({ organizationWide: true });
+  });
+});
+
+describe('audit log resource history', () => {
+  it('shows only the resource over the longest range, keeping the page size and the open event', () => {
+    const params = new URLSearchParams(
+      'events=workflow.updated&actor=id:user-1&sources=api&ip=74.&environment=env-prod,organization&range=24h&cursor=c&limit=20&eventId=e1'
+    );
+
+    showResourceHistoryIn(params, 'payment-failed');
+
+    expect(decodeURIComponent(params.toString())).toBe('limit=20&eventId=e1&resourceId=payment-failed&range=12m');
+  });
+
+  it('replaces a custom range too', () => {
+    const params = new URLSearchParams('range=custom&from=2026-11-01T00:00:00.000Z&to=2026-12-01T00:00:00.000Z');
+
+    showResourceHistoryIn(params, 'wf-1');
+
+    expect(params.toString()).toBe('resourceId=wf-1&range=12m');
   });
 });
