@@ -11,6 +11,7 @@ import { Client, NovuHandler, NovuRequestHandler } from '@novu/framework/nest';
 import { EnvironmentTypeEnum } from '@novu/shared';
 import type { Request, Response } from 'express';
 import { getBridgeSecretKeysCacheKey } from './bridge-secret-keys-cache';
+import { hasValidBridgeSignature } from './bridge-signature';
 import { ConstructFrameworkWorkflow, ConstructFrameworkWorkflowCommand } from './usecases/construct-framework-workflow';
 
 /*
@@ -45,30 +46,6 @@ export class NovuBridgeClient {
       });
 
       return;
-    }
-
-    const workflows: Workflow[] = [];
-
-    /*
-     * Only construct a workflow when dealing with a POST request to the Novu-managed Bridge endpoint.
-     * Non-POST requests don't have a `workflowId` query parameter, so we can't construct a workflow.
-     * Those non-POST requests are handled for the purpose of returning a successful health-check.
-     */
-    if (shouldConstructBridgeWorkflow(req)) {
-      const programmaticallyConstructedWorkflow = await this.constructFrameworkWorkflow.execute(
-        ConstructFrameworkWorkflowCommand.create({
-          environmentId,
-          workflowId: req.query.workflowId as string,
-          layoutId: req.query.layoutId as string,
-          controlValues: req.body?.controls ?? {},
-          action: req.query.action as PostActionEnum,
-          skipLayoutRendering: req.query.skipLayoutRendering === 'true',
-          jobId: req.query.jobId ? (req.query.jobId as string) : undefined,
-          environmentType: req.query.environmentType as EnvironmentTypeEnum | undefined,
-        })
-      );
-
-      workflows.push(programmaticallyConstructedWorkflow);
     }
 
     const cacheKey = getBridgeSecretKeysCacheKey(environmentId);
@@ -127,6 +104,34 @@ export class NovuBridgeClient {
       });
 
       return;
+    }
+
+    const workflows: Workflow[] = [];
+
+    /*
+     * Only construct a workflow when dealing with a POST request to the Novu-managed Bridge endpoint.
+     * Non-POST requests don't have a `workflowId` query parameter, so we can't construct a workflow.
+     * Those non-POST requests are handled for the purpose of returning a successful health-check.
+     *
+     * The signature is checked before any workflow is loaded, so an unsigned request cannot read the
+     * environment's workflows or tell which ones exist. Without a valid signature no workflow is built
+     * and the framework handler below rejects the request with its usual authentication error.
+     */
+    if (shouldConstructBridgeWorkflow(req) && hasValidBridgeSignature(req, secretKeys)) {
+      const programmaticallyConstructedWorkflow = await this.constructFrameworkWorkflow.execute(
+        ConstructFrameworkWorkflowCommand.create({
+          environmentId,
+          workflowId: req.query.workflowId as string,
+          layoutId: req.query.layoutId as string,
+          controlValues: req.body?.controls ?? {},
+          action: req.query.action as PostActionEnum,
+          skipLayoutRendering: req.query.skipLayoutRendering === 'true',
+          jobId: req.query.jobId ? (req.query.jobId as string) : undefined,
+          environmentType: req.query.environmentType as EnvironmentTypeEnum | undefined,
+        })
+      );
+
+      workflows.push(programmaticallyConstructedWorkflow);
     }
 
     const novuRequestHandler = new NovuRequestHandler({

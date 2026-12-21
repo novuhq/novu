@@ -127,6 +127,25 @@ function getControlSchema(staticStep: NotificationStepEntity): JSONSchemaEntity 
   return controls.schema;
 }
 
+/**
+ * Give every step the request's control values without changing the stored workflow. With the
+ * cache on, `getWorkflow` returns the object shared by every request on this pod, so writing to
+ * its steps would leak one request's controls into another that is running at the same time.
+ */
+export function withRequestControlValues(
+  workflow: NotificationTemplateEntity,
+  controlValues: Record<string, unknown> | undefined
+): NotificationTemplateEntity {
+  if (!controlValues) {
+    return workflow;
+  }
+
+  return {
+    ...workflow,
+    steps: workflow.steps.map((step) => ({ ...step, controlVariables: controlValues })),
+  };
+}
+
 @Injectable()
 export class ConstructFrameworkWorkflow {
   constructor(
@@ -161,13 +180,8 @@ export class ConstructFrameworkWorkflow {
     const shouldUseCache =
       command.action === PostActionEnum.EXECUTE && command.environmentType !== EnvironmentTypeEnum.DEV;
 
-    const dbWorkflow = await this.getWorkflow(command.environmentId, command.workflowId, shouldUseCache);
-
-    if (command.controlValues) {
-      for (const step of dbWorkflow.steps) {
-        step.controlVariables = command.controlValues;
-      }
-    }
+    const storedWorkflow = await this.getWorkflow(command.environmentId, command.workflowId, shouldUseCache);
+    const dbWorkflow = withRequestControlValues(storedWorkflow, command.controlValues);
 
     const organization = await this.getOrganization(dbWorkflow._organizationId, shouldUseCache, command.environmentId);
 
