@@ -1,8 +1,15 @@
+import { realpathSync } from 'node:fs';
+import path from 'node:path';
 import type { NextConfig } from 'next';
-
 import { HOST_IDS } from './src/lib/host-ids';
 import { noindexPaths, SITE_ORIGIN } from './src/lib/seo';
 
+// With pnpm's global virtual store, packages live outside the repo, where Turbopack doesn't look by default.
+const REPO_ROOT = path.resolve(process.cwd(), '../..');
+const NEXT_DIR = realpathSync(path.join(process.cwd(), 'node_modules/next'));
+const GLOBAL_STORE = NEXT_DIR.startsWith(REPO_ROOT + path.sep)
+  ? undefined
+  : NEXT_DIR.slice(0, NEXT_DIR.lastIndexOf(`${path.sep}links${path.sep}`) + `${path.sep}links`.length);
 const novuApiUrl = (process.env.NEXT_PUBLIC_NOVU_API_URL || 'https://api.novu.co').replace(/\/$/, '');
 
 /** Where language models find what this site has for them (`/llms.txt`). */
@@ -49,6 +56,7 @@ const nextConfig: NextConfig = {
     // after `globals.css` changed (Next 16.3.8): the people page shipped without its colours and faces. Builds
     // start cold instead.
     turbopackFileSystemCacheForBuild: false,
+    ...(GLOBAL_STORE && { turbopackAdditionalRoots: { pnpmStore: { path: GLOBAL_STORE } } }),
   },
   // The website's old addresses, from when it was gethuman.md.
   async redirects() {

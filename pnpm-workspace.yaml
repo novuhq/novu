@@ -34,6 +34,36 @@ packageExtensions:
   debug:
     dependencies:
       supports-color: ^8.1.1
+  '@uiw/codemirror-extensions-langs':
+    dependencies:
+      '@codemirror/language': ^6.11.1
+  '@tiptap/core@2':
+    dependencies:
+      prosemirror-model: ^1.23.0
+  '@nextjournal/lang-clojure':
+    dependencies:
+      '@lezer/highlight': ^1.2.1
+  '@nextjournal/lezer-clojure':
+    dependencies:
+      '@lezer/common': ^1.2.0
+  codemirror-lang-mermaid:
+    dependencies:
+      '@lezer/common': ^1.2.0
+  react-qr-code: &react-types
+    peerDependencies:
+      '@types/react': '*'
+      '@types/react-dom': '*'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+  next: *react-types
+  lucide-react: *react-types
+  framer-motion: *react-types
+  '@clerk/nextjs': *react-types
+  '@clerk/react': *react-types
+  '@clerk/shared': *react-types
 
 # Settings migrated from package.json#pnpm (pnpm v11 no longer reads the `pnpm` field).
 overrides:

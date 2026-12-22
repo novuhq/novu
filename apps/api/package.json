@@ -22,7 +22,7 @@
     "start:test": "cross-env NODE_ENV=test nest start",
     "start:debug": "nest start --debug --watch --inspect",
     "start:prod": "node dist/main.js",
-    "build:metadata": "cross-env ts-node scripts/generate-metadata.ts",
+    "build:metadata": "cross-env NODE_OPTIONS= ts-node scripts/generate-metadata.ts",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
     "check": "biome check .",
