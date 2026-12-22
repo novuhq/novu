@@ -166,8 +166,8 @@ export class GetAgentSetupProgress {
         _subscriberId: target._subscriberId,
         channel: ChannelTypeEnum.IN_APP,
         status: 'sent',
-        // The repository makes this an exact match, as it does for the Inbox itself.
-        ...(target.contextKeys ? { contextKeys: target.contextKeys } : {}),
+        // The Inbox's own match: no context also matches a message from before messages had context keys.
+        ...(target.contextKeys ? this.messageRepository.buildContextExactMatchQuery(target.contextKeys) : {}),
       },
       'createdAt templateIdentifier subject content',
       { limit: 1, sort: { createdAt: 1 } }

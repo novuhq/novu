@@ -40,7 +40,11 @@ describe('GetAgentSetupProgress', () => {
         ),
     };
     const firstMessage = data.firstMessage ?? (data.firstMessageAt ? { createdAt: data.firstMessageAt } : undefined);
-    const messageRepository = { find: sinon.stub().resolves(firstMessage ? [firstMessage] : []) };
+    const messageRepository = {
+      find: sinon.stub().resolves(firstMessage ? [firstMessage] : []),
+      // Stands in for the repository's exact match, which is what the Inbox uses.
+      buildContextExactMatchQuery: sinon.stub().callsFake((contextKeys: string[]) => ({ exactMatchFor: contextKeys })),
+    };
     const subscriberRepository = {
       find: sinon
         .stub()
@@ -202,7 +206,7 @@ describe('GetAgentSetupProgress', () => {
     const progress = await usecase.execute(command);
 
     expect(messageRepository.find.firstCall.args[0]._subscriberId).to.equal('newest-internal');
-    expect(messageRepository.find.firstCall.args[0]).to.not.have.property('contextKeys');
+    sinon.assert.notCalled(messageRepository.buildContextExactMatchQuery);
     expect(progress.firstNotification?.deliveredAt).to.equal('2026-12-20T09:20:00.000Z');
   });
 
@@ -238,17 +242,18 @@ describe('GetAgentSetupProgress', () => {
     const progress = await usecase.execute(command);
 
     expect(progress.inbox).to.deep.equal({ subscriberId: 'user-42', context: { tenant: 'acme' } });
-    expect(messageRepository.find.firstCall.args[0].contextKeys).to.deep.equal(['tenant:acme']);
+    expect(messageRepository.find.firstCall.args[0].exactMatchFor).to.deep.equal(['tenant:acme']);
+    expect(messageRepository.find.firstCall.args[0]).to.not.have.property('contextKeys');
   });
 
-  it('counts only a notification without context for an Inbox that has none', async () => {
+  it("uses the Inbox's own match for an Inbox without context, so an older message without keys counts", async () => {
     const { usecase, messageRepository } = makeUsecase({
       firstConnection: { subscriberId: 'user-42', _subscriberId: 'sub-internal-1' },
     });
 
     await usecase.execute(command);
 
-    expect(messageRepository.find.firstCall.args[0].contextKeys).to.deep.equal([]);
+    expect(messageRepository.find.firstCall.args[0].exactMatchFor).to.deep.equal([]);
   });
 
   it("counts only a notification for the subscriber of the user's app, and returns what it says", async () => {
@@ -293,7 +298,7 @@ describe('GetAgentSetupProgress', () => {
       _subscriberId: 'sub-internal-1',
       channel: ChannelTypeEnum.IN_APP,
       status: 'sent',
-      contextKeys: [],
+      exactMatchFor: [],
     });
   });
 });
