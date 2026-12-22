@@ -261,10 +261,10 @@ export class SendMessageEmail extends SendMessageBase {
 
         ({ html, content, subject, senderName } = await this.compileEmailTemplateUsecase.execute(
           CompileEmailTemplateCommand.create({
+            ...payload,
             environmentId: command.environmentId,
             organizationId: command.organizationId,
             userId: command.userId,
-            ...payload,
             source: 'runtime',
           }),
           i18nInstance

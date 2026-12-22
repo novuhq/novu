@@ -520,12 +520,12 @@ export class WidgetsController {
 
     const result = await this.updatePreferencesUsecase.execute(
       UpdatePreferencesCommand.create({
+        ...channels,
         environmentId: subscriberSession._environmentId,
         organizationId: subscriberSession._organizationId,
         subscriberId: subscriberSession.subscriberId,
         level: PreferenceLevelEnum.GLOBAL,
         includeInactiveChannels: false,
-        ...channels,
       })
     );
 
