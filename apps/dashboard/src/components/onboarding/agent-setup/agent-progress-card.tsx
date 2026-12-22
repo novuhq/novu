@@ -223,7 +223,8 @@ export function AgentProgressCard({
               !isStalled && 'invisible'
             )}
           >
-            <OpenInAgentButton />
+            {/* The key changes when the agent reports again. The button is then made anew, so an open agent menu closes with the buttons it belongs to. The buttons stay in the layout and keep the footer's height. */}
+            <OpenInAgentButton key={isStalled ? 'stalled' : 'live'} />
             <CopyPromptButton />
           </div>
           <div className={cn('col-start-1 row-start-1', isStalled && 'invisible')}>
