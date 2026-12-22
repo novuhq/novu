@@ -601,8 +601,8 @@ class Mailin extends events.EventEmitter {
       );
 
       /*
-       * Full header dump when you need every raw header value beyond the
-       * structured IP-source view above.
+       * The headers the email came with, by name: their values carry the
+       * sender's and recipients' addresses and names, and the subject.
        */
       logger.info(
         {
@@ -611,7 +611,7 @@ class Mailin extends events.EventEmitter {
           remoteAddress: connection.remoteAddress,
           clientHostname: connection.clientHostname,
           envelopeFrom: connection.envelope?.mailFrom?.address,
-          headers: parsedEmail.headers,
+          headerNames: Object.keys(parsedEmail.headers),
         },
         `${connection.id} Inbound mail header dump`
       );

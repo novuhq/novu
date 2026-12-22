@@ -1,4 +1,4 @@
-import { RiArrowDownSLine, RiArrowLeftSLine, RiArrowRightSLine, RiHistoryLine } from 'react-icons/ri';
+import { RiArrowDownSLine, RiArrowLeftSLine, RiArrowRightSLine } from 'react-icons/ri';
 import { Button } from '@/components/primitives/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/primitives/select';
 import { cn } from '@/utils/ui';
@@ -17,7 +17,7 @@ type AuditLogsPaginationProps = {
   onPageSizeChange: (pageSize: number) => void;
 };
 
-/** The bar under the audit log: how long events are kept, the previous/next pages, and the page size. */
+/** The bar under the audit log: the previous/next pages, and the page size. */
 export function AuditLogsPagination({
   pageSize,
   pageSizeOptions,
@@ -29,13 +29,8 @@ export function AuditLogsPagination({
 }: AuditLogsPaginationProps) {
   return (
     <div className="flex h-8 shrink-0 items-center">
-      {/* The padding sits inside the third, so the previous/next group stays centered. */}
-      <div className="flex min-w-0 flex-1">
-        <p className="text-label-xs text-text-soft flex items-center gap-1 px-2">
-          <RiHistoryLine className="text-icon-soft size-4 shrink-0" />
-          Events are kept for 12 months
-        </p>
-      </div>
+      {/* An empty third, so the previous/next group stays centered. The docs say how long events are kept. */}
+      <div className="flex min-w-0 flex-1" />
       <div className="flex flex-1 justify-center">
         <div className="border-stroke-soft bg-bg-white flex h-8 overflow-hidden rounded-8 border">
           <Button

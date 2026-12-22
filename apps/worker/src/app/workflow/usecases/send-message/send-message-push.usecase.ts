@@ -81,6 +81,11 @@ export function isSubscriberError(errorMessage: string): boolean {
   return SUBSCRIBER_ERROR_PATTERNS.some((pattern) => errorMessage.includes(pattern));
 }
 
+/** A provider's error message without the device token APNs and Expo write into it. */
+export function maskDeviceToken(errorMessage: string, deviceToken: string | undefined): string {
+  return deviceToken ? errorMessage.split(deviceToken).join('[device token]') : errorMessage;
+}
+
 /** Safe for Axios / Node errors that may contain circular socket references. */
 export function serializePushProviderError(error: unknown): string {
   const serialized = safeJsonStringify(error);
@@ -326,7 +331,7 @@ export class SendMessagePush extends SendMessageBase {
           const logMethod = isSubscriberError(errorMessage) ? 'debug' : 'error';
           Logger[logMethod](
             { jobId: command.jobId },
-            `Error sending push notification for jobId ${command.jobId} ${errorMessage}`,
+            `Error sending push notification for jobId ${command.jobId} ${maskDeviceToken(errorMessage, deviceToken)}`,
             LOG_CONTEXT
           );
         }
@@ -580,7 +585,6 @@ export class SendMessagePush extends SendMessageBase {
     );
   }
 
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Existing provider orchestration is outside this change.
   private async sendMessage(
     command: SendMessageChannelCommand,
     message: MessageEntity,
@@ -597,7 +601,7 @@ export class SendMessagePush extends SendMessageBase {
 
     try {
       Logger.log(
-        { jobId: command.jobId, deviceToken, overrides, step },
+        { jobId: command.jobId, messageId: message._id, providerId: integration.providerId },
         `Sending push notification for jobId ${command.jobId}`,
         LOG_CONTEXT
       );
@@ -605,7 +609,7 @@ export class SendMessagePush extends SendMessageBase {
       const bridgeOutputs = command.bridgeData?.outputs;
 
       Logger.debug(
-        { jobId: command.jobId, deviceToken, overrides, step },
+        { jobId: command.jobId, messageId: message._id, providerId: integration.providerId },
         `Push handler obtained for jobId ${command.jobId}`,
         LOG_CONTEXT
       );
@@ -651,15 +655,16 @@ export class SendMessagePush extends SendMessageBase {
 
       return { success: true, error: undefined };
     } catch (e) {
+      const reason = maskDeviceToken(String(e?.message || e), deviceToken);
+
       Logger.log(
         {
           jobId: command.jobId,
-          errorContent: serializePushProviderError(e),
-          code: e?.code,
-          message: e?.message,
-          details: e?.details,
+          providerId: integration.providerId,
+          errorName: e?.name,
+          errorCode: e?.code,
         },
-        `Failed push delivery for jobId ${command.jobId} ${e.message || e.toString()}`,
+        `Failed push delivery for jobId ${command.jobId} ${reason}`,
         LOG_CONTEXT
       );
 

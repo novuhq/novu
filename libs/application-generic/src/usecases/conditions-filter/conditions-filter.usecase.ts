@@ -315,8 +315,8 @@ export class ConditionsFilter extends Filter {
   /**
    * Best-effort pino log for webhook filter diagnostics. Gated by the same flag
    * as step-condition evaluation execution details. Logs only the HTTP status and
-   * the field value used by the filter comparison — never the full response body,
-   * which may contain subscriber PII or credentials outside path-based redaction.
+   * the type of the field value used by the filter comparison — never the value or
+   * the response body, which may contain subscriber PII or credentials.
    */
   private async maybeLogWebhookFilterResponse(
     command: ConditionsFilterCommand,
@@ -340,7 +340,7 @@ export class ConditionsFilter extends Filter {
           statusCode: response.statusCode,
           statusMessage: response.statusMessage,
           field: child.field,
-          fieldValue: lodashGet(response.body, child.field),
+          fieldValueType: typeof lodashGet(response.body, child.field),
           jobId: command.job?._id,
           transactionId: command.job?.transactionId,
         },
