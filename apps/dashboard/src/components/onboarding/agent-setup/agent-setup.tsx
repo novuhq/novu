@@ -122,6 +122,7 @@ function Step({
   number,
   title,
   description,
+  reservedDescription,
   isActive,
   isLast = false,
   children,
@@ -129,6 +130,11 @@ function Step({
   number: number;
   title: string;
   description?: string;
+  /**
+   * The description this step shows in its other state. It is laid out unseen under the description, so the step
+   * is as tall as the longer of the two at every width and nothing below it moves when the state changes.
+   */
+  reservedDescription?: string;
   isActive: boolean;
   isLast?: boolean;
   children?: ReactNode;
@@ -160,7 +166,16 @@ function Step({
           >
             {title}
           </h2>
-          {description ? <p className="text-[13px] leading-5 text-[#99a0ae]">{description}</p> : null}
+          {description ? (
+            <div className="grid text-[13px] leading-5 text-[#99a0ae]">
+              <p className="col-start-1 row-start-1">{description}</p>
+              {reservedDescription ? (
+                <p aria-hidden className="invisible col-start-1 row-start-1">
+                  {reservedDescription}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
         {children}
       </div>
@@ -235,6 +250,8 @@ function figureWorkflow(liveProgress?: AgentSetupLiveProgress): AgentSetupFigure
 export function AgentSetupView({ isInboxConnected, liveProgress, onManualSetup, onSkip }: AgentSetupViewProps) {
   const agent = liveProgress?.agentLabel;
   const isStalled = liveProgress?.isStalled ?? false;
+  const liveDescription = `Stay in ${agent ?? 'your agent'}. Each step shows up here as it happens.`;
+  const stalledDescription = `It may be waiting for your OK in ${agent ?? 'your agent'}. Check there, or copy the prompt again.`;
 
   return (
     <div className={cn('flex min-h-screen w-full self-stretch bg-[#fafafa]', INTER_FEATURES)}>
@@ -265,11 +282,8 @@ export function AgentSetupView({ isInboxConnected, liveProgress, onManualSetup, 
                       ? `${agent ?? 'Your agent'} has gone quiet`
                       : `${agent ?? 'Your agent'} ${liveProgress.isInstallComplete ? 'installed' : 'is installing'} Novu`
                   }
-                  description={
-                    isStalled
-                      ? `It may be waiting for your OK in ${agent ?? 'your agent'}. Check there, or copy the prompt again.`
-                      : `Stay in ${agent ?? 'your agent'}. Each step shows up here as it happens.`
-                  }
+                  description={isStalled ? stalledDescription : liveDescription}
+                  reservedDescription={isStalled ? liveDescription : stalledDescription}
                   isActive
                 >
                   <AgentProgressCard

@@ -212,16 +212,24 @@ export function AgentProgressCard({
           <ProgressRow key={row.id} row={row} workflows={workflows} />
         ))}
       </ol>
-      <div className="flex h-10 w-full items-center justify-between px-px">
+      {/* On a narrow screen the buttons wrap under the docs link. Both sets of buttons are laid out and one is
+          unseen, so the footer is as tall as the taller set and the card does not move when the agent stalls. */}
+      <div className="flex min-h-10 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 px-px py-1">
         <DocsLink />
-        {isStalled ? (
-          <div className="flex items-center gap-1.5">
+        <div className="ml-auto grid min-w-0 items-center justify-items-end">
+          <div
+            className={cn(
+              'col-start-1 row-start-1 flex min-w-0 flex-wrap items-center justify-end gap-1.5',
+              !isStalled && 'invisible'
+            )}
+          >
             <OpenInAgentButton />
             <CopyPromptButton />
           </div>
-        ) : (
-          <CopyPromptButton variant="stroke" />
-        )}
+          <div className={cn('col-start-1 row-start-1', isStalled && 'invisible')}>
+            <CopyPromptButton variant="stroke" />
+          </div>
+        </div>
       </div>
     </div>
   );
