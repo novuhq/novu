@@ -273,6 +273,48 @@ describe('Job expiry #novu-v2', () => {
     await expectFinalStatusesInClickHouse(finishedJobs);
   });
 
+  it('keeps a digest with backoff until its lookback window has passed, also past the date it was created with', async () => {
+    const template = await session.createTemplate({
+      steps: [
+        {
+          type: StepTypeEnum.DIGEST,
+          content: '',
+          metadata: {
+            unit: DigestUnitEnum.SECONDS,
+            amount: 1,
+            type: DigestTypeEnum.BACKOFF,
+            backoffUnit: DigestUnitEnum.MONTHS,
+            backoffAmount: 12,
+          },
+        },
+        { type: StepTypeEnum.IN_APP, content: 'Sent at once: nothing to look back at' },
+      ],
+    });
+
+    const transactionId = await trigger(template);
+    await waitForJob(transactionId, StepTypeEnum.IN_APP, JobStatusEnum.COMPLETED);
+
+    /*
+     * The run is over, but a trigger at any time in the next 12 months looks for this digest job to decide whether
+     * to digest. Created with about 207 days, the jobs are moved later, to the end of that window.
+     */
+    const heldJobs = await waitForJobs([transactionId], (jobs) => jobs.every((job) => msUntil(job) > 300 * DAY_MS));
+    expect(heldJobs.map((job) => `${job.type}:${job.status}`).sort()).to.eql([
+      'digest:skipped',
+      'in_app:completed',
+      'trigger:completed',
+    ]);
+    for (const job of heldJobs) {
+      expect(msUntil(job), `${job.type} job`).to.be.within(364 * DAY_MS, 367 * DAY_MS);
+    }
+
+    expect(await expireJobsAfter(300 * DAY_MS)).to.equal(0);
+
+    // Found by the lookback, so the second trigger is digested instead of sent at once.
+    const secondTransactionId = await trigger(template);
+    await waitForJob(secondTransactionId, StepTypeEnum.DIGEST, JobStatusEnum.COMPLETED);
+  });
+
   it('keeps a canceled digest owner until its timer fires, so the promoted follower still runs', async () => {
     const template = await digestWorkflow(12);
 

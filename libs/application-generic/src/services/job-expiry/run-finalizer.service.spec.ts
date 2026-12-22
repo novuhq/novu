@@ -57,6 +57,7 @@ function build({ configured = true, enabled = true } = {}) {
     find: vi.fn().mockResolvedValue([]),
     findBatch: vi.fn().mockImplementation(() => asyncRows([])),
     pullInExpiry: vi.fn().mockResolvedValue(1),
+    setExpiry: vi.fn().mockResolvedValue(1),
     extendRunExpiry: vi.fn().mockResolvedValue(1),
   };
   const stepRunV2Repository = {
@@ -294,7 +295,109 @@ describe('RunFinalizer', () => {
       await settle();
       await finalizer.flush();
 
-      expect(jobRepository.pullInExpiry.mock.calls[0][2]).toEqual(new Date('2026-12-31T09:00:00.000Z'));
+      expect(jobRepository.setExpiry.mock.calls).toEqual([
+        ['env-1', ['digest', 'email'], new Date('2026-12-31T09:00:00.000Z')],
+      ]);
+      expect(jobRepository.pullInExpiry).not.toHaveBeenCalled();
+    });
+
+    it('moves the date later when the lookback window ends after the date the run was created with', async () => {
+      const { finalizer, jobRepository } = build();
+      const digest = job({
+        _id: 'digest',
+        type: StepTypeEnum.DIGEST,
+        status: JobStatusEnum.SKIPPED,
+        createdAt: '2026-12-01T09:00:00.000Z',
+        digest: { backoffAmount: 12, backoffUnit: 'months' } as never,
+      });
+
+      await finalizer.finalizeRun({ ...RUN, jobs: [job({ _id: 'trigger', type: StepTypeEnum.TRIGGER }), digest] });
+      await settle();
+      await finalizer.flush();
+
+      const [, jobIds, expireAt] = jobRepository.setExpiry.mock.calls[0];
+      expect(jobIds).toEqual(['trigger', 'digest']);
+      expect(expireAt).toEqual(new Date('2027-12-01T09:00:00.000Z'));
+      // About 207 days: without the hold a trigger eight months later would no longer find this digest.
+      expect(expireAt.getTime()).toBeGreaterThan(new Date(FAR_DATE).getTime());
+      expect(jobRepository.pullInExpiry).not.toHaveBeenCalled();
+    });
+
+    it('uses the final date when the lookback window ends before it', async () => {
+      const { finalizer, jobRepository } = build();
+      const digest = job({
+        _id: 'digest',
+        type: StepTypeEnum.DIGEST,
+        createdAt: '2026-12-01T09:00:00.000Z',
+        digest: { backoffAmount: 5, backoffUnit: 'minutes' } as never,
+      });
+
+      await finalizer.finalizeRun({ ...RUN, jobs: [digest] });
+      await settle();
+      await finalizer.flush();
+
+      expect(jobRepository.setExpiry).not.toHaveBeenCalled();
+      const [, jobIds, expireAt] = jobRepository.pullInExpiry.mock.calls[0];
+      expect(jobIds).toEqual(['digest']);
+      expect(expireAt.getTime()).toBeGreaterThanOrEqual(NOW + JOB_EXPIRY_KEEP_MS);
+      expect(expireAt.getTime()).toBeLessThan(NOW + JOB_EXPIRY_KEEP_MS + JOB_EXPIRY_JITTER_MS);
+    });
+
+    it('confirms a finished unsnooze job when the jobs of its run are already deleted', async () => {
+      const { finalizer, jobRepository, stepRunV2Repository } = build();
+      // What the worker reads after an unsnooze job ran for a notification older than its run's jobs.
+      jobRepository.find.mockResolvedValue([
+        job({ _id: 'unsnooze', type: StepTypeEnum.IN_APP, delay: 60_000, payload: { unsnooze: true } }),
+      ]);
+
+      await finalizer.finalizeRun(RUN);
+      await finalizer.flush();
+
+      const rows = stepRunV2Repository.insertManyAndWait.mock.calls[0][0];
+      expect(rows.map((row: { step_run_id: string; status: string }) => [row.step_run_id, row.status])).toEqual([
+        ['unsnooze', 'completed'],
+      ]);
+      expect(jobRepository.pullInExpiry).not.toHaveBeenCalled();
+      expect(jobRepository.setExpiry).not.toHaveBeenCalled();
+    });
+
+    it('confirms a finished unsnooze job while its run is still going, and nothing of the run', async () => {
+      const { finalizer, jobRepository, stepRunV2Repository } = build();
+
+      await finalizer.finalizeRun({
+        ...RUN,
+        jobs: [
+          job({ _id: 'in-app', type: StepTypeEnum.IN_APP }),
+          job({ _id: 'delay', type: StepTypeEnum.DELAY, status: JobStatusEnum.DELAYED }),
+          job({ _id: 'unsnooze', type: StepTypeEnum.IN_APP, delay: 60_000, payload: { unsnooze: true } }),
+        ],
+      });
+      await finalizer.flush();
+
+      const rows = stepRunV2Repository.insertManyAndWait.mock.calls[0][0];
+      expect(rows.map((row: { step_run_id: string }) => row.step_run_id)).toEqual(['unsnooze']);
+      expect(jobRepository.pullInExpiry).not.toHaveBeenCalled();
+    });
+
+    it('writes nothing for a run that is not over and has no finished unsnooze job', async () => {
+      const { finalizer, stepRunV2Repository } = build();
+
+      await finalizer.finalizeRun({
+        ...RUN,
+        jobs: [
+          job({ _id: 'delay', type: StepTypeEnum.DELAY, status: JobStatusEnum.DELAYED }),
+          job({
+            _id: 'unsnooze',
+            type: StepTypeEnum.IN_APP,
+            status: JobStatusEnum.DELAYED,
+            delay: 60_000,
+            payload: { unsnooze: true },
+          }),
+        ],
+      });
+      await finalizer.flush();
+
+      expect(stepRunV2Repository.insertManyAndWait).not.toHaveBeenCalled();
     });
   });
 
@@ -459,13 +562,13 @@ describe('RunFinalizer', () => {
       expect(jobRepository.extendRunExpiry).not.toHaveBeenCalled();
     });
 
-    it('never throws', async () => {
+    it('rejects when the date cannot be moved, so the caller does not queue the wait', async () => {
       const { finalizer, jobRepository, logger } = build();
       jobRepository.extendRunExpiry.mockRejectedValue(new Error('Mongo is down'));
 
-      await expect(
-        finalizer.holdRunUntil(job({ expireAt: new Date(NOW).toISOString() }), waitUntil)
-      ).resolves.toBeUndefined();
+      await expect(finalizer.holdRunUntil(job({ expireAt: new Date(NOW).toISOString() }), waitUntil)).rejects.toThrow(
+        'Mongo is down'
+      );
       expect(logger.error).toHaveBeenCalledTimes(1);
     });
   });

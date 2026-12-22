@@ -56,8 +56,13 @@ type FinishedRun = {
   rows: StepRunV2Row[];
   /** The jobs whose date is later than the final one. Empty for a workflow that cannot wait. */
   pullInJobIds: string[];
-  /** A digest with backoff keeps the jobs at least until then. */
+  /**
+   * A digest with backoff keeps the run's jobs at least until then: a later trigger looks back for them. When that
+   * is after the final date, `heldJobIds` get this date instead, even where it is later than the one they have.
+   */
   holdUntil?: number;
+  /** Every dated job of the run's chain, for `holdUntil`. */
+  heldJobIds?: string[];
 };
 
 /**
@@ -71,7 +76,8 @@ type FinishedRun = {
  *
  * Nothing here can delete a job early: a date is only ever moved earlier for a run that is over, and when the
  * final write fails, the process stops, or the batch is full, the jobs keep the date they were created with.
- * Callers never wait for ClickHouse, and no method throws.
+ * Callers never wait for ClickHouse. `finalizeRun` never throws; `holdRunUntil` does when its write fails, because
+ * the wait it protects must not start without it.
  */
 @Injectable()
 export class RunFinalizer implements BeforeApplicationShutdown {
@@ -120,6 +126,8 @@ export class RunFinalizer implements BeforeApplicationShutdown {
 
       const now = Date.now();
       if (!isRunOver(jobs, { now, firedJobId })) {
+        this.confirmFinishedUnsnoozeJobs(run.environmentId, jobs);
+
         return;
       }
 
@@ -139,6 +147,10 @@ export class RunFinalizer implements BeforeApplicationShutdown {
    * For a job that starts waiting until `waitUntil`: when the date its run was created with is too early for that
    * wait, the run's jobs get a later one. Expected for a step moved to the subscriber's schedule in a workflow
    * without delay or digest steps; for a delay or digest it means the wait is longer than the date allows for.
+   *
+   * Throws when the date cannot be moved. The caller has not queued the wait yet, and must not: with the old date
+   * Mongo could delete the run's jobs before the wait ends. Its own job then fails and is retried, like for the
+   * `waitUntil` write just before.
    */
   async holdRunUntil(
     job: Pick<JobEntity, '_id' | '_environmentId' | '_notificationId' | 'type' | 'expireAt'>,
@@ -164,6 +176,8 @@ export class RunFinalizer implements BeforeApplicationShutdown {
         { err: error, nv: { jobId: job._id, stepType: job.type, expireAt: job.expireAt, waitUntil } },
         'Failed to move the delete date of a workflow run for a job that waits past it'
       );
+
+      throw error;
     }
   }
 
@@ -209,7 +223,27 @@ export class RunFinalizer implements BeforeApplicationShutdown {
       rows: finishedJobs.map((job) => mapJobToStepRunV2(job as JobEntity)),
       pullInJobIds: chainJobs.filter((job) => needsPullIn(job, now)).map((job) => String(job._id)),
       holdUntil: computeBackoffHoldUntil(chainJobs),
+      heldJobIds: chainJobs.filter((job) => job.expireAt).map((job) => String(job._id)),
     };
+  }
+
+  /**
+   * An unsnooze job has a date of its own, so its final status is confirmed without its run's chain: the chain can
+   * still be going when the unsnooze job expires, or be deleted already when it fires. No date is moved.
+   */
+  private confirmFinishedUnsnoozeJobs(environmentId: string, jobs: FinalStageJob[]): void {
+    const finishedUnsnoozeJobs = jobs.filter(
+      (job) => isUnsnoozeJob(job) && job.expireAt && isFinishedJobStatus(job.status)
+    );
+    if (finishedUnsnoozeJobs.length === 0) {
+      return;
+    }
+
+    this.add({
+      environmentId: String(environmentId),
+      rows: finishedUnsnoozeJobs.map((job) => mapJobToStepRunV2(job as JobEntity)),
+      pullInJobIds: [],
+    });
   }
 
   private add(run: FinishedRun): void {
@@ -265,28 +299,32 @@ export class RunFinalizer implements BeforeApplicationShutdown {
   /** One date for the batch, so its jobs are updated with one write per environment. */
   private async pullIn(runs: FinishedRun[]): Promise<void> {
     const batchExpireAt = computeExpireAt(Date.now()).getTime();
-    const groups = new Map<string, { environmentId: string; expireAt: number; jobIds: string[] }>();
+    const groups = new Map<string, { environmentId: string; expireAt: number; isHeld: boolean; jobIds: string[] }>();
 
     for (const run of runs) {
-      if (run.pullInJobIds.length === 0) {
+      // A lookback window that ends after the final date holds the run until then, also past the date it has now.
+      const isHeld = run.holdUntil !== undefined && run.holdUntil > batchExpireAt;
+      const jobIds = isHeld ? (run.heldJobIds ?? []) : run.pullInJobIds;
+      if (jobIds.length === 0) {
         continue;
       }
 
-      const expireAt = Math.max(batchExpireAt, run.holdUntil ?? 0);
-      const key = `${run.environmentId}:${expireAt}`;
-      const group = groups.get(key) ?? { environmentId: run.environmentId, expireAt, jobIds: [] };
-      group.jobIds.push(...run.pullInJobIds);
+      const expireAt = isHeld ? (run.holdUntil as number) : batchExpireAt;
+      const key = `${run.environmentId}:${expireAt}:${isHeld}`;
+      const group = groups.get(key) ?? { environmentId: run.environmentId, expireAt, isHeld, jobIds: [] };
+      group.jobIds.push(...jobIds);
       groups.set(key, group);
     }
 
-    for (const { environmentId, expireAt, jobIds } of groups.values()) {
+    for (const { environmentId, expireAt, isHeld, jobIds } of groups.values()) {
       for (let start = 0; start < jobIds.length; start += PULL_IN_CHUNK_SIZE) {
+        const chunk = jobIds.slice(start, start + PULL_IN_CHUNK_SIZE);
         try {
-          await this.jobRepository.pullInExpiry(
-            environmentId,
-            jobIds.slice(start, start + PULL_IN_CHUNK_SIZE),
-            new Date(expireAt)
-          );
+          if (isHeld) {
+            await this.jobRepository.setExpiry(environmentId, chunk, new Date(expireAt));
+          } else {
+            await this.jobRepository.pullInExpiry(environmentId, chunk, new Date(expireAt));
+          }
         } catch (error: unknown) {
           this.logger.error(
             { err: error, environmentId, jobCount: jobIds.length },

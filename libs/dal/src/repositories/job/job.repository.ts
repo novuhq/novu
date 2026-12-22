@@ -576,6 +576,29 @@ export class JobRepository extends BaseRepository<JobDBModel, JobEntity, Enforce
   }
 
   /**
+   * Sets the delete date of finished jobs to `expireAt`, whether that is earlier or later than the date they have.
+   * For a run whose digest with backoff must stay readable until its lookback window ends, which can be after the
+   * date the run was created with. Jobs without a date are left as they are, and so is `updatedAt`.
+   */
+  public async setExpiry(environmentId: string, jobIds: string[], expireAt: Date): Promise<number> {
+    if (jobIds.length === 0) {
+      return 0;
+    }
+
+    const { modified } = await this.update(
+      {
+        _environmentId: environmentId,
+        _id: { $in: jobIds },
+        expireAt: { $exists: true, $ne: expireAt.toISOString() },
+      },
+      { $set: { expireAt: expireAt.toISOString() } },
+      { timestamps: false }
+    );
+
+    return modified;
+  }
+
+  /**
    * Moves the delete date of a run's jobs back to `expireAt` where it is due earlier. For a job that starts waiting
    * past the date it was created with. Jobs without a date are left as they are.
    */
