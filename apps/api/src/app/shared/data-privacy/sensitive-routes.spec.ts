@@ -100,10 +100,13 @@ describe('Sensitive routes', function () {
 
     it('exempts only controllers that exist', () => {
       const repoRoot = path.resolve(__dirname, '../../../../../..');
-      // The Community checkout has no `.source`, so an Enterprise controller's entry is checked where it's checked out.
-      const enterpriseCheckedOut = existsSync(path.join(repoRoot, '.source'));
+      /*
+       * A Community clone keeps `.source` as an empty folder, so an Enterprise controller's entry is checked only where
+       * its package's source is checked out: `.source/<package>/src`.
+       */
+      const packageSourceCheckedOut = (file: string) => existsSync(path.join(repoRoot, ...file.split('/').slice(0, 3)));
       const files = Object.keys(EXEMPT_CONTROLLERS).filter(
-        (file) => enterpriseCheckedOut || !file.startsWith('.source/')
+        (file) => !file.startsWith('.source/') || packageSourceCheckedOut(file)
       );
 
       for (const file of files) {
