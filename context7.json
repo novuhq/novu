@@ -1,0 +1,23 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Novu",
+  "description": "Open-source notification infrastructure. Trigger workflows with the @novu/api SDK or REST API to send in-app, email, SMS, push, and chat notifications, and embed the <Inbox /> component for in-app notifications and subscriber preferences.",
+  "folders": [
+    "docs/platform",
+    "docs/api-reference",
+    "docs/framework",
+    "docs/guides",
+    "docs/community/self-hosting-novu"
+  ],
+  "excludeFolders": ["docs/api-reference/agents", "docs/guides/migration-to-new-dashboard"],
+  "excludeFiles": ["legacy-documentation.mdx"],
+  "rules": [
+    "Use @novu/api for server-side TypeScript and Node.js code. @novu/node is the legacy SDK.",
+    "Trigger a workflow with novu.trigger({ workflowId, to, payload }), where novu is new Novu({ secretKey }) from @novu/api.",
+    "Use the Novu secret key only in server-side code. Browser code uses the public applicationIdentifier.",
+    "Add in-app notifications with the <Inbox /> component from @novu/nextjs in Next.js or @novu/react in React. Use @novu/js for other frameworks. @novu/notification-center is the legacy package.",
+    "In production, sign the <Inbox /> in with subscriber tokens: pass tokenEndpoint, a backend route that creates the token with novu.subscribers.tokens.create. HMAC with subscriberHash is deprecated.",
+    "For the EU region, set serverURL to https://eu.api.novu.co in @novu/api. On <Inbox />, set backendUrl to https://eu.api.novu.co and socketUrl to wss://eu.socket.novu.co.",
+    "Identify notification recipients by subscriberId, a stable unique ID from your own system."
+  ]
+}
