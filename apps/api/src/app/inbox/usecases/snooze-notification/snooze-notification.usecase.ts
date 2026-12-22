@@ -10,11 +10,13 @@ import {
   AnalyticsService,
   CreateExecutionDetails,
   CreateExecutionDetailsCommand,
+  computeExpireAt,
   DeferReasonEnum,
   DetailEnum,
   FeatureFlagsService,
   getEffectiveJobPayload,
   PinoLogger,
+  RunFinalizer,
   StandardQueueService,
   StepRunV2Writer,
   toLeanStep,
@@ -69,9 +71,26 @@ export class SnoozeNotification {
     private stepRunV2Writer: StepRunV2Writer,
     private notificationTemplateRepository: NotificationTemplateRepository,
     private environmentRepository: EnvironmentRepository,
-    private featureFlagsService: FeatureFlagsService
+    private featureFlagsService: FeatureFlagsService,
+    private runFinalizer: RunFinalizer
   ) {
     this.logger.setContext(this.constructor.name);
+  }
+
+  /**
+   * Under IS_JOB_EXPIRY_ENABLED the unsnooze job is dated on its own, from when it fires: its run's other jobs
+   * are over and may expire long before that.
+   */
+  private async getUnsnoozeJobExpiry(
+    { _organizationId, _environmentId }: Pick<JobEntity, '_organizationId' | '_environmentId'>,
+    snoozeUntil: Date
+  ): Promise<{ expireAt?: string }> {
+    const isJobExpiryEnabled = await this.runFinalizer.isEnabled({
+      organizationId: _organizationId,
+      environmentId: _environmentId,
+    });
+
+    return isJobExpiryEnabled ? { expireAt: computeExpireAt(snoozeUntil.getTime()).toISOString() } : {};
   }
 
   public async execute(command: SnoozeNotificationCommand): Promise<InboxNotificationDto> {
@@ -247,11 +266,12 @@ export class SnoozeNotification {
         : null;
     const basePayload = getEffectiveJobPayload(originalJob, parentNotification) ?? {};
 
-    // A copied `expireAt` would let Mongo delete the unsnooze job before it fires.
-    const { expireAt: _expireAt, ...originalJobData } = originalJob as JobEntity & { expireAt?: unknown };
+    // A copied `expireAt` would let Mongo delete the unsnooze job before it fires. It gets a date of its own below.
+    const { expireAt: _expireAt, ...originalJobData } = originalJob;
 
     const newJobData = {
       ...originalJobData,
+      ...(await this.getUnsnoozeJobExpiry(originalJob, snoozeUntil)),
       transactionId: uuidv4(),
       /*
        * DELAYED (not PENDING): this job is enqueued directly below with a
@@ -337,6 +357,7 @@ export class SnoozeNotification {
       payload: { ...(parentNotification.payload ?? {}), unsnooze: true },
       ...(message._actorId ? { _actorId: message._actorId } : {}),
       ...(contextKeys ? { contextKeys } : {}),
+      ...(await this.getUnsnoozeJobExpiry(message, snoozeUntil)),
     });
   }
 

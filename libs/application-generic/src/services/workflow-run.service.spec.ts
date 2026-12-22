@@ -6,6 +6,8 @@ import { PinoLogger } from '../logging';
 import { TraceLogRepository } from './analytic-logs/trace-log';
 import { WorkflowRunStatusEnum } from './analytic-logs/types';
 import { FeatureFlagsService } from './feature-flags';
+import { FINAL_STAGE_JOB_PROJECTION } from './job-expiry/job-expiry';
+import { RunFinalizer } from './job-expiry/run-finalizer.service';
 import { type NotificationForTrace, WorkflowRunService } from './workflow-run.service';
 
 // ESM-only dependencies pulled in transitively (analytic-logs → p-queue, feature-flags → LaunchDarkly);
@@ -24,6 +26,7 @@ describe('WorkflowRunService', () => {
   let traceLogRepository: { createWorkflowRun: Mock };
   let featureFlagsService: { getFlag: Mock };
   let jobRepository: { find: Mock };
+  let runFinalizer: { isEnabled: Mock; finalizeRun: Mock };
   let logger: { setContext: Mock; debug: Mock; trace: Mock; error: Mock };
 
   const notificationId = 'notif-1';
@@ -65,6 +68,7 @@ describe('WorkflowRunService', () => {
       createWorkflowRun: vi.fn().mockResolvedValue(undefined),
     };
     jobRepository = { find: vi.fn().mockResolvedValue([]) };
+    runFinalizer = { isEnabled: vi.fn().mockResolvedValue(false), finalizeRun: vi.fn().mockResolvedValue(undefined) };
     featureFlagsService = {
       getFlag: vi.fn().mockImplementation(({ key }) => {
         if (key === FeatureFlagsKeysEnum.IS_WORKFLOW_RUN_TRACES_WRITE_ENABLED) {
@@ -91,6 +95,7 @@ describe('WorkflowRunService', () => {
         { provide: TraceLogRepository, useValue: traceLogRepository },
         { provide: FeatureFlagsService, useValue: featureFlagsService },
         { provide: PinoLogger, useValue: logger },
+        { provide: RunFinalizer, useValue: runFinalizer },
       ],
     }).compile();
 
@@ -366,5 +371,90 @@ describe('WorkflowRunService', () => {
         expect(jobRepository.find).toHaveBeenCalledTimes(1);
       }
     );
+  });
+
+  describe('final stage of a run (IS_JOB_EXPIRY_ENABLED)', () => {
+    const jobs = [
+      { _id: 'job-1', type: 'trigger', status: 'completed', expireAt: '2027-01-01T00:00:00.000Z' },
+      { _id: 'job-2', type: 'email', status: 'completed', expireAt: '2027-01-01T00:00:00.000Z' },
+    ];
+
+    const enableTransitionPath = (isEnabled: boolean) => {
+      featureFlagsService.getFlag.mockImplementation(({ key }) =>
+        Promise.resolve(isEnabled && key === FeatureFlagsKeysEnum.IS_DELIVERY_LIFECYCLE_TRANSITION_ENABLED)
+      );
+    };
+
+    const update = (overrides: Partial<Parameters<WorkflowRunService['updateDeliveryLifecycle']>[0]> = {}) =>
+      service.updateDeliveryLifecycle({
+        workflowStatus: WorkflowRunStatusEnum.COMPLETED,
+        notificationId,
+        environmentId,
+        organizationId,
+        _subscriberId: subscriberId,
+        notification,
+        workflow,
+        ...overrides,
+      });
+
+    beforeEach(() => {
+      runFinalizer.isEnabled.mockResolvedValue(true);
+      jobRepository.find.mockResolvedValue(jobs);
+    });
+
+    describe.each([
+      ['legacy', false],
+      ['transition', true],
+    ])('%s path', (_path, isTransitionPath) => {
+      beforeEach(() => enableTransitionPath(isTransitionPath));
+
+      it('hands a run that may have ended to its final stage, with the jobs it has just read', async () => {
+        await update();
+
+        expect(runFinalizer.isEnabled).toHaveBeenCalledWith({ organizationId, environmentId });
+        expect(jobRepository.find).toHaveBeenCalledTimes(1);
+        const [query, projection] = jobRepository.find.mock.calls[0];
+        expect(query).toMatchObject({ _notificationId: notificationId, _environmentId: environmentId });
+        expect(projection).toBe(`${FINAL_STAGE_JOB_PROJECTION} deliveryLifecycleState _mergedDigestId`);
+        expect(runFinalizer.finalizeRun).toHaveBeenCalledTimes(1);
+        expect(runFinalizer.finalizeRun).toHaveBeenCalledWith({ notificationId, environmentId, organizationId, jobs });
+      });
+
+      it('lets the final stage read the jobs itself when the read hit its limit', async () => {
+        jobRepository.find.mockResolvedValue(Array.from({ length: 100 }, (_, index) => ({ ...jobs[1], _id: index })));
+
+        await update();
+
+        expect(runFinalizer.finalizeRun).toHaveBeenCalledWith({
+          notificationId,
+          environmentId,
+          organizationId,
+          jobs: undefined,
+        });
+      });
+
+      it.each([
+        ['the run is still processing', { workflowStatus: WorkflowRunStatusEnum.PROCESSING }],
+        ['the update comes from an interaction after the run', { emitStatusTrace: false }],
+        ['the caller provides the status', { deliveryLifecycleStatus: DeliveryLifecycleStatusEnum.INTERACTED }],
+      ])('leaves the final stage alone when %s', async (_name, overrides) => {
+        await update(overrides);
+
+        expect(runFinalizer.isEnabled).not.toHaveBeenCalled();
+        expect(runFinalizer.finalizeRun).not.toHaveBeenCalled();
+        expect(jobRepository.find.mock.calls[0]?.[1]).not.toBe(
+          `${FINAL_STAGE_JOB_PROJECTION} deliveryLifecycleState _mergedDigestId`
+        );
+      });
+
+      it('reads the jobs as before, and finalizes nothing, when job expiry is off', async () => {
+        runFinalizer.isEnabled.mockResolvedValue(false);
+
+        await update();
+
+        expect(runFinalizer.finalizeRun).not.toHaveBeenCalled();
+        expect(jobRepository.find.mock.calls[0][1]).toEqual(expect.objectContaining({ _id: 1, status: 1 }));
+      });
+    });
   });
 });

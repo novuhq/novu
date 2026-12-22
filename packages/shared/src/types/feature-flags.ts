@@ -118,6 +118,13 @@ export enum FeatureFlagsKeysEnum {
    * with a provided status skip the jobs read. Default false.
    */
   IS_FINISHED_JOB_READS_DISABLED = 'IS_FINISHED_JOB_READS_DISABLED',
+  /**
+   * Gives new jobs an `expireAt`, so Mongo deletes them about 7 days after their workflow run is over. Needs
+   * ClickHouse, step_runs_v2 writes, IS_ACTIVITY_STEP_RUNS_V2_READ_ENABLED and IS_FINISHED_JOB_READS_DISABLED on for
+   * the same organizations, and the TTL index on `jobs.expireAt`. Turning it off stops dating new jobs; jobs that
+   * already have a date still expire. Default false.
+   */
+  IS_JOB_EXPIRY_ENABLED = 'IS_JOB_EXPIRY_ENABLED',
   IS_WORKFLOW_RUN_TRACES_WRITE_ENABLED = 'IS_WORKFLOW_RUN_TRACES_WRITE_ENABLED',
   IS_DELIVERY_LIFECYCLE_TRANSITION_ENABLED = 'IS_DELIVERY_LIFECYCLE_TRANSITION_ENABLED',
   IS_EXECUTION_DETAILS_CLICKHOUSE_ONLY_ENABLED = 'IS_EXECUTION_DETAILS_CLICKHOUSE_ONLY_ENABLED',

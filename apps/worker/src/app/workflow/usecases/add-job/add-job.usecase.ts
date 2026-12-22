@@ -26,6 +26,7 @@ import {
   NormalizeVariablesCommand,
   PinoLogger,
   RedisThrottleService,
+  RunFinalizer,
   resolveThrottleGrouping,
   StandardQueueService,
   StepRunStatus,
@@ -138,7 +139,8 @@ export class AddJob {
     private contextRepository: ContextRepository,
     private environmentRepository: EnvironmentRepository,
     private environmentVariableRepository: EnvironmentVariableRepository,
-    private inMemoryLRUCacheService: InMemoryLRUCacheService
+    private inMemoryLRUCacheService: InMemoryLRUCacheService,
+    private runFinalizer: RunFinalizer
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -428,6 +430,11 @@ export class AddJob {
     }
 
     this.stepRunV2Writer.write(updatedJob);
+
+    if (delay > 0 && updatedJob.waitUntil) {
+      // A guard, compared in memory: the date a waiting run is created with already allows for the longest wait.
+      await this.runFinalizer.holdRunUntil(updatedJob, new Date(updatedJob.waitUntil));
+    }
 
     await this.queueJob({ job, delay, untilDate: bridgeDelayAmountDate, timezone: subscriber?.timezone });
 

@@ -9,6 +9,7 @@ import {
   isWebhookFilterSsrfBlockedError,
   Job,
   PinoLogger,
+  RunFinalizer,
   SqsService,
   StandardWorkerService,
   StepRunV2Writer,
@@ -48,7 +49,8 @@ export class StandardWorker extends StandardWorkerService {
     logger: PinoLogger,
     private featureFlagsService: FeatureFlagsService,
     private stepRunV2Writer: StepRunV2Writer,
-    private filterRunIfDone: FilterRunIfDone
+    private filterRunIfDone: FilterRunIfDone,
+    private runFinalizer: RunFinalizer
   ) {
     super(new BullMqService(workflowInMemoryProviderService), sqsService, logger);
 
@@ -243,6 +245,12 @@ export class StandardWorker extends StandardWorkerService {
       if (completedJob && this.runJob.isUnsnoozeJob(completedJob)) {
         await this.filterRunIfDone.execute({
           notificationId: completedJob._notificationId,
+          environmentId: minimalData.environmentId,
+          organizationId: minimalData.organizationId,
+        });
+        // Confirms the unsnooze job's final status in ClickHouse before its own delete date passes.
+        await this.runFinalizer.finalizeRun({
+          notificationId: String(completedJob._notificationId),
           environmentId: minimalData.environmentId,
           organizationId: minimalData.organizationId,
         });

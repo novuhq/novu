@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import {
   JobEntity,
   JobStatusEnum,
@@ -23,6 +23,8 @@ import { LogRepository } from '../../services/analytic-logs/log.repository';
 import { buildUsageKey, CacheService } from '../../services/cache';
 import { SensitiveFieldsReader } from '../../services/data-privacy/sensitive-fields-reader';
 import { FeatureFlagsService } from '../../services/feature-flags';
+import { computeCreationExpireAt } from '../../services/job-expiry/job-expiry';
+import { RunFinalizer } from '../../services/job-expiry/run-finalizer.service';
 import { type LeanNotificationStep, toLeanStep } from '../../services/step-template-hydration.service';
 import {
   serializeWorkflowRunTraceControls,
@@ -47,7 +49,8 @@ export class CreateNotificationJobs {
     private featureFlagsService: FeatureFlagsService,
     private cacheService: CacheService,
     private sensitiveFieldsReader: SensitiveFieldsReader,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    @Optional() private runFinalizer?: RunFinalizer
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -87,26 +90,36 @@ export class CreateNotificationJobs {
     // notification via `_notificationId`); job-step-dedup persists a lean step
     // (ids/filters/metadata + a `{ _id, type }` template stub) that the worker
     // rehydrates from the live workflow at execution time.
-    const [isPayloadDedupEnabled, isJobStepDedupEnabled, isOverridesDedupEnabled] = await Promise.all([
-      this.featureFlagsService.getFlag({
-        key: FeatureFlagsKeysEnum.IS_PAYLOAD_DEDUP_ENABLED,
-        organization: { _id: command.organizationId },
-        user: { _id: command.userId },
-        defaultValue: false,
-      }),
-      this.featureFlagsService.getFlag({
-        key: FeatureFlagsKeysEnum.IS_JOB_STEP_DEDUP_ENABLED,
-        organization: { _id: command.organizationId },
-        user: { _id: command.userId },
-        defaultValue: false,
-      }),
-      this.featureFlagsService.getFlag({
-        key: FeatureFlagsKeysEnum.IS_OVERRIDES_DEDUP_ENABLED,
-        organization: { _id: command.organizationId },
-        user: { _id: command.userId },
-        defaultValue: false,
-      }),
-    ]);
+    // Job expiry (also read in memory) gives every job of the run the same delete date, in the insert that
+    // follows: see computeCreationExpireAt. Off, or without ClickHouse, jobs carry no date and are never deleted.
+    const [isPayloadDedupEnabled, isJobStepDedupEnabled, isOverridesDedupEnabled, isJobExpiryEnabled] =
+      await Promise.all([
+        this.featureFlagsService.getFlag({
+          key: FeatureFlagsKeysEnum.IS_PAYLOAD_DEDUP_ENABLED,
+          organization: { _id: command.organizationId },
+          user: { _id: command.userId },
+          defaultValue: false,
+        }),
+        this.featureFlagsService.getFlag({
+          key: FeatureFlagsKeysEnum.IS_JOB_STEP_DEDUP_ENABLED,
+          organization: { _id: command.organizationId },
+          user: { _id: command.userId },
+          defaultValue: false,
+        }),
+        this.featureFlagsService.getFlag({
+          key: FeatureFlagsKeysEnum.IS_OVERRIDES_DEDUP_ENABLED,
+          organization: { _id: command.organizationId },
+          user: { _id: command.userId },
+          defaultValue: false,
+        }),
+        this.runFinalizer?.isEnabled({
+          organizationId: command.organizationId,
+          environmentId: command.environmentId,
+        }) ?? false,
+      ]);
+    const expireAt = isJobExpiryEnabled
+      ? computeCreationExpireAt(steps.map((step) => step.template.type)).toISOString()
+      : undefined;
 
     const adhocTriggerJob = this.createATriggerJobIfMissing(
       steps,
@@ -130,6 +143,12 @@ export class CreateNotificationJobs {
           isOverridesDedupEnabled
         )
       );
+    }
+
+    if (expireAt) {
+      for (const job of jobs) {
+        job.expireAt = expireAt;
+      }
     }
 
     return jobs;

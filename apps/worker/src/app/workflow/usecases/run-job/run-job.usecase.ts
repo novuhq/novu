@@ -17,6 +17,7 @@ import {
   isRetryableWebhookFilterError,
   NotificationPayloadService,
   PinoLogger,
+  RunFinalizer,
   StepRunV2Writer,
   StepTemplateHydrationService,
   StepTemplateHydrationStatus,
@@ -92,7 +93,8 @@ export class RunJob {
     private stepRunV2Writer: StepRunV2Writer,
     private triggerAttachmentsService: TriggerAttachmentsService,
     private cancelPendingSteps: CancelPendingSteps,
-    private filterRunIfDone: FilterRunIfDone
+    private filterRunIfDone: FilterRunIfDone,
+    private runFinalizer: RunFinalizer
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -122,11 +124,14 @@ export class RunJob {
 
       // Update workflow run delivery lifecycle after job cancellation
       await this.conditionallyUpdateDeliveryLifecycle(job, WorkflowRunStatusEnum.COMPLETED, undefined, null);
+      await this.finalizeRunAfterCanceledTimer(job);
 
       return;
     }
 
     if (activeDigestFollower) {
+      // The canceled owner's digest is handed over to its follower's run, so the owner's own run is over.
+      await this.finalizeRunAfterCanceledTimer(job);
       job = this.assignNewDigestExecutor(activeDigestFollower);
       this.assignLogger(job);
     }
@@ -823,6 +828,25 @@ export class RunJob {
     await this.cancelPendingSteps.execute(failedJob, 'Failed to cancel pending jobs after next job failure');
     await this.deleteChainAttachments(job, notification);
     await this.filterSensitiveFieldsAtRunEnd(job, notification);
+    // The delivery lifecycle update before this read the steps as pending, so the run was not over for it.
+    await this.runFinalizer.finalizeRun({
+      notificationId: failedJob._notificationId,
+      environmentId: failedJob._environmentId,
+      organizationId: failedJob._organizationId,
+    });
+  }
+
+  /**
+   * A canceled delay or digest keeps its run's jobs until its queue timer fires, since that is when this job is
+   * loaded again. It has just fired, so the run can go to its final stage. Does nothing unless jobs expire.
+   */
+  private async finalizeRunAfterCanceledTimer(canceledJob: JobEntity): Promise<void> {
+    await this.runFinalizer.finalizeRun({
+      notificationId: canceledJob._notificationId,
+      environmentId: canceledJob._environmentId,
+      organizationId: canceledJob._organizationId,
+      firedJobId: canceledJob._id,
+    });
   }
 
   private assignLogger(job: JobEntity) {
@@ -1179,6 +1203,8 @@ export class RunJob {
     }
 
     this.stepRunV2Writer.write(updatedJob);
+    // A workflow without delay or digest steps is dated at creation for 7 days, which this wait can outlast.
+    await this.runFinalizer.holdRunUntil(updatedJob, nextAvailableTime);
 
     await this.createExecutionDetails.execute(
       CreateExecutionDetailsCommand.create({

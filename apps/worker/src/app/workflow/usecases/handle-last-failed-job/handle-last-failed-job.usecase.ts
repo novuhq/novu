@@ -6,6 +6,7 @@ import {
   FilterRunIfDone,
   InstrumentUsecase,
   PinoLogger,
+  RunFinalizer,
 } from '@novu/application-generic';
 import { JobRepository } from '@novu/dal';
 import { ExecutionDetailsSourceEnum, ExecutionDetailsStatusEnum } from '@novu/shared';
@@ -22,7 +23,8 @@ export class HandleLastFailedJob {
     private jobRepository: JobRepository,
     private logger: PinoLogger,
     private cancelPendingSteps: CancelPendingSteps,
-    private filterRunIfDone: FilterRunIfDone
+    private filterRunIfDone: FilterRunIfDone,
+    private runFinalizer: RunFinalizer
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -63,6 +65,12 @@ export class HandleLastFailedJob {
         'Failed to cancel pending jobs after the last retry of a halting step'
       );
       await this.filterRunIfDone.execute({
+        notificationId: job._notificationId,
+        environmentId: job._environmentId,
+        organizationId: job._organizationId,
+      });
+      // The steps after it were pending when the job was set as failed, so the run was not over then.
+      await this.runFinalizer.finalizeRun({
         notificationId: job._notificationId,
         environmentId: job._environmentId,
         organizationId: job._organizationId,

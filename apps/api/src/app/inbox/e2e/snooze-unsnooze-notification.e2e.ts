@@ -145,6 +145,28 @@ describe('Snooze and Unsnooze Notifications - /inbox/notifications/:id/{snooze,u
     expect(Math.abs(responseSnoozedTime - expectedSnoozeTime)).to.be.lessThan(5000);
   });
 
+  it('dates the unsnooze job 7 days after it fires, on its own, when jobs expire', async () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const snoozeUntil = new Date(Date.now() + 60 * 60 * 1000);
+
+    const snoozeResponse = await snoozeNotification(notificationId, snoozeUntil);
+    expect(snoozeResponse.status).to.equal(200);
+
+    const jobs = await jobRepository.find({ _environmentId: session.environment._id, _templateId: template._id });
+    const unsnoozeJob = jobs.find((job) => job.payload?.unsnooze);
+    const runJobs = jobs.filter((job) => !job.payload?.unsnooze);
+    expect(unsnoozeJob?.status).to.equal(JobStatusEnum.DELAYED);
+    expect(runJobs).to.have.length(2);
+
+    // Counted from the snooze end, not from the run: the run's own jobs are due 7 days after the trigger.
+    const unsnoozeExpireAt = new Date(unsnoozeJob?.expireAt as string).getTime();
+    expect(unsnoozeExpireAt).to.be.at.least(snoozeUntil.getTime() + 7 * DAY_MS);
+    expect(unsnoozeExpireAt).to.be.below(snoozeUntil.getTime() + 8 * DAY_MS);
+    for (const job of runJobs) {
+      expect(new Date(job.expireAt as string).getTime()).to.be.below(Date.now() + 8 * DAY_MS);
+    }
+  });
+
   it('should successfully unsnooze a notification', async () => {
     // First snooze the notification
     const snoozeUntil = new Date();

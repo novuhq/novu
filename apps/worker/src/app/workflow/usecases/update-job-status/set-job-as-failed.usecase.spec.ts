@@ -27,6 +27,7 @@ describe('SetJobAsFailed', () => {
   let jobRepository: { setError: sinon.SinonStub };
   let workflowRunService: { updateDeliveryLifecycle: sinon.SinonStub };
   let filterRunIfDone: { execute: sinon.SinonStub };
+  let runFinalizer: { finalizeRun: sinon.SinonStub };
   let usecase: SetJobAsFailed;
 
   function fail(isLastJobFailed: boolean) {
@@ -47,11 +48,13 @@ describe('SetJobAsFailed', () => {
     jobRepository = { setError: sinon.stub().resolves() };
     workflowRunService = { updateDeliveryLifecycle: sinon.stub().resolves() };
     filterRunIfDone = { execute: sinon.stub().resolves() };
+    runFinalizer = { finalizeRun: sinon.stub().resolves() };
     usecase = new SetJobAsFailed(
       updateJobStatus as never,
       jobRepository as never,
       workflowRunService as never,
-      filterRunIfDone as never
+      filterRunIfDone as never,
+      runFinalizer as never
     );
   });
 
@@ -78,10 +81,24 @@ describe('SetJobAsFailed', () => {
     );
   });
 
+  it('leaves the final stage to the lifecycle update when the caller says the run has ended', async () => {
+    await fail(true);
+
+    sinon.assert.notCalled(runFinalizer.finalizeRun);
+  });
+
+  it('asks the final stage itself when the caller expects a later job, since the run may be over all the same', async () => {
+    await fail(false);
+
+    sinon.assert.calledOnceWithExactly(runFinalizer.finalizeRun, RUN);
+    sinon.assert.callOrder(workflowRunService.updateDeliveryLifecycle, runFinalizer.finalizeRun);
+  });
+
   it('does nothing more when no job matched', async () => {
     updateJobStatus.execute.resolves(null);
 
     expect(await fail(true)).to.equal(null);
     sinon.assert.notCalled(filterRunIfDone.execute);
+    sinon.assert.notCalled(runFinalizer.finalizeRun);
   });
 });

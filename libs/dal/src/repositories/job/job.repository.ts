@@ -555,6 +555,40 @@ export class JobRepository extends BaseRepository<JobDBModel, JobEntity, Enforce
     return updatedJobs;
   }
 
+  /**
+   * Brings the delete date of the given jobs forward to `expireAt`. A job without a date, or one already due
+   * earlier, is left as it is, so a second call changes nothing. `updatedAt` is left alone: it keeps meaning the
+   * job's last status change, which its step_runs_v2 row version is built from.
+   */
+  public async pullInExpiry(environmentId: string, jobIds: string[], expireAt: Date): Promise<number> {
+    if (jobIds.length === 0) {
+      return 0;
+    }
+
+    const { modified } = await this.update(
+      // Mongoose casts the ISO strings to dates, as it does for `waitUntil`.
+      { _environmentId: environmentId, _id: { $in: jobIds }, expireAt: { $gt: expireAt.toISOString() } },
+      { $set: { expireAt: expireAt.toISOString() } },
+      { timestamps: false }
+    );
+
+    return modified;
+  }
+
+  /**
+   * Moves the delete date of a run's jobs back to `expireAt` where it is due earlier. For a job that starts waiting
+   * past the date it was created with. Jobs without a date are left as they are.
+   */
+  public async extendRunExpiry(environmentId: string, notificationId: string, expireAt: Date): Promise<number> {
+    const { modified } = await this.update(
+      { _environmentId: environmentId, _notificationId: notificationId, expireAt: { $lt: expireAt.toISOString() } },
+      { $set: { expireAt: expireAt.toISOString() } },
+      { timestamps: false }
+    );
+
+    return modified;
+  }
+
   public async cancelPendingJobs({
     _environmentId,
     transactionId,
