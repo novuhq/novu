@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { IOrganizationEntity } from '@novu/shared';
 import Mixpanel from 'mixpanel';
+import { redactSensitiveFields } from '../logging/masking';
 
 interface IUser {
   _id?: string | null;
@@ -140,10 +141,13 @@ export class AnalyticsService {
     this.safely(
       'track',
       () => {
+        // Customer data stays out of Mixpanel as it stays out of the logs. Its client sends each event in a URL.
+        const properties = redactSensitiveFields(data);
+
         mixpanel.track(
           name,
           {
-            ...data,
+            ...(typeof properties === 'object' ? properties : {}),
             distinct_id: userId,
           },
           this.onError('track', { eventName: name, userId })

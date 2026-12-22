@@ -917,7 +917,11 @@ export class SendMessageChat extends SendMessageBase {
 
       if (notSent.length > 0) {
         Logger.warn(
-          { jobId: command.jobId, providerId: integration.providerId, files: notSent },
+          {
+            jobId: command.jobId,
+            providerId: integration.providerId,
+            files: notSent.map(({ status, reason }) => ({ status, reason })),
+          },
           `${notSent.length} of ${results.length} chat file(s) were not sent`,
           LOG_CONTEXT
         );

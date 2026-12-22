@@ -22,11 +22,13 @@ export class BulkCreateExecutionDetails {
       entities.push(entity);
     });
 
+    const loggedDetails = { count: entities.length, jobIds: entities.map((entity) => entity._jobId) };
+
     try {
       await this.executionDetailsRepository.insertMany(entities);
-      Logger.verbose({ entities }, 'Bulk execution details created', LOG_CONTEXT);
+      Logger.verbose(loggedDetails, 'Bulk execution details created', LOG_CONTEXT);
     } catch (error) {
-      Logger.error({ entities, error }, 'Bulk execution details creation failed', LOG_CONTEXT);
+      Logger.error({ ...loggedDetails, error }, 'Bulk execution details creation failed', LOG_CONTEXT);
 
       if (error instanceof DalException) {
         throw new PlatformException(error.message);

@@ -177,7 +177,19 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    # Runs that selected different services don't share the workflow's concurrency
+    # group, but can still deploy the same ECS service. On staging the newer
+    # deploy cancels the job it replaces, which would otherwise fail waiting for
+    # a deployment that is gone. Production groups are unique per run (no effect).
+    concurrency:
+      group: >-
+        ecs-${{ matrix.target.env }}-${{ matrix.target.service_name }}${{
+          !startsWith(matrix.target.env, 'staging') && format('-{0}', github.run_id) || ''
+        }}
+      cancel-in-progress: ${{ startsWith(matrix.target.env, 'staging') }}
     strategy:
+      # On staging, one service's failure must not cancel the other deploys
+      fail-fast: ${{ !startsWith(fromJson(inputs.wave).deploy_matrix[0].env, 'staging') }}
       matrix:
         target: ${{ fromJson(inputs.wave).deploy_matrix }}
 

@@ -1,6 +1,6 @@
 import { FeatureFlagsKeysEnum } from '@novu/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useState } from 'react';
 import { RiArrowLeftLine, RiArrowRightSLine, RiLoaderLine, RiWebhookLine } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
 import { AppPortal, SvixProvider } from 'svix-react';
@@ -15,7 +15,7 @@ import { INLINE_LINK_CLASS } from '@/components/webhooks/audit-webhooks-links';
 import { IS_SELF_HOSTED } from '@/config';
 import { useAuth } from '@/context/auth/hooks';
 import { useEnvironment } from '@/context/environment/hooks';
-import { useAuditLogsGate } from '@/hooks/use-audit-logs-gate';
+import { useAuditLogsGate, useAuditLogsPlanRefusal } from '@/hooks/use-audit-logs-gate';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import { requireEnvironment } from '@/hooks/use-fetch-audit-events';
 import { QueryKeys } from '@/utils/query-keys';
@@ -76,7 +76,8 @@ function useAuditWebhookPortal() {
  * navigating here would.
  */
 export function AuditWebhooks() {
-  const gate = useAuditLogsGate();
+  const planRefusal = useAuditLogsPlanRefusal();
+  const gate = useAuditLogsGate({ isRefusedByPlan: planRefusal.isRefused });
 
   if (gate.state === 'community') {
     return <AuditLogsUpgrade edition="community" />;
@@ -87,7 +88,7 @@ export function AuditWebhooks() {
   }
 
   if (gate.state === 'open' && !IS_SELF_HOSTED) {
-    return <OpenAuditWebhooks />;
+    return <OpenAuditWebhooks onRefusedByPlan={planRefusal.refuse} />;
   }
 
   // Audit webhooks are part of Cloud: a self-hosted install that reads its audit log has none.
@@ -98,14 +99,21 @@ export function AuditWebhooks() {
   );
 }
 
-function OpenAuditWebhooks() {
+function OpenAuditWebhooks({ onRefusedByPlan }: { onRefusedByPlan: () => void }) {
   const [view, setView] = useState<PortalView>('endpoints');
   const { portal, setUp } = useAuditWebhookPortal();
   const state = portalStateOf(portal);
   const activeView = PORTAL_VIEWS.find((option) => option.value === view) ?? PORTAL_VIEWS[0];
 
+  // The plan changed while the tab was open: the tab reads it again and shows what audit logs offer, as a reload would.
+  useLayoutEffect(() => {
+    if (state === 'upgrade') {
+      onRefusedByPlan();
+    }
+  }, [state, onRefusedByPlan]);
+
   if (state === 'upgrade') {
-    return <AuditLogsUpgrade edition="cloud" />;
+    return null;
   }
 
   return (
