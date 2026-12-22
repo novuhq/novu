@@ -56,7 +56,7 @@ Each integration has a set of credentials that are used to authenticate with the
 | `baseUrl` | `string` |  |
 | `webhookUrl` | `string` |  |
 | `redirectUrl` | `string` |  |
-| `hmac` | `boolean` | In-app only. Requires a valid subscriber hash to open an Inbox session. See [In-app and the hmac credential](#in-app-and-the-hmac-credential). |
+| `hmac` | `boolean` | Deprecated. Use [subscriber tokens](/platform/sdks/authenticate-subscribers) instead. |
 | `serviceAccount` | `string` | FCM only. The full service account JSON, serialized as a string. |
 | `ipPoolName` | `string` |  |
 | `apiKeyRequestHeader` | `string` |  |
@@ -174,32 +174,11 @@ await novu.integrations.create({
   </Tab>
 </Tabs>
 
-#### In-app and the hmac credential
+#### In-app integration
 
-The in-app integration uses `providerId: "novu"` and `channel: "in_app"`. It doesn't call an external provider, so it has no API key. Its `hmac` credential is a boolean that turns on identity checks for the Inbox. It isn't a secret or a hash.
+The in-app integration uses `providerId: "novu"` and `channel: "in_app"`. It doesn't call an external provider, so it needs no API key. Each environment can have only one in-app integration, and creating a second one returns `400`.
 
-| `credentials.hmac` | What happens when the Inbox opens a session with a subscriber ID |
-| --- | --- |
-| `false` or not set | Novu accepts the subscriber ID without proof. |
-| `true` | Novu rejects the session unless `subscriberHash` is the HMAC SHA-256 of the subscriber ID, signed with your environment's secret key. If the session passes `context`, it also needs a valid `contextHash`. |
-
-Each environment can have only one in-app integration, and creating a second one returns `400`. To turn the check on for the existing integration, find its `_id` with [List all integrations](/api-reference/integrations/list-all-integrations), then update it:
-
-```bash
-curl -X PUT 'https://api.novu.co/v1/integrations/<INTEGRATION_ID>' \
-  -H 'Authorization: ApiKey <NOVU_SECRET_KEY>' \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "active": true,
-    "credentials": { "hmac": true }
-  }'
-```
-
-<Warning>
-  Send `subscriberHash` from your application before you set `hmac` to `true`. Otherwise, existing Inbox sessions that use only a subscriber ID stop working.
-</Warning>
-
-HMAC is deprecated. For new applications, use [subscriber tokens](/platform/sdks/authenticate-subscribers) instead.
+To verify who opens the Inbox, use [subscriber tokens](/platform/sdks/authenticate-subscribers). Your backend creates a short-lived token for the signed-in user, and the Inbox uses it to open the session.
 
 ### ChannelTypeEnum
 
