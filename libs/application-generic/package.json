@@ -38,8 +38,8 @@
     "reflect-metadata": "0.2.2"
   },
   "dependencies": {
-    "@anthropic-ai/aws-sdk": "1.2.0",
-    "@anthropic-ai/sdk": "1.20.0",
+    "@anthropic-ai/aws-sdk": "1.2.2",
+    "@anthropic-ai/sdk": "1.23.0",
     "@aws-sdk/client-s3": "^3.996.0",
     "@aws-sdk/client-scheduler": "3.996.0",
     "@aws-sdk/client-secrets-manager": "3.996.0",
