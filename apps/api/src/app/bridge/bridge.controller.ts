@@ -20,6 +20,7 @@ import {
   GeneratePreviewResponseDto,
   PreviewStep,
   PreviewStepCommand,
+  RequireApiKeyOutsideDevelopment,
   RequirePermissions,
   SkipPermissionsCheck,
   SubscriberResponseDtoOptional,
@@ -203,6 +204,7 @@ export class BridgeController {
   }
 
   @Put('/controls/:workflowId/:stepId')
+  @RequireApiKeyOutsideDevelopment()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
   async createControls(
