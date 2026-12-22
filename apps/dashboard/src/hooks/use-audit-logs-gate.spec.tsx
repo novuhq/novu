@@ -9,13 +9,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryKeys } from '@/utils/query-keys';
 import { type AuditLogsGate, useAuditLogsGate, useAuditLogsPlanRefusal } from './use-audit-logs-gate';
 
-/** The plan the dashboard read last, which stays as it was after a change until it's read again. */
-const state = vi.hoisted(() => ({ plan: 'enterprise' }));
+/** The plan the dashboard read last, which stays as it was after a change until it's read again, and the organization. */
+const state = vi.hoisted(() => ({ plan: 'enterprise', organizationId: 'org-a' }));
 
 // Cloud, where plans decide; the real config also asks for keys a spec doesn't have.
 vi.mock('@/config', () => ({ IS_CLOUD: true, IS_SELF_HOSTED_CE: false }));
 vi.mock('@/hooks/use-fetch-subscription', () => ({
   useFetchSubscription: () => ({ isLoading: false, subscription: { apiServiceLevel: state.plan } }),
+}));
+vi.mock('@/context/auth/hooks', () => ({
+  useAuth: () => ({ currentOrganization: { _id: state.organizationId } }),
 }));
 vi.mock('@/hooks/use-can-read-audit-logs', () => ({
   useCanReadAuditLogs: () => ({ canRead: true, isLoaded: true }),
@@ -29,6 +32,7 @@ let container: HTMLDivElement;
 
 beforeEach(() => {
   state.plan = ApiServiceLevelEnum.ENTERPRISE;
+  state.organizationId = 'org-a';
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -92,5 +96,22 @@ describe('the audit log gate when the plan changes while a tab is open', () => {
     draw();
 
     expect(seen.gate).toEqual({ state: 'upgrade', apiServiceLevel: ApiServiceLevelEnum.BUSINESS });
+  });
+
+  it('keeps a refusal to the organization it came from, so another organization on Enterprise sees its log', () => {
+    const { seen, draw } = renderTab();
+
+    act(() => seen.refuse?.());
+    expect(seen.gate).toEqual({ state: 'upgrade' });
+
+    // The tab stays open while the person switches to an organization on Enterprise.
+    state.organizationId = 'org-b';
+    draw();
+    expect(seen.gate).toEqual({ state: 'open' });
+
+    // Back in the refused organization, its refusal holds again.
+    state.organizationId = 'org-a';
+    draw();
+    expect(seen.gate).toEqual({ state: 'upgrade' });
   });
 });

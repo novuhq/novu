@@ -2,6 +2,7 @@ import { ApiServiceLevelEnum, FeatureNameEnum, getFeatureForTierAsBoolean } from
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { IS_CLOUD, IS_SELF_HOSTED_CE } from '@/config';
+import { useAuth } from '@/context/auth/hooks';
 import { useCanReadAuditLogs } from '@/hooks/use-can-read-audit-logs';
 import { useFetchSubscription } from '@/hooks/use-fetch-subscription';
 import { QueryKeys } from '@/utils/query-keys';
@@ -48,16 +49,20 @@ export function useAuditLogsGate({ isRefusedByPlan = false }: { isRefusedByPlan?
 /**
  * For a tab open while the organization's plan changes. When the API refuses one of the tab's reads for the plan (402),
  * `refuse()` reads the plan again, so the gate names the plan the organization is on now, and holds the tab on what
- * audit logs offer until a reload.
+ * audit logs offer until a reload. The refusal belongs to the organization it came from: after a switch to another
+ * organization, whose plan may include audit logs, the tab follows that organization's plan.
  */
 export function useAuditLogsPlanRefusal() {
   const queryClient = useQueryClient();
-  const [isRefused, setIsRefused] = useState(false);
+  const { currentOrganization } = useAuth();
+  const organizationId = currentOrganization?._id ?? null;
+  // The organization whose read was refused; undefined while none was.
+  const [refusedOrganizationId, setRefusedOrganizationId] = useState<string | null | undefined>(undefined);
 
   const refuse = useCallback(() => {
-    setIsRefused(true);
+    setRefusedOrganizationId(organizationId);
     void queryClient.invalidateQueries({ queryKey: [QueryKeys.billingSubscription] });
-  }, [queryClient]);
+  }, [queryClient, organizationId]);
 
-  return { isRefused, refuse };
+  return { isRefused: refusedOrganizationId === organizationId, refuse };
 }
