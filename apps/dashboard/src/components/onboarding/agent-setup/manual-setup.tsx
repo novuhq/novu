@@ -2,7 +2,6 @@ import { type ReactNode, useState } from 'react';
 import { RiCheckLine } from 'react-icons/ri';
 import { useNavigate } from 'react-router-dom';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
-import { API_HOSTNAME } from '@/config';
 import { useAuth } from '@/context/auth/hooks';
 import { useAgentSetupProgress } from '@/hooks/use-agent-setup-progress';
 import { useInboxAuth } from '@/hooks/use-inbox-auth';
@@ -396,12 +395,14 @@ export function ManualSetupView({
   );
 }
 
-// The Inbox needs the hosts only when they are not Novu's default ones, as in the EU region.
+// The Inbox needs the hosts only when they are not Novu's default ones, as in the EU region. Both are the hosts of
+// the selected region: the application identifier works only there.
 function nonDefaultHosts(): Pick<InboxSnippetInput, 'backendUrl' | 'socketUrl'> {
+  const apiHostname = apiHostnameManager.getHostname();
   const socketHostname = apiHostnameManager.getWebSocketHostname();
 
   return {
-    ...(API_HOSTNAME && API_HOSTNAME !== DEFAULT_API_HOSTNAME ? { backendUrl: API_HOSTNAME } : {}),
+    ...(apiHostname && apiHostname !== DEFAULT_API_HOSTNAME ? { backendUrl: apiHostname.replace(/\/$/, '') } : {}),
     ...(socketHostname && socketHostname !== DEFAULT_WEBSOCKET_HOSTNAME
       ? { socketUrl: socketHostname.replace(/^https:\/\//, 'wss://') }
       : {}),

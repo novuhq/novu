@@ -182,7 +182,8 @@ export function buildInboxSnippet(frameworkId: ManualSetupFrameworkId, input: In
 
 const HOW_IT_OPENS_LINKS: Record<ManualSetupFrameworkId, string> = {
   nextjs: 'It uses the Next.js router to open links from notifications.',
-  react: 'It uses your router to open links from notifications.',
+  react:
+    'It uses React Router to open links from notifications. With another router, give its navigate function to routerPush.',
   remix: 'It uses the Remix router to open links from notifications.',
   svelte: 'It mounts the Inbox into an element of your component.',
   angular: 'It mounts the Inbox into an element of your component.',

@@ -80,6 +80,13 @@ describe('manual setup frameworks', () => {
     expect(react).toContain('      routerPush={(path: string) => navigate(path)}');
   });
 
+  it('names the router the React code needs, and what to do with another one', () => {
+    const description = describeInboxSnippet('react', 'subscriberId');
+
+    expect(description).toContain('React Router');
+    expect(description).toContain('routerPush');
+  });
+
   it('adds the hosts only when they are given, one prop to a line', () => {
     const { code } = buildInboxSnippet('nextjs', {
       ...input,
