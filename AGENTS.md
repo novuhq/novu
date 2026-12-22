@@ -17,6 +17,7 @@ The trigger → worker → provider path runs once per subscriber per step. Don'
 When writing or reviewing a change, check these and call them out in the PR description if touched:
 - Tenant isolation: every MongoDB query filters by `_environmentId` or `_organizationId`; every ClickHouse query filters by `environment_id` or `organization_id` (`LogRepository` adds `environment_id` from `enforced.environmentId`).
 - Secrets: API keys, integration credentials and connection auth stay encrypted at rest (`libs/application-generic/src/encryption/`) and never reach logs, API responses or the client.
+- Customer data: subscriber details, payloads, message content, device tokens and webhook URLs never reach logs, Sentry or Mixpanel. Log IDs, counts and statuses, not whole commands, jobs or responses; never write those values into a log message's text, which is masked only for email addresses, `+` phone numbers and URL queries; pass errors as `err`; and use the shared logger, not `console.*` (redaction: `libs/application-generic/src/logging/masking.ts`).
 - Endpoints: new or changed routes that need a user session use `@RequireAuthentication()` and the right `@RequirePermissions(...)`; intentionally public routes stay public and subscriber routes keep their subscriber guard (`AuthGuard('subscriberJwt')`).
 - Hot path: see above.
 - Edition gating: see Novu Distribution below.
