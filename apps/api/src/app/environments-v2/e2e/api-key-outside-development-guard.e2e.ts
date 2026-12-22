@@ -44,6 +44,13 @@ describe('Writes outside Development by auth scheme #novu-v2', () => {
     expect(body.data.summary.failed).to.equal(0);
   }
 
+  async function publishWorkflowStep(workflowId: string): Promise<string> {
+    await publishWorkflow(workflowId);
+    const { body } = await session.testAgent.get(`/v2/workflows/${workflowId}`).expect(200);
+
+    return body.data.steps[0].stepId;
+  }
+
   it('refuses a member writing workflows, layouts and agents directly to Production', async () => {
     await publishWorkflow('guarded');
     await session.switchToProdEnvironment();
@@ -62,6 +69,18 @@ describe('Writes outside Development by auth scheme #novu-v2', () => {
 
     await session.testAgent.post('/v1/agents').send({ name: 'Direct', identifier: 'direct' }).expect(403);
     await session.testAgent.delete('/v1/agents/direct').expect(403);
+  });
+
+  it('refuses a member writing step controls directly to Production through the bridge route', async () => {
+    const stepId = await publishWorkflowStep('controls');
+    const url = `/v1/bridge/controls/controls/${stepId}`;
+    const variables = { subject: 'Changed', body: 'Hello' };
+
+    await session.testAgent.put(url).send({ variables }).expect(200);
+
+    await session.switchToProdEnvironment();
+    await session.testAgent.put(url).send({ variables }).expect(403);
+    await session.testAgent.put(url).set('authorization', prodApiKey()).send({ variables }).expect(200);
   });
 
   it('lets a member pause and enable a workflow in Production', async () => {
