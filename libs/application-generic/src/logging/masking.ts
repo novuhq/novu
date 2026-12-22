@@ -415,7 +415,17 @@ function redactHttpExceptionBody(getResponse: () => LoggedValue, depth: number, 
  * JSON body, or the start of a text body, such as Slack's `channel_not_found`. The rest of a body can echo the request.
  */
 function getResponseReason(response: LoggedRecord | undefined, depth: number, walk: Walk): LoggedValue {
-  const body = response?.data ?? response?.body;
+  let body = response?.data ?? response?.body;
+  if (typeof body === 'string' && /^\s*[[{]/.test(body)) {
+    try {
+      // JSON read as text, as got gives it: only its error fields, like a parsed body's.
+      body = JSON.parse(body.trim()) as LoggedValue;
+    } catch {
+      // JSON that can't be parsed can't be filtered either.
+      return undefined;
+    }
+  }
+
   if (typeof body === 'string') {
     // Masked before it's cut, so an address isn't cut in half and missed; cut before that, so a page isn't scanned.
     return maskPersonalText(body.slice(0, MAX_RESPONSE_TEXT_LENGTH * 4)).slice(0, MAX_RESPONSE_TEXT_LENGTH);

@@ -397,6 +397,25 @@ describe('createNestLoggingModuleOptions', () => {
       expectNoCustomerData(lines);
     });
 
+    it("writes only the error fields of a JSON response read as text, and nothing of JSON it can't parse", () => {
+      const { root, lines } = createLoggers();
+      const failWith = (body: string) =>
+        Object.assign(new Error('Response code 400 (Bad Request)'), {
+          options: { method: 'POST', url: 'https://bridge.acme.test/api/novu' },
+          response: { statusCode: 400, body },
+        });
+
+      root.error(
+        { err: failWith('{"payload":{"otp":"424242"},"token":"secret-token-1","error":"invalid"}') },
+        'Failed'
+      );
+      root.error({ err: failWith('{"payload":{"otp":"424242"},"token":"secret-to') }, 'Failed');
+
+      expect(lines[0].err?.reason).toEqual({ error: 'invalid' });
+      expect(lines[1].err?.reason).toBeUndefined();
+      expectNoCustomerData(lines);
+    });
+
     it('writes the same under any other key, inside a request or outside one', async () => {
       const { root, requestLogger, lines } = createLoggers();
       const error = await callAndFail();
