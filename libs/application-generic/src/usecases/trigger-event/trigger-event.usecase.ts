@@ -304,7 +304,7 @@ export class TriggerEvent {
     } catch (error) {
       this.logger.error(
         {
-          error,
+          err: error,
           eventType,
           transactionId: command.transactionId,
           organizationId: command.organizationId,
