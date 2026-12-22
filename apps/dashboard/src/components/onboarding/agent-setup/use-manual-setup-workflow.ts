@@ -39,7 +39,7 @@ export function useManualSetupWorkflow(environment: IEnvironment | undefined, en
 
       if (existing) return existing;
 
-      await createDemoWorkflow({ environment, tags: [MANUAL_SETUP_WORKFLOW_TAG] });
+      await createDemoWorkflow({ environment, tags: [MANUAL_SETUP_WORKFLOW_TAG], isMissing: true });
 
       const created = await findDemoWorkflow(environment);
 

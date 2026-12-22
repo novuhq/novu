@@ -179,8 +179,94 @@ function hasOwnDefault(definition: JSONSchemaDto): boolean {
   return !(typeof definition.default === 'string' && PLACEHOLDER_DEFAULT.test(definition.default));
 }
 
-function exampleValue(definition: JSONSchemaDto | boolean | undefined, key: string, depth: number): ExampleValue {
-  if (typeof definition !== 'object' || definition === null) return toWords(key);
+type SchemaWithForms = JSONSchemaDto & {
+  $ref?: string;
+  anyOf?: (JSONSchemaDto | boolean)[];
+  oneOf?: (JSONSchemaDto | boolean)[];
+  allOf?: (JSONSchemaDto | boolean)[];
+};
+
+// `#/$defs/money` is the schema at that path of the root schema.
+function followRef(ref: string, root: JSONSchemaDto): JSONSchemaDto | undefined {
+  if (!ref.startsWith('#/')) return undefined;
+
+  let found: unknown = root;
+
+  for (const part of ref.slice(2).split('/')) {
+    if (typeof found !== 'object' || found === null) return undefined;
+
+    found = (found as Record<string, unknown>)[decodeURIComponent(part).replace(/~1/g, '/').replace(/~0/g, '~')];
+  }
+
+  return typeof found === 'object' && found !== null ? (found as JSONSchemaDto) : undefined;
+}
+
+function isNullSchema(schema: JSONSchemaDto | boolean): boolean {
+  return typeof schema === 'object' && schema !== null && schema.type === 'null';
+}
+
+function isSchema(schema: JSONSchemaDto | boolean | undefined): schema is JSONSchemaDto {
+  return typeof schema === 'object' && schema !== null;
+}
+
+// All the parts of an `allOf` together, with the properties of each part.
+function mergeAllOf(definition: SchemaWithForms, root: JSONSchemaDto, depth: number): JSONSchemaDto {
+  const { allOf = [], ...rest } = definition;
+
+  return allOf.filter(isSchema).reduce<JSONSchemaDto>((merged, part) => {
+    const resolved = resolveSchema(part, root, depth + 1);
+    const properties = { ...merged.properties, ...resolved.properties };
+
+    return { ...merged, ...resolved, ...(Object.keys(properties).length > 0 ? { properties } : {}) };
+  }, rest);
+}
+
+// The first choice of an `anyOf` or a `oneOf` that is not null.
+function pickChoice(
+  definition: SchemaWithForms,
+  choices: (JSONSchemaDto | boolean)[],
+  root: JSONSchemaDto,
+  depth: number
+): JSONSchemaDto {
+  const choice = choices.find((candidate) => !isNullSchema(candidate)) ?? choices[0];
+  const { anyOf: _anyOf, oneOf: _oneOf, ...rest } = definition;
+
+  return isSchema(choice)
+    ? resolveSchema({ ...rest, ...resolveSchema(choice, root, depth + 1) }, root, depth + 1)
+    : rest;
+}
+
+/**
+ * The plain schema behind a `$ref`, an `anyOf`, a `oneOf` or an `allOf`: the schema the reference names, the first
+ * choice that is not null, or all the parts together.
+ */
+function resolveSchema(definition: SchemaWithForms, root: JSONSchemaDto, depth: number): JSONSchemaDto {
+  if (depth >= MAX_EXAMPLE_DEPTH) return definition;
+
+  if (definition.$ref) {
+    const target = followRef(definition.$ref, root);
+
+    return target ? resolveSchema(target, root, depth + 1) : definition;
+  }
+
+  const choices = definition.anyOf ?? definition.oneOf;
+
+  if (choices?.length && definition.type === undefined) return pickChoice(definition, choices, root, depth);
+  if (definition.allOf?.length) return mergeAllOf(definition, root, depth);
+
+  return definition;
+}
+
+function exampleValue(
+  rawDefinition: JSONSchemaDto | boolean | undefined,
+  key: string,
+  depth: number,
+  root: JSONSchemaDto
+): ExampleValue {
+  if (typeof rawDefinition !== 'object' || rawDefinition === null) return toWords(key);
+
+  const definition = resolveSchema(rawDefinition, root, depth);
+
   if (hasOwnDefault(definition)) return definition.default as ExampleValue;
   if (definition.const !== undefined) return definition.const as ExampleValue;
   if (Array.isArray(definition.enum) && definition.enum.length > 0) return definition.enum[0] as ExampleValue;
@@ -191,12 +277,14 @@ function exampleValue(definition: JSONSchemaDto | boolean | undefined, key: stri
 
   switch (type) {
     case 'object':
-      return buildExamplePayload(definition, depth + 1);
+      return buildExamplePayload(definition, depth + 1, root);
     case 'array': {
       const item = Array.isArray(definition.items) ? definition.items[0] : definition.items;
       const count = Math.max(definition.minItems ?? 1, 1);
 
-      return depth >= MAX_EXAMPLE_DEPTH ? [] : Array.from({ length: count }, () => exampleValue(item, key, depth + 1));
+      return depth >= MAX_EXAMPLE_DEPTH
+        ? []
+        : Array.from({ length: count }, () => exampleValue(item, key, depth + 1, root));
     }
     case 'number':
       return exampleNumber(definition, false);
@@ -214,12 +302,20 @@ function exampleValue(definition: JSONSchemaDto | boolean | undefined, key: stri
 /**
  * An example payload for a workflow, from its payload schema. Each value has the type the schema asks for, so a
  * workflow that validates its payload accepts it: a number for a number, the first value of an enum, a default
- * where the schema has one of its own. A `pattern` is not followed.
+ * where the schema has one of its own. A `$ref`, an `anyOf`, a `oneOf` and an `allOf` are followed. A `pattern` is not.
  */
-export function buildExamplePayload(schema: JSONSchemaDto | undefined, depth = 0): { [key: string]: ExampleValue } {
-  if (!schema?.properties || depth >= MAX_EXAMPLE_DEPTH) return {};
+export function buildExamplePayload(
+  schema: JSONSchemaDto | undefined,
+  depth = 0,
+  root: JSONSchemaDto | undefined = schema
+): { [key: string]: ExampleValue } {
+  if (!schema || !root || depth >= MAX_EXAMPLE_DEPTH) return {};
+
+  const resolved = resolveSchema(schema, root, depth);
+
+  if (!resolved.properties) return {};
 
   return Object.fromEntries(
-    Object.entries(schema.properties).map(([key, definition]) => [key, exampleValue(definition, key, depth)])
+    Object.entries(resolved.properties).map(([key, definition]) => [key, exampleValue(definition, key, depth, root)])
   );
 }

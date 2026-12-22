@@ -33,13 +33,22 @@ function setHasCreated(envId: string, value: boolean): void {
 
 /**
  * Creates Novu's demo workflow in the environment, once. `tags` say where it was created, for example the manual
- * setup of the onboarding.
+ * setup of the onboarding. `isMissing` says the caller just read that the workflow is not there, for example after
+ * it was deleted: the workflow is then created again.
  */
-export async function createDemoWorkflow({ environment, tags }: { environment: IEnvironment; tags?: string[] }) {
+export async function createDemoWorkflow({
+  environment,
+  tags,
+  isMissing = false,
+}: {
+  environment: IEnvironment;
+  tags?: string[];
+  isMissing?: boolean;
+}) {
   const envId = environment._id;
 
   // Prevent multiple simultaneous creations for this environment
-  if (isCreating(envId) || hasCreated(envId)) {
+  if (isCreating(envId) || (hasCreated(envId) && !isMissing)) {
     return;
   }
 
