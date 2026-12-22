@@ -18,16 +18,26 @@ import {
   type ChannelChoice,
   isBridgeConnectMode,
 } from './commands/connect/types';
+import { type CopilotOptions, copilotCommand, runCopilot } from './commands/copilot';
 import { CloudRegionEnum } from './commands/dev/enums';
 import { resolveRegionUrls } from './commands/dev/resolve-region-urls';
 import { init } from './commands/init';
 import {
+  type CreateWorkflowOptions,
   describeSavedSession,
   type InitModeOptions,
   readOnboardingSession,
   resolveInitMode,
+  runCreateWorkflow,
+  runNext,
+  runSendTest,
+  runStatus,
+  runStepDone,
+  type SendTestOptions,
+  type StepDoneOptions,
   savedSessionCredentials,
   setupCommand,
+  setupSubcommand,
 } from './commands/setup';
 import { type SavedCredentialsLookup, stepPublish } from './commands/step';
 import { sync } from './commands/sync';
@@ -434,13 +444,11 @@ program
 
 program
   .command('init')
-  .description(
-    'Create a new Novu application (--framework, the default), or sign a coding agent in for onboarding (--onboarding)'
-  )
-  .option('--framework', 'Create a new Novu application from a template (the default mode)')
+  .description('Sign a coding agent in for onboarding (the default), or create a new Novu application (--framework)')
+  .option('--framework', 'Create a new Novu application from a template. Implied by --secret-key or --template')
   .option(
     '--onboarding',
-    'Sign a coding agent in for onboarding: prints a link the user approves in the Novu dashboard, then waits for it'
+    'Sign a coding agent in for onboarding (the default mode): prints a link the user approves in the Novu dashboard, then waits for it'
   )
   .option(
     '-s, --secret-key <secret-key>',
@@ -448,10 +456,10 @@ program
   )
   .option('-a, --api-url <url>', 'The Novu Cloud API URL', 'https://api.novu.co')
   .option('-t, --template <name>', 'With --framework: the template to use (notifications or chat-sdk)')
-  .option('--dashboard-url <url>', 'With --onboarding: override the Novu dashboard URL (default follows --region)')
+  .option('--dashboard-url <url>', 'For onboarding: override the Novu dashboard URL (default follows --region)')
   .option(
     '--region <region>',
-    `With --onboarding: Novu region (${Object.values(CloudRegionEnum).join(' | ')})`,
+    `For onboarding: Novu region (${Object.values(CloudRegionEnum).join(' | ')})`,
     CloudRegionEnum.US
   )
   .action(async (options: InitModeOptions, command: Command) => {
@@ -472,6 +480,105 @@ program
 
     return await init(options, anonymousId);
   });
+
+const setupGroup = program
+  .command('setup')
+  .description(
+    'Commands a coding agent runs after `novu init --onboarding`: read the setup state, create workflows, send a test'
+  );
+
+/** The setup commands share how they get credentials: a flag, `NOVU_SECRET_KEY`, or the saved sign-in. */
+function setupSubcommandOf(name: string, description: string): Command {
+  return setupGroup
+    .command(name)
+    .description(description)
+    .option(
+      '-s, --secret-key <secret-key>',
+      'The Novu Secret Key. Default: the sign-in `novu init --onboarding` saved',
+      NOVU_SECRET_KEY || ''
+    )
+    .option('-a, --api-url <url>', 'The Novu Cloud API URL', NOVU_API_URL || 'https://api.novu.co');
+}
+
+setupSubcommandOf(
+  'status',
+  'Print the Development environment, the application identifier for <Inbox /> and the existing workflows'
+).action(async (options, command: Command) => {
+  await setupSubcommand(withSavedSession(options, command), runStatus);
+});
+
+setupSubcommandOf('next', 'Print where the setup stands and what to do now').action(
+  async (options, command: Command) => {
+    await setupSubcommand(withSavedSession(options, command), runNext);
+  }
+);
+
+setupSubcommandOf(
+  'done <step>',
+  'Report a step you finished (events-found, inbox-added), then print what to do next. The dashboard shows it to the user'
+)
+  .option('--note <text>', 'What you did in the step, for example the events the user chose')
+  .action(
+    async (step: string, options: StepDoneOptions & { secretKey?: string; apiUrl?: string }, command: Command) => {
+      await setupSubcommand(withSavedSession(options, command), (deps) => runStepDone(step, options, deps));
+    }
+  );
+
+setupSubcommandOf('workflow <event>', 'Create one In-app + Email workflow for an app event, for example order-shipped')
+  .option('-n, --name <name>', 'The workflow name. Default: made from the event')
+  .option('--subject <text>', 'The notification subject. Can use {{payload.*}} variables')
+  .option('--body <text>', 'The notification body. Can use {{payload.*}} variables')
+  .action(
+    async (
+      event: string,
+      options: CreateWorkflowOptions & { secretKey?: string; apiUrl?: string },
+      command: Command
+    ) => {
+      await setupSubcommand(withSavedSession(options, command), (deps) => runCreateWorkflow(event, options, deps));
+    }
+  );
+
+setupSubcommandOf('test <workflow>', 'Send one test notification of a workflow to one subscriber')
+  .option('--subscriber-id <id>', 'The subscriber to notify: the id your app gives <Inbox />')
+  .option('--email <email>', 'The email address of the subscriber, for the Email step')
+  .option('--payload <json>', 'The payload as a JSON object')
+  .action(
+    async (
+      workflowId: string,
+      options: SendTestOptions & { secretKey?: string; apiUrl?: string },
+      command: Command
+    ) => {
+      await setupSubcommand(withSavedSession(options, command), (deps) => runSendTest(workflowId, options, deps));
+    }
+  );
+
+program
+  .command('copilot <request>')
+  .description(
+    'Have the Novu Copilot build a workflow from a description, or change one with --workflow. The Copilot works on workflows only, and only where it is enabled'
+  )
+  .option('-w, --workflow <identifier>', 'The trigger identifier of an existing workflow to change')
+  .option(
+    '-s, --secret-key <secret-key>',
+    'The Novu Secret Key of the Development environment. Default: the sign-in `novu init --onboarding` saved',
+    NOVU_SECRET_KEY || ''
+  )
+  .option('-a, --api-url <url>', 'The Novu Cloud API URL', NOVU_API_URL || 'https://api.novu.co')
+  .addHelpText(
+    'after',
+    `
+Examples:
+  npx novu copilot "Tell the customer their order shipped, with a tracking link. In-app and email."
+  npx novu copilot --workflow order-shipped "Add a 1 hour digest before the email"`
+  )
+  .action(
+    async (request: string, options: CopilotOptions & { secretKey?: string; apiUrl?: string }, command: Command) => {
+      await copilotCommand(withSavedSession(options, command), (deps) => runCopilot(request, options, deps), {
+        apiUrl: command.getOptionValueSource('apiUrl') === 'cli',
+        secretKey: command.getOptionValueSource('secretKey') === 'cli',
+      });
+    }
+  );
 
 const translationsCommand = program.command('translations').description('Manage Novu translations');
 

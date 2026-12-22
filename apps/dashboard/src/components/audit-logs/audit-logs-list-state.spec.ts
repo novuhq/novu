@@ -57,10 +57,36 @@ describe('audit log pages', () => {
 });
 
 describe('audit log list end', () => {
-  it('is the start of the audit history only when all of it is shown', () => {
+  it('says there are no older events when all of the log is shown', () => {
     expect(listEndLabelOf({ rangePhrase: 'in the last 12 months', isLongestRange: true, isNarrowed: false })).toBe(
-      'Start of your audit history · kept for 12 months'
+      'No older events'
     );
+  });
+
+  it('names the retention limit when the oldest event shown is close to it, and not otherwise', () => {
+    const now = Date.UTC(2026, 11, 15);
+
+    for (const isNarrowed of [false, true]) {
+      expect(
+        listEndLabelOf({
+          rangePhrase: 'in the last 12 months',
+          isLongestRange: true,
+          isNarrowed,
+          oldestShownAt: '2025-12-20T09:00:00.000Z',
+          now,
+        })
+      ).toBe('Older events are deleted after 12 months');
+    }
+
+    expect(
+      listEndLabelOf({
+        rangePhrase: 'in the last 12 months',
+        isLongestRange: true,
+        isNarrowed: false,
+        oldestShownAt: '2026-03-01T09:00:00.000Z',
+        now,
+      })
+    ).toBe('No older events');
   });
 
   it('says no older events in a shorter range, or matching other filters', () => {

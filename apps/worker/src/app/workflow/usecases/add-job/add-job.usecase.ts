@@ -102,6 +102,18 @@ type AddJobResult = {
   stepStatus?: StepRunStatus;
 };
 
+/**
+ * A throttle or digest that AddJob skipped may have ended its run: a skipped throttle skips the steps after it, and a
+ * skipped digest queues the step after it only when there is one, which can be a throttle that skips the rest. The run
+ * filter waits while a step can still run. A merged digest ends with its owner's run.
+ */
+export function mayHaveEndedRun({ workflowStatus, deliveryLifecycleStatus }: AddJobResult): boolean {
+  return (
+    workflowStatus === WorkflowRunStatusEnum.COMPLETED &&
+    deliveryLifecycleStatus === DeliveryLifecycleStatusEnum.SKIPPED
+  );
+}
+
 @Injectable()
 export class AddJob {
   constructor(
@@ -167,6 +179,8 @@ export class AddJob {
     // Overrides-dedup: same rule for trigger overrides, which delay and digest
     // durations read (`overrides.delay`).
     job.overrides = getEffectiveJobOverrides(job, notification);
+    // The run's sensitive fields, in memory only, so the step's execution details are stored filtered.
+    job.sensitiveFields = notification?.sensitiveFields;
 
     const topicsContext =
       notification?.topics && notification.topics.length > 0

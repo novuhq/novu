@@ -1,10 +1,11 @@
 import { AUDIT_ACTION_FILTER_VALUES } from '@novu/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   type AuditLogTimeRange,
   CUSTOM_AUDIT_LOG_DATE_RANGE,
   DEFAULT_AUDIT_LOG_DATE_RANGE,
+  LONGEST_AUDIT_LOG_DATE_RANGE,
   readTimeRange,
 } from '@/utils/audit-log-time-range';
 
@@ -105,6 +106,42 @@ export function environmentQueryOf(environments: string[]): { environmentIds?: s
   };
 }
 
+/**
+ * Sets a link to the whole history of one resource: only that resource, over the longest range, so no filter left
+ * from before hides part of it. The page size and the open event stay.
+ */
+export function showResourceHistoryIn(params: URLSearchParams, resourceId: string): void {
+  for (const param of Object.values(FILTER_PARAMS)) {
+    params.delete(param);
+  }
+
+  params.delete('cursor');
+  params.set(FILTER_PARAMS.resourceId, resourceId);
+  params.set(FILTER_PARAMS.dateRange, LONGEST_AUDIT_LOG_DATE_RANGE);
+}
+
+/** The link without the open event: what the list shows behind the drawer. */
+function listSearchOf(params: URLSearchParams): string {
+  const list = new URLSearchParams(params);
+  list.delete('eventId');
+
+  return list.toString();
+}
+
+/** Marks the history entry the drawer added on opening, with the link it was opened from. */
+type DrawerEntryState = { auditDrawerOpenedFrom?: string };
+
+/**
+ * Whether closing the drawer goes back in history: only from the entry the drawer added on opening, and while the
+ * list behind it is still the one it was opened from, so closing and Back agree and no entries pile up. After the
+ * filters or the page changed, closing stays on the new list instead.
+ */
+export function closesDrawerByGoingBack(state: unknown, params: URLSearchParams): boolean {
+  const openedFrom = (state as DrawerEntryState | null | undefined)?.auditDrawerOpenedFrom;
+
+  return openedFrom !== undefined && openedFrom === listSearchOf(params);
+}
+
 /** Whether filters other than the time range are on, which narrow what the range holds. */
 export function isNarrowedBy(filters: AuditLogFilters): boolean {
   return (
@@ -161,8 +198,14 @@ export function useAuditLogsUrlState() {
     }
   }, [location, setSearchParams]);
 
+  const navigate = useNavigate();
+
+  /**
+   * Changes the link in place, keeping the history entry's state, such as the drawer's mark. Opening the drawer adds
+   * an entry instead, so Back closes it.
+   */
   const update = useCallback(
-    (change: (params: URLSearchParams) => void) => {
+    (change: (params: URLSearchParams) => void, entry: { push?: boolean; state?: unknown } = {}) => {
       setSearchParams(
         (current) => {
           const next = new URLSearchParams(current);
@@ -170,10 +213,10 @@ export function useAuditLogsUrlState() {
 
           return next;
         },
-        { replace: true }
+        { replace: !entry.push, state: 'state' in entry ? entry.state : location.state }
       );
     },
-    [setSearchParams]
+    [setSearchParams, location.state]
   );
 
   /** Any filter change starts again from the newest events. */
@@ -208,6 +251,12 @@ export function useAuditLogsUrlState() {
     [update]
   );
 
+  /** "View history": the resource's whole history, in place of the filters, unlike "Filter by…", which narrows. */
+  const showResourceHistory = useCallback(
+    (resourceId: string) => update((params) => showResourceHistoryIn(params, resourceId)),
+    [update]
+  );
+
   const setCursor = useCallback(
     (next: string | null) =>
       update((params) => {
@@ -229,16 +278,47 @@ export function useAuditLogsUrlState() {
     [update]
   );
 
-  const selectEvent = useCallback(
-    (eventId: string | null) =>
+  /** Opens an event on another page of the log, which the list moves to with it, as the drawer's steps do. */
+  const openEventOnPage = useCallback(
+    (pageCursor: string | null, eventId: string) =>
       update((params) => {
-        if (eventId) {
-          params.set('eventId', eventId);
+        if (pageCursor) {
+          params.set('cursor', pageCursor);
         } else {
-          params.delete('eventId');
+          params.delete('cursor');
         }
+
+        params.set('eventId', eventId);
       }),
     [update]
+  );
+
+  /**
+   * Opens an event in the drawer, or closes it. Opening adds a history entry, so Back closes the drawer; moving to
+   * another event replaces it. Closing goes back to the entry the drawer was opened from when the list is unchanged.
+   */
+  const selectEvent = useCallback(
+    (eventId: string | null) => {
+      if (!eventId) {
+        if (closesDrawerByGoingBack(location.state, searchParams)) {
+          void navigate(-1);
+
+          return;
+        }
+
+        update((params) => params.delete('eventId'), { state: null });
+
+        return;
+      }
+
+      const isOpening = !searchParams.get('eventId');
+      const entry: { push?: boolean; state?: DrawerEntryState } = isOpening
+        ? { push: true, state: { auditDrawerOpenedFrom: listSearchOf(searchParams) } }
+        : {};
+
+      update((params) => params.set('eventId', eventId), entry);
+    },
+    [update, navigate, location.state, searchParams]
   );
 
   const hasActiveFilters = filters.dateRange !== DEFAULT_AUDIT_LOG_DATE_RANGE || isNarrowedBy(filters);
@@ -247,6 +327,7 @@ export function useAuditLogsUrlState() {
     filters,
     setFilters,
     clearFilters,
+    showResourceHistory,
     hasActiveFilters,
     cursor,
     setCursor,
@@ -254,6 +335,7 @@ export function useAuditLogsUrlState() {
     setLimit,
     selectedEventId,
     selectEvent,
+    openEventOnPage,
     removedFromLink,
   };
 }

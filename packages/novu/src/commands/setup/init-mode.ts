@@ -1,6 +1,10 @@
 import type { IInitCommandOptions } from '../init';
 
-/** `novu init` has two modes: create an application (`--framework`, the default) or sign an agent in (`--onboarding`). */
+/**
+ * `novu init` has two modes: sign a coding agent in (`--onboarding`, the default) or create an application
+ * (`--framework`). A call with `--secret-key` or `--template` and no mode creates an application, as it did when
+ * that was the default, so the commands in older docs and scripts continue to work.
+ */
 export type InitModeOptions = IInitCommandOptions & {
   framework?: boolean;
   onboarding?: boolean;
@@ -16,26 +20,29 @@ export function resolveInitMode(options: InitModeOptions, chosen: { region?: boo
     return { error: 'Use either --framework or --onboarding, not both.' };
   }
 
-  if (options.onboarding) {
-    const misplaced = [options.secretKey && '--secret-key', options.template && '--template'].filter(Boolean);
+  const applicationOptions = [options.secretKey && '--secret-key', options.template && '--template'].filter(Boolean);
+  // `--region` has a default, so `chosen.region` says whether the caller passed it.
+  const onboardingOptions = [chosen.region && '--region', options.dashboardUrl && '--dashboard-url'].filter(Boolean);
 
-    if (misplaced.length > 0) {
+  if (options.onboarding) {
+    if (applicationOptions.length > 0) {
       return {
-        error: `${misplaced.join(' and ')} cannot be used with --onboarding, which signs in through the dashboard.`,
+        error: `${applicationOptions.join(' and ')} cannot be used with --onboarding, which signs in through the dashboard.`,
       };
     }
 
     return { name: 'onboarding' };
   }
 
-  // `--region` has a default, so `chosen.region` says whether the caller passed it.
-  const misplaced = [chosen.region && '--region', options.dashboardUrl && '--dashboard-url'].filter(Boolean);
+  if (options.framework || applicationOptions.length > 0) {
+    if (onboardingOptions.length > 0) {
+      return {
+        error: `${onboardingOptions.join(' and ')} cannot be used when creating an application. To create one for another region, pass --api-url.`,
+      };
+    }
 
-  if (misplaced.length > 0) {
-    return {
-      error: `${misplaced.join(' and ')} can only be used with --onboarding. To create an application for another region, pass --api-url.`,
-    };
+    return { name: 'framework' };
   }
 
-  return { name: 'framework' };
+  return { name: 'onboarding' };
 }

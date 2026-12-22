@@ -1216,7 +1216,7 @@ export class SendMessageChat extends SendMessageBase {
       ...additionalFields,
     });
 
-    await this.sendSelectedIntegrationExecution(command.job, selection);
+    await this.recordSelectedIntegration(command.job, selection);
 
     await this.createExecutionDetail(
       command,

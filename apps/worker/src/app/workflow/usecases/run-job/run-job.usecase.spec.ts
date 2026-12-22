@@ -2,6 +2,7 @@ import {
   CacheService,
   getEffectiveJobPayload,
   PinoLogger,
+  StepTemplateHydrationStatus,
   StorageHelperService,
   StorageService,
   TriggerAttachmentsService,
@@ -9,10 +10,13 @@ import {
   WorkflowRunStatusEnum,
 } from '@novu/application-generic';
 import { JobEntity, JobStatusEnum, SubscriberEntity } from '@novu/dal';
-import { StepTypeEnum } from '@novu/shared';
+import { DeliveryLifecycleStatusEnum, StepTypeEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { PartialNotificationEntity } from '../add-job/add-job.command';
+import { CancelPendingSteps } from '../cancel-pending-steps';
+import { SendMessageStatus } from '../send-message/send-message-type.usecase';
+import { RunJobCommand } from './run-job.command';
 import { RunJob } from './run-job.usecase';
 
 /**
@@ -37,6 +41,8 @@ type RunJobTestDouble = {
   triggerAttachmentsService: TriggerAttachmentsService;
   workflowRunService: { updateDeliveryLifecycle: sinon.SinonStub };
   createExecutionDetails: { execute: sinon.SinonStub };
+  cancelPendingSteps: CancelPendingSteps;
+  filterRunIfDone: { execute: sinon.SinonStub };
   logger: { debug: sinon.SinonStub; warn: sinon.SinonStub; error: sinon.SinonStub };
 };
 
@@ -60,7 +66,14 @@ function buildUsecase(sandbox: sinon.SinonSandbox): RunJobTestDouble {
   usecase.setJobAsFailed = { execute: sandbox.stub().resolves() };
   usecase.workflowRunService = { updateDeliveryLifecycle: sandbox.stub().resolves() };
   usecase.createExecutionDetails = { execute: sandbox.stub().resolves() };
+  usecase.filterRunIfDone = { execute: sandbox.stub().resolves() };
   usecase.logger = { debug: sandbox.stub(), warn: sandbox.stub(), error: sandbox.stub() };
+  usecase.cancelPendingSteps = new CancelPendingSteps(
+    usecase.jobRepository as never,
+    usecase.stepRunV2Writer as never,
+    usecase.createExecutionDetails as never,
+    { setContext: sandbox.stub(), error: usecase.logger.error } as never
+  );
 
   return usecase;
 }
@@ -443,5 +456,311 @@ describe('RunJob - extend to subscriber schedule', () => {
 
     expect(extend).to.equal(false);
     sinon.assert.notCalled(usecase.executeBridgeJob.execute);
+  });
+});
+
+const SENSITIVE_FIELDS = ['loginLink'];
+const RUN = { notificationId: 'notification-id', environmentId: 'environment-id', organizationId: 'organization-id' };
+
+/** The collaborators `execute` touches for a trigger job that SendMessage handles, so a whole step can be replayed. */
+type RunJobExecuteTestDouble = RunJobTestDouble & {
+  execute: (command: RunJobCommand) => Promise<JobEntity | undefined>;
+  jobRepository: RunJobTestDouble['jobRepository'] & {
+    claimAsRunning: sinon.SinonStub;
+    renewRunningClaim: sinon.SinonStub;
+    updateStatus: sinon.SinonStub;
+  };
+  notificationRepository: { findOne: sinon.SinonStub };
+  notificationPayloadService: { prepareJobExecutionPayload: sinon.SinonStub };
+  stepTemplateHydrationService: { hydrateJobStep: sinon.SinonStub };
+  getSubscriberSchedule: { getSubscriberGlobalPreference: sinon.SinonStub };
+  subscriberRepository: { findOne: sinon.SinonStub };
+  storageHelperService: { getAttachments: sinon.SinonStub };
+  sendMessage: { execute: sinon.SinonStub };
+  logger: RunJobTestDouble['logger'] & { assign: sinon.SinonStub; info: sinon.SinonStub; trace: sinon.SinonStub };
+};
+
+function buildExecuteUsecase(
+  sandbox: sinon.SinonSandbox,
+  job: JobEntity,
+  notification: PartialNotificationEntity
+): RunJobExecuteTestDouble {
+  const usecase = buildUsecase(sandbox) as RunJobExecuteTestDouble;
+  usecase.jobRepository.claimAsRunning = sandbox.stub().resolves(job);
+  usecase.jobRepository.renewRunningClaim = sandbox.stub().resolves();
+  usecase.jobRepository.updateStatus = sandbox
+    .stub()
+    .callsFake(async (_environmentId: string, _id: string, status: JobStatusEnum) => ({ ...job, status }));
+  usecase.jobRepository.claimNextChildAsQueued.resolves(null);
+  usecase.notificationRepository = { findOne: sandbox.stub().resolves(notification) };
+  usecase.notificationPayloadService = {
+    prepareJobExecutionPayload: sandbox.stub().callsFake(async (preparedJob: JobEntity) => {
+      preparedJob.payload = getEffectiveJobPayload(preparedJob, notification);
+
+      return { isPayloadDedupEnabled: false, digestEvents: undefined };
+    }),
+  };
+  usecase.stepTemplateHydrationService = {
+    hydrateJobStep: sandbox.stub().resolves(StepTemplateHydrationStatus.SKIPPED),
+  };
+  usecase.getSubscriberSchedule = { getSubscriberGlobalPreference: sandbox.stub().resolves(null) };
+  usecase.subscriberRepository = { findOne: sandbox.stub().resolves(null) };
+  usecase.storageHelperService = { getAttachments: sandbox.stub().resolves() };
+  usecase.sendMessage = { execute: sandbox.stub().resolves({ status: SendMessageStatus.SUCCESS }) };
+  usecase.triggerAttachmentsService = {
+    releaseReader: sandbox.stub().resolves(),
+  } as unknown as TriggerAttachmentsService;
+  usecase.logger = { ...usecase.logger, assign: sandbox.stub(), info: sandbox.stub(), trace: sandbox.stub() };
+
+  return usecase;
+}
+
+function buildRunCommand(job: JobEntity): RunJobCommand {
+  return {
+    jobId: job._id,
+    environmentId: job._environmentId,
+    organizationId: job._organizationId,
+    userId: job._userId,
+    job,
+  } as RunJobCommand;
+}
+
+describe('RunJob - sensitive fields', () => {
+  let sandbox: sinon.SinonSandbox;
+  let notification: PartialNotificationEntity;
+
+  beforeEach(() => {
+    sandbox = sinon.createSandbox();
+    notification = {
+      ...buildNotification(),
+      payload: { loginLink: 'https://novu.co/login?token=abc' },
+      sensitiveFields: SENSITIVE_FIELDS,
+    };
+  });
+
+  afterEach(() => {
+    sandbox.restore();
+  });
+
+  /** A stateless job, so no workflow is read. */
+  function buildStepJob(overrides: Partial<JobEntity> = {}): JobEntity {
+    return buildJob({ payload: undefined, _templateId: undefined, ...overrides });
+  }
+
+  it("hands the run's sensitive fields to the step on the in-memory job", async () => {
+    const job = buildStepJob();
+    const usecase = buildExecuteUsecase(sandbox, job, notification);
+
+    await usecase.execute(buildRunCommand(job));
+
+    const { job: sentJob } = usecase.sendMessage.execute.firstCall.args[0];
+    expect(sentJob.sensitiveFields).to.deep.equal(SENSITIVE_FIELDS);
+  });
+
+  it('filters the run after its last step is stored as completed', async () => {
+    const job = buildStepJob();
+    const usecase = buildExecuteUsecase(sandbox, job, notification);
+
+    await usecase.execute(buildRunCommand(job));
+
+    sinon.assert.calledOnceWithExactly(usecase.filterRunIfDone.execute, { ...RUN, sensitiveFields: SENSITIVE_FIELDS });
+    sinon.assert.calledWith(usecase.jobRepository.updateStatus, 'environment-id', 'job-id', JobStatusEnum.COMPLETED);
+    sinon.assert.callOrder(usecase.jobRepository.updateStatus, usecase.filterRunIfDone.execute);
+  });
+
+  it('filters the run after a failing step halts it, once the step is failed and the rest canceled', async () => {
+    const job = buildStepJob();
+    const usecase = buildExecuteUsecase(sandbox, job, notification);
+    usecase.sendMessage.execute.resolves({
+      status: SendMessageStatus.FAILED,
+      errorMessage: 'Provider error',
+      shouldHalt: true,
+    });
+
+    await usecase.execute(buildRunCommand(job));
+
+    sinon.assert.calledOnceWithExactly(usecase.filterRunIfDone.execute, { ...RUN, sensitiveFields: SENSITIVE_FIELDS });
+    expect(usecase.jobRepository.findOneAndUpdate.firstCall.args[1]).to.deep.include({
+      $set: { status: JobStatusEnum.FAILED, error: 'Provider error' },
+    });
+    sinon.assert.callOrder(
+      usecase.jobRepository.findOneAndUpdate,
+      usecase.jobRepository.cancelPendingJobs,
+      usecase.filterRunIfDone.execute
+    );
+  });
+
+  describe('when the chain is queued on', () => {
+    let usecase: RunJobTestDouble;
+    let triggerJob: JobEntity;
+
+    beforeEach(() => {
+      usecase = buildUsecase(sandbox);
+      usecase.triggerAttachmentsService = {
+        releaseReader: sandbox.stub().resolves(),
+      } as unknown as TriggerAttachmentsService;
+      triggerJob = buildJob({ payload: undefined });
+    });
+
+    it('filters the run once the chain has no next job', async () => {
+      usecase.jobRepository.claimNextChildAsQueued.resolves(null);
+
+      await usecase.tryQueueNextJobs(triggerJob, notification);
+
+      sinon.assert.calledOnceWithExactly(usecase.filterRunIfDone.execute, {
+        ...RUN,
+        sensitiveFields: SENSITIVE_FIELDS,
+      });
+    });
+
+    it('does nothing for a run without sensitive fields', async () => {
+      usecase.jobRepository.claimNextChildAsQueued.resolves(null);
+
+      await usecase.tryQueueNextJobs(triggerJob, buildNotification());
+
+      sinon.assert.notCalled(usecase.filterRunIfDone.execute);
+    });
+
+    it('waits while a next job is queued', async () => {
+      usecase.jobRepository.claimNextChildAsQueued.resolves(
+        buildJob({ _id: 'email-job-id', type: StepTypeEnum.EMAIL })
+      );
+      usecase.addJobUsecase.execute.resolves({ workflowStatus: null, deliveryLifecycleStatus: null });
+
+      await usecase.tryQueueNextJobs(triggerJob, notification);
+
+      sinon.assert.notCalled(usecase.filterRunIfDone.execute);
+    });
+
+    it('leaves a run whose last job errored to SetJobAsFailed', async () => {
+      usecase.jobRepository.claimNextChildAsQueued.resolves(null);
+
+      await usecase.tryQueueNextJobs(triggerJob, notification, true);
+
+      sinon.assert.notCalled(usecase.filterRunIfDone.execute);
+    });
+
+    it('filters the run when a failing next job halts it, once that job is failed and the rest canceled', async () => {
+      usecase.jobRepository.claimNextChildAsQueued.resolves(
+        buildJob({
+          _id: 'email-job-id',
+          type: StepTypeEnum.EMAIL,
+          step: { _id: 'step-id', shouldStopOnFail: true },
+        } as unknown as Partial<JobEntity>)
+      );
+      usecase.addJobUsecase.execute.rejects(new Error('failed to add the job'));
+
+      await usecase.tryQueueNextJobs(triggerJob, notification);
+
+      sinon.assert.calledOnceWithExactly(usecase.filterRunIfDone.execute, {
+        ...RUN,
+        sensitiveFields: SENSITIVE_FIELDS,
+      });
+      sinon.assert.callOrder(
+        usecase.setJobAsFailed.execute,
+        usecase.jobRepository.cancelPendingJobs,
+        usecase.filterRunIfDone.execute
+      );
+    });
+
+    it('leaves a next job that failed with a retryable error to SetJobAsFailed', async () => {
+      usecase.jobRepository.claimNextChildAsQueued.resolves(
+        buildJob({
+          _id: 'email-job-id',
+          type: StepTypeEnum.EMAIL,
+          step: { _id: 'step-id', shouldStopOnFail: true },
+        } as unknown as Partial<JobEntity>)
+      );
+      usecase.addJobUsecase.execute.rejects(new Error(WEBHOOK_FILTER_REQUEST_FAILED_DATA));
+
+      await usecase.tryQueueNextJobs(triggerJob, notification);
+
+      sinon.assert.notCalled(usecase.filterRunIfDone.execute);
+      sinon.assert.calledOnce(usecase.setJobAsFailed.execute);
+    });
+
+    it('ends the chain when AddJob fails the next step: cancels the steps after it, then releases and filters', async () => {
+      usecase.jobRepository.claimNextChildAsQueued.resolves(
+        buildJob({ _id: 'delay-job-id', type: StepTypeEnum.DELAY })
+      );
+      usecase.jobRepository.cancelPendingJobs.resolves([buildJob({ _id: 'email-job-id', type: StepTypeEnum.EMAIL })]);
+      usecase.addJobUsecase.execute.resolves({
+        workflowStatus: WorkflowRunStatusEnum.ERROR,
+        deliveryLifecycleStatus: DeliveryLifecycleStatusEnum.ERRORED,
+      });
+
+      await usecase.tryQueueNextJobs(triggerJob, notification);
+
+      sinon.assert.calledOnceWithExactly(usecase.jobRepository.cancelPendingJobs, {
+        transactionId: 'transaction-id',
+        _environmentId: 'environment-id',
+        _subscriberId: 'subscriber-id',
+        _templateId: 'template-id',
+      });
+      sinon.assert.calledOnceWithExactly(usecase.stepRunV2Writer.writeByIds, {
+        environmentId: 'environment-id',
+        organizationId: 'organization-id',
+        jobIds: ['email-job-id'],
+      });
+      sinon.assert.calledOnce(usecase.createExecutionDetails.execute);
+      sinon.assert.calledOnceWithExactly(usecase.filterRunIfDone.execute, {
+        ...RUN,
+        sensitiveFields: SENSITIVE_FIELDS,
+      });
+      sinon.assert.callOrder(
+        usecase.jobRepository.cancelPendingJobs,
+        usecase.createExecutionDetails.execute,
+        usecase.triggerAttachmentsService.releaseReader as sinon.SinonStub,
+        usecase.filterRunIfDone.execute
+      );
+    });
+
+    it('filters the run when a throttle skips the steps after it', async () => {
+      usecase.jobRepository.claimNextChildAsQueued.resolves(
+        buildJob({ _id: 'throttle-job-id', type: StepTypeEnum.THROTTLE })
+      );
+      usecase.addJobUsecase.execute.resolves({
+        workflowStatus: WorkflowRunStatusEnum.COMPLETED,
+        deliveryLifecycleStatus: DeliveryLifecycleStatusEnum.SKIPPED,
+      });
+
+      await usecase.tryQueueNextJobs(triggerJob, notification);
+
+      sinon.assert.calledOnceWithExactly(usecase.filterRunIfDone.execute, {
+        ...RUN,
+        sensitiveFields: SENSITIVE_FIELDS,
+      });
+    });
+
+    it('waits when the digest is merged: its owner still runs', async () => {
+      usecase.jobRepository.claimNextChildAsQueued.resolves(
+        buildJob({ _id: 'digest-job-id', type: StepTypeEnum.DIGEST })
+      );
+      usecase.addJobUsecase.execute.resolves({
+        workflowStatus: WorkflowRunStatusEnum.COMPLETED,
+        deliveryLifecycleStatus: DeliveryLifecycleStatusEnum.MERGED,
+      });
+
+      await usecase.tryQueueNextJobs(triggerJob, notification);
+
+      sinon.assert.notCalled(usecase.filterRunIfDone.execute);
+    });
+
+    it('asks the run filter when the digest is skipped: no step may be left after it', async () => {
+      usecase.jobRepository.claimNextChildAsQueued.resolves(
+        buildJob({ _id: 'digest-job-id', type: StepTypeEnum.DIGEST })
+      );
+      usecase.addJobUsecase.execute.resolves({
+        workflowStatus: WorkflowRunStatusEnum.COMPLETED,
+        deliveryLifecycleStatus: DeliveryLifecycleStatusEnum.SKIPPED,
+      });
+
+      await usecase.tryQueueNextJobs(triggerJob, notification);
+
+      sinon.assert.calledOnceWithExactly(usecase.filterRunIfDone.execute, {
+        ...RUN,
+        sensitiveFields: SENSITIVE_FIELDS,
+      });
+    });
   });
 });

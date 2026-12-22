@@ -2,7 +2,7 @@
 name: nv-worktree-commands
 description: >-
   Git worktree command reference: path naming, create/remove/prune, `.env`
-  copy and cleanup. Use when implementing or
+  copy, dependency install and cleanup. Use when implementing or
   debugging worktree setup — not as the primary user-facing workflow (see
   nv-worktree-create).
 ---
@@ -91,7 +91,16 @@ After copying, report the list that was sent (the commands above copy ~8 files).
 
 ## Install / build
 
-**Never run install or build** (`pnpm install`, `pnpm build`, `pnpm setup:agent`) as part of worktree creation. If the user wants them, they will ask.
+Run `pnpm install --frozen-lockfile` in every new worktree. Build only what the task needs: `pnpm exec nx run-many -t build -p <project>`. Don't run `pnpm build` or `pnpm setup:agent`.
+
+**Shared pnpm store (opt-in, per developer).** Makes the install in a new worktree ~3s instead of ~55s ([pnpm docs](https://pnpm.io/git-worktrees)). It lives in the user's pnpm config, so CI and Docker are not affected.
+
+```bash
+pnpm config get virtualStoreType --location=global          # `global` = on
+pnpm config set virtualStoreType global --location=global   # turn on, only with the user's yes
+```
+
+After turning it on, run `pnpm install` once in each checkout that already has `node_modules`.
 
 ## Remove
 
@@ -111,3 +120,4 @@ For auditing merged/stale worktrees and batch cleanup, read `nv-worktree-cleanup
 - Reusing `~/.cursor/worktrees/…` detached paths when a `.claude/worktrees/<name>` worktree is enough.
 - Creating worktrees next to the repo (`../<name>`): Claude Code then asks for approval every time it enters one.
 - Running full setup scripts (`pnpm setup:agent`) in Cursor Cloud child worktrees when the parent already ran them.
+- Symlinking or copying `node_modules` from another checkout instead of running `pnpm install`.

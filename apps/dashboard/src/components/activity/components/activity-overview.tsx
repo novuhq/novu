@@ -1,12 +1,16 @@
-import { FeatureFlagsKeysEnum, IActivity } from '@novu/shared';
+import { FeatureFlagsKeysEnum, IActivity, type ISubscriber, isHiddenValue } from '@novu/shared';
 import { format } from 'date-fns';
 import { motion } from 'motion/react';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ContextDrawerButton } from '@/components/contexts';
+import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
+import { isSubscriberProfileHidden } from '@/components/data-privacy/hidden-subscriber';
+import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/primitives/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { SubscriberDrawerButton } from '@/components/subscribers/subscriber-drawer';
+import { getSubscriberFullName } from '@/components/subscribers/utils';
 import { TimeDisplayHoverCard } from '@/components/time-display-hover-card';
 import { TopicDrawerButton } from '@/components/topics/topic-drawer';
 import { useEnvironment } from '@/context/environment/hooks';
@@ -23,9 +27,44 @@ export interface ActivityOverviewProps {
   activity: IActivity;
 }
 
+/** The run's subscriber as the API sends it, email and phone included. */
+type ActivitySubscriber = NonNullable<IActivity['subscriber']> & Pick<ISubscriber, 'email' | 'phone'>;
+
+/**
+ * The run's subscriber while Hide hides their details: the hidden avatar, the name and email as the API sent them (a
+ * chip each when hidden), and the subscriber ID, which stays.
+ */
+function HiddenSubscriberCard({ subscriber }: { subscriber: ActivitySubscriber }) {
+  return (
+    <div className="border-stroke-soft rounded-lg border bg-white p-1">
+      <div className="bg-bg-weak flex items-center gap-2 overflow-hidden rounded p-1">
+        <HiddenAvatar size={32} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex items-center justify-between gap-2">
+            {[subscriber.firstName, subscriber.lastName].some(isHiddenValue) ? (
+              <HiddenValue />
+            ) : (
+              <span className="text-text-strong text-label-xs truncate">{getSubscriberFullName(subscriber)}</span>
+            )}
+            {isHiddenValue(subscriber.email) ? (
+              <HiddenValue />
+            ) : (
+              <span className="text-text-sub text-label-xs truncate">{subscriber.email}</span>
+            )}
+          </div>
+          <span className="text-text-soft text-label-2xs truncate font-medium" title={subscriber.subscriberId}>
+            {subscriber.subscriberId}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ActivityOverview({ activity }: ActivityOverviewProps) {
   const { currentEnvironment } = useEnvironment();
   const status = getActivityStatus(activity.jobs);
+  const subscriber = activity.subscriber as ActivitySubscriber | undefined;
 
   const workflowPath = buildRoute(ROUTES.EDIT_WORKFLOW, {
     environmentSlug: currentEnvironment?.slug ?? '',
@@ -151,20 +190,24 @@ export function ActivityOverview({ activity }: ActivityOverviewProps) {
           subscriberId={activity.subscriber?.subscriberId || activity._subscriberId}
           modal
         >
-          <OverviewItem
-            label="Subscriber ID"
-            isDeleted={!activity.subscriber}
-            value={(activity.subscriber?.subscriberId || activity._subscriberId) ?? ''}
-            isCopyable
-          >
-            <span
-              className={cn('text-foreground-600 cursor-pointer font-mono text-xs group-hover:underline', {
-                'text-foreground-300 cursor-not-allowed': !activity.subscriber,
-              })}
+          {subscriber && isSubscriberProfileHidden(subscriber) ? (
+            <HiddenSubscriberCard subscriber={subscriber} />
+          ) : (
+            <OverviewItem
+              label="Subscriber ID"
+              isDeleted={!activity.subscriber}
+              value={(activity.subscriber?.subscriberId || activity._subscriberId) ?? ''}
+              isCopyable
             >
-              {(activity.subscriber?.subscriberId || activity._subscriberId) ?? ''}
-            </span>
-          </OverviewItem>
+              <span
+                className={cn('text-foreground-600 cursor-pointer font-mono text-xs group-hover:underline', {
+                  'text-foreground-300 cursor-not-allowed': !activity.subscriber,
+                })}
+              >
+                {(activity.subscriber?.subscriberId || activity._subscriberId) ?? ''}
+              </span>
+            </OverviewItem>
+          )}
         </SubscriberDrawerButton>
 
         <OverviewItem label="Triggered at" value={format(new Date(activity.createdAt), 'MMM d yyyy, HH:mm:ss')}>

@@ -1,8 +1,10 @@
 import { ConversationActivityDto, ConversationHumanInteractionData } from '@/api/conversations';
+import { type TextLine, textLine } from './conversation-text-line';
 
+/** What the overview says about human-in-the-loop; a field Hide hid in either line is a hidden part. */
 export type HitlOverviewState = {
-  title: string;
-  detail: string;
+  title: TextLine;
+  detail: TextLine;
   isPending: boolean;
 };
 
@@ -29,11 +31,11 @@ export function formatToolInputPreview(input: Record<string, unknown> | undefine
   }
 }
 
-export function getHitlTimelineLabel(activity: ConversationActivityDto): string {
+export function getHitlTimelineLabel(activity: ConversationActivityDto): TextLine {
   if (activity.type === 'tool_approval_request') {
     const toolName = activity.toolData?.toolName ?? 'tool';
 
-    return `Tool approval required: ${toolName}`;
+    return textLine`Tool approval required: ${toolName}`;
   }
 
   if (activity.type === 'tool_approval_decision') {
@@ -42,90 +44,100 @@ export function getHitlTimelineLabel(activity: ConversationActivityDto): string 
     const approved = activity.toolData?.approved;
 
     if (approved) {
-      return `Approved ${toolName} · ${actor}`;
+      return textLine`Approved ${toolName} · ${actor}`;
     }
 
-    return `Denied ${toolName} · ${actor}`;
+    return textLine`Denied ${toolName} · ${actor}`;
   }
 
-  const human = getHumanInteraction(activity);
-  const title = human?.title ?? activity.content;
-
   if (activity.type === 'human_interaction_request') {
-    switch (human?.kind) {
-      case 'ask':
-        return `Waiting for answer: ${title}`;
-      case 'choose':
-        return `Choice required: ${title}`;
-      case 'tell':
-        return `Notice sent: ${title}`;
-      case 'approve':
-        return `Approval required: ${title}`;
-      default:
-        return activity.content || `Human input required: ${title}`;
-    }
+    return getHumanRequestLabel(activity);
   }
 
   if (activity.type === 'human_interaction_response') {
-    const actor = activity.senderName ?? activity.senderId;
-
-    switch (human?.status) {
-      case 'approved':
-        return `Approved by ${actor}`;
-      case 'denied':
-        return `Denied by ${actor}`;
-      case 'answered':
-        return human.text?.trim() ? `Answered by ${actor}: ${human.text.trim()}` : `Answered by ${actor}`;
-      case 'expired':
-        return `Expired: ${title}`;
-      case 'canceled':
-        return `Canceled: ${title}`;
-      case 'delivered':
-        return `Delivered: ${title}`;
-      default:
-        return activity.content;
-    }
+    return getHumanResponseLabel(activity);
   }
 
-  return activity.content;
+  return textLine`${activity.content}`;
+}
+
+function getHumanRequestLabel(activity: ConversationActivityDto): TextLine {
+  const human = getHumanInteraction(activity);
+  const title = human?.title ?? activity.content;
+
+  switch (human?.kind) {
+    case 'ask':
+      return textLine`Waiting for answer: ${title}`;
+    case 'choose':
+      return textLine`Choice required: ${title}`;
+    case 'tell':
+      return textLine`Notice sent: ${title}`;
+    case 'approve':
+      return textLine`Approval required: ${title}`;
+    default:
+      return activity.content ? textLine`${activity.content}` : textLine`Human input required: ${title}`;
+  }
+}
+
+function getHumanResponseLabel(activity: ConversationActivityDto): TextLine {
+  const human = getHumanInteraction(activity);
+  const title = human?.title ?? activity.content;
+  const actor = activity.senderName ?? activity.senderId;
+
+  switch (human?.status) {
+    case 'approved':
+      return textLine`Approved by ${actor}`;
+    case 'denied':
+      return textLine`Denied by ${actor}`;
+    case 'answered':
+      return human.text?.trim() ? textLine`Answered by ${actor}: ${human.text.trim()}` : textLine`Answered by ${actor}`;
+    case 'expired':
+      return textLine`Expired: ${title}`;
+    case 'canceled':
+      return textLine`Canceled: ${title}`;
+    case 'delivered':
+      return textLine`Delivered: ${title}`;
+    default:
+      return textLine`${activity.content}`;
+  }
 }
 
 /** What the human was asked about, without the state wording the overview keeps on its second line. */
-function getHitlSubject(activity: ConversationActivityDto): string {
+function getHitlSubject(activity: ConversationActivityDto): TextLine {
   const human = getHumanInteraction(activity);
   if (human?.title) {
-    return human.title;
+    return textLine`${human.title}`;
   }
 
   if (activity.toolData?.toolName) {
-    return `Tool approval: ${activity.toolData.toolName}`;
+    return textLine`Tool approval: ${activity.toolData.toolName}`;
   }
 
-  return activity.content;
+  return textLine`${activity.content}`;
 }
 
-function getHitlOutcome(activity: ConversationActivityDto): string {
+function getHitlOutcome(activity: ConversationActivityDto): TextLine {
   const actor = activity.senderName ?? activity.senderId;
 
   if (activity.type === 'tool_approval_decision') {
-    return activity.toolData?.approved ? `Approved by ${actor}` : `Denied by ${actor}`;
+    return activity.toolData?.approved ? textLine`Approved by ${actor}` : textLine`Denied by ${actor}`;
   }
 
   switch (getHumanInteraction(activity)?.status) {
     case 'approved':
-      return `Approved by ${actor}`;
+      return textLine`Approved by ${actor}`;
     case 'denied':
-      return `Denied by ${actor}`;
+      return textLine`Denied by ${actor}`;
     case 'answered':
-      return `Answered by ${actor}`;
+      return textLine`Answered by ${actor}`;
     case 'expired':
-      return 'Expired without a response';
+      return textLine`Expired without a response`;
     case 'canceled':
-      return 'Canceled';
+      return textLine`Canceled`;
     case 'delivered':
-      return 'Delivered';
+      return textLine`Delivered`;
     default:
-      return activity.content;
+      return textLine`${activity.content}`;
   }
 }
 
@@ -148,7 +160,7 @@ export function getHitlOverviewState(
 
     return {
       title: getHitlSubject(latest),
-      detail: 'Latest human-in-the-loop activity',
+      detail: textLine`Latest human-in-the-loop activity`,
       isPending: false,
     };
   }
@@ -184,7 +196,7 @@ export function getHitlOverviewState(
   if (pending) {
     return {
       title: getHitlSubject(pending),
-      detail: 'Waiting for a human response',
+      detail: textLine`Waiting for a human response`,
       isPending: true,
     };
   }

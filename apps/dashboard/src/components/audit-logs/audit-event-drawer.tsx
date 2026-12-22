@@ -6,7 +6,8 @@ import {
   type IAuditEventSummary,
   type IEnvironment,
 } from '@novu/shared';
-import { RiArrowDownSLine, RiArrowUpSLine, RiCloseLine } from 'react-icons/ri';
+import type { IconType } from 'react-icons';
+import { RiArrowDownSLine, RiArrowUpSLine, RiCloseLine, RiFilter3Line, RiHistoryLine } from 'react-icons/ri';
 import { useHref, useLinkClickHandler } from 'react-router-dom';
 import { Button } from '@/components/primitives/button';
 import { CompactButton } from '@/components/primitives/button-compact';
@@ -14,18 +15,30 @@ import { CopyButton } from '@/components/primitives/copy-button';
 import { EnvironmentBranchIcon } from '@/components/primitives/environment-branch-icon';
 import { NonModalSheet, SheetDescription, SheetTitle } from '@/components/primitives/sheet';
 import { Skeleton } from '@/components/primitives/skeleton';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { VisuallyHidden } from '@/components/primitives/visually-hidden';
+import type { AuditLogFilters } from '@/hooks/use-audit-logs-url-state';
 import { useFetchAuditResourceSummary } from '@/hooks/use-fetch-audit-events';
 import { cn } from '@/utils/ui';
 import { AuditChangedFieldLines } from './audit-changed-field-lines';
 import { changedFieldsCountLabel } from './audit-changed-fields';
-import { drawerStateOf } from './audit-event-drawer-state';
+import { drawerStateOf, useContentWhileClosing } from './audit-event-drawer-state';
 import { AuditEventPayload, CopyPayloadButton } from './audit-event-payload';
 import { AuditEventSaves } from './audit-event-saves';
 import { auditSavesViewOf } from './audit-event-saves-view';
-import { ActorAvatar, OrganizationIcon, ResourceIcon } from './audit-log-cells';
+import { ActorAvatar, AuditName, OrganizationIcon, ResourceIcon } from './audit-log-cells';
 import {
+  auditHistoryIdOf,
+  filterByActorOf,
+  filterByEventOf,
+  filterByIpOf,
+  filterByScopeOf,
+  filterBySourceOf,
+} from './audit-log-filter-patches';
+import {
+  auditActorGoneLabelOf,
   auditActorInSentence,
+  auditResourceGoneLabelOf,
   auditResourceName,
   describeAuditEvent,
   duplicatedFromOf,
@@ -41,8 +54,9 @@ import {
   previousPrimaryOf,
   RESOURCE_DETAILS,
   summarizeUserAgent,
+  touchedEnvironmentsOf,
 } from './audit-log-format';
-import { auditResourcePathOf, eventResourcePathOf, linkedPathOf } from './audit-resource-path';
+import { auditResourcePathOf, eventResourcePathOf, linkedResourcePathOf } from './audit-resource-path';
 
 const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
@@ -68,6 +82,12 @@ type AuditEventDrawerProps = {
   onPrevious?: () => void;
   onNext?: () => void;
   environments: IEnvironment[];
+  /** A detail's "Filter by…": narrows the log by its value, keeping the other filters, as the hover cards do. */
+  onFilter: (patch: Partial<AuditLogFilters>) => void;
+  /** The resource's "View history": its whole history, in place of the filters. */
+  onViewHistory: (resourceId: string) => void;
+  /** Gives focus back to where the drawer was opened from, such as the event's row, once it closes. */
+  onReturnFocus?: () => boolean;
 };
 
 export function AuditEventDrawer({
@@ -81,10 +101,15 @@ export function AuditEventDrawer({
   onPrevious,
   onNext,
   environments,
+  onFilter,
+  onViewHistory,
+  onReturnFocus,
 }: AuditEventDrawerProps) {
-  const state = drawerStateOf({ hasEvent: Boolean(event), isLoading, error });
+  // As it slides out, the drawer keeps what it showed: the page lets go of the event as soon as it closes.
+  const shown = useContentWhileClosing({ summary, event, isLoading, error }, isOpen);
+  const state = drawerStateOf({ hasEvent: Boolean(shown.event), isLoading: shown.isLoading, error: shown.error });
   // The header names the event from its row at once, while the rest waits for the whole event.
-  const named = event ?? summary;
+  const named = shown.event ?? shown.summary;
 
   return (
     <NonModalSheet
@@ -92,7 +117,17 @@ export function AuditEventDrawer({
       onOpenChange={(open) => !open && onClose()}
       className="bg-bg-white flex w-full flex-col gap-0 p-0 sm:max-w-[560px]"
       hideCloseButton
-      onOpenAutoFocus={(focusEvent) => focusEvent.preventDefault()}
+      // Focus moves into the drawer, so Esc, Tab and screen readers land in it: on its title, not the sheet's edge,
+      // which sends Tab round to the last control.
+      onOpenAutoFocus={(focusEvent) => {
+        focusEvent.preventDefault();
+        focusDrawerStart(focusEvent.currentTarget);
+      }}
+      onCloseAutoFocus={(focusEvent) => {
+        if (onReturnFocus?.()) {
+          focusEvent.preventDefault();
+        }
+      }}
     >
       <VisuallyHidden>
         <SheetTitle>Audit event</SheetTitle>
@@ -100,7 +135,12 @@ export function AuditEventDrawer({
       </VisuallyHidden>
       <header className="border-stroke-soft bg-bg-weak flex items-center gap-2 border-b pb-2.75 pt-3 pl-5 pr-3">
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
-          <span className="text-label-md text-text-strong truncate">
+          {/* Where focus lands when the drawer opens: Tab goes on to its controls, Shift+Tab round to the last. */}
+          <span
+            data-drawer-focus-start=""
+            tabIndex={-1}
+            className="text-label-md text-text-strong truncate outline-none"
+          >
             {named ? formatAuditAction(named.action) : 'Audit event'}
           </span>
           {named && (
@@ -129,10 +169,17 @@ export function AuditEventDrawer({
       <div className="flex-1 overflow-y-auto">
         {/* Each event rises in by CSS as it replaces the last: Motion's fades end on a frame that blinks. */}
         <div
-          key={event?.id ?? state}
+          key={shown.event?.id ?? state}
           className="flex flex-col gap-5 px-5 pb-6 pt-5 animate-in fade-in-0 slide-in-from-bottom-1 duration-150 ease-out motion-reduce:animate-none"
         >
-          {event && <AuditEventDetail event={event} environments={environments} />}
+          {shown.event && (
+            <AuditEventDetail
+              event={shown.event}
+              environments={environments}
+              onFilter={onFilter}
+              onViewHistory={onViewHistory}
+            />
+          )}
           {state === 'loading' && <AuditEventDetailSkeleton />}
           {state === 'missing' && (
             <div className="flex flex-col items-start gap-1">
@@ -159,9 +206,61 @@ export function AuditEventDrawer({
   );
 }
 
-function AuditEventDetail({ event, environments }: { event: IAuditEvent; environments: IEnvironment[] }) {
-  const { verb, object, suffix } = describeAuditEvent(event);
+/** Focuses the drawer's title, where its content starts. */
+function focusDrawerStart(container: EventTarget | null): void {
+  if (container instanceof HTMLElement) {
+    (container.querySelector<HTMLElement>('[data-drawer-focus-start]') ?? container).focus({ preventScroll: true });
+  }
+}
+
+/**
+ * The sentence the drawer opens with: who did what, to what. The resource is struck out where the sentence names it,
+ * when it's gone: most often as the object, or last, as a duplicate's copy.
+ */
+function EventSentence({ event }: { event: IAuditEvent }) {
+  const { verb, object, suffix, resourceName } = describeAuditEvent(event);
   const via = auditActorInSentence(event);
+  const goneLabel = auditResourceGoneLabelOf(event.resource);
+  // A sentence that names the resource last has something else as its object, such as what a duplicate copied.
+  const objectGoneLabel = !resourceName && object === auditResourceName(event.resource) ? goneLabel : undefined;
+
+  return (
+    <p className="text-label-sm text-text-sub wrap-anywhere">
+      <AuditName
+        name={formatAuditActorName(event.actor)}
+        goneLabel={auditActorGoneLabelOf(event.actor)}
+        className="text-text-strong"
+      />
+      {via && <span className="text-text-soft"> {via}</span>}
+      <span className="text-text-soft"> {verb}</span>
+      {object && (
+        <>
+          {' '}
+          <AuditName name={object} goneLabel={objectGoneLabel} className="text-text-strong" />
+        </>
+      )}
+      {suffix && <span className="text-text-soft"> {suffix}</span>}
+      {resourceName && (
+        <>
+          {' '}
+          <AuditName name={resourceName} goneLabel={goneLabel} className="text-text-soft" />
+        </>
+      )}
+    </p>
+  );
+}
+
+function AuditEventDetail({
+  event,
+  environments,
+  onFilter,
+  onViewHistory,
+}: {
+  event: IAuditEvent;
+  environments: IEnvironment[];
+  onFilter: (patch: Partial<AuditLogFilters>) => void;
+  onViewHistory: (resourceId: string) => void;
+}) {
   const environment = event.environment
     ? (environments.find((candidate) => candidate._id === event.environment?.id) ??
       ({ name: event.environment.name } as IEnvironment))
@@ -170,19 +269,15 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
   const savesView = auditSavesViewOf(event);
   const payload = JSON.stringify(event, null, 2);
   const environmentSlug = environments.find((candidate) => candidate._id === event.environment?.id)?.slug;
+  const goneLabel = auditResourceGoneLabelOf(event.resource);
+  const byIp = filterByIpOf(event);
 
   return (
     <>
       <div className="flex items-start gap-3">
         <ActorAvatar event={event} size="md" />
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="text-label-sm text-text-sub wrap-anywhere">
-            <span className="text-text-strong">{formatAuditActorName(event.actor)}</span>
-            {via && <span className="text-text-soft"> {via}</span>}
-            <span className="text-text-soft"> {verb}</span>
-            {object && <span className="text-text-strong"> {object}</span>}
-            {suffix && <span className="text-text-soft"> {suffix}</span>}
-          </p>
+          <EventSentence event={event} />
           <div className="text-paragraph-xs text-text-soft flex flex-wrap items-center gap-1">
             <span>
               {isMerged && event.run
@@ -191,20 +286,7 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
                   )} – ${HOUR_MINUTE.format(new Date(event.run.lastSaveAt))}`
                 : atTime(event.occurredAt)}
             </span>
-            {environment && (
-              <>
-                <span>·</span>
-                <EnvironmentBranchIcon size="xs" mode="ghost" environment={environment} />
-                <span className="text-feature">{environment.name}</span>
-              </>
-            )}
-            {isOrganizationWide(event) && (
-              <>
-                <span>·</span>
-                <OrganizationIcon size="xs" />
-                <span>Organization</span>
-              </>
-            )}
+            <EventPlace event={event} environment={environment} />
           </div>
         </div>
       </div>
@@ -212,9 +294,41 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
       <Section title="Details">
         <dl className="divide-stroke-weak divide-y">
           <Row label="Event ID" value={event.id} code copy />
-          <Row label="Event" value={event.action} code />
-          <Row label="Actor" value={actorDescription(event)} />
-          <Row label="Source" value={formatAuditSourceDetail(event)} />
+          <Row
+            label="Event"
+            value={event.action}
+            code
+            actions={
+              <RowAction
+                icon={RiFilter3Line}
+                label="Filter by event"
+                onClick={() => onFilter(filterByEventOf(event))}
+              />
+            }
+          />
+          <Row
+            label="Actor"
+            value={<ActorDescription event={event} />}
+            actions={
+              <RowAction
+                icon={RiFilter3Line}
+                label="Filter by actor"
+                onClick={() => onFilter(filterByActorOf(event))}
+              />
+            }
+          />
+          <Row
+            label="Source"
+            value={formatAuditSourceDetail(event)}
+            actions={
+              <RowAction
+                icon={RiFilter3Line}
+                label="Filter by source"
+                onClick={() => onFilter(filterBySourceOf(event))}
+              />
+            }
+          />
+          <ScopeRow event={event} environments={environments} onFilter={onFilter} />
           <Row
             label="Resource"
             value={
@@ -224,11 +338,20 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
                   name={auditResourceName(event.resource)}
                   resourceId={event.resource.id}
                   path={eventResourcePathOf(event, environmentSlug)}
+                  isDeleted={event.resource.isDeleted}
+                  goneLabel={goneLabel}
                 />
                 <span className="text-text-soft shrink-0 whitespace-nowrap">
                   {formatAuditResourceType(event.resource.type)}
                 </span>
               </span>
+            }
+            actions={
+              <RowAction
+                icon={RiHistoryLine}
+                label="View history"
+                onClick={() => onViewHistory(auditHistoryIdOf(event.resource))}
+              />
             }
           />
           <Row label="Resource ID" value={event.resource.id} code copy />
@@ -264,7 +387,14 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
                 value={<DetailValue lines={formatAuditDetailValue(key, value)} />}
               />
             ))}
-          {event.ip && <Row label="IP address" value={event.ip} code />}
+          {event.ip && (
+            <Row
+              label="IP address"
+              value={event.ip}
+              code
+              actions={byIp && <RowAction icon={RiFilter3Line} label="Filter by IP" onClick={() => onFilter(byIp)} />}
+            />
+          )}
           {event.userAgent && <Row label="User agent" value={summarizeUserAgent(event.userAgent)} />}
         </dl>
       </Section>
@@ -293,6 +423,78 @@ function AuditEventDetail({ event, environments }: { event: IAuditEvent; environ
         <AuditEventPayload payload={payload} />
       </Section>
     </>
+  );
+}
+
+/** Where the event happened, in the drawer's heading: its environment, or Organization for an organization-wide event. */
+function EventPlace({ event, environment }: { event: IAuditEvent; environment: IEnvironment | undefined }) {
+  if (environment) {
+    return (
+      <>
+        <span>·</span>
+        <EnvironmentBranchIcon size="xs" mode="ghost" environment={environment} />
+        <span className="text-feature">{environment.name}</span>
+      </>
+    );
+  }
+
+  return isOrganizationWide(event) ? (
+    <>
+      <span>·</span>
+      <OrganizationIcon size="xs" />
+      <span>Organization</span>
+    </>
+  ) : null;
+}
+
+/** The event's scope as a detail, named as the list's Scope column names it, with "Filter by scope" when it has one. */
+function ScopeRow({
+  event,
+  environments,
+  onFilter,
+}: {
+  event: IAuditEvent;
+  environments: IEnvironment[];
+  onFilter: (patch: Partial<AuditLogFilters>) => void;
+}) {
+  const byScope = filterByScopeOf(event);
+
+  return (
+    <Row
+      label="Scope"
+      value={<ScopeValue event={event} environments={environments} />}
+      actions={byScope && <RowAction icon={RiFilter3Line} label="Filter by scope" onClick={() => onFilter(byScope)} />}
+    />
+  );
+}
+
+/**
+ * The event's scope: the environment it happened in, Organization, or the environments it touched, such as those whose
+ * value of a variable it changed.
+ */
+function ScopeValue({ event, environments }: { event: IAuditEvent; environments: IEnvironment[] }) {
+  const touched = touchedEnvironmentsOf(event, environments);
+  const place = event.environment ?? touched[0];
+
+  if (!place) {
+    return (
+      <span className="flex min-w-0 items-center gap-1.5">
+        <OrganizationIcon size="xs" />
+        <span className="truncate">Organization</span>
+      </span>
+    );
+  }
+
+  const known = environments.find((candidate) => candidate._id === place.id);
+  const name = event.environment
+    ? (event.environment.name ?? known?.name ?? event.environment.id)
+    : touched.map((item) => item.name).join(', ');
+
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <EnvironmentBranchIcon size="xs" mode="ghost" environment={known ?? ({ name: place.name } as IEnvironment)} />
+      <span className="truncate">{name}</span>
+    </span>
   );
 }
 
@@ -331,14 +533,35 @@ function ResourceDetailRow({
 
 /**
  * A resource's name, which links to the resource's page once the log says the resource is still there. It stays one
- * element as the link arrives, so the underline fades in under the name instead of the name being swapped.
+ * element as the link arrives, so the underline fades in under the name instead of the name being swapped. A resource
+ * the read API found gone has no page: its name is struck through instead.
  */
-function ResourceName({ name, resourceId, path }: { name: string; resourceId?: string; path: string | undefined }) {
-  const { data: summary, isError } = useFetchAuditResourceSummary(path && resourceId ? resourceId : '');
+function ResourceName({
+  name,
+  resourceId,
+  path,
+  isDeleted,
+  goneLabel,
+}: {
+  name: string;
+  resourceId?: string;
+  path: string | undefined;
+  /** Whether the read API found the resource gone; when it couldn't check, the log's summary decides. */
+  isDeleted?: boolean;
+  /** What the struck-out name says on hover, when the read API found the resource gone. */
+  goneLabel?: string;
+}) {
+  // The summary is asked for only when the read API couldn't say: a link known from the start doesn't pop in.
+  const needsSummary = isDeleted === undefined && Boolean(path && resourceId);
+  const { data: summary, isError } = useFetchAuditResourceSummary(needsSummary ? (resourceId ?? '') : '');
   // A check that fails links nothing, even when an answer from before is still at hand.
-  const linkedPath = linkedPathOf(path, isError ? undefined : summary);
+  const linkedPath = linkedResourcePathOf(path, { isDeleted, summary: isError ? undefined : summary });
   const href = useHref(linkedPath ?? '');
   const followLink = useLinkClickHandler(linkedPath ?? '');
+
+  if (goneLabel) {
+    return <AuditName name={name} goneLabel={goneLabel} className="min-w-0 truncate" />;
+  }
 
   return (
     // Without an address the anchor is plain text: it can't be focused and isn't announced as a link.
@@ -375,6 +598,22 @@ function actorDescription(event: IAuditEvent): string {
   return event.actor.email && event.actor.name ? `${event.actor.name} (${event.actor.email})` : name;
 }
 
+/** Who acted, in the Actor row. A person who has left is struck through, with their email still readable after it. */
+function ActorDescription({ event }: { event: IAuditEvent }) {
+  const goneLabel = auditActorGoneLabelOf(event.actor);
+
+  if (!goneLabel) {
+    return <>{actorDescription(event)}</>;
+  }
+
+  return (
+    <span className="min-w-0">
+      <AuditName name={formatAuditActorName(event.actor)} goneLabel={goneLabel} />
+      {event.actor.email && event.actor.name ? ` (${event.actor.email})` : ''}
+    </span>
+  );
+}
+
 /** A detail's value, one line per key for an object or per item a publish changed. */
 function DetailValue({ lines }: { lines: string[] }) {
   if (lines.length === 1) {
@@ -405,7 +644,20 @@ function Section({ title, action, children }: { title: string; action?: React.Re
   );
 }
 
-function Row({ label, value, code, copy }: { label: string; value: React.ReactNode; code?: boolean; copy?: boolean }) {
+function Row({
+  label,
+  value,
+  code,
+  copy,
+  actions,
+}: {
+  label: string;
+  value: React.ReactNode;
+  code?: boolean;
+  copy?: boolean;
+  /** What the row's value can do, such as "Filter by actor": shown at the row's end while it is hovered or focused. */
+  actions?: React.ReactNode;
+}) {
   return (
     <div className="group/row flex min-h-9 items-center gap-3 py-2 pl-3.5 pr-3">
       <dt className="text-paragraph-xs text-text-soft w-[104px] shrink-0">{label}</dt>
@@ -420,11 +672,28 @@ function Row({ label, value, code, copy }: { label: string; value: React.ReactNo
           <CopyButton
             valueToCopy={value}
             size="xs"
-            className="p-0 opacity-0 transition-opacity duration-150 group-hover/row:opacity-100"
+            className="p-0 opacity-0 transition-opacity duration-150 group-focus-within/row:opacity-100 group-hover/row:opacity-100"
           />
+        )}
+        {actions && (
+          <span className="ml-auto flex shrink-0 items-center gap-0.5 pl-1 opacity-0 transition-opacity duration-150 ease-out group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none">
+            {actions}
+          </span>
         )}
       </dd>
     </div>
+  );
+}
+
+/** A detail's action, drawn as the drawer's small icon buttons are, named by a tooltip as the hover cards name it. */
+function RowAction({ icon, label, onClick }: { icon: IconType; label: string; onClick: () => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <CompactButton variant="ghost" size="md" icon={icon} onClick={onClick} aria-label={label} />
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }
 

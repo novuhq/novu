@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   JobRepository,
   NotificationEntity,
@@ -6,17 +6,26 @@ import {
   NotificationTemplateRepository,
   SubscriberRepository,
 } from '@novu/dal';
-import { AddressingTypeEnum, ContextPayload, TriggerRequestCategoryEnum } from '@novu/shared';
+import {
+  AddressingTypeEnum,
+  blocksResend,
+  ContextPayload,
+  FILTERED_RESEND_MESSAGE,
+  TriggerRequestCategoryEnum,
+} from '@novu/shared';
 import { TriggerEventResponseDto } from '../../../events/dtos';
 import { ParseEventRequest, ParseEventRequestMulticastCommand } from '../../../events/usecases/parse-event-request';
 import { ActivityRetentionService } from '../../../shared/services/activity-retention.service';
+import { getRunFilteredNote } from '../../../shared/utils/filtered-fields';
 import { getRunOverrides } from '../../shared/run-overrides';
 import { ResendWorkflowRunCommand } from './resend-workflow-run.command';
 
 /**
  * Triggers a stored workflow run again, to the same subscriber with the same payload, overrides and context.
  * The run is read here rather than sent by the dashboard, because the dashboard may only hold the values Hide
- * replaced with ••••••, and resending those would deliver ••••••.
+ * replaced with ••••••, and resending those would deliver ••••••. For the same reason a run is refused with a 409
+ * once Filter set a sensitive field of its payload or overrides to `[filtered]` at its end (`blocksResend`); before
+ * that, its stored values are still the real ones.
  */
 @Injectable()
 export class ResendWorkflowRun {
@@ -32,14 +41,21 @@ export class ResendWorkflowRun {
   async execute(command: ResendWorkflowRunCommand): Promise<TriggerEventResponseDto> {
     const notification: Pick<
       NotificationEntity,
-      '_templateId' | '_subscriberId' | 'transactionId' | 'payload' | 'overrides' | 'contextKeys' | 'createdAt'
+      | '_templateId'
+      | '_subscriberId'
+      | 'transactionId'
+      | 'payload'
+      | 'overrides'
+      | 'contextKeys'
+      | 'createdAt'
+      | 'sensitiveFields'
     > | null = await this.notificationRepository.findOne(
       {
         _id: command.workflowRunId,
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       },
-      '_templateId _subscriberId transactionId payload overrides contextKeys createdAt'
+      '_templateId _subscriberId transactionId payload overrides contextKeys createdAt sensitiveFields'
     );
 
     if (!notification) {
@@ -51,6 +67,11 @@ export class ResendWorkflowRun {
         organizationId: command.organizationId,
         createdAt: new Date(notification.createdAt),
       });
+    }
+
+    // Its jobs aren't read: `blocksResend` reads only the payload and overrides, found on the notification alone.
+    if (blocksResend(getRunFilteredNote(notification)?.filtered)) {
+      throw new ConflictException(FILTERED_RESEND_MESSAGE);
     }
 
     const [workflow, subscriber, overrides] = await Promise.all([

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { RiArrowDownSLine, RiArrowUpSLine } from 'react-icons/ri';
+import type { FilteredValues } from '@/components/data-privacy/filtered-value';
+import type { WithRedaction } from '@/components/data-privacy/redaction-note';
 import { TimeDisplayHoverCard } from '@/components/time-display-hover-card';
 import { formatDateSimple } from '@/utils/format-date';
 import { RequestLog, RequestLogSource } from '../../types/logs';
@@ -11,10 +13,10 @@ import { HttpStatusBadge } from './http-status-badge';
 import { TransactionIdDisplay } from './transaction-id-display';
 
 type LogsDetailContentProps = {
-  log: RequestLog;
+  log: WithRedaction<RequestLog>;
 };
 
-function JsonDisplay({ content }: { content: string | object }) {
+function JsonDisplay({ content, filtered }: { content: string | object; filtered?: FilteredValues }) {
   let jsonData;
 
   try {
@@ -37,6 +39,7 @@ function JsonDisplay({ content }: { content: string | object }) {
       onChange={() => {}} // Read-only mode
       className="max-h-none min-h-0 border-none bg-transparent"
       isReadOnly={true}
+      filtered={filtered}
     />
   );
 }
@@ -46,11 +49,14 @@ export function CollapsibleSection({
   content,
   isExpanded,
   onToggle,
+  filtered,
 }: {
   title: string;
   content: string | object;
   isExpanded: boolean;
   onToggle: () => void;
+  /** Draws the values Filter replaced in `content` as the Filtered value chip. */
+  filtered?: FilteredValues;
 }) {
   const [isContentExpanded, setIsContentExpanded] = useState(false);
   const [contentRef, setContentRef] = useState<HTMLDivElement | null>(null);
@@ -99,7 +105,7 @@ export function CollapsibleSection({
               isContentExpanded ? 'max-h-none' : 'h-[90px]'
             }`}
           >
-            <JsonDisplay content={content} />
+            <JsonDisplay content={content} filtered={filtered} />
           </div>
 
           {isOverflowing && !isContentExpanded && (
@@ -210,6 +216,7 @@ export function LogsDetailContent({ log }: LogsDetailContentProps) {
             content={log.requestBody}
             isExpanded={isRequestExpanded}
             onToggle={() => setIsRequestExpanded(!isRequestExpanded)}
+            filtered={{ note: log.redaction, root: 'requestBody', source: 'request' }}
           />
         )}
 
@@ -219,6 +226,7 @@ export function LogsDetailContent({ log }: LogsDetailContentProps) {
             content={log.responseBody}
             isExpanded={isResponseExpanded}
             onToggle={() => setIsResponseExpanded(!isResponseExpanded)}
+            filtered={{ note: log.redaction, root: 'responseBody', source: 'request' }}
           />
         )}
       </div>

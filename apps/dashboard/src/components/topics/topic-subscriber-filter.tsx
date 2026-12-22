@@ -1,9 +1,11 @@
-import { FeatureFlagsKeysEnum } from '@novu/shared';
+import { DataClassEnum, FeatureFlagsKeysEnum } from '@novu/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { ContextFilter } from '@/components/contexts/context-filter';
+import { HIDDEN_SEARCH_TOOLTIP } from '@/components/data-privacy/hidden-data-copy';
+import { useHidesDataClass } from '@/components/data-privacy/hooks/use-hides-data-class';
 import { Button } from '@/components/primitives/button';
-import { FacetedFormFilter } from '@/components/primitives/form/faceted-filter/facated-form-filter';
+import { FacetedFormFilter, LockedFilter } from '@/components/primitives/form/faceted-filter/facated-form-filter';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import { cn } from '@/utils/ui';
@@ -30,6 +32,7 @@ export function TopicSubscriberFilter({
   className,
 }: TopicSubscriberFilterProps) {
   const isContextPreferencesEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_CONTEXT_PREFERENCES_ENABLED);
+  const hidesSubscriberDetails = useHidesDataClass(DataClassEnum.SUBSCRIBER_PROFILE);
   const queryClient = useQueryClient();
   const { currentEnvironment } = useEnvironment();
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -97,6 +100,14 @@ export function TopicSubscriberFilter({
         onChange={handleSubscriberIdChange}
         placeholder="Search by subscriber ID"
       />
+
+      {/* Drawn only to say why: no name or email search exists here, and Hide would refuse one. */}
+      {hidesSubscriberDetails && (
+        <>
+          <LockedFilter size="small" title="Name" reason={HIDDEN_SEARCH_TOOLTIP.subscriber} />
+          <LockedFilter size="small" title="Email address" reason={HIDDEN_SEARCH_TOOLTIP.subscriber} />
+        </>
+      )}
 
       {subscriberId && (
         <Button variant="secondary" mode="ghost" size="2xs" onClick={handleReset} disabled={isLoading}>

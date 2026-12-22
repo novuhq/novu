@@ -3,11 +3,24 @@ import {
   createSensitiveFieldMatcher,
   findSensitiveFieldInPath,
   findSensitiveFields,
+  MAX_SENSITIVE_FIELD_DEPTH,
+  replaceSensitiveFields,
   type SensitiveFieldPathSegment,
   splitFieldName,
 } from './sensitive-field-matcher';
 
 const isEqual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** `innermost` as the last of `levels` nested objects, and the keys that lead to it. */
+function nest(levels: number, innermost: Record<string, unknown>): { value: Record<string, unknown>; path: string[] } {
+  const path = Array.from({ length: levels - 1 }, (_, index) => `level${index + 2}`);
+  let value = innermost;
+  for (const key of [...path].reverse()) {
+    value = { [key]: value };
+  }
+
+  return { value, path };
+}
 
 describe('splitFieldName', () => {
   it('splits camelCase, snake_case and kebab-case into lower-case words', () => {
@@ -146,6 +159,120 @@ describe('findSensitiveFields', () => {
     expect(findSensitiveFields(null, matcher)).toEqual([]);
     expect(findSensitiveFields(42, matcher)).toEqual([]);
     expect(findSensitiveFields({}, matcher)).toEqual([]);
+  });
+
+  describe('depth cap', () => {
+    it(`searches every key of a value nested ${MAX_SENSITIVE_FIELD_DEPTH} objects deep`, () => {
+      const { value, path } = nest(MAX_SENSITIVE_FIELD_DEPTH, { otp: '1', name: 'Maria' });
+
+      expect(findSensitiveFields(value, matcher)).toEqual([{ path: [...path, 'otp'], word: 'otp' }]);
+    });
+
+    it('counts an object or array nested deeper as one match at the cap, without searching it', () => {
+      const { value, path } = nest(MAX_SENSITIVE_FIELD_DEPTH, { inner: { name: 'Maria' } });
+      const { value: list } = nest(MAX_SENSITIVE_FIELD_DEPTH, { inner: ['a'] });
+
+      expect(findSensitiveFields(value, matcher)).toEqual([{ path: [...path, 'inner'], word: '', tooDeep: true }]);
+      expect(findSensitiveFields(list, matcher)).toEqual([{ path: [...path, 'inner'], word: '', tooDeep: true }]);
+    });
+
+    it('counts a string that holds JSON at the cap as one match at the string', () => {
+      const { value, path } = nest(MAX_SENSITIVE_FIELD_DEPTH, { raw: JSON.stringify({ name: 'Maria' }) });
+
+      expect(findSensitiveFields(value, matcher)).toEqual([{ path: [...path, 'raw'], word: '', tooDeep: true }]);
+    });
+
+    it('leaves plain values and empty objects or arrays at the cap alone, since they hold no keys', () => {
+      const { value } = nest(MAX_SENSITIVE_FIELD_DEPTH, {
+        name: 'Maria',
+        count: 2,
+        raw: 'not json',
+        missing: null,
+        empty: {},
+        none: [],
+        emptyJson: '[]',
+      });
+
+      expect(findSensitiveFields(value, matcher)).toEqual([]);
+    });
+
+    it('still reports a matching key at the cap by its word', () => {
+      const { value, path } = nest(MAX_SENSITIVE_FIELD_DEPTH, { otp: { code: '1' } });
+
+      expect(findSensitiveFields(value, matcher)).toEqual([{ path: [...path, 'otp'], word: 'otp' }]);
+    });
+
+    it('stops at the cap in a value nested 10,000 objects deep', () => {
+      const { value, path } = nest(10_000, { otp: '1' });
+
+      expect(findSensitiveFields(value, matcher)).toEqual([
+        { path: path.slice(0, MAX_SENSITIVE_FIELD_DEPTH), word: '', tooDeep: true },
+      ]);
+    });
+
+    it('stops at the cap in a JSON string nested 10,000 arrays deep', () => {
+      const raw = `${'['.repeat(10_000)}${']'.repeat(10_000)}`;
+      const path = Array.from({ length: MAX_SENSITIVE_FIELD_DEPTH }, () => 0);
+
+      expect(findSensitiveFields(raw, matcher)).toEqual([{ path: [{ json: true }, ...path], word: '', tooDeep: true }]);
+    });
+  });
+
+  describe('time', () => {
+    const LIMIT_MS = 1000;
+
+    it(`searches a payload of 10,000 keys in under ${LIMIT_MS} ms`, () => {
+      const payload = Object.fromEntries(
+        Array.from({ length: 10_000 }, (_, index) => [`field_${index}_value`, { nested: index }])
+      );
+      const startedAt = performance.now();
+
+      expect(findSensitiveFields(payload, createSensitiveFieldMatcher(['otp', 'apiKey', 'resetToken']))).toEqual([]);
+      expect(performance.now() - startedAt).toBeLessThan(LIMIT_MS);
+    });
+
+    it(`searches a payload ${MAX_SENSITIVE_FIELD_DEPTH} objects deep with 100 keys at each level in under ${LIMIT_MS} ms`, () => {
+      let value: Record<string, unknown> = {};
+      for (let depth = 0; depth < MAX_SENSITIVE_FIELD_DEPTH; depth += 1) {
+        value = {
+          ...Object.fromEntries(Array.from({ length: 100 }, (_, index) => [`key${index}`, index])),
+          next: value,
+        };
+      }
+      const startedAt = performance.now();
+
+      expect(findSensitiveFields(value, matcher)).toEqual([]);
+      expect(performance.now() - startedAt).toBeLessThan(LIMIT_MS);
+    });
+  });
+});
+
+describe('replaceSensitiveFields', () => {
+  const matcher = createSensitiveFieldMatcher(['otp', 'token']);
+
+  it('hands each match and the value it covers to the replacement, in the order findSensitiveFields lists them', () => {
+    const payload = { otp: '1', user: { resetToken: { value: 'abc' } }, raw: JSON.stringify({ token: 'x' }) };
+    const seen: unknown[] = [];
+
+    replaceSensitiveFields(payload, matcher, (match, value) => {
+      seen.push([match, value]);
+
+      return value;
+    });
+
+    expect(seen).toEqual(
+      findSensitiveFields(payload, matcher).map((match, index) => [match, ['1', { value: 'abc' }, 'x'][index]])
+    );
+  });
+
+  it('copies only what leads to a changed value, and gives back the value itself when nothing changed', () => {
+    const payload = { kept: { name: 'Maria' }, user: { otp: '1' }, raw: JSON.stringify({ name: 'Maria' }) };
+    const replaced = replaceSensitiveFields(payload, matcher, () => 'gone');
+
+    expect(replaced).toEqual({ ...payload, user: { otp: 'gone' } });
+    expect(replaced.kept).toBe(payload.kept);
+    expect(replaced.raw).toBe(payload.raw);
+    expect(replaceSensitiveFields(payload, matcher, (_, value) => value)).toBe(payload);
   });
 });
 

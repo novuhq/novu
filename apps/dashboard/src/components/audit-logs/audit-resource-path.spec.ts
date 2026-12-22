@@ -1,6 +1,6 @@
 import { AuditActionEnum, AuditResourceTypeEnum } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
-import { auditResourcePathOf, eventResourcePathOf, linkedPathOf } from './audit-resource-path';
+import { auditResourcePathOf, eventResourcePathOf, linkedPathOf, linkedResourcePathOf } from './audit-resource-path';
 
 const ID = '6650f1c2a9b4e3d2c1b0a998';
 const WORKFLOW = { type: AuditResourceTypeEnum.WORKFLOW, id: ID, identifier: 'payment-failed', name: 'Payment failed' };
@@ -87,5 +87,15 @@ describe('audit resource path', () => {
     expect(linkedPathOf(path, { isDeleted: true })).toBeUndefined();
     expect(linkedPathOf(path, { isDeleted: false })).toBe(path);
     expect(linkedPathOf(undefined, { isDeleted: false })).toBeUndefined();
+  });
+
+  it("links the event's resource from the start by the read API's mark, and waits for the summary only without it", () => {
+    const path = `/env/development/workflows/${ID}`;
+
+    expect(linkedResourcePathOf(path, { isDeleted: false })).toBe(path);
+    expect(linkedResourcePathOf(path, { isDeleted: true, summary: { isDeleted: false } })).toBeUndefined();
+    expect(linkedResourcePathOf(path, { summary: { isDeleted: false } })).toBe(path);
+    expect(linkedResourcePathOf(path, {})).toBeUndefined();
+    expect(linkedResourcePathOf(undefined, { isDeleted: false })).toBeUndefined();
   });
 });

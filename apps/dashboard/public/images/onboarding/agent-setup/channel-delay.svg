@@ -1,0 +1,24 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="22" height="22" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="Icon">
+<g id="glyph" filter="url(#filter0_d_0_1514)">
+<use xlink:href="#stroke0_0_1514" fill="#FB3747"/>
+<mask id="stroke1_0_1514" maskUnits="userSpaceOnUse" x="3.94" y="2.675" width="14" height="16" fill="black">
+<rect fill="white" x="3.94" y="2.675" width="14" height="16"/>
+<use xlink:href="#stroke0_0_1514"/>
+</mask>
+<path d="M7.205 5.94H5.94V4.675H16.06V5.94H14.795V7.205C14.795 8.22676 14.2788 9.04854 13.6287 9.72024C13.1841 10.1796 12.6432 10.6028 12.0948 11C12.6432 11.3972 13.1841 11.8204 13.6287 12.2797C14.2788 12.9515 14.795 13.7733 14.795 14.795V16.06H16.06V17.325H5.94V16.06H7.205V14.795C7.205 13.7733 7.72122 12.9515 8.37127 12.2797C8.81586 11.8204 9.35678 11.3972 9.90521 11C9.35678 10.6028 8.81586 10.1796 8.37127 9.72024C7.72122 9.04854 7.205 8.22676 7.205 7.205V5.94ZM8.47 5.94V7.205C8.47 7.63835 8.63461 8.04938 8.95785 8.47H13.0422C13.3654 8.04938 13.53 7.63835 13.53 7.205V5.94H8.47ZM11 11.7729C10.3389 12.2398 9.74006 12.6843 9.2803 13.1595C9.15948 13.2843 9.05194 13.4075 8.95785 13.53H13.0422C12.948 13.4075 12.8405 13.2843 12.7197 13.1595C12.2599 12.6843 11.6611 12.2398 11 11.7729Z" stroke-width="2.4" stroke-linejoin="round" stroke="white" mask="url(#stroke1_0_1514)"/>
+</g>
+</g>
+<defs>
+<filter id="filter0_d_0_1514" x="3.74" y="2.975" width="14.52" height="17.05" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="0.5"/>
+<feGaussianBlur stdDeviation="0.5"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.055 0 0 0 0 0.07 0 0 0 0 0.106 0 0 0 0.08 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1514"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1514" result="shape"/>
+</filter>
+<path id="stroke0_0_1514" d="M7.205 5.94H5.94V4.675H16.06V5.94H14.795V7.205C14.795 8.22676 14.2788 9.04854 13.6287 9.72024C13.1841 10.1796 12.6432 10.6028 12.0948 11C12.6432 11.3972 13.1841 11.8204 13.6287 12.2797C14.2788 12.9515 14.795 13.7733 14.795 14.795V16.06H16.06V17.325H5.94V16.06H7.205V14.795C7.205 13.7733 7.72122 12.9515 8.37127 12.2797C8.81586 11.8204 9.35678 11.3972 9.90521 11C9.35678 10.6028 8.81586 10.1796 8.37127 9.72024C7.72122 9.04854 7.205 8.22676 7.205 7.205V5.94ZM8.47 5.94V7.205C8.47 7.63835 8.63461 8.04938 8.95785 8.47H13.0422C13.3654 8.04938 13.53 7.63835 13.53 7.205V5.94H8.47ZM11 11.7729C10.3389 12.2398 9.74006 12.6843 9.2803 13.1595C9.15948 13.2843 9.05194 13.4075 8.95785 13.53H13.0422C12.948 13.4075 12.8405 13.2843 12.7197 13.1595C12.2599 12.6843 11.6611 12.2398 11 11.7729Z" fill-rule="evenodd" clip-rule="evenodd"/>
+</defs>
+</svg>

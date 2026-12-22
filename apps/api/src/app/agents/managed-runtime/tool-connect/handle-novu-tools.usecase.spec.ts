@@ -133,6 +133,55 @@ describe('HandleNovuTools', () => {
     expect(handleAgentReply.execute.calledOnce).to.equal(true);
   });
 
+  it('stores the card it posts on a chat app as the connection request, so Hide can tell its links', async () => {
+    const generateMcpOAuthUrl = {
+      executeForSetupCard: sinon.stub().resolves({ authorizeUrl: 'https://example.com/authorize?state=abc' }),
+    };
+    const mcpConnectRedirect = { issue: sinon.stub().resolves('https://novu.co/c/short') };
+    const handleAgentReply = { execute: sinon.stub().resolves(undefined) };
+    const logger = { setContext: sinon.stub(), warn: sinon.stub(), error: sinon.stub() };
+
+    const usecase = new HandleNovuTools(
+      {} as never,
+      {} as never,
+      {} as never,
+      generateMcpOAuthUrl as never,
+      {} as never,
+      mcpConnectRedirect as never,
+      {} as never,
+      handleAgentReply as never,
+      {} as never,
+      logger as never
+    );
+
+    await usecase.execute(
+      HandleNovuToolsCommand.create({
+        environmentId: 'environment-id',
+        organizationId: 'organization-id',
+        toolUseId: 'tool-use-id',
+        action: NovuToolsActionEnum.RequestConnect,
+        mcpId: 'example-mcp',
+        conversationId: 'conversation-id',
+        agentId: 'agent-id',
+        agentIdentifier: 'agent-identifier',
+        integrationIdentifier: 'integration-identifier',
+        subscriberId: 'subscriber-id',
+        sessionId: 'session-id',
+        platform: AgentPlatformEnum.WHATSAPP,
+        platformThreadId: 'whatsapp:+14155550123',
+      })
+    );
+
+    expect(handleAgentReply.execute.calledOnce).to.equal(true);
+    const replyCommand = handleAgentReply.execute.firstCall.args[0];
+    expect(replyCommand.mcpConnection).to.deep.equal({
+      actionId: 'tool-use-id',
+      mcpId: 'example-mcp',
+      displayName: 'example-mcp',
+    });
+    expect(JSON.stringify(replyCommand.reply.card)).to.include('https://novu.co/c/short');
+  });
+
   it('posts an error tool result when connect dispatch throws so the session never stays parked', async () => {
     const ensureProviderManagedVault = {
       executeForSetupCard: sinon.stub().rejects(new Error('vault provisioning failed')),

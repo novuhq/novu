@@ -28,6 +28,11 @@ export class JobEntity {
   payload: any;
   overrides?: TriggerOverrides;
   /**
+   * The run's sensitive fields, hydrated in memory from `NotificationEntity.sensitiveFields`, like `payload` under
+   * payload dedup. Not in the job schema and never stored.
+   */
+  sensitiveFields?: string[];
+  /**
    * Trigger-selected agent ObjectId. Omitted inherits the workflow agent; null opts out.
    */
   _agentId?: string | null;
@@ -78,7 +83,7 @@ export class JobEntity {
 }
 
 export type JobDBModel = ChangePropsValueType<
-  Omit<JobEntity, '_parentId' | '_actorId' | '_agentId'>,
+  Omit<JobEntity, '_parentId' | '_actorId' | '_agentId' | 'sensitiveFields'>,
   '_notificationId' | '_subscriberId' | '_environmentId' | '_organizationId' | '_userId'
 > & {
   _parentId?: Types.ObjectId;

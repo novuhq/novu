@@ -21,8 +21,13 @@ import { PinoLogger } from '../../logging';
 import { TraceLogRepository, WorkflowRunTraceInput } from '../../services/analytic-logs';
 import { LogRepository } from '../../services/analytic-logs/log.repository';
 import { buildUsageKey, CacheService } from '../../services/cache';
+import { SensitiveFieldsReader } from '../../services/data-privacy/sensitive-fields-reader';
 import { FeatureFlagsService } from '../../services/feature-flags';
 import { type LeanNotificationStep, toLeanStep } from '../../services/step-template-hydration.service';
+import {
+  serializeWorkflowRunTraceControls,
+  serializeWorkflowRunTracePayload,
+} from '../../services/workflow-run.service';
 import { PlatformException } from '../../utils/exceptions';
 import { getNestedValue } from '../../utils/object';
 import { DigestFilterSteps, DigestFilterStepsCommand } from '../digest-filter-steps';
@@ -41,6 +46,7 @@ export class CreateNotificationJobs {
     private traceLogRepository: TraceLogRepository,
     private featureFlagsService: FeatureFlagsService,
     private cacheService: CacheService,
+    private sensitiveFieldsReader: SensitiveFieldsReader,
     private logger: PinoLogger
   ) {
     this.logger.setContext(this.constructor.name);
@@ -131,6 +137,11 @@ export class CreateNotificationJobs {
 
   private async createNotification(command: CreateNotificationJobsCommand, channels: StepTypeEnum[]) {
     const hasOverrides = !!command.overrides && Object.keys(command.overrides).length > 0;
+    // The words Filter uses now, saved with the run: every later write of it filters with them, whatever the settings.
+    const sensitiveFields = await this.sensitiveFieldsReader.getWords({
+      organizationId: command.organizationId,
+      environmentId: command.environmentId,
+    });
 
     const notification = await this.notificationRepository.create({
       _environmentId: command.environmentId,
@@ -148,6 +159,7 @@ export class CreateNotificationJobs {
       severity: command.severity,
       critical: command.critical,
       contextKeys: command.contextKeys,
+      ...(sensitiveFields && { sensitiveFields }),
     });
 
     await this.createWorkflowRun(notification, command);
@@ -183,8 +195,8 @@ export class CreateNotificationJobs {
           transaction_id: notification.transactionId,
           channels: JSON.stringify(notification.channels || []),
           subscriber_to: notification.to ? JSON.stringify(notification.to) : '',
-          payload: notification.payload ? JSON.stringify(notification.payload) : '',
-          control_values: notification.controls ? JSON.stringify(notification.controls) : '',
+          payload: serializeWorkflowRunTracePayload(notification),
+          control_values: serializeWorkflowRunTraceControls(notification),
           topics: notification.topics ? JSON.stringify(notification.topics) : '',
           is_digest: !!notification._digestedNotificationId,
           digested_workflow_run_id: notification._digestedNotificationId || '',

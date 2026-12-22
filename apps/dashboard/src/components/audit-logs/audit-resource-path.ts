@@ -57,3 +57,19 @@ export function linkedPathOf(
 ): string | undefined {
   return path && summary && !summary.isDeleted ? path : undefined;
 }
+
+/**
+ * Where a resource's name links. The read API marks whether the event's resource still exists, so the link is there
+ * from the start: none once it's gone. A resource it couldn't check, or another resource a detail names, links once
+ * the log's summary says it is still there.
+ */
+export function linkedResourcePathOf(
+  path: string | undefined,
+  { isDeleted, summary }: { isDeleted?: boolean; summary?: Pick<IAuditResourceSummary, 'isDeleted'> }
+): string | undefined {
+  if (isDeleted !== undefined) {
+    return isDeleted ? undefined : path;
+  }
+
+  return linkedPathOf(path, summary);
+}

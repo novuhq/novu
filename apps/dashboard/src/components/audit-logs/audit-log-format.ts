@@ -185,6 +185,33 @@ export function touchedEnvironmentsOf(
 }
 
 /**
+ * What the log calls a person who left the organization. Wherever it names them, in a row, a card or the drawer, their
+ * name is struck through and says this on hover.
+ */
+export const FORMER_MEMBER_LABEL = 'Former member';
+/** What the log calls a resource that is gone, on hover over its struck-out name. */
+export const DELETED_LABEL = 'Deleted';
+
+/** What a person who acted says on hover when they have left the organization since. */
+export function auditActorGoneLabelOf(actor: Pick<IAuditEventActor, 'isFormerMember'>): string | undefined {
+  return actor.isFormerMember ? FORMER_MEMBER_LABEL : undefined;
+}
+
+/** Resources that are people: one that's gone has left the organization rather than been deleted. */
+const PERSON_RESOURCES: string[] = [AuditResourceTypeEnum.MEMBER, AuditResourceTypeEnum.ACCOUNT];
+
+/** What a resource that's gone says on hover: "Former member" for a person, "Deleted" for anything else. */
+export function auditResourceGoneLabelOf(
+  resource: Pick<IAuditEvent['resource'], 'type' | 'isDeleted'>
+): string | undefined {
+  if (!resource.isDeleted) {
+    return undefined;
+  }
+
+  return PERSON_RESOURCES.includes(resource.type) ? FORMER_MEMBER_LABEL : DELETED_LABEL;
+}
+
+/**
  * Whether an event belongs to the organization only: it happened in no environment and touched none, such as a member
  * invited or a plan changed. The Scope filter's Organization choice finds these.
  */
@@ -519,8 +546,13 @@ function resourceDetailOf(event: Pick<IAuditEvent, 'details'>, key: string): { i
 type SentenceEvent = Pick<IAuditEvent, 'action' | 'resource' | 'changes' | 'run'> &
   Partial<Pick<IAuditEvent, 'details' | 'actor' | 'environment'>>;
 
-/** The drawer's sentence after the actor: a verb, then the thing it was done to in bold, then anything after it. */
-export type AuditEventSentence = { verb: string; object?: string; suffix?: string };
+/**
+ * The drawer's sentence after the actor: a verb, then the thing it was done to in bold, then anything after it. A
+ * sentence that names the event's resource last has its name as `resourceName`, after the suffix: the copy in
+ * "duplicated Welcome as Welcome (Copy)", the environment in "published changes from Development to Production". The
+ * drawer strikes out the resource's name where the sentence has it, when the resource is gone.
+ */
+export type AuditEventSentence = { verb: string; object?: string; suffix?: string; resourceName?: string };
 
 type SentenceOf = (event: SentenceEvent, name: string) => AuditEventSentence;
 
@@ -672,7 +704,7 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
     const from = detailName(event, 'fromEnvironment');
 
     return from
-      ? { verb: 'published changes from', object: from, suffix: `to ${name}` }
+      ? { verb: 'published changes from', object: from, suffix: 'to', resourceName: name }
       : { verb: 'published changes to', object: name };
   },
   [AuditActionEnum.ENVIRONMENT_BRIDGE_URL_UPDATED]: (_event, name) => ({
@@ -772,7 +804,7 @@ export function describeAuditEvent(event: SentenceEvent): AuditEventSentence {
   const source = verb === 'duplicated' ? duplicatedFromOf(event) : undefined;
 
   if (source) {
-    return { verb, object: source.name, suffix: `as ${name}` };
+    return { verb, object: source.name, suffix: 'as', resourceName: name };
   }
 
   if (isMergedUpdate(event)) {
@@ -799,9 +831,9 @@ export function describeAuditEvent(event: SentenceEvent): AuditEventSentence {
  * dashboard, and what they did.
  */
 export function auditEventSentence(event: SentenceEvent & Pick<IAuditEvent, 'actor' | 'source'>): string {
-  const { verb, object, suffix } = describeAuditEvent(event);
+  const { verb, object, suffix, resourceName } = describeAuditEvent(event);
 
-  return [formatAuditActorName(event.actor), auditActorInSentence(event), verb, object, suffix]
+  return [formatAuditActorName(event.actor), auditActorInSentence(event), verb, object, suffix, resourceName]
     .filter(Boolean)
     .join(' ');
 }

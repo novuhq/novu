@@ -1,3 +1,5 @@
+import type { OverviewField } from './build-credential-groups';
+
 export type CredentialField = {
   key: string;
   label: string;
@@ -5,6 +7,14 @@ export type CredentialField = {
   /** Optional fields may be left blank on save (e.g. a webhook's routing channel). */
   optional?: boolean;
 };
+
+export function getOverviewFieldLabel(overviewField: OverviewField): string {
+  if (overviewField === 'email') {
+    return 'Email';
+  }
+
+  return 'Phone number';
+}
 
 /**
  * Shared layout classes so the read-only value box and the editable input occupy the exact
