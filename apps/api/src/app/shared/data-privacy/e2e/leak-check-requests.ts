@@ -51,6 +51,11 @@ export const LEAK_CHECK_REQUESTS: Record<string, LeakCheckRequest> = {
   'PUT /v2/layouts/:layoutId': { body: { name: 'Leak check' } },
 
   // Subscribers.
+  // The seeded subscriber again, so the create fails as a duplicate: its error is checked for customer values.
+  'POST /v2/subscribers': {
+    body: { subscriberId: ':subscriberId', email: 'duplicate@leak-check.dev' },
+    query: { failIfExists: 'true' },
+  },
   'PATCH /v2/subscribers/:subscriberId/preferences/bulk': {
     body: { preferences: [{ workflowId: ':workflowId', channels: { in_app: true } }] },
   },

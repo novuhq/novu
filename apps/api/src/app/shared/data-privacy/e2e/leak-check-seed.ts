@@ -62,6 +62,8 @@ export const MARKERS = {
   agentMessage: 'zq9agentmessage',
   contactAnswer: 'zq9answer',
   channelEndpoint: 'zq9endpoint',
+  connectionWorkspace: 'zq9workspace',
+  connectionToken: 'zq9token',
 } as const;
 
 /** The seeded subscriber's ID, which Hide keeps visible. */
@@ -199,8 +201,8 @@ export async function seedOrganization(): Promise<Seed> {
     providerId: ChatProviderIdEnum.Slack,
     channel: ChannelTypeEnum.CHAT,
     contextKeys: [],
-    workspace: { id: 'W_LEAK_CHECK', name: 'Leak check' },
-    auth: { accessToken: 'xoxb-leak-check' },
+    workspace: { id: 'W_LEAK_CHECK', name: MARKERS.connectionWorkspace },
+    auth: { accessToken: `xoxb-${MARKERS.connectionToken}` },
   });
 
   await session.testAgent.post('/v2/topics').send({ key: IDENTIFIER, name: 'Leak check' }).expect(201);
@@ -246,6 +248,7 @@ export async function seedOrganization(): Promise<Seed> {
       messageId: message._id,
       requestId,
       parameter: 'global',
+      actionType: 'primary',
       // An MCP server from the catalog.
       mcpId: 'linear',
       locale: 'en_US',

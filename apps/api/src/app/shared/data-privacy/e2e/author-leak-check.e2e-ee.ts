@@ -106,7 +106,8 @@ describe('Author leak check - every route an Author can call shows no customer v
         return [`${route.key} (${route.handler}) ${why}: add a reason to LEAK_CHECK_SKIPS`];
       }
 
-      if (!route.reach || isAccepted(route, answer.status)) {
+      // A marked route's successful answer goes through its redactor: it's called for its errors, at any status.
+      if (!route.reach || route.marked || isAccepted(route, answer.status)) {
         return [];
       }
 
@@ -122,8 +123,9 @@ describe('Author leak check - every route an Author can call shows no customer v
 });
 
 /**
- * The routes the test calls: GET routes, all of them, and write routes that can reach customer data and aren't marked
- * (a marked route masks its response with its redactor). Routes of exempt controllers and skipped routes aren't called.
+ * The routes the test calls: GET routes, all of them, and write routes that can reach customer data. An unmarked write
+ * is called to prove its label right; a marked one because its redactor masks only a successful answer, so its errors
+ * are checked too. Routes of exempt controllers and skipped routes aren't called.
  */
 function listRoutes(): { reads: LeakCheckRoute[]; writes: LeakCheckRoute[] } {
   const routes = classifyRoutes(listMountedRoutes((token) => testServer.getService(token)).routes).filter(
@@ -135,7 +137,7 @@ function listRoutes(): { reads: LeakCheckRoute[]; writes: LeakCheckRoute[] } {
 
   return {
     reads: routes.filter(isRead),
-    writes: routes.filter((route) => !isRead(route) && route.reach && !route.marked).sort(byWriteOrder),
+    writes: routes.filter((route) => !isRead(route) && route.reach).sort(byWriteOrder),
   };
 }
 
