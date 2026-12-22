@@ -44,7 +44,7 @@ describe('audit log link note', () => {
 });
 
 describe('audit log pages', () => {
-  const page = { data: [], previous: 'cursor-newer', next: 'cursor-older' };
+  const page = { data: [], previous: 'cursor-newer', next: 'cursor-older', totalCount: 60, totalCountCapped: false };
 
   it("goes to the page's neighbours", () => {
     expect(pageCursorsOf(page, false)).toEqual({ previous: 'cursor-newer', next: 'cursor-older' });
