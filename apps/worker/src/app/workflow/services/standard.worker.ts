@@ -6,6 +6,7 @@ import {
   getStandardWorkerOptions,
   ISqsFailureOutcome,
   IStandardDataDto,
+  isCustomerCausedBridgeError,
   isWebhookFilterSsrfBlockedError,
   Job,
   PinoLogger,
@@ -189,7 +190,8 @@ export class StandardWorker extends StandardWorkerService {
               .execute(RunJobCommand.create({ ...minimalJobData, job: job ?? undefined }))
               .then(resolve)
               .catch((error) => {
-                Logger.error(
+                const logLevel = isCustomerCausedBridgeError(error) ? 'warn' : 'error';
+                Logger[logLevel](
                   error,
                   `Failed to run the job ${minimalJobData.jobId} during worker processing`,
                   LOG_CONTEXT
@@ -256,7 +258,10 @@ export class StandardWorker extends StandardWorkerService {
     let jobId;
     let hasToBackoff = false;
 
-    nr.noticeError(error);
+    // The customer already sees these in the activity feed, and they would bury our own failures.
+    if (!isCustomerCausedBridgeError(error)) {
+      nr.noticeError(error);
+    }
 
     try {
       const minimalData = this.extractMinimalJobData(job.data);
