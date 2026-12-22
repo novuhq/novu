@@ -21,6 +21,7 @@ import {
   NoCustomerData,
   PreviewStep,
   PreviewStepCommand,
+  RequireApiKeyOutsideDevelopment,
   RequirePermissions,
   SkipPermissionsCheck,
   SubscriberResponseDtoOptional,
@@ -210,6 +211,7 @@ export class BridgeController {
 
   @Put('/controls/:workflowId/:stepId')
   @NoCustomerData('the saved step control values')
+  @RequireApiKeyOutsideDevelopment()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
   async createControls(

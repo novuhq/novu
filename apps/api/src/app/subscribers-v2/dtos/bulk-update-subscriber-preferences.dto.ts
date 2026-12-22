@@ -7,6 +7,8 @@ import { PatchPreferenceChannelsDto } from './patch-subscriber-preferences.dto';
 
 export class BulkUpdateSubscriberPreferenceItemDto {
   @ApiProperty({ description: 'Channel-specific preference settings', type: PatchPreferenceChannelsDto })
+  @IsOptional()
+  @ValidateNested()
   @Type(() => PatchPreferenceChannelsDto)
   channels: PatchPreferenceChannelsDto;
 

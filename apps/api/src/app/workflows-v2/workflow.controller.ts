@@ -26,6 +26,7 @@ import {
   ParseSlugIdPipe,
   PreviewCommand,
   PreviewUsecase,
+  RequireApiKeyOutsideDevelopment,
   RequirePermissions,
   ResourceValidatorService,
   StepResponseDto,
@@ -102,6 +103,7 @@ export class WorkflowController {
 
   @Post('')
   @NoCustomerData('the created workflow definition')
+  @RequireApiKeyOutsideDevelopment()
   @OAuthAccessible()
   @ApiOperation({
     summary: 'Create a workflow',
@@ -158,6 +160,7 @@ export class WorkflowController {
 
   @Put(':workflowId')
   @NoCustomerData('the updated workflow definition')
+  @RequireApiKeyOutsideDevelopment()
   @OAuthAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
@@ -254,6 +257,7 @@ export class WorkflowController {
 
   @Delete(':workflowId')
   @NoCustomerData('no body')
+  @RequireApiKeyOutsideDevelopment()
   @OAuthAccessible()
   @ExternalApiAccessible()
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -308,6 +312,7 @@ export class WorkflowController {
 
   @Post(':workflowId/duplicate')
   @NoCustomerData('the duplicated workflow definition')
+  @RequireApiKeyOutsideDevelopment()
   @ApiOperation({
     summary: 'Duplicate a workflow',
     description:
@@ -409,6 +414,7 @@ export class WorkflowController {
 
   @Patch('/:workflowId')
   @NoCustomerData('the updated workflow definition')
+  @RequireApiKeyOutsideDevelopment({ exceptFields: ['active'] })
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Update a workflow',
@@ -424,7 +430,8 @@ export class WorkflowController {
     @Body() patchWorkflowDto: PatchWorkflowDto
   ): Promise<WorkflowResponseDto> {
     return await this.patchWorkflowUsecase.execute(
-      PatchWorkflowCommand.create({ user, workflowIdOrInternalId, ...patchWorkflowDto })
+      // The body keeps unknown fields, so it goes first: it must not replace the authenticated user or the workflow ID.
+      PatchWorkflowCommand.create({ ...patchWorkflowDto, user, workflowIdOrInternalId })
     );
   }
 

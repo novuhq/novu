@@ -16,6 +16,7 @@ import {
   CreateWorkflowCommandV0,
   CreateWorkflowV0,
   NoCustomerData,
+  RequireApiKeyOutsideDevelopment,
   RequirePermissions,
   UpdateWorkflowCommandV0,
   UpdateWorkflowV0,
@@ -102,6 +103,7 @@ export class WorkflowControllerV1 {
 
   @Put('/:workflowId')
   @NoCustomerData('the updated workflow definition')
+  @RequireApiKeyOutsideDevelopment()
   @ApiResponse(WorkflowResponse)
   @ApiOperation({
     summary: 'Update workflow',
@@ -139,6 +141,7 @@ export class WorkflowControllerV1 {
 
   @Delete('/:workflowId')
   @NoCustomerData('whether the workflow was deleted')
+  @RequireApiKeyOutsideDevelopment()
   @UseGuards(RootEnvironmentGuard)
   @ApiOkResponse({
     type: DataBooleanDto,
@@ -206,6 +209,7 @@ export class WorkflowControllerV1 {
 
   @Post('')
   @NoCustomerData('the created workflow definition')
+  @RequireApiKeyOutsideDevelopment()
   @ApiResponse(WorkflowResponse, 201)
   @ApiOperation({
     summary: 'Create workflow',

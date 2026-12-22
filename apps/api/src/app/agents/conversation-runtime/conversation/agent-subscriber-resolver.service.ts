@@ -519,10 +519,10 @@ export class AgentSubscriberResolver {
 
     await this.createOrUpdateSubscriber.execute(
       CreateOrUpdateSubscriberCommand.create({
+        ...params.identityFields,
         environmentId: params.environmentId,
         organizationId: params.organizationId,
         subscriberId,
-        ...params.identityFields,
         data: {
           [AGENT_PROVISION_DATA_KEYS.source]: AGENT_PLATFORM_PROVISION_SOURCE,
           [AGENT_PROVISION_DATA_KEYS.platform]: params.platform,

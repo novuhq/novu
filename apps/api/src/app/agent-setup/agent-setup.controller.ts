@@ -3,8 +3,8 @@ import { ApiExcludeController, ApiTags } from '@nestjs/swagger';
 import {
   ExternalApiAccessible,
   FeatureFlagsService,
-  NoCustomerData,
   RequirePermissions,
+  SensitiveResource,
 } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, FeatureFlagsKeysEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
 
@@ -13,6 +13,7 @@ import { ThrottlerCategory } from '../rate-limiting/guards';
 import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.decorator';
 import { UserSession } from '../shared/framework/user.decorator';
 import { AgentSetupProgressResponseDto, ReportAgentSetupStepRequestDto } from './dtos/agent-setup-progress.dto';
+import { AgentSetupProgressResponseDtoRedactor } from './dtos/agent-setup-progress.dto.redactor';
 import { GetAgentSetupProgressCommand } from './usecases/get-agent-setup-progress/get-agent-setup-progress.command';
 import { GetAgentSetupProgress } from './usecases/get-agent-setup-progress/get-agent-setup-progress.usecase';
 import { ReportAgentSetupStepCommand } from './usecases/report-agent-setup-step/report-agent-setup-step.command';
@@ -37,7 +38,7 @@ export class AgentSetupController {
   ) {}
 
   @Get()
-  @NoCustomerData('agent setup step statuses and workflow names')
+  @SensitiveResource(AgentSetupProgressResponseDtoRedactor)
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_READ)
   @ApiResponse(AgentSetupProgressResponseDto, 200)
@@ -50,7 +51,7 @@ export class AgentSetupController {
   }
 
   @Post()
-  @NoCustomerData('agent setup step statuses and workflow names')
+  @SensitiveResource(AgentSetupProgressResponseDtoRedactor)
   @HttpCode(HttpStatus.OK)
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)

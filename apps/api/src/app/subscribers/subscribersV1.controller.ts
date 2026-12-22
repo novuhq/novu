@@ -610,12 +610,12 @@ export class SubscribersV1Controller {
 
     const result = await this.updatePreferencesUsecase.execute(
       UpdatePreferencesCommand.create({
+        ...channels,
         environmentId: user.environmentId,
         organizationId: user.organizationId,
         subscriberId,
         level: PreferenceLevelEnum.GLOBAL,
         includeInactiveChannels: false,
-        ...channels,
       })
     );
 

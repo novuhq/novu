@@ -16,6 +16,7 @@ import {
   CreateWorkflowCommandV0,
   CreateWorkflowV0,
   NoCustomerData,
+  RequireApiKeyOutsideDevelopment,
   RequirePermissions,
   UpdateWorkflowCommandV0,
   UpdateWorkflowV0,
@@ -96,6 +97,7 @@ export class NotificationTemplateController {
 
   @Put('/:templateId')
   @NoCustomerData('the updated workflow definition')
+  @RequireApiKeyOutsideDevelopment()
   @ApiResponse(WorkflowResponse)
   @ApiOperation({
     summary: 'Update Notification template',
@@ -134,6 +136,7 @@ export class NotificationTemplateController {
 
   @Delete('/:templateId')
   @NoCustomerData('whether the workflow was deleted')
+  @RequireApiKeyOutsideDevelopment()
   @UseGuards(RootEnvironmentGuard)
   @ApiOkResponse({
     type: DataBooleanDto,
@@ -183,6 +186,7 @@ export class NotificationTemplateController {
 
   @Post('')
   @NoCustomerData('the created workflow definition')
+  @RequireApiKeyOutsideDevelopment()
   @ApiResponse(WorkflowResponse, 201)
   @ApiOperation({
     summary: 'Create Notification template',

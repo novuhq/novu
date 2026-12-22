@@ -295,10 +295,19 @@ export class Session {
           _id: inAppIntegration._id,
           _organizationId: environment._organizationId,
           _environmentId: environment._id,
+          // Two first sessions can get here together. Only one of them saves the connection.
+          connected: { $ne: true },
         },
         {
           $set: {
             connected: true,
+            // Who connected and from where: the agent setup sends the first notification to this subscriber.
+            firstConnection: {
+              subscriberId: subscriberEntity.subscriberId,
+              _subscriberId: subscriberEntity._id,
+              ...(command.origin ? { origin: command.origin } : {}),
+              contextKeys,
+            },
           },
         }
       );
