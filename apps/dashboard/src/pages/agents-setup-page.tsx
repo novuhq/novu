@@ -9,9 +9,9 @@ import { AgentPreviewSkeleton } from '@/components/agents/agent-preview-skeleton
 import { AgentSetupSteps, ManagedAgentRecap } from '@/components/agents/agent-setup-steps';
 import { CompletedStepIndicator } from '@/components/agents/setup-guide-primitives';
 import { AgentCliSuccessView } from '@/components/onboarding/connect-agent/agent-cli-success-view';
+import { CodingAgentTip } from '@/components/onboarding/connect-agent/coding-agent-tip';
 import { ConnectAgentStep, type ConnectSummary } from '@/components/onboarding/connect-agent/connect-agent-step';
 import { getConnectorById } from '@/components/onboarding/connect-agent/connector-options';
-// import { PrebuiltPromptBanner } from '@/components/onboarding/connect-agent/prebuilt-prompt-banner';
 import { OnboardingLoader } from '@/components/onboarding/onboarding-loader';
 import { OnboardingShell } from '@/components/onboarding/onboarding-shell';
 import { OnboardingStepHeader } from '@/components/onboarding/step-header';
@@ -22,6 +22,7 @@ import { requireEnvironment, useEnvironment } from '@/context/environment/hooks'
 import { useAgentCliConnectionPoll } from '@/hooks/use-agent-cli-connection-poll';
 import { useAgentRoutes } from '@/hooks/use-agent-routes';
 import { useAreConversationalAgentsAvailable } from '@/hooks/use-are-conversational-agents-available';
+import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
 import { useOnboardingProvisioningActive, useOnboardingProvisioningDismiss } from '@/hooks/use-onboarding-provisioning';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { useUpdateProductUseCases } from '@/hooks/use-update-product-use-cases';
@@ -106,8 +107,10 @@ function ShowAllInstructionsToggle({ expanded, onToggle }: { expanded: boolean; 
   );
 }
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: long-standing onboarding page already over the limit; splitting it is out of scope here
 export function AgentsSetupPage() {
   const areAgentsAvailable = useAreConversationalAgentsAvailable();
+  const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
   const navigate = useNavigate();
   const location = useLocation();
   const telemetry = useTelemetry();
@@ -118,6 +121,8 @@ export function AgentsSetupPage() {
   const productUseCasesPersistedRef = useRef(false);
   const setupArrivalState = location.state as { from?: string; suppressPersonalizeBack?: boolean } | null;
   const arrivedFromPersonalize = setupArrivalState?.from === 'personalize';
+  // The path chooser of the agent setup onboarding opens this page directly, without the personalize step.
+  const arrivedFromPathChooser = setupArrivalState?.from === 'path-chooser';
   const suppressPersonalizeBack = setupArrivalState?.suppressPersonalizeBack === true;
 
   const [searchParams] = useSearchParams();
@@ -298,6 +303,12 @@ export function AgentsSetupPage() {
       return;
     }
 
+    if (arrivedFromPathChooser) {
+      void navigate(ROUTES.USECASE_SELECT);
+
+      return;
+    }
+
     const historyIdx = (window.history.state as { idx?: number } | null)?.idx;
     if (typeof historyIdx === 'number' && historyIdx > 0) {
       void navigate(-1);
@@ -306,7 +317,7 @@ export function AgentsSetupPage() {
     }
 
     void navigate(ROUTES.AGENTS_PERSONALIZE);
-  }, [arrivedFromPersonalize, navigate, suppressPersonalizeBack]);
+  }, [arrivedFromPathChooser, arrivedFromPersonalize, navigate, suppressPersonalizeBack]);
 
   if (!areAgentsAvailable) {
     return <Navigate to={ROUTES.INBOX_USECASE} replace />;
@@ -368,6 +379,12 @@ export function AgentsSetupPage() {
         </div>
       ) : (
         <>
+          {/* Before an agent exists, the user's coding agent can connect one for them. */}
+          {isAgentSetupOnboardingEnabled && !createdAgent ? (
+            <div className="mt-8">
+              <CodingAgentTip />
+            </div>
+          ) : null}
           {/*
            * The user stays on one screen. Step 1 crossfades the brain form into the created-agent
            * preview card; step 2 (channels) crossfades from the dimmed/disabled preview into the live,

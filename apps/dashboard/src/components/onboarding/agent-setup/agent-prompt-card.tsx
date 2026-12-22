@@ -30,9 +30,9 @@ const NEUTRAL_BUTTON_STYLE = {
 
 const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18181b]';
 
-async function copyPrompt(): Promise<boolean> {
+async function copyPrompt(prompt: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(AGENT_SETUP_PROMPT);
+    await navigator.clipboard.writeText(prompt);
 
     return true;
   } catch {
@@ -76,9 +76,9 @@ function openAppLink(link: string): Promise<boolean> {
 
 // Every path also leaves the prompt on the clipboard, so the user can paste it when the agent does not take it.
 // The copy and the link both start inside the click, before anything is awaited: browsers allow them only there.
-async function openInAgent(agent: CodingAgent) {
-  const copying = copyPrompt();
-  const link = agent.buildPromptLink(AGENT_SETUP_PROMPT);
+async function openInAgent(agent: CodingAgent, prompt: string) {
+  const copying = copyPrompt(prompt);
+  const link = agent.buildPromptLink(prompt);
 
   if (link.startsWith('https://')) {
     window.open(link, '_blank', 'noopener,noreferrer');
@@ -86,7 +86,7 @@ async function openInAgent(agent: CodingAgent) {
     return;
   }
 
-  const fallbackLink = agent.buildFallbackLink?.(AGENT_SETUP_PROMPT);
+  const fallbackLink = agent.buildFallbackLink?.(prompt);
   const isOpened = (await openAppLink(link)) || (fallbackLink ? await openAppLink(fallbackLink) : false);
   const isCopied = await copying;
 
@@ -112,15 +112,18 @@ function PromptText() {
   );
 }
 
-/** Opens the setup prompt in the user's coding agent, with a menu to choose another agent. */
-export function OpenInAgentButton() {
+/**
+ * Opens a prompt in the user's coding agent, with a menu to choose another agent. The prompt is the setup prompt
+ * unless another one is given, for example the prompt that connects a conversational agent.
+ */
+export function OpenInAgentButton({ prompt = AGENT_SETUP_PROMPT }: { prompt?: string }) {
   const [agent, setAgent] = useState<CodingAgent>(loadLastCodingAgent);
   const [isOpen, setIsOpen] = useState(false);
 
   const handleChoose = (chosen: CodingAgent) => {
     setAgent(chosen);
     saveLastCodingAgent(chosen);
-    void openInAgent(chosen);
+    void openInAgent(chosen, prompt);
   };
 
   return (
@@ -130,7 +133,7 @@ export function OpenInAgentButton() {
     >
       <button
         type="button"
-        onClick={() => void openInAgent(agent)}
+        onClick={() => void openInAgent(agent, prompt)}
         className={cn('flex items-center gap-0.5 py-1 pl-2 pr-1 hover:bg-[#0000000a]', FOCUS_RING)}
       >
         <img src={agent.icon} alt="" className="size-4 shrink-0" />
@@ -178,13 +181,22 @@ export function OpenInAgentButton() {
   );
 }
 
-/** Copies the setup prompt. `stroke` is the quiet button the progress card uses, where copying is no longer the main action. */
-export function CopyPromptButton({ variant = 'neutral' }: { variant?: 'neutral' | 'stroke' }) {
+/**
+ * Copies a prompt: the setup prompt unless another one is given. `stroke` is the quiet button the progress card uses,
+ * where copying is no longer the main action.
+ */
+export function CopyPromptButton({
+  variant = 'neutral',
+  prompt = AGENT_SETUP_PROMPT,
+}: {
+  variant?: 'neutral' | 'stroke';
+  prompt?: string;
+}) {
   const [isCopied, setIsCopied] = useState(false);
   const isStroke = variant === 'stroke';
 
   const handleCopy = async () => {
-    if (!(await copyPrompt())) return;
+    if (!(await copyPrompt(prompt))) return;
 
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 2000);

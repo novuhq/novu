@@ -306,7 +306,8 @@ function UsecaseSelector({ selected, onSelect }: { selected: UsecaseId; onSelect
   );
 }
 
-// The path chooser of the agent setup onboarding. Both paths lead where the use-case picker leads today.
+// The path chooser of the agent setup onboarding. Conversational agents opens the Connect onboarding directly: this
+// onboarding has no personalize questions.
 function ChoosePathStep() {
   const navigate = useNavigate();
   const telemetry = useTelemetry();
@@ -339,7 +340,9 @@ function ChoosePathStep() {
     }
 
     void trackAgentsUsecaseSelected('usecase_picker');
-    void navigate(ROUTES.AGENTS_PERSONALIZE);
+    // The Connect onboarding waits on the organization, so the loader plays across the hand-off.
+    beginOnboardingProvisioning('agents');
+    void navigate(ROUTES.AGENTS_SETUP, { state: { from: 'path-chooser' } });
   };
 
   return (
