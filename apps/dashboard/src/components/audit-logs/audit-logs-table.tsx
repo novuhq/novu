@@ -1,6 +1,14 @@
 import type { IAuditEventSummary, IEnvironment } from '@novu/shared';
 import { Skeleton } from '@/components/primitives/skeleton';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/primitives/table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/primitives/table';
 import TruncatedText from '@/components/truncated-text';
 import type { AuditLogFilters } from '@/hooks/use-audit-logs-url-state';
 import { cn } from '@/utils/ui';
@@ -28,31 +36,45 @@ type AuditLogsTableProps = {
   events: IAuditEventSummary[];
   environments: IEnvironment[];
   isLoading: boolean;
+  /** Dims the rows while the page that replaces them is slow to load. */
+  isRefreshing?: boolean;
+  /** How many rows stand in for the first page while it loads. */
+  pageSize: number;
   selectedEventId: string | null;
   onSelect: (event: IAuditEventSummary) => void;
   /** Narrows the log from a hover card's "Filter by event" or "Filter by actor". */
   onFilter: (patch: Partial<AuditLogFilters>) => void;
   /** Shows a resource's whole history from its card's "View history", in place of the filters. */
   onViewHistory: (resourceId: string) => void;
+  /** Follows the oldest event as the last row, where the log ends. */
+  listEnd?: React.ReactNode;
+  /** Left out until the first page is there, as in the other tables. */
   footer?: React.ReactNode;
 };
 
+/**
+ * The audit log's rows between headings and a footer that stay in view: the table takes the height it is given, and its
+ * rows scroll in it.
+ */
 export function AuditLogsTable({
   events,
   environments,
   isLoading,
+  isRefreshing = false,
+  pageSize,
   selectedEventId,
   onSelect,
   onFilter,
   onViewHistory,
+  listEnd,
   footer,
 }: AuditLogsTableProps) {
   return (
     <Table
       isLoading={isLoading}
       loadingRow={<AuditLogSkeletonRow />}
-      loadingRowsCount={10}
-      containerClassname="border-stroke-soft rounded-lg border bg-bg-white shadow-none"
+      loadingRowsCount={pageSize}
+      containerClassname="border-stroke-soft bg-bg-white overflow-auto rounded-lg border shadow-none"
     >
       <TableHeader>
         <TableRow>
@@ -64,7 +86,7 @@ export function AuditLogsTable({
         </TableRow>
       </TableHeader>
       {!isLoading && (
-        <TableBody>
+        <TableBody className={cn('transition-opacity duration-200 ease-out', isRefreshing && 'opacity-60')}>
           {events.map((event) => (
             <AuditLogRow
               key={event.id}
@@ -76,8 +98,23 @@ export function AuditLogsTable({
               onViewHistory={onViewHistory}
             />
           ))}
-          {footer}
+          {listEnd && (
+            <TableRow>
+              <TableCell colSpan={COLUMNS.length} className="p-0">
+                {listEnd}
+              </TableCell>
+            </TableRow>
+          )}
         </TableBody>
+      )}
+      {footer && (
+        <TableFooter>
+          <TableRow>
+            <TableCell colSpan={COLUMNS.length} className="p-0">
+              {footer}
+            </TableCell>
+          </TableRow>
+        </TableFooter>
       )}
     </Table>
   );
@@ -108,6 +145,8 @@ function AuditLogRow({
       aria-current={isSelected ? 'true' : undefined}
       className={cn(
         'group cursor-pointer outline-none transition-colors duration-150 ease-out hover:bg-neutral-50',
+        // A row that takes focus scrolls clear of the headings and the footer, which stay in view over the rows.
+        'scroll-mt-9 scroll-mb-12',
         // outline-none leaves Tailwind's outline style at none, so the focus outline names its style again.
         'focus-visible:bg-neutral-50 focus-visible:outline-1 focus-visible:outline-solid focus-visible:-outline-offset-1 focus-visible:outline-stroke-strong',
         isSelected && 'bg-bg-weak'

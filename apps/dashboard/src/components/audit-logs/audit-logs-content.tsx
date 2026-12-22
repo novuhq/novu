@@ -7,6 +7,7 @@ import { Button } from '@/components/primitives/button';
 import { Skeleton } from '@/components/primitives/skeleton';
 import { ToastIcon } from '@/components/primitives/sonner';
 import { showToast } from '@/components/primitives/sonner-helpers';
+import { TablePaginationFooter } from '@/components/primitives/table-pagination-footer';
 import { IS_CLOUD } from '@/config';
 import { useAuth } from '@/context/auth/hooks';
 import { useEnvironment } from '@/context/environment/hooks';
@@ -43,7 +44,6 @@ import {
   pageCursorsOf,
   removedFromLinkNoteOf,
 } from './audit-logs-list-state';
-import { AuditLogsPagination } from './audit-logs-pagination';
 import { AuditLogsRefresh } from './audit-logs-refresh';
 import {
   AuditLogsEmptyState,
@@ -69,7 +69,7 @@ type AuditLogsContentProps = { contentHeight?: string };
  * The Audit logs tab of the Activity page: the organization's audit log from every environment. Community installs
  * and Cloud plans below Enterprise see what it offers; only owners and admins can read it.
  */
-export function AuditLogsContent({ contentHeight = 'h-[calc(100vh-170px)]' }: AuditLogsContentProps) {
+export function AuditLogsContent({ contentHeight = 'h-[calc(100vh-112px)]' }: AuditLogsContentProps) {
   const { currentOrganization } = useAuth();
   const planRefusal = useAuditLogsPlanRefusal();
   const gate = useAuditLogsGate({ isRefusedByPlan: planRefusal.isRefused });
@@ -362,23 +362,19 @@ function AuditLogList({ contentHeight, onRefusedByPlan }: { contentHeight: strin
           />
         )}
         {state === 'list' && (
-          <div className="flex min-h-0 flex-col gap-2">
-            <div
-              className={cn(
-                'min-h-0 overflow-auto transition-opacity duration-200 ease-out',
-                isRefreshing && 'opacity-60'
-              )}
-            >
-              <AuditLogsTable
-                events={events}
-                environments={environments}
-                isLoading={isLoading}
-                selectedEventId={selectedEventId}
-                onSelect={(event) => selectEvent(event.id)}
-                onFilter={setFilters}
-                onViewHistory={urlState.showResourceHistory}
-              />
-              {!isLoading && events.length > 0 && !page?.next && (
+          <AuditLogsTable
+            events={events}
+            environments={environments}
+            isLoading={isLoading}
+            isRefreshing={isRefreshing}
+            pageSize={urlState.limit}
+            selectedEventId={selectedEventId}
+            onSelect={(event) => selectEvent(event.id)}
+            onFilter={setFilters}
+            onViewHistory={urlState.showResourceHistory}
+            listEnd={
+              events.length > 0 &&
+              !page?.next && (
                 <AuditLogsListEnd
                   label={listEndLabelOf({
                     rangePhrase,
@@ -387,10 +383,10 @@ function AuditLogList({ contentHeight, onRefusedByPlan }: { contentHeight: strin
                     oldestShownAt: events.at(-1)?.occurredAt,
                   })}
                 />
-              )}
-            </div>
-            <AuditLogsFooter urlState={urlState} cursors={cursors} />
-          </div>
+              )
+            }
+            footer={page && <AuditLogsFooter page={page} urlState={urlState} cursors={cursors} />}
+          />
         )}
       </div>
 
@@ -449,22 +445,29 @@ function AuditLogsStateView({
   }
 }
 
+/** The table's footer: how many events match the filters, the previous and next pages, and the page size. */
 function AuditLogsFooter({
+  page,
   urlState,
   cursors,
 }: {
+  page: IAuditEventsPage;
   urlState: ReturnType<typeof useAuditLogsUrlState>;
   cursors: Pick<IAuditEventsPage, 'previous' | 'next'>;
 }) {
   return (
-    <AuditLogsPagination
+    <TablePaginationFooter
       pageSize={urlState.limit}
       pageSizeOptions={AUDIT_LOG_PAGE_SIZES}
+      currentPageItemsCount={page.data.length}
       hasPreviousPage={Boolean(cursors.previous)}
       hasNextPage={Boolean(cursors.next)}
       onPreviousPage={() => urlState.setCursor(cursors.previous)}
       onNextPage={() => urlState.setCursor(cursors.next)}
       onPageSizeChange={urlState.setLimit}
+      itemName="events"
+      totalCount={page.totalCount}
+      totalCountCapped={page.totalCountCapped}
     />
   );
 }

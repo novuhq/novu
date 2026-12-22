@@ -86,6 +86,7 @@ describe('audit log rows by keyboard', () => {
               events={[ORDER_SHIPPED]}
               environments={[]}
               isLoading={false}
+              pageSize={10}
               selectedEventId={null}
               onSelect={onSelect}
               onFilter={() => undefined}

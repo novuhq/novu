@@ -18,6 +18,7 @@ afterEach(() => {
   container?.remove();
   root = undefined;
   container = undefined;
+  localStorage.clear();
 });
 
 /**
@@ -78,8 +79,8 @@ describe('the link the Audit logs page fixes', () => {
   });
 });
 
-/** The Audit logs page with what a test drives: the drawer's link, and the browser's Back. */
-type DrawerPage = {
+/** The Audit logs page with what a test drives: the link it keeps its state in, and the browser's Back. */
+type LogPage = {
   pathname: string;
   search: string;
   /** How the page got to its link: `PUSH` for a new history entry, `REPLACE` in place, `POP` for Back. */
@@ -88,7 +89,7 @@ type DrawerPage = {
   navigate: NavigateFunction;
 };
 
-function AuditLogsDrawerPage({ onRender }: { onRender: (page: DrawerPage) => void }) {
+function DrivenAuditLogsPage({ onRender }: { onRender: (page: LogPage) => void }) {
   const urlState = useAuditLogsUrlState();
   const { pathname, search } = useLocation();
   const navigationType = useNavigationType();
@@ -99,8 +100,8 @@ function AuditLogsDrawerPage({ onRender }: { onRender: (page: DrawerPage) => voi
 }
 
 /** Opens the log on the last of the links, as a browser tab whose history holds them all. */
-async function openLog(history: string[]): Promise<() => DrawerPage> {
-  let latest: DrawerPage | undefined;
+async function openLog(history: string[]): Promise<() => LogPage> {
+  let latest: LogPage | undefined;
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -108,7 +109,7 @@ async function openLog(history: string[]): Promise<() => DrawerPage> {
   await act(async () => {
     root?.render(
       <MemoryRouter initialEntries={history} initialIndex={history.length - 1}>
-        <AuditLogsDrawerPage
+        <DrivenAuditLogsPage
           onRender={(page) => {
             latest = page;
           }}
@@ -169,5 +170,66 @@ describe("the drawer's history entry", () => {
     expect(page().navigationType).toBe('REPLACE');
     expect(params.get('eventId')).toBeNull();
     expect(params.get('actor')).toBe('user-1');
+  });
+});
+
+describe("the footer's pages", () => {
+  it('are history entries, so Back returns to the page before and leaves Audit logs from the first one', async () => {
+    const page = await openLog(['/workflows', '/audit-logs?actor=id:user-1']);
+
+    await act(async () => page().urlState.setCursor('page-2'));
+    await act(async () => page().urlState.setCursor('page-3'));
+    expect(page().navigationType).toBe('PUSH');
+    expect(page().urlState.cursor).toBe('page-3');
+
+    const seenGoingBack: Array<string | undefined> = [];
+
+    for (let step = 0; step < 2; step += 1) {
+      await act(async () => {
+        void page().navigate(-1);
+      });
+      seenGoingBack.push(page().urlState.cursor);
+      expect(page().urlState.filters.actor).toBe('id:user-1');
+    }
+
+    expect(seenGoingBack).toEqual(['page-2', undefined]);
+
+    await act(async () => {
+      void page().navigate(-1);
+    });
+    expect(page().pathname).toBe('/workflows');
+  });
+});
+
+describe('the page size', () => {
+  it('is 10 until another is chosen, and the chosen one is remembered for the next visit', async () => {
+    const firstVisit = await openLog(['/audit-logs?cursor=page-2']);
+    expect(firstVisit().urlState.limit).toBe(10);
+
+    await act(async () => firstVisit().urlState.setLimit(50));
+    expect(firstVisit().urlState.limit).toBe(50);
+    // Another size starts again from the newest events.
+    expect(firstVisit().urlState.cursor).toBeUndefined();
+
+    act(() => root?.unmount());
+    container?.remove();
+
+    const nextVisit = await openLog(['/audit-logs']);
+    expect(nextVisit().urlState.limit).toBe(50);
+  });
+
+  it("is the link's when it names one the footer offers, and stays the reader's own otherwise", async () => {
+    const page = await openLog(['/audit-logs']);
+    await act(async () => page().urlState.setLimit(20));
+
+    for (const [link, limit] of [
+      ['/audit-logs?limit=50', 50],
+      ['/audit-logs?limit=100', 20],
+    ] as const) {
+      await act(async () => {
+        void page().navigate(link);
+      });
+      expect(page().urlState.limit, link).toBe(limit);
+    }
   });
 });
