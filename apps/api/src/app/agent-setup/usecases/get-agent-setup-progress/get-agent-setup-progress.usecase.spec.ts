@@ -18,6 +18,8 @@ describe('GetAgentSetupProgress', () => {
       firstMessageAt?: string;
       firstMessage?: { createdAt: string; templateIdentifier?: string; subject?: string; content?: unknown };
       newestSubscriberId?: string;
+      /** The record the saved subscriber id has now, when it is not the saved one. */
+      currentSubscriberInternalId?: string;
     } = {}
   ) {
     const reports = { get: sinon.stub().resolves(data.reports ?? { steps: {} }) };
@@ -46,6 +48,9 @@ describe('GetAgentSetupProgress', () => {
       buildContextExactMatchQuery: sinon.stub().callsFake((contextKeys: string[]) => ({ exactMatchFor: contextKeys })),
     };
     const subscriberRepository = {
+      findOne: sinon
+        .stub()
+        .resolves(data.currentSubscriberInternalId ? { _id: data.currentSubscriberInternalId } : null),
       find: sinon
         .stub()
         .resolves(data.newestSubscriberId ? [{ _id: 'newest-internal', subscriberId: data.newestSubscriberId }] : []),
@@ -182,6 +187,25 @@ describe('GetAgentSetupProgress', () => {
 
     expect(progress.inbox).to.deep.equal({ subscriberId: 'user-42', origin: 'http://localhost:3000' });
     sinon.assert.notCalled(subscriberRepository.find);
+  });
+
+  it('checks the delivery for the record the subscriber id has now, when the subscriber was created again', async () => {
+    const { usecase, messageRepository, subscriberRepository } = makeUsecase({
+      firstConnection: { subscriberId: 'user-42', _subscriberId: 'sub-internal-1' },
+      currentSubscriberInternalId: 'sub-internal-2',
+      firstMessageAt: '2026-12-21T10:00:00.000Z',
+    });
+
+    const progress = await usecase.execute(command);
+
+    expect(subscriberRepository.findOne.firstCall.args[0]).to.deep.equal({
+      _environmentId: 'env-1',
+      _organizationId: 'org-1',
+      subscriberId: 'user-42',
+    });
+    expect(messageRepository.find.firstCall.args[0]._subscriberId).to.equal('sub-internal-2');
+    expect(progress.inbox?.subscriberId).to.equal('user-42');
+    expect(progress.firstNotification?.deliveredAt).to.equal('2026-12-21T10:00:00.000Z');
   });
 
   it('falls back to the newest subscriber for an Inbox that connected before the subscriber was saved', async () => {

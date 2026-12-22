@@ -160,6 +160,75 @@ describe('the trigger status', () => {
   });
 });
 
+describe('example payload from the test data of a workflow', () => {
+  it('does not use the placeholder defaults the test data adds', () => {
+    const payload = buildExamplePayload({
+      type: 'object',
+      properties: {
+        age: { type: 'number', default: '{{payload.age}}' },
+        isActive: { type: 'boolean', default: '{{payload.isActive}}' },
+        plan: { type: 'string', enum: ['free', 'pro'], default: '{{payload.plan}}' },
+        tags: { type: 'array', items: { type: 'string' }, default: '{{payload.tags}}' },
+        userName: { type: 'string', default: '{{payload.userName}}' },
+        order: {
+          type: 'object',
+          properties: { total: { type: 'integer', default: '{{payload.order.total}}' } },
+        },
+        locale: { type: 'string', default: 'en' },
+      },
+    });
+
+    expect(payload).toEqual({
+      age: 1,
+      isActive: true,
+      plan: 'free',
+      tags: ['Tags'],
+      userName: 'User name',
+      order: { total: 1 },
+      locale: 'en',
+    });
+  });
+});
+
+describe('example payload from a schema with references and choices', () => {
+  it('follows a $ref, an anyOf, a oneOf and an allOf', () => {
+    const schema = {
+      type: 'object',
+      $defs: { money: { type: 'object', properties: { cents: { type: 'integer' } } } },
+      properties: {
+        amount: { anyOf: [{ type: 'null' }, { type: 'number' }] },
+        isPaid: { oneOf: [{ type: 'boolean' }, { type: 'string' }] },
+        price: { $ref: '#/$defs/money' },
+        buyer: {
+          allOf: [
+            { type: 'object', properties: { age: { type: 'integer' } } },
+            { properties: { email: { type: 'string', format: 'email' } } },
+          ],
+        },
+        prices: { type: 'array', items: { $ref: '#/$defs/money' } },
+      },
+    } as Parameters<typeof buildExamplePayload>[0];
+
+    expect(buildExamplePayload(schema)).toEqual({
+      amount: 1,
+      isPaid: true,
+      price: { cents: 1 },
+      buyer: { age: 1, email: 'user@example.com' },
+      prices: [{ cents: 1 }],
+    });
+  });
+
+  it('does not loop on a schema that refers to itself', () => {
+    const schema = {
+      type: 'object',
+      $defs: { node: { type: 'object', properties: { next: { $ref: '#/$defs/node' } } } },
+      properties: { first: { $ref: '#/$defs/node' } },
+    } as Parameters<typeof buildExamplePayload>[0];
+
+    expect(() => buildExamplePayload(schema)).not.toThrow();
+  });
+});
+
 describe('helpers', () => {
   it('shows the origin of the app without its protocol', () => {
     expect(formatAppHost('http://localhost:3000')).toBe('localhost:3000');
