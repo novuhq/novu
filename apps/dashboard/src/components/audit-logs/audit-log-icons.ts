@@ -1,10 +1,8 @@
 import { AuditResourceTypeEnum } from '@novu/shared';
 import type { IconType } from 'react-icons';
 import {
-  RiBankCard2Line,
   RiBracesLine,
   RiBuilding2Line,
-  RiDashboard3Line,
   RiGlobalLine,
   RiKey2Line,
   RiLayout5Line,
@@ -36,8 +34,6 @@ const RESOURCE_ICONS: Partial<Record<AuditResourceTypeEnum, IconType>> = {
   [AuditResourceTypeEnum.DOMAIN]: RiGlobalLine,
   [AuditResourceTypeEnum.DOMAIN_ROUTE]: RiGlobalLine,
   [AuditResourceTypeEnum.AGENT]: RiRobot2Line,
-  [AuditResourceTypeEnum.BILLING_PLAN]: RiBankCard2Line,
-  [AuditResourceTypeEnum.USAGE_LIMIT]: RiDashboard3Line,
   [AuditResourceTypeEnum.ORGANIZATION]: RiBuilding2Line,
 };
 

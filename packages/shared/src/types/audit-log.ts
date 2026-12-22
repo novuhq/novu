@@ -112,11 +112,13 @@ export enum AuditActionEnum {
   AGENT_INTEGRATION_UPDATED = 'agent.integration_updated',
   AGENT_INTEGRATION_REMOVED = 'agent.integration_removed',
 
-  BILLING_PLAN_CHANGED = 'billing.plan_changed',
-  USAGE_LIMIT_SET = 'usage_limit.set',
-  USAGE_LIMIT_REMOVED = 'usage_limit.removed',
-
   ORGANIZATION_UPDATED = 'organization.updated',
+  /** The organization's plan changed, such as from Team to Enterprise; `changes` hold the plan before and after. */
+  ORGANIZATION_PLAN_CHANGED = 'organization.plan_changed',
+  /** The organization's usage limits were set or changed; `changes` hold each limit before and after. */
+  ORGANIZATION_USAGE_LIMIT_SET = 'organization.usage_limit_set',
+  /** The organization's usage limits were removed; `changes` hold each limit it had and the default it went back to. */
+  ORGANIZATION_USAGE_LIMIT_REMOVED = 'organization.usage_limit_removed',
 }
 
 /** The groups the dashboard's Event filter lists actions under. */
@@ -133,7 +135,6 @@ export enum AuditActionGroupEnum {
   WEBHOOK_ENDPOINTS = 'webhook_endpoints',
   DOMAINS = 'domains',
   AGENTS = 'agents',
-  BILLING = 'billing',
   ORGANIZATION = 'organization',
 }
 
@@ -243,12 +244,12 @@ export const AUDIT_ACTION_GROUPS: Record<AuditActionGroupEnum, AuditActionEnum[]
     AuditActionEnum.AGENT_INTEGRATION_UPDATED,
     AuditActionEnum.AGENT_INTEGRATION_REMOVED,
   ],
-  [AuditActionGroupEnum.BILLING]: [
-    AuditActionEnum.BILLING_PLAN_CHANGED,
-    AuditActionEnum.USAGE_LIMIT_SET,
-    AuditActionEnum.USAGE_LIMIT_REMOVED,
+  [AuditActionGroupEnum.ORGANIZATION]: [
+    AuditActionEnum.ORGANIZATION_UPDATED,
+    AuditActionEnum.ORGANIZATION_PLAN_CHANGED,
+    AuditActionEnum.ORGANIZATION_USAGE_LIMIT_SET,
+    AuditActionEnum.ORGANIZATION_USAGE_LIMIT_REMOVED,
   ],
-  [AuditActionGroupEnum.ORGANIZATION]: [AuditActionEnum.ORGANIZATION_UPDATED],
 };
 
 /** How a filter names every action of one kind: the kind, then this, such as `integration.*`. */
@@ -341,8 +342,7 @@ export enum AuditResourceTypeEnum {
   DOMAIN = 'domain',
   DOMAIN_ROUTE = 'domain_route',
   AGENT = 'agent',
-  BILLING_PLAN = 'billing_plan',
-  USAGE_LIMIT = 'usage_limit',
+  /** The organization itself, and its settings, plan and usage limits. */
   ORGANIZATION = 'organization',
 }
 
