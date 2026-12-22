@@ -201,6 +201,25 @@ describe('audit log format', () => {
       verb: 'published changes to',
       object: 'Production',
     });
+
+    // An agent's MCP server or integration is named first; the agent, the event's resource, ends the sentence.
+    const mcpServerAdded = {
+      action: AuditActionEnum.AGENT_MCP_SERVER_ADDED,
+      resource: { type: AuditResourceTypeEnum.AGENT, id: 'agent-1', identifier: 'support-bot', name: 'Support bot' },
+      changes: [],
+      details: { mcpServer: { id: 'ams-1', identifier: 'linear', name: 'Linear' } },
+    };
+
+    expect(describeAuditEvent(mcpServerAdded)).toEqual({
+      verb: 'added the MCP server',
+      object: 'Linear',
+      suffix: 'to',
+      resourceName: 'Support bot',
+    });
+    expect(describeAuditEvent({ ...mcpServerAdded, details: undefined })).toEqual({
+      verb: 'added an MCP server to',
+      object: 'Support bot',
+    });
   });
 
   it('labels the details the log keeps in words, and spells out any other key', () => {
@@ -210,6 +229,8 @@ describe('audit log format', () => {
     expect(formatAuditDetailLabel('publishedCount')).toBe('Published items');
     expect(formatAuditDetailLabel('moreCount')).toBe('Not listed');
     expect(formatAuditDetailLabel('endpointUrl')).toBe('Endpoint URL');
+    expect(formatAuditDetailLabel('mcpServer')).toBe('MCP server');
+    expect(formatAuditDetailLabel('integration')).toBe('Integration');
     expect(formatAuditDetailLabel('display_phone_number')).toBe('Display phone number');
   });
 
@@ -226,6 +247,9 @@ describe('audit log format', () => {
     ).toEqual(['Workflow updated: Payment Failed', 'Layout created: Brand', 'Agent deleted: Support bot']);
     expect(formatAuditDetailValue('fromEnvironment', { id: 'env-dev', name: 'Development' })).toEqual(['Development']);
     expect(formatAuditDetailValue('duplicatedFrom', { id: 'wf-1', name: 'Welcome' })).toEqual(['Welcome']);
+    expect(
+      formatAuditDetailValue('integration', { id: 'int-1', identifier: 'slack', name: 'Slack', providerId: 'slack' })
+    ).toEqual(['Slack']);
     expect(formatAuditDetailValue('limits', { region: 'eu-central-1', retries: 3, strict: true })).toEqual([
       'Region: eu-central-1',
       'Retries: 3',

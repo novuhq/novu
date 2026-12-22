@@ -125,8 +125,6 @@ const RESOURCE_TYPE_LABELS: Record<AuditResourceTypeEnum, string> = {
   [AuditResourceTypeEnum.DOMAIN]: 'Domain',
   [AuditResourceTypeEnum.DOMAIN_ROUTE]: 'Domain route',
   [AuditResourceTypeEnum.AGENT]: 'Agent',
-  [AuditResourceTypeEnum.AGENT_MCP_SERVER]: 'MCP server',
-  [AuditResourceTypeEnum.AGENT_INTEGRATION]: 'Agent integration',
   [AuditResourceTypeEnum.BILLING_PLAN]: 'Billing',
   [AuditResourceTypeEnum.USAGE_LIMIT]: 'Usage limit',
   [AuditResourceTypeEnum.ORGANIZATION]: 'Organization',
@@ -385,7 +383,8 @@ const DETAIL_LABELS: Record<string, string> = {
   secretKey: 'Secret key',
   removedIntegration: 'Removed integration',
   removedFromSteps: 'Removed from steps',
-  agent: 'Agent',
+  mcpServer: 'MCP server',
+  integration: 'Integration',
   providerId: 'Provider',
   channel: 'Channel',
   slug: 'Slug',
@@ -738,12 +737,18 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
   [AuditActionEnum.VERCEL_DISCONNECTED]: (_event, name) => ({ verb: 'disconnected', object: name }),
   [AuditActionEnum.AGENT_BRIDGE_UPDATED]: (_event, name) => ({ verb: 'changed the bridge of', object: name }),
   [AuditActionEnum.AGENT_RUNTIME_UPDATED]: (_event, name) => ({ verb: 'changed the runtime of', object: name }),
-  [AuditActionEnum.AGENT_MCP_SERVER_ADDED]: (event, name) => agentPart(event, 'added the MCP server', name, 'to'),
-  [AuditActionEnum.AGENT_MCP_SERVER_UPDATED]: (event, name) => agentPart(event, 'updated the MCP server', name, 'of'),
-  [AuditActionEnum.AGENT_MCP_SERVER_REMOVED]: (event, name) => agentPart(event, 'removed the MCP server', name, 'from'),
-  [AuditActionEnum.AGENT_INTEGRATION_ADDED]: (event, name) => agentPart(event, 'connected', name, 'to'),
-  [AuditActionEnum.AGENT_INTEGRATION_UPDATED]: (event, name) => agentPart(event, 'updated', name, 'on'),
-  [AuditActionEnum.AGENT_INTEGRATION_REMOVED]: (event, name) => agentPart(event, 'disconnected', name, 'from'),
+  // An agent's MCP server or integration first, then the agent itself, which is the event's resource.
+  [AuditActionEnum.AGENT_MCP_SERVER_ADDED]: (event, name) => agentPartSentence(event, name, 'added', MCP_SERVER, 'to'),
+  [AuditActionEnum.AGENT_MCP_SERVER_UPDATED]: (event, name) =>
+    agentPartSentence(event, name, 'updated', MCP_SERVER, 'of'),
+  [AuditActionEnum.AGENT_MCP_SERVER_REMOVED]: (event, name) =>
+    agentPartSentence(event, name, 'removed', MCP_SERVER, 'from'),
+  [AuditActionEnum.AGENT_INTEGRATION_ADDED]: (event, name) =>
+    agentPartSentence(event, name, 'connected', INTEGRATION, 'to'),
+  [AuditActionEnum.AGENT_INTEGRATION_UPDATED]: (event, name) =>
+    agentPartSentence(event, name, 'updated', INTEGRATION, 'on'),
+  [AuditActionEnum.AGENT_INTEGRATION_REMOVED]: (event, name) =>
+    agentPartSentence(event, name, 'disconnected', INTEGRATION, 'from'),
   [AuditActionEnum.BILLING_PLAN_CHANGED]: (event) => {
     const plan = changedToText(event, 'plan');
     const label = plan ? (PLAN_LABELS[plan] ?? capitalize(plan)) : undefined;
@@ -766,11 +771,39 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
   },
 };
 
-/** An agent's MCP server or integration, and the agent it belongs to, when the event names it. */
-function agentPart(event: SentenceEvent, verb: string, name: string, preposition: string): AuditEventSentence {
-  const agent = detailText(event, 'agent');
+/**
+ * A part of an agent, as the agent's events name it in their details: an MCP server in `mcpServer` (its id, its catalog
+ * id as `identifier`, and its name) or an integration in `integration` (its id, identifier, name and provider). And how
+ * a sentence calls it, with its name and without.
+ */
+type AgentPart = { detail: string; named?: string; unnamed: string };
 
-  return { verb, object: name, ...(agent ? { suffix: `${preposition} ${agent}` } : {}) };
+const MCP_SERVER: AgentPart = { detail: 'mcpServer', named: 'the MCP server', unnamed: 'an MCP server' };
+const INTEGRATION: AgentPart = { detail: 'integration', unnamed: 'an integration' };
+
+/**
+ * A change to one of an agent's parts, an MCP server or an integration: "added the MCP server Linear to Support bot".
+ * The part is named by the event's details and the agent is the event's resource, struck out when the agent is gone.
+ */
+function agentPartSentence(
+  event: SentenceEvent,
+  agentName: string,
+  verb: string,
+  part: AgentPart,
+  preposition: string
+): AuditEventSentence {
+  const partName = detailName(event, part.detail);
+
+  if (!partName) {
+    return { verb: `${verb} ${part.unnamed} ${preposition}`, object: agentName };
+  }
+
+  return {
+    verb: part.named ? `${verb} ${part.named}` : verb,
+    object: partName,
+    suffix: preposition,
+    resourceName: agentName,
+  };
 }
 
 /** The projects a link or an unlink names: "linked the Vercel project acme-web", or "unlinked 2 Vercel projects". */

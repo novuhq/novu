@@ -4,7 +4,7 @@ import { AgentMcpServerRepository, AgentRepository, IntegrationRepository, McpCo
 import { AuditActionEnum } from '@novu/shared';
 
 import { trackAgentMcpServerDisabled } from '../../../shared/analytics/agent-analytics';
-import { agentMcpServerResource } from '../../../shared/util/agent-audit';
+import { agentMcpServerDetails, agentResource } from '../../../shared/util/agent-audit';
 import { AgentMcpDefinitionService } from '../../runtime/agent-mcp-definition.service';
 import { DisableAgentMcpServerCommand } from './disable-agent-mcp-server.command';
 
@@ -52,7 +52,7 @@ export class DisableAgentMcpServer {
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       },
-      ['_id', 'name', 'runtime', 'managedRuntime']
+      ['_id', 'identifier', 'name', 'runtime', 'managedRuntime']
     );
 
     if (!agent) {
@@ -94,8 +94,8 @@ export class DisableAgentMcpServer {
       await this.auditLogService.record(command.organizationId, () => ({
         action: AuditActionEnum.AGENT_MCP_SERVER_REMOVED,
         environmentId: command.environmentId,
-        resource: agentMcpServerResource(enablement, command.mcpId),
-        details: { agent: agent.name || command.agentIdentifier },
+        resource: agentResource(agent),
+        details: agentMcpServerDetails(enablement, command.mcpId),
       }));
     }
 
