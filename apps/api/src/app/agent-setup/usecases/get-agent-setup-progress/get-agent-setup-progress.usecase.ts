@@ -132,9 +132,20 @@ export class GetAgentSetupProgress {
    */
   private async findInboxTarget(scope: Scope, connection: InboxConnection): Promise<InboxTarget | undefined> {
     if (connection.subscriberId && connection._subscriberId) {
+      // The subscriber can be deleted and created again after the Inbox connected. The new record then gets the
+      // messages, so the delivery is checked for the record the subscriber id has now.
+      const current = await this.subscriberRepository.findOne(
+        {
+          _environmentId: scope.environmentId,
+          _organizationId: scope.organizationId,
+          subscriberId: connection.subscriberId,
+        },
+        '_id'
+      );
+
       return {
         subscriberId: connection.subscriberId,
-        _subscriberId: connection._subscriberId,
+        _subscriberId: current ? String(current._id) : connection._subscriberId,
         origin: connection.origin,
         contextKeys: connection.contextKeys ?? [],
       };

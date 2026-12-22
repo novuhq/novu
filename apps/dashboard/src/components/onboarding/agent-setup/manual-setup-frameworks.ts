@@ -153,7 +153,7 @@ ${novuUiOptions(input, '        ')}
 
     novu.mountComponent({ name: 'Inbox', props: {}, element });
 
-    return () => novu.unmountComponent(element);
+    return () => novu.unmount();
   });
 </script>
 

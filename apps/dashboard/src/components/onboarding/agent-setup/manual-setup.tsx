@@ -228,12 +228,21 @@ function SourceCode({
   );
 }
 
+/** The Inbox is connected, but Novu could not prepare the workflow that the send step sends. */
+export type SendStepProblem = { isRetrying: boolean; onRetry: () => void };
+
+const STROKE_BUTTON_STYLE = {
+  backgroundImage: 'linear-gradient(180deg, #00000000 30%, #00000005 100%), linear-gradient(90deg, #fff 0%, #fff 100%)',
+} as const;
+
 function InstallSteps({
   framework,
   snippetInput,
+  sendStepProblem,
 }: {
   framework: ManualSetupFramework;
   snippetInput: InboxSnippetInput;
+  sendStepProblem?: SendStepProblem;
 }) {
   const identity = snippetInput.identity.kind;
   const snippet = buildInboxSnippet(framework.id, snippetInput);
@@ -260,10 +269,29 @@ function InstallSteps({
       <Step
         number={3}
         title="Send your first notification"
-        description="Run your app to load the Inbox. Then send one from here, or with one API call."
-        isActive={false}
+        description={
+          sendStepProblem
+            ? 'Your Inbox is connected, but Novu could not prepare the demo workflow to send.'
+            : 'Run your app to load the Inbox. Then send one from here, or with one API call.'
+        }
+        isActive={Boolean(sendStepProblem)}
         isLast
-      />
+      >
+        {sendStepProblem ? (
+          <button
+            type="button"
+            onClick={sendStepProblem.onRetry}
+            disabled={sendStepProblem.isRetrying}
+            className={cn(
+              'self-start rounded-md border border-[#e1e4ea] px-2.5 py-1.5 text-xs font-medium leading-4 text-[#525866] shadow-[0_1px_2px_0_#0a0d1408] hover:text-[#0e121b] disabled:opacity-60',
+              FOCUS_RING
+            )}
+            style={STROKE_BUTTON_STYLE}
+          >
+            {sendStepProblem.isRetrying ? 'Trying again…' : 'Try again'}
+          </button>
+        ) : null}
+      </Step>
     </ol>
   );
 }
@@ -306,6 +334,8 @@ type ManualSetupViewProps = ManualSetupProps & {
   isInboxConnected: boolean;
   /** Present once the Inbox is connected and the demo workflow is ready: the screen then shows the send step. */
   firstNotification?: FirstNotificationState;
+  /** Present when the Inbox is connected and the demo workflow could not be prepared. */
+  sendStepProblem?: SendStepProblem;
   /** `localhost:3000`: where the user's app loaded the Inbox, when Novu knows it. */
   appHost?: string;
   onSkip: () => void;
@@ -318,6 +348,7 @@ export function ManualSetupView({
   snippetInput,
   isInboxConnected,
   firstNotification,
+  sendStepProblem,
   appHost,
   onAgentSetup,
   onSkip,
@@ -355,7 +386,7 @@ export function ManualSetupView({
           <div className="mt-9 flex flex-col gap-6">
             <MethodSwitch method="manual" onChange={onAgentSetup} />
             <FrameworkPicker selected={frameworkId} onSelect={setFrameworkId} />
-            <InstallSteps framework={framework} snippetInput={snippetInput} />
+            <InstallSteps framework={framework} snippetInput={snippetInput} sendStepProblem={sendStepProblem} />
           </div>
 
           <SkipSetup onSkip={onSkip} />
@@ -420,6 +451,11 @@ export function ManualSetup({ onAgentSetup }: ManualSetupProps) {
       }}
       isInboxConnected={isInboxConnected}
       firstNotification={firstNotification}
+      sendStepProblem={
+        isInboxConnected && demoWorkflow.hasFailed
+          ? { isRetrying: demoWorkflow.isRetrying, onRetry: demoWorkflow.retry }
+          : undefined
+      }
       appHost={formatAppHost(progress?.inbox?.origin)}
       onAgentSetup={onAgentSetup}
       onSkip={handleSkip}

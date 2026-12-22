@@ -73,7 +73,11 @@ export function useFirstNotification({
 
   // An example payload from the workflow's own schema, with a value of the right type for each field, so a workflow
   // that validates its payload can be sent.
-  const { data: payload, isPending: isPayloadPending } = useQuery({
+  const {
+    data: payload,
+    isPending: isPayloadPending,
+    refetch: refetchPayload,
+  } = useQuery({
     queryKey: [QueryKeys.fetchWorkflowTestData, environment?._id, workflowId, 'agent-setup'],
     queryFn: async () => {
       if (!environment) throw new Error('No environment selected');
@@ -105,11 +109,17 @@ export function useFirstNotification({
     mutationFn: async () => {
       if (!environment || !workflowId || !subscriberId) throw new Error('Nothing to send');
 
+      // A payload read that failed is tried again here. Without the payload nothing is sent: an empty one would not
+      // pass a workflow that validates its payload.
+      const examplePayload = payload ?? (await refetchPayload()).data;
+
+      if (!examplePayload) throw new Error('The example payload could not be read');
+
       const { data } = await triggerWorkflow({
         environment,
         name: workflowId,
         to: { subscriberId },
-        payload: payload ?? {},
+        payload: examplePayload,
         context,
       });
       // The API also answers with success when it did not start the workflow, and says so in the status.

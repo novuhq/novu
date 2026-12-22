@@ -169,9 +169,19 @@ function exampleNumber(schema: JSONSchemaDto, isInteger: boolean): number {
   return isInteger ? Math.ceil(value) : value;
 }
 
+// The test data of a workflow gives each field without a default the placeholder `{{payload.field}}` as its default.
+// It is the name of the field, not a value for it.
+const PLACEHOLDER_DEFAULT = /^\{\{\s*payload\.[^}]+\}\}$/;
+
+function hasOwnDefault(definition: JSONSchemaDto): boolean {
+  if (definition.default === undefined) return false;
+
+  return !(typeof definition.default === 'string' && PLACEHOLDER_DEFAULT.test(definition.default));
+}
+
 function exampleValue(definition: JSONSchemaDto | boolean | undefined, key: string, depth: number): ExampleValue {
   if (typeof definition !== 'object' || definition === null) return toWords(key);
-  if (definition.default !== undefined) return definition.default as ExampleValue;
+  if (hasOwnDefault(definition)) return definition.default as ExampleValue;
   if (definition.const !== undefined) return definition.const as ExampleValue;
   if (Array.isArray(definition.enum) && definition.enum.length > 0) return definition.enum[0] as ExampleValue;
 
@@ -204,7 +214,7 @@ function exampleValue(definition: JSONSchemaDto | boolean | undefined, key: stri
 /**
  * An example payload for a workflow, from its payload schema. Each value has the type the schema asks for, so a
  * workflow that validates its payload accepts it: a number for a number, the first value of an enum, a default
- * where the schema has one. A `pattern` is not followed.
+ * where the schema has one of its own. A `pattern` is not followed.
  */
 export function buildExamplePayload(schema: JSONSchemaDto | undefined, depth = 0): { [key: string]: ExampleValue } {
   if (!schema?.properties || depth >= MAX_EXAMPLE_DEPTH) return {};

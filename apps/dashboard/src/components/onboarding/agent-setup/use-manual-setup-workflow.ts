@@ -20,10 +20,17 @@ async function findDemoWorkflow(environment: IEnvironment): Promise<AgentSetupWo
 
 /**
  * The workflow the manual setup sends: Novu's demo workflow. No agent created a workflow on this path, so the setup
- * creates this one in the given environment when it is not there, and tags it with its setup source.
+ * creates this one in the given environment when it is not there, and tags it with its setup source. When that fails,
+ * the screen says so and offers to try again.
  */
 export function useManualSetupWorkflow(environment: IEnvironment | undefined, enabled: boolean) {
-  const { data: workflow, isPending } = useQuery({
+  const {
+    data: workflow,
+    isPending,
+    isError,
+    isFetching,
+    refetch,
+  } = useQuery({
     queryKey: [QueryKeys.fetchWorkflows, environment?._id, 'manual-setup'],
     queryFn: async () => {
       if (!environment) throw new Error('No environment selected');
@@ -34,8 +41,11 @@ export function useManualSetupWorkflow(environment: IEnvironment | undefined, en
 
       await createDemoWorkflow({ environment, tags: [MANUAL_SETUP_WORKFLOW_TAG] });
 
-      // A query cannot return undefined.
-      return (await findDemoWorkflow(environment)) ?? null;
+      const created = await findDemoWorkflow(environment);
+
+      if (!created) throw new Error('The demo workflow was not created');
+
+      return created;
     },
     enabled: enabled && !!environment,
     staleTime: Number.POSITIVE_INFINITY,
@@ -43,5 +53,12 @@ export function useManualSetupWorkflow(environment: IEnvironment | undefined, en
     meta: { showError: false },
   });
 
-  return { workflow: workflow ?? undefined, isLoaded: !isPending };
+  return {
+    workflow,
+    isLoaded: !isPending,
+    /** Novu could not read or create the workflow, so there is nothing to send yet. */
+    hasFailed: isError,
+    isRetrying: isError && isFetching,
+    retry: () => void refetch(),
+  };
 }

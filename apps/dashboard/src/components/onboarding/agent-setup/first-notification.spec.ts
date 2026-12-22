@@ -160,6 +160,36 @@ describe('the trigger status', () => {
   });
 });
 
+describe('example payload from the test data of a workflow', () => {
+  it('does not use the placeholder defaults the test data adds', () => {
+    const payload = buildExamplePayload({
+      type: 'object',
+      properties: {
+        age: { type: 'number', default: '{{payload.age}}' },
+        isActive: { type: 'boolean', default: '{{payload.isActive}}' },
+        plan: { type: 'string', enum: ['free', 'pro'], default: '{{payload.plan}}' },
+        tags: { type: 'array', items: { type: 'string' }, default: '{{payload.tags}}' },
+        userName: { type: 'string', default: '{{payload.userName}}' },
+        order: {
+          type: 'object',
+          properties: { total: { type: 'integer', default: '{{payload.order.total}}' } },
+        },
+        locale: { type: 'string', default: 'en' },
+      },
+    });
+
+    expect(payload).toEqual({
+      age: 1,
+      isActive: true,
+      plan: 'free',
+      tags: ['Tags'],
+      userName: 'User name',
+      order: { total: 1 },
+      locale: 'en',
+    });
+  });
+});
+
 describe('helpers', () => {
   it('shows the origin of the app without its protocol', () => {
     expect(formatAppHost('http://localhost:3000')).toBe('localhost:3000');
