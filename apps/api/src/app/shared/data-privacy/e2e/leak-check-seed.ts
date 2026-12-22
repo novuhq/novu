@@ -60,6 +60,9 @@ export const MARKERS = {
   requestBody: 'zq9request',
   trace: 'zq9trace',
   agentMessage: 'zq9agentmessage',
+  conversationTitle: 'zq9title',
+  conversationMetadata: 'zq9convmeta',
+  agentQuestion: 'zq9question',
   contactAnswer: 'zq9answer',
   channelEndpoint: 'zq9endpoint',
   connectionWorkspace: 'zq9workspace',
@@ -111,8 +114,8 @@ export type Seed = {
 /**
  * One organization in Production with Hide on (all three options, payloads on "All fields"), and a customer value
  * holding a marker in every place Hide hides: two subscribers' details and credentials, a run's payload and overrides,
- * a step's result, a message's content, a request log and its trace, an agent's message, a contact's answer and a
- * channel endpoint. Customer data is stored through the repositories, as the worker would store it; what holds none is
+ * a step's result, a message's content, a request log and its trace, a conversation's title and metadata, an agent's
+ * message and question, a contact's answer and a channel endpoint. Customer data is stored through the repositories, as the worker would store it; what holds none is
  * created through the API, as the Owner, or with Production's API key where only an API key writes outside Development.
  */
 export async function seedOrganization(): Promise<Seed> {
@@ -382,8 +385,8 @@ async function seedRelayThread(session: UserSession, relayAgentId: string, slack
     ],
     channels: [{ platform: 'slack', _integrationId: slackIntegrationId, platformThreadId }],
     status: ConversationStatusEnum.ACTIVE,
-    title: 'Leak check',
-    metadata: {},
+    title: `Refund for order 1042 ${MARKERS.conversationTitle}`,
+    metadata: { orderNote: `Paid twice ${MARKERS.conversationMetadata}` },
     isDirectMessage: false,
     lastActivityAt: new Date().toISOString(),
   });
@@ -403,7 +406,7 @@ async function seedRelayThread(session: UserSession, relayAgentId: string, slack
     identifier: IDENTIFIER,
     kind: HumanInteractionKindEnum.ASK,
     status: HumanInteractionStatusEnum.ANSWERED,
-    content: { cardChrome: { title: 'Which plan do you pay for?' } },
+    content: { cardChrome: { title: `Which plan do you pay for? ${MARKERS.agentQuestion}` } },
     subscriberIds: [SUBSCRIBER_ID],
     _agentId: relayAgentId,
     response: {
