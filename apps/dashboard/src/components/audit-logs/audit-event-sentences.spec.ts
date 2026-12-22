@@ -37,6 +37,16 @@ function event(action: AuditActionEnum, patch: Partial<IAuditEvent> = {}): IAudi
   };
 }
 
+/** An agent, and the MCP server and integration its events name in their details. */
+const supportBot = {
+  type: AuditResourceTypeEnum.AGENT,
+  id: 'agent-1',
+  identifier: 'support-bot',
+  name: 'Support bot',
+};
+const linear = { mcpServer: { id: 'ams-1', identifier: 'linear', name: 'Linear' } };
+const slack = { integration: { id: 'int-1', identifier: 'slack', name: 'Slack', providerId: 'slack' } };
+
 const account = {
   resource: { ...ben, type: AuditResourceTypeEnum.ACCOUNT },
   actor: { ...sophia, id: 'user-ben', name: 'Ben Carter' },
@@ -424,32 +434,32 @@ const SENTENCES: Array<[AuditActionEnum, Partial<IAuditEvent>, string]> = [
   ],
   [
     AuditActionEnum.AGENT_MCP_SERVER_ADDED,
-    { resource: resource(AuditResourceTypeEnum.AGENT_MCP_SERVER, 'Linear'), details: { agent: 'Support bot' } },
+    { resource: supportBot, details: linear },
     'Sophia Williams added the MCP server Linear to Support bot',
   ],
   [
     AuditActionEnum.AGENT_MCP_SERVER_UPDATED,
-    { resource: resource(AuditResourceTypeEnum.AGENT_MCP_SERVER, 'Linear'), details: { agent: 'Support bot' } },
+    { resource: supportBot, details: linear },
     'Sophia Williams updated the MCP server Linear of Support bot',
   ],
   [
     AuditActionEnum.AGENT_MCP_SERVER_REMOVED,
-    { resource: resource(AuditResourceTypeEnum.AGENT_MCP_SERVER, 'Linear'), details: { agent: 'Support bot' } },
+    { resource: supportBot, details: linear },
     'Sophia Williams removed the MCP server Linear from Support bot',
   ],
   [
     AuditActionEnum.AGENT_INTEGRATION_ADDED,
-    { resource: resource(AuditResourceTypeEnum.AGENT_INTEGRATION, 'Slack'), details: { agent: 'Support bot' } },
+    { resource: supportBot, details: slack },
     'Sophia Williams connected Slack to Support bot',
   ],
   [
     AuditActionEnum.AGENT_INTEGRATION_UPDATED,
-    { resource: resource(AuditResourceTypeEnum.AGENT_INTEGRATION, 'Slack'), details: { agent: 'Support bot' } },
+    { resource: supportBot, details: slack },
     'Sophia Williams updated Slack on Support bot',
   ],
   [
     AuditActionEnum.AGENT_INTEGRATION_REMOVED,
-    { resource: resource(AuditResourceTypeEnum.AGENT_INTEGRATION, 'Slack'), details: { agent: 'Support bot' } },
+    { resource: supportBot, details: slack },
     'Sophia Williams disconnected Slack from Support bot',
   ],
   [
@@ -613,6 +623,31 @@ describe('audit event sentences', () => {
       })
     ).toBe('Sophia Williams unlinked 2 Vercel projects');
     expect(vercel(AuditActionEnum.VERCEL_DISCONNECTED, {})).toBe('Sophia Williams disconnected Vercel');
+
+    // An agent with no name is named by its identifier, as any resource is.
+    expect(
+      auditEventSentence(
+        event(AuditActionEnum.AGENT_MCP_SERVER_ADDED, {
+          resource: { ...supportBot, name: '' },
+          details: linear,
+        })
+      )
+    ).toBe('Sophia Williams added the MCP server Linear to support-bot');
+    // An event that can't name the MCP server or integration, as when the integration is gone, still names the agent.
+    expect(
+      auditEventSentence(
+        event(AuditActionEnum.AGENT_INTEGRATION_REMOVED, {
+          resource: supportBot,
+          details: { integration: { id: 'int-1' } },
+        })
+      )
+    ).toBe('Sophia Williams disconnected an integration from Support bot');
+    expect(auditEventSentence(event(AuditActionEnum.AGENT_MCP_SERVER_REMOVED, { resource: supportBot }))).toBe(
+      'Sophia Williams removed an MCP server from Support bot'
+    );
+    expect(auditEventSentence(event(AuditActionEnum.AGENT_INTEGRATION_ADDED, { resource: supportBot }))).toBe(
+      'Sophia Williams connected an integration to Support bot'
+    );
   });
 
   it('reads a merged run of saves by how many saves it took', () => {

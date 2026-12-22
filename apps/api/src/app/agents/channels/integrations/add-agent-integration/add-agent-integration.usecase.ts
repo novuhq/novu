@@ -44,7 +44,7 @@ import { trackAgentIntegrationConnected } from '../../../shared/analytics/agent-
 import { assertWebChatEnabledForConnect } from '../../../shared/assert-web-chat-enabled';
 import type { AgentIntegrationResponseDto } from '../../../shared/dtos';
 import { toAgentIntegrationResponse } from '../../../shared/mappers/agent-response.mapper';
-import { agentIntegrationResource } from '../../../shared/util/agent-audit';
+import { agentIntegrationDetails, agentResource } from '../../../shared/util/agent-audit';
 import { NovuWebChatProvisioningService } from '../../web-chat/find-or-create-novu-web-chat/find-or-create-novu-web-chat.service';
 import { AddAgentIntegrationCommand } from './add-agent-integration.command';
 
@@ -214,14 +214,14 @@ export class AddAgentIntegration {
   /** The integration and anything provisioned for it come with linking it: one added link. */
   private async recordAdded(
     command: AddAgentIntegrationCommand,
-    agent: Pick<AgentEntity, 'identifier' | 'name'>,
+    agent: Pick<AgentEntity, '_id' | 'identifier' | 'name'>,
     response: AgentIntegrationResponseDto
   ): Promise<void> {
     await this.auditLogService.record(command.organizationId, () => ({
       action: AuditActionEnum.AGENT_INTEGRATION_ADDED,
       environmentId: command.environmentId,
-      resource: agentIntegrationResource(response, response.integration),
-      details: { agent: agent.name || agent.identifier, providerId: response.integration.providerId },
+      resource: agentResource(agent),
+      details: agentIntegrationDetails(response.integration),
     }));
   }
 

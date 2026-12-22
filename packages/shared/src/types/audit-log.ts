@@ -96,12 +96,16 @@ export enum AuditActionEnum {
   AGENT_DELETED = 'agent.deleted',
   AGENT_BRIDGE_UPDATED = 'agent.bridge_updated',
   AGENT_RUNTIME_UPDATED = 'agent.runtime_updated',
-  AGENT_MCP_SERVER_ADDED = 'agent_mcp_server.added',
-  AGENT_MCP_SERVER_UPDATED = 'agent_mcp_server.updated',
-  AGENT_MCP_SERVER_REMOVED = 'agent_mcp_server.removed',
-  AGENT_INTEGRATION_ADDED = 'agent_integration.added',
-  AGENT_INTEGRATION_UPDATED = 'agent_integration.updated',
-  AGENT_INTEGRATION_REMOVED = 'agent_integration.removed',
+  /*
+   * An agent's MCP servers and integrations are parts of the agent, as steps are parts of a workflow: their events are
+   * about the agent, and name the MCP server in `details.mcpServer` or the integration in `details.integration`.
+   */
+  AGENT_MCP_SERVER_ADDED = 'agent.mcp_server_added',
+  AGENT_MCP_SERVER_UPDATED = 'agent.mcp_server_updated',
+  AGENT_MCP_SERVER_REMOVED = 'agent.mcp_server_removed',
+  AGENT_INTEGRATION_ADDED = 'agent.integration_added',
+  AGENT_INTEGRATION_UPDATED = 'agent.integration_updated',
+  AGENT_INTEGRATION_REMOVED = 'agent.integration_removed',
 
   BILLING_PLAN_CHANGED = 'billing.plan_changed',
   USAGE_LIMIT_SET = 'usage_limit.set',
@@ -333,8 +337,6 @@ export enum AuditResourceTypeEnum {
   DOMAIN = 'domain',
   DOMAIN_ROUTE = 'domain_route',
   AGENT = 'agent',
-  AGENT_MCP_SERVER = 'agent_mcp_server',
-  AGENT_INTEGRATION = 'agent_integration',
   BILLING_PLAN = 'billing_plan',
   USAGE_LIMIT = 'usage_limit',
   ORGANIZATION = 'organization',
