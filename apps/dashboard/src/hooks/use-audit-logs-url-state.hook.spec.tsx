@@ -5,6 +5,7 @@ import { act, useEffect, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, type NavigateFunction, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
+import { saveToStorage } from '@/utils/local-storage';
 import { useAuditLogsUrlState } from './use-audit-logs-url-state';
 
 // The test drives every update through act(), so React applies effects and navigations before each check.
@@ -205,25 +206,25 @@ describe("the footer's pages", () => {
 
     await act(async () => page().urlState.setCursor('page-2'));
     await act(async () => page().urlState.openEventOnPage('page-3', 'e1'));
-    expect(new URLSearchParams(page().search).get('limit')).toBe('10');
+    expect(new URLSearchParams(page().search).get('limit')).toBe('50');
 
     await act(async () => page().urlState.setCursor('page-4'));
-    await act(async () => page().urlState.setLimit(50));
+    await act(async () => page().urlState.setLimit(100));
     await act(async () => {
       void page().navigate(-1);
     });
 
-    expect(page().urlState).toMatchObject({ cursor: 'page-3', limit: 10 });
+    expect(page().urlState).toMatchObject({ cursor: 'page-3', limit: 50 });
   });
 });
 
 describe('the page size', () => {
-  it('is 10 until another is chosen, and the chosen one is remembered for the next visit', async () => {
+  it('is 50 until another is chosen, and the chosen one is remembered for the next visit', async () => {
     const firstVisit = await openLog(['/audit-logs?cursor=page-2']);
-    expect(firstVisit().urlState.limit).toBe(10);
-
-    await act(async () => firstVisit().urlState.setLimit(50));
     expect(firstVisit().urlState.limit).toBe(50);
+
+    await act(async () => firstVisit().urlState.setLimit(100));
+    expect(firstVisit().urlState.limit).toBe(100);
     // Another size starts again from the newest events.
     expect(firstVisit().urlState.cursor).toBeUndefined();
 
@@ -231,7 +232,7 @@ describe('the page size', () => {
     container?.remove();
 
     const nextVisit = await openLog(['/audit-logs']);
-    expect(nextVisit().urlState.limit).toBe(50);
+    expect(nextVisit().urlState.limit).toBe(100);
   });
 
   it("is the link's when it names one the footer offers, and stays the reader's own otherwise", async () => {
@@ -239,13 +240,20 @@ describe('the page size', () => {
     await act(async () => page().urlState.setLimit(20));
 
     for (const [link, limit] of [
-      ['/audit-logs?limit=50', 50],
-      ['/audit-logs?limit=100', 20],
+      ['/audit-logs?limit=100', 100],
+      ['/audit-logs?limit=10', 20],
     ] as const) {
       await act(async () => {
         void page().navigate(link);
       });
       expect(page().urlState.limit, link).toBe(limit);
     }
+  });
+
+  it("is 50 when the browser saved a size the footer doesn't offer", async () => {
+    saveToStorage('novu-page-sizes', { 'audit-logs-table': 10 }, 'pageSizeMap');
+
+    const page = await openLog(['/audit-logs']);
+    expect(page().urlState.limit).toBe(50);
   });
 });

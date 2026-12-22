@@ -10,8 +10,8 @@ import {
   readTimeRange,
 } from '@/utils/audit-log-time-range';
 
-export const AUDIT_LOG_PAGE_SIZES = [10, 20, 50];
-const DEFAULT_PAGE_SIZE = 10;
+export const AUDIT_LOG_PAGE_SIZES = [20, 50, 100];
+const DEFAULT_PAGE_SIZE = 50;
 /** The page size chosen last is kept in the browser under this name, as every table keeps its own. */
 const AUDIT_LOGS_TABLE_ID = 'audit-logs-table';
 
@@ -196,13 +196,11 @@ export function useAuditLogsUrlState() {
     tableId: AUDIT_LOGS_TABLE_ID,
     defaultPageSize: DEFAULT_PAGE_SIZE,
   });
-  // The link's page size, or without one the size chosen last in this browser.
+  // The link's page size, or without one the size chosen last in this browser, if the footer offers it.
   const limit = useMemo(() => {
-    const limitParam = Number(searchParams.get('limit'));
+    const sizes = [Number(searchParams.get('limit')), getPersistedPageSize(AUDIT_LOGS_TABLE_ID, DEFAULT_PAGE_SIZE)];
 
-    return AUDIT_LOG_PAGE_SIZES.includes(limitParam)
-      ? limitParam
-      : getPersistedPageSize(AUDIT_LOGS_TABLE_ID, DEFAULT_PAGE_SIZE);
+    return sizes.find((size) => AUDIT_LOG_PAGE_SIZES.includes(size)) ?? DEFAULT_PAGE_SIZE;
   }, [searchParams]);
   // The event names fixing a link dropped, for the note that says so.
   const [removedFromLink, setRemovedFromLink] = useState<string[]>([]);
