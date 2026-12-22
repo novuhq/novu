@@ -184,7 +184,18 @@ function AgentWorkflow({ workflow }: { workflow: AgentSetupFigureWorkflow }) {
   );
 }
 
-function InboxPreview({ isListening }: { isListening: boolean }) {
+/** What the Inbox of the user's app shows: nothing yet, a connected Inbox that waits, or the delivered notification. */
+export type AgentSetupFigureInbox =
+  | { status: 'not-connected' | 'connected' }
+  | { status: 'delivered'; notification: { title: string; body?: string } };
+
+function InboxPreview({
+  isListening,
+  delivered,
+}: {
+  isListening: boolean;
+  delivered?: { title: string; body?: string };
+}) {
   return (
     <div className="flex h-[480px] w-[375px] flex-col overflow-hidden rounded-lg border border-[#e1e4ea] bg-white [font-feature-settings:'cv09'_1,'ss11'_1,'calt'_0,'liga'_0]">
       <div className="flex w-full items-center justify-between bg-[#fbfbfb] px-4 pb-2 pt-3">
@@ -198,8 +209,13 @@ function InboxPreview({ isListening }: { isListening: boolean }) {
         </div>
       </div>
       <div className="flex w-full items-center gap-6 border-b border-[#e1e4ea] bg-[#fbfbfb] px-4 py-2 text-sm font-medium leading-5 tracking-[-0.006em]">
-        <span className="relative text-[#0e121b]">
+        <span className="relative flex items-center gap-1 text-[#0e121b]">
           All
+          {delivered ? (
+            <span className="flex h-4 items-center justify-center overflow-hidden rounded-full bg-[#fb3748] p-0.5">
+              <span className="w-3 text-center text-[11px] font-medium leading-3 tracking-[0.02em] text-white">1</span>
+            </span>
+          ) : null}
           <img
             src={`${ASSETS}/tab-line.svg`}
             alt=""
@@ -209,7 +225,9 @@ function InboxPreview({ isListening }: { isListening: boolean }) {
         <span className="text-[#646464]">Alerts</span>
         <span className="text-[#646464]">Updates</span>
       </div>
-      {isListening ? (
+      {delivered ? (
+        <DeliveredNotification title={delivered.title} body={delivered.body} />
+      ) : isListening ? (
         <div className="flex w-full flex-col items-center px-4 pt-[52px] text-center">
           <img
             src={`${ASSETS}/loader-fill.svg`}
@@ -224,6 +242,33 @@ function InboxPreview({ isListening }: { isListening: boolean }) {
       ) : (
         <DemoNotification />
       )}
+    </div>
+  );
+}
+
+// The notification the user's app received. Its text is the text of the real message.
+function DeliveredNotification({ title, body }: { title: string; body?: string }) {
+  return (
+    <div className="flex w-full items-start gap-3 border-b border-[#f2f5f8] bg-[#34786805] p-4">
+      <img src={`${ASSETS}/user-profile.svg`} alt="" className="size-8 shrink-0 rounded-full bg-[#e1e4ea]" />
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-start justify-between gap-1.5">
+            <span className="line-clamp-2 min-w-0 text-sm font-medium leading-5 tracking-[-0.006em] text-[#0e121b]">
+              {title}
+            </span>
+            <span className="flex h-5 shrink-0 items-center px-1">
+              <img src={`${ASSETS}/unread.svg`} alt="" className="size-1.5" />
+            </span>
+          </div>
+          {body ? (
+            <p className="line-clamp-3 break-words text-[13px] font-medium leading-[1.6] text-[#646464] opacity-90">
+              {body}
+            </p>
+          ) : null}
+        </div>
+        <span className="text-xs leading-4 text-[#646464] opacity-50">Just now</span>
+      </div>
     </div>
   );
 }
@@ -275,8 +320,15 @@ const STRIPES_STYLE = {
 /**
  * The right panel of the agent setup screen: a workflow in Novu wired to the Inbox in the user's app. Without a
  * `workflow` it is the demo drawing. With one, it shows that workflow and an Inbox that waits for its notification.
+ * `inbox` tells if the Inbox of the user's app is connected, and gives the notification it received.
  */
-export function AgentSetupFigure({ workflow }: { workflow?: AgentSetupFigureWorkflow }) {
+export function AgentSetupFigure({
+  workflow,
+  inbox = { status: 'not-connected' },
+}: {
+  workflow?: AgentSetupFigureWorkflow;
+  inbox?: AgentSetupFigureInbox;
+}) {
   return (
     <div aria-hidden className="relative flex size-full items-center justify-center overflow-hidden">
       <div className="absolute inset-0 opacity-50" style={STRIPES_STYLE} />
@@ -309,10 +361,20 @@ export function AgentSetupFigure({ workflow }: { workflow?: AgentSetupFigureWork
             <Label className="w-full">
               <span className="text-[#52525b]">IN YOUR APP</span>
               <span className="text-[#a1a1aa]">{'<INBOX />'}</span>
-              <span className="text-[#a1a1aa]">NOT CONNECTED</span>
+              {inbox.status === 'not-connected' ? (
+                <span className="text-[#a1a1aa]">NOT CONNECTED</span>
+              ) : (
+                <span className="flex items-center gap-1.5 text-[#a1a1aa]">
+                  <img src={`${ASSETS}/status-dot.svg`} alt="" className="size-[5px] shrink-0" />
+                  {inbox.status === 'delivered' ? '1 DELIVERED' : 'CONNECTED'}
+                </span>
+              )}
               <span className="h-px w-[66px] shrink-0 bg-[#18181b0a]" />
             </Label>
-            <InboxPreview isListening={Boolean(workflow)} />
+            <InboxPreview
+              isListening={Boolean(workflow)}
+              delivered={inbox.status === 'delivered' ? inbox.notification : undefined}
+            />
           </div>
         </div>
       </div>
