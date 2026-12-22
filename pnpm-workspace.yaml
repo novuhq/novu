@@ -838,6 +838,14 @@ overrides:
   # with Node >=20.19.0; repo engines require Node >=22 which supports sync
   # require(esm) for CJS consumers (cheerio-select, css-select, svgo).
   css-what@<8.1.0: ^8.1.0
+  # GHSA-wp8c-jm64-5g84 (high): two consecutive low surrogates (U+DC00 U+DC00)
+  # make every parse5 7.x / 8.x entry point throw a RangeError, which can crash
+  # the process. Patched in 8.1.1 with no 7.x backport. 8.x is ESM-only, which
+  # CJS consumers (cheerio, jsdom) load through Node's sync require(esm).
+  parse5@>=7.0.0 <8.1.1: ^8.1.1
+  # hast-util-raw drives parse5's private tokenizer state. Releases before 9.2.1
+  # target parse5 7.x and drop text around character references on 8.1.x.
+  hast-util-raw@>=9.0.0 <9.2.1: ^9.2.2
 
 # allowBuilds replaces onlyBuiltDependencies (and other build-dependency settings) in pnpm v11.
 # Values map package names to `true` (always allow scripts) or `false` (always deny).
