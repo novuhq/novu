@@ -1,4 +1,5 @@
 import {
+  buildNovuConnectRegionHint,
   buildNovuConnectStagingHint,
   formatNovuConnectCommandForDisplay,
   getNovuConnectInvocation,
@@ -56,9 +57,7 @@ export type BuildWebChatTuiCommandOptions = NovuConnectTargetOptions & {
   runtime?: NovuConnectBridgeRuntime | null;
 };
 
-export function buildWebChatTuiCommandParts(
-  apiUrlOrOptions?: string | null | BuildWebChatTuiCommandOptions
-): string[] {
+export function buildWebChatTuiCommandParts(apiUrlOrOptions?: string | null | BuildWebChatTuiCommandOptions): string[] {
   const options = normalizeConnectTargetOptions<BuildWebChatTuiCommandOptions>(apiUrlOrOptions);
   const runtime = options.runtime && isNovuConnectBridgeRuntime(options.runtime) ? options.runtime : undefined;
   const parts = [
@@ -145,7 +144,7 @@ export function buildWebChatPrompt(
 export function buildOnboardingAgentPrompt(apiUrl?: string | null): string {
   const lines = [
     `${signedInDashboardLine(apiUrl)} Connect a Novu agent to Web Chat for this project following instructions from this markdown file: ${AGENT_ONBOARDING_PLAYBOOK_URL}`,
-    buildNovuConnectStagingHint(apiUrl),
+    buildNovuConnectRegionHint(apiUrl),
   ].filter((line): line is string => Boolean(line));
 
   return lines.join('\n\n');
