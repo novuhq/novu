@@ -114,11 +114,24 @@ const PHONE_IN_TEXT = /(?<![\w+])(?:\+|%2B)\d[\d ().-]{6,18}\d(?!\w)/gi;
 const MASKED_EMAIL = '[email]';
 const MASKED_PHONE = '[phone]';
 
+/*
+ * The query of a URL written into text, which can hold a credential: Novu's docs tell customers to add
+ * `?x-vercel-protection-bypass=<secret>` to their bridge URL, and bridge errors write that URL.
+ */
+const URL_QUERY_IN_TEXT = /(https?:\/\/[^\s?#`'"<>]{1,2048})\?[^\s#`'"<>]*/gi;
+const MASKED_URL_QUERY = '$1?[query]';
+
 /** Fields of an error that hold a code or a status, never customer data. */
 const ERROR_CODE_FIELDS = ['code', 'codeName', 'status', 'statusCode', 'errno', 'syscall'];
 
 /** The fields of a Nest `HttpException`'s body that say what went wrong. */
 const HTTP_EXCEPTION_RESPONSE_FIELDS = ['message', 'error', 'statusCode', 'code'];
+
+/** The fields of a provider's JSON error response that say what went wrong; the rest can echo the request. */
+const PROVIDER_ERROR_RESPONSE_FIELDS = ['error', 'error_description', 'code', 'error_code', 'message', 'description'];
+
+/** How much of a provider's text error response is kept: enough for `channel_not_found` or `invalid_payload`. */
+const MAX_RESPONSE_TEXT_LENGTH = 200;
 
 /** Anything a log call can be given. */
 export type LoggedValue = string | number | boolean | bigint | symbol | null | undefined | object;
@@ -135,8 +148,8 @@ type Walk = { containers: number; ancestors: Set<object> };
  *   a number that counts or measures.
  * - Email addresses and phone numbers in field names are masked too.
  * - An error keeps only what tells what failed: its type, message, codes and statuses, the method and origin of an
- *   HTTP client's call, and its stack. Its request, headers and bodies stay out.
- * - Email addresses and phone numbers in any other string are masked.
+ *   HTTP client's call, the error fields of its response, and its stack. Its request, headers and bodies stay out.
+ * - Email addresses, phone numbers and URL queries in any other string are masked.
  *
  * The value itself isn't changed: what changes is copied.
  */
@@ -149,13 +162,16 @@ export function redactSensitiveFields(value: LoggedValue): LoggedValue {
   }
 }
 
-/** The text with email addresses and phone numbers masked. */
+/** The text with email addresses, phone numbers and the queries of URLs masked. */
 export function maskPersonalText(text: string): string {
-  if (!text.includes('@') && !text.includes('+') && !text.includes('%')) {
+  if (!text.includes('@') && !text.includes('+') && !text.includes('%') && !text.includes('?')) {
     return text;
   }
 
-  return text.replace(EMAIL_IN_TEXT, MASKED_EMAIL).replace(PHONE_IN_TEXT, MASKED_PHONE);
+  return text
+    .replace(URL_QUERY_IN_TEXT, MASKED_URL_QUERY)
+    .replace(EMAIL_IN_TEXT, MASKED_EMAIL)
+    .replace(PHONE_IN_TEXT, MASKED_PHONE);
 }
 
 /*
@@ -239,24 +255,43 @@ function redactArray(array: LoggedValue[], depth: number, walk: Walk): LoggedVal
 }
 
 function redactObject(object: object, depth: number, walk: Walk): object {
-  const entries = Object.entries(object) as [string, LoggedValue][];
+  const keys = Object.keys(object);
+  const fields: LoggedValue[] = [];
   let copy: object | undefined;
-  entries.forEach(([key, field], index) => {
+  for (const [index, key] of keys.entries()) {
     // An object keyed by email address or phone number, such as a map of recipients.
     const maskedKey = maskPersonalText(key);
-    const redacted = isFiltered(key, field) ? FILTERED_VALUE : redact(field, depth + 1, walk);
+    let field: LoggedValue;
+    let redacted: LoggedValue;
+    try {
+      field = (object as LoggedRecord)[key];
+      redacted = isFiltered(key, field) ? FILTERED_VALUE : redact(field, depth + 1, walk);
+    } catch {
+      // A getter or a `toJSON` that throws: this field isn't logged, the others are.
+      redacted = NOT_CHECKED;
+    }
+    fields.push(field);
     if ((redacted !== field || maskedKey !== key) && !copy) {
       copy = {};
-      for (const [earlierKey, earlierField] of entries.slice(0, index)) {
-        defineField(copy, earlierKey, earlierField);
+      for (const [earlierIndex, earlierKey] of keys.slice(0, index).entries()) {
+        defineField(copy, earlierKey, fields[earlierIndex]);
       }
     }
     if (copy) {
       defineField(copy, maskedKey, redacted);
     }
-  });
+  }
 
   return copy ?? object;
+}
+
+/** A field's value, or `[Not checked]` when its getter throws. */
+export function readField(object: object, key: string): LoggedValue {
+  try {
+    return (object as LoggedRecord)[key];
+  } catch {
+    return NOT_CHECKED;
+  }
 }
 
 /** An own property, so a key such as `__proto__` in parsed JSON stays a key. */
@@ -338,6 +373,11 @@ function redactError(error: Error, depth: number, walk: Walk): LoggedRecord {
     // Called on the error, since a Nest `HttpException` reads its body from `this`.
     const getResponse = fields.getResponse as (this: Error) => LoggedValue;
     redacted.response = redactHttpExceptionBody(() => getResponse.call(error), depth, walk);
+  } else {
+    const reason = getResponseReason(asRecord(fields.response), depth, walk);
+    if (reason !== undefined) {
+      redacted.reason = reason;
+    }
   }
 
   if (fields.cause !== undefined) {
@@ -368,6 +408,23 @@ function redactHttpExceptionBody(getResponse: () => LoggedValue, depth: number, 
   } catch {
     return NOT_CHECKED;
   }
+}
+
+/**
+ * What the response to an HTTP client's call says went wrong (Axios on `data`, got on `body`): the error fields of a
+ * JSON body, or the start of a text body, such as Slack's `channel_not_found`. The rest of a body can echo the request.
+ */
+function getResponseReason(response: LoggedRecord | undefined, depth: number, walk: Walk): LoggedValue {
+  const body = response?.data ?? response?.body;
+  if (typeof body === 'string') {
+    // Masked before it's cut, so an address isn't cut in half and missed; cut before that, so a page isn't scanned.
+    return maskPersonalText(body.slice(0, MAX_RESPONSE_TEXT_LENGTH * 4)).slice(0, MAX_RESPONSE_TEXT_LENGTH);
+  }
+
+  const record = asRecord(body);
+  const reason = record && !Buffer.isBuffer(record) ? pickFields(record, PROVIDER_ERROR_RESPONSE_FIELDS) : {};
+
+  return Object.keys(reason).length > 0 ? redact(reason, depth + 1, walk) : undefined;
 }
 
 /**

@@ -1,5 +1,5 @@
 // Loads no pino: inbound mail imports it through its build path, and Sentry's setup loads `masking` before pino.
-import { type LoggedValue, maskPersonalText, maskRequestUrl, redactSensitiveFields } from './masking';
+import { type LoggedValue, maskPersonalText, maskRequestUrl, readField, redactSensitiveFields } from './masking';
 
 type LoggedRecord = Record<string, LoggedValue>;
 
@@ -14,13 +14,14 @@ export function redactLoggedObject(object: LoggedRecord): LoggedRecord {
   try {
     const rest: LoggedRecord = {};
     const serialized: LoggedRecord = {};
-    for (const [key, value] of Object.entries(object)) {
-      (SERIALIZED_KEYS.includes(key) ? serialized : rest)[key] = value;
+    // Read one by one, so a getter that throws costs its own field only.
+    for (const key of Object.keys(object)) {
+      (SERIALIZED_KEYS.includes(key) ? serialized : rest)[key] = readField(object, key);
     }
 
     const redacted = redactSensitiveFields(rest);
 
-    // Fields that couldn't be checked, such as a getter that throws, are left off the line.
+    // What couldn't be checked at all is left off the line.
     return typeof redacted === 'object' ? { ...redacted, ...serialized } : serialized;
   } catch {
     // An object whose fields can't even be listed: the line keeps its message.

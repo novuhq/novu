@@ -15,6 +15,7 @@ type LoggedError = {
   method?: string;
   origin?: string;
   response?: Record<string, string>;
+  reason?: string | Record<string, string>;
 };
 
 type LogLine = {
@@ -251,6 +252,45 @@ describe('createNestLoggingModuleOptions', () => {
     expectNoCustomerData(lines);
   });
 
+  it('masks the query of a URL written into a message or an error, which can hold a credential', () => {
+    const { root, lines } = createLoggers();
+    const url = 'https://app.acme.test/api/novu?x-vercel-protection-bypass=secret-token-1&action=execute';
+
+    root.error(`Bridge request timeout for \`${url}\``);
+    root.error({ err: new Error(`Bridge request timeout for \`${url}\``) }, 'Job failed');
+
+    expect(lines[0].msg).toBe('Bridge request timeout for `https://app.acme.test/api/novu?[query]`');
+    expect(lines[1].err?.message).toBe('Bridge request timeout for `https://app.acme.test/api/novu?[query]`');
+    expectNoCustomerData(lines);
+  });
+
+  it("writes the rest of the line when a field's getter throws", () => {
+    const { root, lines } = createLoggers();
+    const broken = {
+      get detail(): string {
+        throw new Error('Not readable');
+      },
+    };
+
+    root.info(
+      {
+        jobId: 'job-1',
+        broken,
+        get topLevel(): string {
+          throw new Error('Not readable');
+        },
+      },
+      'Job started'
+    );
+
+    expect(lines[0]).toMatchObject({
+      jobId: 'job-1',
+      broken: { detail: '[Not checked]' },
+      topLevel: '[Not checked]',
+      msg: 'Job started',
+    });
+  });
+
   it('filters the objects a message interpolates', () => {
     const { root, lines } = createLoggers();
 
@@ -326,7 +366,7 @@ describe('createNestLoggingModuleOptions', () => {
         );
     }
 
-    it('writes what failed, without its credentials, request, URL path or response body', async () => {
+    it("writes what failed and the response's error fields, without its credentials, request, URL path or the rest of the response", async () => {
       const { requestLogger, lines } = createLoggers();
       const error = await callAndFail();
 
@@ -338,7 +378,22 @@ describe('createNestLoggingModuleOptions', () => {
         status: 400,
         method: 'POST',
         origin,
+        reason: { error: 'invalid' },
       });
+      expectNoCustomerData(lines);
+    });
+
+    it("writes the start of a provider's text response, with its addresses masked", () => {
+      const { root, lines } = createLoggers();
+      const error = Object.assign(new Error('Request failed with status code 404'), {
+        config: { method: 'post', url: 'https://hooks.slack.test/services/secret-path-token' },
+        response: { status: 404, data: `channel_not_found for jane@acme.test ${'x'.repeat(500)}` },
+      });
+
+      root.error({ err: error }, 'Slack call failed');
+
+      expect(lines[0].err?.reason).toMatch(/^channel_not_found for \[email\] x+$/);
+      expect(lines[0].err?.reason).toHaveLength(200);
       expectNoCustomerData(lines);
     });
 

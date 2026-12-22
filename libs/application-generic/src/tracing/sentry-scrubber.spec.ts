@@ -51,6 +51,20 @@ describe('scrubSentryEvent', () => {
     expect(JSON.stringify(scrubbed.extra)).toContain('subscriber-1');
     expectNoCustomerData(scrubbed);
   });
+
+  it('masks the raw path in the transaction of an error thrown before a route matched, and redacts the tags', () => {
+    const event: ErrorEvent = {
+      type: undefined,
+      transaction: 'GET /v2/subscribers/jane@acme.test',
+      tags: { email: 'jane@acme.test', region: 'eu' },
+    };
+
+    const scrubbed = scrubSentryEvent(event);
+
+    expect(scrubbed.transaction).toBe('GET /v2/subscribers/[email]');
+    expect(scrubbed.tags).toEqual({ email: '[filtered]', region: 'eu' });
+    expectNoCustomerData(scrubbed);
+  });
 });
 
 describe('scrubSentryBreadcrumb', () => {

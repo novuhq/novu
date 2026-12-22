@@ -16,8 +16,8 @@ const KEPT_REQUEST_HEADERS: ReadonlySet<string> = new Set([
 /**
  * A Sentry event without customer data, for `beforeSend` in each app's `instrument.ts`. Sentry attaches the request an
  * error happened in, with every header (the `Authorization` API key and cookies), the query and the body: the event
- * keeps the method, the URL without its query, and the headers above. Messages are masked like log messages, and the
- * extra data, contexts, user and breadcrumbs are redacted like logged objects.
+ * keeps the method, the URL without its query, and the headers above. Messages and the transaction are masked like log
+ * messages, and the tags, extra data, contexts, user and breadcrumbs are redacted like logged objects.
  */
 export function scrubSentryEvent(event: ErrorEvent): ErrorEvent {
   const { request } = event;
@@ -36,6 +36,9 @@ export function scrubSentryEvent(event: ErrorEvent): ErrorEvent {
   }
 
   event.message = event.message === undefined ? undefined : maskPersonalText(event.message);
+  // `METHOD /path` with the raw path, when the error is thrown before a route sets the route's pattern.
+  event.transaction = event.transaction === undefined ? undefined : maskRequestUrl(event.transaction);
+  event.tags = redact(event.tags);
   event.extra = redact(event.extra);
   event.contexts = redact(event.contexts);
   event.user = redact(event.user);
