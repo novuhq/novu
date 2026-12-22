@@ -1195,6 +1195,7 @@ export class SendMessageChat extends SendMessageBase {
     channelData?: ChannelData[]
   ): Promise<MessageEntity> {
     const message: MessageEntity = await this.messageRepository.create({
+      ...additionalFields,
       _notificationId: command.notificationId,
       _environmentId: command.environmentId,
       _organizationId: command.organizationId,
@@ -1213,7 +1214,6 @@ export class SendMessageChat extends SendMessageBase {
       contextKeys: command.contextKeys,
       ...(channelData &&
         channelData.length > 0 && { channelData: channelData.map((data) => this.redactChannelData(data)) }),
-      ...additionalFields,
     });
 
     await this.recordSelectedIntegration(command.job, selection);
