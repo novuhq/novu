@@ -102,7 +102,7 @@ import { ListSubscribersResponseDto } from './dtos/list-subscribers-response.dto
 import { ListSubscribersResponseDtoRedactor } from './dtos/list-subscribers-response.dto.redactor';
 import { MarkSubscriberNotificationsAsSeenDto } from './dtos/mark-subscriber-notifications-as-seen.dto';
 import { PatchSubscriberRequestDto } from './dtos/patch-subscriber.dto';
-import { PatchSubscriberPreferencesDto } from './dtos/patch-subscriber-preferences.dto';
+import { PatchSubscriberPreferencesDto, pickPreferenceChannels } from './dtos/patch-subscriber-preferences.dto';
 import { RemoveSubscriberResponseDto } from './dtos/remove-subscriber.dto';
 import { SnoozeSubscriberNotificationDto } from './dtos/snooze-subscriber-notification.dto';
 import { SubscriberGlobalPreferenceDto } from './dtos/subscriber-global-preference.dto';
@@ -414,8 +414,8 @@ export class SubscribersController {
     await assertPreferencesUpdateEnabled(this.featureFlagsService, user.organizationId, user.environmentId);
 
     const preferences = body.preferences.map((preference) => ({
+      ...pickPreferenceChannels(preference.channels),
       workflowId: preference.workflowId,
-      ...preference.channels,
     }));
 
     return await this.bulkUpdatePreferencesUsecase.execute(
