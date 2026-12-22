@@ -17,6 +17,7 @@ import {
   buildInboxSnippet,
   buildInstallCommand,
   describeInboxSnippet,
+  describeTokenRoute,
   type InboxSnippetInput,
   MANUAL_SETUP_FRAMEWORKS,
   type ManualSetupFramework,
@@ -245,6 +246,7 @@ function InstallSteps({
 }) {
   const identity = snippetInput.identity.kind;
   const snippet = buildInboxSnippet(framework.id, snippetInput);
+  const tokenRoute = describeTokenRoute(framework.id);
 
   return (
     <ol className="flex w-full flex-col">
@@ -263,7 +265,12 @@ function InstallSteps({
         isActive
       >
         <SourceCode fileName={framework.fileName} code={snippet.code} filledValues={snippet.filledValues} />
-        {identity === 'token' ? <SourceCode fileName="novu-token.ts" code={tokenRouteSnippet()} /> : null}
+        {identity === 'token' ? (
+          <>
+            <p className="text-xs leading-4 text-[#525866]">{tokenRoute.note}</p>
+            <SourceCode fileName={tokenRoute.fileName} code={tokenRouteSnippet()} />
+          </>
+        ) : null}
       </Step>
       <Step
         number={3}

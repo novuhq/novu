@@ -200,6 +200,31 @@ export function describeInboxSnippet(frameworkId: ManualSetupFrameworkId, identi
   return `${filledIn} ${HOW_IT_OPENS_LINKS[frameworkId]}`;
 }
 
+const BACKEND_TOKEN_ROUTE = {
+  fileName: 'novu-token.ts',
+  note: 'Serve this handler from your backend as POST /api/novu-token. A browser-only app has no place for it: the secret key must stay on a server.',
+};
+
+const TOKEN_ROUTES: Record<ManualSetupFrameworkId, { fileName: string; note: string }> = {
+  nextjs: {
+    fileName: 'app/api/novu-token/route.ts',
+    note: 'Add this file to your app. Next.js then serves it as POST /api/novu-token.',
+  },
+  remix: {
+    fileName: 'app/routes/api.novu-token.ts',
+    note: 'Add this file to your app, and export the handler as the action of the route: export const action = ({ request }) => POST(request). Remix then serves it as POST /api/novu-token.',
+  },
+  react: BACKEND_TOKEN_ROUTE,
+  svelte: BACKEND_TOKEN_ROUTE,
+  angular: BACKEND_TOKEN_ROUTE,
+  javascript: BACKEND_TOKEN_ROUTE,
+};
+
+/** Where the token route goes in an app of this framework, and how the app serves it at the path the Inbox calls. */
+export function describeTokenRoute(frameworkId: ManualSetupFrameworkId): { fileName: string; note: string } {
+  return TOKEN_ROUTES[frameworkId];
+}
+
 export type CodeSegment = { text: string; isFilled: boolean };
 
 /** The code cut at the filled-in values, so the screen can show them brighter. */

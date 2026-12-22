@@ -3,6 +3,7 @@ import {
   buildInboxSnippet,
   buildInstallCommand,
   describeInboxSnippet,
+  describeTokenRoute,
   type InboxSnippetInput,
   MANUAL_SETUP_FRAMEWORKS,
   splitAtFilledValues,
@@ -125,6 +126,17 @@ describe('manual setup frameworks', () => {
     expect(jsx.code).not.toContain('6838227ab3');
     expect(jsx.filledValues).toEqual(['cGY4FPjq5VtT']);
     expect(describeInboxSnippet('nextjs', 'token')).toContain('token route');
+  });
+
+  it('says where the token route goes for each framework', () => {
+    expect(describeTokenRoute('nextjs').fileName).toBe('app/api/novu-token/route.ts');
+    expect(describeTokenRoute('remix').note).toContain('action');
+
+    for (const framework of MANUAL_SETUP_FRAMEWORKS) {
+      expect(describeTokenRoute(framework.id).note).toContain('POST /api/novu-token');
+    }
+
+    expect(describeTokenRoute('javascript').note).toContain('backend');
   });
 
   it('cuts the code at the filled-in values', () => {
