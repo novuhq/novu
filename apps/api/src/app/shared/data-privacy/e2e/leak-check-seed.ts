@@ -37,7 +37,7 @@ import {
   StepTypeEnum,
 } from '@novu/shared';
 import { testServer, type UserSession } from '@novu/testing';
-import { createSessionWithHide } from '../../../../../e2e/data-privacy-hide';
+import { apiKeyHeader, createSessionWithHide } from '../../../../../e2e/data-privacy-hide';
 
 /**
  * The organization the Author leak test (`author-leak-check.e2e-ee.ts`) calls the routes of: customer data in every
@@ -113,7 +113,7 @@ export type Seed = {
  * holding a marker in every place Hide hides: two subscribers' details and credentials, a run's payload and overrides,
  * a step's result, a message's content, a request log and its trace, an agent's message, a contact's answer and a
  * channel endpoint. Customer data is stored through the repositories, as the worker would store it; what holds none is
- * created through the API, as the Owner.
+ * created through the API, as the Owner, or with Production's API key where only an API key writes outside Development.
  */
 export async function seedOrganization(): Promise<Seed> {
   const session = await createSessionWithHide();
@@ -151,6 +151,7 @@ export async function seedOrganization(): Promise<Seed> {
 
   const { body: created } = await session.testAgent
     .post('/v2/workflows')
+    .set('authorization', apiKeyHeader(session))
     .send({
       name: 'Leak check',
       workflowId: 'leak-check-workflow',
@@ -169,6 +170,7 @@ export async function seedOrganization(): Promise<Seed> {
 
   const { body: agent } = await session.testAgent
     .post('/v1/agents')
+    .set('authorization', apiKeyHeader(session))
     .send({ name: 'Leak check', identifier: IDENTIFIER })
     .expect(201);
   const agentId: string = agent.data._id;
@@ -213,6 +215,7 @@ export async function seedOrganization(): Promise<Seed> {
 
   const { body: layout } = await session.testAgent
     .post('/v2/layouts')
+    .set('authorization', apiKeyHeader(session))
     .send({ layoutId: IDENTIFIER, name: 'Leak check' })
     .expect(201);
   const development = await environmentRepository.findOne({ _organizationId: organizationId, name: 'Development' });
