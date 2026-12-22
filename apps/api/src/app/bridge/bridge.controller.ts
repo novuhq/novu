@@ -18,6 +18,7 @@ import {
   AnalyticsService,
   ExternalApiAccessible,
   GeneratePreviewResponseDto,
+  NoCustomerData,
   PreviewStep,
   PreviewStepCommand,
   RequireApiKeyOutsideDevelopment,
@@ -71,6 +72,7 @@ export class BridgeController {
   ) {}
 
   @Get('/status')
+  @NoCustomerData('the bridge health status')
   @SkipPermissionsCheck()
   async health(@UserSession() user: UserSessionData) {
     return this.getBridgeStatus.execute(
@@ -81,6 +83,7 @@ export class BridgeController {
   }
 
   @Post('/preview/:workflowId/:stepId')
+  @NoCustomerData('a step preview rendered from the payload the caller sent')
   @RequirePermissions(PermissionsEnum.WORKFLOW_READ)
   async preview(
     @Param('workflowId') workflowId: string,
@@ -103,6 +106,7 @@ export class BridgeController {
   }
 
   @Post('/sync')
+  @NoCustomerData('the synced workflow definitions')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
   async createBridgesByDiscovery(
@@ -128,6 +132,7 @@ export class BridgeController {
   }
 
   @Post('/diff')
+  @NoCustomerData('stored workflow definitions and the ones the caller sent')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_READ)
   async createDiscoverySoft(
@@ -170,6 +175,7 @@ export class BridgeController {
   }
 
   @Get('/controls/:workflowId/:stepId')
+  @NoCustomerData('step control values the team wrote')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_READ)
   async getControls(
@@ -204,6 +210,7 @@ export class BridgeController {
   }
 
   @Put('/controls/:workflowId/:stepId')
+  @NoCustomerData('the saved step control values')
   @RequireApiKeyOutsideDevelopment()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
@@ -226,6 +233,7 @@ export class BridgeController {
   }
 
   @Post('/validate')
+  @NoCustomerData('whether the bridge url is valid')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.BRIDGE_WRITE)
   async validateBridgeUrl(
@@ -283,6 +291,7 @@ export class BridgeController {
    */
 
   @Post('/stateless/status')
+  @NoCustomerData('the local bridge health status')
   @RequirePermissions(PermissionsEnum.BRIDGE_WRITE)
   async statelessStatus(
     @UserSession() user: UserSessionData,
@@ -300,6 +309,7 @@ export class BridgeController {
   }
 
   @Post('/stateless/discover')
+  @NoCustomerData('workflow definitions discovered on the local bridge')
   @RequirePermissions(PermissionsEnum.BRIDGE_WRITE)
   async statelessDiscover(
     @UserSession() user: UserSessionData,
@@ -318,6 +328,7 @@ export class BridgeController {
   }
 
   @Post('/stateless/preview/:workflowId/:stepId')
+  @NoCustomerData('a step preview rendered from the payload the caller sent')
   @RequirePermissions(PermissionsEnum.BRIDGE_WRITE)
   async statelessPreview(
     @Param('workflowId') workflowId: string,

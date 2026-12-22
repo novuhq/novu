@@ -10,7 +10,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions } from '@novu/application-generic';
+import { NoCustomerData, RequirePermissions } from '@novu/application-generic';
 import { PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../auth/framework/external-api.decorator';
@@ -46,6 +46,7 @@ export class NotificationGroupsController {
   ) {}
 
   @Post('')
+  @NoCustomerData('the created notification group')
   @ExternalApiAccessible()
   @ApiResponse(NotificationGroupResponseDto, 201)
   @ApiOperation({
@@ -68,6 +69,7 @@ export class NotificationGroupsController {
   }
 
   @Get('')
+  @NoCustomerData('notification groups the team created')
   @ExternalApiAccessible()
   @ApiResponse(NotificationGroupResponseDto, 200, true)
   @ApiOperation({
@@ -86,6 +88,7 @@ export class NotificationGroupsController {
   }
 
   @Get('/:id')
+  @NoCustomerData('a notification group the team created')
   @ExternalApiAccessible()
   @ApiResponse(NotificationGroupResponseDto, 200)
   @ApiOperation({
@@ -108,6 +111,7 @@ export class NotificationGroupsController {
   }
 
   @Patch('/:id')
+  @NoCustomerData('the updated notification group')
   @ExternalApiAccessible()
   @ApiResponse(NotificationGroupResponseDto, 200)
   @ApiOperation({
@@ -132,6 +136,7 @@ export class NotificationGroupsController {
   }
 
   @Delete('/:id')
+  @NoCustomerData('a deletion acknowledgement')
   @ExternalApiAccessible()
   @ApiResponse(DeleteNotificationGroupResponseDto, 200)
   @ApiOperation({

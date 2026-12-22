@@ -12,6 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../auth/framework/external-api.decorator';
@@ -61,6 +62,7 @@ export class WorkflowOverridesController {
   ) {}
 
   @Post('/')
+  @NoCustomerData('the created tenant workflow override settings')
   @UseGuards(RootEnvironmentGuard)
   @ApiResponse(CreateWorkflowOverrideResponseDto)
   @ApiOperation({
@@ -85,6 +87,7 @@ export class WorkflowOverridesController {
   }
 
   @Put('/:overrideId')
+  @NoCustomerData('the updated tenant workflow override settings')
   @UseGuards(RootEnvironmentGuard)
   @ApiResponse(UpdateWorkflowOverrideResponseDto)
   @ApiOperation({
@@ -109,6 +112,7 @@ export class WorkflowOverridesController {
   }
 
   @Put('/workflows/:workflowId/tenants/:tenantId')
+  @NoCustomerData('the updated tenant workflow override settings')
   @UseGuards(RootEnvironmentGuard)
   @ApiResponse(UpdateWorkflowOverrideResponseDto)
   @ApiOperation({
@@ -135,6 +139,7 @@ export class WorkflowOverridesController {
   }
 
   @Get('/:overrideId')
+  @NoCustomerData('tenant workflow override settings')
   @UseGuards(RootEnvironmentGuard)
   @ApiResponse(GetWorkflowOverrideResponseDto)
   @ApiOperation({
@@ -156,6 +161,7 @@ export class WorkflowOverridesController {
   }
 
   @Get('/workflows/:workflowId/tenants/:tenantId')
+  @NoCustomerData('tenant workflow override settings')
   @UseGuards(RootEnvironmentGuard)
   @ApiResponse(GetWorkflowOverrideResponseDto)
   @ApiOperation({
@@ -179,6 +185,7 @@ export class WorkflowOverridesController {
   }
 
   @Delete('/:overrideId')
+  @NoCustomerData('whether the override was deleted')
   @UseGuards(RootEnvironmentGuard)
   @ApiOkResponse({
     type: DataBooleanDto,
@@ -202,6 +209,7 @@ export class WorkflowOverridesController {
   }
 
   @Get('/')
+  @NoCustomerData('tenant workflow override settings')
   @UseGuards(RootEnvironmentGuard)
   @ApiResponse(GetWorkflowOverridesResponseDto)
   @ApiOperation({

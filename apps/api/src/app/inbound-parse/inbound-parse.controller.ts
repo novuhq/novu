@@ -1,6 +1,6 @@
 import { ClassSerializerInterceptor, Controller, Get, UseInterceptors } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { PinoLogger } from '@novu/application-generic';
+import { NoCustomerData, PinoLogger } from '@novu/application-generic';
 import { UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../auth/framework/external-api.decorator';
@@ -25,6 +25,7 @@ export class InboundParseController {
   }
 
   @Get('/mx/status')
+  @NoCustomerData('whether the mx record is configured')
   @ApiOperation({
     summary: 'Validate the mx record setup for the inbound parse functionality',
   })

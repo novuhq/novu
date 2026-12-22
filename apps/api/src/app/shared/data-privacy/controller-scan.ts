@@ -3,9 +3,20 @@ import path from 'node:path';
 import * as ts from 'typescript';
 
 /**
- * Reads the API's controllers with the TypeScript compiler, for the checks that keep customer data behind Hide: every
- * route that returns a DTO with a redactor carries `@SensitiveResource`, and every query field that searches customer
- * data carries `@SearchesCustomerData`.
+ * Reads the API's controllers with the TypeScript compiler, for the checks that keep customer data behind Hide:
+ * - every route carries `@SensitiveResource(redactor)` or `@NoCustomerData('<what it returns>')`
+ *   (`route-choices.spec.ts`), and one that returns a DTO with a redactor carries `@SensitiveResource`
+ *   (`sensitive-routes.spec.ts`);
+ * - every query field that searches customer data carries `@SearchesCustomerData` (`search-fields.spec.ts`);
+ * - every repository is listed as holding customer data or not (`customer-data-lists.ts`), so the reach walk
+ *   (`customer-data-reach.ts`) can tell which routes' code can reach customer data. The Author leak test
+ *   (`e2e/author-leak-check.e2e-ee.ts`) calls those routes and fails if a seeded customer value comes back.
+ *
+ * Adding a route: label it. If its path has a parameter the seed doesn't name yet (`:mergeId`), add a value for it to
+ * the `params` that `seedOrganization` returns (`e2e/leak-check-seed.ts`). If it's a write route whose code can reach
+ * customer data and it answers 4xx to an empty body, give it a sample request in `e2e/leak-check-requests.ts`, or a
+ * skip with a reason. A route with no member session goes in `EXEMPT_CONTROLLERS`; one that leaks and can't be fixed
+ * yet goes in `KNOWN_LEAKS` with its ticket.
  */
 
 const API_ROOT = path.resolve(__dirname, '../../../..');
@@ -13,12 +24,17 @@ const REPO_ROOT = path.resolve(API_ROOT, '../..');
 const API_SOURCE_DIR = path.join(API_ROOT, 'src');
 /** The Enterprise packages (`.source`), present in Enterprise checkouts only. */
 const ENTERPRISE_DIR = path.join(REPO_ROOT, '.source');
+/** Where pnpm installs each Enterprise package, with its dependencies. */
+const ENTERPRISE_PACKAGES_DIR = path.join(REPO_ROOT, 'enterprise/packages');
 /** Where the built `@novu/application-generic` declares the redactors it exports. */
 const APPLICATION_GENERIC_BUILD_DIR = path.join(REPO_ROOT, 'libs/application-generic/build');
 /** The engine's declarations, which every program that marks or redacts a route reads. */
 const REDACTOR_DECLARATIONS = path.join('services', 'data-privacy', 'redaction', 'redactor.d.ts');
 
 const SUBSCRIBER_JWT = 'subscriber JWT, a subscriber reads their own data';
+const PUBLIC_LINK = 'a public link the person it was sent to opens, with no member session for Hide to restrict';
+const SIGNED_CALLER = 'a signed machine caller, with no member session for Hide to restrict';
+const PROVIDER_WEBHOOK = 'a delivery provider’s webhook, with no member session for Hide to restrict';
 
 /** Controllers whose routes return and search customer data unmasked on purpose, with the reason. */
 export const EXEMPT_CONTROLLERS: Record<string, string> = {
@@ -26,6 +42,27 @@ export const EXEMPT_CONTROLLERS: Record<string, string> = {
   'apps/api/src/app/inbox/inbox.topic.controller.ts': SUBSCRIBER_JWT,
   'apps/api/src/app/widgets/widgets.controller.ts': SUBSCRIBER_JWT,
   'apps/api/src/app/agents/web-chat/web-chat.controller.ts': SUBSCRIBER_JWT,
+  'apps/api/src/app/human/human-agent-cards-public.controller.ts': PUBLIC_LINK,
+  'apps/api/src/app/human/human-invites-public.controller.ts': PUBLIC_LINK,
+  'apps/api/src/app/agents/email/agent-email-actions.controller.ts': PUBLIC_LINK,
+  'apps/api/src/app/agents/human-relay/human-email-actions.controller.ts': PUBLIC_LINK,
+  'apps/api/src/app/environments-v1/novu-bridge.controller.ts': `${SIGNED_CALLER}: Novu's bridge, signed with the environment secret key`,
+  'apps/api/src/app/agents/copilot-bridge/novu-copilot-bridge.controller.ts': `${SIGNED_CALLER}: Novu's own bridge executor, signed with NOVU_SECRET_API_KEY`,
+  'apps/api/src/app/agents/conversation-runtime/ingress/agent-inbound.controller.ts': `${SIGNED_CALLER}: chat platform webhooks, signed by the platform`,
+  '.source/api/src/inbound-webhooks/inbound-webhooks.controller.ts': PROVIDER_WEBHOOK,
+};
+
+/**
+ * Routes that send customer data to callers Hide restricts, with the ticket that fixes each. They carry neither label
+ * until then; the route check fails once one does, so its entry goes with the fix.
+ */
+export const KNOWN_LEAKS: Record<string, string> = {
+  'apps/api/src/app/human/human-hosts.controller.ts#HumanHostsController.getHosts':
+    'NV-9976: a contact’s name and a conversation subject in waitingMessage',
+  'apps/api/src/app/agents/channels/integrations/agent-integrations.controller.ts#AgentIntegrationsController.sendAgentWhatsAppTestTemplate':
+    'NV-9976: the subscriber’s phone number in the recipient_not_allowed error',
+  'apps/api/src/app/agents/conversation-runtime/platform-events/platform-api/platform-api.controller.ts#PlatformApiController.callPlatformApi':
+    'NV-9976: Slack messages and user profiles from any Web API call',
 };
 
 const HTTP_METHOD_DECORATORS = new Set(['Get', 'Post', 'Put', 'Patch', 'Delete', 'Options', 'Head', 'All', 'Search']);
@@ -36,6 +73,11 @@ export type ControllerRoute = {
   /** `apps/api/src/app/subscribers/subscribers.controller.ts#SubscribersController.getSubscriber` */
   label: string;
   file: string;
+  /** `SubscribersController` */
+  controllerName: string;
+  /** `SubscribersController.getSubscriber`, how the Author leak test matches a mounted route to its method. */
+  handler: string;
+  controller: ts.ClassDeclaration;
   declaration: ts.MethodDeclaration;
   decorators: string[];
 };
@@ -43,6 +85,7 @@ export type ControllerRoute = {
 export type ScanViolation = { route: string; problem: string };
 
 export type ControllerScan = {
+  program: ts.Program;
   checker: ts.TypeChecker;
   routes: ControllerRoute[];
   /** Names of the types with a redactor, keyed by their symbol. */
@@ -89,9 +132,11 @@ export function scanControllers(controllerFiles: string[], extraFiles: string[] 
 
   const { config } = ts.readConfigFile(path.join(API_ROOT, 'tsconfig.json'), ts.sys.readFile);
   const { options } = ts.parseJsonConfigFileContent({ ...config, include: [] }, ts.sys, API_ROOT);
+  const compilerOptions = { ...options, noEmit: true };
   const program = ts.createProgram({
     rootNames: [...controllerFiles, ...extraFiles],
-    options: { ...options, noEmit: true },
+    options: compilerOptions,
+    host: createEnterpriseAwareHost(compilerOptions),
   });
   assertEngineDeclarationsRead(program);
 
@@ -102,7 +147,7 @@ export function scanControllers(controllerFiles: string[], extraFiles: string[] 
     .filter((sourceFile) => controllerSet.has(path.resolve(sourceFile.fileName)))
     .flatMap((sourceFile) => findRoutes(sourceFile));
 
-  const scan: ControllerScan = { checker, routes, redactedTypes: collectRedactedTypes(program, checker) };
+  const scan: ControllerScan = { program, checker, routes, redactedTypes: collectRedactedTypes(program, checker) };
   scans.set(key, scan);
 
   return scan;
@@ -118,6 +163,62 @@ export function getDecoratorName(decorator: ts.Decorator): string {
   const expression = ts.isCallExpression(decorator.expression) ? decorator.expression.expression : decorator.expression;
 
   return ts.isPropertyAccessExpression(expression) ? expression.name.text : expression.getText();
+}
+
+/** The route carries `@SensitiveResource`, so a redactor masks its response for a caller Hide restricts. */
+export function isMarked(route: ControllerRoute): boolean {
+  return route.decorators.includes('SensitiveResource');
+}
+
+/** The route's controller is exempt: no member session reaches it, or a subscriber reads their own data. */
+export function isExempt(
+  route: ControllerRoute,
+  exemptControllers: Record<string, string> = EXEMPT_CONTROLLERS
+): boolean {
+  return toRepoPath(route.file) in exemptControllers;
+}
+
+/**
+ * What a route's `@NoCustomerData` says it returns: `undefined` without the label, and `''` when its reason isn't a
+ * non-empty string literal, which a reviewer can't read in the diff.
+ */
+export function getNoCustomerDataReason(scan: ControllerScan, route: ControllerRoute): string | undefined {
+  const label = ts
+    .getDecorators(route.declaration)
+    ?.find((decorator) => getDecoratorName(decorator) === 'NoCustomerData');
+  if (!label) {
+    return undefined;
+  }
+
+  const argument = ts.isCallExpression(label.expression) ? label.expression.arguments[0] : undefined;
+  const type = argument && scan.checker.getTypeAtLocation(argument);
+
+  return type?.isStringLiteral() ? type.value.trim() : '';
+}
+
+/**
+ * A compiler host that resolves an import from `.source/<package>/…` that doesn't resolve where it is from
+ * `enterprise/packages/<package>/`, where pnpm installs that package's dependencies. `pnpm symlink:submodules` links
+ * them into `.source` too, but not every checkout runs it (CI's API jobs don't), and an unresolved type would read as a
+ * dependency the reach walk can't follow.
+ */
+function createEnterpriseAwareHost(options: ts.CompilerOptions): ts.CompilerHost {
+  const host = ts.createCompilerHost(options);
+  const resolve = (name: string, containingFile: string, reference?: ts.ResolvedProjectReference) =>
+    ts.resolveModuleName(name, containingFile, options, host, undefined, reference);
+
+  host.resolveModuleNameLiterals = (literals, containingFile, reference) =>
+    literals.map((literal) => {
+      const resolved = resolve(literal.text, containingFile, reference);
+      const relativeToSource = path.relative(ENTERPRISE_DIR, containingFile);
+      if (resolved.resolvedModule || relativeToSource.startsWith('..')) {
+        return resolved;
+      }
+
+      return resolve(literal.text, path.join(ENTERPRISE_PACKAGES_DIR, relativeToSource), reference);
+    });
+
+  return host;
 }
 
 /**
@@ -160,9 +261,14 @@ function findRoutes(sourceFile: ts.SourceFile): ControllerRoute[] {
 
       const decorators = getDecoratorNames(member);
       if (decorators.some((name) => HTTP_METHOD_DECORATORS.has(name))) {
+        const controllerName = statement.name?.text ?? '';
+        const handler = `${controllerName}.${member.name.getText()}`;
         routes.push({
-          label: `${toRepoPath(sourceFile.fileName)}#${statement.name?.text}.${member.name.getText()}`,
+          label: `${toRepoPath(sourceFile.fileName)}#${handler}`,
           file: sourceFile.fileName,
+          controllerName,
+          handler,
+          controller: statement,
           declaration: member,
           decorators,
         });

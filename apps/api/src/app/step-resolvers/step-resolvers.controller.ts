@@ -16,6 +16,7 @@ import {
   DisconnectStepResolverCommand,
   DisconnectStepResolverUsecase,
   ExternalApiAccessible,
+  NoCustomerData,
   RequireApiKeyOutsideDevelopment,
   RequirePermissions,
 } from '@novu/application-generic';
@@ -55,6 +56,7 @@ export class StepResolversController {
   ) {}
 
   @Get('/count')
+  @NoCustomerData('a count of steps that use custom code')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_READ)
   async getCount(@UserSession() user: UserSessionData): Promise<StepResolversCountResponseDto> {
@@ -62,6 +64,7 @@ export class StepResolversController {
   }
 
   @Post('/deploy')
+  @NoCustomerData('the step resolver release details')
   @RequireApiKeyOutsideDevelopment()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
@@ -98,6 +101,7 @@ export class StepResolversController {
   }
 
   @Delete('/:stepInternalId/disconnect')
+  @NoCustomerData('no body')
   @RequireApiKeyOutsideDevelopment()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
