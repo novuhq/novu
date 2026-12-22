@@ -91,6 +91,13 @@ The run’s transaction ID matches the trigger response and the Requests tab, wh
 
 Each environment has its own Activity Feed. A Development trigger does not appear in the Production feed.
 
+## Hidden and filtered values
+
+On the Enterprise plan, [Data privacy](/platform/account/data-privacy) can change what the Activity Feed shows in Production:
+
+- `••••••` means **Hide customer data** hides the value from your role. Owners and Admins see the real value.
+- `[filtered]` means **Filter sensitive fields** replaced the value after the run finished. Hover it to see which word it matched. Nobody can recover it, and a run whose payload or overrides were filtered can't be resent.
+
 ## Activity statuses
 
 The **Status** field on a workflow run is Completed, Pending, or Failed. Each step inside that run has its own badge:
