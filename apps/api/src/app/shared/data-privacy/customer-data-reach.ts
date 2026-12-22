@@ -27,6 +27,11 @@ type Edge = { reach: CustomerDataReach } | { next: ts.Symbol };
 
 /** Looks services up at run time, so the walk can't tell what a route reaches through it. */
 const RUNTIME_LOOKUPS = new Set(['ModuleRef']);
+/**
+ * What a dependency typed `any` reaches, such as one whose import the compiler can't resolve (a package that isn't
+ * built or linked in this checkout): the walk can't follow it, so it counts as reaching.
+ */
+export const UNRESOLVED_TYPE = 'a dependency the compiler could not resolve';
 const REPOSITORY_SUFFIX = 'Repository';
 
 /**
@@ -34,7 +39,7 @@ const REPOSITORY_SUFFIX = 'Repository';
  * to that field's class, then through each class's constructor parameters, until a repository. A repository listed as
  * holding customer data makes the route able to reach it; one listed as holding none ends that branch. What the walk
  * can't follow counts as able to reach, so it fails safe: a run-time lookup (`ModuleRef`) outside the reviewed classes,
- * an interface no class implements, an unlisted repository.
+ * an interface no class implements, an unlisted repository, a type the compiler couldn't resolve.
  *
  * Classes depend on each other in cycles (`forwardRef`), so the walk first records each class's dependencies, then
  * marks the classes that reach customer data until no more change: the answer doesn't depend on the order routes are
@@ -48,9 +53,11 @@ export function createReachWalker(scan: ControllerScan, lists: RepositoryLists):
 
   /** `owner` is the class or controller the dependency is injected into. */
   const edgesOfType = (type: ts.Type, owner: string): Edge[] =>
-    (type.isUnion() ? type.types : [type]).flatMap((part) =>
-      edgesOfSymbol(part.aliasSymbol ?? part.getSymbol(), owner)
-    );
+    type.flags & ts.TypeFlags.Any
+      ? [{ reach: { reaches: UNRESOLVED_TYPE, through: [] } }]
+      : (type.isUnion() ? type.types : [type]).flatMap((part) =>
+          edgesOfSymbol(part.aliasSymbol ?? part.getSymbol(), owner)
+        );
 
   const edgesOfSymbol = (symbol: ts.Symbol | undefined, owner: string): Edge[] => {
     if (!symbol) {

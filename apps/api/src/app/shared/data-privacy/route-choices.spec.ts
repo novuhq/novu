@@ -15,7 +15,12 @@ import {
   toRepoPath,
 } from './controller-scan';
 import { CUSTOMER_DATA_REPOSITORIES, NO_CUSTOMER_DATA_REPOSITORIES, REACH_LISTS } from './customer-data-lists';
-import { createReachWalker, findUnlistedRepositories, type RepositoryLists } from './customer-data-reach';
+import {
+  createReachWalker,
+  findUnlistedRepositories,
+  type RepositoryLists,
+  UNRESOLVED_TYPE,
+} from './customer-data-reach';
 
 const UNLABELLED =
   "has neither @SensitiveResource nor @NoCustomerData: mark it @SensitiveResource(redactor) if its response can carry customer data, else @NoCustomerData('<what it returns>')";
@@ -137,6 +142,7 @@ describe('Route choices', function () {
         nothing: undefined,
         cycleService: { reaches: 'FixtureCustomerRepository', through: ['FixtureCycleService'] },
         cycleHelper: { reaches: 'FixtureCustomerRepository', through: ['FixtureCycleHelper', 'FixtureCycleService'] },
+        unresolved: { reaches: UNRESOLVED_TYPE, through: [] },
       });
     });
 

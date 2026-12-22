@@ -110,7 +110,9 @@ export class FixtureReachController {
     @Inject('MAILER') private readonly mailer: IFixtureMailer,
     private readonly unlistedRepository: FixtureUnlistedRepository,
     private readonly service: FixtureCycleService,
-    private readonly helper: FixtureCycleHelper
+    private readonly helper: FixtureCycleHelper,
+    // biome-ignore lint/suspicious/noExplicitAny: what a dependency whose import the compiler can't resolve becomes
+    private readonly missing: any
   ) {}
 
   @Get('profiles')
@@ -171,6 +173,11 @@ export class FixtureReachController {
   @Get('cycle-helper')
   cycleHelper() {
     return this.helper.execute();
+  }
+
+  @Get('unresolved')
+  unresolved() {
+    return this.missing.execute();
   }
 
   private loadProfiles() {
