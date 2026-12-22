@@ -1,8 +1,13 @@
 import type { AgentEntity } from '@novu/dal';
 import { AgentRuntimeConfigDto, AuditResourceTypeEnum, IAuditEventResource, MCP_SERVERS } from '@novu/shared';
 
-/** An agent in the audit log, named as the dashboard names it. */
-export function agentResource(agent: Pick<AgentEntity, '_id' | 'identifier' | 'name'>): IAuditEventResource {
+/**
+ * An agent in the audit log, named as the dashboard names it. Its MCP servers and integrations are parts of it, so
+ * their changes are about the agent too, and its history holds them.
+ */
+export function agentResource(
+  agent: Pick<AgentEntity, '_id'> & Partial<Pick<AgentEntity, 'identifier' | 'name'>>
+): IAuditEventResource {
   return { type: AuditResourceTypeEnum.AGENT, id: agent._id, identifier: agent.identifier, name: agent.name };
 }
 
@@ -35,25 +40,38 @@ export function agentRuntimeConfigView(config: AgentRuntimeConfigDto) {
   };
 }
 
-/** An MCP server switched on for an agent, named as the catalog names it. */
-export function agentMcpServerResource(row: { _id: string }, mcpId: string): IAuditEventResource {
+/**
+ * The details an agent's event names one of its MCP servers by: the agent's row for it, the catalog id as its
+ * identifier, and its name as the catalog names it.
+ */
+export function agentMcpServerDetails(row: { _id: string }, mcpId: string) {
   return {
-    type: AuditResourceTypeEnum.AGENT_MCP_SERVER,
-    id: row._id,
-    identifier: mcpId,
-    name: MCP_SERVERS.find((entry) => entry.id === mcpId)?.name ?? mcpId,
+    mcpServer: {
+      id: row._id,
+      identifier: mcpId,
+      name: MCP_SERVERS.find((entry) => entry.id === mcpId)?.name ?? mcpId,
+    },
   };
 }
 
-/** An integration linked to an agent, named by the integration, as the agent's page lists it. */
-export function agentIntegrationResource(
-  link: { _id: string },
-  integration: { identifier: string; name?: string }
-): IAuditEventResource {
+/**
+ * The details an agent's event names one of its integrations by, as the agent's page lists it: the integration's id,
+ * identifier, name and provider. Only its id is known once the integration itself is gone.
+ */
+export function agentIntegrationDetails(integration: {
+  _id: string;
+  identifier?: string;
+  name?: string;
+  providerId?: string;
+}) {
+  const { _id, identifier, name, providerId } = integration;
+
   return {
-    type: AuditResourceTypeEnum.AGENT_INTEGRATION,
-    id: link._id,
-    identifier: integration.identifier,
-    name: integration.name ?? integration.identifier,
+    integration: {
+      id: _id,
+      ...(identifier ? { identifier } : {}),
+      ...(name || identifier ? { name: name || identifier } : {}),
+      ...(providerId ? { providerId } : {}),
+    },
   };
 }

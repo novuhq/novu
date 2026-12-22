@@ -4,7 +4,7 @@ import { AgentMcpServerEntity, AgentMcpServerRepository, AgentRepository } from 
 import { AuditActionEnum, MCP_SERVERS, McpConnectionAuthModeEnum, McpConnectionScopeEnum } from '@novu/shared';
 import { trackAgentMcpServerEnabled } from '../../../shared/analytics/agent-analytics';
 import { AgentMcpServerEnablementResponseDto } from '../../../shared/dtos/mcp-server.dto';
-import { agentMcpServerResource } from '../../../shared/util/agent-audit';
+import { agentMcpServerDetails, agentResource } from '../../../shared/util/agent-audit';
 import { AgentMcpDefinitionService } from '../../runtime/agent-mcp-definition.service';
 import { assertMcpNovuAppFlagEnabled } from '../../shared/assert-mcp-novu-app-flag-enabled';
 import { assertMcpProviderManagedFlagEnabled } from '../../shared/assert-mcp-provider-managed-flag-enabled';
@@ -46,7 +46,7 @@ export class EnableAgentMcpServer {
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       },
-      ['_id', 'name']
+      ['_id', 'identifier', 'name']
     );
 
     if (!agent) {
@@ -115,8 +115,8 @@ export class EnableAgentMcpServer {
     await this.auditLogService.record(command.organizationId, () => ({
       action: isAdded ? AuditActionEnum.AGENT_MCP_SERVER_ADDED : AuditActionEnum.AGENT_MCP_SERVER_UPDATED,
       environmentId: command.environmentId,
-      resource: agentMcpServerResource(row, command.mcpId),
-      details: { agent: agent.name || command.agentIdentifier },
+      resource: agentResource(agent),
+      details: agentMcpServerDetails(row, command.mcpId),
       ...(isAdded
         ? {}
         : {

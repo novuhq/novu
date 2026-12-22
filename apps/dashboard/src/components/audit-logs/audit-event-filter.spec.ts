@@ -19,6 +19,8 @@ describe('audit Event filter groups', () => {
   it("picks a group as the kinds of its actions, so it takes in the kinds' later actions", () => {
     expect(groupWildcardsOf(INTEGRATIONS)).toEqual(['integration.*', 'vercel.*']);
     expect(groupWildcardsOf(AuditActionGroupEnum.ORGANIZATION)).toEqual(['organization.*']);
+    // An agent's MCP servers and integrations are parts of it: one kind covers every change to agents.
+    expect(groupWildcardsOf(AuditActionGroupEnum.AGENTS)).toEqual(['agent.*']);
   });
 
   it("ticks the organization's plan and usage limit changes under its heading", () => {

@@ -11,7 +11,6 @@ import {
   RiPlugLine,
   RiRobot2Line,
   RiRouteFill,
-  RiServerLine,
   RiStackLine,
   RiTerminalLine,
   RiTranslate2,
@@ -37,8 +36,6 @@ const RESOURCE_ICONS: Partial<Record<AuditResourceTypeEnum, IconType>> = {
   [AuditResourceTypeEnum.DOMAIN]: RiGlobalLine,
   [AuditResourceTypeEnum.DOMAIN_ROUTE]: RiGlobalLine,
   [AuditResourceTypeEnum.AGENT]: RiRobot2Line,
-  [AuditResourceTypeEnum.AGENT_MCP_SERVER]: RiServerLine,
-  [AuditResourceTypeEnum.AGENT_INTEGRATION]: RiPlugLine,
   [AuditResourceTypeEnum.ORGANIZATION]: RiBuilding2Line,
 };
 
