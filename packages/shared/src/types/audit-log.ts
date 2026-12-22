@@ -498,6 +498,10 @@ export interface IAuditEventsPage {
   next: string | null;
   /** The cursor of the previous, newer page; `null` on the first page. */
   previous: string | null;
+  /** How many events match the filters, the same on every page (up to 50,000). */
+  totalCount: number;
+  /** Whether more than 50,000 events match. */
+  totalCountCapped: boolean;
 }
 
 /**
