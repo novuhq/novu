@@ -46,7 +46,7 @@ export class EnableAgentMcpServer {
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       },
-      ['_id']
+      ['_id', 'name']
     );
 
     if (!agent) {
@@ -116,7 +116,7 @@ export class EnableAgentMcpServer {
       action: isAdded ? AuditActionEnum.AGENT_MCP_SERVER_ADDED : AuditActionEnum.AGENT_MCP_SERVER_UPDATED,
       environmentId: command.environmentId,
       resource: agentMcpServerResource(row, command.mcpId),
-      details: { agent: command.agentIdentifier },
+      details: { agent: agent.name || command.agentIdentifier },
       ...(isAdded
         ? {}
         : {

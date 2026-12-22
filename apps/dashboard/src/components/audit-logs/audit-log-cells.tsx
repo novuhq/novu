@@ -14,6 +14,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/primitives/avatar';
 import { EnvironmentBranchIcon } from '@/components/primitives/environment-branch-icon';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
+import TruncatedText from '@/components/truncated-text';
 import { cn } from '@/utils/ui';
 import {
   auditActorGoneLabelOf,
@@ -244,19 +245,20 @@ export function EventChip({ action, className }: { action: string; className?: s
 }
 
 /**
- * A resource's icon, name and type. The cell is capped so a long name can't widen the table past the page at 1440 px;
- * the name gives way first, and the type, the longest of which is "Webhook endpoint", always shows in full.
+ * A resource's icon, name and type. The name gives way first: its track can shrink to nothing, so a table too wide for
+ * its box takes the room it lacks from this column alone, down to 196 px, and only then scrolls. The type, the longest
+ * of which is "Webhook endpoint", always shows in full.
  */
 export function ResourceCell({ resource }: { resource: IAuditEvent['resource'] }) {
   return (
-    <div className="flex min-w-0 max-w-[248px] items-center gap-2">
+    <div className="grid min-w-[196px] grid-cols-[auto_minmax(0,max-content)_auto] items-center justify-start gap-2">
       <ResourceIcon type={resource.type} />
       <AuditName
         name={auditResourceName(resource)}
         goneLabel={auditResourceGoneLabelOf(resource)}
         className="text-label-xs text-text-strong min-w-0 truncate"
       />
-      <span className="text-paragraph-xs text-text-soft shrink-0 whitespace-nowrap">
+      <span className="text-paragraph-xs text-text-soft whitespace-nowrap">
         {formatAuditResourceType(resource.type)}
       </span>
     </div>
@@ -281,6 +283,16 @@ export function OrganizationIcon({ size = 'sm' }: { size?: 'xs' | 'sm' }) {
 }
 
 /**
+ * Like the Resource cell, the name gives way when the table is too wide for its box, down to "Development" in full; a
+ * scope cut short, such as several environments, ends with "…" and shows in full on hover.
+ */
+const SCOPE_CELL = 'grid min-w-[104px] grid-cols-[auto_minmax(0,max-content)] items-center justify-start gap-2';
+
+function ScopeName({ children }: { children: string }) {
+  return <TruncatedText className="text-paragraph-xs text-text-sub font-normal">{children}</TruncatedText>;
+}
+
+/**
  * The environment an event happened in, colored like the environment switcher. An organization-wide event shows the
  * environments it touched, such as those whose value of a variable it changed, and Organization when it touched none,
  * as the Scope filter's Organization choice finds it.
@@ -297,9 +309,9 @@ export function EnvironmentCell({
   if (!environment) {
     if (touched.length === 0) {
       return (
-        <div className="flex min-w-0 items-center gap-2">
+        <div className={SCOPE_CELL}>
           <OrganizationIcon />
-          <span className="text-paragraph-xs text-text-sub truncate">Organization</span>
+          <ScopeName>Organization</ScopeName>
         </div>
       );
     }
@@ -307,9 +319,9 @@ export function EnvironmentCell({
     const first = environments?.find((candidate) => candidate._id === touched[0].id);
 
     return (
-      <div className="flex min-w-0 items-center gap-2">
+      <div className={SCOPE_CELL}>
         <EnvironmentBranchIcon size="sm" environment={first ?? ({ name: touched[0].name } as IEnvironment)} />
-        <span className="text-paragraph-xs text-text-sub truncate">{touched.map((item) => item.name).join(', ')}</span>
+        <ScopeName>{touched.map((item) => item.name).join(', ')}</ScopeName>
       </div>
     );
   }
@@ -318,9 +330,9 @@ export function EnvironmentCell({
   const name = environment.name ?? current?.name ?? environment.id;
 
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className={SCOPE_CELL}>
       <EnvironmentBranchIcon size="sm" environment={current ?? ({ name } as IEnvironment)} />
-      <span className="text-paragraph-xs text-text-sub truncate">{name}</span>
+      <ScopeName>{name}</ScopeName>
     </div>
   );
 }

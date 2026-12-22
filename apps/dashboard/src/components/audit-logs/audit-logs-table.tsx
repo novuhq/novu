@@ -1,6 +1,7 @@
 import type { IAuditEventSummary, IEnvironment } from '@novu/shared';
 import { Skeleton } from '@/components/primitives/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/primitives/table';
+import TruncatedText from '@/components/truncated-text';
 import type { AuditLogFilters } from '@/hooks/use-audit-logs-url-state';
 import { cn } from '@/utils/ui';
 import { ActorCell, EnvironmentCell, EventChip, ResourceCell } from './audit-log-cells';
@@ -107,7 +108,8 @@ function AuditLogRow({
       aria-current={isSelected ? 'true' : undefined}
       className={cn(
         'group cursor-pointer outline-none transition-colors duration-150 ease-out hover:bg-neutral-50',
-        'focus-visible:bg-neutral-50 focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-stroke-strong',
+        // outline-none leaves Tailwind's outline style at none, so the focus outline names its style again.
+        'focus-visible:bg-neutral-50 focus-visible:outline-1 focus-visible:outline-solid focus-visible:-outline-offset-1 focus-visible:outline-stroke-strong',
         isSelected && 'bg-bg-weak'
       )}
       onClick={() => onSelect(event)}
@@ -151,7 +153,12 @@ function AuditLogRow({
       </TableCell>
       <TableCell className={cn(CELL, 'whitespace-nowrap')}>
         {event.ip ? (
-          <span className="text-text-sub font-code text-label-xs tracking-[-0.24px]">{event.ip}</span>
+          // Gives way, like the Resource cell, down to any IPv4 address in full; a cut IPv6 address shows on hover.
+          <div className="grid min-w-[108px] grid-cols-[minmax(0,max-content)] justify-start">
+            <TruncatedText className="text-text-sub font-code text-label-xs tracking-[-0.24px]">
+              {event.ip}
+            </TruncatedText>
+          </div>
         ) : (
           <span className="text-text-soft text-paragraph-xs">—</span>
         )}
