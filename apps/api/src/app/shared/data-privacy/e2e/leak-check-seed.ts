@@ -58,6 +58,7 @@ export const MARKERS = {
   stepResult: 'zq9raw',
   messageContent: 'zq9content',
   requestBody: 'zq9request',
+  errorBody: 'zq9errorbody',
   trace: 'zq9trace',
   agentMessage: 'zq9agentmessage',
   conversationTitle: 'zq9title',
@@ -114,9 +115,10 @@ export type Seed = {
 /**
  * One organization in Production with Hide on (all three options, payloads on "All fields"), and a customer value
  * holding a marker in every place Hide hides: two subscribers' details and credentials, a run's payload and overrides,
- * a step's result, a message's content, a request log and its trace, a conversation's title and metadata, an agent's
- * message and question, a contact's answer and a channel endpoint. Customer data is stored through the repositories, as the worker would store it; what holds none is
- * created through the API, as the Owner, or with Production's API key where only an API key writes outside Development.
+ * a step's result, a message's content, a request log, its trace and an error body, a conversation's title and
+ * metadata, an agent's message and question, a contact's answer and a channel endpoint. Customer data is stored through
+ * the repositories, as the worker would store it; what holds none is created through the API, as the Owner, or with
+ * Production's API key where only an API key writes outside Development.
  */
 export async function seedOrganization(): Promise<Seed> {
   const session = await createSessionWithHide();
@@ -419,7 +421,10 @@ async function seedRelayThread(session: UserSession, relayAgentId: string, slack
   } satisfies Omit<HumanInteractionEntity, '_id' | 'createdAt' | 'updatedAt'>);
 }
 
-/** A request log of a trigger whose body holds a marker, and a trace of it whose raw data holds another. */
+/**
+ * A request log of a trigger whose body holds a marker, a trace of it whose raw data holds another, and a request log
+ * of a failed trigger whose error body holds a third.
+ */
 async function seedRequestLog(session: UserSession): Promise<string> {
   const context = {
     organizationId: session.organization._id,
@@ -429,28 +434,38 @@ async function seedRequestLog(session: UserSession): Promise<string> {
   const requestId = `req_${NotificationRepository.createObjectId()}`;
   const createdAt = LogRepository.formatDateTime64(new Date());
 
+  const trigger = {
+    id: requestId,
+    user_id: session.user._id,
+    environment_id: session.environment._id,
+    organization_id: session.organization._id,
+    transaction_id: 'txn-leak-check',
+    status_code: 201,
+    created_at: createdAt,
+    path: '/v1/events/trigger',
+    url: '/v1/events/trigger',
+    url_pattern: '/v1/events/trigger',
+    hostname: 'api.novu.co',
+    method: 'POST',
+    ip: '127.0.0.1',
+    user_agent: 'node',
+    request_body: JSON.stringify({ name: 'order-shipped', payload: { note: MARKERS.requestBody } }),
+    response_body: JSON.stringify({ data: { acknowledged: true } }),
+    auth_type: 'ApiKey',
+    duration_ms: 42,
+    source: RequestLogSourceEnum.HTTP,
+    api_key_last4: 'abcd',
+  };
+  await testServer.getService(RequestLogRepository).create(trigger, context);
+  // A trigger that failed: Hide hides an error body by its own rule, apart from the trigger's response.
   await testServer.getService(RequestLogRepository).create(
     {
-      id: requestId,
-      user_id: session.user._id,
-      environment_id: session.environment._id,
-      organization_id: session.organization._id,
-      transaction_id: 'txn-leak-check',
-      status_code: 201,
-      created_at: createdAt,
-      path: '/v1/events/trigger',
-      url: '/v1/events/trigger',
-      url_pattern: '/v1/events/trigger',
-      hostname: 'api.novu.co',
-      method: 'POST',
-      ip: '127.0.0.1',
-      user_agent: 'node',
-      request_body: JSON.stringify({ name: 'order-shipped', payload: { note: MARKERS.requestBody } }),
-      response_body: JSON.stringify({ data: { acknowledged: true } }),
-      auth_type: 'ApiKey',
-      duration_ms: 42,
-      source: RequestLogSourceEnum.HTTP,
-      api_key_last4: 'abcd',
+      ...trigger,
+      id: `req_${NotificationRepository.createObjectId()}`,
+      transaction_id: 'txn-leak-check-failed',
+      status_code: 422,
+      request_body: JSON.stringify({ name: 'order-shipped', to: SUBSCRIBER_ID }),
+      response_body: JSON.stringify({ statusCode: 422, message: `${MARKERS.errorBody} is not a valid email` }),
     },
     context
   );
