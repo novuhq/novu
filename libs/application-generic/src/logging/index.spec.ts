@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Writable } from 'node:stream';
+import { HttpException } from '@nestjs/common';
 import axios, { type AxiosError } from 'axios';
 import { type Options as PinoHttpOptions, pinoHttp } from 'pino-http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -250,18 +251,33 @@ describe('createNestLoggingModuleOptions', () => {
     expectNoCustomerData(lines);
   });
 
+  it('filters the objects a message interpolates', () => {
+    const { root, lines } = createLoggers();
+
+    root.info('Job started: %o', { id: 'job-1', payload: { otp: '424242' } });
+    root.info({ jobId: 'job-1' }, 'Job data: %j', { to: { email: 'jane@acme.test' } });
+
+    expect(lines[0].msg).toContain('job-1');
+    expect(lines[1].msg).toContain('[filtered]');
+    expectNoCustomerData(lines);
+  });
+
   it("adds its causes to an error's message, and keeps what an HTTP exception's body says went wrong", () => {
     const { root, lines } = createLoggers();
     const cause = new Error('Response code 400 (Bad Request)');
-    const error = Object.assign(new Error('Bridge rejected the payload', { cause }), {
-      getResponse: () => ({ message: 'Invalid payload', code: 'INVALID_PAYLOAD', data: { received: '424242' } }),
-    });
+    const error = new HttpException(
+      { message: 'Bridge rejected the payload', code: 'INVALID_PAYLOAD', data: { received: '424242' } },
+      400,
+      { cause }
+    );
 
     root.error({ err: error }, 'Job failed');
 
     expect(lines[0].err).toMatchObject({
+      type: 'HttpException',
       message: 'Bridge rejected the payload: Response code 400 (Bad Request)',
-      response: { message: 'Invalid payload', code: 'INVALID_PAYLOAD' },
+      status: 400,
+      response: { message: 'Bridge rejected the payload', code: 'INVALID_PAYLOAD' },
     });
     expect(Object.keys(lines[0].err ?? {}).at(-1)).toBe('stack');
     expectNoCustomerData(lines);

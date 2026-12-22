@@ -331,7 +331,7 @@ export class SendMessagePush extends SendMessageBase {
           const logMethod = isSubscriberError(errorMessage) ? 'debug' : 'error';
           Logger[logMethod](
             { jobId: command.jobId },
-            `Error sending push notification for jobId ${command.jobId} ${errorMessage}`,
+            `Error sending push notification for jobId ${command.jobId} ${maskDeviceToken(errorMessage, deviceToken)}`,
             LOG_CONTEXT
           );
         }

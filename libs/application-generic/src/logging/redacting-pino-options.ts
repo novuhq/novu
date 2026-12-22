@@ -48,12 +48,35 @@ function serializeResponse(response: LoggedRecord): LoggedRecord {
 }
 
 /**
+ * A log call's arguments with the objects after the first redacted: pino writes them into the message (`%o`, `%j`, or
+ * an object given as the message) before any formatter or serializer runs, and the `msg` serializer only masks text.
+ * The first is the logged object, which the formatter redacts, or the message.
+ */
+function redactMessageValues(args: LoggedValue[]): LoggedValue[] {
+  let redacted: LoggedValue[] | undefined;
+  for (let index = 1; index < args.length; index += 1) {
+    const arg = args[index];
+    if (typeof arg === 'object' && arg !== null) {
+      redacted ??= [...args];
+      redacted[index] = redactSensitiveFields(arg);
+    }
+  }
+
+  return redacted ?? args;
+}
+
+/**
  * Pino options that keep customer data off every line: the logged object, the request, response and error pino
- * serializes, and the message, which pino serializes after interpolating its values and after taking an error's
- * message as the line's. The serializers expect raw values, so a logger built by pino-http needs
- * `wrapSerializers: false`. Fields bound to a child logger skip all of these: see `redactBindings`.
+ * serializes, the objects a message interpolates, and the message, which pino serializes after interpolating its
+ * values and after taking an error's message as the line's. The serializers expect raw values, so a logger built by
+ * pino-http needs `wrapSerializers: false`. Fields bound to a child logger skip all of these: see `redactBindings`.
  */
 export const REDACTING_PINO_OPTIONS = {
+  hooks: {
+    logMethod(this: unknown, args: LoggedValue[], method: { apply(thisArg: unknown, args: LoggedValue[]): void }) {
+      method.apply(this, redactMessageValues(args));
+    },
+  },
   formatters: { log: (object: Record<string, unknown>) => redactLoggedObject(object as LoggedRecord) },
   serializers: {
     req: serializeRequest,

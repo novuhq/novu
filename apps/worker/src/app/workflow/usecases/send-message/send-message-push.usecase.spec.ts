@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { DetailEnum, PushFactory } from '@novu/application-generic';
 import {
   ChannelTypeEnum,
@@ -281,6 +282,20 @@ describe('SendMessagePush - provider content overrides', () => {
     expect(result.status).to.equal(SendMessageStatus.SUCCESS);
     sinon.assert.calledOnce(sendStub);
     expect(sendStub.firstCall.args[0].bridgeProviderData).to.deep.equal(persistedFcmOverride);
+  });
+
+  it('logs a failed send without the device token the provider wrote into its error', async () => {
+    sinon
+      .stub(PushFactory.prototype, 'getHandler')
+      .returns({ send: sinon.stub().rejects(new Error('device-token-1 failed for reason: BadDeviceToken')) } as never);
+    const loggerStubs = (['log', 'debug', 'error'] as const).map((method) => sinon.stub(Logger, method));
+    const messageRepository = { ...buildMessageRepository(), updateMessageStatus: sinon.stub().resolves(undefined) };
+
+    await buildUsecase(messageRepository).execute(buildCommand());
+
+    const logged = loggerStubs.flatMap((stub) => stub.getCalls().map((call) => JSON.stringify(call.args))).join('\n');
+    expect(logged).to.contain('[device token] failed for reason: BadDeviceToken');
+    expect(logged).not.to.contain('device-token-1');
   });
 
   it("stores the message's payload and overrides filtered and sends the real values", async () => {

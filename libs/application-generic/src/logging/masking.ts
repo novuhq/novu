@@ -335,7 +335,9 @@ function redactError(error: Error, depth: number, walk: Walk): LoggedRecord {
   };
 
   if (typeof fields.getResponse === 'function') {
-    redacted.response = redactHttpExceptionBody(fields.getResponse as () => LoggedValue, depth, walk);
+    // Called on the error, since a Nest `HttpException` reads its body from `this`.
+    const getResponse = fields.getResponse as (this: Error) => LoggedValue;
+    redacted.response = redactHttpExceptionBody(() => getResponse.call(error), depth, walk);
   }
 
   if (fields.cause !== undefined) {
