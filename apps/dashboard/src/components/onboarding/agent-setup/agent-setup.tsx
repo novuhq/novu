@@ -1,5 +1,5 @@
 import { ChannelTypeEnum, EnvironmentTypeEnum } from '@novu/shared';
-import { type ReactNode, useEffect, useMemo, useRef } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { RiArrowRightSLine, RiCheckboxCircleFill } from 'react-icons/ri';
 import { useNavigate } from 'react-router-dom';
 import { PanelEdge, StoryBackdrop } from '@/components/auth/auth-split-layout';
@@ -15,6 +15,7 @@ import { cn } from '@/utils/ui';
 import {
   type AgentProgressRow,
   buildAgentProgressRows,
+  findAgentStalledAt,
   isAgentConnected,
   isAgentInstallComplete,
 } from './agent-progress';
@@ -121,6 +122,7 @@ function Step({
   number,
   title,
   description,
+  reservedDescription,
   isActive,
   isLast = false,
   children,
@@ -128,6 +130,11 @@ function Step({
   number: number;
   title: string;
   description?: string;
+  /**
+   * The description this step shows in its other state. It is laid out unseen under the description, so the step
+   * is as tall as the longer of the two at every width and nothing below it moves when the state changes.
+   */
+  reservedDescription?: string;
   isActive: boolean;
   isLast?: boolean;
   children?: ReactNode;
@@ -159,7 +166,16 @@ function Step({
           >
             {title}
           </h2>
-          {description ? <p className="text-[13px] leading-5 text-[#99a0ae]">{description}</p> : null}
+          {description ? (
+            <div className="grid text-[13px] leading-5 text-[#99a0ae]">
+              <p className="col-start-1 row-start-1">{description}</p>
+              {reservedDescription ? (
+                <p aria-hidden className="invisible col-start-1 row-start-1">
+                  {reservedDescription}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
         {children}
       </div>
@@ -196,6 +212,8 @@ export type AgentSetupLiveProgress = {
   rows: AgentProgressRow[];
   workflows: AgentSetupWorkflowPreview[];
   isInstallComplete: boolean;
+  /** The agent has not reported for 2 minutes. A new report makes it false again. */
+  isStalled: boolean;
 };
 
 type AgentSetupViewProps = AgentSetupProps & {
@@ -209,6 +227,10 @@ function setupStatus(isInboxConnected: boolean, liveProgress?: AgentSetupLivePro
   if (isInboxConnected) return { tone: 'done', text: 'Your Inbox is connected' };
   if (!liveProgress) return { tone: 'waiting', text: 'Waiting for your Inbox to load' };
   if (liveProgress.isInstallComplete) return { tone: 'waiting', text: 'Waiting for your app to load the Inbox' };
+
+  if (liveProgress.isStalled) {
+    return { tone: 'waiting', text: `No update from ${liveProgress.agentLabel ?? 'your agent'} in 2 minutes` };
+  }
 
   return { tone: 'connected', text: `${liveProgress.agentLabel ?? 'Your agent'} connected` };
 }
@@ -227,6 +249,9 @@ function figureWorkflow(liveProgress?: AgentSetupLiveProgress): AgentSetupFigure
 /** The agent setup screen without its data: the container below gives it the progress and the actions. */
 export function AgentSetupView({ isInboxConnected, liveProgress, onManualSetup, onSkip }: AgentSetupViewProps) {
   const agent = liveProgress?.agentLabel;
+  const isStalled = liveProgress?.isStalled ?? false;
+  const liveDescription = `Stay in ${agent ?? 'your agent'}. Each step shows up here as it happens.`;
+  const stalledDescription = `It may be waiting for your OK in ${agent ?? 'your agent'}. Check there, or copy the prompt again.`;
 
   return (
     <div className={cn('flex min-h-screen w-full self-stretch bg-[#fafafa]', INTER_FEATURES)}>
@@ -252,11 +277,20 @@ export function AgentSetupView({ isInboxConnected, liveProgress, onManualSetup, 
               {liveProgress ? (
                 <Step
                   number={1}
-                  title={`${agent ?? 'Your agent'} ${liveProgress.isInstallComplete ? 'installed' : 'is installing'} Novu`}
-                  description={`Stay in ${agent ?? 'your agent'}. Each step shows up here as it happens.`}
+                  title={
+                    isStalled
+                      ? `${agent ?? 'Your agent'} has gone quiet`
+                      : `${agent ?? 'Your agent'} ${liveProgress.isInstallComplete ? 'installed' : 'is installing'} Novu`
+                  }
+                  description={isStalled ? stalledDescription : liveDescription}
+                  reservedDescription={isStalled ? liveDescription : stalledDescription}
                   isActive
                 >
-                  <AgentProgressCard rows={liveProgress.rows} workflows={liveProgress.workflows} />
+                  <AgentProgressCard
+                    rows={liveProgress.rows}
+                    workflows={liveProgress.workflows}
+                    isStalled={isStalled}
+                  />
                 </Step>
               ) : (
                 <Step number={1} title="Prompt your agent to install Novu" isActive>
@@ -274,7 +308,7 @@ export function AgentSetupView({ isInboxConnected, liveProgress, onManualSetup, 
                     ? 'Start your dev server and open your app. Your first notification lands there.'
                     : undefined
                 }
-                isActive={Boolean(liveProgress)}
+                isActive={Boolean(liveProgress) && !isStalled}
                 isLast={!liveProgress}
               />
               {liveProgress ? <Step number={3} title="Send your first notification" isActive={false} isLast /> : null}
@@ -311,20 +345,47 @@ function useSetupStartedAt(environmentId: string | undefined): string | undefine
   }, [environmentId]);
 }
 
+// True from the given time on. A new report from the agent moves the time ahead, and this is false again.
+function useHasPassed(isoTime: string | undefined): boolean {
+  const time = isoTime ? Date.parse(isoTime) : undefined;
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    if (time === undefined) return;
+
+    // A timer can fire a moment early, so the clock is never set before the time it waited for.
+    const timer = setTimeout(() => setNow(Math.max(Date.now(), time)), Math.max(time - Date.now(), 0));
+
+    return () => clearTimeout(timer);
+  }, [time]);
+
+  return time !== undefined && now >= time;
+}
+
 function useLiveProgress(): AgentSetupLiveProgress | undefined {
   const { currentOrganization } = useAuth();
   const { progress, workflows, environment } = useAgentSetupProgress();
   const startedAt = useSetupStartedAt(environment?._id);
+  const stalledAt = findAgentStalledAt(progress);
+  const isStalled = useHasPassed(stalledAt);
 
   if (!progress || !isAgentConnected(progress)) return undefined;
 
   const workspace = [currentOrganization?.name, environment?.name].filter(Boolean).join(' · ');
 
+  const agentLabel = loadChosenCodingAgent()?.label;
+
   return {
-    agentLabel: loadChosenCodingAgent()?.label,
-    rows: buildAgentProgressRows(progress, { workspace: workspace || undefined, startedAt }),
+    agentLabel,
+    rows: buildAgentProgressRows(progress, {
+      agentLabel,
+      workspace: workspace || undefined,
+      startedAt,
+      stalledAt: isStalled ? stalledAt : undefined,
+    }),
     workflows,
     isInstallComplete: isAgentInstallComplete(progress),
+    isStalled,
   };
 }
 
