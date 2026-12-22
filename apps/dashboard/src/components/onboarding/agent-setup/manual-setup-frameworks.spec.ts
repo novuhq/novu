@@ -139,6 +139,10 @@ describe('manual setup frameworks', () => {
     expect(describeTokenRoute('javascript').note).toContain('backend');
   });
 
+  it.each(['svelte', 'angular'] as const)('removes the Inbox when the %s component closes', (id) => {
+    expect(buildInboxSnippet(id, input).code).toMatch(/novu\??\.unmount\(\)/);
+  });
+
   it('cuts the code at the filled-in values', () => {
     expect(splitAtFilledValues('a="KEY" b="ID" c="KEY"', ['KEY', 'ID'])).toEqual([
       { text: 'a="', isFilled: false },

@@ -110,7 +110,7 @@ novu.mountComponent({
 }
 
 function angularSnippet(input: InboxSnippetInput): string {
-  return `import { AfterViewInit, Component, ElementRef, ViewChild } from '@angular/core';
+  return `import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
 import { NovuUI } from '@novu/js/ui';
 
 @Component({
@@ -118,21 +118,26 @@ import { NovuUI } from '@novu/js/ui';
   standalone: true,
   template: '<div #notificationInbox></div>',
 })
-export class AppComponent implements AfterViewInit {
+export class AppComponent implements AfterViewInit, OnDestroy {
   @ViewChild('notificationInbox') notificationInbox!: ElementRef<HTMLElement>;
+  private novu?: NovuUI;
 
   ngAfterViewInit() {
-    const novu = new NovuUI({
+    this.novu = new NovuUI({
       options: {
 ${novuUiOptions(input, '        ')}
       },
     });
 
-    novu.mountComponent({
+    this.novu.mountComponent({
       name: 'Inbox',
       props: {},
       element: this.notificationInbox.nativeElement,
     });
+  }
+
+  ngOnDestroy() {
+    this.novu?.unmount();
   }
 }`;
 }
