@@ -155,6 +155,19 @@ export function isNarrowedBy(filters: AuditLogFilters): boolean {
   );
 }
 
+/**
+ * Puts a page of the log in the link with its size, so Back and a shared link show the page as it was, whatever size is
+ * chosen later. Without a cursor it is the newest page, which takes the size chosen last.
+ */
+function setPageIn(params: URLSearchParams, cursor: string | null, limit: number) {
+  if (cursor) {
+    params.set('cursor', cursor);
+    params.set('limit', String(limit));
+  } else {
+    params.delete('cursor');
+  }
+}
+
 /** The Audit logs tab keeps its filters, page and open event in the URL, so a link shows the same rows. */
 export function useAuditLogsUrlState() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -272,18 +285,8 @@ export function useAuditLogsUrlState() {
 
   /** Turns the page, as the footer's Previous and Next do. */
   const setCursor = useCallback(
-    (next: string | null) =>
-      update(
-        (params) => {
-          if (next) {
-            params.set('cursor', next);
-          } else {
-            params.delete('cursor');
-          }
-        },
-        { push: true, state: null }
-      ),
-    [update]
+    (next: string | null) => update((params) => setPageIn(params, next, limit), { push: true, state: null }),
+    [update, limit]
   );
 
   /** Starts again from the newest events with this many on a page, and remembers the size for the next visit. */
@@ -302,15 +305,10 @@ export function useAuditLogsUrlState() {
   const openEventOnPage = useCallback(
     (pageCursor: string | null, eventId: string) =>
       update((params) => {
-        if (pageCursor) {
-          params.set('cursor', pageCursor);
-        } else {
-          params.delete('cursor');
-        }
-
+        setPageIn(params, pageCursor, limit);
         params.set('eventId', eventId);
       }),
-    [update]
+    [update, limit]
   );
 
   /**

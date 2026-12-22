@@ -199,6 +199,22 @@ describe("the footer's pages", () => {
     });
     expect(page().pathname).toBe('/workflows');
   });
+
+  it('keep their size when another is chosen later, so Back shows a page as it was', async () => {
+    const page = await openLog(['/audit-logs']);
+
+    await act(async () => page().urlState.setCursor('page-2'));
+    await act(async () => page().urlState.openEventOnPage('page-3', 'e1'));
+    expect(new URLSearchParams(page().search).get('limit')).toBe('10');
+
+    await act(async () => page().urlState.setCursor('page-4'));
+    await act(async () => page().urlState.setLimit(50));
+    await act(async () => {
+      void page().navigate(-1);
+    });
+
+    expect(page().urlState).toMatchObject({ cursor: 'page-3', limit: 10 });
+  });
 });
 
 describe('the page size', () => {
