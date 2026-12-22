@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 import {
-  RiBankCardLine,
+  RiBuilding2Line,
   RiGroup2Line,
   RiKey2Line,
   RiLoginBoxLine,
@@ -162,8 +162,8 @@ const ROWS: PreviewRow[] = [
     day: NOV_10,
     time: '12:10:00',
     actor: { name: 'Stripe', picture: { kind: 'logo', src: `${ASSETS}/stripe.png` }, detail: 'System' },
-    event: 'billing.plan_changed',
-    resource: { name: 'Team plan', type: 'Billing', icon: RiBankCardLine },
+    event: 'organization.plan_changed',
+    resource: { name: 'Acme', type: 'Organization', icon: RiBuilding2Line },
   },
   {
     day: NOV_10,

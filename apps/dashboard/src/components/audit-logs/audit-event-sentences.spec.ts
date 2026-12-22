@@ -453,9 +453,9 @@ const SENTENCES: Array<[AuditActionEnum, Partial<IAuditEvent>, string]> = [
     'Sophia Williams disconnected Slack from Support bot',
   ],
   [
-    AuditActionEnum.BILLING_PLAN_CHANGED,
+    AuditActionEnum.ORGANIZATION_PLAN_CHANGED,
     {
-      resource: resource(AuditResourceTypeEnum.BILLING_PLAN, 'Acme'),
+      resource: resource(AuditResourceTypeEnum.ORGANIZATION, 'Acme'),
       actor: { type: AuditActorTypeEnum.SERVICE, id: 'stripe', name: 'Stripe' },
       source: AuditSourceEnum.STRIPE,
       environment: null,
@@ -464,13 +464,21 @@ const SENTENCES: Array<[AuditActionEnum, Partial<IAuditEvent>, string]> = [
     'Stripe changed the plan to Enterprise',
   ],
   [
-    AuditActionEnum.USAGE_LIMIT_SET,
-    { resource: resource(AuditResourceTypeEnum.USAGE_LIMIT, 'Usage limits'), environment: null },
+    AuditActionEnum.ORGANIZATION_USAGE_LIMIT_SET,
+    {
+      resource: resource(AuditResourceTypeEnum.ORGANIZATION, 'Acme'),
+      environment: null,
+      changes: [{ field: 'usageLimits.workflowRuns.onDemandLimit', before: null, after: 50_000 }],
+    },
     'Sophia Williams changed the usage limits',
   ],
   [
-    AuditActionEnum.USAGE_LIMIT_REMOVED,
-    { resource: resource(AuditResourceTypeEnum.USAGE_LIMIT, 'Usage limits'), environment: null },
+    AuditActionEnum.ORGANIZATION_USAGE_LIMIT_REMOVED,
+    {
+      resource: resource(AuditResourceTypeEnum.ORGANIZATION, 'Acme'),
+      environment: null,
+      changes: [{ field: 'usageLimits.pauseAtLimit', before: true, after: false }],
+    },
     'Sophia Williams removed the usage limits',
   ],
   [
@@ -574,8 +582,8 @@ describe('audit event sentences', () => {
     ).toBe('Sophia Williams published changes from Development to Production');
     expect(
       auditEventSentence(
-        event(AuditActionEnum.BILLING_PLAN_CHANGED, {
-          resource: resource(AuditResourceTypeEnum.BILLING_PLAN, 'Acme'),
+        event(AuditActionEnum.ORGANIZATION_PLAN_CHANGED, {
+          resource: resource(AuditResourceTypeEnum.ORGANIZATION, 'Acme'),
           changes: [
             { field: 'isTrial', before: false, after: true },
             { field: 'plan', before: 'free', after: 'business' },

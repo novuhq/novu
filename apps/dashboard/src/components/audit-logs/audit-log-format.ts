@@ -46,7 +46,6 @@ export const AUDIT_ACTION_GROUP_LABELS: Record<AuditActionGroupEnum, string> = {
   [AuditActionGroupEnum.WEBHOOK_ENDPOINTS]: 'Webhook endpoints',
   [AuditActionGroupEnum.DOMAINS]: 'Domains',
   [AuditActionGroupEnum.AGENTS]: 'Agents',
-  [AuditActionGroupEnum.BILLING]: 'Billing',
   [AuditActionGroupEnum.ORGANIZATION]: 'Organization',
 };
 
@@ -127,8 +126,6 @@ const RESOURCE_TYPE_LABELS: Record<AuditResourceTypeEnum, string> = {
   [AuditResourceTypeEnum.AGENT]: 'Agent',
   [AuditResourceTypeEnum.AGENT_MCP_SERVER]: 'MCP server',
   [AuditResourceTypeEnum.AGENT_INTEGRATION]: 'Agent integration',
-  [AuditResourceTypeEnum.BILLING_PLAN]: 'Billing',
-  [AuditResourceTypeEnum.USAGE_LIMIT]: 'Usage limit',
   [AuditResourceTypeEnum.ORGANIZATION]: 'Organization',
 };
 
@@ -744,7 +741,8 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
   [AuditActionEnum.AGENT_INTEGRATION_ADDED]: (event, name) => agentPart(event, 'connected', name, 'to'),
   [AuditActionEnum.AGENT_INTEGRATION_UPDATED]: (event, name) => agentPart(event, 'updated', name, 'on'),
   [AuditActionEnum.AGENT_INTEGRATION_REMOVED]: (event, name) => agentPart(event, 'disconnected', name, 'from'),
-  [AuditActionEnum.BILLING_PLAN_CHANGED]: (event) => {
+  // The plan and the usage limits are the organization's, whose log this is, so these sentences don't name it.
+  [AuditActionEnum.ORGANIZATION_PLAN_CHANGED]: (event) => {
     const plan = changedToText(event, 'plan');
     const label = plan ? (PLAN_LABELS[plan] ?? capitalize(plan)) : undefined;
 
@@ -754,9 +752,8 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
 
     return { verb: 'changed the plan to', object: changedToFlag(event, 'isTrial') ? `${label} (trial)` : label };
   },
-  // The organization has one set of usage limits, named "Usage limits".
-  [AuditActionEnum.USAGE_LIMIT_SET]: () => ({ verb: 'changed the usage limits' }),
-  [AuditActionEnum.USAGE_LIMIT_REMOVED]: () => ({ verb: 'removed the usage limits' }),
+  [AuditActionEnum.ORGANIZATION_USAGE_LIMIT_SET]: () => ({ verb: 'changed the usage limits' }),
+  [AuditActionEnum.ORGANIZATION_USAGE_LIMIT_REMOVED]: () => ({ verb: 'removed the usage limits' }),
   [AuditActionEnum.ORGANIZATION_UPDATED]: (event, name) => {
     const renamedTo = changedToText(event, 'name');
 

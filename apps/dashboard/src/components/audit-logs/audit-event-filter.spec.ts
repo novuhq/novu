@@ -21,6 +21,17 @@ describe('audit Event filter groups', () => {
     expect(groupWildcardsOf(AuditActionGroupEnum.ORGANIZATION)).toEqual(['organization.*']);
   });
 
+  it("ticks the organization's plan and usage limit changes under its heading", () => {
+    expect(groupStateOf(AuditActionGroupEnum.ORGANIZATION, ['organization.*'])).toBe(true);
+    expect(checkedActionsOf(['organization.*'])).toEqual([
+      AuditActionEnum.ORGANIZATION_UPDATED,
+      AuditActionEnum.ORGANIZATION_PLAN_CHANGED,
+      AuditActionEnum.ORGANIZATION_USAGE_LIMIT_SET,
+      AuditActionEnum.ORGANIZATION_USAGE_LIMIT_REMOVED,
+    ]);
+    expect(groupOfLabel('Billing')).toBeUndefined();
+  });
+
   it('keeps every kind in one group, so a heading never picks part of another group', () => {
     const groupsOfKind = new Map<string, Set<AuditActionGroupEnum>>();
 
@@ -81,7 +92,7 @@ describe('audit Event filter single actions', () => {
   });
 
   it("clears a kind with one action when that action's tick is removed", () => {
-    expect(toggleAction(AuditActionEnum.ORGANIZATION_UPDATED, ['organization.*'])).toEqual([]);
+    expect(toggleAction(AuditActionEnum.CLI_LOGIN_APPROVED, ['cli_login.*'])).toEqual([]);
   });
 
   it('reads the one action a click changed from the ticked list, and clears the filter when none is ticked', () => {

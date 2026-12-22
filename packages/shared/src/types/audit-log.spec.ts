@@ -33,6 +33,17 @@ describe('audit action filter expanded', () => {
     expect(expandAuditActionFilter(['workflow.*'])).not.toContain(AuditActionEnum.WORKFLOW_PREFERENCES_UPDATED);
   });
 
+  it("stands `organization.*` for the organization's plan and usage limits as well as its settings", () => {
+    expect(expandAuditActionFilter(['organization.*'])).toEqual([
+      AuditActionEnum.ORGANIZATION_UPDATED,
+      AuditActionEnum.ORGANIZATION_PLAN_CHANGED,
+      AuditActionEnum.ORGANIZATION_USAGE_LIMIT_SET,
+      AuditActionEnum.ORGANIZATION_USAGE_LIMIT_REMOVED,
+    ]);
+    expect(AUDIT_ACTION_WILDCARDS).not.toContain('billing.*');
+    expect(AUDIT_ACTION_WILDCARDS).not.toContain('usage_limit.*');
+  });
+
   it('keeps single actions, and names each action once', () => {
     expect(
       expandAuditActionFilter([AuditActionEnum.VERCEL_CONNECTED, 'vercel.*', AuditActionEnum.MEMBER_INVITED])

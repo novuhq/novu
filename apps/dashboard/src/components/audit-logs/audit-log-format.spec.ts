@@ -8,6 +8,7 @@ import {
 } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  AUDIT_ACTION_GROUP_LABELS,
   auditActionGroupOf,
   auditActorFilterValue,
   auditActorGoneLabelOf,
@@ -22,6 +23,7 @@ import {
   formatAuditDetailLabel,
   formatAuditDetailValue,
   formatAuditRecordedOn,
+  formatAuditResourceType,
   formatAuditRole,
   formatAuditSignIn,
   formatAuditSourceDetail,
@@ -44,6 +46,16 @@ describe('audit log format', () => {
     expect(formatAuditAction(AuditActionEnum.ENVIRONMENT_BRIDGE_URL_UPDATED)).toBe('Environment bridge URL updated');
     expect(formatAuditAction(AuditActionEnum.AGENT_MCP_SERVER_ADDED)).toBe('Agent MCP server added');
     expect(auditActionGroupOf(AuditActionEnum.CLI_LOGIN_APPROVED)).toBe('API keys and CLI');
+  });
+
+  it("lists the organization's plan and usage limit changes under Organization, with no Billing group", () => {
+    expect(formatAuditAction(AuditActionEnum.ORGANIZATION_PLAN_CHANGED)).toBe('Organization plan changed');
+    expect(formatAuditAction(AuditActionEnum.ORGANIZATION_USAGE_LIMIT_SET)).toBe('Organization usage limit set');
+    expect(auditActionGroupOf(AuditActionEnum.ORGANIZATION_PLAN_CHANGED)).toBe('Organization');
+    expect(auditActionGroupOf(AuditActionEnum.ORGANIZATION_USAGE_LIMIT_SET)).toBe('Organization');
+    expect(auditActionGroupOf(AuditActionEnum.ORGANIZATION_USAGE_LIMIT_REMOVED)).toBe('Organization');
+    expect(Object.values(AUDIT_ACTION_GROUP_LABELS)).not.toContain('Billing');
+    expect(formatAuditResourceType(AuditResourceTypeEnum.ORGANIZATION)).toBe('Organization');
   });
 
   it('names a secret key by its last characters, and actors with no person by what they are', () => {
