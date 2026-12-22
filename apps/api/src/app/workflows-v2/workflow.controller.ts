@@ -411,7 +411,8 @@ export class WorkflowController {
     @Body() patchWorkflowDto: PatchWorkflowDto
   ): Promise<WorkflowResponseDto> {
     return await this.patchWorkflowUsecase.execute(
-      PatchWorkflowCommand.create({ user, workflowIdOrInternalId, ...patchWorkflowDto })
+      // The body keeps unknown fields, so it goes first: it must not replace the authenticated user or the workflow ID.
+      PatchWorkflowCommand.create({ ...patchWorkflowDto, user, workflowIdOrInternalId })
     );
   }
 
