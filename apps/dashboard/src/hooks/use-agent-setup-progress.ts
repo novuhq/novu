@@ -56,5 +56,8 @@ export function useAgentSetupProgress({ enabled = true }: { enabled?: boolean } 
     stepTypes: stepTypesByWorkflow?.[workflow.workflowId] ?? [],
   }));
 
-  return { progress, workflows, environment };
+  // Until the steps are read, a workflow shows no steps. That is not the same as a workflow without steps.
+  const areWorkflowStepsLoaded = Boolean(progress) && (workflowIds.length === 0 || stepTypesByWorkflow !== undefined);
+
+  return { progress, workflows, areWorkflowStepsLoaded, environment };
 }
