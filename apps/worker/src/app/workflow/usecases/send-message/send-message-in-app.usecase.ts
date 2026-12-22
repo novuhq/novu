@@ -212,6 +212,7 @@ export class SendMessageInApp extends SendMessageBase {
 
     if (!oldMessage) {
       message = await this.messageRepository.create({
+        ...additionalFields,
         deliveredAt: [new Date()],
         _notificationId: command.notificationId,
         _organizationId: command.organizationId,
@@ -232,7 +233,6 @@ export class SendMessageInApp extends SendMessageBase {
             actor,
             _actorId: command.job?._actorId,
           }),
-        ...additionalFields,
       });
     }
 
