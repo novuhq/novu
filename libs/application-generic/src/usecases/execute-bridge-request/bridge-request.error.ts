@@ -32,6 +32,12 @@ const CUSTOMER_ENDPOINT_NETWORK_CODES = new Set([
   'ETIMEDOUT',
   'ENOTFOUND',
   'EHOSTUNREACH',
+  // The SSRF-safe client, used for every customer bridge, passes certificate errors on as network errors.
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'CERT_HAS_EXPIRED',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
 ]);
 
 export class BridgeRequestError extends HttpException {

@@ -507,7 +507,7 @@ export class ExecuteFrameworkRequest {
                 statusCode: HttpStatus.NOT_FOUND,
               };
             } else {
-              this.logger.error(
+              this.logger[logLevel](
                 { err: error },
                 `Unknown bridge request error calling \`${url}\`: \`${JSON.stringify(body)}\``
               );

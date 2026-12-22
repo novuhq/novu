@@ -1,8 +1,14 @@
+import { execFileSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import * as https from 'node:https';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { GetActionEnum, HttpHeaderKeysEnum, PostActionEnum } from '@novu/framework/internal';
 import { EnvironmentTypeEnum, ResourceOriginEnum } from '@novu/shared';
 import { encryptApiKey } from '../../encryption';
-import { HttpClientError, HttpClientErrorType } from '../../services/http-client';
+import { HttpClientError, HttpClientErrorType, HttpClientService } from '../../services/http-client';
 import { clearAcceptedSigningKeys } from '../../utils/bridge-signing-keys';
 import { BridgeRequestError, isCustomerCausedBridgeError } from './bridge-request.error';
 import { ExecuteFrameworkRequest } from './execute-framework-request.usecase';
@@ -240,5 +246,36 @@ describe('ExecuteFrameworkRequest customer-caused failures', () => {
     expect(customer.logger.warn).toHaveBeenCalledTimes(1);
     expect(customer.logger.error).not.toHaveBeenCalled();
     expect(hosted.logger.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats a self-signed certificate on a customer bridge as customer-caused', async () => {
+    vi.stubEnv('NOVU_SAFE_OUTBOUND_TEST_ALLOW_IPS', '127.0.0.1');
+    const dir = mkdtempSync(join(tmpdir(), 'novu-bridge-spec-'));
+    const args = 'req -x509 -newkey rsa:2048 -nodes -days 1 -keyout key.pem -out cert.pem -subj /CN=127.0.0.1';
+    execFileSync('openssl', args.split(' '), { cwd: dir, stdio: 'pipe' });
+    const server = https.createServer({
+      key: readFileSync(join(dir, 'key.pem')),
+      cert: readFileSync(join(dir, 'cert.pem')),
+    });
+
+    try {
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const { port } = server.address() as AddressInfo;
+      const { usecase, command, logger } = setup(vi.fn(), ['original-key']);
+      const httpClient = new HttpClientService(logger as never);
+      Object.assign(usecase, { httpClient });
+
+      const thrown = await usecase
+        .execute({ ...command, statelessBridgeUrl: `https://127.0.0.1:${port}/api/novu` } as never)
+        .catch((caught) => caught);
+
+      expect(thrown.cause.networkCode).toBe('DEPTH_ZERO_SELF_SIGNED_CERT');
+      expect(isCustomerCausedBridgeError(thrown)).toBe(true);
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+      expect(logger.error).not.toHaveBeenCalled();
+    } finally {
+      server.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
