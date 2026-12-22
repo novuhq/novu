@@ -79,6 +79,7 @@ export const LEAK_CHECK_REQUESTS: Record<string, LeakCheckRequest> = {
   // Deleting the Slack integration would delete the seeded channel connection and endpoint first.
   'DELETE /v1/integrations/:integrationId': { params: { integrationId: ':spareIntegrationId' } },
   'POST /v1/agent-setup/progress': { body: { step: 'signed-in' } },
+  'PUT /v1/agents/:identifier/mcp-servers': { body: { mcpIds: [] } },
 
   // The human relay (Agent Inbox).
   'POST /v1/human/setup': { body: { subscriberId: ':subscriberId' } },
