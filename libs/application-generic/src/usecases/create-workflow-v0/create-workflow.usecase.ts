@@ -332,7 +332,10 @@ export class CreateWorkflowV0 {
     triggerIdentifier: string,
     session?: ClientSession | null
   ): Promise<WorkflowWithPreferencesResponseDto> {
-    this.logger.info(`Creating workflow ${JSON.stringify(command)}`);
+    this.logger.info(
+      { triggerIdentifier, environmentId: command.environmentId, stepCount: templateSteps.length },
+      'Creating workflow'
+    );
 
     const workflowData = {
       _organizationId: command.organizationId,
