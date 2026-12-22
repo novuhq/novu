@@ -15,6 +15,26 @@ When self-hosting Novu, you take full control over your communication infrastruc
   For a side-by-side breakdown of what is included in the Community self-hosted edition versus Novu Cloud — including Inbox features, email activity tracking, SSO, RBAC, and compliance certifications — see [Self-Hosted and Novu Cloud](/community/self-hosted-and-novu-cloud). The API reference is the same across both editions; self-hosted deployments simply point at your own API hostname instead of `https://api.novu.co`.
 </Info>
 
+## Editions and licensing
+
+| Edition | License | What you run |
+| --- | --- | --- |
+| Community | [MIT](https://github.com/novuhq/novu/blob/next/LICENSE-MIT) | The public Docker images in [Deploy with Docker](/community/self-hosting-novu/deploy-with-docker). No license key is needed. |
+| Enterprise self-hosted | Commercial | Enterprise images, under an agreement with Novu. [Contact us](https://novu.co/contact-us). |
+
+Code in the [`enterprise`](https://github.com/novuhq/novu/tree/next/enterprise) folder of the repository is under a [commercial license](https://github.com/novuhq/novu/blob/next/LICENSE-ENTERPRISE) and requires approval from Novu, even though the rest of the repository is open source. Paid features aren't part of the Community images.
+
+### Community edition limits
+
+A Community deployment, including the Docker Compose setup, has these limits:
+
+- **One member and one role.** The account that creates the organization is its administrator. Inviting members, role-based access control (RBAC), SSO, MFA, and social sign-in are paid features.
+- **Two environments.** Development and Production are included. Custom environments and environment variables are paid features.
+- **No outbound webhooks.** Novu doesn't send `message.*` or `workflow.*` events to your endpoints, and email activity tracking isn't available.
+- **No translations, snooze, audit logs, or removal of Novu branding.**
+
+Workflows, the Inbox, digests, all channels, and Novu Framework are included. There is no license limit on subscribers, workflows, or events, so capacity depends on your infrastructure. See the [full comparison](/community/self-hosted-and-novu-cloud).
+
 ## System requirements overview
 
 ### Multi-VM deployment (recommended)
@@ -49,12 +69,19 @@ If resources are limited or simplicity is a priority, all services can run on a 
 | Clusters | 2 (one dedicated to queues) |
 | Memory | 8 GB RAM per cluster |
 | Persistence | Append Only File (AOF) enabled on the queue cluster to prevent job loss during outages |
+| Version | 5.0 or later is required by the queue library. 6.2 or later is recommended. |
+| Eviction policy | `noeviction` on the instance that holds the queues. Other policies can delete queued jobs. |
+
+Redis is required. Novu keeps its job queues there, so jobs that are lost from Redis are never delivered. The community `docker-compose.yml` starts one Redis container for everything, without a volume or AOF, so removing the container discards queued and delayed jobs. For production, use a persistent Redis instance.
 
 #### MongoDB
 
 | Setting | Value |
 | --- | --- |
 | Cluster tier | M20 or higher on MongoDB Atlas |
+| Version | The community `docker-compose.yml` uses MongoDB 8.0 |
+
+MongoDB is required and stores workflows, subscribers, integrations, and messages. A replica set is optional: on a standalone server, such as the one in the community Docker Compose setup, Novu runs the operations that would use a transaction without one. Use a replica set in production for redundancy, and back up the database.
 
 #### Storage
 

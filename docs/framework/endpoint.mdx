@@ -71,9 +71,55 @@ Other responses - for example most `4xx` errors outside `408` and `429` - are no
 A preview or a step returns `code` and `message` when a call to your bridge fails. `novu sync` returns `400` and the message only. [Bridge request errors](/framework/errors) quotes each message and says what to run, including the `novu-signature` check behind `SignatureMismatchError`.
 
 
+## Serve from a generic fetch handler
+
+If your runtime passes a standard `Request` and expects a `Response`, wrap `NovuRequestHandler` in a small `serve` function. There is no separate package entry point for this.
+
+```ts serve.ts
+import { NovuRequestHandler, type ServeHandlerOptions } from '@novu/framework';
+
+export const serve = (options: ServeHandlerOptions) =>
+  new NovuRequestHandler({
+    frameworkName: 'fetch',
+    ...options,
+    handler: (request: Request) => ({
+      method: () => request.method,
+      headers: (key) => request.headers.get(key),
+      body: () => request.json(),
+      url: () => new URL(request.url),
+      transformResponse: ({ body, headers, status }) => new Response(body, { status, headers }),
+    }),
+  }).createHandler();
+```
+
+Create the handler once, then route `GET`, `POST`, and `OPTIONS` requests on your bridge path to it:
+
+```ts index.ts
+import { Client } from '@novu/framework';
+import { serve } from './serve';
+import { testWorkflow } from './workflows';
+
+const novuHandler = serve({
+  client: new Client({ secretKey: process.env.NOVU_SECRET_KEY }),
+  workflows: [testWorkflow],
+});
+
+export default {
+  async fetch(request: Request): Promise<Response> {
+    if (new URL(request.url).pathname === '/api/novu') {
+      return novuHandler(request);
+    }
+
+    return new Response('Not found', { status: 404 });
+  },
+};
+```
+
+`client` is optional. Without it, the handler reads `NOVU_SECRET_KEY` from `process.env`.
+
 ## Writing a custom `serve` function
 
-If we currently don't support your framework, you can write a custom `serve` function like the following example:
+If your framework isn't listed and doesn't use the `Request` and `Response` objects, write a custom `serve` function like the following Express example:
 
 ```ts
 import { type Request, type Response } from 'express';
@@ -95,7 +141,7 @@ export const serve = (options: ServeHandlerOptions) => {
       },
       body: () => incomingRequest.body,
       url: () =>
-        new URL(incomingRequest.url, `https://${incomingRequest.headers.get('host') || ''}`),
+        new URL(incomingRequest.url, `https://${incomingRequest.headers.host || ''}`),
       transformResponse: ({ body, headers, status }) => {
         Object.entries(headers).forEach(([headerName, headerValue]) => {
           response.setHeader(headerName, headerValue);

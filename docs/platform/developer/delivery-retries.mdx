@@ -14,6 +14,7 @@ This page documents each retry layer, the exact attempt counts and backoff, and 
 | --- | --- | --- | --- | --- |
 | Channel step send to a provider | No | 1 | - | - |
 | Bridge endpoint call (Framework) | Yes | 3 retries | `2^attempt × 500ms` | 4 seconds |
+| [HTTP step](/platform/workflow/add-and-configure-steps/configure-action-steps/http-step) request | No | 1 | - | - |
 | Outbound webhooks from Novu | Yes | 8 attempts | Fixed schedule | 10 hours |
 
 ## Channel and provider sends

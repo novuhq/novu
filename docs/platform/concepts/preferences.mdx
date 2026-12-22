@@ -96,6 +96,8 @@ The following list shows the preference levels in order of increasing priority:
 3. Subscriber global preferences
 4. Subscriber channel preferences per workflow
 
+In the workflow API response, level 1 is `preferences.default` and level 2 is `preferences.user`. See [Workflow preferences](/api-reference/workflows/workflow-schema#workflow-preferences) for the schema and default values.
+
 A subscriber's per-workflow preference takes precedence over their global preference, and both take precedence over the workflow's default channel preferences.
 
 [Critical workflows](#critical-workflows) are an exception to this priority order. For critical workflows, Novu ignores both subscriber preference levels and uses the workflow's channel preferences.
