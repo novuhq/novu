@@ -1,3 +1,4 @@
+import { ResourceValidatorService } from '@novu/application-generic';
 import { MessageTemplateRepository } from '@novu/dal';
 import { workflow } from '@novu/framework';
 import {
@@ -6,13 +7,16 @@ import {
   AuditResourceTypeEnum,
   AuditSourceEnum,
   type IAuditEvent,
+  type IAuditEventsPage,
   StepTypeEnum,
   WorkflowCreationSourceEnum,
 } from '@novu/shared';
 import { NotificationTemplateService } from '@novu/testing';
 import { expect } from 'chai';
 import getPort from 'get-port';
+import sinon from 'sinon';
 import { TestBridgeServer } from '../../../../e2e/test-bridge-server';
+import { CloudflareStepResolverDeployService } from '../../step-resolvers/services/cloudflare-step-resolver-deploy.service';
 import {
   changesByField,
   expectMemberFromDashboard,
@@ -23,10 +27,12 @@ import {
 } from './audit-e2e.helpers';
 
 type SavedStep = { _id: string; stepId: string; name: string; type: string; controls: { values: unknown } };
-type SavedWorkflow = { _id: string; steps: SavedStep[] };
+type SavedWorkflow = { _id: string; workflowId: string; steps: SavedStep[] };
 type WorkflowChanges = { name?: string; description?: string; active?: boolean };
 type StepChanges = { controlValues?: Record<string, string> };
 type NewWorkflow = {
+  name?: string;
+  workflowId?: string;
   description?: string;
   steps?: Array<{ name: string; type: StepTypeEnum; controlValues: Record<string, string> }>;
   tags?: string[];
@@ -77,6 +83,13 @@ describe('Audit log: workflows #novu-v2', () => {
         ...changes,
       })
       .expect(200);
+  }
+
+  /** The actions of a workflow's history, newest first, as View history reads it: by the workflow's identifier. */
+  async function workflowHistory(identifier: string): Promise<string[]> {
+    const { body } = await session().testAgent.get(`/v2/audit-logs?resourceId=${identifier}`).expect(200);
+
+    return (body as IAuditEventsPage).data.map((event) => event.action);
   }
 
   it('records a workflow created in the dashboard once', async () => {
@@ -492,28 +505,152 @@ describe('Audit log: workflows #novu-v2', () => {
 
     const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_PREFERENCES_UPDATED);
     expectMemberFromDashboard(event, session());
-    expect(event.resource).to.deep.include({ identifier: 'welcome-email' });
+    expect(event.action).to.equal('workflow.preferences_updated');
+    expect(event.resource).to.deep.include({ type: AuditResourceTypeEnum.WORKFLOW, identifier: 'welcome-email' });
     expect(event.changes.length).to.be.greaterThan(0);
+    expect(await workflowHistory('welcome-email')).to.deep.equal([
+      AuditActionEnum.WORKFLOW_PREFERENCES_UPDATED,
+      AuditActionEnum.WORKFLOW_CREATED,
+    ]);
   });
 
-  it('records disconnecting a step resolver, named by its step', async () => {
+  it("records disconnecting a step resolver on the step's workflow, naming the step", async () => {
     const saved = await createWorkflow({
       steps: [{ name: 'Email Step', type: StepTypeEnum.EMAIL, controlValues: { subject: 'Hi', body: 'Hello' } }],
     });
-    const stepInternalId = saved.steps[0]._id;
+    const step = saved.steps[0];
     await new MessageTemplateRepository().update(
-      { _id: stepInternalId, _environmentId: session().environment._id },
-      { $set: { stepResolverHash: 'abc123' } }
+      { _id: step._id, _environmentId: session().environment._id },
+      { $set: { stepResolverHash: 'abc12-def34' } }
     );
 
     await session()
-      .testAgent.delete(`/v2/step-resolvers/${stepInternalId}/disconnect`)
+      .testAgent.delete(`/v2/step-resolvers/${step._id}/disconnect`)
       .send({ stepType: StepTypeEnum.EMAIL })
       .expect(200);
 
-    const event = await expectOneAuditEvent(session(), AuditActionEnum.STEP_RESOLVER_DISCONNECTED);
-    expect(event.resource).to.deep.include({ type: AuditResourceTypeEnum.STEP_RESOLVER, id: stepInternalId });
-    expect(event.details).to.deep.include({ workflow: 'welcome-email' });
+    const event = await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_STEP_RESOLVER_DISCONNECTED);
+    expectMemberFromDashboard(event, session());
+    expect(event.resource).to.deep.include({
+      type: AuditResourceTypeEnum.WORKFLOW,
+      id: saved._id,
+      identifier: 'welcome-email',
+      name: 'Welcome email',
+    });
+    expect(event.details).to.deep.equal({
+      stepResolverHash: 'abc12-def34',
+      steps: [{ id: step._id, stepId: step.stepId, name: 'Email Step' }],
+    });
+    expect(await workflowHistory('welcome-email')).to.deep.equal([
+      AuditActionEnum.WORKFLOW_STEP_RESOLVER_DISCONNECTED,
+      AuditActionEnum.WORKFLOW_CREATED,
+    ]);
+  });
+
+  describe('a step resolver deploy', () => {
+    let sandbox: sinon.SinonSandbox;
+    const savedFlag = process.env.IS_STEP_RESOLVER_ENABLED;
+
+    beforeEach(() => {
+      process.env.IS_STEP_RESOLVER_ENABLED = 'true';
+      sandbox = sinon.createSandbox();
+      sandbox.stub(CloudflareStepResolverDeployService.prototype, 'deploy').resolves();
+    });
+
+    afterEach(() => {
+      sandbox.restore();
+
+      if (savedFlag === undefined) {
+        delete process.env.IS_STEP_RESOLVER_ENABLED;
+      } else {
+        process.env.IS_STEP_RESOLVER_ENABLED = savedFlag;
+      }
+    });
+
+    function emailStep(name: string) {
+      return { name, type: StepTypeEnum.EMAIL, controlValues: { subject: 'Hi', body: 'Hello' } };
+    }
+
+    /** A deploy as the CLI sends it: one bundle, and a manifest of the steps that run it. */
+    function deploy(steps: Array<{ workflow: SavedWorkflow; step: SavedStep }>) {
+      const manifest = steps.map(({ workflow, step }) => ({
+        workflowId: workflow.workflowId,
+        stepId: step.stepId,
+        stepType: step.type,
+      }));
+
+      return session()
+        .testAgent.post('/v2/step-resolvers/deploy')
+        .attach('bundle', Buffer.from('export default { fetch: () => new Response("ok") }'), {
+          filename: 'worker.mjs',
+          contentType: 'application/javascript+module',
+        })
+        .field('manifest', JSON.stringify({ steps: manifest }))
+        .expect(201);
+    }
+
+    it('records one event on each workflow it reached, with its steps and those the plan skipped', async () => {
+      const welcome = await createWorkflow({ steps: [emailStep('Email Step'), emailStep('Reminder Email')] });
+      const shipped = await createWorkflow({
+        name: 'Order shipped',
+        workflowId: 'order-shipped',
+        steps: [emailStep('Shipped Email')],
+      });
+      const reset = await createWorkflow({
+        name: 'Password reset',
+        workflowId: 'password-reset',
+        steps: [emailStep('Reset Email')],
+      });
+      // The plan has room for two more code steps: the third and fourth in the manifest are skipped.
+      sandbox.stub(ResourceValidatorService.prototype, 'getStepResolversAvailableSlots').resolves(2);
+
+      const { body } = await deploy([
+        { workflow: welcome, step: welcome.steps[0] },
+        { workflow: shipped, step: shipped.steps[0] },
+        { workflow: welcome, step: welcome.steps[1] },
+        { workflow: reset, step: reset.steps[0] },
+      ]);
+      const hash = body.data.stepResolverHash;
+      const detailOf = (step: SavedStep) => ({ id: step._id, stepId: step.stepId, name: step.name });
+
+      const events = await findAuditEvents(session(), AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED);
+      const byWorkflow = new Map(events.map((event) => [event.resource.identifier, event]));
+
+      expect(events).to.have.length(3);
+      expect(byWorkflow.get('welcome-email')?.resource).to.deep.include({
+        type: AuditResourceTypeEnum.WORKFLOW,
+        id: welcome._id,
+        name: 'Welcome email',
+      });
+      expect(byWorkflow.get('welcome-email')?.details).to.deep.equal({
+        stepResolverHash: hash,
+        steps: [detailOf(welcome.steps[0])],
+        skipped: [detailOf(welcome.steps[1])],
+      });
+      expect(byWorkflow.get('order-shipped')?.details).to.deep.equal({
+        stepResolverHash: hash,
+        steps: [detailOf(shipped.steps[0])],
+      });
+      // Every step of this one was skipped: its event shows the deploy reached it, and deployed nothing.
+      expect(byWorkflow.get('password-reset')?.details).to.deep.equal({
+        stepResolverHash: hash,
+        steps: [],
+        skipped: [detailOf(reset.steps[0])],
+      });
+      expectMemberFromDashboard(events[0], session());
+
+      for (const identifier of ['welcome-email', 'order-shipped', 'password-reset']) {
+        expect(await workflowHistory(identifier), identifier).to.deep.equal([
+          AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED,
+          AuditActionEnum.WORKFLOW_CREATED,
+        ]);
+      }
+
+      const { body: page } = await session().testAgent.get('/v2/audit-logs?actions=workflow.*&limit=100').expect(200);
+      expect((page as IAuditEventsPage).data.map((listed) => listed.id)).to.include.members(
+        events.map((event) => String(event._id))
+      );
+    });
   });
 
   it('records nothing while audit logs are off', async () => {

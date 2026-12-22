@@ -14,6 +14,8 @@ import {
   PinoLogger,
   ResourceValidatorService,
   reconcileStepResolverControlValues,
+  workflowResource,
+  workflowStepDetail,
 } from '@novu/application-generic';
 import {
   ClientSession,
@@ -24,9 +26,9 @@ import {
 } from '@novu/dal';
 import {
   AuditActionEnum,
-  AuditResourceTypeEnum,
   ControlValuesLevelEnum,
   FeatureFlagsKeysEnum,
+  type IAuditEventResource,
   StepTypeEnum,
   UNLIMITED_VALUE,
 } from '@novu/shared';
@@ -44,7 +46,10 @@ const STEP_RESOLVER_HASH_LENGTH = 10;
 interface ResolvedManifestStep {
   workflowId: string;
   workflowInternalId: string;
+  /** The step's workflow, as the audit log names it. */
+  auditWorkflow: IAuditEventResource;
   stepId: string;
+  stepName: string;
   stepInternalId: string;
   stepType: StepTypeEnum;
   controlSchema: Record<string, unknown>;
@@ -52,7 +57,13 @@ interface ResolvedManifestStep {
   existingControlValues: ControlValuesEntity | null;
 }
 
-/** A deploy lists at most this many steps in the audit log. */
+type StepDetail = ReturnType<typeof workflowStepDetail>;
+
+function stepDetailOf(step: ResolvedManifestStep): StepDetail {
+  return workflowStepDetail({ _id: step.stepInternalId, stepId: step.stepId, name: step.stepName });
+}
+
+/** A deploy's event lists at most this many of its workflow's steps, and as many skipped ones. */
 const MAX_LISTED_STEPS = 100;
 
 @Injectable()
@@ -149,23 +160,7 @@ export class DeployStepResolverUsecase {
     });
 
     // Recorded once the steps run the new resolver, so the step issues below can't hide the deploy by failing.
-    await this.auditLogService.record(command.user.organizationId, () => {
-      const steps = stepsToProcess.map((step) => `${step.workflowId}/${step.stepId}`);
-
-      return {
-        action: AuditActionEnum.STEP_RESOLVER_DEPLOYED,
-        environmentId: command.user.environmentId,
-        resource: {
-          type: AuditResourceTypeEnum.STEP_RESOLVER,
-          id: stepResolverHash,
-          name: steps.length > 1 ? `${steps[0]} and ${steps.length - 1} more` : (steps[0] ?? stepResolverHash),
-        },
-        details: {
-          steps: steps.slice(0, MAX_LISTED_STEPS),
-          ...(skippedSteps.length ? { skipped: skippedSteps.map((step) => `${step.workflowId}/${step.stepId}`) } : {}),
-        },
-      };
-    });
+    await this.recordDeploy(command, stepResolverHash, stepsToProcess, skippedNewSteps);
 
     await this.recalculateAndPersistStepIssues(command, stepsToProcess);
 
@@ -184,6 +179,52 @@ export class DeployStepResolverUsecase {
       skippedSteps,
       deployedAt: new Date().toISOString(),
     };
+  }
+
+  /**
+   * One event for each workflow the deploy reached, on the workflow: its steps that run the resolver now, and any the
+   * plan's limit skipped, so a workflow whose steps were all skipped still shows the deploy that tried.
+   */
+  private async recordDeploy(
+    command: DeployStepResolverCommand,
+    stepResolverHash: string,
+    deployedSteps: ResolvedManifestStep[],
+    skippedSteps: ResolvedManifestStep[]
+  ): Promise<void> {
+    const audit = await this.auditLogService.forOrganization(command.user.organizationId);
+
+    if (!audit.isRecording) {
+      return;
+    }
+
+    const workflows = new Map<string, { resource: IAuditEventResource; steps: StepDetail[]; skipped: StepDetail[] }>();
+    const entryOf = (step: ResolvedManifestStep) => {
+      const entry = workflows.get(step.workflowInternalId) ?? { resource: step.auditWorkflow, steps: [], skipped: [] };
+      workflows.set(step.workflowInternalId, entry);
+
+      return entry;
+    };
+
+    for (const step of deployedSteps) {
+      entryOf(step).steps.push(stepDetailOf(step));
+    }
+
+    for (const step of skippedSteps) {
+      entryOf(step).skipped.push(stepDetailOf(step));
+    }
+
+    for (const { resource, steps, skipped } of workflows.values()) {
+      await audit.record({
+        action: AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED,
+        environmentId: command.user.environmentId,
+        resource,
+        details: {
+          stepResolverHash,
+          steps: steps.slice(0, MAX_LISTED_STEPS),
+          ...(skipped.length ? { skipped: skipped.slice(0, MAX_LISTED_STEPS) } : {}),
+        },
+      });
+    }
   }
 
   private async resolveManifestSteps(
@@ -248,7 +289,13 @@ export class DeployStepResolverUsecase {
       partialSteps.push({
         workflowId: manifestStep.workflowId,
         workflowInternalId: String(workflow._id),
+        auditWorkflow: workflowResource({
+          _id: String(workflow._id),
+          name: workflow.name,
+          triggers: workflow.triggers,
+        }),
         stepId: manifestStep.stepId,
+        stepName: step.name || step.template?.name || manifestStep.stepId,
         stepInternalId: String(step._templateId),
         stepType: actualStepType,
         controlSchema: getStepResolverControlSchema(manifestStep.controlSchema),

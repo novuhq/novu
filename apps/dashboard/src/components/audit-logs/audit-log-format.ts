@@ -112,7 +112,6 @@ const RESOURCE_TYPE_LABELS: Record<AuditResourceTypeEnum, string> = {
   [AuditResourceTypeEnum.API_KEY]: 'API key',
   [AuditResourceTypeEnum.CLI_LOGIN]: 'CLI login',
   [AuditResourceTypeEnum.WORKFLOW]: 'Workflow',
-  [AuditResourceTypeEnum.STEP_RESOLVER]: 'Step resolver',
   [AuditResourceTypeEnum.LAYOUT]: 'Layout',
   [AuditResourceTypeEnum.TRANSLATION_GROUP]: 'Translation group',
   [AuditResourceTypeEnum.TRANSLATION]: 'Translation',
@@ -388,7 +387,8 @@ const DETAIL_LABELS: Record<string, string> = {
   hasLogo: 'Logo',
   steps: 'Steps',
   skipped: 'Skipped',
-  workflow: 'Workflow',
+  // A step resolver's hash, which the CLI shows as its version after a deploy.
+  stepResolverHash: 'Version',
   failed: 'Failed',
   layouts: 'Layouts',
   locales: 'Locales',
@@ -655,18 +655,25 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
     verb: 'updated the preferences of',
     object: name,
   }),
-  [AuditActionEnum.STEP_RESOLVER_DEPLOYED]: (_event, name) => ({
-    verb: 'deployed the step resolver for',
-    object: name,
-  }),
-  [AuditActionEnum.STEP_RESOLVER_DISCONNECTED]: (event, name) => {
-    const workflow = detailText(event, 'workflow');
+  // Names the steps that run the resolver now; when the plan's limit skipped every step of the workflow, it only tried.
+  [AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED]: (event, name) => {
+    const steps = namesIn(event, 'steps');
+    const skipped = namesIn(event, 'skipped');
 
-    return {
-      verb: 'disconnected the step resolver from',
-      object: name,
-      ...(workflow ? { suffix: `in ${workflow}` } : {}),
-    };
+    if (steps.length > 0) {
+      return { verb: 'deployed the step resolver for', object: stepsLabel(steps), suffix: 'in', resourceName: name };
+    }
+
+    return skipped.length > 0
+      ? { verb: 'tried to deploy the step resolver for', object: stepsLabel(skipped), suffix: 'in', resourceName: name }
+      : { verb: 'deployed the step resolver for', object: name };
+  },
+  [AuditActionEnum.WORKFLOW_STEP_RESOLVER_DISCONNECTED]: (event, name) => {
+    const [step] = namesIn(event, 'steps');
+
+    return step
+      ? { verb: 'disconnected the step resolver from', object: step, suffix: 'in', resourceName: name }
+      : { verb: 'disconnected the step resolver from', object: name };
   },
   [AuditActionEnum.LAYOUT_DEFAULT_SET]: (_event, name) => ({
     verb: 'set',
@@ -805,7 +812,7 @@ function agentPartSentence(
 
 /** The projects a link or an unlink names: "linked the Vercel project acme-web", or "unlinked 2 Vercel projects". */
 function vercelProjectsSentence(event: SentenceEvent, verb: string, key: string): AuditEventSentence {
-  const projects = projectNamesIn(event, key);
+  const projects = namesIn(event, key);
 
   if (projects.length === 1) {
     return { verb: `${verb} the Vercel project`, object: projects[0] };
@@ -816,11 +823,16 @@ function vercelProjectsSentence(event: SentenceEvent, verb: string, key: string)
     : { verb: `${verb} Vercel projects` };
 }
 
-/** The projects a detail lists, by name, else by id. */
-function projectNamesIn(event: SentenceEvent, key: string): string[] {
-  const projects = event.details?.[key];
+/** What a detail lists, such as the projects of a Vercel link or the steps of a deploy: by name, else by id. */
+function namesIn(event: SentenceEvent, key: string): string[] {
+  const listed = event.details?.[key];
 
-  return Array.isArray(projects) ? projects.map(inlineDetail) : [];
+  return Array.isArray(listed) ? listed.map(inlineDetail) : [];
+}
+
+/** Steps as a sentence names them: one by its name, more by how many, such as "3 steps". */
+function stepsLabel(steps: string[]): string {
+  return steps.length === 1 ? steps[0] : `${steps.length} steps`;
 }
 
 /**

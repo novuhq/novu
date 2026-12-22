@@ -22,6 +22,13 @@ function resource(type: AuditResourceTypeEnum, name: string, id = `${type}-1`): 
   return { type, id, name };
 }
 
+/** A workflow's step as a step resolver event lists it. */
+function step(name: string) {
+  const stepId = name.toLowerCase().replace(/ /g, '-');
+
+  return { id: `${stepId}-1`, stepId, name };
+}
+
 function event(action: AuditActionEnum, patch: Partial<IAuditEvent> = {}): IAuditEvent {
   return {
     id: 'evt-1',
@@ -140,17 +147,35 @@ const SENTENCES: Array<[AuditActionEnum, Partial<IAuditEvent>, string]> = [
   ],
   [AuditActionEnum.WORKFLOW_PREFERENCES_UPDATED, {}, 'Sophia Williams updated the preferences of Welcome'],
   [
-    AuditActionEnum.STEP_RESOLVER_DEPLOYED,
-    {
-      resource: resource(AuditResourceTypeEnum.STEP_RESOLVER, 'welcome-email and 2 more'),
-      source: AuditSourceEnum.CLI,
-    },
-    'Sophia Williams via CLI deployed the step resolver for welcome-email and 2 more',
+    AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED,
+    { details: { stepResolverHash: 'k3j4h-2nm4p', steps: [step('Email step')] }, source: AuditSourceEnum.CLI },
+    'Sophia Williams via CLI deployed the step resolver for Email step in Welcome',
   ],
   [
-    AuditActionEnum.STEP_RESOLVER_DISCONNECTED,
-    { resource: resource(AuditResourceTypeEnum.STEP_RESOLVER, 'Email step'), details: { workflow: 'welcome' } },
-    'Sophia Williams disconnected the step resolver from Email step in welcome',
+    AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED,
+    {
+      details: {
+        stepResolverHash: 'k3j4h-2nm4p',
+        steps: [step('Email step'), step('SMS step'), step('Push step')],
+        skipped: [step('Chat step')],
+      },
+      source: AuditSourceEnum.CLI,
+    },
+    'Sophia Williams via CLI deployed the step resolver for 3 steps in Welcome',
+  ],
+  // The plan's limit skipped every step of this workflow.
+  [
+    AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED,
+    {
+      details: { stepResolverHash: 'k3j4h-2nm4p', steps: [], skipped: [step('Email step'), step('SMS step')] },
+      source: AuditSourceEnum.CLI,
+    },
+    'Sophia Williams via CLI tried to deploy the step resolver for 2 steps in Welcome',
+  ],
+  [
+    AuditActionEnum.WORKFLOW_STEP_RESOLVER_DISCONNECTED,
+    { details: { stepResolverHash: 'k3j4h-2nm4p', steps: [step('Email step')] } },
+    'Sophia Williams disconnected the step resolver from Email step in Welcome',
   ],
   [
     AuditActionEnum.LAYOUT_CREATED,

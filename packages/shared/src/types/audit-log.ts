@@ -33,9 +33,14 @@ export enum AuditActionEnum {
   WORKFLOW_DUPLICATED = 'workflow.duplicated',
   WORKFLOW_STATUS_CHANGED = 'workflow.status_changed',
   WORKFLOW_PUBLISHED = 'workflow.published',
-  WORKFLOW_PREFERENCES_UPDATED = 'workflow_preferences.updated',
-  STEP_RESOLVER_DEPLOYED = 'step_resolver.deployed',
-  STEP_RESOLVER_DISCONNECTED = 'step_resolver.disconnected',
+  WORKFLOW_PREFERENCES_UPDATED = 'workflow.preferences_updated',
+  /**
+   * A deploy put a step resolver on some of the workflow's steps: one event for each workflow it reached. `details`
+   * hold the resolver's hash, the workflow's steps that run it now and any the plan's limit skipped.
+   */
+  WORKFLOW_STEP_RESOLVER_DEPLOYED = 'workflow.step_resolver_deployed',
+  /** One of the workflow's steps stopped running its step resolver; `details` hold the step and the resolver's hash. */
+  WORKFLOW_STEP_RESOLVER_DISCONNECTED = 'workflow.step_resolver_disconnected',
 
   LAYOUT_CREATED = 'layout.created',
   LAYOUT_UPDATED = 'layout.updated',
@@ -167,8 +172,8 @@ export const AUDIT_ACTION_GROUPS: Record<AuditActionGroupEnum, AuditActionEnum[]
     AuditActionEnum.WORKFLOW_STATUS_CHANGED,
     AuditActionEnum.WORKFLOW_PUBLISHED,
     AuditActionEnum.WORKFLOW_PREFERENCES_UPDATED,
-    AuditActionEnum.STEP_RESOLVER_DEPLOYED,
-    AuditActionEnum.STEP_RESOLVER_DISCONNECTED,
+    AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED,
+    AuditActionEnum.WORKFLOW_STEP_RESOLVER_DISCONNECTED,
   ],
   [AuditActionGroupEnum.LAYOUTS]: [
     AuditActionEnum.LAYOUT_CREATED,
@@ -325,7 +330,6 @@ export enum AuditResourceTypeEnum {
   API_KEY = 'api_key',
   CLI_LOGIN = 'cli_login',
   WORKFLOW = 'workflow',
-  STEP_RESOLVER = 'step_resolver',
   LAYOUT = 'layout',
   TRANSLATION_GROUP = 'translation_group',
   TRANSLATION = 'translation',

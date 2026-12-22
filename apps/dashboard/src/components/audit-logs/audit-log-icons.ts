@@ -3,7 +3,6 @@ import type { IconType } from 'react-icons';
 import {
   RiBracesLine,
   RiBuilding2Line,
-  RiCodeSSlashLine,
   RiGlobalLine,
   RiKey2Line,
   RiLayout5Line,
@@ -24,7 +23,6 @@ const RESOURCE_ICONS: Partial<Record<AuditResourceTypeEnum, IconType>> = {
   [AuditResourceTypeEnum.API_KEY]: RiKey2Line,
   [AuditResourceTypeEnum.CLI_LOGIN]: RiTerminalLine,
   [AuditResourceTypeEnum.WORKFLOW]: RiRouteFill,
-  [AuditResourceTypeEnum.STEP_RESOLVER]: RiCodeSSlashLine,
   [AuditResourceTypeEnum.LAYOUT]: RiLayout5Line,
   [AuditResourceTypeEnum.TRANSLATION_GROUP]: RiTranslate2,
   [AuditResourceTypeEnum.TRANSLATION]: RiTranslate2,
