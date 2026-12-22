@@ -45,6 +45,24 @@ export type AgentSetupStepProgress = {
 
 export type AgentSetupWorkflow = { workflowId: string; name: string };
 
+/** The app whose Inbox connected: who the first notification goes to. */
+export type AgentSetupInbox = {
+  /** The subscriber id the app gave `<Inbox />`, or the newest subscriber when Novu did not record it. */
+  subscriberId?: string;
+  /** The origin of the app, for example `http://localhost:3000`. Absent when Novu did not record it. */
+  origin?: string;
+};
+
+/** The first notification that reached the Inbox. */
+export type AgentSetupFirstNotification = {
+  /** The trigger identifier of the workflow that sent it. */
+  workflowId?: string;
+  subject?: string;
+  body?: string;
+  /** ISO time. */
+  deliveredAt: string;
+};
+
 export type AgentSetupProgress = {
   steps: AgentSetupStepProgress[];
   /** The first step that is not completed. Absent when the setup is complete. */
@@ -53,4 +71,8 @@ export type AgentSetupProgress = {
   workflows: AgentSetupWorkflow[];
   /** ISO time of the last thing the agent did: its last report or its newest workflow. */
   lastActivityAt?: string;
+  /** Absent until the user's app loads the Inbox. */
+  inbox?: AgentSetupInbox;
+  /** Absent until a notification reaches the Inbox. */
+  firstNotification?: AgentSetupFirstNotification;
 };

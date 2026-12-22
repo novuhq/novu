@@ -299,6 +299,12 @@ export class Session {
         {
           $set: {
             connected: true,
+            // Who connected and from where: the agent setup sends the first notification to this subscriber.
+            firstConnection: {
+              subscriberId: subscriberEntity.subscriberId,
+              _subscriberId: subscriberEntity._id,
+              ...(command.origin ? { origin: command.origin } : {}),
+            },
           },
         }
       );

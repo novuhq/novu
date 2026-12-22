@@ -2,6 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   AGENT_REPORTED_SETUP_STEPS,
   AGENT_SETUP_NOTE_MAX_LENGTH,
+  type AgentSetupFirstNotification,
+  type AgentSetupInbox,
   type AgentSetupProgress,
   AgentSetupStepEnum,
   type AgentSetupStepProgress,
@@ -44,6 +46,28 @@ export class AgentSetupWorkflowDto implements AgentSetupWorkflow {
   name: string;
 }
 
+export class AgentSetupInboxDto implements AgentSetupInbox {
+  @ApiPropertyOptional({ type: String, description: 'The subscriber the first notification goes to.' })
+  subscriberId?: string;
+
+  @ApiPropertyOptional({ type: String, description: 'The origin of the app that loaded the Inbox.' })
+  origin?: string;
+}
+
+export class AgentSetupFirstNotificationDto implements AgentSetupFirstNotification {
+  @ApiPropertyOptional({ type: String })
+  workflowId?: string;
+
+  @ApiPropertyOptional({ type: String })
+  subject?: string;
+
+  @ApiPropertyOptional({ type: String })
+  body?: string;
+
+  @ApiProperty({ type: String })
+  deliveredAt: string;
+}
+
 export class AgentSetupProgressResponseDto implements AgentSetupProgress {
   @ApiProperty({ type: [AgentSetupStepProgressDto] })
   steps: AgentSetupStepProgressDto[];
@@ -56,4 +80,10 @@ export class AgentSetupProgressResponseDto implements AgentSetupProgress {
 
   @ApiPropertyOptional({ type: String })
   lastActivityAt?: string;
+
+  @ApiPropertyOptional({ type: AgentSetupInboxDto })
+  inbox?: AgentSetupInboxDto;
+
+  @ApiPropertyOptional({ type: AgentSetupFirstNotificationDto })
+  firstNotification?: AgentSetupFirstNotificationDto;
 }

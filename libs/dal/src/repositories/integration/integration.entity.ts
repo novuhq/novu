@@ -70,6 +70,18 @@ export class IntegrationEntity {
 
   connected?: boolean;
 
+  /**
+   * In-App only: the app session that set `connected`. Saved once, with `connected`, so the agent setup knows which
+   * subscriber the user's own app shows and where that app runs.
+   */
+  firstConnection?: {
+    /** The subscriber id the app gave `<Inbox />`. */
+    subscriberId: string;
+    _subscriberId: string;
+    /** The origin of the app, for example `http://localhost:3000`. */
+    origin?: string;
+  };
+
   /** Set by "Verify integration" when the provider rejects the saved credentials; removed once they pass or change. */
   verificationError?: IIntegrationVerificationError;
 
