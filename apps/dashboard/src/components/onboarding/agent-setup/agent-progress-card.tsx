@@ -5,7 +5,7 @@ import type { AgentSetupWorkflowPreview } from '@/hooks/use-agent-setup-progress
 import { STEP_TYPE_LABELS } from '@/utils/constants';
 import { cn } from '@/utils/ui';
 import type { AgentProgressRow, AgentProgressRowStatus } from './agent-progress';
-import { CopyPromptButton, DocsLink } from './agent-prompt-card';
+import { CopyPromptButton, DocsLink, OpenInAgentButton } from './agent-prompt-card';
 
 const ASSETS = '/images/onboarding/agent-setup';
 const FOCUS_RING = 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#18181b]';
@@ -32,6 +32,10 @@ function RowStatus({ status }: { status: AgentProgressRowStatus }) {
         className="size-4 shrink-0 animate-spin [animation-duration:3s] motion-reduce:animate-none"
       />
     );
+  }
+
+  if (status === 'stalled') {
+    return <img src={`${ASSETS}/pause.svg`} alt="Paused" className="size-4 shrink-0" />;
   }
 
   return (
@@ -125,12 +129,20 @@ function ProgressRow({ row, workflows }: { row: AgentProgressRow; workflows: Age
       <span
         className={cn(
           'min-w-0 truncate text-[13px] font-medium leading-[1.1]',
-          row.status === 'pending' ? 'text-[#99a0ae]' : 'text-[#52525b]'
+          row.hint && 'shrink-0',
+          row.status === 'pending' && 'text-[#99a0ae]',
+          row.status === 'stalled' && 'text-[#18181b]',
+          (row.status === 'completed' || row.status === 'current') && 'text-[#52525b]'
         )}
       >
         {row.title}
       </span>
-      <span className="h-px min-w-0 flex-1" />
+      {row.hint ? (
+        // The hint takes the free space of the line, so the row keeps its height.
+        <span className="min-w-0 flex-1 truncate text-[13px] leading-[1.1] text-[#99a0ae]">{row.hint}</span>
+      ) : (
+        <span className="h-px min-w-0 flex-1" />
+      )}
       {/* The time keeps its place when it is absent, so the row does not move when it comes. */}
       <span className="font-code min-w-7 whitespace-nowrap text-right text-[11px] leading-4 text-[#99a0ae]">
         {row.elapsed}
@@ -177,13 +189,18 @@ function ProgressRow({ row, workflows }: { row: AgentProgressRow; workflows: Age
   );
 }
 
-/** What the agent has done so far: its four steps and the workflows it created. */
+/**
+ * What the agent has done so far: its four steps and the workflows it created. When the agent has stalled, the
+ * footer offers the prompt again, as the prompt card does. The footer keeps its height, so the card does not move.
+ */
 export function AgentProgressCard({
   rows,
   workflows,
+  isStalled = false,
 }: {
   rows: AgentProgressRow[];
   workflows: AgentSetupWorkflowPreview[];
+  isStalled?: boolean;
 }) {
   return (
     <div className="flex w-full flex-col rounded-xl border border-[#f2f5f8] bg-[#fbfbfb] px-1 pt-1">
@@ -197,7 +214,14 @@ export function AgentProgressCard({
       </ol>
       <div className="flex h-10 w-full items-center justify-between px-px">
         <DocsLink />
-        <CopyPromptButton variant="stroke" />
+        {isStalled ? (
+          <div className="flex items-center gap-1.5">
+            <OpenInAgentButton />
+            <CopyPromptButton />
+          </div>
+        ) : (
+          <CopyPromptButton variant="stroke" />
+        )}
       </div>
     </div>
   );
