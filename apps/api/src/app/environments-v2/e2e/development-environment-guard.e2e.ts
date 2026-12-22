@@ -64,6 +64,27 @@ describe('Writes outside Development by auth scheme #novu-v2', () => {
     await session.testAgent.delete('/v1/agents/direct').expect(403);
   });
 
+  it('ignores a user sent in the body, which would point a Development request at Production', async () => {
+    await publishWorkflow('spoofed');
+
+    await session.testAgent
+      .patch('/v2/workflows/spoofed')
+      .send({
+        name: 'Renamed',
+        user: { _id: session.user._id, organizationId: session.organization._id, environmentId: prodEnv._id },
+      })
+      .expect(200);
+
+    const { body: inDevelopment } = await session.testAgent.get('/v2/workflows/spoofed').expect(200);
+    await session.switchToProdEnvironment();
+    const { body: inProduction } = await session.testAgent.get('/v2/workflows/spoofed').expect(200);
+
+    expect({ development: inDevelopment.data.name, production: inProduction.data.name }).to.deep.equal({
+      development: 'Renamed',
+      production: 'Guarded workflow',
+    });
+  });
+
   it('lets a member pause and enable a workflow in Production', async () => {
     await publishWorkflow('paused');
     await session.switchToProdEnvironment();
