@@ -25,6 +25,7 @@ import {
   ParseSlugIdPipe,
   PreviewCommand,
   PreviewUsecase,
+  RequireDevelopmentEnvironment,
   RequirePermissions,
   ResourceValidatorService,
   StepResponseDto,
@@ -100,6 +101,7 @@ export class WorkflowController {
   ) {}
 
   @Post('')
+  @RequireDevelopmentEnvironment()
   @OAuthAccessible()
   @ApiOperation({
     summary: 'Create a workflow',
@@ -154,6 +156,7 @@ export class WorkflowController {
   }
 
   @Put(':workflowId')
+  @RequireDevelopmentEnvironment()
   @OAuthAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
@@ -247,6 +250,7 @@ export class WorkflowController {
   }
 
   @Delete(':workflowId')
+  @RequireDevelopmentEnvironment()
   @OAuthAccessible()
   @ExternalApiAccessible()
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -299,6 +303,7 @@ export class WorkflowController {
   }
 
   @Post(':workflowId/duplicate')
+  @RequireDevelopmentEnvironment()
   @ApiOperation({
     summary: 'Duplicate a workflow',
     description:
@@ -396,6 +401,7 @@ export class WorkflowController {
   }
 
   @Patch('/:workflowId')
+  @RequireDevelopmentEnvironment({ editableFields: ['active'] })
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Update a workflow',

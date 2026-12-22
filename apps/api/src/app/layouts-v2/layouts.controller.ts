@@ -20,6 +20,7 @@ import {
   LayoutResponseDto,
   ParseSlugEnvironmentIdPipe,
   ParseSlugIdPipe,
+  RequireDevelopmentEnvironment,
   RequirePermissions,
   UpdateLayoutDto,
   UserSession,
@@ -63,6 +64,7 @@ export class LayoutsController {
   ) {}
 
   @Post('')
+  @RequireDevelopmentEnvironment()
   @ApiOperation({
     summary: 'Create a layout',
     description: 'Creates a new layout in the Novu Cloud environment',
@@ -94,6 +96,7 @@ export class LayoutsController {
   }
 
   @Put(':layoutId')
+  @RequireDevelopmentEnvironment()
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Update a layout',
@@ -143,6 +146,7 @@ export class LayoutsController {
   }
 
   @Delete(':layoutId')
+  @RequireDevelopmentEnvironment()
   @ExternalApiAccessible()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
@@ -166,6 +170,7 @@ export class LayoutsController {
   }
 
   @Post(':layoutId/duplicate')
+  @RequireDevelopmentEnvironment()
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Duplicate a layout',
