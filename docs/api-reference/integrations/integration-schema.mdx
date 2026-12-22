@@ -33,7 +33,7 @@ Each integration has a set of credentials that are used to authenticate with the
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `apiKey` | `string` |  |
+| `apiKey` | `string` | API key of the provider, for example Brevo or SendGrid. |
 | `user` | `string` |  |
 | `secretKey` | `string` |  |
 | `domain` | `string` |  |
@@ -45,8 +45,8 @@ Each integration has a set of credentials that are used to authenticate with the
 | `accountSid` | `string` |  |
 | `messageProfileId` | `string` |  |
 | `token` | `string` |  |
-| `from` | `string` |  |
-| `senderName` | `string` |  |
+| `from` | `string` | Sender address or phone number. |
+| `senderName` | `string` | Sender display name for email providers. |
 | `projectName` | `string` |  |
 | `applicationId` | `string` |  |
 | `clientId` | `string` |  |
@@ -56,14 +56,14 @@ Each integration has a set of credentials that are used to authenticate with the
 | `baseUrl` | `string` |  |
 | `webhookUrl` | `string` |  |
 | `redirectUrl` | `string` |  |
-| `hmac` | `boolean` |  |
-| `serviceAccount` | `string` |  |
+| `hmac` | `boolean` | In-app only. Requires a valid subscriber hash to open an Inbox session. See [In-app and the hmac credential](#in-app-and-the-hmac-credential). |
+| `serviceAccount` | `string` | FCM only. The full service account JSON, serialized as a string. |
 | `ipPoolName` | `string` |  |
 | `apiKeyRequestHeader` | `string` |  |
 | `secretKeyRequestHeader` | `string` |  |
 | `idPath` | `string` |  |
 | `datePath` | `string` |  |
-| `apiToken` | `string` |  |
+| `apiToken` | `string` | API token of the provider, for example the Telegram bot token. |
 | `authenticateByToken` | `boolean` |  |
 | `authenticationTokenKey` | `string` |  |
 | `instanceId` | `string` |  |
@@ -79,6 +79,127 @@ Each integration has a set of credentials that are used to authenticate with the
 | `senderId` | `string` |  |
 | `tenantId` | `string` |  |
 | `appIOBaseUrl` | `string` |  |
+
+### Create an integration
+
+Send `POST /v1/integrations` with the provider, its channel, and the credentials that provider needs:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `providerId` | `string` | Yes | Provider identifier, such as `telegram`, `fcm`, or `sendinblue`. |
+| `channel` | `string` | Yes, for delivery providers | Channel of the provider. See [ChannelTypeEnum](#channeltypeenum). |
+| `credentials` | `CredentialsDto` | Depends on the provider | Only the fields that the provider uses. |
+| `name` | `string` | No | Display name. Defaults to the provider name. |
+| `identifier` | `string` | No | Unique identifier. Generated from the name when omitted. |
+| `active` | `boolean` | No | Set it to `true` to send through the integration. |
+| `check` | `boolean` | No | When `true`, Novu checks the credentials with the provider before saving. |
+
+The credential field depends on the provider:
+
+| Provider | `providerId` | `channel` | Credentials |
+| --- | --- | --- | --- |
+| [Telegram](/platform/integrations/chat/telegram) | `telegram` | `chat` | `apiToken`: the bot token from BotFather |
+| [Firebase Cloud Messaging](/platform/integrations/push/fcm) | `fcm` | `push` | `serviceAccount`: the service account JSON as a string |
+| [Brevo, formerly Sendinblue](/platform/integrations/email/brevo) | `sendinblue` | `email` | `apiKey`, `from`, and `senderName` |
+
+<Tabs>
+  <Tab title="Telegram">
+```bash
+curl -X POST 'https://api.novu.co/v1/integrations' \
+  -H 'Authorization: ApiKey <NOVU_SECRET_KEY>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "providerId": "telegram",
+    "channel": "chat",
+    "name": "Telegram",
+    "active": true,
+    "credentials": {
+      "apiToken": "<TELEGRAM_BOT_TOKEN>"
+    }
+  }'
+```
+  </Tab>
+  <Tab title="FCM">
+```bash
+curl -X POST 'https://api.novu.co/v1/integrations' \
+  -H 'Authorization: ApiKey <NOVU_SECRET_KEY>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "providerId": "fcm",
+    "channel": "push",
+    "name": "Firebase Cloud Messaging",
+    "active": true,
+    "credentials": {
+      "serviceAccount": "{\"type\":\"service_account\",\"project_id\":\"my-project\",\"private_key\":\"<PRIVATE_KEY>\",\"client_email\":\"<CLIENT_EMAIL>\"}"
+    }
+  }'
+```
+  </Tab>
+  <Tab title="Brevo (Sendinblue)">
+```bash
+curl -X POST 'https://api.novu.co/v1/integrations' \
+  -H 'Authorization: ApiKey <NOVU_SECRET_KEY>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "providerId": "sendinblue",
+    "channel": "email",
+    "name": "Brevo",
+    "active": true,
+    "credentials": {
+      "apiKey": "<BREVO_API_KEY>",
+      "from": "notifications@example.com",
+      "senderName": "Acme"
+    }
+  }'
+```
+  </Tab>
+  <Tab title="Node.js">
+```ts
+import { readFileSync } from 'node:fs';
+import { Novu } from '@novu/api';
+
+const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
+
+await novu.integrations.create({
+  providerId: 'fcm',
+  channel: 'push',
+  name: 'Firebase Cloud Messaging',
+  active: true,
+  credentials: {
+    // Pass the file content as a string, not as an object.
+    serviceAccount: readFileSync('./service-account.json', 'utf8'),
+  },
+});
+```
+  </Tab>
+</Tabs>
+
+#### In-app and the hmac credential
+
+The in-app integration uses `providerId: "novu"` and `channel: "in_app"`. It doesn't call an external provider, so it has no API key. Its `hmac` credential is a boolean that turns on identity checks for the Inbox. It isn't a secret or a hash.
+
+| `credentials.hmac` | What happens when the Inbox opens a session with a subscriber ID |
+| --- | --- |
+| `false` or not set | Novu accepts the subscriber ID without proof. |
+| `true` | Novu rejects the session unless `subscriberHash` is the HMAC SHA-256 of the subscriber ID, signed with your environment's secret key. If the session passes `context`, it also needs a valid `contextHash`. |
+
+Each environment can have only one in-app integration, and creating a second one returns `400`. To turn the check on for the existing integration, find its `_id` with [List all integrations](/api-reference/integrations/list-all-integrations), then update it:
+
+```bash
+curl -X PUT 'https://api.novu.co/v1/integrations/<INTEGRATION_ID>' \
+  -H 'Authorization: ApiKey <NOVU_SECRET_KEY>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "active": true,
+    "credentials": { "hmac": true }
+  }'
+```
+
+<Warning>
+  Send `subscriberHash` from your application before you set `hmac` to `true`. Otherwise, existing Inbox sessions that use only a subscriber ID stop working.
+</Warning>
+
+HMAC is deprecated. For new applications, use [subscriber tokens](/platform/sdks/authenticate-subscribers) instead.
 
 ### ChannelTypeEnum
 

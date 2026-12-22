@@ -274,7 +274,7 @@ You can add device tokens for a subscriber using the [Update provider credential
 This method is useful when you manage device registration outside of your workflow triggers, for example, after a user logs in.
 
 <Note>
-  The update credentials endpoint sets the `deviceTokens` array to the value you send for the target provider (and `integrationIdentifier` when specified). To preserve existing tokens when registering a new one, first fetch the subscriber, then send the merged list. The same pattern applies to removing a single token, see [Remove a specific token](#remove-a-specific-token).
+  The update credentials endpoint (`PUT`) replaces the `deviceTokens` array for the target provider (and `integrationIdentifier` when specified). To add a token and keep the existing ones, use `PATCH` instead. See [Replace or append tokens](#replace-or-append-tokens). To remove a single token, see [Remove a specific token](#remove-a-specific-token).
 </Note>
 
 <Tabs>
@@ -412,6 +412,72 @@ curl -L -X PUT 'https://api.novu.co/v1/subscribers/<SUBSCRIBER_ID>/credentials' 
 ```
   </Tab>
 </Tabs>
+
+### Replace or append tokens
+
+Two endpoints write credentials for one subscriber. They take the same body and differ in what happens to the tokens already stored:
+
+| Endpoint | Node.js SDK | Existing `deviceTokens` |
+| --- | --- | --- |
+| [`PUT /v1/subscribers/{subscriberId}/credentials`](/api-reference/subscribers/update-provider-credentials) | `novu.subscribers.credentials.update` | Replaced by the array you send. |
+| [`PATCH /v1/subscribers/{subscriberId}/credentials`](/api-reference/subscribers/upsert-provider-credentials) | `novu.subscribers.credentials.append` | Kept. New tokens are added and duplicates are dropped. |
+
+An empty array clears the stored tokens with either endpoint.
+
+```bash
+curl -X PATCH 'https://api.novu.co/v1/subscribers/<SUBSCRIBER_ID>/credentials' \
+  -H 'Authorization: ApiKey <NOVU_SECRET_KEY>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "providerId": "fcm",
+    "credentials": { "deviceTokens": ["new-device-token"] },
+    "integrationIdentifier": "fcm-MnGLxp8uy"
+  }'
+```
+
+`integrationIdentifier` is optional. Without it, Novu uses the most recently created active integration of that provider. The subscriber and the integration must already exist.
+
+### Update tokens for many subscribers
+
+Novu Cloud and self-hosted Novu have no bulk endpoint for credentials. Call the credentials endpoint once per subscriber, and limit how many requests run at the same time:
+
+```ts
+import { Novu } from '@novu/api';
+import { ChatOrPushProviderEnum } from '@novu/api/models/components';
+
+const novu = new Novu({
+  secretKey: process.env.NOVU_SECRET_KEY,
+  // Self-hosted only: the URL of your own API.
+  serverURL: 'http://<your-docker-host>:3000',
+});
+
+const updates = [
+  { subscriberId: 'user-123', deviceTokens: ['token-a'] },
+  { subscriberId: 'user-456', deviceTokens: ['token-b', 'token-c'] },
+];
+const batchSize = 10;
+
+for (let i = 0; i < updates.length; i += batchSize) {
+  await Promise.all(
+    updates.slice(i, i + batchSize).map(({ subscriberId, deviceTokens }) =>
+      novu.subscribers.credentials.append(
+        { providerId: ChatOrPushProviderEnum.Fcm, credentials: { deviceTokens } },
+        subscriberId
+      )
+    )
+  );
+}
+```
+
+<Warning>
+  Don't use [Bulk create subscribers](/api-reference/subscribers/bulk-create-subscribers) to update tokens. For a subscriber that already exists, its `channels` field replaces the whole stored list, including credentials for other providers, and Novu doesn't resolve `integrationIdentifier` for it.
+</Warning>
+
+#### Multi-tenant deployments
+
+Credentials belong to a subscriber and an integration within one environment. They have no tenant field, so tenants don't change how these endpoints work.
+
+If tenants use different push apps, create one integration per tenant, pass its `integrationIdentifier` when you save tokens, and route with [integration conditions](/platform/integrations/integration-conditions#chat-and-push) based on a [tenant context](/platform/concepts/tenants).
 
 ### Add device tokens for specific integrations
 
