@@ -24,6 +24,8 @@ const REPO_ROOT = path.resolve(API_ROOT, '../..');
 const API_SOURCE_DIR = path.join(API_ROOT, 'src');
 /** The Enterprise packages (`.source`), present in Enterprise checkouts only. */
 const ENTERPRISE_DIR = path.join(REPO_ROOT, '.source');
+/** Where pnpm installs each Enterprise package, with its dependencies. */
+const ENTERPRISE_PACKAGES_DIR = path.join(REPO_ROOT, 'enterprise/packages');
 /** Where the built `@novu/application-generic` declares the redactors it exports. */
 const APPLICATION_GENERIC_BUILD_DIR = path.join(REPO_ROOT, 'libs/application-generic/build');
 /** The engine's declarations, which every program that marks or redacts a route reads. */
@@ -130,9 +132,11 @@ export function scanControllers(controllerFiles: string[], extraFiles: string[] 
 
   const { config } = ts.readConfigFile(path.join(API_ROOT, 'tsconfig.json'), ts.sys.readFile);
   const { options } = ts.parseJsonConfigFileContent({ ...config, include: [] }, ts.sys, API_ROOT);
+  const compilerOptions = { ...options, noEmit: true };
   const program = ts.createProgram({
     rootNames: [...controllerFiles, ...extraFiles],
-    options: { ...options, noEmit: true },
+    options: compilerOptions,
+    host: createEnterpriseAwareHost(compilerOptions),
   });
   assertEngineDeclarationsRead(program);
 
@@ -190,6 +194,31 @@ export function getNoCustomerDataReason(scan: ControllerScan, route: ControllerR
   const type = argument && scan.checker.getTypeAtLocation(argument);
 
   return type?.isStringLiteral() ? type.value.trim() : '';
+}
+
+/**
+ * A compiler host that resolves an import from `.source/<package>/…` that doesn't resolve where it is from
+ * `enterprise/packages/<package>/`, where pnpm installs that package's dependencies. `pnpm symlink:submodules` links
+ * them into `.source` too, but not every checkout runs it (CI's API jobs don't), and an unresolved type would read as a
+ * dependency the reach walk can't follow.
+ */
+function createEnterpriseAwareHost(options: ts.CompilerOptions): ts.CompilerHost {
+  const host = ts.createCompilerHost(options);
+  const resolve = (name: string, containingFile: string, reference?: ts.ResolvedProjectReference) =>
+    ts.resolveModuleName(name, containingFile, options, host, undefined, reference);
+
+  host.resolveModuleNameLiterals = (literals, containingFile, reference) =>
+    literals.map((literal) => {
+      const resolved = resolve(literal.text, containingFile, reference);
+      const relativeToSource = path.relative(ENTERPRISE_DIR, containingFile);
+      if (resolved.resolvedModule || relativeToSource.startsWith('..')) {
+        return resolved;
+      }
+
+      return resolve(literal.text, path.join(ENTERPRISE_PACKAGES_DIR, relativeToSource), reference);
+    });
+
+  return host;
 }
 
 /**
