@@ -3,10 +3,7 @@ import { LocalizationResourceEnum } from '@novu/dal';
 import { ApiServiceLevelEnum, StepTypeEnum, WorkflowCreationSourceEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
-import {
-  expectSdkExceptionGeneric,
-  initNovuClassSdkInternalAuth,
-} from '../../../shared/helpers/e2e/sdk/e2e-sdk.helper';
+import { initNovuClassSdkInternalAuth } from '../../../shared/helpers/e2e/sdk/e2e-sdk.helper';
 
 describe('Create/update translation - /v2/translations (POST) #novu-v2', async () => {
   let session: UserSession;
@@ -106,15 +103,14 @@ describe('Create/update translation - /v2/translations (POST) #novu-v2', async (
   });
 
   it('should validate locale format', async () => {
-    const { error } = await expectSdkExceptionGeneric(() =>
-      novuClient.translations.create({
+    await session.testAgent
+      .post('/v2/translations')
+      .send({
         resourceId: workflowId,
         resourceType: LocalizationResourceEnum.WORKFLOW,
         locale: '123',
         content: { key: 'value' },
       })
-    );
-
-    expect(error?.statusCode).to.equal(422);
+      .expect(422);
   });
 });
