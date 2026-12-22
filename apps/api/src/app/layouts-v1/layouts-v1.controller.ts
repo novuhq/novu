@@ -15,6 +15,7 @@ import { ApiExcludeController, ApiOperation, ApiParam, ApiTags } from '@nestjs/s
 import {
   GetLayoutCommandV0,
   GetLayoutUseCaseV0,
+  NoCustomerData,
   OtelSpan,
   PinoLogger,
   RequireApiKeyOutsideDevelopment,
@@ -75,6 +76,7 @@ export class LayoutsControllerV1 {
   }
 
   @Post('')
+  @NoCustomerData('the new layout id')
   @RequireApiKeyOutsideDevelopment()
   @ExternalApiAccessible()
   @ApiResponse(CreateLayoutResponseDto, 201)
@@ -109,6 +111,7 @@ export class LayoutsControllerV1 {
   }
 
   @Get()
+  @NoCustomerData('layout definitions the team wrote')
   @ExternalApiAccessible()
   @ApiOkResponse({
     description: 'The list of layouts that match the criteria of the query params are successfully returned.',
@@ -159,6 +162,7 @@ export class LayoutsControllerV1 {
   }
 
   @Get('/:layoutId')
+  @NoCustomerData('a layout definition the team wrote')
   @ExternalApiAccessible()
   @ApiResponse(GetLayoutResponseDto)
   @ApiNotFoundResponse({
@@ -180,6 +184,7 @@ export class LayoutsControllerV1 {
   }
 
   @Delete('/:layoutId')
+  @NoCustomerData('no body')
   @RequireApiKeyOutsideDevelopment()
   @ExternalApiAccessible()
   @ApiNoContentResponse({
@@ -207,6 +212,7 @@ export class LayoutsControllerV1 {
   }
 
   @Patch('/:layoutId')
+  @NoCustomerData('the updated layout definition')
   @RequireApiKeyOutsideDevelopment()
   @ExternalApiAccessible()
   @ApiResponse(UpdateLayoutResponseDto)
@@ -252,6 +258,7 @@ export class LayoutsControllerV1 {
   }
 
   @Post('/:layoutId/default')
+  @NoCustomerData('no body')
   @RequireApiKeyOutsideDevelopment()
   @ExternalApiAccessible()
   @ApiNoContentResponse({

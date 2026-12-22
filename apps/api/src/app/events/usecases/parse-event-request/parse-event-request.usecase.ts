@@ -256,7 +256,15 @@ export class ParseEventRequest {
   }): Promise<void> {
     if (!requestId) {
       this.logger.warn(
-        { command, eventType, transactionId, status, message, rawData },
+        {
+          identifier: command.identifier,
+          eventType,
+          transactionId,
+          status,
+          message,
+          organizationId: command.organizationId,
+          environmentId: command.environmentId,
+        },
         'Request trace skipped, no request ID found'
       );
 
@@ -393,7 +401,14 @@ export class ParseEventRequest {
 
       if (invalidRecipients.length > 0 && isDryRun) {
         this.logger.warn(
-          `[Dry run] Invalid recipients: ${invalidRecipients.map((recipient) => JSON.stringify(recipient)).join(', ')}`
+          {
+            identifier: command.identifier,
+            transactionId,
+            invalidRecipientsCount: invalidRecipients.length,
+            organizationId: command.organizationId,
+            environmentId: command.environmentId,
+          },
+          '[Dry run] Invalid recipients'
         );
       }
 
@@ -435,7 +450,13 @@ export class ParseEventRequest {
     if (!command.skipQueueInsertion) {
       await this.workflowQueueService.add({ name: transactionId, data: jobData, groupId: command.organizationId });
       this.logger.debug(
-        { ...command, transactionId, discoveredWorkflowId: discoveredWorkflow?.workflowId },
+        {
+          identifier: command.identifier,
+          transactionId,
+          discoveredWorkflowId: discoveredWorkflow?.workflowId,
+          organizationId: command.organizationId,
+          environmentId: command.environmentId,
+        },
         'Event dispatched to [Workflow] Queue'
       );
     }

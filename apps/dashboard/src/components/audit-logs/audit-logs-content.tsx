@@ -1,5 +1,5 @@
 import type { IAuditEventSummary, IAuditEventsPage } from '@novu/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { RiWebhookLine } from 'react-icons/ri';
 import { useNavigate } from 'react-router-dom';
 import type { AuditEventsQuery } from '@/api/audit-logs';
@@ -10,7 +10,7 @@ import { showToast } from '@/components/primitives/sonner-helpers';
 import { IS_CLOUD } from '@/config';
 import { useAuth } from '@/context/auth/hooks';
 import { useEnvironment } from '@/context/environment/hooks';
-import { useAuditLogsGate } from '@/hooks/use-audit-logs-gate';
+import { useAuditLogsGate, useAuditLogsPlanRefusal } from '@/hooks/use-audit-logs-gate';
 import {
   AUDIT_LOG_PAGE_SIZES,
   type AuditLogFilters,
@@ -71,7 +71,8 @@ type AuditLogsContentProps = { contentHeight?: string };
  */
 export function AuditLogsContent({ contentHeight = 'h-[calc(100vh-170px)]' }: AuditLogsContentProps) {
   const { currentOrganization } = useAuth();
-  const gate = useAuditLogsGate();
+  const planRefusal = useAuditLogsPlanRefusal();
+  const gate = useAuditLogsGate({ isRefusedByPlan: planRefusal.isRefused });
 
   if (gate.state === 'community') {
     return <AuditLogsUpgrade edition="community" />;
@@ -98,7 +99,7 @@ export function AuditLogsContent({ contentHeight = 'h-[calc(100vh-170px)]' }: Au
     );
   }
 
-  return <AuditLogList contentHeight={contentHeight} />;
+  return <AuditLogList contentHeight={contentHeight} onRefusedByPlan={planRefusal.refuse} />;
 }
 
 /** What the API is asked for: the URL's filters, with the typed ones settled and the time range fixed. */
@@ -258,7 +259,7 @@ function useSelectedAuditEvent(events: IAuditEventSummary[], selectedEventId: st
   };
 }
 
-function AuditLogList({ contentHeight }: { contentHeight: string }) {
+function AuditLogList({ contentHeight, onRefusedByPlan }: { contentHeight: string; onRefusedByPlan: () => void }) {
   const { currentOrganization } = useAuth();
   const { environments = [] } = useEnvironment();
   const urlState = useAuditLogsUrlState();
@@ -301,14 +302,23 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
   const steps = useDrawerSteps({ events, selectedIndex: selected.selectedIndex, cursors, query, urlState });
 
   useRemovedFromLinkNote(urlState.removedFromLink);
+
+  // The plan changed while the tab was open. The tab reads it again and, in place of the list, shows what audit logs
+  // offer, as a reload would; before the next paint, so the list doesn't blink.
+  useLayoutEffect(() => {
+    if (state === 'upgrade') {
+      onRefusedByPlan();
+    }
+  }, [state, onRefusedByPlan]);
+
   const rangePhrase = timeRangePhraseOf(shownFilters);
   const isLongestRange = shownFilters.dateRange === LONGEST_AUDIT_LOG_DATE_RANGE;
 
-  // Access ended while the tab was open, such as the plan or the role changing: shown as the tab shows it on a reload.
   if (state === 'upgrade') {
-    return <AuditLogsUpgrade edition="cloud" />;
+    return null;
   }
 
+  // Access ended while the tab was open, such as the role changing: shown as the tab shows it on a reload.
   if (state === 'no-access') {
     return (
       <div className={cn('flex flex-col p-2.5', contentHeight)}>

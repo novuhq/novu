@@ -8,6 +8,8 @@ import {
   findRedactorFiles,
   getDecoratorName,
   getDecoratorNames,
+  isExempt,
+  isMarked as isRouteMarked,
   type ScanViolation,
   scanControllers,
   toRepoPath,
@@ -55,7 +57,7 @@ function checkSearchFields(
   const violations = new Map<string, ScanViolation>();
 
   for (const route of scan.routes) {
-    if (exemptControllers[toRepoPath(route.file)]) {
+    if (isExempt(route, exemptControllers)) {
       continue;
     }
 
@@ -77,7 +79,7 @@ function checkSearchFields(
         const field = describeField(property);
 
         if (isMarked(property)) {
-          if (!route.decorators.includes('SensitiveResource')) {
+          if (!isRouteMarked(route)) {
             violations.set(`${route.label}:${field}`, { route: route.label, problem: SEARCH_WITHOUT_MARKER(field) });
           }
         } else if (SEARCH_FIELD_NAMES.has(property.getName()) && !safeFields[field] && !violations.has(field)) {

@@ -1,6 +1,6 @@
 import { Controller, Delete, Get, HttpCode, HttpStatus, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions, SensitiveResource } from '@novu/application-generic';
+import { NoCustomerData, RequirePermissions, SensitiveResource } from '@novu/application-generic';
 import { PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../auth/framework/external-api.decorator';
@@ -71,6 +71,7 @@ export class MessagesController {
   }
 
   @Delete('/:messageId')
+  @NoCustomerData('an acknowledgement')
   @ExternalApiAccessible()
   @ApiResponse(DeleteMessageResponseDto)
   @ApiOperation({
@@ -94,6 +95,7 @@ export class MessagesController {
   }
 
   @Delete('/transaction/:transactionId')
+  @NoCustomerData('no body')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ExternalApiAccessible()
   @ApiNoContentResponse()

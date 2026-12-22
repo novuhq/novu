@@ -1,5 +1,6 @@
 import { Body, Controller, HttpCode, HttpStatus, Param, Post, Req } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { Request } from 'express';
 
 import { ProcessIntegrationTelegramWebhookCommand } from './process-integration-telegram-webhook/process-integration-telegram-webhook.command';
@@ -15,6 +16,7 @@ export class IntegrationTelegramWebhookController {
   constructor(private readonly processIntegrationTelegramWebhook: ProcessIntegrationTelegramWebhook) {}
 
   @Post('/:integrationIdentifier/:environmentId/webhook')
+  @NoCustomerData('an empty object')
   @HttpCode(HttpStatus.OK)
   async handleInboundWebhook(
     @Param('integrationIdentifier') integrationIdentifier: string,

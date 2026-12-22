@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiExcludeController } from '@nestjs/swagger';
-import { SubscriberTokensRequirement } from '@novu/application-generic';
+import { NoCustomerData, SubscriberTokensRequirement } from '@novu/application-generic';
 import { SubscriberSession } from '../shared/framework/user.decorator';
 import {
   UpdateSubscriberOnlineStateRequestDto,
@@ -21,6 +21,7 @@ export class InternalController {
   ) {}
 
   @Get('/subscriber-tokens-requirement')
+  @NoCustomerData('whether subscriber tokens are required')
   @UseGuards(AuthGuard(SUBSCRIBER_JWT_STATELESS_STRATEGY))
   async getSubscriberTokensRequirement(
     @SubscriberSession() subscriberSession: StatelessSubscriberSession
@@ -35,6 +36,7 @@ export class InternalController {
   }
 
   @Post('/subscriber-online-state')
+  @NoCustomerData('an acknowledgement')
   // Stateless guard: called on every socket connect/disconnect, so it must not load the subscriber
   @UseGuards(SubscriberPresenceAuthGuard)
   @HttpCode(HttpStatus.OK)

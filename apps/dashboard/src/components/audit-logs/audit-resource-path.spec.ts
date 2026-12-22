@@ -60,8 +60,6 @@ describe('audit resource path', () => {
     const kinds = [
       AuditResourceTypeEnum.API_KEY,
       AuditResourceTypeEnum.WEBHOOK_ENDPOINT,
-      AuditResourceTypeEnum.AGENT_INTEGRATION,
-      AuditResourceTypeEnum.AGENT_MCP_SERVER,
       AuditResourceTypeEnum.ENVIRONMENT,
       AuditResourceTypeEnum.MEMBER,
     ];

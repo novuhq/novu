@@ -17,7 +17,7 @@ import {
 } from '@novu/shared';
 import axios, { AxiosError } from 'axios';
 import { humanRelayProfile } from '../../../agents/human-relay/human-relay-identity';
-import { agentIntegrationResource } from '../../../agents/shared/util/agent-audit';
+import { agentIntegrationDetails, agentResource } from '../../../agents/shared/util/agent-audit';
 import { AgentInboxFeaturesService } from '../../../human/services/agent-inbox-features.service';
 import { agentPictureOrDefaultUrl, type MascotLook } from '../../../human/services/agent-picture-url';
 import { integrationAuditView, integrationResource, integrationSecretFields } from '../../utils/integration-audit';
@@ -120,8 +120,8 @@ export class SlackQuickSetup {
         await this.auditLogService.record(command.organizationId, () => ({
           action: AuditActionEnum.AGENT_INTEGRATION_ADDED,
           environmentId: command.environmentId,
-          resource: agentIntegrationResource(link, integration),
-          details: { agent: agent?.name || agent?.identifier || agentId, providerId: integration.providerId },
+          resource: agentResource({ _id: agentId, identifier: agent?.identifier, name: agent?.name }),
+          details: agentIntegrationDetails(integration),
         }));
       }
     }

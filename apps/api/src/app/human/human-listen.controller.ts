@@ -12,7 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
-import { RequirePermissions, SensitiveResource } from '@novu/application-generic';
+import { NoCustomerData, RequirePermissions, SensitiveResource } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../auth/framework/external-api.decorator';
@@ -73,6 +73,7 @@ export class HumanListenController {
 
   /** Takes the lease, renews it, or with `takeOver` takes it from the computer that holds it. */
   @Post('/lease')
+  @NoCustomerData('the listening lease and when to renew it')
   @HttpCode(HttpStatus.OK)
   @KeylessAccessible()
   @ExternalApiAccessible()
@@ -99,6 +100,7 @@ export class HumanListenController {
 
   /** Where the agent is listening now, if anywhere, and whether it is paused. */
   @Get('/lease')
+  @NoCustomerData('where the agent is listening, whether it is paused, and its look')
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_READ)
@@ -118,6 +120,7 @@ export class HumanListenController {
 
   /** Lets go of the lease (`agentinbox listen stop`), also while the agent is paused. */
   @Post('/lease/release')
+  @NoCustomerData('whether the lease was released')
   @HttpCode(HttpStatus.OK)
   @KeylessAccessible()
   @ExternalApiAccessible()
@@ -170,6 +173,7 @@ export class HumanListenController {
 
   /** Shows in the chat that a reply is coming, while the started host works on a message there. Asked again every few seconds. */
   @Post('/typing')
+  @NoCustomerData('whether typing is shown')
   @HttpCode(HttpStatus.OK)
   @KeylessAccessible()
   @ExternalApiAccessible()

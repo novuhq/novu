@@ -1,5 +1,6 @@
 import { BadRequestException, Controller, Get, HttpStatus, NotFoundException, Param, Query, Res } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum } from '@novu/shared';
 import { Response } from 'express';
 
@@ -35,6 +36,7 @@ export class AgentsMcpOAuthController {
   ) {}
 
   @Get('/oauth/callback')
+  @NoCustomerData('a static connection result page')
   @ApiOperation({
     summary: 'MCP OAuth callback (Novu-managed mode)',
     description:
@@ -91,6 +93,7 @@ export class AgentsMcpOAuthController {
    * redirect is sent so the browser does not wait on DB writes or Slack API calls.
    */
   @Get('/provider-managed/redirect')
+  @NoCustomerData('a redirect to the provider’s vault, or a static error page')
   @ApiOperation({
     summary: 'Provider-managed MCP connect redirect',
     description:
@@ -143,6 +146,7 @@ export class AgentsMcpOAuthController {
    * Resolve a short MCP connect redirect token to the full OAuth authorize URL.
    */
   @Get('/r/:token')
+  @NoCustomerData('a redirect to the oauth authorize url, or a static expired-link page')
   @ApiOperation({
     summary: 'MCP connect short redirect',
     description:

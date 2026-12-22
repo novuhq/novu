@@ -72,7 +72,7 @@ export class AttachmentRehydrator {
      */
     if (!attachment.storagePath) {
       Logger.log(
-        { filename: attachment.filename, attachmentSource: 'inline' },
+        { contentType: attachment.contentType, size: attachment.size, attachmentSource: 'inline' },
         'Attachment source is inline queue payload — skipping S3 rehydration',
         LOG_CONTEXT
       );
@@ -89,7 +89,7 @@ export class AttachmentRehydrator {
 
     try {
       Logger.log(
-        { filename: attachment.filename, storagePath: attachment.storagePath, attachmentSource: 's3' },
+        { contentType: attachment.contentType, size: attachment.size, attachmentSource: 's3' },
         'Attachment source is S3 — rehydrating from storage',
         LOG_CONTEXT
       );
@@ -110,13 +110,13 @@ export class AttachmentRehydrator {
     } catch (err) {
       if (err instanceof NonExistingFileError || (err as { name?: string }).name === 'NonExistingFileError') {
         Logger.warn(
-          { storagePath: attachment.storagePath, filename: attachment.filename },
+          { contentType: attachment.contentType, size: attachment.size },
           'Attachment not found in S3 during rehydration — content will be null',
           LOG_CONTEXT
         );
       } else {
         Logger.error(
-          { err, storagePath: attachment.storagePath, filename: attachment.filename },
+          { err, contentType: attachment.contentType, size: attachment.size },
           'Failed to rehydrate attachment from S3',
           LOG_CONTEXT
         );
