@@ -977,7 +977,10 @@ export class RunJob {
     workflow?: NotificationTemplateEntity,
     notification?: PartialNotificationEntity | null
   ): Promise<void> {
-    this.logger.debug({ nv: { job } }, 'Conditionally updating delivery lifecycle');
+    this.logger.debug(
+      { nv: { jobId: job._id, stepId: job.step?._id, jobType: job.type } },
+      'Conditionally updating delivery lifecycle'
+    );
 
     if (
       job.type === StepTypeEnum.TRIGGER ||

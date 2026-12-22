@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { ArgumentsHost, ExceptionFilter, HttpException, HttpStatus, PayloadTooLargeException } from '@nestjs/common';
 import { InternalServerErrorException } from '@nestjs/common/exceptions/internal-server-error.exception';
 import { HttpArgumentsHost } from '@nestjs/common/interfaces';
-import { CommandValidationException, PinoLogger, RequestLogRepository } from '@novu/application-generic';
+import {
+  CommandValidationException,
+  maskRequestUrl,
+  PinoLogger,
+  RequestLogRepository,
+} from '@novu/application-generic';
 import { UserSessionData } from '@novu/shared';
 import { captureException } from '@sentry/node';
 import { Response } from 'express';
@@ -10,7 +15,7 @@ import { ZodError } from 'zod';
 import { AnalyticsLogsRequest } from './app/shared/framework/analytics-logs.guard';
 import { RequestWithReqId } from './app/shared/middleware/request-id.middleware';
 import { RequestLogSensitiveFields } from './app/shared/services/request-log-sensitive-fields.service';
-import { buildErrorLog, stripQuery } from './app/shared/utils/mappers';
+import { buildErrorLog } from './app/shared/utils/mappers';
 import { ErrorDto, ValidationErrorDto } from './error-dto';
 
 const ERROR_MSG_500 = `Internal server error, contact support and provide them with the errorId`;
@@ -59,7 +64,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
      */
     if (response.headersSent) {
       this.logger.warn(
-        { err: exception, error: errorDto },
+        { err: exception, error: { ...errorDto, path: maskRequestUrl(errorDto.path) } },
         `Exception raised after the response was sent, skipping the error response: statusCode=${statusCode}`
       );
 
@@ -121,6 +126,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
   }
 
   private logError(errorDto: ErrorDto, exception: unknown) {
+    const path = maskRequestUrl(errorDto.path);
+
     this.logger.error(
       {
         /**
@@ -130,16 +137,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
          * @see https://github.com/pinojs/pino/issues/819#issuecomment-611995074
          */
         err: exception,
-        error: errorDto,
+        error: { ...errorDto, path },
       },
       /*
        * The errorId and path go into the message text so a plain-text search for the
        * errorId a customer reports finds this log — nested attributes like
        * `error.errorId` are not reliably indexed for full-text search. The query string
-       * is stripped from the path here because it may contain single-use secrets
-       * (OAuth codes, invite tokens); the full URL is still available on `error.path`.
+       * is stripped from the path because it may contain single-use secrets
+       * (OAuth codes, invite tokens) or a subscriber's details.
        */
-      `Unhandled exception: statusCode=${errorDto.statusCode} path=${stripQuery(errorDto.path)}${errorDto.errorId ? ` errorId=${errorDto.errorId}` : ''}`
+      `Unhandled exception: statusCode=${errorDto.statusCode} path=${path}${errorDto.errorId ? ` errorId=${errorDto.errorId}` : ''}`
     );
   }
 

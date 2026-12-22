@@ -664,7 +664,11 @@ export class SendMessageEmail extends SendMessageBase {
         environment: command.environment,
       });
 
-      Logger.verbose({ command }, 'Email message has been sent', LOG_CONTEXT);
+      Logger.verbose(
+        { jobId: command.jobId, messageId: message._id, providerId: integration.providerId },
+        'Email message has been sent',
+        LOG_CONTEXT
+      );
 
       await this.createExecutionDetails.execute(
         CreateExecutionDetailsCommand.create({
@@ -679,7 +683,11 @@ export class SendMessageEmail extends SendMessageBase {
         })
       );
 
-      Logger.verbose({ command }, 'Execution details of sending an email message have been stored', LOG_CONTEXT);
+      Logger.verbose(
+        { jobId: command.jobId, messageId: message._id },
+        'Execution details of sending an email message have been stored',
+        LOG_CONTEXT
+      );
 
       if (!result?.id) {
         return {

@@ -41,7 +41,7 @@ export class StorageHelperService {
           error instanceof NonExistingFileError ||
           (error instanceof Error && error.name === 'NonExistingFileError')
         ) {
-          Logger.warn(`Attachment is missing from storage at ${attachment.storagePath}, it is sent empty`, LOG_CONTEXT);
+          Logger.warn({ mime: attachment.mime }, 'Attachment is missing from storage, it is sent empty', LOG_CONTEXT);
           attachment.file = null;
         } else {
           throw error;

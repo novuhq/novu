@@ -12,7 +12,7 @@ import { EnvironmentTypeEnum, ResourceOriginEnum } from '@novu/shared';
 import { decryptApiKey } from '../../encryption';
 import { HttpRequestHeaderKeysEnum } from '../../http';
 import { Instrument, InstrumentUsecase } from '../../instrumentation';
-import { PinoLogger } from '../../logging';
+import { getUrlOrigin, PinoLogger } from '../../logging';
 import {
   DEFAULT_RETRIES_LIMIT,
   DEFAULT_TIMEOUT,
@@ -339,6 +339,19 @@ export class ExecuteFrameworkRequest {
     return !statusCode || statusCode >= 500;
   }
 
+  /** The bridge's response body is the workflow's output or error, so only its code is logged. */
+  private logUnknownBridgeRequestError(
+    error: HttpClientError,
+    url: string,
+    body: Record<string, unknown> | undefined,
+    logLevel: 'warn' | 'error'
+  ): void {
+    this.logger[logLevel](
+      { err: error, statusCode: error.statusCode, code: body?.code },
+      `Unknown bridge request error calling \`${getUrlOrigin(url)}\``
+    );
+  }
+
   private handleHttpStatusError(statusCode: number, url: string): Pick<BridgeError, 'code' | 'statusCode' | 'message'> {
     switch (statusCode) {
       case 401:
@@ -507,10 +520,7 @@ export class ExecuteFrameworkRequest {
                 statusCode: HttpStatus.NOT_FOUND,
               };
             } else {
-              this.logger[logLevel](
-                { err: error },
-                `Unknown bridge request error calling \`${url}\`: \`${JSON.stringify(body)}\``
-              );
+              this.logUnknownBridgeRequestError(error, url, body, logLevel);
               bridgeErrorData = {
                 message: BRIDGE_EXECUTION_ERROR.UNKNOWN_BRIDGE_REQUEST_ERROR.message(url),
                 code: BRIDGE_EXECUTION_ERROR.UNKNOWN_BRIDGE_REQUEST_ERROR.code,
@@ -529,17 +539,14 @@ export class ExecuteFrameworkRequest {
             } else if (error.statusCode) {
               bridgeErrorData = this.handleHttpStatusError(error.statusCode, url);
               if (this.shouldLogError(error.statusCode)) {
-                const logMessage =
-                  error.statusCode === 502
-                    ? `Local Bridge endpoint not found for \`${url}\``
-                    : `Unknown bridge request error calling \`${url}\`: \`${JSON.stringify(body)}\``;
-                this.logger[logLevel]({ err: error }, logMessage);
+                if (error.statusCode === 502) {
+                  this.logger[logLevel]({ err: error }, `Local Bridge endpoint not found for \`${getUrlOrigin(url)}\``);
+                } else {
+                  this.logUnknownBridgeRequestError(error, url, body, logLevel);
+                }
               }
             } else {
-              this.logger.error(
-                { err: error },
-                `Unknown bridge request error calling \`${url}\`: \`${JSON.stringify(body)}\``
-              );
+              this.logUnknownBridgeRequestError(error, url, body, logLevel);
               bridgeErrorData = {
                 message: BRIDGE_EXECUTION_ERROR.UNKNOWN_BRIDGE_REQUEST_ERROR.message(url),
                 code: BRIDGE_EXECUTION_ERROR.UNKNOWN_BRIDGE_REQUEST_ERROR.code,
@@ -550,10 +557,7 @@ export class ExecuteFrameworkRequest {
           }
 
           default:
-            this.logger.error(
-              { err: error },
-              `Unknown bridge request error calling \`${url}\`: \`${JSON.stringify(body)}\``
-            );
+            this.logUnknownBridgeRequestError(error, url, body, logLevel);
             bridgeErrorData = {
               message: BRIDGE_EXECUTION_ERROR.UNKNOWN_BRIDGE_REQUEST_ERROR.message(url),
               code: BRIDGE_EXECUTION_ERROR.UNKNOWN_BRIDGE_REQUEST_ERROR.code,
