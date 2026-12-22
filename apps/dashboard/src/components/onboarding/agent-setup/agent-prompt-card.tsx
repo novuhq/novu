@@ -112,7 +112,8 @@ function PromptText() {
   );
 }
 
-function OpenInAgentButton() {
+/** Opens the setup prompt in the user's coding agent, with a menu to choose another agent. */
+export function OpenInAgentButton() {
   const [agent, setAgent] = useState<CodingAgent>(loadLastCodingAgent);
   const [isOpen, setIsOpen] = useState(false);
 

@@ -52,7 +52,7 @@ export class DisableAgentMcpServer {
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       },
-      ['_id', 'runtime', 'managedRuntime']
+      ['_id', 'name', 'runtime', 'managedRuntime']
     );
 
     if (!agent) {
@@ -95,7 +95,7 @@ export class DisableAgentMcpServer {
         action: AuditActionEnum.AGENT_MCP_SERVER_REMOVED,
         environmentId: command.environmentId,
         resource: agentMcpServerResource(enablement, command.mcpId),
-        details: { agent: command.agentIdentifier },
+        details: { agent: agent.name || command.agentIdentifier },
       }));
     }
 

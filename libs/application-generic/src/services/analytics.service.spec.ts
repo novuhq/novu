@@ -64,6 +64,29 @@ describe('AnalyticsService', () => {
     expect(client.track).toHaveBeenCalledWith('Legacy event', { distinct_id: 'user-2' }, expect.any(Function));
   });
 
+  it('filters customer data out of event properties, as the logger does', async () => {
+    const service = await createService();
+
+    service.track('Message seen', 'user-1', {
+      _organization: 'org-1',
+      payload: { otp: '424242' },
+      subscriber: { subscriberId: 'subscriber-1', email: 'jane@acme.test' },
+      note: 'Sent to +15550100',
+    });
+
+    expect(client.track).toHaveBeenCalledWith(
+      'Message seen',
+      {
+        _organization: 'org-1',
+        payload: '[filtered]',
+        subscriber: { subscriberId: 'subscriber-1', email: '[filtered]' },
+        note: 'Sent to [phone]',
+        distinct_id: 'user-1',
+      },
+      expect.any(Function)
+    );
+  });
+
   it('maps user traits to Mixpanel profile properties', async () => {
     const service = await createService();
 

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { DetailEnum, PushFactory } from '@novu/application-generic';
 import {
   ChannelTypeEnum,
@@ -12,11 +13,26 @@ import sinon from 'sinon';
 import { SendMessageChannelCommand } from './send-message-channel.command';
 import {
   isSubscriberError,
+  maskDeviceToken,
   SendMessagePush,
   SUBSCRIBER_ERROR_PATTERNS,
   serializePushProviderError,
 } from './send-message-push.usecase';
 import { SendMessageStatus } from './send-message-type.usecase';
+
+describe('maskDeviceToken', () => {
+  it('masks every occurrence of the device token in a provider error message', () => {
+    const token = 'ExponentPushToken[abc123]';
+
+    expect(maskDeviceToken(`"${token}" is not a registered push notification recipient (${token})`, token)).to.equal(
+      '"[device token]" is not a registered push notification recipient ([device token])'
+    );
+  });
+
+  it('leaves the message as it is without a device token', () => {
+    expect(maskDeviceToken('Unexpected Expo status', undefined)).to.equal('Unexpected Expo status');
+  });
+});
 
 describe('isSubscriberError', () => {
   for (const pattern of SUBSCRIBER_ERROR_PATTERNS) {
@@ -266,6 +282,20 @@ describe('SendMessagePush - provider content overrides', () => {
     expect(result.status).to.equal(SendMessageStatus.SUCCESS);
     sinon.assert.calledOnce(sendStub);
     expect(sendStub.firstCall.args[0].bridgeProviderData).to.deep.equal(persistedFcmOverride);
+  });
+
+  it('logs a failed send without the device token the provider wrote into its error', async () => {
+    sinon
+      .stub(PushFactory.prototype, 'getHandler')
+      .returns({ send: sinon.stub().rejects(new Error('device-token-1 failed for reason: BadDeviceToken')) } as never);
+    const loggerStubs = (['log', 'debug', 'error'] as const).map((method) => sinon.stub(Logger, method));
+    const messageRepository = { ...buildMessageRepository(), updateMessageStatus: sinon.stub().resolves(undefined) };
+
+    await buildUsecase(messageRepository).execute(buildCommand());
+
+    const logged = loggerStubs.flatMap((stub) => stub.getCalls().map((call) => JSON.stringify(call.args))).join('\n');
+    expect(logged).to.contain('[device token] failed for reason: BadDeviceToken');
+    expect(logged).not.to.contain('device-token-1');
   });
 
   it("stores the message's payload and overrides filtered and sends the real values", async () => {

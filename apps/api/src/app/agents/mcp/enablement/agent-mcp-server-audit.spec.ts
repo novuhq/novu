@@ -25,9 +25,10 @@ describe('Agent MCP servers in the audit log', () => {
       })),
     };
     const definitions = { reconcile: sinon.stub().resolves() };
+    const agents = { findOne: sinon.stub().resolves({ _id: 'agent-1', name: 'Audit Agent' }) };
     const { service: auditLogService, reports } = fakeAuditLogService();
     const usecase = new EnableAgentMcpServer(
-      { findOne: sinon.stub().resolves({ _id: 'agent-1' }) } as never,
+      agents as never,
       rows as never,
       definitions as never,
       { track: sinon.stub(), mixpanelTrack: sinon.stub() } as never,
@@ -35,7 +36,7 @@ describe('Agent MCP servers in the audit log', () => {
       auditLogService as never
     );
 
-    return { usecase, definitions, reports };
+    return { usecase, definitions, agents, reports };
   }
 
   function enable(defaultScope?: McpConnectionScopeEnum) {
@@ -56,8 +57,17 @@ describe('Agent MCP servers in the audit log', () => {
     expect(reports[0]).to.deep.include({
       action: AuditActionEnum.AGENT_MCP_SERVER_ADDED,
       resource: { type: AuditResourceTypeEnum.AGENT_MCP_SERVER, id: 'row-1', identifier: 'linear', name: LINEAR_NAME },
-      details: { agent: 'audit-agent' },
+      details: { agent: 'Audit Agent' },
     });
+  });
+
+  it('names the agent by its identifier when it has no name', async () => {
+    const { usecase, agents, reports } = enableHarness(null);
+    agents.findOne.resolves({ _id: 'agent-1' });
+
+    await usecase.execute(enable());
+
+    expect(reports[0]).to.deep.include({ details: { agent: 'audit-agent' } });
   });
 
   it('records it once even when syncing it to the runtime then fails', async () => {
@@ -96,7 +106,7 @@ describe('Agent MCP servers in the audit log', () => {
     const definitions = { reconcile: sinon.stub().resolves() };
     const { service: auditLogService, reports } = fakeAuditLogService();
     const usecase = new DisableAgentMcpServer(
-      { findOne: sinon.stub().resolves({ _id: 'agent-1', runtime: 'self-hosted' }) } as never,
+      { findOne: sinon.stub().resolves({ _id: 'agent-1', name: 'Audit Agent', runtime: 'self-hosted' }) } as never,
       rows as never,
       { delete: sinon.stub().resolves() } as never,
       {} as never,
@@ -121,6 +131,7 @@ describe('Agent MCP servers in the audit log', () => {
     expect(reports[0]).to.deep.include({
       action: AuditActionEnum.AGENT_MCP_SERVER_REMOVED,
       resource: { type: AuditResourceTypeEnum.AGENT_MCP_SERVER, id: 'row-1', identifier: 'linear', name: LINEAR_NAME },
+      details: { agent: 'Audit Agent' },
     });
   });
 

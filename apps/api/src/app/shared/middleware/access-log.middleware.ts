@@ -1,9 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { PinoLogger } from '@novu/application-generic';
-import { ApiAuthSchemeEnum, NONE_AUTH_SCHEME } from '@novu/shared';
+import { CREDENTIAL_PATH, CREDENTIAL_PATH_REPLACEMENT, PinoLogger } from '@novu/application-generic';
 import { normalizeRoutePath } from '../../auth/api-key-revocation/api-key-revocation.policy';
 import { addNewRelicRequestAttributes } from '../../auth/services/passport/newrelic.util';
 import { getApiKeyLast4 } from '../utils/api-key-last4';
+import { getLoggableAuthScheme } from '../utils/auth-scheme';
 import { getClientIp } from '../utils/client-ip';
 import type { WithAccessLogFacts } from './access-log-facts';
 
@@ -24,8 +24,6 @@ type AccessLogRequest = IncomingMessage &
 
 export const ACCESS_LOG_MESSAGE = 'request completed';
 
-const KNOWN_AUTH_SCHEMES: ReadonlySet<string> = new Set([...Object.values(ApiAuthSchemeEnum), NONE_AUTH_SCHEME]);
-const UNKNOWN_AUTH_SCHEME = 'unknown';
 const MAX_HEADER_LENGTH = 256;
 const MAX_PATH_LENGTH = 256;
 /*
@@ -34,13 +32,6 @@ const MAX_PATH_LENGTH = 256;
  * is covered without a change here.
  */
 const SECRET_PARAM_NAME = /token|code|secret|password|signature/i;
-/*
- * The credential routes again, for a request no controller answered, where there is no route to mask by: a GET on the
- * POST-only CLI poll route, or a body the parser rejected. The same pattern as the New Relic obfuscation in the API
- * Dockerfile.
- */
-const CREDENTIAL_PATH = /(\/agents\/mcp\/r\/|\/cli\/device-sessions\/)[^/]+/i;
-const CREDENTIAL_PATH_REPLACEMENT = '$1:secret';
 const MAX_QUERY_LENGTH = 256;
 const FILTERED_VALUE = '[filtered]';
 /*
@@ -245,7 +236,7 @@ export function buildAccessLog(
     sentryTrace: getHeader(req, 'sentry-trace'),
     amznTraceId: getHeader(req, 'x-amzn-trace-id'),
     // The guards keep the first word of the header, which is the whole key when a client leaves out `ApiKey `.
-    authScheme: authScheme && (KNOWN_AUTH_SCHEMES.has(authScheme) ? authScheme : UNKNOWN_AUTH_SCHEME),
+    authScheme: authScheme && getLoggableAuthScheme(authScheme),
     organizationId: user?.organizationId || accessLogFacts?.organizationId,
     environmentId: user?.environmentId || accessLogFacts?.environmentId,
     // On an Inbox session `_id` is a subscriber.
@@ -326,7 +317,11 @@ function getPath(req: AccessLogRequest, route: string | undefined): string | und
     return undefined;
   }
 
-  // nestjs-pino mounts its middleware on the catch-all `/{*path}`, so a request no controller answered has that route.
+  /*
+   * nestjs-pino mounts its middleware on the catch-all `/{*path}`, so a request no controller answered has that route.
+   * There is no route to mask by (a GET on the POST-only CLI poll route, or a body the parser rejected), so the
+   * credential routes are masked by pattern, as the logger masks every request's path.
+   */
   if (route === undefined || route.includes('*')) {
     return path.replace(CREDENTIAL_PATH, CREDENTIAL_PATH_REPLACEMENT).slice(0, MAX_PATH_LENGTH);
   }

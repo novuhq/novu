@@ -2,6 +2,7 @@ import { type AgentSetupProgress, AgentSetupStepEnum } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
 import {
   buildAgentProgressRows,
+  findAgentStalledAt,
   formatElapsed,
   isAgentConnected,
   isAgentInstallComplete,
@@ -131,6 +132,70 @@ describe('agent progress state', () => {
 
     expect(isAgentInstallComplete(progressOf(three))).toBe(false);
     expect(isAgentInstallComplete(progressOf({ ...three, [AgentSetupStepEnum.INBOX_ADDED]: { at: 4 } }))).toBe(true);
+  });
+});
+
+describe('stalled agent', () => {
+  const quietSince = (seconds: number, completed: Parameters<typeof progressOf>[0]): AgentSetupProgress => ({
+    ...progressOf(completed),
+    lastActivityAt: at(seconds),
+  });
+
+  it('is stalled 2 minutes after the last thing the agent did', () => {
+    const progress = quietSince(12, {
+      [AgentSetupStepEnum.SIGNED_IN]: { at: 4 },
+      [AgentSetupStepEnum.EVENTS_FOUND]: { at: 12 },
+    });
+
+    expect(findAgentStalledAt(progress)).toBe(at(132));
+  });
+
+  it('moves ahead with a new report, so progress resumes', () => {
+    const before = quietSince(4, { [AgentSetupStepEnum.SIGNED_IN]: { at: 4 } });
+    const after = quietSince(200, {
+      [AgentSetupStepEnum.SIGNED_IN]: { at: 4 },
+      [AgentSetupStepEnum.EVENTS_FOUND]: { at: 200 },
+    });
+
+    expect(findAgentStalledAt(before)).toBe(at(124));
+    expect(findAgentStalledAt(after)).toBe(at(320));
+  });
+
+  it('never stalls before the agent connects, after its four steps, or without a last activity', () => {
+    const installed = {
+      [AgentSetupStepEnum.SIGNED_IN]: { at: 4 },
+      [AgentSetupStepEnum.EVENTS_FOUND]: { at: 12 },
+      [AgentSetupStepEnum.WORKFLOWS_CREATED]: { at: 26 },
+      [AgentSetupStepEnum.INBOX_ADDED]: { at: 31 },
+    };
+
+    expect(findAgentStalledAt(undefined)).toBeUndefined();
+    expect(findAgentStalledAt(quietSince(0, {}))).toBeUndefined();
+    expect(findAgentStalledAt(quietSince(31, installed))).toBeUndefined();
+    expect(findAgentStalledAt(progressOf({ [AgentSetupStepEnum.SIGNED_IN]: { at: 4 } }))).toBeUndefined();
+  });
+
+  it('puts the stalled row in place of the current one and keeps the other rows as they were', () => {
+    const progress = quietSince(12, {
+      [AgentSetupStepEnum.SIGNED_IN]: { at: 4 },
+      [AgentSetupStepEnum.EVENTS_FOUND]: { at: 12, note: 'comment.mentioned, invite.accepted' },
+    });
+    const live = buildAgentProgressRows(progress, { startedAt: T0 });
+    const stalled = buildAgentProgressRows(progress, { startedAt: T0, stalledAt: findAgentStalledAt(progress) });
+
+    expect(stalled).toHaveLength(live.length);
+    expect(stalled[2]).toEqual({
+      id: AgentSetupStepEnum.WORKFLOWS_CREATED,
+      status: 'stalled',
+      title: 'No update for 2 min',
+      elapsed: '2:12',
+      details: [],
+      hint: 'Check your agent, or copy the prompt again',
+    });
+    expect(buildAgentProgressRows(progress, { stalledAt: at(132), agentLabel: 'Grok Build' })[2].hint).toBe(
+      'Check Grok Build, or copy the prompt again'
+    );
+    expect([stalled[0], stalled[1], stalled[3]]).toEqual([live[0], live[1], live[3]]);
   });
 });
 

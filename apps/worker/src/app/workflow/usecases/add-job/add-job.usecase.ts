@@ -950,14 +950,14 @@ export class AddJob {
           durationMs,
           identifier: `${durationObj.amount}:${durationObj.unit}`,
         };
-      } catch (error) {
-        this.logger.warn(`Invalid ${stepType} duration unit '${durationObj.unit}': ${error.message}`);
+      } catch {
+        this.logger.warn(`Invalid ${stepType} duration unit at '${dynamicKey}' for job ${job._id}`);
 
         return null;
       }
     }
 
-    this.logger.warn(`Dynamic ${stepType} value '${JSON.stringify(value)}' is not a valid format`);
+    this.logger.warn(`Dynamic ${stepType} value at '${dynamicKey}' is not a valid format for job ${job._id}`);
 
     return null;
   }

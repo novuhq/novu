@@ -15,6 +15,7 @@ import { ApiExcludeController, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CreateWorkflowCommandV0,
   CreateWorkflowV0,
+  RequireApiKeyOutsideDevelopment,
   RequirePermissions,
   UpdateWorkflowCommandV0,
   UpdateWorkflowV0,
@@ -93,6 +94,7 @@ export class NotificationTemplateController {
   }
 
   @Put('/:templateId')
+  @RequireApiKeyOutsideDevelopment()
   @ApiResponse(WorkflowResponse)
   @ApiOperation({
     summary: 'Update Notification template',
@@ -130,6 +132,7 @@ export class NotificationTemplateController {
   }
 
   @Delete('/:templateId')
+  @RequireApiKeyOutsideDevelopment()
   @UseGuards(RootEnvironmentGuard)
   @ApiOkResponse({
     type: DataBooleanDto,
@@ -177,6 +180,7 @@ export class NotificationTemplateController {
   }
 
   @Post('')
+  @RequireApiKeyOutsideDevelopment()
   @ApiResponse(WorkflowResponse, 201)
   @ApiOperation({
     summary: 'Create Notification template',
