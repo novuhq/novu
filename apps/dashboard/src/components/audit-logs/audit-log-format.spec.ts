@@ -46,6 +46,15 @@ describe('audit log format', () => {
     expect(auditActionGroupOf(AuditActionEnum.CLI_LOGIN_APPROVED)).toBe('API keys and CLI');
   });
 
+  it("reads a workflow's preferences and step resolvers as workflow events, under Workflows", () => {
+    expect(formatAuditAction(AuditActionEnum.WORKFLOW_PREFERENCES_UPDATED)).toBe('Workflow preferences updated');
+    expect(formatAuditAction(AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED)).toBe('Workflow step resolver deployed');
+    expect(formatAuditAction(AuditActionEnum.WORKFLOW_STEP_RESOLVER_DISCONNECTED)).toBe(
+      'Workflow step resolver disconnected'
+    );
+    expect(auditActionGroupOf(AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED)).toBe('Workflows');
+  });
+
   it('names a secret key by its last characters, and actors with no person by what they are', () => {
     expect(formatAuditActorName({ type: AuditActorTypeEnum.SECRET_KEY, id: 'hash', keyLast4: 'a1b2' })).toBe(
       'Secret key …a1b2'
@@ -228,6 +237,7 @@ describe('audit log format', () => {
     expect(formatAuditDetailLabel('replacedKeys')).toBe('Replaced keys');
     expect(formatAuditDetailLabel('publishedCount')).toBe('Published items');
     expect(formatAuditDetailLabel('moreCount')).toBe('Not listed');
+    expect(formatAuditDetailLabel('stepResolverHash')).toBe('Version');
     expect(formatAuditDetailLabel('endpointUrl')).toBe('Endpoint URL');
     expect(formatAuditDetailLabel('mcpServer')).toBe('MCP server');
     expect(formatAuditDetailLabel('integration')).toBe('Integration');
@@ -262,6 +272,12 @@ describe('audit log format', () => {
     expect(formatAuditDetailValue('linkedProjects', [{ id: 'prj_1', name: 'acme-web' }, { id: 'prj_2' }])).toEqual([
       'acme-web, prj_2',
     ]);
+    expect(
+      formatAuditDetailValue('steps', [
+        { id: 'step-1', stepId: 'email-step', name: 'Email step' },
+        { id: 'step-2', stepId: 'sms-step', name: 'SMS step' },
+      ])
+    ).toEqual(['Email step, SMS step']);
     expect(formatAuditDetailValue('skipped', [])).toEqual(['—']);
     expect(formatAuditDetailValue('nested', { a: { b: 1 } })).toEqual(['A: B: 1']);
   });

@@ -1,10 +1,11 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ControlValuesRepository, MessageTemplateRepository, NotificationTemplateRepository } from '@novu/dal';
-import { AuditActionEnum, AuditResourceTypeEnum, ControlValuesLevelEnum } from '@novu/shared';
+import { AuditActionEnum, ControlValuesLevelEnum } from '@novu/shared';
 import { InstrumentUsecase } from '../../instrumentation';
 import { AuditLogService } from '../../services/audit-log/audit-log.service';
 import { isStepResolverSupportedType } from '../../utils/digest';
 import { stepTypeToControlSchema } from '../../utils/step-type-to-control.mapper';
+import { workflowResource, workflowStepDetail } from '../workflow/workflow-audit';
 import { DisconnectStepResolverCommand } from './disconnect-step-resolver.command';
 
 @Injectable()
@@ -38,20 +39,18 @@ export class DisconnectStepResolverUsecase {
       }
     );
 
-    // Recorded once the step is disconnected, so a cleanup below that fails can't hide it. A step that ran no
-    // resolver changed nothing.
+    // Recorded on the step's workflow once the step is disconnected, so a cleanup below that fails can't hide it. A
+    // step that ran no resolver changed nothing, and one in no workflow has nothing to show it on.
     await audit.record(() =>
-      step?.stepResolverHash
+      step?.stepResolverHash && step.workflow
         ? {
-            action: AuditActionEnum.STEP_RESOLVER_DISCONNECTED,
+            action: AuditActionEnum.WORKFLOW_STEP_RESOLVER_DISCONNECTED,
             environmentId: command.user.environmentId,
-            resource: {
-              type: AuditResourceTypeEnum.STEP_RESOLVER,
-              id: command.stepInternalId,
-              ...(step.stepId ? { identifier: step.stepId } : {}),
-              name: step.name ?? step.stepId ?? command.stepInternalId,
+            resource: workflowResource(step.workflow),
+            details: {
+              stepResolverHash: step.stepResolverHash,
+              steps: [workflowStepDetail({ _id: command.stepInternalId, stepId: step.stepId, name: step.name })],
             },
-            ...(step.workflow ? { details: { workflow: step.workflow } } : {}),
           }
         : undefined
     );
@@ -82,14 +81,16 @@ export class DisconnectStepResolverUsecase {
         _organizationId: command.user.organizationId,
         'steps._templateId': command.stepInternalId,
       },
-      'name triggers'
+      'name triggers steps._templateId steps.stepId'
     );
+    // The workflow holds the step's id: a step the v2 API saves has none on its message.
+    const workflowStep = workflow?.steps?.find((candidate) => String(candidate._templateId) === command.stepInternalId);
 
     return {
       name: template.name,
-      stepId: template.stepId,
+      stepId: workflowStep?.stepId ?? template.stepId,
       stepResolverHash: template.stepResolverHash,
-      workflow: workflow?.triggers?.[0]?.identifier ?? workflow?.name,
+      workflow,
     };
   }
 }

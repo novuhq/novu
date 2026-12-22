@@ -74,6 +74,15 @@ export function workflowResource(workflow: {
   };
 }
 
+/** A workflow's step as an event about the workflow lists it in its details, such as a step resolver deploy's steps. */
+export function workflowStepDetail(step: { _id: string; stepId?: string; name?: string }): {
+  id: string;
+  stepId?: string;
+  name: string;
+} {
+  return { id: step._id, ...(step.stepId ? { stepId: step.stepId } : {}), name: step.name || step.stepId || step._id };
+}
+
 /**
  * A workflow as the editor and the API save it: its settings, its preferences (those people set, and its own
  * defaults), and each step's content. Whether it's active is left out; turning it on or off records as a status

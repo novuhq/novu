@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   AUDIT_ACTION_FILTER_VALUES,
+  AUDIT_ACTION_GROUPS,
   AUDIT_ACTION_WILDCARDS,
   AuditActionEnum,
+  AuditActionGroupEnum,
   auditActionPrefixOf,
   expandAuditActionFilter,
 } from './audit-log';
@@ -10,7 +12,7 @@ import {
 describe('audit action kinds', () => {
   it('reads the kind from the part of the name before the dot', () => {
     expect(auditActionPrefixOf('integration.primary_set')).toBe('integration');
-    expect(auditActionPrefixOf('workflow_preferences.updated')).toBe('workflow_preferences');
+    expect(auditActionPrefixOf('environment_variable.created')).toBe('environment_variable');
   });
 
   it('has one wildcard per kind, and a filter takes actions and wildcards', () => {
@@ -29,8 +31,13 @@ describe('audit action filter expanded', () => {
       AuditActionEnum.DOMAIN_ROUTE_UPDATED,
       AuditActionEnum.DOMAIN_ROUTE_DELETED,
     ]);
-    // `workflow.*` is not `workflow_preferences.*`.
-    expect(expandAuditActionFilter(['workflow.*'])).not.toContain(AuditActionEnum.WORKFLOW_PREFERENCES_UPDATED);
+    // `environment.*` is not `environment_variable.*`.
+    expect(expandAuditActionFilter(['environment.*'])).not.toContain(AuditActionEnum.ENVIRONMENT_VARIABLE_CREATED);
+  });
+
+  it('stands `workflow.*` for the whole Workflows group, preferences and step resolvers included', () => {
+    expect(expandAuditActionFilter(['workflow.*'])).toEqual(AUDIT_ACTION_GROUPS[AuditActionGroupEnum.WORKFLOWS]);
+    expect(expandAuditActionFilter(['workflow.*'])).toContain(AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED);
   });
 
   it('keeps single actions, and names each action once', () => {

@@ -641,8 +641,6 @@ describe('Reading the audit log #novu-v2', () => {
     expect(await idsOf(`?actions=workflow.*&actions=${AuditActionEnum.MEMBER_ROLE_CHANGED}`)).to.deep.equal(
       idsFor('wfDeleted', 'roleChanged', 'wfUpdated')
     );
-    // A kind is matched by the part of the name before the dot: `workflow.*` isn't `workflow_preferences.*`.
-    expect(await idsOf('?actions=workflow_preferences.*')).to.deep.equal([]);
   });
 
   it('finds the addresses that hold part of one anywhere, and a whole address only exactly', async () => {
