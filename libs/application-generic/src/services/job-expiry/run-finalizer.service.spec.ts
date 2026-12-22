@@ -441,6 +441,34 @@ describe('RunFinalizer', () => {
       expect(pulledInIds.sort()).toEqual(['digest', 'email', 'r2-digest', 'r2-email', 'r2-trigger']);
     });
 
+    it('finalizes a merged run that was canceled with the run of the digest that owns it', async () => {
+      const { finalizer, jobRepository, stepRunV2Repository } = build();
+      // An API cancel leaves the canceled jobs pointing at the digest they were merged into.
+      // Nothing is merged into the canceled digest itself, which the second round asks for.
+      jobRepository.findBatch.mockImplementationOnce(() => asyncRows([{ _notificationId: 'run-2' }]));
+      jobRepository.find.mockResolvedValue([
+        job({ _id: 'r2-trigger', _notificationId: 'run-2', type: StepTypeEnum.TRIGGER }),
+        job({ _id: 'r2-digest', _notificationId: 'run-2', type: StepTypeEnum.DIGEST, status: JobStatusEnum.CANCELED }),
+        job({ _id: 'r2-email', _notificationId: 'run-2', status: JobStatusEnum.CANCELED }),
+      ]);
+
+      await finalizer.finalizeRun({
+        ...RUN,
+        jobs: [job({ _id: 'digest', type: StepTypeEnum.DIGEST }), job({ _id: 'email' })],
+      });
+      await settle();
+      await finalizer.flush();
+
+      const written = stepRunV2Repository.insertManyAndWait.mock.calls
+        .flatMap(([rows]) => rows)
+        .filter((row: { workflow_run_id: string }) => row.workflow_run_id === 'run-2')
+        .map((row: { step_run_id: string; status: string }) => `${row.step_run_id}:${row.status}`);
+      expect(written.sort()).toEqual(['r2-digest:canceled', 'r2-email:canceled', 'r2-trigger:completed']);
+
+      const pulledInIds = jobRepository.pullInExpiry.mock.calls.flatMap(([, jobIds]) => jobIds);
+      expect(pulledInIds).toEqual(expect.arrayContaining(['r2-trigger', 'r2-digest', 'r2-email']));
+    });
+
     it('follows a merged run that owns an earlier digest of its own, once', async () => {
       const { finalizer, jobRepository } = build();
       jobRepository.findBatch

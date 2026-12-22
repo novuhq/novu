@@ -168,6 +168,16 @@ describe('job expiry rules', () => {
 
       expect(isMergedRunOver(jobs, NOW)).toBe(false);
     });
+
+    it('accepts a merged run that was canceled: its digest never had a timer of its own', () => {
+      const jobs = [
+        job({ _id: 'trigger', type: StepTypeEnum.TRIGGER }),
+        job({ _id: 'digest', type: StepTypeEnum.DIGEST, status: JobStatusEnum.CANCELED }),
+        job({ _id: 'email', status: JobStatusEnum.CANCELED }),
+      ];
+
+      expect(isMergedRunOver(jobs, NOW)).toBe(true);
+    });
   });
 
   describe('computeBackoffHoldUntil', () => {
