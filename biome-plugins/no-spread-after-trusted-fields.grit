@@ -10,9 +10,5 @@ language js(typescript)
 
 `$target.create($fields)` where {
   $fields <: r"\{(?:[^{}()\[\]]|\{(?:[^{}]|\{[^{}]*\})*\}|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|\[(?:[^\[\]]|\[[^\[\]]*\])*\])*?\b(?:user|userId|environmentId|organizationId|subscriberId|_userId|_environmentId|_organizationId|_subscriberId|subscriberSession)\s*[,:](?:[^{}()\[\]]|\{(?:[^{}]|\{[^{}]*\})*\}|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|\[(?:[^\[\]]|\[[^\[\]]*\])*\])*?\.\.\.\s*[A-Za-z_$][\s\S]*",
-  register_diagnostic(
-    span = $fields,
-    severity = "error",
-    message = "A spread after a trusted field (user, organizationId, environmentId, ...) can replace it. Put the spread first, then the trusted fields."
-  )
+  register_diagnostic(span=$fields, severity="error", message="A spread after a trusted field (user, organizationId, environmentId, ...) can replace it. Put the spread first, then the trusted fields.")
 }
