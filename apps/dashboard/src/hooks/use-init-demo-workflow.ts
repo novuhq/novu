@@ -31,7 +31,11 @@ function setHasCreated(envId: string, value: boolean): void {
   getCreationState(envId).hasCreated = value;
 }
 
-async function createDemoWorkflow({ environment }: { environment: IEnvironment }) {
+/**
+ * Creates Novu's demo workflow in the environment, once. `tags` say where it was created, for example the manual
+ * setup of the onboarding.
+ */
+export async function createDemoWorkflow({ environment, tags }: { environment: IEnvironment; tags?: string[] }) {
   const envId = environment._id;
 
   // Prevent multiple simultaneous creations for this environment
@@ -92,6 +96,7 @@ async function createDemoWorkflow({ environment }: { environment: IEnvironment }
             },
           },
         ],
+        ...(tags?.length ? { tags } : {}),
         __source: WorkflowCreationSourceEnum.DASHBOARD,
       },
     });
