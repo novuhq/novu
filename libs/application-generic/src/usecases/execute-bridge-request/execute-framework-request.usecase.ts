@@ -1,4 +1,4 @@
-import { BadRequestException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { EnvironmentRepository } from '@novu/dal';
 import {
   DiscoverOutput,
@@ -32,25 +32,10 @@ import {
   rememberAcceptedSigningKey,
 } from '../../utils';
 import { GetDecryptedSecretKey, GetDecryptedSecretKeyCommand } from '../get-decrypted-secret-key';
+import { BridgeRequestError, isCustomerBridgeFailure } from './bridge-request.error';
 import { BridgeError, ExecuteBridgeRequestCommand, ExecuteBridgeRequestDto } from './execute-bridge-request.command';
 
 const TUNNEL_ERROR_CODE = 'TUNNEL_ERROR';
-
-class BridgeRequestError extends HttpException {
-  constructor(bridgeError: BridgeError) {
-    super(
-      {
-        message: bridgeError.message,
-        code: bridgeError.code,
-        data: bridgeError.data,
-      },
-      bridgeError.statusCode,
-      {
-        cause: bridgeError.cause,
-      }
-    );
-  }
-}
 
 @Injectable()
 export class ExecuteFrameworkRequest {
@@ -151,7 +136,7 @@ export class ExecuteFrameworkRequest {
         bridgeUrl
       );
     } catch (error) {
-      return this.handleResponseError(error, bridgeUrl, command.processError);
+      return this.handleResponseError(error, bridgeUrl, command.processError, isNovuHostedBridge);
     }
 
     if (command.action === GetActionEnum.DISCOVER && !Array.isArray((body as DiscoverOutput | undefined)?.workflows)) {
@@ -400,8 +385,11 @@ export class ExecuteFrameworkRequest {
   private async handleResponseError(
     error: unknown,
     url: string,
-    processError: ExecuteBridgeRequestCommand['processError']
+    processError: ExecuteBridgeRequestCommand['processError'],
+    isNovuHostedBridge: boolean
   ): Promise<never> {
+    const isCustomerCaused = isCustomerBridgeFailure(error, isNovuHostedBridge);
+    const logLevel = isCustomerCaused ? 'warn' : 'error';
     let bridgeErrorData: Pick<BridgeError, 'data' | 'code' | 'statusCode' | 'message' | 'cause'>;
 
     if (!(error instanceof HttpClientError)) {
@@ -424,7 +412,7 @@ export class ExecuteFrameworkRequest {
       } else {
         switch (error.type) {
           case HttpClientErrorType.TIMEOUT:
-            this.logger.error(`Bridge request timeout for \`${url}\``);
+            this.logger[logLevel](`Bridge request timeout for \`${url}\``);
             bridgeErrorData = {
               code: BRIDGE_EXECUTION_ERROR.BRIDGE_REQUEST_TIMEOUT.code,
               message: BRIDGE_EXECUTION_ERROR.BRIDGE_REQUEST_TIMEOUT.message(url),
@@ -476,7 +464,7 @@ export class ExecuteFrameworkRequest {
             break;
 
           case HttpClientErrorType.PARSE_ERROR:
-            this.logger.error(`Bridge URL response code is 2xx, but parsing body fails. \`${url}\``);
+            this.logger[logLevel](`Bridge URL response code is 2xx, but parsing body fails. \`${url}\``);
             bridgeErrorData = {
               code: BRIDGE_EXECUTION_ERROR.RESPONSE_PARSE_ERROR.code,
               message: BRIDGE_EXECUTION_ERROR.RESPONSE_PARSE_ERROR.message(url),
@@ -545,7 +533,7 @@ export class ExecuteFrameworkRequest {
                   error.statusCode === 502
                     ? `Local Bridge endpoint not found for \`${url}\``
                     : `Unknown bridge request error calling \`${url}\`: \`${JSON.stringify(body)}\``;
-                this.logger.error({ err: error }, logMessage);
+                this.logger[logLevel]({ err: error }, logMessage);
               }
             } else {
               this.logger.error(
@@ -585,6 +573,6 @@ export class ExecuteFrameworkRequest {
       await processError(fullBridgeError);
     }
 
-    throw new BridgeRequestError(fullBridgeError);
+    throw new BridgeRequestError(fullBridgeError, isCustomerCaused);
   }
 }

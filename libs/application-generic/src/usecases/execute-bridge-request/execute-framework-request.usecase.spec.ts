@@ -4,6 +4,7 @@ import { EnvironmentTypeEnum, ResourceOriginEnum } from '@novu/shared';
 import { encryptApiKey } from '../../encryption';
 import { HttpClientError, HttpClientErrorType } from '../../services/http-client';
 import { clearAcceptedSigningKeys } from '../../utils/bridge-signing-keys';
+import { BridgeRequestError, isCustomerCausedBridgeError } from './bridge-request.error';
 import { ExecuteFrameworkRequest } from './execute-framework-request.usecase';
 
 const BRIDGE_URL = 'https://bridge.example.com/api/novu';
@@ -178,5 +179,66 @@ describe('ExecuteFrameworkRequest TLS certificate verification', () => {
 
   it('ignores a dev-type environment renamed to Production', async () => {
     expect(await rejectUnauthorizedFor({ name: 'Production', type: EnvironmentTypeEnum.DEV })).toBe(false);
+  });
+});
+
+describe('ExecuteFrameworkRequest customer-caused failures', () => {
+  const { EXTERNAL, NOVU_CLOUD } = ResourceOriginEnum;
+  const timeout = () => new HttpClientError({ type: HttpClientErrorType.TIMEOUT, message: 'timed out' });
+  const network = (networkCode?: string) =>
+    new HttpClientError({ type: HttpClientErrorType.NETWORK_ERROR, message: 'network', networkCode });
+  const http = (statusCode: number, code?: string) =>
+    new HttpClientError({
+      type: HttpClientErrorType.HTTP_ERROR,
+      message: `Response code ${statusCode}`,
+      statusCode,
+      responseBody: code ? { code, message: 'rejected', data: {} } : {},
+    });
+
+  beforeEach(() => {
+    clearAcceptedSigningKeys();
+    vi.stubEnv('API_INTERNAL_ORIGIN', 'https://api.example.com');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  async function fail(error: unknown, workflowOrigin: ResourceOriginEnum) {
+    const { usecase, command, logger } = setup(vi.fn().mockRejectedValue(error), ['original-key']);
+    const thrown = await usecase.execute({ ...command, workflowOrigin } as never).catch((caught) => caught);
+
+    return { thrown, logger };
+  }
+
+  it.each([
+    ['an invalid payload on a customer bridge', http(400, 'ExecutionEventPayloadInvalidError'), EXTERNAL, true],
+    ['invalid controls on a Novu-hosted bridge', http(400, 'ExecutionStateControlInvalidError'), NOVU_CLOUD, true],
+    ['an invalid step result', http(400, 'ExecutionStateResultInvalidError'), EXTERNAL, false],
+    ['a customer bridge timeout', timeout(), EXTERNAL, true],
+    ['a Novu-hosted bridge timeout', timeout(), NOVU_CLOUD, false],
+    ['a customer bridge 503', http(503), EXTERNAL, true],
+    ['a Novu-hosted bridge 503', http(503), NOVU_CLOUD, false],
+    ['a Novu-hosted signature mismatch', http(401, 'SignatureMismatchError'), NOVU_CLOUD, false],
+    ['a Novu-hosted step failure', http(502, 'StepExecutionFailedError'), NOVU_CLOUD, false],
+    ['a refused customer connection', network('ECONNREFUSED'), EXTERNAL, true],
+    ['exhausted local ports', network('EADDRINUSE'), EXTERNAL, false],
+    ['an unknown network error', network(), EXTERNAL, false],
+    ['a non-HTTP error', new Error('boom'), EXTERNAL, false],
+  ])('classifies %s', async (_name, error, origin, expected) => {
+    const { thrown } = await fail(error, origin);
+
+    expect(thrown).toBeInstanceOf(BridgeRequestError);
+    expect(isCustomerCausedBridgeError(thrown)).toBe(expected);
+    expect(thrown.getResponse()).not.toHaveProperty('isCustomerCaused');
+  });
+
+  it('logs a customer bridge timeout as a warning and a Novu-hosted one as an error', async () => {
+    const customer = await fail(timeout(), EXTERNAL);
+    const hosted = await fail(timeout(), NOVU_CLOUD);
+
+    expect(customer.logger.warn).toHaveBeenCalledTimes(1);
+    expect(customer.logger.error).not.toHaveBeenCalled();
+    expect(hosted.logger.error).toHaveBeenCalledTimes(1);
   });
 });
