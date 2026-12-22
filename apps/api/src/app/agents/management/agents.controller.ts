@@ -16,7 +16,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { RequireDevelopmentEnvironment, RequirePermissions } from '@novu/application-generic';
+import { RequireApiKeyOutsideDevelopment, RequirePermissions } from '@novu/application-generic';
 import {
   ApiRateLimitCategoryEnum,
   DirectionEnum,
@@ -123,7 +123,7 @@ export class AgentsController {
   }
 
   @Post('/')
-  @RequireDevelopmentEnvironment()
+  @RequireApiKeyOutsideDevelopment()
   @OAuthAccessible()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -329,7 +329,7 @@ export class AgentsController {
   }
 
   @Delete('/:identifier')
-  @RequireDevelopmentEnvironment()
+  @RequireApiKeyOutsideDevelopment()
   @OAuthAccessible()
   @ExternalApiAccessible()
   @SdkGroupName('Agents')

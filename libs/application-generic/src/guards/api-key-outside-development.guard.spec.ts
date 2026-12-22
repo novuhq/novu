@@ -4,22 +4,22 @@ import type { EnvironmentRepository } from '@novu/dal';
 import { ApiAuthSchemeEnum, EnvironmentTypeEnum } from '@novu/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeBase62 } from '../utils/base62';
-import { DevelopmentEnvironmentGuard, RequireDevelopmentEnvironment } from './development-environment.guard';
+import { ApiKeyOutsideDevelopmentGuard, RequireApiKeyOutsideDevelopment } from './api-key-outside-development.guard';
 
 const ENVIRONMENT_ID = '6615943e7ace93b0540ae377';
 const ORGANIZATION_ID = '6615943e7ace93b0540ae378';
 
 class TestController {
-  @RequireDevelopmentEnvironment()
+  @RequireApiKeyOutsideDevelopment()
   write() {}
 
-  @RequireDevelopmentEnvironment({ editableFields: ['active'] })
+  @RequireApiKeyOutsideDevelopment({ exceptFields: ['active'] })
   patch() {}
 }
 
-describe('DevelopmentEnvironmentGuard', () => {
+describe('ApiKeyOutsideDevelopmentGuard', () => {
   const findOne = vi.fn();
-  const guard = new DevelopmentEnvironmentGuard(new Reflector(), { findOne } as unknown as EnvironmentRepository);
+  const guard = new ApiKeyOutsideDevelopmentGuard(new Reflector(), { findOne } as unknown as EnvironmentRepository);
 
   function contextFor(
     scheme: ApiAuthSchemeEnum,
@@ -83,7 +83,7 @@ describe('DevelopmentEnvironmentGuard', () => {
     expect(findOne).not.toHaveBeenCalled();
   });
 
-  describe('editable fields', () => {
+  describe('except fields', () => {
     const patch = (body: unknown) =>
       guard.canActivate(contextFor(ApiAuthSchemeEnum.BEARER, { handler: 'patch', body }));
 

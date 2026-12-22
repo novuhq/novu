@@ -17,7 +17,7 @@ import {
   GetLayoutUseCaseV0,
   OtelSpan,
   PinoLogger,
-  RequireDevelopmentEnvironment,
+  RequireApiKeyOutsideDevelopment,
 } from '@novu/application-generic';
 import { OrderByEnum, OrderDirectionEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
@@ -75,7 +75,7 @@ export class LayoutsControllerV1 {
   }
 
   @Post('')
-  @RequireDevelopmentEnvironment()
+  @RequireApiKeyOutsideDevelopment()
   @ExternalApiAccessible()
   @ApiResponse(CreateLayoutResponseDto, 201)
   @ApiOperation({ summary: 'Layout creation', description: 'Create a layout' })
@@ -180,7 +180,7 @@ export class LayoutsControllerV1 {
   }
 
   @Delete('/:layoutId')
-  @RequireDevelopmentEnvironment()
+  @RequireApiKeyOutsideDevelopment()
   @ExternalApiAccessible()
   @ApiNoContentResponse({
     description: 'The layout has been deleted correctly',
@@ -207,7 +207,7 @@ export class LayoutsControllerV1 {
   }
 
   @Patch('/:layoutId')
-  @RequireDevelopmentEnvironment()
+  @RequireApiKeyOutsideDevelopment()
   @ExternalApiAccessible()
   @ApiResponse(UpdateLayoutResponseDto)
   @ApiBadRequestResponse({
@@ -252,7 +252,7 @@ export class LayoutsControllerV1 {
   }
 
   @Post('/:layoutId/default')
-  @RequireDevelopmentEnvironment()
+  @RequireApiKeyOutsideDevelopment()
   @ExternalApiAccessible()
   @ApiNoContentResponse({
     description: 'The selected layout has been set as the default for the environment.',

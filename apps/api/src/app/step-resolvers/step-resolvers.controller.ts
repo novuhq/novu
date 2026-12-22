@@ -16,7 +16,7 @@ import {
   DisconnectStepResolverCommand,
   DisconnectStepResolverUsecase,
   ExternalApiAccessible,
-  RequireDevelopmentEnvironment,
+  RequireApiKeyOutsideDevelopment,
   RequirePermissions,
 } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
@@ -62,7 +62,7 @@ export class StepResolversController {
   }
 
   @Post('/deploy')
-  @RequireDevelopmentEnvironment()
+  @RequireApiKeyOutsideDevelopment()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
   @UseInterceptors(
@@ -98,7 +98,7 @@ export class StepResolversController {
   }
 
   @Delete('/:stepInternalId/disconnect')
-  @RequireDevelopmentEnvironment()
+  @RequireApiKeyOutsideDevelopment()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
   async disconnect(

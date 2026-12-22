@@ -12,14 +12,14 @@ import { BaseRepository, EnvironmentRepository } from '@novu/dal';
 import { ApiAuthSchemeEnum, EnvironmentTypeEnum, type UserSessionData } from '@novu/shared';
 import { parseSlugId } from '../pipes/parse-slug-id';
 
-const EDITABLE_FIELDS_METADATA_KEY = 'development_environment_editable_fields';
+const EXCEPT_FIELDS_METADATA_KEY = 'api_key_outside_development_except_fields';
 
 /** Schemes that act as an environment, not as a member: they may write directly to the environment they belong to. */
 const ENVIRONMENT_CREDENTIAL_SCHEMES = new Set<string>([ApiAuthSchemeEnum.API_KEY, ApiAuthSchemeEnum.KEYLESS]);
 
-type DevelopmentEnvironmentOptions = {
+type ApiKeyOutsideDevelopmentOptions = {
   /** Body fields a member may still change in any environment, when the request changes nothing else. */
-  editableFields?: string[];
+  exceptFields?: string[];
 };
 
 /**
@@ -30,7 +30,7 @@ type DevelopmentEnvironmentOptions = {
  * methods: it reads the session, so it has to run after the controller's `@RequireAuthentication()`.
  */
 @Injectable()
-export class DevelopmentEnvironmentGuard implements CanActivate {
+export class ApiKeyOutsideDevelopmentGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly environmentRepository: EnvironmentRepository
@@ -44,8 +44,8 @@ export class DevelopmentEnvironmentGuard implements CanActivate {
       return true;
     }
 
-    const editableFields = this.reflector.get<string[]>(EDITABLE_FIELDS_METADATA_KEY, context.getHandler()) ?? [];
-    if (changesOnly(request.body, editableFields)) {
+    const exceptFields = this.reflector.get<string[]>(EXCEPT_FIELDS_METADATA_KEY, context.getHandler()) ?? [];
+    if (changesOnly(request.body, exceptFields)) {
       return true;
     }
 
@@ -82,10 +82,10 @@ function changesOnly(body: unknown, fields: string[]): boolean {
   return changed.length > 0 && changed.every((field) => fields.includes(field));
 }
 
-/** Rejects a member's write outside a development environment, see `DevelopmentEnvironmentGuard`. */
-export function RequireDevelopmentEnvironment({ editableFields = [] }: DevelopmentEnvironmentOptions = {}) {
+/** Rejects a member's write outside a development environment, see `ApiKeyOutsideDevelopmentGuard`. */
+export function RequireApiKeyOutsideDevelopment({ exceptFields = [] }: ApiKeyOutsideDevelopmentOptions = {}) {
   return applyDecorators(
-    SetMetadata(EDITABLE_FIELDS_METADATA_KEY, editableFields),
-    UseGuards(DevelopmentEnvironmentGuard)
+    SetMetadata(EXCEPT_FIELDS_METADATA_KEY, exceptFields),
+    UseGuards(ApiKeyOutsideDevelopmentGuard)
   );
 }
