@@ -1,5 +1,5 @@
 import type { IAuditEventsPage, IEnvironment } from '@novu/shared';
-import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import { NovuApiError } from '@/api/api.client';
 import {
@@ -87,9 +87,38 @@ export function useFetchAuditEvents(query: AuditEventsQuery, { enabled = true }:
     // A new function each render, so a page that is already standing in is checked again after a switch.
     placeholderData: (previousPage, previousQuery) =>
       previousQuery?.queryKey[1] === organizationId ? previousPage : undefined,
+    // Only Refresh reads the list again: not the browser tab getting focus back, since each read also asks Clerk and
+    // Svix what is gone.
     refetchOnWindowFocus: false,
     meta: IN_PLACE_ERRORS,
   });
+}
+
+/** What the audit log's Refresh reads again: the list, the open event, the Actor filter and the resource cards. */
+const REFRESHED_QUERY_KEYS = [
+  QueryKeys.fetchAuditEvents,
+  QueryKeys.fetchAuditEvent,
+  QueryKeys.fetchAuditActors,
+  QueryKeys.fetchAuditResourceSummary,
+];
+
+/**
+ * Reads an organization's audit log again, as its Refresh does: what is on screen at once, even while it counts as
+ * fresh, and the rest the next time it shows. Other organizations' pages stay as they are.
+ */
+export async function refreshAuditLog(queryClient: QueryClient, organizationId: string | undefined): Promise<void> {
+  await Promise.all(
+    REFRESHED_QUERY_KEYS.map((key) => queryClient.invalidateQueries({ queryKey: [key, organizationId] }))
+  );
+}
+
+/** The audit log's Refresh, for the current organization. */
+export function useRefreshAuditLog(): () => Promise<void> {
+  const queryClient = useQueryClient();
+  const { currentOrganization } = useAuth();
+  const organizationId = currentOrganization?._id;
+
+  return useCallback(() => refreshAuditLog(queryClient, organizationId), [queryClient, organizationId]);
 }
 
 /** How long an event read ahead for the drawer counts as fresh, so moving back and forth doesn't read it again. */

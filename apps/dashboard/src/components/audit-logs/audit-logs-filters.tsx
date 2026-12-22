@@ -103,8 +103,9 @@ export function AuditLogsFilters({
     return options;
   }, [actors, filters.actor]);
 
+  // 2 px above and below: the first line of 28 px chips keeps the centre of the 32 px buttons beside it.
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 py-0.5">
       <div className="flex items-center">
         <AuditLogsTimeRangeFilter
           value={{ dateRange: filters.dateRange, from: filters.from, to: filters.to }}

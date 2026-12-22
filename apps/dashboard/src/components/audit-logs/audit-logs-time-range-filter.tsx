@@ -1,3 +1,4 @@
+import { AUDIT_EVENT_RETENTION_MONTHS } from '@novu/shared';
 import { endOfDay, format, isWithinInterval, startOfDay, startOfMonth, subDays } from 'date-fns';
 import { CalendarIcon } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
@@ -209,7 +210,11 @@ export function AuditLogsTimeRangeFilter({ value, onChange, className }: AuditLo
             className="px-3 pb-2 pt-2.5"
           />
 
-          <div className="flex justify-end gap-2 border-t border-stroke-soft px-3 py-2.5">
+          <div className="flex items-center justify-end gap-2 border-t border-stroke-soft px-3 py-2.5">
+            {/* Where the retention limit matters: the calendar stops there. */}
+            <span className="mr-auto text-paragraph-xs text-text-soft">
+              Up to {AUDIT_EVENT_RETENTION_MONTHS} months back
+            </span>
             <Button type="button" variant="secondary" mode="outline" size="2xs" onClick={() => setOpen(false)}>
               Cancel
             </Button>
